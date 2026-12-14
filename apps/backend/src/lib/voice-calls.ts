@@ -3,7 +3,7 @@
 // and the audio never passes through it. The token locks the model, the prompt and
 // the single `ask_nuphos` tool, and expires when the call's lease ends.
 //
-// Time is granted in leases of at most ten minutes, each charged in full when its
+// Time is granted in leases of at most five minutes, each charged in full when its
 // token is minted: a token can't be revoked, so ending a call early gives nothing
 // back. A team's use in a month is the sum of its calls that started in it, read
 // from the calls themselves, with no counter beside them to drift.
@@ -18,7 +18,7 @@ import { LIVE_SOCKET, mintLiveToken } from '@/lib/voice-live-token'
 import type { Collection } from 'mongodb'
 
 const MINUTE_MS = 60_000
-const LEASE_MS = 10 * MINUTE_MS
+const LEASE_MS = 5 * MINUTE_MS
 
 type VoiceCallDoc = {
   _id: ObjectId
@@ -96,7 +96,7 @@ const exhausted = () =>
   new AppError(402, 'voice_minutes_exhausted', "This month's voice minutes are used up.")
 
 /**
- * A token for the next stretch of the call: up to ten minutes from now, within the
+ * A token for the next stretch of the call: up to five minutes from now, within the
  * call's own maximum length and the team's minutes left. A token can't be revoked,
  * so it is charged for all the time it is valid, even where it overlaps the last
  * one, and a renewal that would not extend the call is refused before one is minted.

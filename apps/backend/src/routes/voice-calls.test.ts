@@ -180,7 +180,7 @@ const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes *
 const iso = (minutes: number) => new Date(T0 + minutes * MINUTE).toISOString()
 
 describe('POST /teams/:teamId/voice-calls', () => {
-  test('mints a single-use token that locks the setup and expires with a ten-minute lease', async () => {
+  test('mints a single-use token that locks the setup and expires with a five-minute lease', async () => {
     const res = await start()
     const body = (await res.json()) as Record<string, unknown> & { callId: string }
 
@@ -191,7 +191,7 @@ describe('POST /teams/:teamId/voice-calls', () => {
       websocketUrl:
         'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained',
       model: 'models/gemini-4-live',
-      expiresAt: iso(10),
+      expiresAt: iso(5),
       remainingSeconds: null,
     })
     const [{ url, key, body: request }] = minted as [(typeof minted)[number]]
@@ -199,7 +199,7 @@ describe('POST /teams/:teamId/voice-calls', () => {
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/auth_tokens')
     expect(key).toBe('gemini-test')
     expect(request.uses).toBe(1)
-    expect(request.expireTime).toBe(iso(10))
+    expect(request.expireTime).toBe(iso(5))
     expect(request.newSessionExpireTime).toBe(iso(1))
     const setup = request.bidiGenerateContentSetup
 
@@ -212,7 +212,7 @@ describe('POST /teams/:teamId/voice-calls', () => {
     // Every field the token sets is locked; session resumption stays the client's.
     expect(request.fieldMask.split(',')).toEqual(Object.keys(setup))
     expect(setup.sessionResumption).toBeUndefined()
-    expect(calls.get(body.callId)?.chargedMs).toBe(10 * MINUTE)
+    expect(calls.get(body.callId)?.chargedMs).toBe(5 * MINUTE)
   })
 
   test('is unavailable without a Gemini key, and needs minutes from billing with a billing service', async () => {
@@ -262,15 +262,15 @@ function realVoiceWithLive() {
 
 describe('monthly limit', () => {
   test('grants no more than the minutes left, then refuses', async () => {
-    team = { voiceMinutesLimit: 15 }
+    team = { voiceMinutesLimit: 8 }
     const { callId, remainingSeconds } = await started()
 
-    expect(remainingSeconds).toBe(5 * 60)
-    later(10)
+    expect(remainingSeconds).toBe(3 * 60)
+    later(4)
     const renewed = await post(`/voice-calls/${callId}/renew`)
 
-    expect(await renewed.json()).toMatchObject({ expiresAt: iso(15), remainingSeconds: 0 })
-    later(5)
+    expect(await renewed.json()).toMatchObject({ expiresAt: iso(7), remainingSeconds: 0 })
+    later(3)
     const refused = await post(`/voice-calls/${callId}/renew`)
 
     expect(refused.status).toBe(402)
@@ -289,30 +289,30 @@ describe('monthly limit', () => {
   })
 
   test('gives back what another call granted at the same moment took past the limit', async () => {
-    team = { voiceMinutesLimit: 15 }
+    team = { voiceMinutesLimit: 10 }
     racingMs = 8 * MINUTE
     const { callId, expiresAt } = await started()
 
-    expect(expiresAt).toBe(iso(7))
-    expect(calls.get(callId)?.chargedMs).toBe(7 * MINUTE)
+    expect(expiresAt).toBe(iso(2))
+    expect(calls.get(callId)?.chargedMs).toBe(2 * MINUTE)
   })
 })
 
 describe('renew and end', () => {
   test('a renewal extends the call, within the longest a call may last', async () => {
-    config.voice.live!.callMaxMinutes = 12
+    config.voice.live!.callMaxMinutes = 7
     const { callId } = await started()
 
-    later(9)
+    later(4)
     const renewed = await post(`/voice-calls/${callId}/renew`)
 
     expect(await renewed.json()).toMatchObject({
       callId,
       token: 'auth_tokens/t2',
-      expiresAt: iso(12),
+      expiresAt: iso(7),
     })
     // The new token is charged for all of its time, the minute it shares with the last one too.
-    expect(calls.get(callId)?.chargedMs).toBe(13 * MINUTE)
+    expect(calls.get(callId)?.chargedMs).toBe(8 * MINUTE)
     later(2)
     const refused = await post(`/voice-calls/${callId}/renew`)
 
@@ -324,12 +324,12 @@ describe('renew and end', () => {
   test('a renewal whose token cannot be minted charges nothing', async () => {
     const { callId } = await started()
 
-    later(9)
+    later(4)
     mintFails = true
     expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(503)
     expect(calls.get(callId)).toMatchObject({
-      chargedMs: 10 * MINUTE,
-      leaseUntil: new Date(iso(10)),
+      chargedMs: 5 * MINUTE,
+      leaseUntil: new Date(iso(5)),
     })
     mintFails = false
     expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(200)
@@ -341,13 +341,13 @@ describe('renew and end', () => {
       usage: { totalTokenCount: 1200, promptTokensDetails: [{ modality: 'AUDIO' }] },
     })
 
-    expect(await ended.json()).toEqual({ chargedSeconds: 600 })
+    expect(await ended.json()).toEqual({ chargedSeconds: 300 })
     expect(calls.get(callId)).toMatchObject({
-      chargedMs: 10 * MINUTE,
+      chargedMs: 5 * MINUTE,
       usage: { totalTokenCount: 1200 },
     })
     later(1)
-    expect(await (await post(`/voice-calls/${callId}/end`)).json()).toEqual({ chargedSeconds: 600 })
+    expect(await (await post(`/voice-calls/${callId}/end`)).json()).toEqual({ chargedSeconds: 300 })
     expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(409)
   })
 
@@ -373,7 +373,7 @@ describe('GET /teams/:teamId/voice-usage', () => {
     expect(await (await app.request('/voice-usage')).json()).toEqual({
       available: true,
       subscribed: true,
-      usedSeconds: 600,
+      usedSeconds: 300,
       limitSeconds: 45 * 60,
       resetsAt: '2027-01-01T00:00:00.000Z',
       billingUrl: 'https://billing.example.com',
