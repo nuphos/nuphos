@@ -85,10 +85,7 @@ Object.assign(dom, {
     boxCreateAgent: async (...args: unknown[]) => {
       calls.created.push(args)
 
-      // The computer's own Antigravity is no added runtime, so the backend answers no instance.
-      return args[2] === 'antigravity'
-        ? { runtimeId: 'local_u1_d1_antigravity', provider: 'antigravity', label: 'Antigravity' }
-        : { runtimeId: 'rt1', instanceId: 'i1', provider: args[2], label: 'Cursor' }
+      return { runtimeId: 'rt1', instanceId: 'i1', provider: args[2], label: 'Cursor' }
     },
     // OpenCode's free models, or a runtime already signed in, finish with no prompt.
     atlasStartRuntimeLogin: async () => {
@@ -283,15 +280,18 @@ test('a Codex or Claude Code here saves its own provider too; Azure is not one o
   container.remove()
 })
 
-test('Antigravity has no name to choose: the computer installs its own and signs it in at once', async () => {
+test('a new Antigravity asks for its name like any runtime, and leaving its sign-in removes it', async () => {
   const container = dom.document.createElement('div') as unknown as HTMLElement
   const root = createRoot(container)
   const done: (string | null)[] = []
+  // One Antigravity is signed in already: the second gets a name of its own.
+  const signedIn = { provider: 'antigravity', kind: 'local', local: { agentLabel: 'Antigravity' } }
 
   dom.document.body.append(container as never)
   calls.created = []
   calls.removed = []
-  calls.logins = 0
+  calls.cancelled = 0
+  loginState = 'awaiting_authorization'
   try {
     await act(async () => {
       root.render(
@@ -299,25 +299,40 @@ test('Antigravity has no name to choose: the computer installs its own and signs
           teamId: 't1',
           device: { deviceId: 'd1', ownerUserId: 'u1', label: 'Atlas Studio' },
           provider: 'antigravity',
-          agents: [],
+          agents: [signedIn],
           onDone: (runtimeId: string | null) => done.push(runtimeId),
         } as unknown as Parameters<typeof BoxAgentSetup>[0]),
       )
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
 
-    assert.deepEqual(calls.created, [['d1', 't1', 'antigravity', undefined]])
-    assert.equal(container.querySelector('form'), null, 'Antigravity asks for a name it ignores')
-    assert.equal(calls.logins, 1)
-    assert.match(container.textContent ?? '', /Antigravity is ready on Atlas Studio/)
-    const button = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Done')
+    assert.deepEqual(calls.created, [], 'nothing is added before the name is chosen')
+    const field = container.querySelector('input[aria-label="Runtime name"]') as HTMLInputElement
 
-    assert.ok(button)
-    await act(() => button.click())
-    assert.deepEqual(done, ['local_u1_d1_antigravity'])
-    // It is the computer's own: there is no added runtime to remove.
-    assert.deepEqual(calls.removed, [])
+    assert.ok(field, 'Antigravity asks for a name')
+    assert.equal(field.value, 'Antigravity 2')
+    const form = container.querySelector('form')
+
+    assert.ok(form)
+    await act(async () => {
+      form.dispatchEvent(new dom.Event('submit', { bubbles: true, cancelable: true }))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    assert.deepEqual(calls.created, [['d1', 't1', 'antigravity', 'Antigravity 2']])
+
+    const cancel = [...container.querySelectorAll('button')].find((b) =>
+      ['Cancel sign-in', 'Close'].includes(b.textContent ?? ''),
+    )
+
+    assert.ok(cancel)
+    await act(async () => {
+      cancel.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    assert.deepEqual(calls.removed, ['i1'], 'the unfinished Antigravity is not left behind')
+    assert.deepEqual(done, [null])
   } finally {
+    loginState = 'connected'
     await act(() => root.unmount())
     container.remove()
   }

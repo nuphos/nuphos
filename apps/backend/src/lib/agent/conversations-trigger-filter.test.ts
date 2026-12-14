@@ -17,6 +17,7 @@ import type * as dbActual from '@/lib/db'
 let lastQuery: Record<string, unknown> | undefined
 
 const collection = {
+  distinct: () => Promise.resolve([]),
   find(query: Record<string, unknown>) {
     lastQuery = query
 
@@ -55,11 +56,12 @@ describe('getConversations trigger filter', () => {
     })
   })
 
-  test('a triggerId returns that trigger runs and nothing else', async () => {
+  test('a triggerId returns that trigger runs and nothing else, not their threads', async () => {
     expect(await queryFor({ teamId: TEAM, scope: 'team', triggerIds: [TRIGGER] })).toEqual({
       teamId: TEAM,
       ...READABLE,
       'metadata.trigger.id': { $in: [TRIGGER] },
+      parentSessionId: { $exists: false },
     })
   })
 
@@ -70,6 +72,7 @@ describe('getConversations trigger filter', () => {
       teamId: TEAM,
       ...READABLE,
       'metadata.trigger.id': { $in: [TRIGGER, OTHER_TRIGGER] },
+      parentSessionId: { $exists: false },
     })
   })
 
@@ -78,6 +81,7 @@ describe('getConversations trigger filter', () => {
       teamId: TEAM,
       ...READABLE,
       'metadata.trigger.id': { $in: [] },
+      parentSessionId: { $exists: false },
     })
   })
 

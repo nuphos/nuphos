@@ -1,0 +1,885 @@
+ripgrep as an ios_system command (rg). ripgrep normally runs as its own process; on iOS it runs
+in-process on a shell command thread, so this patch:
+  - builds crates/core as a staticlib (rg_ios) next to the binary and exports
+    rg_main(argc, argv) (crates/core/ios.rs);
+  - routes stdin, stdout and stderr through the command thread's streams (ios_stdin/out/err)
+    instead of fds 0-2 (crates/cli/src/ios.rs), and reads argv from rg_main, not the process;
+  - never calls process::exit: errors are reported, then rg_main returns 0, 1 or 2 as rg does;
+  - keeps the streams, arguments and message and error flags per thread, resets the flags on
+    every run and tolerates a logger that is already set: the process outlives one command, and
+    the commands of a pipeline (rg ... | rg ...) run at the same time on different threads;
+  - searches on one thread, so no worker thread writes after the command returns or is cancelled.
+Apply with patch -p1 in the ripgrep source root. Made against ripgrep 16.0.0.
+
+diff --git a/Cargo.toml b/Cargo.toml
+index 7be40e6..22810f8 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -25,6 +25,16 @@ autotests = false
+ edition.workspace = true
+ rust-version.workspace = true
+ 
++# ripgrep as an ios_system command: crates/core/ios.rs exports rg_main.
++[lib]
++name = "rg_ios"
++path = "crates/core/main.rs"
++crate-type = ["staticlib"]
++test = false
++doctest = false
++bench = false
++doc = false
++
+ [[bin]]
+ bench = false
+ path = "crates/core/main.rs"
+diff --git a/crates/cli/src/ios.rs b/crates/cli/src/ios.rs
+new file mode 100644
+index 0000000..1756ef4
+--- /dev/null
++++ b/crates/cli/src/ios.rs
+@@ -0,0 +1,147 @@
++/*!
++Standard streams for ripgrep running as an ios_system command.
++
++On iOS ripgrep is not a process: ios_system calls `rg_main` as a function on a
++command thread inside the app. That command's standard streams are the
++thread's `FILE*`s (`ios_stdin()`, `ios_stdout()`, `ios_stderr()`), not file
++descriptors 0-2 of the app, which belong to the app itself. `enter` captures
++the streams and arguments of the calling command, and everything in ripgrep
++that would use `std::io::stdin/stdout/stderr` or `std::env::args_os` uses this
++module instead. Commands in a pipeline (`rg ... | rg ...`) run at the same
++time on different threads, so the state is per thread; ripgrep searches on the
++calling thread on iOS, so it never needs it from another one.
++*/
++
++use std::{
++    cell::{Cell, RefCell},
++    ffi::{OsString, c_int, c_void},
++    io,
++    os::fd::{FromRawFd, OwnedFd},
++};
++
++unsafe extern "C" {
++    fn ios_stdin() -> *mut libc::FILE;
++    fn ios_stdout() -> *mut libc::FILE;
++    fn ios_stderr() -> *mut libc::FILE;
++}
++
++thread_local! {
++    static STREAMS: Cell<[*mut libc::FILE; 3]> =
++        const { Cell::new([std::ptr::null_mut(); 3]) };
++    static ARGS: RefCell<Vec<OsString>> = const { RefCell::new(Vec::new()) };
++}
++
++/// Captures the calling command's streams and arguments (`argv`, program name
++/// included). Call it at the start of `rg_main`, on the command thread.
++pub fn enter(args: Vec<OsString>) {
++    // SAFETY: ios_system's accessors for the calling thread's streams.
++    let streams = unsafe { [ios_stdin(), ios_stdout(), ios_stderr()] };
++    STREAMS.set(streams);
++    ARGS.set(args);
++}
++
++/// The command's arguments, program name included, like `std::env::args_os`.
++pub fn args_os() -> Vec<OsString> {
++    ARGS.with_borrow(|args| args.clone())
++}
++
++/// One of the command's standard streams: 0 stdin, 1 stdout, 2 stderr.
++#[derive(Clone, Copy, Debug)]
++pub struct Stream(usize);
++
++/// The command's standard input.
++pub fn stdin() -> Stream {
++    Stream(0)
++}
++
++/// The command's standard output.
++pub fn stdout() -> Stream {
++    Stream(1)
++}
++
++/// The command's standard error.
++pub fn stderr() -> Stream {
++    Stream(2)
++}
++
++impl Stream {
++    fn file(self) -> *mut libc::FILE {
++        STREAMS.get()[self.0]
++    }
++
++    fn fd(self) -> Option<c_int> {
++        let file = self.file();
++        if file.is_null() {
++            return None;
++        }
++        // SAFETY: a live FILE* from ios_system.
++        let fd = unsafe { libc::fileno(file) };
++        (fd >= 0).then_some(fd)
++    }
++
++    /// Whether the stream is a terminal.
++    pub fn is_terminal(self) -> bool {
++        // SAFETY: isatty only inspects the descriptor.
++        self.fd().is_some_and(|fd| unsafe { libc::isatty(fd) } == 1)
++    }
++
++    /// A duplicate of the stream's descriptor, for metadata.
++    pub fn dup(self) -> Option<OwnedFd> {
++        // SAFETY: dup returns a new descriptor that we then own.
++        let fd = unsafe { libc::dup(self.fd()?) };
++        (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) })
++    }
++}
++
++impl io::Write for Stream {
++    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
++        let file = self.file();
++        if file.is_null() || buf.is_empty() {
++            return Ok(buf.len());
++        }
++        // SAFETY: writes buf.len() bytes from a live buffer to a live FILE*.
++        let n = unsafe {
++            libc::fwrite(buf.as_ptr() as *const c_void, 1, buf.len(), file)
++        };
++        if n == 0 {
++            let err = io::Error::last_os_error();
++            // SAFETY: as above.
++            unsafe { libc::clearerr(file) };
++            return Err(if err.raw_os_error() == Some(0) {
++                io::ErrorKind::BrokenPipe.into()
++            } else {
++                err
++            });
++        }
++        Ok(n)
++    }
++
++    fn flush(&mut self) -> io::Result<()> {
++        let file = self.file();
++        // SAFETY: as above.
++        if !file.is_null() && unsafe { libc::fflush(file) } != 0 {
++            return Err(io::Error::last_os_error());
++        }
++        Ok(())
++    }
++}
++
++impl io::Read for Stream {
++    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
++        let file = self.file();
++        if file.is_null() || buf.is_empty() {
++            return Ok(0);
++        }
++        // SAFETY: reads at most buf.len() bytes into a live buffer.
++        let n = unsafe {
++            libc::fread(buf.as_mut_ptr() as *mut c_void, 1, buf.len(), file)
++        };
++        // SAFETY: as above.
++        if n == 0 && unsafe { libc::ferror(file) } != 0 {
++            let err = io::Error::last_os_error();
++            unsafe { libc::clearerr(file) };
++            return Err(err);
++        }
++        Ok(n)
++    }
++}
+diff --git a/crates/cli/src/lib.rs b/crates/cli/src/lib.rs
+index 86d0a46..67f88ec 100644
+--- a/crates/cli/src/lib.rs
++++ b/crates/cli/src/lib.rs
+@@ -127,6 +127,8 @@ mod decompress;
+ mod escape;
+ mod hostname;
+ mod human;
++#[cfg(target_os = "ios")]
++pub mod ios;
+ mod pattern;
+ mod process;
+ mod wtr;
+@@ -168,17 +170,20 @@ pub use crate::{
+ /// behavior. For example, `rg foo -` will explicitly search stdin and `rg foo
+ /// ./` will explicitly search the current working directory.
+ pub fn is_readable_stdin() -> bool {
+-    use std::io::IsTerminal;
+-
+     #[cfg(unix)]
+     fn imp() -> bool {
+-        use std::{
+-            fs::File,
+-            os::{fd::AsFd, unix::fs::FileTypeExt},
+-        };
++        use std::{fs::File, os::unix::fs::FileTypeExt};
+ 
+-        let stdin = std::io::stdin();
+-        let fd = match stdin.as_fd().try_clone_to_owned() {
++        #[cfg(not(target_os = "ios"))]
++        let fd = {
++            use std::os::fd::AsFd;
++            std::io::stdin().as_fd().try_clone_to_owned()
++        };
++        #[cfg(target_os = "ios")]
++        let fd = crate::ios::stdin()
++            .dup()
++            .ok_or_else(std::io::Error::last_os_error);
++        let fd = match fd {
+             Ok(fd) => fd,
+             Err(err) => {
+                 log::debug!(
+@@ -246,7 +251,14 @@ pub fn is_readable_stdin() -> bool {
+         false
+     }
+ 
+-    !std::io::stdin().is_terminal() && imp()
++    #[cfg(target_os = "ios")]
++    let is_terminal = crate::ios::stdin().is_terminal();
++    #[cfg(not(target_os = "ios"))]
++    let is_terminal = {
++        use std::io::IsTerminal;
++        std::io::stdin().is_terminal()
++    };
++    !is_terminal && imp()
+ }
+ 
+ /// Returns true if and only if stdin is believed to be connected to a tty
+diff --git a/crates/cli/src/pattern.rs b/crates/cli/src/pattern.rs
+index f246688..a5584ed 100644
+--- a/crates/cli/src/pattern.rs
++++ b/crates/cli/src/pattern.rs
+@@ -102,8 +102,10 @@ pub fn patterns_from_path<P: AsRef<Path>>(path: P) -> io::Result<Vec<String>> {
+ /// pattern, then the error message will include the line number and the fact
+ /// that it came from stdin.
+ pub fn patterns_from_stdin() -> io::Result<Vec<String>> {
+-    let stdin = io::stdin();
+-    let locked = stdin.lock();
++    #[cfg(target_os = "ios")]
++    let locked = crate::ios::stdin();
++    #[cfg(not(target_os = "ios"))]
++    let locked = io::stdin().lock();
+     patterns_from_reader(locked).map_err(|err| {
+         io::Error::new(io::ErrorKind::Other, format!("<stdin>:{}", err))
+     })
+diff --git a/crates/cli/src/wtr.rs b/crates/cli/src/wtr.rs
+index e9cfb3b..42e3817 100644
+--- a/crates/cli/src/wtr.rs
++++ b/crates/cli/src/wtr.rs
+@@ -1,4 +1,4 @@
+-use std::io::{self, IsTerminal};
++use std::io;
+ 
+ use termcolor::HyperlinkSpec;
+ 
+@@ -21,7 +21,14 @@ pub struct StandardStream(StandardStreamKind);
+ /// The color choice given is passed along to the underlying writer. To
+ /// completely disable colors in all cases, use `ColorChoice::Never`.
+ pub fn stdout(color_choice: termcolor::ColorChoice) -> StandardStream {
+-    if std::io::stdout().is_terminal() {
++    #[cfg(target_os = "ios")]
++    let is_terminal = crate::ios::stdout().is_terminal();
++    #[cfg(not(target_os = "ios"))]
++    let is_terminal = {
++        use std::io::IsTerminal;
++        std::io::stdout().is_terminal()
++    };
++    if is_terminal {
+         stdout_buffered_line(color_choice)
+     } else {
+         stdout_buffered_block(color_choice)
+@@ -39,8 +46,13 @@ pub fn stdout(color_choice: termcolor::ColorChoice) -> StandardStream {
+ pub fn stdout_buffered_line(
+     color_choice: termcolor::ColorChoice,
+ ) -> StandardStream {
+-    let out = termcolor::StandardStream::stdout(color_choice);
+-    StandardStream(StandardStreamKind::LineBuffered(out))
++    #[cfg(target_os = "ios")]
++    return ios_stdout(color_choice, true);
++    #[cfg(not(target_os = "ios"))]
++    {
++        let out = termcolor::StandardStream::stdout(color_choice);
++        StandardStream(StandardStreamKind::LineBuffered(out))
++    }
+ }
+ 
+ /// Returns a block buffered writer to stdout for the given color choice.
+@@ -54,14 +66,84 @@ pub fn stdout_buffered_line(
+ pub fn stdout_buffered_block(
+     color_choice: termcolor::ColorChoice,
+ ) -> StandardStream {
+-    let out = termcolor::BufferedStandardStream::stdout(color_choice);
+-    StandardStream(StandardStreamKind::BlockBuffered(out))
++    #[cfg(target_os = "ios")]
++    return ios_stdout(color_choice, false);
++    #[cfg(not(target_os = "ios"))]
++    {
++        let out = termcolor::BufferedStandardStream::stdout(color_choice);
++        StandardStream(StandardStreamKind::BlockBuffered(out))
++    }
+ }
+ 
+ #[derive(Debug)]
++#[cfg_attr(target_os = "ios", allow(dead_code))]
+ enum StandardStreamKind {
+     LineBuffered(termcolor::StandardStream),
+     BlockBuffered(termcolor::BufferedStandardStream),
++    #[cfg(target_os = "ios")]
++    IosColor(termcolor::Ansi<IosBuffer>),
++    #[cfg(target_os = "ios")]
++    IosPlain(termcolor::NoColor<IosBuffer>),
++}
++
++/// The command's standard output on iOS (see `crate::ios`), line or block
++/// buffered like the termcolor streams it stands in for.
++#[cfg(target_os = "ios")]
++enum IosBuffer {
++    Line(io::LineWriter<crate::ios::Stream>),
++    Block(io::BufWriter<crate::ios::Stream>),
++}
++
++#[cfg(target_os = "ios")]
++impl std::fmt::Debug for IosBuffer {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str("IosBuffer")
++    }
++}
++
++#[cfg(target_os = "ios")]
++impl io::Write for IosBuffer {
++    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
++        match self {
++            IosBuffer::Line(w) => w.write(buf),
++            IosBuffer::Block(w) => w.write(buf),
++        }
++    }
++
++    fn flush(&mut self) -> io::Result<()> {
++        match self {
++            IosBuffer::Line(w) => w.flush(),
++            IosBuffer::Block(w) => w.flush(),
++        }
++    }
++}
++
++#[cfg(target_os = "ios")]
++fn ios_stdout(
++    color_choice: termcolor::ColorChoice,
++    line: bool,
++) -> StandardStream {
++    use termcolor::ColorChoice::*;
++
++    let out = crate::ios::stdout();
++    let color = match color_choice {
++        Always | AlwaysAnsi => true,
++        Never => false,
++        Auto => {
++            out.is_terminal()
++                && std::env::var_os("TERM").is_some_and(|t| t != "dumb")
++        }
++    };
++    let buf = if line {
++        IosBuffer::Line(io::LineWriter::new(out))
++    } else {
++        IosBuffer::Block(io::BufWriter::new(out))
++    };
++    StandardStream(if color {
++        StandardStreamKind::IosColor(termcolor::Ansi::new(buf))
++    } else {
++        StandardStreamKind::IosPlain(termcolor::NoColor::new(buf))
++    })
+ }
+ 
+ impl io::Write for StandardStream {
+@@ -72,6 +154,10 @@ impl io::Write for StandardStream {
+         match self.0 {
+             LineBuffered(ref mut w) => w.write(buf),
+             BlockBuffered(ref mut w) => w.write(buf),
++            #[cfg(target_os = "ios")]
++            IosColor(ref mut w) => w.write(buf),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref mut w) => w.write(buf),
+         }
+     }
+ 
+@@ -82,6 +168,10 @@ impl io::Write for StandardStream {
+         match self.0 {
+             LineBuffered(ref mut w) => w.flush(),
+             BlockBuffered(ref mut w) => w.flush(),
++            #[cfg(target_os = "ios")]
++            IosColor(ref mut w) => w.flush(),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref mut w) => w.flush(),
+         }
+     }
+ }
+@@ -94,6 +184,10 @@ impl termcolor::WriteColor for StandardStream {
+         match self.0 {
+             LineBuffered(ref w) => w.supports_color(),
+             BlockBuffered(ref w) => w.supports_color(),
++            #[cfg(target_os = "ios")]
++            IosColor(ref w) => w.supports_color(),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref w) => w.supports_color(),
+         }
+     }
+ 
+@@ -104,6 +198,10 @@ impl termcolor::WriteColor for StandardStream {
+         match self.0 {
+             LineBuffered(ref w) => w.supports_hyperlinks(),
+             BlockBuffered(ref w) => w.supports_hyperlinks(),
++            #[cfg(target_os = "ios")]
++            IosColor(ref w) => w.supports_hyperlinks(),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref w) => w.supports_hyperlinks(),
+         }
+     }
+ 
+@@ -114,6 +212,10 @@ impl termcolor::WriteColor for StandardStream {
+         match self.0 {
+             LineBuffered(ref mut w) => w.set_color(spec),
+             BlockBuffered(ref mut w) => w.set_color(spec),
++            #[cfg(target_os = "ios")]
++            IosColor(ref mut w) => w.set_color(spec),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref mut w) => w.set_color(spec),
+         }
+     }
+ 
+@@ -124,6 +226,10 @@ impl termcolor::WriteColor for StandardStream {
+         match self.0 {
+             LineBuffered(ref mut w) => w.set_hyperlink(link),
+             BlockBuffered(ref mut w) => w.set_hyperlink(link),
++            #[cfg(target_os = "ios")]
++            IosColor(ref mut w) => w.set_hyperlink(link),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref mut w) => w.set_hyperlink(link),
+         }
+     }
+ 
+@@ -134,6 +240,10 @@ impl termcolor::WriteColor for StandardStream {
+         match self.0 {
+             LineBuffered(ref mut w) => w.reset(),
+             BlockBuffered(ref mut w) => w.reset(),
++            #[cfg(target_os = "ios")]
++            IosColor(ref mut w) => w.reset(),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref mut w) => w.reset(),
+         }
+     }
+ 
+@@ -144,6 +254,10 @@ impl termcolor::WriteColor for StandardStream {
+         match self.0 {
+             LineBuffered(ref w) => w.is_synchronous(),
+             BlockBuffered(ref w) => w.is_synchronous(),
++            #[cfg(target_os = "ios")]
++            IosColor(ref w) => w.is_synchronous(),
++            #[cfg(target_os = "ios")]
++            IosPlain(ref w) => w.is_synchronous(),
+         }
+     }
+ }
+diff --git a/crates/core/flags/hiargs.rs b/crates/core/flags/hiargs.rs
+index 4acb4b1..7022915 100644
+--- a/crates/core/flags/hiargs.rs
++++ b/crates/core/flags/hiargs.rs
+@@ -171,7 +171,14 @@ impl HiArgs {
+         let quit_after_match = stats.is_none() && low.quiet;
+         let env_threads =
+             if low.threads.is_none() { threads_from_env()? } else { None };
+-        let threads = if low.sort.is_some() || paths.is_one_file {
++        // On iOS ripgrep runs on an ios_system command thread inside the app.
++        // Worker threads would outlive a cancelled command, and parallel
++        // output goes straight to the app's stdout, so it searches on the
++        // command thread only.
++        let threads = if cfg!(target_os = "ios")
++            || low.sort.is_some()
++            || paths.is_one_file
++        {
+             1
+         } else if let Some(threads) = low.threads {
+             log::trace!("using thread count {threads} from CLI");
+@@ -970,11 +977,15 @@ impl State {
+     /// Note that the state values may change throughout the lifetime of
+     /// argument parsing.
+     fn new() -> anyhow::Result<State> {
++        #[cfg(not(target_os = "ios"))]
+         use std::io::IsTerminal;
+ 
+         let cwd = current_dir()?;
+         log::debug!("read CWD from environment: {}", cwd.display());
+         Ok(State {
++            #[cfg(target_os = "ios")]
++            is_terminal_stdout: grep::cli::ios::stdout().is_terminal(),
++            #[cfg(not(target_os = "ios"))]
+             is_terminal_stdout: std::io::stdout().is_terminal(),
+             stdin_consumed: false,
+             cwd,
+@@ -1221,10 +1232,22 @@ impl Paths {
+                          has already been consumed",
+                         input.flag().unwrap_or("input")
+                     );
+-                    let stdin = std::io::stdin();
+-                    let locked = stdin.lock();
+                     state.stdin_consumed = true;
+-                    Self::consume_input(state, locked, input, output)?;
++                    // On iOS the command's stdin is ios_system's stream, not the app's fd 0.
++                    #[cfg(target_os = "ios")]
++                    Self::consume_input(
++                        state,
++                        grep::cli::ios::stdin(),
++                        input,
++                        output,
++                    )?;
++                    #[cfg(not(target_os = "ios"))]
++                    Self::consume_input(
++                        state,
++                        std::io::stdin().lock(),
++                        input,
++                        output,
++                    )?;
+                 } else {
+                     let file = std::fs::File::open(path).map_err(|err| {
+                         std::io::Error::other(format!("{}: {}", input, err))
+diff --git a/crates/core/flags/parse.rs b/crates/core/flags/parse.rs
+index 92e3e9f..05f18e9 100644
+--- a/crates/core/flags/parse.rs
++++ b/crates/core/flags/parse.rs
+@@ -62,14 +62,18 @@ pub(crate) fn parse() -> ParseResult<HiArgs> {
+ /// This will also set one-time global state flags, such as the log level and
+ /// whether messages should be printed.
+ fn parse_low() -> ParseResult<LowArgs> {
+-    if let Err(err) = crate::logger::Logger::init() {
++    // On iOS every command runs in the same process, and the logger can only
++    // be set once: later commands keep the first one.
++    if let Err(err) = crate::logger::Logger::init()
++        && !cfg!(target_os = "ios")
++    {
+         let err = anyhow::anyhow!("failed to initialize logger: {err}");
+         return ParseResult::Err(err);
+     }
+ 
+     let parser = Parser::new();
+     let mut low = LowArgs::default();
+-    if let Err(err) = parser.parse(std::env::args_os().skip(1), &mut low) {
++    if let Err(err) = parser.parse(args_os().skip(1), &mut low) {
+         return ParseResult::Err(err);
+     }
+     // Even though we haven't parsed the config file yet (assuming it exists),
+@@ -100,7 +104,7 @@ fn parse_low() -> ParseResult<LowArgs> {
+     // The final arguments are just the arguments from the CLI appending to
+     // the end of the config arguments.
+     let mut final_args = config_args;
+-    final_args.extend(std::env::args_os().skip(1));
++    final_args.extend(args_os().skip(1));
+ 
+     // Now do the CLI parsing dance again.
+     let mut low = LowArgs::default();
+@@ -477,3 +481,11 @@ fn ngrams(flag_name: &str) -> BagOfWords<'_> {
+     };
+     BTreeSet::from_iter(seq)
+ }
++
++/// The command line arguments, program name included.
++fn args_os() -> impl Iterator<Item = std::ffi::OsString> {
++    #[cfg(target_os = "ios")]
++    return grep::cli::ios::args_os().into_iter();
++    #[cfg(not(target_os = "ios"))]
++    std::env::args_os()
++}
+diff --git a/crates/core/ios.rs b/crates/core/ios.rs
+new file mode 100644
+index 0000000..294f5bc
+--- /dev/null
++++ b/crates/core/ios.rs
+@@ -0,0 +1,47 @@
++/*!
++The entry point for ripgrep as an ios_system command.
++
++ios_system runs a command by calling its entry point as a function on a
++command thread inside the app, so ripgrep must not exit the process and must
++use the command's streams (see `grep::cli::ios`) instead of the app's.
++*/
++
++use std::{
++    ffi::{CStr, OsString, c_char, c_int},
++    io::Write,
++    os::unix::ffi::OsStringExt,
++    process::ExitCode,
++};
++
++/// `rg` for ios_system: `argv[0]` is the command name, like `main`.
++///
++/// # Safety
++///
++/// `argv` must point to `argc` valid C strings, as ios_system passes them.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn rg_main(
++    argc: c_int,
++    argv: *mut *mut c_char,
++) -> c_int {
++    let args = (0..argc.max(0) as usize)
++        .map(|i| {
++            // SAFETY: the caller passes argc valid C strings.
++            let arg = unsafe { CStr::from_ptr(*argv.add(i)) };
++            OsString::from_vec(arg.to_bytes().to_vec())
++        })
++        .collect();
++    grep::cli::ios::enter(args);
++    // The app runs many commands in one process: start each from a clean slate.
++    crate::messages::reset();
++    let code =
++        std::panic::catch_unwind(crate::rg).unwrap_or(ExitCode::from(2));
++    let _ = grep::cli::ios::stdout().flush();
++    let _ = grep::cli::ios::stderr().flush();
++    if code == ExitCode::SUCCESS {
++        0
++    } else if code == ExitCode::from(1) {
++        1
++    } else {
++        2
++    }
++}
+diff --git a/crates/core/main.rs b/crates/core/main.rs
+index 5313227..d0c9eaa 100644
+--- a/crates/core/main.rs
++++ b/crates/core/main.rs
+@@ -13,6 +13,8 @@ mod messages;
+ 
+ mod flags;
+ mod haystack;
++#[cfg(target_os = "ios")]
++mod ios;
+ mod logger;
+ mod search;
+ 
+@@ -40,7 +42,13 @@ mod search;
+ static ALLOC: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+ 
+ /// Then, as it was, then again it will be.
++#[cfg_attr(target_os = "ios", allow(dead_code))]
+ fn main() -> ExitCode {
++    rg()
++}
++
++/// Runs ripgrep with the process's arguments (on iOS, the command's).
++fn rg() -> ExitCode {
+     match run(flags::parse()) {
+         Ok(code) => code,
+         Err(err) => {
+@@ -377,7 +385,7 @@ fn generate(mode: crate::flags::GenerateMode) -> anyhow::Result<ExitCode> {
+             flags::generate_complete_powershell()
+         }
+     };
+-    writeln!(std::io::stdout(), "{}", output.trim_end())?;
++    writeln!(raw_stdout(), "{}", output.trim_end())?;
+     Ok(ExitCode::from(0))
+ }
+ 
+@@ -412,7 +420,7 @@ fn special(mode: crate::flags::SpecialMode) -> anyhow::Result<ExitCode> {
+             output
+         }
+     };
+-    writeln!(std::io::stdout(), "{}", output.trim_end())?;
++    writeln!(raw_stdout(), "{}", output.trim_end())?;
+     Ok(exit)
+ }
+ 
+@@ -494,3 +502,11 @@ fn print_stats<W: Write>(
+         )
+     }
+ }
++
++/// Unbuffered standard output, for the few modes that print one string.
++fn raw_stdout() -> impl Write {
++    #[cfg(target_os = "ios")]
++    return grep::cli::ios::stdout();
++    #[cfg(not(target_os = "ios"))]
++    std::io::stdout()
++}
+diff --git a/crates/core/messages.rs b/crates/core/messages.rs
+index e983711..ac78e1e 100644
+--- a/crates/core/messages.rs
++++ b/crates/core/messages.rs
+@@ -24,14 +24,74 @@ use std::{
+ 
+ use bstr::{ByteSlice, ByteVec};
+ 
+-/// When false, "messages" will not be printed.
+-static MESSAGES: AtomicBool = AtomicBool::new(false);
+-/// When false, "messages" related to ignore rules will not be printed.
+-static IGNORE_MESSAGES: AtomicBool = AtomicBool::new(false);
+-/// Flipped to true when an error message is printed.
+-static ERRORED: AtomicBool = AtomicBool::new(false);
++// On iOS each ripgrep command is a function call on its own thread, and the
++// commands of a pipeline run at the same time, so the flags are per thread
++// there (ripgrep searches on the calling thread on iOS).
++#[cfg(not(target_os = "ios"))]
++macro_rules! flags {
++    ($($(#[$doc:meta])* $name:ident),*) => {
++        $($(#[$doc])* static $name: AtomicBool = AtomicBool::new(false);)*
++    };
++}
++#[cfg(target_os = "ios")]
++macro_rules! flags {
++    ($($(#[$doc:meta])* $name:ident),*) => {
++        thread_local! {
++            $($(#[$doc])* static $name: AtomicBool =
++                const { AtomicBool::new(false) };)*
++        }
++    };
++}
++#[cfg(not(target_os = "ios"))]
++macro_rules! get {
++    ($name:ident) => {
++        $name.load(Ordering::Relaxed)
++    };
++}
++#[cfg(target_os = "ios")]
++macro_rules! get {
++    ($name:ident) => {
++        $name.with(|f| f.load(Ordering::Relaxed))
++    };
++}
++#[cfg(not(target_os = "ios"))]
++macro_rules! set {
++    ($name:ident, $yes:expr) => {
++        $name.store($yes, Ordering::Relaxed)
++    };
++}
++#[cfg(target_os = "ios")]
++macro_rules! set {
++    ($name:ident, $yes:expr) => {
++        $name.with(|f| f.store($yes, Ordering::Relaxed))
++    };
++}
++flags!(
++    /// When false, "messages" will not be printed.
++    MESSAGES,
++    /// When false, "messages" related to ignore rules will not be printed.
++    IGNORE_MESSAGES,
++    /// Flipped to true when an error message is printed.
++    ERRORED
++);
++
++/// Like eprintln, but writes to the ios_system command's stderr and never
++/// exits: on iOS ripgrep is a function inside the app (see `ios.rs`), and it
++/// runs single threaded there, so there is nothing to interleave with.
++#[cfg(target_os = "ios")]
++#[macro_export]
++macro_rules! eprintln_locked {
++    ($($tt:tt)*) => {{
++        use std::io::Write;
++
++        let mut stderr = grep::cli::ios::stderr();
++        let _ = write!(stderr, "rg: ");
++        let _ = writeln!(stderr, $($tt)*);
++    }}
++}
+ 
+ /// Like eprintln, but locks stdout to prevent interleaving lines.
++#[cfg(not(target_os = "ios"))]
+ ///
+ /// This locks stdout, not stderr, even though this prints to stderr. This
+ /// avoids the appearance of interleaving output when stdout and stderr both
+@@ -106,19 +166,19 @@ macro_rules! ignore_message {
+ 
+ /// Returns true if and only if messages should be shown.
+ pub(crate) fn messages() -> bool {
+-    MESSAGES.load(Ordering::Relaxed)
++    get!(MESSAGES)
+ }
+ 
+ /// Set whether messages should be shown or not.
+ ///
+ /// By default, they are not shown.
+ pub(crate) fn set_messages(yes: bool) {
+-    MESSAGES.store(yes, Ordering::Relaxed)
++    set!(MESSAGES, yes)
+ }
+ 
+ /// Returns true if and only if "ignore" related messages should be shown.
+ pub(crate) fn ignore_messages() -> bool {
+-    IGNORE_MESSAGES.load(Ordering::Relaxed)
++    get!(IGNORE_MESSAGES)
+ }
+ 
+ /// Set whether "ignore" related messages should be shown or not.
+@@ -129,12 +189,12 @@ pub(crate) fn ignore_messages() -> bool {
+ /// `messages` is disabled, then "ignore" messages are never shown, regardless
+ /// of this setting.
+ pub(crate) fn set_ignore_messages(yes: bool) {
+-    IGNORE_MESSAGES.store(yes, Ordering::Relaxed)
++    set!(IGNORE_MESSAGES, yes)
+ }
+ 
+ /// Returns true if and only if ripgrep came across a non-fatal error.
+ pub(crate) fn errored() -> bool {
+-    ERRORED.load(Ordering::Relaxed)
++    get!(ERRORED)
+ }
+ 
+ /// Indicate that ripgrep has come across a non-fatal error.
+@@ -142,12 +202,12 @@ pub(crate) fn errored() -> bool {
+ /// Callers should not use this directly. Instead, it is called automatically
+ /// via the `err_message` macro.
+ pub(crate) fn set_errored() {
+-    ERRORED.store(true, Ordering::Relaxed);
++    set!(ERRORED, true);
+ }
+ 
+ /// Return `path` with control characters replaced if stderr is a terminal.
+ pub(crate) fn stderr_path(path: &Path) -> Cow<'_, Path> {
+-    if !std::io::stderr().is_terminal() {
++    if !stderr_is_terminal() {
+         return Cow::Borrowed(path);
+     }
+     escape_path(path)
+@@ -155,12 +215,21 @@ pub(crate) fn stderr_path(path: &Path) -> Cow<'_, Path> {
+ 
+ /// Replace control characters in the paths of `err` if stderr is a terminal.
+ pub(crate) fn stderr_error(err: ignore::Error) -> ignore::Error {
+-    if !std::io::stderr().is_terminal() {
++    if !stderr_is_terminal() {
+         return err;
+     }
+     escape_error(err)
+ }
+ 
++/// Whether the command's stderr is a terminal. On iOS that is ios_system's
++/// stream for this command, not the app's fd 2.
++fn stderr_is_terminal() -> bool {
++    #[cfg(target_os = "ios")]
++    return grep::cli::ios::stderr().is_terminal();
++    #[cfg(not(target_os = "ios"))]
++    std::io::stderr().is_terminal()
++}
++
+ /// Replace control characters in `path` with U+FFFD.
+ fn escape_path(path: &Path) -> Cow<'_, Path> {
+     let bytes = Vec::from_path_lossy(path);
+@@ -220,3 +289,12 @@ mod tests {
+         assert!(matches!(escape_path(Path::new("a é")), Cow::Borrowed(_)));
+     }
+ }
++
++/// Clears the message flags, for the next ios_system command in the same
++/// process.
++#[cfg(target_os = "ios")]
++pub(crate) fn reset() {
++    set!(MESSAGES, false);
++    set!(IGNORE_MESSAGES, false);
++    set!(ERRORED, false);
++}
+diff --git a/crates/core/search.rs b/crates/core/search.rs
+index 9621df1..bcb5882 100644
+--- a/crates/core/search.rs
++++ b/crates/core/search.rs
+@@ -256,6 +256,9 @@ impl<W: WriteColor> SearchWorker<W> {
+ 
+         self.searcher.set_binary_detection(bin);
+         if haystack.is_stdin() {
++            #[cfg(target_os = "ios")]
++            return self.search_reader(path, &mut grep::cli::ios::stdin());
++            #[cfg(not(target_os = "ios"))]
+             self.search_reader(path, &mut io::stdin().lock())
+         } else if self.should_preprocess(path) {
+             self.search_preprocessor(path)

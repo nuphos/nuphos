@@ -134,8 +134,7 @@ useConversationRuntimeMove({
   },
 })
 useRuntimeCatalog({
-  withRuntimeReadiness: async (_teamId, instances) => instances,
-  listRuntimeQuotas: async (_teamId, instances) => instances.map(() => ({}) as never),
+  listRuntimeQuotas: async (instances) => instances.map(() => ({}) as never),
   // Without a user only the team's agents are listed; a local one would need the owner.
   listRuntimeInstances: async (_teamId, userId) => [
     {
@@ -143,7 +142,7 @@ useRuntimeCatalog({
       provider: 'codex',
       label: 'Other',
       status: 'active',
-      kind: 'external',
+      kind: 'development',
       createdAt: '',
     },
     ...(userId
@@ -298,6 +297,11 @@ describe('conversation-scoped thread tools', () => {
 
     expect(result.status).toBe('queued')
     expect(result.sourceThreadId).toBe('source')
+    // So a post can show it live (#6602).
+    expect(result).toMatchObject({
+      ref: { kind: 'thread', id: result.threadId },
+      uri: `nuphos://thread/${result.threadId}`,
+    })
     expect(shells[0]).toMatchObject({
       userId: 'owner',
       teamId: 'team',
@@ -332,6 +336,15 @@ describe('conversation-scoped thread tools', () => {
       generalAccess: 'view',
       participantIds: ['x', 'v'],
     })
+  })
+
+  test("a Trigger run's thread is part of that run, so Chats never lists it without its parent", async () => {
+    Object.assign(source, {
+      metadata: { locale: 'zh-TW', trigger: { id: 'trigger-1', kind: 'scheduled' } },
+    })
+    await createAgentThread(actor, 'Wait for CI', 'CI watcher')
+
+    expect(shells[0]?.trigger).toEqual({ id: 'trigger-1', kind: 'scheduled' })
   })
 
   test('a thread of a private parent stays private', async () => {

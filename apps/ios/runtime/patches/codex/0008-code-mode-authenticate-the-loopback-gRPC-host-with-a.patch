@@ -1,0 +1,352 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Nuphos iOS runtime <noreply@nuphos.invalid>
+Date: Sat, 12 Dec 2026 19:17:14 +0000
+Subject: [PATCH] code-mode: authenticate the loopback gRPC host with a
+ per-launch secret
+
+---
+ codex-rs/Cargo.lock                           |  1 +
+ codex-rs/code-mode-host/Cargo.toml            |  1 +
+ codex-rs/code-mode-host/src/grpc_transport.rs | 23 +++++--
+ codex-rs/code-mode-host/src/transport.rs      | 26 ++++++--
+ .../code-mode-host/src/transport_tests.rs     | 26 ++++++++
+ codex-rs/code-mode-host/tests/grpc.rs         |  4 ++
+ .../tests/grpc/listen_secret_tests.rs         | 61 +++++++++++++++++++
+ .../code-mode/src/grpc_session/transport.rs   | 36 +++++++++--
+ 8 files changed, 164 insertions(+), 14 deletions(-)
+ create mode 100644 codex-rs/code-mode-host/tests/grpc/listen_secret_tests.rs
+
+diff --git a/codex-rs/Cargo.lock b/codex-rs/Cargo.lock
+index dd98870015..616ddeeeb1 100644
+--- a/codex-rs/Cargo.lock
++++ b/codex-rs/Cargo.lock
+@@ -2852,6 +2852,7 @@ dependencies = [
+  "codex-protocol",
+  "codex-utils-cargo-bin",
+  "codex-utils-process",
++ "constant_time_eq 0.3.1",
+  "futures",
+  "pretty_assertions",
+  "prost",
+diff --git a/codex-rs/code-mode-host/Cargo.toml b/codex-rs/code-mode-host/Cargo.toml
+index 60eb2121cd..3f6fa35f00 100644
+--- a/codex-rs/code-mode-host/Cargo.toml
++++ b/codex-rs/code-mode-host/Cargo.toml
+@@ -25,6 +25,7 @@ codex-code-mode-runtime = { workspace = true }
+ codex-otel = { workspace = true }
+ codex-otel-trace-websocket = { workspace = true }
+ codex-protocol = { workspace = true }
++constant_time_eq = { workspace = true }
+ futures = { workspace = true }
+ prost = "0.14.3"
+ serde_json = { workspace = true }
+diff --git a/codex-rs/code-mode-host/src/grpc_transport.rs b/codex-rs/code-mode-host/src/grpc_transport.rs
+index da655f4cc0..b92c9b5663 100644
+--- a/codex-rs/code-mode-host/src/grpc_transport.rs
++++ b/codex-rs/code-mode-host/src/grpc_transport.rs
+@@ -8,11 +8,13 @@ use axum::extract::Request;
+ use axum::http::Method;
+ use axum::http::StatusCode;
+ use axum::http::Version;
++use axum::http::header::AUTHORIZATION;
+ use axum::middleware;
+ use axum::middleware::Next;
+ use axum::routing::get;
+ use codex_code_mode_protocol::grpc::code_mode_host_server::CodeModeHostServer;
+ use codex_code_mode_protocol::host::MAX_FRAME_BYTES;
++use constant_time_eq::constant_time_eq;
+ use tokio::net::TcpListener;
+ use tonic::service::Routes;
+ use tonic::transport::Server;
+@@ -23,6 +25,7 @@ use crate::GrpcCodeModeHost;
+ 
+ pub(super) async fn run_tcp_listener(
+     bind_address: SocketAddr,
++    secret: Option<String>,
+     host: GrpcCodeModeHost,
+ ) -> Result<()> {
+     let listener = bind_tcp_listener(bind_address).await?;
+@@ -43,17 +46,29 @@ pub(super) async fn run_tcp_listener(
+     )
+     .into_axum_router()
+     .route("/healthz", get(|| async { StatusCode::OK }))
+-    .layer(middleware::from_fn(
+-        |request: Request, next: Next| async move {
++    .layer(middleware::from_fn(move |request: Request, next: Next| {
++        let expected = secret.as_ref().map(|secret| format!("Bearer {secret}"));
++        async move {
+             if request.version() != Version::HTTP_2
+                 && (request.method() != Method::GET || request.uri().path() != "/healthz")
+             {
+                 return Err(StatusCode::HTTP_VERSION_NOT_SUPPORTED);
+             }
++            if let Some(expected) = expected
++                && request.uri().path() != "/healthz"
++                && !request
++                    .headers()
++                    .get(AUTHORIZATION)
++                    .is_some_and(|sent| constant_time_eq(sent.as_bytes(), expected.as_bytes()))
++            {
++                return Ok(
++                    tonic::Status::unauthenticated("code-mode host secret required").into_http(),
++                );
++            }
+ 
+             Ok(next.run(request).await)
+-        },
+-    ));
++        }
++    }));
+ 
+     Server::builder()
+         .accept_http1(/*accept_http1*/ true)
+diff --git a/codex-rs/code-mode-host/src/transport.rs b/codex-rs/code-mode-host/src/transport.rs
+index f91d7fb49d..2a35dd0781 100644
+--- a/codex-rs/code-mode-host/src/transport.rs
++++ b/codex-rs/code-mode-host/src/transport.rs
+@@ -10,14 +10,15 @@ pub const DEFAULT_LISTEN_URL: &str = "grpc+stdio://";
+ #[derive(Debug, Clone, Eq, PartialEq)]
+ enum ListenTransport {
+     GrpcStdio,
+-    Grpc(SocketAddr),
++    /// The address, and the secret a client must send when one was given.
++    Grpc(SocketAddr, Option<String>),
+ }
+ 
+ pub(crate) async fn run_transport(listen_url: &str, host: crate::GrpcCodeModeHost) -> Result<()> {
+     match parse_listen_url(listen_url)? {
+         ListenTransport::GrpcStdio => crate::grpc_stdio::run(host).await,
+-        ListenTransport::Grpc(bind_address) => {
+-            grpc_transport::run_tcp_listener(bind_address, host).await
++        ListenTransport::Grpc(bind_address, secret) => {
++            grpc_transport::run_tcp_listener(bind_address, secret, host).await
+         }
+     }
+ }
+@@ -27,12 +28,25 @@ fn parse_listen_url(listen_url: &str) -> Result<ListenTransport> {
+         return Ok(ListenTransport::GrpcStdio);
+     }
+ 
+-    if let Some(socket_addr) = listen_url.strip_prefix("grpc://") {
++    if let Some(rest) = listen_url.strip_prefix("grpc://") {
++        // `grpc://:SECRET@IP:PORT` serves only the clients that send SECRET as a bearer token.
++        // The errors name the address alone, never the secret.
++        let (secret, socket_addr) = match rest.rsplit_once('@') {
++            Some((userinfo, socket_addr)) => match userinfo.strip_prefix(':') {
++                Some(secret) if !secret.is_empty() => (Some(secret.to_string()), socket_addr),
++                _ => anyhow::bail!(
++                    "invalid gRPC --listen URL secret for `{socket_addr}`; expected `grpc://:SECRET@IP:PORT`"
++                ),
++            },
++            None => (None, rest),
++        };
+         return socket_addr
+             .parse::<SocketAddr>()
+-            .map(ListenTransport::Grpc)
++            .map(|socket_addr| ListenTransport::Grpc(socket_addr, secret))
+             .with_context(|| {
+-                format!("invalid gRPC --listen URL `{listen_url}`; expected `grpc://IP:PORT`")
++                format!(
++                    "invalid gRPC --listen address `{socket_addr}`; expected `grpc://IP:PORT` or `grpc://:SECRET@IP:PORT`"
++                )
+             });
+     }
+ 
+diff --git a/codex-rs/code-mode-host/src/transport_tests.rs b/codex-rs/code-mode-host/src/transport_tests.rs
+index 92fb77dc3e..7d2cf0e748 100644
+--- a/codex-rs/code-mode-host/src/transport_tests.rs
++++ b/codex-rs/code-mode-host/src/transport_tests.rs
+@@ -61,3 +61,29 @@ fn parse_listen_url_rejects_invalid_transports() {
+         parse_listen_url("http://127.0.0.1:9000").expect_err("HTTP is not a listen transport");
+     assert!(unsupported.to_string().contains("unsupported --listen URL"));
+ }
++
++#[test]
++fn parse_listen_url_takes_a_secret_without_disclosing_it() {
++    assert_eq!(
++        parse_listen_url("grpc://:s3cret@127.0.0.1:9000").expect("a secret URL should parse"),
++        ListenTransport::Grpc(
++            "127.0.0.1:9000"
++                .parse()
++                .expect("test address should be valid"),
++            Some("s3cret".to_string())
++        )
++    );
++
++    for listen_url in [
++        "grpc://user:s3cret@127.0.0.1:9000",
++        "grpc://s3cret@127.0.0.1:9000",
++        "grpc://:@127.0.0.1:9000",
++        "grpc://:s3cret@localhost:9000",
++    ] {
++        let error = format!(
++            "{:#}",
++            parse_listen_url(listen_url).expect_err("an invalid secret URL should be rejected")
++        );
++        assert!(!error.contains("s3cret"), "{error}");
++    }
++}
+diff --git a/codex-rs/code-mode-host/tests/grpc.rs b/codex-rs/code-mode-host/tests/grpc.rs
+index 98f6039129..10354901eb 100644
+--- a/codex-rs/code-mode-host/tests/grpc.rs
++++ b/codex-rs/code-mode-host/tests/grpc.rs
+@@ -53,6 +53,8 @@ mod host;
+ mod image_cancellation_tests;
+ #[path = "support/large_tool_delegate.rs"]
+ mod large_tool_delegate;
++#[path = "grpc/listen_secret_tests.rs"]
++mod listen_secret_tests;
+ #[path = "grpc/network_policy_tests.rs"]
+ mod network_policy_tests;
+ #[path = "grpc/process_metrics_tests.rs"]
+@@ -204,6 +206,8 @@ async fn grpc_endpoints_reject_credentials_without_disclosing_them() {
+         "https://alice:secret@host.example",
+         "https://alice@host.example",
+         "https://:secret@host.example",
++        "http://:secret@host.example",
++        "https://:secret@127.0.0.1:9000",
+     ] {
+         let provider = GrpcCodeModeSessionProvider::new(endpoint);
+         let error = provider
+diff --git a/codex-rs/code-mode-host/tests/grpc/listen_secret_tests.rs b/codex-rs/code-mode-host/tests/grpc/listen_secret_tests.rs
+new file mode 100644
+index 0000000000..86162e5110
+--- /dev/null
++++ b/codex-rs/code-mode-host/tests/grpc/listen_secret_tests.rs
+@@ -0,0 +1,61 @@
++//! A host listening with a secret serves only the clients that send it.
++
++use codex_http_client::DestinationPolicy;
++use codex_http_client::HttpClientFactory;
++use codex_http_client::NetworkPolicyController;
++use codex_http_client::OutboundProxyPolicy;
++use pretty_assertions::assert_eq;
++
++use super::*;
++
++#[tokio::test]
++async fn a_host_listening_with_a_secret_serves_only_clients_that_send_it() -> Result<()> {
++    let host = HostHarness::start("grpc://:launch-secret@127.0.0.1:0").await?;
++    let controller = NetworkPolicyController::default();
++    assert!(controller.publish(
++        controller.policy().revision(),
++        DestinationPolicy::Unrestricted
++    ));
++    let provider = |secret: Option<&str>| {
++        let endpoint = match secret {
++            Some(secret) => host
++                .endpoint
++                .replacen("http://", &format!("http://:{secret}@"), 1),
++            None => host.endpoint.clone(),
++        };
++        GrpcCodeModeSessionProvider::with_http_client_factory(
++            endpoint,
++            HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault)
++                .with_network_policy(controller.policy()),
++        )
++    };
++
++    for secret in [None, Some("another-secret")] {
++        let Err(error) = provider(secret).create_session().await else {
++            anyhow::bail!("a client without the secret opened a session")
++        };
++        assert!(error.contains("code-mode host secret required"), "{error}");
++    }
++
++    let session = provider(Some("launch-secret"))
++        .create_session()
++        .await
++        .map_err(anyhow::Error::msg)?;
++    let response = execute(
++        &session,
++        request(r#"text("served")"#),
++        Arc::new(NoopCodeModeSessionDelegate),
++    )
++    .await?;
++    let RuntimeResponse::Result { content_items, .. } = response else {
++        anyhow::bail!("expected a result, got {response:?}")
++    };
++    assert_eq!(
++        content_items,
++        vec![FunctionCallOutputContentItem::InputText {
++            text: "served".to_string(),
++        }]
++    );
++    session.shutdown().await.map_err(anyhow::Error::msg)?;
++    Ok(())
++}
+diff --git a/codex-rs/code-mode/src/grpc_session/transport.rs b/codex-rs/code-mode/src/grpc_session/transport.rs
+index c6a26e750f..2d9bc71e84 100644
+--- a/codex-rs/code-mode/src/grpc_session/transport.rs
++++ b/codex-rs/code-mode/src/grpc_session/transport.rs
+@@ -1,3 +1,4 @@
++use std::net::IpAddr;
+ use std::sync::Arc;
+ use std::sync::Weak;
+ 
+@@ -10,9 +11,11 @@ use reqwest::StatusCode;
+ use tonic::Status;
+ use tonic::body::Body;
+ use tonic::codegen::Bytes;
++use tonic::codegen::http::HeaderValue;
+ use tonic::codegen::http::Request;
+ use tonic::codegen::http::Response;
+ use tonic::codegen::http::Uri;
++use tonic::codegen::http::header::AUTHORIZATION;
+ use tonic::transport::Channel;
+ use tonic::transport::Endpoint;
+ use tower::ServiceExt;
+@@ -95,16 +98,36 @@ impl SharedTransport {
+             if !matches!(target.scheme(), "http" | "https") {
+                 return Err("gRPC code-mode host URL must use http or https".to_string());
+             }
+-            if !target.username().is_empty() || target.password().is_some() {
+-                return Err("gRPC code-mode host URL must not include credentials".to_string());
+-            }
++            // A loopback host started for one launch takes its secret as the password,
++            // `http://:SECRET@127.0.0.1:PORT`, sent as a bearer token. Any other
++            // credentials are refused without being repeated.
++            let loopback = target
++                .host_str()
++                .and_then(|host| host.trim_matches(['[', ']']).parse::<IpAddr>().ok())
++                .is_some_and(|ip| ip.is_loopback());
++            let authorization = match target.password() {
++                None if target.username().is_empty() => None,
++                Some(secret)
++                    if target.username().is_empty() && target.scheme() == "http" && loopback =>
++                {
++                    let mut value = HeaderValue::from_str(&format!("Bearer {secret}"))
++                        .map_err(|_| "invalid gRPC code-mode host secret".to_string())?;
++                    value.set_sensitive(true);
++                    Some(value)
++                }
++                _ => {
++                    return Err("gRPC code-mode host URL must not include credentials".to_string());
++                }
++            };
+             if target.path() != "/" || target.query().is_some() || target.fragment().is_some() {
+                 return Err(
+                     "gRPC code-mode host URL must not include a path, query, or fragment"
+                         .to_string(),
+                 );
+             }
+-            let origin: Uri = endpoint
++            let origin: Uri = target
++                .origin()
++                .ascii_serialization()
+                 .parse()
+                 .map_err(|error| format!("invalid gRPC code-mode host origin: {error}"))?;
+             let client = codex_http_client::RouteAwareClientPool::with_builder(
+@@ -120,7 +143,12 @@ impl SharedTransport {
+             );
+             let transport = service_fn(move |request: Request<Body>| {
+                 let client = client.clone();
++                let authorization = authorization.clone();
+                 async move {
++                    let mut request = request;
++                    if let Some(authorization) = authorization {
++                        request.headers_mut().insert(AUTHORIZATION, authorization);
++                    }
+                     let kind = request.extensions().get::<GrpcCallKind>().copied();
+                     let request =
+                         request.map(|body| reqwest::Body::wrap_stream(body.into_data_stream()));

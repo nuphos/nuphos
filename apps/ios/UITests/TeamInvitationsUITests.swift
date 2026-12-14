@@ -23,11 +23,12 @@ final class TeamInvitationsUITests: XCTestCase {
 
     func testAcceptJoinsTheTeamAndRejectDeclines() throws {
         launch()
-        let bar = app.buttons["Team invitations"]
+        let bar = app.buttons["invitations.banner"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "No invitations bar on Home")
         bar.tap()
         XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5), "The invitation is not listed")
         XCTAssertTrue(app.staticTexts["Hooli"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Editor'")).firstMatch.exists, "No role line on the card")
 
         // Accepting reads the teams again, which now include the one joined.
         try respond("GET /teams", ["teams": [["id": "t1", "name": "Pied Piper", "isOwner": false, "role": "EDITOR"]]])
@@ -42,7 +43,7 @@ final class TeamInvitationsUITests: XCTestCase {
 
     func testAnInvitationAnsweredElsewhereLeavesTheList() throws {
         launch()
-        app.buttons["Team invitations"].tap()
+        app.buttons["invitations.banner"].tap()
         XCTAssertTrue(app.staticTexts["Raviga"].waitForExistence(timeout: 5))
         // The third row is the one the fixture answers with 404 invitation_not_found.
         app.buttons.matching(identifier: "Accept").element(boundBy: 2).tap()
@@ -50,14 +51,28 @@ final class TeamInvitationsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pied Piper"].exists, "The other invitations went too")
     }
 
+    func testReturningAfterTheLastInvitationWasWithdrawnDismissesTheSheet() throws {
+        launch()
+        let banner = app.buttons["invitations.banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        banner.tap()
+        let sheet = app.navigationBars["Team invitations"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        try respond("GET /invitations", ["invitations": []])
+        app.activate()
+        XCTAssertTrue(waitForNo(sheet))
+        XCTAssertFalse(banner.exists)
+    }
+
     func testScreenshotsInLightAndDark() throws {
         defer { XCUIDevice.shared.appearance = .light }
         for style in ["Light", "Dark"] {
             XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
             launch()
-            XCTAssertTrue(app.buttons["Team invitations"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.buttons["invitations.banner"].waitForExistence(timeout: 10))
             shot("home-bar-\(style)")
-            app.buttons["Team invitations"].tap()
+            app.buttons["invitations.banner"].tap()
             XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5))
             shot("invitations-sheet-\(style)")
             app.buttons["Close"].tap()
@@ -71,7 +86,7 @@ final class TeamInvitationsUITests: XCTestCase {
     private func launch() {
         try? write()
         app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-preview-home", "-preview-no-push", "-page", "chats"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
     }

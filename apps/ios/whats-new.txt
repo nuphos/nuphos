@@ -1,1 +1,3 @@
-Feature: Nuphos Vault is now on your iPhone, Canva connector support is available, tapping URLs in inline code opens them, and Bots stay off Live Activities.
+Feature: A Team members screen lets everyone see members and leave a team, and lets administrators invite and manage members. Group chats now show why a Bot cannot reply.
+
+Fix: Channel rows and on-device runtime controls adapt to iPad and larger text sizes.

@@ -20,9 +20,11 @@ let existing: AgentConversation | null = null
 let syncIsNew = true
 const synced: ConversationTranscriptSync[] = []
 const bypassInits: [string, string, boolean][] = []
+// What the token is besides its person: an agent run or a CLI token.
+let caller: Record<string, unknown> = {}
 
 useIdentity({
-  authenticateToken: () => Promise.resolve({ user: { id: OWNER } }),
+  authenticateToken: () => Promise.resolve({ user: { id: OWNER }, ...caller }),
   getTeamMembership: () => Promise.resolve({ role: 'MEMBER' }),
 })
 useSlackAgentBot({ getSlackAgentThreadBySessionId: () => Promise.resolve(null) })
@@ -94,6 +96,7 @@ beforeEach(() => {
   syncIsNew = true
   synced.length = 0
   bypassInits.length = 0
+  caller = {}
 })
 
 test('import forwards workspace bound to the verified runtime and initializes bypass mode', async () => {
@@ -129,6 +132,40 @@ test('import with auto permissionMode initializes bypass as false', async () => 
 
   expect(response.status).toBe(200)
   expect(bypassInits).toEqual([['fork-auto', OWNER, false]])
+})
+
+test.each([
+  ['an agent run', { agentRun: true }],
+  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
+])('%s imports a new session without Full Access, even when it asks for it', async (_who, as) => {
+  caller = as
+  const response = await putTranscript('fork-agent', {
+    title: 'Project task',
+    agentRuntime: 'claude-code',
+    runtimeId: RUNTIME_ID,
+    messages: [],
+    import: true,
+    permissionMode: 'bypass',
+  })
+
+  expect(response.status).toBe(200)
+  expect(synced).toHaveLength(1)
+  expect(bypassInits).toEqual([['fork-agent', OWNER, false]])
+})
+
+test('a personal token imports a new session with Full Access when it asks for it', async () => {
+  caller = { cliToken: { id: 'k2', kind: 'personal', name: 'Laptop' } }
+  const response = await putTranscript('fork-personal', {
+    title: 'Project task',
+    agentRuntime: 'claude-code',
+    runtimeId: RUNTIME_ID,
+    messages: [],
+    import: true,
+    permissionMode: 'bypass',
+  })
+
+  expect(response.status).toBe(200)
+  expect(bypassInits).toEqual([['fork-personal', OWNER, true]])
 })
 
 test('subsequent import chunks and non-new syncs do not overwrite workspace or permissionMode', async () => {

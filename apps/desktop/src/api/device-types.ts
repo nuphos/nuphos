@@ -1,6 +1,8 @@
 import type { BoxStatus } from './box-types.ts'
+import type { CustomProviderAgent, CustomProviderSaved } from './custom-provider-types.ts'
 import type { CustomAgentInput, LocalAgentProvider } from './local-agent-providers.ts'
 export type { CustomAgentInput, LocalAgentProvider }
+export type * from './custom-provider-types.ts'
 
 export type DeviceIdentity = {
   deviceId: string
@@ -52,7 +54,7 @@ export type VaultTokens = {
 }
 
 export type DeviceAgentInstance = {
-  instanceId?: string // None for the computer's own Antigravity: installed, not added.
+  instanceId: string
   provider: LocalAgentProvider
   label: string
   runtimeId: string
@@ -126,24 +128,6 @@ export type LocalRuntimeState = {
   machineDeviceIds?: string[]
 }
 
-/** The agents a custom provider can stand in for: the CLI sign-ins, OpenCode and Antigravity. */
-export type CustomProviderAgent = CliLoginProvider | 'opencode' | 'antigravity'
-/** `azure`: an Azure OpenAI resource at `https://<resource>.openai.azure.com`; OpenCode only. */
-export type CustomProviderSaved = { baseUrl: string; models: string[]; type?: 'azure' }
-/** What Save and Test connection send; no key keeps the stored one. */
-export type CustomProviderInput = CustomProviderSaved & { apiKey?: string }
-
-/** One test request to a custom provider (custom-provider.ts in the main process). */
-export type CustomProviderCheck =
-  | { host: string; reached: false }
-  | {
-      host: string
-      reached: true
-      ms: number
-      failure?: { reason: 'key' | 'api'; request: string }
-      models?: { answered: number; total: number }
-    }
-
 /** `connecting`: the machine runs but its host has not joined yet. */
 export type BoxState = 'creating' | 'connecting' | 'running' | 'paused' | 'error'
 
@@ -166,28 +150,11 @@ export type LocalAgentShareState = {
   managerIds?: string[]
 }
 
-/** Where a person's own conversation stands with the owner of a shared computer; null when never asked. */
-export type ShareApprovalStatus = 'pending' | 'approved' | 'denied' | null
-
-/** How long approving also trusts the teammate on this computer: their next conversations run unasked. */
-export type ShareTrustDuration = '8h' | 'always'
-
 /** A teammate the owner trusts on their computer; `expiresAt` null until taken back. */
 export type LocalShareTrust = { actorId: string; expiresAt: string | null }
 
 /** Who was asked to sign an agent in, or reminded to approve; a repeat notifies nobody. */
 export type SignInAsk = { askedName: string; notified: boolean }
-
-export type LocalShareApproval = {
-  id: string
-  deviceId: string
-  deviceLabel: string
-  sessionId: string
-  /** The waiting conversation's title, when it has one. */
-  title?: string
-  actorId: string
-  requestedAt: string
-}
 
 export type { BoxAccess, BoxStatus } from './box-types.ts'
 

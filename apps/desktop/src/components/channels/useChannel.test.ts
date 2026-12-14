@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
 const calls: string[] = []
+let presence: { state: string; reason?: string } | undefined
 
 mock.module('../../api.ts', {
   namedExports: {
@@ -11,7 +12,9 @@ mock.module('../../api.ts', {
 
         return { messageCount: 1, title: 'c', messages: [] }
       },
-      agentListChannelAgents: async () => ({ agents: [] }),
+      agentListChannelAgents: async () => ({
+        agents: presence ? [{ sessionId: 'bot', title: 'Bot', presence }] : [],
+      }),
     },
   },
 })
@@ -21,9 +24,39 @@ mock.module('../../lib/chatSwitchTiming.ts', { namedExports: { useChatSwitchShow
 
 const { createQueryClient } = await import('../../lib/query/client.ts')
 const { queryKeys } = await import('../../lib/query/keys.ts')
-const { channelRetryMs, loadChannel, prefetchChannel, refreshChannel } =
+const { channelRetryMs, loadChannel, prefetchChannel, presencePollMs, refreshChannel } =
   await import('./useChannel.ts')
 const { applyChange } = await import('./agentChanges.ts')
+
+test("a Bot's computer coming back shows without a post, from the probe alone (#6843)", async () => {
+  const client = createQueryClient()
+  const load = () =>
+    client.query({
+      queryKey: queryKeys.channel('t', 'group'),
+      queryFn: () => loadChannel(client, 't', 'group'),
+      staleTime: 0,
+    })
+
+  presence = { state: 'offline', reason: 'computer_offline' }
+  await load()
+  presence = { state: 'online' }
+  const { agents } = await load()
+
+  assert.deepEqual(
+    agents.map((agent) => agent.presence),
+    [{ state: 'online' }],
+  )
+  assert.deepEqual(calls.splice(0), ['full', 'probe'], 'the unchanged chat is not read again')
+  presence = undefined
+  client.clear()
+})
+
+test('with the push up, only a chat with Bots in it polls, for their presence', () => {
+  const loaded = (agents: number) => ({ data: { agents: Array.from({ length: agents }) } }) as never
+
+  assert.equal(presencePollMs(loaded(2)), 10_000)
+  assert.equal(presencePollMs(loaded(0)), false, 'people alone change only by push')
+})
 
 test('a refresh from any pane of the channel fetches it all, even with nothing changed', async () => {
   const client = createQueryClient()

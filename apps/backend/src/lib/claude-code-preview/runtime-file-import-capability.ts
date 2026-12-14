@@ -4,7 +4,6 @@ import { AppError } from '@/lib/errors'
 
 import { controlRegistry } from './agent-chat-registry'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 export async function assertRuntimeFileImportSupported(
   teamId: string,
@@ -29,9 +28,7 @@ export async function assertRuntimeFileImportSupported(
   const endpoint =
     instance.kind === 'development'
       ? developmentRuntimeEndpoint(instance.provider, 'control')
-      : (await resolveTeamRuntimeEndpoints(teamId, instance.provider, 'control')).find(
-          (item) => item.runtimeId === runtimeId,
-        )
+      : undefined
 
   if (endpoint) await controlRegistry.acquire(teamId, endpoint)
   if (!endpoint || !controlRegistry.runtimeJobs(teamId, endpoint).includes('panel'))

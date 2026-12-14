@@ -35,6 +35,7 @@
     <string name="composer_paste">Paste</string>
     <string name="composer_paste_failed">Could not paste this item. Try choosing it from Files.</string>
     <string name="composer_runtime_usage">Runtime usage</string>
+    <string name="composer_switch_runtime_label">Switch runtime, %1$s</string>
     <string name="composer_queue_message">Queue message</string>
     <string name="composer_send_to_current_reply">Send to the current reply</string>
     <string name="composer_remove">Remove</string>
@@ -52,7 +53,6 @@
     <string name="composer_clear">Clear</string>
     <string name="composer_retry">Retry</string>
     <string name="composer_loading_iam">Loading IAM…</string>
-    <string name="composer_no_computers">No computers available. Connect a computer in Nuphos to use it here.</string>
     <string name="composer_no_computers_or_iam">No computers or IAM available. Connect a computer or cloud account in Nuphos to use it here.</string>
     <string name="composer_allow_computers">Allow this agent to operate the computers you select.</string>
     <string name="composer_permission_mode">Permission mode</string>
@@ -130,4 +130,9 @@
     <string name="composer_attachments_expired">Attachments expired or unavailable</string>
     <string name="composer_save_failed">Couldn\'t save the file. Try again.</string>
     <string name="composer_retry_attachments">Retry attachments</string>
+    <string name="composer_no_computers_connected">No computers connected</string>
+    <string name="composer_no_credentials_connected">No credentials connected</string>
+    <string name="composer_connect_computer">Connect a computer to your team in Nuphos to use it here.</string>
+    <string name="composer_connect_credentials">Connect cloud accounts and integrations in Nuphos to use them here.</string>
+    <string name="composer_loading_credentials">Loading credentials…</string>
 </resources>

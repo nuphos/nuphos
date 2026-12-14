@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
+import { isReconnectRequired } from '../api/errors.ts'
 import { toast } from '../components/ui/toast.ts'
 import { useSilentTick } from '../hooks/useSilentRefresh.ts'
 import { t } from '../i18n/index.ts'
@@ -69,8 +70,11 @@ export function useResourceList<T>(
   const stamp = query.dataUpdatedAt + query.errorUpdatedAt
   const stampRef = useRef(stamp)
   const [override, setOverride] = useState<{ stamp: number; error: string | null }>()
+  // A connection that must be reconnected answers every read the same way: its polls stop, and
+  // its error shows even over cached rows, which can no longer be refreshed.
+  const reconnectRequired = isReconnectRequired(failure)
   // Rows already shown stay on screen when a read fails; only an empty list shows the error.
-  const shownError = failure && items.length === 0 ? failure.message : null
+  const shownError = failure && (items.length === 0 || reconnectRequired) ? failure.message : null
   // Stable like the state setters they replace, since views list them in their hooks' deps.
   const setItems = useCallback(
     (next: SetStateAction<T[]>) =>
@@ -108,7 +112,8 @@ export function useResourceList<T>(
   // a read still in flight instead of cancelling it, so a list slower than its tick still lands.
   // A view pauses its polls by passing no tick.
   useSilentTick(() => {
-    if (enabled && options.pollTick !== undefined) void query.refetch({ cancelRefetch: false })
+    if (enabled && options.pollTick !== undefined && !reconnectRequired)
+      void query.refetch({ cancelRefetch: false })
   }, options.pollTick ?? 0)
   useEffect(() => {
     if (!failure) return

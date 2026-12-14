@@ -7,14 +7,16 @@ import { snoozedUntil } from '../../../lib/agentInputRequests'
 import { comboText } from '../../../lib/platform'
 import { returnTime } from '../../../views/inbox/snooze'
 import { SnoozeMenu } from '../../../views/inbox/SnoozeMenu'
+import { PushedFiles } from '../../channels/ChannelFiles'
 import { Button } from '../../ui/button'
 import { MessageResponse } from '../MessageResponse'
 
-import { ConnectCardContext } from './connectCardContext'
+import { CardConversationContext, ConnectCardContext } from './connectCardContext'
 import { DecisionAnswersContext } from './decisionAnswers'
 import { clickOptions, formQuestions, ownBody } from './decisionFormModel'
-import { DecisionOptions, PILL } from './DecisionOptions'
+import { DecisionOptions, PILL, SelectToAnswer } from './DecisionOptions'
 import { DecisionTitle } from './DecisionTitle'
+import { DismissReason } from './DismissReason'
 import { matchInputRequest } from './replyTarget'
 import { useDecisionKeys } from './useDecisionKeys'
 import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
@@ -22,7 +24,6 @@ import { useDecisionSubmit as useSubmit } from './useDecisionSubmit'
 import type { ConnectCardContextValue } from './connectCardContext'
 import type { DecisionQuestion } from './decisionFormModel'
 import type { CardAnswerState, DecisionCardRef } from './replyTarget'
-import type { ReactNode } from 'react'
 
 /**
  * A user decision other than a Connect card: the question as its heading, under
@@ -43,6 +44,7 @@ export function ChoiceCard({
   options,
   multiSelect,
   questions,
+  files,
   state,
   selectOnly,
 }: {
@@ -55,17 +57,22 @@ export function ChoiceCard({
   multiSelect?: boolean
   /** Related questions answered together; `question` is their headline. */
   questions?: DecisionQuestion[]
+  /** Files the agent attached to decide from. */
+  files?: string[]
   /** Whether the viewer may answer this question now, and if not, why. */
   state: CardAnswerState
   /** Still open, and only selecting what it names answers it: no option or words, which the server refuses. */
   selectOnly?: boolean
 }) {
   const ctx = useContext(ConnectCardContext)
+  const teamId = useContext(CardConversationContext)?.teamId
   // What the server recorded when it woke the agent with the answer, read from the transcript.
   const recorded = useContext(DecisionAnswersContext).get(toolCallId)?.option
   const card = { toolCallId, question, options }
   const { chosen, failed, submit } = useSubmit(ctx, card, recorded)
   const [dismissed, setDismissed] = useState<'no' | 'sending' | 'yes'>('no')
+  // Dismiss asks for its optional reason first, in a field under the options.
+  const [asking, setAsking] = useState(false)
   const canAct = state === 'open'
   const interactive = Boolean(ctx?.answer) && canAct && !chosen && dismissed !== 'yes'
   const answers = interactive && !selectOnly
@@ -94,10 +101,7 @@ export function ChoiceCard({
           size="sm"
           className={PILL}
           disabled={dismissed === 'sending'}
-          onClick={() => {
-            setDismissed('sending')
-            void ctx.dismiss?.(card).then((ok) => setDismissed(ok ? 'yes' : 'no'))
-          }}
+          onClick={() => setAsking((open) => !open)}
         >
           <X aria-hidden className="size-3.5" />
           {t('Dismiss')}
@@ -120,6 +124,11 @@ export function ChoiceCard({
         {question}
       </DecisionTitle>
       <DecisionBody text={ownBody(body, questions)} full={ctx?.fullBody} />
+      {files && teamId && (
+        <div className="flex flex-col pt-2">
+          <PushedFiles teamId={teamId} groupIds={files} />
+        </div>
+      )}
       <AnswerStatus
         recorded={recorded}
         failed={failed}
@@ -143,10 +152,23 @@ export function ChoiceCard({
               index < 9 ? comboText(`mod+alt+${String(index + 1)}`) : undefined
             }
             onSubmit={(answer) => act(() => submit(answer))}
+            onTyping={(open) => open && setAsking(false)}
+            closesWords={asking}
           >
             {asides}
           </DecisionOptions>
         ))}
+      {asking && interactive && (
+        <div className="pt-3">
+          <DismissReason
+            onDismiss={(reason) => {
+              setDismissed('sending')
+              void ctx?.dismiss?.(card, reason).then((ok) => setDismissed(ok ? 'yes' : 'no'))
+            }}
+            onClose={() => setAsking(false)}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -170,18 +192,6 @@ function SnoozeAside({ ctx, card }: { ctx: ConnectCardContextValue; card: Decisi
         </Button>
       )}
     </span>
-  )
-}
-
-/** In place of the options of a question only a selection answers: where to make it, then Snooze and Dismiss. */
-function SelectToAnswer({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 pt-3">
-      <span className="text-[12px] text-tertiary">
-        {t('Select what it asks for in the credential picker to answer.')}
-      </span>
-      {children}
-    </div>
   )
 }
 
@@ -240,6 +250,8 @@ export function DecisionBody({ text, full = false }: { text: string | undefined;
   const ref = useRef<HTMLDivElement>(null)
   const [cut, setCut] = useState(false)
   const [expanded, setExpanded] = useState(full)
+  // A file the body cites is read with the team's access, as in a reply.
+  const teamId = useContext(CardConversationContext)?.teamId
 
   // Measured whenever its size changes, so a card laid out while hidden still finds out.
   useEffect(() => {
@@ -261,6 +273,7 @@ export function DecisionBody({ text, full = false }: { text: string | undefined;
         <MessageResponse
           className="selectable text-[13.5px] leading-[22px] text-secondary"
           streaming={false}
+          teamId={teamId}
         >
           {text}
         </MessageResponse>

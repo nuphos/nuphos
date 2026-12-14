@@ -53,13 +53,17 @@ struct TeamSelectionLabel: View {
 struct TeamAvatar: View {
     let team: Team
     var size: CGFloat = 24
+    /// The placeholder's background.
+    var tint: Color = Theme.surface
+    /// A thin ring around the image, for an avatar shown on a card.
+    var ringed = false
 
     var body: some View {
-        AsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
+        CachedAsyncImage(url: team.avatarUrl.flatMap(URL.init(string:))) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             ZStack {
-                Theme.surface
+                tint
                 Text(String(team.name.prefix(2)).uppercased())
                     .font(.system(size: size * 0.4, weight: .semibold))
                     .foregroundStyle(Theme.body)
@@ -67,6 +71,7 @@ struct TeamAvatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.25))
+        .overlay { if ringed { RoundedRectangle(cornerRadius: size * 0.25).strokeBorder(Theme.hairline, lineWidth: 1) } }
         .accessibilityHidden(true)
     }
 }
@@ -76,6 +81,7 @@ struct TeamSwitcherPopover: View {
     let store: AgentStore
     @Environment(\.dismiss) private var dismiss
     @State private var showCreate = false
+    @State private var showMembers = false
 
     var body: some View {
         ScrollView {
@@ -110,6 +116,20 @@ struct TeamSwitcherPopover: View {
                         .padding(.horizontal, 8)
                 }
                 .buttonStyle(.plain)
+                if store.selectedTeam != nil {
+                    Divider().padding(.leading, 48)
+                    Button { showMembers = true } label: {
+                        HStack(spacing: 12) {
+                            LucideIcon("users").frame(width: 28, height: 28)
+                            Text("Team members").font(.body.weight(.medium))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                            .frame(minHeight: 52)
+                            .padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("team-members")
+                }
             }
             .padding(.vertical, 6)
         }
@@ -120,6 +140,9 @@ struct TeamSwitcherPopover: View {
         .accessibilityIdentifier("team-switcher")
         .sheet(isPresented: $showCreate) {
             CreateTeamSheet(store: store) { dismiss() }
+        }
+        .sheet(isPresented: $showMembers, onDismiss: { Task { await store.loadTeams() } }) {
+            if let team = store.selectedTeam { TeamMembersSheet(store: store, team: team) }
         }
     }
 }

@@ -98,9 +98,11 @@ func leave() -> Never {
 if kill(parent, 0) != 0 { exit(0) }
 
 let permissionHolder = ownPermissions ? "mac-screen-host" : "Nuphos"
+// Only Nuphos.app can be added with + and restarted by hand; the CLI starts a new host each time.
+let screenRecordingFallback = ownPermissions ? "" : " If Nuphos is not in the list, click + to add it and turn it on, then quit and reopen Nuphos."
 if !CGPreflightScreenCaptureAccess() {
     CGRequestScreenCaptureAccess()
-    fail("Screen Recording is not allowed for \(permissionHolder) yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.")
+    fail("Screen Recording is not allowed for \(permissionHolder) yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.\(screenRecordingFallback)")
 }
 // Without it macOS drops every event the viewer sends, silently: a screen nobody can use.
 if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) {
@@ -180,7 +182,20 @@ nonisolated final class Encoder: @unchecked Sendable {
         VTCompressionSessionPrepareToEncodeFrames(made)
     }
 
-    deinit { VTCompressionSessionInvalidate(session) }
+    /// The last reference to an encoder often goes in its own output callback: a viewer that left
+    /// while a frame was in flight. Invalidating the session there frees what VideoToolbox is still
+    /// emitting from, and the host crashed for every viewer (#6876). So the session ends here instead,
+    /// once its frames are out, which also answers every encode still waiting for its frame.
+    private static let teardown = DispatchQueue(label: "mac-screen-host.encoder-teardown")
+
+    deinit {
+        // Only the teardown queue touches it from here on.
+        nonisolated(unsafe) let session = session
+        Self.teardown.async {
+            VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+            VTCompressionSessionInvalidate(session)
+        }
+    }
 
     func encode(_ image: CVPixelBuffer, at time: CMTime, keyframe: Bool, done: @escaping @Sendable ([UInt8]?) -> Void) {
         let options = keyframe ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
@@ -686,7 +701,9 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         resized = false
         let (w, h) = (width, height)
         lock.unlock()
-        encoder.encode(frame.image, at: frame.time, keyframe: key) { [self] data in
+        // Weak: a viewer that has gone is not kept alive, nor freed, by a frame still being encoded.
+        encoder.encode(frame.image, at: frame.time, keyframe: key) { [weak self] data in
+            guard let self else { return }
             if let data {
                 // DesktopSize first when the picture changed size, then the frame (flags 1: a new stream).
                 let size: [UInt8] = announce ? be16(0) + be16(0) + be16(w) + be16(h) + be32(-223) : []

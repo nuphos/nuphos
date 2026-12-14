@@ -47,6 +47,11 @@ class RuntimesFixtureDeviceTest {
     private var boxDeleted = false
     private var failBoxDelete = false
     private var added: String? = null
+    /** The runtimes' quotas; the default is the Cloud runtime's Weekly window at 38%. */
+    private var quotas: Map<String, RuntimeQuota>? = null
+    private var cpu = 22.0
+    private var memoryUsed = 6.0
+    private var dark = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
     private lateinit var store: RuntimesStore
     private val cloud = AgentRuntime("cloud", "codex", "Synthetic Cloud", "active", "managed")
     private val local = AgentRuntime("local", "claude-code", "Synthetic Desktop", "active", "local", local = RuntimeHost("host", "Synthetic Box", true))
@@ -55,12 +60,12 @@ class RuntimesFixtureDeviceTest {
         compose.setContent {
             val scope = rememberCoroutineScope()
             store = remember { RuntimesStore(scope, { true }, { held?.await(); if (failure) throw IOException() else if (empty) emptyList() else listOf(cloud, cloud.copy(id="grok",provider="grok",label="Synthetic Grok"), cloud.copy(id="antigravity",provider="antigravity",label="Synthetic Antigravity"), cloud.copy(id="opencode",provider="opencode",label="Synthetic OpenCode"), offline) + listOfNotNull(local.takeUnless { boxDeleted }) },
-                { mapOf("cloud" to RuntimeQuota("cloud", true, windows = listOf(RuntimeQuota.Window("Weekly", 38.0, java.time.Instant.now().plusSeconds((2 * 24 + 5) * 3600L + 1800).toString())))) },
-                { if (empty) emptyList() else listOf(if (startingState != null) RuntimeDevice("host", "Synthetic Box", false, RuntimeDevice.Box(startingState), "offline", null, null, null) else RuntimeDevice("host", "Synthetic Box", true, RuntimeDevice.Box(if (owner || boxMember) "running" else null), "live", 22.0, RuntimeDevice.Capacity(6.0 * 1073741824,16.0 * 1073741824), RuntimeDevice.Capacity(120.0 * 1073741824,512.0 * 1073741824), if (owner) "owner" else if (boxMember) "use" else null), RuntimeDevice("mac", "Synthetic Mac", false, null, "offline", null, null, null)).filterNot { boxDeleted && it.id == "host" } }, {}) }
+                { quotas ?: mapOf("cloud" to RuntimeQuota("cloud", true, windows = listOf(RuntimeQuota.Window("Weekly", 38.0, resetsAt())))) },
+                { if (empty) emptyList() else listOf(if (startingState != null) RuntimeDevice("host", "Synthetic Box", false, RuntimeDevice.Box(startingState), "offline", null, null, null) else RuntimeDevice("host", "Synthetic Box", true, RuntimeDevice.Box(if (owner || boxMember) "running" else null), "live", cpu, RuntimeDevice.Capacity(memoryUsed * 1073741824,16.0 * 1073741824), RuntimeDevice.Capacity(120.0 * 1073741824,512.0 * 1073741824), if (owner) "owner" else if (boxMember) "use" else null), RuntimeDevice("mac", "Synthetic Mac", false, null, "offline", null, null, null)).filterNot { boxDeleted && it.id == "host" } }, {}) }
             LaunchedEffect(store) { store.refresh() }
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalDensity provides Density(LocalDensity.current.density, if (rtl) 2f else 1f)) {
-                RuntimeFixtureTheme { Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) { Box(if(rtl) Modifier.width(320.dp) else Modifier.fillMaxSize()) {
+                RuntimeFixtureTheme(dark) { Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) { Box(if(rtl) Modifier.width(320.dp) else Modifier.fillMaxSize()) {
                     RuntimeInventory(store, { details = it; detailClicks++ }, { added = it.device?.id }, deleteBox = {
                         assertEquals("host", it.id)
                         if (failBoxDelete) throw RuntimeHttpFailure(409, null, "The computer is still pausing.")
@@ -76,7 +81,7 @@ class RuntimesFixtureDeviceTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         Thread.sleep(500) // Platform window/compositor settling, not product loading.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val file = (if (InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") "dark-" else "light-") + name
+        val file = (if (dark) "dark-" else "light-") + name
         val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         // The additional test output is what CI uploads with the report.
         listOfNotNull(context.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
@@ -135,6 +140,31 @@ class RuntimesFixtureDeviceTest {
         assertEquals("local", details)
         compose.onNodeWithText("Add runtime").assertDoesNotExist()
     }
+    private fun resetsAt() = java.time.Instant.now().plusSeconds((2 * 24 + 5) * 3600L + 1800).toString()
+    /** #6581: a window past 100% says the limit is reached instead of hiding the quota, and the warnings follow the theme. */
+    private fun quotaPastHundredAndWarnings(dark: Boolean) {
+        this.dark = dark
+        quotas = mapOf(
+            "cloud" to RuntimeQuota("cloud", true, windows = listOf(RuntimeQuota.Window("Weekly", 120.0, resetsAt()), RuntimeQuota.Window("5-hour", 30.0))),
+            "grok" to RuntimeQuota("grok", true, windows = listOf(RuntimeQuota.Window("Weekly", 85.0, resetsAt()))),
+            "antigravity" to RuntimeQuota("antigravity", false, "Sign in required"),
+        )
+        cpu = 97.0
+        memoryUsed = 14.0
+        render()
+        compose.onNodeWithText("Limit reached · resets in 2d 5h").assertIsDisplayed()
+        compose.onNodeWithText("15% left · resets in 2d 5h").assertIsDisplayed()
+        compose.onNodeWithText("Sign in required").assertExists()
+        shot("runtimes-quota-past-limit.png")
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasText("Synthetic Box"))
+        compose.onNode(meter("CPU usage", "97 percent used")).assertIsDisplayed()
+        compose.onNode(meter("MEM usage", "87 percent used")).assertIsDisplayed()
+        shot("runtimes-meters-warning.png")
+    }
+    private fun meter(usage: String, used: String) = hasContentDescription(usage) and
+        SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, used)
+    @Test fun quotaPastHundredAndWarningsInLight() = quotaPastHundredAndWarnings(dark = false)
+    @Test fun quotaPastHundredAndWarningsInDark() = quotaPastHundredAndWarnings(dark = true)
     /** #3781: the owner of a running Box can add a runtime to it from the list. */
     @Test fun anOwnerCanAddARuntimeToTheirBox() {
         owner = true

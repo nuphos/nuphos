@@ -1,7 +1,10 @@
-// Scenarios about the Inbox's question cards: snoozing them, and dismissing them with a reason.
+// Scenarios about the Inbox's question cards: snoozing them, and dismissing them with a reason,
+// there and from a chat.
 import { agentEvents } from './agent-log.ts'
+import { chatDismissScenarios } from './chat-dismiss-scenarios.ts'
 import { inboxDismissAllScenario } from './inbox-dismiss-all-scenario.ts'
 import { artifacts, until } from './processes.ts'
+import { questionFileScenarios } from './question-file-scenarios.ts'
 import { newTask, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
@@ -57,5 +60,7 @@ export const inboxScenarios: Scenario[] = [
       )
     },
   },
+  ...chatDismissScenarios,
   inboxDismissAllScenario,
+  ...questionFileScenarios,
 ]

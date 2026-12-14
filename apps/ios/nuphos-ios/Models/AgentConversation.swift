@@ -17,6 +17,16 @@ struct ChatFace: Codable, Equatable, Hashable, Sendable {
     let agent: Agent?
 }
 
+/// A group chat's photo as the backend sends it: the base64 of a small WebP (`groupPhotoSrc` on Desktop).
+enum GroupPhoto {
+    /// The image's bytes, or nil for anything that is not such a photo.
+    static func data(_ photo: String?) -> Data? {
+        guard let photo, photo.count <= 64_000,
+              photo.range(of: "^[A-Za-z0-9+/]+={0,2}$", options: .regularExpression) != nil else { return nil }
+        return Data(base64Encoded: photo)
+    }
+}
+
 extension [ChatFace] {
     /// The Bot a chat with these faces is the 1:1 of: its one other member is an agent with a face.
     var botId: String? { count == 1 && self[0].agent?.avatar != nil ? self[0].id : nil }
@@ -74,6 +84,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         let askedAt: String?
         /// Markdown the agent wrote to decide from: context, findings, links, risks.
         var body: String? = nil
+        /// Transfer groups the agent attached to decide from, shown as file cards under the body.
+        var files: [String]? = nil
         /// The plan an approval decides: answered with its Approve or Reject, never in words.
         var planId: String? = nil
         /// An integration question's providers (any access answers it), or the exact credentials it names.
@@ -159,6 +171,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     var group: Bool?
     /// A chat's icon: up to two members other than the viewer, whoever spoke last first.
     var faces: [ChatFace]?
+    /// A group chat's own photo, base64 WebP, which its icon shows in place of the faces.
+    var groupPhoto: String?
     /// A chat's agent members, all of them; a Bot in any chat needs no row of its own.
     var agentSessionIds: [String]?
     /// A Bot's: whether it can reply now, as a chat's member list shows it.
@@ -216,9 +230,16 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// A project row on Tasks, which stands for a folder rather than a conversation.
     var isProject: Bool { sessionId.hasPrefix(ConversationNesting.projectPrefix) }
 
-    /// An open question waits on the viewer.
-    var attentionInputRequests: [InputRequest] { (inputRequests ?? []).filter { !["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference" } }
-    var isWaiting: Bool { !attentionInputRequests.isEmpty }
+    /// An open question waits on the viewer, unless its owner snoozed it until a time still to come;
+    /// a Bot's own setup preferences don't count while it is being set up.
+    var isWaiting: Bool { waiting(at: .now) }
+
+    /// `isWaiting` at `now`: a snoozed question stays open where it was asked, but waits on nobody till its time.
+    func waiting(at now: Date) -> Bool {
+        (inputRequests ?? []).contains {
+            (!["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference") && !$0.isSnoozed(at: now)
+        }
+    }
 
     var ownsChat: Bool { isOwner == true && readOnly != true }
 
@@ -250,6 +271,7 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
         faces = try? c.decodeIfPresent([ChatFace].self, forKey: .faces)
+        groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
         agentSessionIds = try? c.decodeIfPresent([String].self, forKey: .agentSessionIds)
         workspace = try? c.decodeIfPresent(Workspace.self, forKey: .workspace)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
@@ -433,6 +455,8 @@ struct AgentConversationDetail: Decodable, Sendable {
 
     /// A chat's icon, as the list row carries it.
     let faces: [ChatFace]
+    /// A group chat's own photo, as the list row carries it.
+    let groupPhoto: String?
     /// Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it.
     let group: Bool?
 
@@ -443,19 +467,21 @@ struct AgentConversationDetail: Decodable, Sendable {
 
     /// What an open chat shows, as its probe reports it: a change means a full read. Its name and
     /// faces count too: an untitled Bot chat is named after the Bot, so renaming the Bot changes them without a post.
+    /// So does a group's photo, which changes without a post too.
     struct ChannelRevision: Equatable {
         let transcriptUpdatedAt: String?
         let messageCount: Int?
         let title: String?
         let faces: [ChatFace]
+        let groupPhoto: String?
     }
 
     var channelRevision: ChannelRevision {
-        ChannelRevision(transcriptUpdatedAt: transcriptUpdatedAt, messageCount: messageCount, title: title, faces: faces)
+        ChannelRevision(transcriptUpdatedAt: transcriptUpdatedAt, messageCount: messageCount, title: title, faces: faces, groupPhoto: groupPhoto)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, faces, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
+        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
     }
 
     init(from decoder: Decoder) throws {
@@ -492,6 +518,7 @@ struct AgentConversationDetail: Decodable, Sendable {
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         messageCount = try? c.decodeIfPresent(Int.self, forKey: .messageCount)
         faces = (try? c.decodeIfPresent([ChatFace].self, forKey: .faces)) ?? []
+        groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
         transcriptUpdatedAt = try? c.decodeIfPresent(String.self, forKey: .transcriptUpdatedAt)
     }

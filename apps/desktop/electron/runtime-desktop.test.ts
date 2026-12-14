@@ -82,21 +82,34 @@ test('a reload closes the old page’s desktop socket', async () => {
   assert.equal(sockets.at(-1)?.closed, 0)
 })
 
-test('only runtime/<id> reaches the runtime route; any other id stays one segment', async () => {
+test('only runtime/<id> reaches the runtime route; a conversation id stays one segment', async () => {
   const desktops = new RuntimeDesktopSessions()
   const { owner } = page()
   const base = 'wss://api.example.test/teams/team/runtime-desktop'
 
-  for (const sessionId of ['runtime/r 1', 'runtime/../../x', '../agent', 'a/b']) {
+  for (const sessionId of ['runtime/local_u1_d-1', 'runtime', 'c0ffee-1']) {
     await desktops.start(owner, sessionId, { teamId: 'team', sessionId, display: 2 })
     desktops.close(owner, sessionId)
   }
-  assert.deepEqual(urls.slice(-4), [
-    `${base}/runtime/r%201/2`,
-    `${base}/runtime/..%2F..%2Fx/2`,
-    `${base}/..%2Fagent/2`,
-    `${base}/a%2Fb/2`,
+  assert.deepEqual(urls.slice(-3), [
+    `${base}/runtime/local_u1_d-1/2`,
+    `${base}/runtime/2`,
+    `${base}/c0ffee-1/2`,
   ])
+})
+
+test('an id that is not a plain id opens no desktop', async () => {
+  const desktops = new RuntimeDesktopSessions()
+  const { owner } = page()
+  const dialed = urls.length
+  const ids = ['', '.', '..', 'runtime/', 'runtime/.', 'runtime/..', '../agent', 'a/b', 'r 1']
+
+  for (const sessionId of ids) {
+    await assert.rejects(
+      desktops.start(owner, sessionId, { teamId: 'team', sessionId, display: 2 }),
+    )
+  }
+  assert.equal(urls.length, dialed)
 })
 
 test("a computer card's other computer goes along, since display numbers are per computer", async () => {

@@ -116,7 +116,11 @@ const tokenLookupScripts = [
   'upstash',
 ].map((skill) => join(skills, skill, 'scripts/setup-credentials.sh'))
 
-async function authorizationWithEnv(script: string, env: Record<string, string>) {
+async function authorizationWithEnv(
+  script: string,
+  env: Record<string, string | undefined>,
+  args = ['team', 'binding'],
+) {
   const dir = mkdtempSync(join(tmpdir(), 'nuphos-token-lookup-'))
   const bin = join(dir, 'bin')
   const capture = join(dir, 'capture')
@@ -128,15 +132,16 @@ async function authorizationWithEnv(script: string, env: Record<string, string>)
   // The account's full session token, which scripts must never pick up.
   writeFileSync(join(dir, '.config/nuphos/cli.yaml'), `token: ${jwt('session')}\n`)
   writeFileSync(join(dir, '.config/nuphos/desktop.yaml'), `token: ${jwt('session')}\n`)
-  const child = Bun.spawn(['bash', script, 'team', 'binding'], {
-    env: {
-      PATH: `${bin}:${process.env.PATH ?? ''}`,
-      HOME: dir,
-      CURL_CAPTURE: capture,
-      CURL_ARGV: join(dir, 'argv'),
-      NUPHOS_BACKEND_URL: 'http://backend.invalid',
-      ...env,
-    },
+  const variables = {
+    PATH: `${bin}:${process.env.PATH ?? ''}`,
+    HOME: dir,
+    CURL_CAPTURE: capture,
+    CURL_ARGV: join(dir, 'argv'),
+    NUPHOS_BACKEND_URL: 'http://backend.invalid',
+    ...env,
+  }
+  const child = Bun.spawn(['bash', script, ...args], {
+    env: Object.fromEntries(Object.entries(variables).filter(([, value]) => value !== undefined)),
     stdout: 'ignore',
     stderr: 'pipe',
   })
@@ -179,6 +184,54 @@ test('no skill script reads the session token from ~/.config/nuphos', () => {
       // Comments may mention the file; only code is checked.
       readFileSync(join(skills, file), 'utf8').replace(/^\s*#.*$/gmu, ''),
     ),
+  )
+
+  expect(offenders).toEqual([])
+})
+
+describe('skill scripts call only the backend the runtime names', () => {
+  const scripts: [string, string[]][] = [
+    ...tokenLookupScripts.map((script): [string, string[]] => [script, ['team', 'binding']]),
+    [join(skills, 'aws/scripts/setup-credentials.sh'), ['team', 'account']],
+    [join(skills, 'posthog/scripts/setup-credentials.sh'), ['team', 'integration']],
+    [join(skills, 'file-transfer/scripts/transfer-pull.sh'), ['team', 'group', 'out']],
+  ]
+
+  for (const [script, args] of scripts) {
+    const name = script.slice(skills.length + 1)
+
+    test(`${name} stops without NUPHOS_BACKEND_URL`, async () => {
+      const { captured, stderr, code } = await authorizationWithEnv(
+        script,
+        { NUPHOS_TOKEN: jwt('env'), NUPHOS_SESSION_ID: 'session', NUPHOS_BACKEND_URL: undefined },
+        args,
+      )
+
+      // No URL reached curl, so no request was sent anywhere.
+      expect(captured.match(/https?:\/\/\S+/gu) ?? []).toEqual([])
+      expect(captured).toBe('')
+      expect(code).not.toBe(0)
+      expect(stderr).toContain('NUPHOS_BACKEND_URL is not set')
+    })
+  }
+
+  test('NUPHOS_API_URL still names the backend where it did before', async () => {
+    const { captured } = await authorizationWithEnv(join(skills, 'notion/scripts/setup-credentials.sh'), {
+      NUPHOS_TOKEN: jwt('env'),
+      NUPHOS_BACKEND_URL: undefined,
+      NUPHOS_API_URL: 'http://alias.invalid',
+    })
+
+    expect(captured).toContain('http://alias.invalid/')
+  })
+})
+
+test('no skill falls back to a fixed backend origin', () => {
+  const offenders = Array.from(new Bun.Glob('**/*.{sh,md,py,mjs}').scanSync(skills)).filter(
+    (file) =>
+      /NUPHOS_(BACKEND|API)_URL:-https?:|NUPHOS_BACKEND_URL["'], ["']https?:|NUPHOS_BACKEND_URL \|\| ["']https?:/u.test(
+        readFileSync(join(skills, file), 'utf8'),
+      ),
   )
 
   expect(offenders).toEqual([])

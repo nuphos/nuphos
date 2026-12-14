@@ -1,6 +1,9 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
+import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
+
+import { sessionTrailer } from '@/lib/agent/github-pull-autobind'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { findGithubInstallation } from '@/lib/byos/account'
 import {
@@ -13,6 +16,7 @@ import {
 } from '@/lib/byos/github'
 import { githubInstallStartUrl, signInstallFlowState } from '@/lib/byos/github-install-flow'
 import { bindingShareSchema } from '@/lib/byos/initial-access'
+import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
 import { parseObjectId } from '@/lib/objectid'
@@ -28,8 +32,6 @@ import {
 import { teamByosBindings } from '@/models'
 import { registerGithubRepoDataRoutes } from '@/routes/github-installations/repo-data'
 import { handleGithubError, publicView } from '@/routes/github-installations/shared'
-
-import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
 
 export { publicView } from '@/routes/github-installations/shared'
 
@@ -49,6 +51,20 @@ githubInstallationsRoutes.get('/', async (c) => {
   return c.json({
     installations: (doc?.githubInstallations ?? []).map(publicView),
   })
+})
+
+// The trailer a session puts on its commits so its PR is linked to it when opened.
+githubInstallationsRoutes.get('/session-trailer', (c) => {
+  const bearer = c.req.header('Authorization')?.slice('Bearer '.length)
+  const sessionId = bearer ? verifyPreviewMcpToken(bearer)?.sid : undefined
+  const repository = c.req.query('repository') ?? ''
+  const branch = c.req.query('branch') ?? ''
+
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository) || !branch) {
+    throw new AppError(400, 'invalid_request', 'repository (owner/name) and branch are required')
+  }
+
+  return c.json({ trailer: sessionId ? sessionTrailer(sessionId, repository, branch) : null })
 })
 
 githubInstallationsRoutes.get('/install-url', requireTeamRole('ADMINISTRATOR'), (c) => {

@@ -89,6 +89,10 @@ struct BotQuestionCard: View {
             if let body = question.ownBody {
                 questionBody(body).padding(.top, 4)
             }
+            if let files = question.request.files, !files.isEmpty {
+                TransferCard(groupIds: files, fromUser: false, resolve: questions.transferGroup)
+                    .padding(.top, 12)
+            }
             if let desktop = question.request.desktop {
                 ComputerPreview(teamId: teamId, sessionId: question.sessionId, desktop: desktop) {
                     onAnswer(DecisionAnswer(choices: [question.request.options?.first ?? "I'm done"]))
@@ -129,7 +133,8 @@ struct BotQuestionCard: View {
         let long = BotQuestion.isLongBody(text)
         let collapsed = long && !expanded
         VStack(alignment: .leading, spacing: 0) {
-            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) })
+            AssistantMarkdown(text: text, theme: InboxQuestionView.bodyTheme, onLink: { onLink?($0) ?? openURL($0) },
+                              resolveTransfer: questions.transferGroup)
                 .frame(maxHeight: collapsed ? 84 : nil, alignment: .top)
                 .clipped()
                 .mask(LinearGradient(

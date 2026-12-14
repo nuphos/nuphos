@@ -31,6 +31,8 @@ export type TunnelHolderDeps = {
   /** Told once a tunnel has stayed up and answering for a few heartbeats; it may not throw. */
   connectionSteady?: (userId: string, deviceId: string) => void
   recordMetrics?: (userId: string, deviceId: string, metrics: BoxMetrics) => void
+  /** Whether what this tunnel signed in with is still good; false closes it. */
+  signedIn?: () => Promise<boolean>
 }
 
 export type RuntimeTunnel = {

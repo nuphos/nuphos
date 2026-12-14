@@ -24,7 +24,11 @@ describe('dashboard panel token', () => {
 
   test('is not interchangeable with a conversation token', async () => {
     const panelToken = mintDashboardPanelToken({ ...ids, panelId, ttlSec: 60 })
-    const conversationToken = await mintPreviewMcpToken({ ...ids, sessionId: 'session-1' })
+    const conversationToken = await mintPreviewMcpToken({
+      ...ids,
+      sessionId: 'session-1',
+      apiOrigin: 'https://backend.test',
+    })
 
     expect(verifyPreviewMcpToken(panelToken)).toBeNull()
     expect(verifyDashboardPanelToken(conversationToken)).toBeNull()

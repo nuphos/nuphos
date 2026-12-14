@@ -2,7 +2,6 @@ import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { MessageResponse } from '../../components/agent/MessageResponse'
-import { AnswerField } from '../../components/agent/panel/AnswerField'
 import {
   answeredBySelection,
   parseChoiceRequest,
@@ -15,8 +14,10 @@ import {
 } from '../../components/agent/panel/decisionFormModel'
 import { DecisionOptions, PILL } from '../../components/agent/panel/DecisionOptions'
 import { DecisionTitle } from '../../components/agent/panel/DecisionTitle'
+import { DismissReason } from '../../components/agent/panel/DismissReason'
 import { botChatQuestion } from '../../components/channels/botChatQuestion'
 import { BotChatQuestion } from '../../components/channels/BotChatQuestions'
+import { PushedFiles } from '../../components/channels/ChannelFiles'
 import { useBotCredentials } from '../../components/channels/useBotCredentials'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
@@ -76,7 +77,6 @@ export function DecisionCard({
   const failure = useAnswerFailure(request.id)
   const [other, setOther] = useState(false)
   const [dismissing, setDismissing] = useState(false)
-  const [reason, setReason] = useState('')
 
   useDigitKeys(keys && !other && !dismissing, page?.keyOptions, onAnswer)
   // Snooze and Dismiss, the same pill as the options: ending their row, or a form's footer before Send.
@@ -118,9 +118,15 @@ export function DecisionCard({
               <MessageResponse
                 className="selectable mt-3 text-[13.5px] text-secondary"
                 streaming={false}
+                teamId={teamId}
               >
                 {page.body}
               </MessageResponse>
+            )}
+            {page.files && (
+              <div className="mt-3 flex flex-col">
+                <PushedFiles teamId={teamId} groupIds={page.files} />
+              </div>
             )}
             <div className="mt-2">
               <DecisionOptions
@@ -168,17 +174,7 @@ export function DecisionCard({
         )}
         {dismissing && (
           <div className="mt-4">
-            <AnswerField
-              text={reason}
-              onText={setReason}
-              onSend={onDismiss}
-              onClose={() => setDismissing(false)}
-              label={t('Reason (optional)')}
-              // The server takes a reason of up to 1,000 characters.
-              maxLength={1_000}
-              action={t('Dismiss')}
-              optional
-            />
+            <DismissReason onDismiss={onDismiss} onClose={() => setDismissing(false)} />
           </div>
         )}
         <footer className="mt-4 flex items-center gap-3 text-[11.5px] text-tertiary">
@@ -221,6 +217,7 @@ function pageChoice(request: AgentInputRequest, input: unknown, typed: boolean) 
   return {
     questions,
     body: ownBody(choice.body, choice.questions),
+    files: choice.files,
     keyOptions: clicked?.length ? clicked : undefined,
   }
 }

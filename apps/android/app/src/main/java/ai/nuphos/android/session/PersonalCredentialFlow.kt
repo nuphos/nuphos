@@ -1,11 +1,22 @@
 package ai.nuphos.android.session
 
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 
 /**
  * The return of a sign-in to the member's own account (Gmail, Google Drive, Google Calendar): the
@@ -61,6 +72,27 @@ fun PersonalCredentialReturns(connectors: ConnectorsStore) {
                 PersonalCredentialIntents.callback.value = null
                 connectors.handlePersonalCallback(uri)
             }
+        }
+    }
+}
+
+/**
+ * The `open` of [ConnectorsStore.connectPersonal] for a screen, the same for a question's card and
+ * My connections: shows the authorize URL in the browser and is back once the app is in front again.
+ */
+@Composable
+fun rememberPersonalSignInBrowser(connectors: ConnectorsStore?): suspend (String) -> Unit {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return remember(connectors, context, lifecycle) {
+        { url ->
+            CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, url.toUri())
+            // Back in front, or the return already ended it: a pause as brief as the return's may not be seen.
+            merge(flow {
+                lifecycle.currentStateFlow.first { !it.isAtLeast(Lifecycle.State.RESUMED) }
+                lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+                emit(true)
+            }, snapshotFlow { connectors?.personalPending == null }.filter { it }).first()
         }
     }
 }

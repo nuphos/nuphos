@@ -52,8 +52,6 @@
     <string name="storetext_signin_active_now">ใช้งานอยู่ตอนนี้</string>
     <string name="storetext_signin_last_active_just_now">ใช้งานล่าสุดเมื่อสักครู่</string>
     <string name="storetext_signin_last_active">ใช้งานล่าสุด %1$s ที่แล้ว</string>
-    <string name="storetext_monitoring_status_unknown">ไม่ทราบ</string>
-    <string name="storetext_monitoring_provider_failed">โหลดผู้ให้บริการนี้ไม่ได้ รีเฟรชเพื่อลองอีกครั้ง</string>
     <string name="storetext_credentials_unavailable">ไม่พร้อมใช้งาน</string>
     <string name="storetext_credentials_load_failed">โหลด IAM ไม่ได้ ลองอีกครั้ง</string>
     <string name="storetext_permission_auto_subtitle">คำสั่งที่มีความเสี่ยงจะขออนุมัติจากคุณ</string>

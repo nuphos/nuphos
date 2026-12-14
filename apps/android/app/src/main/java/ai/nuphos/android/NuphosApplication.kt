@@ -48,6 +48,8 @@ class NuphosApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Debug builds log main-thread disk and network work and leaked closeables; nothing is penalised beyond logcat.
+        if (BuildConfig.DEBUG) ai.nuphos.android.debug.StrictModePolicy.install()
         sendUsageData = privacyPreferences.getBoolean("sendUsageData", true)
         botAvatarsEnabled = appearancePreferences.getBoolean("botAvatars", true)
         ai.nuphos.android.model.Words.context = this

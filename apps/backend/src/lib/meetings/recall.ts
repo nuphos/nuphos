@@ -94,6 +94,14 @@ export async function createMeetingBot(input: {
     meeting_url: input.meetingUrl,
     bot_name: input.botName,
     automatic_video_output: { in_call_recording: image, in_call_not_recording: image },
+    // Everyone in the call is told once, pinned for whoever joins later, what the bot is.
+    chat: {
+      on_bot_join: {
+        send_to: 'everyone',
+        message: `Hi, I'm ${input.botName}, an AI assistant on Nuphos. I transcribe this call live for the person who sent me; no audio or video is recorded. Ask me to leave at any time.`,
+        pin: true,
+      },
+    },
     // Recall leaves an empty call in seconds by default; this also leaves one where only notetakers
     // are left. Bots are told by name only: people who just type in the chat never count as bots.
     automatic_leave: {

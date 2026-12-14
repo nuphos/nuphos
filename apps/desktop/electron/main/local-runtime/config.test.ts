@@ -415,10 +415,14 @@ test(
   },
 )
 
-test('Antigravity keeps its token in its own home, not the OS keyring every home shares', () => {
-  const env = (provider: 'antigravity' | 'grok') =>
-    agentCliEnv({ provider, cliPath: '/bin/agy', agentHome: '/home/a', env: {} })
+test('Antigravity keeps its token where its environment says: the OS keyring, or a file when asked', () => {
+  const env = (provider: 'antigravity' | 'grok', userEnv: NodeJS.ProcessEnv) =>
+    agentCliEnv({ provider, cliPath: '/bin/agy', agentHome: '/home/a', env: userEnv })
+  const fileLogin = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }
 
-  assert.equal(env('antigravity').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
-  assert.equal(env('grok').AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
+  // The computer's own Antigravity shares the sign-in its terminal CLI keeps in the OS keyring.
+  assert.equal(env('antigravity', {}).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
+  // An added one, or one on a Box, is started with the file its own home keeps.
+  assert.equal(env('antigravity', fileLogin).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
+  assert.equal(env('grok', {}).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
 })

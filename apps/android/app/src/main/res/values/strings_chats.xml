@@ -42,6 +42,8 @@
     <string name="chats_new_bot_name_too_long">Use 120 characters or fewer.</string>
     <string name="chats_new_bot_full_access">A new Bot starts with full access, so it can act without asking first.</string>
     <string name="chats_back">Back</string>
+    <!-- A Bot chat's count, read aloud: what waits on you plus the Tasks still running. -->
+    <string name="chats_bot_inbox_entry">Inbox, %1$d pending</string>
     <string name="chats_desktop">Desktop</string>
     <string name="chats_empty_chat_body">Everyone here sees each message and decides for themselves whether to reply, as in any group chat.</string>
     <string name="chats_scroll_to_latest">Scroll to latest</string>
@@ -69,13 +71,30 @@
     <string name="chats_presence_sign_in">Needs sign-in</string>
     <string name="chats_presence_usage">Out of usage</string>
     <string name="chats_presence_unavailable">Unavailable</string>
+    <!-- Why a Bot cannot reply, then what to do next, as on Desktop (#6838). -->
+    <string name="chats_presence_note">%1$s %2$s</string>
+    <string name="chats_presence_why_computer">The computer this Bot runs on is asleep or disconnected.</string>
+    <string name="chats_presence_why_sign_in">This Bot is signed out on its computer.</string>
+    <string name="chats_presence_why_usage">This Bot ran out of usage.</string>
+    <string name="chats_presence_why_deleted">This Bot’s runtime was deleted.</string>
+    <string name="chats_presence_why_disabled">This Bot’s runtime was turned off.</string>
+    <string name="chats_presence_why_owner_left">This Bot’s owner left the team.</string>
+    <string name="chats_presence_next_new_owner">It needs a new owner before it can reply.</string>
+    <string name="chats_presence_next_usage_in">It can reply again in %1$s.</string>
+    <string name="chats_presence_next_usage">It can reply again once its usage resets.</string>
+    <string name="chats_presence_next_wake">Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.</string>
+    <string name="chats_presence_next_sign_in">Sign in again on its computer, or switch this Bot to another runtime.</string>
+    <string name="chats_presence_next_switch">Switch this Bot to another runtime.</string>
+    <string name="chats_presence_next_ask_owner">Ask the Bot’s owner to fix this.</string>
+    <string name="chats_presence_next_ask_reconnect">Ask %1$s to reconnect this Bot.</string>
+    <string name="chats_presence_next_ask_sign_in">Ask %1$s to sign this Bot in again.</string>
+    <string name="chats_presence_next_ask_switch">Ask %1$s to switch this Bot to another runtime.</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Members</string>
     <string name="chats_members_people">People</string>
     <string name="chats_members_add_bot">Add Bot</string>
     <string name="chats_members_your_bots">Your Bots</string>
     <string name="chats_members_add_bot_note">Adding your Bot lets everyone here talk to it. Anything that needs approval still waits for you in its own chat.</string>
-    <string name="chats_members_owner_only">Only the owner can add people.</string>
     <string name="chats_members_you">%1$s (you)</string>
     <string name="chats_members_add">Add %1$s</string>
     <string name="chats_members_leave">Leave chat</string>
@@ -110,4 +129,5 @@
     <string name="chat_integration_owner_hint">The task owner can choose credentials for this task.</string>
     <string name="chat_integration_connect_hint_admin">Account not connected yet? Add it in Connectors, then return here and choose it.</string>
     <string name="chat_integration_connect_hint_member">Account not connected yet? Ask a team administrator to add it in Connectors, then return here and choose it.</string>
+    <string name="chats_working_open">Open Task</string>
 </resources>

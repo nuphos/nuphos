@@ -14,9 +14,6 @@
     <string name="connectors_search">Buscar conectores</string>
     <string name="connectors_clear_search">Borrar búsqueda de conectores</string>
     <string name="connectors_none_found">No se encontraron conectores</string>
-    <string name="connectors_opens_browser">Abre la autorización en el navegador</string>
-    <string name="connectors_opens_form">Abrir formulario de conexión</string>
-    <string name="connectors_back_to_add">Volver a Añadir conector</string>
     <string name="connectors_field_optional">%1$s (opcional)</string>
     <string name="connectors_connecting">Conectando…</string>
     <string name="connectors_connect">Conectar</string>
@@ -62,4 +59,40 @@
     <string name="connectors_error_invalid">Introduce un valor válido para %1$s.</string>
     <string name="connectors_error_need_api_token">Proporciona al menos un token de API.</string>
     <string name="connectors_error_need_token_or_login">Proporciona un token o bien el nombre de usuario y la contraseña.</string>
+    <string name="connectors_personal_title">Mis conexiones</string>
+    <string name="connectors_shared_title">Compartidas con el equipo</string>
+    <string name="connectors_personal_intro">Conecta tus propias cuentas para que tus Bots y tareas actúen en tu nombre.</string>
+    <string name="connectors_personal_summary_github">Commits, PR y comentarios firmados por ti.</string>
+    <string name="connectors_personal_summary_linear">Issues y comentarios firmados por ti.</string>
+    <string name="connectors_personal_summary_gmail">Lee, redacta y envía tu correo.</string>
+    <string name="connectors_personal_summary_google_drive">Busca, lee y guarda tus propios archivos.</string>
+    <string name="connectors_personal_summary_google_calendar">Consulta tu agenda y programa eventos.</string>
+    <string name="connectors_personal_summary_outlook">Lee, redacta y envía tu correo de Outlook.</string>
+    <string name="connectors_personal_summary_outlook_calendar">Consulta tu agenda de Outlook y crea eventos.</string>
+    <string name="connectors_personal_summary_onedrive">Busca, lee y guarda tus propios archivos de OneDrive.</string>
+    <string name="connectors_personal_summary_microsoft_teams">Lee y publica tus chats y mensajes de canal. Requiere una cuenta de trabajo o escuela.</string>
+    <string name="connectors_personal_reconnect_required">Es necesario volver a conectar</string>
+    <string name="connectors_personal_reconnect">Volver a conectar</string>
+    <string name="connectors_reconnect_named">Volver a conectar %1$s</string>
+    <string name="connectors_personal_disconnect">Desconectar</string>
+    <string name="connectors_personal_disconnect_title">Desconectar %1$s</string>
+    <string name="connectors_personal_connect_another">Conectar otra cuenta</string>
+    <string name="connectors_personal_disconnect_failed">No se pudo desconectar %1$s</string>
+    <string name="connectors_personal_google_client">Requiere un cliente OAuth de Google en la configuración del equipo.</string>
+    <string name="connectors_personal_disconnect_account">%1$s se desconecta y su autorización se revoca en el proveedor. Tus otras cuentas siguen conectadas. Los Bots y las tareas que usaban %1$s quizá deban elegir otra cuenta.</string>
+    <string name="connectors_personal_disconnect_google">Tus Bots y tareas ya no tendrán acceso. Google revoca el permiso cuando ni Gmail ni Google Drive están conectados.</string>
+    <string name="connectors_personal_disconnect_neutral">%1$s se desconectará. Los Bots y tareas que lo usaban perderán el acceso.</string>
+    <string name="connectors_category_all">Todas</string>
+    <string name="connectors_status_connected">Conectado</string>
+    <string name="connectors_available_title">Disponibles</string>
+    <plurals name="connectors_connected_count">
+        <item quantity="one">%1$d conectada</item>
+        <item quantity="many">%1$d conectadas</item>
+        <item quantity="other">%1$d conectadas</item>
+    </plurals>
+    <plurals name="connectors_accounts_count">
+        <item quantity="one">%1$d cuenta</item>
+        <item quantity="many">%1$d cuentas</item>
+        <item quantity="other">%1$d cuentas</item>
+    </plurals>
 </resources>

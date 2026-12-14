@@ -11,7 +11,9 @@ sealed class ChatRow {
     data class Timestamp(override val id: String, val date: Instant) : ChatRow()
     data class User(override val id: String, val messageId: String, val text: String, val images: List<String>, val uploads: List<TransferUpload> = emptyList(), val sender: MessageAttribution? = null,
         /** The viewer may react to it: a long press offers that. */
-        val reactable: Boolean = false) : ChatRow()
+        val reactable: Boolean = false,
+        /** Each image's file name where the message gave one, at the same index as [images]. */
+        val imageNames: List<String?> = emptyList()) : ChatRow()
     data class Event(override val id: String, val content: User) : ChatRow()
     /** A question someone answered, in place of the notice that told the agent. */
     data class Answered(override val id: String, val question: AnsweredQuestion) : ChatRow()
@@ -167,9 +169,10 @@ sealed class ChatRow {
                         }
                         val display = TransferUpload.display(message.parts)
                         val text = display.text
-                        val images = if (display.uploads.isNotEmpty()) emptyList() else message.parts.mapNotNull { part ->
-                            (part as? ChatPart.File)?.takeIf { it.mediaType.startsWith("image/") }?.url
+                        val pictures = if (display.uploads.isNotEmpty()) emptyList() else message.parts.mapNotNull { part ->
+                            (part as? ChatPart.File)?.takeIf { it.mediaType.startsWith("image/") }
                         }
+                        val images = pictures.map { it.url }
                         val answered = if (sender?.id == AnsweredQuestion.SENDER && sender.isEvent) AnsweredQuestion.all(message, text, messages) else null
                         if (answered != null) {
                             // Its answer has not reached the agent yet: the last line says what it waits for.
@@ -178,7 +181,7 @@ sealed class ChatRow {
                                 Answered("answered.${message.id}.$at", if (at == answered.lastIndex) question.copy(waiting = note) else question)
                             }
                         } else if (text.isNotEmpty() || images.isNotEmpty() || display.uploads.isNotEmpty()) {
-                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender, reactable && sender?.isEvent != true)
+                            val user = User("user.${message.id}", message.id, text, images, display.uploads, sender, reactable && sender?.isEvent != true, pictures.map { it.filename })
                             rows += if (sender?.isEvent == true) Event("event.${message.id}", user) else user
                             if (sender?.isEvent != true) reactionRow(message, mine = true)
                         }

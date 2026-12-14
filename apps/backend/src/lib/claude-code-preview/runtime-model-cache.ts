@@ -26,13 +26,6 @@ export function createRuntimeModelCatalog(deps: {
     userId?: string,
   ): Promise<RuntimeModelCatalog> => {
     const instance = await deps.requireInstance(teamId, runtimeId, userId)
-
-    if (instance.status !== 'active')
-      throw new AppError(
-        409,
-        'runtime_unavailable',
-        'Connect and enable this agent to load models.',
-      )
     const key = JSON.stringify([teamId, runtimeId, model ?? null])
     const pending = joins.get(key)
 

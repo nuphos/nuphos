@@ -3,7 +3,8 @@ import { withoutBotWork } from './bot-work'
 import { after, decodeCursor, encodeCursor } from './conversations-cursor'
 import { attentionRows } from './one-card-per-desktop'
 import { OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
-import { agentConversations, escapeRegExp } from './shared'
+import { linkSearch, loadLinks } from './resource-links'
+import { agentConversations } from './shared'
 
 import type { AgentConversation } from './shared'
 import type { WithId } from 'mongodb'
@@ -47,15 +48,14 @@ export async function getConversations(
     // seeing everything); 'exclude' powers the sidebar, 'only' the archive.
     archived?: ConversationsArchivedFilter
     /**
-     * A trigger's run history. Omitted means the other side of the same coin:
-     * Chats, which excludes every trigger-stamped conversation — a run belongs
-     * to its Trigger, not to the chat list. An empty array is a Watch group
-     * with no partitions yet, and matches nothing rather than degrading into
-     * the unfiltered list.
+     * A trigger's run history: its runs, not the threads they start, which carry its stamp too.
+     * Omitted means the other side of the same coin: Chats, which excludes every trigger-stamped
+     * conversation — a run belongs to its Trigger, not to the chat list. An empty array is a Watch
+     * group with no partitions yet, and matches nothing instead of the unfiltered list.
      *
-     * Conversations from before the stamp existed carry no `metadata.trigger`,
-     * so they stay in Chats. There is nothing to attribute them to, and
-     * hiding them would strand them in a Runs list they can never reach.
+     * Conversations from before the stamp existed carry no `metadata.trigger`, so they stay in
+     * Chats. There is nothing to attribute them to, and hiding them would strand them in a Runs
+     * list they can never reach.
      */
     triggerIds?: string[]
     parentSessionId?: string // Only threads nested under this conversation: its sub-agents.
@@ -113,6 +113,7 @@ export async function getConversations(
     query['metadata.trigger.id'] = options.triggerIds
       ? { $in: options.triggerIds }
       : { $exists: false }
+  if (options.triggerIds) query.parentSessionId ??= { $exists: false }
   if (options.archived === 'only' || options.sort === 'archived') {
     query.archivedAt = { $exists: true }
   } else if (options.archived === 'exclude') {
@@ -121,22 +122,7 @@ export async function getConversations(
   }
   const search = options.search?.trim()
 
-  if (search) {
-    // Substring match, not full-text: history search targets short titles /
-    // first messages, where regex is predictable. The user/team index prefix
-    // keeps the scan bounded to the viewer's own documents.
-    const pattern = new RegExp(escapeRegExp(search), 'i')
-    // "1831" or "#1831" also finds the conversation a PR with that number is
-    // linked to; a Linear issue's identifier is part of its stored title.
-    const number = /^#?(\d{1,9})$/.exec(search)?.[1]
-
-    query.$or = [
-      { title: pattern },
-      { firstMessage: pattern },
-      { 'linkedResources.title': pattern },
-      ...(number ? [{ 'linkedResources.number': Number(number) }] : []),
-    ]
-  }
+  if (search) query.$or = await linkSearch(options.teamId, search)
   // A row's parents are listed whether or not they wait on anything: a question
   // nests under every conversation above it, as a thread does.
   const filters = { ...query, $and: [...(query.$and as unknown[])] }
@@ -204,6 +190,8 @@ export async function getConversations(
   const parents = options.withParents
     ? await listedParents(viewerUserId, scope, filters, conversations)
     : []
+
+  await loadLinks([...conversations, ...parents])
 
   return {
     conversations:

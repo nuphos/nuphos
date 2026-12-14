@@ -17,6 +17,7 @@ import { longTranscriptScenarios } from '../long-transcript-scenarios.ts'
 import { mcpCredentialDefaultsScenarios } from '../mcp-credential-defaults-scenarios.ts'
 import { mcpDefaultsScenarios } from '../mcp-defaults-scenarios.ts'
 import { mediaViewerScenarios } from '../media-viewer-scenarios.ts'
+import { memberInviteScenarios } from '../member-invite-scenarios.ts'
 import { mentionScenarios } from '../mention-scenarios.ts'
 import { newGroupChatScenarios } from '../new-group-chat-scenarios.ts'
 import { personalAccountScenarios } from '../personal-accounts-scenarios.ts'
@@ -68,6 +69,7 @@ chain('1', [
   ...archiveSharedTaskScenarios,
   ...archivePopoverScenarios,
   ...leaveChatScenarios,
+  ...memberInviteScenarios,
   ...newGroupChatScenarios,
   ...avatarBackgroundScenarios,
   {

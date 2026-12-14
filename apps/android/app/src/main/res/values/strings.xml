@@ -5,6 +5,7 @@
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign out</string>
     <string name="account">Account</string>
+    <string name="profile_close_account">Close account</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
     <string name="try_again">Try again</string>
@@ -17,7 +18,6 @@
     <string name="queue_message">Queue a message…</string>
     <string name="send">Send</string>
     <string name="stop">Stop</string>
-    <string name="coming_soon">Coming soon to the Nuphos app.</string>
     <string name="no_chats">No tasks yet</string>
     <string name="no_chats_body">Tasks you start show up here. Tap + to start one.</string>
     <string name="couldnt_load_chats">Couldn\'t load tasks</string>
@@ -25,7 +25,6 @@
     <string name="couldnt_load_teams">Couldn\'t load teams</string>
     <string name="loading_chats">Loading tasks…</string>
     <string name="page_agent">Tasks</string>
-    <string name="page_monitoring">Monitoring</string>
     <string name="page_triggers">Triggers</string>
     <string name="switch_page">Switch page</string>
     <string name="approve">Approve</string>

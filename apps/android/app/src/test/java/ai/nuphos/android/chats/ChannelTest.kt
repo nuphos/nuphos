@@ -32,6 +32,18 @@ class ChannelTest {
     private val agent = """{"id":"m2","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"agent-ops","displayName":"Release ops"},"sentAt":"2026-11-03T09:23:00.000Z","sourceSessionId":"agent-ops"},"parts":[{"type":"text","text":"Screenshots:"},{"type":"transfer-download","groupId":"g1"},{"type":"transfer-download","groupId":"g2"}]}"""
     private val upload = """{"id":"m3","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"diana","displayName":"Diana Prince"},"sentAt":"2026-11-03T09:40:00.000Z"},"parts":[{"type":"text","text":"Crash"},{"type":"transfer-upload","groupId":"64b5f1c2e4b0a1d2c3e4f5a7","status":"ready","files":[{"fileName":"crash.png","status":"ready"}]}]}"""
 
+    @Test fun standaloneBotCitationsJoinTheAttachmentsOnlyOnce() {
+        val group = "0123456789abcdef01234567"
+        val ref = "![Report](https://nuphos.ai/_reply-images/$group)"
+        val post = ChannelPost.from(message(agent.replace("Screenshots:", "See below\\n\\n$ref").replace("g1", group)))!!
+        assertEquals("See below", post.text)
+        assertEquals(listOf(group, "g2"), post.downloads)
+        val plain = ChannelPost.from(message(person.replace("Morning!", ref)))!!
+        assertEquals(ref, plain.text)
+        assertTrue(plain.downloads.isEmpty())
+        assertEquals("`$ref`", ChannelPost.from(message(agent.replace("Screenshots:", "`$ref`")))!!.text)
+    }
+
     @Test fun typingAndPostAvatarsKeepKnownProvidersWithoutInventingMissingOnes() {
         for (provider in listOf("codex", "grok", null)) {
             val field = provider?.let { ",\"provider\":\"$it\"" } ?: ""
@@ -136,7 +148,8 @@ class ChannelTest {
         assertEquals(listOf("time.m1", "post.m1", "post.m2", "time.m3", "post.m3", "time.m4", "post.m4", "post.m5", "time.local", "post.local"),
             items.map { it.key })
         val runs = items.filterIsInstance<ChannelItem.Post>().associate { it.post.id to it.first }
-        assertEquals(mapOf("m1" to true, "m2" to false, "m3" to true, "m4" to true, "m5" to false, "local" to true), runs)
+        // m2 comes 15 minutes on: too soon for a time, but past the 5 minutes that keep a run together.
+        assertEquals(mapOf("m1" to true, "m2" to true, "m3" to true, "m4" to true, "m5" to false, "local" to true), runs)
         assertTrue("Exactly 15 minutes is no pause", items.none { it.key == "time.m2" })
         assertEquals("A post on its way shows its time at once", Instant.parse("2026-11-03T20:00:00Z"),
             (items.first { it.key == "time.local" } as ChannelItem.Time).at)

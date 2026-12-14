@@ -1,0 +1,114 @@
+---
+title: "Usage limits and fallback"
+description: "What happens when a runtime runs out of usage, and how to set a fallback runtime so your Bots and Tasks keep working."
+---
+
+This page shows you what happens when a runtime runs out of usage, and how to
+pick a second runtime that takes over.
+
+A **runtime** is the AI tool that does the work, such as Claude Code or Codex.
+Most runtimes come with a plan from their provider that limits how much you
+can use them. A **fallback** is another runtime that takes over when the first
+one can't work. See the [Glossary](/concepts) for these terms.
+
+## What you see when usage runs out
+
+When a runtime uses up its plan's usage:
+
+- Bots on that runtime show the **Out of usage** tag.
+- New messages wait. Nuphos says "Out of usage. These run when usage resets
+  in *time*." They run by themselves after the reset.
+- In **Settings** → **Computers**, the runtime shows its current usage windows
+  (and a weekly chart when the provider reports one) along with when usage
+  resets.
+
+{/* shot: usage-limit-banner — The message under the chat box that says Out of usage and when usage resets */}
+
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+
+If you don't want to wait, set a fallback.
+
+## How fallback works
+
+- **Each runtime has its own fallback.** You set it once per runtime.
+- **It applies to the whole team.** Every Bot and Task on that runtime uses
+  the same fallback.
+- **It covers more than usage.** The fallback takes over when a runtime has
+  under 10% left in a usage window (unless it resets within 30 minutes), goes
+  offline, needs sign-in, or fails a turn. If a **Box** is paused or waking
+  up, Nuphos wakes it instead of moving away so files on the Box stay in
+  place.
+- **It can chain.** If the fallback can't work either, Nuphos tries that
+  runtime's own fallback. Two runtimes can cover for each other.
+- **It never picks a teammate's computer.** A computer a teammate shared with
+  you is never chosen as a fallback.
+
+When a chat moves, the timeline says why — for example, "*Claude Code* was low
+on usage, so this task moved to *Codex*." The conversation history moves with
+it, though files in the original computer's working directory may stay behind.
+A chat that moved stays on the fallback runtime until you switch it back (or
+that fallback moves it on); chats still on the original runtime resume using
+it once usage resets.
+
+## Set a fallback
+
+You can set a fallback for runtimes on computers you manage. An Admin can set
+it for team-wide runtimes that aren't tied to a personal computer.
+
+<Steps>
+  <Step title="Open your computers">
+    Open **Settings** → **Computers**.
+  </Step>
+  <Step title="Find the runtime">
+    Find the runtime on its computer's card.
+  </Step>
+  <Step title="Pick the fallback">
+    In **Fallback**, pick another runtime. Choose **None** to turn fallback
+    off.
+  </Step>
+</Steps>
+
+You'll know it worked when the runtime's card shows the runtime you picked
+under **Fallback**.
+
+<Frame caption="A runtime card in Settings → Computers showing the chosen fallback runtime under Fallback.">
+  <img className="block dark:hidden" src="/images/shots/runtime-fallback-card-light.avif" alt="The Codex runtime card on Studio server with Claude Code in Studio server selected under Fallback" />
+  <img className="hidden dark:block" src="/images/shots/runtime-fallback-card-dark.avif" alt="The Codex runtime card on Studio server with Claude Code in Studio server selected under Fallback" />
+</Frame>
+
+### Set it from a stuck Task
+
+When a Task can't run and no fallback is set, Nuphos offers **Set up
+fallback**.
+
+1. Choose **Set up fallback**.
+2. Pick the runtime that should take over.
+3. Choose **Save & switch this Task**. This saves the team setting and moves
+   this Task once.
+
+<Frame caption="Choose a fallback runtime from a stuck Task and apply it right away.">
+  <img className="block dark:hidden" src="/images/shots/runtime-fallback-dialog-light.avif" alt="The Set up fallback dialog with Codex in Studio server selected and Save & switch this Task" />
+  <img className="hidden dark:block" src="/images/shots/runtime-fallback-dialog-dark.avif" alt="The Set up fallback dialog with Codex in Studio server selected and Save & switch this Task" />
+</Frame>
+
+If the dialog says "No other runtime can take over.", add another runtime
+first. See [Runtimes and computers](/runtimes/overview#add-a-runtime).
+
+<Note>
+  A fallback uses the other runtime's own plan and usage. Check that plan
+  before you rely on it.
+</Note>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Plans & billing" icon="credit-card" href="/billing">
+    See how Nuphos billing differs from your runtime's plan.
+  </Card>
+  <Card title="Is it Nuphos or my computer?" icon="stethoscope" href="/troubleshooting/is-it-nuphos-or-my-computer">
+    Tell a computer problem from a Nuphos problem.
+  </Card>
+  <Card title="Runtimes and computers" icon="server" href="/runtimes/overview">
+    Add another runtime to use as a fallback.
+  </Card>
+</CardGroup>

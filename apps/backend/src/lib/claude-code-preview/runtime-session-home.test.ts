@@ -20,7 +20,6 @@ import { useDb } from '@/lib/test/doubles/db'
 import { useLocalRuntimeCatalog } from '@/lib/test/doubles/local-runtime-catalog'
 import { real, useObservability } from '@/lib/test/doubles/observability'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
-import { useRuntimeRegistry } from '@/lib/test/doubles/runtime-registry'
 import { useSessionExecutionState } from '@/lib/test/doubles/session-execution-state'
 import { portabilityDb } from '@/lib/test/runtime-portability-db'
 
@@ -494,7 +493,6 @@ describe('reclaimSessionHomes', () => {
   let onProbe = () => {}
   // Team runtimes: what the catalog knows and where each one is reached.
   let instances: { id: string; provider: string }[] = []
-  let endpoints: { runtimeId: string; url: string }[] = []
 
   // Why each queued home was left for the next sweep.
   let waits: unknown[] = []
@@ -513,7 +511,6 @@ describe('reclaimSessionHomes', () => {
       return { state }
     },
   })
-  useRuntimeRegistry({ resolveTeamRuntimeEndpoints: async () => endpoints })
   useLocalRuntimeCatalog({
     resolveLocalRuntimeEndpoint: async (_teamId: string, runtimeId: string, userId: string) => {
       if (userId !== 'owner' || offline.includes(runtimeId)) throw new Error('offline')
@@ -558,7 +555,6 @@ describe('reclaimSessionHomes', () => {
     state = 'dormant'
     onProbe = () => {}
     instances = []
-    endpoints = []
     report = '{"result":"removed"}'
     timedOut = false
     jobs = []

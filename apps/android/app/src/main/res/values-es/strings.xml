@@ -4,6 +4,7 @@
     <string name="signing_in">Iniciando sesión…</string>
     <string name="sign_out">Cerrar sesión</string>
     <string name="account">Cuenta</string>
+    <string name="profile_close_account">Cerrar la pantalla de cuenta</string>
     <string name="done">Listo</string>
     <string name="cancel">Cancelar</string>
     <string name="try_again">Volver a intentar</string>
@@ -16,7 +17,6 @@
     <string name="queue_message">Poner un mensaje en cola…</string>
     <string name="send">Enviar</string>
     <string name="stop">Detener</string>
-    <string name="coming_soon">Próximamente en la app de Nuphos.</string>
     <string name="no_chats">Todavía no hay tareas</string>
     <string name="no_chats_body">Aquí aparecen las tareas que inicias. Toca + para iniciar una.</string>
     <string name="couldnt_load_chats">No se pudieron cargar las tareas</string>
@@ -24,7 +24,6 @@
     <string name="couldnt_load_teams">No se pudieron cargar los equipos</string>
     <string name="loading_chats">Cargando tareas…</string>
     <string name="page_agent">Tareas</string>
-    <string name="page_monitoring">Supervisión</string>
     <string name="page_triggers">Disparadores</string>
     <string name="switch_page">Cambiar de página</string>
     <string name="approve">Aprobar</string>

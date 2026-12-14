@@ -76,6 +76,27 @@ final class InboxUITests: XCTestCase {
         XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
     }
 
+    /// Removed from the last team while away: the relaunch shows that team from the device, and
+    /// once the list comes back empty its questions leave the Inbox and the open one closes.
+    func testLosingTheLastTeamClearsTheInbox() throws {
+        let run = UUID().uuidString
+        app = launch(page: "inbox", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 15), "The Inbox did not load")
+        app.terminate()
+
+        responses["GET /teams"] = ["status": 200, "body": ["teams": [Any]()], "delayMs": 8000]
+        try listQuestions([deploy, notes, staging])
+        app = launch(page: "inbox", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox did not load")
+        openQuestion("Roll out 1.4 to production?")
+        XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
+
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Ship it"])
+        XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 20), .completed, "The last team's question stayed open")
+        shot("inbox-without-a-team")
+        XCTAssertFalse(listed("Roll out 1.4 to production?").exists, "The last team's question is still listed")
+    }
+
     /// The body of the answer the app sent for a question, once it has gone.
     private func answerBody(session: String, request: String) throws -> [String: Any] {
         try sentBody("POST /agent/conversations/\(session)/decisions/\(request)/answer")
@@ -145,6 +166,63 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.staticTexts["Check the staging cluster"].waitForExistence(timeout: 10)
                       || app.staticTexts["Check the staging cluster"].waitForExistence(timeout: 1),
                       "The asking conversation did not open")
+    }
+
+    /// A file the body cites (`![…](https://nuphos.ai/_reply-images/<groupId>)`) shows as the
+    /// group's files, read with the viewer's access, not as an image link nothing can load.
+    func testAQuestionBodyShowsTheFilesItCites() throws {
+        let group = "0123456789abcdef01234567"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"]],
+        ]]
+        var cited = deploy
+        var request = (cited["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["body"] = "The new header, as built:\n\n![header](https://nuphos.ai/_reply-images/\(group))"
+        cited["inputRequests"] = [request]
+        try listQuestions([cited])
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+
+        XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The cited image never showed")
+        XCTAssertFalse(app.buttons["https://nuphos.ai/_reply-images/\(group)"].exists, "The citation showed as a link")
+        shot("inbox-cited-file")
+    }
+
+    /// Files the agent attaches to a question (`files`) show under its body, in light and dark,
+    /// and a video among them plays in the viewer, as in a chat.
+    func testAQuestionShowsTheFilesAttachedToIt() throws {
+        let group = "0123456789abcdef89abcdef"
+        responses["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/file-transfers/\(group)/download"] = ["status": 200, "body": [
+            "groupId": group, "createdAt": "2026-11-03T09:00:00.000Z", "expiresAt": "2027-12-31T00:00:00.000Z",
+            "files": [["id": "f-wide", "fileName": "wide.png", "contentType": "image/png", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/wide.png"],
+                      ["id": "f-clip", "fileName": "clip.mp4", "contentType": "video/mp4", "status": "ready",
+                       "downloadUrl": "file://$FIXTURE_DIR/media/clip.mp4"]],
+        ]]
+        var attached = deploy
+        var request = (attached["inputRequests"] as? [[String: Any]])?.first ?? [:]
+        request["files"] = [group]
+        attached["inputRequests"] = [request]
+        try listQuestions([attached])
+        defer { XCUIDevice.shared.appearance = .light }
+        for style in ["Light", "Dark"] {
+            XCUIDevice.shared.appearance = style == "Dark" ? .dark : .light
+            app = launch(page: "inbox")
+            openQuestion("Roll out 1.4 to production?")
+            XCTAssertTrue(app.buttons["Open wide.png"].waitForExistence(timeout: 15), "The attached image never showed")
+            XCTAssertTrue(app.buttons["Open clip.mp4"].exists, "The attached video never showed")
+            shot("inbox-question-files-\(style.lowercased())")
+            app.terminate()
+        }
+        XCUIDevice.shared.appearance = .light
+        app = launch(page: "inbox")
+        openQuestion("Roll out 1.4 to production?")
+        app.buttons["Open clip.mp4"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["2 / 2"].waitForExistence(timeout: 10), "The video did not open in the viewer")
+        XCTAssertTrue(app.descendants(matching: .any)["clip.mp4"].exists, "The viewer did not show the video")
+        shot("inbox-question-video")
     }
 
     /// Snooze sets a question aside until one of its times: it leaves the list for the Snoozed section,
@@ -1090,10 +1168,11 @@ final class InboxUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == %@ AND label == %@", "inbox.row", question)).firstMatch
     }
 
-    private func launch(page: String? = nil, extra: [String] = []) -> XCUIApplication {
+    private func launch(page: String? = nil, extra: [String] = [], env: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-preview-home", "-preview-no-push"] + (page.map { ["-page", $0] } ?? []) + extra
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path, "NUPHOS_PREVIEW_REQUESTS": sent.path]
+            .merging(env) { $1 }
         app.launch()
         return app
     }

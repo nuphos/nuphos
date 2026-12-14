@@ -69,7 +69,7 @@ export async function bringExternalChatBot(
   ownerId: string,
 ): Promise<boolean> {
   await assertBot(botSessionId)
-  const chat = { sessionId: externalChatId, external: 'slack' as const }
+  const chat = { sessionId: externalChatId, external: { $in: ['slack', 'telegram'] as const } }
   const there = (await agentConversations().findOne(chat))?.agentSessionIds ?? []
   const othersThere = await agentConversations().countDocuments({
     sessionId: { $in: there },

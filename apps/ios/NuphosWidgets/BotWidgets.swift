@@ -221,8 +221,9 @@ private enum WidgetText {
     }
 
     /// Replies can hold customer data, so a locked device shows only what kind of post it is.
+    /// Without a post from the Bot, such as when the viewer wrote last, the bubble says how the Bot is.
     static func post(_ bot: WidgetBot, locked: Bool) -> String {
-        locked || bot.state == .running ? status(bot) : bot.lastMessage ?? String(localized: "No posts yet")
+        (locked || bot.state == .running ? nil : bot.lastMessage) ?? status(bot)
     }
 
     /// What VoiceOver reads, redacted the same way as the bubble.

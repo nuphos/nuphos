@@ -46,7 +46,6 @@ export function botPresence(signals: {
 
   if (signals.ownerRemoved) return offline('owner_removed')
   if (signals.runtime && !instance) return offline('runtime_deleted')
-  if (instance?.status === 'disabled' || instance?.deletion) return offline('runtime_disabled')
   if (instance?.local && !instance.local.online) return offline('computer_offline')
   if (instance?.local?.signedIn === false) return offline('sign_in_required')
   const spent = usedUp(quota, model)
@@ -86,7 +85,7 @@ export async function botRuntimes(
 
       return {
         instance,
-        quota: await fetchRuntimeQuota(teamId, instance),
+        quota: await fetchRuntimeQuota(instance),
         ...(model ? { model } : {}),
       }
     }),

@@ -26,17 +26,17 @@ useRuntimeCatalog({
   },
 })
 useBoxUpdate({
-  requestBoxUpdate: async (_teamId, _runtimeId, actorId) => {
-    asked.push(`update:${actorId}`)
+  requestBoxUpdate: async (_teamId, _runtimeId, actorId, target) => {
+    asked.push(`update:${actorId}:${target ?? 'none'}`)
 
     return { version: '0.5.0' }
   },
 })
 
-async function post(role: string) {
+async function post(role: string, body?: string) {
   const { Hono } = await import('hono')
   const { registerAgentRuntimeRoutes } = await import('./agent-runtimes')
-  const { AppError } = await import('@/lib/errors')
+  const { errorHandler } = await import('@/lib/errors')
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
@@ -45,12 +45,10 @@ async function post(role: string) {
     c.set('userId', 'admin-1')
     await next()
   })
-  app.onError((error, c) =>
-    c.json({ error: error.message }, error instanceof AppError ? error.status : 500),
-  )
+  app.onError(errorHandler)
   registerAgentRuntimeRoutes(app)
 
-  return app.request('/agent-runtimes/local_u1_box-1/update', { method: 'POST' })
+  return app.request('/agent-runtimes/local_u1_box-1/update', { method: 'POST', body })
 }
 
 test('an administrator updates a Box agent as themselves', async () => {
@@ -59,7 +57,23 @@ test('an administrator updates a Box agent as themselves', async () => {
 
   expect(response.status).toBe(202)
   expect(await response.json()).toEqual({ version: '0.5.0' })
-  expect(asked).toEqual(['admin-1', 'update:admin-1'])
+  // No body, as every client before `target` sends it: everything, as before.
+  expect(asked).toEqual(['admin-1', 'update:admin-1:all'])
+})
+
+test('an Update names one agent CLI or Nuphos alone, and nothing outside the list', async () => {
+  asked.length = 0
+  expect((await post('ADMINISTRATOR', JSON.stringify({ target: 'codex' }))).status).toBe(202)
+  expect((await post('ADMINISTRATOR', JSON.stringify({ target: 'runtime' }))).status).toBe(202)
+  expect(asked).toEqual(['admin-1', 'update:admin-1:codex', 'admin-1', 'update:admin-1:runtime'])
+  asked.length = 0
+  for (const target of ['grok', '@openai/codex', 'codex; reboot', 'constructor']) {
+    const response = await post('ADMINISTRATOR', JSON.stringify({ target }))
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: 'validation_error' } })
+  }
+  expect(asked.filter((entry) => entry?.startsWith('update:'))).toEqual([])
 })
 
 test('a member who is not an administrator cannot update a Box agent', async () => {

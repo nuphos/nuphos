@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">팀 멤버</string>
+    <string name="members_entry">멤버</string>
+    <string name="members_section_members">멤버</string>
+    <string name="members_section_invitations">대기 중인 초대</string>
+    <string name="members_invite_title">이메일로 초대</string>
+    <string name="members_email">이메일 주소</string>
+    <string name="members_role">역할</string>
+    <string name="members_invite">초대</string>
+    <string name="members_owner">소유자</string>
+    <string name="members_actions">%1$s 작업</string>
+    <string name="members_resend">다시 보내기</string>
+    <string name="members_cancel_invite">초대 취소</string>
+    <string name="members_remove">팀에서 제거</string>
+    <string name="members_remove_confirm">%1$s 님을 팀에서 제거할까요? 바로 접근 권한을 잃습니다.</string>
+    <string name="members_cancel_confirm">%1$s 님에 대한 초대를 취소할까요?</string>
+    <string name="members_leave">팀 나가기</string>
+    <string name="members_leave_confirm">이 팀을 나갈까요? 다시 초대받기 전까지 접근할 수 없습니다.</string>
+    <string name="members_invited">%1$s 님에게 초대를 보냈습니다.</string>
+    <string name="members_invited_no_email">%1$s 님의 초대를 만들었지만 이메일을 보내지 못했습니다.</string>
+    <string name="members_resent">%1$s 님에게 초대를 다시 보냈습니다.</string>
+    <string name="members_resent_no_email">%1$s 님의 초대는 유효하지만 이메일을 보내지 못했습니다.</string>
+    <string name="members_cancelled">%1$s 님에 대한 초대를 취소했습니다.</string>
+    <string name="members_role_changed">%1$s 님의 역할이 %2$s(으)로 변경되었습니다.</string>
+    <string name="members_removed">%1$s 님을 팀에서 제거했습니다.</string>
+    <string name="members_load_failed">팀 멤버를 불러오지 못했습니다.</string>
+    <string name="members_err_invalid_email">올바른 이메일 주소를 입력하세요.</string>
+    <string name="members_err_invite">초대를 보내지 못했습니다.</string>
+    <string name="members_err_member">멤버를 업데이트하지 못했습니다.</string>
+    <string name="members_err_leave">팀을 나가지 못했습니다.</string>
+    <string name="members_err_owner_role">소유자의 역할은 변경할 수 없습니다.</string>
+    <string name="members_err_self_role">자신의 역할은 변경할 수 없습니다.</string>
+    <string name="members_err_owner_remove">소유자는 제거할 수 없습니다.</string>
+    <string name="members_err_self_remove">자신을 제거할 수 없습니다. 대신 팀 나가기를 사용하세요.</string>
+    <string name="members_err_last_admin">팀에는 관리자가 한 명 이상 필요합니다.</string>
+    <string name="members_err_owner_leave">소유자는 나갈 수 없습니다. 먼저 팀을 이전하거나 삭제하세요.</string>
+    <string name="members_err_last_admin_leave">마지막 관리자입니다. 먼저 다른 사람을 관리자로 지정하세요.</string>
+    <string name="members_err_member_gone">해당 멤버는 이미 없습니다.</string>
+    <string name="members_err_invite_gone">해당 초대는 이미 없습니다.</string>
+    <string name="members_err_already_invited">해당 이메일은 이미 초대되었습니다.</string>
+    <string name="members_err_resend_too_soon">이 초대는 방금 전에 보냈습니다. 몇 분 후에 다시 시도하세요.</string>
+    <string name="members_err_forbidden">팀 관리자만 할 수 있습니다.</string>
+</resources>

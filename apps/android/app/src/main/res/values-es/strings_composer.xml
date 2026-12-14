@@ -34,6 +34,7 @@
     <string name="composer_paste">Pegar</string>
     <string name="composer_paste_failed">No se pudo pegar este elemento. Prueba a elegirlo desde Archivos.</string>
     <string name="composer_runtime_usage">Uso del entorno de ejecución</string>
+    <string name="composer_switch_runtime_label">Cambiar entorno de ejecución, %1$s</string>
     <string name="composer_queue_message">Poner mensaje en cola</string>
     <string name="composer_send_to_current_reply">Enviar a la respuesta actual</string>
     <string name="composer_remove">Quitar</string>
@@ -49,7 +50,6 @@
     <string name="composer_clear">Borrar</string>
     <string name="composer_retry">Reintentar</string>
     <string name="composer_loading_iam">Cargando IAM…</string>
-    <string name="composer_no_computers">No hay computadoras disponibles. Conecta una computadora en Nuphos para usarla aquí.</string>
     <string name="composer_no_computers_or_iam">No hay computadoras ni IAM disponibles. Conecta una computadora o una cuenta en la nube en Nuphos para usarlas aquí.</string>
     <string name="composer_allow_computers">Permite que este agente maneje las computadoras que selecciones.</string>
     <string name="composer_permission_mode">Modo de permisos</string>
@@ -115,4 +115,9 @@
     <string name="composer_attachments_expired">Los adjuntos caducaron o no están disponibles</string>
     <string name="composer_save_failed">No se pudo guardar el archivo. Inténtalo de nuevo.</string>
     <string name="composer_retry_attachments">Reintentar adjuntos</string>
+    <string name="composer_no_computers_connected">No hay computadoras conectadas</string>
+    <string name="composer_no_credentials_connected">No hay credenciales conectadas</string>
+    <string name="composer_connect_computer">Conecta una computadora a tu equipo en Nuphos para usarla aquí.</string>
+    <string name="composer_connect_credentials">Conecta cuentas en la nube e integraciones en Nuphos para usarlas aquí.</string>
+    <string name="composer_loading_credentials">Cargando credenciales…</string>
 </resources>

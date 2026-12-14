@@ -10,8 +10,8 @@ const NEW_ACCOUNT_MS = 60 * 60 * 1000
 
 /**
  * Whether a sign-in about to start should be reported to its user. Only the
- * IP decides, checked against the account's other sessions (all from the last
- * 30 days, the longest a session lives) before the new one exists:
+ * IP decides, checked against the account's other live sessions (each used in
+ * the last 30 days, the longest a session sits unused) before the new one exists:
  *
  *   - an earlier session used this exact IP: no email (an unknown IP, off
  *     Cloudflare or via the nuphos.ai website, never matches);

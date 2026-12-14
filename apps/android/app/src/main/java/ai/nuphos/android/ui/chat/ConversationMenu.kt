@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import ai.nuphos.android.data.ConversationActions
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.ChatSession
+import ai.nuphos.android.ui.LocalAuthSession
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
 import androidx.compose.ui.res.painterResource
@@ -104,7 +105,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     if (dock && session.isOwner && session.canManage) BrowserDockDialog(session, store, onOpenDesktop, onOpenConversation, onOpenConnectors) { dock = false }
     if (share && session.shareable) {
         val sharing = remember(session) { session.sharingState() }
-        ShareSessionSheet(sharing, ConversationActions.shareUrl(session.teamId, session.sessionId)) { share = false }
+        ShareSessionSheet(sharing, ConversationActions.shareUrl(session.teamId, session.sessionId), LocalAuthSession.current.user?.id) { share = false }
     }
     if (rename) AlertDialog(onDismissRequest = { if (!busy) rename = false }, title = { Text(stringResource(R.string.chat_rename_task_title)) },
         text = { TextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.chat_rename_title_label)) }, enabled = !busy, singleLine = true) },

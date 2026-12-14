@@ -13,7 +13,7 @@ const TEAM = new ObjectId().toHexString()
 const OWNER = new ObjectId().toHexString()
 const channel = { sessionId: `${TEAM}-chat`, userId: OWNER, teamId: TEAM, kind: 'channel' }
 
-const post = (text: string, sender: { type: 'agent' | 'system'; id: string }) =>
+const post = (text: string, sender: { type: 'user' | 'agent' | 'system'; id: string }) =>
   appendConversationMessages({
     ...channel,
     messages: [
@@ -24,7 +24,12 @@ const post = (text: string, sender: { type: 'agent' | 'system'; id: string }) =>
         metadata: {
           version: 1,
           sender: { ...sender, displayName: 'Bot' },
-          source: sender.type === 'agent' ? 'agent.thread' : 'agent.resource',
+          source:
+            sender.type === 'user'
+              ? 'nuphos'
+              : sender.type === 'agent'
+                ? 'agent.thread'
+                : 'agent.resource',
           sentAt: new Date().toISOString(),
         },
       },
@@ -56,5 +61,17 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('lastMessage', () => {
     await post('New messages in a Nuphos channel', { type: 'system', id: 'channel:x' })
 
     expect(await lastMessage(channel, 'bot')).toEqual({ text: 'Second post' })
+  })
+
+  // The Bot widgets show a 1:1 chat's preview as the Bot's post unless it is `mine` (#6570).
+  test("a Bot's channel post after the viewer's message previews the Bot's, and a follow-up is the viewer's", async () => {
+    await post('Can you check the build?', { type: 'user', id: 'viewer' })
+    await post('The build is green.', { type: 'agent', id: 'bot' })
+
+    expect(await lastMessage(channel, 'viewer')).toEqual({ text: 'The build is green.' })
+
+    await post('Thanks!', { type: 'user', id: 'viewer' })
+
+    expect(await lastMessage(channel, 'viewer')).toEqual({ text: 'Thanks!', mine: true })
   })
 })

@@ -1,5 +1,6 @@
 import type { AgentConversation, AgentConversationsPage } from '../../api/agent-types.ts'
 
+// A page also carries its rows' parents (and theirs) the viewer may read but it left out.
 type ReadPage = (options: {
   limit: number
   cursor?: string
@@ -7,7 +8,7 @@ type ReadPage = (options: {
   kind?: 'channel'
   archived: 'exclude'
   sort: 'activity'
-}) => Promise<AgentConversationsPage>
+}) => Promise<AgentConversationsPage & { parents?: AgentConversation[] }>
 
 /**
  * Page size is a transport bound, never a limit on the visible chat list.
@@ -78,7 +79,8 @@ async function readListing(
     })
 
     if (!isCurrent()) return null
-    rows.push(...page.conversations)
+    // A row never lists without the Tasks above it, wherever they sit in the listings.
+    rows.push(...page.conversations, ...(page.parents ?? []))
     cursor = page.nextCursor ?? undefined
     if (cursor && firstPageOnly) {
       const last = page.conversations.at(-1)

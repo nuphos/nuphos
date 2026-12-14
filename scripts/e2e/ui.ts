@@ -13,6 +13,26 @@ export type Scenario = {
   expected?: RegExp
 }
 
+// Sizes the page as a smaller window until `restore`. Not `page.setViewportSize`: the app is
+// attached over CDP without a viewport, so Playwright has none to go back to (#6874).
+export async function sizeWindow(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+
+  return {
+    to: (width: number, height: number) =>
+      cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 0,
+        mobile: false,
+      }),
+    restore: async () => {
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+      await cdp.detach()
+    },
+  }
+}
+
 /** A post in the open chat's transcript. A sidebar row can preview the same words. */
 export const transcriptPost = (page: Page, text: string) =>
   page.getByRole('paragraph').filter({ hasText: new RegExp(`^${text}$`) })
@@ -78,12 +98,61 @@ export function botDetailsToggle(page: Page) {
   return page.getByRole('button', { name: 'Bot details', exact: true })
 }
 
-/** Opens or closes the Bot chat's details, whichever they are now. */
+/** Opens or closes the Bot chat's details. They can change between the look and the press: a
+ *  floating panel closes once the pointer leaves it, a post naming the Bot opens it (#6675). */
 export async function setBotDetails(page: Page, open: boolean) {
   const toggle = botDetailsToggle(page)
 
-  if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
-  await page.locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`).waitFor()
+  await until(`Bot details to be ${open ? 'open' : 'closed'}`, async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== String(open)) await toggle.click()
+    await page
+      .locator(`[data-summary-toggle][aria-expanded="${String(open)}"]:visible`)
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
+}
+
+/** Opens the composer's model chip. The menu opens a frame after the press, and a press while
+ *  the last one still animates out is lost, so wait for it and press again if it stays shut (#6656). */
+export async function openModelChip(page: Page) {
+  const chip = page.locator('[data-model-chip]:visible').last()
+
+  await until('the model menu to open', async () => {
+    if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click()
+    await page
+      .locator('[data-model-chip][aria-expanded="true"]:visible')
+      .waitFor({ timeout: 2_000 })
+
+    return true
+  })
+}
+
+/** The Runtime field of Edit Bot > General, which moves a Bot just as its details' Runtime row
+ *  does. Opens the dialog unless it is already open and returns the field. Moving takes effect at
+ *  once, without Save, so `closeEditBot` closes it afterwards. */
+export async function botRuntimeField(page: Page, name: RegExp) {
+  const dialog = page.getByRole('dialog')
+
+  if (!(await dialog.isVisible())) {
+    await setBotDetails(page, true)
+    await page
+      .getByRole('complementary', { name: 'Bot details' })
+      .getByRole('button', { name: 'Edit Bot' })
+      .click()
+    await dialog.waitFor()
+  }
+
+  return dialog.getByRole('button', { name })
+}
+
+/** Closes Edit Bot without saving, if it is open. */
+export async function closeEditBot(page: Page) {
+  const dialog = page.getByRole('dialog')
+
+  if (!(await dialog.isVisible())) return
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
 }
 
 /** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */

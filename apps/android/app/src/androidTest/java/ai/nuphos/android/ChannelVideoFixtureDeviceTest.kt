@@ -98,6 +98,10 @@ class ChannelVideoFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("clip.mp4").fetchSemanticsNodes().isNotEmpty() }
     }
     private fun has(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    /** The viewer's place in the set: shown in the bar, or read out by the file button where the name takes the room. */
+    private fun at(place: String) = compose.onAllNodes(hasText(place) or hasStateDescription(place)).fetchSemanticsNodes().isNotEmpty()
+    /** A control in the viewer's bar, by the label it reads out. */
+    private fun bar(label: String) = compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-bar")))
     private fun player() = compose.onAllNodesWithTag("video-player", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     /** The player prepared the file: it can play, not just that a player is on screen. */
     private fun ready() = compose.onAllNodes(hasStateDescription("Ready to play"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -106,11 +110,11 @@ class ChannelVideoFixtureDeviceTest {
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
         // The post's media in order: the still first, then the video, which is where it opens.
-        compose.waitUntil(5_000) { has("2 / 2") }
+        compose.waitUntil(5_000) { at("2 / 2") }
         compose.waitUntil(8_000) { ready() }
         compose.onNodeWithContentDescription("Video 2 of 2", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Save video").assertExists()
-        compose.onNodeWithText("Reset zoom").assertDoesNotExist()
+        bar("Zoom level").assertDoesNotExist()
         assertEquals("Copied once, for the next open", 1, fetched["clip"]?.get())
     }
 
@@ -119,7 +123,7 @@ class ChannelVideoFixtureDeviceTest {
         wholeDelay = 20_000
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
-        compose.waitUntil(5_000) { has("2 / 2") }
+        compose.waitUntil(5_000) { at("2 / 2") }
         capture("opened")
         compose.waitUntil(8_000) { ready() }
         capture("ready")
@@ -137,12 +141,12 @@ class ChannelVideoFixtureDeviceTest {
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
         compose.waitUntil(8_000) { player() }
-        compose.onNodeWithText("Next").performClick()
-        compose.waitUntil(3_000) { has("1 / 2") }
+        bar("Next").performClick()
+        compose.waitUntil(3_000) { at("1 / 2") }
         compose.onNodeWithContentDescription("Image 1 of 2", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Reset zoom").assertExists()
+        bar("Zoom level").assertExists()
         assertFalse("A page that goes takes its player with it", player())
-        compose.onNodeWithText("Previous").performClick()
+        bar("Previous").performClick()
         compose.waitUntil(8_000) { player() }
     }
 
@@ -151,8 +155,8 @@ class ChannelVideoFixtureDeviceTest {
         render()
         // Opened on the image, then paged to the video: the viewer says so itself, as on iOS.
         compose.onNodeWithContentDescription("wide.png").performClick()
-        compose.waitUntil(5_000) { has("1 / 2") }
-        compose.onNodeWithText("Next").performClick()
+        compose.waitUntil(5_000) { at("1 / 2") }
+        bar("Next").performClick()
         compose.waitUntil(8_000) { has("Couldn't load the video. Try again.") }
         assertFalse(player())
         assertFalse("Nothing to save from a video that didn't load", has("Save video"))
@@ -181,7 +185,7 @@ class ChannelVideoFixtureDeviceTest {
     @Test fun anImageStillOpensOnItself() {
         render()
         compose.onNodeWithContentDescription("wide.png").performClick()
-        compose.waitUntil(5_000) { has("1 / 2") }
+        compose.waitUntil(5_000) { at("1 / 2") }
         assertFalse(player())
         assertNull("The video isn't downloaded until its page shows", fetched["clip"])
     }
@@ -198,7 +202,7 @@ class ChannelVideoFixtureDeviceTest {
         render()
         compose.onNodeWithContentDescription("clip.mp4").performClick()
         // As on iOS, the viewer opens at once; the video's page says it couldn't load.
-        compose.waitUntil(5_000) { has("2 / 2") }
+        compose.waitUntil(5_000) { at("2 / 2") }
         compose.waitUntil(8_000) { has("Couldn't load the video. Try again.") }
         videoFails = false
         compose.onNodeWithText("Couldn't load the video. Try again.").performClick()

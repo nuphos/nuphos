@@ -1,17 +1,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 
 import { AddIntegrationModal } from '../AddIntegrationModal'
-import { BindFigmaDialog } from '../BindFigmaDialog'
-import { BindSupabaseDialog } from '../BindSupabaseDialog'
-import { BindVercelDialog } from '../BindVercelDialog'
 import { BindCanvaDialog } from '../BindCanvaDialog'
+import { BindFigmaDialog } from '../BindFigmaDialog'
 import { BindPlaudDialog } from '../BindPlaudDialog'
+import { BindSupabaseDialog } from '../BindSupabaseDialog'
 import { BindTrelloDialog } from '../BindTrelloDialog'
+import { BindVercelDialog } from '../BindVercelDialog'
 import { BindWhatsAppDialog } from '../BindWhatsAppDialog'
+import { McpServerEditorDialog } from '../connector-info/McpServerEditorDialog'
 import { useResetOnKey } from '../useResetOnKey'
 
 import { isBindDialogKey } from './team-home-bind'
 import { TeamHomeBindDialogs } from './team-home-dialogs'
+import { useDialogsClosed } from './useDialogsClosed'
 
 import type { BindMode } from './connector-actions'
 import type { BindProvider } from './team-home-bind'
@@ -73,7 +75,13 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindDiscordOpen, setBindDiscordOpen] = useState(false)
   const [bindLarkOpen, setBindLarkOpen] = useState(false)
   const [bindWhatsAppOpen, setBindWhatsAppOpen] = useState(false)
+  const [mcpEditorOpen, setMcpEditorOpen] = useState(false)
   const [bindMode, setBindMode] = useState<BindMode>('install')
+
+  useDialogsClosed(
+    [bindTrelloOpen, bindFigmaOpen, bindSupabaseOpen, bindVercelOpen, bindCanvaOpen],
+    onDialogsClosed,
+  )
 
   // Deep entry points (the sidebar Slack promo) request the Slack bind dialog
   // via a consumable flag: open once, then ack so a later remount stays shut.
@@ -167,6 +175,9 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'mongodb':
         setBindDatabaseOpen(true)
+        break
+      case 'mcp':
+        setMcpEditorOpen(true)
         break
     }
   }
@@ -274,6 +285,15 @@ export const TeamHomeBindFlow = forwardRef<
           onDialogsClosed?.()
         }}
         onBound={onChanged}
+      />
+      <McpServerEditorDialog
+        teamId={teamId}
+        target={mcpEditorOpen ? 'new' : null}
+        onClose={() => {
+          setMcpEditorOpen(false)
+          onDialogsClosed?.()
+        }}
+        onSaved={onChanged}
       />
     </>
   )

@@ -8,7 +8,6 @@ import { AppError } from '@/lib/errors'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { OpenAbAcpClient } from './openab-acp-client'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
-import { resolveTeamRuntimeEndpoints } from './runtime-registry'
 
 import type { WSEvents, WSContext } from 'hono/ws'
 
@@ -35,9 +34,7 @@ export async function runtimeTerminalTarget(teamId: string, userId: string, sess
       ? await resolveLocalRuntimeEndpoint(teamId, runtime.id, userId, 'control')
       : runtime.kind === 'development'
         ? developmentRuntimeEndpoint(runtime.provider, 'control')
-        : (await resolveTeamRuntimeEndpoints(teamId, runtime.provider, 'control')).find(
-            (item) => item.runtimeId === runtime.id,
-          )
+        : undefined
 
   if (runtime.status !== 'active' || !endpoint)
     throw new AppError(503, 'runtime_unavailable', 'The conversation runtime is offline')

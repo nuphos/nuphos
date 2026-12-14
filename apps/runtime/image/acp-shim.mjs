@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
-import { openCodeEndpoint, openCodeHiddenSkills, openCodeRefusal } from './opencode-session.mjs'
+import { openCodeEndpoint, openCodePermissions, openCodeRefusal } from './opencode-session.mjs'
 import { piAgentDir, piTurnError, writePiMcpServers } from './pi-session.mjs'
 import { nuphosProcessDeathMessage } from './process-death.mjs'
 import { nuphosApplyRuntimeDefaults, nuphosSyncRuntimeSkills } from './runtime-defaults.mjs'
@@ -107,7 +107,7 @@ export const PROVIDERS = {
     command: ['opencode', 'acp'],
     home: (_, __, env, session) => ({
       OPENCODE_DISABLE_AUTOUPDATE: '1',
-      ...openCodeHiddenSkills(env, session?.NUPHOS_HIDDEN_SKILLS),
+      ...openCodePermissions(env, session?.NUPHOS_HIDDEN_SKILLS),
     }),
     // The hidden skills are read when OpenCode starts: another list needs another process.
     boundTo: (session) => session?.NUPHOS_HIDDEN_SKILLS ?? '',

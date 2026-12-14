@@ -102,7 +102,14 @@ export async function materializeRuntimeAttachments(
   if (!sameRuntimeUrl(endpoint.url, runtime.url))
     throw new Error('Conversation runtime changed. Retry this message.')
   let failed = false
-  let stdout = await localAttachments(teamId, ownerUserId, runtime.runtimeId, files)
+  let stdout = await localAttachments(
+    teamId,
+    ownerUserId,
+    runtime.runtimeId,
+    files,
+    undefined,
+    secret,
+  )
 
   if (stdout === null) {
     const client = await controlRegistry.acquire(teamId, endpoint)
@@ -123,7 +130,7 @@ export async function materializeRuntimeAttachments(
         job,
         stdin: JSON.stringify(
           job === 'attachments'
-            ? { files }
+            ? { files, ...(secret && { secret }) }
             : { runner: ATTACHMENT_RUNNER, script: '', params: { files, secret } },
         ),
         env: {},

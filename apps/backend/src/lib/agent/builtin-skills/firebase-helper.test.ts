@@ -44,7 +44,7 @@ calls = []
 def denied(url, token):
     calls.append(url)
     raise HTTPError(url,403,'denied',{},None)
-with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',denied), patch.object(sys,'argv',['inspect.py','team','bound-project','binding','project']):
+with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'NUPHOS_BACKEND_URL':'https://backend.invalid', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',denied), patch.object(sys,'argv',['inspect.py','team','bound-project','binding','project']):
     try: m.main()
     except HTTPError as e: assert e.code == 403
     else: raise AssertionError('expected denial')
@@ -52,5 +52,25 @@ assert len(calls) == 1
 assert 'firebase.googleapis.com' not in calls[0]
 `, helper])
 
+  expect(result.exitCode).toBe(0)
+})
+
+test('without a backend URL the helper calls nothing', () => {
+  const result = Bun.spawnSync(['python3', '-c', `
+import importlib.util, os, sys
+from unittest.mock import patch
+spec = importlib.util.spec_from_file_location('firebase_helper', sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+def called(url, token):
+    raise AssertionError('called ' + url)
+os.environ.pop('NUPHOS_BACKEND_URL', None)
+with patch.dict(os.environ, {'NUPHOS_TOKEN':'fixture', 'OPENAB_CREDENTIALS_DIR':''}), patch.object(m,'get_json',called), patch.object(sys,'argv',['inspect.py','team','bound-project','binding','project']):
+    try: m.main()
+    except ValueError as e: assert 'NUPHOS_BACKEND_URL is not set' in str(e)
+    else: raise AssertionError('expected a missing backend URL to stop the helper')
+`, helper])
+
+  expect(result.stderr.toString()).toBe('')
   expect(result.exitCode).toBe(0)
 })

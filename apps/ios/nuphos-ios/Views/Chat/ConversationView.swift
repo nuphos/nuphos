@@ -663,7 +663,7 @@ struct ConversationView: View {
         case .event(_, let event):
             EventLine(event: event, onLink: open(link:), teamId: session.teamId)
         case .answered(_, let question):
-            AnsweredLine(question: question, onLink: open(link:))
+            AnsweredLine(question: question, onLink: open(link:), resolveTransfer: { try await session.transferGroup($0) })
         case .channel:
             EmptyView()
         }
@@ -687,7 +687,7 @@ struct UserBubble: View {
             if let sender {
                 HStack(spacing: 6) {
                     if let url = sender.avatar {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { LucideIcon("circle-user-round") }
+                        CachedAsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { LucideIcon("circle-user-round") }
                             .frame(width: 20, height: 20).clipShape(Circle())
                     }
                     Text(sender.name).font(.caption).foregroundStyle(Theme.muted)

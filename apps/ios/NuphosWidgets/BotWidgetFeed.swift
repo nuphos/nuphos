@@ -11,8 +11,8 @@ enum BotWidgetFeed {
             let id: String
             let agent: Agent?
         }
-        struct LastMessage: Decodable { let text: String }
-        struct Question: Decodable { let category: String? }
+        struct LastMessage: Decodable { let text: String; let mine: Bool? }
+        struct Question: Decodable { let category: String?; let snoozedUntil: Date? }
         struct Run: Decodable {}
 
         let sessionId: String
@@ -42,8 +42,12 @@ enum BotWidgetFeed {
             guard isChannel, group != true, let faces, faces.count == 1, faces[0].agent?.avatar != nil else { return nil }
             return faces[0].id
         }
-        var isWaiting: Bool {
-            (inputRequests ?? []).contains { !["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference" }
+        var isWaiting: Bool { waiting(at: .now) }
+        /// As `AgentConversation.waiting(at:)`: a question snoozed until a time still to come waits on nobody.
+        func waiting(at now: Date) -> Bool {
+            (inputRequests ?? []).contains {
+                (!["pending", "active"].contains(botOnboarding ?? "") || $0.category != "preference") && !($0.snoozedUntil.map { $0 > now } ?? false)
+            }
         }
         var isUnread: Bool { (activitySeq ?? 0) > (readSeq ?? 0) }
         var name: String { [title, firstMessage].compactMap { $0 }.first { !$0.isEmpty } ?? "" }
@@ -58,13 +62,13 @@ enum BotWidgetFeed {
             .sorted { ($0.lastActiveAt ?? .distantPast) > ($1.lastActiveAt ?? .distantPast) }
         return rows.compactMap { row in
             guard let bot = row.isBot ? row : bots.first(where: { $0.sessionId == row.botId }) else { return nil }
-            let waiting = asking.contains { $0.sessionId == bot.sessionId || $0.parentSessionId == bot.sessionId }
+            let waiting = asking.contains { $0.isWaiting && ($0.sessionId == bot.sessionId || $0.parentSessionId == bot.sessionId) }
             let state: BotWidgetSnapshot.State = waiting ? .waiting : bot.activeRun != nil ? .running : row.isUnread ? .unread : .read
             return BotWidgetSnapshot.Bot(
                 teamId: row.teamId ?? team, sessionId: row.sessionId, botId: bot.sessionId, name: bot.name,
                 avatar: bot.avatar, avatarBackground: bot.avatarBackground, runtime: bot.agentRuntime,
                 lastActiveAt: row.lastActiveAt ?? .distantPast,
-                lastMessage: row.lastMessage.map { BotWidgetSnapshot.plain($0.text) }, state: state)
+                lastMessage: row.lastMessage.flatMap { BotWidgetSnapshot.post($0.text, mine: $0.mine) }, state: state)
         }
     }
 
@@ -78,11 +82,14 @@ enum BotWidgetFeed {
 
     /// The snapshot as the server has it now, else the one the app and pushes last wrote.
     /// The widget never writes it: the app's own rule stays the one that does.
+    /// The sign-in is read again once the lists are in: after a sign-out or an account switch
+    /// they are another sign-in's Bots, and the file the app cleared or rewrote is what to show.
     static func snapshot(
-        session: SharedShareSession.Record? = try? SharedShareSession.read(), get: Get = live,
+        session: () -> SharedShareSession.Record? = { try? SharedShareSession.read() }, get: Get = live,
         file: () -> BotWidgetSnapshot? = { BotWidgetSnapshot.load() }
     ) async -> BotWidgetSnapshot? {
-        if let session, let bots = await fetch(session: session, get: get) { return BotWidgetSnapshot(bots: bots) }
+        if let lease = session(), let bots = await fetch(session: lease, get: get),
+           SharedShareSession.matches(session(), lease: lease) { return BotWidgetSnapshot(bots: bots) }
         return file()
     }
 
