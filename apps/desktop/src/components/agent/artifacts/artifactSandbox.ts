@@ -83,7 +83,7 @@ export type ArtifactClick = {
   declared: boolean
 }
 
-/** Error, key and click reporting every sandboxed page runs first; ends with `<base target="_blank">`. */
+/** Error, key, click and link reporting every sandboxed page runs first. */
 export function artifactBootstrap(channel: string): string {
   // Kept ES5 and self-contained: it runs before any of the artifact's own code.
   const script = `(function(){
@@ -119,7 +119,7 @@ try{parent.postMessage({nuphosArtifact:channel,type:'click',message:JSON.stringi
 },true);
 })();`
 
-  return `<base target="_blank"><script>${script}</script>`
+  return `<script>${script}</script>`
 }
 
 // A viewport when the page brought none, and defaults that keep media inside a

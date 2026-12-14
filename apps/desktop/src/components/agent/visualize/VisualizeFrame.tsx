@@ -64,6 +64,7 @@ export function VisualizeFrame({
       if (!own || event.source !== own) return
       const artifact = readArtifactFrameMessage(event.data, channel)
 
+      // A link comes through the bridge's own 'open' below; the bootstrap's 'open' is not read here.
       if (artifact?.type === 'error') return report(artifact.message)
       const message = readVisualizeMessage(event.data, channel)
 

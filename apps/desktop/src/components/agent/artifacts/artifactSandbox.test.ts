@@ -15,7 +15,7 @@ import {
   withArtifactHead,
 } from './artifactSandbox.ts'
 
-const bootstrapAt = (doc: string) => doc.indexOf('<base target="_blank">')
+const bootstrapAt = (doc: string) => doc.indexOf('<script>(function(){')
 
 test('the bootstrap runs before anything the page loads', () => {
   const doc = artifactSrcDoc(
