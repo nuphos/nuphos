@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setDefaultTimeout, test } from 'bun:test'
 
 import { isValidCronExpression, nextCronRuns } from './cron'
 import { parseV4CronExpression } from './cron-v4'
@@ -17,6 +17,10 @@ type Fixture = {
   /** Runs by time zone, when 4.9.0 could parse the expression at all. */
   runs?: Record<string, Runs>
 }
+
+// An expression 4.9.0 gave up on walks 10,000 days per run before it throws,
+// which can take over 4s on a busy CI runner.
+setDefaultTimeout(30_000)
 
 const fixtures = JSON.parse(
   readFileSync(new URL('cron-v4.fixtures.json', import.meta.url), 'utf8'),
