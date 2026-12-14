@@ -39,6 +39,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -98,11 +99,12 @@ class InboxDetailParityFixtureDeviceTest {
 
     private fun px(value: Dp) = with(compose.density) { value.toPx() }
     private fun SemanticsNodeInteraction.bounds(): Rect = fetchSemanticsNode().boundsInRoot
-    private fun SemanticsNodeInteraction.style(): TextStyle {
+    private fun SemanticsNodeInteraction.layout(): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
         fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
-        return results.single().layoutInput.style
+        return results.single()
     }
+    private fun SemanticsNodeInteraction.style(): TextStyle = layout().layoutInput.style
     private fun tag(name: String) = compose.onNodeWithTag(name, useUnmergedTree = true)
     private fun all(name: String) = compose.onAllNodesWithTag(name, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
 
@@ -147,6 +149,28 @@ class InboxDetailParityFixtureDeviceTest {
         assertTrue("A 44 circle", kotlin.math.abs(field.width - px(44.dp)) <= 1f)
         assertTrue("The reason is a field", reason.height > 0)
         capture("detail-dismiss")
+    }
+
+    @Test fun aLongTitleWrapsInFull() {
+        // As long as the server lets a question be: 64 wide.
+        val text = "Delete the idle staging cluster that nobody has used in a month?"
+        show(listOf(AgentConversation(sessionId = "ops", title = "Staging cleanup", isOwner = true,
+            inputRequests = listOf(InputRequest("q-long", "approval", text, listOf("Delete", "Keep"), "2026-12-04T09:10:00Z",
+                "It has been idle for thirty days.")))))
+        compose.onNode(hasTestTag("inbox-question-text") and hasText(text, substring = true), useUnmergedTree = true).performClick()
+
+        // The whole question over several lines, spaced by 3 (28 a line), with no tap to open it; the body still 18 under it.
+        val title = tag("bot-question-title")
+        val wrapped = title.layout()
+        assertEquals(text, wrapped.layoutInput.text.text)
+        assertTrue("Wraps onto more than one line", wrapped.lineCount > 1)
+        assertFalse("Shows the whole question", wrapped.hasVisualOverflow)
+        assertFalse("No ellipsis on its last line", wrapped.isLineEllipsized(wrapped.lineCount - 1))
+        assertEquals(28.sp, title.style().lineHeight)
+        assertFalse("No tap to open it", title.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+        val body = tag("bot-question-body").bounds()
+        assertEquals("18 under the title", px(18.dp), body.top - title.bounds().bottom, 2f)
+        capture("detail-long-title")
     }
 
     @Test fun aFormScrollsAndItsFooterStaysAtTheBottom() {
