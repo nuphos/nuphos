@@ -115,12 +115,18 @@ export const computerUpdateScenarios: Scenario[] = [
     // A Box is updated as every computer is, by its host: Update on its card, once confirmed, asks
     // the host to restart into the release it staged (`method: 'update'`).
     name: 'Update on a Box asks its host to restart into the release it staged, once confirmed',
-    // The fixture host never answers: the request ends unanswered once it was heard.
-    expected:
-      /agent-runtimes\/[^"]+\/update","status":(409|504)|agent_instance_timeout|disconnected before answering/u,
+    // The fixture host answers nothing: Update, and the card's own requests, time out once heard,
+    // or end as it leaves.
+    expected: /agent_instance_timeout|error_code":"runtime_offline"/u,
     run: async (page, stack) => {
       const heard: string[] = []
-      const asked = () => heard.some((message) => message.includes('"method":"update"'))
+      // A request rides in a stream frame's `d`, as JSON of its own.
+      const asked = () =>
+        heard.some((message) => {
+          const { d } = JSON.parse(message) as { d?: string }
+
+          return d?.includes('"method":"update"') === true
+        })
       // The release is the one the e2e backend calls newest (cli-release-stub.ts).
       const goOffline = await laptopOnline(stack, {
         box: STAGED_BOX,
