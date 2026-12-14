@@ -1,9 +1,7 @@
 import { BSON } from 'mongodb'
 
 import { redactSignedTokens } from '@/lib/claude-code-preview/mcp-token'
-import { isEnvelope } from '@/lib/identity/encryption'
 import { findSecrets, redactTokenShapes } from '@/lib/secrets/scan'
-import { teamCapabilities } from '@/lib/team-encryption'
 
 import { preserveRuntimeToolResults, runtimeToolResults } from './transcript-runtime-tool-results'
 import { withoutToolOutputs } from './transcript-tool-output'
@@ -43,22 +41,16 @@ function alreadyStored(stored: AgentMessage | undefined, fields: Record<string, 
 // Agent output arrives in chunks that can split a token, so redact once the
 // message is assembled. Token characters are never JSON-escaped. Well-known
 // key shapes are a safety net for a secret an agent printed by mistake.
-// An end-to-end encrypted team's ciphertext is left as sealed: its computer
-// redacts before it seals (#7150), and a token shape matched inside an
-// envelope would leave it unreadable. Elsewhere nothing writes envelopes, so
-// text shaped like one is redacted as any other.
-async function redacted(parts: unknown[], sealed: boolean): Promise<unknown[]> {
-  const kept = (value: unknown) => sealed && isEnvelope(value)
-  const json = JSON.stringify(parts, (_key, value: unknown) => (kept(value) ? '' : value))
+async function redacted(parts: unknown[]): Promise<unknown[]> {
+  const json = JSON.stringify(parts)
+  const clean = redactSignedTokens(json)
 
-  if (redactSignedTokens(json) === json && (await findSecrets(json, 'tokenShapes')).length === 0) {
+  if (clean === json && (await findSecrets(json, 'tokenShapes')).length === 0) {
     return parts
   }
 
   // Per string, so a match can never span two JSON values.
-  return (await mapStrings(parts, (text) =>
-    kept(text) ? Promise.resolve(text) : redactTokenShapes(redactSignedTokens(text)),
-  )) as unknown[]
+  return (await mapStrings(JSON.parse(clean), redactTokenShapes)) as unknown[]
 }
 
 async function mapStrings(
@@ -102,7 +94,6 @@ export async function messageWrites(
   // Once per sync: rebuilt per message, this scanned every stored part for
   // every message and stalled the event loop for seconds on long conversations.
   const results = runtimeToolResults(runtimeToolParts)
-  const sealed = !(await teamCapabilities(data.teamId)).cloudSearch
 
   const writes = []
 
@@ -123,7 +114,6 @@ export async function messageWrites(
             results,
           ),
         ),
-        sealed,
       ),
       // Only ever set, never unset: a re-sync that rebuilt history
       // without the bridge context must not erase where the message
