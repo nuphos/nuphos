@@ -30,7 +30,6 @@ const DEVICE_PER_HOUR = 3
 const IP_PER_DAY = 50
 const GLOBAL_PER_DAY = 1000
 const CLEANUP_EVERY_MS = HOUR * 1000
-const CLEANUP_BATCH = 100
 
 export const CRASH_REPORT_RETENTION_MS = 7 * DAY * 1000
 
@@ -152,7 +151,7 @@ type StoredCrashReportObject = { _id: string; expiresAt: Date }
 export type CrashReportObjectRecords = {
   insertMany(docs: StoredCrashReportObject[]): Promise<unknown>
   find(filter: { expiresAt: { $lte: Date } }): {
-    limit(n: number): { toArray(): Promise<StoredCrashReportObject[]> }
+    sort(order: { expiresAt: 1 }): AsyncIterable<StoredCrashReportObject>
   }
   deleteOne(filter: { _id: string }): Promise<unknown>
 }
@@ -180,19 +179,20 @@ const isMissingObject = (error: unknown) => {
   return e.name === 'NoSuchKey' || e.name === 'NotFound' || e.$metadata?.httpStatusCode === 404
 }
 
-/** Deletes the objects past their time by exact key. An object already gone counts as deleted. */
+/**
+ * Deletes every object past its time by exact key, oldest first. An object already
+ * gone counts as deleted; any other failure keeps its record for the next sweep.
+ */
 export async function deleteExpiredCrashReportObjects(
   records: CrashReportObjectRecords,
   deleteObject: (key: string) => Promise<unknown>,
   now: Date,
 ): Promise<number> {
-  const expired = await records
-    .find({ expiresAt: { $lte: now } })
-    .limit(CLEANUP_BATCH)
-    .toArray()
   let deleted = 0
 
-  for (const { _id: key } of expired) {
+  for await (const { _id: key } of records
+    .find({ expiresAt: { $lte: now } })
+    .sort({ expiresAt: 1 })) {
     try {
       await deleteObject(key)
     } catch (error) {

@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream'
+
 import { describe, expect, test } from 'bun:test'
 
 import {
@@ -22,13 +24,15 @@ function fakeRecords() {
 
       return Promise.resolve()
     },
-    find: ({ expiresAt }) => {
-      const due = [...docs]
-        .filter(([, at]) => at <= expiresAt.$lte)
-        .map(([_id, at]) => ({ _id, expiresAt: at }))
-
-      return { limit: (n) => ({ toArray: () => Promise.resolve(due.slice(0, n)) }) }
-    },
+    find: ({ expiresAt }) => ({
+      sort: () =>
+        Readable.from(
+          [...docs]
+            .filter(([, at]) => at <= expiresAt.$lte)
+            .sort(([, a], [, b]) => a.getTime() - b.getTime())
+            .map(([_id, at]) => ({ _id, expiresAt: at })),
+        ),
+    }),
     deleteOne: ({ _id }) => {
       docs.delete(_id)
 
@@ -68,6 +72,28 @@ describe('crash report retention', () => {
     expect(count).toBe(2)
     expect(deleted).toEqual([DUMP, META])
     expect(docs.size).toBe(0)
+  })
+
+  test('deletes the oldest first and a failing object does not hold up the rest', async () => {
+    const { docs, records } = fakeRecords()
+    const deleted: string[] = []
+
+    await recordCrashReportObjects(records, [META], at(1))
+    await recordCrashReportObjects(records, [DUMP], NOW)
+    const count = await deleteExpiredCrashReportObjects(
+      records,
+      (key) =>
+        key === DUMP
+          ? Promise.reject(
+              Object.assign(new Error('denied'), { $metadata: { httpStatusCode: 403 } }),
+            )
+          : Promise.resolve(deleted.push(key)),
+      at(9),
+    )
+
+    expect(count).toBe(1)
+    expect(deleted).toEqual([META])
+    expect([...docs.keys()]).toEqual([DUMP])
   })
 
   test('leaves objects that are not yet due', async () => {
