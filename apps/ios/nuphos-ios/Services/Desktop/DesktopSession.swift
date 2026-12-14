@@ -167,6 +167,8 @@ final class DesktopSession {
             // Display numbers are per computer, so another computer's is named.
             if let device { components.queryItems = [URLQueryItem(name: "device", value: device)] }
         }
+        // The desktop's bytes come as binary messages; an older backend ignores this and sends base64 text.
+        components.queryItems = (components.queryItems ?? []) + [URLQueryItem(name: "binary", value: "1")]
         components.scheme = components.scheme == "http" ? "ws" : "wss"
         var request = URLRequest(url: components.url!)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -182,8 +184,14 @@ final class DesktopSession {
         let receiver = Task.detached {
             do {
                 while true {
-                    guard case .string(let text) = try await socket.receive() else { continue }
-                    guard let data = Data(base64Encoded: text) else { throw RFBClient.Failure.unexpected("frame") }
+                    let data: Data
+                    switch try await socket.receive() {
+                    case .data(let bytes): data = bytes
+                    case .string(let text):
+                        guard let bytes = Data(base64Encoded: text) else { throw RFBClient.Failure.unexpected("frame") }
+                        data = bytes
+                    @unknown default: continue
+                    }
                     received.add(data.count)
                     input.yield(Array(data))
                 }

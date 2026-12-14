@@ -9,8 +9,8 @@
   },
   "favicon": "/favicon.svg",
   "logo": {
-    "dark": "/logo/dark.svg",
-    "light": "/logo/light.svg"
+    "dark": "/logo/dark.png",
+    "light": "/logo/light.png"
   },
   "thumbnails": {
     "fonts": {
@@ -277,6 +277,14 @@
                   "zh-Hant/concepts",
                   "zh-Hant/billing"
                 ]
+              },
+              {
+                "group": "電腦與執行環境",
+                "pages": [
+                  "zh-Hant/runtimes/overview",
+                  "zh-Hant/runtimes/cloud-computer",
+                  "zh-Hant/runtimes/your-laptop"
+                ]
               }
             ]
           }
@@ -314,6 +322,14 @@
                   "zh-Hans/get-started/choose-where-it-runs",
                   "zh-Hans/concepts",
                   "zh-Hans/billing"
+                ]
+              },
+              {
+                "group": "计算机与运行时",
+                "pages": [
+                  "zh-Hans/runtimes/overview",
+                  "zh-Hans/runtimes/cloud-computer",
+                  "zh-Hans/runtimes/your-laptop"
                 ]
               }
             ]

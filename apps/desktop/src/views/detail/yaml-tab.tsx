@@ -1,4 +1,3 @@
-import yaml from 'js-yaml'
 import { AlertTriangle, Eye, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -7,6 +6,7 @@ import { Button } from '../../components/ui/button'
 import { YamlEditor } from '../../components/YamlEditor'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
 import { t } from '../../i18n'
+import { dumpYaml, loadYaml } from '../../lib/yaml.ts'
 import { useResetOnKey } from '../useResetOnKey'
 
 import { detailTargetKey, resourceYamlKey } from './target'
@@ -197,7 +197,7 @@ export function YamlTab({ target, refreshKey }: { target: DetailTarget; refreshK
 
 function redactSecretYaml(text: string): string {
   try {
-    const loaded = yaml.load(text)
+    const loaded = loadYaml(text)
 
     if (!loaded || typeof loaded !== 'object' || Array.isArray(loaded)) {
       throw new Error('Unexpected YAML shape')
@@ -212,7 +212,7 @@ function redactSecretYaml(text: string): string {
       redacted.stringData = redactRecord(doc.stringData)
     }
 
-    return yaml.dump(redacted, { skipInvalid: true })
+    return dumpYaml(redacted, { skipInvalid: true })
   } catch {
     return [
       'kind: Secret',
@@ -229,7 +229,7 @@ function redactRecord(record: Record<string, unknown>): Record<string, string> {
 }
 
 function getYamlIdentity(yamlText: string, fallbackNamespace: string | null): ResourceYamlIdentity {
-  const doc = yaml.load(yamlText) as {
+  const doc = loadYaml(yamlText) as {
     apiVersion?: unknown
     kind?: unknown
     metadata?: { name?: unknown; namespace?: unknown }

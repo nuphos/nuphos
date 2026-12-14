@@ -4,7 +4,7 @@ import { test } from 'bun:test'
 
 import { memberPresenceNote, nameFrom } from '../agent/presenceReason'
 
-import { offlineMembers, offlineNotice } from './botPresenceRuntime'
+import { failedReplyNotice, offlineMembers, offlineNotice } from './botPresenceRuntime'
 
 import type { ChannelAgent } from '../../api/agent-types'
 
@@ -113,4 +113,68 @@ test('the composer and the Share card name the owner by one rule: only from the 
 
   assert.equal(offlineNotice(agents, 'viewer', nameFrom(withOwner), noop)?.text, `Scribe: ${named}`)
   assert.equal(memberPresenceNote(agents, 'viewer', withOwner)({ id: 'scribe' }), named)
+})
+
+// #7045: a Bot's own chat said nothing when its reply failed; only the sidebar's mark did.
+const failed = (message: string | undefined, extra: object = {}) => ({
+  schemaVersion: 2,
+  state: 'idle' as const,
+  phase: 'failed',
+  label: 'Request failed',
+  lastOutcome: { result: null, error: message === undefined ? null : { message } },
+  ...extra,
+})
+
+const said = (message?: string) => failedReplyNotice(failed(message), false)?.text
+
+test("a Bot's own chat names why its last reply failed, never in the provider's words", () => {
+  const cases: [string | undefined, string][] = [
+    [
+      'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}',
+      'The conversation is too long for the model',
+    ],
+    ['Conversation history too large to compact', 'The conversation is too long for the model'],
+    ['API Error: Unable to connect to API (ECONNRESET)', 'Couldn’t reach the model provider'],
+    [
+      'litellm.BadRequestError: Invalid model name passed in model=gpt-9 at https://llm.internal/v1',
+      'The model isn’t available',
+    ],
+    ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
+    ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    [
+      '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses',
+      'The API key or sign-in was rejected',
+    ],
+    ['Authentication required', 'The API key or sign-in was rejected'],
+    // Anything else is not guessed at, and its text stays out of the chat.
+    ['upstream request req_123 failed at https://proxy.internal', 'Something went wrong'],
+    ['model gpt-x: tool use not supported', 'Something went wrong'],
+    [undefined, 'Something went wrong'],
+  ]
+
+  for (const [message, reason] of cases)
+    assert.equal(said(message), `Couldn’t reply: ${reason}`, message)
+  assert.equal(failedReplyNotice(failed('x'), false)?.kind, 'failed')
+})
+
+test("the Bot's owner can switch its runtime from the notice, unless the chat is too long", () => {
+  let opened = 0
+  const notice = failedReplyNotice(failed('Authentication required'), true, () => opened++)
+
+  assert.equal(notice?.action?.label, 'Switch runtime')
+  notice?.action?.run()
+  assert.equal(opened, 1)
+  assert.equal(failedReplyNotice(failed('Authentication required'), false, noop)?.action, null)
+  assert.equal(failedReplyNotice(failed('prompt is too long'), true, noop)?.action, null)
+})
+
+test('a resting, working or unreachable Bot gets no failure notice', () => {
+  assert.equal(failedReplyNotice(undefined, true), undefined)
+  assert.equal(failedReplyNotice(failed('x', { phase: 'idle' }), true), undefined)
+  assert.equal(
+    failedReplyNotice(failed('x', { state: 'active', phase: 'thinking' }), true),
+    undefined,
+  )
+  assert.equal(failedReplyNotice(failed('x', { state: 'disconnected' }), true), undefined)
+  assert.equal(failedReplyNotice(failed('x', { state: 'unsupported' }), true), undefined)
 })
