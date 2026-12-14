@@ -880,7 +880,7 @@ test('a post can carry its question as a card, opened in the same call', async (
 })
 
 test('a card opened with a post shows the post’s files', async () => {
-  const team = '69e989027ab63e8d6a0ffcb6'
+  const team = '000000000000000000000001'
   const chat = '00000000-0000-4000-8000-000000000011'
 
   await seed(chat, { kind: 'channel', agentSessionIds: ['agent-p'], teamId: team })
