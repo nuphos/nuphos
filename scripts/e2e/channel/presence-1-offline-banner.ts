@@ -86,8 +86,8 @@ export default {
 
       await groupStrip.waitFor({ timeout: 60_000 })
       await shootBothThemes(page, 'presence-offline-group')
-      // The Share card's people list gives the Bot the same reason and next step.
-      await page.getByRole('button', { name: 'Share' }).first().click()
+      // The Members card's people list gives the Bot the same reason and next step.
+      await page.getByRole('button', { name: 'Members' }).first().click()
       await page
         .getByText(
           'The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.',
