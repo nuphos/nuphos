@@ -135,10 +135,7 @@ test("a Bot's own chat says why its last reply failed, in the runtime's words", 
   assert.equal(notice?.kind, 'failed')
   assert.equal(notice?.text, "Couldn’t reply: You've hit your 5-hour limit · resets 3pm")
   assert.equal(notice?.action, null)
-  assert.equal(
-    failedReplyNotice(failed(undefined), false)?.text,
-    'Couldn’t reply: Request failed',
-  )
+  assert.equal(failedReplyNotice(failed(undefined), false)?.text, 'Couldn’t reply: Request failed')
 })
 
 test("the Bot's owner can switch its runtime from the notice", () => {
@@ -153,7 +150,10 @@ test("the Bot's owner can switch its runtime from the notice", () => {
 test('a resting, working or unreachable Bot gets no failure notice', () => {
   assert.equal(failedReplyNotice(undefined, true), undefined)
   assert.equal(failedReplyNotice(failed('x', { phase: 'idle' }), true), undefined)
-  assert.equal(failedReplyNotice(failed('x', { state: 'active', phase: 'thinking' }), true), undefined)
+  assert.equal(
+    failedReplyNotice(failed('x', { state: 'active', phase: 'thinking' }), true),
+    undefined,
+  )
   assert.equal(failedReplyNotice(failed('x', { state: 'disconnected' }), true), undefined)
   assert.equal(failedReplyNotice(failed('x', { state: 'unsupported' }), true), undefined)
 })

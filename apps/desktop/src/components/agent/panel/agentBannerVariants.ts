@@ -1,4 +1,13 @@
-import { Ban, CircleAlert, Coins, HardDrive, KeyRound, Pause, RefreshCw, WifiOff } from 'lucide-react'
+import {
+  Ban,
+  CircleAlert,
+  Coins,
+  HardDrive,
+  KeyRound,
+  Pause,
+  RefreshCw,
+  WifiOff,
+} from 'lucide-react'
 
 import { t } from '../../../i18n'
 

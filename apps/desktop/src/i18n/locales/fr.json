@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "Impossible de reprendre cette tâche dans Slack",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "Impossible de joindre {host} en 10 s. Vous pouvez quand même enregistrer ; {name} ne démarrera pas tant qu’il ne répondra pas.",
   "Couldn’t read this computer’s setup.": "Impossible de lire la configuration de cet ordinateur.",
+  "Couldn’t reply: {reason}": "Impossible de répondre : {reason}",
   "Couldn’t save the MCP server": "Impossible d’enregistrer le serveur MCP",
   "Couldn’t save the instruction": "Impossible d’enregistrer l’instruction",
   "Couldn’t save the webhook": "Impossible d’enregistrer le webhook",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• enregistrée",
   "≥ at least": "≥ au moins",
   "≥ {pct}% of Limit": "≥ {pct} % de la limite",
-  "✓ used": "✓ utilisée",
-  "Couldn’t reply: {reason}": "Impossible de répondre : {reason}"
+  "✓ used": "✓ utilisée"
 }

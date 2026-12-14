@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "无法在 Slack 中接手此任务",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "10 秒内无法连到 {host}。你仍可保存；在它响应之前，{name} 会无法启动。",
   "Couldn’t read this computer’s setup.": "无法读取这台电脑的设置。",
+  "Couldn’t reply: {reason}": "无法回复：{reason}",
   "Couldn’t save the MCP server": "无法保存 MCP server",
   "Couldn’t save the instruction": "无法保存指令",
   "Couldn’t save the webhook": "无法保存 Webhook",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• 已保存",
   "≥ at least": "≥ 至少",
   "≥ {pct}% of Limit": "≥ 限制的 {pct}%",
-  "✓ used": "✓ 已使用",
-  "Couldn’t reply: {reason}": "无法回复：{reason}"
+  "✓ used": "✓ 已使用"
 }

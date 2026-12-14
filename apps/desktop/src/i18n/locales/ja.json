@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "このタスクを Slack で続行できませんでした",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "10 秒以内に {host} に到達できませんでした。保存はできますが、応答するまで {name} は起動できません。",
   "Couldn’t read this computer’s setup.": "このコンピューターの設定を読み取れませんでした。",
+  "Couldn’t reply: {reason}": "返信できませんでした：{reason}",
   "Couldn’t save the MCP server": "MCP サーバーを保存できませんでした",
   "Couldn’t save the instruction": "指示を保存できませんでした",
   "Couldn’t save the webhook": "Webhook を保存できませんでした",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• 保存済み",
   "≥ at least": "≥ 以上",
   "≥ {pct}% of Limit": "制限の {pct}% 以上",
-  "✓ used": "✓ 使用済み",
-  "Couldn’t reply: {reason}": "返信できませんでした：{reason}"
+  "✓ used": "✓ 使用済み"
 }

@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "No se pudo continuar esta tarea en Slack",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "No se pudo llegar a {host} en 10 s. Puedes guardar igualmente; {name} no arrancará hasta que responda.",
   "Couldn’t read this computer’s setup.": "No se pudo leer la configuración de este ordenador.",
+  "Couldn’t reply: {reason}": "No pudo responder: {reason}",
   "Couldn’t save the MCP server": "No se pudo guardar el servidor MCP",
   "Couldn’t save the instruction": "No se pudo guardar la instrucción",
   "Couldn’t save the webhook": "No se pudo guardar el webhook",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• guardada",
   "≥ at least": "≥ al menos",
   "≥ {pct}% of Limit": "≥ {pct}% del límite",
-  "✓ used": "✓ usada",
-  "Couldn’t reply: {reason}": "No pudo responder: {reason}"
+  "✓ used": "✓ usada"
 }

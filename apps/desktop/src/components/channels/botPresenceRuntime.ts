@@ -74,7 +74,8 @@ function ownerFix({ reason }: OfflinePresence): string | undefined {
 /** What the runtime said when the turn failed, or its state's label when it said nothing. */
 function failureReason(state: RuntimeExecution): string {
   const error = (state.lastOutcome as { error?: { message?: unknown } } | null | undefined)?.error
-  const message = typeof error?.message === 'string' ? error.message.replace(/\s+/g, ' ').trim() : ''
+  const message =
+    typeof error?.message === 'string' ? error.message.replace(/\s+/g, ' ').trim() : ''
 
   return message || runtimeStateLabel(state)
 }

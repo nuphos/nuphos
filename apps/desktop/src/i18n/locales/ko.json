@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "Slack에서 이 태스크를 이어서 진행할 수 없습니다",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "10초 안에 {host}에 연결하지 못했습니다. 저장은 할 수 있지만, 응답할 때까지 {name}은(는) 시작되지 않습니다.",
   "Couldn’t read this computer’s setup.": "이 컴퓨터의 설정을 읽을 수 없습니다.",
+  "Couldn’t reply: {reason}": "답장하지 못했습니다: {reason}",
   "Couldn’t save the MCP server": "MCP 서버를 저장할 수 없습니다",
   "Couldn’t save the instruction": "지침을 저장할 수 없습니다",
   "Couldn’t save the webhook": "Webhook을 저장하지 못했습니다",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• 저장됨",
   "≥ at least": "≥ 이상",
   "≥ {pct}% of Limit": "제한의 {pct}% 이상",
-  "✓ used": "✓ 사용됨",
-  "Couldn’t reply: {reason}": "답장하지 못했습니다: {reason}"
+  "✓ used": "✓ 사용됨"
 }

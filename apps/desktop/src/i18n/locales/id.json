@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "Tidak dapat melanjutkan tugas ini di Slack",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "Tidak dapat menjangkau {host} dalam 10 dtk. Anda tetap bisa menyimpan; {name} gagal dimulai sampai host menjawab.",
   "Couldn’t read this computer’s setup.": "Tidak dapat membaca pengaturan komputer ini.",
+  "Couldn’t reply: {reason}": "Tidak bisa membalas: {reason}",
   "Couldn’t save the MCP server": "Tidak dapat menyimpan server MCP",
   "Couldn’t save the instruction": "Tidak dapat menyimpan instruksi",
   "Couldn’t save the webhook": "Tidak dapat menyimpan webhook",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• tersimpan",
   "≥ at least": "≥ minimal",
   "≥ {pct}% of Limit": "≥ {pct}% dari batas",
-  "✓ used": "✓ dipakai",
-  "Couldn’t reply: {reason}": "Tidak bisa membalas: {reason}"
+  "✓ used": "✓ dipakai"
 }

@@ -1452,6 +1452,7 @@
   "Couldn’t pick this task up in Slack": "ไม่สามารถทำงานนี้ต่อใน Slack",
   "Couldn’t reach {host} within 10 s. You can still save; {name} will fail to start until it answers.": "เข้าถึง {host} ไม่ได้ภายใน 10 วินาที คุณยังบันทึกได้ แต่ {name} จะเริ่มไม่ได้จนกว่าจะตอบกลับ",
   "Couldn’t read this computer’s setup.": "อ่านการตั้งค่าของคอมพิวเตอร์เครื่องนี้ไม่ได้",
+  "Couldn’t reply: {reason}": "ตอบกลับไม่ได้: {reason}",
   "Couldn’t save the MCP server": "ไม่สามารถบันทึกเซิร์ฟเวอร์ MCP ได้",
   "Couldn’t save the instruction": "ไม่สามารถบันทึกคำสั่ง",
   "Couldn’t save the webhook": "บันทึก Webhook ไม่สำเร็จ",
@@ -6480,6 +6481,5 @@
   "•••• saved": "•••• บันทึกแล้ว",
   "≥ at least": "≥ อย่างน้อย",
   "≥ {pct}% of Limit": "≥ {pct}% ของขีดจำกัด",
-  "✓ used": "✓ ใช้แล้ว",
-  "Couldn’t reply: {reason}": "ตอบกลับไม่ได้: {reason}"
+  "✓ used": "✓ ใช้แล้ว"
 }
