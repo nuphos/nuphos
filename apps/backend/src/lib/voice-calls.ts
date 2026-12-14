@@ -132,6 +132,8 @@ async function grant(call: VoiceCallDoc, now = Date.now()) {
     callId: call._id.toHexString(),
     token: await mintLiveToken(live.geminiApiKey, live.model, expiresAt, now),
     websocketUrl: LIVE_SOCKET,
+    /** The Live setup the client sends must name it; the token's own setup wins anyway. */
+    model: `models/${live.model}`,
     expiresAt: new Date(expiresAt).toISOString(),
     /** The team's time left this month beyond this lease; null when unlimited. */
     remainingSeconds:

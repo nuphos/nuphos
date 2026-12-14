@@ -186,6 +186,7 @@ describe('POST /teams/:teamId/voice-calls', () => {
       token: 'auth_tokens/t1',
       websocketUrl:
         'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained',
+      model: 'models/gemini-4-live',
       expiresAt: iso(10),
       remainingSeconds: null,
     })
