@@ -18,6 +18,7 @@ struct TeamMembersSheet: View {
     @State private var notice: String?
     @State private var inviting = false
     @State private var removing: TeamMember?
+    @State private var changingRole: RoleChange?
     @State private var cancelling: SentInvitation?
     @State private var leaving = false
 
@@ -86,6 +87,11 @@ struct TeamMembersSheet: View {
                     Task { await load() }
                 }
             }
+            .confirmationDialog(changingRole.map { String(localized: "Change \($0.member.displayName) to \($0.role.title)?") } ?? "", isPresented: Binding(get: { changingRole != nil }, set: { if !$0 { changingRole = nil } }), titleVisibility: .visible, presenting: changingRole) { change in
+                Button(change.role.title) { run { try await setRole(change.member, change.role) } }
+            } message: { change in
+                if let summary = TeamRoleCapability.summary(change.role.rawValue) { Text(summary) }
+            }
             .confirmationDialog("Remove this member?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
                 Button("Remove \(member.displayName)", role: .destructive) { run { try await remove(member) } }
             } message: { member in
@@ -125,7 +131,8 @@ struct TeamMembersSheet: View {
             if isAdmin, member.id != me {
                 Menu {
                     ForEach(TeamRole.allCases) { role in
-                        Button { run { try await setRole(member, role) } } label: {
+                        // A menu cuts a role's summary short, so the confirmation says it in full (#6839).
+                        Button { if role != TeamRole.named(member.role) { changingRole = RoleChange(member: member, role: role) } } label: {
                             if role == TeamRole.named(member.role) { Label(role.title, systemImage: "checkmark") } else { Text(role.title) }
                         }
                     }
@@ -240,6 +247,12 @@ struct TeamMembersSheet: View {
     }
 }
 
+/// A role picked from a member's menu, waiting for the administrator to confirm it.
+private struct RoleChange {
+    let member: TeamMember
+    let role: TeamRole
+}
+
 /// An address and a role, sent from the top bar as iOS sends a new message. The sheet stays until the
 /// server answers, so a refusal shows under the address it refused.
 private struct InviteByEmailSheet: View {
@@ -268,6 +281,10 @@ private struct InviteByEmailSheet: View {
                         .accessibilityIdentifier("invite-email")
                     Picker("Role", selection: $role) {
                         ForEach(TeamRole.allCases) { Text($0.title).tag($0) }
+                    }
+                    // The chosen role in one line, opening onto what it can and can't do (#6839).
+                    if let summary = TeamRoleCapability.summary(role.rawValue) {
+                        RoleCapabilityDisclosure(role: role.rawValue, summary: summary)
                     }
                 } footer: {
                     if let failure { Text(failure).foregroundStyle(Theme.attention) }

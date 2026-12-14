@@ -133,7 +133,7 @@ enum LocalAgentTests {
         #expect(ask(nil) == "Ask owner", "Devices not loaded yet: not manageable")
         #expect(ask([]) == "Ask owner", "A computer the device list does not have")
         #expect(ask(devices("manage"), in: []) == "Ask owner", "A runtime the catalog does not list")
-        #expect(RuntimeInstance.signInAsk("rt_team", runtimes: runtimes, devices: nil, isAdministrator: false) == "Ask an admin")
+        #expect(RuntimeInstance.signInAsk("rt_team", runtimes: runtimes, devices: nil, isAdministrator: false) == "Ask an administrator")
         #expect(RuntimeInstance.signInAsk("rt_team", runtimes: runtimes, devices: nil, isAdministrator: true) == nil)
         #expect(RuntimeInstance.signInAsk(nil, runtimes: runtimes, devices: nil, isAdministrator: false) == nil)
     }

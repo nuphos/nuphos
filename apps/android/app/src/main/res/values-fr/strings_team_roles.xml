@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="team_role_admin">Administrateur</string>
+    <string name="team_role_administrator">Administrateur</string>
     <string name="team_role_editor">Éditeur</string>
     <string name="team_role_viewer">Lecteur</string>
+    <string name="team_role_summary_administrator">Tout ce que peut faire un Éditeur, plus la gestion des membres, des intégrations et des paramètres de l’équipe.</string>
+    <string name="team_role_summary_editor">Modifie le travail partagé de l’équipe et utilise ses identifiants, mais ne peut pas connecter d’intégrations ni gérer les membres.</string>
+    <string name="team_role_summary_viewer">Voit le travail de l’équipe, discute avec les Bots et exécute des requêtes en lecture seule sur les bases de données, mais ne peut pas modifier le travail partagé ni utiliser les identifiants cloud, Kubernetes ou Git.</string>
+    <string name="team_role_can">Peut</string>
+    <string name="team_role_cannot">Ne peut pas</string>
+    <string name="team_capability_view_team">Voir les membres, Boards, tableaux de bord et comptes connectés de l’équipe</string>
+    <string name="team_capability_chat">Discuter avec les Bots et travailler dans les tâches</string>
+    <string name="team_capability_query_databases">Exécuter des requêtes en lecture seule sur les bases de données de l’équipe</string>
+    <string name="team_capability_use_credentials">Utiliser les identifiants cloud, Kubernetes et Git de l’équipe</string>
+    <string name="team_capability_edit_shared_work">Créer et modifier des Boards, des designs, des diagrammes d’architecture et des tableaux de bord d’équipe</string>
+    <string name="team_capability_change_databases">Rédiger, approuver et exécuter des modifications de base de données</string>
+    <string name="team_capability_change_monitors">Ajouter, modifier et mettre en pause des moniteurs de disponibilité</string>
+    <string name="team_capability_write_team_knowledge">Rédiger les compétences, instructions et mémoires de l’équipe</string>
+    <string name="team_capability_create_triggers">Créer des Déclencheurs qui lancent du travail selon un horaire ou un événement</string>
+    <string name="team_capability_rename_team">Renommer l’équipe et changer son image</string>
+    <string name="team_capability_connect_integrations">Connecter ou retirer des comptes cloud, clusters, bases de données et autres intégrations</string>
+    <string name="team_capability_manage_members">Inviter des personnes, changer les rôles et retirer des membres</string>
+    <string name="team_capability_manage_team_settings">Gérer les webhooks, serveurs MCP, environnements d’exécution et domaines e-mail autorisés</string>
+    <string name="team_role_change_confirm">Passer %1$s en %2$s ? %3$s</string>
 </resources>
