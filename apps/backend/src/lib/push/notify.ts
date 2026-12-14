@@ -11,7 +11,7 @@ import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
 import { apsSound, showingOnCard, splitByCard } from './live-activity-quiet'
 import { notificationIdentity } from './notification-identity'
-import { HIDDEN_ALERT, pushPreviews } from './previews'
+import { HIDDEN_ALERT, hidesPreviews, pushPreviews } from './previews'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
 import { watcherCanRead } from './watchers'
 
@@ -90,7 +90,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
     conversation?: PushConversation | null,
   ): Promise<void> {
     const { sessionId, teamId, aps, speaker, ...shown } = push
-    const alert = teamId && deps.previews && !(await deps.previews(teamId)) ? HIDDEN_ALERT : shown
+    const alert = (await hidesPreviews(deps, teamId)) ? HIDDEN_ALERT : shown
     const projectId = deps.fcmProject?.()
     const badge = await deps.unreadCount(userId)
     const botId =
