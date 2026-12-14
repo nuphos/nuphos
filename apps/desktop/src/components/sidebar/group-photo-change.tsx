@@ -4,12 +4,10 @@ import { useState } from 'react'
 import { t } from '../../i18n'
 import { GroupPhotoDialog } from '../channels/GroupPhotoButton'
 
+import type { GroupPhotoChat } from '../channels/GroupPhotoButton'
 import type { Item } from './types'
-import type { AgentConversation } from '../../api'
 
-type GroupPhotoTarget = Pick<AgentConversation, 'sessionId' | 'faces' | 'groupPhoto'> & {
-  title: string
-}
+type GroupPhotoTarget = GroupPhotoChat & { title: string }
 
 /** A group chat row's "Change photo", for whoever may change it from the chat's header. */
 export function groupPhotoMenuItems(

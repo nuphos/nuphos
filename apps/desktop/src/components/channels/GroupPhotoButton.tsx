@@ -13,7 +13,7 @@ import { refreshChannel } from './useChannel'
 
 import type { AgentConversation } from '../../api'
 
-type GroupPhotoChat = Pick<AgentConversation, 'sessionId' | 'faces' | 'groupPhoto'>
+export type GroupPhotoChat = Pick<AgentConversation, 'sessionId' | 'faces' | 'groupPhoto'>
 
 export function GroupPhotoButton({
   teamId,
