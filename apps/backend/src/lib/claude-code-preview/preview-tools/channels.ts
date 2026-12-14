@@ -12,6 +12,7 @@ import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
 import { inviteToConversation } from '@/lib/agent/mentions'
+import { filesField } from '@/lib/agent/tools-skilled/decision-fields'
 import { toolError } from '@/lib/mcp/protocol'
 
 import { toolInputJsonSchema } from './ai-sdk-adapter'
@@ -63,11 +64,7 @@ const post = z
       .min(1)
       .max(20_000)
       .describe('One short message: one idea, no headings or long tables.'),
-    files: z
-      .array(z.string().min(1))
-      .max(10)
-      .optional()
-      .describe('Transfer group ids you pushed (e.g. with transfer-push.sh), shown as file cards.'),
+    files: filesField.optional(),
     replyTo: z
       .number()
       .int()
@@ -192,7 +189,7 @@ export function channelToolModule(): PreviewToolModule {
           'you need from your owner (the person you work for), even a small choice or an offer ' +
           'of a next step ("Want me to also run the tests?"), goes in a request_user_decision ' +
           'card, with at most one short post pointing to it, never a post that ends on the ' +
-          'question: pass it here as `decision` to post and open the card in one call. Ask ' +
+          'question: pass it here as `decision` to post and open the card in one call (the card shows the post’s `files` too). Ask ' +
           'other members in a post. In a Slack channel a reply to a message in the channel lands ' +
           'in the channel itself; pass inThread with replyTo to answer in a thread under it ' +
           'instead, where a team keeps the channel quiet that way.',
@@ -249,7 +246,7 @@ export function channelToolModule(): PreviewToolModule {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
             // Before the post, so it carries the card; the post goes out even if the card fails.
-            const asked = decision && (await askOwner(ctx, decision))
+            const asked = decision && (await askOwner(ctx, decision, files))
             const requestId = (asked as { requestId?: unknown } | undefined)?.requestId
             const cards =
               typeof requestId === 'string' ? [{ kind: 'decision' as const, id: requestId }] : []
