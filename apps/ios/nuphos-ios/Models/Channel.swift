@@ -69,7 +69,7 @@ struct BotPresence: Codable, Hashable, Sendable {
             }
             return String(localized: "It can reply again in \(time).")
         case ("computer_offline", true, _):
-            return String(localized: "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.")
+            return String(localized: "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.")
         case ("sign_in_required", true, _): return String(localized: "Sign in again on its computer, or switch this Bot to another runtime.")
         case (_, true, _): return String(localized: "Switch this Bot to another runtime.")
         case (_, false, nil): return String(localized: "Ask the Bot’s owner to fix this.")

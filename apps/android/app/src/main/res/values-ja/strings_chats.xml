@@ -78,7 +78,7 @@
     <string name="chats_presence_next_new_owner">返信するには新しいオーナーが必要です。</string>
     <string name="chats_presence_next_usage_in">%1$s 後に再び返信できます。</string>
     <string name="chats_presence_next_usage">使用量がリセットされると再び返信できます。</string>
-    <string name="chats_presence_next_wake">コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を Box や別のランタイムに切り替えることもできます。</string>
+    <string name="chats_presence_next_wake">コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を別のランタイムに切り替えることもできます。</string>
     <string name="chats_presence_next_sign_in">コンピューター上で再度サインインするか、この Bot を別のランタイムに切り替えてください。</string>
     <string name="chats_presence_next_switch">この Bot を別のランタイムに切り替えてください。</string>
     <string name="chats_presence_next_ask_owner">Bot のオーナーに対応を依頼してください。</string>

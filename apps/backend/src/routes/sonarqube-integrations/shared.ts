@@ -1,13 +1,16 @@
+import { urlForReader } from '@/lib/byos/redact-url'
 import { SonarqubeApiError } from '@/lib/byos/sonarqube'
 import { AppError } from '@/lib/errors'
 
 import type { SonarqubeIntegrationBinding } from '@/models'
+import type { Context } from 'hono'
 
-export function sonarqubePublicView(binding: SonarqubeIntegrationBinding) {
+/** An integration as a list shows it; an agent conversation reads `baseUrl` without its secrets. */
+export function sonarqubePublicView(binding: SonarqubeIntegrationBinding, c?: Context) {
   return {
     id: binding.id.toHexString(),
     label: binding.label,
-    baseUrl: binding.baseUrl,
+    baseUrl: urlForReader(c, binding.baseUrl),
     version: binding.version,
     createdAt: binding.createdAt,
   }

@@ -88,7 +88,7 @@ class AccountParityFixtureDeviceTest {
             app.tokenStore.accounts = emptyList()
             launchConsentPreferences().edit().clear().commit()
             app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit()
-                .remove("nuphos.workspace.lastTeamId").remove("nuphos.home.hasChats").commit()
+                .remove("nuphos.workspace.lastTeamId").commit()
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 for (name in listOf("state", "generation", "consentVersion", "consentBusy", "consentError", "profileError", "savedAccounts", "addingFrom")) {
                     authSnapshot["$name\$delegate"] = authState(name).value
@@ -224,8 +224,6 @@ class AccountParityFixtureDeviceTest {
             app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit().apply {
                 val previousTeam = preferences["nuphos.workspace.lastTeamId"] as String?
                 if (previousTeam == null) remove("nuphos.workspace.lastTeamId") else putString("nuphos.workspace.lastTeamId", previousTeam)
-                val previousChats = preferences["nuphos.home.hasChats"] as Boolean?
-                if (previousChats == null) remove("nuphos.home.hasChats") else putBoolean("nuphos.home.hasChats", previousChats)
             }.commit()
             val installed = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).all
             val changedKeys = (preferences.keys + installed.keys).filter { preferences[it] != installed[it] }
@@ -336,11 +334,19 @@ class AccountParityFixtureDeviceTest {
         assertEquals(0, count("PUT", "/auth/ai-consent"))
     }
 
+    private fun selectTasks() {
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithTag("home-tab-agent").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithTag("home-tab-agent").performClick()
+    }
+
     @Test fun rootActivityRecreationRetainsTextAndConfirmedWithdrawalFencesOldComposer() {
         draftTeam = true
         awaitText(app.getString(R.string.profile_consent_title))
         tap(app.getString(R.string.profile_consent_agree))
         compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        selectTasks()
         compose.onNodeWithTag("home-create").performClick()
         val text = "  activity draft\n  "
         compose.onNodeWithContentDescription(app.getString(R.string.composer_ask_nuphos)).performTextReplacement(text)
@@ -371,6 +377,7 @@ class AccountParityFixtureDeviceTest {
         draftNavigation = true
         awaitText(app.getString(R.string.profile_consent_title))
         tap(app.getString(R.string.profile_consent_agree))
+        selectTasks()
         awaitText("Draft chat one")
         val token = requireNotNull(app.authSession.token)
         lateinit var agent: ai.nuphos.android.session.AgentStore
@@ -383,6 +390,7 @@ class AccountParityFixtureDeviceTest {
                 }
             }
         }
+        selectTasks()
         awaitText("Draft chat one")
         // The new-chat composer stays composed at zero size behind an open chat.
         val laidOut = SemanticsMatcher("has a size") { it.size.width > 0 && it.size.height > 0 }

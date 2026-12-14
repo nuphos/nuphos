@@ -61,6 +61,22 @@ class VisualizeTest {
         assertTrue(doc.contains("color-scheme:dark"))
     }
 
+    @Test fun artifactRunsUnderThePolicyWithoutResourceHints() {
+        val page = "<link rel=\"preconnect\" href=\"https://x.test\"><link rel=stylesheet href=\"a.css\"><LINK REL='dns-prefetch' href='//y.test'><p>MARK</p>"
+        val doc = Visualize.artifactDocument(page)
+        assertTrue(doc.startsWith("<!doctype html><html><head>"))
+        assertEquals(1, Regex("Content-Security-Policy").findAll(doc).count())
+        assertTrue(doc.indexOf("Content-Security-Policy") < doc.indexOf("MARK"))
+        assertTrue(doc.contains("x-dns-prefetch-control"))
+        assertFalse(doc.contains("preconnect") || doc.contains("dns-prefetch\" href") || doc.contains("//y.test"))
+        assertTrue(doc.contains("<link rel=stylesheet href=\"a.css\">"))
+        assertTrue(doc.contains("name=\"viewport\""))
+        val kept = "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/preload.css\"><link rel=stylesheet href=/preload.css><link data-rel=preload href=a.css>"
+        assertEquals(kept, Visualize.stripResourceHints(kept))
+        assertEquals("<p>x</p>", Visualize.stripResourceHints("<link rel=preload href=a.css><link rel='stylesheet preload' href=b.css><p>x</p>"))
+        assertEquals(1, Regex("name=.?viewport").findAll(Visualize.artifactDocument("<meta name=viewport content=x><p>a</p>")).count())
+    }
+
     @Test fun cspComesBeforeContentInEveryDocumentShape() {
         listOf(
             "<!doctype html><html><head><title>t</title></head><body>MARK</body></html>",

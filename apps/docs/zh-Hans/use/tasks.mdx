@@ -1,0 +1,161 @@
+---
+title: "任务"
+description: "启动任务、选择它的运行环境和模型、在它工作时引导它、与队友共享，以及之后再回来查看。"
+---
+
+这一页会教你如何启动任务、在它工作时引导它，并与团队共享。
+
+**任务**是你交给 AI 代理的一项工作，有自己的聊天。**Bot** 是会记住你工作内容的队友，Bot 也可以启动任务。**运行环境**是在**电脑**上实际干活的 AI 编程代理，例如 Claude Code 或 Codex。其他名词请见[术语表](/zh-Hans/concepts)。
+
+## 启动任务
+
+<Steps>
+  <Step title="打开新任务">
+    在侧边栏中，选择 **任务（Tasks）** 旁的 **新建任务（New task）**。
+  </Step>
+  <Step title="选择运行环境">
+    在消息输入框中，打开运行环境菜单并选择一个在线的运行环境。每个运行环境都会显示它的电脑是否在线且已登录。
+  </Step>
+  <Step title="选择模型">
+    打开旁边的模型菜单并选择模型。有些运行环境会自行挑选模型。
+  </Step>
+  <Step title="描述工作内容">
+    在消息输入框中描述这项工作。请指明要处理的仓库或文件夹。文件夹必须存在于运行环境所在的电脑上。
+  </Step>
+</Steps>
+
+任务出现在 **任务** 下面、代理开始回复时，就说明成功了。
+
+<Frame caption="启动新任务：选择访问权限、电脑和运行环境，并描述工作内容。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/task-new-light.avif" alt="“新建任务”界面，已输入提示，下方有电脑、“完全访问”、Studio server 上的 Claude Code 运行环境，以及“模型设置”控件" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/task-new-dark.avif" alt="“新建任务”界面，已输入提示，下方有电脑、“完全访问”、Studio server 上的 Claude Code 运行环境，以及“模型设置”控件" />
+</Frame>
+
+{/* shot: composer-model-picker — The model menu open in the message box, with Select model and Select effort */}
+
+列表里没有运行环境吗？请先连接一个，请见[运行环境](/zh-Hans/runtimes/overview)。
+
+## 给它正确的访问权限
+
+在消息输入框中，用 **凭据（Credentials）** 选择器选出任务需要的已连接账号。**连接器**把 Nuphos 与其他服务（例如 GitHub 或 AWS）连起来。新任务默认为 **全部（All）**（你可以使用的每个已连接账号，包括之后新增的）。
+
+- 由 Bot 启动的任务会使用该 Bot 的账号和电脑。请在 Bot 上更改。
+- 团队账号仍然按照它的成员名单：在共享的任务中，发送消息的人和任务的所有者都必须获准使用它（没有管理员例外）。请见[访问控制](/security/access-control)。
+- 你的个人账号仍然属于你。共享任务并不会让队友获得你的个人账号。
+
+如果你希望代理查看某个特定的账号、集群或问题，请在消息中指名。
+
+## 引导与停止
+
+代理工作时，你可以在聊天中看到它的每一个步骤。
+
+- **引导它：** 在它工作时发送消息。代理会在下一个步骤读取。
+- **回答它：** 当代理需要你做决定时，卡片会在聊天的 **需要你的回复（Needs your input）** 下面，以及你的[收件箱](/zh-Hans/use/inbox)等你。
+- **停止它：** 选择 **停止（Stop）**。停止并不会撤销已经运行的命令。
+
+有风险的操作会等你审批，请见[审批](/zh-Hans/use/approvals)。
+
+## 共享任务
+
+新任务默认不共享。在私有电脑或托管的运行环境上，只有你能读取；在共用电脑上，能使用该电脑的队友即使没有被邀请，也可以通过链接打开任务并回复（请把私有任务放在私有电脑上运行）。共享任务可以把它加到队友的列表中，或让他们阅读。
+
+<Steps>
+  <Step title="打开“共享”">
+    在任务中，选择 **共享（Share）**。
+  </Step>
+  <Step title="添加成员">
+    添加你想加入的队友。如果对方已经能使用任务所在的电脑，会显示 **可回复（Can reply）**；在他们能使用之前则显示 **可查看（Can view）**。
+  </Step>
+  <Step title="选择还有谁可以看到">
+    打开通用访问菜单。选择 **仅限受邀者（Only people invited）** 只让你添加的人看到，或选择 **团队所有成员（Everyone in the team）** 让每位队友都能阅读。
+  </Step>
+  <Step title="完成">
+    选择 **完成（Done）**。
+  </Step>
+</Steps>
+
+队友能从链接或他们的侧边栏打开任务时，就说明成功了。
+
+<Frame caption="与队友共享任务，并选择他们只能查看还是也能回复。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/task-share-light.avif" alt="任务的“共享”对话框，显示“团队所有成员”设为“可查看”、Ada Park 为“所有者”、Ben Ortiz 为“可查看”，以及“添加队友”" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/task-share-dark.avif" alt="任务的“共享”对话框，显示“团队所有成员”设为“可查看”、Ada Park 为“所有者”、Ben Ortiz 为“可查看”，以及“添加队友”" />
+</Frame>
+
+{/* shot: task-general-access-menu — The general access menu with Only people invited and Everyone in the team */}
+
+你共享的对象可以从第一条消息开始看到整个任务。
+
+<Note>
+  回复会在任务所在的电脑上运行工作，所以队友必须先能使用那台电脑才能回复。
+  要让某人能回复，请打开他们的访问菜单并选择 **允许回复（Let them reply）**，这也会同时把那台电脑提供给他们。
+  请先阅读[共享电脑](/team/share-a-computer)：登录在那台电脑上的应用权限很大。
+</Note>
+
+要停止共享，请打开该成员的访问菜单并选择 **移除（Remove）**，或把通用访问改回 **仅限受邀者**。
+把某人从任务中移除，并不会移除他们对电脑或任何连接器的访问权。如果他们仍然能使用任务所在的共用电脑，仍然可以通过链接打开任务并回复。
+
+## 把任务移到另一个运行环境
+
+打开消息输入框中的运行环境菜单，选择另一个运行环境，并确认迁移。
+
+新的电脑不会获得旧电脑上的文件。请把你的工作放在 git 中，或把文件复制过去，然后让代理在继续之前先检查它的文件夹。
+
+## 继续 Claude Code 或 Codex 的聊天
+
+你可以把电脑上现有的 Claude Code 或 Codex 聊天带进 Nuphos。
+
+<Steps>
+  <Step title="启动新任务">
+    选择 **新建任务**。
+  </Step>
+  <Step title="选择要继续的聊天">
+    选择 **+**，再选择 **继续 Claude Code 会话（Continue a Claude Code session）** 或 **继续 Codex 会话（Continue a Codex session）**，然后选择该聊天。
+  </Step>
+  <Step title="确认">
+    查看导入内容并确认。
+  </Step>
+</Steps>
+
+较早的消息出现在新任务中时，就说明成功了。很长的聊天可能会省略最旧的几轮对话。导入聊天并不会复制它的仓库。
+
+## 把任务变成 Bot
+
+当一次性的工作变成长期的工作时，你可以把自己的任何顶层任务变成 [Bot](/zh-Hans/use/bots)。子任务无法变成 Bot。
+
+<Steps>
+  <Step title="把任务变成 Bot">
+    在桌面版，右键点击侧边栏中的任务并选择 **变成 Bot（Make this a Bot）**，或打开任务的 **⋯**（**更多操作（More actions）**）菜单并选择 **变成 Bot**，或把任务拖拽到侧边栏的 **Bot** 上。在手机上，打开任务的菜单并选择 **变成 Bot**。
+  </Step>
+  <Step title="让它自行设置">
+    任务会离开 **任务**、出现在 **Bot** 下面，并打开一个全新的空白直接聊天。在幕后，Bot 会根据你之前的对话挑选一个简短的名称和长期指令。
+  </Step>
+</Steps>
+
+Bot 出现在 **Bot** 下面并有自己的直接聊天时，就说明成功了。
+
+你之前的消息不会被复制到新的直接聊天，但也不会丢失。原来的任务会作为底层的会话，继续附在 Bot 背后，所以 Bot 保留它之前的所有上下文。
+
+- **阅读较早的消息：** 当 Bot 的直接聊天还是空的时候，选择介绍下方的 **查看之前与 \{name\} 的对话**。随时都可以选择**最上方的 Bot 名称**（或在桌面版按 **⌘I** / **Ctrl+I**）打开 **Bot 详情**，再选择 **任务（Task）**。
+- **变回任务：** 打开 **Bot 详情** → **任务**，打开 **⋯**（**更多操作**）菜单并选择 **变回任务（Turn into a Task）**（在手机上请使用 Bot 的菜单）。
+  它的直接聊天会被归档，对话回到 **任务**；之后再把它变成 Bot，会恢复它最新的直接聊天。
+
+## 之后再回来
+
+- Nuphos 会保存每个任务。你可以用搜索找到较早的任务。
+- 选择 **归档（Archive）** 来整理已完成的任务。之后可以在侧边栏的 **已归档（Archived）** 或 **设置** → **已归档** 找到它们。
+- 在云端电脑上的任务，在你合上笔记本之后仍会继续工作。在你自己电脑上的任务，则需要那台电脑开机并运行 Nuphos。
+
+## 其他开始工作的方式
+
+你连接的 Slack 和其他聊天应用，可以在各自的讨论串中启动并继续任务。定时的工作则使用[触发器](/agent/triggers)。在生产环境使用之前，请先检查它们的权限模式和账号。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="审批" icon="circle-check" href="/zh-Hans/use/approvals">
+    了解代理在进行有风险的变更之前会问你什么。
+  </Card>
+  <Card title="运行环境" icon="microchip" href="/zh-Hans/runtimes/overview">
+    连接你的任务运行所在的电脑和运行环境。
+  </Card>
+</CardGroup>

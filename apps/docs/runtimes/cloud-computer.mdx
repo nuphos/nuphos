@@ -120,30 +120,29 @@ Only the computer's owner and the people who manage it see **Pause** and
 {/* shot: box-software — the iPhone software sheet of a Box listing the Nuphos runtime, Claude Code and Codex with their versions, and Update all */}
 
 A Box runs Nuphos and the agent CLIs your runtimes use, such as Claude Code and
-Codex. Update them to get new models and fixes. Only Admins who manage the Box
-can update it. Other members see **Ask a team administrator to update this
-computer.**
+Codex. Update them to get new models and fixes. The Box's owner and the people
+who manage it can update it, whatever their team role. On iPhone and iPad they
+must also be a team Admin until the app's next update.
 
 - **On Desktop**, open the Box's ⋯ menu in **Settings → Computers** and choose
-  **Update to v…**. This updates Nuphos and every CLI together.
+  **Update to v…**. This updates Nuphos.
 - **On iPhone and iPad**, choose **Update** on the Box's card in **Computers &
   runtimes**. The sheet lists the **Nuphos runtime** and each CLI with its
-  version. Update one row, or choose **Update all**.
+  version. Update one row at a time.
 
 Each choice restarts something different:
 
 | You choose | What is updated | Which Tasks stop |
 | --- | --- | --- |
 | **Update** on a CLI's row | Only that CLI | Only the Tasks running on that CLI. Other Tasks keep running. |
-| **Update** on the **Nuphos runtime** row | Nuphos, not the CLIs | Every Task running on the Box |
-| **Update all**, or **Update to v…** on Desktop | Nuphos and every CLI | Every Task running on the Box |
+| **Update** on the **Nuphos runtime** row, **Update all**, or **Update to v…** on Desktop | Nuphos, not the CLIs | Every Task running on the Box |
 
 A Task that stops stays where it is. Send it a message to continue it. The Box
-itself keeps running, and Nuphos on it starts again even if the install fails.
+itself keeps running.
 
 <Note>
-  Updating one row needs a recent Nuphos on the Box. On an older one, iPhone and
-  iPad offer only **Update all**. Grok updates itself, so it has no row.
+  Updating from another device needs a recent Nuphos on the Box. An older one
+  shows its versions without **Update**. Grok updates itself, so it has no row.
 </Note>
 
 ## The vCPU limit

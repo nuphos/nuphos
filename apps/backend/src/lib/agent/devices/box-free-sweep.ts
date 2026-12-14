@@ -10,7 +10,7 @@ import { Sandbox } from '@insforge/instabox-sdk'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { boxAgentBusy, hostAgents } from '@/lib/claude-code-preview/box-update'
+import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update'
 import { teams } from '@/lib/identity/shared'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
@@ -80,7 +80,7 @@ const defaultDeps: FreeSweepDeps = {
     const status = (await runtimePresenceStore().get(userId, deviceId))?.status
 
     for (const id of status ? hostAgents({ userId, deviceId }, status) : [])
-      if (await boxAgentBusy(teamId, id, userId)) return true
+      if (await agentBusy(teamId, id, userId)) return true
 
     return false
   },

@@ -156,7 +156,7 @@ test('creates on the only account and selects the Box for this conversation', as
 
   expect(result.isError).not.toBe(true)
   expect(calls).toEqual([
-    ['create', 'actor', teamId, 'Agent Box', { vcpus: undefined, accountId }],
+    ['create', 'actor', teamId, 'Agent computer', { vcpus: undefined, accountId }],
     ['select', { sessionId: 'session', teamId }, expect.anything()],
   ])
   // Selected even when the conversation had no selection yet: the update matches it unfiltered.

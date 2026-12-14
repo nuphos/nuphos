@@ -5,7 +5,7 @@
 // Box stays paused.
 
 import { config } from '@/config'
-import { boxAgentBusy, hostAgents, startBoxUpdate } from '@/lib/claude-code-preview/box-update'
+import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update'
 import {
   newerRuntimeVersion,
   stableRuntimeVersion,
@@ -48,7 +48,7 @@ export const boxUpdateSweepDeps: UpdateSweepDeps = {
   presence: (userId, deviceId) => runtimePresenceStore().get(userId, deviceId),
   busy: async (teamId, box, status) => {
     for (const id of hostAgents(box, status))
-      if (await boxAgentBusy(teamId, id, box.userId)) return true
+      if (await agentBusy(teamId, id, box.userId)) return true
 
     return false
   },
@@ -60,16 +60,18 @@ export const boxUpdateSweepDeps: UpdateSweepDeps = {
 
     return claimRun(key, ONCE_MS)
   },
-  update: (box) =>
-    startBoxUpdate(box, {
-      // Not resumeBox: a paused Box stays paused, and the command fails.
-      update: ({ userId, deviceId }) =>
-        runOnBox(userId, deviceId, BOX_UPDATE_COMMAND, {
-          ...downloadEnv(),
-          NUPHOS_API_URL: requireBackendUrl(),
-        }),
-      markUpdating: ({ userId, deviceId }) => markBoxUpdateStarted(userId, deviceId),
-    }),
+  update: async ({ userId, deviceId }) => {
+    // Not resumeBox: a paused Box stays paused, and the command fails.
+    await runOnBox(userId, deviceId, BOX_UPDATE_COMMAND, {
+      ...downloadEnv(),
+      NUPHOS_API_URL: requireBackendUrl(),
+    })
+    // After the command started: an update that could not start leaves the Box as it was. One
+    // that started is reported as started even when the note fails; its card then reads offline.
+    await markBoxUpdateStarted(userId, deviceId).catch((error: unknown) => {
+      logError('agent.box.update_mark_failed', error, { user_id: userId, device_id: deviceId })
+    })
+  },
 }
 
 /** The version to update from: one older than the one that updates itself. */

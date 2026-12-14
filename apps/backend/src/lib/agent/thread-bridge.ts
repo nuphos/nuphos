@@ -214,7 +214,7 @@ async function assertTargetCanRun(target: AgentConversation): Promise<void> {
 
     throw new Error(
       box
-        ? 'The target thread runs on a Box that is resuming now. Resend in about a minute.'
+        ? 'The target thread runs on a computer that is resuming now. Resend in about a minute.'
         : `The target thread cannot run: ${reason} Move it to a running agent with update_task runtimeId, then resend.`,
       { cause: error },
     )

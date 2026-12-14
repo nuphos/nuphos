@@ -7,6 +7,7 @@ import { AppError } from '@/lib/errors'
 import { isReadOnlyMonidEndpoint } from '@/lib/monid/catalog'
 import {
   MICRO_USD,
+  chargeMonidRun,
   finishedMonidRun,
   monidUsage,
   releaseMonidHold,
@@ -15,6 +16,8 @@ import {
   trackMonidRun,
 } from '@/lib/monid/ledger'
 import { monidUpstreamPath, rawRequestPath } from '@/lib/monid/proxy-path'
+import { logEvent } from '@/lib/observability'
+import { verifyStandardWebhook } from '@/lib/standard-webhooks'
 
 import type { MonidHold } from '@/lib/monid/ledger'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -25,6 +28,7 @@ const RUN_TIMEOUT_MS = 5 * 60_000
 const TIMEOUT_MS = 30_000
 // Connection errors raised before any of the request was sent.
 const NOT_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND'])
+const NO_RUN = new Set(['monid_unreachable', 'monid_unavailable'])
 const FORWARD_REQUEST = ['content-type', 'accept', 'x-monid-client', 'idempotency-key']
 
 const RunRequest = z
@@ -134,9 +138,10 @@ async function run(url: string, headers: Headers, teamId: string, body: unknown)
     body: JSON.stringify({ ...parsed.data, maxCost: hold.microUsd / MICRO_USD }),
     signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
   }).catch(async (error: unknown) => {
-    // A request that never left created no run. One that went unanswered (a
-    // timeout, a dropped connection) may have, so its hold stays reserved.
-    if (error instanceof AppError && error.code === 'monid_unreachable') {
+    // A request that never left, or one Monid refused for its own account,
+    // created no run. One that went unanswered (a timeout, a dropped
+    // connection) may have, so its hold stays reserved.
+    if (error instanceof AppError && NO_RUN.has(error.code)) {
       await releaseMonidHold(hold)
     }
     throw error
@@ -162,8 +167,10 @@ async function track(runId: string, hold: MonidHold, teamId: string, body: unkno
 }
 
 async function upstream(url: string, init: RequestInit): Promise<Response> {
+  let res: Response
+
   try {
-    return await fetch(url, init)
+    res = await fetch(url, init)
   } catch (error) {
     // Nothing from the request (its key included) goes into the message.
     if (NOT_SENT.has((error as { code?: string } | null)?.code ?? '')) {
@@ -171,7 +178,62 @@ async function upstream(url: string, init: RequestInit): Promise<Response> {
     }
     throw new AppError(503, 'monid_no_answer', 'Monid did not answer in time. Try again shortly.')
   }
+  // Monid answers 401 for the deployment's key and 402 for its wallet: every
+  // team is stopped until the operator fixes the account, which is not theirs to see.
+  if (res.status === 401 || res.status === 402) {
+    await res.body?.cancel()
+    alertAccount(res.status === 401 ? 'key_rejected' : 'wallet_exhausted')
+    throw new AppError(503, 'monid_unavailable', 'Monid is unavailable on this server right now.')
+  }
+
+  return res
 }
+
+function alertAccount(reason: 'key_rejected' | 'wallet_exhausted') {
+  logEvent('error', 'monid.account_unavailable', { reason })
+}
+
+const TEAM_ID = /^[a-f\d]{24}$/u
+
+/**
+ * Monid's signed webhook. A finished run's cost is charged to the team it ran
+ * for (its tenant), so a run the proxy stopped waiting for is still counted.
+ * Any failure answers 5xx and Monid delivers the event again.
+ */
+export const monidWebhookRoutes = new Hono()
+
+monidWebhookRoutes.post('/webhook', async (c) => {
+  const secret = config.monid.webhookSecret
+
+  if (!secret) {
+    throw new AppError(503, 'monid_not_configured', 'Monid is not available on this server.')
+  }
+  const body = await c.req.text()
+  const signed = verifyStandardWebhook(
+    secret,
+    {
+      id: c.req.header('webhook-id'),
+      timestamp: c.req.header('webhook-timestamp'),
+      signature: c.req.header('webhook-signature'),
+    },
+    body,
+  )
+
+  if (!signed) {
+    throw new AppError(401, 'invalid_signature', 'Monid webhook signature verification failed')
+  }
+  const event = parseJson(body) as { type?: unknown; data?: { tenantId?: unknown } } | null
+
+  if (event?.type === 'wallet.balance_exhausted') alertAccount('wallet_exhausted')
+  const finished = finishedMonidRun(event?.data)
+  const teamId = event?.data?.tenantId
+
+  if (finished && typeof teamId === 'string' && TEAM_ID.test(teamId)) {
+    await chargeMonidRun(teamId, finished.runId, finished.costMicroUsd)
+  }
+
+  return c.body(null, 200)
+})
 
 function parseJson(text: string): unknown {
   try {
