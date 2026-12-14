@@ -57,16 +57,19 @@ async function monthUsedMs(teamId: string, month: string): Promise<number> {
   return row?.ms ?? 0
 }
 
-/** The team's monthly limit, undefined when unlimited, and whether it has a subscription. */
+/**
+ * The team's monthly limit, undefined when unlimited, and whether its plan includes
+ * live voice: with a billing service, that is the minutes billing set on the team.
+ */
 async function teamPlan(teamId: string) {
   const team = await teams().findOne(
     { _id: new ObjectId(teamId) },
-    { projection: { boxVcpuLimit: 1, voiceMinutesLimit: 1 } },
+    { projection: { voiceMinutesLimit: 1 } },
   )
   const minutes = team?.voiceMinutesLimit ?? config.voice.live?.defaultMonthlyMinutes
 
   return {
-    subscribed: team?.boxVcpuLimit !== undefined,
+    subscribed: !config.box.billingUrl || (team?.voiceMinutesLimit ?? 0) > 0,
     limitMs: minutes === undefined ? undefined : minutes * MINUTE_MS,
   }
 }
@@ -79,7 +82,7 @@ async function liveFor(teamId: string) {
     throw new AppError(503, 'voice_unavailable', 'Live voice is not available on this server.')
   const plan = await teamPlan(teamId)
 
-  if (config.box.billingUrl && !plan.subscribed)
+  if (!plan.subscribed)
     throw new AppError(
       402,
       'subscription_required',

@@ -25,7 +25,7 @@ type Call = {
 }
 
 const calls = new Map<string, Call>()
-let team: { boxVcpuLimit?: number; voiceMinutesLimit?: number } = {}
+let team: { voiceMinutesLimit?: number } = {}
 /** Use another call adds between a grant's two reads, as a call granted at the same moment would. */
 let racingMs = 0
 let reads = 0
@@ -120,7 +120,7 @@ let mintFails = false
 beforeEach(() => {
   setSystemTime(new Date(T0))
   calls.clear()
-  team = { boxVcpuLimit: 4 }
+  team = {}
   racingMs = 0
   reads = 0
   sendable = true
@@ -131,7 +131,7 @@ beforeEach(() => {
     openaiBaseUrl: 'https://api.openai.com/v1',
     live: { geminiApiKey: 'gemini-test', model: 'gemini-4-live', callMaxMinutes: 30 },
   }
-  config.box.billingUrl = 'https://billing.example.com'
+  config.box.billingUrl = undefined
   globalThis.fetch = ((url: string, init: RequestInit) => {
     minted.push({
       url,
@@ -215,20 +215,26 @@ describe('POST /teams/:teamId/voice-calls', () => {
     expect(calls.get(body.callId)?.chargedMs).toBe(10 * MINUTE)
   })
 
-  test('is unavailable without a Gemini key, and needs a subscription with a billing service', async () => {
+  test('is unavailable without a Gemini key, and needs minutes from billing with a billing service', async () => {
     config.voice = { openaiBaseUrl: 'https://api.openai.com/v1' }
     expect((await start()).status).toBe(503)
 
     config.voice = realVoiceWithLive()
+    config.box.billingUrl = 'https://billing.example.com'
+    for (const without of [{}, { voiceMinutesLimit: 0 }]) {
+      team = without
+      const refused = await start()
+
+      expect(refused.status).toBe(402)
+      expect(await code(refused)).toBe('subscription_required')
+    }
+
+    team = { voiceMinutesLimit: 45 }
+    expect((await start()).status).toBe(201)
     team = {}
-    const refused = await start()
-
-    expect(refused.status).toBe(402)
-    expect(await code(refused)).toBe('subscription_required')
-
     config.box.billingUrl = undefined
     expect((await start()).status).toBe(201)
-    expect(calls.size).toBe(1)
+    expect(calls.size).toBe(2)
   })
 
   test('needs a conversation the caller can send to', async () => {
@@ -256,7 +262,7 @@ function realVoiceWithLive() {
 
 describe('monthly limit', () => {
   test('grants no more than the minutes left, then refuses', async () => {
-    team = { boxVcpuLimit: 4, voiceMinutesLimit: 15 }
+    team = { voiceMinutesLimit: 15 }
     const { callId, remainingSeconds } = await started()
 
     expect(remainingSeconds).toBe(5 * 60)
@@ -274,7 +280,6 @@ describe('monthly limit', () => {
   })
 
   test('falls back to the deployment default', async () => {
-    team = { boxVcpuLimit: 4 }
     config.voice = { ...realVoiceWithLive() }
     config.voice.live!.defaultMonthlyMinutes = 4
     const { expiresAt, remainingSeconds } = await started()
@@ -284,7 +289,7 @@ describe('monthly limit', () => {
   })
 
   test('gives back what another call granted at the same moment took past the limit', async () => {
-    team = { boxVcpuLimit: 4, voiceMinutesLimit: 15 }
+    team = { voiceMinutesLimit: 15 }
     racingMs = 8 * MINUTE
     const { callId, expiresAt } = await started()
 
@@ -344,7 +349,8 @@ describe('renew and end', () => {
 
 describe('GET /teams/:teamId/voice-usage', () => {
   test("reports this month's use, the limit and when it resets", async () => {
-    team = { boxVcpuLimit: 4, voiceMinutesLimit: 60 }
+    team = { voiceMinutesLimit: 45 }
+    config.box.billingUrl = 'https://billing.example.com'
     const { callId } = await started()
 
     later(2)
@@ -354,18 +360,16 @@ describe('GET /teams/:teamId/voice-usage', () => {
       available: true,
       subscribed: true,
       usedSeconds: 120,
-      limitSeconds: 3600,
+      limitSeconds: 45 * 60,
       resetsAt: '2027-01-01T00:00:00.000Z',
       billingUrl: 'https://billing.example.com',
     })
   })
 
   test('reports an unlimited team and a server without live voice', async () => {
-    team = {}
-    config.box.billingUrl = undefined
     expect(await (await app.request('/voice-usage')).json()).toMatchObject({
       available: true,
-      subscribed: false,
+      subscribed: true,
       limitSeconds: null,
     })
     config.voice = { openaiBaseUrl: 'https://api.openai.com/v1' }
