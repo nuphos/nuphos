@@ -7,7 +7,7 @@ import { fenceUntrusted } from '../untrusted-content'
 import { canReply, readableConversationScope } from './access'
 import { chatName } from './archive'
 import { guestOf } from './bot-guests'
-import { fromOwner, readNote } from './channel-notes'
+import { fromOwner, fromRequesterBot, readNote } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
 import { agentConversations, agentMessages } from './shared'
 
@@ -199,7 +199,8 @@ export async function readChannelMessages(
               name: metadata.sender.displayName,
               ...(fromOwner(metadata, ownerId)
                 ? { fromOwner: true }
-                : requester && fromOwner(metadata, requester)
+                : requester &&
+                    (fromOwner(metadata, requester) || fromRequesterBot(metadata, channel))
                   ? { fromRequester: true }
                   : {}),
             }
