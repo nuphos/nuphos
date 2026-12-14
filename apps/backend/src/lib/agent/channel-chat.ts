@@ -17,7 +17,7 @@ import { agentConversations } from './db/shared'
 import { notePost } from './mentions'
 import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
-import { noteReplyFailed } from './reply-failed'
+import { lastTurnTooLong, noteReplyFailed } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
@@ -197,6 +197,8 @@ export async function notifyAgent(
     return
   // An agent runs as its owner, so it goes quiet once its owner leaves the team.
   if (!(await getTeamMembership(agent.userId, channel.teamId))) return
+  // Its last turn here failed as too long for its model, as every one would until it is moved.
+  if (lastTurnTooLong(channel, sessionId)) return
   // Brought in by a teammate, without its owner, it answers only while public (#5683).
   if (!agent.public && guestOf(channel, agent.sessionId, agent.userId)) return
   // The title is a member's words, so it travels only in the metadata.

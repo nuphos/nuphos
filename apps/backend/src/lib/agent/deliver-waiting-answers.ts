@@ -153,7 +153,8 @@ export async function wakeWhereReplyFailed(agentSessionId: string): Promise<void
     for (const { teamId, ...channel } of channels)
       if (teamId)
         await wakeChannelAgents(
-          { ...channel, teamId, agentSessionIds: [agentSessionId] },
+          // Its record stays until it answers: moved, it is no longer too long for its model.
+          { ...channel, teamId, agentSessionIds: [agentSessionId], timelineEvents: undefined },
           undefined,
         )
   } catch (error) {

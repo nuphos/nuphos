@@ -65,6 +65,21 @@ export async function usageResetsAtOf(
 }
 
 /**
+ * Whether the agent's last turn in the channel failed as too long for its model: every turn
+ * would, until it answers there or is moved (#6296), so a post does not wake it to fail again.
+ */
+export const lastTurnTooLong = (
+  channel: Pick<AgentConversation, 'timelineEvents'>,
+  agentId: string,
+) =>
+  channel.timelineEvents?.some(
+    (event) =>
+      event.kind === 'agent_reply_failed' &&
+      event.agentId === agentId &&
+      event.cause === 'context_too_long',
+  ) === true
+
+/**
  * An agent a post woke could not reply: the channel keeps one record per agent, the latest, so
  * moving the agent wakes it there again (wakeWhereReplyFailed). A signed-out Bot's owner is told.
  */

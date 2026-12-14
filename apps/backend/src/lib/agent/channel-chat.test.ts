@@ -17,6 +17,8 @@ import { listChannelMentions, readChannelMessages } from './db/channels'
 import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
+import { clearReplyFailed } from './db/participants'
+import { wakeWhereReplyFailed } from './deliver-waiting-answers'
 import { wakeMissedPosts } from './channel-missed-posts'
 import { resourceInstructions } from './resource-instructions'
 import { MAX_REMINDERS, remindUnanswered } from './channel-unanswered'
@@ -364,6 +366,38 @@ describe('waking a channel’s agents', () => {
     await Promise.all([say('one'), say('two'), say('three')])
     expect(await listPendingUserMessages('agent-a-owner', 'agent-a')).toHaveLength(1)
     expect(await listPendingUserMessages('agent-b-owner', 'agent-b')).toHaveLength(1)
+  })
+
+  describe('an agent whose last turn here was too long for its model', () => {
+    const tooLong = () =>
+      noteReplyFailed(
+        'channel',
+        'agent-a',
+        new OpenAbRpcError(
+          '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
+          -32603,
+        ),
+      )
+
+    test('is not woken by each post to fail again, as on a reconnect (#7061)', async () => {
+      await tooLong()
+      await say('hello')
+      await say('again')
+      expect(wokenSessions()).toEqual(['agent-b'])
+    })
+
+    test('is woken again once it answers there', async () => {
+      await tooLong()
+      await clearReplyFailed('channel', 'agent-a')
+      await say('hello')
+      expect(wokenSessions()).toEqual(['agent-a', 'agent-b'])
+    })
+
+    test('is woken once by a move, which its record waits for', async () => {
+      await tooLong()
+      await wakeWhereReplyFailed('agent-a')
+      expect(wokenSessions()).toEqual(['agent-a'])
+    })
   })
 
   test('an agent whose owner left the team is not notified', async () => {
