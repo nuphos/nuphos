@@ -125,6 +125,9 @@ export const computerUpdateScenarios: Scenario[] = [
       const goOffline = await laptopOnline(stack, {
         box: STAGED_BOX,
         app: { version: '0.0.1', update: { version: '99.0.0', ready: true } },
+        // Update is asked on the stream a host that adds agents takes requests on.
+        agentInstances: true,
+        opens: true,
         heard,
       })
 
