@@ -1,9 +1,10 @@
 // The team key's recovery key and the backup gate (nuphos/nuphos#7144). An administrator's
-// device makes a recovery code and shows it only there; the backend keeps the X25519 public key
-// derived from it, as one more recipient of every version, and when an administrator last typed
-// the code back and it matched. A team is backed up with a verified code, or with two personal
-// devices (not computers) holding the current version.
-import { randomUUID } from 'node:crypto'
+// device makes a recovery code of at least 160 random bits and shows it only there. From the code
+// it derives an X25519 key, one more recipient of every version, and an Ed25519 key whose
+// signatures prove someone has the code: both public keys are all the backend keeps. A team is
+// backed up with a code typed back and verified, or with two personal devices (not computers)
+// holding the current version.
+import { randomUUID, verify } from 'node:crypto'
 
 import { AppError } from '@/lib/errors'
 import { exclusive } from '@/lib/vault'
@@ -16,10 +17,45 @@ import {
   requireHolder,
 } from '@/lib/vault-team'
 
+import type { RecipientDoc } from '@/lib/vault-team'
+
 /** The recovery key's device id: the unique index keeps one per team. */
 export const RECOVERY = 'recovery'
 
-const sameKey = (a: string, b: string) => Buffer.from(a, 'base64').equals(Buffer.from(b, 'base64'))
+// SubjectPublicKeyInfo prefix for a raw 32-byte Ed25519 public key.
+const ED25519_SPKI = Buffer.from('302a300506032b6570032100', 'hex')
+
+/** Whether the recovery code's signing key signed `parts`, in this domain. */
+function signedWithCode(doc: RecipientDoc, signature: string, ...parts: string[]) {
+  const key = Buffer.concat([ED25519_SPKI, Buffer.from(doc.recovery?.signingKey ?? '', 'base64')])
+
+  try {
+    return verify(
+      null,
+      Buffer.from(['nuphos-e2e/v1 recovery', ...parts].join('|')),
+      { key, format: 'der', type: 'spki' },
+      Buffer.from(signature, 'base64'),
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Lets an administrator with no device left approve their own new one: the code signed
+ * `approve|teamId|recipientId|devicePublicKey`, so the signature approves only that device.
+ */
+export const approvedWithCode =
+  (teamId: string, adminId: string, signature: string) =>
+  (live: RecipientDoc[], target: RecipientDoc) => {
+    const code = live.find((r) => r.recovery)
+
+    return (
+      target.userId === adminId &&
+      code !== undefined &&
+      signedWithCode(code, signature, 'approve', teamId, target._id, target.publicKey)
+    )
+  }
 
 async function recoveryOf(teamId: string) {
   return recipients().findOne({ teamId, deviceId: RECOVERY })
@@ -56,6 +92,7 @@ export function setTeamRecovery(
   teamId: string,
   adminId: string,
   publicKey: string,
+  signingKey: string,
   wraps: { version: number; wrapped: string }[],
 ) {
   return exclusive(lockOf(teamId), async () => {
@@ -78,18 +115,21 @@ export function setTeamRecovery(
       createdAt: now,
       approvedBy: adminId,
       approvedAt: now,
-      recovery: {},
+      recovery: { signingKey },
     })
   })
 }
 
-/** An administrator typed the code back on a device, which derived this public key from it. */
-export function verifyTeamRecovery(teamId: string, adminId: string, publicKey: string) {
+/**
+ * An administrator typed the code back, and their device signed `verify|teamId|recoveryId` with
+ * it. The id is new with each code, so the signature counts only for the code it was made with.
+ */
+export function verifyTeamRecovery(teamId: string, adminId: string, signature: string) {
   return exclusive(lockOf(teamId), async () => {
     const doc = await recoveryOf(teamId)
 
     if (!doc) throw new AppError(404, 'not_found', 'The team has no recovery code')
-    if (!sameKey(doc.publicKey, publicKey))
+    if (!signedWithCode(doc, signature, 'verify', teamId, doc._id))
       throw new AppError(
         409,
         'vault_team_recovery_mismatch',
@@ -97,7 +137,7 @@ export function verifyTeamRecovery(teamId: string, adminId: string, publicKey: s
       )
     await recipients().updateOne(
       { _id: doc._id },
-      { $set: { recovery: { verifiedBy: adminId, verifiedAt: new Date() } } },
+      { $set: { 'recovery.verifiedBy': adminId, 'recovery.verifiedAt': new Date() } },
     )
   })
 }

@@ -16,7 +16,7 @@ export const MAX_TEAM_RECIPIENTS = 500
 /** Also the most wraps an approval carries: one of every version. */
 export const MAX_TEAM_KEY_VERSIONS = 1000
 
-type RecipientDoc = {
+export type RecipientDoc = {
   _id: string
   teamId: string
   userId: string
@@ -30,7 +30,7 @@ type RecipientDoc = {
   approvedBy?: string
   approvedAt?: Date
   /** The team's recovery key (#7144): no user or device; `userId` is empty. */
-  recovery?: { verifiedBy?: string; verifiedAt?: Date }
+  recovery?: { signingKey: string; verifiedBy?: string; verifiedAt?: Date }
 }
 
 /** The team key at one version, wrapped for each recipient it was given to. */
@@ -180,6 +180,7 @@ export function approveTeamRecipient(
   approverId: string,
   recipientId: string,
   wraps: { version: number; wrapped: string }[],
+  proof?: (live: RecipientDoc[], target: RecipientDoc) => boolean,
 ) {
   return exclusive(lockOf(teamId), async () => {
     const live = await current(teamId)
@@ -188,9 +189,8 @@ export function approveTeamRecipient(
     if (!target) throw new AppError(404, 'not_found', 'Recipient not found')
     if (target.state !== 'pending')
       throw new AppError(409, 'vault_team_recipient_approved', 'Recipient is already approved')
-    // With no device left, an administrator recovers with the code: unwrapped on their own device.
-    if (target.userId !== approverId || !live.some((r) => r.recovery))
-      requireHolder(approverId, live)
+    // Or, with no device left, an administrator proves they have the recovery code.
+    if (!proof?.(live, target)) requireHolder(approverId, live)
     await addToEveryVersion(teamId, recipientId, wraps)
     const approvedAt = new Date()
 
