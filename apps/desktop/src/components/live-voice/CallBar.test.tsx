@@ -10,6 +10,7 @@ import type { VoiceUsage } from '../../types/voice-call'
 
 let current: CallSnapshot | null = null
 let role = 'ADMINISTRATOR'
+let openQuestions: string[] = []
 const actions: string[] = []
 
 mock.module('../../lib/live-voice/callStore', () => ({
@@ -21,6 +22,11 @@ mock.module('../../lib/live-voice/callStore', () => ({
   dismissCall: () => actions.push('dismiss'),
 }))
 mock.module('../../hooks/useTeamRole', () => ({ useTeamRole: () => role }))
+mock.module('../agent/summary/useSessionInputRequests', () => ({
+  useSessionInputRequests: () => ({
+    requests: openQuestions.map((question) => ({ inputRequest: { question } })),
+  }),
+}))
 mock.module('../../app/workspace/openInApp', () => ({
   openInApp: (href: string) => actions.push(href),
 }))
@@ -134,28 +140,37 @@ test('says what the call is doing', async () => {
 
 test('lists the requests made during the call', async () => {
   const now = Date.now()
-  const bar = await render(
-    call({
-      requests: [
-        { id: '1', text: 'Draft the notes', startedAt: now, changedAt: now, status: 'working' },
-        {
-          id: '2',
-          text: 'Pick a date',
-          question: 'Which week?',
-          startedAt: now,
-          changedAt: now,
-          status: 'question',
-        },
-        { id: '3', text: 'Old answer', startedAt: 0, changedAt: 0, status: 'done' },
-      ],
-    }),
-  )
+  const during = call({
+    requests: [
+      { id: '1', text: 'Draft the notes', startedAt: now, changedAt: now, status: 'working' },
+      {
+        id: '2',
+        text: 'Pick a date',
+        question: 'Which week?',
+        startedAt: now,
+        changedAt: now,
+        status: 'question',
+      },
+      { id: '3', text: 'Old answer', startedAt: 0, changedAt: 0, status: 'done' },
+    ],
+  })
+
+  openQuestions = ['Which week?']
+  const bar = await render(during)
 
   assert.match(bar.text, /Release notes needs your answer/)
   assert.match(bar.text, /Draft the notes/)
   assert.match(bar.text, /Which week\? · answer it in the chat/)
   assert.doesNotMatch(bar.text, /Old answer/)
   await bar.unmount()
+
+  // Answered in the chat: the question leaves the bar.
+  openQuestions = []
+  const answered = await render(during)
+
+  assert.doesNotMatch(answered.text, /Which week|needs your answer/)
+  assert.match(answered.text, /Release notes is working in the background/)
+  await answered.unmount()
 })
 
 test('warns when few minutes are left', async () => {

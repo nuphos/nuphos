@@ -111,8 +111,11 @@ export async function startLiveVoice({
     },
     (response) => {
       const request = requests.get(response.id)
+      const status = statusOf(response)
 
-      if (request) track({ ...request, status: statusOf(response), question: question(response) })
+      // Asking ends the agent's turn; the question stays until the caller answers it.
+      if (request && !(request.status === 'question' && status === 'done'))
+        track({ ...request, status, question: question(response) })
       call.sendToolResponse([response])
     },
   )

@@ -9,6 +9,7 @@ import { useLiveCall } from '../../lib/live-voice/callStore'
 import { resetDate, voiceBillingPath, voiceUsageQuery } from '../../lib/query/voice'
 import { Waveform } from '../agent/panel/DictationBar'
 import { formatElapsed } from '../agent/panel/voiceDictation'
+import { useSessionInputRequests } from '../agent/summary/useSessionInputRequests'
 import { useTicking } from '../channels/useBotWork'
 
 import { CallFrame, EndButton, MicPill, MuteButton } from './callParts'
@@ -23,9 +24,12 @@ const LOW_SECONDS = 4 * 60
 const DONE_SHOWN_MS = 8_000
 
 /** What the open call is doing, in two lines. */
-function liveTitle(call: CallSnapshot): { title: string; detail: string; titleTone?: string } {
+function liveTitle(
+  call: CallSnapshot,
+  requests: CallRequest[],
+): { title: string; detail: string; titleTone?: string } {
   const { name } = call
-  const asked = (status: CallRequest['status']) => call.requests.some((r) => r.status === status)
+  const asked = (status: CallRequest['status']) => requests.some((r) => r.status === status)
 
   if (call.phase === 'connecting')
     return { title: t('Connecting…'), detail: t('Calling {name}', { name }) }
@@ -123,11 +127,15 @@ function LowMinutesChip({ call, now }: { call: CallSnapshot; now: number }) {
 
 function OpenCall({ call }: { call: CallSnapshot }) {
   const now = useTicking(true)
-  const { title, detail, titleTone } = liveTitle(call)
-  const settling = call.phase === 'connecting' || call.phase === 'reconnecting'
-  const requests = call.requests.filter(
-    (request) => request.status !== 'done' || now - request.changedAt < DONE_SHOWN_MS,
+  const { requests: open } = useSessionInputRequests(call.sessionId, call.teamId)
+  // A question shows while it is open in the chat, a finished request for a while.
+  const requests = call.requests.filter((request) =>
+    request.status === 'question'
+      ? open.some(({ inputRequest }) => inputRequest.question === request.question)
+      : request.status !== 'done' || now - request.changedAt < DONE_SHOWN_MS,
   )
+  const { title, detail, titleTone } = liveTitle(call, requests)
+  const settling = call.phase === 'connecting' || call.phase === 'reconnecting'
 
   return (
     <CallFrame
