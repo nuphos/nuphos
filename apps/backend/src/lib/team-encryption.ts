@@ -66,6 +66,18 @@ export async function assertBridgesAllowed(teamId: string): Promise<void> {
     )
 }
 
+/**
+ * Stores a chat bridge. Under the lock `enableTeamEncryption` holds, so encryption cannot turn
+ * on between the check and the write and leave a bridge it never saw.
+ */
+export function withBridgesAllowed<T>(teamId: string, write: () => Promise<T>): Promise<T> {
+  return exclusive(lockOf(teamId), async () => {
+    await assertBridgesAllowed(teamId)
+
+    return write()
+  })
+}
+
 /** The team-wide chat bridges an administrator would disconnect before turning encryption on. */
 async function connectedBridges(teamId: string): Promise<string[]> {
   const one = { limit: 1 }
@@ -79,7 +91,8 @@ async function connectedBridges(teamId: string): Promise<string[]> {
     telegramBots().countDocuments({ teamId }, one),
   ])
   const connected = {
-    Slack: Boolean(bindings?.slackWorkspaces.length) || slackChannels > 0,
+    // A document a Lark connect created holds no Slack list, whatever the type says.
+    Slack: Boolean(bindings?.slackWorkspaces?.length) || slackChannels > 0,
     Discord: discord > 0,
     Lark: Boolean(bindings?.larkApps?.length),
     Telegram: telegram > 0,
