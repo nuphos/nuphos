@@ -213,10 +213,6 @@ ingress:
   annotations: {}
   backend:
     annotations: {}
-    # More paths on the backend host, each its own Ingress so it can carry its own
-    # annotations, e.g. [{ name: uploads, path: /upload, pathType: Exact,
-    # annotations: { nginx.ingress.kubernetes.io/proxy-body-size: 128m } }].
-    extraPaths: []
   storage:
     annotations: {}
   # e.g. [{ secretName: nuphos-tls, hosts: [api.example.com, storage.example.com] }]

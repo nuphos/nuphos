@@ -274,19 +274,7 @@ The backend also takes:
 
 The chart renders one Ingress per host, so each can carry its own annotations:
 `ingress.annotations` apply to all of them, and `ingress.backend.annotations`
-and `ingress.storage.annotations` add to or override them for one. A backend
-path that needs different settings, such as a larger upload limit, gets its own
-Ingress through `ingress.backend.extraPaths`:
-
-```yaml
-ingress:
-  backend:
-    extraPaths:
-      - name: bot-import       # the Ingress is named <release>-bot-import
-        path: /teams/
-        annotations:
-          nginx.ingress.kubernetes.io/proxy-body-size: 128m
-```
+and `ingress.storage.annotations` add to or override them for one.
 
 ## Upgrading the chart
 

@@ -111,6 +111,17 @@ def wait_for_computer(what):
     raise AssertionError(f'The runtime did not join as a computer {what}')
 
 
+def env_secret_keys():
+    """Key names, never values, of each Secret backend.envFrom loads."""
+    keys = {}
+    for source in values['backend']['envFrom']:
+        name = source.get('secretRef', {}).get('name')
+        if name:
+            data = json.loads(kubectl('get', 'secret', name, '-o', 'jsonpath={.data}') or '{}')
+            keys[name] = set(data)
+    return keys
+
+
 def check_redis():
     assert api('/health/redis')['status'] == ('ok' if redis else 'disabled')
     assert api(root + '/agent-triggers/scheduler-status')['cronEnabled'] is redis
@@ -131,6 +142,15 @@ try:
     check_redis()
     print(f"PASS: nuphos-admin bootstrap signs in to its team; cron is {'on' if redis else 'off'}",
           flush=True)
+
+    # Connectors are configured only through a Secret the operator manages. Slack reports
+    # whether its OAuth settings are complete, so it shows that envFrom reached the backend.
+    slack = {'SLACK_OAUTH_CLIENT_ID', 'SLACK_OAUTH_CLIENT_SECRET', 'SLACK_OAUTH_SETUP_REDIRECT',
+             'SLACK_TOKEN_ENCRYPTION_KEY'}
+    for name, keys in env_secret_keys().items():
+        if slack <= keys:
+            assert api(root + '/slack-installations')['oauthAvailable'] is True
+            print(f'PASS: backend.envFrom loads Secret {name}; Slack OAuth is configured', flush=True)
 
     joined = None
     if runtime:
