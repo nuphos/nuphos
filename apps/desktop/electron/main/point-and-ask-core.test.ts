@@ -6,6 +6,7 @@ import {
   POINT_SHORTCUT,
   POINT_SHORTCUTS,
   pointMessage,
+  pointPreference,
 } from './point-and-ask-core.ts'
 
 import type { PointCapture, PointShortcuts } from './point-and-ask-core.ts'
@@ -203,4 +204,27 @@ test('a snapshot that throws is a failed capture', async () => {
 
   await pointAndAsk.ask()
   assert.deepEqual(opened[0]?.picture, { ok: false, error: 'failed' })
+})
+
+test('a saved preference reads back, and anything else is off with the default shortcut', () => {
+  const read = (text: string) => pointPreference(() => text)
+
+  assert.deepEqual(read('{"enabled":true,"shortcut":"Command+Shift+Space"}'), {
+    enabled: true,
+    shortcut: 'Command+Shift+Space',
+  })
+  assert.deepEqual(read('{"enabled":true}'), { enabled: true, shortcut: POINT_SHORTCUT })
+  assert.deepEqual(read('{"enabled":"yes","shortcut":"F1"}'), {
+    enabled: false,
+    shortcut: POINT_SHORTCUT,
+  })
+  for (const text of ['null', '5', '"on"', '[]', 'not json', '']) {
+    assert.deepEqual(read(text), { enabled: false, shortcut: POINT_SHORTCUT }, text)
+  }
+  assert.deepEqual(
+    pointPreference(() => {
+      throw new Error('ENOENT')
+    }),
+    { enabled: false, shortcut: POINT_SHORTCUT },
+  )
 })

@@ -8,6 +8,26 @@ import type { PointSnapshotResult, PointWindow } from './point-helper.ts'
 export const POINT_SHORTCUTS = ['Control+Alt+Space', 'Control+Shift+Space', 'Command+Shift+Space']
 export const POINT_SHORTCUT = POINT_SHORTCUTS[0]
 
+/** The switch and the shortcut a saved file holds; off with the default shortcut unless set. */
+export function pointPreference(read: () => string) {
+  let saved: unknown
+
+  try {
+    saved = JSON.parse(read())
+  } catch {
+    // Never set, or not JSON.
+  }
+  const { enabled, shortcut } = (typeof saved === 'object' && saved ? saved : {}) as {
+    enabled?: unknown
+    shortcut?: unknown
+  }
+
+  return {
+    enabled: enabled === true,
+    shortcut: POINT_SHORTCUTS.find((item) => item === shortcut) ?? POINT_SHORTCUT,
+  }
+}
+
 export type PointShortcuts = {
   register(accelerator: string, callback: () => void): boolean
   unregister(accelerator: string): void

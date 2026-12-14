@@ -15,7 +15,7 @@ import {
 import { openAgentChat, openAppPath } from './deep-links'
 import { bundleRoot } from './local-runtime'
 import { readMacPermissions } from './mac-permissions'
-import { createPointAndAsk, POINT_SHORTCUT, POINT_SHORTCUTS } from './point-and-ask-core.ts'
+import { createPointAndAsk, POINT_SHORTCUTS, pointPreference } from './point-and-ask-core.ts'
 import { pointSnapshot } from './point-helper.ts'
 import { windowTask } from './window-session'
 import { focusedAppWindow, showMainWindow } from './windows'
@@ -179,21 +179,10 @@ export const pointHudChannels = {
   'point:hudMicrophoneSettings': fromHud(() => shell.openExternal(MICROPHONE_SETTINGS)),
 }
 
-/** The switch and the shortcut chosen; off with the default shortcut until set. */
 function readPreference() {
-  let saved: { enabled?: unknown; shortcut?: unknown } = {}
+  const saved = pointPreference(() => fs.readFileSync(preferenceFile(), 'utf8'))
 
-  try {
-    // A file holding `null` reads as never set too.
-    saved = (JSON.parse(fs.readFileSync(preferenceFile(), 'utf8')) as typeof saved | null) ?? {}
-  } catch {
-    // Never set.
-  }
-
-  return {
-    enabled: supported && saved.enabled === true,
-    shortcut: POINT_SHORTCUTS.find((item) => item === saved.shortcut) ?? POINT_SHORTCUT,
-  }
+  return { ...saved, enabled: supported && saved.enabled }
 }
 
 function savePreference(change: Partial<ReturnType<typeof readPreference>>) {
