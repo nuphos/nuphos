@@ -470,7 +470,7 @@
   "Ask a team administrator to update it.": "チームの管理者に更新を依頼してください。",
   "Ask a team administrator to update this runtime.": "チームの管理者にこのランタイムのアップデートを依頼してください。",
   "Ask about this": "これについて質問",
-  "Ask about what’s on your screen by voice, and send it to a Nuphos task. Nothing leaves your Mac until you press Send.": "画面上のものについて音声で質問し、Nuphos のタスクに送信します。送信を押すまで、何も Mac の外に出ません。",
+  "Ask about what’s on your screen by voice, and send it to a Nuphos task. Your voice is sent to be transcribed. The screenshot leaves your Mac only when you press Send.": "画面上のものについて音声で質問し、Nuphos のタスクに送信します。音声は文字起こしのために送信されます。スクリーンショットは、送信を押すまで Mac の外に出ません。",
   "Ask an administrator": "管理者に依頼",
   "Ask for a code from an authenticator app each time you sign in, so a stolen password or email is not enough.": "サインインのたびに認証アプリのコードを求めます。パスワードやメールが盗まれてもサインインされません。",
   "Ask here to change this trigger.": "このトリガーの変更はここで依頼してください。",

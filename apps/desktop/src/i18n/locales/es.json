@@ -470,7 +470,7 @@
   "Ask a team administrator to update it.": "Pide a un administrador del equipo que lo actualice.",
   "Ask a team administrator to update this runtime.": "Pide a un administrador del equipo que actualice este entorno de ejecución.",
   "Ask about this": "Preguntar sobre esto",
-  "Ask about what’s on your screen by voice, and send it to a Nuphos task. Nothing leaves your Mac until you press Send.": "Pregunta por voz sobre lo que hay en tu pantalla y envíalo a una tarea de Nuphos. Nada sale de tu Mac hasta que pulsas Enviar.",
+  "Ask about what’s on your screen by voice, and send it to a Nuphos task. Your voice is sent to be transcribed. The screenshot leaves your Mac only when you press Send.": "Pregunta por voz sobre lo que hay en tu pantalla y envíalo a una tarea de Nuphos. Tu voz se envía para transcribirla. La captura sale de tu Mac solo cuando pulsas Enviar.",
   "Ask an administrator": "Pregunta a un administrador",
   "Ask for a code from an authenticator app each time you sign in, so a stolen password or email is not enough.": "Pide un código de una app de autenticación cada vez que inicias sesión, para que una contraseña o un correo robados no basten.",
   "Ask here to change this trigger.": "Pide aquí que se cambie este disparador.",

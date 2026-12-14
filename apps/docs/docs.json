@@ -94,6 +94,7 @@
                   "use/inbox",
                   "use/tasks",
                   "use/approvals",
+                  "use/point-and-ask",
                   "use/mobile"
                 ]
               },

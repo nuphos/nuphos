@@ -470,7 +470,7 @@
   "Ask a team administrator to update it.": "请团队管理员更新它。",
   "Ask a team administrator to update this runtime.": "请联系团队管理员更新此运行环境。",
   "Ask about this": "询问这个",
-  "Ask about what’s on your screen by voice, and send it to a Nuphos task. Nothing leaves your Mac until you press Send.": "用语音询问屏幕上的内容，并发送到 Nuphos 任务。在你按下发送之前，任何内容都不会离开你的 Mac。",
+  "Ask about what’s on your screen by voice, and send it to a Nuphos task. Your voice is sent to be transcribed. The screenshot leaves your Mac only when you press Send.": "用语音询问屏幕上的内容，并发送到 Nuphos 任务。语音会上传以转写成文字。截图要等你按下发送才会离开你的 Mac。",
   "Ask an administrator": "请管理员处理",
   "Ask for a code from an authenticator app each time you sign in, so a stolen password or email is not enough.": "每次登录时都要求输入验证器 App 的验证码，这样即使密码或邮箱被盗也无法登录。",
   "Ask here to change this trigger.": "请在这里要求修改此触发器。",

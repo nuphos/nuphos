@@ -66,7 +66,7 @@ export function PointExplainer({ shortcut, onClose }: { shortcut: string; onClos
             </Dialog.Title>
             <Dialog.Description className="text-[13px] text-secondary">
               {t(
-                'Ask about what’s on your screen by voice, and send it to a Nuphos task. Nothing leaves your Mac until you press Send.',
+                'Ask about what’s on your screen by voice, and send it to a Nuphos task. Your voice is sent to be transcribed. The screenshot leaves your Mac only when you press Send.',
               )}
             </Dialog.Description>
           </div>

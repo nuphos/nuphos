@@ -15,7 +15,7 @@ import {
 import { openAgentChat, openAppPath } from './deep-links'
 import { bundleRoot } from './local-runtime'
 import { readMacPermissions } from './mac-permissions'
-import { createPointAndAsk, POINT_SHORTCUT } from './point-and-ask-core.ts'
+import { createPointAndAsk, POINT_SHORTCUT, POINT_SHORTCUTS } from './point-and-ask-core.ts'
 import { pointSnapshot } from './point-helper.ts'
 import { windowTask } from './window-session'
 import { focusedAppWindow, showMainWindow } from './windows'
@@ -112,6 +112,7 @@ function pointAsk({ point, picture }: PointCapture): PointAsk {
           }
         : null,
     error: picture.ok ? null : picture.error,
+    shortcut: readPreference().shortcut,
     ...windowTask(focusedAppWindow()),
   }
 }
@@ -178,22 +179,34 @@ export const pointHudChannels = {
   'point:hudMicrophoneSettings': fromHud(() => shell.openExternal(MICROPHONE_SETTINGS)),
 }
 
-function readEnabled() {
+/** The switch and the shortcut chosen; off with the default shortcut until set. */
+function readPreference() {
+  let saved: { enabled?: unknown; shortcut?: unknown } = {}
+
   try {
-    return (
-      (JSON.parse(fs.readFileSync(preferenceFile(), 'utf8')) as { enabled?: unknown }).enabled ===
-      true
-    )
+    // A file holding `null` reads as never set too.
+    saved = (JSON.parse(fs.readFileSync(preferenceFile(), 'utf8')) as typeof saved | null) ?? {}
   } catch {
-    return false
+    // Never set.
   }
+
+  return {
+    enabled: supported && saved.enabled === true,
+    shortcut: POINT_SHORTCUTS.find((item) => item === saved.shortcut) ?? POINT_SHORTCUT,
+  }
+}
+
+function savePreference(change: Partial<ReturnType<typeof readPreference>>) {
+  const next = { ...readPreference(), ...change }
+
+  fs.writeFileSync(preferenceFile(), JSON.stringify(next), 'utf8')
+  pointAndAsk.setEnabled(next.enabled, next.shortcut)
 }
 
 export function pointState(): PointState {
   return {
     supported,
-    enabled: supported && readEnabled(),
-    shortcut: POINT_SHORTCUT,
+    ...readPreference(),
     registered: pointAndAsk.registered,
     screenRecording: readMacPermissions()?.screen ?? false,
     microphone: supported ? systemPreferences.getMediaAccessStatus('microphone') : 'unknown',
@@ -202,16 +215,34 @@ export function pointState(): PointState {
 
 export function setPointEnabled(enabled: boolean): PointState {
   if (supported) {
-    fs.writeFileSync(preferenceFile(), JSON.stringify({ enabled }), 'utf8')
-    pointAndAsk.setEnabled(enabled)
+    savePreference({ enabled })
     if (!enabled) closeHud()
   }
 
   return pointState()
 }
 
+export function setPointShortcut(shortcut: string): PointState {
+  if (supported && POINT_SHORTCUTS.includes(shortcut)) savePreference({ shortcut })
+
+  return pointState()
+}
+
+/** macOS asks only once; after that the grant is changed in System Settings. */
+export async function askPointMicrophone(): Promise<PointState> {
+  if (systemPreferences.getMediaAccessStatus('microphone') === 'not-determined') {
+    await systemPreferences.askForMediaAccess('microphone')
+  } else {
+    await shell.openExternal(MICROPHONE_SETTINGS)
+  }
+
+  return pointState()
+}
+
 export function initPointAndAsk() {
-  if (supported) pointAndAsk.setEnabled(readEnabled())
+  const { enabled, shortcut } = readPreference()
+
+  pointAndAsk.setEnabled(enabled, shortcut)
 }
 
 export function disposePointAndAsk() {
