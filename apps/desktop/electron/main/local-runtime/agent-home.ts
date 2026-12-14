@@ -13,7 +13,7 @@ import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
-import { linkFrom } from './owner-file-link.ts'
+import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
 import { linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
