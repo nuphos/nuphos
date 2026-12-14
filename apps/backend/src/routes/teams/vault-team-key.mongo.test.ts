@@ -137,4 +137,28 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key routes on MongoDB', () 
       ).status,
     ).toBe(400)
   })
+
+  test('only an administrator reaches the recovery code, with a 32-byte public key', async () => {
+    const code = Buffer.alloc(32, 3).toString('base64')
+    const set = { publicKey: code, wraps: [{ version: 1, wrapped: WRAPPED }] }
+
+    expect((await call('GET', at(TEAM, '/recovery'), EDITOR)).status).toBe(403)
+    expect((await call('PUT', at(TEAM, '/recovery'), EDITOR, set)).status).toBe(403)
+    expect((await call('POST', at(TEAM, '/recovery/verify'), EDITOR, set)).status).toBe(403)
+    for (const publicKey of [KEY.slice(0, 40), Buffer.alloc(33).toString('base64'), 'x'.repeat(44)])
+      expect((await call('PUT', at(TEAM, '/recovery'), ADMIN, { ...set, publicKey })).status).toBe(
+        400,
+      )
+    expect((await call('PUT', at(TEAM, '/recovery'), ADMIN, set)).status).toBe(200)
+    const verified = await call('POST', at(TEAM, '/recovery/verify'), ADMIN, { publicKey: code })
+
+    expect(((await verified.json()) as { backup: { satisfied: boolean } }).backup.satisfied).toBe(
+      true,
+    )
+    const view = (await (await call('GET', at(TEAM), EDITOR)).json()) as {
+      backup: { satisfied: boolean }
+    }
+
+    expect(view.backup.satisfied).toBe(true)
+  })
 })
