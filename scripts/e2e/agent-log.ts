@@ -27,6 +27,8 @@ type AgentEntry = {
   rule?: string
   /** `start`: the E2E_RULE:<name> a standing-instructions update in the turn names. */
   update?: string
+  /** The names of the MCP servers the session opened or loaded with. */
+  mcpServers?: string[]
   /** Each system prompt section's start and hash, as the session opened or loaded with it. */
   sections?: string[]
   /** The response language a turn's prompt names. */
