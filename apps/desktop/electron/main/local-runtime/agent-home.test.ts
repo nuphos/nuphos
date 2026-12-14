@@ -16,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 
+import { deleteAgentCredentials } from './agent-credentials.ts'
 import {
   claudeHomeSettings,
   prepareAgentHome,
@@ -343,7 +344,6 @@ const OWNER_LOGINS = {
   grok: ['.grok/auth.json'],
   dsh: ['.dsh/.credentials.yaml'],
   hermes: ['.hermes/auth.json'],
-  pi: ['.pi/agent/auth.json'],
   minimax: [
     '.minimax/auth/prod/en/mcode-public/auth-state.json',
     '.minimax/auth/prod/en/mcode-public/auth.json',
@@ -410,4 +410,23 @@ test('a login already in the agent’s home is kept over the terminal’s', (t) 
   writeFileSync(path.join(own, 'auth.json'), '{"token":"nuphos"}')
   prepareAgentHome('grok', path.join(f.dir, 'own'), f.dir, f.env)
   assert.equal(readFileSync(path.join(own, 'auth.json'), 'utf8'), '{"token":"nuphos"}')
+})
+
+test('a sign-out from Nuphos stays: the terminal’s login is not linked back, and stays in the terminal', (t) => {
+  const f = ownerLogins(t, ['.grok/auth.json'])
+  const dir = path.join(f.dir, 'own')
+  const home = prepareAgentHome('grok', dir, f.dir, f.env)
+
+  assert.ok(home)
+  deleteAgentCredentials('grok', home)
+  prepareAgentHome('grok', dir, f.dir, f.env)
+  assert.equal(lstatSync(path.join(home, '.grok/auth.json'), { throwIfNoEntry: false }), undefined)
+  assert.equal(readFileSync(path.join(f.owner, '.grok/auth.json'), 'utf8'), '{"token":"terminal"}')
+})
+
+test('Pi keeps its own login: each conversation copies it, which would spend the terminal’s refresh token', (t) => {
+  const f = ownerLogins(t, ['.pi/agent/auth.json'])
+  const home = prepareAgentHome('pi', path.join(f.dir, 'own'), f.dir, f.env)
+
+  assert.equal(existsSync(path.join(home ?? f.dir, '.pi/agent/auth.json')), false)
 })

@@ -37,8 +37,12 @@ sleeps.
 You'll know it worked when the runtime shows **Online** on the card and you can
 pick it in the message box of a new Task.
 
-Nuphos keeps each runtime's settings apart from your own terminal setup. It may
-ask you to sign in even if the tool is already signed in in your terminal.
+Nuphos keeps each runtime's settings apart from your own terminal setup. Grok Build,
+DeepSeek Harness, Hermes Agent, Cursor, CodeBuddy and MiniMax Code on your own computer
+start signed in when the terminal tool already is: they link only its login file. Signing
+out in Nuphos removes that link and never touches your terminal's login. Other tools may
+ask you to sign in even if they are already signed in in your terminal, and so do Cursor
+and MiniMax Code when they keep the login in the OS keychain instead of a file.
 
 A runtime on your laptop is private to you. To let teammates use it, see
 [Share your computer with teammates](/runtimes/overview#share-your-computer-with-teammates).

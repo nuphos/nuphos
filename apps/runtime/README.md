@@ -737,15 +737,20 @@ read boundary.
 ### Terminal sign-in on a person's computer
 
 On a person's computer, the computer's own Grok Build, DeepSeek Harness, Hermes Agent,
-Pi, Cursor, CodeBuddy and MiniMax Code runtimes start signed in when the terminal CLI
+Cursor, CodeBuddy and MiniMax Code runtimes start signed in when the terminal CLI
 already is. Each runtime's home (`<provider>-home`) holds a link to only the CLI's login file,
 so its config, MCP servers and sessions stay apart from the terminal's:
 `~/.grok/auth.json`, `~/.dsh/.credentials.yaml`, `~/.hermes/auth.json`,
-`~/.pi/agent/auth.json`, Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
+Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
 elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
 MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/en/mcode-public`.
-Only a file the terminal has is linked, so a sign-in made from Nuphos stays in the runtime's
-home. Signing out from Nuphos removes the link, never the terminal's file. An added runtime
+Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
+the runtime's home. Signing out from Nuphos removes the link, never the terminal's file, and
+leaves `.nuphos-no-terminal-login` in the home so the next refresh does not link it back; a
+sign-in made from Nuphos is then the runtime's own. Windows needs permission to create file
+symlinks (Developer Mode or an administrator); without it the runtime starts signed out.
+Pi is not shared: `pi-session.mjs` copies its `auth.json` into every conversation, so a token
+refresh there would spend the terminal's single-use refresh token. An added runtime
 and every runtime on a Box keep a login of their own. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
