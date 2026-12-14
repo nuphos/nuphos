@@ -30,8 +30,8 @@ const { createRoot } = await import('react-dom/client')
 const usage = (over: Partial<VoiceUsage>): VoiceUsage => ({
   available: true,
   subscribed: true,
-  usedSeconds: 42 * 60,
-  limitSeconds: 60 * 60,
+  usedSeconds: 6 * 60,
+  limitSeconds: 20 * 60,
   resetsAt: '2027-01-01T00:00:00.000Z',
   billingUrl: 'https://billing.example.com',
   ...over,
@@ -67,24 +67,24 @@ async function render(over: Partial<VoiceUsage>, isAdmin = true) {
 test('shows minutes used of the limit, a bar of what is left and the UTC reset date', async () => {
   const row = await render({})
 
-  assert.match(row.text, /42 \/ 60 min/)
+  assert.match(row.text, /6 \/ 20 min/)
   assert.match(row.text, /Resets Jan 1/)
-  assert.equal(row.fill, '30%')
+  assert.equal(row.fill, '70%')
   assert.deepEqual(row.buttons, [])
 })
 
 test('running low offers an administrator Manage plan, opening Billing settings', async () => {
   opened.length = 0
-  const row = await render({ usedSeconds: 56 * 60 })
+  const row = await render({ usedSeconds: 17 * 60 })
 
-  assert.match(row.text, /56 \/ 60 min/)
+  assert.match(row.text, /17 \/ 20 min/)
   assert.deepEqual(row.buttons, ['Manage plan'])
   assert.deepEqual(opened, ['/teams/team-1/settings/billing'])
 })
 
 test('used up reads Limit over an empty bar; a member is told who changes the plan', async () => {
-  const admin = await render({ usedSeconds: 60 * 60 })
-  const member = await render({ usedSeconds: 60 * 60 }, false)
+  const admin = await render({ usedSeconds: 20 * 60 })
+  const member = await render({ usedSeconds: 20 * 60 }, false)
 
   assert.match(admin.text, /Limit/)
   assert.equal(admin.fill, '0%')
@@ -97,7 +97,7 @@ test('with no monthly limit, shows only the minutes used', async () => {
   const row = await render({ limitSeconds: null })
 
   assert.match(row.text, /No monthly limit/)
-  assert.match(row.text, /42 min used/)
+  assert.match(row.text, /6 min used/)
   assert.equal(row.fill, undefined)
 })
 
@@ -112,7 +112,7 @@ test('without a subscription the row stays, with Subscribe for an administrator'
 })
 
 test('a server without billing offers no plan action', async () => {
-  const row = await render({ usedSeconds: 60 * 60, billingUrl: null })
+  const row = await render({ usedSeconds: 20 * 60, billingUrl: null })
 
   assert.deepEqual(row.buttons, [])
 })
