@@ -81,6 +81,7 @@ export function requestInstances(
       | 'reset'
       | 'desktop'
       | 'update'
+      | 'agentUpdate'
       | 'autoInstall'
       | 'memoryProtection'
       | 'vaultTokens'

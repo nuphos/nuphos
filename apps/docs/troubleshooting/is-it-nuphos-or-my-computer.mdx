@@ -1,0 +1,112 @@
+---
+title: "Is it Nuphos or my computer?"
+description: "Tell a problem with one computer or Bot apart from a Nuphos-wide problem, and know what to do in each case."
+---
+
+This page helps you find out whether a problem is on one computer or in Nuphos
+itself, so you know who can fix it.
+
+Every **Bot** (an AI teammate that belongs to one person) runs on a
+**runtime** (the AI tool that does the work) on one **computer**: a laptop, a
+server, or a **Box** (a cloud computer from Nuphos). Most problems are on one
+computer, not in Nuphos. See the [Glossary](/concepts) for these terms.
+
+## Quick check
+
+| What you see | Most likely cause |
+|---|---|
+| One Bot shows **Offline**, others are fine | That Bot's computer is off, asleep or offline |
+| All of one teammate's Bots show **Offline** | That teammate's computer is off or asleep |
+| Only your own Bots are stuck | Your computer, its internet, or Nuphos is closed on it |
+| A Bot shows **Needs sign-in** or **Out of usage** | That runtime, not Nuphos |
+| Your computer shows **Reconnecting…** | Your computer lost its connection, or Nuphos is restarting to update |
+| Bots on many different computers and Boxes fail at the same time, for you and your teammates | Possibly Nuphos |
+
+{/* shot: composer-reconnecting — The message under the chat box that says the runtime is reconnecting */}
+
+## Check your own computer first
+
+<Steps>
+  <Step title="Check the internet">
+    Open any website. If nothing loads, fix your internet connection first.
+  </Step>
+  <Step title="Check that Nuphos is open and awake">
+    Nuphos must be running on the computer, and the computer must not be
+    asleep. Open the lid or wake it up.
+  </Step>
+  <Step title="Look at the computer's status">
+    Open **Settings** → **Computers** and find the computer. If it says
+    **Reconnecting…**, wait a minute. Nuphos reconnects by itself.
+  </Step>
+  <Step title="Try another computer or runtime">
+    Send a message to a Bot that runs somewhere else, such as on a Box. If it
+    answers, Nuphos is working and the problem is on the first computer.
+  </Step>
+  <Step title="Ask a teammate">
+    Ask a teammate whether their Bots answer. If theirs work, the problem is
+    on your side.
+  </Step>
+</Steps>
+
+You'll know it was your computer when the Bot answers again after you fix the
+step that failed.
+
+For a Bot that belongs to someone else, see
+[Runtime is offline or needs sign-in](/troubleshooting/runtime-offline). Only
+its owner can fix their computer.
+
+## Updates can look like an outage
+
+Nuphos restarts to update. While it restarts, Bots on that computer can't
+answer for a short time and you may see **Reconnecting…**.
+
+**The Nuphos app:**
+
+- On Nuphos Cloud, with **Install updates automatically** turned on in
+  **Settings** → **Updates**, it restarts to install a ready update only when
+  no Task is running and the computer has been idle for 10 minutes. You can
+  turn that switch off there.
+- With a self-hosted backend, the app checks for updates only when you open
+  **Settings** → **Updates** and choose **Check for updates**.
+- To install a ready update now, open **Help** and choose **Restart to update
+  to *version***, or open **Settings** → **Updates** and choose **Restart**.
+
+{/* shot: desktop-restart-to-update — The Help menu with Restart to update to a new version */}
+
+**The `nuphos` command line tool:**
+
+- It updates itself between two turns.
+- To update now, run `nuphos update`. If a computer is too old, Nuphos says
+  "Run “nuphos update” on it."
+
+## When it really is Nuphos
+
+If every check above passes and Bots on many computers still fail, the
+problem may be in Nuphos.
+
+If you use a **self-hosted** Nuphos backend, start with whoever runs your
+server (check the backend logs and version) — the Nuphos team cannot see a
+self-hosted instance.
+
+On **Nuphos Cloud**, there is no public status page yet. Report an outage in
+one of these ways:
+
+- Open an issue at [github.com/nuphos/nuphos/issues](https://github.com/nuphos/nuphos/issues).
+- Email [hello@nuphos.com](mailto:hello@nuphos.com).
+
+Say what you see, when it started, and which checks you tried. Don't include
+passwords, keys or other secrets.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Usage limits and fallback" icon="gauge" href="/runtimes/usage-and-fallback">
+    Keep Bots working when a runtime runs out.
+  </Card>
+  <Card title="Runtimes and computers" icon="server" href="/runtimes/overview">
+    Learn where Bots run and how to add a computer.
+  </Card>
+  <Card title="Desktop app" icon="desktop" href="/use/desktop-tour">
+    Get to know the Nuphos app.
+  </Card>
+</CardGroup>

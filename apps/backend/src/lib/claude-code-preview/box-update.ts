@@ -4,12 +4,19 @@
 // who clicked Update asked for that, so it does not wait for them. The update also brings
 // each npm agent CLI to its latest, and the restarted host reads every agent's models again,
 // so new models show at once. Nothing is stored: the versions the host reports are the state.
+// A `target` updates less: `runtime` Nuphos alone, and one agent CLI only that CLI, which the
+// host installs and restarts by itself (`method: 'agentUpdate'`) so only its Tasks stop.
 
 import { resumeBox } from '@/lib/agent/devices/box-instabox'
-import { BOX_UPDATE_COMMAND } from '@/lib/agent/devices/box-instabox-client'
+import {
+  BOX_RUNTIME_UPDATE_COMMAND,
+  BOX_UPDATE_COMMAND,
+} from '@/lib/agent/devices/box-instabox-client'
 import { requireDeviceAccess } from '@/lib/agent/devices/box-access'
 import { markBoxUpdateStarted } from '@/lib/agent/devices/box-updating'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { UPDATABLE_AGENTS } from '@/lib/agent/devices/local-runtime/agent-update-schema'
+import { requestInstances } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
@@ -26,7 +33,12 @@ import {
 
 import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 import type { LocalAgentRef, LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
+import type { UpdatableAgent } from '@/lib/agent/devices/local-runtime/agent-update-schema'
 import type { LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
+
+/** What one Update installs: everything, Nuphos alone, or one agent CLI. */
+export const BOX_UPDATE_TARGETS = ['all', 'runtime', ...UPDATABLE_AGENTS] as const
+export type BoxUpdateTarget = (typeof BOX_UPDATE_TARGETS)[number]
 
 export type BoxUpdateDeps = {
   isBox: (ref: LocalRuntimeRef) => Promise<boolean>
@@ -36,7 +48,13 @@ export type BoxUpdateDeps = {
   latestVersion: () => Promise<{ version: string; url: string } | null>
   /** The latest release of each agent CLI the update installs, by provider. */
   latestAgentVersions: () => Promise<Partial<Record<string, string>>>
-  update: (ref: LocalRuntimeRef) => Promise<unknown>
+  update: (ref: LocalRuntimeRef, target: 'all' | 'runtime') => Promise<unknown>
+  /** Asks the host, as `actorId`, to update that agent CLI and restart only that agent. */
+  updateAgent: (
+    ref: LocalRuntimeRef,
+    actor: { actorId: string; teamId: string },
+    provider: UpdatableAgent,
+  ) => Promise<unknown>
   /** Notes the restart on the Box, so every viewer sees it updating rather than offline. */
   markUpdating: (ref: LocalRuntimeRef) => Promise<unknown>
 }
@@ -89,7 +107,19 @@ const defaultDeps: BoxUpdateDeps = {
     (await runtimePresenceStore().get(userId, deviceId))?.status,
   latestVersion: latestCliRelease,
   latestAgentVersions: latestAgentCliVersions,
-  update: ({ userId, deviceId }) => resumeBox(userId, deviceId, BOX_UPDATE_COMMAND),
+  update: ({ userId, deviceId }, target) =>
+    resumeBox(
+      userId,
+      deviceId,
+      target === 'runtime' ? BOX_RUNTIME_UPDATE_COMMAND : BOX_UPDATE_COMMAND,
+    ),
+  updateAgent: ({ userId, deviceId }, { actorId, teamId }, provider) =>
+    // The host answers once the update started, and reports it in its status (`agentUpdate`).
+    requestInstances(
+      { userId, deviceId, actorId, teamId },
+      { method: 'agentUpdate', provider },
+      {},
+    ),
   markUpdating: ({ userId, deviceId }) => markBoxUpdateStarted(userId, deviceId),
 }
 
@@ -109,29 +139,42 @@ export async function boxUpdateStatus(runtimeId: string, deps = defaultDeps) {
     deps.latestVersion(),
     deps.latestAgentVersions(),
   ])
+  const { agentUpdate } = found.status
   let state: 'unknown' | 'current' | 'available' = 'unknown'
 
   if (currentVersion && release)
     state = newerRuntimeVersion(release.version, currentVersion) ? 'available' : 'current'
+  // Every agent CLI the host runs, which the same update brings to its latest.
+  const agents = Object.entries(found.status.agents).flatMap(([provider, agent]) =>
+    agent.version
+      ? [
+          {
+            provider,
+            // The host reports "<provider> <version>".
+            currentVersion: agent.version.split(' ').at(-1),
+            latestVersion: latestAgents[provider],
+            ...(agentUpdate?.updating === provider && { updating: true }),
+            ...(agentUpdate?.error?.provider === provider && { error: agentUpdate.error.message }),
+          },
+        ]
+      : [],
+  )
 
   return {
     state,
     currentVersion,
     latestVersion: release?.version,
     releaseUrl: release?.url ?? RUNTIME_RELEASES_URL,
-    // Every agent CLI the host runs, which the same update brings to its latest.
-    agents: Object.entries(found.status.agents).flatMap(([provider, agent]) =>
-      agent.version
-        ? [
-            {
-              provider,
-              // The host reports "<provider> <version>".
-              currentVersion: agent.version.split(' ').at(-1),
-              latestVersion: latestAgents[provider],
-            },
-          ]
-        : [],
-    ),
+    agents,
+    // What one Update can name alone; only a host that updates one CLI by itself says so.
+    ...(agentUpdate && {
+      targets: [
+        'runtime',
+        ...agents
+          .map(({ provider }) => provider)
+          .filter((provider) => (UPDATABLE_AGENTS as readonly string[]).includes(provider)),
+      ],
+    }),
   }
 }
 
@@ -158,6 +201,7 @@ export async function requestBoxUpdate(
   teamId: string,
   runtimeId: string,
   actorId: string,
+  target: BoxUpdateTarget = 'all',
   deps = defaultDeps,
 ) {
   const found = await box(runtimeId, deps)
@@ -167,6 +211,17 @@ export async function requestBoxUpdate(
     throw new AppError(404, 'device_not_found', 'Device is not available')
   if (!found.status)
     throw new AppError(409, 'runtime_offline', 'The computer is offline. Open it, then update.')
+  if (target !== 'all' && target !== 'runtime') {
+    if (!found.status.agentUpdate)
+      throw new AppError(
+        409,
+        'agent_update_unsupported',
+        'This computer updates its CLIs together. Use Update all.',
+      )
+    await deps.updateAgent(found.ref, { actorId, teamId }, target)
+
+    return { target }
+  }
   const release = await deps.latestVersion()
 
   if (!release)
@@ -175,7 +230,7 @@ export async function requestBoxUpdate(
       'runtime_release_unavailable',
       'Could not check the latest release. Try again shortly.',
     )
-  await startBoxUpdate(found.ref, deps)
+  await startBoxUpdate(found.ref, deps, target)
 
   return { version: release.version }
 }
@@ -184,8 +239,9 @@ export async function requestBoxUpdate(
 export async function startBoxUpdate(
   ref: LocalRuntimeRef,
   deps: Pick<BoxUpdateDeps, 'update' | 'markUpdating'>,
+  target: 'all' | 'runtime' = 'all',
 ): Promise<void> {
-  await deps.update(ref)
+  await deps.update(ref, target)
   // After the command started: an update that could not start leaves the Box as it was. One
   // that started is reported as started even when the note fails; its card then reads offline.
   await deps.markUpdating(ref).catch((error: unknown) => {

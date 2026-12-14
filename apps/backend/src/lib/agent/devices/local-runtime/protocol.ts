@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { boxMetricsSchema } from '../metrics-schema'
 
+import { agentUpdateSchema } from './agent-update-schema'
 import { localUsageSchema } from './usage-schema'
 
 import type { TunnelPurpose } from './tunnel-purpose'
@@ -169,6 +170,7 @@ export const localRuntimeStatusSchema = z.object({
     })
     .optional()
     .catch(undefined),
+  agentUpdate: agentUpdateSchema,
   /** Whether this computer installs updates by itself when idle; `method: 'autoInstall'` sets it. */
   autoInstall: z.boolean().optional().catch(undefined),
   /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */

@@ -165,21 +165,31 @@ struct SelectorBoxHeader: View {
     var showsChevron = true
     /// Desktop's offline computer: one row that says so, with nothing to open.
     var offline = false
+    /// Controls beside the name, such as the Runtimes page's Update chip and actions menu.
+    var accessory: AnyView? = nil
     private var metrics: AgentDevice.Metrics? { metricsUnavailable ? nil : box.device?.liveMetrics }
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             LucideIcon(systemName: box.isComputer ? "laptopcomputer" : box.id == "cloud" ? "cloud" : "shippingbox")
                 .font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(box.label).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(1)
-                    if current { Text("Current").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.muted) }
+                HStack(spacing: 4) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Text(box.label).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.heading).lineLimit(1)
+                            if current { Text("Current").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.muted) }
+                        }
+                        Group {
+                            if offline { Text("Offline · open Nuphos on that computer") }
+                            else { Text("\(box.agents.count) \(box.agents.count == 1 ? "runtime" : "runtimes")") }
+                        }
+                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    }
+                    if let accessory {
+                        Spacer(minLength: 4)
+                        accessory
+                    }
                 }
-                Group {
-                    if offline { Text("Offline · open Nuphos on that computer") }
-                    else { Text("\(box.agents.count) \(box.agents.count == 1 ? "runtime" : "runtimes")") }
-                }
-                .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 if let metrics {
                     // A split view's sidebar, such as iPhone Duo's inner display,
                     // is too narrow for three side by side: stack them instead.
@@ -200,7 +210,8 @@ struct SelectorBoxHeader: View {
             }
         }
         .frame(minHeight: 48).contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        // Its controls stay their own elements.
+        .accessibilityElement(children: accessory == nil ? .combine : .contain)
         .accessibilityLabel(box.label + (current ? ", current computer" : ""))
     }
     @ViewBuilder private func meters(_ metrics: AgentDevice.Metrics) -> some View {
@@ -238,6 +249,8 @@ struct SelectorAgentRow: View {
     let runtime: RuntimeInstance
     let quota: RuntimeQuota?
     let selected: Bool
+    /// Its CLI, or Nuphos on its Box, is restarting for an update: it is back soon, not offline.
+    var updating = false
     @ScaledMetric(relativeTo: .subheadline) private var titleSize = 16.0
     @ScaledMetric(relativeTo: .footnote) private var detailSize = 13.0
     var body: some View {
@@ -257,7 +270,9 @@ struct SelectorAgentRow: View {
     }
     @ViewBuilder private var details: some View {
         if SelectorBox.agentName(runtime) != runtime.providerName { Text(runtime.providerName).font(.system(size: detailSize)).foregroundStyle(Theme.muted) }
-        if runtime.status != .active {
+        if updating {
+            Text("Updating…").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
+        } else if runtime.status != .active {
             Text("Disabled").font(.system(size: detailSize)).foregroundStyle(Theme.muted)
         } else if runtime.local?.online == false {
             Text("Offline · open Nuphos on that computer").font(.system(size: detailSize)).foregroundStyle(Theme.muted)

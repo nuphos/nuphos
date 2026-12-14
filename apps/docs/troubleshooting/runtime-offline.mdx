@@ -25,8 +25,6 @@ Every runtime shows its state on its computer's card.
   </Step>
 </Steps>
 
-{/* shot: runtime-offline — Settings → Computers, a computer card with a greyed-out runtime that reads Offline */}
-
 | What you see | What it means | What to do |
 |---|---|---|
 | **Online** | The runtime is ready. | Nothing. |
@@ -39,6 +37,11 @@ Every runtime shows its state on its computer's card.
 
 Nuphos can only use a runtime while its computer is on and connected to the internet.
 What to check depends on the kind of computer.
+
+<Frame caption="Settings → Computers showing an offline laptop beside running computers.">
+  <img className="block dark:hidden" src="/images/shots/runtime-offline-light.avif" alt="Settings → Computers showing Ada's MacBook marked Offline beside running Studio server and Studio Box computers" />
+  <img className="hidden dark:block" src="/images/shots/runtime-offline-dark.avif" alt="Settings → Computers showing Ada's MacBook marked Offline beside running Studio server and Studio Box computers" />
+</Frame>
 
 <Steps>
   <Step title="Your laptop">
@@ -203,20 +206,20 @@ You'll know it worked when the **Custom provider** section shows your provider a
 
 ## Still stuck?
 
-- If a Bot is not answering, read [Runtimes and computers](/agent/runtime) to see which runtime and computer it uses.
+- If a Bot is not answering, read [Runtimes and computers](/runtimes/overview) to see which runtime and computer it uses.
 - On a Mac you open from your phone or another computer, see [macOS permissions](/troubleshooting/macos-permissions).
 - Contact [hello@nuphos.com](mailto:hello@nuphos.com) and say which runtime and which state you see.
 
 ## Next steps
 
 <CardGroup cols={3}>
-  <Card title="Runtimes and computers" icon="server" href="/agent/runtime">
+  <Card title="Runtimes and computers" icon="server" href="/runtimes/overview">
     Learn how runtimes, computers and Bots fit together.
   </Card>
   <Card title="macOS permissions" icon="apple" href="/troubleshooting/macos-permissions">
     Let Nuphos show and control your Mac.
   </Card>
-  <Card title="Desktop app" icon="desktop" href="/desktop">
+  <Card title="Desktop app" icon="desktop" href="/use/desktop-tour">
     Find your way around the Nuphos app.
   </Card>
 </CardGroup>

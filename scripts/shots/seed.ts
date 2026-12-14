@@ -3,6 +3,7 @@
 import { until } from '../e2e/processes.ts'
 
 import { call, connect, inDb, runtimeFor, runtimesOf, signIn } from './api.ts'
+import { seedEveryday } from './seed-everyday.ts'
 
 import type { ShotsStack } from './stack.ts'
 
@@ -18,6 +19,8 @@ export const scene = {
   thisComputer: "Ada's workstation",
   server: { deviceId: 'docs-studio-server', label: 'Studio server', platform: 'linux' },
   laptop: { deviceId: 'docs-ada-macbook', label: "Ada's MacBook", platform: 'darwin' },
+  // A cloud computer Nuphos runs on instabox for the team.
+  box: { deviceId: 'docs-studio-box', label: 'Studio Box', platform: 'linux' },
   bots: { online: 'Docs helper', offline: 'Laptop helper' },
   channel: 'website-redesign',
   task: 'Refresh the pricing page copy',
@@ -28,7 +31,7 @@ export type Seeded = { teamId: string; ownerToken: string; stop: () => void }
 /** Names the computer this Nuphos registered for the owner once it shows up, instead of the
  *  machine's host name. Registration never overwrites a name chosen this way. */
 export async function nameThisComputer(stack: ShotsStack, token: string) {
-  const known = new Set<string>([scene.server.deviceId, scene.laptop.deviceId])
+  const known = new Set<string>([scene.server.deviceId, scene.laptop.deviceId, scene.box.deviceId])
   let deviceId = ''
 
   await until('this computer to register', async () => {
@@ -92,6 +95,8 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
   })
 
   // The Bots list shows a Bot once the owner has a chat with it.
+  const directIds: string[] = []
+
   for (const bot of [online, offline]) {
     const { sessionId } = await agent<{ sessionId: string }>('POST', '/agent/channels', {
       title: '',
@@ -99,9 +104,11 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     })
 
     await agent('POST', `/agent/conversations/${sessionId}/agents`, { sessionId: bot.sessionId })
+    directIds.push(sessionId)
   }
 
-  // The project's group chat: the team, both Bots, and a morning of posts.
+  // The project's group chat: the team, the online Bot, and a morning of posts. The offline Bot
+  // stays out of it, so the chat shows no notice about a Bot that cannot reply.
   const { sessionId: channelId } = await agent<{ sessionId: string }>('POST', '/agent/channels', {
     title: scene.channel,
     group: true,
@@ -111,8 +118,7 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     userIds: memberIds,
     grantComputerUse: true,
   })
-  for (const bot of [online, offline])
-    await agent('POST', `/agent/conversations/${channelId}/agents`, { sessionId: bot.sessionId })
+  await agent('POST', `/agent/conversations/${channelId}/agents`, { sessionId: online.sessionId })
   const [ben] = scene.members
 
   inDb(
@@ -148,12 +154,12 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     },
   )
 
-  // The laptop goes to sleep: its Bot reads as offline.
+  // The laptop goes to sleep: its Bot reads as offline in its direct chat.
   stopLaptop()
   await until(`${scene.bots.offline} to read as offline`, async () => {
     const { agents } = await call<{
       agents: { sessionId?: string; presence?: { reason?: string } }[]
-    }>(stack, 'GET', `/agent/conversations/${channelId}/agents?teamId=${teamId}`, ownerToken)
+    }>(stack, 'GET', `/agent/conversations/${directIds[1]}/agents?teamId=${teamId}`, ownerToken)
 
     return agents.some((row) => row.presence?.reason === 'computer_offline')
   })
@@ -199,5 +205,15 @@ export async function seed(stack: ShotsStack, now: Date): Promise<Seeded> {
     },
   )
 
-  return { teamId, ownerToken, stop: stopServer }
+  const ids = { teamId, adaId: ownerId, benId: memberIds[0] ?? '', botId: online.sessionId }
+  const stopBox = await seedEveryday(stack, now, ownerToken, { ...ids, directId: directIds[0] })
+
+  return {
+    teamId,
+    ownerToken,
+    stop: () => {
+      stopServer()
+      stopBox()
+    },
+  }
 }
