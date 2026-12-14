@@ -66,6 +66,12 @@ const finished = (runId: string, microUsd: number) => ({
   status: 'COMPLETED',
   billing: { reportedCost: { currency: 'USD', value: microUsd, unit: 'MICRO_DOLLAR' } },
 })
+// `GET /v1/runs/:id` reports the cost in USD rather than as `billing.reportedCost`.
+const polled = (runId: string, usd: number) => ({
+  runId,
+  status: 'COMPLETED',
+  cost: { value: usd, currency: 'USD' },
+})
 const runIds = (n: number) => `01JZ8Y3K4M5N6P7Q8R9S0T1V${String(n).padStart(2, '0')}`
 
 async function usage(team = TEAM) {
@@ -388,13 +394,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     onRunGet = () => Response.json({ runId: id, status: 'RUNNING' })
     await request('GET', `${base()}/proxy/v1/runs/${id}`)
     expect((await usage()).heldUsd).toBe(1)
-    onRunGet = () => Response.json(finished(id, 300_000))
+    onRunGet = () => Response.json(polled(id, 0.3))
     for (let i = 0; i < 2; i++) {
       expect((await request('GET', `${base()}/proxy/v1/runs/${id}`)).status).toBe(200)
     }
     expect(await usage()).toMatchObject({ spentUsd: 0.3, heldUsd: 0 })
     // A report for a run another team started is ignored.
-    onRunGet = () => Response.json(finished(id, 900_000))
+    onRunGet = () => Response.json(polled(id, 0.9))
     await request('GET', `${base(UNPLANNED)}/proxy/v1/runs/${id}`)
     expect(await usage()).toMatchObject({ spentUsd: 0.3, heldUsd: 0 })
   })
