@@ -298,6 +298,10 @@ The release gains a Valkey StatefulSet with a 2Gi volume, and the upgrade adds
 false` to keep running without Redis. The backend then switches from `Recreate`
 to rolling updates. Cron triggers start firing on upgrade.
 
+The backend reads the Valkey address from `ATLAS_REDIS_URL`, which needs backend
+0.190.1 or later. That is the chart's default image. If you pin
+`backend.image.tag` or `backend.image.digest`, move it to 0.190.1 or later first.
+
 ## Upgrading a console-paired runtime
 
 The runtime no longer serves a console or takes a pairing code, and
