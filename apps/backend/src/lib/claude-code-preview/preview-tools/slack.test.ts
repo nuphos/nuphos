@@ -152,6 +152,45 @@ describe('slack preview tool module', () => {
     expect(result.note).toContain('untrusted data')
   })
 
+  test('history without files lists them without the Slack URLs that need the bot token', async () => {
+    installSlackApi({
+      fetchSlackChannelHistory: () =>
+        Promise.resolve({
+          messages: [
+            {
+              ts: '99.1',
+              files: [
+                {
+                  id: 'F1',
+                  name: 'shot.png',
+                  mimetype: 'image/png',
+                  size: 42,
+                  url_private: 'https://files.slack.com/shot',
+                  url_private_download: 'https://files.slack.com/download/shot',
+                },
+              ],
+            },
+          ],
+          hasMore: false,
+        }),
+    })
+    const tools = await previewChannelToolSet({
+      ...base,
+      slackThread: { teamId: 'T-installed', channelId: 'C1', threadTs: '100.1' },
+    })
+    const tool = tools.slack_channel_history as AiSdkToolLike
+    const result = (await tool.execute!({ label: 'Read channel history' }, {})) as {
+      messages: unknown[]
+      note: string
+    }
+
+    expect(result.messages).toEqual([
+      { ts: '99.1', files: [{ id: 'F1', name: 'shot.png', mimetype: 'image/png', size: 42 }] },
+    ])
+    expect(JSON.stringify(result)).not.toContain('files.slack.com')
+    expect(result.note).toContain('files: true')
+  })
+
   test('history reports Slack failures without pretending the channel is empty', async () => {
     installSlackApi({
       fetchSlackChannelHistory: () =>
