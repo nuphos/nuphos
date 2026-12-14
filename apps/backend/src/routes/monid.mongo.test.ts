@@ -292,6 +292,42 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     expect(await usage()).toMatchObject({ spentUsd: 0, heldUsd: 0 })
   })
 
+  test('keeps the hold when a sent run goes unanswered', async () => {
+    // Load the read-only list first, while the stand-in Monid still answers.
+    await run({ ...READ_ONLY, input: {} })
+    // Monid takes the request and drops the connection: the run may exist and be billed.
+    const drop = Bun.listen({
+      hostname: '127.0.0.1',
+      port: 0,
+      socket: {
+        data(socket) {
+          socket.end()
+        },
+      },
+    })
+
+    config.monid = { ...config.monid, upstreamUrl: `http://127.0.0.1:${String(drop.port)}` }
+    const lost = await run({ ...READ_ONLY, input: {}, maxCost: 0.7 })
+
+    drop.stop(true)
+    expect(await code(lost)).toBe('monid_no_answer')
+    expect(lost.status).toBe(503)
+    expect(await usage()).toMatchObject({ spentUsd: 0, heldUsd: 0.7 })
+  })
+
+  test('refuses a run that could not hold any budget', async () => {
+    for (const maxCost of [0, 0.0000004]) {
+      const res = await run({ ...READ_ONLY, input: {}, maxCost })
+
+      expect(res.status).toBe(400)
+      expect(await code(res)).toBe('invalid_input')
+    }
+    config.monid = { ...config.monid, maxRunCostUsd: 0 }
+    expect((await run({ ...READ_ONLY, input: {} })).status).toBe(400)
+    expect(upstreamRuns()).toHaveLength(0)
+    expect((await usage()).heldUsd).toBe(0)
+  })
+
   test('keeps an asynchronous run held until it reports a cost, and charges it once', async () => {
     const id = runIds(4)
 
