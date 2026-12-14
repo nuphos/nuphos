@@ -23,6 +23,8 @@ const MAX_BODY_BYTES = 1024 * 1024
 // A synchronous run returns when it finishes; anything else answers at once.
 const RUN_TIMEOUT_MS = 5 * 60_000
 const TIMEOUT_MS = 30_000
+// Connection errors raised before any of the request was sent.
+const NOT_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND'])
 const FORWARD_REQUEST = ['content-type', 'accept', 'x-monid-client', 'idempotency-key']
 
 const RunRequest = z
@@ -126,28 +128,30 @@ async function run(url: string, headers: Headers, teamId: string, body: unknown)
     teamId,
     maxCost === undefined ? cap : Math.min(cap, maxCost * MICRO_USD),
   )
-  let tracked = false
-
-  try {
-    const res = await upstream(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ ...parsed.data, maxCost: hold.microUsd / MICRO_USD }),
-      signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
-    })
-    const text = await res.text()
-    const created = parseJson(text) as { runId?: unknown } | null
-
-    if (typeof created?.runId === 'string') {
-      tracked = true
-      await track(created.runId, hold, teamId, created)
+  const res = await upstream(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ ...parsed.data, maxCost: hold.microUsd / MICRO_USD }),
+    signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
+  }).catch(async (error: unknown) => {
+    // A request that never left created no run. One that went unanswered (a
+    // timeout, a dropped connection) may have, so its hold stays reserved.
+    if (error instanceof AppError && error.code === 'monid_unreachable') {
+      await releaseMonidHold(hold)
     }
+    throw error
+  })
+  const text = await res.text()
+  const created = parseJson(text) as { runId?: unknown } | null
 
-    return reply(res, text)
-  } finally {
-    // No run was created, so nothing will ever be billed against the hold.
-    if (!tracked) await releaseMonidHold(hold)
+  if (typeof created?.runId === 'string') {
+    await track(created.runId, hold, teamId, created)
+  } else {
+    // Monid answered without a run, so nothing will ever be billed against the hold.
+    await releaseMonidHold(hold)
   }
+
+  return reply(res, text)
 }
 
 async function track(runId: string, hold: MonidHold, teamId: string, body: unknown) {
@@ -160,9 +164,12 @@ async function track(runId: string, hold: MonidHold, teamId: string, body: unkno
 async function upstream(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init)
-  } catch {
+  } catch (error) {
     // Nothing from the request (its key included) goes into the message.
-    throw new AppError(503, 'monid_unreachable', 'Monid could not be reached. Try again shortly.')
+    if (NOT_SENT.has((error as { code?: string } | null)?.code ?? '')) {
+      throw new AppError(503, 'monid_unreachable', 'Monid could not be reached. Try again shortly.')
+    }
+    throw new AppError(503, 'monid_no_answer', 'Monid did not answer in time. Try again shortly.')
   }
 }
 
