@@ -1,0 +1,83 @@
+---
+title: "Let a Task manage connectors"
+description: "How a Bot or Task adds, changes and removes team connectors for an Admin, without seeing a secret, and the approval each risky change needs."
+---
+
+A Bot or Task can add, change and remove your team's connectors from a chat. For example, it can set up an API key you paste on a card, or remove a connector that is no longer used. It uses the same steps and checks as **Connectors** in the app. Three things keep you in charge:
+
+- The agent never sees a key or password. You enter it on a secure card, and the agent only gets a one-time stand-in for it.
+- A team Admin approves each risky change on a card that Nuphos writes, not the agent.
+- If you have two-factor turned on, approving asks you to confirm it's you.
+
+## Who can use it
+
+Only a Task whose owner is a team **Admin** can change connectors. For anyone else, the agent tells you what to ask an Admin for. See [Who can add and change team connectors](/connectors/overview#who-can-add-and-change-team-connectors).
+
+## What the agent can do
+
+| Connectors | Add | Change | Remove |
+| --- | --- | --- | --- |
+| Cloud accounts: AWS, Google Cloud, Azure, Tencent Cloud, Alibaba Cloud, Volcengine, Huawei Cloud | Yes | No | Yes |
+| Better Stack, Uptime Kuma, team MCP servers | Yes | Yes | Yes |
+| API key tools: Cloudflare, Linode, Hetzner, Tailscale, Vanta, Secureframe, Resend, Grafana, SonarQube, Notion, Upstash, Zeabur | Yes | No | Yes |
+| Tools you add with a sign-in page, an app install or a cluster enrolment: GitHub, GitLab, Linear, Jira, Asana, Sentry, Trello, PostHog, Plaud, Figma, Supabase, Vercel, Canva, on-premises Kubernetes | No | No | Yes |
+
+- For a tool you add with a sign-in, the agent sends you a card to connect it yourself.
+- A connector without **Edit** in the app can't be changed. The agent removes it and adds it again, which needs your approval.
+- Slack, Lark and the other chat apps aren't managed this way.
+
+## Enter a key on a secure card
+
+When a connector needs a key, token or password, the agent sends a secure input card. Type the value there. Nuphos keeps it encrypted, and the agent only gets a stand-in it can use once. The stand-in:
+
+- works only in that chat, for that Task's owner;
+- expires after 15 minutes;
+- is used up the first time the agent uses it, even if the change then fails.
+
+If you paste a key in the chat instead, the agent can't use it to add a connector. It asks you for the card instead. A web address can't carry a key either, so the approval card always shows where a key is sent.
+
+## Approve a change
+
+The agent stops and asks a team Admin before:
+
+- removing any connector;
+- changing a connector's address, headers, key or who can use it;
+- adding a connector that uses a key or is shared with the team.
+
+<Steps>
+  <Step title="Open the card">
+    The card appears in the chat under **Needs your input** and in the Task
+    owner's [Inbox](/use/inbox). Any team Admin who can open the chat can
+    approve it.
+  </Step>
+  <Step title="Check it">
+    The card names the connector and lists each field. Web addresses are shown
+    in full, so you can see where a key is sent. Keys show only as "a new secret
+    value".
+  </Step>
+  <Step title="Approve">
+    Click **Approve**. If you have two-factor turned on and haven't confirmed it
+    in the last 10 minutes, the app asks for a code from your authenticator app,
+    a recovery code or a passkey first. Then it sends your answer.
+  </Step>
+</Steps>
+
+You'll know it worked when the agent finishes the change and tells you. It may need to ask again if:
+
+- more than 15 minutes pass before the agent uses your approval;
+- the change it asks for is different from the one you approved;
+- the change fails after you approve. Each approval works only once.
+
+**Cancel** stops the change. Typing an answer instead of clicking **Approve** doesn't approve it.
+
+Renaming a connector, or adding one that uses no key and stays private to you, doesn't need a card. A connector the agent adds stays private to you unless an Admin approves sharing it.
+
+## What the agent sees
+
+The agent can list your team's connectors, but never their stored keys. Web addresses for team MCP servers and Uptime Kuma are shown to it without any sign-in details, query or part after `#`, because a key might sit there. You still see each address in full in the app.
+
+## Related
+
+- [Connectors](/connectors/overview)
+- [Approvals](/use/approvals)
+- [Access control](/security/access-control)
