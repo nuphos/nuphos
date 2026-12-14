@@ -84,6 +84,11 @@ Some rules to know:
 - An Admin who disconnects the channel also removes its Bot.
 - The channel's Bot reads every message posted there and answers under its own
   name. Nobody needs to @mention it.
+- The Bot answers a message where it was written: a message in the channel gets
+  an answer in the channel, and a reply inside a thread gets an answer in that
+  thread. To have it answer channel messages in a thread under them instead, say
+  so in its [Instructions](/agent/instructions), for example "In this channel,
+  always reply in a thread."
 - If someone @mentions Nuphos in a channel without a Bot, they get a private
   reply that points them to these settings.
 

@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The top-level pages the home switcher moves between. Order is the
-/// switcher's order. The app opens on `.chats` when the viewer has a chat,
-/// else on `.agent`; the two are tabs of one list (`AgentPage`).
+/// Home opens on Bots, even before the first Bot is created.
 enum HomePage: String, CaseIterable, Identifiable {
     case chats, agent, inbox, runtimes, connectors
 
@@ -32,13 +30,4 @@ enum HomePage: String, CaseIterable, Identifiable {
 extension HomePage {
     /// Chats and Agents: the two tabs of the home list.
     var isHomeList: Bool { self == .chats || self == .agent }
-
-    private static let hasChatsKey = "nuphos.home.hasChats"
-
-    /// Whether the viewer had a chat when the list last loaded, so the app
-    /// opens on the tab it will keep.
-    static var hasChats: Bool {
-        get { UserDefaults.standard.bool(forKey: hasChatsKey) }
-        set { UserDefaults.standard.set(newValue, forKey: hasChatsKey) }
-    }
 }

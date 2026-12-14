@@ -41,6 +41,7 @@ import { telegramRoutes } from '@/routes/telegram'
 import { whatsappRoutes } from '@/routes/whatsapp'
 import { linearAppRoutes } from '@/routes/linear-app'
 import { meetingsRoutes } from '@/routes/meetings'
+import { monidWebhookRoutes } from '@/routes/monid'
 import { mcp } from '@/routes/mcp'
 import { oauthRoutes } from '@/routes/oauth'
 import { personalCredentialRoutes } from '@/routes/personal-credentials'
@@ -141,6 +142,7 @@ app.route('/gitlab-app', gitlabAppRoutes)
 app.route('/cloudflare-app', cloudflareAppRoutes)
 app.route('/linear-app', linearAppRoutes)
 app.route('/meetings', meetingsRoutes)
+app.route('/monid', monidWebhookRoutes)
 app.route('/personal-credentials', personalCredentialRoutes)
 app.route('/vault', vaultRoutes)
 app.route('/jira-app', jiraAppRoutes)

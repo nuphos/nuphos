@@ -59,6 +59,11 @@ struct RootView: View {
                 leftApp = false
                 if session.unverified { Task { await session.restore() } }
             }
+            // Saved accounts a launch before the first unlock could not read are read again once open.
+            if phase == .active, session.savedAccounts.error != nil, case .signedOut = session.state, !session.addingAccount {
+                try? session.savedAccounts.reload()
+                if session.savedAccounts.error == nil { Task { await session.restore() } }
+            }
         }
         // On iOS, notifications are asked for once Home opens (MobileOnboardingEntry), after AI data
         // sharing and the cloud tour, so the system prompt never covers either.

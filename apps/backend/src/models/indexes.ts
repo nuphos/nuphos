@@ -58,6 +58,7 @@ import { ensureBoardFolderIndexes } from '@/models/board-folders'
 import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
 import { agentInstructions } from '@/models/instructions'
+import { ensureMonidIndexes } from '@/models/monid'
 import {
   teamHomeLayouts,
   teamInvitations,
@@ -92,6 +93,7 @@ export async function setupIndexes(): Promise<void> {
     ['core', setupCoreIndexes],
     ['boards', ensureBoardIndexes],
     ['board-folders', ensureBoardFolderIndexes],
+    ['monid', ensureMonidIndexes],
     ['identity', setupIdentityIndexes],
     ['email-otp', setupEmailOtpIndexes],
     ['vault', setupVaultIndexes],

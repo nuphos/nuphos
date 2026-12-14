@@ -1,8 +1,8 @@
-import yaml from 'js-yaml'
 import { useEffect, useMemo, useState } from 'react'
 
 import { api } from '../../api'
 import { useRequiredKubeContext } from '../../hooks/useKubeContext'
+import { loadYaml } from '../../lib/yaml.ts'
 
 import type { DetailTarget } from './target'
 
@@ -58,7 +58,7 @@ export function useResourceDoc(
   const parsed = useMemo(() => {
     if (yamlText == null) return null
     try {
-      return { ok: true as const, doc: yaml.load(yamlText) }
+      return { ok: true as const, doc: loadYaml(yamlText) }
     } catch (e) {
       return { ok: false as const, message: e instanceof Error ? e.message : String(e) }
     }

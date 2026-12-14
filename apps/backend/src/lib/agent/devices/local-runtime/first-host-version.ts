@@ -1,5 +1,5 @@
 import type { LocalRuntimePresence } from './presence'
-import type { LocalAgentProvider } from './protocol'
+import type { LocalAgentProvider, LocalRuntimeStatus } from './protocol'
 
 import {
   runtimeVersionAtLeast,
@@ -18,6 +18,10 @@ const FIRST_HOST: Partial<Record<LocalAgentProvider, { desktop: string; cli: str
   antigravity: { desktop: '0.157.1', cli: '0.37.3' },
 }
 
+/** The Nuphos Desktop a host reports running; a CLI host reports its own Nuphos as `app` too. */
+export const desktopApp = (status: Pick<LocalRuntimeStatus, 'app' | 'cliVersion'> | undefined) =>
+  status?.cliVersion ? undefined : status?.app
+
 const below = (running: string | undefined, floor: string) =>
   stableRuntimeVersion(running) && !runtimeVersionAtLeast(running, floor)
 
@@ -31,7 +35,8 @@ export function tooOldFor(
 
   if (!first) return false
   const [app, version] = presence.client?.split('/') ?? []
-  const desktop = presence.status?.app?.version ?? (app === 'nuphos-desktop' ? version : undefined)
+  const desktop =
+    desktopApp(presence.status)?.version ?? (app === 'nuphos-desktop' ? version : undefined)
   const cli = presence.status?.cliVersion ?? (app === 'nuphos-cli' ? version : undefined)
 
   return below(desktop, first.desktop) || below(cli, first.cli)

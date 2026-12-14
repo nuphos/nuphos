@@ -323,8 +323,7 @@ fun HomeRoute(
                             showComposer = !wide,
                             // On a phone the list pane stays composed behind an open chat; it must not poll there.
                             listVisible = wide || !showingDetail,
-                            selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer,
-                            startOnChats = firstBotChat != null)
+                            selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer)
                     }
                 },
                 detailPane = {
@@ -403,22 +402,11 @@ fun HomeScreen(
     selectedSessionId: String? = null,
     newChatComposer: @Composable () -> Unit = { NewChatComposer(nav) },
     listVisible: Boolean = true,
-    startOnChats: Boolean = false,
+    startOnChats: Boolean = true,
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    // Opened on the cloud tour's first Bot, Home shows Bots, as iOS with `firstBotChat`.
-    var page by rememberSaveable { mutableStateOf(if (startOnChats) HomePage.Chats.route else HomePage.launch(store.rememberedHasChats).route) }
-    // Once chats load, the launch page is corrected unless the viewer already picked one or opened something.
-    var pagePicked by rememberSaveable { mutableStateOf(startOnChats) }
-    // The Bots without a chat come from the history, so wait for both before choosing.
-    val historySettled = store.phase == AgentStore.Phase.Loaded || store.phase == AgentStore.Phase.Failed
-    LaunchedEffect(store.channelsLoaded, historySettled, store.botsList.isEmpty(), store.workspaceRevision) {
-        if (!store.channelsLoaded || !historySettled || pagePicked || selectedSessionId != null) return@LaunchedEffect
-        val current = HomePage.fromRoute(page)
-        if (current == HomePage.Chats || current == HomePage.Agent) page = HomePage.launch(store.botsList.isNotEmpty()).route
-        pagePicked = true
-    }
+    var page by rememberSaveable(user.id) { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
     val shares = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
@@ -533,7 +521,6 @@ fun HomeScreen(
         // Read `page` state rather than the captured `current` val: HomeNavigationBar can retain
         // a click handler across recompositions where `current` would be stale.
         if (destination == HomePage.fromRoute(page)) return
-        pagePicked = true
         page = destination.route
     }
 
