@@ -1,7 +1,7 @@
 # Helm chart
 
 [`nuphos/`](nuphos) deploys Nuphos onto any Kubernetes cluster: authenticated single-node MongoDB, RustFS,
-Redis with Sentinel, the released backend, and an optional Claude Code runtime.
+Valkey, the released backend, and an optional Claude Code runtime.
 
 ## Prerequisites
 
@@ -117,7 +117,7 @@ The chart generates the JWT secret, Mongo password and storage secret key
 on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Redis) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
 alphanumeric: it is placed in the connection URI as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
@@ -170,30 +170,36 @@ unrecognised value stops the backend at startup rather than falling back.
 ## Redis and replicas
 
 The backend keeps cron triggers, background thread queues, journal sealing and
-the state its replicas share in Redis, which it reaches through Sentinel. The
-chart runs one Redis node with a one-node Sentinel beside it in the same pod
-(`redis.enabled`, the default), with an append-only file on its own volume. The
-backend reaches the bundled RustFS at its in-cluster address and signs URLs for
-`storage.url`, and stores sealed journal segments in the `nuphos-journal` bucket.
+the state its replicas share in a Redis-compatible server. The chart runs a
+single Valkey (`valkey.enabled`, the default, from the official `valkey/valkey`
+image) with an append-only file on its own volume, and passes its address to
+the backend as `ATLAS_REDIS_URL`. The backend reaches the bundled RustFS at its
+in-cluster address and signs URLs for `storage.url`, and stores sealed journal
+segments in the `nuphos-journal` bucket.
 
-To use your own Redis instead, point the backend at its Sentinels and add
-`REDIS_PASSWORD` to the chart's Secret (`secrets.redisPassword`) or to
-`secrets.existingSecret` if it needs one:
+To use your own Valkey, Redis or Dragonfly instead, set `valkey.enabled: false`
+and give the backend its URL, `redis://[user:password@]host:port/db` or
+`rediss://` for TLS. Either put it in `redis.url`, which the chart keeps in its
+Secret, or keep it in a Secret you manage, such as `secrets.existingSecret`:
 
 ```yaml
-redis:
+valkey:
   enabled: false
-  masterName: mymaster
-  external:
-    sentinels:
-      - redis-sentinel-0.redis.example.svc:26379
-      - redis-sentinel-1.redis.example.svc:26379
+redis:
+  urlSecret:
+    name: nuphos-redis
+    key: ATLAS_REDIS_URL
 ```
 
+Without a password in the URL, the backend uses `secrets.redisPassword`
+(`REDIS_PASSWORD`). A Sentinel deployment works too: list its addresses in
+`redis.sentinels` and set `redis.masterName`. Set only one of these; the chart
+refuses more.
+
 With Redis the backend rolls out a new pod before it stops an old one, and
-`backend.replicas` can be above 1. Without it (`redis.enabled: false` and no
-Sentinels) cron and the queues are off, the backend runs one replica and is
-recreated on upgrade; the chart refuses more replicas.
+`backend.replicas` can be above 1. Without it (`valkey.enabled: false` and no
+`redis` settings) cron and the queues are off, the backend runs one replica and
+is recreated on upgrade; the chart refuses more replicas.
 
 A stopping backend drains its agent runs for up to
 `backend.terminationGracePeriodSeconds` (120 by default), which the chart also
@@ -204,9 +210,9 @@ so any setting the chart renders can be overridden there.
 
 ## Upgrading to 0.4.0
 
-The release gains a Redis StatefulSet with a 2Gi volume, and the upgrade adds
+The release gains a Valkey StatefulSet with a 2Gi volume, and the upgrade adds
 `REDIS_PASSWORD` to the generated Secret. With `secrets.existingSecret`, add
-`REDIS_PASSWORD` to that Secret before you upgrade, or set `redis.enabled:
+`REDIS_PASSWORD` to that Secret before you upgrade, or set `valkey.enabled:
 false` to keep running without Redis. The backend then switches from `Recreate`
 to rolling updates. Cron triggers start firing on upgrade.
 
@@ -239,7 +245,7 @@ With an unverified sender, sign-in codes are not delivered.
 
 The runtime executes agent code. Its pod gets no service account token and
 reads only its join token from the Secret, and NetworkPolicies admit only
-the backend to MongoDB and Redis. The policy needs a CNI that enforces NetworkPolicy. For
+the backend to MongoDB and Valkey. The policy needs a CNI that enforces NetworkPolicy. For
 stronger separation, set `runtime.enabled=false` and run the runtime on other
 infrastructure, for example with the
 [Railway runtime project](../railway/README.md#deploy-the-runtime-project).
@@ -252,7 +258,7 @@ the `restricted` Pod Security Standard.
 
 Backend model credentials, and a highly available MongoDB or Redis: for those,
 point the backend at your own through `backend.extraEnv` (`MONGODB_URI`) and
-`redis.external.sentinels`.
+`redis`.
 
 ## Validation
 

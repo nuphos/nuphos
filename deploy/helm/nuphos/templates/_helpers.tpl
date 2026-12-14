@@ -30,19 +30,24 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- printf "%s-0.%s.%s.svc" $name $name .Release.Namespace -}}
 {{- end -}}
 
-{{/* Stable pod DNS name of the bundled Redis; Sentinel reports it as the master. */}}
-{{- define "nuphos.redisHost" -}}
-{{- $name := printf "%s-redis" (include "nuphos.fullname" .) -}}
-{{- printf "%s-0.%s.%s.svc" $name $name .Release.Namespace -}}
+{{/*
+Where the backend's Redis comes from: valkey, url, urlSecret, sentinels, or empty
+for none. Fails when more than one is set.
+*/}}
+{{- define "nuphos.redisSource" -}}
+{{- $r := .Values.redis -}}
+{{- $set := list -}}
+{{- if .Values.valkey.enabled }}{{ $set = append $set "valkey" }}{{ end -}}
+{{- if $r.url }}{{ $set = append $set "url" }}{{ end -}}
+{{- if $r.urlSecret.name }}{{ $set = append $set "urlSecret" }}{{ end -}}
+{{- if $r.sentinels }}{{ $set = append $set "sentinels" }}{{ end -}}
+{{- if gt (len $set) 1 -}}
+{{- fail (printf "Redis is set more than once (%s): with your own Redis, set valkey.enabled=false and only one of redis.url, redis.urlSecret.name or redis.sentinels" (join ", " $set)) -}}
 {{- end -}}
-
-{{/* Comma-separated Sentinel addresses, empty when the backend runs without Redis. */}}
-{{- define "nuphos.redisSentinels" -}}
-{{- if .Values.redis.enabled -}}
-{{- printf "%s:26379" (include "nuphos.redisHost" .) -}}
-{{- else -}}
-{{- join "," .Values.redis.external.sentinels -}}
+{{- if and $r.url .Values.secrets.existingSecret -}}
+{{- fail "redis.url is kept in the chart's Secret, which secrets.existingSecret replaces: put ATLAS_REDIS_URL in that Secret and set redis.urlSecret.name instead" -}}
 {{- end -}}
+{{- first $set | default "" -}}
 {{- end -}}
 
 {{- define "nuphos.backendUrl" -}}

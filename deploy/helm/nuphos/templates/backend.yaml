@@ -1,8 +1,8 @@
 {{- $name := printf "%s-backend" (include "nuphos.fullname" .) }}
-{{- $sentinels := include "nuphos.redisSentinels" . }}
+{{- $redis := include "nuphos.redisSource" . }}
 {{- $replicas := int .Values.backend.replicas }}
-{{- if and (gt $replicas 1) (not $sentinels) }}
-{{- fail "backend.replicas above 1 needs Redis: set redis.enabled or redis.external.sentinels" }}
+{{- if and (gt $replicas 1) (not $redis) }}
+{{- fail "backend.replicas above 1 needs Redis: set valkey.enabled, or redis.url, redis.urlSecret.name or redis.sentinels" }}
 {{- end }}
 {{- /* An entry in extraEnv replaces the chart's variable of the same name in its place, so
 $(VAR) references to it still resolve; the rest follow the chart's. */}}
@@ -44,7 +44,7 @@ metadata:
     {{- include "nuphos.selectorLabels" (list . "backend") | nindent 4 }}
 spec:
   replicas: {{ $replicas }}
-  {{- if $sentinels }}
+  {{- if $redis }}
   # Replicas share their state through Redis, so a new pod starts before an old one stops.
   strategy:
     type: RollingUpdate

@@ -1,6 +1,6 @@
 apiVersion: v2
 name: nuphos
-description: Self-hosted Nuphos backend with MongoDB, RustFS, Redis and an optional Claude Code runtime.
+description: Self-hosted Nuphos backend with MongoDB, RustFS, Valkey and an optional Claude Code runtime.
 type: application
 version: 0.4.0
 appVersion: '0.189.0'

@@ -32,7 +32,8 @@ def kubectl(*args):
 
 values = json.loads(run('helm', 'get', 'values', release, '-n', namespace, '--all', '-o', 'json'))
 base = values['backend']['url'].rstrip('/')
-redis = values['redis']['enabled'] or bool(values['redis']['external']['sentinels'])
+r = values['redis']
+redis = values['valkey']['enabled'] or bool(r['url'] or r['urlSecret']['name'] or r['sentinels'])
 # Ignore host proxy settings: every request in this test goes straight to the release.
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 token = None
@@ -87,7 +88,7 @@ def admin(*args):
 
 def wait_rollouts():
     for workload in ('statefulset/' + fullname + '-mongo', 'statefulset/' + fullname + '-rustfs',
-                     *(['statefulset/' + fullname + '-redis'] if values['redis']['enabled'] else []),
+                     *(['statefulset/' + fullname + '-valkey'] if values['valkey']['enabled'] else []),
                      'deployment/' + fullname + '-backend', 'statefulset/' + fullname + '-runtime'):
         kubectl('rollout', 'status', workload, '--timeout=300s')
 
