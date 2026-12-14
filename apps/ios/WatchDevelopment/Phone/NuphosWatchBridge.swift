@@ -152,8 +152,10 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
                 selected = target
                 return encode(.target(target))
             case .status: return encode(.target(selected))
-            case .photo(let handle):
-                guard let data = menu.photo(handle) else { return encode(.failure(.changed)) }
+            case .photo(let handle, let face):
+                let data: Data?
+                if let face { data = await menu.facePhoto(handle, face: face) } else { data = menu.photo(handle) }
+                guard let data, sameMenu() else { return encode(.failure(.changed)) }
                 return encode(.photo(data))
             case .inbox:
                 guard let hub else { return encode(.failure(.changed)) }

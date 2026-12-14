@@ -13,6 +13,7 @@ struct BotPicker: View {
 
     /// The phone-made group thumbnail for a roster entry, if cached.
     var photo: (LiveTarget) -> Data? = { _ in nil }
+    var facePhoto: (String) -> Data? = { _ in nil }
     var section: PickerSection = .bots
 
     private var contentCount: Int { items.count + (more == nil ? 0 : 1) }
@@ -102,7 +103,7 @@ struct BotPicker: View {
         return Button { if !checking && position == index { choose(item) } } label: {
             VStack(spacing: 5) {
                 if item.isGroup {
-                    GroupFace(target: item, photo: photo(item), size: side)
+                    GroupFace(target: item, photo: photo(item), facePhoto: facePhoto, size: side)
                 } else {
                     RealFace(target: item, size: side)
                 }
@@ -164,36 +165,89 @@ private struct BotPageDots: View {
     }
 }
 
-/// A group's own picture when the phone sent one, else its initial. The small
-/// badge marks it as a group either way.
+/// A group's icon by the Desktop rule (see `GroupIcon`): its own picture, else
+/// its members' faces, else its initial. The small badge marks it as a group
+/// except where the faces cluster, which already reads as one.
 private struct GroupFace: View {
     let target: LiveTarget
     let photo: Data?
+    var facePhoto: (String) -> Data? = { _ in nil }
     let size: CGFloat
+
+    private var icon: GroupIcon { GroupIcon.choose(hasPhoto: photo.flatMap { UIImage(data: $0) } != nil, members: target.members) }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            Group {
-                #if canImport(UIKit)
-                if let photo, let image = UIImage(data: photo) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else { initial }
-                #else
-                initial
-                #endif
+            content.frame(width: size, height: size)
+            if case .cluster = icon {} else {
+                Image(systemName: "person.3.fill").font(.system(size: size * 0.17, weight: .semibold))
+                    .foregroundStyle(Ink.canvas).padding(size * 0.06)
+                    .frame(minWidth: size * 0.34, minHeight: size * 0.28)
+                    .background(Ink.text, in: Capsule())
             }
-            .frame(width: size, height: size).background(Ink.sunken).clipShape(Circle())
-            Image(systemName: "person.3.fill").font(.system(size: size * 0.17, weight: .semibold))
-                .foregroundStyle(Ink.canvas).padding(size * 0.06)
-                .frame(minWidth: size * 0.34, minHeight: size * 0.28)
-                .background(Ink.text, in: Capsule())
         }
         .frame(width: size, height: size).accessibilityHidden(true)
     }
 
-    private var initial: some View {
-        Text(verbatim: String(target.name.prefix(1))).font(.system(size: size * 0.46, weight: .medium))
-            .foregroundStyle(Ink.text).frame(maxWidth: .infinity, maxHeight: .infinity)
+    @ViewBuilder private var content: some View {
+        switch icon {
+        case .photo:
+            #if canImport(UIKit)
+            if let photo, let image = UIImage(data: photo) {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size).clipShape(Circle())
+            }
+            #endif
+        case .single(let face):
+            MemberFace(face: face, photo: face.photoTag.flatMap(facePhoto), size: size)
+        case .cluster(let faces):
+            let scale = size / 36
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(faces.enumerated()), id: \.offset) { index, face in
+                    let slot = GroupIcon.slots[index]
+                    // Each face is ringed by what lies behind the icon: the ring
+                    // cuts the faces beneath it out rather than painting a colour.
+                    Circle().frame(width: (slot.size + 4) * scale, height: (slot.size + 4) * scale)
+                        .offset(x: (slot.x - 2) * scale, y: (slot.y - 2) * scale)
+                        .blendMode(.destinationOut)
+                    MemberFace(face: face, photo: face.photoTag.flatMap(facePhoto), size: slot.size * scale)
+                        .offset(x: slot.x * scale, y: slot.y * scale)
+                }
+            }
+            .frame(width: size, height: size, alignment: .topLeading).compositingGroup()
+        case .initial:
+            Text(verbatim: String(target.name.prefix(1))).font(.system(size: size * 0.46, weight: .medium))
+                .foregroundStyle(Ink.text).frame(width: size, height: size).background(Ink.sunken).clipShape(Circle())
+        }
+    }
+}
+
+/// One member: a Bot's built-in face on its tint, a person's picture when the
+/// phone sent one, else their initials on violet.
+private struct MemberFace: View {
+    let face: LiveFace
+    let photo: Data?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let avatar = face.avatar, LiveTarget.bundled.contains(avatar) {
+                Image("bot-avatar-" + avatar).resizable().scaledToFit().frame(width: size / 1.18, height: size / 1.18)
+                    .frame(width: size, height: size).background(Color(hex: face.tintHex))
+            } else if let photo, let image = UIImage(data: photo) {
+                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size)
+            } else if face.photoTag == nil, face.tint != nil || face.avatar != nil {
+                // A Bot whose face this build does not ship.
+                Text(verbatim: String(face.name.prefix(1))).font(.system(size: size * 0.5, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.7)).frame(width: size, height: size).background(Color(hex: face.tintHex))
+            } else {
+                Text(verbatim: face.initials).font(.system(size: size * 0.36, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white).frame(width: size, height: size)
+                    .background(LinearGradient(colors: [Color(hex: 0x8B5CF6), Color(hex: 0x6D28D9)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+        }
+        .frame(width: size, height: size).clipShape(Circle())
     }
 }
 
@@ -247,5 +301,11 @@ struct PickerPages<Page: View>: View {
         // Left alone, it moves to the neighbour of a page that went away and writes
         // that back over the page the model chose.
         .id(sections.map(\.rawValue))
+    }
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double(hex >> 16) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
     }
 }

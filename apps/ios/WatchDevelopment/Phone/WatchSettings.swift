@@ -52,6 +52,9 @@ struct WatchSettings: View {
             .listRowBackground(Theme.surface)
             }
         }
+        // The app accent is near-black (light) and near-white (dark), so a switch left to
+        // it reads almost the same on and off. Give these switches a clear on colour.
+        .tint(Theme.success)
         .navigationTitle("Apple Watch")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: NuphosWatchBridge.scope(auth: auth, store: store)) {

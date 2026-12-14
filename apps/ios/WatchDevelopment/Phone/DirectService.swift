@@ -4,7 +4,7 @@ extension DirectSelection {
     var target: LiveTarget {
         let asset = avatar.flatMap { LiveTarget.bundled.contains($0) ? $0 : nil }
         return LiveTarget(id: selection, name: name, avatar: asset, writable: access == .send, group: isGroup ? true : nil,
-                          photoTag: thumb.map(GroupThumbnail.tag))
+                          photoTag: thumb.map(GroupThumbnail.tag), members: members)
     }
 }
 

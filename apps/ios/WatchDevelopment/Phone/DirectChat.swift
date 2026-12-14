@@ -4,8 +4,9 @@ import Foundation
 // session IDs, attachments, approval data or run instructions on the watch.
 struct DirectChat: Decodable {
     struct Face: Decodable {
-        struct Agent: Decodable { let avatar: String? }
+        struct Agent: Decodable { let avatar: String?; let avatarBackground: String? }
         let id, name: String
+        let avatarURL: String?
         let agent: Agent?
     }
     struct Message: Decodable {
@@ -112,6 +113,9 @@ struct DirectSelection: Equatable, Codable {
     let avatar: String?
     // The group photo, shrunk by the phone. See GroupThumbnail.
     var thumb: Data? = nil
+    // A group's member faces and the picture URLs the phone fetches for them.
+    var members: [LiveFace]? = nil
+    var memberURLs: [String]? = nil
     let access: Access
     let isGroup: Bool
 
@@ -127,6 +131,25 @@ struct DirectSelection: Equatable, Codable {
         self.name = name
         avatar = nil
         thumb = GroupThumbnail.make(from: row.groupPhoto)
+        if thumb == nil {
+            // The Desktop rule: a group's own photo wins, else up to three member faces.
+            var faces: [LiveFace] = [], urls: [String] = []
+            for face in (row.faces ?? []).prefix(GroupIcon.slots.count) {
+                if let agent = face.agent {
+                    faces.append(LiveFace(name: face.name,
+                                          avatar: agent.avatar.flatMap { LiveTarget.bundled.contains($0) ? $0 : nil },
+                                          tint: agent.avatarBackground.flatMap { LiveFace.tints[$0] == nil ? nil : $0 }))
+                    urls.append("")
+                } else {
+                    let link = face.avatarURL.flatMap { URL(string: $0) }.flatMap { $0.scheme == "https" ? $0.absoluteString : nil }
+                    faces.append(LiveFace(name: face.name,
+                                          photoTag: link.map { GroupThumbnail.tag(Data($0.utf8)) }))
+                    urls.append(link ?? "")
+                }
+            }
+            members = faces.isEmpty ? nil : faces
+            memberURLs = faces.isEmpty ? nil : urls
+        }
         bot = ""
         isGroup = true
         access = policy == .send && row.readOnly == false ? .send : .read

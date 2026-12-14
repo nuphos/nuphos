@@ -44,6 +44,17 @@ final class CompanionMenu {
     /// The group thumbnail for a handle this menu offered.
     func photo(_ handle: UUID) -> Data? { offered[handle]?.thumb }
 
+    /// A member's uploaded picture, fetched and shrunk on request. Only
+    /// the https address the phone itself read from the group is ever fetched.
+    func facePhoto(_ handle: UUID, face: Int) async -> Data? {
+        guard let urls = offered[handle]?.memberURLs, urls.indices.contains(face),
+              let url = URL(string: urls[face]), url.scheme == "https" else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 8)
+        request.httpShouldHandleCookies = false
+        guard let (raw, _) = try? await URLSession.shared.data(for: request), raw.count <= 2_000_000 else { return nil }
+        return GroupThumbnail.face(from: raw)
+    }
+
     func open(_ handle: UUID, api: DirectAPI, valid: () -> Bool) async throws -> LiveTarget {
         guard valid(), let option = offered[handle] else { throw LiveProblem.changed }
         let action = UUID()

@@ -84,6 +84,53 @@ enum GroupPolicy {
     static let access: Access = .send
 }
 
+/// One member face of a group, as the phone shares it. A Bot is an asset name
+/// (never a URL) and a tint; a person with an uploaded picture has a tag for the
+/// small JPEG the phone sends on request (like the group photo).
+struct LiveFace: Codable, Equatable {
+    let name: String
+    var avatar: String? = nil
+    var tint: String? = nil
+    var photoTag: String? = nil
+
+    /// The tints a Bot's character may sit on, as on the phone and Desktop.
+    static let tints: [String: UInt32] = [
+        "sand": 0xF2E7D3, "peach": 0xF8DCCB, "rose": 0xF6D5DE, "lilac": 0xE5DCF5,
+        "sky": 0xD6E6F7, "mint": 0xD3EEDF, "sage": 0xE1E9D1, "slate": 0xE1E4EA,
+    ]
+    var tintHex: UInt32 { tint.flatMap { Self.tints[$0] } ?? 0xFFFFFF }
+
+    /// A person's initials: first letters of the first and last words, or the
+    /// first two letters of a single word (as the phone's AvatarView).
+    var initials: String {
+        let words = name.split(whereSeparator: { $0.isWhitespace })
+        if words.count >= 2, let a = words.first?.first, let b = words.last?.first { return String(a) + String(b) }
+        return String(name.prefix(2)).uppercased()
+    }
+}
+
+/// What a group's icon shows, by the Desktop rule: its own photo; else the
+/// member faces (one alone, or up to three in a cluster); else the title's initial.
+enum GroupIcon: Equatable {
+    case photo
+    case single(LiveFace)
+    case cluster([LiveFace])
+    case initial
+
+    /// Where the cluster's faces sit in a 36-unit box, the last speaker largest.
+    static let slots: [(x: Double, y: Double, size: Double)] = [(0, 0, 24), (18, 12, 18), (5, 22, 14)]
+
+    static func choose(hasPhoto: Bool, members: [LiveFace]?) -> GroupIcon {
+        if hasPhoto { return .photo }
+        let faces = Array((members ?? []).prefix(slots.count))
+        switch faces.count {
+        case 0: return .initial
+        case 1: return .single(faces[0])
+        default: return .cluster(faces)
+        }
+    }
+}
+
 // Shares only display data and a revocable, random selection handle with the
 // watch. Decision identifiers and conversation identifiers stay on the phone.
 struct LiveTarget: Codable, Equatable, Identifiable {
@@ -95,6 +142,8 @@ struct LiveTarget: Codable, Equatable, Identifiable {
     var isGroup: Bool { group == true }
     // A short fingerprint of the group photo thumbnail the phone can send on request.
     var photoTag: String? = nil
+    // A group's member faces (at most three), as the Desktop chat icon draws them.
+    var members: [LiveFace]? = nil
 
     // Asset names only. Never relay an uploaded photo URL to the watch.
     static let bundled: Set<String> = [
@@ -236,7 +285,7 @@ struct LiveQuery: Codable {
         case send(selection: UUID, draft: UUID, text: String, confirmed: Bool, group: Bool? = nil)
         case inbox
         case inboxAct(handle: UUID, check: String, act: InboxAct)
-        case photo(UUID)
+        case photo(UUID, face: Int? = nil)
     }
     let nonce: UUID
     let live: Action

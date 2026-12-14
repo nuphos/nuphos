@@ -11,8 +11,16 @@ enum GroupThumbnail {
     static let side: CGFloat = 96
 
     static func make(from photo: String?) -> Data? {
+        guard let raw = GroupPhoto.data(photo) else { return nil }
+        return shrink(raw, side: side, limit: 8000)
+    }
+
+    /// A member's uploaded picture, smaller than the group photo.
+    static func face(from raw: Data) -> Data? { shrink(raw, side: 64, limit: 4500) }
+
+    private static func shrink(_ raw: Data, side: CGFloat, limit: Int) -> Data? {
         #if canImport(UIKit)
-        guard let raw = GroupPhoto.data(photo), let image = UIImage(data: raw) else { return nil }
+        guard let image = UIImage(data: raw) else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let size = CGSize(width: side, height: side)
@@ -21,8 +29,10 @@ enum GroupThumbnail {
             let w = image.size.width * ratio, h = image.size.height * ratio
             image.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
         }
-        guard let jpeg = out.jpegData(compressionQuality: 0.7), jpeg.count <= 8000 else { return nil }
-        return jpeg
+        for quality in [0.7, 0.5, 0.35] {
+            if let jpeg = out.jpegData(compressionQuality: quality), jpeg.count <= limit { return jpeg }
+        }
+        return nil
         #else
         return nil
         #endif

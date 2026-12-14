@@ -65,6 +65,25 @@ import SwiftUI
                     Text(verbatim: "rechecks-\(count)-opens-\(opened)").accessibilityIdentifier("link.calls")
                 }
             }
+            else if args.contains("iconLogic") {
+                Text(verbatim: Host.iconLogicFailures().isEmpty ? "icons-ok" : "icons-bad " + Host.iconLogicFailures().joined(separator: ","))
+                    .accessibilityIdentifier("icon.logic")
+            }
+            else if args.contains("toggles") {
+                // The app accent is near-black in light and near-white in dark, so a
+                // switch left to it barely differs from its off state in the dark.
+                let accent = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.95, green: 0.94, blue: 0.93, alpha: 1) : UIColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1) })
+                let green = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.37, green: 0.71, blue: 0.49, alpha: 1) : UIColor(red: 0.17, green: 0.45, blue: 0.27, alpha: 1) })
+                List {
+                    Section("Show on watch") {
+                        Toggle("Inbox", isOn: .constant(true))
+                        Toggle("Bots", isOn: .constant(true))
+                        Toggle("Group chats", isOn: .constant(false))
+                    }
+                }
+                .tint(args.contains("tinted") ? green : accent)
+                .accessibilityIdentifier("toggles")
+            }
             else if args.contains("linkLogic") {
                 Text(verbatim: Host.linkLogicFailures().isEmpty ? "logic-ok" : "logic-bad " + Host.linkLogicFailures().joined(separator: ","))
                     .accessibilityIdentifier("link.logic")
@@ -90,7 +109,8 @@ import SwiftUI
                               checking: args.contains("loading"), choose: { item in
                         count += 1
                         result = item.id == roster[position.wrappedValue].id ? item.name : "incorrect"
-                    }, loadMore: { _ in result = "unexpected" }, section: section)
+                    }, loadMore: { _ in result = "unexpected" },
+                              photo: { $0.photoTag.flatMap(Host.photo(for:)) }, facePhoto: { Host.photo(for: $0) }, section: section)
                     }
                 }
                 .onChange(of: page) { _, value in if args.contains("persist") { LastPage.save(value) } }
@@ -176,7 +196,36 @@ import SwiftUI
             }
         }
     }
-    private let groups: [LiveTarget] = [
+    private var groups: [LiveTarget] { args.contains("groupFaces") ? faceGroups : plainGroups }
+
+    private static func jpeg(_ color: UIColor) -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).jpegData(withCompressionQuality: 0.7) { ctx in
+            color.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+            UIColor.white.setFill(); ctx.fill(CGRect(x: 16, y: 16, width: 32, height: 32))
+        }
+    }
+
+    /// One group per icon rule: own photo, a lone Bot, two faces, three faces, nobody.
+    private var faceGroups: [LiveTarget] {
+        let bot = { (name: String, asset: String, tint: String?) in LiveFace(name: name, avatar: asset, tint: tint) }
+        return [
+            .init(id: UUID(), name: "照片群", avatar: nil, writable: true, group: true, photoTag: "tag-photo"),
+            .init(id: UUID(), name: "單一成員", avatar: nil, writable: true, group: true,
+                  members: [bot("畫家", "01-vermeer-girl", "sky")]),
+            .init(id: UUID(), name: "兩人群", avatar: nil, writable: true, group: true,
+                  members: [bot("畫家", "01-vermeer-girl", "peach"), LiveFace(name: "Ada Lovelace")]),
+            .init(id: UUID(), name: "三人群", avatar: nil, writable: true, group: true,
+                  members: [bot("音樂家", "06-beethoven", "mint"), LiveFace(name: "王小明", photoTag: "tag-face"),
+                            bot("科學家", "12-newton", nil)]),
+            .init(id: UUID(), name: "沒有成員", avatar: nil, writable: true, group: true),
+        ]
+    }
+
+    static func photo(for tag: String) -> Data? {
+        tag == "tag-photo" ? jpeg(.systemTeal) : tag == "tag-face" ? jpeg(.systemOrange) : nil
+    }
+
+    private let plainGroups: [LiveTarget] = [
         .init(id: UUID(), name: "設計交流", avatar: nil, writable: false, group: true),
         .init(id: UUID(), name: "產品討論", avatar: nil, writable: true, group: true)
     ]
@@ -221,6 +270,20 @@ import SwiftUI
         case .snooze(let when): "snooze-\(when)"
         case .dismiss: "dismiss"
         }
+    }
+    static func iconLogicFailures() -> [String] {
+        let a = LiveFace(name: "A"), b = LiveFace(name: "B"), c = LiveFace(name: "C"), d = LiveFace(name: "D")
+        var bad: [String] = []
+        func expect(_ name: String, _ got: GroupIcon, _ want: GroupIcon) { if got != want { bad.append(name) } }
+        expect("photo-wins", GroupIcon.choose(hasPhoto: true, members: [a, b]), .photo)
+        expect("none", GroupIcon.choose(hasPhoto: false, members: nil), .initial)
+        expect("empty", GroupIcon.choose(hasPhoto: false, members: []), .initial)
+        expect("one", GroupIcon.choose(hasPhoto: false, members: [a]), .single(a))
+        expect("two", GroupIcon.choose(hasPhoto: false, members: [a, b]), .cluster([a, b]))
+        expect("max3", GroupIcon.choose(hasPhoto: false, members: [a, b, c, d]), .cluster([a, b, c]))
+        if LiveFace(name: "Ada Lovelace").initials != "AL" || LiveFace(name: "ada").initials != "AD" { bad.append("initials") }
+        if LiveFace(name: "x", tint: "sky").tintHex != 0xD6E6F7 || LiveFace(name: "x", tint: "nope").tintHex != 0xFFFFFF { bad.append("tint") }
+        return bad
     }
     /// Walks all 32 input combinations against an independent reading of the rules.
     static func linkLogicFailures() -> [String] {

@@ -669,5 +669,44 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(app.buttons["watch.recheck"].exists)
         XCTAssertFalse(app.buttons["watch.openWatchApp"].exists)
     }
+
+    @MainActor func testGroupIconRules() {
+        let app = XCUIApplication()
+        app.launchArguments = ["iconLogic"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["icons-ok"].waitForExistence(timeout: 6))
+    }
+
+    @MainActor func testGroupIconsByRule() {
+        let app = XCUIApplication()
+        let box = picker(app, mode: "show:g", extra: ["groupFaces"])
+        let names = ["照片群", "單一成員", "兩人群", "三人群", "沒有成員"]
+        XCTAssertTrue(app.buttons["群組，" + names[0]].waitForExistence(timeout: 3))
+        capture(box, "50-GroupPhoto")
+        for (index, name) in names.dropFirst().enumerated() {
+            box.swipeUp(velocity: .slow)
+            XCTAssertTrue(app.buttons["群組，" + name].waitForExistence(timeout: 3))
+            capture(box, "5\(index + 1)-Group-" + name)
+        }
+    }
+
+    @MainActor private func toggles(_ extra: [String]) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["toggles"] + extra
+        app.launch()
+        XCTAssertTrue(app.switches["Inbox"].waitForExistence(timeout: 6))
+        return app
+    }
+
+    @MainActor func testToggleColoursLightAndDark() {
+        for (style, name) in [("Light", "L"), ("Dark", "D")] {
+            for (tint, label) in [([], "Accent"), (["tinted"], "Tinted")] {
+                let app = toggles(["-AppleInterfaceStyle", style] + tint)
+                shoot(app, "6\(name)-Toggles\(style)-\(label)")
+                app.terminate()
+            }
+        }
+    }
 }
 #endif

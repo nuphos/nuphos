@@ -79,21 +79,30 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var photoRevision = 0
 
     func photo(_ target: LiveTarget) -> Data? {
-        guard let tag = target.photoTag else { return nil }
+        target.photoTag.flatMap(photo(tag:))
+    }
+
+    func photo(tag: String) -> Data? {
         if let hit = photos[tag] { return hit }
         if let data = PhotoCache.read(tag) { photos[tag] = data; return data }
         return nil
     }
 
     private func fetchPhotos(_ targets: [LiveTarget]) {
-        let missing = targets.filter { $0.isGroup && $0.photoTag != nil && photo($0) == nil }
+        // The group photo, and each member's uploaded picture, by tag.
+        var missing: [(tag: String, target: LiveTarget, face: Int?)] = []
+        for target in targets where target.isGroup {
+            if let tag = target.photoTag, photo(tag: tag) == nil { missing.append((tag, target, nil)) }
+            for (index, face) in (target.members ?? []).enumerated() {
+                if let tag = face.photoTag, photo(tag: tag) == nil { missing.append((tag, target, index)) }
+            }
+        }
         guard !missing.isEmpty else { return }
         Task {
-            for target in missing.prefix(12) {
-                guard let tag = target.photoTag else { continue }
-                if case .photo(let data) = await WristTransport.call(.photo(target.id)), data.count <= 12000 {
-                    photos[tag] = data
-                    PhotoCache.write(tag, data)
+            for item in missing.prefix(24) {
+                if case .photo(let data) = await WristTransport.call(.photo(item.target.id, face: item.face)), data.count <= 12000 {
+                    photos[item.tag] = data
+                    PhotoCache.write(item.tag, data)
                     photoRevision += 1
                 }
             }
@@ -365,7 +374,7 @@ private struct LiveDirectory: View {
             BotPicker(items: roster.items, more: roster.more, position: link.position(section),
                       reduceMotion: reduceMotion, checking: link.checking && link.page == section,
                       choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
-                      photo: { link.photo($0) }, section: section)
+                      photo: { link.photo($0) }, facePhoto: { link.photo(tag: $0) }, section: section)
                 // Neighbouring pages are for looking at. Only the settled page takes taps.
                 .allowsHitTesting(link.page == section)
             }
