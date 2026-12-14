@@ -5,7 +5,6 @@ backend:
   image:
     repository: ghcr.io/nuphos/backend
     tag: '' # defaults to v{{ .Chart.AppVersion }}
-    digest: '' # e.g. sha256:...; wins over tag
     pullPolicy: IfNotPresent
   # Where the backend reads a request's client IP from, which is what every
   # per-IP rate limit keys on. `forwarded:<N>` counts from the right of
@@ -23,28 +22,6 @@ backend:
   # the chart's variable of the same name (CLIENT_IP_SOURCE, an S3 setting, ...),
   # which is then not rendered.
   extraEnv: []
-  # Whole Secrets or ConfigMaps as env, e.g. [{ secretRef: { name: nuphos-backend-env } }].
-  # A variable the chart or extraEnv sets wins over the same one here.
-  envFrom: []
-  # Chart variables not to render, so envFrom supplies them: exact names or a
-  # prefix ending in *, e.g. [ATLAS_SKILLS_*, STORAGE_SECRET_KEY].
-  omitEnv: []
-  podLabels: {}
-  podAnnotations: {}
-  # e.g. a CA bundle for an external MongoDB: a Secret volume and its mount.
-  extraVolumes: []
-  extraVolumeMounts: []
-  serviceAccount:
-    create: false
-    # The account to run as; with create, defaults to <release>-backend.
-    name: ''
-    # e.g. a cloud workload identity binding.
-    annotations: {}
-    # The backend does not call the Kubernetes API.
-    automountToken: false
-  podDisruptionBudget:
-    enabled: false
-    maxUnavailable: 1
   # More than one replica needs Redis (redis.enabled or redis.external).
   replicas: 1
   # On SIGTERM the backend stops taking requests and lets agent runs finish
@@ -97,14 +74,6 @@ secrets:
   runtimeJoinToken: '' # RUNTIME_JOIN_TOKEN
 
 mongo:
-  # A single-node replica set in the release. With enabled: false, the backend
-  # reads MONGODB_URI from mongo.external.uriSecret or backend.envFrom.
-  enabled: true
-  database: nuphos # MONGODB_DB
-  external:
-    uriSecret:
-      name: ''
-      key: MONGODB_URI
   image:
     repository: mongo
     tag: 8.0.32
@@ -154,18 +123,6 @@ redis:
 
 storage:
   url: '' # required, e.g. https://storage.nuphos.example.com
-  # RustFS in the release. With enabled: false, the backend uses the S3-compatible
-  # service at storage.url (or storage.endpoint) with accessKey and
-  # secrets.storageSecretKey, and the buckets must already exist.
-  enabled: true
-  # Where the backend reaches storage; defaults to the bundled RustFS's in-cluster
-  # address, or storage.url. Presigned URLs always name storage.url.
-  endpoint: ''
-  region: us-east-1
-  buckets:
-    fileTransfers: nuphos-file-transfers
-    skills: nuphos-skills
-    journal: nuphos-journal
   accessKey: nuphos
   image:
     repository: rustfs/rustfs
@@ -210,16 +167,7 @@ ingress:
   className: ''
   # Agent turns stream over WebSockets, so raise proxy timeouts here,
   # e.g. nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'.
-  # Applied to every Ingress; the per-host annotations below win over them.
   annotations: {}
-  backend:
-    annotations: {}
-    # More paths on the backend host, each its own Ingress so it can carry its own
-    # annotations, e.g. [{ name: uploads, path: /upload, pathType: Exact,
-    # annotations: { nginx.ingress.kubernetes.io/proxy-body-size: 128m } }].
-    extraPaths: []
-  storage:
-    annotations: {}
   # e.g. [{ secretName: nuphos-tls, hosts: [api.example.com, storage.example.com] }]
   tls: []
 
