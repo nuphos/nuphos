@@ -1,6 +1,9 @@
-import { spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 
 import type { ChildProcess } from 'node:child_process'
+
+/** How long to wait for taskkill, so one that hangs can't hang whoever waits on the tree. */
+export const TASKKILL_TIMEOUT_MS = 10_000
 
 /**
  * Windows has no signals or process groups: `kill()` ends one process and leaves the
@@ -10,14 +13,10 @@ export function taskkillTree(pid: number): Promise<void> {
   const taskkill = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\taskkill.exe`
 
   return new Promise((resolve) => {
-    spawn(taskkill, ['/pid', String(pid), '/T', '/F'])
-      .once('exit', () => {
-        resolve()
-      })
-      .once('error', () => {
-        // No taskkill: nothing else can end the tree.
-        resolve()
-      })
+    // No taskkill, or one that hangs and is killed: nothing else can end the tree.
+    execFile(taskkill, ['/pid', String(pid), '/T', '/F'], { timeout: TASKKILL_TIMEOUT_MS }, () => {
+      resolve()
+    })
   })
 }
 
