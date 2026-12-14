@@ -3,7 +3,6 @@ import { z } from 'zod'
 
 import {
   deviceAccess,
-  deviceOwner,
   listAccessibleDevices,
   losingUse,
   memberAccess,
@@ -251,6 +250,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         // A machine still pausing throws here and stays usable, credential and all.
         const killed = await requireBoxes().delete(userId, deviceId)
 
+        // After the row is gone, a failure here leaves these rows to the startup orphan sweep.
         await deps.forgetDeviceShares(userId, deviceId)
 
         // Removed either way; the caller hears when its machine may still run at the provider.
