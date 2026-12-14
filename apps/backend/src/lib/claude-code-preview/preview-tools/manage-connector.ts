@@ -53,7 +53,7 @@ export const MANAGE_CONNECTOR_DESCRIPTION =
   "Create, update or delete a connector of the current team, through the same route and checks as the Nuphos app: team Admins only. Kinds: aws, gcp, azure, tencent, aliyun, volcengine, huawei (create, delete; create takes create_connector's fields), betterstack, uptime-kuma, mcp-servers (create, update, delete). " +
   'List them first with GET /teams/<teamId>/connectors and /teams/<teamId>/mcp-servers. ' +
   'Never pass a secret: ask for each with request_user_decision, category `credential`, a `secretName` and `forConnector: true`, and pass the `nuphos-sealed:` handle its answer gives where the value goes. A handle works once, in this conversation, for 15 minutes. ' +
-  'A delete, or an update of a URL, header or secret, returns `confirmation_required` and a `requestId`, and shows a team Admin a card. After they approve, call again with the same arguments and `confirm: <requestId>`.'
+  'A delete, an update of a URL, header, secret or `share`, and a create with a handle or `share` return `confirmation_required` and a `requestId`, and show a team Admin a card. After they approve, call again with the same arguments and `confirm: <requestId>`. An approval works once, even if that call fails.'
 
 type Dependencies = {
   role: (userId: string, teamId: string) => Promise<string | undefined>
@@ -138,12 +138,23 @@ async function approvalCard(
   actor: { userId: string; teamId: string },
   { action, kind, id, fields }: Input,
 ): Promise<{ question: string; body: string }> {
-  const name = (await connectorName(request, actor, kind, id ?? '')) ?? id
-  const what = `the ${kind} connector “${name}”`
   const changes = Object.entries(fields ?? {}).map(
     ([key, value]) =>
       `- \`${key}\`: ${JSON.stringify(value).includes(SEALED_PREFIX) || SECRET_KEYS.has(key) ? 'a new secret value' : JSON.stringify(redacted(value)).slice(0, 200)}`,
   )
+
+  if (action === 'create') {
+    const name = fields?.name ?? fields?.label
+    const what = `a ${kind} connector “${typeof name === 'string' ? name : ''}”`
+
+    return {
+      question: `Add ${what}?`,
+      body: `The agent asks to add ${what} to this team:\n\n${changes.join('\n')}\n\nApproving adds it once. Any secret listed is sent to the URL shown.`,
+    }
+  }
+
+  const name = (await connectorName(request, actor, kind, id ?? '')) ?? id
+  const what = `the ${kind} connector “${name}”`
 
   return action === 'delete'
     ? {

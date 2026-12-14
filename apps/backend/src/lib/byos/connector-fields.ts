@@ -31,7 +31,8 @@ const CLOUD = new Set<ConnectorKind>([
  * there. A URL slot takes only a plain URL, with no user info, query or
  * fragment and never a handle, so the approval card shows the host a secret
  * goes to. Changing a `sensitive` field of a stored connector, like deleting
- * one, waits for an Admin's Approve on a card the server writes.
+ * one or creating one that spends a handle or is shared, waits for an Admin's
+ * Approve on a card the server writes.
  */
 const SLOTS: Partial<
   Record<ConnectorKind, { secrets: string[][]; urls: string[][]; sensitive: string[] }>
@@ -44,12 +45,12 @@ const SLOTS: Partial<
   betterstack: {
     secrets: [['uptimeApiToken'], ['telemetryApiToken'], ['prometheusWebhookUrl']],
     urls: [],
-    sensitive: ['uptimeApiToken', 'telemetryApiToken', 'prometheusWebhookUrl'],
+    sensitive: ['uptimeApiToken', 'telemetryApiToken', 'prometheusWebhookUrl', 'share'],
   },
   'uptime-kuma': {
     secrets: [['password'], ['authToken']],
     urls: [['baseUrl']],
-    sensitive: ['baseUrl', 'username', 'password', 'authToken'],
+    sensitive: ['baseUrl', 'username', 'password', 'authToken', 'share'],
   },
 }
 
@@ -133,7 +134,9 @@ function refs(value: unknown, path: string[]): { holder: Record<string, unknown>
 
 export function needsApproval({ action, kind, fields }: ConnectorChange): boolean {
   if (action === 'delete') return true
-  if (action === 'create') return false
+  // A new connector is asked for when it sends a secret somewhere or is shared beyond its creator.
+  if (action === 'create')
+    return 'share' in (fields ?? {}) || JSON.stringify(fields ?? {}).includes(SEALED_PREFIX)
   const sensitive = SLOTS[kind]?.sensitive ?? []
 
   return Object.keys(fields ?? {}).some((key) => sensitive.includes(key))

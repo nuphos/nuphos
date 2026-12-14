@@ -137,6 +137,10 @@ describe('manage_connector', () => {
     await expect(
       run({ action: 'update', kind: 'uptime-kuma', id: 'kuma-1', fields: { baseUrl: HANDLE } }),
     ).rejects.toThrow('sealed handle can only go')
+    for (const baseUrl of ['https://kuma.example.com/?token=raw', 'https://kuma.example.com/#raw'])
+      await expect(
+        run({ action: 'update', kind: 'uptime-kuma', id: 'kuma-1', fields: { baseUrl } }),
+      ).rejects.toThrow('user info, a query or a fragment')
     await expect(
       run({
         action: 'create',
@@ -147,8 +151,9 @@ describe('manage_connector', () => {
     expect(requests).toEqual([])
   })
 
-  test('creates with a plain URL and swaps each handle for its sealed value, once', async () => {
+  test('a create that spends a handle shows an Admin its URL, then swaps each handle once', async () => {
     const { run, requests, taken, asked } = harness({
+      approved: true,
       result: {
         id: 'srv-2',
         url: 'https://user:pass@mcp.example.com/mcp?key=k',
@@ -160,9 +165,23 @@ describe('manage_connector', () => {
       url: 'https://mcp.example.com/mcp',
       headers: [{ name: 'Authorization', value: HANDLE }],
     }
-    const result = await run({ action: 'create', kind: 'mcp-servers', fields })
+    const card = await run({ action: 'create', kind: 'mcp-servers', fields })
 
-    expect(asked).toEqual([])
+    expect(card).toMatchObject({ status: 'confirmation_required' })
+    expect(writes(requests)).toEqual([])
+    expect(taken).toEqual([])
+    expect(asked[0]!.request.question).toBe('Add a mcp-servers connector “Docs”?')
+    expect(String(asked[0]!.request.body)).toContain('`url`: "https://mcp.example.com/mcp"')
+    expect(String(asked[0]!.request.body)).toContain('`headers`: a new secret value')
+    expect(String(asked[0]!.request.body)).not.toContain(HANDLE)
+
+    const result = await run({
+      action: 'create',
+      kind: 'mcp-servers',
+      fields,
+      confirm: card.requestId,
+    })
+
     expect(taken).toEqual([[scope, HANDLE]])
     expect(writes(requests)).toEqual([
       [
@@ -190,15 +209,36 @@ describe('manage_connector', () => {
       kind: 'mcp-servers',
       fields: { name: 'Plain', url: 'https://a.example.com/mcp' },
     })
+    expect(asked).toHaveLength(1)
     expect(writes(requests)[1]![4]).toEqual({ name: 'Plain', url: 'https://a.example.com/mcp' })
   })
 
-  test('a spent handle fails without a request', async () => {
-    const { run, requests } = harness()
-    const fields = { label: 'BS', uptimeApiToken: HANDLE }
+  test('a create that shares the connector asks an Admin first', async () => {
+    const { run, requests, asked } = harness()
+    const share = { mode: 'team' }
 
-    await run({ action: 'create', kind: 'betterstack', fields })
-    await expect(run({ action: 'create', kind: 'betterstack', fields })).rejects.toMatchObject({
+    for (const kind of ['betterstack', 'uptime-kuma'])
+      expect(
+        await run({ action: 'create', kind, fields: { label: 'Shared', share } }),
+      ).toMatchObject({ status: 'confirmation_required' })
+    expect(asked).toHaveLength(2)
+    expect(String(asked[1]!.request.body)).toContain('`share`: {"mode":"team"}')
+    await run({ action: 'update', kind: 'uptime-kuma', id: 'kuma-1', fields: { share } })
+    expect(asked).toHaveLength(3)
+    expect(writes(requests)).toEqual([])
+  })
+
+  test('a spent handle fails without a request', async () => {
+    const { run, requests } = harness({ approved: true })
+    const input = {
+      action: 'create',
+      kind: 'betterstack',
+      fields: { label: 'BS', uptimeApiToken: HANDLE },
+      confirm: 'nuphos-approved',
+    }
+
+    await run(input)
+    await expect(run(input)).rejects.toMatchObject({
       code: 'sealed_secret_unavailable',
     })
     expect(writes(requests)).toHaveLength(1)
@@ -304,7 +344,7 @@ describe('manage_connector', () => {
       await run({
         action: 'create',
         kind: 'betterstack',
-        fields: { label: 'BS', uptimeApiToken: HANDLE },
+        fields: { label: 'BS', telemetryApiToken: null },
       }),
     ).toEqual({
       status: 'saved',
