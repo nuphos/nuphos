@@ -1,3 +1,3 @@
-Feature: Team owners and admins can manage team members, and a group chat shows why a Bot cannot reply.
+Feature: A Team members screen lets everyone see members and leave a team, and lets administrators invite and manage members. Group chats now show why a Bot cannot reply.
 
 Fix: Channel rows and on-device runtime controls adapt to iPad and larger text sizes.
