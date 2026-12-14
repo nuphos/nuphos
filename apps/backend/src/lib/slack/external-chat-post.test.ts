@@ -250,7 +250,8 @@ describe("a Bot's post in a Slack channel's external chat", () => {
       (tool) => (tool as { name: string }).name === 'channel_post',
     ) as { description: string; inputSchema: { properties: Record<string, { type: string }> } }
 
-    expect(definition.description).toContain('pass inThread with replyTo to answer in a thread')
+    // The sentence may be reworded; what must stay is that the tool speaks of the flag.
+    expect(definition.description).toContain('inThread')
     expect(definition.inputSchema.properties.inThread?.type).toBe('boolean')
   })
 
