@@ -149,7 +149,7 @@
             "groups": [
               {
                 "group": "Connectors",
-                "pages": ["connectors/overview"]
+                "pages": ["connectors/overview", "connectors/from-a-task"]
               },
               {
                 "group": "Cloud Providers",
