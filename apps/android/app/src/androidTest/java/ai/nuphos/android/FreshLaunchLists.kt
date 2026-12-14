@@ -18,8 +18,9 @@ class FreshLaunchLists : RunListener() {
         LaunchChats.directory(context).deleteRecursively()
         // Fixtures that wrap the context keep the records in files of their own. Only a file that
         // holds a record is opened: opening one keeps it in memory past a later deleteSharedPreferences.
+        // A pending apply() moves a file aside while it rewrites it; one gone by the read counts as holding none.
         val names = File(context.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty()
-            .filter { it.name.endsWith(".xml") && "name=\"${LaunchLists.KEY_PREFIX}" in it.readText() }
+            .filter { it.name.endsWith(".xml") && "name=\"${LaunchLists.KEY_PREFIX}" in runCatching { it.readText() }.getOrDefault("") }
             .map { it.name.removeSuffix(".xml") } + "nuphos.launch-lists"
         names.toSet().forEach { name ->
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
