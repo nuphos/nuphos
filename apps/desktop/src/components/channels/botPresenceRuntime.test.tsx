@@ -136,6 +136,23 @@ test("a Bot's own chat says why its last reply failed, in the runtime's words", 
   assert.equal(notice?.text, "Couldn’t reply: You've hit your 5-hour limit · resets 3pm")
   assert.equal(notice?.action, null)
   assert.equal(failedReplyNotice(failed(undefined), false)?.text, 'Couldn’t reply: Request failed')
+  assert.equal(
+    failedReplyNotice(failed('**Internal Error** `401`'), false)?.text,
+    'Couldn’t reply: Internal Error 401',
+  )
+})
+
+test('a long provider error is said in a few words, and kept whole on hover', () => {
+  const error =
+    '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses'
+  const notice = failedReplyNotice(failed(error), false)
+
+  assert.equal(notice?.text, 'Couldn’t reply: The API key or sign-in was rejected')
+  assert.equal(notice?.detail?.startsWith('Internal Error (code: -32603)'), true)
+  assert.equal(
+    failedReplyNotice(failed('x'.repeat(200)), false)?.text,
+    `Couldn’t reply: ${'x'.repeat(80)}…`,
+  )
 })
 
 test("the Bot's owner can switch its runtime from the notice", () => {

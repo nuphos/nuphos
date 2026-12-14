@@ -242,7 +242,10 @@ export function AgentStatusBanner({
             {/* A long reason wraps and the tab grows upward, never under the input. */}
             <div className="relative flex min-h-8 min-w-0 items-center gap-2 px-3 py-1 text-[12.5px] leading-snug text-secondary">
               <Icon aria-hidden className={clsx('h-3.5 w-3.5 shrink-0', variant.icon)} />
-              <span className="min-w-0 flex-1">{text}</span>
+              {/* A failed reply says its cause in a few words; the provider's own error is on hover. */}
+              <span className="min-w-0 flex-1" title={offline?.detail}>
+                {text}
+              </span>
               {credit && <CreditMeter credit={credit} />}
               {action && (
                 <Button

@@ -59,6 +59,8 @@ export type RuntimeControl = {
   offlineAgent?: {
     kind: 'offline' | 'signIn' | 'gone' | 'failed'
     text: string
+    /** The full error behind a short `text`, shown on hover. */
+    detail?: string
     action: { label: string; run: () => void } | null
   }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */

@@ -72,12 +72,36 @@ function ownerFix({ reason }: OfflinePresence): string | undefined {
 }
 
 /** What the runtime said when the turn failed, or its state's label when it said nothing. */
-function failureReason(state: RuntimeExecution): string {
+/** The provider's error, one line without markdown: the notice's tooltip. */
+function failureDetail(state: RuntimeExecution): string {
   const error = (state.lastOutcome as { error?: { message?: unknown } } | null | undefined)?.error
-  const message =
-    typeof error?.message === 'string' ? error.message.replace(/\s+/g, ' ').trim() : ''
 
-  return message || runtimeStateLabel(state)
+  return typeof error?.message === 'string'
+    ? error.message
+        .replace(/\*\*|`/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    : ''
+}
+
+const SHORT_REASON = 80
+
+/**
+ * What went wrong, in a few words: a provider's error is often a paragraph of codes, URLs and
+ * request ids. A short one is already plain; a long one names its cause or is cut.
+ */
+function failureReason(state: RuntimeExecution, detail: string): string {
+  if (!detail) return runtimeStateLabel(state)
+  if (detail.length <= SHORT_REASON) return detail
+  if (/\b401\b|unauthori[sz]ed|invalid[_ ]api[_ ]key|incorrect api key|authenticat/iu.test(detail))
+    return t('The API key or sign-in was rejected')
+  if (/\b429\b|rate.?limit|usage limit|quota/iu.test(detail)) return t('Usage limit reached')
+  if (/econnrefused|etimedout|enotfound|network|timed out/iu.test(detail))
+    return t('Couldn’t reach the model provider')
+  if (/model\b.*\b(not found|does not exist|not supported)/iu.test(detail))
+    return t('The model isn’t available')
+
+  return `${detail.slice(0, SHORT_REASON).trimEnd()}…`
 }
 
 /**
@@ -92,10 +116,12 @@ export function failedReplyNotice(
 ): RuntimeControl['offlineAgent'] {
   if (!state || state.state === 'disconnected' || state.state === 'unsupported') return undefined
   if (chatRowIndicator(state, false) !== 'error') return undefined
+  const detail = failureDetail(state)
 
   return {
     kind: 'failed',
-    text: t('Couldn’t reply: {reason}', { reason: failureReason(state) }),
+    text: t('Couldn’t reply: {reason}', { reason: failureReason(state, detail) }),
+    ...(detail && { detail }),
     action: owned && openDetails ? { label: t('Switch runtime'), run: openDetails } : null,
   }
 }
