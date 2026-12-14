@@ -92,6 +92,7 @@ import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
 import { registerSignInRequestRoutes } from './teams/sign-in-requests'
+import { registerVaultTeamKeyRoutes } from './teams/vault-team-key'
 
 import type { UsageDimension } from '@/lib/agent/usage-query'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -146,6 +147,7 @@ registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
+registerVaultTeamKeyRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(
