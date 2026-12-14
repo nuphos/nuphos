@@ -149,7 +149,7 @@
             "groups": [
               {
                 "group": "Connectors",
-                "pages": ["connectors/overview"]
+                "pages": ["connectors/overview", "connectors/from-a-task"]
               },
               {
                 "group": "Cloud Providers",
@@ -207,6 +207,7 @@
                 "group": "Data, Documents & Email",
                 "pages": [
                   "connectors/mongodb",
+                  "connectors/monid",
                   "connectors/upstash",
                   "connectors/notion",
                   "connectors/plaud",
@@ -283,7 +284,20 @@
                 "pages": [
                   "zh-Hant/runtimes/overview",
                   "zh-Hant/runtimes/cloud-computer",
-                  "zh-Hant/runtimes/your-laptop"
+                  "zh-Hant/runtimes/your-laptop",
+                  "zh-Hant/runtimes/your-server",
+                  "zh-Hant/runtimes/usage-and-fallback"
+                ]
+              },
+              {
+                "group": "日常使用",
+                "pages": [
+                  "zh-Hant/use/desktop-tour",
+                  "zh-Hant/use/bots",
+                  "zh-Hant/use/inbox",
+                  "zh-Hant/use/tasks",
+                  "zh-Hant/use/approvals",
+                  "zh-Hant/use/mobile"
                 ]
               }
             ]
@@ -329,7 +343,20 @@
                 "pages": [
                   "zh-Hans/runtimes/overview",
                   "zh-Hans/runtimes/cloud-computer",
-                  "zh-Hans/runtimes/your-laptop"
+                  "zh-Hans/runtimes/your-laptop",
+                  "zh-Hans/runtimes/your-server",
+                  "zh-Hans/runtimes/usage-and-fallback"
+                ]
+              },
+              {
+                "group": "日常使用",
+                "pages": [
+                  "zh-Hans/use/desktop-tour",
+                  "zh-Hans/use/bots",
+                  "zh-Hans/use/inbox",
+                  "zh-Hans/use/tasks",
+                  "zh-Hans/use/approvals",
+                  "zh-Hans/use/mobile"
                 ]
               }
             ]

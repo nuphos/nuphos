@@ -56,7 +56,7 @@ class BotPresenceStatesFixtureDeviceTest {
         compose.setContent { NuphosTheme(darkTheme = dark) { ChannelMembersSheet(members, "Launch review", agents, "jordan") {} } }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("member-row").fetchSemanticsNodes().size == 3 }
         compose.onNodeWithText("The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, " +
-            "or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.").assertIsDisplayed()
+            "or reopen Nuphos after an update. You can also switch this Bot to another runtime.").assertIsDisplayed()
         compose.onNodeWithText("This Bot is signed out on its computer. Ask the Bot’s owner to fix this.").assertIsDisplayed()
         compose.onNodeWithText("This Bot’s runtime was deleted. Switch this Bot to another runtime.").assertIsDisplayed()
         compose.waitForIdle()

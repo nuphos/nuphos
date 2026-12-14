@@ -1,29 +1,28 @@
 ---
 title: "计算机与运行时"
-description: "选择你的 Agent 在哪里运行：Box（云端电脑）、你的笔记本电脑或你自己的服务器，并添加 Claude Code、Codex 等工具。"
+description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你的笔记本电脑或你自己的服务器，并添加 Claude Code、Codex 等工具。"
 ---
 
 这一页帮助你决定 Agent 要在哪里运行，以及要添加哪些编程工具来配合它们。第一次添加电脑之前，或想让工作在笔记本电脑合上后仍持续进行时，请先读这一页。
 
-有三个词用来说明工作发生的地方。完整列表请见[词汇表](/zh-Hans/concepts)。
+有两个词用来说明工作发生的地方。完整列表请见[词汇表](/zh-Hans/concepts)。
 
-- **电脑**是运行你的 Agent 的机器。它可以是 Box、安装了 Nuphos 桌面版 App 的笔记本电脑，或是你自己维护的服务器。
-- **Box（云端电脑）**是 Nuphos 为你的团队运行的电脑。它全天候 24 小时在线，并且有自己的桌面。你向 Nuphos 租用即可。
+- **电脑**是运行你的 Agent 的机器。它可以是安装了 Nuphos 桌面版 App 的笔记本电脑、你自己维护的服务器，或你向 Nuphos 租用的电脑。向 Nuphos 租用的电脑全天候 24 小时在线，并且有自己的桌面。
 - **运行环境**是安装并登录在某台电脑上的一个编程工具，例如 Claude Code 或 Codex。每个 Bot 和任务都在其中一个运行环境上运行。
 
 ## 你的 Agent 可以在哪里运行
 
 | 电脑 | 笔记本电脑休眠时是否仍在线 | 谁可以添加 | 最适合 |
 | --- | --- | --- | --- |
-| **Box（云端电脑）** | 是 | 管理员 | 全天运行的 Bot、触发器与长时间任务 |
+| **Nuphos 提供的电脑** | 是 | 管理员 | 全天运行的 Bot、触发器与长时间任务 |
 | **你的笔记本电脑** | 否 | 任何成员 | 试用 Nuphos，以及处理你已打开的代码的任务 |
 | **你自己的服务器** | 是，只要服务器保持开机 | 任何成员 | 在你已有的硬件或云账号上全天候运行 |
 
 这三种都会一起出现在**设置 → 电脑**。你可以从团队菜单的**计算机与运行时**打开，或按 **⌘⇧E**（Windows 和 Linux 为 **Ctrl+Shift+E**）。每台电脑都有一张卡片，列出它的运行环境与状态。
 
 <Frame caption="设置 → 电脑会列出每台电脑、它的状态，以及已安装的运行环境。">
-  <img className="block dark:hidden" src="/images/shots/computers-overview-light.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Studio Box（运行中…）" />
-  <img className="hidden dark:block" src="/images/shots/computers-overview-dark.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Studio Box（运行中…）" />
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/computers-overview-light.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Nuphos 提供的电脑（运行中…）" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/computers-overview-dark.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Nuphos 提供的电脑（运行中…）" />
 </Frame>
 
 - 想使用你的笔记本电脑，请见[使用你的笔记本电脑](/zh-Hans/runtimes/your-laptop)。
@@ -33,7 +32,7 @@ description: "选择你的 Agent 在哪里运行：Box（云端电脑）、你�
 
 每个运行环境都用你在其提供商的账号登录。Nuphos 不会取代那个账号。
 
-| 运行环境 | 登录方式 | 在 Box 上 | 在你自己的电脑上 |
+| 运行环境 | 登录方式 | 在 Nuphos 提供的电脑上 | 在你自己的电脑上 |
 | --- | --- | --- | --- |
 | **Claude Code** | 你的 Claude 账号，或保险库中的令牌 | 支持 | 支持 |
 | **Codex** | 你的 ChatGPT 账号 | 支持 | 支持 |
@@ -47,13 +46,13 @@ description: "选择你的 Agent 在哪里运行：Box（云端电脑）、你�
 
 ## 添加运行环境
 
-你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己管理的电脑添加运行环境，只有**管理员**可以租用 Box。
+你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己管理的电脑添加运行环境，只有**管理员**可以向 Nuphos 租用电脑。
 
 <Steps>
   <Step title="打开你的电脑">
     打开**设置 → 电脑**（**⌘⇧E**）。如果电脑还没出现在列表中，请选择**添加电脑**（Add computer）并选择其中一项：
 
-    - **向 Nuphos 租一台电脑**（Rent a computer from Nuphos）会添加一个 Box。输入名称、选择大小和可使用的人，然后选择**创建电脑**（Create computer）。只有管理员能看到这个选项。第一个 Box 会请管理员先选择电脑套餐。
+    - **向 Nuphos 租一台电脑**（Rent a computer from Nuphos）会添加一台由 Nuphos 运行的电脑。输入名称、选择大小和可使用的人，然后选择**创建电脑**（Create computer）。只有管理员能看到这个选项。租用第一台时，会请管理员先选择电脑套餐。
     - **你自己的电脑**（Your own computer）会添加你维护的笔记本电脑或服务器。请见[使用你自己的服务器](/runtimes/your-server)。
 
   </Step>
@@ -105,7 +104,7 @@ description: "选择你的 Agent 在哪里运行：Box（云端电脑）、你�
   **使用**权限会共享这台电脑的账号：包括它的文件、登录状态、桌面和进行中的聊天。队友的 Agent 可以访问你在那台电脑上所有登录所能触及的一切。请只与你信任的人共享。
 </Warning>
 
-在**设置 → 电脑**中，你只会看到自己拥有或与你共享的电脑。**移除电脑**（个人笔记本电脑或服务器）和**删除**（Box，需再确认**删除电脑**（Delete computer））只会出现在该电脑的所有者面前。管理员无法在队友的电脑或 Box 上运行工作，除非它已与管理员共享（后端 API 允许管理员删除团队的 Box，但个人笔记本电脑和服务器只有所有者可以移除）。
+在**设置 → 电脑**中，你只会看到自己拥有或与你共享的电脑。**移除电脑**（个人笔记本电脑或服务器）和**删除**（Nuphos 提供的电脑，需再确认**删除电脑**（Delete computer））只会出现在该电脑的所有者面前。管理员无法在队友的电脑上运行工作，除非它已与管理员共享（后端 API 允许管理员删除团队向 Nuphos 租用的电脑，但笔记本电脑和服务器只有所有者可以移除）。
 
 ## 当运行环境用量耗尽时
 
@@ -124,7 +123,7 @@ Nuphos 用短时效令牌让每个 Agent 登录，这个令牌只对它自己的
 
 ## 用量与账单
 
-模型用量算在运行环境登录的账号上，例如你的 Claude 或 ChatGPT 套餐，不会使用 Nuphos 点数。提供商的条款与限制仍然适用，Nuphos 不会让你豁免。Box 通过你团队的电脑套餐计费。请见[套餐与账单](/zh-Hans/billing)。
+模型用量算在运行环境登录的账号上，例如你的 Claude 或 ChatGPT 套餐，不会使用 Nuphos 点数。提供商的条款与限制仍然适用，Nuphos 不会让你豁免。Nuphos 提供的电脑通过你团队的电脑套餐计费。请见[套餐与账单](/zh-Hans/billing)。
 
 ## 把任务移到另一台电脑
 
@@ -134,8 +133,8 @@ Nuphos 用短时效令牌让每个 Agent 登录，这个令牌只对它自己的
 
 - 笔记本电脑上的运行环境只有在 Nuphos 桌面版 App 打开且笔记本电脑处于唤醒状态时才会运行。请见[使用你的笔记本电脑](/zh-Hans/runtimes/your-laptop)。
 - Nuphos 不会在 Windows 上安装 Cursor、CodeBuddy 或 MiniMax Code 的 CLI。
-- 自托管的 Nuphos 只有在服务器上设置了 `INSTABOX_API_KEY`，或管理员连接了团队自己的 instabox 账号（请见[使用你自己的 instabox 账号](/connectors/instabox)）时，才能租用 Box。否则请改用你自己的服务器，请见[自托管 Nuphos](/developers/self-host)。
-- 对话记录不是电脑磁盘的备份。删除 Box 就会删除它的文件。
+- 自托管的 Nuphos 只有在服务器上设置了 `INSTABOX_API_KEY`，或管理员连接了团队自己的 instabox 账号（请见[使用你自己的 instabox 账号](/connectors/instabox)）时，才能向 Nuphos 租用电脑。否则请改用你自己的服务器，请见[自托管 Nuphos](/developers/self-host)。
+- 对话记录不是电脑磁盘的备份。删除 Nuphos 提供的电脑时，Nuphos 会删除它的文件。
 
 ## 下一步
 
@@ -147,6 +146,6 @@ Nuphos 用短时效令牌让每个 Agent 登录，这个令牌只对它自己的
     用一条命令或 Docker 让电脑全天候在线。
   </Card>
   <Card title="套餐与账单" icon="credit-card" href="/zh-Hans/billing">
-    了解 Box 的费用，以及电脑套餐如何运作。
+    了解向 Nuphos 租用电脑的费用，以及电脑套餐如何运作。
   </Card>
 </CardGroup>

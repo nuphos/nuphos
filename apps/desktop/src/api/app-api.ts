@@ -217,6 +217,12 @@ export const appApi = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => window.api.voiceTranscribe(teamId, file, prompt),
+  voiceCallStart: (teamId: string, sessionId: string) =>
+    window.api.voiceCallStart(teamId, sessionId),
+  voiceCallRenew: (teamId: string, callId: string) => window.api.voiceCallRenew(teamId, callId),
+  voiceCallEnd: (teamId: string, callId: string, usage?: Record<string, number>) =>
+    window.api.voiceCallEnd(teamId, callId, usage),
+  voiceUsage: (teamId: string) => window.api.voiceUsage(teamId),
   localSetupStatus: (teamId: string) => window.api.localSetupStatus(teamId),
   localSetupSync: (teamId: string) => window.api.localSetupSync(teamId),
   localSetupApproveLinks: (

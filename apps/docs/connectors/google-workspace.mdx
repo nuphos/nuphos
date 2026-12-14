@@ -1,9 +1,9 @@
 ---
-title: "Gmail, Google Drive & Google Calendar"
-description: "Connect your own Gmail, Google Drive and Google Calendar, through Composio or your team's own Google OAuth client."
+title: "Gmail, Google Drive, Calendar, Sheets, Docs & Slides"
+description: "Connect your own Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs and Google Slides, through Composio or your team's own Google OAuth client."
 ---
 
-Gmail, Google Drive and Google Calendar are
+Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs and Google Slides are
 [personal accounts](/connectors/overview#connect-a-personal-account): each
 member connects their own account in **Connectors**, and only that member's
 Bots and Tasks can use it. Nobody else on the team can use it.
@@ -19,8 +19,9 @@ Members connect in one of two ways:
   members connect through it instead of Composio.
 
 A Nuphos without Composio, such as a self-hosted one with no Composio API key,
-needs your team's own client. Until an Admin saves one, the Gmail, Google Drive
-and Google Calendar **Connect** buttons are disabled.
+needs your team's own client. Until an Admin saves one, the Gmail, Google Drive,
+Google Calendar, Google Sheets, Google Docs and Google Slides **Connect**
+buttons are disabled.
 
 <Tip>
   If your company uses Google Workspace, create the client in a project owned by
@@ -47,7 +48,9 @@ own client.
   </Step>
   <Step title="Enable the APIs">
     In **APIs & Services → Library**, enable the **Gmail API**, the
-    **Google Drive API**, the **People API** and the **Google Calendar API**.
+    **Google Drive API**, the **People API**, the **Google Calendar API**, the
+    **Google Sheets API**, the **Google Docs API** and the
+    **Google Slides API**.
   </Step>
   <Step title="Add the scopes">
     Under **Google Auth Platform → Data Access**, add these scopes:
@@ -57,6 +60,9 @@ own client.
     - `https://www.googleapis.com/auth/contacts.readonly`
     - `https://www.googleapis.com/auth/drive`
     - `https://www.googleapis.com/auth/calendar.events`
+    - `https://www.googleapis.com/auth/spreadsheets`
+    - `https://www.googleapis.com/auth/documents`
+    - `https://www.googleapis.com/auth/presentations`
   </Step>
   <Step title="Create a Web client">
     Under **Google Auth Platform → Clients**, create a client of type
@@ -65,6 +71,9 @@ own client.
     - `https://api.nuphos.ai/personal-credentials/gmail/callback`
     - `https://api.nuphos.ai/personal-credentials/google-drive/callback`
     - `https://api.nuphos.ai/personal-credentials/google-calendar/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-sheets/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-docs/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-slides/callback`
 
     If you self-host Nuphos, replace `https://api.nuphos.ai` with your
     backend's public URL (`NUPHOS_PUBLIC_BACKEND_URL`).
@@ -76,11 +85,12 @@ own client.
   </Step>
 </Steps>
 
-One client covers Gmail, Google Drive and Google Calendar. The secret is stored encrypted
+One client covers Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs
+and Google Slides. The secret is stored encrypted
 and is never shown again. To rotate it, save a new secret for the same client;
 members stay connected. Removing the client, or saving a different client ID,
-disconnects every member's Gmail, Google Drive and Google Calendar, including
-connections made through Composio. [Triggers](/agent/triggers) that watch a
+disconnects every member's Gmail, Google Drive, Google Calendar, Google Sheets,
+Google Docs and Google Slides, including connections made through Composio. [Triggers](/agent/triggers) that watch a
 Composio connection pause. A grant made through a client only works with the client that
 issued it. Adding a client when your team had none keeps existing Composio
 connections; members move to your client the next time they reconnect.
@@ -105,7 +115,8 @@ an External app works differently:
 ## Connect your account
 
 Each member opens **Connectors** and clicks **Connect**
-next to Gmail, Google Drive or Google Calendar, then approves the request in the
+next to Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs or
+Google Slides, then approves the request in the
 browser. Through your team's own client, the request asks for these scopes:
 
 - **Gmail** asks for `gmail.modify` to read, label, draft and send mail,
@@ -114,10 +125,21 @@ browser. Through your team's own client, the request asks for these scopes:
 - **Google Drive** asks for `drive`: find, read and save files.
 - **Google Calendar** asks for `calendar.events`: read, create and change
   events. It cannot share calendars or change who can see them.
+- **Google Sheets** asks for `spreadsheets`: create, read and edit spreadsheets.
+- **Google Docs** asks for `documents`: create, read and edit documents.
+- **Google Slides** asks for `presentations`: create, read and edit presentations.
 
 A team that set up its client before Google Calendar was added enables the
 **Google Calendar API**, and adds `calendar.events` and the `google-calendar`
 redirect URI to the client, before members connect Google Calendar.
+
+A team that set up its client before Google Sheets, Google Docs and Google Slides
+were added does the same for each one a member wants to connect: enable the
+**Google Sheets API**, **Google Docs API** or **Google Slides API**, and add the
+`spreadsheets`, `documents` or `presentations` scope and the matching
+`google-sheets`, `google-docs` or `google-slides` redirect URI to the client.
+Otherwise the **Connect** button fails with a redirect URI mismatch or a missing
+scope error.
 
 A Gmail connection made before filters and contacts were added keeps working.
 For a Task to manage filters and look up contacts, an Admin first
@@ -130,8 +152,8 @@ there.
 
 A Task asks before it sends mail, shares a file, or moves anything to the
 trash. Disconnecting removes the grant from Nuphos. With your team's own
-client, Google revokes it once none of Gmail, Google Drive and Google Calendar
-is still connected.
+client, Google revokes it once none of Gmail, Google Drive, Google Calendar,
+Google Sheets, Google Docs and Google Slides is still connected.
 
 <Note>
   You can connect one account for each of **Gmail**, **Google Drive** and

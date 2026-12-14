@@ -6,6 +6,8 @@ import { boundedFloat, optional } from './env'
  */
 export type MonidConfig = {
   apiKey?: string
+  /** The `whsec_` secret of the Monid webhook endpoint that reports run costs. */
+  webhookSecret?: string
   upstreamUrl: string
   /** Monthly budget for a team without its own `monidMonthlyIncludedUsd`. */
   defaultMonthlyIncludedUsd: number
@@ -15,9 +17,11 @@ export type MonidConfig = {
 
 export function monidConfig(): MonidConfig {
   const apiKey = optional('MONID_API_KEY')?.trim()
+  const webhookSecret = optional('MONID_WEBHOOK_SECRET')?.trim()
 
   return {
     ...(apiKey ? { apiKey } : {}),
+    ...(webhookSecret ? { webhookSecret } : {}),
     // A stand-in Monid for tests; Monid's own API otherwise.
     upstreamUrl: optional('MONID_UPSTREAM_URL') ?? 'https://api.monid.ai',
     defaultMonthlyIncludedUsd: boundedFloat('MONID_DEFAULT_MONTHLY_INCLUDED_USD', 0, {

@@ -1,25 +1,25 @@
 ---
 title: "方案與帳單"
-description: "了解 Box（雲端電腦）的費用、團隊 vCPU 上限如何運作，以及為什麼你的模型方案是另外計費的。"
+description: "了解向 Nuphos 租用電腦的費用、團隊 vCPU 上限如何運作，以及為什麼你的模型方案是另外計費的。"
 ---
 
-本頁幫助你了解 Nuphos 收費的項目。你向 Nuphos 付費的是 **Box**，也就是 Nuphos 為你的團隊執行的雲端電腦。你的 Claude、ChatGPT 或其他模型方案，則是由該供應商另外向你收費。
+本頁幫助你了解 Nuphos 收費的項目。你向 Nuphos 付費的是你向 Nuphos 租用的電腦，Nuphos 會在雲端為你的團隊執行它們。你的 Claude、ChatGPT 或其他模型方案，則是由該供應商另外向你收費。
 
-**Box（雲端電腦）**是一台持續在雲端上線的[電腦](/zh-Hant/concepts)，因此在你的筆電進入睡眠時，Bot 與任務仍會繼續工作。Claude Code 與 Codex 等執行環境，使用的是其所在電腦上已登入的供應商帳號。Nuphos 不會對模型使用額外收費。
+Nuphos 提供的[電腦](/zh-Hant/concepts)會持續在雲端上線，因此在你的筆電進入睡眠時，Bot 與任務仍會繼續工作。Claude Code 與 Codex 等執行環境，使用的是其所在電腦上已登入的供應商帳號。Nuphos 不會對模型使用額外收費。
 
 ## 電腦方案
 
-電腦方案決定你團隊的 Box 同時可以使用多少 vCPU。方案按月以美元計費：
+電腦方案決定你團隊向 Nuphos 租用的電腦同時可以使用多少 vCPU。方案按月以美元計費：
 
-| 方案 | 執行中的 Box 可使用的 vCPU | 月費 | 範例 |
+| 方案 | 執行中的電腦可使用的 vCPU | 月費 | 範例 |
 | --- | --- | --- | --- |
-| **Starter** | 4 | $20 | 一台 4 vCPU 的 Box |
-| **Pro** | 12 | $50 | 一台 8 vCPU 的建置用 Box，加上一台 4 vCPU 的 Box |
-| **Scale** | 24 | $100 | 同時執行三台 8 vCPU 的建置用 Box |
+| **Starter** | 4 | $20 | 一台 4 vCPU 的電腦 |
+| **Pro** | 12 | $50 | 一台 8 vCPU 的建置用電腦，加上一台 4 vCPU 的電腦 |
+| **Scale** | 24 | $100 | 同時執行三台 8 vCPU 的建置用電腦 |
 
-這個上限是整個團隊**所有執行中 Box 的 vCPU 規格總和**，並不是針對單一 Box 或單一代理程式的限制。已暫停的 Box 不會佔用額度。你自己的筆電與伺服器不會計入，其代管與模型費用仍由你自己負擔。
+這個上限是整個團隊**所有執行中、向 Nuphos 租用的電腦的 vCPU 規格總和**，並不是針對單一電腦或單一代理程式的限制。已暫停的電腦不會佔用額度。你自己的筆電與伺服器不會計入，其代管與模型費用仍由你自己負擔。
 
-在提供免費 Box 的地方，沒有付費電腦方案的團隊可以先使用一台免費 Box。免費 Box 每月可執行的 vCPU 時數有限，閒置 30 分鐘後會暫停。電腦方案則會解除這些限制。
+在 Nuphos 提供免費電腦的地方，沒有付費電腦方案的團隊可以先使用一台免費電腦。免費電腦每月可執行的 vCPU 時數有限，閒置 30 分鐘後會暫停。電腦方案則會解除這些限制。
 
 實際價格以結帳時顯示的為準。
 
@@ -29,7 +29,7 @@ description: "了解 Box（雲端電腦）的費用、團隊 vCPU 上限如何�
 
 <Steps>
   <Step title="開啟帳單">
-    開啟**設定 → 帳單**。畫面會顯示目前的方案、你執行中的 Box 使用了多少 vCPU，以及可選擇的方案。
+    開啟**設定 → 帳單**。畫面會顯示目前的方案、你執行中的電腦使用了多少 vCPU，以及可選擇的方案。
   </Step>
   <Step title="選擇方案">
     選擇一個方案並完成結帳。
@@ -41,21 +41,21 @@ description: "了解 Box（雲端電腦）的費用、團隊 vCPU 上限如何�
 
 當**設定 → 帳單**顯示新的方案與它的 vCPU 上限，就表示成功了。
 
-在取消或降級之前，請先確認變更何時生效，以及你屆時會有多少 vCPU。變更方案不會刪除 Box，也不會取消你的模型供應商訂閱。
+在取消或降級之前，請先確認變更何時生效，以及你屆時會有多少 vCPU。變更方案不會刪除電腦，也不會取消你的模型供應商訂閱。
 
 ## 達到上限時
 
-已經在執行的 Box 會繼續執行。如果建立、啟動或恢復某台 Box 會超出上限，系統會拒絕，直到你暫停其他 Box，或改用更大的方案。即使 Box 處於閒置，也是以完整規格計算。
+已經在執行的電腦會繼續執行。如果建立、啟動或恢復某台電腦會超出上限，系統會拒絕，直到你暫停另一台，或改用更大的方案。即使電腦處於閒置，也是以完整規格計算。
 
-舉例來說，兩台執行中的 4 vCPU Box，會使用 **Pro** 方案 12 個 vCPU 中的 8 個。再多一台 4 vCPU 的 Box 可以容納，但一台 8 vCPU 的 Box 就放不下。暫停 Box 會釋出它的 vCPU，而不會取消訂閱。
+舉例來說，兩台執行中的 4 vCPU 電腦，會使用 **Pro** 方案 12 個 vCPU 中的 8 個。再多一台 4 vCPU 的電腦可以容納，但一台 8 vCPU 的就放不下。暫停電腦會釋出它的 vCPU，而不會取消訂閱。
 
-如果你團隊的電腦 vCPU 上限是 0，啟動 Box 時會顯示 **你的團隊方案不包含 Nuphos 提供的電腦。選擇一個電腦方案即可開始使用。**
+如果你團隊的電腦 vCPU 上限是 0，啟動電腦時會顯示 **你的團隊方案不包含 Nuphos 提供的電腦。選擇一個電腦方案即可開始使用。**
 
-## 將 Box 計費到你自己的 instabox 帳號
+## 將電腦計費到你自己的 instabox 帳號
 
-Box 執行在 instabox 上，這是 Nuphos 使用的雲端供應商。如果你的團隊已經有 instabox 帳號，管理員可以連接它，在該帳號上建立的 Box 會由 instabox 計費，而不是計入你的 Nuphos 方案，也不會計入你的 vCPU 上限。請見[自帶 instabox 帳號](/connectors/instabox)。
+Nuphos 的電腦是向 instabox 租用的。如果你的團隊已經有 instabox 帳號，管理員可以連接它，在該帳號上建立的電腦會由 instabox 計費，而不是計入你的 Nuphos 方案，也不會計入你的 vCPU 上限。請見[自帶 instabox 帳號](/connectors/instabox)。
 
-連接 instabox 帳號後，管理員建立 Box 時，**計費對象（Billed to）** 會提供 **你的 Nuphos 方案（Your Nuphos plan）** 與每個已連接的帳號。請在選擇 **建立電腦（Create computer）** 之前先確認。
+連接 instabox 帳號後，管理員租用電腦時，**計費對象（Billed to）** 會提供 **你的 Nuphos 方案（Your Nuphos plan）** 與每個已連接的帳號。請在選擇 **建立電腦（Create computer）** 之前先確認。
 
 ## 你的模型供應商
 
@@ -64,16 +64,16 @@ Box 執行在 instabox 上，這是 Nuphos 使用的雲端供應商。如果你�
 ## 目前還無法做到的事
 
 - 方案只依 vCPU 販售，沒有依成員或依 Bot 計價的方案。較舊的文件曾描述過附有成員配額的 Free、Dev、Team 與 Business 方案，以及另一種 Scale 方案，這些方案已不存在。
-- 自行架設的 Nuphos 伺服器在設定了 `INSTABOX_API_KEY` 後可以執行 Box，並可設定自訂的 vCPU 上限，或不設上限（當未設定 `BOX_DEFAULT_VCPU_LIMIT` 時，帳單頁面會顯示 **此部署環境中的電腦沒有 vCPU 上限。**）。
+- 自行架設的 Nuphos 伺服器在設定了 `INSTABOX_API_KEY` 後可以提供租用的電腦，並可設定自訂的 vCPU 上限，或不設上限（當未設定 `BOX_DEFAULT_VCPU_LIMIT` 時，帳單頁面會顯示 **此部署環境中的電腦沒有 vCPU 上限。**）。
 
 ## 後續步驟
 
 <CardGroup cols={3}>
   <Card title="電腦與執行環境" icon="microchip" href="/runtimes/overview">
-    在 Box、你的筆電與你自己的伺服器之間做選擇。
+    在 Nuphos 提供的電腦、你的筆電與你自己的伺服器之間做選擇。
   </Card>
   <Card title="自帶 instabox 帳號" icon="server" href="/connectors/instabox">
-    把 Box 計費到你團隊已有的帳號。
+    把電腦計費到你團隊已有的帳號。
   </Card>
   <Card title="存取控制" icon="lock" href="/security/access-control">
     了解誰可以連接帳號與變更設定。

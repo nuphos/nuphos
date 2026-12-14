@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   chosenManagers,
   deviceAccessDeps,
+  deviceOwner,
   losingUse,
   memberAccess,
   requireDeviceAccess,
@@ -25,8 +26,8 @@ import type { LocalShareLevel } from '@/lib/agent/devices/local-share-types'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
 
-// Who may use a person's own computer, in the shape released desktops send: any level but
-// `off` lets them use it (see box-access).
+// Who may use a computer, in the shape released desktops send: any level but `off` lets them
+// use it (see box-access). Older clients set a machine Nuphos made at `/box/access`.
 
 const deviceParam = z.object({ deviceId: z.string().trim().min(1).max(128) })
 const shareSchema = z.object({
@@ -70,22 +71,20 @@ function shareOf(use: { everyone: boolean; userIds: string[] }) {
 export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = defaultDependencies) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
-  /** The caller's own computer, for the trust routes; never a Box. */
+  /** The caller's own computer, for the trust routes. */
   const ownComputer = async (userId: string, teamId: string | undefined, deviceId: string) => {
     if (!teamId) throw new AppError(400, 'team_required', 'Pass the teamId to share it with')
     const device = await requireDeviceAccess(userId, teamId, deviceId, 'owner', deps.access)
 
-    if (device.box || !(await deps.isMember(userId, teamId)))
+    if (!(await deps.isMember(userId, teamId)))
       throw new AppError(404, 'device_not_found', 'Device is not available')
 
     return { device, teamId }
   }
-  /** A person's computer the caller manages; a Box's access has its own route. */
+  /** A computer the caller manages. */
   const managed = async (userId: string, teamId: string | undefined, deviceId: string) => {
     if (!teamId) throw new AppError(400, 'team_required', 'Pass the teamId to share it with')
     const device = await requireDeviceAccess(userId, teamId, deviceId, 'manage', deps.access)
-
-    if (device.box) throw new AppError(404, 'device_not_found', 'Device is not available')
 
     return { device, teamId }
   }
@@ -120,7 +119,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
         input.level === 'off'
           ? { everyone: false, userIds: [] }
           : memberAccess(
-              memberIds.filter((id) => id !== device.userId).map((id) => ({ id })),
+              memberIds.filter((id) => id !== deviceOwner(device)).map((id) => ({ id })),
               input,
             )
       const managers = chosenManagers(device, { userId, teamId }, memberIds, input, ask)
@@ -154,7 +153,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
       readTeamIdCandidate(c),
       c.req.valid('param').deviceId,
     )
-    const trusts = await deps.listTrusts(userId, device.deviceId, teamId)
+    const trusts = await deps.listTrusts(device.userId, device.deviceId, teamId)
 
     return c.json({
       trusts: trusts.map((trust) => ({
@@ -169,7 +168,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
     const { deviceId, actorId } = c.req.valid('param')
     const { device, teamId } = await ownComputer(userId, readTeamIdCandidate(c), deviceId)
 
-    await deps.dropTrusts(userId, device.deviceId, teamId, [actorId])
+    await deps.dropTrusts(device.userId, device.deviceId, teamId, [actorId])
 
     return c.json({ ok: true })
   })

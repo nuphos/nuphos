@@ -1,36 +1,36 @@
 ---
-title: "Box（云端电脑）"
-description: "创建、暂停和继续 Box，也就是 Nuphos 为你的团队运行的云端电脑，并了解它的 vCPU 上限如何运作。"
+title: "Nuphos 提供的电脑"
+description: "向 Nuphos 租一台电脑、暂停和继续它，并了解套餐的 vCPU 上限如何运作。"
 ---
 
-**Box（云端电脑）**是 Nuphos 在云端为你的团队运行的电脑。你的 Bot 在上面工作的方式，和在你的笔记本电脑上一样；不同的是，即使你的笔记本电脑合上，Box 仍会持续运行。有些界面会直接称它为**电脑**。
+**Nuphos 提供的电脑**是 Nuphos 在云端为你的团队运行的电脑。你的 Bot 在上面工作的方式，和在你的笔记本电脑上一样，而且即使你的笔记本电脑合上，它仍会持续运行。
 
-每个 Box 都具备：
+每台 Nuphos 提供的电脑都具备：
 
 - **运行环境**，也就是你的 Bot 所使用的 AI 工具，例如 Claude Code、Codex 和 OpenCode。
 - 一个带网页浏览器的完整桌面。选择**打开桌面**（Open desktop）就能看着 Bot 工作。
 - 一个大小，以 **vCPU**（虚拟处理器核心）和内存衡量。
 
-不确定 Box 适不适合你？请见[选择你的 Bot 在哪里运行](/zh-Hans/get-started/choose-where-it-runs)。
+不确定要使用哪台电脑？请见[选择你的 Bot 在哪里运行](/zh-Hans/get-started/choose-where-it-runs)。
 
-## 免费 Box
+## 免费电脑
 
-在 Nuphos Cloud 上，新账号的第一个团队会获得一个最小规格的免费 Box。它的 OpenCode 无需登录就能直接聊天。免费 Box：
+在 Nuphos Cloud 上，新账号的第一个团队会获得一台最小规格的免费电脑。它的 OpenCode 无需登录就能直接聊天。免费电脑：
 
 - 每月有运行时长上限。
 - 闲置 30 分钟后会暂停，下次使用时会自动继续。
-- 如果你团队的免费 Box 长时间未使用，可能会被删除（即使你先前用过并暂停也一样）。已删除的 Box 的文件无法恢复，所以重要的工作请推送到 git。如果你只拥有一个团队、没有付费电脑套餐，而且已经没有任何电脑，Nuphos 会在你打开 App 时尝试创建替代的免费 Box（每小时最多一次）。请注意，替代的 Box 不含初始的 OpenRouter 密钥，你需要登录某个运行环境才能使用。
+- 如果长时间未使用，可能会被删除（即使你先前用过并暂停也一样）。已删除电脑上的文件无法恢复，所以重要的工作请推送到 git。如果你只拥有一个团队、没有付费电脑套餐，而且已经没有任何电脑，Nuphos 会在你打开 App 时尝试创建替代的免费电脑（每小时最多一次）。请注意，替代的电脑不含初始的 OpenRouter 密钥，你需要登录某个运行环境才能使用。
 
-想要更多或更大的 Box，需由管理员选择电脑套餐。请见[套餐与账单](/zh-Hans/billing)。
+想要更多或更大的电脑，需由管理员选择电脑套餐。请见[套餐与账单](/zh-Hans/billing)。
 
-## 创建 Box
+## 租用电脑
 
-<Frame caption="创建 Box 时需输入名称、选择大小、确认套餐容量，并设置团队访问权限。">
-  <img className="block dark:hidden" src="/images/shots/box-create-light.avif" alt="“向 Nuphos 租一台电脑”表单，名称输入为 Design Box，套餐容量下选择了小，“谁可以使用”设为私有" />
-  <img className="hidden dark:block" src="/images/shots/box-create-dark.avif" alt="“向 Nuphos 租一台电脑”表单，名称输入为 Design Box，套餐容量下选择了小，“谁可以使用”设为私有" />
+<Frame caption="租用电脑时需输入名称、选择大小、确认套餐容量，并设置团队访问权限。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/box-create-light.avif" alt="“向 Nuphos 租一台电脑”表单，已输入名称，套餐容量下选择了小，“谁可以使用”设为私有" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/box-create-dark.avif" alt="“向 Nuphos 租一台电脑”表单，已输入名称，套餐容量下选择了小，“谁可以使用”设为私有" />
 </Frame>
 
-只有团队**管理员**可以创建 Box。其他成员会看到**请 *name* 向 Nuphos 租一台电脑。**（没有显示管理员名称时，则是**管理员负责向 Nuphos 租一台电脑。**）
+只有团队**管理员**可以租用电脑。其他成员会看到**请 *name* 向 Nuphos 租一台电脑。**（没有显示管理员名称时，则是**管理员负责向 Nuphos 租一台电脑。**）
 
 <Steps>
   <Step title="打开计算机与运行时">
@@ -43,7 +43,7 @@ description: "创建、暂停和继续 Box，也就是 Nuphos 为你的团队运
     - **名称**（Name）：留空就会使用建议的名称。
     - **规格**（Size）：**小**、**中**、**大**或**特大**。每个选项都会显示它的 vCPU 和内存，以及可同时运行几个任务。你的套餐容纳不下的大小会显示**升级以解锁**（Upgrade to unlock）。
     - **谁可以使用**（Who can use it）：**私有**（仅所有者和管理者）、**所有人**（整个团队，包括之后加入的人）或**指定成员**（Specific people）。
-    - **计费对象**（Billed to）：只有在你的团队连接了自己的 instabox 账号时才会显示。选择**你的 Nuphos 套餐**（Your Nuphos plan），就会把 Box 计入你的 Nuphos 电脑套餐；选择已连接的 instabox 账号，则由 instabox 在 Nuphos 套餐之外计费。请见[由你自己的 instabox 账号为 Box 计费](/zh-Hans/billing#将-box-计费到你自己的-instabox-账号)。
+    - **计费对象**（Billed to）：只有在你的团队连接了自己的 instabox 账号时才会显示。选择**你的 Nuphos 套餐**（Your Nuphos plan），就会把这台电脑计入你的 Nuphos 电脑套餐；选择已连接的 instabox 账号，则由 instabox 在 Nuphos 套餐之外计费。请见[将电脑计费到你自己的 instabox 账号](/zh-Hans/billing#将电脑计费到你自己的-instabox-账号)。
   </Step>
   <Step title="选择创建电脑">
     选择**创建电脑**（Create computer）。Nuphos 会显示**正在启动电脑及其运行环境，通常需要 10 到 30 秒…**。
@@ -53,21 +53,21 @@ description: "创建、暂停和继续 Box，也就是 Nuphos 为你的团队运
   <Step title="登录运行环境">
     选择一个运行环境，并用你自己的账号（例如 Claude 或 ChatGPT）登录。OpenCode 无需登录就能运行。
 
-    当运行环境在 Box 的卡片上显示为就绪，就说明成功了。
+    当运行环境在电脑的卡片上显示为就绪，就说明成功了。
   </Step>
 </Steps>
 
-如果你看到**电脑设置失败**（Computer setup failed），说明 Box 无法启动且已被移除。请重新创建。
+如果你看到**电脑设置失败**（Computer setup failed），说明电脑无法启动且已被移除。请重新创建。
 
-## 暂停和继续 Box
+## 暂停和继续电脑
 
-{/* shot: box-paused — a Box card showing Paused with the Resume button */}
+{/* shot: box-paused — a computer's card showing Paused with the Resume button */}
 
-暂时用不到的 Box 可以先暂停。暂停的 Box 在存在期间会保留它的文件（请注意，免费 Box 在长时间不活动后仍可能被删除，所以重要的工作请推送到 git），但它的 Bot 会停止工作，而且不会计入你套餐的 vCPU 上限。
+暂时用不到的 Nuphos 提供的电脑可以先暂停。暂停的电脑在存在期间会保留它的文件（请注意，免费电脑在长时间不活动后仍可能被删除，所以重要的工作请推送到 git），但它的 Bot 会停止工作，而且不会计入你套餐的 vCPU 上限。
 
 <Steps>
   <Step title="暂停">
-    在**计算机与运行时**中找到该 Box 的卡片，选择**暂停**（Pause）。
+    在**计算机与运行时**中找到该电脑的卡片，选择**暂停**（Pause）。
 
     当它的状态变成**已暂停**（Paused），就说明成功了。
   </Step>
@@ -78,9 +78,9 @@ description: "创建、暂停和继续 Box，也就是 Nuphos 为你的团队运
   </Step>
 </Steps>
 
-Nuphos 也可能自动为你暂停 Box。这时卡片会显示**已被提供商暂停。使用时会自动继续。**你不需要做任何事：给你的 Bot 发消息，Box 就会重新启动。
+Nuphos 也可能自动为你暂停电脑。这时卡片会显示**已被提供商暂停。使用时会自动继续。**你不需要做任何事：给你的 Bot 发消息，电脑就会重新启动。
 
-只有 Box 的所有者和管理它的人能看到**暂停**和**恢复**。
+只有电脑的所有者和管理它的人能看到**暂停**和**恢复**。
 
 ## 更新 Box
 
@@ -109,26 +109,26 @@ Box 上运行着 Nuphos，以及你的运行环境所使用的 Agent CLI，例�
 
 {/* shot: box-vcpu-limit — Plan capacity meter showing vCPU in use, with a new computer over the limit */}
 
-运行中的 Box 会按完整大小计入你团队电脑套餐的 vCPU 上限（已暂停的 Box、笔记本电脑和你自己的服务器都计为零）。创建 Box 时，**套餐容量**（Plan capacity）会显示你已使用多少（例如**已使用 12 个 vCPU 中的 8 个**），或新的 Box 会**超出套餐多少 vCPU**。
+运行中的 Nuphos 提供的电脑会按完整大小计入你团队电脑套餐的 vCPU 上限（已暂停的电脑、笔记本电脑和你自己的服务器都计为零）。租用电脑时，**套餐容量**（Plan capacity）会显示你已使用多少（例如**已使用 12 个 vCPU 中的 8 个**），或新的电脑会**超出套餐多少 vCPU**。
 
-想要获得更多空间，可以暂停另一个 Box，或请管理员选择**选择套餐**（其他成员会看到**只有团队管理员可以选择套餐。**）。示例和完整规则请见[达到上限时](/zh-Hans/billing#达到上限时)。
+想要获得更多空间，可以暂停另一台电脑，或请管理员选择**选择套餐**（其他成员会看到**只有团队管理员可以选择套餐。**）。示例和完整规则请见[达到上限时](/zh-Hans/billing#达到上限时)。
 
-## Box 属于谁
+## Nuphos 提供的电脑属于谁
 
-- Box 属于你的**团队**，费用计入团队的套餐（或你在**计费对象**下选择的已连接 instabox 账号）。
-- 创建它的人是**所有者**。所有者和管理该 Box 的人随时都可以使用、暂停它，并更改谁可以使用。
-- 想更改谁可以使用，请打开 Box 的菜单并选择**管理访问权限…**（Manage access…）。
-- 所有能使用 Box 的人都可以在上面运行 Bot。共享 Box 时，请留意上面的运行环境登录：共享的 Bot 会使用那些账号运行。请见[计算机与运行时](/zh-Hans/runtimes/overview)。在**设置 → 电脑**中，Box 只会出现在它的所有者和获得共享的人面前，而**删除**只会对所有者显示（后端 API 虽然也允许管理员删除团队的 Box，但管理员无法在未与自己共享的 Box 上运行工作）。请见[共享电脑](/team/share-a-computer)。
+- 它属于你的**团队**，费用计入团队的套餐（或你在**计费对象**下选择的已连接 instabox 账号）。
+- 创建它的人是**所有者**。所有者和管理这台电脑的人随时都可以使用、暂停它，并更改谁可以使用。
+- 想更改谁可以使用，请打开电脑的菜单并选择**管理访问权限…**（Manage access…）。
+- 所有能使用这台电脑的人都可以在上面运行 Bot。共享电脑时，请留意上面的运行环境登录：共享的 Bot 会使用那些账号运行。请见[计算机与运行时](/zh-Hans/runtimes/overview)。在**设置 → 电脑**中，它只会出现在它的所有者和获得共享的人面前，而**删除**只会对所有者显示（后端 API 虽然也允许管理员删除它，但管理员无法在未与自己共享的电脑上运行工作）。请见[共享电脑](/team/share-a-computer)。
 
 ## 费用
 
-Box 通过你团队的**电脑套餐**计费，按月以美元收费。套餐决定了可同时运行的 Box 的 vCPU 总量。它不会对 AI 模型收费：你的 Bot 使用你自己的运行环境订阅。套餐和价格请见[套餐与账单](/zh-Hans/billing)。实际价格以结账时显示的为准。
+Nuphos 提供的电脑通过你团队的**电脑套餐**计费，按月以美元收费。套餐决定了可同时运行的 vCPU 总量。它不会对 AI 模型收费：你的 Bot 使用你自己的运行环境订阅。套餐和价格请见[套餐与账单](/zh-Hans/billing)。实际价格以结账时显示的为准。
 
 ## 目前还做不到的事
 
-- **调整 Box 大小。**请创建符合需求大小的新 Box，把你的 Bot 移过去，然后在旧的 Box 上选择**删除电脑**（Delete computer）。
-- **从 Box 访问你笔记本电脑上的文件。**请把你的仓库克隆到 Box 上，或让那个 Bot 继续留在你的笔记本电脑上。
-- **以成员身份创建 Box。**请联系管理员，或改为连接你自己的电脑。
+- **调整电脑大小。**请租用一台符合需求大小的新电脑，把你的 Bot 移过去，然后在旧的电脑上选择**删除电脑**（Delete computer）。
+- **从 Nuphos 提供的电脑访问你笔记本电脑上的文件。**请把你的仓库克隆到它上面，或让那个 Bot 继续留在你的笔记本电脑上。
+- **以成员身份租用电脑。**请联系管理员，或改为连接你自己的电脑。
 
 ## 下一步
 
@@ -140,6 +140,6 @@ Box 通过你团队的**电脑套餐**计费，按月以美元收费。套餐决
     电脑套餐、价格，以及哪些会计入上限。
   </Card>
   <Card title="桌面版 App" icon="desktop" href="/use/desktop-tour">
-    在 Box 的桌面上看着 Bot 工作。
+    在电脑的桌面上看着 Bot 工作。
   </Card>
 </CardGroup>

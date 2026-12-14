@@ -382,6 +382,7 @@ describe('what each token kind may call', () => {
       ['POST', '/agent/devices/join-tokens'],
       ['DELETE', '/agent/devices/d1'],
       ['DELETE', '/agent/devices/d1/credential'],
+      ['POST', '/agent/devices'],
       ['POST', '/agent/devices/boxes'],
       ['POST', '/agent/devices/d1/agents'],
       ['DELETE', '/agent/devices/d1/agents/a1'],

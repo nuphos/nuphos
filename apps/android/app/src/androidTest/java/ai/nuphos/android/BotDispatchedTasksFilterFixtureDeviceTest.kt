@@ -59,7 +59,6 @@ class BotDispatchedTasksFilterFixtureDeviceTest {
     private lateinit var savedAuth: AuthSession
     private var savedAccess: Any? = null
     private var savedLastTeam: String? = null
-    private var savedHasChats = false
     private val originals = mutableMapOf<String, OkHttpClient>()
 
     @Suppress("UNCHECKED_CAST")
@@ -72,8 +71,6 @@ class BotDispatchedTasksFilterFixtureDeviceTest {
             savedAuth = app.authSession
             val prefs = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE)
             savedLastTeam = prefs.getString("nuphos.workspace.lastTeamId", null)
-            savedHasChats = prefs.getBoolean("nuphos.home.hasChats", false)
-            prefs.edit().putBoolean("nuphos.home.hasChats", false).commit()
             inst.runOnMainSync {
                 savedAccess = state(AiAccess, "state", false).value
                 AiAccess.activate(token)
@@ -130,7 +127,6 @@ class BotDispatchedTasksFilterFixtureDeviceTest {
                 state(AiAccess, "state", false).value = savedAccess
                 app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit().apply {
                     if (savedLastTeam == null) remove("nuphos.workspace.lastTeamId") else putString("nuphos.workspace.lastTeamId", savedLastTeam)
-                    putBoolean("nuphos.home.hasChats", savedHasChats)
                 }.commit()
             }
             originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
