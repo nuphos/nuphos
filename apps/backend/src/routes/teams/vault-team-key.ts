@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { zv } from '@/lib/validate'
 import {
+  MAX_TEAM_KEY_VERSIONS,
   MAX_TEAM_RECIPIENTS,
   approveTeamRecipient,
   getTeamKey,
@@ -20,7 +21,7 @@ const wrapped = z
   .min(1)
   .max(256)
   .regex(/^[A-Za-z0-9+/]+={0,2}$/)
-const version = z.number().int().min(1).max(1_000_000)
+const version = z.number().int().min(1).max(MAX_TEAM_KEY_VERSIONS)
 
 /** The team key (#7143): ciphertext only; a device wraps and unwraps it. */
 export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
@@ -47,7 +48,12 @@ export function registerVaultTeamKeyRoutes(teamScoped: Hono<{ Variables: TeamAut
   teamScoped.post(
     '/vault/team-key/recipients/:id/approve',
     requireTeamRole('ADMINISTRATOR'),
-    zv('json', z.object({ wraps: z.array(z.object({ version, wrapped })).min(1).max(1000) })),
+    zv(
+      'json',
+      z.object({
+        wraps: z.array(z.object({ version, wrapped })).min(1).max(MAX_TEAM_KEY_VERSIONS),
+      }),
+    ),
     async (c) =>
       c.json({
         recipient: await approveTeamRecipient(

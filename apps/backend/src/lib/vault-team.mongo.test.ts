@@ -207,6 +207,42 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key on a real database', ()
       [admin.recipientId],
       [admin.recipientId],
     ])
+    // Back in the team, the same device asks again and waits for an approval.
+    await teams().updateOne(
+      { _id: new ObjectId(teamId), 'members.userId': new ObjectId(other.userId) },
+      { $unset: { 'members.$.deletedAt': '' } },
+    )
+    expect((await getTeamKey(teamId, admin.userId)).recipients.map((r) => r.id)).toEqual([
+      admin.recipientId,
+    ])
+    const again = await requestTeamKey(teamId, other.userId, other.deviceId)
+
+    expect(again.state).toBe('pending')
+    expect(again.id).not.toBe(other.recipientId)
+  })
+
+  test('a member rotates only when the key has to change', async () => {
+    const { teamId, admin } = await started()
+    const other = await member(teamId)
+    const third = await member(teamId)
+
+    for (const { userId, recipientId } of [other, third]) {
+      await join(teamId, userId)
+      await approveTeamRecipient(teamId, admin.userId, recipientId, [{ version: 1, wrapped: 'x' }])
+    }
+    const everyone = wrapsFor(admin.recipientId, other.recipientId, third.recipientId)
+
+    expect((await fails(rotateTeamKey(teamId, other.userId, false, 2, everyone))).code).toBe(
+      'vault_team_rotation_not_required',
+    )
+    await removeTeamRecipient(teamId, third.userId, false, third.recipientId)
+    await rotateTeamKey(
+      teamId,
+      other.userId,
+      false,
+      2,
+      wrapsFor(admin.recipientId, other.recipientId),
+    )
   })
 
   test('removing the Vault device or the recipient asks for a rotation', async () => {

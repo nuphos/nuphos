@@ -13,6 +13,8 @@ import { devices, distinctWithin, exclusive } from '@/lib/vault'
 import type { Collection } from 'mongodb'
 
 export const MAX_TEAM_RECIPIENTS = 500
+/** Also the most wraps an approval carries: one of every version. */
+export const MAX_TEAM_KEY_VERSIONS = 1000
 
 type RecipientDoc = {
   _id: string
@@ -196,7 +198,10 @@ export function approveTeamRecipient(
     )
       throw new AppError(409, 'vault_team_versions_changed', 'Wrap every version, once each')
     for (const { version, wrapped } of wraps) {
-      await keys().updateOne({ teamId, version }, { $push: { wraps: { recipientId, wrapped } } })
+      await keys().updateOne(
+        { teamId, version, 'wraps.recipientId': { $ne: recipientId } },
+        { $push: { wraps: { recipientId, wrapped } } },
+      )
     }
     const approvedAt = new Date()
 
@@ -248,10 +253,13 @@ export function rotateTeamKey(
       throw new AppError(409, 'vault_team_version_changed', 'The team key changed since read')
     if (first && !admin)
       throw new AppError(403, 'forbidden', 'An administrator creates the team key')
+    const approved = live.filter((r) => r.state === 'approved')
+
     if (!first) requireHolder(userId, live)
-    const owed = first
-      ? live.filter((r) => r.userId === userId)
-      : live.filter((r) => r.state === 'approved')
+    // Versions are bounded, so only an administrator rotates when nobody has to.
+    if (!first && !admin && !needsRotation(latest, approved))
+      throw new AppError(409, 'vault_team_rotation_not_required', 'The team key is current')
+    const owed = first ? live.filter((r) => r.userId === userId) : approved
 
     if (
       !owed.length ||
@@ -264,6 +272,12 @@ export function rotateTeamKey(
       throw new AppError(409, 'vault_team_recipients_changed', 'Wrap for each recipient once')
     const now = new Date()
 
+    // Approved before the version exists, so a failure between the two leaves no keyless team.
+    if (first)
+      await recipients().updateMany(
+        { _id: { $in: ids }, state: 'pending' },
+        { $set: { state: 'approved', approvedBy: userId, approvedAt: now } },
+      )
     await keys().insertOne({
       _id: `${teamId}:${String(version)}`,
       teamId,
@@ -272,13 +286,9 @@ export function rotateTeamKey(
       createdBy: userId,
       createdAt: now,
     })
-    if (first)
-      await recipients().updateMany(
-        { _id: { $in: ids }, state: 'pending' },
-        { $set: { state: 'approved', approvedBy: userId, approvedAt: now } },
-      )
-    // Who no longer counts loses the wraps they had of older versions too.
+    // Who no longer counts is forgotten, wraps of older versions included: back, they ask again.
     await keys().updateMany({ teamId }, { $pull: { wraps: { recipientId: { $nin: ids } } } })
+    await recipients().deleteMany({ teamId, _id: { $nin: live.map((r) => r._id) } })
 
     return { version, createdAt: now.toISOString() }
   })
