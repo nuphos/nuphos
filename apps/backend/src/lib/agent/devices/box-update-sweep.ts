@@ -109,7 +109,7 @@ export async function sweepBoxUpdates(
   }
 }
 
-/** Off with BOX_AUTO_UPDATE=false. */
+/** Off with COMPUTER_AUTO_UPDATE=false. */
 export function startBoxUpdateSweep(): () => void {
   if (!config.box.autoUpdate) return () => {}
   let running = false

@@ -148,7 +148,27 @@ root.setAttribute('data-theme',api.theme);
             "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
             themeStyle(dark, vars) + "<script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script></head>" +
-            html
+            stripResourceHints(html)
+
+    private val VIEWPORT = Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE)
+    private val LINK_TAG = Regex("<link\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
+    private val HINT = Regex("(?<![\\w-])rel\\s*=\\s*(?:\"[^\"]*|'[^']*|[^\\s\"'>]*)(?<![\\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\\w-])", RegexOption.IGNORE_CASE)
+
+    /**
+     * A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
+     * page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
+     */
+    fun stripResourceHints(html: String): String =
+        if (!html.contains("link", ignoreCase = true)) html else LINK_TAG.replace(html) { if (HINT.containsMatchIn(it.value)) "" else it.value }
+
+    /** An HTML artifact's document: the same content policy as an inline page, ahead of anything the page writes. */
+    fun artifactDocument(html: String): String =
+        "<!doctype html><html><head>" +
+            "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
+            "<meta charset=\"utf-8\">" +
+            (if (VIEWPORT.containsMatchIn(html)) "" else "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">") +
+            "</head>" + stripResourceHints(html)
 
     /** What the running page is told when the app's theme changes. */
     fun themeMessage(dark: Boolean, vars: Map<String, String>): String = buildJsonObject {

@@ -94,6 +94,7 @@ function failedTurnExplained(tab: Tab, lastMsg: Message | undefined): boolean {
     ['interrupted', 'failed'].includes(snapshot?.phase ?? '') &&
     runtimeAllows(snapshot, 'send') &&
     (Boolean(tab.queueHeld) ||
+      Boolean(tab.heldFailure?.startsWith('waits ')) ||
       (tab.heldFailure !== undefined && tab.heldFailure === failureOf(snapshot)) ||
       (lastMsg?.role === 'assistant' &&
         lastMsg.parts.some((part) => part.type === 'turn-interrupted')))

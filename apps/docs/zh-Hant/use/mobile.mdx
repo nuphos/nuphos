@@ -1,0 +1,113 @@
+---
+title: "手機 App"
+description: "在 iPhone 或 Android 上使用 Nuphos：登入、追蹤你的 Bot、回覆收件匣，並管理你登入的裝置。"
+---
+
+Nuphos 手機 App 讓你在離開辦公桌時，也能跟上你的 Bot。你的 Bot 會繼續在它們的電腦上工作，而你用手機回覆它們。
+
+## 取得 App
+
+- **iPhone：** [App Store 上的 Nuphos](https://apps.apple.com/app/nuphos/id6812533633)
+- **Android：** [Google Play 上的 Nuphos](https://play.google.com/store/apps/details?id=ai.nuphos.android)
+
+## 登入
+
+<Note>
+  使用的是**自架**的 Nuphos 後端嗎？請先點一下登入畫面上的 **Server settings**，並輸入你的伺服器位址。
+  **使用 Google 繼續（Continue with Google）** 與 **使用 Apple 繼續（Continue with Apple）** 只有在你的伺服器提供時才會出現，所以你可能只會看到電子郵件登入。
+</Note>
+
+<Steps>
+  <Step title="開啟 App">
+    你會看到 **Sign in or create an account.**
+  </Step>
+  <Step title="選擇登入方式">
+    請使用與電腦上相同的帳號。選擇 **使用 Google 繼續**、**使用 Apple 繼續**（在你的伺服器啟用時），或輸入你的電子郵件地址。
+    使用電子郵件時，Nuphos 會寄給你一組六位數驗證碼，輸入後即可繼續。
+  </Step>
+  <Step title="閱讀 AI 告知事項">
+    在 **使用 AI Agent 之前（Before you use AI agents）** 頁面，閱讀哪些 AI 供應商會收到你的資料，然後點一下 **同意並繼續（Agree and continue）**。
+  </Step>
+</Steps>
+
+當你看到與電腦上相同的團隊、[Bot](/zh-Hant/concepts#bot) 與[任務](/zh-Hant/concepts#任務)時，就代表成功了。
+
+{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks and Inbox pages */}
+
+## 你可以在手機上做什麼
+
+- **與你的 Bot 對話。** 開啟 Bot 的聊天並傳送訊息，就像在電腦上一樣。
+- **開始新的工作。** 建立新的 Bot、任務或[群組聊天](/zh-Hant/concepts#群組聊天)。
+- **追蹤任務。** 查看它的進度，並在它工作時傳送更正。
+- **查看桌面。** 觀看並操控 Nuphos 提供的[電腦](/zh-Hant/concepts#電腦)的桌面，或在 Nuphos 開著時查看你的 Mac 自己的螢幕。
+  只有你本人能從手機或登入同一個帳號的另一台電腦開啟你 Mac 的螢幕，而且不需要 Mac 密碼。
+  macOS 會一次性詢問螢幕錄製與輔助使用權限，且在你的手機取得控制期間，你的 Mac 會顯示提示。
+
+## 回覆你的收件匣
+
+你的[收件匣](/zh-Hant/concepts#收件匣)彙整來自你的 Bot 與任務的問題、選項與核准請求。
+
+<Steps>
+  <Step title="開啟收件匣">
+    前往 **收件匣（Inbox）** 頁面。
+  </Step>
+  <Step title="回答問題">
+    點一下問題，然後選擇答案。
+  </Step>
+</Steps>
+
+問題從你的收件匣消失時，就代表成功了。收件匣清空時，會顯示 **你都處理完了（You're all caught up）**。
+
+還沒準備好回答嗎？點一下 **稍後提醒（Snooze）**，讓它在 1 小時後、明天早上 9:00 或下週一早上 9:00 回來。點一下 **關閉（Dismiss）** 則會不回答直接關閉。
+你可以附上原因，Bot 會看到。
+
+{/* manual-shot: mobile-android-inbox — the Android app Inbox page with one open question and its Snooze and Dismiss buttons */}
+
+## 在 Apple Watch 上聊天
+
+你可以在已配對、執行 watchOS 11 或更新版本的 Apple Watch 上閱讀並傳送訊息。你需要包含手錶 App 的 iPhone 版 Nuphos。
+請讓 iPhone 保持連線。它會使用你現有的登入狀態處理每個請求。
+
+1. 如果手錶上沒有 Nuphos，請在 iPhone 上開啟 **Watch**。點一下 **My Watch**，若看到 **Apps** 就開啟它。在 **Available Apps** 下找到 Nuphos，然後點一下 **Install**。
+2. 在 iPhone 的 Nuphos 中登入並選擇你的團隊。點一下你的大頭貼，開啟 **Apple Watch**，然後點一下 **Enable sync**。同步預設為關閉。
+3. 在手錶上開啟 Nuphos。轉動 Digital Crown 瀏覽 Bot，點一下頭像即可閱讀聊天。用最後一頁在群組聊天與 Bot 之間切換。
+4. 輸入訊息，並在傳送前確認收件對象與內容。群組中的每個人都看得到你在那裡傳送的內容。離開聊天會清除你的草稿。
+
+在 Bot 聊天中，你也可以用一個或多個選項回答簡單的問題。核准、附件與其他類型的問題請使用手機。
+手錶上的群組聊天只會顯示文字與傳送者名稱。
+
+若要停止分享，請在 iPhone 的 Nuphos 中開啟 **Apple Watch**，然後點一下 **Stop sync**。
+切換團隊、重新登入或重新啟動手機 App 之後，請再次開啟同步。如果你自行架設 Nuphos，請使用 HTTPS 伺服器位址。變更位址後，請先重新登入該伺服器，再啟用同步。
+
+## 查看你登入的裝置
+
+你可以查看所有登入你帳號的手機與電腦，並登出你不再使用的裝置。
+
+<Steps>
+  <Step title="開啟你的帳號">
+    在手機上，點一下你的大頭貼以開啟 **帳號（Account）**。在電腦上，開啟**設定**（**⌘,**）並找到 **帳號**。
+  </Step>
+  <Step title="開啟清單">
+    選擇 **已登入的裝置（Signed-in devices）**。你目前使用的裝置會標示為 **這台裝置（This device）**。
+  </Step>
+  <Step title="登出你不使用的裝置">
+    選擇其中一個並點一下 **登出（Sign out）**，或選擇 **登出所有其他裝置（Sign out all other devices）**。
+  </Step>
+</Steps>
+
+該手機或電腦從清單中消失時，就代表成功了。它必須重新登入才能使用 Nuphos。
+
+登入狀態在 30 天沒有使用後也會自動結束；使用該裝置會重新計算這 30 天。
+
+{/* manual-shot: mobile-signed-in-devices — the Signed-in devices list on the iOS app, with This device at the top */}
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="桌面應用程式導覽" icon="desktop" href="/zh-Hant/use/desktop-tour">
+    熟悉桌面應用程式的各個角落。
+  </Card>
+  <Card title="核心概念" icon="book-open" href="/zh-Hant/concepts">
+    了解 Bot、任務、電腦與執行環境是什麼。
+  </Card>
+</CardGroup>

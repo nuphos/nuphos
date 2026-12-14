@@ -134,16 +134,16 @@ export async function wakeRefusal(deviceId: string, wake: (() => Promise<boolean
 
   return {
     reason: 'device_unavailable' as const,
-    error: `Device ${deviceId} is a Box that could not be resumed; try again shortly.`,
+    error: `Device ${deviceId} is paused and could not be resumed; try again shortly.`,
   }
 }
 
-/** A Box's `nuphos agent` has no terminal, so it is never offered one; say so when it is named. */
+/** A computer whose `nuphos agent` has no terminal is never offered one; say so when it is named. */
 function noTerminal(device: string | undefined, devices: LocalExecDevice[]): string {
   const others = devices.length ? ` Terminals can open on: ${describeDevices(devices)}.` : ''
   const subject = device ? `Device ${device} cannot` : 'No selected device can'
 
-  return `${subject} open a terminal: a Box's \`nuphos agent\` does not support terminals, and an offline computer cannot open one. Use local_exec on a Box instead.${others}`
+  return `${subject} open a terminal: terminals need a computer that is online and whose \`nuphos agent\` supports them. Use local_exec instead.${others}`
 }
 
 /**

@@ -65,7 +65,7 @@
     <string name="composer_runtime_wait">Wait for the message being sent or the upload to finish, then switch runtimes.</string>
     <string name="composer_loading_runtimes">Loading runtimes…</string>
     <string name="composer_no_runtimes">No available runtimes.</string>
-    <string name="composer_no_runtimes_body">Open Nuphos on your computer to add a Box or connect your own computer.</string>
+    <string name="composer_no_runtimes_body">Open Nuphos on your computer to rent a computer from Nuphos or connect your own.</string>
     <string name="composer_manage_runtimes">Manage computers and runtimes</string>
     <string name="composer_refresh_runtimes">Refresh runtimes</string>
     <string name="composer_move_to">Move to %1$s?</string>

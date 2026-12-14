@@ -350,6 +350,20 @@ describe('manage_connector', () => {
     expect(String(request.body)).toContain('srv-1')
   })
 
+  test('a card names a connector only by a label its own list gives it', async () => {
+    const { run, asked } = harness()
+
+    // `srv-1` has no `_id` or `accountId`: none of its missing fields may match the id "undefined".
+    await run({ action: 'delete', kind: 'mcp-servers', id: 'undefined' })
+    await run({ action: 'delete', kind: 'mcp-servers', id: 'srv-9' })
+
+    expect(asked.map(({ request }) => request.question)).toEqual([
+      'Delete the mcp-servers connector?',
+      'Delete the mcp-servers connector?',
+    ])
+    expect(String(asked[1]!.request.body)).toContain('(id `srv-9`)')
+  })
+
   test('runs an approved change once, and only with the approved arguments', async () => {
     const approvedRun = harness({ approved: true })
     const first = await approvedRun.run({ action: 'delete', kind: 'mcp-servers', id: 'srv-1' })
@@ -390,7 +404,8 @@ describe('manage_connector', () => {
     expect(writes(requests)).toEqual([])
     const body = String(asked[0]!.request.body)
 
-    expect(asked[0]!.request.question).toBe('Change the uptime-kuma connector “kuma-1”?')
+    expect(asked[0]!.request.question).toBe('Change the uptime-kuma connector?')
+    expect(body).toContain('(id `kuma-1`)')
     expect(body).toContain('`baseUrl`: "https://kuma.example.com"')
     expect(body).toContain('`password`: a new secret value')
     expect(body).not.toContain(HANDLE)

@@ -17,8 +17,9 @@ There are two kinds:
   Sentry, Notion or Slack.
 - **Personal accounts** belong to you. Your Bots and Tasks use them to act as
   you, and nobody else on the team can use them. You can connect GitHub,
-  Linear, Gmail, Google Drive, Google Calendar, Outlook, Outlook Calendar,
-  OneDrive and Microsoft Teams this way.
+  Linear, Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs,
+  Google Slides, Outlook, Outlook Calendar, OneDrive and Microsoft Teams this
+  way.
 
 <Frame caption="Browse team connectors and personal accounts from the Connectors catalog.">
   <img className="block dark:hidden" src="/images/shots/connectors-dialog-light.avif" alt="The Connectors dialog with Search connectors, Manage connections, and Communication and Projects & tasks listings" />
@@ -60,6 +61,10 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 New members join as Editors unless an Admin picks another role.
 
+An Admin can also ask a Bot or Task to add, change or remove a team connector
+for them. Keys go on a secure card, and an Admin approves each risky change.
+See [Let a Task manage connectors](/connectors/from-a-task).
+
 ### Change who can use a team connector
 
 <Steps>
@@ -85,8 +90,9 @@ uses it. Once it's shared, only Admins can change the list.
     connections → My connections**.
   </Step>
   <Step title="Pick the account">
-    Search for GitHub, Linear, Gmail, Google Drive, Google Calendar, Outlook,
-    Outlook Calendar, OneDrive or Microsoft Teams, then click **Connect**.
+    Search for GitHub, Linear, Gmail, Google Drive, Google Calendar, Google
+    Sheets, Google Docs, Google Slides, Outlook, Outlook Calendar, OneDrive or
+    Microsoft Teams, then click **Connect**.
   </Step>
   <Step title="Approve in your browser">
     Sign in to the tool and approve the request.
@@ -105,8 +111,9 @@ A personal account is not a shared team account. If a Bot opens a pull request
 or sends an email through it, the work shows up as yours. Check which account a
 Task is using before you ask it to publish anything.
 
-Gmail, Google Drive and Google Calendar may need a one-time setup by an Admin.
-See [Gmail, Google Drive & Google Calendar](/connectors/google-workspace).
+Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs and Google
+Slides may need a one-time setup by an Admin. See
+[Gmail, Google Drive, Calendar, Sheets, Docs & Slides](/connectors/google-workspace).
 
 ### Multiple accounts for the same tool
 
@@ -150,8 +157,8 @@ available in your app:
   **Asana**, **Trello**, **Figma**, **Canva**, **Vercel**.
 - **Data, documents & mail:** **MongoDB**, **Supabase**, **Upstash**,
   **Notion**, **Plaud**, **Resend**, **Gmail**, **Google Drive**,
-  **Google Calendar**, **Outlook**, **Outlook Calendar**, **OneDrive**,
-  **Microsoft Teams**.
+  **Google Calendar**, **Google Sheets**, **Google Docs**, **Google Slides**,
+  **Outlook**, **Outlook Calendar**, **OneDrive**, **Microsoft Teams**.
 - **Observability & compliance:** **Grafana**, **Better Stack**,
   **Uptime Kuma**, **Sentry**, **PostHog**, **SonarQube**, **Vanta**,
   **Secureframe**.
@@ -193,7 +200,7 @@ the key or app at the tool's side.
   <Card title="GitHub" icon="github" href="/connectors/github">
     Let Bots read code, push branches and open pull requests.
   </Card>
-  <Card title="Gmail, Google Drive & Google Calendar" icon="google" href="/connectors/google-workspace">
+  <Card title="Gmail, Google Drive, Calendar, Sheets, Docs & Slides" icon="google" href="/connectors/google-workspace">
     Connect your own Google accounts.
   </Card>
   <Card title="MCP" icon="plug" href="/connectors/mcp">

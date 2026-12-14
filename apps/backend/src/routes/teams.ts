@@ -85,6 +85,7 @@ import { tencentAccountsRoutes } from '@/routes/tencent-accounts'
 import { trelloIntegrationsRoutes } from '@/routes/trello-integrations'
 import { uptimeKumaInstancesRoutes } from '@/routes/uptime-kuma-instances'
 import { vantaIntegrationsRoutes } from '@/routes/vanta-integrations'
+import { voiceCallsRoutes, voiceUsageRoutes } from '@/routes/voice-calls'
 import { voiceTranscriptionsRoutes } from '@/routes/voice-transcriptions'
 import { volcengineAccountsRoutes } from '@/routes/volcengine-accounts'
 import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
@@ -92,6 +93,7 @@ import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
 import { registerSignInRequestRoutes } from './teams/sign-in-requests'
+import { registerVaultTeamKeyRoutes } from './teams/vault-team-key'
 
 import type { UsageDimension } from '@/lib/agent/usage-query'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -146,6 +148,7 @@ registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
+registerVaultTeamKeyRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(
@@ -198,20 +201,22 @@ teamScoped.get('/billing/usage', async (c) =>
     }),
   ),
 )
-// The team's Box vCPU limit and use, for the Boxes section.
-teamScoped.get('/box-usage', async (c) => c.json(await boxUsageView(c.get('teamId'))))
-teamScoped.get(
-  '/box-usage/history',
-  zv(
-    'query',
-    z.object({
-      range: z
-        .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
-        .default('1d'),
-    }),
-  ),
-  async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
-)
+// The team's vCPU limit and use for computers from Nuphos. Older clients ask under `/box-usage`.
+for (const path of ['/computer-usage', '/box-usage']) {
+  teamScoped.get(path, async (c) => c.json(await boxUsageView(c.get('teamId'))))
+  teamScoped.get(
+    `${path}/history`,
+    zv(
+      'query',
+      z.object({
+        range: z
+          .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
+          .default('1d'),
+      }),
+    ),
+    async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
+  )
+}
 // What the objects a message points to are now, for the viewer (#6602).
 teamScoped.post(
   '/entity-refs/resolve',
@@ -229,6 +234,8 @@ teamScoped.route('/home-layout', homeLayoutRoutes)
 teamScoped.route('/runtime-fallbacks', runtimeFallbackRoutes)
 teamScoped.route('/instructions', instructionsRoutes)
 teamScoped.route('/voice-transcriptions', voiceTranscriptionsRoutes)
+teamScoped.route('/voice-calls', voiceCallsRoutes)
+teamScoped.route('/voice-usage', voiceUsageRoutes)
 
 teamScoped.route('/clusters', teamClusters)
 teamScoped.route('/aws-accounts', awsAccountsRoutes)

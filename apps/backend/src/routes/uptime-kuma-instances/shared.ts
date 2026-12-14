@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { withoutUrlSecrets } from '@/lib/byos/redact-url'
+import { urlForReader } from '@/lib/byos/redact-url'
 import { decryptUptimeKumaSecret, encryptUptimeKumaSecret } from '@/lib/byos/secrets'
 import {
   UptimeKumaApiError,
@@ -30,14 +30,10 @@ export const baseUrlSchema = z
  * without the user info, query or fragment a token may sit in.
  */
 export function publicView(binding: UptimeKumaInstanceBinding, c?: Context) {
-  const conversation = Boolean(
-    (c?.var as { conversationAgent?: unknown } | undefined)?.conversationAgent,
-  )
-
   return {
     id: binding.id.toHexString(),
     label: binding.label,
-    baseUrl: conversation ? withoutUrlSecrets(binding.baseUrl) : binding.baseUrl,
+    baseUrl: urlForReader(c, binding.baseUrl),
     username: binding.username ?? null,
     authType: binding.encryptedAuthToken ? 'token' : 'password',
     createdAt: binding.createdAt,
