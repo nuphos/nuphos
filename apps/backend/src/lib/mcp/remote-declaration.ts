@@ -19,7 +19,45 @@ export type McpPost = (
 
 const PROTOCOL = '2025-03-26'
 const MAX_DECLARATION_RESPONSE_BYTES = 512 * 1024
+const TOO_LARGE = 'the response was larger than 512 KiB'
 const MAX_TOOL_LIST_PAGES = 20
+const ENDLESS = 'its tools/list pages did not end'
+
+/** A failed tool list. `message` says only what went wrong, never a header or body. */
+export class McpListError extends Error {}
+
+function statusReason(status: number): string {
+  if (status === 405) {
+    return (
+      'the server answered HTTP 405 to POST, as a legacy HTTP+SSE endpoint does. Only ' +
+      'Streamable HTTP is supported: use its Streamable HTTP endpoint (often /mcp) instead'
+    )
+  }
+  if (status >= 300 && status < 400) {
+    return `the server redirected (HTTP ${String(status)}), which is not followed`
+  }
+
+  return `the server answered HTTP ${String(status)}`
+}
+
+/** Why a tool list could not be read, safe to show and log. */
+export function mcpListFailure(err: unknown): string {
+  if (err instanceof McpListError) return err.message
+  const { name, cause, code } = (err ?? {}) as {
+    name?: unknown
+    cause?: { name?: unknown }
+    code?: unknown
+  }
+
+  // An aborted request wraps the timeout as its cause.
+  if (name === 'TimeoutError' || cause?.name === 'TimeoutError') {
+    return 'the server did not answer within 8 seconds'
+  }
+
+  return typeof code === 'string' && /^[A-Z_]+$/.test(code)
+    ? `the connection failed (${code})`
+    : 'the connection failed'
+}
 
 function messageIdOf(message: unknown): unknown {
   return message && typeof message === 'object' ? (message as { id?: unknown }).id : undefined
@@ -100,20 +138,32 @@ function nextCursorOf(message: unknown): string | undefined {
 }
 
 function readMessage(response: McpHttpResponse, expectedId?: number | string): unknown {
-  if (response.status < 200 || response.status >= 300) throw new Error('MCP tool list failed')
+  if (response.status < 200 || response.status >= 300) {
+    throw new McpListError(statusReason(response.status))
+  }
   let message: unknown
 
   try {
     message = mcpMessageFromHttp(response.contentType, response.text, expectedId)
   } catch {
-    throw new Error('MCP tool list failed')
+    throw new McpListError('the response was not valid JSON')
   }
-  if (!message || typeof message !== 'object') throw new Error('MCP tool list failed')
+  if (!message || typeof message !== 'object') {
+    throw new McpListError('the response had no JSON-RPC message')
+  }
   if (expectedId !== undefined && messageIdOf(message) !== expectedId) {
-    throw new Error('MCP tool list failed')
+    throw new McpListError('the response had no JSON-RPC message')
   }
-  if ('error' in message && (message as { error?: unknown }).error) {
-    throw new Error('MCP tool list failed')
+  const error = (message as { error?: unknown }).error
+
+  if (error) {
+    const code = (error as { code?: unknown }).code
+
+    throw new McpListError(
+      typeof code === 'number'
+        ? `the server returned JSON-RPC error ${String(code)}`
+        : 'the server returned a JSON-RPC error',
+    )
   }
 
   return message
@@ -123,12 +173,12 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
   const contentLength = Number(response.headers.get('content-length') ?? '')
 
   if (Number.isFinite(contentLength) && contentLength > limit) {
-    throw new Error('MCP tool list failed')
+    throw new McpListError(TOO_LARGE)
   }
   if (!response.body) {
     const text = await response.text()
 
-    if (Buffer.byteLength(text) > limit) throw new Error('MCP tool list failed')
+    if (Buffer.byteLength(text) > limit) throw new McpListError(TOO_LARGE)
 
     return text
   }
@@ -144,7 +194,7 @@ async function readBoundedText(response: Response, limit: number): Promise<strin
     total += value.byteLength
     if (total > limit) {
       await reader.cancel().catch(() => false)
-      throw new Error('MCP tool list failed')
+      throw new McpListError(TOO_LARGE)
     }
     chunks.push(value)
   }
@@ -178,7 +228,7 @@ async function pinnedPost(
 
 /**
  * `initialize` plus `tools/list` for one remote server. Failures name no header
- * and no response body: both can echo a credential.
+ * and no response body: both can echo a credential. See `mcpListFailure`.
  */
 export async function listRemoteMcpDeclaration(
   url: string,
@@ -226,10 +276,10 @@ export async function listRemoteMcpDeclaration(
     const nextCursor = nextCursorOf(listed)
 
     if (!nextCursor) return { tools, instructions }
-    if (seenCursors.has(nextCursor)) throw new Error('MCP tool list failed')
+    if (seenCursors.has(nextCursor)) throw new McpListError(ENDLESS)
     seenCursors.add(nextCursor)
     cursor = nextCursor
   }
 
-  throw new Error('MCP tool list failed')
+  throw new McpListError(ENDLESS)
 }
