@@ -30,6 +30,24 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- printf "%s-0.%s.%s.svc" $name $name .Release.Namespace -}}
 {{- end -}}
 
+{{/*
+Where the backend's Redis comes from: valkey, url, urlSecret, or empty
+for none. Fails when more than one is set.
+*/}}
+{{- define "nuphos.redisSource" -}}
+{{- $r := .Values.redis -}}
+{{- $set := list -}}
+{{- if .Values.valkey.enabled }}{{ $set = append $set "valkey" }}{{ end -}}
+{{- if $r.url }}{{ $set = append $set "url" }}{{ end -}}
+{{- if $r.urlSecret.name }}{{ $set = append $set "urlSecret" }}{{ end -}}
+{{- if gt (len $set) 1 -}}
+{{- fail (printf "Redis is set more than once (%s): with your own Redis, set valkey.enabled=false and only one of redis.url or redis.urlSecret.name" (join ", " $set)) -}}
+{{- end -}}
+{{- if and $r.url .Values.secrets.existingSecret -}}
+{{- fail "redis.url is kept in the chart's Secret, which secrets.existingSecret replaces: put ATLAS_REDIS_URL in that Secret and set redis.urlSecret.name instead" -}}
+{{- end -}}
+{{- first $set | default "" -}}
+{{- end -}}
 
 {{- define "nuphos.backendUrl" -}}
 {{- required "backend.url is required" .Values.backend.url | trimSuffix "/" -}}
