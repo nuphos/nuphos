@@ -268,7 +268,12 @@
             "groups": [
               {
                 "group": "快速開始",
-                "pages": ["zh-Hant/introduction"]
+                "pages": [
+                  "zh-Hant/introduction",
+                  "zh-Hant/quickstart",
+                  "zh-Hant/get-started/install",
+                  "zh-Hant/get-started/first-bot"
+                ]
               }
             ]
           }
@@ -298,7 +303,12 @@
             "groups": [
               {
                 "group": "快速开始",
-                "pages": ["zh-Hans/introduction"]
+                "pages": [
+                  "zh-Hans/introduction",
+                  "zh-Hans/quickstart",
+                  "zh-Hans/get-started/install",
+                  "zh-Hans/get-started/first-bot"
+                ]
               }
             ]
           }
