@@ -49,7 +49,7 @@ give it a join token, created after the first team exists:
 ```sh
 kubectl -n nuphos exec deploy/nuphos-backend -- \
   nuphos-admin join-token --team <team-id> --label k8s-runtime
-helm upgrade nuphos deploy/helm/nuphos -n nuphos --reuse-values \
+helm upgrade nuphos deploy/helm/nuphos -n nuphos --reset-then-reuse-values \
   --set secrets.runtimeJoinToken=<nbj_...>
 ```
 
