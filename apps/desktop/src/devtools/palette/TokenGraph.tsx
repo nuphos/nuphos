@@ -1,11 +1,11 @@
 import { ReactFlow, Background, Controls, MarkerType, Position } from '@xyflow/react'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
-import type { Edge, Node } from '@xyflow/react'
+import type { Edge, Node, NodeChange } from '@xyflow/react'
 
 import '@xyflow/react/dist/style.css'
 import { useTheme } from '../../hooks/useTheme'
-import { DEFAULT_FIT_PADDING, reactFlowProps } from '../../lib/reactFlow'
+import { DEFAULT_FIT_PADDING, reactFlowProps, selectionAfter } from '../../lib/reactFlow'
 
 import { buildGraph } from './graph'
 
@@ -99,10 +99,22 @@ export function TokenGraph({
     return { nodes: rfNodes, edges: rfEdges }
   }, [registry, includeIsolated])
 
+  // The graph is laid out here, so React Flow only reports selection back.
+  // React Flow 12 kept a dragged node selected without this; 13 does not.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const onNodesChange = useCallback((changes: NodeChange[]) => {
+    setSelected((prev) => selectionAfter(prev, changes))
+  }, [])
+  const shownNodes = useMemo(
+    () => nodes.map((n) => (selected.has(n.id) ? { ...n, selected: true } : n)),
+    [nodes, selected],
+  )
+
   return (
     <ReactFlow
-      nodes={nodes}
+      nodes={shownNodes}
       edges={edges}
+      onNodesChange={onNodesChange}
       {...reactFlowProps(colorMode)}
       fitView
       fitViewOptions={{ padding: DEFAULT_FIT_PADDING }}

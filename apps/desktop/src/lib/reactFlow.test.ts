@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { DEFAULT_FIT_PADDING, fitPadding } from './reactFlow.ts'
+import { DEFAULT_FIT_PADDING, fitPadding, selectionAfter } from './reactFlow.ts'
 
 // How React Flow 12 turned a unitless padding into pixels per side.
 const v12Pixels = (fraction: number, viewport: number) =>
@@ -28,4 +28,32 @@ test('fitPadding keeps the pixel padding React Flow 12 applied', () => {
 test('the default padding matches React Flow 12', () => {
   assert.equal(DEFAULT_FIT_PADDING, fitPadding(0.1))
   assert.equal(v13Pixels(DEFAULT_FIT_PADDING, 1000), v12Pixels(0.1, 1000))
+})
+
+test('selectionAfter selects and deselects nodes from React Flow changes', () => {
+  const none = new Set<string>()
+  const one = selectionAfter(none, [{ type: 'select', id: 'a', selected: true }])
+
+  assert.deepEqual([...one], ['a'])
+
+  const swapped = selectionAfter(one, [
+    { type: 'select', id: 'a', selected: false },
+    { type: 'select', id: 'b', selected: true },
+  ])
+
+  assert.deepEqual([...swapped], ['b'])
+  assert.deepEqual([...selectionAfter(swapped, [{ type: 'select', id: 'b', selected: false }])], [])
+})
+
+test('selectionAfter keeps the same set when nothing about selection changed', () => {
+  const selected = new Set(['a'])
+
+  assert.equal(
+    selectionAfter(selected, [
+      { type: 'position', id: 'a', position: { x: 1, y: 2 }, dragging: true },
+      { type: 'select', id: 'a', selected: true },
+      { type: 'select', id: 'b', selected: false },
+    ]),
+    selected,
+  )
 })
