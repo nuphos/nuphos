@@ -118,7 +118,8 @@ export function createAskNuphos(
         [data.delta, data.text, data.content, data.textDelta].find(
           (value): value is string => typeof value === 'string',
         ) ?? ''
-    } else if (type === 'tool-input-start') {
+    } else if (type === 'tool-input-start' || type === 'tool-input-available') {
+      // A runtime's call comes only as available; other tools send both.
       if (run.text.trim()) run.answer = run.text
       run.text = ''
       if (typeof toolCallId === 'string' && isDecisionToolName(toolName))
