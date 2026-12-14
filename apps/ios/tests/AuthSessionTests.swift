@@ -22,7 +22,73 @@ import Foundation
         await anOfflineLaunchClearsWhenTheCheckPasses()
         await aRejectedSavedAccountSignsOut()
         await anotherAccountsCacheIsNotShown()
+        await aLaunchBeforeTheFirstUnlockRestoresOnceUnlocked()
+        await aSignInAfterTheFirstUnlockKeepsSavedAccounts()
+        await aLockedRegistryRefusesASignInWithItsReason()
+        await aSignInThatCannotFinishThrowsToTheCodeScreen()
         print("Auth session launch check passed")
+    }
+
+    /// A launch before the first unlock cannot read the saved accounts. The next
+    /// restore reads them again rather than keeping the failure until a relaunch (#7035).
+    private static func aLaunchBeforeTheFirstUnlockRestoresOnceUnlocked() async {
+        Keychain.items = [:]
+        LaunchCache.user = nil
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        await signIn(AuthSession(), as: "alice")
+        Keychain.loadFailure = URLError(.noPermissionsToReadFile)
+        let session = AuthSession()
+        await session.restore()
+        precondition(session.state == .signedOut(error: nil) && session.savedAccounts.error != nil)
+        Keychain.loadFailure = nil
+        await session.restore()
+        precondition(session.savedAccounts.error == nil)
+        precondition(session.user?.id == "u-alice", "the saved account opens once the Keychain can be read")
+        precondition(session.token == "alice")
+    }
+
+    private static func aSignInAfterTheFirstUnlockKeepsSavedAccounts() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        await signIn(AuthSession(), as: "alice")
+        Keychain.loadFailure = URLError(.noPermissionsToReadFile)
+        let session = AuthSession()
+        Keychain.loadFailure = nil
+        await signIn(session, as: "bob")
+        precondition(session.user?.id == "u-bob", "a sign-in after the unlock must not be refused")
+        precondition(session.savedAccounts.accounts.count == 2, "a sign-in after the unlock must keep the saved accounts")
+    }
+
+    private static func aLockedRegistryRefusesASignInWithItsReason() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { token in NuphosUser(id: "u-\(token)", email: "", name: "", username: "", avatarURL: "") }
+        await signIn(AuthSession(), as: "alice")
+        let saved = Keychain.items
+        Keychain.loadFailure = URLError(.noPermissionsToReadFile)
+        let session = AuthSession()
+        AccountAPI.signInToken = "bob"
+        var refusal: Error?
+        do { try await session.emailSignIn(email: "bob@example.com", credential: "123456", password: false) } catch { refusal = error }
+        Keychain.loadFailure = nil
+        let reason = session.savedAccounts.error
+        precondition(reason != nil && refusal?.localizedDescription == reason, "the sign-in must fail with why the accounts cannot be read")
+        precondition(session.state == .signedOut(error: reason))
+        precondition(session.user == nil)
+        precondition(Keychain.items == saved, "an unreadable registry must not be overwritten")
+    }
+
+    /// The code is spent once `/auth/email/verify-code` answers, so a failure after it
+    /// must reach the code screen rather than leave the code there to send again (#7035).
+    private static func aSignInThatCannotFinishThrowsToTheCodeScreen() async {
+        Keychain.items = [:]
+        NuphosAPI.me = { _ in throw URLError(.notConnectedToInternet) }
+        let session = AuthSession()
+        AccountAPI.signInToken = "dave"
+        var refusal: Error?
+        do { try await session.emailSignIn(email: "dave@example.com", credential: "123456", password: false) } catch { refusal = error }
+        precondition((refusal as? URLError)?.code == .notConnectedToInternet, "the completion failure must reach the caller")
+        precondition(session.state == .signedOut(error: refusal?.localizedDescription))
+        precondition(session.token == nil && session.savedAccounts.accounts.isEmpty)
     }
 
     private static func newIdentityWaitsForPushCleanup() async {
