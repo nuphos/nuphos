@@ -283,7 +283,9 @@
                 "pages": [
                   "zh-Hant/runtimes/overview",
                   "zh-Hant/runtimes/cloud-computer",
-                  "zh-Hant/runtimes/your-laptop"
+                  "zh-Hant/runtimes/your-laptop",
+                  "zh-Hant/runtimes/your-server",
+                  "zh-Hant/runtimes/usage-and-fallback"
                 ]
               }
             ]
@@ -329,7 +331,9 @@
                 "pages": [
                   "zh-Hans/runtimes/overview",
                   "zh-Hans/runtimes/cloud-computer",
-                  "zh-Hans/runtimes/your-laptop"
+                  "zh-Hans/runtimes/your-laptop",
+                  "zh-Hans/runtimes/your-server",
+                  "zh-Hans/runtimes/usage-and-fallback"
                 ]
               }
             ]

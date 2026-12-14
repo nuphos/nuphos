@@ -1,0 +1,88 @@
+---
+title: "用量上限與備援"
+description: "了解執行環境用量耗盡時會發生什麼事，以及如何設定備援執行環境，讓你的 Bot 和任務持續運作。"
+---
+
+這一頁說明執行環境用量耗盡時會發生什麼事，以及如何挑選第二個執行環境來接手。
+
+**執行環境**是負責做事的 AI 工具，例如 Claude Code 或 Codex。大多數執行環境都附帶供應商的方案，會限制你能使用的量。**備援**（Fallback）則是另一個執行環境，在第一個無法運作時接手。這些名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## 用量耗盡時你會看到什麼
+
+當某個執行環境用完方案的用量時：
+
+- 該執行環境上的 Bot 會顯示**用量已用完**（Out of usage）標籤。
+- 新訊息會先等待。Nuphos 會顯示「用量已用完。將在 *time* 後用量重設時執行。」重置之後它們會自動執行。
+- 在**設定** → **電腦**中，執行環境會顯示目前的用量時段（供應商有提供時還會有每週圖表），以及用量何時重置。
+
+{/* shot: usage-limit-banner — The message under the chat box that says Out of usage and when usage resets */}
+
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+
+如果你不想等待，請設定備援。
+
+## 備援如何運作
+
+- **每個執行環境都有自己的備援。**每個執行環境只需設定一次。
+- **它適用於整個團隊。**該執行環境上的每個 Bot 和任務都使用同一個備援。
+- **它涵蓋的不只是用量。**當執行環境在某個用量時段內剩餘不到 10%（除非它在 30 分鐘內就會重置）、離線、需要登入，或某一輪失敗時，備援就會接手。如果 Nuphos 提供的電腦已暫停或正在喚醒，Nuphos 會喚醒它而不是改用其他環境，讓電腦上的檔案維持原位。
+- **它可以串接。**如果備援也無法運作，Nuphos 會嘗試那個執行環境自己的備援。兩個執行環境可以互相支援。
+- **它絕不會選用隊友的電腦。**隊友與你共享的電腦永遠不會被選為備援。
+
+當聊天被移走時，時間軸會說明原因，例如「*Claude Code* 的用量不足，所以這個任務已移到 *Codex*。」對話歷史會一起移過去，但原電腦工作目錄中的檔案可能會留在原處。被移走的聊天會停留在備援執行環境上，直到你把它切回來（或由那個備援再把它移走）；仍留在原執行環境上的聊天，則會在用量重置後繼續使用原執行環境。
+
+## 設定備援
+
+你可以為自己管理的電腦上的執行環境設定備援。管理員可以為不屬於個人電腦的團隊層級執行環境設定。
+
+<Steps>
+  <Step title="開啟你的電腦">
+    開啟**設定** → **電腦**。
+  </Step>
+  <Step title="找到執行環境">
+    在它所屬電腦的卡片上找到該執行環境。
+  </Step>
+  <Step title="挑選備援">
+    在**備援**中挑選另一個執行環境。選擇**無**即可關閉備援。
+  </Step>
+</Steps>
+
+當執行環境的卡片在**備援**下顯示你選擇的執行環境，就代表成功了。
+
+<Frame caption="設定 → 電腦中的執行環境卡片，在備援下顯示所選的備援執行環境。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/runtime-fallback-card-light.avif" alt="Studio server 上的 Codex 執行環境卡片，備援下選擇了 Studio server 上的 Claude Code" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/runtime-fallback-card-dark.avif" alt="Studio server 上的 Codex 執行環境卡片，備援下選擇了 Studio server 上的 Claude Code" />
+</Frame>
+
+### 從卡住的任務設定
+
+當任務無法執行且尚未設定備援時，Nuphos 會提供**設定備援**（Set up fallback）。
+
+1. 選擇**設定備援**。
+2. 挑選應該接手的執行環境。
+3. 選擇**儲存並切換此任務**（Save & switch this Task）。這會儲存團隊設定，並把這個任務移動一次。
+
+<Frame caption="從卡住的任務挑選備援執行環境，並立即套用。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/runtime-fallback-dialog-light.avif" alt="「設定備援」對話框，已選擇 Studio server 上的 Codex，以及「儲存並切換此任務」按鈕" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/runtime-fallback-dialog-dark.avif" alt="「設定備援」對話框，已選擇 Studio server 上的 Codex，以及「儲存並切換此任務」按鈕" />
+</Frame>
+
+如果對話框顯示「沒有其他執行環境可以接手。」，請先新增另一個執行環境。請見[電腦與執行環境](/zh-Hant/runtimes/overview#新增執行環境)。
+
+<Note>
+  備援使用的是另一個執行環境自己的方案與用量。在依賴它之前，請先確認那個方案。
+</Note>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="方案與帳單" icon="credit-card" href="/zh-Hant/billing">
+    了解 Nuphos 的計費與你的執行環境方案有何不同。
+  </Card>
+  <Card title="是 Nuphos 的問題還是我的電腦？" icon="stethoscope" href="/troubleshooting/is-it-nuphos-or-my-computer">
+    分辨是電腦的問題還是 Nuphos 的問題。
+  </Card>
+  <Card title="電腦與執行環境" icon="server" href="/zh-Hant/runtimes/overview">
+    新增另一個執行環境作為備援。
+  </Card>
+</CardGroup>
