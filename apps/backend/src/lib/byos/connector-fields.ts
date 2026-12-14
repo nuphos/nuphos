@@ -26,16 +26,35 @@ const CLOUD = new Set<ConnectorKind>([
   'huawei',
 ])
 
+/** Kinds the app adds with a browser sign-in, an install or an enrolment: the tool only deletes them. */
+const ADDED_IN_APP = new Set<ConnectorKind>([
+  'onprem',
+  'github',
+  'gitlab',
+  'linear',
+  'jira',
+  'asana',
+  'sentry',
+  'trello',
+  'posthog',
+  'plaud',
+  'figma',
+  'supabase',
+  'vercel',
+  'canva',
+])
+
 /**
  * Where each kind keeps a value that is a secret: only a sealed handle may go
  * there. A URL slot takes only a plain URL, with no user info, query or
  * fragment and never a handle, so the approval card shows the host a secret
- * goes to. Changing a `sensitive` field of a stored connector, like deleting
- * one or creating one that spends a handle or is shared, waits for an Admin's
- * Approve on a card the server writes.
+ * goes to. Only the kinds the app can edit have `sensitive` fields: changing
+ * one of a stored connector, like deleting one or creating one that spends a
+ * handle or is shared, waits for an Admin's Approve on a card the server
+ * writes. The other kinds are replaced with a delete and a create.
  */
 const SLOTS: Partial<
-  Record<ConnectorKind, { secrets: string[][]; urls: string[][]; sensitive: string[] }>
+  Record<ConnectorKind, { secrets: string[][]; urls?: string[][]; sensitive?: string[] }>
 > = {
   'mcp-servers': {
     secrets: [['headers', '*', 'value']],
@@ -44,7 +63,6 @@ const SLOTS: Partial<
   },
   betterstack: {
     secrets: [['uptimeApiToken'], ['telemetryApiToken'], ['prometheusWebhookUrl']],
-    urls: [],
     sensitive: ['uptimeApiToken', 'telemetryApiToken', 'prometheusWebhookUrl', 'share'],
   },
   'uptime-kuma': {
@@ -52,15 +70,24 @@ const SLOTS: Partial<
     urls: [['baseUrl']],
     sensitive: ['baseUrl', 'username', 'password', 'authToken', 'share'],
   },
+  cloudflare: { secrets: [['apiKey']] },
+  linode: { secrets: [['token']] },
+  hetzner: { secrets: [['token']] },
+  tailscale: { secrets: [['clientSecret']] },
+  vanta: { secrets: [['clientSecret']] },
+  secureframe: { secrets: [['apiKey'], ['apiSecret']] },
+  resend: { secrets: [['apiKey']] },
+  grafana: { secrets: [['saToken']], urls: [['grafanaUrl']] },
+  sonarqube: { secrets: [['token']], urls: [['baseUrl']] },
+  notion: { secrets: [['token']] },
+  upstash: { secrets: [['apiKey']] },
+  zeabur: { secrets: [['token']] },
 }
 
-export const SECRET_KEYS = new Set([
-  'password',
-  'authToken',
-  'uptimeApiToken',
-  'telemetryApiToken',
-  'prometheusWebhookUrl',
-])
+/** The top-level fields that hold a secret in some kind. */
+export const SECRET_KEYS = new Set(
+  Object.values(SLOTS).flatMap(({ secrets }) => secrets.filter((path) => path.length === 1).flat()),
+)
 
 /** The fields this action may send, with every secret as a handle; throws with what to fix. */
 export function checkedFields({
@@ -81,9 +108,14 @@ export function checkedFields({
     )
   if (action === 'delete')
     return fields === undefined ? undefined : fail('Omit `fields` to delete a connector.')
+  if (ADDED_IN_APP.has(kind))
+    fail(
+      `A person adds a ${kind} connector in the Nuphos app, with a sign-in, install or enrolment there: ask with a request_user_decision \`integration\` card. This tool can only delete one.`,
+    )
+  if (action === 'update' && !SLOTS[kind]?.sensitive)
+    fail(`A ${kind} connector can't be edited: delete it and create it again.`)
   if (!fields) return fail(`Pass \`fields\` to ${action} a connector.`)
   if (CLOUD.has(kind)) {
-    if (action === 'update') fail(`A ${kind} connector can be created or deleted, not updated.`)
     const parsed = cloudConnectorSchema.safeParse({ ...fields, provider: kind })
 
     if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message).join('; '))

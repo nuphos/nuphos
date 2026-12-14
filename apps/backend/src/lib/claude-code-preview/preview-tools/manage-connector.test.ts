@@ -29,7 +29,11 @@ function harness(options: { role?: string; approved?: boolean; result?: unknown 
     role: async () => options.role ?? 'ADMINISTRATOR',
     request: async (...args) => {
       requests.push(args)
-      if (args[2] === 'GET') return { mcpServers: [{ id: 'srv-1', name: 'Docs MCP' }] }
+      if (args[2] === 'GET')
+        return {
+          mcpServers: [{ id: 'srv-1', name: 'Docs MCP' }],
+          installations: [{ id: 'b-1', installationId: 42, accountLogin: 'example-org' }],
+        }
 
       return (options.result ?? { id: 'srv-1' }) as Record<string, unknown>
     },
@@ -94,7 +98,7 @@ describe('manage_connector', () => {
       })
     await expect(
       run({ action: 'update', kind: 'aws', id: 'role', fields: { roleArn } }),
-    ).rejects.toThrow('not updated')
+    ).rejects.toThrow("can't be edited")
     expect(requests).toHaveLength(1)
   })
 
@@ -228,6 +232,70 @@ describe('manage_connector', () => {
     expect(writes(requests)).toEqual([])
   })
 
+  test('a token connector takes its key as a handle, after an Admin sees where it goes', async () => {
+    const { run, requests, asked, taken } = harness({ approved: true })
+
+    for (const [kind, fields] of [
+      ['linode', { label: 'Ops', token: 'raw' }],
+      ['secureframe', { label: 'SF', apiKey: HANDLE, apiSecret: 'raw' }],
+      ['grafana', { name: 'G', grafanaUrl: HANDLE, saToken: HANDLE }],
+      [
+        'grafana',
+        { name: 'G', grafanaUrl: 'https://grafana.example.com/?auth=raw', saToken: HANDLE },
+      ],
+      ['sonarqube', { label: 'SQ', baseUrl: 'https://u:raw@sonar.example.com', token: HANDLE }],
+    ] as const)
+      await expect(run({ action: 'create', kind, fields })).rejects.toMatchObject({ status: 400 })
+
+    const fields = { name: 'Grafana', grafanaUrl: 'https://grafana.example.com', saToken: HANDLE }
+    const card = await run({ action: 'create', kind: 'grafana', fields })
+    const body = String(asked[0]!.request.body)
+
+    expect(card).toMatchObject({ status: 'confirmation_required' })
+    expect(asked[0]!.request.question).toBe('Add a grafana connector “Grafana”?')
+    expect(body).toContain('`grafanaUrl`: "https://grafana.example.com"')
+    expect(body).toContain('`saToken`: a new secret value')
+    expect(body).not.toContain(HANDLE)
+    expect(writes(requests)).toEqual([])
+
+    await run({ action: 'create', kind: 'grafana', fields, confirm: card.requestId })
+    expect(taken).toEqual([[scope, HANDLE]])
+    expect(writes(requests)).toEqual([
+      [
+        { userId: 'actor', teamId: 'team' },
+        'grafana',
+        'POST',
+        undefined,
+        { name: 'Grafana', grafanaUrl: 'https://grafana.example.com', saToken: 'token-one' },
+      ],
+    ])
+
+    await run({ action: 'create', kind: 'zeabur', fields: { token: HANDLE } })
+    expect(asked[1]!.request.question).toBe('Add a zeabur connector?')
+    expect(String(asked[1]!.request.body)).toContain("zeabur's own API")
+  })
+
+  test('a kind added by a sign-in can only be deleted, and one without Edit is replaced', async () => {
+    const { run, requests, asked } = harness()
+
+    for (const input of [
+      { action: 'create', kind: 'github', fields: { installationId: 42 } },
+      { action: 'create', kind: 'onprem', fields: { label: 'Lab' } },
+      { action: 'update', kind: 'linear', id: 'b-1', fields: { label: 'x' } },
+    ])
+      await expect(run(input)).rejects.toThrow('in the Nuphos app, with a sign-in')
+    await expect(
+      run({ action: 'update', kind: 'linode', id: 'acc-1', fields: { label: 'x' } }),
+    ).rejects.toThrow("can't be edited: delete it and create it again")
+    expect(requests).toEqual([])
+
+    expect(await run({ action: 'delete', kind: 'github', id: '42' })).toMatchObject({
+      status: 'confirmation_required',
+    })
+    expect(asked[0]!.request.question).toBe('Delete the github connector “example-org”?')
+    expect(writes(requests)).toEqual([])
+  })
+
   test('a spent handle fails without a request', async () => {
     const { run, requests } = harness({ approved: true })
     const input = {
@@ -336,6 +404,8 @@ describe('manage_connector', () => {
           uptimeApiToken: 'secret-a',
           prometheusWebhookUrl: 'https://hooks.example.com/x?token=t',
           label: 'BS',
+          token: 'secret-b',
+          apiKey: 'secret-c',
         },
       },
     })
@@ -355,6 +425,8 @@ describe('manage_connector', () => {
           uptimeApiToken: '[redacted]',
           prometheusWebhookUrl: '[redacted]',
           label: 'BS',
+          token: '[redacted]',
+          apiKey: '[redacted]',
         },
       },
     })
