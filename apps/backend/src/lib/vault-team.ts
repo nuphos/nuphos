@@ -1,6 +1,6 @@
 // A team's key for end-to-end encrypted team data (nuphos/nuphos#7143): a 32-byte key made on
 // a device, versioned, and stored only wrapped with the Vault's HPKE format for each approved
-// recipient, a team member's enrolled Vault device or computer. The backend never sees it.
+// recipient: a member's enrolled Vault device or computer, or the recovery key. Never seen here.
 import { randomUUID } from 'node:crypto'
 
 import { ObjectId } from 'mongodb'
@@ -16,7 +16,7 @@ export const MAX_TEAM_RECIPIENTS = 500
 /** Also the most wraps an approval carries: one of every version. */
 export const MAX_TEAM_KEY_VERSIONS = 1000
 
-type RecipientDoc = {
+export type RecipientDoc = {
   _id: string
   teamId: string
   userId: string
@@ -29,6 +29,8 @@ type RecipientDoc = {
   createdAt: Date
   approvedBy?: string
   approvedAt?: Date
+  /** The team's recovery key (#7144): no user or device; `userId` is empty. */
+  recovery?: { signingKey: string; verifiedBy?: string; verifiedAt?: Date }
 }
 
 /** The team key at one version, wrapped for each recipient it was given to. */
@@ -41,8 +43,8 @@ type TeamKeyDoc = {
   createdAt: Date
 }
 
-const recipients = (): Collection<RecipientDoc> => db().collection('vault_team_recipients')
-const keys = (): Collection<TeamKeyDoc> => db().collection('vault_team_keys')
+export const recipients = (): Collection<RecipientDoc> => db().collection('vault_team_recipients')
+export const keys = (): Collection<TeamKeyDoc> => db().collection('vault_team_keys')
 
 export async function setupVaultTeamIndexes(): Promise<void> {
   await Promise.all([
@@ -51,7 +53,7 @@ export async function setupVaultTeamIndexes(): Promise<void> {
   ])
 }
 
-const lockOf = (teamId: string) => `team:${teamId}`
+export const lockOf = (teamId: string) => `team:${teamId}`
 
 async function activeMembers(teamId: string): Promise<Set<string>> {
   const team = ObjectId.isValid(teamId)
@@ -68,7 +70,7 @@ async function activeMembers(teamId: string): Promise<Set<string>> {
  * still enrolled with the same key. Leaving the team or removing the device ends a recipient
  * by itself, whatever path did it, and the next rotation leaves it out.
  */
-async function current(teamId: string): Promise<RecipientDoc[]> {
+export async function current(teamId: string): Promise<RecipientDoc[]> {
   const all = await recipients().find({ teamId }).sort({ createdAt: 1 }).toArray()
   const members = await activeMembers(teamId)
   const enrolled = await devices()
@@ -79,11 +81,14 @@ async function current(teamId: string): Promise<RecipientDoc[]> {
   return all.filter((r) => {
     const device = byId.get(r.deviceId)
 
-    return members.has(r.userId) && device?.userId === r.userId && device.publicKey === r.publicKey
+    return (
+      Boolean(r.recovery) ||
+      (members.has(r.userId) && device?.userId === r.userId && device.publicKey === r.publicKey)
+    )
   })
 }
 
-async function versions(teamId: string): Promise<TeamKeyDoc[]> {
+export async function versions(teamId: string): Promise<TeamKeyDoc[]> {
   return keys().find({ teamId }).sort({ version: 1 }).toArray()
 }
 
@@ -161,7 +166,7 @@ export function requestTeamKey(teamId: string, userId: string, deviceId: string)
   })
 }
 
-function requireHolder(userId: string, live: RecipientDoc[]) {
+export function requireHolder(userId: string, live: RecipientDoc[]) {
   if (!live.some((r) => r.userId === userId && r.state === 'approved'))
     throw new AppError(403, 'vault_team_not_holder', 'None of your devices holds the team key')
 }
@@ -175,6 +180,7 @@ export function approveTeamRecipient(
   approverId: string,
   recipientId: string,
   wraps: { version: number; wrapped: string }[],
+  proof?: (live: RecipientDoc[], target: RecipientDoc) => boolean,
 ) {
   return exclusive(lockOf(teamId), async () => {
     const live = await current(teamId)
@@ -183,26 +189,9 @@ export function approveTeamRecipient(
     if (!target) throw new AppError(404, 'not_found', 'Recipient not found')
     if (target.state !== 'pending')
       throw new AppError(409, 'vault_team_recipient_approved', 'Recipient is already approved')
-    requireHolder(approverId, live)
-    const all = await versions(teamId)
-
-    if (!all.length) throw new AppError(409, 'vault_team_key_missing', 'Create the team key first')
-    const given = wraps.map((w) => String(w.version))
-
-    if (
-      given.length !== all.length ||
-      !distinctWithin(
-        given,
-        all.map((v) => String(v.version)),
-      )
-    )
-      throw new AppError(409, 'vault_team_versions_changed', 'Wrap every version, once each')
-    for (const { version, wrapped } of wraps) {
-      await keys().updateOne(
-        { teamId, version, 'wraps.recipientId': { $ne: recipientId } },
-        { $push: { wraps: { recipientId, wrapped } } },
-      )
-    }
+    // Or, with no device left, an administrator proves they have the recovery code.
+    if (!proof?.(live, target)) requireHolder(approverId, live)
+    await addToEveryVersion(teamId, recipientId, wraps)
     const approvedAt = new Date()
 
     await recipients().updateOne(
@@ -212,6 +201,27 @@ export function approveTeamRecipient(
 
     return recipientView({ ...target, state: 'approved', approvedBy: approverId, approvedAt })
   })
+}
+
+/** Gives a recipient every version of the key, each wrapped for it. */
+export async function addToEveryVersion(
+  teamId: string,
+  recipientId: string,
+  wraps: { version: number; wrapped: string }[],
+) {
+  const all = await versions(teamId)
+
+  if (!all.length) throw new AppError(409, 'vault_team_key_missing', 'Create the team key first')
+  const given = wraps.map((w) => String(w.version))
+  const expected = all.map((v) => String(v.version))
+
+  if (given.length !== expected.length || !distinctWithin(given, expected))
+    throw new AppError(409, 'vault_team_versions_changed', 'Wrap every version, once each')
+  for (const { version, wrapped } of wraps)
+    await keys().updateOne(
+      { teamId, version, 'wraps.recipientId': { $ne: recipientId } },
+      { $push: { wraps: { recipientId, wrapped } } },
+    )
 }
 
 /** Its owner or an administrator drops a recipient; the next writer rotates the key. */
@@ -259,16 +269,9 @@ export function rotateTeamKey(
     // Versions are bounded, so only an administrator rotates when nobody has to.
     if (!first && !admin && !needsRotation(latest, approved))
       throw new AppError(409, 'vault_team_rotation_not_required', 'The team key is current')
-    const owed = first ? live.filter((r) => r.userId === userId) : approved
+    const owed = (first ? live.filter((r) => r.userId === userId) : approved).map((r) => r._id)
 
-    if (
-      !owed.length ||
-      ids.length !== owed.length ||
-      !distinctWithin(
-        ids,
-        owed.map((r) => r._id),
-      )
-    )
+    if (!owed.length || ids.length !== owed.length || !distinctWithin(ids, owed))
       throw new AppError(409, 'vault_team_recipients_changed', 'Wrap for each recipient once')
     const now = new Date()
 
