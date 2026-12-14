@@ -119,6 +119,7 @@ class RemovedTeamFixtureDeviceTest {
     }
 
     @Test fun aRefusalFromATeamStillListedReadsTheMembershipsOnceIn30Seconds() {
+        Thread.sleep(300) // Repro only: a test thread slower than the read @Before started.
         listed = listOf(teamA, teamB)
         val end = System.currentTimeMillis() + 8_000
         while (System.currentTimeMillis() < end) { onMain { reload(); loadChannels() }; Thread.sleep(500) }
