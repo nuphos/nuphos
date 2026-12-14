@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { logError } from '@/lib/observability'
 
 import { getConversationBySessionId } from './db'
+import { clearReplyFailed } from './db/participants'
 import { agentConversations } from './db/shared'
 import { activeRunForSession } from './run-admission'
 import { keepWaitingAnswer } from './waiting-answers'
@@ -151,12 +152,14 @@ export async function wakeWhereReplyFailed(agentSessionId: string): Promise<void
     const { wakeChannelAgents } = await import('./channel-chat')
 
     for (const { teamId, ...channel } of channels)
-      if (teamId)
+      if (teamId) {
+        // Moved, it is no longer too long for its model: the record goes, and does not hold it back.
+        await clearReplyFailed(channel.sessionId, agentSessionId)
         await wakeChannelAgents(
-          // Its record stays until it answers: moved, it is no longer too long for its model.
           { ...channel, teamId, agentSessionIds: [agentSessionId], timelineEvents: undefined },
           undefined,
         )
+      }
   } catch (error) {
     logError('agent.channel.wake_failed', error, { session_id: agentSessionId })
   }

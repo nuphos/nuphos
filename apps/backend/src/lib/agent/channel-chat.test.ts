@@ -17,7 +17,6 @@ import { listChannelMentions, readChannelMessages } from './db/channels'
 import { postAsAgent, postChannelMessage, wakeAfterTurn } from './channel-chat'
 import { replyQuote } from './channel-reply'
 import { unansweredNotice } from './db/channel-notes'
-import { clearReplyFailed } from './db/participants'
 import { wakeWhereReplyFailed } from './deliver-waiting-answers'
 import { wakeMissedPosts } from './channel-missed-posts'
 import { resourceInstructions } from './resource-instructions'
@@ -368,35 +367,62 @@ describe('waking a channel’s agents', () => {
     expect(await listPendingUserMessages('agent-b-owner', 'agent-b')).toHaveLength(1)
   })
 
-  describe('an agent whose last turn here was too long for its model', () => {
-    const tooLong = () =>
-      noteReplyFailed(
-        'channel',
-        'agent-a',
-        new OpenAbRpcError(
-          '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
-          -32603,
-        ),
+  describe('an agent whose last turn here was too long for its model (#7061)', () => {
+    const compaction = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Conversation history too large to compact',
+      -32603,
+    )
+    let runs: string[] = []
+    let failing = true
+    const recordedAt = () =>
+      agentConversations().updateMany(
+        { sessionId: 'channel', 'timelineEvents.agentId': 'agent-a' },
+        { $set: { 'timelineEvents.$.at': new Date(Date.now() - 11 * 60_000) } },
       )
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-    test('is not woken by each post to fail again, as on a reconnect (#7061)', async () => {
-      await tooLong()
+    beforeEach(() => {
+      runs = []
+      failing = true
+      installTurnRunner({
+        claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+        runAgentForTrigger: async ({ sessionId }) => {
+          if (sessionId === 'agent-a') {
+            runs.push(sessionId)
+            if (failing) throw compaction
+          }
+
+          return { status: 'completed' }
+        },
+      })
+    })
+
+    test('fails once, not on every post, and is tried again after a moment', async () => {
       await say('hello')
+      await settle()
       await say('again')
-      expect(wokenSessions()).toEqual(['agent-b'])
+      await say('and again')
+      await settle()
+      expect(runs).toHaveLength(1)
+
+      // A moment later the next post is a new try: it is fixed, or fails once more.
+      await recordedAt()
+      await say('later')
+      await settle()
+      expect(runs).toHaveLength(2)
     })
 
-    test('is woken again once it answers there', async () => {
-      await tooLong()
-      await clearReplyFailed('channel', 'agent-a')
+    test('is woken by the move that fixed it, and by posts after, even if it does not answer', async () => {
       await say('hello')
-      expect(wokenSessions()).toEqual(['agent-a', 'agent-b'])
-    })
-
-    test('is woken once by a move, which its record waits for', async () => {
-      await tooLong()
+      await settle()
+      failing = false
       await wakeWhereReplyFailed('agent-a')
-      expect(wokenSessions()).toEqual(['agent-a'])
+      await settle()
+      expect(runs).toHaveLength(2)
+
+      await say('after the move')
+      await settle()
+      expect(runs).toHaveLength(3)
     })
   })
 

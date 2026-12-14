@@ -64,9 +64,13 @@ export async function usageResetsAtOf(
   return usageResetsAt(agent.teamId, agent.userId, agent.runtimeId)
 }
 
+/** How long after such a failure a post does not wake the agent: another try then finds it fixed or fails once more. */
+const TOO_LONG_QUIET_MS = 10 * 60_000
+
 /**
- * Whether the agent's last turn in the channel failed as too long for its model: every turn
- * would, until it answers there or is moved (#6296), so a post does not wake it to fail again.
+ * Whether the agent's last turn in the channel failed as too long for its model a moment ago
+ * (#6296). Every turn would fail the same until it is moved or its session is replaced, so a
+ * post does not wake it to fail again, and nothing has to clear the record for it to be woken.
  */
 export const lastTurnTooLong = (
   channel: Pick<AgentConversation, 'timelineEvents'>,
@@ -76,7 +80,8 @@ export const lastTurnTooLong = (
     (event) =>
       event.kind === 'agent_reply_failed' &&
       event.agentId === agentId &&
-      event.cause === 'context_too_long',
+      event.cause === 'context_too_long' &&
+      Date.now() - new Date(event.at).getTime() < TOO_LONG_QUIET_MS,
   ) === true
 
 /**
