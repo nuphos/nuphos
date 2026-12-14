@@ -16,6 +16,34 @@ committed here.
 | `scripts/check_upstream.py` | Lists pins that upstream has moved past. |
 | `NOTICE` | Components, licences and where the corresponding source is. |
 
+## Try on-demand delivery in a debug build
+
+To test Play Feature Delivery on an arm64 device, prepare the pinned executables
+below and the [phone bundle](phone/README.md#the-bundle). From `apps/android`,
+run the following command with `NUPHOS_RUNTIME_LOCAL_DIR` and
+`NUPHOS_PHONE_BUNDLE` set to those inputs.
+
+```sh
+./gradlew :app:bundleDebug -PnuphosRuntimeExecutables=true -PnuphosRuntimeOnDemand=true
+```
+
+The base app keeps the JavaScript bundle. The `phoneruntime` module carries
+the verified native executables. Install through a Play test channel to exercise
+real delivery. Normal builds keep their existing packaging and release builds
+keep the phone runtime off.
+
+In **Computers & runtimes**, choose **Use this phone**. The same section
+shows download progress, installation and startup. A download with an unknown
+size shows only the bytes received. On a metered connection you can decline
+before starting. **Retry** checks for an installed module or a running download
+first. Google Play decides whether it can reuse partial data. **Online**
+appears only after the runtime connects.
+
+`PhoneDownloadFixtureDeviceTest` exercises these controls with simulated
+Play events and a test runtime. It needs no server or signed-in account.
+Pass the instrumentation argument `-e capturePhoneDownload true` to save
+the component screenshots in the test app's cache.
+
 ## Build locally
 
 Needs Docker able to run `linux/arm64` and `linux/amd64` containers, `curl` and `python3`.
