@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { config } from '@/config'
 import { generateGkeKubeconfig, impersonateSa, listGkeClusters } from '@/lib/byos/gcp'
+import { impersonatedTokenExpiry } from '@/lib/byos/gcp-token'
 import { getGceInstanceSshAccess } from '@/lib/byos/gcp-compute'
 import { getGcpIamPermissions } from '@/lib/byos/gcp-iam'
 import { AppError } from '@/lib/errors'
@@ -49,13 +49,16 @@ export function registerGcpCredentialRoutes(
       )
     }
     const handle = handleFor(c)
-    const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId)
+    // Fresh, not cached: the token is handed out with its expiry, so it gets its full lifetime.
+    const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId, {
+      fresh: true,
+    })
     const tokenResp = await impersonated.getAccessToken()
 
     if (!tokenResp.token) {
       throw new AppError(502, 'token_unavailable', 'Failed to mint impersonated access token')
     }
-    const expiresAt = new Date(Date.now() + config.byos.gcp.tokenLifetimeSec * 1000)
+    const expiresAt = impersonatedTokenExpiry(impersonated)
 
     c.header('X-Credentials-Expires-At', expiresAt.toISOString())
 

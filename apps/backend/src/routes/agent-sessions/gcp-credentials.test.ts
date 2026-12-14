@@ -13,6 +13,8 @@ import { useModels } from '@/lib/test/doubles/models'
 const team = new ObjectId()
 const binding = new ObjectId()
 let tokenError: Error | undefined
+const TOKEN_EXPIRY = Date.parse('2026-12-14T12:34:56.000Z')
+const impersonations: unknown[][] = []
 
 useModels({
   teamByosBindings: () => ({
@@ -32,13 +34,18 @@ useAgentSessionsShared({
   getAgentCredentialAccess: async () => ({ gcpServiceAccountIds: [binding.toHexString()] }),
 })
 useByosGcp({
-  impersonateSa: async () => ({
-    getAccessToken: async () => {
-      if (tokenError) throw tokenError
+  impersonateSa: async (...args: unknown[]) => {
+    impersonations.push(args)
 
-      return { token: 'fixture-token' }
-    },
-  }),
+    return {
+      credentials: { expiry_date: TOKEN_EXPIRY },
+      getAccessToken: async () => {
+        if (tokenError) throw tokenError
+
+        return { token: 'fixture-token' }
+      },
+    }
+  },
 })
 
 const { projectScoped } = await import('./gcp')
@@ -91,4 +98,19 @@ test('any other token failure keeps its answer', async () => {
   tokenError = Object.assign(new Error('UNAVAILABLE: try again'), { status: 429 })
 
   expect((await app.request(`/project-a/credentials?serviceAccountId=${binding}`)).status).toBe(503)
+})
+
+test('hands out a freshly minted token and the time it expires', async () => {
+  tokenError = undefined
+  impersonations.length = 0
+  const response = await app.request(`/project-a/credentials?serviceAccountId=${binding}`)
+  const body = (await response.json()) as { accessToken: string; expiresAt: string }
+
+  expect(response.status).toBe(200)
+  expect(impersonations).toEqual([
+    ['gone@project-a.iam.gserviceaccount.com', team.toHexString(), { fresh: true }],
+  ])
+  expect(body.accessToken).toBe('fixture-token')
+  expect(body.expiresAt).toBe(new Date(TOKEN_EXPIRY).toISOString())
+  expect(response.headers.get('X-Credentials-Expires-At')).toBe(body.expiresAt)
 })

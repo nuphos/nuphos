@@ -49,7 +49,7 @@ export async function getGceInstanceSshAccess(
 ): Promise<GcpComputeSshAccess> {
   ensureConfigured()
   const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId)
-  const authClient = impersonated as never
+  const authClient = impersonated
 
   // Fetch raw instance + project so we can inspect OS Login metadata. The
   // mapped `GcpComputeInstance` strips metadata fields, so call get() directly.

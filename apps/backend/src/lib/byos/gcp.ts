@@ -5,6 +5,7 @@ import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 
 import { gcpServiceDisabledInfo } from './gcp-errors'
+import { impersonatedTokenExpiry } from './gcp-token'
 import { gcpWifConfigured, gcpWifSourceClient } from './gcp-wif'
 import { renderKubeconfig } from './kubeconfig'
 
@@ -24,14 +25,35 @@ export const GKE_SERVICE = 'container.googleapis.com'
 export const GKE_SERVICE_TITLE = 'Kubernetes Engine API'
 const LIST_CLUSTERS_OPERATION = 'container.clusters.list'
 
+type CachedImpersonated = {
+  client: Impersonated
+  sourceClient: ReturnType<typeof gcpWifSourceClient>
+  lifetime: number
+}
+
+/** How many (team, service account) clients stay cached; the least recently used goes first. */
+export const IMPERSONATED_CLIENT_CACHE_SIZE = 500
+
+// One client per team and service account, so its access token is reused until
+// it expires and then refreshed by the client. A client is never shared across
+// teams or service accounts: its token is that service account's, minted with
+// that team's federated identity.
+const impersonatedClients = new Map<string, CachedImpersonated>()
+
 /**
- * Mint an impersonated client for a customer's service account.
+ * The impersonated client for a customer's service account.
  *
  * Workload identity federation holds no long-lived key: we federate as this team
  * and impersonate the customer's service account directly. There is deliberately
  * no shared connector service account, delegation, or JSON-key fallback.
+ * `fresh` builds a new client outside the cache, for a token handed out with its
+ * expiry: a cached client's token may be most of its lifetime old.
  */
-export function impersonateSa(serviceAccountEmail: string, teamId: string): Promise<Impersonated> {
+export function impersonateSa(
+  serviceAccountEmail: string,
+  teamId: string,
+  { fresh = false }: { fresh?: boolean } = {},
+): Promise<Impersonated> {
   if (!gcpWifConfigured()) {
     return Promise.reject(
       new AppError(
@@ -42,15 +64,39 @@ export function impersonateSa(serviceAccountEmail: string, teamId: string): Prom
     )
   }
   const lifetime = config.byos.gcp.tokenLifetimeSec
-
-  return Promise.resolve(
+  const sourceClient = gcpWifSourceClient(teamId)
+  const newClient = () =>
     new Impersonated({
-      sourceClient: gcpWifSourceClient(teamId),
+      sourceClient,
       targetPrincipal: serviceAccountEmail,
       targetScopes: GCP_SCOPES,
       lifetime,
-    }),
-  )
+    })
+
+  if (fresh) return Promise.resolve(newClient())
+  const key = `${teamId}\u0000${serviceAccountEmail}`
+  const cached = impersonatedClients.get(key)
+
+  impersonatedClients.delete(key)
+  if (cached?.sourceClient === sourceClient && cached.lifetime === lifetime) {
+    impersonatedClients.set(key, cached)
+
+    return Promise.resolve(cached.client)
+  }
+  const client = newClient()
+
+  impersonatedClients.set(key, { client, sourceClient, lifetime })
+  for (const oldest of impersonatedClients.keys()) {
+    if (impersonatedClients.size <= IMPERSONATED_CLIENT_CACHE_SIZE) break
+    impersonatedClients.delete(oldest)
+  }
+
+  return Promise.resolve(client)
+}
+
+/** Test seam — cached clients outlive config changes otherwise. */
+export function resetImpersonatedClientsForTest(): void {
+  impersonatedClients.clear()
 }
 
 /**
@@ -120,7 +166,7 @@ export async function listGkeClusters(
   try {
     const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId)
     const containerClient = new ClusterManagerClient({
-      authClient: impersonated as never,
+      authClient: impersonated,
     })
     const [response] = await containerClient.listClusters({
       parent: `projects/${handle.projectId}/locations/-`,
@@ -194,9 +240,11 @@ export async function getGkeAdminAccess(
   location: string,
   clusterName: string,
 ): Promise<GkeAdminAccess | null> {
-  const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId)
+  const impersonated = await impersonateSa(handle.serviceAccountEmail, handle.teamId, {
+    fresh: true,
+  })
   const containerClient = new ClusterManagerClient({
-    authClient: impersonated as never,
+    authClient: impersonated,
   })
 
   let cluster
@@ -226,7 +274,7 @@ export async function getGkeAdminAccess(
     endpoint: `https://${server.endpoint}`,
     caBase64: server.caBase64,
     adminToken: tokenResp.token,
-    expiresAt: new Date(Date.now() + config.byos.gcp.tokenLifetimeSec * 1000),
+    expiresAt: impersonatedTokenExpiry(impersonated),
   }
 }
 
