@@ -79,7 +79,8 @@ function v5DayRule(fields: V4Fields): DayRule | null {
   const restrictedDays = days.length > 0 || lastDay
   const weekdays = [
     ...uniqueNumbers(dayOfWeek).filter((day) => day < 7),
-    ...lastWeekdays.map((day) => `${String(lastWeekday(day))}L`),
+    // cron-parser 5 rejects duplicates, which 4.9.0 accepted: `1L,1L` and `0L,7L`.
+    ...new Set(lastWeekdays.map((day) => `${String(lastWeekday(day))}L`)),
   ] as DayOfWeekRange[]
   const lastOption = { rawValue: lastWeekdays.length > 0 ? 'L' : '', nthDayOfWeek: nth }
 
@@ -128,6 +129,20 @@ function matchesV4Day(fields: V4Fields, date: CronDate): boolean {
   return dayOfMonthMatch || dayOfWeekMatch
 }
 
+/**
+ * The `L` weekday with no digit 4.9.0 is bound to throw on, if any. 4.9.0 read
+ * the `L` values on every day no numeric weekday matched, starting with the day
+ * it started from, so it threw within a week. Throwing on the first run instead
+ * drops the few runs it might have returned before that.
+ */
+function unreadableLastWeekday(dayOfWeek: V4Fields['dayOfWeek']): string | undefined {
+  if (new Set(uniqueNumbers(dayOfWeek).map((day) => day % 7)).size === 7) return undefined
+
+  return dayOfWeek.find(
+    (day): day is string => typeof day === 'string' && Number.isNaN(lastWeekday(day)),
+  )
+}
+
 /** How many days in a row 4.9.0 may skip before giving up, as its loop limit did. */
 const MAX_SKIPPED_DAYS = 10_000
 
@@ -159,6 +174,10 @@ class V4DayFilteredExpression extends CronExpression {
   }
 
   #find(step: () => CronDate, skipDay: (date: CronDate) => void): CronDate {
+    const unreadable = unreadableLastWeekday(this.#fields.dayOfWeek)
+
+    if (unreadable !== undefined)
+      throw new Error(`Invalid last weekday of the month expression: ${unreadable}`)
     for (let skipped = 0; skipped < MAX_SKIPPED_DAYS; skipped++) {
       const date = step()
 

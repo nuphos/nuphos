@@ -73,6 +73,9 @@ describe('cron-parser 4.9.0 compatibility', () => {
   test('previews schedules cron-parser 5 would reject as duplicates', () => {
     expect(nextCronRuns('0 0 * * 0,7', 2)).toHaveLength(2)
     expect(nextCronRuns('0 9 * * 1-5,1', 2)).toHaveLength(2)
+    expect(nextCronRuns('0 9 * * MON,1L,1L', 2)).toHaveLength(2)
+    expect(nextCronRuns('0 9 L * 5L,5L', 2)).toHaveLength(2)
+    expect(nextCronRuns('0 9 * * 0L,7L', 2)).toHaveLength(2)
   })
 
   test('rejects ? outside the day fields, which the scheduler cannot fire', () => {
