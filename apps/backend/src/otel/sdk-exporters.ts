@@ -11,7 +11,7 @@ import type {
   PushMetricExporter,
   ResourceMetrics,
 } from '@opentelemetry/sdk-metrics'
-import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base'
+import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace'
 
 const EXPORT_FAILURE_LOG_INTERVAL_MS = 60_000
 // A collector that is simply absent (local dev pointed at the in-cluster
