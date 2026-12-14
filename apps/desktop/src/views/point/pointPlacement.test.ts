@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { cardPosition, windowName } from './pointPlacement.ts'
+import { cardPosition, shortcutCombo, windowName } from './pointPlacement.ts'
 
 const display = { width: 1440, height: 900 }
 const card = { width: 320, height: 160 }
@@ -24,4 +24,9 @@ test('a card that fits neither way stays on the display', () => {
 test('the window is named by its app, then its title when it has one', () => {
   assert.equal(windowName({ app: 'Safari', title: 'Billing' }), 'Safari — Billing')
   assert.equal(windowName({ app: 'Finder', title: '' }), 'Finder')
+})
+
+test('a shortcut reads as the keys on a Mac', () => {
+  assert.equal(shortcutCombo('Control+Alt+Space'), 'ctrl+Alt+Space')
+  assert.equal(shortcutCombo('Command+Shift+Space'), 'mod+Shift+Space')
 })

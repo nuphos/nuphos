@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createPointAndAsk, POINT_SHORTCUT, pointMessage } from './point-and-ask-core.ts'
+import {
+  createPointAndAsk,
+  POINT_SHORTCUT,
+  POINT_SHORTCUTS,
+  pointMessage,
+} from './point-and-ask-core.ts'
 
 import type { PointCapture, PointShortcuts } from './point-and-ask-core.ts'
 import type { PointSnapshotResult } from './point-helper.ts'
@@ -98,6 +103,18 @@ test('reports a shortcut another app holds', () => {
 
   pointAndAsk.setEnabled(true)
   assert.equal(pointAndAsk.registered, false)
+  // Another shortcut is free.
+  pointAndAsk.setEnabled(true, POINT_SHORTCUTS[1])
+  assert.equal(pointAndAsk.registered, true)
+  assert.deepEqual([...keys.held.keys()], [POINT_SHORTCUTS[1]])
+})
+
+test('a new shortcut lets the old one go', () => {
+  const { keys, pointAndAsk } = setup()
+
+  pointAndAsk.setEnabled(true)
+  pointAndAsk.setEnabled(true, POINT_SHORTCUTS[2])
+  assert.deepEqual([...keys.held.keys()], [POINT_SHORTCUTS[2]])
 })
 
 test('the shortcut pictures what the pointer is over and opens the HUD', async () => {
