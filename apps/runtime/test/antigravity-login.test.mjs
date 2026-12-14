@@ -19,7 +19,7 @@ if (args[0] === 'models') {
     process.exit(1)
   }
   if (process.env.TEST_STATUS === 'slow') {
-    setTimeout(() => { console.log('Gemini'); process.exit(0) }, 11_000)
+    setTimeout(() => { console.log('Gemini'); process.exit(0) }, 10_500)
     return
   }
   if (process.env.TEST_STATUS === 'unavailable') { console.error('Network unavailable'); process.exit(1) }
