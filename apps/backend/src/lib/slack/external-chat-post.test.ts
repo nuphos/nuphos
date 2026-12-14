@@ -209,6 +209,52 @@ describe("a Bot's post in a Slack channel's external chat", () => {
     expect(posted[0]).not.toHaveProperty('thread_ts')
   })
 
+  describe('with inThread', () => {
+    test('an answer to a top-level message opens a thread under it', async () => {
+      await post({ channelId: RECORD, text: 'On it.', replyTo: 0, inThread: true })
+
+      expect(posted[0]?.thread_ts).toBe('10.1')
+    })
+
+    test('a follow-up to the Bot’s own top-level answer lands in that same thread', async () => {
+      await post({ channelId: RECORD, text: 'On it.', replyTo: 0 })
+      await post({ channelId: RECORD, text: 'Also this.', replyTo: 2, inThread: true })
+
+      expect(posted.map((call) => call.thread_ts)).toEqual([undefined, '10.1'])
+    })
+
+    test('a reply inside a thread stays in that thread', async () => {
+      await post({ channelId: RECORD, text: 'In there.', replyTo: 1, inThread: true })
+
+      expect(posted[0]?.thread_ts).toBe('10.1')
+    })
+
+    test('a post that answers nothing stays in the channel', async () => {
+      const result = await post({ channelId: RECORD, text: 'Status update.', inThread: true })
+
+      expect(result).toMatchObject({ structuredContent: { posted: true } })
+      expect(posted[0]).not.toHaveProperty('thread_ts')
+    })
+
+    test('an ordinary Nuphos chat ignores it', async () => {
+      const result = await post({ channelId: CHAT, text: 'Hello.', inThread: true })
+
+      expect(result).toMatchObject({ structuredContent: { posted: true } })
+      expect(posted).toEqual([])
+      expect(await agentMessages().countDocuments({ sessionId: CHAT })).toBe(1)
+    })
+  })
+
+  test('the tool says what inThread does', () => {
+    const definition = channelToolModule().definitions.find(
+      (tool) => (tool as { name: string }).name === 'channel_post',
+    ) as { description: string; inputSchema: { properties: Record<string, { type: string }> } }
+
+    // The sentence may be reworded; what must stay is that the tool speaks of the flag.
+    expect(definition.description).toContain('inThread')
+    expect(definition.inputSchema.properties.inThread?.type).toBe('boolean')
+  })
+
   test('a post Slack refuses fails the call, and the record keeps nothing', async () => {
     slackFails = true
 

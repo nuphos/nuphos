@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { withoutUrlSecrets } from '@/lib/byos/redact-url'
 import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import {
@@ -17,8 +18,11 @@ import { requireTeamRole } from '@/middleware/auth'
 import type { EncryptedSecret } from '@/lib/byos/secrets'
 import type { TeamMcpServer } from '@/lib/mcp/team-servers'
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { ConversationTeamAuthVariables } from '@/routes/teams/conversation-auth'
 
-export const teamMcpServersRoutes = new Hono<{ Variables: TeamAuthVariables }>()
+export const teamMcpServersRoutes = new Hono<{
+  Variables: TeamAuthVariables & Pick<ConversationTeamAuthVariables, 'conversationAgent'>
+}>()
 
 const MAX_MCP_SERVERS = 20
 // Set by the HTTP client or the MCP transport, not by a stored credential.
@@ -146,7 +150,12 @@ teamMcpServersRoutes.get('/', async (c) => {
     .sort({ createdAt: 1 })
     .toArray()
 
-  return c.json({ mcpServers: servers.map(view) })
+  // An agent conversation lists them without the user info or query a URL may carry a token in.
+  const shown = c.get('conversationAgent')
+    ? servers.map((server) => ({ ...view(server), url: withoutUrlSecrets(server.url) }))
+    : servers.map(view)
+
+  return c.json({ mcpServers: shown })
 })
 
 teamMcpServersRoutes.post('/', zv('json', createSchema), async (c) => {

@@ -851,6 +851,32 @@ mod tests {
     }
 
     #[test]
+    fn validate_args_follows_local_refs_and_names_the_failing_path() {
+        let schema = schema_map(json!({
+            "type": "object",
+            "properties": { "opts": { "$ref": "#/$defs/opts" } },
+            "$defs": {
+                "opts": {
+                    "type": "object",
+                    "properties": { "n": { "type": "integer", "minimum": 1 } },
+                    "required": ["n"]
+                }
+            }
+        }));
+        assert!(validate_args(&schema, &schema_map(json!({ "opts": { "n": 2 } }))).is_ok());
+        let err = validate_args(&schema, &schema_map(json!({ "opts": { "n": "x" } })))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("/opts/n: "), "got: {err}");
+        assert!(err.contains("integer"), "got: {err}");
+        let err = validate_args(&schema, &schema_map(json!({ "opts": { "n": 0 } })))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("/opts/n: "), "got: {err}");
+        assert!(err.contains("minimum"), "got: {err}");
+    }
+
+    #[test]
     fn validate_args_unsupported_dialect_is_refused() {
         // A dialect the validator cannot compile => the spec's "unsupported
         // dialect" error (row 20), surfaced at call time.

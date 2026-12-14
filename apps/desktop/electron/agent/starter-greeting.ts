@@ -135,7 +135,14 @@ const WORDS: Record<string, Words> = {
 }
 
 /** The tools that sign in to the member's own Google account rather than a team connector. */
-const GOOGLE_TOOLS = new Set(['Gmail', 'Google Drive', 'Google Calendar'])
+const GOOGLE_TOOLS = new Set([
+  'Gmail',
+  'Google Drive',
+  'Google Calendar',
+  'Google Sheets',
+  'Google Docs',
+  'Google Slides',
+])
 
 /** "A and B", "A, B, and C": every name is a tool with a Connect button below (connectableTools). */
 function listNames(names: readonly string[], [between, two, last]: Words['list']) {

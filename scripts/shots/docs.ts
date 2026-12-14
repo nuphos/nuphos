@@ -2,6 +2,7 @@
 import { pickInRow } from '../e2e/ui.ts'
 
 import { expect, test } from './fixtures.ts'
+import { has, start, t } from './i18n.ts'
 import { computer, conversation, openChat, openComputers, openTeamSettings } from './nav.ts'
 import { scene } from './seed.ts'
 
@@ -10,12 +11,12 @@ const [ben, chen] = scene.members
 // docs: team/members-and-roles, inviting a teammate as an Editor.
 test('members-invite-roles', async ({ app, shot }) => {
   await openTeamSettings(app, 'Members')
-  await app.getByRole('button', { name: 'Invite', exact: true }).click()
-  const dialog = app.getByRole('dialog', { name: 'Invite member' })
+  await app.getByRole('button', { name: t('Invite'), exact: true }).click()
+  const dialog = app.getByRole('dialog', { name: t('Invite member') })
 
-  await dialog.getByRole('textbox', { name: 'Email' }).fill('dana@example.com')
-  await dialog.getByRole('textbox', { name: 'Email' }).blur()
-  await expect(dialog.getByRole('radio', { name: /^Editor/ })).toBeChecked()
+  await dialog.getByRole('textbox', { name: t('Email') }).fill('dana@example.com')
+  await dialog.getByRole('textbox', { name: t('Email') }).blur()
+  await expect(dialog.getByRole('radio', { name: start('Editor') })).toBeChecked()
   await shot(dialog, { alone: true })
 })
 
@@ -35,33 +36,42 @@ test('members-list', async ({ app, shot }) => {
 // docs: team/share-a-computer, letting one teammate use a computer.
 test('computer-sharing', async ({ app, shot }) => {
   await openComputers(app)
-  await computer(app, scene.server.label).getByRole('button', { name: 'Share' }).click()
-  const dialog = app.getByRole('dialog', { name: `Share ${scene.server.label}` })
+  await computer(app, scene.server.label)
+    .getByRole('button', { name: t('Share') })
+    .click()
+  const dialog = app.getByRole('dialog', {
+    name: t('Share {device}', { device: scene.server.label }),
+  })
 
-  await dialog.getByRole('combobox', { name: `Access for ${ben.name}` }).click()
-  await app.getByRole('option', { name: 'Use', exact: true }).click()
+  await dialog.getByRole('combobox', { name: t('Access for {name}', ben) }).click()
+  await app.getByRole('option', { name: t('Use'), exact: true }).click()
   await expect(app.getByRole('listbox')).toHaveCount(0)
-  await expect(dialog.getByRole('combobox', { name: `Access for ${ben.name}` })).toHaveText(/Use/)
-  await expect(dialog.getByRole('combobox', { name: `Access for ${chen.name}` })).toHaveText(
-    /No access/,
+  await expect(dialog.getByRole('combobox', { name: t('Access for {name}', ben) })).toHaveText(
+    has(t('Use')),
+  )
+  await expect(dialog.getByRole('combobox', { name: t('Access for {name}', chen) })).toHaveText(
+    has(t('No access')),
   )
   await shot(dialog, { alone: true })
 })
 
 // docs: team/group-chats, starting a group chat with teammates and a Bot.
 test('channel-new', async ({ app, shot }) => {
-  await app.getByRole('tab', { name: /^Bots/ }).click()
-  await app.getByRole('button', { name: 'New', exact: true }).first().click()
-  await app.getByRole('menuitem', { name: 'New Group Chat' }).click()
-  const dialog = app.getByRole('dialog', { name: 'New Group Chat' })
+  await app.getByRole('tab', { name: start('Bots') }).click()
+  await app
+    .getByRole('button', { name: t('New'), exact: true })
+    .first()
+    .click()
+  await app.getByRole('menuitem', { name: t('New Group Chat') }).click()
+  const dialog = app.getByRole('dialog', { name: t('New Group Chat') })
 
-  await dialog.getByRole('textbox', { name: 'Group chat name' }).fill('pricing-launch')
+  await dialog.getByRole('textbox', { name: t('Group chat name') }).fill('pricing-launch')
   for (const name of [/^BO Ben$/, new RegExp(`^${scene.bots.online}$`)])
     await dialog.getByRole('button', { name }).click()
-  await dialog.getByRole('textbox', { name: 'Group chat name' }).blur()
+  await dialog.getByRole('textbox', { name: t('Group chat name') }).blur()
   // Off the last pick, which would read as hovered.
   await app.mouse.move(0, 0)
-  await expect(dialog.getByRole('button', { name: 'Create' })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: t('Create') })).toBeEnabled()
   await shot(dialog, { alone: true })
 })
 
@@ -77,10 +87,14 @@ test('channel-project', async ({ app, shot }) => {
 // docs: troubleshooting/bot-not-responding, a Bot whose computer is offline.
 test('bot-offline', async ({ app, shot }) => {
   await openChat(app, 'Bots', scene.bots.offline)
-  const status = app.getByRole('status').filter({ hasText: `${scene.laptop.label} is offline` })
+  const status = app
+    .getByRole('status')
+    .filter({ hasText: t('{box} is offline.', { box: scene.laptop.label }) })
   const composer = app.getByRole('textbox', { name: 'Message' })
 
-  await expect(conversation(app).getByRole('status')).toHaveText(/is offline/)
+  await expect(conversation(app).getByRole('status')).toHaveText(
+    has(t('{box} is offline.', { box: scene.laptop.label })),
+  )
   // The innermost box that holds both the composer and the notice, which rises above it.
   await shot(
     conversation(app).locator('div').filter({ has: status }).filter({ has: composer }).last(),
@@ -93,9 +107,9 @@ test('bot-offline', async ({ app, shot }) => {
 // docs: troubleshooting/runtime-offline, a computer that went offline.
 test('runtime-offline', async ({ app, shot }) => {
   await openComputers(app)
-  await expect(computer(app, scene.laptop.label).getByRole('status')).toHaveText('Offline')
+  await expect(computer(app, scene.laptop.label).getByRole('status')).toHaveText(t('Offline'))
   // This computer's card shows its live CPU, memory and disk.
-  await shot(app.getByRole('region', { name: 'Computers' }), {
+  await shot(app.getByRole('region', { name: t('Computers') }), {
     hide: [computer(app, scene.thisComputer)],
   })
 })
@@ -104,11 +118,11 @@ test('runtime-offline', async ({ app, shot }) => {
 test('runtime-fallback-card', async ({ app, shot }) => {
   await openComputers(app)
   await computer(app, scene.server.label)
-    .getByRole('button', { name: 'Open Codex details' })
+    .getByRole('button', { name: t('Open {label} details', { label: 'Codex' }) })
     .click()
   const details = app.getByRole('region', { name: `Codex in ${scene.server.label}` })
 
-  await expect(details.getByRole('button', { name: /^Runtime:/ })).toHaveText(
+  await expect(details.getByRole('button', { name: start('Runtime: {label}') })).toHaveText(
     `Claude Code in ${scene.server.label}`,
   )
   await shot(details, { pad: 0 })
@@ -117,13 +131,16 @@ test('runtime-fallback-card', async ({ app, shot }) => {
 // docs: runtimes/usage-and-fallback, choosing a fallback from a turn that ran out of usage.
 test('runtime-fallback-dialog', async ({ app, shot }) => {
   await openChat(app, 'Tasks', scene.task)
-  await app.getByRole('button', { name: 'Set up fallback' }).first().click()
-  const dialog = app.getByRole('dialog', { name: 'Set up fallback' })
+  await app
+    .getByRole('button', { name: t('Set up fallback') })
+    .first()
+    .click()
+  const dialog = app.getByRole('dialog', { name: t('Set up fallback') })
 
-  await dialog.getByRole('button', { name: /^Runtime:/ }).click()
+  await dialog.getByRole('button', { name: start('Runtime: {label}') }).click()
   await pickInRow(app, scene.server.label, /^Codex/)
   await expect(app.getByRole('menu')).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: /^Runtime:/ })).toHaveText(
+  await expect(dialog.getByRole('button', { name: start('Runtime: {label}') })).toHaveText(
     new RegExp(`Codex in ${scene.server.label}`),
   )
   await shot(dialog, { alone: true })

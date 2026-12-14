@@ -116,6 +116,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
     expect((await waitingOf(sessionId))[0]!.deliveringAt).toBeInstanceOf(Date)
   })
 
+  test('a lease job does not send again an answer its failed turn released', async () => {
+    await arrange('q1')
+    mode = 'refuses'
+    await deliverWaitingAnswers(sessionId)
+    expect(started).toHaveLength(1)
+
+    // The lease scheduled by that delivery lapses: the answer was released, not cut short, so
+    // it waits for its agent to come back and is not tried every lease until then.
+    await deliverWaitingAnswers(sessionId, true)
+    expect(started).toHaveLength(1)
+    expect(await waitingOf(sessionId)).toHaveLength(1)
+
+    await deliverWaitingAnswers(sessionId)
+    expect(started).toHaveLength(2)
+  })
+
   test('a lapsed claim waits while a turn of the agent runs, then goes out once it ends', async () => {
     await arrange('q1')
     mode = 'stopped'

@@ -1,0 +1,148 @@
+---
+title: "使用你自己的伺服器"
+description: "把你維運的伺服器新增為全天候在線的電腦，可透過 SSH、一行指令或 Docker。"
+---
+
+這一頁幫助你把已有的伺服器（例如雲端虛擬機或辦公室裡的機器）新增為團隊的一台[電腦](/zh-Hant/concepts)。和筆電不同，伺服器在你闔上筆電後仍會保持在線，所以 Bot 與長時間任務可以持續工作。你不需要向 Nuphos 租一台電腦，也不需要管理員來做這件事。
+
+## 開始之前
+
+- 一台持續開機的 Linux 或 macOS 伺服器，並準備一個供 Nuphos 使用的使用者帳號。最好使用獨立的帳號，因為 Agent 會以該帳號的身分行動。
+- 對外的網際網路連線。伺服器是主動連出到 Nuphos，所以你不需要開放任何連接埠。
+- 在該執行環境的供應商有帳號，例如 Claude 或 ChatGPT 方案。
+- Node.js 22 或更新版本，使用 Docker 時則不需要。
+
+請選擇一種方式新增伺服器：
+
+| 方式 | 適用時機 |
+| --- | --- |
+| [透過 SSH 連線](#透過-ssh-連線) | 你已經能從筆電用 `ssh` 連到該伺服器 |
+| [執行一行指令](#在伺服器上執行一行指令) | 你在伺服器上有終端機可用 |
+| [在 Docker 中執行](#在-docker-中執行) | 你想讓執行環境放在會自動重新啟動的容器裡 |
+
+前兩種會安裝 Nuphos CLI 並啟動 `nuphos agent`，它會自行設定成持續執行。請見 [Nuphos 如何保持執行](#nuphos-如何保持執行)。
+
+## 透過 SSH 連線
+
+桌面版 App 使用你自己的 SSH 金鑰與 ssh-agent 登入，絕不使用密碼。Nuphos 永遠看不到你的金鑰。
+
+<Steps>
+  <Step title="開啟新增電腦">
+    開啟**設定 → 電腦**（**⌘⇧E**），選擇**新增電腦**（Add computer） → **你自己的電腦**（Your own computer）。
+  </Step>
+  <Step title="輸入伺服器">
+    在 **SSH 主機**（SSH host）中輸入 `user@host`，或你的 SSH 設定中的主機名稱。選擇**連線**。
+  </Step>
+  <Step title="等待它上線">
+    Nuphos 會自行安裝到伺服器上，並在那裡啟動。連線期間，對話框會顯示**正在等待 \{host\} 上線…**（Waiting for \{host\} to come online…），其中 `{host}` 是你的主機名稱。
+  </Step>
+</Steps>
+
+當對話框顯示伺服器**已上線並列在「電腦」之下**，就代表成功了。
+
+如果對話框顯示該主機**尚未成為信任的主機**，請在終端機中執行一次 `ssh <host>` 來接受它的金鑰，然後再試一次。如果伺服器沒有上線，請查看伺服器上的記錄檔 `~/.nuphos-agent.log`。Nuphos 以服務方式執行後，記錄會移到 [Nuphos 如何保持執行](#nuphos-如何保持執行)中列出的位置。
+
+## 在伺服器上執行一行指令
+
+<Steps>
+  <Step title="複製指令">
+    開啟**設定 → 電腦**，選擇**新增電腦** → **你自己的電腦**。在**或在這台機器上執行**下，選擇**複製**。這行指令包含一個只能使用一次、一小時後過期的權杖。
+  </Step>
+  <Step title="在伺服器上執行">
+    把指令貼到伺服器的終端機中。它看起來像這樣：
+
+    ```bash
+    curl -fsSL https://nuphos.ai/install | sh -s -- --join <token>
+    ```
+
+    它會安裝 Nuphos CLI，並帶著權杖啟動 `nuphos agent`。
+
+  </Step>
+</Steps>
+
+當伺服器出現在**設定 → 電腦**之下，就代表成功了。
+
+第一次執行之後，伺服器會保留自己的登入狀態，之後不再需要這個權杖。請見 [CLI 參考](/developers/cli#run-this-computer-as-a-runtime)。
+
+## Nuphos 如何保持執行
+
+當你透過 SSH 連線或執行這行指令時，`nuphos agent` 會檢查伺服器具備什麼，並據此自行設定：
+
+| 伺服器 | `nuphos agent` 做什麼 | 記錄 | 停止方式 |
+| --- | --- | --- | --- |
+| 有 systemd 的 Linux | 安裝並啟動使用者服務 `nuphos-agent`，它在當機或重新開機後會重新啟動 | `journalctl --user -u nuphos-agent -f` | `systemctl --user disable --now nuphos-agent` |
+| macOS | 安裝 LaunchAgent `ai.nuphos.agent`，在你登入這台 Mac 時重新啟動 | `~/Library/Logs/nuphos-agent.log` | `launchctl bootout gui/$(id -u)/ai.nuphos.agent` |
+| 沒有 systemd 的 Linux | 在前景執行。透過 SSH 時，`ssh` 結束後會繼續在背景執行 | 透過 SSH 啟動時為 `~/.nuphos-agent.log` | 停止該程序 |
+
+你不需要自己撰寫服務檔。如果你已經寫了一個，請移除它，以免兩個同時執行。
+
+在 Linux 上，使用者服務只有在該帳號啟用 lingering 時才會在開機時啟動。當伺服器允許不輸入密碼就能開啟時，Nuphos 會自行開啟。否則它會印出提醒，這時請執行：
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+在 macOS 上，LaunchAgent 會在使用者登入這台 Mac 的桌面時啟動。想在重新開機後不需任何人登入就啟動，請為該使用者開啟自動登入。
+
+當 `systemctl --user status nuphos-agent` 顯示 **active (running)**，或在 macOS 上，重新啟動後伺服器在**設定 → 電腦**下的卡片顯示其執行環境為**線上**（Online），就代表成功了。
+
+## 在 Docker 中執行
+
+`ghcr.io/nuphos/runtime` 映像檔以同樣的方式加入你的團隊。每個映像檔標籤都帶有一個寫程式工具，名稱在標籤的結尾，例如 `0.1.107-claude-code`。目前的標籤請見 [Docker Compose 指南](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md)。在容器內，Nuphos 以前景方式執行，並由 Docker 的重新啟動政策讓它持續運作。
+
+<Steps>
+  <Step title="儲存權杖">
+    如上所述，從**新增電腦** → **你自己的電腦**複製指令。只把權杖放進名為 `nuphos.env` 的檔案：
+
+    ```bash nuphos.env
+    NUPHOS_JOIN_TOKEN=<token>
+    ```
+
+  </Step>
+  <Step title="啟動容器">
+    ```bash
+    docker run -d --name nuphos-runtime --restart unless-stopped \
+      --env-file nuphos.env \
+      -v nuphos-runtime-home:/home/node \
+      ghcr.io/nuphos/runtime:0.1.107-claude-code
+    ```
+
+    容器會把自己的登入狀態儲存在 `nuphos-runtime-home` 磁碟區中，所以重新啟動後會自動重新連線。請把權杖留在 `nuphos.env` 中：它只會使用一次，但沒有它而啟動的容器會忘記自己的登入狀態。
+
+  </Step>
+  <Step title="登入寫程式工具">
+    當容器出現在**設定 → 電腦**之下，選取它的執行環境圖塊（例如 **Claude Code**），再選擇**登入**（Sign in），即可從 Nuphos 登入；或者對 Claude Code 選擇**使用 Vault 裡的 token**（請見[新增執行環境](/zh-Hant/runtimes/overview#新增執行環境)）。因為加入的容器會把每個執行環境的登入資訊存放在 `nuphos-runtime-home` 磁碟區中它自己的隔離目錄內（Claude Code 為 `CLAUDE_CONFIG_DIR`），所以單純執行 `docker exec … claude auth login` 會寫入容器的預設家目錄，並讓執行環境維持登出狀態。
+  </Step>
+</Steps>
+
+當容器出現在**設定 → 電腦**之下，且它的執行環境顯示**線上**，就代表成功了。如果它沒有出現，請執行 `docker logs nuphos-runtime`。
+
+如果你的團隊使用自架的 Nuphos，也請在 `nuphos.env` 中把 `NUPHOS_API_URL` 設為你的後端位址。請見[自架 Nuphos](/developers/self-host)。
+
+## 與你的團隊共享伺服器
+
+新的伺服器只有你自己能使用。想讓隊友在上面執行他們的 Bot 和任務，請開啟它卡片的 **⋯** 選單並選擇**管理存取權…**（Manage access…）。請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
+
+<Warning>
+  任何擁有**使用**權限的人，都會以伺服器的使用者帳號身分行動。他們可以存取它的檔案與上面的每一個登入。請在伺服器上為 Nuphos 準備獨立的使用者帳號，並只給它所需的存取權。
+</Warning>
+
+## 目前還做不到的事
+
+- 在沒有 systemd 的 Linux 上，Nuphos 沒有可安裝的服務，所以重新開機後不會有東西再次啟動它。請使用 Docker 的重新啟動政策，或你自己的程序管理工具。
+- 桌面版 App 無法用 SSH 密碼連線。請使用金鑰，或在伺服器上執行那行指令。
+- 如果你從**設定 → 電腦**移除伺服器，再次新增時需要新的權杖。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    新增更多執行環境，並設定備援。
+  </Card>
+  <Card title="CLI" icon="terminal" href="/developers/cli">
+    每一個 `nuphos` 指令，包括 `nuphos agent`。
+  </Card>
+  <Card title="自架 Nuphos" icon="server" href="/developers/self-host">
+    在你自己的伺服器上執行整個 Nuphos 服務。
+  </Card>
+</CardGroup>

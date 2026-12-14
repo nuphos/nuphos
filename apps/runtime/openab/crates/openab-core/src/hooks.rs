@@ -142,7 +142,7 @@ async fn fetch_and_verify(url: &str, expected_hex: &str) -> anyhow::Result<Strin
 
     let mut hasher = Sha256::new();
     hasher.update(&body);
-    let actual_hex = format!("{:x}", hasher.finalize());
+    let actual_hex: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
 
     if actual_hex != expected_hex.to_lowercase() {
         anyhow::bail!("hook sha256 mismatch: expected {expected_hex}, got {actual_hex}");

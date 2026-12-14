@@ -1,11 +1,11 @@
 import { config } from '@/config'
-import { isLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { isLocalRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { OPENAB_PROVIDERS, runtimeLabel } from './runtime-provider'
 import { fetchRuntimeQuota } from './runtime-quota'
 import { usedUp, withSharedQuota } from './runtime-quota-shape'
-import { runtimeGone } from './runtime-refusal'
+import { localRuntimeKind, runtimeGone } from './runtime-refusal'
 
 import type { RuntimeInstance } from './runtime-instances'
 import type { OpenAbProvider } from './runtime-provider'
@@ -72,7 +72,16 @@ export async function requireRuntimeInstance(
 
   if (!instance && userId && isLocalRuntimeId(runtimeId))
     await resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'transport')
-  if (!instance) throw runtimeGone()
+  if (!instance) {
+    const ref = parseLocalRuntimeId(runtimeId)
+
+    throw runtimeGone({
+      reason: 'not_listed',
+      teamId,
+      runtimeId,
+      kind: ref ? localRuntimeKind(ref) : 'remote',
+    })
+  }
 
   return instance
 }

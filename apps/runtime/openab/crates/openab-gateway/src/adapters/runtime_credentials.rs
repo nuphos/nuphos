@@ -8,7 +8,7 @@
 
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
-use rand::RngCore;
+use rand::TryRng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -133,7 +133,9 @@ pub struct CredentialStore {
 
 pub fn random_hex(bytes: usize) -> String {
     let mut buf = vec![0u8; bytes];
-    rand::rngs::OsRng.fill_bytes(&mut buf);
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut buf)
+        .expect("the OS random source is available");
     hex(&buf)
 }
 
@@ -146,7 +148,7 @@ pub fn sha256_hex(input: &[u8]) -> String {
 }
 
 fn legacy_control_key(password: &str) -> String {
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     let mut mac = Hmac::<Sha256>::new_from_slice(password.as_bytes())
         .expect("HMAC accepts a key of any length");
     mac.update(LEGACY_CONTROL_CONTEXT);
@@ -672,12 +674,7 @@ mod tests {
         assert_eq!(
             control,
             // HMAC-SHA256("a"*64, "nuphos-runtime-control-v1"), as the backend derives it.
-            {
-                use hmac::{Hmac, Mac};
-                let mut mac = Hmac::<Sha256>::new_from_slice(password.as_bytes()).unwrap();
-                mac.update(b"nuphos-runtime-control-v1");
-                hex(&mac.finalize().into_bytes())
-            }
+            "b54f3cd96b4676e13a5230693bb15c0ef372a43907c748222d609d56a4717459"
         );
         assert_eq!(store.authenticate(&control).unwrap().role, Role::Control);
 

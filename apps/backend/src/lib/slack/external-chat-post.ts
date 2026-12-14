@@ -15,14 +15,16 @@ export const slackPostId = (slackChannelId: string, ts: string) => `slack:${slac
 /**
  * A Bot's post in a Slack channel's external chat (#3702) is a message in that
  * channel: its people are in Slack. An answer stays at the level of the message
- * it answers. Throws when Slack refuses it,
- * so the Bot learns its words reached no one. Returns the post's id for the record.
+ * it answers, or with inThread opens a thread under a top-level one. Throws
+ * when Slack refuses it, so the Bot learns its words reached no one. Returns the
+ * post's id for the record.
  */
 export async function postToSlack(
   record: Pick<AgentConversation, 'sessionId' | 'userId'>,
   bot: Pick<AgentConversation, 'sessionId'>,
   text: string,
   replyTo: MessageMetadata['replyTo'],
+  inThread = false,
 ): Promise<string> {
   const mapping = await getSlackChannelMappingByExternalChat(record.sessionId)
   const installed = mapping && (await resolveSlackBotForWorkspace(mapping.slackWorkspaceId))
@@ -33,7 +35,7 @@ export async function postToSlack(
     token: installed.botToken,
     channel: mapping.slackChannelId,
     text,
-    threadTs: await threadRoot(record, mapping.slackChannelId, replyTo?.id),
+    threadTs: await threadRoot(record, mapping.slackChannelId, replyTo?.id, inThread),
     from: { sessionId: bot.sessionId, slackWorkspaceId: mapping.slackWorkspaceId },
   })
 
@@ -44,13 +46,15 @@ export async function postToSlack(
 
 /**
  * The Slack thread an answer to `messageId` belongs in: the ts of the message
- * that started it. A reply quotes the message it answers, so following the
- * quotes back from it ends at that message.
+ * that started it, or none for a top-level answer that stays in the channel. A
+ * reply quotes the message it answers, so following the quotes back ends there.
  */
 async function threadRoot(
   record: Pick<AgentConversation, 'sessionId' | 'userId'>,
   slackChannelId: string,
   messageId: string | undefined,
+  /** Thread the answer to a top-level message under it, instead of the channel. */
+  openThread: boolean,
 ): Promise<string | undefined> {
   const prefix = slackPostId(slackChannelId, '')
 
@@ -78,7 +82,7 @@ async function threadRoot(
     id = above
   }
 
-  return inThread ? id.slice(prefix.length) : undefined
+  return inThread || openThread ? id.slice(prefix.length) : undefined
 }
 
 /**

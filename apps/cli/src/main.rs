@@ -7,6 +7,7 @@ mod app;
 mod bots;
 mod cli;
 mod config;
+mod envelope;
 mod login;
 mod render;
 mod secret;

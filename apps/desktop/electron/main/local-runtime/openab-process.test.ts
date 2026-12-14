@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import childProcess, { spawn } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -13,8 +14,11 @@ import {
   openabCommand,
   stopStaleOpenab,
 } from './openab-process.ts'
+import { TASKKILL_TIMEOUT_MS } from './process-tree.ts'
 
 import type { OpenabProcessOptions } from './openab-process.ts'
+import type { ChildProcess } from 'node:child_process'
+import type { TestContext } from 'node:test'
 
 // Stands in for openab (`node <root>/openab run -c <config>`): like openab it starts
 // its agent in a process group of its own and reaps that agent on SIGTERM.
@@ -224,3 +228,80 @@ test(
     assert.ok(beatAfter < 1_000, `a 100 ms timer fired after ${String(beatAfter)} ms`)
   },
 )
+
+// #6707: on Windows `kill('SIGTERM')` ended openab alone; its agents kept running in the
+// workspace and removing the agent failed with EBUSY. taskkill can exit after openab, so
+// stop() waits for it: only then are the agents gone.
+type TaskkillCall = [string, readonly string[], { timeout?: number }, () => void]
+
+/** Stands in for execFile on Windows and records the taskkill calls. */
+function mockTaskkill(t: TestContext): TaskkillCall[] {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+  const systemRoot = process.env.SystemRoot
+  const calls: TaskkillCall[] = []
+
+  t.mock.method(childProcess, 'execFile', (...call: TaskkillCall) => {
+    calls.push(call)
+
+    return new EventEmitter() as ChildProcess
+  })
+  syncBuiltinESMExports()
+  Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
+  process.env.SystemRoot = 'C:\\Windows'
+  t.after(() => {
+    if (platform) Object.defineProperty(process, 'platform', platform)
+    if (systemRoot === undefined) delete process.env.SystemRoot
+    else process.env.SystemRoot = systemRoot
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  })
+
+  return calls
+}
+
+function windowsOpenab(t: TestContext) {
+  const openab = Object.assign(new EventEmitter(), {
+    pid: 4242,
+    exitCode: null,
+    signalCode: null,
+    kill: t.mock.fn(() => true),
+  })
+  const runtime = new OpenabProcess()
+
+  Reflect.set(runtime, 'child', openab)
+
+  return { openab, runtime }
+}
+
+test('on Windows, stopping openab ends its process tree and waits for taskkill', async (t) => {
+  const calls = mockTaskkill(t)
+  const { openab, runtime } = windowsOpenab(t)
+  let settled = false
+  const stopped = runtime.stop().then(() => {
+    settled = true
+  })
+
+  assert.deepEqual(
+    calls.map(([file, args]) => [file, args]),
+    [['C:\\Windows\\System32\\taskkill.exe', ['/pid', '4242', '/T', '/F']]],
+  )
+  assert.equal(openab.kill.mock.callCount(), 0, 'kill() would end openab alone')
+  openab.emit('exit', 1, null)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, false, 'stop() resolved before taskkill had ended the agents')
+  calls[0]?.[3]()
+  await stopped
+})
+
+test('on Windows, taskkill runs with a time limit, so a hung one cannot hang stop()', async (t) => {
+  const calls = mockTaskkill(t)
+  const { openab, runtime } = windowsOpenab(t)
+  const stopped = runtime.stop()
+
+  assert.equal(calls.length, 1, 'taskkill did not run through execFile')
+  assert.equal(calls[0]?.[2].timeout, TASKKILL_TIMEOUT_MS, 'taskkill ran without a time limit')
+  openab.emit('exit', 1, null)
+  // execFile kills a taskkill that outlives its timeout and reports it as an error.
+  calls[0]?.[3]()
+  await stopped
+})

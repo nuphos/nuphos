@@ -212,25 +212,14 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     cloudflareAccountIds: (options.cloudflareAccounts ?? []).map((account) => account.accountId),
     instaboxAccountIds: (options.instaboxAccounts ?? []).map((account) => account.accountId),
     deviceIds: (options.devices ?? []).map((device) => device.deviceId),
-    // Custom remote MCP servers are opt-in and carry team secrets: never included in select-all.
-    mcpServerIds: [],
+    // Offered to team administrators only.
+    mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
     personalCredentialIds: (options.personalCredentials ?? []).map((own) => own.provider),
   }
 }
 
-/** Every credential id currently offered by `options`, including opt-in custom MCP servers. */
-export function availableCredentialAccess(
-  options: AgentCredentialOptions,
-): AgentCredentialSelection {
-  return {
-    ...allCredentialAccess(options),
-    mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
-  }
-}
-
 // What a conversation starts with when the user hasn't chosen: All, so ones
-// added later are included too. The ids are what All covers now. Custom remote
-// MCP servers stay opt-in (mcpServerIds: [] in allCredentialAccess).
+// added later are included too. The ids are what All covers now.
 export function defaultCredentialAccess(options: AgentCredentialOptions): AgentCredentialSelection {
   return {
     ...allCredentialAccess(options),
@@ -241,14 +230,12 @@ export function defaultCredentialAccess(options: AgentCredentialOptions): AgentC
 }
 
 // Drop selected ids no longer in the options (e.g. a connector deleted since
-// this conversation last ran). `availableCredentialAccess`, not `allCredentialAccess`,
-// is the source of valid ids, so an explicitly-enabled custom MCP server survives
-// a refresh. teamIdentity and All are not ids and are kept as is.
+// this conversation last ran). teamIdentity and All are not ids and are kept as is.
 export function pruneCredentialAccessToOptions(
   access: AgentCredentialSelection,
   options: AgentCredentialOptions,
 ): AgentCredentialSelection {
-  const pruned = pruneSelectionToAvailable<AccessKey>(access, availableCredentialAccess(options))
+  const pruned = pruneSelectionToAvailable<AccessKey>(access, allCredentialAccess(options))
 
   return keepTeamIdentity(pruned, access)
 }

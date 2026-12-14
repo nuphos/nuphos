@@ -18,22 +18,22 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 anyhow = "1"
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
-hmac = "0.12"
-sha2 = "0.10"
+hmac = "0.13"
+sha2 = "0.11"
 base64 = "0.22"
 jsonwebtoken = { version = "10", features = ["aws_lc_rs"] }
-aes = "0.8"
-cbc = "0.1"
-prost = "0.13"
+aes = "0.9"
+cbc = "0.2"
+prost = "0.14"
 subtle = "2"
-sha1 = "0.10"
-quick-xml = "0.41"
+sha1 = "0.11"
+quick-xml = "0.42"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 parking_lot = "0.12"
 libc = "0.2"
 urlencoding = "2"
-rand = "0.8"
-argon2 = "0.5"
+rand = "0.10"
+argon2 = "0.6"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

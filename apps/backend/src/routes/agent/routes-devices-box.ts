@@ -3,7 +3,6 @@ import { z } from 'zod'
 
 import {
   deviceAccess,
-  deviceOwner,
   listAccessibleDevices,
   losingUse,
   memberAccess,
@@ -11,6 +10,7 @@ import {
   requireDeviceAccess,
 } from '@/lib/agent/devices/box-access'
 import { AppError } from '@/lib/errors'
+import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
 import { deviceView } from './device-view'
@@ -233,21 +233,44 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     },
   )
 
-  routes.delete('/devices/:deviceId/box', zv('param', deviceParam), async (c) => {
-    const { deviceId } = c.req.valid('param')
-    const { userId } = await requireBoxDeletion(
-      c.get('userId'),
-      readTeamIdCandidate(c),
-      deviceId,
-      deps.access,
-    )
+  // Removes a computer, online or not, credential and agents with it. A machine Nuphos made goes
+  // with it; any other registers again when Nuphos opens there, with who signed its agents in
+  // kept (store). Older clients remove a machine Nuphos made at `/box`.
+  for (const path of ['/devices/:deviceId', '/devices/:deviceId/box'])
+    routes.delete(path, zv('param', deviceParam), async (c) => {
+      const { deviceId } = c.req.valid('param')
+      const { userId, box } = await requireBoxDeletion(
+        c.get('userId'),
+        readTeamIdCandidate(c),
+        deviceId,
+        deps.access,
+      )
 
-    // A Box whose machine is still pausing throws here and stays usable, credential and all.
-    const killed = await requireBoxes().delete(userId, deviceId)
+      if (box) {
+        // A machine still pausing throws here and stays usable, credential and all.
+        const killed = await requireBoxes().delete(userId, deviceId)
 
-    // Deleted either way; the owner hears when its machine may still run at the provider.
-    return c.json({ ok: true, ...(killed ? {} : { machineLeft: true }) })
-  })
+        // After the row is gone, a failure here leaves these rows to the startup orphan sweep.
+        await deps.forgetDeviceShares(userId, deviceId)
+
+        // Removed either way; the caller hears when its machine may still run at the provider.
+        return c.json({ ok: true, ...(killed ? {} : { machineLeft: true }) })
+      }
+      // Forgotten before the delete, so a failure here leaves the computer registered and
+      // deletable again, rather than leaving these rows behind with nothing left to match.
+      await deps.forgetDeviceShares(userId, deviceId)
+      await deps.deleteDevice(userId, deviceId)
+      // An online computer is told it was removed and stops, rather than registering again. The
+      // record is gone either way, so a failure here is logged, never the removal's.
+      await Promise.all([
+        deps.revokeCredential(userId, deviceId),
+        deps.disconnect(userId, deviceId),
+      ]).catch((error) =>
+        logError('agent.device.disconnect_failed', error, { user_id: userId, device_id: deviceId }),
+      )
+
+      return c.json({ ok: true })
+    })
 
   return routes
 }

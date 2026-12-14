@@ -47,6 +47,7 @@ import { larkInstallationsRoutes } from '@/routes/lark-installations'
 import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
+import { monidRoutes } from '@/routes/monid'
 import { monitoringRoutes } from '@/routes/monitoring'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
@@ -91,6 +92,7 @@ import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
 import { registerSignInRequestRoutes } from './teams/sign-in-requests'
+import { registerVaultTeamKeyRoutes } from './teams/vault-team-key'
 
 import type { UsageDimension } from '@/lib/agent/usage-query'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -145,6 +147,7 @@ registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
+registerVaultTeamKeyRoutes(teamScoped)
 
 teamScoped.get('/usage', async (c) =>
   c.json(
@@ -250,6 +253,7 @@ teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
 teamScoped.route('/agent-triggers', agentTriggersRoutes)
 teamScoped.route('/agent-reminders', agentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)
+teamScoped.route('/monid', monidRoutes)
 teamScoped.route('/github-installations', githubInstallationsRoutes)
 teamScoped.route('/gitlab-bindings', gitlabBindingsRoutes)
 teamScoped.route('/cloudflare-accounts', cloudflareAccountsRoutes)

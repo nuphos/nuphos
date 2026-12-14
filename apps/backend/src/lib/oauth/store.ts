@@ -99,6 +99,12 @@ export async function consumeAuthCode(code: string): Promise<McpAuthCode | null>
   return record
 }
 
+// A grant was issued its TTL before it expires, so its issue time needs no
+// field of its own and is known for grants stored before this was read.
+export function authCodeIssuedAt(record: McpAuthCode): Date {
+  return new Date(record.expiresAt.getTime() - AUTH_CODE_TTL_MS)
+}
+
 // ─── Refresh tokens (rotated on use) ────────────────────────────────────────
 
 export type McpRefreshToken = {
@@ -145,7 +151,23 @@ export async function consumeRefreshToken(token: string): Promise<McpRefreshToke
   return record
 }
 
-// TTL indexes so expired codes/tokens are reaped by Mongo.
+export function refreshTokenIssuedAt(record: McpRefreshToken): Date {
+  return new Date(record.expiresAt.getTime() - REFRESH_TOKEN_TTL_MS)
+}
+
+/**
+ * Drops every code and refresh token the user holds, for "sign out
+ * everywhere". Access tokens are refused by their `iat` (routes/mcp.ts).
+ */
+export async function revokeAllMcpOAuthGrants(userId: string): Promise<void> {
+  await Promise.all([
+    mcpAuthCodes().deleteMany({ userId }),
+    mcpRefreshTokens().deleteMany({ userId }),
+  ])
+}
+
+// TTL indexes so expired codes/tokens are reaped by Mongo, and a userId
+// index for revoking them all.
 export async function setupMcpOAuthIndexes(): Promise<void> {
   await mcpAuthCodes().createIndex(
     { expiresAt: 1 },
@@ -155,4 +177,6 @@ export async function setupMcpOAuthIndexes(): Promise<void> {
     { expiresAt: 1 },
     { expireAfterSeconds: 0, name: 'mcp_oauth_refresh_tokens_ttl' },
   )
+  await mcpAuthCodes().createIndex({ userId: 1 }, { name: 'mcp_oauth_auth_codes_user' })
+  await mcpRefreshTokens().createIndex({ userId: 1 }, { name: 'mcp_oauth_refresh_tokens_user' })
 }

@@ -28,12 +28,16 @@ tools. Nuphos uses it in two directions:
   </Step>
   <Step title="Approve">
     Click **Authorize**. If you aren't signed in to Nuphos yet, sign in with
-    your email and the code Nuphos sends you first.
+    your email and the code Nuphos sends you first. If your account has
+    two-factor authentication, also enter the code from your authenticator app
+    or a recovery code.
   </Step>
 </Steps>
 
 You'll know it worked when `/mcp` lists **nuphos** as connected. Claude Code
-keeps you signed in after that.
+keeps you signed in after that, until your account is signed out everywhere,
+for example when you reset your password. Then run `/mcp` and authenticate
+again.
 
 Now try it. Ask Claude Code something like *"Ask Nuphos why the staging deploy
 is failing."* It starts a Task in your team, waits for the answer and shows it
@@ -168,11 +172,14 @@ call its tools.
 You'll know it worked when you see **MCP server saved**. A saved header value
 stays hidden. Leave it blank when you edit the server to keep it.
 
-A new MCP server isn't turned on for every Task. Select it in a chat's
-**Credentials** picker when a Task needs it.
+Only Admins can give a Task a custom MCP server. An Admin's Task with **All**
+selected in its **Credentials** picker can use the new MCP server right away.
+Otherwise, select it in the chat's **Credentials** picker when a Task needs it.
 
 Custom MCP servers support remote Streamable HTTP with static headers only
-(there is no stdio or OAuth). Public URLs must use `https://` with no query
+(there is no stdio or OAuth). A legacy HTTP+SSE endpoint, often ending in
+`/sse`, doesn't work: use the server's Streamable HTTP endpoint, often ending in
+`/mcp`. Public URLs must use `https://` with no query
 string, and the server name must start with a letter or digit using only
 letters, digits, hyphens and underscores (up to 64 characters).
 

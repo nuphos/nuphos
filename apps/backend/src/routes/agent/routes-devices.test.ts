@@ -90,7 +90,10 @@ function buildApp(box: BoxDeps | null = null) {
         listDevices: async (owner) => Object.values(devices).filter((d) => d.userId === owner),
         listBoxes: async (team) => Object.values(devices).filter((d) => d.box?.teamId === team),
         listGranted: () => Promise.resolve([]),
-        findGranted: () => Promise.resolve([]),
+        findGranted: async (team, id) =>
+          Object.values(devices).filter(
+            (d) => !d.box && d.deviceId === id && d.access?.some((g) => g.teamId === team),
+          ),
         role: async (_actor, team) => (team === 'team-1' ? role : null),
       },
       setTeamUse: async (userId, deviceId, teamId, use) => {
@@ -250,7 +253,8 @@ describe('agent device routes', () => {
     expect((await remove('gone')).status).toBe(200)
     expect(devices[key('user-1', 'gone')]).toBeUndefined()
     expect(disconnected).toEqual([key('user-1', 'gone')])
-    expect((await remove('b1')).status).toBe(400)
+    // A machine Nuphos made needs its provider to go.
+    expect((await remove('b1')).status).toBe(503)
     expect((await remove('theirs')).status).toBe(404)
     credentials.add(key('user-1', 'live'))
 
@@ -742,7 +746,7 @@ describe('agent device routes', () => {
     })
 
     expect(await resumed.json()).toMatchObject({ box: { state: 'running' } })
-    const removed = await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })
+    const removed = await app.request('/agent/devices/b1?teamId=team-1', { method: 'DELETE' })
 
     expect(removed.status).toBe(200)
     expect(calls).toEqual(['pause b1', 'resume b1', 'delete b1'])
@@ -794,6 +798,30 @@ describe('agent device routes', () => {
     expect(
       (await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })).status,
     ).toBe(200)
+  })
+  test('an administrator removes the team’s machine at the plain path with its trusts, never a teammate’s computer', async () => {
+    const calls: string[] = []
+    const app = buildApp(fakeBox(calls))
+    const remove = (deviceId: string) =>
+      app.request(`/agent/devices/${deviceId}?teamId=team-1`, { method: 'DELETE' })
+    const laptopTrust = { ownerId: 'alice', deviceId: 'laptop', teamId: 'team-1', actorId: 'bob' }
+
+    devices[key('alice', 'b2')] = boxDevice('alice', 'b2', { managerIds: [] })
+    // Alice lets the administrator manage her laptop; managing it is not owning it.
+    registerDevice('alice', 'laptop')
+    devices[key('alice', 'laptop')]!.access = [
+      { teamId: 'team-1', everyone: true, userIds: [], managerIds: ['user-1'] },
+    ]
+    shareTables.agent_device_share_trusts = [
+      { ownerId: 'alice', deviceId: 'b2', teamId: 'team-1', actorId: 'bob' },
+      laptopTrust,
+    ]
+
+    expect((await remove('laptop')).status).toBe(404)
+    expect(devices[key('alice', 'laptop')]).toBeDefined()
+    expect((await remove('b2')).status).toBe(200)
+    expect(calls).toEqual(['delete b2'])
+    expect(shareTables.agent_device_share_trusts).toEqual([laptopTrust])
   })
   test('Box routes deny someone with use only, removed members and cross-team calls before provider dispatch', async () => {
     const calls: string[] = []

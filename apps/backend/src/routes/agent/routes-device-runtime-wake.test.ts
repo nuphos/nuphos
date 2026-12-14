@@ -79,7 +79,9 @@ describe('what a reconnecting computer wakes', () => {
       const awake = await connect('awake', true)
 
       await new Promise((resolve) => dozing.addEventListener('close', resolve))
-      await Bun.sleep(1_000)
+      // The one that stays turns steady on a heartbeat of its own, up to one beat after the other
+      // is gone; once gone, that one can wake nothing more.
+      while (wakes.length === 0) await Bun.sleep(100)
       expect(wakes).toEqual([onDevice('owner', 'awake')])
       awake.close()
     } finally {

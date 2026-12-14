@@ -50,7 +50,7 @@ export function withDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer))
 }
 
-// The generated clients hand the RequestContext's signal straight to node-fetch,
+// The generated clients hand the RequestContext's signal straight to undici's fetch,
 // so attaching one here bounds (and actually aborts) every generated API call
 // without touching the hundreds of call sites.
 class DeadlineHttpLibrary implements k8s.HttpLibrary {
@@ -63,7 +63,7 @@ class DeadlineHttpLibrary implements k8s.HttpLibrary {
   }
 }
 
-// Metrics calls node-fetch directly instead of going through the generated
+// Metrics calls fetch directly instead of going through the generated
 // clients, so the HttpLibrary above can't reach it — bound it by racing. The
 // socket is left to the OS rather than aborted, which is acceptable only
 // because this path is optional and low-volume.
@@ -161,9 +161,9 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const MAX_CONN_RETRIES = 2
 
 // Retry pre-request transport failures with a short linear backoff. Each retry
-// re-runs `fn`; the underlying k8s client (node-fetch v2) allocates a new
-// https.Agent per request (keepAlive=false), so each retry opens a fresh
-// TCP/TLS connection even though getClients() returns the same cached entry.
+// re-runs `fn`; the underlying k8s client builds a new undici Agent per request
+// for TLS clusters, so each retry opens a fresh TCP/TLS connection even though
+// getClients() returns the same cached entry.
 async function withConnRetry<T>(context: string, fn: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
