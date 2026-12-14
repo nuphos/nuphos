@@ -1,6 +1,6 @@
 import { chunkUpdate } from './openab-text-updates'
 import { autonomousResultOrigin, runtimeThreadStatus } from './openab-update-meta'
-import { parseToolUpdate, parseTurnUsageUpdate } from './preview-agent-update'
+import { parseToolUpdate, parseTurnTiming, parseTurnUsageUpdate } from './preview-agent-update'
 import { parseSessionExecutionState } from './runtime-execution-snapshot'
 import { parseSessionConfigOptions } from './session-config-options'
 
@@ -146,6 +146,9 @@ function normalizeUpdate(payload: Record<string, unknown>): OpenAbSessionUpdate 
       : null
   }
   if (kind === 'session_info_update') {
+    const timing = parseTurnTiming(payload._meta)
+
+    if (timing) return { kind: 'agent', update: { kind: 'turn-timing', timing } }
     const suggestion = (payload._meta as Record<string, { suggestion?: unknown }> | undefined)?.[
       'ai.nuphos/promptSuggestion'
     ]?.suggestion
@@ -217,6 +220,8 @@ export function deliverOpenAbSessionUpdate(args: {
     return
   }
   if (args.pending.length === 0) {
+    // A turn's timing is only logged against the prompt it measured.
+    if (update.kind === 'agent' && update.update.kind === 'turn-timing') return
     args.notify(sessionId, update)
 
     return
