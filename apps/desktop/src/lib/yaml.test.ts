@@ -34,6 +34,40 @@ test('scalars resolve as before', () => {
   })
 })
 
+test('integers keep the js-yaml 4 forms', () => {
+  const doc = loadYaml(
+    [
+      'binary: [0b101, -0b1, +0b11]',
+      'hex: [-0x1F, +0x10]',
+      'octal: [-0o7, +0o10]',
+      'leadingZero: [0755, -0755, 007]',
+      'explicit: !!int -0b1',
+      'strings: [0B1, 0X1F, 0b2, 0x, 0o8]',
+    ].join('\n'),
+  )
+
+  assert.deepEqual(doc, {
+    binary: [5, -1, 3],
+    hex: [-31, 16],
+    octal: [-7, 8],
+    leadingZero: [755, -755, 7],
+    explicit: -1,
+    strings: ['0B1', '0X1F', '0b2', '0x', '0o8'],
+  })
+})
+
+test('a signed float without a leading digit stays a string, as in js-yaml 4', () => {
+  assert.deepEqual(loadYaml('[-.5, +.5, .5, -0.5]'), ['-.5', '+.5', 0.5, -0.5])
+})
+
+test('!!set loads as an object with null values', () => {
+  assert.deepEqual(loadYaml('a: !!set {x, y}\nb: !!set\n  ? z\n'), {
+    a: { x: null, y: null },
+    b: { z: null },
+  })
+  assert.throws(() => loadYaml('a: !!set {x: 1}'))
+})
+
 test('timestamps load as dates', () => {
   const text = 'created: 2024-01-02T03:04:05Z\nday: 2024-01-02\n'
   const doc = loadYaml(text) as Record<string, unknown>
