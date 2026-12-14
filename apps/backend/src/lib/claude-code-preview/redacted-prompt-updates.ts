@@ -9,8 +9,8 @@ import type {
   PreviewAgentUpdate,
   PreviewTextMetadata,
   ShownAgentUpdate,
-  TurnTiming,
 } from './preview-agent-update'
+import type { TurnTiming } from './turn-timing'
 
 type PromptTarget = { conversationId: string; provider: string; runtimeId?: string }
 

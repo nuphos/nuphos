@@ -1,8 +1,9 @@
 import { chunkUpdate } from './openab-text-updates'
 import { autonomousResultOrigin, runtimeThreadStatus } from './openab-update-meta'
-import { parseToolUpdate, parseTurnTiming, parseTurnUsageUpdate } from './preview-agent-update'
+import { parseToolUpdate, parseTurnUsageUpdate } from './preview-agent-update'
 import { parseSessionExecutionState } from './runtime-execution-snapshot'
 import { parseSessionConfigOptions } from './session-config-options'
+import { parseTurnTiming } from './turn-timing'
 
 import type { PreviewAgentUpdate, PreviewTextMetadata } from './preview-agent-update'
 import type { SessionExecutionState } from './runtime-execution-snapshot'
