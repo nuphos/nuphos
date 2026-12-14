@@ -74,7 +74,8 @@ private fun readAccess(context: Context, activity: MainActivity?, allowed: (Cont
  * expanded with its reply field, then a way to turn notifications on. As iOS `NotificationsPage`:
  * Turn On shows the system prompt, which Android, as iOS, shows only once
  * ([MainActivity.requestNotificationPermission]); allowing goes on, refusing leaves Later and Open
- * Settings. Coming back from settings shows what changed there.
+ * Settings. Later only goes on, so Home shows the system prompt if it was never shown. Coming back
+ * from settings shows what changed there.
  *
  * [allowed] reads whether notifications are allowed. Device tests stand in for it: the suite allows
  * them for every test, and taking a permission back ends the test process.
@@ -124,8 +125,7 @@ internal fun NotificationsPage(animate: Boolean, next: () -> Unit, allowed: (Con
                     if (off) Text(stringResource(R.string.onboarding_notifications_off), color = TourColors.muted, fontSize = 13.sp,
                         lineHeight = 18.sp, textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Later is an answer too: Home does not show the system prompt right after it.
-                        LaterButton { activity?.markNotificationPromptAsked(); next() }
+                        LaterButton(next)
                         if (off) PrimaryButton(stringResource(R.string.onboarding_notifications_open_settings), {
                             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
