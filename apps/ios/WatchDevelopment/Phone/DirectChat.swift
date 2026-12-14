@@ -56,6 +56,7 @@ struct DirectChat: Decodable {
         }
     }
     let sessionId, teamId, kind, archivedAt: String?
+    let groupPhoto: String?
     let group, isOwner, readOnly: Bool?
     let faces: [Face]?
     let agentSessionIds: [String]?
@@ -109,6 +110,8 @@ struct DirectSelection: Equatable, Codable {
     let selection: UUID
     let team, account, channel, bot, name: String
     let avatar: String?
+    // The group photo, shrunk by the phone. See GroupThumbnail.
+    var thumb: Data? = nil
     let access: Access
     let isGroup: Bool
 
@@ -123,6 +126,7 @@ struct DirectSelection: Equatable, Codable {
         self.channel = channel
         self.name = name
         avatar = nil
+        thumb = GroupThumbnail.make(from: row.groupPhoto)
         bot = ""
         isGroup = true
         access = policy == .send && row.readOnly == false ? .send : .read

@@ -1,9 +1,9 @@
 #if targetEnvironment(simulator)
 import XCTest
 final class PanelTests: XCTestCase {
-    @MainActor private func picker(_ app: XCUIApplication, mode: String = "") -> XCUIElement {
+    @MainActor private func picker(_ app: XCUIApplication, mode: String = "", extra: [String] = []) -> XCUIElement {
         continueAfterFailure = false
-        app.launchArguments = ["picker", mode]
+        app.launchArguments = ["picker", mode] + extra
         app.launch()
         let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 6))
@@ -267,6 +267,222 @@ final class PanelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(button.frame.width,40)
         button.tap()
         XCTAssertTrue(app.staticTexts["sent-calls-1"].waitForExistence(timeout:3))
+    }
+
+    // Inbox page (nuphos/nuphos#7000)
+    @MainActor func testFirstLaunchOpensInbox() {
+        let app = XCUIApplication()
+        let box = picker(app, mode: "switch", extra: ["persist", "firstLaunch", "inbox"])
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "inbox").value as? String, "第 1 頁，共 3 頁")
+        capture(box, "35-FirstLaunchInbox")
+    }
+
+    @MainActor func testRelaunchOpensLastPage() {
+        let app = XCUIApplication()
+        var box = picker(app, mode: "switch", extra: ["persist", "firstLaunch", "inbox"])
+        box.swipeLeft(velocity: .slow)
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        app.terminate()
+        box = picker(app, mode: "switch", extra: ["persist", "inbox"])
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "groups").value as? String, "第 3 頁，共 3 頁")
+        capture(box, "36-RelaunchGroups")
+        box.swipeRight(velocity: .slow)
+        box.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        app.terminate()
+        _ = picker(app, mode: "switch", extra: ["persist", "inbox"])
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testReturnFromChatKeepsInboxPage() {
+        let app = XCUIApplication()
+        let box = picker(app, mode: "switch", extra: ["persist", "firstLaunch", "inbox"])
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        app.buttons["畫家"].tap()
+        XCTAssertTrue(app.staticTexts["畫家-calls-1"].waitForExistence(timeout: 3))
+        app.buttons["return"].tap()
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 3 頁")
+    }
+
+    @MainActor func testInboxBetweenBotsAndGroups() {
+        let app = XCUIApplication()
+        let box = picker(app, mode: "inbox")
+        // Bots stays the default page, with the Inbox one swipe to the right.
+        XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 3 頁")
+        XCTAssertTrue(app.buttons["畫家"].isHittable)
+        box.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "inbox").value as? String, "第 1 頁，共 3 頁")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "inbox-badge").firstMatch.exists)
+        capture(box, "21-Inbox")
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testInboxRowOpens() {
+        let app = XCUIApplication()
+        let box = picker(app, mode: "inbox")
+        box.swipeRight(velocity: .slow)
+        let row = app.buttons["inbox-row-1"]
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["open-新頁面要叫什麼名稱？-calls-0"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testInboxEmptyAndError() {
+        var app = XCUIApplication()
+        var box = picker(app, mode: "inboxEmpty")
+        box.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.staticTexts["沒有待處理的問題"].waitForExistence(timeout: 3))
+        capture(box, "22-InboxEmpty")
+        app.terminate()
+        app = XCUIApplication()
+        box = picker(app, mode: "inboxError")
+        box.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.staticTexts["暫時無法更新。"].waitForExistence(timeout: 3))
+        capture(box, "23-InboxError")
+    }
+
+    @MainActor private func detail(_ app: XCUIApplication, _ mode: String) -> XCUIElement {
+        continueAfterFailure = false
+        app.launchArguments = [mode]
+        app.launch()
+        let box = app.descendants(matching: .any).matching(identifier: "detail").firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 6))
+        return box
+    }
+
+    @MainActor func testDetailChoiceNeedsPickThenSendsOnce() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailChoice")
+        XCTAssertFalse(app.buttons["sendMessage"].isEnabled)
+        capture(box, "24-DetailChoice")
+        app.buttons["inbox-option-1"].tap()
+        XCTAssertEqual(app.buttons["inbox-option-1"].value as? String, "已勾選")
+        capture(box, "25-DetailPicked")
+        XCTAssertTrue(app.buttons["sendMessage"].isEnabled)
+        app.buttons["sendMessage"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-choose1-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailSnoozeAndDismissNeedsConfirm() {
+        var app = XCUIApplication()
+        _ = detail(app, "detailChoice")
+        app.buttons["inbox-snooze-hour"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-snooze-hour-calls-1"].waitForExistence(timeout: 3))
+        app.terminate()
+        app = XCUIApplication()
+        let box = detail(app, "detailChoice")
+        app.buttons["inbox-dismiss"].tap()
+        XCTAssertTrue(app.buttons["inbox-dismiss-confirm"].waitForExistence(timeout: 2))
+        capture(box, "26-DismissConfirm")
+        app.buttons["inbox-dismiss-cancel"].tap()
+        XCTAssertTrue(app.buttons["inbox-dismiss"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["inbox-dismiss-calls-1"].exists)
+        app.buttons["inbox-dismiss"].tap()
+        app.buttons["inbox-dismiss-confirm"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-dismiss-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailTextShowsPreviewBeforeSend() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailText")
+        XCTAssertFalse(app.buttons["sendMessage"].exists)
+        capture(box, "27-DetailText")
+        let field = app.textFields["inbox-compose"]
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.tap()
+        field.typeText("好的\n")
+        XCTAssertTrue(app.buttons["sendMessage"].waitForExistence(timeout: 3))
+        capture(box, "28-DetailPreview")
+        app.buttons["sendMessage"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-text-好的-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailUnsupportedExplainsAndOffersLater() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailUnsupported")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "inbox-unsupported").firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["這題需要輸入機密或憑證，為了安全不能在手錶上回答。"].exists)
+        XCTAssertFalse(app.buttons["sendMessage"].exists)
+        XCTAssertFalse(app.staticTexts["在 iPhone 開啟"].exists)
+        XCTAssertTrue(app.buttons["inbox-snooze-hour"].exists)
+        XCTAssertTrue(app.buttons["inbox-dismiss"].exists)
+        capture(box, "29-DetailUnsupported")
+    }
+
+    @MainActor func testDetailChoiceOtherWordsShowsPreview() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailChoice")
+        let field = app.textFields["inbox-other"]
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.tap()
+        field.typeText("橘色\n")
+        XCTAssertTrue(app.buttons["sendMessage"].waitForExistence(timeout: 3))
+        capture(box, "30-DetailChoiceOther")
+        app.buttons["sendMessage"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-text-橘色-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailFormStepsThroughQuestions() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailForm")
+        XCTAssertEqual(app.staticTexts["inbox-step"].label, "第 1 / 2 題")
+        XCTAssertFalse(app.buttons["inbox-next"].isEnabled)
+        XCTAssertFalse(app.buttons["inbox-prev"].exists)
+        capture(box, "31-DetailForm1")
+        app.buttons["inbox-option-1"].tap()
+        XCTAssertTrue(app.buttons["inbox-next"].isEnabled)
+        app.buttons["inbox-next"].tap()
+        XCTAssertEqual(app.staticTexts["inbox-step"].label, "第 2 / 2 題")
+        XCTAssertFalse(app.buttons["sendMessage"].isEnabled)
+        app.buttons["inbox-option-0"].tap()
+        app.buttons["inbox-option-1"].tap()
+        capture(box, "32-DetailForm2")
+        XCTAssertTrue(app.buttons["sendMessage"].isEnabled)
+        app.buttons["inbox-prev"].tap()
+        XCTAssertEqual(app.buttons["inbox-option-1"].value as? String, "已勾選")
+        app.buttons["inbox-next"].tap()
+        XCTAssertEqual(app.buttons["inbox-option-1"].value as? String, "已勾選")
+        app.buttons["sendMessage"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-form-p1|p0,1-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailMultiSelectSendsEveryPick() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailMulti")
+        XCTAssertFalse(app.buttons["sendMessage"].isEnabled)
+        app.buttons["inbox-option-0"].tap()
+        app.buttons["inbox-option-2"].tap()
+        app.buttons["inbox-option-0"].tap()
+        app.buttons["inbox-option-1"].tap()
+        capture(box, "33-DetailMulti")
+        app.buttons["sendMessage"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-form-p1,2-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor func testDetailApprovalShowsSummaryAndDecides() {
+        var app = XCUIApplication()
+        let box = detail(app, "detailApproval")
+        XCTAssertTrue(app.staticTexts["inbox-body"].exists)
+        XCTAssertTrue(app.buttons["inbox-approve"].exists)
+        XCTAssertTrue(app.buttons["inbox-reject"].exists)
+        capture(box, "34-DetailApproval")
+        app.buttons["inbox-approve"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-approve-calls-1"].waitForExistence(timeout: 3))
+        app.terminate()
+        app = XCUIApplication()
+        _ = detail(app, "detailApproval")
+        app.buttons["inbox-reject"].tap()
+        XCTAssertTrue(app.staticTexts["inbox-reject-calls-1"].waitForExistence(timeout: 3))
     }
 }
 #endif

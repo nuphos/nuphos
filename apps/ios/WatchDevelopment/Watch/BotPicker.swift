@@ -11,6 +11,8 @@ struct BotPicker: View {
     let choose: (LiveTarget) -> Void
     let loadMore: (UUID) -> Void
 
+    /// The phone-made group thumbnail for a roster entry, if cached.
+    var photo: (LiveTarget) -> Data? = { _ in nil }
     var section: PickerSection = .bots
 
     private var contentCount: Int { items.count + (more == nil ? 0 : 1) }
@@ -100,8 +102,7 @@ struct BotPicker: View {
         return Button { if !checking && position == index { choose(item) } } label: {
             VStack(spacing: 5) {
                 if item.isGroup {
-                    Image(systemName: "person.3.fill").font(.system(size: side * 0.46))
-                        .frame(width: side, height: side).accessibilityHidden(true)
+                    GroupFace(target: item, photo: photo(item), size: side)
                 } else {
                     RealFace(target: item, size: side)
                 }
@@ -160,6 +161,39 @@ private struct BotPageDots: View {
                 .foregroundStyle(Ink.text.opacity(active ? 1 : 0.40))
             }
         }
+    }
+}
+
+/// A group's own picture when the phone sent one, else its initial. The small
+/// badge marks it as a group either way.
+private struct GroupFace: View {
+    let target: LiveTarget
+    let photo: Data?
+    let size: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                #if canImport(UIKit)
+                if let photo, let image = UIImage(data: photo) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else { initial }
+                #else
+                initial
+                #endif
+            }
+            .frame(width: size, height: size).background(Ink.sunken).clipShape(Circle())
+            Image(systemName: "person.3.fill").font(.system(size: size * 0.17, weight: .semibold))
+                .foregroundStyle(Ink.canvas).padding(size * 0.06)
+                .frame(minWidth: size * 0.34, minHeight: size * 0.28)
+                .background(Ink.text, in: Capsule())
+        }
+        .frame(width: size, height: size).accessibilityHidden(true)
+    }
+
+    private var initial: some View {
+        Text(verbatim: String(target.name.prefix(1))).font(.system(size: size * 0.46, weight: .medium))
+            .foregroundStyle(Ink.text).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

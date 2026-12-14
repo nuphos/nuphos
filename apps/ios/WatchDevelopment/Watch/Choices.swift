@@ -141,6 +141,8 @@ struct WristSendButton: View {
     let recipient: String
     var count: Int? = nil
     var group = false
+    /// Double Tap (Series 9 / Ultra 2 and later) runs this button. Only one per screen.
+    var doubleTap = false
     let commit: () -> Void
 
     var body: some View {
@@ -155,9 +157,21 @@ struct WristSendButton: View {
                 .background(count == nil ? Ink.text : Ink.needsYou, in: Capsule())
                 .contentShape(Capsule())
         }.disabled(!enabled).opacity(enabled ? 1 : 0.42)
+            .doubleTap(doubleTap && enabled)
             .accessibilityIdentifier(count == nil ? "sendMessage" : "sendPreference")
             .accessibilityLabel(Text(verbatim: (group ? "傳到群組，" : "送出給") + recipient))
             .accessibilityValue(count.map { "已選 \($0) 項" } ?? "文字訊息")
+    }
+}
+
+extension View {
+    /// Marks the screen's single primary action for the Double Tap gesture.
+    @ViewBuilder func doubleTap(_ on: Bool) -> some View {
+        #if os(watchOS)
+        handGestureShortcut(.primaryAction, isEnabled: on)
+        #else
+        self  // Double Tap exists only on the watch. The panel host runs on an iOS simulator.
+        #endif
     }
 }
 

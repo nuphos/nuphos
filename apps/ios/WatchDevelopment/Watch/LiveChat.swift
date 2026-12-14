@@ -319,7 +319,7 @@ struct LiveChat: View {
             compose(true)
             if problem == nil {
                 WristSendButton(enabled: visible && draftWarning == nil && !sending,
-                                recipient: target.name, group: target.isGroup) { submit(draft) }
+                                recipient: target.name, group: target.isGroup, doubleTap: true) { submit(draft) }
                     .frame(minWidth: target.isGroup ? 61 : 43)
             } else {
                 Button { Task { await refresh() } } label: { symbol("arrow.clockwise") }

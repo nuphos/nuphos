@@ -4,7 +4,15 @@ import SwiftUI
     @State var result: String?
     @State var positions: [PickerSection: Int] = [.bots: ProcessInfo.processInfo.arguments.contains("many") ? 7 : 0]
     @State var count = 0
-    @State var page = PickerSection.bots
+    @State var page: PickerSection = {
+        // `persist` runs the real last-page store. `firstLaunch` clears it first.
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("persist") else { return .bots }
+        if args.contains("firstLaunch") { LastPage.forget() }
+        let inbox = args.contains("inbox") || args.contains("inboxEmpty") || args.contains("inboxError")
+        let switching = args.contains("switch") || args.contains("empty") || inbox
+        return LastPage.restore(in: (inbox ? [.inbox] : []) + (switching ? [.bots, .groups] : [.bots]))
+    }()
     @State var left = Set<Int>()
     @State var right = Set<Int>()
     @State var answeredSecond = false
@@ -18,11 +26,31 @@ import SwiftUI
                     Button("返回") { self.result = nil }.accessibilityIdentifier("return")
                 }
             }
+            else if let detailIndex = ["detailChoice", "detailText", "detailUnsupported", "detailForm", "detailMulti", "detailApproval"].firstIndex(where: args.contains) {
+                let item = sample[detailIndex]
+                InboxDetail(item: item, act: { @MainActor action in
+                    count += 1
+                    result = "inbox-" + describe(action)
+                    return nil
+                }, close: { if result == nil { result = "closed" } })
+                .frame(width: 162, height: 197)
+                .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
+                .accessibilityElement(children: .contain).accessibilityIdentifier("detail")
+            }
             else if args.contains("picker") {
-                let switching = args.contains("switch") || args.contains("empty")
+                let inbox = args.contains("inbox") || args.contains("inboxEmpty") || args.contains("inboxError")
+                let switching = args.contains("switch") || args.contains("empty") || inbox
                 let bots = Array(faces.prefix(switching ? 2 : args.contains("one") ? 1 : args.contains("many") ? 9 : 6))
                 let rosters: [PickerSection: [LiveTarget]] = [.bots: bots, .groups: args.contains("empty") ? [] : groups]
-                PickerPages(sections: switching ? [.bots, .groups] : [.bots], selection: $page) { section in
+                PickerPages(sections: (inbox ? [.inbox] : []) + (switching ? [.bots, .groups] : [.bots]), selection: $page) { section in
+                    if section == .inbox {
+                        InboxList(snapshot: args.contains("inboxError") ? nil
+                                    : InboxSnapshot(items: args.contains("inboxEmpty") ? [] : sample,
+                                                    waiting: args.contains("inboxEmpty") ? 0 : 3, snoozed: 0),
+                                  problem: args.contains("inboxError") ? .service : nil, busy: false,
+                                  open: { item in result = "open-" + item.title }, refresh: { count += 1 })
+                            .allowsHitTesting(page == section)
+                    } else {
                     let roster = rosters[section] ?? []
                     let position = Binding(get: { positions[section] ?? 0 }, set: { positions[section] = $0 })
                     BotPicker(items: roster, more: nil, position: position, reduceMotion: args.contains("reduced"),
@@ -30,7 +58,9 @@ import SwiftUI
                         count += 1
                         result = item.id == roster[position.wrappedValue].id ? item.name : "incorrect"
                     }, loadMore: { _ in result = "unexpected" }, section: section)
+                    }
                 }
+                .onChange(of: page) { _, value in if args.contains("persist") { LastPage.save(value) } }
                 .frame(width: 162, height: 197)
                 .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
                 .accessibilityElement(children: .contain).accessibilityIdentifier("picker")
@@ -115,6 +145,37 @@ import SwiftUI
         .init(id: UUID(), name: "測試八", avatar: nil, writable: true),
         .init(id: UUID(), name: "測試九", avatar: nil, writable: true)
     ]
+    private var sample: [InboxItem] {
+        func item(_ title: String, _ kind: InboxItem.Kind, body: String = "", task: Bool = false, cut: Bool = false,
+                  options: [String] = [], steps: [InboxStep] = [], free: Bool = false, why: InboxItem.Why? = nil,
+                  source: String = "設計助手", avatar: String? = "07-ada") -> InboxItem {
+            .init(id: UUID(), check: title, source: source, avatar: avatar, task: task, title: title, body: body, cut: cut,
+                  options: options, kind: kind, asked: nil, steps: steps, free: free, why: why)
+        }
+        return [
+            item("主色要用哪個？", .choice, body: "首頁改版需要先決定主色，之後才能調整字級與按鈕。", options: ["綠", "藍", "紅"], free: true),
+            item("新頁面要叫什麼名稱？", .text, task: true, cut: true, free: true),
+            item("請提供 API 金鑰", .unsupported, why: .secret, source: "畫家", avatar: "01-vermeer-girl"),
+            item("設計偏好", .form, body: "兩個小問題，答完一起送出。",
+                 steps: [.init(text: "主色？", options: ["綠", "藍"], multi: false, free: true),
+                         .init(text: "形狀（可複選）", options: ["圓", "方", "扁"], multi: true, free: true)], free: true),
+            item("要啟用哪些功能？", .form, steps: [.init(text: "要啟用哪些功能？", options: ["深色模式", "通知", "同步"], multi: true, free: false)]),
+            item("請核准部署計畫", .approval, body: "已附 1 份說明文件，手錶無法開啟。\n\n計畫：升級資料庫\n步驟 3：備份、升級、驗證\n費用：每月約 $12\n最壞情況：服務中斷十分鐘",
+                 source: "畫家", avatar: "01-vermeer-girl")]
+    }
+    private func describe(_ action: InboxAct) -> String {
+        switch action {
+        case .choose(let index): "choose\(index)"
+        case .text(let words): "text-" + words
+        case .form(let replies):
+            "form-" + replies.map { $0.words.map { "w" + $0 } ?? "p" + $0.picks.map(String.init).joined(separator: ",") }
+                .joined(separator: "|")
+        case .approve: "approve"
+        case .reject: "reject"
+        case .snooze(let when): "snooze-\(when)"
+        case .dismiss: "dismiss"
+        }
+    }
     var associated: String { answeredSecond ? "測試通過" : "返回" }
 }
 #endif

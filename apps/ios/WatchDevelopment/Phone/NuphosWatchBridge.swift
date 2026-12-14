@@ -17,6 +17,7 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     private var scope: WatchScope?
     private var client: WatchConversationClient?
     @Published private(set) var menu: CompanionMenu?
+    private var hub: InboxHub?
 
     private override init() {
         super.init()
@@ -78,11 +79,13 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     func enable() {
         guard valid, menu == nil else { return }
         menu = CompanionMenu()
+        hub = InboxHub()
         notifyWatch()
     }
 
     func unlink() {
         menu = nil
+        hub = nil
         selected = nil
         notifyWatch()
     }
@@ -120,6 +123,15 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
                 selected = target
                 return encode(.target(target))
             case .status: return encode(.target(selected))
+            case .photo(let handle):
+                guard let data = menu.photo(handle) else { return encode(.failure(.changed)) }
+                return encode(.photo(data))
+            case .inbox:
+                guard let hub else { return encode(.failure(.changed)) }
+                return encode(.inbox(try await hub.snapshot(api: client, valid: sameMenu)))
+            case .inboxAct(let handle, let check, let act):
+                guard let hub else { return encode(.failure(.changed)) }
+                return encode(.inboxDone(try await hub.act(handle, check: check, act: act, api: client, valid: sameMenu)))
             default: break
             }
         } catch let problem as LiveProblem {
@@ -142,7 +154,7 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         guard session.activationState == .activated else { return }
         installed = session.isPaired && session.isWatchAppInstalled
         guard installed else { return }
-        let revision = valid ? menu?.revision.uuidString ?? "off" : "off"
+        let revision = valid ? (menu.map { $0.revision.uuidString } ?? "off") : "off"
         if session.applicationContext["companionRevision"] as? String != revision {
             try? session.updateApplicationContext(["companionRevision": revision])
         }

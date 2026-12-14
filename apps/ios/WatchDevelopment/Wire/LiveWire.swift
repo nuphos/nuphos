@@ -1,12 +1,34 @@
 import Foundation
 
 enum PickerSection: String, Equatable {
-    case bots, groups
-    var title: String { self == .bots ? "Bot" : "群組聊天" }
-    var icon: String { self == .bots ? "person.crop.circle" : "person.3.fill" }
+    case inbox, bots, groups
+    var title: String {
+        switch self { case .inbox: "收件匣"; case .bots: "Bot"; case .groups: "群組聊天" }
+    }
+    var icon: String {
+        switch self { case .inbox: "tray.fill"; case .bots: "person.crop.circle"; case .groups: "person.3.fill" }
+    }
 }
 
 // A build-time ceiling. Never infer permission from an incoming watch request.
+/// The page the person last used. The watch opens on it again after a relaunch.
+/// Nothing stored (first launch) lands on the Inbox. A stored page that is not
+/// on offer now, such as Groups after group chat was turned off, falls back too.
+enum LastPage {
+    static let key = "watch.lastPage"
+    static func restore(in sections: [PickerSection], from defaults: UserDefaults = .standard) -> PickerSection {
+        if let raw = defaults.string(forKey: key), let page = PickerSection(rawValue: raw),
+           sections.contains(page) { return page }
+        return sections.contains(.inbox) ? .inbox : (sections.first ?? .bots)
+    }
+    static func save(_ page: PickerSection, to defaults: UserDefaults = .standard) {
+        defaults.set(page.rawValue, forKey: key)
+    }
+    static func forget(from defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key)
+    }
+}
+
 enum GroupPolicy {
     enum Access { case off, read, send }
     static let access: Access = .send
@@ -21,6 +43,8 @@ struct LiveTarget: Codable, Equatable, Identifiable {
     let writable: Bool
     var group: Bool? = nil
     var isGroup: Bool { group == true }
+    // A short fingerprint of the group photo thumbnail the phone can send on request.
+    var photoTag: String? = nil
 
     // Asset names only. Never relay an uploaded photo URL to the watch.
     static let bundled: Set<String> = [
@@ -160,6 +184,9 @@ struct LiveQuery: Codable {
         case answer(selection: UUID, card: String, indices: [Int], confirmed: Bool)
         case read(selection: UUID, before: String?, known: String?)
         case send(selection: UUID, draft: UUID, text: String, confirmed: Bool, group: Bool? = nil)
+        case inbox
+        case inboxAct(handle: UUID, check: String, act: InboxAct)
+        case photo(UUID)
     }
     let nonce: UUID
     let live: Action
@@ -175,6 +202,9 @@ struct LiveReply: Codable {
         case accepted(UUID)
         case questions(ChoiceBatch)
         case answered(String)
+        case inbox(InboxSnapshot)
+        case inboxDone(UUID)
+        case photo(Data)
         case failure(LiveProblem)
     }
     let nonce: UUID
@@ -208,4 +238,58 @@ struct ChoiceBatch: Codable, Equatable {
     var first: WristChoice? { cards.first }
     let count: Int
     let onPhone: Bool
+}
+
+// Inbox projection (nuphos/nuphos#7000). Opaque handles only: no
+// session or request identifiers, no files, and a truncated body.
+enum InboxAct: Codable, Equatable {
+    enum Snooze: String, Codable { case hour, tomorrow }
+    case choose(Int)
+    case text(String)
+    /// One reply per question, in order.
+    case form([InboxReply])
+    case approve
+    case reject
+    case snooze(Snooze)
+    case dismiss
+}
+
+/// One question's answer: the picked options by position, or words in place of them.
+struct InboxReply: Codable, Equatable {
+    var picks: [Int] = []
+    var words: String?
+}
+
+struct InboxStep: Codable, Equatable {
+    let text: String
+    let options: [String]
+    let multi: Bool
+    /// Words may answer it in place of the options.
+    let free: Bool
+}
+
+struct InboxItem: Codable, Equatable, Identifiable {
+    enum Kind: String, Codable { case choice, text, form, approval, unsupported }
+    /// Why a question cannot be answered on the wrist.
+    enum Why: String, Codable { case secret, connect, plan, size, other }
+    let id: UUID
+    let check: String
+    let source: String
+    var avatar: String?
+    var task: Bool
+    let title: String
+    let body: String
+    var cut: Bool
+    let options: [String]
+    let kind: Kind
+    var asked: Date?
+    var steps: [InboxStep]
+    var free: Bool
+    var why: Why?
+}
+
+struct InboxSnapshot: Codable, Equatable {
+    var items: [InboxItem]
+    var waiting: Int
+    var snoozed: Int
 }

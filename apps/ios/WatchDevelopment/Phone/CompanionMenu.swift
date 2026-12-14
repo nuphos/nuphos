@@ -41,6 +41,9 @@ final class CompanionMenu {
         return .menu(targets, more: continuation)
     }
 
+    /// The group thumbnail for a handle this menu offered.
+    func photo(_ handle: UUID) -> Data? { offered[handle]?.thumb }
+
     func open(_ handle: UUID, api: DirectAPI, valid: () -> Bool) async throws -> LiveTarget {
         guard valid(), let option = offered[handle] else { throw LiveProblem.changed }
         let action = UUID()

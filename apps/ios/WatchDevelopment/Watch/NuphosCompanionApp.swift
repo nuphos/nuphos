@@ -48,12 +48,90 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var checking = true
     @Published private(set) var problem: LiveProblem?
     @Published private(set) var rosters: [PickerSection: Roster] = [:]
-    @Published var page: PickerSection = .bots
+    @Published var page: PickerSection = LastPage.restore(in: [.inbox, .bots])
     // The phone honours handles from the section it served last, so only that
     // one is fresh. A stale page keeps its portraits and positions on screen.
     private(set) var fresh: PickerSection?
     var canSwitch: Bool { GroupPolicy.access != .off }
-    var sections: [PickerSection] { canSwitch ? [.bots, .groups] : [.bots] }
+    var sections: [PickerSection] {
+        (InboxPolicy.shown ? [.inbox] : []) + [.bots] + (canSwitch ? [.groups] : [])
+    }
+
+    // Inbox (nuphos/nuphos#7000). The phone sends a compact projection.
+    @Published private(set) var inbox: InboxSnapshot?
+    @Published private(set) var inboxProblem: LiveProblem?
+    @Published private(set) var inboxBusy = false
+    @Published var inboxDetail: InboxItem?
+    private var inboxTicket = UUID()
+    // Group thumbnails by tag. The phone makes them, the watch only keeps them.
+    private var photos: [String: Data] = [:]
+    @Published private(set) var photoRevision = 0
+
+    func photo(_ target: LiveTarget) -> Data? {
+        guard let tag = target.photoTag else { return nil }
+        if let hit = photos[tag] { return hit }
+        if let data = PhotoCache.read(tag) { photos[tag] = data; return data }
+        return nil
+    }
+
+    private func fetchPhotos(_ targets: [LiveTarget]) {
+        let missing = targets.filter { $0.isGroup && $0.photoTag != nil && photo($0) == nil }
+        guard !missing.isEmpty else { return }
+        Task {
+            for target in missing.prefix(12) {
+                guard let tag = target.photoTag else { continue }
+                if case .photo(let data) = await WristTransport.call(.photo(target.id)), data.count <= 12000 {
+                    photos[tag] = data
+                    PhotoCache.write(tag, data)
+                    photoRevision += 1
+                }
+            }
+        }
+    }
+
+    func refreshInbox() {
+        guard !selecting, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let token = UUID()
+        inboxTicket = token
+        inboxBusy = true
+        Task {
+            let reply = await WristTransport.call(.inbox)
+            guard inboxTicket == token else { return }
+            inboxBusy = false
+            switch reply {
+            case .inbox(let snapshot):
+                inbox = snapshot
+                inboxProblem = nil
+                if let open = inboxDetail { inboxDetail = snapshot.items.first { $0.id == open.id } }
+            case .failure(let error):
+                inbox = nil
+                inboxDetail = nil
+                inboxProblem = error
+            default:
+                inbox = nil
+                inboxProblem = .service
+            }
+        }
+    }
+
+    /// Returns nil when the phone accepted the action.
+    func actOnInbox(_ item: InboxItem, _ action: InboxAct) async -> LiveProblem? {
+        let reply = await WristTransport.call(.inboxAct(handle: item.id, check: item.check, act: action))
+        switch reply {
+        case .inboxDone(let handle) where handle == item.id:
+            if let snapshot = inbox {
+                inbox = InboxSnapshot(items: snapshot.items.filter { $0.id != item.id },
+                                      waiting: max(snapshot.waiting - 1, 0), snoozed: snapshot.snoozed)
+            }
+            return nil
+        case .failure(let error):
+            refreshInbox()
+            return error
+        default:
+            refreshInbox()
+            return .service
+        }
+    }
 
     struct Roster {
         var items: [LiveTarget] = []
@@ -68,6 +146,10 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     /// Called when the page settles on a section that is not fresh yet.
     func showPage() {
+        // Groups may have gone away while the page was open.
+        if !sections.contains(page) { page = LastPage.restore(in: sections); return }
+        LastPage.save(page)
+        if page == .inbox { refreshInbox(); return }
         guard live == nil, !selecting, !checking, fresh != page else { return }
         load()
     }
@@ -76,6 +158,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     override init() {
         super.init()
+        page = LastPage.restore(in: sections)
         guard WCSession.isSupported() else { checking = false; problem = .offline; return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -101,7 +184,10 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         ticket = UUID()
         live = nil
         rosters = [:]
-        page = .bots
+        page = LastPage.restore(in: sections)
+        inbox = nil
+        inboxDetail = nil
+        inboxProblem = nil
         fresh = nil
         selecting = false
         checking = false
@@ -133,7 +219,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     func load(more next: UUID? = nil) {
         guard !selecting else { return }
-        let section = page
+        // The Inbox page has its own refresh. The roster follows the bots page.
+        let section: PickerSection = page == .inbox ? .bots : page
         guard next == nil || fresh == section else { return }
         checking = true
         problem = nil
@@ -159,8 +246,10 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                 roster.more = continuation
                 rosters[section] = roster
                 fresh = section
+                if section == .groups { fetchPhotos(roster.items) }
+                if page == .inbox { refreshInbox() }
                 // The page changed while this one was loading.
-                if page != section { load() }
+                else if page != section { load() }
             case .failure(let error):
                 reset()
                 problem = error
@@ -173,7 +262,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     func choose(_ item: LiveTarget) {
         let roster = rosters[page] ?? Roster()
-        guard !checking, live == nil, fresh == page, roster.items.indices.contains(roster.position),
+        guard !checking, live == nil, fresh == page, page != .inbox, roster.items.indices.contains(roster.position),
               roster.items[roster.position] == item else { return }
         let token = UUID()
         ticket = token
@@ -218,6 +307,10 @@ private struct LiveDirectory: View {
                 LiveChat(link: link, target: target, active: active,
                          open: Binding(get: { link.live != nil }, set: { if !$0 { link.back() } }))
                     .id(target.id)
+            } else if let item = link.inboxDetail, link.page == .inbox {
+                InboxDetail(item: item, act: { await link.actOnInbox(item, $0) },
+                            close: { link.inboxDetail = nil; link.refreshInbox() })
+                    .id(item.id)
             } else if showingSetup {
                 setup
             } else {
@@ -240,13 +333,19 @@ private struct LiveDirectory: View {
 
     private var picker: some View {
         PickerPages(sections: link.sections, selection: $link.page) { section in
+            if section == .inbox {
+                InboxList(snapshot: link.inbox, problem: link.inboxProblem, busy: link.inboxBusy,
+                          open: { link.inboxDetail = $0 }, refresh: { link.refreshInbox() })
+                    .allowsHitTesting(link.page == section)
+            } else {
             let roster = link.rosters[section] ?? .init()
             BotPicker(items: roster.items, more: roster.more, position: link.position(section),
                       reduceMotion: reduceMotion, checking: link.checking && link.page == section,
                       choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
-                      section: section)
+                      photo: { link.photo($0) }, section: section)
                 // Neighbouring pages are for looking at. Only the settled page takes taps.
                 .allowsHitTesting(link.page == section)
+            }
         }
         .onChange(of: link.page) { _, _ in link.showPage() }
         .ignoresSafeArea(.container)
