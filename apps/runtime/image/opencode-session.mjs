@@ -118,6 +118,76 @@ export async function openCodeRefusal(endpoint, sessionId, directory) {
   }
 }
 
+const clip = (text, length = 300) =>
+  typeof text === 'string' && text.trim() ? text.trim().slice(0, length) : undefined
+
+/**
+ * What one OpenCode bus event says about a session's model requests: a retry it is waiting
+ * out (`session.status`), or the error that ended a request (`session.error`). OpenCode does
+ * not publish its successful requests or the HTTP status of each attempt, only the status
+ * code of an API error.
+ */
+export function openCodeTurnEvent(event, sessionId) {
+  const properties = event?.properties
+  if (!properties || properties.sessionID !== sessionId) return undefined
+  if (event.type === 'session.status' && properties.status?.type === 'retry')
+    return {
+      retry: {
+        attempt: Number.isInteger(properties.status.attempt) ? properties.status.attempt : 1,
+        ...(clip(properties.status.message) ? { message: clip(properties.status.message) } : {}),
+      },
+    }
+  if (event.type === 'session.error' && properties.error) {
+    const { name, data } = properties.error
+    return {
+      error: {
+        ...(typeof name === 'string' ? { name } : {}),
+        ...(clip(data?.message) ? { message: clip(data.message) } : {}),
+        ...(Number.isInteger(data?.statusCode) ? { statusCode: data.statusCode } : {}),
+      },
+    }
+  }
+  return undefined
+}
+
+/**
+ * Follows OpenCode's event stream for a directory until `stop` is called or the stream ends,
+ * then calls `onEnd`, also when it could not connect. Whatever cannot be read leaves the turn
+ * as it is.
+ */
+export function openCodeEvents(endpoint, directory, onEvent, onEnd = () => {}) {
+  const controller = new AbortController()
+  void (async () => {
+    const query = directory ? `?directory=${encodeURIComponent(directory)}` : ''
+    const response = await fetch(`http://127.0.0.1:${endpoint.port}/event${query}`, {
+      headers: {
+        Accept: 'text/event-stream',
+        Authorization: `Basic ${Buffer.from(`opencode:${endpoint.password}`).toString('base64')}`,
+      },
+      signal: controller.signal,
+    })
+    if (!response.ok || !response.body) return
+    const decoder = new TextDecoder()
+    let buffer = ''
+    for await (const chunk of response.body) {
+      buffer += decoder.decode(chunk, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        try {
+          onEvent(JSON.parse(line.slice(5)))
+        } catch {
+          // Not an event this reads.
+        }
+      }
+    }
+  })()
+    .catch(() => {})
+    .finally(onEnd)
+  return () => controller.abort()
+}
+
 /** The installed build an executable name resolves to on PATH, or undefined. */
 export function openCodeBuild(executable, env) {
   const candidates =

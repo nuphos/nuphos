@@ -7,9 +7,11 @@ import { test } from 'node:test'
 
 import {
   openCodeBuild,
+  openCodeEvents,
   openCodeInitializeCache,
   openCodeRefusal,
   openCodeStatusRefusal,
+  openCodeTurnEvent,
 } from '../image/opencode-session.mjs'
 
 test('a free-tier retry for the requested session returns its message', () => {
@@ -72,6 +74,114 @@ test('other statuses, retry reasons and malformed responses do not end a turn', 
     { ses_a: { type: 'retry', action: { reason: 'free_tier_limit' } } },
   ])
     assert.equal(openCodeStatusRefusal(status, 'ses_a'), undefined)
+})
+
+test("a session's retries and API errors are read from OpenCode events, and nothing else", () => {
+  const retry = {
+    type: 'session.status',
+    properties: {
+      sessionID: 's1',
+      status: { type: 'retry', attempt: 2, message: ' Rate limited ' },
+    },
+  }
+
+  assert.deepEqual(openCodeTurnEvent(retry, 's1'), {
+    retry: { attempt: 2, message: 'Rate limited' },
+  })
+  assert.equal(openCodeTurnEvent(retry, 's2'), undefined)
+  assert.equal(
+    openCodeTurnEvent(
+      { type: 'session.status', properties: { sessionID: 's1', status: { type: 'busy' } } },
+      's1',
+    ),
+    undefined,
+  )
+  assert.deepEqual(
+    openCodeTurnEvent(
+      {
+        type: 'session.error',
+        properties: {
+          sessionID: 's1',
+          error: {
+            name: 'APIError',
+            data: { message: 'Bad gateway', statusCode: 502, isRetryable: true },
+          },
+        },
+      },
+      's1',
+    ),
+    { error: { name: 'APIError', message: 'Bad gateway', statusCode: 502 } },
+  )
+  assert.equal(openCodeTurnEvent({ type: 'server.connected', properties: {} }, 's1'), undefined)
+  assert.equal(openCodeTurnEvent(undefined, 's1'), undefined)
+})
+
+test('OpenCode events are followed over loopback with authentication until stopped', async () => {
+  const password = 'secret'
+  let request
+  const server = createServer((req, res) => {
+    request = req
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.write('data: {"type":"server.connected","properties":{}}\n\n')
+    res.write('data: {"type":"session.status",')
+    setTimeout(
+      () => res.write('"properties":{"sessionID":"s1","status":{"type":"busy"}}}\n\nnot json\n'),
+      20,
+    )
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const events = []
+    const stop = openCodeEvents({ port: server.address().port, password }, '/work dir', (event) =>
+      events.push(event.type),
+    )
+    while (events.length < 2) await new Promise((resolve) => setTimeout(resolve, 5))
+    stop()
+
+    assert.deepEqual(events, ['server.connected', 'session.status'])
+    assert.equal(request.url, '/event?directory=%2Fwork%20dir')
+    assert.equal(
+      request.headers.authorization,
+      `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+    )
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test('following OpenCode events ends when the stream closes or is refused', async () => {
+  let refuse = false
+  const server = createServer((req, res) => {
+    if (refuse) {
+      res.writeHead(503).end()
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.end('data: {"type":"server.connected","properties":{}}\n\n')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const endpoint = { port: server.address().port, password: 'secret' }
+  const follow = () =>
+    new Promise((resolve) => {
+      const events = []
+      openCodeEvents(
+        endpoint,
+        '/work',
+        (event) => events.push(event.type),
+        () => resolve(events),
+      )
+    })
+  try {
+    assert.deepEqual(await follow(), ['server.connected'])
+    refuse = true
+    assert.deepEqual(await follow(), [])
+    server.close()
+    assert.deepEqual(await follow(), [])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
 })
 
 test('the build names the executable PATH resolves to, and changes when it is replaced', async () => {

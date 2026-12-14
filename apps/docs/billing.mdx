@@ -1,33 +1,34 @@
 ---
 title: "Plans & billing"
-description: "See what a Box (cloud computer) costs, how the team's vCPU limit works, and why your model plan is billed separately."
+description: "See what a computer from Nuphos costs, how the team's vCPU limit works, and why your model plan is billed separately."
 ---
 
-This page helps you understand what Nuphos charges for. You pay Nuphos for
-**Boxes**, the cloud computers Nuphos runs for your team. Your Claude, ChatGPT or
-other model plan is a separate bill from that provider.
+This page helps you understand what Nuphos charges for. You pay Nuphos for the
+computers you rent from Nuphos, which it runs for your team in the cloud. Your
+Claude, ChatGPT or other model plan is a separate bill from that provider.
 
-A **Box (cloud computer)** is a [computer](/concepts) that stays online in the cloud, so
-Bots and Tasks keep working while your laptop sleeps. Runtimes such as Claude
+A [computer](/concepts) from Nuphos stays online in the cloud, so Bots and Tasks
+keep working while your laptop sleeps. Runtimes such as Claude
 Code and Codex use the provider account signed in on their computer. Nuphos does
 not add a charge for model use.
 
 ## Computer plans
 
-A computer plan sets how many vCPUs your team's Boxes can use at once. Plans are
+A computer plan sets how many vCPUs your team's computers from Nuphos can use at once. Plans are
 billed monthly in USD:
 
-| Plan | vCPUs your running Boxes can use | Monthly price | For example |
+| Plan | vCPUs your running computers can use | Monthly price | For example |
 | --- | --- | --- | --- |
-| **Starter** | 4 | $20 | One 4 vCPU Box |
-| **Pro** | 12 | $50 | An 8 vCPU build Box next to a 4 vCPU Box |
-| **Scale** | 24 | $100 | Three 8 vCPU build Boxes at once |
+| **Starter** | 4 | $20 | One 4 vCPU computer |
+| **Pro** | 12 | $50 | An 8 vCPU build computer next to a 4 vCPU one |
+| **Scale** | 24 | $100 | Three 8 vCPU build computers at once |
 
-The limit is the **sum of the vCPU sizes of your running Boxes** across the
-team, not a limit per Box or per agent. Paused Boxes use none of it. Your own
+The limit is the **sum of the vCPU sizes of your running computers from
+Nuphos** across the team, not a limit per computer or per agent. Paused ones use
+none of it. Your own
 laptops and servers never count, and their hosting and model costs stay yours.
 
-A team without a paid computer plan may start with one free Box, where Nuphos offers it. A free Box runs
+A team without a paid computer plan may start with one free computer, where Nuphos offers it. The free computer runs
 a limited number of vCPU-hours each month and pauses after 30 minutes without use.
 A computer plan lifts these limits.
 
@@ -41,7 +42,7 @@ usage.
 <Steps>
   <Step title="Open Billing">
     Open **Settings → Billing**. It shows the current plan, how many vCPUs your
-    running Boxes use, and the plans you can choose.
+    running computers use, and the plans you can choose.
   </Step>
   <Step title="Pick a plan">
     Choose a plan and finish the checkout.
@@ -55,31 +56,32 @@ You'll know it worked when **Settings → Billing** shows the new plan and its
 vCPU limit.
 
 Before you cancel or downgrade, check when the change takes effect and how many
-vCPUs you will have. Changing the plan does not delete Boxes, and it does not
+vCPUs you will have. Changing the plan does not delete computers, and it does not
 cancel your model provider's subscription.
 
 ## When you reach the limit
 
-Boxes that are already running keep running. Creating, starting or resuming a
-Box that would go over the limit is refused until you pause another Box or
-change to a bigger plan. A Box counts at its full size even when it is idle.
+Computers that are already running keep running. Creating, starting or
+resuming a computer that would go over the limit is refused until you pause
+another one or change to a bigger plan. A computer counts at its full size even
+when it is idle.
 
-For example, two running 4 vCPU Boxes use 8 vCPUs of the 12 in **Pro**. Another
-4 vCPU Box fits, but an 8 vCPU Box does not. Pausing a Box frees its vCPUs and
-does not cancel the subscription.
+For example, two running 4 vCPU computers use 8 vCPUs of the 12 in **Pro**.
+Another 4 vCPU computer fits, but an 8 vCPU one does not. Pausing a computer
+frees its vCPUs and does not cancel the subscription.
 
-If your team's computer vCPU limit is 0, starting a Box shows **Your team's plan doesn't
+If your team's computer vCPU limit is 0, starting a computer shows **Your team's plan doesn't
 include computers from Nuphos. Choose a computer plan to start one.**
 
-## Bill a Box to your own instabox account
+## Bill a computer to your own instabox account
 
-Boxes run on instabox, the cloud provider Nuphos uses. If your team already has
-an instabox account, an Admin can connect it, and Boxes created on it are billed
-by instabox instead of your Nuphos plan. They do not count toward your vCPU
-limit. See [Bring your own instabox account](/connectors/instabox).
+Nuphos rents its computers from instabox. If your team already has an instabox
+account, an Admin can connect it, and computers created on it are billed by
+instabox instead of your Nuphos plan. They do not count toward your vCPU limit.
+See [Bring your own instabox account](/connectors/instabox).
 
 Once an instabox account is connected, **Billed to** offers **Your Nuphos plan**
-and each connected account when an Admin creates a Box. Check it before you choose
+and each connected account when an Admin rents a computer. Check it before you choose
 **Create computer**.
 
 ## Your model provider
@@ -94,7 +96,7 @@ share its runtime sign-in, so read
 - Plans are sold by vCPU only. There are no per-member or per-Bot plans. Older
   documents described Free, Dev, Team and Business plans with member quotas,
   and a different Scale plan. Those plans no longer exist.
-- Self-hosted Nuphos servers can run Boxes when `INSTABOX_API_KEY` is configured,
+- Self-hosted Nuphos servers can rent out computers when `INSTABOX_API_KEY` is configured,
   and may set a custom vCPU limit or none (when `BOX_DEFAULT_VCPU_LIMIT` is unset,
   Billing shows **Computers have no vCPU limit on this deployment.**).
 
@@ -102,10 +104,10 @@ share its runtime sign-in, so read
 
 <CardGroup cols={3}>
   <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
-    Choose between a Box, your laptop and your own server.
+    Choose between a computer from Nuphos, your laptop and your own server.
   </Card>
   <Card title="Bring your own instabox account" icon="server" href="/connectors/instabox">
-    Bill Boxes to an account your team already has.
+    Bill computers to an account your team already has.
   </Card>
   <Card title="Access control" icon="lock" href="/security/access-control">
     See who can connect accounts and change settings.

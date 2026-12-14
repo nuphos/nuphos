@@ -29,6 +29,12 @@ function downloadHandoffRateLimitSecret(): string | undefined {
   return secret
 }
 
+function redisEnabled(): boolean {
+  const flag = optional('ATLAS_REDIS_ENABLED')
+
+  return flag === undefined ? optional('ATLAS_REDIS_URL') !== undefined : flag === 'true'
+}
+
 // How this replica reaches the rest of the cluster: the on-prem relay, the
 // SIGTERM drain budget, and the shared redis.
 export function platformConfig() {
@@ -86,7 +92,10 @@ export function platformConfig() {
       ),
     }),
     redis: {
-      enabled: optional('ATLAS_REDIS_ENABLED') === 'true',
+      // A URL alone turns Redis on; ATLAS_REDIS_ENABLED, when set, decides.
+      enabled: redisEnabled(),
+      // redis:// or rediss:// to one server. When set it wins over the Sentinels.
+      url: optional('ATLAS_REDIS_URL'),
       sentinels: optionalList('ATLAS_REDIS_SENTINELS'),
       masterName: process.env.ATLAS_REDIS_MASTER ?? 'mymaster',
       password: optional('REDIS_PASSWORD'),

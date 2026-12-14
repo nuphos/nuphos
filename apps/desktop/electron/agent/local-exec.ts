@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 
 import { localExecShell } from '../localExecShell.ts'
+import { taskkillTree } from '../main/local-runtime/process-tree.ts'
 import { resolveShellEnv } from '../shell-env.ts'
 
 import type { ChildProcess } from 'node:child_process'
@@ -88,12 +89,8 @@ export function runLocalCommand(
   const killTree = (signal: NodeJS.Signals) => {
     if (child?.pid == null) return
     if (process.platform === 'win32') {
-      const systemRoot = process.env.SystemRoot || 'C:\\Windows'
-
-      spawn(`${systemRoot}\\System32\\taskkill.exe`, ['/pid', String(child.pid), '/T', '/F']).on(
-        'error',
-        () => {},
-      )
+      // Not awaited: the force-settle timer answers even if taskkill hangs.
+      void taskkillTree(child.pid)
 
       return
     }

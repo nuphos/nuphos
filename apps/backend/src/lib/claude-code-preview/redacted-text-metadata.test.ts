@@ -108,3 +108,72 @@ test('a prompt logs once how long the model took to start answering', () => {
     log.mockRestore()
   }
 })
+
+test("a prompt's first output and its end carry the runtime's model, retries and timing", () => {
+  const log = spyOn(console, 'log').mockImplementation(() => {})
+  const shown: unknown[] = []
+
+  try {
+    const text = redactedPromptUpdates(
+      () => {},
+      (update) => shown.push(update),
+      { conversationId: 'c-1', provider: 'opencode', runtimeId: 'r-1' },
+    )
+
+    text.onAgentUpdate({
+      kind: 'turn-timing',
+      timing: { phase: 'first', model: 'model-b', promptToFirstEventMs: 900, retries: 1 },
+    })
+    text.onAgentUpdate({ kind: 'tool', toolCallId: 't', title: 'Read', status: 'pending' })
+    text.onAgentUpdate({
+      kind: 'turn-timing',
+      timing: {
+        phase: 'end',
+        model: 'model-b',
+        firstEventKind: 'tool_call',
+        promptToFirstEventMs: 900,
+        promptToFirstToolCallMs: 900,
+        promptToFirstToolRunningMs: 55_000,
+        promptToFirstToolResultMs: 55_100,
+        turnMs: 58_000,
+        retries: 1,
+        error: { name: 'APIError', statusCode: 500 },
+      },
+    })
+    text.flush()
+
+    const events = log.mock.calls.map(
+      ([line]) => JSON.parse(String(line)) as Record<string, unknown>,
+    )
+
+    expect(events.filter((entry) => entry.event === 'agent.chat.first_output')).toEqual([
+      expect.objectContaining({
+        session_id: 'c-1',
+        provider: 'opencode',
+        first_output_ms: expect.any(Number),
+        model: 'model-b',
+        prompt_to_first_event_ms: 900,
+        retries: 1,
+      }),
+    ])
+    expect(events.filter((entry) => entry.event === 'agent.chat.turn_timing')).toEqual([
+      expect.objectContaining({
+        session_id: 'c-1',
+        runtime_id: 'r-1',
+        first_output_ms: expect.any(Number),
+        model: 'model-b',
+        first_event_kind: 'tool_call',
+        prompt_to_first_tool_call_ms: 900,
+        prompt_to_first_tool_running_ms: 55_000,
+        prompt_to_first_tool_result_ms: 55_100,
+        turn_ms: 58_000,
+        retries: 1,
+        error_name: 'APIError',
+        error_status_code: 500,
+      }),
+    ])
+    expect(shown.map((update) => (update as { kind: string }).kind)).toEqual(['tool'])
+  } finally {
+    log.mockRestore()
+  }
+})
