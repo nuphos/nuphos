@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 
-import { config } from '@/config'
 import { agentSubjectId } from '@/lib/agents/identity'
 import { getGkeAdminAccess, impersonateSa, listGkeClusters } from '@/lib/byos/gcp'
+import { impersonatedTokenExpiry } from '@/lib/byos/gcp-token'
 import { renderKubeconfig } from '@/lib/byos/kubeconfig'
 import { AppError } from '@/lib/errors'
 import { canRequestUseBinding, requireGcpMemberAccess, requireGcpProject } from '@/middleware/auth'
@@ -49,7 +49,8 @@ projectScoped.get('/credentials', async (c) => {
   const agent = c.get('agent')
   const projectId = c.get('projectId')
   const serviceAccountEmail = c.get('serviceAccountEmail')
-  const impersonated = await impersonateSa(serviceAccountEmail, c.get('teamId'))
+  // Fresh, not cached: the token is handed out with its expiry, so it gets its full lifetime.
+  const impersonated = await impersonateSa(serviceAccountEmail, c.get('teamId'), { fresh: true })
   const tokenResp = await impersonated.getAccessToken().catch((error: unknown) => {
     throw connectorUnusable(error, serviceAccountEmail) ?? error
   })
@@ -57,7 +58,7 @@ projectScoped.get('/credentials', async (c) => {
   if (!tokenResp.token) {
     throw new AppError(502, 'token_unavailable', 'Failed to mint impersonated access token')
   }
-  const expiresAt = new Date(Date.now() + config.byos.gcp.tokenLifetimeSec * 1000)
+  const expiresAt = impersonatedTokenExpiry(impersonated)
 
   c.header('X-Atlas-Agent', agentSubjectId(agent))
   c.header('X-Credentials-Expires-At', expiresAt.toISOString())

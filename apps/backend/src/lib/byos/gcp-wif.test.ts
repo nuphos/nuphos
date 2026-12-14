@@ -1,6 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto'
 
-import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
+import { ClusterManagerClient } from '@google-cloud/container'
+import { afterAll, beforeEach, describe, expect, mock, setSystemTime, spyOn, test } from 'bun:test'
+import { Impersonated } from 'google-auth-library'
 
 import * as configActual from '@/config'
 
@@ -66,8 +68,13 @@ afterAll(async () => {
 
 const { gcpWifAudience, gcpWifConfigured, gcpWifPrincipalForTeam, resetGcpWifClientsForTest } =
   await import('@/lib/byos/gcp-wif')
-const { IMPERSONATED_CLIENT_CACHE_SIZE, impersonateSa, resetImpersonatedClientsForTest } =
-  await import('@/lib/byos/gcp')
+const {
+  IMPERSONATED_CLIENT_CACHE_SIZE,
+  getGkeAdminAccess,
+  impersonateSa,
+  resetImpersonatedClientsForTest,
+} = await import('@/lib/byos/gcp')
+const { impersonatedTokenExpiry } = await import('@/lib/byos/gcp-token')
 
 function enableWif(): void {
   wifOverrides.projectNumber = PROJECT_NUMBER
@@ -221,6 +228,110 @@ describe('impersonateSa client cache', () => {
       expect(await impersonateSa(sa(0), TEAM_ID)).not.toBe(oldest)
     } finally {
       warn.mockRestore()
+    }
+  })
+})
+
+describe('fresh impersonated tokens', () => {
+  const lifetimeMs = realByos.gcp.tokenLifetimeSec * 1000
+  const handle = {
+    projectId: 'customer-project',
+    serviceAccountEmail: CUSTOMER_SA,
+    teamId: TEAM_ID,
+  }
+
+  /** Stands in for IAM Credentials: each exchange mints a new token valid for the lifetime. */
+  function mintTokens() {
+    let minted = 0
+    const refresh = spyOn(Impersonated.prototype, 'refreshToken' as never).mockImplementation(
+      async function (this: Impersonated) {
+        minted++
+        this.credentials.access_token = `minted-${String(minted)}`
+        this.credentials.expiry_date = Date.now() + lifetimeMs
+
+        return { tokens: this.credentials, res: null }
+      } as never,
+    )
+
+    return { refresh, minted: () => minted }
+  }
+
+  /** A cached client whose token was minted 50 minutes ago, still short of its refresh. */
+  async function agedCachedClient(): Promise<{ cached: Impersonated; mintedAt: number }> {
+    const cached = await impersonateSa(CUSTOMER_SA, TEAM_ID)
+    const mintedAt = Date.now()
+
+    setSystemTime(new Date(mintedAt))
+    expect((await cached.getAccessToken()).token).toBe('minted-1')
+    setSystemTime(new Date(mintedAt + 50 * 60_000))
+    expect((await cached.getAccessToken()).token).toBe('minted-1')
+
+    return { cached, mintedAt }
+  }
+
+  test('a fresh client bypasses the cache and gets a token with its full lifetime', async () => {
+    enableWif()
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+    const { refresh, minted } = mintTokens()
+
+    try {
+      const { cached, mintedAt } = await agedCachedClient()
+
+      expect(impersonatedTokenExpiry(cached).getTime()).toBe(mintedAt + lifetimeMs)
+
+      const fresh = await impersonateSa(CUSTOMER_SA, TEAM_ID, { fresh: true })
+
+      expect(fresh).not.toBe(cached)
+      expect((await fresh.getAccessToken()).token).toBe('minted-2')
+      expect(impersonatedTokenExpiry(fresh).getTime()).toBe(Date.now() + lifetimeMs)
+      expect(minted()).toBe(2)
+      // Internal callers keep the cached client.
+      expect(await impersonateSa(CUSTOMER_SA, TEAM_ID)).toBe(cached)
+    } finally {
+      setSystemTime()
+      refresh.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  test('GKE admin access hands out a fresh token and reports when it expires', async () => {
+    enableWif()
+    const warn = spyOn(console, 'warn').mockImplementation(() => null)
+    const { refresh } = mintTokens()
+    const getCluster = spyOn(ClusterManagerClient.prototype, 'getCluster').mockImplementation(
+      (async () => [
+        { endpoint: '203.0.113.10', masterAuth: { clusterCaCertificate: 'ca' } },
+      ]) as never,
+    )
+
+    try {
+      await agedCachedClient()
+      const access = await getGkeAdminAccess(handle, 'us-central1', 'prod')
+
+      expect(access?.adminToken).toBe('minted-2')
+      expect(access?.expiresAt.getTime()).toBe(Date.now() + lifetimeMs)
+    } finally {
+      setSystemTime()
+      getCluster.mockRestore()
+      refresh.mockRestore()
+      warn.mockRestore()
+    }
+  })
+})
+
+describe('impersonatedTokenExpiry', () => {
+  test('falls back to the configured lifetime when the client has no expiry', () => {
+    const now = Date.now()
+
+    setSystemTime(new Date(now))
+    try {
+      const client = { credentials: {} } as Impersonated
+
+      expect(impersonatedTokenExpiry(client).getTime()).toBe(
+        now + realByos.gcp.tokenLifetimeSec * 1000,
+      )
+    } finally {
+      setSystemTime()
     }
   })
 })
