@@ -22,7 +22,6 @@ export function BotIdentityFields({
   onAvatarChange,
   background,
   onBackgroundChange,
-  photo,
   busy,
   disabled = false,
   submitLabel,
@@ -32,12 +31,11 @@ export function BotIdentityFields({
 }: {
   name: string
   onNameChange: (name: string) => void
-  avatar?: BotAvatarFile
+  avatar: BotAvatarFile
   onAvatarChange: (avatar: BotAvatarFile) => void
-  /** The tint a character sits on; a photo has none. */
+  /** The tint the character sits on. */
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
-  photo?: string
   busy: boolean
   disabled?: boolean
   submitLabel: string
@@ -50,18 +48,15 @@ export function BotIdentityFields({
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const [picking, setPicking] = useState(false)
   const shown = preview ?? avatar
-  const face = (size: string) =>
-    shown ? (
-      <span className={`relative ${size} shrink-0`}>
-        <span
-          className="absolute inset-0 rounded-full"
-          style={{ background: botAvatarBackgroundColor(background) }}
-        />
-        <BotAvatarImage file={shown} className={`relative ${size} object-contain`} />
-      </span>
-    ) : (
-      <img src={photo} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
-    )
+  const face = (size: string) => (
+    <span className={`relative ${size} shrink-0`}>
+      <span
+        className="absolute inset-0 rounded-full"
+        style={{ background: botAvatarBackgroundColor(background) }}
+      />
+      <BotAvatarImage file={shown} className={`relative ${size} object-contain`} />
+    </span>
+  )
 
   return (
     <>
@@ -71,7 +66,7 @@ export function BotIdentityFields({
           type="button"
           aria-label={t('Change avatar')}
           title={t('Change avatar')}
-          disabled={busy || identityLocked || !avatar}
+          disabled={busy || identityLocked}
           onClick={() => setPicking(true)}
           className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus disabled:cursor-default"
         >
