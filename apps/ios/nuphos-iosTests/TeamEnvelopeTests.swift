@@ -10,7 +10,7 @@ enum TeamEnvelopeTests {
     private static let at = TeamEnvelope.Place(teamId: "64b5f1c2e4b0a1d2c3e4f501", kind: "message", recordId: "m-1", field: "text")
     private static let text = "héllo, team 👋"
 
-    private static func key(_: Int) -> Data { teamKey }
+    nonisolated private static func key(_: Int) -> Data { teamKey }
 
     private static let cli = "e2e1.3.CBTrd6loKCS_Av2Nzn_gLjOapJjtZdl338f7J-zPBE9r2haB7X81doFC8PVt_v_Mlo2KQfI6J3tr3kRe0A"
     private static let desktop = "e2e1.3.Dj6z4ydH9jjLo9HZg_G5nWi0ywV0gytNx9ht5GK6bYkOVF4BMwz22rS0UAn-E9TfxmNKDwFaAsAQ1Gaxnw"
