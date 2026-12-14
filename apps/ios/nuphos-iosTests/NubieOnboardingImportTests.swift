@@ -21,4 +21,13 @@ enum NubieOnboardingImportTests {
         check(instructions.hasPrefix("The user selected English during onboarding."), "The language note comes first")
         check(bot["greeting"] is String, "The greeting is added")
     }
+
+    /// Reads only the bundled template, so it builds on commits before the import took a name.
+    @Test static func templateNamesNoOne() throws {
+        let url = try #require(Bundle.main.url(forResource: "NubieOnboarding", withExtension: "json"))
+        let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let bot = try #require((root["bots"] as? [[String: Any]])?.first)
+        let instructions = try #require(bot["instructions"] as? String)
+        check(!instructions.contains("Nubie the First"), "The bundled template's instructions name its Bot \"Nubie the First\"")
+    }
 }
