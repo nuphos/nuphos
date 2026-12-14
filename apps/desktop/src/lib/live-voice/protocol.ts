@@ -17,6 +17,8 @@ export type FunctionResponse = {
   response: Record<string, unknown>
   /** For a non-blocking function: when the model takes the result in. */
   scheduling?: 'INTERRUPT' | 'WHEN_IDLE' | 'SILENT'
+  /** For a non-blocking function: more responses to this call follow. */
+  willContinue?: boolean
 }
 
 export type LiveEvent =
