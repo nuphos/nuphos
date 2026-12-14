@@ -10,8 +10,8 @@ import { BUTTONS, MODIFIERS, typed } from './rfb-input.ts'
 
 import type { ServerConfig } from './cua-host.ts'
 
-/** The pointer's own rate, so moving it cannot queue driver calls behind itself. */
-const MOVE_MS = 100
+/** A drag's playback: quick, yet in steps an app still reads as a drag. The driver's own is 500 ms. */
+const DRAG_MS = 100
 /** A release this close to its press is a click; further off, the person dragged. */
 const SLOP = 4
 /** Wheel notches per RFB wheel press. */
@@ -64,7 +64,9 @@ export class WindowsInput {
   private readonly handover = new AbortController()
   private buttons = 0
   private press: { x: number; y: number } | undefined
-  private lastMove = 0
+  /** A move is with the driver; a newer position waits here, replacing any older one. */
+  private moving = false
+  private nextMove: { x: number; y: number } | undefined
   private readonly modifiers = new Set<string>()
 
   /** `driver` is the bundled Cua Driver, which is this screen's host on Windows (screenHost). */
@@ -81,6 +83,8 @@ export class WindowsInput {
   pointer(mask: number, x: number, y: number): void {
     const changed = mask ^ this.buttons
 
+    // A move still waiting is older than this press or release, and must not land after it.
+    if (changed) this.nextMove = undefined
     for (const [bit, button] of BUTTONS)
       if (changed & bit) {
         if (mask & bit) this.press = { x, y }
@@ -89,13 +93,27 @@ export class WindowsInput {
     const pressed = mask & ~this.buttons
     const direction = WHEEL.find(([bit]) => pressed & bit)?.[1]
 
-    if (direction) this.act('scroll', { ...FOREGROUND, x, y, direction, amount: TICKS })
+    if (direction) void this.act('scroll', { ...FOREGROUND, x, y, direction, amount: TICKS })
     this.buttons = mask
-    // A pointer only being moved follows at its own rate; a held one moves with its drag.
-    if (!mask && !changed && Date.now() - this.lastMove > MOVE_MS) {
-      this.lastMove = Date.now()
-      this.act('move_cursor', { x, y })
+    // A held pointer moves with its drag.
+    if (!mask && !changed) this.move(x, y)
+  }
+
+  /** One move at a time, so moves never queue behind each other; the newest goes once it returns. */
+  private move(x: number, y: number): void {
+    if (this.moving) {
+      this.nextMove = { x, y }
+
+      return
     }
+    this.moving = true
+    void this.act('move_cursor', { x, y }).then(() => {
+      this.moving = false
+      const next = this.nextMove
+
+      this.nextMove = undefined
+      if (next) this.move(next.x, next.y)
+    })
   }
 
   key(down: boolean, keysym: number): void {
@@ -118,10 +136,10 @@ export class WindowsInput {
     // apps) publishes none of and ignores, while press_key's SendInput it does read.
     const shortcut = modifiers.some((held) => held !== 'shift')
 
-    if (named) this.act('press_key', { ...FOREGROUND, key: named, modifiers })
+    if (named) void this.act('press_key', { ...FOREGROUND, key: named, modifiers })
     else if (char && shortcut)
-      this.act('press_key', { ...FOREGROUND, key: char.toLowerCase(), modifiers })
-    else if (char) this.act('type_text', { ...FOREGROUND, text: char })
+      void this.act('press_key', { ...FOREGROUND, key: char.toLowerCase(), modifiers })
+    else if (char) void this.act('type_text', { ...FOREGROUND, text: char })
   }
 
   /** A release near its press is a click; further off, the person dragged from there to here. */
@@ -131,9 +149,17 @@ export class WindowsInput {
     this.press = undefined
     if (!from) return
     if (Math.abs(from.x - x) <= SLOP && Math.abs(from.y - y) <= SLOP)
-      this.act('click', { ...FOREGROUND, x, y, button })
+      void this.act('click', { ...FOREGROUND, x, y, button })
     else
-      this.act('drag', { ...FOREGROUND, from_x: from.x, from_y: from.y, to_x: x, to_y: y, button })
+      void this.act('drag', {
+        ...FOREGROUND,
+        from_x: from.x,
+        from_y: from.y,
+        to_x: x,
+        to_y: y,
+        button,
+        duration_ms: DRAG_MS,
+      })
   }
 
   /**
@@ -142,14 +168,14 @@ export class WindowsInput {
    * leaves is dropped rather than landing on the computer afterwards (CuaHost.runNow), and the one
    * in flight is told it was cancelled.
    */
-  private act(tool: string, args: Record<string, unknown>): void {
+  private async act(tool: string, args: Record<string, unknown>): Promise<void> {
     const driver = this.driver
 
     if (!driver || this.handover.signal.aborted) return
     this.host ??= new CuaHost(SESSION, driver, () => {
       this.host = undefined
     })
-    void this.host
+    await this.host
       .run(
         {
           session: SESSION,

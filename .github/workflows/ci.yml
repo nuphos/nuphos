@@ -495,7 +495,7 @@ jobs:
     needs: changes
     # Not in the merge queue: each PR already passed it, and macOS runners are scarce.
     if: ${{ !cancelled() && ((inputs.ref || inputs.macos || github.event_name == 'schedule') || github.event_name != 'merge_group' && needs.changes.outputs.cli_macos == 'true') }}
-    runs-on: macos-15
+    runs-on: macos-26
     concurrency:
       group: ${{ (github.event_name == 'schedule' || inputs.macos) && 'macos-nightly' || github.run_id }}-cli-macos
     defaults:
@@ -1187,10 +1187,10 @@ jobs:
       - name: Lint
         working-directory: apps/backend
         # BLOCKING. Errors are at zero here; warnings do not fail the run.
-        # Type-aware linting builds the same program `tsc --noEmit` does, so it
-        # needs the same heap bump as the backend Typecheck step.
+        # Type-aware linting builds the same program `tsc --noEmit` does and
+        # keeps rule state on top, so it needs more heap than the Typecheck step.
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=6144
         run: bun run lint --cache --cache-strategy content --cache-location .eslintcache
       - name: Save the ESLint cache
         if: github.event_name == 'push' && !inputs.no_cache
@@ -1378,7 +1378,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
@@ -1422,7 +1422,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
@@ -1444,6 +1444,9 @@ jobs:
       # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
       # The emulator is disposable and starts with no account, so the conversation link fixture,
       # which skips by default to protect a developer's signed-in emulator, is opted in here.
+      # A cold boot reports completed before the home screen comes up. When it comes up during the
+      # first tests, it covers their activity, and Compose finds no hierarchy to test. So the tests
+      # wait, up to two minutes, for the home screen to have focus.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -1451,7 +1454,9 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
+          script: |
+            adb shell 'for i in $(seq 120); do dumpsys window | grep -q "mCurrentFocus=.*[Ll]auncher" && break; sleep 1; done; echo "waited $i s"; dumpsys window | grep mCurrentFocus'
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
@@ -1654,7 +1659,7 @@ jobs:
       # borrows a published base and build.yml builds the real one. Layers come from
       # main's ci-cache.yml run; a pull request reads them and writes none.
       - name: Build the runtime image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: apps/runtime/image
           file: apps/runtime/image/Dockerfile
@@ -1827,14 +1832,6 @@ jobs:
           npm install -g @openai/codex@0.170.0
           echo "CODEX_BIN=$(npm prefix -g)\\codex.cmd" >> "$GITHUB_ENV"
           "$(npm prefix -g)/codex.cmd" --version
-      # Real Codex saves each login by renaming a new auth.json over the old one (#2653).
-      # Evidence for the change that moved the login to a hard link, so only when its files change.
-      - name: Before (main) Codex cannot save a login over the hard link
-        if: env.CODEX_LOGIN == 'true'
-        working-directory: apps/desktop/electron/main/local-runtime
-        run: |
-          git show origin/main:apps/desktop/electron/main/local-runtime/agent-home.ts > agent-home.main.ts
-          LINK_MODULE=agent-home.main.ts EXPECT=refused node --test ../../../scripts/windows-codex-login-link.ts
       - name: After (this branch) the newer login reaches the owner and stays
         if: env.CODEX_LOGIN == 'true'
         working-directory: apps/desktop/electron/main/local-runtime

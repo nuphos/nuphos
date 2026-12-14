@@ -4,8 +4,10 @@ import type { DesktopTarget } from '../api/local-terminal-types'
 
 type Handler<E> = ((event: E) => void) | null
 
-function toBytes(base64: string): ArrayBuffer {
-  const binary = atob(base64)
+/** An older backend still sends base64 text. */
+function toBytes(data: string | ArrayBuffer): ArrayBuffer {
+  if (typeof data !== 'string') return data
+  const binary = atob(data)
   const bytes = new Uint8Array(binary.length)
 
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
@@ -27,8 +29,8 @@ function toBase64(data: ArrayBuffer | ArrayBufferView): string {
 
 /**
  * The WebSocket surface noVNC attaches to, over the main process's socket to a
- * conversation's desktop: frames cross IPC as base64 and become the bytes RFB
- * expects here. Taking the desktop over is a control frame on the same stream.
+ * conversation's desktop: the desktop's bytes cross IPC as they are (base64 from an
+ * older backend), and input goes back as base64. Taking the desktop over is a control frame on the same stream.
  */
 export class IpcVncChannel {
   readyState: number = WebSocket.CONNECTING
@@ -38,6 +40,8 @@ export class IpcVncChannel {
   onmessage: Handler<{ data: ArrayBuffer }> = null
   onclose: Handler<CloseEvent> = null
   onerror: Handler<Event> = null
+  /** The status the backend answered with instead of the desktop, once closed. */
+  refused: number | undefined
   private readonly id: string
   private readonly stop: () => void
 
@@ -49,7 +53,10 @@ export class IpcVncChannel {
         this.readyState = WebSocket.OPEN
         this.onopen?.(new Event('open'))
       } else if (event.type === 'data') this.onmessage?.({ data: toBytes(event.data) })
-      else this.finish()
+      else {
+        this.refused = event.refused
+        this.finish()
+      }
     })
   }
 

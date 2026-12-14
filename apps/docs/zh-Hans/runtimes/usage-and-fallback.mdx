@@ -1,0 +1,88 @@
+---
+title: "用量上限与备用"
+description: "了解运行环境用量耗尽时会发生什么，以及如何设置备用运行环境，让你的 Bot 和任务持续运行。"
+---
+
+这一页说明运行环境用量耗尽时会发生什么，以及如何选择第二个运行环境来接手。
+
+**运行环境**是负责做事的 AI 工具，例如 Claude Code 或 Codex。大多数运行环境都附带提供商的套餐，会限制你能使用的量。**备用**（Fallback）则是另一个运行环境，在第一个无法运行时接手。这些名词请见[词汇表](/zh-Hans/concepts)。
+
+## 用量耗尽时你会看到什么
+
+当某个运行环境用完套餐的用量时：
+
+- 该运行环境上的 Bot 会显示**用量已用完**（Out of usage）标签。
+- 新消息会先等待。Nuphos 会显示“用量已用完。将在 *time* 后用量重置时执行。”重置之后它们会自动运行。
+- 在**设置** → **电脑**中，运行环境会显示当前的用量窗口（提供商有提供时还会有每周图表），以及用量何时重置。
+
+{/* shot: usage-limit-banner — The message under the chat box that says Out of usage and when usage resets */}
+
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+
+如果你不想等待，请设置备用。
+
+## 备用如何运作
+
+- **每个运行环境都有自己的备用。**每个运行环境只需设置一次。
+- **它适用于整个团队。**该运行环境上的每个 Bot 和任务都使用同一个备用。
+- **它涵盖的不只是用量。**当运行环境在某个用量窗口内剩余不到 10%（除非它在 30 分钟内就会重置）、离线、需要登录，或某一轮失败时，备用就会接手。如果 Nuphos 提供的电脑已暂停或正在唤醒，Nuphos 会唤醒它而不是改用其他环境，让电脑上的文件保持原位。
+- **它可以串联。**如果备用也无法运行，Nuphos 会尝试那个运行环境自己的备用。两个运行环境可以互相支持。
+- **它绝不会选用队友的电脑。**队友与你共享的电脑永远不会被选为备用。
+
+当聊天被移走时，时间线会说明原因，例如“*Claude Code* 的用量不足，所以这个任务已移到 *Codex*。”对话历史会一起移过去，但原电脑工作目录中的文件可能会留在原处。被移走的聊天会停留在备用运行环境上，直到你把它切回来（或由那个备用再把它移走）；仍留在原运行环境上的聊天，则会在用量重置后继续使用原运行环境。
+
+## 设置备用
+
+你可以为自己管理的电脑上的运行环境设置备用。管理员可以为不属于个人电脑的团队级运行环境设置。
+
+<Steps>
+  <Step title="打开你的电脑">
+    打开**设置** → **电脑**。
+  </Step>
+  <Step title="找到运行环境">
+    在它所属电脑的卡片上找到该运行环境。
+  </Step>
+  <Step title="选择备用">
+    在**备用**中选择另一个运行环境。选择**无**即可关闭备用。
+  </Step>
+</Steps>
+
+当运行环境的卡片在**备用**下显示你选择的运行环境，就说明成功了。
+
+<Frame caption="设置 → 电脑中的运行环境卡片，在备用下显示所选的备用运行环境。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/runtime-fallback-card-light.avif" alt="Studio server 上的 Codex 运行环境卡片，备用下选择了 Studio server 上的 Claude Code" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/runtime-fallback-card-dark.avif" alt="Studio server 上的 Codex 运行环境卡片，备用下选择了 Studio server 上的 Claude Code" />
+</Frame>
+
+### 从卡住的任务设置
+
+当任务无法运行且尚未设置备用时，Nuphos 会提供**设置备用**（Set up fallback）。
+
+1. 选择**设置备用**。
+2. 选择应该接手的运行环境。
+3. 选择**保存并切换此任务**（Save & switch this Task）。这会保存团队设置，并把这个任务移动一次。
+
+<Frame caption="从卡住的任务选择备用运行环境，并立即应用。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/runtime-fallback-dialog-light.avif" alt="“设置备用”对话框，已选择 Studio server 上的 Codex，以及“保存并切换此任务”按钮" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/runtime-fallback-dialog-dark.avif" alt="“设置备用”对话框，已选择 Studio server 上的 Codex，以及“保存并切换此任务”按钮" />
+</Frame>
+
+如果对话框显示“没有其他运行环境可以接手。”，请先添加另一个运行环境。请见[计算机与运行时](/zh-Hans/runtimes/overview#添加运行环境)。
+
+<Note>
+  备用使用的是另一个运行环境自己的套餐和用量。在依赖它之前，请先确认那个套餐。
+</Note>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="套餐与账单" icon="credit-card" href="/zh-Hans/billing">
+    了解 Nuphos 的计费与你的运行环境套餐有何不同。
+  </Card>
+  <Card title="是 Nuphos 的问题还是我的电脑？" icon="stethoscope" href="/troubleshooting/is-it-nuphos-or-my-computer">
+    分辨是电脑的问题还是 Nuphos 的问题。
+  </Card>
+  <Card title="计算机与运行时" icon="server" href="/zh-Hans/runtimes/overview">
+    添加另一个运行环境作为备用。
+  </Card>
+</CardGroup>

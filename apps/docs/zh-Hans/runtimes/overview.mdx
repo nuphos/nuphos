@@ -1,0 +1,151 @@
+---
+title: "计算机与运行时"
+description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你的笔记本电脑或你自己的服务器，并添加 Claude Code、Codex 等工具。"
+---
+
+这一页帮助你决定 Agent 要在哪里运行，以及要添加哪些编程工具来配合它们。第一次添加电脑之前，或想让工作在笔记本电脑合上后仍持续进行时，请先读这一页。
+
+有两个词用来说明工作发生的地方。完整列表请见[词汇表](/zh-Hans/concepts)。
+
+- **电脑**是运行你的 Agent 的机器。它可以是安装了 Nuphos 桌面版 App 的笔记本电脑、你自己维护的服务器，或你向 Nuphos 租用的电脑。向 Nuphos 租用的电脑全天候 24 小时在线，并且有自己的桌面。
+- **运行环境**是安装并登录在某台电脑上的一个编程工具，例如 Claude Code 或 Codex。每个 Bot 和任务都在其中一个运行环境上运行。
+
+## 你的 Agent 可以在哪里运行
+
+| 电脑 | 笔记本电脑休眠时是否仍在线 | 谁可以添加 | 最适合 |
+| --- | --- | --- | --- |
+| **Nuphos 提供的电脑** | 是 | 管理员 | 全天运行的 Bot、触发器与长时间任务 |
+| **你的笔记本电脑** | 否 | 任何成员 | 试用 Nuphos，以及处理你已打开的代码的任务 |
+| **你自己的服务器** | 是，只要服务器保持开机 | 任何成员 | 在你已有的硬件或云账号上全天候运行 |
+
+这三种都会一起出现在**设置 → 电脑**。你可以从团队菜单的**计算机与运行时**打开，或按 **⌘⇧E**（Windows 和 Linux 为 **Ctrl+Shift+E**）。每台电脑都有一张卡片，列出它的运行环境与状态。
+
+<Frame caption="设置 → 电脑会列出每台电脑、它的状态，以及已安装的运行环境。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/computers-overview-light.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Nuphos 提供的电脑（运行中…）" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/computers-overview-dark.avif" alt="设置 → 电脑页面，显示 Ada's MacBook（离线）、Studio server（运行中…）和 Nuphos 提供的电脑（运行中…）" />
+</Frame>
+
+- 想使用你的笔记本电脑，请见[使用你的笔记本电脑](/zh-Hans/runtimes/your-laptop)。
+- 想用自己的硬件让电脑全天候运行，请见[使用你自己的服务器](/runtimes/your-server)。
+
+## 支持的运行环境
+
+每个运行环境都用你在其提供商的账号登录。Nuphos 不会取代那个账号。
+
+| 运行环境 | 登录方式 | 在 Nuphos 提供的电脑上 | 在你自己的电脑上 |
+| --- | --- | --- | --- |
+| **Claude Code** | 你的 Claude 账号，或保险库中的令牌 | 支持 | 支持 |
+| **Codex** | 你的 ChatGPT 账号 | 支持 | 支持 |
+| **OpenCode** | 模型提供商，或使用 OpenCode 的免费模型而无需登录 | 支持 | 支持 |
+| **Grok Build** | 你的 xAI 账号 | 支持 | 支持 |
+| **Antigravity** | 你的 Google 账号 | 支持 | 支持，需 Antigravity CLI 1.5.0 或更新版本 |
+
+电脑也可以运行 **Hermes Agent**，以及预览中的 **DeepSeek Harness**、**Pi**、**Cursor**、**CodeBuddy** 和 **MiniMax Code**。每一个都用各自提供商的账号登录。工具缺失时 Nuphos 会自动安装，但 Cursor、CodeBuddy 和 MiniMax Code 只会安装在 macOS 和 Linux 上，不支持 Windows。想在笔记本电脑上运行其他 Agent 程序，请见[自定义 Agent](/agent/custom-acp)。
+
+任务使用的模型与推理强度，在消息输入框中选择。Bot 的运行环境与模型，则在它的 **Bot 详情**（Bot details）中的**运行环境**下设置，只有 Bot 的所有者可以更改。
+
+## 添加运行环境
+
+你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己管理的电脑添加运行环境，只有**管理员**可以向 Nuphos 租用电脑。
+
+<Steps>
+  <Step title="打开你的电脑">
+    打开**设置 → 电脑**（**⌘⇧E**）。如果电脑还没出现在列表中，请选择**添加电脑**（Add computer）并选择其中一项：
+
+    - **向 Nuphos 租一台电脑**（Rent a computer from Nuphos）会添加一台由 Nuphos 运行的电脑。输入名称、选择大小和可使用的人，然后选择**创建电脑**（Create computer）。只有管理员能看到这个选项。租用第一台时，会请管理员先选择电脑套餐。
+    - **你自己的电脑**（Your own computer）会添加你维护的笔记本电脑或服务器。请见[使用你自己的服务器](/runtimes/your-server)。
+
+  </Step>
+  <Step title="选择运行环境">
+    在电脑的卡片上选择 **+**。**新运行环境**（New runtime）菜单会列出你可以添加的运行环境。已添加但尚未登录的运行环境，会改为显示**登录**（Sign in）及其提供商。
+
+    {/* shot: runtime-add-menu */}
+
+  </Step>
+  <Step title="登录">
+    Nuphos 会打开提供商的登录页面。请批准访问；如果页面要求，再粘贴它显示的代码或网址。登录状态只会保留在那台电脑上。
+
+    对 Claude Code 来说，你也可以改选**使用 Vault 中的 token**（Use a token from Vault）。用 `claude setup-token` 创建令牌，保存到你的[保险库](/security/vault)，再与该电脑共享。运行环境每次启动时都会读取这个令牌。取消共享该项目就会让运行环境退出登录。令牌无法直接读取套餐用量，所以 Nuphos 会发送一条只有一个 token 的消息，并从回复中读取用量。每次读取都是一条真实消息，因此在闲置的账号上可能会开启新的 5 小时用量窗口。
+
+  </Step>
+  <Step title="开始一个任务">
+    在侧边栏选择**新建任务**（New task），并在消息输入框中选择运行环境。
+  </Step>
+</Steps>
+
+当电脑卡片上的运行环境显示**在线**（Online），就说明成功了。
+
+如果显示**需要登录**（Sign in required），请打开该运行环境的 **⋯** 菜单，选择**重新登录**（Sign in again）。如果整台电脑都离线，请确认它已开机，且 Nuphos 正在上面运行。
+
+## 与队友共享你的电脑
+
+电脑一开始只有添加它的人能使用。你可以让队友在上面运行他们自己的 Bot 和任务。
+
+<Steps>
+  <Step title="打开电脑的访问设置">
+    在**设置 → 电脑**中，打开该电脑卡片的 **⋯** 菜单，选择**管理访问权限…**（Manage access…）。
+  </Step>
+  <Step title="选择谁可以使用">
+    打开**此团队所有成员，包括之后加入的成员**即可包含所有人。或者为每个人选择一个级别：
+
+    - **无访问权限**（No access）：看不到也无法使用这台电脑。
+    - **使用**：他们的 Bot 和任务可以在上面运行。
+    - **管理**：他们还可以添加运行环境、重命名电脑，并与他人共享。只有所有者可以决定谁能管理。
+
+  </Step>
+  <Step title="保存">
+    选择**保存**。
+  </Step>
+</Steps>
+
+当你的队友在开始任务时可以选到这台电脑的运行环境，就说明成功了。
+
+<Warning>
+  **使用**权限会共享这台电脑的账号：包括它的文件、登录状态、桌面和进行中的聊天。队友的 Agent 可以访问你在那台电脑上所有登录所能触及的一切。请只与你信任的人共享。
+</Warning>
+
+在**设置 → 电脑**中，你只会看到自己拥有或与你共享的电脑。**移除电脑**（个人笔记本电脑或服务器）和**删除**（Nuphos 提供的电脑，需再确认**删除电脑**（Delete computer））只会出现在该电脑的所有者面前。管理员无法在队友的电脑上运行工作，除非它已与管理员共享（后端 API 允许管理员删除团队向 Nuphos 租用的电脑，但笔记本电脑和服务器只有所有者可以移除）。
+
+## 当运行环境用量耗尽时
+
+每个运行环境都可以指定另一个运行环境，在它用量耗尽、无法连接或某一轮失败时接手。请在**设置 → 电脑**中，该运行环境卡片的**备用**（Fallback）部分设置。这个选择适用于整个团队。电脑的管理者可为该电脑的运行环境设置，其余的由管理员设置。任务的对话记录会说明何时、为何切换。
+
+## Nuphos 为运行环境增加什么
+
+运行环境负责思考。对每个 Bot 或任务，Nuphos 会提供：
+
+- 为它选定的云账号与连接器
+- 内置技能，以及你的团队编写的技能
+- 团队共享的记忆、指令和审批
+- 一份让任务中每位队友都能阅读并引导的对话记录
+
+Nuphos 用短时效令牌让每个 Agent 登录，这个令牌只对它自己的团队和任务有效。云凭据会在需要时才获取，而不是把每个已连接的账号都复制到电脑上。请见[访问控制](/security/access-control)和 [IAM 信任模型](/security/iam-trust)。
+
+## 用量与账单
+
+模型用量算在运行环境登录的账号上，例如你的 Claude 或 ChatGPT 套餐，不会使用 Nuphos 点数。提供商的条款与限制仍然适用，Nuphos 不会让你豁免。Nuphos 提供的电脑通过你团队的电脑套餐计费。请见[套餐与账单](/zh-Hans/billing)。
+
+## 把任务移到另一台电脑
+
+在任务中使用运行环境选择器，就能把之后的工作移到另一个运行环境。对话记录会一起移过去，文件、已安装的工具和登录状态则不会。搬移前请先推送你的代码更改并准备好目的地，在新电脑具备任务所需的一切之前，请保留旧电脑。
+
+## 目前还做不到的事
+
+- 笔记本电脑上的运行环境只有在 Nuphos 桌面版 App 打开且笔记本电脑处于唤醒状态时才会运行。请见[使用你的笔记本电脑](/zh-Hans/runtimes/your-laptop)。
+- Nuphos 不会在 Windows 上安装 Cursor、CodeBuddy 或 MiniMax Code 的 CLI。
+- 自托管的 Nuphos 只有在服务器上设置了 `INSTABOX_API_KEY`，或管理员连接了团队自己的 instabox 账号（请见[使用你自己的 instabox 账号](/connectors/instabox)）时，才能向 Nuphos 租用电脑。否则请改用你自己的服务器，请见[自托管 Nuphos](/developers/self-host)。
+- 对话记录不是电脑磁盘的备份。删除 Nuphos 提供的电脑时，Nuphos 会删除它的文件。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="使用你的笔记本电脑" icon="laptop" href="/zh-Hans/runtimes/your-laptop">
+    在你每天使用的电脑上添加 Claude Code、Codex 或 Antigravity。
+  </Card>
+  <Card title="使用你自己的服务器" icon="server" href="/runtimes/your-server">
+    用一条命令或 Docker 让电脑全天候在线。
+  </Card>
+  <Card title="套餐与账单" icon="credit-card" href="/zh-Hans/billing">
+    了解向 Nuphos 租用电脑的费用，以及电脑套餐如何运作。
+  </Card>
+</CardGroup>

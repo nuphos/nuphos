@@ -1,10 +1,9 @@
-import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
 import { useCallback, useRef } from 'react'
 
 import { genId, scatter } from './helpers'
 
 import type { Diagram, DiagramView } from '../schema'
-import type { Connection, Edge, EdgeChange, Node, NodeChange } from '@xyflow/react'
+import type { Connection, Edge, EdgeChangeset, Node, NodeChangeset } from '@xyflow/react'
 import type { Dispatch, SetStateAction } from 'react'
 
 type Args = {
@@ -41,9 +40,9 @@ export function useMutations({
   // Live changes (drag, select, measure) go to ReactFlow's own state — keeps
   // dragging smooth. Position is committed back to `diagram` on drag stop.
   const onNodesChange = useCallback(
-    (changes: NodeChange[]) => {
-      setRfNodes((ns) => applyNodeChanges(changes, ns))
-      const removed = changes.filter((c) => c.type === 'remove').map((c) => c.id)
+    (changes: NodeChangeset<Node>) => {
+      setRfNodes((ns) => changes.applyTo(ns))
+      const removed = changes.getByType('remove').map((c) => c.id)
 
       if (!removed.length) return
       record()
@@ -61,9 +60,9 @@ export function useMutations({
   )
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => {
-      setRfEdges((es) => applyEdgeChanges(changes, es))
-      const removed = changes.filter((c) => c.type === 'remove').map((c) => c.id)
+    (changes: EdgeChangeset<Edge>) => {
+      setRfEdges((es) => changes.applyTo(es))
+      const removed = changes.getByType('remove').map((c) => c.id)
 
       if (!removed.length) return
       record()

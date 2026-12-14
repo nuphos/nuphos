@@ -1,4 +1,4 @@
-import { useReducedMotion } from 'framer-motion'
+import { useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /** Seconds to wait, then the change to make. */

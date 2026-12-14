@@ -101,7 +101,7 @@ fn compute_signature(token: &str, timestamp: &str, nonce: &str, encrypt: &str) -
     parts.sort_unstable();
     let joined: String = parts.concat();
     let hash = sha1::Sha1::digest(joined.as_bytes());
-    format!("{:x}", hash)
+    super::runtime_credentials::hex(&hash)
 }
 
 fn verify_signature(
@@ -127,7 +127,7 @@ fn decrypt_message(
     encrypted: &str,
     expected_corp_id: &str,
 ) -> anyhow::Result<String> {
-    use aes::cipher::{BlockDecryptMut, KeyIvInit};
+    use aes::cipher::{BlockModeDecrypt, KeyIvInit};
     use base64::Engine;
 
     let key = decode_aes_key(encoding_aes_key)?;
@@ -149,7 +149,7 @@ fn decrypt_message(
     // WeCom uses PKCS7 with block_size=32, not 16. Decrypt without padding validation
     // and strip padding manually.
     let plaintext = decryptor
-        .decrypt_padded_mut::<aes::cipher::block_padding::NoPadding>(&mut buf)
+        .decrypt_padded::<aes::cipher::block_padding::NoPadding>(&mut buf)
         .map_err(|e| anyhow::anyhow!("aes decrypt failed: {e}"))?;
 
     // Strip WeCom PKCS7 padding (block_size=32): last byte indicates pad length (1-32)
@@ -670,20 +670,20 @@ fn parse_xml_fields(xml: &str) -> Result<std::collections::HashMap<String, Strin
     loop {
         let text = match reader.read_event() {
             Ok(Event::Start(e)) => {
-                current_tag = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                current_tag = e.name().as_ref().to_owned();
                 continue;
             }
             Ok(Event::End(_)) => {
                 current_tag.clear();
                 continue;
             }
-            Ok(Event::Text(e)) => e.decode()?.into_owned(),
-            Ok(Event::CData(e)) => String::from_utf8_lossy(&e).into_owned(),
+            Ok(Event::Text(e)) => e.into_inner().into_owned(),
+            Ok(Event::CData(e)) => e.into_inner().into_owned(),
             Ok(Event::GeneralRef(e)) => match e.resolve_char_ref()? {
                 Some(ch) => ch.to_string(),
                 None => {
-                    let name = e.decode()?;
-                    resolve_predefined_entity(&name)
+                    let name: &str = &e;
+                    resolve_predefined_entity(name)
                         .ok_or_else(|| anyhow::anyhow!("unknown xml entity &{name};"))?
                         .to_string()
                 }
@@ -1428,7 +1428,7 @@ mod tests {
     }
 
     fn encrypt_for_test(encoding_aes_key: &str, msg: &str, corp_id: &str) -> String {
-        use aes::cipher::{BlockEncryptMut, KeyIvInit};
+        use aes::cipher::{BlockModeEncrypt, KeyIvInit};
         use base64::Engine;
 
         let key = decode_aes_key(encoding_aes_key).unwrap();
@@ -1459,10 +1459,23 @@ mod tests {
         type Aes256CbcEnc = cbc::Encryptor<aes::Aes256>;
         let encryptor = Aes256CbcEnc::new_from_slices(&key, iv).unwrap();
         let encrypted = encryptor
-            .encrypt_padded_mut::<aes::cipher::block_padding::NoPadding>(&mut buf, total_len)
+            .encrypt_padded::<aes::cipher::block_padding::NoPadding>(&mut buf, total_len)
             .unwrap();
 
         base64::engine::general_purpose::STANDARD.encode(encrypted)
+    }
+
+    /// The verification example from WeCom's callback docs and sample code.
+    #[test]
+    fn opens_the_wecom_docs_example() {
+        let echostr = "P9nAzCzyDtyTWESHep1vC5X9xho/qYX3Zpb4yKa9SKld1DsH3Iyt3tP3zNdtp+4RPcs8TgAE7OaBO+FZXvnaqQ==";
+        assert_eq!(
+            compute_signature("QDG6eK", "1409659589", "263014780", echostr),
+            "5c45ff5e21c57e6ad56bac8758b79b1d9ac89fd3"
+        );
+        let aes_key = "jWmYm7qr5nMoAUwZRjGtBxmz3KA1tkAj3ykkR6q2B2C";
+        let plain = decrypt_message(aes_key, echostr, "wx5823bf96d3bd56c7").unwrap();
+        assert_eq!(plain, "1616140317555161061");
     }
 
     #[test]
@@ -1542,6 +1555,18 @@ mod tests {
         assert_eq!(msg.from_user, "user1");
         assert_eq!(msg.content, "A&B <C>");
         assert_eq!(msg.pic_url, "http://example.com/p.jpg?a=1&b=2");
+    }
+
+    #[test]
+    fn parse_a_pretty_printed_message_with_mixed_content() {
+        let xml = "<xml>\n  <ToUserName><![CDATA[ww_test_corp]]></ToUserName>\n  <FromUserName><![CDATA[user001]]></FromUserName>\n  <MsgType><![CDATA[text]]></MsgType>\n  <Content><![CDATA[a]]>&amp;<![CDATA[ b ]]>&#x263A;</Content>\n  <MsgId>42</MsgId>\n</xml>\n";
+
+        let msg = parse_message_xml(xml).unwrap();
+        assert_eq!(msg.from_user, "user001");
+        assert_eq!(msg.msg_type, "text");
+        assert_eq!(msg.content, "a& b \u{263A}");
+        assert_eq!(msg.msg_id, "42");
+        assert!(parse_message_xml("<xml><Content>&bogus;</Content></xml>").is_err());
     }
 
     #[test]

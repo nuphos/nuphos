@@ -21,9 +21,10 @@ import { AppError } from '@/lib/errors'
 
 import { localAgentSignIn, requireLocalAgentAccess } from './local-agent-access'
 import { runtimeLabel } from './runtime-provider'
-import { runtimeGone } from './runtime-refusal'
+import { localRuntimeKind, runtimeGone } from './runtime-refusal'
 
 import type { LocalAgentSignIn } from './local-agent-access'
+import type { RuntimeGoneReason } from './runtime-refusal'
 import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 import type { RegisteredAgent } from '@/lib/agent/devices/agent-registry'
 import type { DeviceAccessDeps } from '@/lib/agent/devices/box-access'
@@ -35,7 +36,7 @@ import type {
   LocalRuntimeStatus,
 } from '@/lib/agent/devices/local-runtime/protocol'
 import type { LocalShareLevel } from '@/lib/agent/devices/local-share-types'
-import type { AgentDeviceBox } from '@/lib/agent/devices/store'
+import type { AgentDevice, AgentDeviceBox } from '@/lib/agent/devices/store'
 
 export type LocalRuntimeSummary = LocalAgentSignIn & {
   /** Who owns the computer; its address names the transport owner, which a handover keeps. */
@@ -201,30 +202,35 @@ export async function resolveLocalRuntimeEndpoint(
   deps: LocalRuntimeCatalogDeps = defaultDeps,
 ): Promise<TeamRuntimeEndpoint & { runtimeId: string }> {
   const ref = parseLocalRuntimeId(runtimeId)
+  const gone = (reason: RuntimeGoneReason, device?: AgentDevice) =>
+    runtimeGone({
+      reason,
+      teamId,
+      runtimeId,
+      kind: ref && localRuntimeKind(ref, device),
+      purpose,
+    })
 
-  if (!ref || !(await deps.isMember(userId, teamId))) throw runtimeGone()
-  let label: string
-  let kept: boolean
+  if (!ref) throw gone('invalid_id')
+  if (!(await deps.isMember(userId, teamId))) throw gone('not_member')
+  const device = await requireLocalAgentAccess(userId, teamId, ref, purpose, deps.access).catch(
+    (error: unknown) => {
+      throw error instanceof AppError && error.status === 404 ? gone('no_access') : error
+    },
+  )
 
-  try {
-    const device = await requireLocalAgentAccess(userId, teamId, ref, purpose, deps.access)
-
-    // One removed while its computer was offline is gone, not waiting for the computer.
-    if (device.userId !== ref.userId || isPendingRemoval(ref, device.removedAgents ?? []))
-      throw runtimeGone()
-    label = `${runtimeLabel(ref.provider)} in ${device.label}`
-    kept = keepsAgent(ref, device)
-  } catch (error) {
-    if (error instanceof AppError && error.status === 404) throw runtimeGone()
-    throw error
-  }
+  if (device.userId !== ref.userId) throw gone('not_owner', device)
+  // One removed while its computer was offline is gone, not waiting for the computer.
+  if (isPendingRemoval(ref, device.removedAgents ?? [])) throw gone('pending_removal', device)
+  const label = `${runtimeLabel(ref.provider)} in ${device.label}`
+  const kept = keepsAgent(ref, device)
   // An offline Box is not woken here: the session queue waits for it (queued-turn.ts).
   const presence = await deps.getPresence(ref.userId, ref.deviceId)
   const agent = reportedLocalAgent(presence?.status, ref)
   const offlineCause = presence ? 'agent_unreported' : 'no_presence' // logged by adopt_failed
 
   // Removed from its computer: no report will bring it back, so it is gone, not offline.
-  if (!agent && !kept && purpose !== 'login') throw runtimeGone()
+  if (!agent && !kept && purpose !== 'login') throw gone('not_kept', device)
   // Signing in needs only the computer: an agent added a moment ago may not be in its last
   // report yet, and the host's own sign-in answers for it (the login retries while it starts).
   if (!presence || (!agent && purpose !== 'login'))

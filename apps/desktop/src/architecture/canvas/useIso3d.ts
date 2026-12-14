@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { fitPadding } from '../../lib/reactFlow'
+
 import type { ReactFlowInstance } from '@xyflow/react'
 
 export function useIso3d(threeD: boolean) {
@@ -24,7 +26,7 @@ export function useIso3d(threeD: boolean) {
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
-        void iso3dApi.current?.fitView({ padding: 0.1 })
+        void iso3dApi.current?.fitView({ padding: fitPadding(0.1) })
       })
     })
 

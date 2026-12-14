@@ -27,7 +27,7 @@ final class NewRuntimeUITests: XCTestCase {
         // A freshly installed app asks about notifications, and that alert takes every tap.
         let deny = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"].firstMatch
         if deny.waitForExistence(timeout: 10) { deny.tap() }
-        XCTAssertTrue(app.buttons["new-runtime-device:macbook"].waitForExistence(timeout: 60),
+        XCTAssertTrue(app.buttons["actions-device:macbook"].waitForExistence(timeout: 60),
                       "The Runtimes page did not load")
         return app
     }
@@ -42,19 +42,32 @@ final class NewRuntimeUITests: XCTestCase {
         return element
     }
 
+    /// New runtime is in the computer's menu, so the menu is opened first. A tap the open
+    /// menu misses leaves it up, so New runtime is tapped until the menu is gone.
+    private func addRuntime(_ app: XCUIApplication, _ device: String) {
+        reveal(app, "actions-device:\(device)").tap()
+        let add = app.buttons["new-runtime-device:\(device)"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "\(device) offers no New runtime")
+        for _ in 0..<3 where add.exists {
+            add.tap()
+            _ = add.waitForNonExistence(timeout: 3)
+        }
+    }
+
     func testTheComputersYouManageOfferANewRuntime() {
         let app = computers()
         // Robin's Mac is shared with `use` access, and its section is on screen beside
-        // this one, so its having no New runtime is a real absence.
-        XCTAssertFalse(app.buttons["new-runtime-device:teammate-mac"].exists, "Use access offers New runtime")
-        XCTAssertTrue(reveal(app, "new-runtime-device:mac-mini").exists, "A computer you manage has no New runtime")
+        // this one, so its having no menu, where New runtime is, is a real absence.
+        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "Use access offers New runtime")
+        addRuntime(app, "mac-mini")
+        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "A computer you manage has no New runtime")
     }
 
     /// Desktop's LOCAL_AGENT_PROVIDERS and newAgentAction: every provider, in that order,
     /// and a signed-out one offered its sign-in.
     func testTheListOffersDesktopsProvidersAndSignsInASignedOutOne() {
         let app = computers()
-        app.buttons["new-runtime-device:macbook"].tap()
+        addRuntime(app, "macbook")
 
         let order = ["claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"]
         for provider in order {
@@ -75,7 +88,7 @@ final class NewRuntimeUITests: XCTestCase {
 
     func testANewRuntimeIsNamedThenTakenToItsSignIn() {
         let app = computers()
-        reveal(app, "new-runtime-device:mac-mini").tap()
+        addRuntime(app, "mac-mini")
         let opencode = app.buttons["provider-opencode"]
         XCTAssertTrue(opencode.waitForExistence(timeout: 15), "OpenCode is missing from the New runtime list")
         opencode.tap()
@@ -103,7 +116,7 @@ final class NewRuntimeUITests: XCTestCase {
 
         for (state, device) in [("no-antigravity", "macbook"), ("signed-in", "studio-signed-in"),
                                 ("signed-out", "studio-signed-out")] {
-            reveal(app, "new-runtime-device:\(device)").tap()
+            addRuntime(app, device)
             XCTAssertTrue(app.buttons["provider-codex"].waitForExistence(timeout: 15), "The \(state) list did not open")
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "new-runtime-antigravity-\(state)"
@@ -111,7 +124,7 @@ final class NewRuntimeUITests: XCTestCase {
             add(shot)
             listed[state] = app.buttons["provider-antigravity"].exists
             app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(app.buttons["new-runtime-device:\(device)"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["actions-device:\(device)"].waitForExistence(timeout: 15))
         }
         XCTAssertEqual(listed["no-antigravity"], true, "A computer without Antigravity is not offered it")
         XCTAssertEqual(listed["signed-in"], true, "A computer with a signed-in Antigravity is not offered another")
@@ -121,7 +134,7 @@ final class NewRuntimeUITests: XCTestCase {
     /// A new Antigravity is named like any other runtime, then taken to its sign-in.
     func testANewAntigravityIsNamedThenSignedIn() {
         let app = computers("new-runtime-antigravity-responses")
-        app.buttons["new-runtime-device:macbook"].tap()
+        addRuntime(app, "macbook")
         let antigravity = app.buttons["provider-antigravity"]
         XCTAssertTrue(antigravity.waitForExistence(timeout: 15), "Antigravity is missing from the list")
         antigravity.tap()
@@ -143,7 +156,7 @@ final class NewRuntimeUITests: XCTestCase {
     /// for that code, not for an address the browser never shows.
     func testAntigravitySignInAsksForTheCodeGoogleShows() {
         let app = computers("new-runtime-antigravity-responses")
-        app.buttons["new-runtime-device:macbook"].tap()
+        addRuntime(app, "macbook")
         let antigravity = app.buttons["provider-antigravity"]
         XCTAssertTrue(antigravity.waitForExistence(timeout: 15), "Antigravity is missing from the list")
         antigravity.tap()
@@ -174,7 +187,7 @@ final class NewRuntimeUITests: XCTestCase {
     /// A computer that cannot add Antigravity says why and what to do, on the name step itself.
     func testAComputerThatCannotAddAntigravitySaysWhy() {
         let app = computers("new-runtime-antigravity-responses")
-        reveal(app, "new-runtime-device:old-mac").tap()
+        addRuntime(app, "old-mac")
         let antigravity = app.buttons["provider-antigravity"]
         XCTAssertTrue(antigravity.waitForExistence(timeout: 15), "Antigravity is missing from the list")
         antigravity.tap()

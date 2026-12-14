@@ -177,9 +177,9 @@ export type Tab = {
   queued?: QueuedMessage[]
   // The server queue waits for the agent's usage to reset, at `until` when known.
   queueHeld?: { until?: string }
-  // The failed request whose held message was taken back (`failureOf`); it
-  // explains nothing once the runtime reports another outcome.
-  withdrawnFailure?: string
+  // The refusal that last held the queue (`failureOf`). The strip explains it while
+  // held, and after a take-back it is about nothing; another outcome still shows.
+  heldFailure?: string
   // Deterministic-failure detector: the last normalized error that latched and
   // how many times in a row it did. Deliberately NOT cleared when a new turn
   // dispatches (a retry into the same broken transcript must escalate, not

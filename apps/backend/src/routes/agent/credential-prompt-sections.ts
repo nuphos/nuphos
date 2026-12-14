@@ -1,4 +1,5 @@
 import { stripPromptControlChars } from '@/lib/agent/prompt-text'
+import { withoutUrlSecrets } from '@/lib/byos/redact-url'
 
 import type { AgentCredentialOptions } from './types'
 
@@ -197,7 +198,8 @@ export function appendUptimeKumaInstanceLines(
   for (const instance of uptimeKumaInstances) {
     const base = `/teams/${teamId}/uptime-kuma-instances/${instance.instanceId}`
     const label = safePromptField(instance.label)
-    const baseUrl = safePromptField(instance.baseUrl)
+    // A token may sit in the user info or query; the agent reaches it through monitorsEndpoint.
+    const baseUrl = safePromptField(withoutUrlSecrets(instance.baseUrl))
 
     lines.push(
       `- instanceId=${instance.instanceId}; label=${label}; baseUrl=${baseUrl}; authType=${instance.authType}; monitorsEndpoint="${base}/monitors"`,

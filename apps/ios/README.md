@@ -2,6 +2,10 @@
 
 SwiftUI client for api.nuphos.ai. Open `nuphos-ios.xcodeproj` in Xcode 26.2 or later.
 
+## Apple Watch
+
+The iPhone target embeds the [watchOS companion](WatchDevelopment/README.md). On iPhone, open Account → Apple Watch to enable sync. Choose the conversation on the paired watch.
+
 ## Run on a simulator
 
 ```sh

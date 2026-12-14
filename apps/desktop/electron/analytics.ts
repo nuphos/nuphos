@@ -53,7 +53,7 @@ function resetAnonymousIdentity(): void {
 // The "Send crash reports and usage data" setting (see crash-reporter.ts).
 // The client is only built once the app is ready (initMainAnalytics), after
 // fetch is routed through Chromium; a toggle before that only records it.
-let enabled = true
+let enabled = false
 let ready = false
 
 export function setMainAnalyticsEnabled(on: boolean): void {

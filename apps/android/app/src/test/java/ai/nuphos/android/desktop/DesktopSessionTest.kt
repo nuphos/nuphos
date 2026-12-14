@@ -99,7 +99,7 @@ class DesktopSessionTest {
             withContext(Dispatchers.IO) {
                 // Display numbers are per computer: the card's own computer has to be named.
                 assertEquals(
-                    "GET /teams/team/runtime-desktop/chat/2?device=mac-2",
+                    "GET /teams/team/runtime-desktop/chat/2?device=mac-2&binary=1",
                     requests.poll(3, TimeUnit.SECONDS),
                 )
             }
@@ -107,7 +107,7 @@ class DesktopSessionTest {
             own.start()
             withContext(Dispatchers.IO) {
                 // Without a card's computer, the conversation's own computer, as before.
-                assertEquals("GET /teams/team/runtime-desktop/chat/2", requests.poll(3, TimeUnit.SECONDS))
+                assertEquals("GET /teams/team/runtime-desktop/chat/2?binary=1", requests.poll(3, TimeUnit.SECONDS))
             }
         } finally {
             named.stop()
@@ -136,7 +136,7 @@ class DesktopSessionTest {
         try {
             session.start()
             withContext(Dispatchers.IO) {
-                assertEquals("GET /teams/team/browser-tabs/chat/tab%2Fid/view?w=320&h=640", requests.poll(3, TimeUnit.SECONDS))
+                assertEquals("GET /teams/team/browser-tabs/chat/tab%2Fid/view?w=320&h=640&binary=1", requests.poll(3, TimeUnit.SECONDS))
             }
         } finally {
             session.stop()

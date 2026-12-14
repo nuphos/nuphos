@@ -316,6 +316,36 @@ describe('decision tool module', () => {
     })
   })
 
+  test('a credential card for manage_connector is recorded as one and answered with a handle', async () => {
+    const ask = (extra: Record<string, unknown>) =>
+      decisionToolModule({ publish: () => Promise.resolve() }).handlers(ctx).request_user_decision!(
+        {
+          label: 'Ask for the MCP token',
+          category: 'credential',
+          question: 'Paste the MCP server token.',
+          secretName: 'MCP_TOKEN',
+          ...extra,
+        },
+      )
+    const result = await ask({ forConnector: true })
+
+    expect((result.structuredContent as { instruction: string }).instruction).toContain(
+      'nuphos-sealed:',
+    )
+    expect(conversationUpdates.at(-1)?.[1]).toMatchObject({
+      $push: { inputRequests: { $each: [{ secretName: 'MCP_TOKEN', forConnector: true }] } },
+    })
+
+    // A form's fields, or no flag, stay ordinary secret cards written to the runtime.
+    for (const extra of [
+      { forConnector: true, fields: [{ name: 'A', label: 'A' }], site: 'www.example.com' },
+      {},
+    ]) {
+      await ask(extra)
+      expect(JSON.stringify(conversationUpdates.at(-1))).not.toContain('forConnector')
+    }
+  })
+
   test("request_user_decision keeps a form's fields and site for its secure card", async () => {
     const fields = [
       { name: 'NATIONAL_ID', label: 'National ID number' },
@@ -517,7 +547,7 @@ describe('decision tool module', () => {
       {
         sessionId: 'conv-1',
         userId: 'u1',
-        'inputRequests.id': 'nuphos-1',
+        inputRequests: { $elemMatch: { id: 'nuphos-1', connectorChange: null } },
       },
       {
         $set: {

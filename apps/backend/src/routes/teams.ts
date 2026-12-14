@@ -47,6 +47,7 @@ import { larkInstallationsRoutes } from '@/routes/lark-installations'
 import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
+import { monidRoutes } from '@/routes/monid'
 import { monitoringRoutes } from '@/routes/monitoring'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
@@ -250,6 +251,7 @@ teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
 teamScoped.route('/agent-triggers', agentTriggersRoutes)
 teamScoped.route('/agent-reminders', agentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)
+teamScoped.route('/monid', monidRoutes)
 teamScoped.route('/github-installations', githubInstallationsRoutes)
 teamScoped.route('/gitlab-bindings', gitlabBindingsRoutes)
 teamScoped.route('/cloudflare-accounts', cloudflareAccountsRoutes)

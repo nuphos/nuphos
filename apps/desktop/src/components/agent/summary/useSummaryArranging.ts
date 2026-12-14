@@ -1,4 +1,4 @@
-import { useDragControls } from 'framer-motion'
+import { useDragControls } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useTabPickup } from './useSummaryPickup'

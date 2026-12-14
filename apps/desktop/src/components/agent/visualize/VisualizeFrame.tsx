@@ -3,7 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStableCallback } from '../../../hooks/useStableCallback'
 import { useTheme } from '../../../hooks/useTheme'
 import { t } from '../../../i18n'
-import { readArtifactFrameMessage } from '../artifacts/artifactSandbox'
+import {
+  ACTION_GAP_MS,
+  readArtifactFrameMessage,
+  userIsActingOn,
+} from '../artifacts/artifactSandbox'
 
 import {
   VISUALIZE_FRAME_SANDBOX,
@@ -13,19 +17,6 @@ import {
 } from './visualizeSandbox'
 import { VISUALIZE_FRAME_NAME } from './visualizeFrameName'
 import { readVisualizeTheme } from './visualizeTheme'
-
-/** One prompt per click at most: a page cannot queue a burst behind one activation. */
-const PROMPT_GAP_MS = 800
-
-/**
- * A prompt request counts only while the user is acting on this frame: the
- * click inside it gave the app transient user activation, and focus is in it.
- */
-function userIsActingOn(frame: HTMLIFrameElement | null): boolean {
-  const activation = (navigator as { userActivation?: { isActive: boolean } }).userActivation
-
-  return Boolean(frame && activation?.isActive && document.activeElement === frame)
-}
 
 export function VisualizeFrame({
   html,
@@ -73,6 +64,7 @@ export function VisualizeFrame({
       if (!own || event.source !== own) return
       const artifact = readArtifactFrameMessage(event.data, channel)
 
+      // A link comes through the bridge's own 'open' below; the bootstrap's 'open' is not read here.
       if (artifact?.type === 'error') return report(artifact.message)
       const message = readVisualizeMessage(event.data, channel)
 
@@ -81,7 +73,7 @@ export function VisualizeFrame({
       if (!userIsActingOn(frame.current)) return
       const now = Date.now()
 
-      if (now - lastPrompt.current < PROMPT_GAP_MS) return
+      if (now - lastPrompt.current < ACTION_GAP_MS) return
       lastPrompt.current = now
       if (message.type === 'send') send(message.text)
       else if (message.type === 'insert') insert(message.text)

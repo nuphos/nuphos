@@ -3,6 +3,7 @@
 // on a Mac's remote-control grants shows only on macOS, so it is no shot here.
 import { test } from './accounts.ts'
 import { expect } from './fixtures.ts'
+import { start, t } from './i18n.ts'
 import { guests } from './seed-guests.ts'
 import { scene } from './seed.ts'
 
@@ -10,13 +11,14 @@ import type { Page } from 'playwright-core'
 
 /** The sign-in screen's link to the backend in use, whose port changes every run. Found by its
  *  text, as the steps after the first make it inert, which takes it out of the roles. */
-const server = (page: Page) => page.locator('button', { hasText: /^Server: / })
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const server = (page: Page) => page.locator('button', { hasText: start('Server: {host} · Change') })
+const button = (page: Page, name: string) =>
+  page.getByRole('button', { name: t(name), exact: true })
 
 /** From the onboarding's first page to its runtimes page. */
 async function toRuntimes(page: Page) {
   await button(page, 'Continue').click()
-  await page.getByRole('heading', { name: 'Your Bots work with runtimes' }).waitFor()
+  await page.getByRole('heading', { name: t('Your Bots work with runtimes') }).waitFor()
 }
 
 /** Claims the Box and waits for the demo of a Bot moving to it to end, played with motion if
@@ -26,7 +28,7 @@ async function claimBox(page: Page, { motion = false } = {}) {
   await button(page, 'Next').click()
   if (motion) await page.emulateMedia({ reducedMotion: 'no-preference' })
   await pressFaded(page, 'Claim computer')
-  await page.getByRole('heading', { name: 'Your Bots have their own computers' }).waitFor()
+  await page.getByRole('heading', { name: t('Your Bots have their own computers') }).waitFor()
   // Next fades in once the demo has played.
   await pressFaded(page, 'Next', { trial: true })
 }
@@ -94,25 +96,27 @@ test('sign-in-mfa', async ({ desk, shot }) => {
   await desk.requestCode(guests.guarded.email)
   await desk.enterCode(guests.guarded.email)
   await expect(
-    desk.page.getByText('Enter the 6-digit code from your authenticator app.'),
+    desk.page.getByText(t('Enter the 6-digit code from your authenticator app.')),
   ).toBeVisible({ timeout: 30_000 })
   await shot(desk.page.locator('body'), { pad: 0, hide: [server(desk.page)] })
 })
 
 test('onboarding-ai-consent', async ({ desk, shot }) => {
   await desk.asNewcomer({ agreed: false })
-  await expect(desk.page.getByRole('heading', { name: 'Before you use AI agents' })).toBeVisible({
-    timeout: 30_000,
-  })
+  await expect(desk.page.getByRole('heading', { name: t('Before you use AI agents') })).toBeVisible(
+    {
+      timeout: 30_000,
+    },
+  )
   await shot(desk.page.locator('body'), { pad: 0 })
 })
 
 test('onboarding-runtimes', async ({ desk, shot }) => {
   await desk.asNewcomer({ agreed: true })
   await toRuntimes(desk.page)
-  await expect(desk.page.getByText('This computer', { exact: true })).toBeVisible()
+  await expect(desk.page.getByText(t('This computer'), { exact: true })).toBeVisible()
   // The list fills in as this computer's check of each runtime comes back.
-  await expect(desk.page.getByText('Checking installation and sign-in…')).toHaveCount(0)
+  await expect(desk.page.getByText(t('Checking installation and sign-in…'))).toHaveCount(0)
   await shot(desk.page.locator('body'), { pad: 0 })
 })
 
@@ -147,7 +151,7 @@ test('onboarding-notifications', async ({ desk, shot }) => {
   await button(desk.page, 'Next').click()
   await button(desk.page, 'Skip').click()
   await expect(
-    desk.page.getByRole('heading', { name: 'Know when your Bot needs you' }),
+    desk.page.getByRole('heading', { name: t('Know when your Bot needs you') }),
   ).toBeVisible()
   await shot(desk.page.locator('body'), { pad: 0 })
 })
@@ -155,7 +159,7 @@ test('onboarding-notifications', async ({ desk, shot }) => {
 test('onboarding-first-bot', async ({ desk, shot }) => {
   await desk.asNewcomer({ agreed: true })
   await toFirstBot(desk.page)
-  await expect(desk.page.getByRole('textbox', { name: 'Bot name' })).toBeVisible()
+  await expect(desk.page.getByRole('textbox', { name: t('Bot name') })).toBeVisible()
   // The row of faces scrolls a little wider than the page's column, and Create sits at the
   // window's bottom edge, so both are shot along with it.
   const faces = desk.page.locator('.tour-layout .t-scroll-fade-x')
@@ -166,6 +170,6 @@ test('onboarding-first-bot', async ({ desk, shot }) => {
 test('onboarding-team', async ({ desk, shot }) => {
   await desk.asNewcomer({ agreed: true })
   await toFirstBot(desk.page)
-  await expect(desk.page.getByRole('heading', { name: 'Name your first Bot' })).toBeVisible()
+  await expect(desk.page.getByRole('heading', { name: t('Name your first Bot') })).toBeVisible()
   await shot(desk.page.locator('body'), { pad: 0 })
 })

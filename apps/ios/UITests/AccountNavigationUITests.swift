@@ -21,6 +21,7 @@ final class AccountNavigationUITests: XCTestCase {
         let app = try launchFirstUse(hasTeam: true)
         XCTAssertTrue(app.buttons["Set up a computer"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["Create"].isEnabled)
+        XCTAssertTrue(app.tabBars.buttons["Bots"].isSelected)
         captureFirstUse("No runtime — home")
         app.buttons["Set up a computer"].tap()
         XCTAssertTrue(app.navigationBars["Runtime setup"].waitForExistence(timeout: 5))
@@ -41,7 +42,7 @@ final class AccountNavigationUITests: XCTestCase {
         let live = URL.temporaryDirectory.appending(path: "first-use-\(UUID()).json")
         try JSONSerialization.data(withJSONObject: responses).write(to: live)
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchArguments = ["-preview-home", "-preview-no-push"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         return app

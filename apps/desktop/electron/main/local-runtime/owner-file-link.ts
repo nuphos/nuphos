@@ -1,6 +1,8 @@
 import {
   copyFileSync,
   lstatSync,
+  mkdirSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
@@ -48,4 +50,23 @@ export function linkOwnerFile(ownerHome: string, home: string, file: string): vo
     // A file in use: the current login stays, or Codex runs signed out.
     rmSync(next, { force: true })
   }
+}
+
+/** False when something other than a link already sits at `file`. */
+export function linkFrom(ownerHome: string, home: string, file: string): boolean {
+  const link = path.join(home, file)
+  const existing = lstatSync(link, { throwIfNoEntry: false })
+
+  if (existing) {
+    if (!existing.isSymbolicLink()) return false
+    const target = path.resolve(path.dirname(link), readlinkSync(link))
+
+    if (path.toNamespacedPath(target) === path.toNamespacedPath(path.join(ownerHome, file)))
+      return true
+    unlinkSync(link)
+  }
+  mkdirSync(path.dirname(link), { recursive: true })
+  symlinkSync(path.join(ownerHome, file), link, 'junction')
+
+  return true
 }

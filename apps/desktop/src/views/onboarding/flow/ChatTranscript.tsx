@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { useCallback, useState } from 'react'
 
 import { t } from '../../../i18n'

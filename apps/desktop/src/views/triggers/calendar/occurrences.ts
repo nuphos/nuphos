@@ -1,4 +1,4 @@
-import cronParser from 'cron-parser'
+import { parseV4CronExpression } from './cron-v4.ts'
 
 import type { ScheduleEvent } from './model'
 import type { AgentConversation, AgentTrigger } from '../../../api'
@@ -11,8 +11,9 @@ const MAX_OCCURRENCES_PER_TRIGGER = 5000
 
 /**
  * All fire times of `expression` inside [start, end), expanded with the same
- * cron-parser the backend validates expressions with — so anything the server
- * accepted renders, and anything it rejected quietly renders nothing.
+ * cron-parser 4.9.0 rules the backend validates expressions with (see
+ * ./cron-v4.ts) — so anything the server accepted renders, and anything it
+ * rejected quietly renders nothing.
  *
  * The scheduler evaluates every expression in UTC, so these are real UTC
  * instants; the grids draw them on the viewer's clock.
@@ -28,7 +29,7 @@ export function cronOccurrencesInRange(
   try {
     // currentDate is exclusive, so step back 1ms to include a fire exactly at
     // range start; endDate is inclusive, so drop a fire exactly at range end.
-    const interval = cronParser.parseExpression(expression, {
+    const interval = parseV4CronExpression(expression, {
       currentDate: new Date(start.getTime() - 1),
       endDate: end,
       tz: timeZone,
@@ -131,7 +132,7 @@ export function nextOccurrencesAfter(
   timeZone = 'UTC',
 ): Date[] {
   try {
-    const interval = cronParser.parseExpression(expression, { currentDate: after, tz: timeZone })
+    const interval = parseV4CronExpression(expression, { currentDate: after, tz: timeZone })
 
     return Array.from({ length: count }, () => interval.next().toDate())
   } catch {

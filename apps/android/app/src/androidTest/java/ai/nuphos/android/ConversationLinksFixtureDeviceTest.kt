@@ -284,6 +284,10 @@ class ConversationLinksFixtureDeviceTest {
         val wide = activity!!.resources.configuration.screenWidthDp >= 600
         if (wide) compose.onNodeWithText("New task").performClick()
         else compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("home-tab-agent")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("home-tab-agent").performClick()
         awaitText("Fixture first")
         if (wide) awaitText("Start a new task")
         // A new task is written in its own sheet (top bar '+' on compact, detail launcher on wide).

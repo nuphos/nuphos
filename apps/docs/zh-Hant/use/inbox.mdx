@@ -1,0 +1,100 @@
+---
+title: "收件匣"
+description: "找到並回覆你的 Bot 與任務正在等你處理的每個問題，把可以晚點處理的先擱置，並核准動作。"
+---
+
+這一頁會教你如何用收件匣回覆你的 Bot 與任務，讓它們的工作能繼續進行。
+
+**收件匣**彙整所有在等你處理的事項。**Bot** 是屬於你的 AI 隊友，**任務**則是有自己聊天的一項工作。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## 收件匣裡會有什麼
+
+開啟側邊欄的 **收件匣（Inbox）**。旁邊的數字代表有多少事項在等你。
+
+| 項目 | 說明 |
+| --- | --- |
+| 問題 | Bot 或任務需要你做的決定，以決策卡片呈現 |
+| 核准 | 要求執行某個動作（例如指令）的請求，依你的設定需要你先同意 |
+| **提及（Mentions）** | 隊友在聊天中提及你的訊息 |
+| **已延後（Snoozed）** | 你先擱置、晚點再處理的問題 |
+
+來自同一個 Bot 或其任務的問題會歸在一起，最新的問題排在最前面。
+
+你只會收到自己 Bot 與任務的問題。當你分享一個任務時，它的問題仍然會送給身為擁有者的你。
+
+## 回覆決策卡片
+
+**決策卡片**是附上決定所需一切資訊的問題：誰問的、什麼時候問的，以及 Bot 發現了什麼。它在收件匣與聊天中的樣子相同，在聊天中則會放在 **需要你的回覆（Needs your input）** 底下等你。
+
+<Steps>
+  <Step title="開啟問題">
+    在收件匣中選取該問題。
+  </Step>
+  <Step title="閱讀詳細內容">
+    閱讀問題與 Bot 寫下的說明，並開啟所有附件。
+  </Step>
+  <Step title="回覆">
+    選取其中一個選項。如果想用自己的話回答，請選取 **其他…（Other…）**，輸入答案後選取 **傳送（Send）**。
+  </Step>
+</Steps>
+
+卡片從收件匣消失、Bot 繼續工作時，就代表成功了。
+
+<Frame caption="在收件匣中查看 Bot 的問題，並選擇選項、寫下其他答案、擱置或略過。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/inbox-decision-light.avif" alt="收件匣中的決策卡片，標題為「今天要發布新的定價頁面嗎？」，有 Publish now、Wait for Ben's review、「其他…」、「稍後提醒」、「關閉」，以及鍵盤快速鍵" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/inbox-decision-dark.avif" alt="收件匣中的決策卡片，標題為「今天要發布新的定價頁面嗎？」，有 Publish now、Wait for Ben's review、「其他…」、「稍後提醒」、「關閉」，以及鍵盤快速鍵" />
+</Frame>
+
+<Tip>
+  按 **1**–**9** 可以用鍵盤選擇選項。
+</Tip>
+
+有些卡片要的不是選擇：
+
+- **機密資訊**，例如 API 金鑰。你把它輸入到隱藏欄位中，它會直接送到 Bot 執行所在的電腦，不會出現在聊天裡。
+- **需要連接的連接器**。卡片會顯示 **連接（Connect）** 按鈕。**連接器**把 Nuphos 與其他服務（例如 GitHub 或 AWS）連起來。
+
+## 擱置問題
+
+還沒準備好決定嗎？先擱置問題，它稍後會再回來。
+
+<Steps>
+  <Step title="開啟「稍後提醒」選單">
+    在卡片上選取 **稍後提醒（Snooze）**。
+  </Step>
+  <Step title="選擇它何時回來">
+    選擇 **1 小時（1 hour）**、**明天 9:00（Tomorrow, 9:00）** 或 **下週一 9:00（Next Monday, 9:00）**。
+  </Step>
+</Steps>
+
+問題移到清單底部的 **已延後** 時，就代表成功了。
+
+想提早把它找回來，請在 **已延後** 底下選取它，再選取 **取消延後（Unsnooze）**。
+
+<Frame caption="把收件匣的問題擱置到今天稍晚、明天早上或下週。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/inbox-snooze-menu-light.avif" alt="收件匣決策卡片，「稍後提醒」選單已展開，列出「1 小時」、「明天 9:00」與「下週一 9:00」" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/inbox-snooze-menu-dark.avif" alt="收件匣決策卡片，「稍後提醒」選單已展開，列出「1 小時」、「明天 9:00」與「下週一 9:00」" />
+</Frame>
+
+## 略過問題
+
+如果問題已經不重要了，請選取 **關閉（Dismiss）**。你可以附上原因，Bot 會讀到。
+想一次清除很多問題，請選取側邊欄的 **全部略過（Dismiss all）**，它只會略過目前清單中的問題。
+
+## 核准
+
+有些動作要等你同意才會執行：
+
+- **動作核准**來自你的 Bot 的權限模式。當執行環境想執行指令或使用工具時，你會看到一張帶有 **核准一次（Approve once）** 與 **拒絕（Deny）** 的卡片。這類核准無法擱置。請見[自動模式與完整存取](/security/auto-mode)。
+- **具破壞性或高風險的雲端變更**，例如刪除雲端資料庫，會以決策卡片呈現。Bot 會列出步驟、費用、風險與復原方式。請見[核准](/zh-Hant/use/approvals)。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="Bot" icon="robot" href="/zh-Hant/use/bots">
+    建立 Bot，並選擇誰可以使用它。
+  </Card>
+  <Card title="核准" icon="circle-check" href="/zh-Hant/use/approvals">
+    了解 Bot 在進行具破壞性或高風險的雲端變更之前會問你什麼。
+  </Card>
+</CardGroup>

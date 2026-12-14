@@ -39,9 +39,11 @@ const promptOf = (meta = {}) =>
   ''
 
 /** A session's Bot env, E2E_RULE, whether it is told to delegate (#4156) or that its computer has
- *  no screen to hand over (#5321), and a hash per system prompt section. */
+ *  no screen to hand over (#5321), the MCP servers it was given, and a hash per system prompt
+ *  section. */
 export const opening = (params) => ({
   env: botEnv(params),
+  mcpServers: params.mcpServers?.map(({ name }) => name),
   rule: ruleIn(params),
   delegates: promptOf(params._meta).includes('Delegate work by default'),
   noScreen: promptOf(params._meta).includes('has no screen to hand over'),
