@@ -34623,54 +34623,54 @@
         }
       }
     },
-    "OpenCode · InstaBox" : {
+    "OpenCode · My computer" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · Mi ordenador"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · Mon ordinateur"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · Komputer saya"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · 自分のコンピュータ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · 내 컴퓨터"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · คอมพิวเตอร์ของฉัน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · 我的电脑"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenCode · InstaBox"
+            "value" : "OpenCode · 我的電腦"
           }
         }
       }
