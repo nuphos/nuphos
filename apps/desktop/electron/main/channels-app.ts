@@ -27,13 +27,7 @@ import { openExternal } from './open-external'
 import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { readLoginItem, writeLoginItem } from './login-item'
 import { writePersistedThemeSource } from './theme'
-import {
-  askPointMicrophone,
-  pointHud,
-  pointState,
-  setPointEnabled,
-  setPointShortcut,
-} from './point-and-ask'
+import { pointHud, pointState, setPointEnabled } from './point-and-ask'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
 import { openNotificationSettings, requestNotifications } from './notification-permission'
@@ -63,8 +57,6 @@ export const appChannels = {
   'app:relaunch': () => relaunchApp(),
   'point:state': () => pointState(),
   'point:setEnabled': (_e: unknown, enabled: unknown) => setPointEnabled(enabled === true),
-  'point:setShortcut': (_e: unknown, shortcut: unknown) => setPointShortcut(String(shortcut)),
-  'point:askMicrophone': () => askPointMicrophone(),
   'point:hudAsk': () => pointHud.ask(),
   'point:hudSend': (_e: unknown, question: unknown, teamId: unknown, sessionId: unknown) =>
     typeof question === 'string' &&
