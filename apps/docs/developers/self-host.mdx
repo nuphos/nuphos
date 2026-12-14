@@ -128,7 +128,7 @@ deployment. See the [IAM trust model](/security/iam-trust).
   your own machines instead.
 - The Docker Compose and Railway guides deploy without Redis, so scheduled
   Triggers do not run there. The Helm chart runs Valkey by default, or uses a
-  Redis you give it.
+  Redis you give it. See the [Helm guide](/developers/helm#more-than-one-backend-replica).
 - The backend's own model calls, such as Task titles and starter suggestions,
   need model credentials the guides do not set up. Chat on a runtime works
   without them.
