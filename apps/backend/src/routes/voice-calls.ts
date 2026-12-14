@@ -35,7 +35,12 @@ voiceCallsRoutes.post('/:callId/end', async (c) => {
   const body = (await c.req.json().catch(() => null)) as { usage?: unknown } | null
 
   return c.json(
-    await endVoiceCall(c.get('teamId'), c.get('userId'), c.req.param('callId'), usageTotals(body?.usage)),
+    await endVoiceCall(
+      c.get('teamId'),
+      c.get('userId'),
+      c.req.param('callId'),
+      usageTotals(body?.usage),
+    ),
   )
 })
 
@@ -43,7 +48,9 @@ voiceCallsRoutes.post('/:callId/end', async (c) => {
 function usageTotals(value: unknown): Record<string, number> | undefined {
   if (!value || typeof value !== 'object') return undefined
   const totals = Object.entries(value)
-    .filter((entry): entry is [string, number] => Number.isFinite(entry[1]) && entry[0].length <= 64)
+    .filter(
+      (entry): entry is [string, number] => Number.isFinite(entry[1]) && entry[0].length <= 64,
+    )
     .slice(0, 20)
 
   return totals.length ? Object.fromEntries(totals) : undefined

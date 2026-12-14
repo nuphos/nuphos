@@ -74,4 +74,3 @@ export async function mintLiveToken(apiKey: string, model: string, until: number
 
   return token.name
 }
-

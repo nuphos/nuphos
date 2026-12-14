@@ -52,7 +52,8 @@ const callsCollection = {
   ) {
     const call = calls.get(filter._id.toHexString())
     const matches =
-      call?.leaseUntil.getTime() === filter.leaseUntil.getTime() && !(filter.endedAt && call.endedAt)
+      call?.leaseUntil.getTime() === filter.leaseUntil.getTime() &&
+      !(filter.endedAt && call.endedAt)
 
     if (call && matches) {
       Object.assign(call, update.$set)
@@ -167,11 +168,14 @@ async function started() {
 
   expect(res.status).toBe(201)
 
-  return (await res.json()) as { callId: string; expiresAt: string; remainingSeconds: number | null }
+  return (await res.json()) as {
+    callId: string
+    expiresAt: string
+    remainingSeconds: number | null
+  }
 }
 
-const code = async (res: Response) =>
-  ((await res.json()) as { error: { code: string } }).error.code
+const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code
 const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * MINUTE))
 const iso = (minutes: number) => new Date(T0 + minutes * MINUTE).toISOString()
 
@@ -297,7 +301,11 @@ describe('renew and end', () => {
     later(9)
     const renewed = await post(`/voice-calls/${callId}/renew`)
 
-    expect(await renewed.json()).toMatchObject({ callId, token: 'auth_tokens/t2', expiresAt: iso(12) })
+    expect(await renewed.json()).toMatchObject({
+      callId,
+      token: 'auth_tokens/t2',
+      expiresAt: iso(12),
+    })
     expect(calls.get(callId)?.chargedMs).toBe(12 * MINUTE)
     later(3)
     const refused = await post(`/voice-calls/${callId}/renew`)
@@ -315,7 +323,10 @@ describe('renew and end', () => {
     })
 
     expect(await ended.json()).toEqual({ chargedSeconds: 180 })
-    expect(calls.get(callId)).toMatchObject({ chargedMs: 3 * MINUTE, usage: { totalTokenCount: 1200 } })
+    expect(calls.get(callId)).toMatchObject({
+      chargedMs: 3 * MINUTE,
+      usage: { totalTokenCount: 1200 },
+    })
     later(1)
     expect(await (await post(`/voice-calls/${callId}/end`)).json()).toEqual({ chargedSeconds: 180 })
     expect((await post(`/voice-calls/${callId}/renew`)).status).toBe(409)

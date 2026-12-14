@@ -75,11 +75,16 @@ async function teamPlan(teamId: string) {
 async function liveFor(teamId: string) {
   const live = config.voice.live
 
-  if (!live) throw new AppError(503, 'voice_unavailable', 'Live voice is not available on this server.')
+  if (!live)
+    throw new AppError(503, 'voice_unavailable', 'Live voice is not available on this server.')
   const plan = await teamPlan(teamId)
 
   if (config.box.billingUrl && !plan.subscribed)
-    throw new AppError(402, 'subscription_required', 'Live voice is included with a Nuphos subscription.')
+    throw new AppError(
+      402,
+      'subscription_required',
+      'Live voice is included with a Nuphos subscription.',
+    )
 
   return { live, limitMs: plan.limitMs }
 }
@@ -112,7 +117,8 @@ async function grant(call: VoiceCallDoc, now = Date.now()) {
     if (!extended.matchedCount)
       throw new AppError(409, 'voice_call_changed', 'This call changed meanwhile. Try again.')
     // Two calls granted at once may both have counted the same minutes: give back the excess.
-    const overMs = limitMs === undefined ? 0 : (await monthUsedMs(call.teamId, call.month)) - limitMs
+    const overMs =
+      limitMs === undefined ? 0 : (await monthUsedMs(call.teamId, call.month)) - limitMs
 
     if (overMs > 0) {
       const backMs = Math.min(overMs, grantedMs)
