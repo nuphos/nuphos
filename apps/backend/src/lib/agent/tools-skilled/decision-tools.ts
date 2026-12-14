@@ -258,7 +258,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
               : providers || credentials
                 ? 'The user sees a Connect card for these below your message; point to it in one short sentence that refers to "the card below" (never "above"). Once one is selected for this conversation, you are told so in a new message and continue from there.'
                 : secretName
-                  ? secretInstruction(fields)
+                  ? secretInstruction(fields, input.forConnector === true)
                   : 'Do not choose on their behalf or do the work that depends on the answer. Continue only with work that does not depend on it, or end your turn; the answer arrives as a new message.',
         }
       },

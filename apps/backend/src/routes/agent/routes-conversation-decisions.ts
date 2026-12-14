@@ -4,16 +4,21 @@ import { agent } from './router'
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
 import { getReadableConversation, resolveInputRequest } from '@/lib/agent/db'
-import { snoozeInputRequest } from '@/lib/agent/db/pending-decision'
+import { openInputRequests, snoozeInputRequest } from '@/lib/agent/db/pending-decision'
 import { dismissDecision } from '@/lib/agent/decision-answer'
 import { answerWithSameScreen } from '@/lib/agent/decision-same-screen'
 import { captureHumanInteraction } from '@/lib/agent/human-interaction'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
 import { createMessageMetadata } from '@/lib/agent/message-attribution'
+import { grantConnectorChange, revokeConnectorChange } from '@/lib/byos/connector-grants'
 import { AppError } from '@/lib/errors'
+import { getTeamMembership } from '@/lib/identity'
+import { requireRecentVerification } from '@/lib/identity/step-up'
 import { logEvent } from '@/lib/observability'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { AuthVariables } from '@/middleware/auth'
+import type { Context } from 'hono'
 
 const choices = z.array(z.string().trim().min(1).max(300)).max(10)
 const text = z.string().trim().min(1).max(8_000)
@@ -131,6 +136,7 @@ agent.post('/conversations/:sessionId/decisions/:requestId/answer', async (c) =>
   if (!answer.success || requestId.length > 200)
     throw new AppError(400, 'invalid_request', 'An answer needs choices, text or questions')
   const { sender } = await createMessageMetadata(userId, 'nuphos')
+  const approved = await approveConnectorChange(c, conversation, requestId, answer.data.choices)
 
   await answerWithSameScreen({
     conversation,
@@ -138,6 +144,9 @@ agent.post('/conversations/:sessionId/decisions/:requestId/answer', async (c) =>
     answer: answer.data,
     actor: { id: userId, displayName: sender.displayName, avatarURL: sender.avatarURL },
     teamId: conversation.teamId,
+  }).catch(async (err: unknown) => {
+    if (approved) await revokeConnectorChange(requestId)
+    throw err
   })
   logEvent('info', 'agent.pending_decision.answered', {
     user_id: userId,
@@ -148,3 +157,28 @@ agent.post('/conversations/:sessionId/decisions/:requestId/answer', async (c) =>
 
   return c.json({ ok: true })
 })
+
+/**
+ * Approve on a manage_connector card, by a team Admin who verified recently:
+ * recorded before the agent is told, so its next call can spend it once. Only
+ * this route records one, so an answer typed in chat or a channel never does.
+ */
+async function approveConnectorChange(
+  c: Context<{ Variables: AuthVariables }>,
+  conversation: AgentConversation,
+  requestId: string,
+  choices: string[] | undefined,
+): Promise<boolean> {
+  const change = openInputRequests(conversation).find((r) => r.id === requestId)?.connectorChange
+  const { teamId, sessionId } = conversation
+  const userId = c.get('userId')
+
+  if (!change || !teamId || choices?.length !== 1 || choices[0] !== 'Approve') return false
+  // A CLI token took a step-up when it was minted, as on the routes themselves.
+  if (!c.get('cliToken')) await requireRecentVerification(userId, c.get('sessionId'))
+  if ((await getTeamMembership(userId, teamId))?.role !== 'ADMINISTRATOR')
+    throw new AppError(403, 'forbidden', 'Only a team Admin can approve a connector change')
+  await grantConnectorChange({ teamId, sessionId, userId: conversation.userId }, requestId, change)
+
+  return true
+}
