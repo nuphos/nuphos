@@ -105,9 +105,8 @@ export function syncQueued(
     messages: stale ? tab.messages.filter((message) => !waits.has(message.id)) : tab.messages,
     queueHeld: held,
     // The refusal that held it; once taken back, that refusal is about nothing (#5430),
-    // including one from a try the server had already started. This tab can hear of that
-    // refusal after the queue says held, even after the take-back, so until then it is ''.
-    heldFailure: held || tab.heldFailure === '' ? (failureOf(runtime) ?? '') : tab.heldFailure,
+    // including one from a try the server had already started.
+    heldFailure: heldFailure(tab.heldFailure, held, runtime),
     queued: [
       ...waiting,
       ...(tab.queued ?? []).filter(
@@ -120,6 +119,20 @@ export function syncQueued(
 }
 
 /** The strip's status line while the agent's usage limit holds the queue. */
+// This tab can hear of that refusal after the queue says held, even after the take-back
+// (#7095). Until then it waits for the first outcome after the held read: a refusal is it,
+// and a turn that ended well means it never came.
+function heldFailure(was: Tab['heldFailure'], held: unknown, runtime?: RuntimeExecution) {
+  const failure = failureOf(runtime)
+  const at = `${runtime?.epoch}:${runtime?.revision}`
+
+  if (held) return failure ?? { after: at }
+  if (typeof was !== 'object' || at === was.after || (!failure && runtime?.lastOutcome == null))
+    return was
+
+  return failure
+}
+
 export function usageHoldNotice(held: { until?: string } | undefined) {
   if (!held) return null
   const time = formatResetsDuration(held.until)

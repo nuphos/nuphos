@@ -173,8 +173,24 @@ test('a refusal this tab hears of only after its held message was taken back sho
   const ahead = { ...refused, phase: 'completed', lastOutcome: { result: 'ok', error: null } }
   const held = syncQueued(tab('unused'), [], {}, ahead)
   const after = syncQueued(held, [], undefined, ahead)
+  const late = { ...refused, revision: 2 }
 
-  assert.equal(computeStatus({ ...after, runtimeState: refused }, message), null)
+  assert.equal(computeStatus({ ...after, runtimeState: late }, message), null)
+  assert.equal(
+    computeStatus({ ...syncQueued(after, [], undefined, late), runtimeState: late }, message),
+    null,
+  )
+})
+test('a turn that ends well after the take-back leaves the next failure to show', () => {
+  const ahead = { ...refused, phase: 'completed', lastOutcome: { result: 'ok', error: null } }
+  const held = syncQueued(tab('unused'), [], {}, ahead)
+  const later = syncQueued(syncQueued(held, [], undefined, ahead), [], undefined, {
+    ...ahead,
+    revision: 3,
+  })
+  const boom = { ...refused, revision: 4, lastOutcome: { result: null, error: { message: '500' } } }
+
+  assert.equal(computeStatus({ ...later, runtimeState: boom }, message)?.label, 'Request failed')
 })
 test('a failed request nothing explains still shows, as a failure in the background does', () => {
   assert.equal(
