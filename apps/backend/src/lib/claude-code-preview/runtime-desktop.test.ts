@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
-import { createLocalTunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { createLocalTunnelBus, sendHere } from '@/lib/agent/devices/local-runtime/bus'
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel, streamChannel } from '@/lib/agent/devices/local-runtime/protocol'
 import { AppError } from '@/lib/errors'
@@ -438,6 +438,66 @@ test('frames cross the tunnel both ways; input waits until the viewer holds the 
   expect(toHost).toHaveLength(6)
   events.onMessage(new MessageEvent('message', { data: 'x'.repeat(64 * 1024 + 1) }), ws)
   expect(closed).toEqual([1008, 'Invalid desktop frame'])
+})
+
+test('a viewer that asks for binary gets the host’s bytes as binary messages', async () => {
+  const toClient: unknown[] = []
+  const target = await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)
+  const events = runtimeDesktopEvents(target, { bus, presence }) as Required<WSEvents>
+  const ws = {
+    url: new URL('https://nuphos.test/teams/team/runtime-desktop/chat/2?binary=1'),
+    send: (data: unknown) => toClient.push(data),
+    close: () => {},
+  } as unknown as WSContext
+
+  await bus.subscribe(holderChannel('owner', 'box'), (raw) => {
+    const message = JSON.parse(raw) as HolderMessage
+
+    if (message.t === 'open') {
+      void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'opened', s: message.s }))
+      void bus.publish(
+        streamChannel(message.s),
+        JSON.stringify({ t: 'data', s: message.s, d: handshake }),
+      )
+    }
+  })
+  events.onOpen(new Event('open'), ws)
+  await Bun.sleep(20)
+  // The bus is shared, so an earlier test's host may answer the open too.
+  expect(toClient[0]).toEqual(Buffer.concat([Buffer.from('RFB 003.008\n'), Buffer.from([1, 1])]))
+  events.onClose(new CloseEvent('close'), ws)
+})
+
+test('bytes from a tunnel on this replica reach a binary viewer as they are, and a text viewer in base64', async () => {
+  const replica = createLocalTunnelBus()
+  const bytes = Buffer.from('RFB 003.008\n')
+  const target = await runtimeDesktopTarget('team', 'owner', 'chat', '2', presence)
+
+  // The Box's tunnel is held on this replica, so its bytes skip the bus.
+  await replica.subscribe(holderChannel('owner', 'box'), (raw) => {
+    const message = JSON.parse(raw) as HolderMessage
+
+    if (message.t !== 'open') return
+    sendHere(replica, message.s, { t: 'opened', s: message.s })
+    sendHere(replica, message.s, { t: 'data', s: message.s, d: bytes })
+  })
+  for (const [query, expected] of [
+    ['?binary=1', bytes],
+    ['', bytes.toString('base64')],
+  ] as const) {
+    const toClient: unknown[] = []
+    const events = runtimeDesktopEvents(target, { bus: replica, presence }) as Required<WSEvents>
+    const ws = {
+      url: new URL(`https://nuphos.test/teams/team/runtime-desktop/chat/2${query}`),
+      send: (data: unknown) => toClient.push(data),
+      close: () => {},
+    } as unknown as WSContext
+
+    events.onOpen(new Event('open'), ws)
+    await Bun.sleep(20)
+    expect(toClient).toEqual([expected])
+    events.onClose(new CloseEvent('close'), ws)
+  }
 })
 
 test('a dock browser tab opens the Desktop’s browserView stream, naming the tab and page size', async () => {

@@ -1,0 +1,122 @@
+---
+title: "使用你的笔记本电脑"
+description: "在你自己的笔记本电脑上运行 Claude Code、Codex 或 Antigravity，并了解笔记本电脑休眠或合上屏幕时会发生什么。"
+---
+
+这一页帮助你在平常使用的笔记本电脑上运行 Agent。你的笔记本电脑会成为团队中的一台[电脑](/zh-Hans/concepts)，上面的编程工具则成为运行环境。这是最快的起步方式，但笔记本电脑一休眠，工作就会停止。
+
+## 开始之前
+
+- 安装 [Nuphos 桌面版 App](/use/desktop-tour) 并登录。App 会把你的笔记本电脑变成一台电脑。如果不使用 App，请改用 [CLI](/developers/cli#run-this-computer-as-a-runtime)。
+- 在该运行环境的提供商有账号，例如 Claude 或 ChatGPT 套餐。
+
+## 在你的笔记本电脑上添加运行环境
+
+<Steps>
+  <Step title="找到你笔记本电脑的卡片">
+    打开**设置 → 电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）。你笔记本电脑的卡片标注为**本机**（This computer）。
+  </Step>
+  <Step title="选择运行环境">
+    在卡片上选择 **+**。**新运行环境**（New runtime）菜单会列出 Claude Code、Codex、Antigravity 和其他运行环境。如果工具缺失，Nuphos 会自动安装。
+  </Step>
+  <Step title="登录">
+    按照打开的登录页面提示，用你的提供商账号批准访问。
+  </Step>
+</Steps>
+
+当卡片上的运行环境显示**在线**（Online），而且你可以在新任务的消息输入框中选到它，就说明成功了。
+
+Nuphos 会把每个运行环境的设置与你自己的终端设置分开。即使该工具在你的终端中已经登录，Nuphos 仍可能要求你登录。
+
+笔记本电脑上的运行环境只有你自己能使用。想让队友使用，请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
+
+### Antigravity
+
+Antigravity 需要你的笔记本电脑上有 Antigravity CLI 1.5.0 或更新版本。想自行安装，请在终端中运行：
+
+<CodeGroup>
+
+```bash macOS and Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+
+</CodeGroup>
+
+在 macOS 和 Windows 上，你笔记本电脑的默认 Antigravity 运行环境会与终端中的 `agy` 共用操作系统的钥匙串（所以已有的终端登录会被沿用，用另一个账号登录时两边都会更新）。你另外添加的 Antigravity 运行环境，以及没有操作系统钥匙串的 Linux 账号，则会把登录信息存放在单独的文件中，并且以未登录状态开始，显示为变暗的图块，上面写着 **Antigravity · 登录**。
+
+{/* shot: runtime-antigravity-signed-out */}
+
+<Steps>
+  <Step title="开始登录">
+    在卡片上选择 **+**，再选择**登录 Antigravity**。或者选择变暗的图块，再选择**登录**（Sign in）。
+  </Step>
+  <Step title="使用 Google 登录">
+    选择**使用 Google 登录**，并在浏览器中完成。
+  </Step>
+</Steps>
+
+当图块不再变暗并显示**在线**，就说明成功了。
+
+在 Nuphos 桌面版 App 中，你在 shell 中设置的 `GEMINI_API_KEY` 不会传到 Antigravity。想使用 Gemini API 密钥或 Vertex AI，请改在该运行环境的**自定义提供商**（Custom provider）中设置。
+
+## 当你的笔记本电脑休眠时
+
+笔记本电脑上的运行环境只有在笔记本电脑处于唤醒状态、桌面版 App 已打开，且你已登录 Nuphos 时才会运行。
+
+| 发生的情况 | 你的 Agent 还会继续工作吗？ |
+| --- | --- |
+| 屏幕关闭或屏幕锁定 | 只有在你的 Mac 保持唤醒时才会（见下方） |
+| 你的笔记本电脑自行进入休眠 | 不会，除非你的 Mac 保持唤醒 |
+| 你合上屏幕或选择**睡眠** | 不会 |
+| 你退出 Nuphos 或退出登录 | 不会 |
+
+笔记本电脑休眠期间，它的运行环境会处于离线。上面的 Bot 和任务在笔记本电脑唤醒、Nuphos 重新连接之前无法回复。如果该运行环境设有[备用](/zh-Hans/runtimes/overview#当运行环境用量耗尽时)，工作就会改移到备用上。
+
+### 让你的 Mac 保持唤醒
+
+在 Mac 上，Nuphos 可以防止你的 Mac 自行进入休眠。
+
+<Steps>
+  <Step title="打开电脑设置">
+    在**设置 → 电脑**中，打开**本机**的 **⋯** 菜单，选择**设置…**（Settings…）。
+  </Step>
+  <Step title="选择何时保持唤醒">
+    在**防止 Mac 自动睡眠**（Prevent Mac auto-sleep）下，选择其中一项：
+
+    - **本地任务运行期间**（While local tasks are running）：只有在这台 Mac 上的 Agent 正在工作、等待你审批，或开着远程终端时。
+    - **登录 Nuphos 期间**（While signed in to Nuphos）：Nuphos 打开且已登录的整段时间。
+
+    **仅在连接电源时**（Only while connected to power）默认为开启，所以使用电池的 Mac 仍会休眠。
+
+  </Step>
+</Steps>
+
+当设置显示**正在保持此 Mac 唤醒**（Keeping this Mac awake），就说明成功了。
+
+屏幕仍然可以关闭，也仍然可以锁定。合上屏幕或选择**睡眠**仍然会让你的 Mac 进入休眠。让 Mac 保持唤醒会消耗更多电量。
+
+在同一个对话框中，打开**登录时打开 Nuphos**（Open Nuphos at login），让 Nuphos 在重启后自动打开。
+
+## 目前还做不到的事
+
+- Nuphos 无法在屏幕合上时让笔记本电脑保持唤醒。需要整夜持续的工作，请使用 [Nuphos 提供的电脑或你自己的服务器](/zh-Hans/runtimes/overview#你的-agent-可以在哪里运行)。
+- **防止 Mac 自动睡眠**仅适用于 macOS。在 Windows 和 Linux 上，请使用系统的电源设置。
+- 笔记本电脑上的运行环境会在你退出 Nuphos 时停止。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="使用你自己的服务器" icon="server" href="/runtimes/your-server">
+    让电脑全天候在线。
+  </Card>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    比较 Nuphos 提供的电脑、笔记本电脑和服务器。
+  </Card>
+  <Card title="桌面版 App" icon="desktop" href="/use/desktop-tour">
+    安装 App 并熟悉它的界面。
+  </Card>
+</CardGroup>

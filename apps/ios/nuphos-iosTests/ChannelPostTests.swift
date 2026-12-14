@@ -283,7 +283,7 @@ enum ChannelPostTests {
             BotPresence(state: "offline", reason: reason, resetsAt: resetsAt).note(viewer, now: now)
         }
         let asleep = "The computer this Bot runs on is asleep or disconnected."
-        #expect(note("computer_offline", owner) == "\(asleep) Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.")
+        #expect(note("computer_offline", owner) == "\(asleep) Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.")
         #expect(note("computer_offline", mate) == "\(asleep) Ask Mia to reconnect this Bot.")
         #expect(note("computer_offline", .init(owner: false)) == "\(asleep) Ask the Bot’s owner to fix this.")
         #expect(note("sign_in_required", owner) == "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime.")

@@ -7,6 +7,7 @@ import { createDeviceShareRoutes } from './routes-devices-share'
 
 import type { DeviceShareRouteDependencies } from './routes-devices-share'
 import type { AgentDevice } from '@/lib/agent/devices/store'
+import type { NuphosTeamRole } from '@/lib/identity/types'
 import type { AuthVariables } from '@/middleware/auth'
 
 const TEAM = '69e989027ab63e8d6a0ffcb6'
@@ -21,7 +22,9 @@ const computer = (extra: Partial<AgentDevice> = {}): AgentDevice => ({
   ...extra,
 })
 
-function app(options: { device?: AgentDevice; userId?: string; stored?: string[] } = {}) {
+function app(
+  options: { device?: AgentDevice; userId?: string; stored?: string[]; role?: NuphosTeamRole } = {},
+) {
   const device = options.device ?? computer()
   // The team's managers in the database now; by default, what the request read.
   const stored = options.stored ?? device.access?.find((grant) => grant.teamId === TEAM)?.managerIds
@@ -38,7 +41,7 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
       listBoxes: async () => (device.box ? [device] : []),
       listGranted: () => Promise.resolve(device.access ? [device] : []),
       findGranted: () => Promise.resolve(device.access && !device.box ? [device] : []),
-      role: async () => 'EDITOR',
+      role: async () => options.role ?? 'EDITOR',
     },
     isMember: async () => true,
     teamMembers: async () => [{ id: 'owner' }, { id: 'mate' }, { id: 'other' }],
@@ -297,11 +300,50 @@ test('only the owner changes managers; a manager may only repeat them', async ()
   expect(repeated.status).toBe(200)
 })
 
-test('a Box or someone else’s computer cannot be shared this way', async () => {
-  const box = app({ device: computer({ box: { provider: 'instabox', teamId: TEAM } }) })
+test('a machine Nuphos made is shared the same way, in its own team only', async () => {
+  const made = computer({ box: { provider: 'instabox', teamId: TEAM } })
+  const { put, calls } = app({ device: made })
+
+  expect((await put({ level: 'full', everyone: false, userIds: ['mate'] })).status).toBe(200)
+  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] }, managers: [] })
+  expect(calls[1]?.revoked).toEqual(['other'])
+  const elsewhere = app({ device: { ...made, box: { provider: 'instabox', teamId: 'other' } } })
+
+  expect((await elsewhere.put({ level: 'full', everyone: true, userIds: [] })).status).toBe(404)
+})
+
+test('a machine passed on to a new owner is theirs to share, and they stay off its list', async () => {
+  // Its creator left; the machine still runs under their id, owned by whom it passed to.
+  const passed = computer({
+    userId: 'left',
+    box: { provider: 'instabox', teamId: TEAM, createdBy: 'owner' },
+  })
+  const { put, calls } = app({ device: passed })
+
+  expect((await put({ level: 'full', everyone: false, userIds: ['owner', 'mate'] })).status).toBe(
+    200,
+  )
+  expect(calls[0]?.set).toEqual({ everyone: false, userIds: ['mate'] })
+  expect(calls[1]?.revoked).toEqual(['other'])
+})
+
+test('using a machine Nuphos made, or administering its team, does not share it', async () => {
+  const made = computer({
+    box: { provider: 'instabox', teamId: TEAM },
+    access: [{ teamId: TEAM, everyone: false, userIds: ['mate'], managerIds: [] }],
+  })
+  const user = app({ device: made, userId: 'mate' })
+  const admin = app({ device: made, userId: 'other', role: 'ADMINISTRATOR' })
+  const body = { level: 'full', everyone: true, userIds: [] }
+
+  expect((await user.put(body)).status).toBe(404)
+  expect((await admin.put(body)).status).toBe(404)
+  expect([...user.calls, ...admin.calls]).toEqual([])
+})
+
+test('someone else’s computer cannot be shared this way', async () => {
   const someoneElse = app({ userId: 'mate' })
 
-  expect((await box.put({ level: 'approve', everyone: true, userIds: [] })).status).toBe(404)
   expect((await someoneElse.put({ level: 'approve', everyone: true, userIds: [] })).status).toBe(
     404,
   )

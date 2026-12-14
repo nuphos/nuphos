@@ -539,22 +539,22 @@ struct MobileOnboardingPreview: View {
 
     @ViewBuilder private var cloudPlan: some View {
         if workspaceDraft == nil && !computerChecked {
-            computerProgress("Checking your Box access…")
+            computerProgress("Checking your computer access…")
         } else if hasCloudRuntime && workspaceDraft == nil {
-            intro("Your Box is ready", "Choose how your Bot uses AI.")
+            intro("Your computer is ready", "Choose how your Bot uses AI.")
             primary("Continue") {
                 showingCloudPlan = false
                 path.append(.model)
             }
         } else if creatingBox {
-            computerProgress("Creating your Box…")
+            computerProgress("Creating your computer…")
         } else if let cloudBox, workspaceDraft == nil {
-            intro("Waiting for \(cloudBox.label)", "Continue when your Box’s runtime connects.")
+            intro("Waiting for \(cloudBox.label)", "Continue when your computer’s runtime connects.")
             Button("Check again") { Task { await refreshRuntimes(checkCloud: true) } }
                 .disabled(runtimeRefreshing)
         } else if workspaceDraft == nil && cloudAvailable && boxUsage?.canCreate == true && !upgradeRequired {
-            intro("Set up your Box", "Use your workspace’s available capacity to create a computer.")
-            primary("Create a Box") { Task { await createCloudBox() } }
+            intro("Set up your computer", "Use your workspace’s available capacity to create a computer.")
+            primary("Create a computer") { Task { await createCloudBox() } }
             if let boxError { Text(boxError).foregroundStyle(Theme.attention) }
         } else {
             cloudPaywall

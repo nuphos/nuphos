@@ -9,6 +9,7 @@ import type { SecretField } from '@/lib/agent/tools-skilled/decision-secrets'
 import type { PersonalCredentialRef } from '@/lib/agent/tools-skilled/decision-tools'
 import type { ExplicitUserDecision } from '@/lib/agent/tools-skilled/types'
 import type { WaitingAnswer } from '@/lib/agent/waiting-answers'
+import type { ConnectorCard } from '@/lib/byos/connector-grants'
 
 /**
  * A request_user_decision card the owner has to answer, kept on the conversation
@@ -46,7 +47,7 @@ export type InputRequest = ExplicitUserDecision & {
   expiresAt?: Date
   /** Always 'open': clients still filter on it. */
   status: 'open'
-}
+} & ConnectorCard
 
 export type ComputerDesktop = { deviceId: string; display: number; title: string }
 
@@ -109,7 +110,7 @@ export async function addInputRequest(
   queueWebhookEvents(sessionId, 'session.input_required')
 }
 
-/** The agent corrects a request while it is still open; an answered one stays as answered. */
+/** The agent corrects an open request, but not a connector approval the server wrote. */
 export async function updateInputRequest(
   sessionId: string,
   userId: string,
@@ -140,7 +141,7 @@ export async function updateInputRequest(
     ]),
   )
   const result = await agentConversations().updateOne(
-    { sessionId, userId, 'inputRequests.id': id },
+    { sessionId, userId, inputRequests: { $elemMatch: { id, connectorChange: null } } },
     { $set: set },
   )
 

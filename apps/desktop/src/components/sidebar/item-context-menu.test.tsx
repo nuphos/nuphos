@@ -57,6 +57,9 @@ function menuFor(row: Partial<AgentConversation>): MenuItem[] {
       calls.push(`confirm leave ${sessionId}`)
     },
     unlinkChat: () => Promise.resolve(),
+    changeGroupPhoto: (chat) => {
+      calls.push(`change photo ${JSON.stringify(chat)}`)
+    },
   }) as ReactElement<{ items: MenuItem[] }>
 
   return element.props.items
@@ -118,4 +121,35 @@ test("a Bot's chat row copies the Bot's id, the one MCP and the API take for the
   copyId?.onSelect()
   await Promise.resolve()
   assert.deepEqual(copied, ['bot-a'])
+})
+
+test("a group chat's owner changes its photo from its menu, beside Rename chat", () => {
+  const items = menuFor({ kind: 'channel', group: true, isOwner: true, groupPhoto: 'cGhvdG8=' })
+  const rename = items.findIndex((item) => item.label === 'Rename chat')
+
+  assert.equal(items[rename + 1]?.label, 'Change photo')
+  calls.length = 0
+  items[rename + 1]?.onSelect()
+  assert.deepEqual(
+    calls.map((call) => JSON.parse(call.slice('change photo '.length))),
+    [{ groupPhoto: 'cGhvdG8=', sessionId: 'chat-a', title: 'Launch' }],
+  )
+})
+
+test("only the owner changes a group chat's photo, as in its header, and never a Slack one's", () => {
+  assert.ok(!labels({ kind: 'channel', group: true, isOwner: false }).includes('Change photo'))
+  assert.ok(
+    !labels({ kind: 'channel', group: true, isOwner: true, external: 'slack' }).includes(
+      'Change photo',
+    ),
+  )
+  // A Bot's chat wears the Bot's face, which Change avatar changes.
+  const bot = labels({
+    kind: 'channel',
+    isOwner: true,
+    faces: [{ id: 'bot-a', name: 'Bot', agent: {} }],
+  })
+
+  assert.ok(!bot.includes('Change photo'))
+  assert.ok(bot.includes('Change avatar'))
 })

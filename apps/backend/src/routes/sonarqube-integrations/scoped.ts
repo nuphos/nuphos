@@ -51,7 +51,7 @@ export function registerSonarqubeScopedRoutes(
   scoped: Hono<{ Variables: SonarqubeIntegrationVariables }>,
 ) {
   scoped.get('/', requireSonarqubeMemberAccess(), (c) =>
-    c.json(sonarqubePublicView(c.get('sonarqubeBinding'))),
+    c.json(sonarqubePublicView(c.get('sonarqubeBinding'), c)),
   )
 
   scoped.delete(
