@@ -56,7 +56,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -169,14 +168,13 @@ private fun DetailBar(title: String, onBack: () -> Unit, onOpen: () -> Unit) {
     }
 }
 
-/** iOS `QuestionTitle` at 22: semibold, -0.2 tracking, one line cut with an ellipsis; a tap shows it in full, spaced by 3. */
+/** iOS `InboxQuestionView`'s title at 22: semibold, -0.2 tracking, spaced by 3, wrapped in full with no line limit (#6313). */
 @Composable
 private fun DetailTitle(question: BotQuestion) {
-    var open by rememberSaveable(question.id) { mutableStateOf(false) }
     Text(question.request.question,
-        Modifier.padding(top = DetailMetrics.titleTop).fillMaxWidth().clickable { open = !open }.semantics { heading() }.testTag("bot-question-title"),
-        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = if (open) 28.sp else 22.sp),
-        color = MaterialTheme.colorScheme.onSurface, maxLines = if (open) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+        Modifier.padding(top = DetailMetrics.titleTop).fillMaxWidth().semantics { heading() }.testTag("bot-question-title"),
+        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 28.sp),
+        color = MaterialTheme.colorScheme.onSurface)
 }
 
 /** A computer question's live view, 18 under what came before it, as in a card. */

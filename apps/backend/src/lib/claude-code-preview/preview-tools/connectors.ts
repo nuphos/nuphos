@@ -1,42 +1,18 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
-import {
-  awsConnectorSchema,
-  gcpConnectorSchema,
-  azureConnectorSchema,
-  tencentConnectorSchema,
-  aliyunConnectorSchema,
-  volcengineConnectorSchema,
-  huaweiConnectorSchema,
-} from '@/lib/byos/connector-schemas'
+import { cloudConnectorSchema } from '@/lib/byos/connector-schemas'
 import { createCloudConnector } from '@/lib/byos/create-connector'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
+import { manageConnectorTool } from './manage-connector'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 
 export const createConnectorInput = z
   .object({
     label: z.string().min(1).describe('Short description of this step in the user’s language.'),
-    connector: z.discriminatedUnion('provider', [
-      awsConnectorSchema
-        .omit({ purpose: true })
-        .extend({ provider: z.literal('aws') })
-        .strict(),
-      gcpConnectorSchema
-        .omit({ purpose: true })
-        .extend({ provider: z.literal('gcp') })
-        .strict(),
-      azureConnectorSchema
-        .omit({ purpose: true })
-        .extend({ provider: z.literal('azure') })
-        .strict(),
-      tencentConnectorSchema.extend({ provider: z.literal('tencent') }).strict(),
-      aliyunConnectorSchema.extend({ provider: z.literal('aliyun') }).strict(),
-      volcengineConnectorSchema.extend({ provider: z.literal('volcengine') }).strict(),
-      huaweiConnectorSchema.extend({ provider: z.literal('huawei') }).strict(),
-    ]),
+    connector: cloudConnectorSchema,
   })
   .strict()
 
@@ -76,6 +52,7 @@ export function connectorToolModule(
           }
         },
       }),
+      manage_connector: manageConnectorTool(ctx),
     },
     options,
   )
