@@ -1,5 +1,5 @@
-// An end-to-end encrypted team's conversations keep no first message and get no title made
-// from one (nuphos/nuphos#7147). Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing
+// An end-to-end encrypted team's conversations keep no first message, get no title made from
+// one, and keep a title only as ciphertext (nuphos/nuphos#7147). Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing
 // at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
@@ -7,6 +7,7 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 
+import { renameConversation } from './maintenance'
 import { agentConversations } from './shared'
 import { syncConversationTranscriptUnlocked } from './transcript'
 
@@ -14,6 +15,7 @@ const PLAIN = new ObjectId()
 const ENCRYPTED = new ObjectId()
 const USER = new ObjectId().toHexString()
 const FIRST = 'Rotate the staging database password tonight'
+const SEALED = 'e2e1.1.c2VhbGVk'
 
 const sync = (teamId: ObjectId, title = '') =>
   syncConversationTranscriptUnlocked({
@@ -60,15 +62,26 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('titles in an encrypted team', ()
 
   test('an encrypted team keeps neither, on insert or on a later sync', async () => {
     expect(await sync(ENCRYPTED)).toEqual({ isNew: true })
-    expect(await stored(ENCRYPTED)).toMatchObject({ firstMessage: '' })
-    expect((await stored(ENCRYPTED))?.title).toBeUndefined()
+    expect(await stored(ENCRYPTED)).toMatchObject({ firstMessage: '', title: '' })
 
     await sync(ENCRYPTED)
-    expect(await stored(ENCRYPTED)).toMatchObject({ firstMessage: '' })
-    expect((await stored(ENCRYPTED))?.title).toBeUndefined()
+    expect(await stored(ENCRYPTED)).toMatchObject({ firstMessage: '', title: '' })
+  })
 
-    // A title it is given is stored as given.
-    await sync(ENCRYPTED, 'e2e1.1.c2VhbGVk')
-    expect((await stored(ENCRYPTED))?.title).toBe('e2e1.1.c2VhbGVk')
+  test('an encrypted team keeps a title only as ciphertext', async () => {
+    const sessionId = `titles-${ENCRYPTED.toHexString()}`
+    const teamId = ENCRYPTED.toHexString()
+
+    // An agent's create_thread title arrives the same way: in plaintext, and dropped.
+    await sync(ENCRYPTED, 'Rotate the password')
+    expect((await stored(ENCRYPTED))?.title).toBe('')
+    await sync(ENCRYPTED, SEALED)
+    expect((await stored(ENCRYPTED))?.title).toBe(SEALED)
+
+    await expect(renameConversation(sessionId, USER, teamId, 'Rotate it')).rejects.toThrow(
+      'Titles in an end-to-end encrypted team are encrypted',
+    )
+    expect(await renameConversation(sessionId, USER, teamId, `${SEALED}Zw`)).toBe(true)
+    expect((await stored(ENCRYPTED))?.title).toBe(`${SEALED}Zw`)
   })
 })
