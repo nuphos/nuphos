@@ -101,6 +101,14 @@ Computers** and you can start a Task on it.
 - **CLI:** set `NUPHOS_API_URL` to your backend's address. See the
   [CLI](/developers/cli#environment-variables).
 
+## Live voice calls
+
+Desktop can hold a live voice call with a conversation's agent once your backend
+has a Gemini API key. Your backend issues short-lived Gemini Live API tokens
+with the key, the call's audio goes from Desktop straight to Google, and
+Google bills the key's project. You can cap the minutes each team may talk a
+month. Each guide shows the settings.
+
 ## Cloud accounts
 
 AWS, GCP and the other cloud providers must trust *your* backend's identity, not
