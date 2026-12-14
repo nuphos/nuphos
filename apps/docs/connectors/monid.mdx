@@ -15,7 +15,9 @@ Ask in a Task the way you would ask a teammate, for example "Find the five most
 recent posts from @acme on X and summarize them." The agent searches Monid for a
 suitable endpoint, checks its price, runs it and reads the result.
 
-Each run is billed. A run the agent stops before it finishes is not charged.
+Each run is charged the cost Monid reports for it. A run the agent stops before
+it finishes usually costs nothing, but a stop Monid cannot confirm in time ends
+the run as completed, billed for the time it ran.
 
 ## Your monthly budget
 

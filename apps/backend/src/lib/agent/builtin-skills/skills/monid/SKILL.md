@@ -31,8 +31,9 @@ bash "$SCRIPT" "$TEAM_ID" POST "/v1/runs/$RUN_ID/stop"
    `maxCost` in USD near the inspected price; the server caps it at what the
    budget and its per-run limit allow.
 4. A `202` means the run is still going: poll `GET /v1/runs/$RUN_ID` until its
-   status is final, and stop it if you no longer need it. A stopped run is not
-   charged.
+   status is final, and stop it if you no longer need it. A run that ends
+   `STOPPED` costs nothing, but a stop Monid cannot confirm in time ends the
+   run `COMPLETED`, billed for the time it ran.
 
 Other routes also exist: `POST /v1/discover` and its `/categories` and
 `/providers` groupings, `GET /v1/endpoints`, and `GET /v1/runs`. Nothing else in
