@@ -8,6 +8,7 @@ import { requirePublicBackendUrl } from '@/lib/claude-code-preview/runtime-backe
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { bringExternalChatBot } from '@/lib/slack/external-chats'
+import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { createTelegramClient, TelegramError } from '@/lib/telegram/api'
 import {
   ensureTelegramExternalChat,
@@ -69,6 +70,8 @@ telegramInstallationsRoutes.put(
   serializeRegistration,
   async (c) => {
     const teamId = c.get('teamId')
+
+    await assertBridgesAllowed(teamId)
     const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
     const token = typeof body.token === 'string' ? body.token.trim() : ''
 

@@ -1,12 +1,16 @@
 // Turning on an end-to-end encrypted team (nuphos/nuphos#7147).
 import { ObjectId } from 'mongodb'
 
+import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { capabilities } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
+import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
+import { telegramBots } from '@/lib/telegram/store'
 import { exclusive } from '@/lib/vault'
 import { lockOf } from '@/lib/vault-team'
 import { backupStatus } from '@/lib/vault-team-recovery'
+import { teamByosBindings } from '@/models'
 
 import type { TeamCapabilities } from '@/lib/identity/encryption'
 import type { NuphosTeam } from '@/lib/identity/types'
@@ -23,6 +27,10 @@ export function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
         'vault_team_backup_required',
         'Verify a recovery code or approve a second personal device first',
       )
+    const bridges = await connectedBridges(teamId)
+
+    if (bridges.length)
+      throw new AppError(409, 'team_bridges_connected', `Disconnect ${bridges.join(', ')} first`)
     const live = { _id: new ObjectId(teamId), deletedAt: { $exists: false } }
 
     await teams().updateOne(
@@ -46,4 +54,36 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   )
 
   return capabilities(team?.encryption?.state)
+}
+
+/** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
+export async function assertBridgesAllowed(teamId: string): Promise<void> {
+  if (!(await teamCapabilities(teamId)).channelBridges)
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'Chat bridges are off in an end-to-end encrypted team',
+    )
+}
+
+/** The team-wide chat bridges an administrator would disconnect before turning encryption on. */
+async function connectedBridges(teamId: string): Promise<string[]> {
+  const one = { limit: 1 }
+  const [bindings, slackChannels, discord, telegram] = await Promise.all([
+    teamByosBindings().findOne(
+      { _id: new ObjectId(teamId) },
+      { projection: { slackWorkspaces: 1, larkApps: 1 } },
+    ),
+    slackChannelMappings().countDocuments({ teamId }, one),
+    discordInstallations().countDocuments({ teamId }, one),
+    telegramBots().countDocuments({ teamId }, one),
+  ])
+  const connected = {
+    Slack: Boolean(bindings?.slackWorkspaces.length) || slackChannels > 0,
+    Discord: discord > 0,
+    Lark: Boolean(bindings?.larkApps?.length),
+    Telegram: telegram > 0,
+  }
+
+  return Object.entries(connected).flatMap(([name, on]) => (on ? [name] : []))
 }

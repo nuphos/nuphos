@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 
 import { sealers } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
+import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { createWhatsAppClient, WhatsAppError } from '@/lib/whatsapp/api'
 import { whatsappAgents } from '@/lib/whatsapp/store'
 import { requireAuth } from '@/middleware/auth'
@@ -36,6 +37,8 @@ whatsappRoutes.get('/', async (c) => {
 whatsappRoutes.put('/', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>
   const teamId = await teamIdOf(c, typeof body.teamId === 'string' ? body.teamId : undefined)
+
+  await assertBridgesAllowed(teamId)
   const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
 
   if (!apiKey) throw new AppError(400, 'invalid_request', 'apiKey is required')

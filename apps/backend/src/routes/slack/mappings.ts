@@ -21,6 +21,7 @@ import {
 } from '@/lib/slack/external-chats'
 import { resolveInstalledWorkspaceBot } from '@/lib/slack/installations'
 import { assertChannelMappingCreationAllowed } from '@/lib/slack/mapping-authorization'
+import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { requireAuth } from '@/middleware/auth'
 import { resolveVerifiedTeamId } from '@/routes/agent'
 import { normalizeSlackId, requireTeamAdmin, serializeMapping } from '@/routes/slack/shared'
@@ -138,6 +139,7 @@ export function registerSlackMappingRoutes(
 
     if (!teamId) throw new AppError(400, 'invalid_request', 'Valid teamId is required')
     await requireTeamAdmin(c, teamId)
+    await assertBridgesAllowed(teamId)
 
     const slackWorkspaceId = normalizeSlackId(body.slackWorkspaceId, 'slackWorkspaceId')
     const slackChannelId = normalizeSlackId(body.slackChannelId, 'slackChannelId')

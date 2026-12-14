@@ -12,6 +12,7 @@ import {
   publicLarkInstallationView,
 } from '@/lib/lark/installations'
 import { parseObjectId } from '@/lib/objectid'
+import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
 
@@ -68,6 +69,7 @@ larkInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c) => 
 
   const webhookUrl = webhookUrlFor(appId)
 
+  await assertBridgesAllowed(teamId.toHexString())
   // Reject an app already bound to a different Nuphos team before we spend a
   // round-trip verifying credentials.
   await assertLarkAppAvailable(appId, teamId)

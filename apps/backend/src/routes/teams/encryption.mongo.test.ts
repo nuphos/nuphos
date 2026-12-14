@@ -1,5 +1,5 @@
 // Turning on end-to-end encryption through Hono against a real MongoDB: only an administrator,
-// only behind the backup gate, and once on it stays on.
+// only behind the backup gate and with no chat bridge, and once on it stays on.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
@@ -8,7 +8,8 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
-import { teamCapabilities } from '@/lib/team-encryption'
+import { assertBridgesAllowed, teamCapabilities } from '@/lib/team-encryption'
+import { telegramBots } from '@/lib/telegram/store'
 import { addVaultDevice, devices } from '@/lib/vault'
 import { approveTeamRecipient, requestTeamKey, rotateTeamKey } from '@/lib/vault-team'
 import { requireTeamMember } from '@/middleware/auth'
@@ -95,6 +96,15 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     await approveTeamRecipient(TEAM.toHexString(), ADMIN.toHexString(), second, [
       { version: 1, wrapped: 'a2' },
     ])
+    // A chat bridge posts plaintext to a third party: it is disconnected first.
+    const bot = await telegramBots().insertOne({ teamId: TEAM.toHexString() } as never)
+    const bridged = await enable(ADMIN)
+
+    expect(bridged.status).toBe(409)
+    expect(((await bridged.json()) as { error: { message: string } }).error.message).toBe(
+      'Disconnect Telegram first',
+    )
+    await telegramBots().deleteOne({ _id: bot.insertedId })
     const response = await enable(ADMIN)
     const body = (await response.json()) as {
       encryption: { state: string; since: string }
@@ -117,5 +127,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     expect(again.encryption).toEqual(body.encryption)
     expect(await teamCapabilities(TEAM.toHexString())).toEqual(body.capabilities)
     expect((await teamCapabilities(new ObjectId().toHexString())).pushPreviews).toBe(true)
+    // Nor can one be connected now.
+    await expect(assertBridgesAllowed(TEAM.toHexString())).rejects.toThrow(
+      'Chat bridges are off in an end-to-end encrypted team',
+    )
+    await assertBridgesAllowed(new ObjectId().toHexString())
   })
 })
