@@ -66,7 +66,7 @@ function ownerStep(
 ) {
   if (reason === 'computer_offline')
     return t(
-      'Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.',
+      'Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.',
     )
   if (reason === 'sign_in_required')
     return t('Sign in again on its computer, or switch this Bot to another runtime.')

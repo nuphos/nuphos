@@ -67,7 +67,7 @@ async function requireAgentBox(
 
   if (!accountId || !(await teamAccounts(ctx)).some((a) => a.id === accountId))
     throw new Error(
-      'Only Boxes on an instabox account this conversation may use can be managed here.',
+      'Only computers on an instabox account this conversation may use can be managed here.',
     )
 
   return device
@@ -81,7 +81,7 @@ export function boxToolModule(
     {
       list_boxes: tool({
         description:
-          "List the team's instabox accounts and the Boxes (computers from Nuphos) on them that you may use, " +
+          "List the team's instabox accounts and the computers from Nuphos on them that you may use, " +
           'with each one’s state. Use an account id with create_box and a deviceId with update_box, ' +
           'local_exec, local_cua or update_task.',
         inputSchema: z.object({ label }).strict(),
@@ -102,8 +102,8 @@ export function boxToolModule(
       }),
       create_box: tool({
         description:
-          "Create a Box, a Linux computer with a desktop, on one of the team's instabox accounts; " +
-          'instabox bills that account. It joins the team as a Nuphos computer and is selected for ' +
+          "Create a Linux computer with a desktop on one of the team's instabox accounts; " +
+          'instabox bills that account. It joins the team as a computer and is selected for ' +
           'this conversation and its sub-agents: use it with local_exec and local_cua, or move a ' +
           'sub-agent onto its agent with update_task runtimeId (from list_agent_runtimes). ' +
           'Waits until it has joined, usually under a minute. Needs a team administrator. ' +
@@ -115,7 +115,7 @@ export function boxToolModule(
               .string()
               .optional()
               .describe('From list_boxes; may be left out when the team has one account.'),
-            name: z.string().trim().min(1).max(200).optional().describe('The Box’s name.'),
+            name: z.string().trim().min(1).max(200).optional().describe('The computer’s name.'),
             vcpus: z.number().int().min(1).optional().describe('The smallest size when left out.'),
           })
           .strict(),
@@ -130,8 +130,8 @@ export function boxToolModule(
                 : 'Pass an accountId from list_boxes: this conversation may use several instabox accounts.',
             )
           if ((await deviceAccessDeps.role(ctx.userId, ctx.teamId)) !== 'ADMINISTRATOR')
-            throw new Error('Only a team administrator can create a Box.')
-          const device = await createBox(ctx.userId, ctx.teamId, name ?? 'Agent Box', {
+            throw new Error('Only a team administrator can create a computer.')
+          const device = await createBox(ctx.userId, ctx.teamId, name ?? 'Agent computer', {
             vcpus,
             accountId: account,
           })
@@ -165,9 +165,9 @@ export function boxToolModule(
       }),
       update_box: tool({
         description:
-          'Stop, start or delete a Box on one of the team’s instabox accounts. stop pauses the machine ' +
+          'Stop, start or delete a computer on one of the team’s instabox accounts. stop pauses the machine ' +
           '(its disk stays; a later local_exec or start wakes it); delete removes the machine, its ' +
-          'disk and the computer from Nuphos, and cannot be undone. Delete needs the Box’s owner.',
+          'disk and the computer, and cannot be undone. Delete needs the computer’s owner.',
         inputSchema: z
           .object({
             label,

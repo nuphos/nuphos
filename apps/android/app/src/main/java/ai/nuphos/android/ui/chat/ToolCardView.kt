@@ -46,6 +46,7 @@ import ai.nuphos.android.R
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.model.ToolCard
 import ai.nuphos.android.ui.components.MarkdownText
+import ai.nuphos.android.ui.components.Visualize
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalChatCanvas
@@ -221,17 +222,19 @@ private fun ArtifactPage(html: String) {
             settings.javaScriptEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.domStorageEnabled = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
             webViewClient = object : WebViewClient() {
+                // Only a tap on a link leaves for the browser; a script or redirect cannot move the page.
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
-                    if (url.scheme?.lowercase() in setOf("http", "https", "mailto"))
+                    if (request.hasGesture() && !request.isRedirect && url.scheme?.lowercase() in setOf("http", "https", "mailto"))
                         runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     return true
                 }
             }
-            val viewport = if (Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE).containsMatchIn(html)) ""
-                else "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            loadDataWithBaseURL(null, "<meta charset=\"utf-8\">$viewport$html", "text/html", "utf-8", null)
+            loadDataWithBaseURL(null, Visualize.artifactDocument(html), "text/html", "utf-8", null)
         }
     }, onRelease = { it.destroy() })
 }

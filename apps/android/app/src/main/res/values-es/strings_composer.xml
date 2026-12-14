@@ -60,7 +60,7 @@
     <string name="composer_runtime_wait">Espera a que termine el mensaje que se está enviando o la subida y luego cambia de entorno de ejecución.</string>
     <string name="composer_loading_runtimes">Cargando entornos de ejecución…</string>
     <string name="composer_no_runtimes">No hay entornos de ejecución disponibles.</string>
-    <string name="composer_no_runtimes_body">Abre Nuphos en tu computadora para añadir un Box o conectar tu propia computadora.</string>
+    <string name="composer_no_runtimes_body">Abre Nuphos en tu computadora para alquilar una computadora de Nuphos o conectar la tuya.</string>
     <string name="composer_manage_runtimes">Administrar computadoras y entornos de ejecución</string>
     <string name="composer_refresh_runtimes">Actualizar entornos de ejecución</string>
     <string name="composer_move_to">¿Mover a %1$s?</string>

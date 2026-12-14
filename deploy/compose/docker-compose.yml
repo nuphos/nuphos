@@ -115,6 +115,9 @@ services:
       ATLAS_ADMIN_TEAM_ID: ${ATLAS_ADMIN_TEAM_ID:-}
       # Opt-in health reports to Nuphos; unset sends nothing (see README).
       NUPHOS_TELEMETRY_KEY: ${NUPHOS_TELEMETRY_KEY:-}
+      # Live voice calls in Desktop, off when unset (see README).
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      VOICE_CALL_MONTHLY_MINUTES: ${VOICE_CALL_MONTHLY_MINUTES:-}
       # Which hop of X-Forwarded-For is the client, counting from the right, so
       # it is what the per-IP rate limits key on. `socket` reads the TCP peer and
       # ignores forwarding headers, which is right until you put a proxy in front

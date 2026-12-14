@@ -63,6 +63,8 @@ export type NuphosTeamDoc = {
   boxVcpuLimit?: number
   /** USD of Monid usage included each month; written only by the billing service. */
   monidMonthlyIncludedUsd?: number
+  /** Minutes a month the team may spend in live voice calls; written only by the billing service. */
+  voiceMinutesLimit?: number
   /** Held while a Box starts in this team, so two starts cannot both pass its limit. */
   boxStartLease?: { token: string; until: Date }
   /** The latest free Boxes the cleanup deleted (#6122), so a Task on one can say why it is gone. */
