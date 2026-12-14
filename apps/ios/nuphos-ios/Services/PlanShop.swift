@@ -7,11 +7,13 @@ struct TeamPlan: Identifiable {
     let id: String
     let name: String
     let detail: LocalizedStringKey
+    /// The team's vCPU limit on this plan, the same on every platform.
+    let vcpus: Int
 
     static let all = [
-        TeamPlan(id: "ai.nuphos.ios.plan.starter", name: "Starter", detail: "4 vCPU computer"),
-        TeamPlan(id: "ai.nuphos.ios.plan.pro", name: "Pro", detail: "8 + 4 vCPU computers"),
-        TeamPlan(id: "ai.nuphos.ios.plan.scale", name: "Scale", detail: "3 × 8 vCPU computers"),
+        TeamPlan(id: "ai.nuphos.ios.plan.starter.monthly", name: "Starter", detail: "4 vCPU computer", vcpus: 4),
+        TeamPlan(id: "ai.nuphos.ios.plan.pro.monthly", name: "Pro", detail: "8 + 4 vCPU computers", vcpus: 12),
+        TeamPlan(id: "ai.nuphos.ios.plan.scale.monthly", name: "Scale", detail: "3 × 8 vCPU computers", vcpus: 24),
     ]
     static let recommended = all[1]
 }
@@ -19,7 +21,8 @@ struct TeamPlan: Identifiable {
 /// The App Store side of the paywall: prices, a purchase and a restore.
 @Observable
 final class PlanShop {
-    enum Outcome { case purchased, cancelled, pending }
+    /// `purchased` carries the App Store transaction ID, nil in a UI test.
+    enum Outcome { case purchased(UInt64?), cancelled, pending }
 
     /// Each plan's price as the App Store shows it, by product ID; empty until all are known.
     private(set) var prices: [String: String] = [:]
@@ -38,40 +41,63 @@ final class PlanShop {
         prices = products.mapValues(\.displayPrice)
     }
 
-    func purchase(_ id: String) async throws -> Outcome {
+    /// Buys plan `id` for the team, whose token Apple signs into the transaction so billing
+    /// knows which team it is for.
+    func purchase(_ id: String, for teamId: String) async throws -> Outcome {
         #if DEBUG
         if let preview = PreviewStore.current {
             switch preview.purchase {
             case "waiting": try await Task.sleep(for: .seconds(3600)); return .pending
             case "cancelled": return .cancelled
             case "failed": throw StoreKitError.networkError(URLError(.notConnectedToInternet))
-            default: return .purchased
+            default: return .purchased(nil)
             }
         }
         #endif
         guard let product = products[id] else { throw StoreKitError.notAvailableInStorefront }
-        switch try await product.purchase() {
+        let options: Set<Product.PurchaseOption> = Self.token(teamId).map { [.appAccountToken($0)] } ?? []
+        switch try await product.purchase(options: options) {
         case .success(let result):
             let transaction = try result.payloadValue
             await transaction.finish()
-            return .purchased
+            return .purchased(transaction.id)
         case .pending: return .pending
         case .userCancelled: return .cancelled
         @unknown default: return .cancelled
         }
     }
 
-    /// The plan this Apple ID already pays for, once the App Store is asked again; nil for none.
-    func restore() async throws -> String? {
+    /// The plan this Apple ID already pays for and its transaction ID, once the App Store is
+    /// asked again; nil for none.
+    func restore() async throws -> (plan: String, transaction: UInt64?)? {
         #if DEBUG
-        if let preview = PreviewStore.current { return preview.restore }
+        if let preview = PreviewStore.current { return preview.restore.map { ($0, nil) } }
         #endif
         try await AppStore.sync()
         for await case .verified(let transaction) in Transaction.currentEntitlements
         where TeamPlan.all.contains(where: { $0.id == transaction.productID }) {
-            return transaction.productID
+            return (transaction.productID, transaction.id)
         }
         return nil
+    }
+
+    /// Tells billing about a transaction so the plan applies now rather than when the App
+    /// Store's notification arrives. Best effort: that notification applies it either way.
+    static func report(_ transaction: UInt64, billing: URL, teamId: String, token: String) async {
+        var request = URLRequest(url: billing.appending(path: "teams/\(teamId)/apple/transactions"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(["transactionId": String(transaction)])
+        _ = try? await URLSession.shared.data(for: request)
+    }
+
+    /// The team's ID as a UUID: its 24 hex digits, then zeros.
+    static func token(_ teamId: String) -> UUID? {
+        guard teamId.count == 24 else { return nil }
+        let hex = Array(teamId + "00000000")
+        let groups = [0..<8, 8..<12, 12..<16, 16..<20, 20..<32].map { String(hex[$0]) }
+        return UUID(uuidString: groups.joined(separator: "-"))
     }
 }
 

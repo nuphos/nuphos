@@ -84,6 +84,19 @@ final class VoiceInputUITests: XCTestCase {
         snap(app, "paywall-4-not-admin")
     }
 
+    func testPaywallForATeamSubscribedOnTheWeb() throws {
+        let app = try openPaywall(admin: false, planSource: "stripe")
+        let plan = app.descendants(matching: .any)["paywall-web-plan"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "A team subscribed on the web is not told so")
+        XCTAssertTrue(plan.label.contains("Pro · managed on the web"), "The web plan is not named: \(plan.label)")
+        for id in ["paywall-subscribe", "paywall-restore", "paywall-plan-Pro", "paywall-ask-admin"] {
+            XCTAssertFalse(app.descendants(matching: .any)[id].exists, "A team subscribed on the web is shown \(id)")
+        }
+        snap(app, "paywall-9-subscribed-on-the-web")
+        app.buttons["paywall-done"].tap()
+        XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 5), "Done did not close the paywall")
+    }
+
     func testPaywallWhenAPurchaseFails() throws {
         let app = try openPaywall(store: ["prices": Self.prices, "purchase": "failed"])
         let subscribe = waitUntilEnabled(app.buttons["paywall-subscribe"])
@@ -108,7 +121,7 @@ final class VoiceInputUITests: XCTestCase {
     }
 
     func testPaywallWhenAPlanIsRestored() throws {
-        let app = try openPaywall(store: ["prices": Self.prices, "restore": "ai.nuphos.ios.plan.pro"])
+        let app = try openPaywall(store: ["prices": Self.prices, "restore": "ai.nuphos.ios.plan.pro.monthly"])
         waitUntilEnabled(app.buttons["paywall-restore"]).tap()
         expectNotice(app, "Pro restored. Acme Inc. is all set.")
         XCTAssertTrue(app.buttons["paywall-plan-Pro"].isSelected, "The restored plan is not shown as the team's")
@@ -132,14 +145,17 @@ final class VoiceInputUITests: XCTestCase {
     }
 
     private static let prices = [
-        "ai.nuphos.ios.plan.starter": "$20.00", "ai.nuphos.ios.plan.pro": "$50.00", "ai.nuphos.ios.plan.scale": "$100.00",
+        "ai.nuphos.ios.plan.starter.monthly": "$20.00", "ai.nuphos.ios.plan.pro.monthly": "$50.00", "ai.nuphos.ios.plan.scale.monthly": "$100.00",
     ]
 
-    /// Opens a chat of a team without a subscription and taps the microphone. `store` stands in
-    /// for the App Store; a member who is not an `admin` has Jordan Lee as the team's admin.
-    private func openPaywall(store: [String: Any] = ["prices": prices], admin: Bool = true) throws -> XCUIApplication {
+    /// Opens a chat of a team and taps the microphone. `store` stands in for the App Store; a
+    /// member who is not an `admin` has Jordan Lee as the team's admin; `planSource` is where
+    /// the team's Pro plan is billed, none by default.
+    private func openPaywall(store: [String: Any] = ["prices": prices], admin: Bool = true, planSource: String? = nil) throws -> XCUIApplication {
         let team = "64b5f1c2e4b0a1d2c3e4f5a6"
+        let usage: [String: Any] = planSource.map { ["planSource": $0, "limitVcpus": 12, "subscribed": true] } ?? ["subscribed": false]
         var responses: [String: Any] = [
+            "GET /teams/\(team)/box-usage": ["status": 200, "body": usage],
             "GET /teams/\(team)/voice-transcriptions/access": ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]],
             "GET /teams": ["status": 200, "body": ["teams": [["id": team, "name": "Acme Inc.", "isOwner": admin, "role": admin ? "ADMINISTRATOR" : "EDITOR"]]]],
         ]

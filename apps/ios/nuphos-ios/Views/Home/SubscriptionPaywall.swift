@@ -24,7 +24,8 @@ private struct PaywallPresentation: ViewModifier {
 }
 
 /// The team plans, sold through the App Store. Only an administrator buys one; anyone else is
-/// shown the plans and who can.
+/// shown the plans and who can. A team already subscribed on the web is told so, with nothing
+/// to buy, so it can't pay twice.
 struct SubscriptionPaywall: View {
     let teamId: String
 
@@ -44,6 +45,9 @@ struct SubscriptionPaywall: View {
     @State private var selected = TeamPlan.recommended.id
     /// The plan a restore found, which the team now has.
     @State private var current: String?
+    /// The vCPUs of the plan the team pays for on the web, which only the web changes.
+    @State private var webVcpus: Int?
+    @State private var billing: URL?
     @State private var purchasing = false
     @State private var restoring = false
     @State private var notice: Notice?
@@ -59,23 +63,28 @@ struct SubscriptionPaywall: View {
                     OnboardingLongTable(mist: Theme.canvas)
                         .frame(height: min(width * 0.74, 420))
                     VStack(spacing: Theme.Space.medium) {
-                        VStack(spacing: 0) {
-                            Text("Your Bots keep working")
-                            Text("while you’re away").italic()
+                        if let webVcpus, let team {
+                            title("You’re already", "subscribed")
+                            Text("\(team.name) has an active plan.")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.body)
+                            features
+                            webPlanCard(vcpus: webVcpus)
+                                .padding(.top, 4)
+                            Text("To change or cancel your plan, open Billing in Nuphos on the web.")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.body)
+                        } else {
+                            title("Your Bots keep working", "while you’re away")
+                            Text("Run your team’s Bots and Tasks in the cloud.")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.body)
+                            features
+                            VStack(spacing: 10) {
+                                ForEach(TeamPlan.all) { planCard($0) }
+                            }
+                            .padding(.top, 4)
                         }
-                        .font(.system(.title, design: .serif))
-                        .foregroundStyle(Theme.heading)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("paywall-title")
-                        Text("Run your team’s Bots and Tasks in the cloud.")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.body)
-                        features
-                        VStack(spacing: 10) {
-                            ForEach(TeamPlan.all) { planCard($0) }
-                        }
-                        .padding(.top, 4)
                     }
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, Theme.Space.page)
@@ -107,6 +116,18 @@ struct SubscriptionPaywall: View {
         .background(Theme.canvas.ignoresSafeArea())
         .interactiveDismissDisabled(purchasing)
         .task { await load() }
+    }
+
+    private func title(_ first: LocalizedStringKey, _ second: LocalizedStringKey) -> some View {
+        VStack(spacing: 0) {
+            Text(first)
+            Text(second).italic()
+        }
+        .font(.system(.title, design: .serif))
+        .foregroundStyle(Theme.heading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("paywall-title")
     }
 
     private var features: some View {
@@ -175,6 +196,29 @@ struct SubscriptionPaywall: View {
         .accessibilityIdentifier("paywall-plan-\(plan.name)")
     }
 
+    private func webPlanCard(vcpus: Int) -> some View {
+        let plan = TeamPlan.all.first { $0.vcpus == vcpus }
+        return HStack(spacing: Theme.Space.medium) {
+            ZStack {
+                Circle().fill(Theme.success)
+                LucideIcon("check", size: 13).foregroundStyle(.white)
+            }
+            .frame(width: 22, height: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(plan?.name ?? "\(vcpus) vCPU") · managed on the web").font(.headline).foregroundStyle(Theme.heading)
+                if let plan { Text(plan.detail).font(.footnote).foregroundStyle(Theme.body) }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: Theme.Space.small)
+            pill("Active")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .raisedCard(cornerRadius: Theme.Radius.card)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("paywall-web-plan")
+    }
+
     private func pill(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.caption2.weight(.semibold))
@@ -187,7 +231,11 @@ struct SubscriptionPaywall: View {
     private var footer: some View {
         VStack(spacing: 10) {
             if let notice { noticeRow(notice) }
-            if let team, !team.isAdministrator {
+            if webVcpus != nil {
+                Button { dismiss() } label: { Text("Done").font(.headline).frame(maxWidth: .infinity) }
+                    .buttonStyle(DesignPrimaryButtonStyle(minimumHeight: 56))
+                    .accessibilityIdentifier("paywall-done")
+            } else if let team, !team.isAdministrator {
                 askAdmin(team)
             } else {
                 action
@@ -215,7 +263,7 @@ struct SubscriptionPaywall: View {
     @ViewBuilder private var links: some View {
         Link("Terms of Use", destination: URL(string: "https://nuphos.ai/terms")!)
         Link("Privacy Policy", destination: URL(string: "https://nuphos.ai/privacy")!)
-        if canBuy {
+        if canBuy && webVcpus == nil {
             Button("Restore Purchases", action: restore)
                 .disabled(team == nil || busy)
                 .accessibilityIdentifier("paywall-restore")
@@ -322,15 +370,23 @@ struct SubscriptionPaywall: View {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
-    /// The team, its administrator when the viewer is not one, and the prices; tried again until
-    /// all are in, as the paywall can't sell without them.
+    /// The team, its plan, its administrator when the viewer is not one, and the prices; tried
+    /// again until all are in, as the paywall can't sell without them.
     private func load() async {
         guard let token = auth.token else { return }
         while !Task.isCancelled {
             do {
                 async let priced: Void = shop.loadPrices()
+                async let usage: Usage = WorkspaceAPI.request("teams/\(teamId)/box-usage", token: token)
                 guard let found = try await NuphosAPI.teams(token: token).first(where: { $0.id == teamId }) else {
                     throw URLError(.fileDoesNotExist)
+                }
+                let plan = try await usage
+                billing = plan.billingUrl.flatMap(URL.init(string:))
+                if plan.planSource == "stripe" {
+                    webVcpus = plan.limitVcpus ?? 0
+                    team = found
+                    return
                 }
                 if !found.isAdministrator {
                     admin = try await NuphosAPI.teamMembers(token: token, teamId: teamId, includeRemoved: false)
@@ -345,14 +401,29 @@ struct SubscriptionPaywall: View {
         }
     }
 
+    /// The part of the team's `box-usage` the paywall needs.
+    private struct Usage: Decodable {
+        /// `stripe` (the web) or `apple`; null without a subscription.
+        let planSource: String?
+        let limitVcpus: Int?
+        let billingUrl: String?
+    }
+
+    private func report(_ transaction: UInt64?) async {
+        guard let transaction, let billing, let token = auth.token else { return }
+        await PlanShop.report(transaction, billing: billing, teamId: teamId, token: token)
+    }
+
     private func subscribe() {
         purchasing = true
         notice = nil
         Task {
             defer { purchasing = false }
             do {
-                switch try await shop.purchase(selected) {
-                case .purchased: dismiss()
+                switch try await shop.purchase(selected, for: teamId) {
+                case .purchased(let transaction):
+                    await report(transaction)
+                    dismiss()
                 case .cancelled: notice = .cancelled
                 case .pending: break
                 }
@@ -369,7 +440,8 @@ struct SubscriptionPaywall: View {
             defer { restoring = false }
             do {
                 if let found = try await shop.restore() {
-                    current = found
+                    await report(found.transaction)
+                    current = found.plan
                     notice = .restored
                 } else {
                     notice = .nothingToRestore

@@ -10,7 +10,11 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 let subscribed = true
 
 useBoxInstaboxLimit({
-  teamVcpuLimit: async () => ({ limit: subscribed ? 4 : 0, own: subscribed }),
+  teamVcpuLimit: async () => ({
+    limit: subscribed ? 4 : 0,
+    own: subscribed,
+    source: subscribed ? 'stripe' : null,
+  }),
 })
 
 const { voiceTranscriptionsRoutes } = await import('@/routes/voice-transcriptions')

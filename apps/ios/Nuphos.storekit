@@ -41,7 +41,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "ai.nuphos.ios.plan.starter",
+          "productID" : "ai.nuphos.ios.plan.starter.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Starter",
           "subscriptionGroupID" : "21500001",
@@ -69,7 +69,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "ai.nuphos.ios.plan.pro",
+          "productID" : "ai.nuphos.ios.plan.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Pro",
           "subscriptionGroupID" : "21500001",
@@ -97,7 +97,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "ai.nuphos.ios.plan.scale",
+          "productID" : "ai.nuphos.ios.plan.scale.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Scale",
           "subscriptionGroupID" : "21500001",
