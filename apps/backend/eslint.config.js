@@ -234,7 +234,10 @@ export default defineConfig([
       'unicorn/error-message': 'error',
       'unicorn/throw-new-error': 'error',
       'unicorn/no-thenable': 'error',
-      'unicorn/prefer-type-error': 'error',
+      // Off since v80 started flagging guards that reject bad config or
+      // remote payloads. A TypeError is no more accurate there and would
+      // change the error name callers and logs see.
+      'unicorn/prefer-type-error': 'off',
       'unicorn/no-invalid-remove-event-listener': 'error',
       'unicorn/no-single-promise-in-promise-methods': 'error',
       'unicorn/no-await-in-promise-methods': 'error',
