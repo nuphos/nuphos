@@ -243,5 +243,9 @@ struct PickerPages<Page: View>: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .automatic))
+        // When the offered pages change, the pager must start again from `selection`.
+        // Left alone, it moves to the neighbour of a page that went away and writes
+        // that back over the page the model chose.
+        .id(sections.map(\.rawValue))
     }
 }

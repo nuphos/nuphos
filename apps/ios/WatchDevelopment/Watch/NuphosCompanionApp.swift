@@ -52,9 +52,20 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     // The phone honours handles from the section it served last, so only that
     // one is fresh. A stale page keeps its portraits and positions on screen.
     private(set) var fresh: PickerSection?
-    var canSwitch: Bool { GroupPolicy.access != .off }
-    var sections: [PickerSection] {
-        (InboxPolicy.shown ? [.inbox] : []) + [.bots] + (canSwitch ? [.groups] : [])
+    // The pages the iPhone offers. It decides, and the watch keeps the last answer.
+    @Published private(set) var enabled = WatchSections.stored()
+    var sections: [PickerSection] { enabled.list }
+
+    /// Takes a new choice from the phone. Whatever a page that went off held is dropped.
+    @discardableResult
+    private func adopt(_ wire: String?) -> Bool {
+        guard let wire else { return false }
+        let next = WatchSections(wire: wire)
+        guard next != enabled else { return false }
+        enabled = next
+        next.save()
+        if !next.allows(.groups) { photos = [:]; PhotoCache.clear() }
+        return true
     }
 
     // Inbox (nuphos/nuphos#7000). The phone sends a compact projection.
@@ -166,11 +177,17 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
-        Task { @MainActor in self.syncSelection() }
+        let wire = session.receivedApplicationContext["companionSections"] as? String
+        Task { @MainActor in
+            if self.adopt(wire) { self.reset() }
+            self.syncSelection()
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let wire = applicationContext["companionSections"] as? String
         Task { @MainActor in
+            self.adopt(wire)
             self.reset()
             self.syncSelection()
         }
@@ -220,7 +237,11 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     func load(more next: UUID? = nil) {
         guard !selecting else { return }
         // The Inbox page has its own refresh. The roster follows the bots page.
-        let section: PickerSection = page == .inbox ? .bots : page
+        // Without the Bots page there is no roster to load for the Inbox page.
+        guard let section: PickerSection = page == .inbox ? (enabled.bots ? .bots : nil) : page else {
+            refreshInbox()
+            return
+        }
         guard next == nil || fresh == section else { return }
         checking = true
         problem = nil
@@ -311,6 +332,8 @@ private struct LiveDirectory: View {
                 InboxDetail(item: item, act: { await link.actOnInbox(item, $0) },
                             close: { link.inboxDetail = nil; link.refreshInbox() })
                     .id(item.id)
+            } else if link.sections.isEmpty {
+                noPages
             } else if showingSetup {
                 setup
             } else {
@@ -327,8 +350,8 @@ private struct LiveDirectory: View {
 
     private var showingSetup: Bool {
         let bots = link.rosters[.bots] ?? .init()
-        return bots.items.isEmpty && bots.more == nil
-            && ((link.fresh == nil && link.checking) || !link.canSwitch || link.problem != nil)
+        let empty = !link.enabled.bots || (bots.items.isEmpty && bots.more == nil)
+        return empty && ((link.fresh == nil && link.checking) || link.sections == [.bots] || link.problem != nil)
     }
 
     private var picker: some View {
@@ -358,6 +381,17 @@ private struct LiveDirectory: View {
         case nil: "沒有可用的 Bot 私聊。"
         default: link.problem?.rawValue ?? "請重新整理。"
         }
+    }
+
+    // The phone keeps at least one page on, so this only shows if an update is half way.
+    private var noPages: some View {
+        VStack(spacing: 5) {
+            Image(systemName: "iphone").font(.system(size: 22))
+            Text("沒有要顯示的頁面。請在 iPhone 的 \(WatchAppName.display) 點頭像 → Apple Watch → 勾選要顯示的項目。")
+                .multilineTextAlignment(.center)
+                .font(.system(size: 14)).minimumScaleFactor(0.82).foregroundStyle(Ink.secondary)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 7)
+        .accessibilityIdentifier("no-pages")
     }
 
     private var setup: some View {

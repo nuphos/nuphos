@@ -27,6 +27,10 @@ The settings test uses the simulator preview transport. The panel test uses Xcod
 
 The iOS release job also needs a matching App Store profile named `Nuphos Watch App Store` for `ai.nuphos.ios.watchkitapp`, supplied as `APPLE_WATCH_APPSTORE_PROFILE_BASE64` in the protected `ios-release` environment. Configure it before shipping a watch-enabled build. The workflow checks the embedded bundle before export. An existing build submitted by number does not need a new archive.
 
+## Sync sections and link state
+
+Settings has a Show on watch group with Inbox, Bots and Group chats toggles. At least one stays on. A turned-off section is not loaded and its page is removed from the watch. The settings screen also reports the link state: unsupported, checking, not paired, Nuphos not installed, unreachable and ready. When the app is not installed, the button opens the Watch app install page through `itms-watch://`.
+
 ## Server support
 
 Sync uses the signed-in iPhone server, including self-hosted HTTPS installations. No separate server setup is needed on the watch. If the active server differs from the one bound to the session, or the address is insecure, the settings screen keeps sync off. Select the correct HTTPS server and sign in there again. The client refuses redirects and never falls back to a different host. Simulator previews remain pinned to their isolated test origin.

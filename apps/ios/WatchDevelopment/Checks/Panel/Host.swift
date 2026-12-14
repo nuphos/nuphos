@@ -7,15 +7,30 @@ import SwiftUI
     @State var page: PickerSection = {
         // `persist` runs the real last-page store. `firstLaunch` clears it first.
         let args = ProcessInfo.processInfo.arguments
-        guard args.contains("persist") else { return .bots }
+        let list = Host.offered(args)
+        guard args.contains("persist") else {
+            return args.contains(where: { $0.hasPrefix("show:") }) ? (list.first ?? .bots) : .bots
+        }
         if args.contains("firstLaunch") { LastPage.forget() }
+        return LastPage.restore(in: list)
+    }()
+    @State var shown = Host.offered(ProcessInfo.processInfo.arguments)
+
+    /// `show:ibg` lists the pages the phone offers (i Inbox, b Bots, g Groups).
+    static func offered(_ args: [String]) -> [PickerSection] {
+        if let code = args.first(where: { $0.hasPrefix("show:") }) { return sections(code) }
         let inbox = args.contains("inbox") || args.contains("inboxEmpty") || args.contains("inboxError")
         let switching = args.contains("switch") || args.contains("empty") || inbox
-        return LastPage.restore(in: (inbox ? [.inbox] : []) + (switching ? [.bots, .groups] : [.bots]))
-    }()
+        return (inbox ? [.inbox] : []) + (switching ? [.bots, .groups] : [.bots])
+    }
+    static func sections(_ code: String) -> [PickerSection] {
+        let letters = code.drop(while: { $0 != ":" }).dropFirst()
+        return WatchSections(inbox: letters.contains("i"), bots: letters.contains("b"), groups: letters.contains("g")).list
+    }
     @State var left = Set<Int>()
     @State var right = Set<Int>()
     @State var answeredSecond = false
+    @State var opened = 0
     let args = ProcessInfo.processInfo.arguments
     var body: some Scene {
         WindowGroup {
@@ -37,12 +52,30 @@ import SwiftUI
                 .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
                 .accessibilityElement(children: .contain).accessibilityIdentifier("detail")
             }
+            else if let name = args.first(where: { $0.hasPrefix("link:") }) {
+                let states: [String: WatchLink] = ["unsupported": .unsupported, "checking": .checking, "notPaired": .notPaired,
+                                                   "notInstalled": .notInstalled, "unreachable": .unreachable, "ready": .ready]
+                let canOpen = !args.contains("noOpen")
+                Form {
+                    Section {
+                        WatchLinkStatus(link: states[String(name.dropFirst(5))] ?? .ready,
+                                        recheck: { count += 1 },
+                                        openWatchApp: canOpen ? { opened += 1 } : nil)
+                    }
+                    Text(verbatim: "rechecks-\(count)-opens-\(opened)").accessibilityIdentifier("link.calls")
+                }
+            }
+            else if args.contains("linkLogic") {
+                Text(verbatim: Host.linkLogicFailures().isEmpty ? "logic-ok" : "logic-bad " + Host.linkLogicFailures().joined(separator: ","))
+                    .accessibilityIdentifier("link.logic")
+            }
             else if args.contains("picker") {
-                let inbox = args.contains("inbox") || args.contains("inboxEmpty") || args.contains("inboxError")
-                let switching = args.contains("switch") || args.contains("empty") || inbox
+                let inbox = shown.contains(.inbox)
+                let switching = shown.count > 1 || args.contains("empty")
                 let bots = Array(faces.prefix(switching ? 2 : args.contains("one") ? 1 : args.contains("many") ? 9 : 6))
                 let rosters: [PickerSection: [LiveTarget]] = [.bots: bots, .groups: args.contains("empty") ? [] : groups]
-                PickerPages(sections: (inbox ? [.inbox] : []) + (switching ? [.bots, .groups] : [.bots]), selection: $page) { section in
+                VStack(spacing: 4) {
+                PickerPages(sections: shown, selection: $page) { section in
                     if section == .inbox {
                         InboxList(snapshot: args.contains("inboxError") ? nil
                                     : InboxSnapshot(items: args.contains("inboxEmpty") ? [] : sample,
@@ -64,6 +97,19 @@ import SwiftUI
                 .frame(width: 162, height: 197)
                 .foregroundStyle(Ink.text).background(Ink.canvas).buttonStyle(Press()).clipped()
                 .accessibilityElement(children: .contain).accessibilityIdentifier("picker")
+                // Stands in for the phone changing its choice while the watch is open.
+                if args.contains(where: { $0.hasPrefix("show:") }) {
+                    HStack(spacing: 3) {
+                        ForEach(["i", "b", "g", "ib", "ig", "bg", "ibg"], id: \.self) { code in
+                            Button(code) {
+                                shown = Host.sections("show:" + code)
+                                page = LastPage.settle(page, in: shown)
+                                if args.contains("persist") { LastPage.save(page) }
+                            }.accessibilityIdentifier("sections-" + code).font(.caption2)
+                        }
+                    }
+                }
+                }
             }
             else if args.contains("groupDraft") {
                 VStack(spacing: 3) {
@@ -175,6 +221,19 @@ import SwiftUI
         case .snooze(let when): "snooze-\(when)"
         case .dismiss: "dismiss"
         }
+    }
+    /// Walks all 32 input combinations against an independent reading of the rules.
+    static func linkLogicFailures() -> [String] {
+        var bad: [String] = []
+        for bits in 0..<32 {
+            let (sup, act, pair, inst, reach) = (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0, bits & 16 != 0)
+            let expected: WatchLink = !sup ? .unsupported : !act ? .checking : !pair ? .notPaired : !inst ? .notInstalled : !reach ? .unreachable : .ready
+            let got = WatchLink(supported: sup, activated: act, paired: pair, appInstalled: inst, reachable: reach)
+            if got != expected { bad.append(String(bits)) }
+            // Only a fully working link counts as ready.
+            if (got == .ready) != (sup && act && pair && inst && reach) { bad.append("r" + String(bits)) }
+        }
+        return bad
     }
     var associated: String { answeredSecond ? "測試通過" : "返回" }
 }

@@ -10,7 +10,6 @@ enum PickerSection: String, Equatable {
     }
 }
 
-// A build-time ceiling. Never infer permission from an incoming watch request.
 /// The page the person last used. The watch opens on it again after a relaunch.
 /// Nothing stored (first launch) lands on the Inbox. A stored page that is not
 /// on offer now, such as Groups after group chat was turned off, falls back too.
@@ -21,6 +20,10 @@ enum LastPage {
            sections.contains(page) { return page }
         return sections.contains(.inbox) ? .inbox : (sections.first ?? .bots)
     }
+    /// The page to show after the offered pages changed while the app was open.
+    static func settle(_ page: PickerSection, in sections: [PickerSection], from defaults: UserDefaults = .standard) -> PickerSection {
+        sections.contains(page) ? page : restore(in: sections, from: defaults)
+    }
     static func save(_ page: PickerSection, to defaults: UserDefaults = .standard) {
         defaults.set(page.rawValue, forKey: key)
     }
@@ -29,6 +32,53 @@ enum LastPage {
     }
 }
 
+/// Where the iPhone stands with its Apple Watch, worst case first.
+enum WatchLink: Equatable {
+    case unsupported, checking, notPaired, notInstalled, unreachable, ready
+
+    init(supported: Bool, activated: Bool, paired: Bool, appInstalled: Bool, reachable: Bool) {
+        if !supported { self = .unsupported }
+        else if !activated { self = .checking }
+        else if !paired { self = .notPaired }
+        else if !appInstalled { self = .notInstalled }
+        else if !reachable { self = .unreachable }
+        else { self = .ready }
+    }
+}
+
+/// Which pages the watch offers, in the fixed order Inbox, Bots, Groups. The
+/// iPhone owns the choice and sends it with the sync revision. A section that is
+/// off is never served to the watch. Groups also stay behind `GroupPolicy`.
+struct WatchSections: Equatable {
+    var inbox = true
+    var bots = true
+    var groups = true
+    static let key = "watch.sections"
+
+    init(inbox: Bool = true, bots: Bool = true, groups: Bool = true) {
+        self.inbox = inbox; self.bots = bots; self.groups = groups
+    }
+    init(wire: String) {
+        let names = Set(wire.split(separator: ",").map(String.init))
+        self.init(inbox: names.contains("inbox"), bots: names.contains("bots"), groups: names.contains("groups"))
+    }
+    var list: [PickerSection] {
+        (inbox ? [.inbox] : []) + (bots ? [.bots] : []) + (groups && GroupPolicy.access != .off ? [.groups] : [])
+    }
+    var wire: String { list.map(\.rawValue).joined(separator: ",") }
+    func allows(_ section: PickerSection) -> Bool { list.contains(section) }
+    func setting(_ section: PickerSection, _ on: Bool) -> WatchSections {
+        var next = self
+        switch section { case .inbox: next.inbox = on; case .bots: next.bots = on; case .groups: next.groups = on }
+        return next
+    }
+    static func stored(from defaults: UserDefaults = .standard) -> WatchSections {
+        defaults.string(forKey: key).map(WatchSections.init(wire:)) ?? WatchSections()
+    }
+    func save(to defaults: UserDefaults = .standard) { defaults.set(wire, forKey: Self.key) }
+}
+
+// A build-time ceiling. Never infer permission from an incoming watch request.
 enum GroupPolicy {
     enum Access { case off, read, send }
     static let access: Access = .send

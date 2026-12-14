@@ -8,6 +8,7 @@ cp Wire/WatchInput.swift build/Panel/Common.swift
 cp Wire/LiveWire.swift build/Panel/
 cp Watch/WatchTheme.swift build/Panel/Design.swift
 cp Watch/BotPicker.swift Watch/InboxViews.swift build/Panel/
+cp Phone/WatchLinkStatus.swift build/Panel/
 cp -R ../BotAvatars/BotAvatars.xcassets build/Panel/
 python3 - <<'PY'
 from pathlib import Path

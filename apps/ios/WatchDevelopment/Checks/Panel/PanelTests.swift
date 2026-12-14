@@ -270,6 +270,118 @@ final class PanelTests: XCTestCase {
     }
 
     // Inbox page (nuphos/nuphos#7000)
+    // Page sync choices. `show:` lists the pages the phone offers.
+    @MainActor private func show(_ app: XCUIApplication, _ code: String, persist: Bool = false, first: Bool = false) -> XCUIElement {
+        picker(app, mode: "", extra: ["show:" + code] + (persist ? ["persist"] : []) + (first ? ["firstLaunch"] : []))
+    }
+
+    @MainActor func testSingleSectionHasNoPager() {
+        let app = XCUIApplication()
+        _ = show(app, "i")
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "inbox").exists)
+        app.terminate()
+        _ = show(app, "b")
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "bots").exists)
+        XCTAssertFalse(app.buttons["inbox-row-0"].exists)
+        app.terminate()
+        _ = show(app, "g")
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "groups").exists)
+    }
+
+    @MainActor func testTwoSections() {
+        let app = XCUIApplication()
+        var box = show(app, "ib")
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "inbox").value as? String, "第 1 頁，共 2 頁")
+        XCTAssertFalse(page(app, "groups").exists)
+        capture(box, "37-InboxAndBots")
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 2 頁")
+        capture(box, "38-InboxAndBotsBots")
+        app.terminate()
+        box = show(app, "ig")
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "bots").exists)
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "groups").value as? String, "第 2 頁，共 2 頁")
+        app.terminate()
+        box = show(app, "bg")
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "bots").value as? String, "第 1 頁，共 2 頁")
+        XCTAssertFalse(page(app, "inbox").exists)
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "groups").value as? String, "第 2 頁，共 2 頁")
+    }
+
+    @MainActor func testAllThreeSections() {
+        let app = XCUIApplication()
+        let box = show(app, "ibg")
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "inbox").value as? String, "第 1 頁，共 3 頁")
+        capture(box, "39-AllThree")
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 3 頁")
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "groups").value as? String, "第 3 頁，共 3 頁")
+    }
+
+    @MainActor func testChangeWhileRunning() {
+        let app = XCUIApplication()
+        let box = show(app, "ibg", persist: true, first: true)
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        // Inbox goes off and Groups too: Bots stays, now without a pager.
+        app.buttons["sections-b"].tap()
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "bots").exists)
+        XCTAssertFalse(app.buttons["inbox-row-0"].exists)
+        capture(box, "40-BotsOnly")
+        // All back: the page in use stays.
+        app.buttons["sections-ibg"].tap()
+        XCTAssertTrue(page(app, "bots").waitForExistence(timeout: 3))
+        XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 3 頁")
+        XCTAssertTrue(app.buttons["畫家"].isHittable)
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        // Groups goes off while open: back to the first page left, the Inbox.
+        app.buttons["sections-ib"].tap()
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "groups").exists)
+        XCTAssertEqual(page(app, "inbox").value as? String, "第 1 頁，共 2 頁")
+        // Only Groups is left, and the page follows.
+        app.buttons["sections-g"].tap()
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        XCTAssertFalse(page(app, "groups").exists)
+    }
+
+    @MainActor func testLastPageOnlyAmongOffered() {
+        let app = XCUIApplication()
+        var box = show(app, "ibg", persist: true, first: true)
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        app.terminate()
+        // Bots is not offered any more, so the first page that is, the Inbox.
+        box = show(app, "ig", persist: true)
+        XCTAssertTrue(app.buttons["inbox-row-0"].waitForExistence(timeout: 3))
+        box.swipeLeft(velocity: .slow)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+        app.terminate()
+        // Only Bots is offered: it is the page.
+        _ = show(app, "b", persist: true)
+        XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
+        app.terminate()
+        // Groups is offered again and was the last one used.
+        _ = show(app, "bg", persist: true)
+        XCTAssertTrue(app.buttons["群組，設計交流"].waitForExistence(timeout: 3))
+    }
+
     @MainActor func testFirstLaunchOpensInbox() {
         let app = XCUIApplication()
         let box = picker(app, mode: "switch", extra: ["persist", "firstLaunch", "inbox"])
@@ -483,6 +595,79 @@ final class PanelTests: XCTestCase {
         _ = detail(app, "detailApproval")
         app.buttons["inbox-reject"].tap()
         XCTAssertTrue(app.staticTexts["inbox-reject-calls-1"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor private func link(_ state: String, extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["link:" + state] + extra
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "watch.link." + state).firstMatch.waitForExistence(timeout: 6))
+        return app
+    }
+
+    @MainActor private func shoot(_ app: XCUIApplication, _ label: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = label
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor func testLinkDecisionCoversAllCombinations() {
+        let app = XCUIApplication()
+        app.launchArguments = ["linkLogic"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["logic-ok"].waitForExistence(timeout: 6))
+    }
+
+    @MainActor func testLinkUnsupportedHasNoButtons() {
+        let app = link("unsupported")
+        XCTAssertTrue(app.staticTexts["watch.linkHint"].exists)
+        XCTAssertFalse(app.buttons["watch.openWatchApp"].exists)
+        XCTAssertFalse(app.buttons["watch.recheck"].exists)
+        shoot(app, "40-LinkUnsupported")
+    }
+
+    @MainActor func testLinkNotPairedOffersBoth() {
+        let app = link("notPaired")
+        XCTAssertTrue(app.buttons["watch.openWatchApp"].exists)
+        app.buttons["watch.openWatchApp"].tap()
+        app.buttons["watch.recheck"].tap()
+        XCTAssertTrue(app.staticTexts["rechecks-1-opens-1"].waitForExistence(timeout: 3))
+        shoot(app, "41-LinkNotPaired")
+    }
+
+    @MainActor func testLinkNotInstalledOffersBoth() {
+        let app = link("notInstalled")
+        XCTAssertTrue(app.buttons["watch.openWatchApp"].exists)
+        XCTAssertTrue(app.buttons["watch.recheck"].exists)
+        shoot(app, "42-LinkNotInstalled")
+    }
+
+    @MainActor func testLinkOpenButtonHiddenWhenUnavailable() {
+        let app = link("notInstalled", extra: ["noOpen"])
+        XCTAssertFalse(app.buttons["watch.openWatchApp"].exists)
+        XCTAssertTrue(app.buttons["watch.recheck"].exists)
+    }
+
+    @MainActor func testLinkUnreachableOnlyRechecks() {
+        let app = link("unreachable")
+        XCTAssertFalse(app.buttons["watch.openWatchApp"].exists)
+        XCTAssertTrue(app.buttons["watch.recheck"].exists)
+        shoot(app, "43-LinkUnreachable")
+    }
+
+    @MainActor func testLinkReadyHasNoButtons() {
+        let app = link("ready")
+        XCTAssertFalse(app.buttons["watch.openWatchApp"].exists)
+        XCTAssertFalse(app.buttons["watch.recheck"].exists)
+        shoot(app, "44-LinkReady")
+    }
+
+    @MainActor func testLinkChecking() {
+        let app = link("checking")
+        XCTAssertTrue(app.buttons["watch.recheck"].exists)
+        XCTAssertFalse(app.buttons["watch.openWatchApp"].exists)
     }
 }
 #endif

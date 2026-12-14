@@ -9,7 +9,16 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = NuphosWatchBridge()
 
     @Published private(set) var selected: LiveTarget?
-    @Published private(set) var installed = false
+    @Published private(set) var paired = false
+    @Published private(set) var appInstalled = false
+    @Published private(set) var reachable = false
+    @Published private(set) var activated = false
+    let supported = WCSession.isSupported()
+    var installed: Bool { paired && appInstalled }
+    var link: WatchLink {
+        WatchLink(supported: supported, activated: activated, paired: paired,
+                  appInstalled: appInstalled, reachable: reachable)
+    }
     @Published private(set) var available = false
     private weak var auth: AuthSession?
     private weak var store: AgentStore?
@@ -18,6 +27,8 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     private var client: WatchConversationClient?
     @Published private(set) var menu: CompanionMenu?
     private var hub: InboxHub?
+    /// The pages the person ticked in Settings. Off sections are never served.
+    @Published private(set) var sections = WatchSections.stored()
 
     private override init() {
         super.init()
@@ -79,7 +90,23 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     func enable() {
         guard valid, menu == nil else { return }
         menu = CompanionMenu()
-        hub = InboxHub()
+        hub = sections.inbox ? InboxHub() : nil
+        notifyWatch()
+    }
+
+    /// Applies at once. A fresh menu revokes every handle the watch holds, and the
+    /// new context makes the watch drop the pages and caches of what went off.
+    /// The last section cannot be turned off, so the watch always has a page.
+    func set(_ section: PickerSection, on: Bool) {
+        let next = sections.setting(section, on)
+        guard next != sections, !next.list.isEmpty else { return }
+        sections = next
+        next.save()
+        if menu != nil {
+            menu = CompanionMenu()
+            hub = next.inbox ? InboxHub() : nil
+            selected = nil
+        }
         notifyWatch()
     }
 
@@ -105,12 +132,14 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         do {
             switch query.live {
             case .directory(let more):
+                guard sections.bots else { return encode(.failure(.changed)) }
                 selected = nil
                 let result = try await menu.page(more, fetch: { cursor in
                     try await client.choices(account: scope.account, cursor: cursor)
                 }, valid: sameMenu)
                 return encode(result)
             case .groups(let more):
+                guard sections.allows(.groups) else { return encode(.failure(.changed)) }
                 selected = nil
                 let result = try await menu.page(more, section: .groups, fetch: { cursor in
                     try await client.groups(account: scope.account, cursor: cursor,
@@ -148,15 +177,31 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         return encode(value)
     }
 
+    /// Reads what the system knows about the watch. Also the "check again" button.
+    func recheck() {
+        guard supported else { return }
+        let session = WCSession.default
+        if session.activationState != .activated { session.activate() }
+        notifyWatch()
+    }
+
+    private func readState(_ session: WCSession) {
+        activated = session.activationState == .activated
+        paired = activated && session.isPaired
+        appInstalled = activated && session.isWatchAppInstalled
+        reachable = activated && session.isReachable
+    }
+
     private func notifyWatch() {
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
+        readState(session)
         guard session.activationState == .activated else { return }
-        installed = session.isPaired && session.isWatchAppInstalled
         guard installed else { return }
         let revision = valid ? (menu.map { $0.revision.uuidString } ?? "off") : "off"
-        if session.applicationContext["companionRevision"] as? String != revision {
-            try? session.updateApplicationContext(["companionRevision": revision])
+        let context: [String: Any] = ["companionRevision": revision, "companionSections": sections.wire]
+        if !NSDictionary(dictionary: session.applicationContext).isEqual(to: context) {
+            try? session.updateApplicationContext(context)
         }
     }
 
@@ -170,6 +215,10 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             if !session.isPaired || !session.isWatchAppInstalled { self.unlink() }
             self.notifyWatch()
         }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in self.notifyWatch() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {

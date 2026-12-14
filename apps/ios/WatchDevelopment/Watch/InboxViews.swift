@@ -442,12 +442,6 @@ struct InboxDetail: View {
     }
 }
 
-/// Whether the watch offers the Inbox page at all. It comes with Apple Watch
-/// sync: there is no separate switch.
-enum InboxPolicy {
-    static let shown = true
-}
-
 /// Group thumbnails survive relaunches in Caches, and the system may drop them.
 enum PhotoCache {
     private static var folder: URL? {
@@ -457,6 +451,9 @@ enum PhotoCache {
     static func read(_ tag: String) -> Data? {
         guard tag.count <= 16, tag.allSatisfy(\.isHexDigit), let url = folder?.appendingPathComponent(tag) else { return nil }
         return try? Data(contentsOf: url)
+    }
+    static func clear() {
+        if let folder { try? FileManager.default.removeItem(at: folder) }
     }
     static func write(_ tag: String, _ data: Data) {
         guard tag.count <= 16, tag.allSatisfy(\.isHexDigit), let folder else { return }
