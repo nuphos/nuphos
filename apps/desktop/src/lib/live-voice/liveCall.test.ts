@@ -63,7 +63,10 @@ function fakeLiveServer() {
   return server
 }
 
-/** The backend's voice call routes: each grant is a fresh token for ten minutes. */
+/**
+ * The backend's voice call routes: each grant is a fresh token for `grantMs`, ten
+ * minutes unless a test changes it, or until `expiresAt` when a test sets one.
+ */
 function fakeBackend() {
   let tokens = 0
   const grant = (): VoiceCallGrant => ({
@@ -71,10 +74,12 @@ function fakeBackend() {
     token: `auth_tokens/t${String(++tokens)}`,
     websocketUrl: SOCKET,
     model: 'models/gemini-4-live',
-    expiresAt: new Date(Date.now() + 10 * MINUTE).toISOString(),
+    expiresAt: backend.expiresAt ?? new Date(Date.now() + backend.grantMs).toISOString(),
     remainingSeconds: null,
   })
   const backend = {
+    grantMs: 10 * MINUTE,
+    expiresAt: undefined as string | undefined,
     renewals: 0,
     ended: [] as { callId: string; usage?: Record<string, number> }[],
     startError: undefined as unknown,
@@ -100,9 +105,11 @@ const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
 }
 
-function setup() {
+function setup(grantMs = 10 * MINUTE) {
   const server = fakeLiveServer()
   const backend = fakeBackend()
+
+  backend.grantMs = grantMs
   const events: LiveEvent[] = []
   const states: [LiveCallState, LiveCallEnd?][] = []
   const call = createLiveCall({
@@ -208,6 +215,7 @@ test('reconnects at once when the server says it will close, and renews only onc
   const { server, backend } = setup()
 
   await settle()
+  mock.timers.tick(MINUTE)
   ;(server.connections[0] as Connection).push({ goAway: { timeLeft: '50s' } })
   ;(server.connections[0] as Connection).push({ goAway: { timeLeft: '49s' } })
   await settle()
@@ -223,6 +231,7 @@ test('a dropped connection reconnects, and the call fails after drops in a row',
   const { server, backend, states } = setup()
 
   await settle()
+  mock.timers.tick(MINUTE)
   ;(server.connections[0] as Connection).drop()
   await settle()
   assert.equal(server.connections.length, 2)
@@ -230,6 +239,7 @@ test('a dropped connection reconnects, and the call fails after drops in a row',
   // From here no connection gets ready: each drop counts toward the limit.
   server.refuse = true
   for (let i = 0; i < 3; i++) {
+    mock.timers.tick(MINUTE)
     ;(server.connections.at(-1) as Connection).drop()
     await settle()
   }
@@ -238,7 +248,7 @@ test('a dropped connection reconnects, and the call fails after drops in a row',
   assert.deepEqual(backend.ended, [{ callId: 'call-1', usage: undefined }])
 })
 
-test('ends when the minutes run out, reporting the summed usage', async () => {
+test('when the minutes run out, the call talks on until the server closes, then ends', async () => {
   const { server, backend, states } = setup()
 
   await settle()
@@ -254,6 +264,14 @@ test('ends when the minutes run out, reporting the summed usage', async () => {
   )
   connection.push({ goAway: {} })
   await settle()
+  // The token is still good: the connection stays until the server closes it.
+  assert.deepEqual(states.at(-1), ['live'])
+  assert.equal(connection.closed, undefined)
+  connection.push({ goAway: {} })
+  connection.drop()
+  await settle()
+  assert.equal(backend.renewals, 1)
+  assert.equal(server.connections.length, 1)
   assert.equal(states.at(-1)?.[0], 'ended')
   assert.equal(states.at(-1)?.[1]?.reason, 'minutes')
   assert.deepEqual(backend.ended, [
@@ -261,17 +279,70 @@ test('ends when the minutes run out, reporting the summed usage', async () => {
   ])
 })
 
-test('a call that reached its longest length ends with the limit', async () => {
+test('a call that reached its longest length runs out its token, then ends with the limit', async () => {
   const { server, backend, states } = setup()
 
   await settle()
+  const connection = server.connections[0] as Connection
+
   backend.renewError = buildAtlasError(
     'This call has reached its maximum length.',
     'voice_call_too_long',
   )
-  ;(server.connections[0] as Connection).push({ goAway: {} })
+  mock.timers.tick(10 * MINUTE - RENEW_LEAD_MS)
   await settle()
+  assert.equal(backend.renewals, 1)
+  assert.deepEqual(states.at(-1), ['live'])
+  mock.timers.tick(RENEW_LEAD_MS - 1)
+  assert.deepEqual(states.at(-1), ['live'])
+  mock.timers.tick(1)
   assert.equal(states.at(-1)?.[1]?.reason, 'limit')
+  assert.equal(connection.closed, 1000)
+  assert.equal(backend.ended.length, 1)
+})
+
+test('a renewal that does not extend the call keeps the current connection', async () => {
+  const { server, backend, states } = setup()
+
+  await settle()
+  backend.expiresAt = new Date(T0 + 10 * MINUTE).toISOString()
+  mock.timers.tick(10 * MINUTE - RENEW_LEAD_MS)
+  await settle()
+  assert.equal(backend.renewals, 1)
+  assert.equal(server.connections.length, 1)
+  assert.equal((server.connections[0] as Connection).closed, undefined)
+  mock.timers.tick(RENEW_LEAD_MS)
+  await settle()
+  assert.equal(backend.renewals, 1)
+  assert.deepEqual(states, [['live'], ['ended', { reason: 'limit' }]])
+})
+
+test('a grant shorter than the renewal lead renews at once', async () => {
+  const { server, backend } = setup(RENEW_LEAD_MS / 2)
+
+  await settle()
+  backend.grantMs = 10 * MINUTE
+  // Node runs a zero delay after a millisecond.
+  mock.timers.tick(1)
+  await settle()
+  assert.equal(backend.renewals, 1)
+  assert.equal(server.connections.length, 2)
+  assert.equal((server.connections[0] as Connection).closed, 1000)
+})
+
+test('a dropped connection whose renewal is refused ends at once', async () => {
+  const { server, backend, states } = setup()
+
+  await settle()
+  backend.renewError = buildAtlasError(
+    "This month's voice minutes are used up.",
+    'voice_minutes_exhausted',
+  )
+  ;(server.connections[0] as Connection).drop()
+  await settle()
+  assert.equal(server.connections.length, 1)
+  assert.equal(states.at(-1)?.[1]?.reason, 'minutes')
+  assert.equal(backend.ended.length, 1)
 })
 
 test('a refused start fails without ending anything on the server', async () => {
@@ -309,7 +380,8 @@ test('a tool result that comes in between connections is sent once the next one 
   const { server, call } = setup()
 
   await settle()
-  ;(server.connections[0] as Connection).push({ goAway: {} })
+  mock.timers.tick(MINUTE)
+  ;(server.connections[0] as Connection).drop()
   call.sendToolResponse([{ id: 'f1', name: 'ask_nuphos', response: { result: 'Done.' } }])
   await settle()
   const second = server.connections[1] as Connection
