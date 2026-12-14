@@ -1,0 +1,81 @@
+---
+title: "方案与账单"
+description: "了解 Box（云端电脑）的费用、团队 vCPU 上限如何运作，以及为什么你的模型方案是单独计费的。"
+---
+
+本页帮助你了解 Nuphos 收费的项目。你向 Nuphos 付费的是 **Box**，也就是 Nuphos 为你的团队运行的云端电脑。你的 Claude、ChatGPT 或其他模型方案，则由该提供商单独向你收费。
+
+**Box（云端电脑）**是一台持续在云端在线的[电脑](/zh-Hans/concepts)，因此在你的笔记本电脑进入睡眠时，Bot 和任务仍会继续工作。Claude Code 和 Codex 等运行环境，使用的是其所在电脑上已登录的提供商账号。Nuphos 不会对模型使用额外收费。
+
+## 电脑方案
+
+电脑方案决定你团队的 Box 同时可以使用多少 vCPU。方案按月以美元计费：
+
+| 方案 | 运行中的 Box 可使用的 vCPU | 月费 | 示例 |
+| --- | --- | --- | --- |
+| **Starter** | 4 | $20 | 一台 4 vCPU 的 Box |
+| **Pro** | 12 | $50 | 一台 8 vCPU 的构建用 Box，加上一台 4 vCPU 的 Box |
+| **Scale** | 24 | $100 | 同时运行三台 8 vCPU 的构建用 Box |
+
+这个上限是整个团队**所有运行中 Box 的 vCPU 规格总和**，并不是针对单个 Box 或单个智能体的限制。已暂停的 Box 不占用额度。你自己的笔记本电脑和服务器不会计入，其托管和模型费用仍由你自己承担。
+
+在提供免费 Box 的地方，没有付费电脑方案的团队可以先使用一台免费 Box。免费 Box 每月可运行的 vCPU 时长有限，闲置 30 分钟后会暂停。电脑方案会解除这些限制。
+
+实际价格以结账时显示的为准。
+
+## 选择或更改方案
+
+只有管理员可以选择或更改方案，其他成员可以查看方案和用量。
+
+<Steps>
+  <Step title="打开账单">
+    打开**设置 → 账单**。界面会显示当前的方案、你运行中的 Box 使用了多少 vCPU，以及可选择的方案。
+  </Step>
+  <Step title="选择方案">
+    选择一个方案并完成结账。
+  </Step>
+  <Step title="管理订阅">
+    选择 **管理账单（Manage billing）** 可以更改方案或银行卡，或取消订阅；发票会显示在账单页面。
+  </Step>
+</Steps>
+
+当**设置 → 账单**显示新的方案及其 vCPU 上限，就说明成功了。
+
+在取消或降级之前，请先确认变更何时生效，以及你届时会有多少 vCPU。更改方案不会删除 Box，也不会取消你的模型提供商订阅。
+
+## 达到上限时
+
+已经在运行的 Box 会继续运行。如果创建、启动或恢复某台 Box 会超出上限，系统会拒绝，直到你暂停其他 Box，或改用更大的方案。即使 Box 处于闲置，也是按完整规格计算。
+
+举例来说，两台运行中的 4 vCPU Box，会使用 **Pro** 方案 12 个 vCPU 中的 8 个。再多一台 4 vCPU 的 Box 可以容纳，但一台 8 vCPU 的 Box 就放不下。暂停 Box 会释放它的 vCPU，而不会取消订阅。
+
+如果你团队的电脑 vCPU 上限是 0，启动 Box 时会显示 **你的团队方案不包含 Nuphos 提供的电脑。选择一个电脑方案即可开始使用。**
+
+## 将 Box 计费到你自己的 instabox 账号
+
+Box 运行在 instabox 上，这是 Nuphos 使用的云服务提供商。如果你的团队已经有 instabox 账号，管理员可以连接它，在该账号上创建的 Box 会由 instabox 计费，而不是计入你的 Nuphos 方案，也不会计入你的 vCPU 上限。请见[自带 instabox 账号](/connectors/instabox)。
+
+连接 instabox 账号后，管理员创建 Box 时，**计费对象（Billed to）** 会提供 **你的 Nuphos 套餐（Your Nuphos plan）** 和每个已连接的账号。请在选择 **创建电脑（Create computer）** 之前先确认。
+
+## 你的模型提供商
+
+请在每个运行环境上，用你想让它使用的提供商账号登录。用量上限、价格和条款都由该提供商决定。共享一台电脑，也可能一并共享该电脑上运行环境的登录状态，所以在让队友访问之前，请先阅读[运行环境与电脑](/runtimes/overview)。
+
+## 目前还无法做到的事
+
+- 方案只按 vCPU 销售，没有按成员或按 Bot 计价的方案。较早的文档曾描述过带成员配额的 Free、Dev、Team 和 Business 方案，以及另一种 Scale 方案，这些方案已不存在。
+- 自行部署的 Nuphos 服务器在配置了 `INSTABOX_API_KEY` 后可以运行 Box，并可设置自定义的 vCPU 上限，或不设上限（当未设置 `BOX_DEFAULT_VCPU_LIMIT` 时，账单页面会显示 **此部署中的电脑没有 vCPU 限制。**）。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="电脑与运行环境" icon="microchip" href="/runtimes/overview">
+    在 Box、你的笔记本电脑和你自己的服务器之间做选择。
+  </Card>
+  <Card title="自带 instabox 账号" icon="server" href="/connectors/instabox">
+    把 Box 计费到你团队已有的账号。
+  </Card>
+  <Card title="访问控制" icon="lock" href="/security/access-control">
+    了解谁可以连接账号和更改设置。
+  </Card>
+</CardGroup>
