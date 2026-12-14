@@ -114,11 +114,12 @@ mod tests {
     }
 
     /// Made by Desktop (`apps/desktop/electron/vault/envelope.ts`) for the team key 0x55 x 32.
+    const DESKTOP: &str = "e2e1.3.Dj6z4ydH9jjLo9HZg_G5nWi0ywV0gytNx9ht5GK6bYkOVF4BMwz22rS0UAn-E9TfxmNKDwFaAsAQ1Gaxnw";
+
     #[test]
     fn opens_what_desktop_sealed() {
-        let value = "e2e1.3.Dj6z4ydH9jjLo9HZg_G5nWi0ywV0gytNx9ht5GK6bYkOVF4BMwz22rS0UAn-E9TfxmNKDwFaAsAQ1Gaxnw";
-        assert_eq!(key_version(value).unwrap(), 3);
-        assert_eq!(open_field(key, &AT, value).unwrap(), "h\u{e9}llo, team \u{1f44b}");
+        assert_eq!(key_version(DESKTOP).unwrap(), 3);
+        assert_eq!(open_field(key, &AT, DESKTOP).unwrap(), "h\u{e9}llo, team \u{1f44b}");
     }
 
     #[test]
@@ -142,10 +143,14 @@ mod tests {
         }
         assert!(open_field(|_| Ok(vec![0x66; 32]), &AT, &value).is_err());
         assert!(open_field(key, &AT, &value[..value.len() - 4]).is_err());
-        for bad in ["e2e2.1.AAAA", "e2e1.01.AAAA", "e2e1.1001.AAAA", "e2e1.1.AA=A", "e2e1.1.AAAA"] {
+        // Only the unused low bits of the last character differ ("w" is 110000, "x" 110001).
+        let stray_bits = format!("{}x", &DESKTOP[..DESKTOP.len() - 1]);
+        for bad in ["e2e2.1.AAAA", "e2e1.01.AAAA", "e2e1.1001.AAAA", "e2e1.1.AA=A", "e2e1.1.AAAA", stray_bits.as_str()]
+        {
             assert!(open_field(key, &AT, bad).is_err(), "{bad}");
         }
         assert!(seal_field(&TEAM_KEY, 0, &AT, "hi").is_err());
+        assert!(seal_field(&TEAM_KEY, 1, &Place { kind: "foo", ..AT }, "hi").is_err());
         assert!(seal_field(&TEAM_KEY, 1, &Place { record_id: "a|b", ..AT }, "hi").is_err());
     }
 }

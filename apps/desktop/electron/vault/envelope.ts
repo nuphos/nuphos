@@ -4,7 +4,9 @@
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
 
-export type Kind = 'message' | 'event' | 'memory' | 'title'
+const KINDS = ['message', 'event', 'memory', 'title'] as const
+
+export type Kind = (typeof KINDS)[number]
 /** Where a value lives, bound as associated data so it opens nowhere else. */
 export type Place = { teamId: string; kind: Kind; recordId: string; field: string }
 
@@ -21,7 +23,8 @@ export const OVERHEAD = SALT + NONCE + TAG
 function associated({ teamId, kind, recordId, field }: Place): Buffer {
   const parts = [teamId, kind, recordId, field]
 
-  if (parts.some((p) => !p || p.includes('|'))) throw new Error('invalid place')
+  if (!KINDS.includes(kind) || parts.some((p) => !p || p.includes('|')))
+    throw new Error('invalid place')
 
   return Buffer.from(['nuphos-e2e/v1', ...parts].join('|'))
 }
@@ -65,8 +68,11 @@ export function keyVersion(value: string): number {
 export function openField(teamKey: (version: number) => Buffer, at: Place, value: string): string {
   if (!isEnvelope(value)) return value
   const version = keyVersion(value)
-  const body = Buffer.from(value.slice(value.lastIndexOf('.') + 1), 'base64url')
+  const encoded = value.slice(value.lastIndexOf('.') + 1)
+  const body = Buffer.from(encoded, 'base64url')
 
+  // Node ignores stray trailing bits; refuse them as the CLI does, so both read the same values.
+  if (body.toString('base64url') !== encoded) throw new Error('envelope not canonical')
   if (body.length < OVERHEAD) throw new Error('envelope too short')
   const salt = body.subarray(0, SALT)
   const decipher = createDecipheriv(
