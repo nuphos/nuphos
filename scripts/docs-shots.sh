@@ -26,8 +26,8 @@ file="$(jq -r .file <<<"$settings")"
 budget=$(($(jq -r .budget <<<"$settings") * 1024))
 if [[ -z "$out" && -n "$kept" ]]; then
   # Require a Mintlify config in <out> before writing into the repo's docs folder.
-  if [[ ! -f "$root/$kept/docs.json" && ! -f "$root/$kept/mint.json" ]]; then
-    echo "error: $kept/ has no docs.json or mint.json yet; pass [out], say /tmp/shots" >&2
+  if [[ ! -f "$root/$kept/docs.json" ]]; then
+    echo "error: $kept/ has no docs.json yet; pass [out], say /tmp/shots" >&2
     exit 1
   fi
   out="$root/$kept"
@@ -56,9 +56,8 @@ while IFS= read -r png; do
   IFS=/ read -r locale theme id <<<"${png#"$work/png/$set/"}"
   id="${id%.png}"
   name="${file//\{locale\}/$locale}"
-  # {docs} is the locale's docs folder: empty for English, "<locale>/" for a translation.
-  docs="$locale/"
-  [[ "$locale" == en ]] && docs=""
+  # {docs} is the locale's folder on the docs site, from docsFolders in sets.ts.
+  docs="$(jq -r --arg locale "$locale" '.docs[$locale]' <<<"$settings")"
   name="${name//\{docs\}/$docs}"
   name="${name//\{theme\}/$theme}"
   name="${name//\{id\}/$id}"

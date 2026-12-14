@@ -9,8 +9,13 @@
   },
   "favicon": "/favicon.svg",
   "logo": {
-    "dark": "/logo/dark.svg",
-    "light": "/logo/light.svg"
+    "dark": "/logo/dark.png",
+    "light": "/logo/light.png"
+  },
+  "thumbnails": {
+    "fonts": {
+      "family": "Noto Sans SC"
+    }
   },
   "navbar": {
     "links": [
@@ -241,6 +246,9 @@
       },
       {
         "language": "zh-Hant",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
         "navbar": {
           "links": [
             {
@@ -260,7 +268,23 @@
             "groups": [
               {
                 "group": "快速開始",
-                "pages": ["zh-Hant/introduction"]
+                "pages": [
+                  "zh-Hant/introduction",
+                  "zh-Hant/quickstart",
+                  "zh-Hant/get-started/install",
+                  "zh-Hant/get-started/first-bot",
+                  "zh-Hant/get-started/choose-where-it-runs",
+                  "zh-Hant/concepts",
+                  "zh-Hant/billing"
+                ]
+              },
+              {
+                "group": "電腦與執行環境",
+                "pages": [
+                  "zh-Hant/runtimes/overview",
+                  "zh-Hant/runtimes/cloud-computer",
+                  "zh-Hant/runtimes/your-laptop"
+                ]
               }
             ]
           }
@@ -268,6 +292,9 @@
       },
       {
         "language": "zh-Hans",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
         "navbar": {
           "links": [
             {
@@ -287,7 +314,23 @@
             "groups": [
               {
                 "group": "快速开始",
-                "pages": ["zh-Hans/introduction"]
+                "pages": [
+                  "zh-Hans/introduction",
+                  "zh-Hans/quickstart",
+                  "zh-Hans/get-started/install",
+                  "zh-Hans/get-started/first-bot",
+                  "zh-Hans/get-started/choose-where-it-runs",
+                  "zh-Hans/concepts",
+                  "zh-Hans/billing"
+                ]
+              },
+              {
+                "group": "计算机与运行时",
+                "pages": [
+                  "zh-Hans/runtimes/overview",
+                  "zh-Hans/runtimes/cloud-computer",
+                  "zh-Hans/runtimes/your-laptop"
+                ]
               }
             ]
           }

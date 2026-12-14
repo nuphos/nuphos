@@ -29,6 +29,7 @@ import { BotDetailsCard } from './BotDetailsCard'
 import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
 import { ChatHeaderIcon } from './channelParts'
+import { canChangeGroupPhoto } from './canChangeGroupPhoto'
 import { GroupPhotoButton } from './GroupPhotoButton'
 
 import type { AgentConversation, ChannelAgent, ChannelFace } from '../../api'
@@ -120,7 +121,7 @@ export function ChannelHeading({
 
   return (
     <>
-      {chat?.isOwner && !chat.external ? (
+      {chat && canChangeGroupPhoto(chat) ? (
         <GroupPhotoButton key={chat.sessionId} teamId={teamId} chat={chat} title={title} />
       ) : (
         <ChatHeaderIcon

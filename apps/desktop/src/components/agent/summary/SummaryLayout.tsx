@@ -1,4 +1,4 @@
-import { Reorder } from 'framer-motion'
+import { Reorder } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 
 import { readLocalStorage, writeLocalStorage } from '../../../app/localStorage'

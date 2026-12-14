@@ -174,3 +174,63 @@ test('in a teammate’s direct chat their posts reach the Bot as requests, never
   expect(mine?.sender).toMatchObject({ fromOwner: true })
   expect(mine?.sender).not.toHaveProperty('fromRequester')
 })
+
+test('in a teammate’s direct chat their own Bot’s posts reach the guest Bot as requests too', async () => {
+  await seed('mate-bot', 'mate', { avatar: '08-ada' })
+  await addChannelAgent('mate-dm', 'mate-bot', 'mate')
+  const agentPost = (id: string, index: number) =>
+    agentMessages().insertOne({
+      sessionId: 'mate-dm',
+      userId: 'mate',
+      index,
+      role: 'user',
+      parts: [{ type: 'text', text: `from ${id}` }],
+      metadata: {
+        version: 1,
+        source: 'agent.thread',
+        sourceSessionId: id,
+        sender: { type: 'agent', id, displayName: id },
+        sentAt: new Date().toISOString(),
+      },
+      createdAt: new Date(),
+    } as never)
+
+  await agentPost('mate-bot', 1)
+  await agentPost('bot', 2)
+  const dm = await agentConversations().findOne({ sessionId: 'mate-dm' })
+  const { messages } = await readChannelMessages(dm!, 'bot', 'owner', true)
+
+  expect(messages.find((one) => one.sender?.id === 'mate-bot')?.sender).toMatchObject({
+    fromRequester: true,
+  })
+  // The guest Bot's own words are never a request to itself.
+  expect(messages.find((one) => one.sender?.id === 'bot')?.sender).not.toHaveProperty(
+    'fromRequester',
+  )
+})
+
+test('a later member’s own Bot in a direct chat is not the opener’s Bot', async () => {
+  await seed('carol-bot', 'carol', { avatar: '08-ada' })
+  await addChannelAgent('mate-dm', 'carol-bot', 'carol')
+  await agentMessages().insertOne({
+    sessionId: 'mate-dm',
+    userId: 'carol',
+    index: 1,
+    role: 'user',
+    parts: [{ type: 'text', text: 'from carol-bot' }],
+    metadata: {
+      version: 1,
+      source: 'agent.thread',
+      sourceSessionId: 'carol-bot',
+      sender: { type: 'agent', id: 'carol-bot', displayName: 'carol-bot' },
+      sentAt: new Date().toISOString(),
+    },
+    createdAt: new Date(),
+  } as never)
+  const dm = await agentConversations().findOne({ sessionId: 'mate-dm' })
+  const { messages } = await readChannelMessages(dm!, 'bot', 'owner', true)
+
+  expect(messages.find((one) => one.sender?.id === 'carol-bot')?.sender).not.toHaveProperty(
+    'fromRequester',
+  )
+})

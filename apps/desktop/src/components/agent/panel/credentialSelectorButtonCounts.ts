@@ -1,4 +1,4 @@
-import { availableCredentialAccess } from './credentialAccess.ts'
+import { allCredentialAccess } from './credentialAccess.ts'
 
 import type { CredentialSelectorControl } from './credentialSections'
 
@@ -13,7 +13,7 @@ function credentialIds(value: CredentialSelectorControl['value']): string[] {
 
 /** Every credential row the picker draws. */
 export function countTotalCredentials(options: CredentialSelectorControl['options']): number {
-  return credentialIds(availableCredentialAccess(options)).length
+  return credentialIds(allCredentialAccess(options)).length
 }
 
 /**
@@ -28,7 +28,7 @@ export function countSelectedCredentials(
 
   if (!options) return ids.length
 
-  const drawn = new Set(credentialIds(availableCredentialAccess(options)))
+  const drawn = new Set(credentialIds(allCredentialAccess(options)))
 
   return ids.filter((id) => drawn.has(id)).length
 }

@@ -860,3 +860,69 @@ test("a Bot's name in its own chat opens its details, whichever Task the post ca
   await act(() => name.click())
   assert.equal(isBotDetailsOpen('ada'), true)
 })
+
+test("#6996: a Task just made a Bot leads its empty chat back to the Task's messages", async () => {
+  const made = '2026-12-14T02:00:00.000Z'
+  const face = { id: 'helper', name: 'Helper', agent: { provider: 'claude' as const } }
+
+  queryClient.setQueryData<AgentConversation[]>(queryKeys.agentSessions('team'), [
+    row({
+      sessionId: 'helper-chat',
+      kind: 'channel',
+      title: 'Helper',
+      faces: [face],
+      createdAt: made,
+    }),
+    // The Task's messages came first; its naming turn then ran after the chat was made.
+    row({
+      sessionId: 'helper',
+      title: 'Helper',
+      isOwner: true,
+      messageCount: 6,
+      createdAt: '2026-12-13T09:00:00.000Z',
+      lastActiveAt: '2026-12-14T02:00:05.000Z',
+    }),
+  ])
+  queryClient.setQueryData(queryKeys.channel('team', 'helper-chat'), {
+    detail: {
+      sessionId: 'helper-chat',
+      kind: 'channel',
+      title: 'Helper',
+      isOwner: true,
+      faces: [face],
+      messages: [],
+    },
+    agents: [{ ...face, sessionId: 'helper', title: 'Helper', ownerId: 'me' }],
+    revision: '1',
+  })
+  const opened: string[] = []
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(() =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ChannelPane, {
+          teamId: 'team',
+          channelId: 'helper-chat',
+          user: { id: 'me', name: 'Me' } as UserInfo,
+          dockOpen: false,
+          onOpenSession: (id: string) => opened.push(id),
+        }),
+      ),
+    ),
+  )
+  const link = [...container.querySelectorAll('button')].find(
+    (button) => button.textContent === 'See earlier messages with Helper',
+  )
+
+  assert.ok(link, 'the empty chat links to the earlier messages')
+  await act(() => link.click())
+  assert.deepEqual(opened, ['helper'], "the link opens the Bot's own Task")
+  await act(() => root.unmount())
+  container.remove()
+})

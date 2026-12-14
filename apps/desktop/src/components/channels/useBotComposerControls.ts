@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
 
+import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
 import { participantsQuery } from '../../lib/query/team'
 import { currentModel } from '../agent/panel/creditNotice'
 import { useSessionConfig } from '../agent/panel/useSessionConfig'
 import { nameFrom } from '../agent/presenceReason'
 
-import { offlineMembers, offlineNotice } from './botPresenceRuntime'
+import { failedReplyNotice, offlineMembers, offlineNotice } from './botPresenceRuntime'
 import { useBotRuntimeControl } from './useBotRuntimeControl'
 
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
@@ -19,7 +21,7 @@ export function useBotComposerControls(
   args: Parameters<typeof useBotRuntimeControl>,
   openBot?: (bot: string) => void,
 ) {
-  const [teamId, bot, , user, , chat] = args
+  const [teamId, bot, owned, user, , chat] = args
   const runtime = useBotRuntimeControl(...args)
   const agents = bot ? [] : (chat?.agents ?? [])
   // An owner is named only from the people in the chat, as the Share card and mobile do, and
@@ -28,11 +30,21 @@ export function useBotComposerControls(
     ...participantsQuery(teamId, chat?.id ?? ''),
     enabled: Boolean(chat?.id) && offlineMembers(agents).length > 0,
   }).data?.participants
-  const offlineAgent = bot ? undefined : offlineNotice(agents, user.id, nameFrom(people), openBot)
+  const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
+  // A Bot's own chat says why its last reply failed; a group chat, which member Bots cannot reply.
+  const offlineAgent = bot
+    ? failedReplyNotice(botState, owned, openBot && (() => openBot(bot)))
+    : offlineNotice(agents, user.id, nameFrom(people), openBot)
   const model = useBoxModel(teamId, bot, runtime)
   let runtimeControl: RuntimeControl | undefined
 
-  if (runtime) runtimeControl = { ...runtime, statusOnly: true, ...(model ? { model } : {}) }
+  if (runtime)
+    runtimeControl = {
+      ...runtime,
+      statusOnly: true,
+      ...(model ? { model } : {}),
+      ...(offlineAgent ? { offlineAgent } : {}),
+    }
   else if (offlineAgent) runtimeControl = { value: null, offlineAgent, statusOnly: true }
 
   return { runtime, runtimeControl }

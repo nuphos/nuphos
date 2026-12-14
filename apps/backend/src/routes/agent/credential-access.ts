@@ -49,9 +49,6 @@ export function allCredentialAccessFromOptions(
     deviceIds: options.devices
       .filter((device) => device.available)
       .map((device) => device.deviceId),
-    // Custom remote MCP servers are opt-in and carry team secrets: never included in
-    // defaults or select-all.
-    mcpServerIds: [],
     ...(selectAll
       ? {
           githubInstallationIds: options.githubInstallations.map((entry) => entry.installationId),
@@ -65,6 +62,8 @@ export function allCredentialAccessFromOptions(
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
           instaboxAccountIds: options.instaboxAccounts.map((entry) => entry.accountId),
           personalCredentialIds: options.personalCredentials.map((entry) => entry.provider),
+          // Only team administrators are offered these (resolveMcpServerOptions).
+          mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
         }
       : {}),
     updatedAt: new Date(),
@@ -148,10 +147,7 @@ export async function resolveTriggerCredentialAccess(
   return allCredentialAccessFromOptions(options, userId, true)
 }
 
-/**
- * What a new Bot may use: All, as Desktop's new chat selects it, ones added later
- * included. Sending mail (Resend), Trello, and custom MCP servers stay opt-in.
- */
+/** What a new Bot may use: All, as Desktop's new chat selects it, ones added later included. */
 export async function defaultCredentialAccess(
   teamId: string,
   userId: string,

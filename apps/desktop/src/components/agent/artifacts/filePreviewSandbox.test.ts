@@ -15,7 +15,7 @@ test('a file preview gets no sandbox flag at all', () => {
 })
 
 test('artifacts keep their own, looser sandbox', () => {
-  assert.equal(ARTIFACT_FRAME_SANDBOX, 'allow-scripts allow-popups allow-forms allow-modals')
+  assert.equal(ARTIFACT_FRAME_SANDBOX, 'allow-scripts allow-forms allow-modals')
 })
 
 test('the policy refuses every network load', () => {

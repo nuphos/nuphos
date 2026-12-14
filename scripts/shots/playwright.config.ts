@@ -9,6 +9,12 @@ import { defineConfig } from '@playwright/test'
 
 import { sets } from './sets.ts'
 
+import type { Locale } from './sets.ts'
+
+// DOCS_SHOTS_LOCALES narrows a run to some locales, as `--project` cannot narrow `<set>/*`.
+const picked = process.env.DOCS_SHOTS_LOCALES?.split(',').map((locale) => locale.trim())
+const runs = (locale: Locale) => !picked || picked.includes(locale)
+
 // One artifacts folder for the setup and every worker, which find the app through it.
 process.env.E2E_ARTIFACTS ??= mkdtempSync(join(tmpdir(), 'nuphos-shots-'))
 
@@ -23,7 +29,7 @@ export default defineConfig({
   // The first test also starts the stack and builds the renderer.
   timeout: 120_000,
   projects: Object.entries(sets).flatMap(([set, { locales, themes, scale }]) =>
-    locales.flatMap((locale) =>
+    locales.filter(runs).flatMap((locale) =>
       themes.map((theme) => ({
         name: `${set}/${locale}/${theme}`,
         testMatch: [`${set}.ts`, `${set}-*.ts`],

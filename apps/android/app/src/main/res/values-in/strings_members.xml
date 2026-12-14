@@ -33,9 +33,9 @@
     <string name="members_err_self_role">Anda tidak dapat mengubah peran Anda sendiri.</string>
     <string name="members_err_owner_remove">Pemilik tidak dapat dikeluarkan.</string>
     <string name="members_err_self_remove">Anda tidak dapat mengeluarkan diri sendiri. Gunakan Keluar dari tim.</string>
-    <string name="members_err_last_admin">Tim membutuhkan setidaknya satu admin.</string>
+    <string name="members_err_last_admin">Tim membutuhkan setidaknya satu administrator.</string>
     <string name="members_err_owner_leave">Pemilik tidak dapat keluar. Alihkan atau hapus tim terlebih dahulu.</string>
-    <string name="members_err_last_admin_leave">Anda admin terakhir. Jadikan orang lain admin terlebih dahulu.</string>
+    <string name="members_err_last_admin_leave">Anda administrator terakhir. Jadikan orang lain administrator terlebih dahulu.</string>
     <string name="members_err_member_gone">Anggota itu sudah tidak ada.</string>
     <string name="members_err_invite_gone">Undangan itu sudah tidak ada.</string>
     <string name="members_err_already_invited">Email itu sudah diundang.</string>

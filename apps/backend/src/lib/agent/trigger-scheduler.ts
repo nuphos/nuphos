@@ -73,7 +73,11 @@ export async function initTriggerScheduler(): Promise<boolean> {
         if (job.name === 'answer-delivery') {
           const { deliverWaitingAnswers } = await import('./deliver-waiting-answers')
 
-          await deliverWaitingAnswers((job.data as { sessionId: string }).sessionId)
+          await deliverWaitingAnswers(
+            (job.data as { sessionId: string }).sessionId,
+            // A reset's job delivers; a lease or recheck only follows up on a claim.
+            /^(?:lease|recheck)-/u.test(job.id ?? ''),
+          )
 
           return
         }

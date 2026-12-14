@@ -4,6 +4,7 @@ import { logEvent } from '@/lib/observability'
 
 import { reportedAgentsKey } from '../agent-registry'
 
+import { hear } from './bus'
 import { heldTunnels } from './held-tunnels'
 import { RUNTIME_PRESENCE_HEARTBEAT_MS, publishAtOnce } from './presence'
 import { desktopFrameSchema, holderChannel, parseJson } from './protocol'
@@ -144,9 +145,7 @@ export async function attachRuntimeTunnel(
     })
   }
 
-  const onHolderMessage = (raw: string) => {
-    const message = parseJson<HolderMessage>(raw)
-
+  const onHolderMessage = (message: HolderMessage | undefined) => {
     if (!message || ended) return
     switch (message.t) {
       case 'supersede':
@@ -196,7 +195,7 @@ export async function attachRuntimeTunnel(
     }
   }
 
-  unsubscribe = await deps.bus.subscribe(channel, onHolderMessage)
+  unsubscribe = await hear(deps.bus, channel, conn, onHolderMessage)
   // The computer is pinged directly, so a slow Redis never reads as a dead computer. The bus
   // ping only checks this replica's subscription, which carries every stream, with a long window.
   heartbeat = setInterval(() => {

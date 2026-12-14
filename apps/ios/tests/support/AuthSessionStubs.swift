@@ -5,7 +5,12 @@ import Foundation
 
 enum Keychain {
     nonisolated(unsafe) static var items: [String: String] = [:]
-    static func load(_ key: String) throws -> String? { items[key] }
+    /// Set, every read fails, as one before the device's first unlock does.
+    nonisolated(unsafe) static var loadFailure: Error?
+    static func load(_ key: String) throws -> String? {
+        if let loadFailure { throw loadFailure }
+        return items[key]
+    }
     static func read(_ key: String) -> String? { items[key] }
     static func write(_ value: String, for key: String) throws { items[key] = value }
     static func delete(_ key: String) { items[key] = nil }

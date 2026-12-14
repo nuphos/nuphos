@@ -30,6 +30,7 @@ function fallbackDirs(home: string, env: NodeJS.ProcessEnv): string[] {
   }
 
   return [
+    // Also where Antigravity's own installer (antigravity.google/cli/install.sh) puts `agy`.
     path.join(home, '.local', 'bin'),
     path.join(home, '.claude', 'local'),
     // Grok Build's own installer (x.ai/cli/install.sh), which leaves PATH alone.

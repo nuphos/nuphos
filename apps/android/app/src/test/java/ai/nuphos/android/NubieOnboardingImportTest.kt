@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -24,7 +25,7 @@ class NubieOnboardingImportTest {
     private fun bot(manifest: String) = Json.parseToJsonElement(manifest).jsonObject["bots"]!!.jsonArray[0].jsonObject
 
     @Test fun theZipHoldsOneStoredManifestAnyUnzipperReads() {
-        val manifest = NubieOnboardingImport.bundle(template, "en", emptyList())
+        val manifest = NubieOnboardingImport.bundle(template, "Nubie", "en", emptyList())
         val zip = NubieOnboardingImport.zip(manifest)
         ZipInputStream(ByteArrayInputStream(zip)).use { input ->
             val entry = input.nextEntry!!
@@ -39,12 +40,12 @@ class NubieOnboardingImportTest {
     }
 
     @Test fun theManifestKeepsTheTemplateWithKeysSortedAndAddsTheGreeting() {
-        val manifest = NubieOnboardingImport.bundle(template, "en", emptyList())
+        val manifest = NubieOnboardingImport.bundle(template, "Nubie", "en", emptyList())
         val root = Json.parseToJsonElement(manifest).jsonObject
         assertEquals(root.keys.sorted(), root.keys.toList())
         assertEquals("nuphos-bot-bundle", root["format"]!!.jsonPrimitive.content)
         val bot = bot(manifest)
-        assertEquals("Nubie the First", bot["name"]!!.jsonPrimitive.content)
+        assertEquals("Nubie", bot["name"]!!.jsonPrimitive.content)
         assertEquals(
             "Welcome! This is your first Box, a cloud computer from Nuphos. It comes with free AI trial credit, so you can give me a small task and see what a Bot can do.\n\n" +
                 "This Box is for a limited trial. When you’re ready to keep going, I can help you connect your own AI subscription or computer.\n\n" +
@@ -56,17 +57,24 @@ class NubieOnboardingImportTest {
         assertTrue(instructions.contains("Connector interests: none selected."))
     }
 
+    // Apply starts the Bot's first turn, which introduces it by the manifest's name (#7009).
+    @Test fun theBotIsImportedUnderThePickedNameAndTheTemplateNamesNoOne() {
+        val bot = bot(NubieOnboardingImport.bundle(template, "Ada", "en", emptyList()))
+        assertEquals("Ada", bot["name"]!!.jsonPrimitive.content)
+        assertFalse(bot["instructions"]!!.jsonPrimitive.content.contains("Nubie the First"))
+    }
+
     private fun tools(vararg keys: String) = OnboardingConnectors.connectable(keys.toList())
 
     @Test fun picksShapeTheInvitation() {
-        val linear = bot(NubieOnboardingImport.bundle(template, "en", tools("linear")))
+        val linear = bot(NubieOnboardingImport.bundle(template, "Nubie", "en", tools("linear")))
         assertTrue(linear["greeting"]!!.jsonPrimitive.content.endsWith(
             "You picked Linear. Tap Connect Linear below to try using your trial credit to see what’s on your to-do list."))
         // One pick that is not Linear gets its own task too (#5757).
-        val sentry = bot(NubieOnboardingImport.bundle(template, "en", tools("sentry")))
+        val sentry = bot(NubieOnboardingImport.bundle(template, "Nubie", "en", tools("sentry")))
         assertTrue(sentry["greeting"]!!.jsonPrimitive.content.endsWith(
             "You picked Sentry. Tap Connect Sentry below to try using your trial credit to see which errors happened recently."))
-        val two = bot(NubieOnboardingImport.bundle(template, "ja", tools("github", "linear")))
+        val two = bot(NubieOnboardingImport.bundle(template, "Nubie", "ja", tools("github", "linear")))
         assertTrue(two["greeting"]!!.jsonPrimitive.content.endsWith(
             "You picked Linear and GitHub. Tap any Connect button below and we can try a small task with your trial credit, like having me see what’s on your to-do list."))
         val instructions = two["instructions"]!!.jsonPrimitive.content
@@ -75,7 +83,7 @@ class NubieOnboardingImportTest {
         assertTrue(instructions.contains("Connector interests: Linear (linear), GitHub (github)."))
         assertTrue(instructions.contains("Small read-only first tasks for what they picked: Linear: list up to three of their open issues; " +
             "GitHub: list up to three recent pull requests or issues that need their attention."))
-        val hant = bot(NubieOnboardingImport.bundle(template, "zh-Hant", tools("linear", "github", "sentry")))
+        val hant = bot(NubieOnboardingImport.bundle(template, "Nubie", "zh-Hant", tools("linear", "github", "sentry")))
         assertTrue(hant["greeting"]!!.jsonPrimitive.content.endsWith(
             "你剛才選了 Linear、GitHub 和 Sentry。點下方任一個「連接」按鈕，就能用試用額度一起跑一個小任務，例如看看手上有哪些待辦。"))
         assertTrue(hant["instructions"]!!.jsonPrimitive.content.startsWith("使用者在 onboarding 選擇了繁體中文（台灣）。"))

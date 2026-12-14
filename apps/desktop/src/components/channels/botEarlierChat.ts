@@ -1,19 +1,15 @@
 import type { AgentConversation } from '../../api/agent-types.ts'
 
 /**
- * Whether a Bot's chat should lead back to the Bot's own session, where the
- * conversation it had before this chat was made still is (#5061). A Bot used
- * before Bot chats were channels kept its messages there, and its first chat
- * is made empty the first time it is opened. A Bot whose session only moved
- * once this chat existed, such as a new Bot greeting in it, has nothing earlier.
+ * Whether a Bot's empty chat should lead back to the Bot's own session, where
+ * its conversation from before this chat still is: a Bot used before Bot chats
+ * were channels (#5061), or a Task made a Bot (#6996). As on iOS and Android,
+ * any message in that session counts. Its last activity is no guide: making a
+ * Task a Bot runs a naming turn there after the chat exists. A new Bot greets
+ * in its chat, so its chat is not empty and shows no link anyway.
  */
 export function hasEarlierBotChat(
-  bot: Pick<AgentConversation, 'messageCount' | 'lastActiveAt'> | undefined,
-  chat: Pick<AgentConversation, 'createdAt'> | null | undefined,
+  bot: Pick<AgentConversation, 'messageCount'> | undefined,
 ): boolean {
-  if (!bot || !chat || bot.messageCount <= 0) return false
-  const made = Date.parse(chat.createdAt)
-  const lastActive = Date.parse(bot.lastActiveAt)
-
-  return Number.isFinite(made) && Number.isFinite(lastActive) && lastActive < made
+  return Boolean(bot && bot.messageCount > 0)
 }
