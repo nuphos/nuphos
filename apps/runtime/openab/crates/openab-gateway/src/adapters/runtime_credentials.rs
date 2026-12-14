@@ -146,7 +146,7 @@ pub fn sha256_hex(input: &[u8]) -> String {
 }
 
 fn legacy_control_key(password: &str) -> String {
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     let mut mac = Hmac::<Sha256>::new_from_slice(password.as_bytes())
         .expect("HMAC accepts a key of any length");
     mac.update(LEGACY_CONTROL_CONTEXT);
@@ -672,12 +672,7 @@ mod tests {
         assert_eq!(
             control,
             // HMAC-SHA256("a"*64, "nuphos-runtime-control-v1"), as the backend derives it.
-            {
-                use hmac::{Hmac, Mac};
-                let mut mac = Hmac::<Sha256>::new_from_slice(password.as_bytes()).unwrap();
-                mac.update(b"nuphos-runtime-control-v1");
-                hex(&mac.finalize().into_bytes())
-            }
+            "b54f3cd96b4676e13a5230693bb15c0ef372a43907c748222d609d56a4717459"
         );
         assert_eq!(store.authenticate(&control).unwrap().role, Role::Control);
 
