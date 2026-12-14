@@ -743,6 +743,8 @@
   "POST /agent/devices/:deviceId/box/desktop": "user",
   "POST /agent/devices/:deviceId/box/pause": "user",
   "POST /agent/devices/:deviceId/box/resume": "user",
+  "POST /agent/devices/:deviceId/pause": "user",
+  "POST /agent/devices/:deviceId/resume": "user",
   "POST /agent/devices/boxes": "user",
   "POST /agent/devices/join-tokens": "user",
   "POST /agent/memories/:memoryId/restore": "user",
