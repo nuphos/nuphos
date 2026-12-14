@@ -1,0 +1,49 @@
+---
+title: "简介"
+description: "Nuphos 为团队提供能在真实电脑上运行、使用团队工具，并在合上笔记本后继续执行工作的 AI Bot。"
+---
+
+Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）。它为你和团队提供名为 **Bot** 的 AI 助手：你用日常语言提出需求，它就在真实电脑上完成工作——包括编写和审查代码、排查故障、检查云账号或起草回复。
+
+你不需要是工程师，也不需要先有云账号就能开始使用。
+
+<Note>
+  简体中文文档正在分批补齐中；点击尚未翻译的页面链接会先打开英文版。
+</Note>
+
+## 你可以用 Nuphos 做什么
+
+- **与 Bot 对话。** [Bot](/concepts#bot) 就像一位会记住你们工作脉络的团队成员。你可以向它提问、布置工作，之后随时回到同一对话继续。
+- **交办单次任务。** [任务（Task）](/concepts#task)用来把单个工作（例如“修复这个失败的测试”）交给 Claude Code 或 Codex 等 AI 工具处理。
+- **以团队方式协作。** 邀请队友加入，在[群聊（Group Chat）](/concepts#group-chat)中一起与 Bot 对话并引导同一项工作。
+- **只在需要你时回复。** 来自 Bot 的问题和审批请求都会汇总到你的[收件箱（Inbox）](/concepts#inbox)，无需一直紧盯每一步。
+- **选择工作运行的位置。** 可以使用你自己的电脑，也可以使用合上笔记本后仍继续运行的 [Box（云电脑）](/concepts#box-cloud-computer)。
+- **连接你的工具。** 按需添加 GitHub、Linear、Slack、AWS 等[连接器（Connectors）](/connectors/overview)。
+- **始终掌握控制权。** Bot 在执行高风险云变更前会先向你请求审批，且只能使用你连接并授权的账号与权限。
+
+第一次接触这些名词？可以先阅读[核心概念](/concepts)中的简短词汇表。
+
+## 获取 Nuphos
+
+- **桌面端：** 支持 macOS、Windows 和 Linux，前往 [nuphos.ai/download](https://nuphos.ai/download) 下载。
+- **移动端：** 在 App Store 获取 [iOS App](https://apps.apple.com/app/nuphos/id6812533633)，或在 Google Play 获取 [Android App](https://play.google.com/store/apps/details?id=ai.nuphos.android)，随时查看 Bot 进展并处理收件箱。
+- **终端：** 使用 [Nuphos CLI](/developers/cli)。
+
+你可以直接使用 [nuphos.ai](https://nuphos.ai) 上的 Nuphos Cloud，或选择[自托管部署](/developers/self-host)。Nuphos 基于 Apache 2.0 协议在 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos) 开源。
+
+<Note>
+  Nuphos 迭代很快。如果界面上的按钮或选项与文档略有差异，请先确认应用已更新到最新版本。
+</Note>
+
+需要帮助？可发送邮件至 [hello@nuphos.com](mailto:hello@nuphos.com) 或在 [GitHub](https://github.com/nuphos/nuphos/issues) 提交 issue。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="快速开始" icon="rocket" href="/quickstart">
+    约五分钟完成登录、创建团队并与你的第一个 Bot 见面。
+  </Card>
+  <Card title="核心概念" icon="book-open" href="/concepts">
+    了解 Bot、任务、电脑与运行环境分别指什么。
+  </Card>
+</CardGroup>
