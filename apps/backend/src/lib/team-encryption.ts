@@ -37,9 +37,9 @@ export function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
   })
 }
 
-/** What the server may still do with this team's data; a team it cannot find keeps them all. */
-export async function teamCapabilities(teamId: string): Promise<TeamCapabilities> {
-  if (!ObjectId.isValid(teamId)) return capabilities()
+/** What the server may still do with this team's data; no team, or one it cannot find, keeps it all. */
+export async function teamCapabilities(teamId?: string | null): Promise<TeamCapabilities> {
+  if (!teamId || !ObjectId.isValid(teamId)) return capabilities()
   const team = await teams().findOne(
     { _id: new ObjectId(teamId) },
     { projection: { encryption: 1 } },
