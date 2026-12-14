@@ -546,7 +546,17 @@ jobs:
             exit 1
           fi
 
-          asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm
+          # The placement check that decides whether the version can be
+          # reviewed runs on App Store Connect's side and can lag behind the
+          # upload, so a rejection here is retried before it fails the job.
+          for TRY in 1 2 3 4 5 6 7 8 9 10; do
+            asc screenshots list --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US --output json \
+              | jq -r '.sets[] | .set.attributes.screenshotDisplayType as $t | .screenshots[]
+                  | "\($t) \(.attributes.fileName) \(.attributes.assetDeliveryState.state // "?")"'
+            if asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm; then break; fi
+            if [[ "$TRY" == 10 ]]; then exit 1; fi
+            sleep 60
+          done
           echo "Version $VERSION submitted for App Store review." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release
