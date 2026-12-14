@@ -20,6 +20,7 @@ import { isUnnamedTask } from '@/lib/agent/title-fallback'
 import { turnPending } from '@/lib/agent/todos'
 import { generateContextPrompt, parseUrlContext } from '@/lib/agent/url-context'
 import { loadInstructionsBlock } from '@/lib/instructions/prompt'
+import { teamCapabilities } from '@/lib/team-encryption'
 import {
   buildDiagramMessage,
   buildKubeContextMessage,
@@ -143,7 +144,9 @@ const TASK_NAME_NOTE =
   '## Naming this task\nThis task is still named after its first message, cut short. Once you understand what it is about, call rename_conversation once with only_if_unnamed: true and a short title: a few words, in the language of the user’s messages, that say what the task is about. Do not rename it again unless asked.'
 
 /** The naming note while a task still has its first message for a name. */
-async function taskNameSection(sessionId: string): Promise<string | null> {
+async function taskNameSection(sessionId: string, teamId: string): Promise<string | null> {
+  // An end-to-end encrypted team's agents have no rename_conversation: titles are sealed on devices.
+  if (!(await teamCapabilities(teamId)).serverTitles) return null
   const conversation = await getConversationBySessionId(sessionId)
 
   // A Task's first turn can run before its record exists: it is named after that first
@@ -252,7 +255,7 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     })),
     loadInstructionsBlock(args.teamId, args.userId, args.sessionId),
     runtimeWhere(args.runtimeId).catch(() => 'inside the team sandbox'),
-    taskNameSection(args.sessionId).catch(() => null),
+    taskNameSection(args.sessionId, args.teamId).catch(() => null),
     channelsSection(args.sessionId).catch(() => null),
   ])
 
