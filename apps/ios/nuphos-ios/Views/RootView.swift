@@ -53,7 +53,8 @@ struct RootView: View {
             }
             // Saved accounts a launch before the first unlock could not read are read again once open.
             if phase == .active, session.savedAccounts.error != nil, case .signedOut = session.state, !session.addingAccount {
-                Task { await session.restore() }
+                try? session.savedAccounts.reload()
+                if session.savedAccounts.error == nil { Task { await session.restore() } }
             }
         }
         // On iOS, notifications are asked for once Home opens (MobileOnboardingEntry), after AI data
