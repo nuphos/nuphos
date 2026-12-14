@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, beforeEach, mock, test } from 'node:test'
 
-import yaml from 'js-yaml'
+import * as yaml from 'js-yaml'
 
 // What authAIConsent / authSetAIConsent answer the onboarding consent screen:
 // only consent to the notice this build shows lets the tour start.

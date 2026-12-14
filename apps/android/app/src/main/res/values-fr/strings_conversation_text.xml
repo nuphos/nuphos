@@ -60,7 +60,7 @@
     <string name="convtext_runtime_paused">%1$s est en pause. Elle reprendra à votre prochain envoi.</string>
     <string name="convtext_runtime_starting">%1$s démarre. Il sera prêt dans quelques secondes.</string>
     <string name="convtext_ask_owner">Demander au propriétaire</string>
-    <string name="convtext_ask_admin">Demander à un admin</string>
+    <string name="convtext_ask_admin">Demander à un administrateur</string>
     <string name="convtext_server_status">Nuphos a renvoyé le statut %1$d.</string>
     <string name="convtext_attachments_count">Sélectionnez de 1 à %1$d pièces jointes.</string>
     <string name="convtext_attachment_name_length">Le nom du fichier joint doit comporter de 1 à 512 caractères.</string>

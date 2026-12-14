@@ -26,6 +26,7 @@ import { makeBot } from '../channels/botChannel'
 import { ContextMenu } from '../ContextMenu'
 import { toast } from '../ui/toast'
 
+import { groupPhotoMenuItems } from './group-photo-change'
 import { canBecomeBot } from './make-bot'
 
 import type { Item, ItemMenuRequest } from './types'
@@ -43,6 +44,7 @@ export function SidebarItemContextMenu({
   confirmLeaveTask,
   unlinkChat,
   renameChat,
+  changeGroupPhoto,
 }: {
   menu: ItemMenuRequest
   teamId: string
@@ -55,6 +57,7 @@ export function SidebarItemContextMenu({
   confirmArchiveBot: (sessionId: string) => void
   confirmLeaveTask: (sessionId: string) => void
   unlinkChat: (sessionId: string) => Promise<void>
+  changeGroupPhoto: Parameters<typeof groupPhotoMenuItems>[2]
 }) {
   // A Bot's channel shares its pin controls with the Bot row.
   const channel = menu.item.channel === true
@@ -137,6 +140,9 @@ export function SidebarItemContextMenu({
                               }),
                           },
                         ]
+                      : []),
+                    ...(noun === 'chat'
+                      ? groupPhotoMenuItems(menu.item, sessionId, changeGroupPhoto)
                       : []),
                   ]),
               ...(menu.item.parentKey && !menu.item.readOnlyChat

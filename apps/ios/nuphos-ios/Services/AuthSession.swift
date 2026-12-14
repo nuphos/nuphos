@@ -129,6 +129,7 @@ final class AuthSession {
         // The active account, or a token from before saved accounts. Both open
         // the same way, with no reset first: nothing is open to reset, and a
         // reset would drop the cache this launch paints from.
+        try? savedAccounts.reload()
         let account = savedAccounts.active
         let saved: String
         if let account, let accountToken = account.token {
@@ -207,7 +208,7 @@ final class AuthSession {
                 let result: AccountAPI.SignIn = try await AccountAPI.request("native/session/redeem", method: "POST", body: [
                     "handle": registration.handle, "codeVerifier": verifier, "code": code
                 ])
-                await complete(token: result.token, expected: expected, origin: origin)
+                try await complete(token: result.token, expected: expected, origin: origin)
             case .failure(let message): state = .signedOut(error: message)
             case nil: state = .signedOut(error: String(localized: "Unexpected sign-in response. Please try again."))
             }
@@ -222,28 +223,25 @@ final class AuthSession {
 
     /// Exchanges a fresh token for the user, and only then persists it: a
     /// token that cannot fetch its own user is not a session worth keeping.
-    private func complete(token: String, expected: Int, origin: String) async {
-        do {
-            guard generation == expected, NuphosAPI.baseURL.absoluteString == origin else { return }
-            guard NuphosAPI.rememberOrigin(origin, token: token) else { throw NuphosAPI.Failure.unauthorized }
-            let user = try await NuphosAPI.currentUser(token: token)
-            guard generation == expected, NuphosAPI.baseURL.absoluteString == origin else { return }
-            await pushCleanup?.value
-            guard generation == expected, NuphosAPI.baseURL.absoluteString == origin else { return }
-            try savedAccounts.save(user: user, token: token, origin: origin)
-            clearLegacyToken()
-            self.token = token
-            identityOrigin = origin
-            addingAccount = false
-            returnAccountID = nil
-            await loadAIConsent()
-            guard generation == expected, self.token == token else { return }
-            sharingLoginID = try? SharedShareSession.publishLogin(token: token, accountID: user.id, backend: NuphosAPI.baseURL(for: token))
-            state = .signedIn(user)
-            Analytics.shared.track("login")
-        } catch {
-            if generation == expected { state = .signedOut(error: error.localizedDescription) }
-        }
+    /// Throws, so the sign-in screen can say why rather than offer a spent code again.
+    private func complete(token: String, expected: Int, origin: String) async throws {
+        guard generation == expected, NuphosAPI.baseURL.absoluteString == origin else { return }
+        guard NuphosAPI.rememberOrigin(origin, token: token) else { throw NuphosAPI.Failure.unauthorized }
+        let user = try await NuphosAPI.currentUser(token: token)
+        guard generation == expected, NuphosAPI.baseURL.absoluteString == origin else { return }
+        await pushCleanup?.value
+        guard generation == expected, NuphosAPI.baseURL.absoluteString == origin else { return }
+        try savedAccounts.save(user: user, token: token, origin: origin)
+        clearLegacyToken()
+        self.token = token
+        identityOrigin = origin
+        addingAccount = false
+        returnAccountID = nil
+        await loadAIConsent()
+        guard generation == expected, self.token == token else { return }
+        sharingLoginID = try? SharedShareSession.publishLogin(token: token, accountID: user.id, backend: NuphosAPI.baseURL(for: token))
+        state = .signedIn(user)
+        Analytics.shared.track("login")
     }
 
     func addAccount() {
@@ -419,7 +417,7 @@ final class AuthSession {
             if let newPassword { body["password"] = newPassword }
             let path = newPassword != nil ? "password/set" : password ? "password/sign-in" : "email/verify-code"
             let result: AccountAPI.SignIn = try await AccountAPI.request(path, method: "POST", body: body)
-            await complete(token: result.token, expected: expected, origin: origin)
+            try await complete(token: result.token, expected: expected, origin: origin)
         } catch NuphosAPI.Failure.mfaRequired(let challenge) {
             if generation == expected { askForMfa(challenge, origin: origin) }
         } catch {
@@ -449,7 +447,7 @@ final class AuthSession {
                 "mfa/verify", method: "POST", body: answer.merging(["mfaToken": challenge.token]) { a, _ in a }
             )
             mfaChallenge = nil
-            await complete(token: result.token, expected: expected, origin: challenge.origin)
+            try await complete(token: result.token, expected: expected, origin: challenge.origin)
         } catch {
             if generation == expected { state = .signedOut(error: nil) }
             throw error

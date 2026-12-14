@@ -1,49 +1,49 @@
 ---
-title: "Box (cloud computer)"
-description: "Create, pause and resume a Box, a cloud computer Nuphos runs for your team, and see how its vCPU limit works."
+title: "A computer from Nuphos"
+description: "Rent a computer from Nuphos, pause and resume it, and see how your plan's vCPU limit works."
 ---
 
-A **Box (cloud computer)** is a computer Nuphos runs for your team in the cloud.
-Your Bots work on it the same way they work on your laptop. The difference: a Box
-keeps working when your laptop is closed. Some screens just call it a
-**computer**.
+A **computer from Nuphos** is a computer Nuphos runs for your team in the cloud.
+Your Bots work on it the same way they work on your laptop, and it keeps working
+when your laptop is closed.
 
-Every Box has:
+Every computer from Nuphos has:
 
 - **Runtimes**, the AI tools your Bots work with, such as Claude Code, Codex and
   OpenCode.
 - A full desktop with a web browser. Choose **Open desktop** to watch a Bot work.
 - A size, measured in **vCPU** (virtual processor cores) and memory.
 
-Not sure a Box is right for you? See [Choose where your Bot
+Not sure which computer to use? See [Choose where your Bot
 runs](/get-started/choose-where-it-runs).
 
-## The free Box
+## The free computer
 
-On Nuphos Cloud, a new account's first team gets one free Box at the smallest
-size. Its OpenCode is ready to chat without a sign-in. The free Box:
+On Nuphos Cloud, a new account's first team gets one free computer at the
+smallest size. Its OpenCode is ready to chat without a sign-in. The free
+computer:
 
 - Has a monthly limit on running hours.
 - Pauses after 30 minutes with no use, and resumes when you use it again.
-- May be deleted if your team's free Box stays unused for an extended period
-  (even if you used and paused it earlier). Files from a deleted Box aren't
-  restored, so push important work to git. If you own only one team, have no
-  paid computer plan, and have no computers left, Nuphos tries (at most once
-  an hour) to create a replacement free Box when you open the app — note that
-  a replacement Box doesn't include the starter OpenRouter key, so you'll need
-  to sign in to a runtime to use it.
+- May be deleted if it stays unused for an extended period (even if you used
+  and paused it earlier). Files on a deleted computer aren't restored, so push
+  important work to git. If you own only one team, have no paid computer plan,
+  and have no computers left, Nuphos tries (at most once an hour) to create a
+  replacement free computer when you open the app — note that a replacement
+  doesn't include the starter OpenRouter key, so you'll need to sign in to a
+  runtime to use it.
 
-For more Boxes or bigger ones, an Admin chooses a computer plan. See
+For more computers or bigger ones, an Admin chooses a computer plan. See
 [Plans & billing](/billing).
 
-## Create a Box
+## Rent a computer
 
-<Frame caption="Create a Box with a name, size, plan capacity check, and team access setting.">
-  <img className="block dark:hidden" src="/images/shots/box-create-light.avif" alt="The Rent a computer from Nuphos form with Design Box entered, Small size selected under plan capacity, and Who can use it set to Private" />
-  <img className="hidden dark:block" src="/images/shots/box-create-dark.avif" alt="The Rent a computer from Nuphos form with Design Box entered, Small size selected under plan capacity, and Who can use it set to Private" />
+<Frame caption="Rent a computer with a name, size, plan capacity check, and team access setting.">
+  <img className="block dark:hidden" src="/images/shots/box-create-light.avif" alt="The Rent a computer from Nuphos form with a name entered, Small size selected under plan capacity, and Who can use it set to Private" />
+  <img className="hidden dark:block" src="/images/shots/box-create-dark.avif" alt="The Rent a computer from Nuphos form with a name entered, Small size selected under plan capacity, and Who can use it set to Private" />
 </Frame>
 
-Only team **Admins** can create a Box. Other members see **Ask *name* to rent
+Only team **Admins** can rent a computer. Other members see **Ask *name* to rent
 a computer from Nuphos.** (or **Administrators rent computers from Nuphos.**
 when no Admin name is shown).
 
@@ -63,10 +63,10 @@ when no Admin name is shown).
     - **Who can use it** — **Private** (owner and managers only), **Everyone**
       (the whole team, including people who join later), or **Specific people**.
     - **Billed to** — shown only when your team has connected its own instabox
-      accounts. Pick **Your Nuphos plan** to bill the Box to your Nuphos
+      accounts. Pick **Your Nuphos plan** to bill the computer to your Nuphos
       computer plan, or pick a connected instabox account to have instabox
-      bill it outside your Nuphos plan. See [Bill a Box to your own instabox
-      account](/billing#bill-a-box-to-your-own-instabox-account).
+      bill it outside your Nuphos plan. See [Bill a computer to your own
+      instabox account](/billing#bill-a-computer-to-your-own-instabox-account).
   </Step>
   <Step title="Choose Create computer">
     Choose **Create computer**. Nuphos shows **Starting the computer and its
@@ -79,25 +79,25 @@ when no Admin name is shown).
     Choose a runtime and sign in with your own account, such as Claude or
     ChatGPT. OpenCode can run without a sign-in.
 
-    You'll know it worked when the runtime shows as ready on the Box's card.
+    You'll know it worked when the runtime shows as ready on the computer's card.
   </Step>
 </Steps>
 
-If you see **Computer setup failed**, the Box could not start and was removed.
-Create it again.
+If you see **Computer setup failed**, the computer could not start and was
+removed. Create it again.
 
-## Pause and resume a Box
+## Pause and resume a computer
 
-{/* shot: box-paused — a Box card showing Paused with the Resume button */}
+{/* shot: box-paused — a computer's card showing Paused with the Resume button */}
 
-Pause a Box you don't need right now. A paused Box keeps its files while it
-exists (note that a free Box can still be deleted after extended inactivity, so
-push important work to git), its Bots stop working, and it does not count
-against your plan's vCPU limit.
+Pause a computer from Nuphos you don't need right now. A paused computer keeps
+its files while it exists (note that the free computer can still be deleted
+after extended inactivity, so push important work to git), its Bots stop
+working, and it does not count against your plan's vCPU limit.
 
 <Steps>
   <Step title="Pause it">
-    In **Computers & runtimes**, find the Box's card and choose **Pause**.
+    In **Computers & runtimes**, find the computer's card and choose **Pause**.
 
     You'll know it worked when its status changes to **Paused**.
   </Step>
@@ -108,11 +108,12 @@ against your plan's vCPU limit.
   </Step>
 </Steps>
 
-Nuphos can also pause a Box for you. The card then says **Paused by the
+Nuphos can also pause the computer for you. The card then says **Paused by the
 provider. It resumes when you use it.** You don't need to do anything: send your
-Bot a message and the Box starts again.
+Bot a message and the computer starts again.
 
-Only the Box's owner and the people who manage it see **Pause** and **Resume**.
+Only the computer's owner and the people who manage it see **Pause** and
+**Resume**.
 
 ## Update a Box
 
@@ -149,46 +150,49 @@ itself keeps running, and Nuphos on it starts again even if the install fails.
 
 {/* shot: box-vcpu-limit — Plan capacity meter showing vCPU in use, with a new computer over the limit */}
 
-Running Boxes count toward your team's computer plan vCPU limit at their full
-size (paused Boxes, laptops, and your own servers count zero). When you create
-a Box, **Plan capacity** shows how much you use (for example, **8 of 12 vCPU
-in use**), or how many **vCPU over your plan** a new Box would be.
+Running computers from Nuphos count toward your team's computer plan vCPU limit
+at their full size (paused ones, laptops, and your own servers count zero).
+When you rent a computer, **Plan capacity** shows how much you use (for
+example, **8 of 12 vCPU in use**), or how many **vCPU over your plan** the new
+computer would be.
 
-To get more room, pause another Box or have an Admin choose **Choose a plan**
-(other members see **Only team administrators can choose a plan.**). See
+To get more room, pause another computer or have an Admin choose **Choose a
+plan** (other members see **Only team administrators can choose a plan.**). See
 [When you reach the limit](/billing#when-you-reach-the-limit) for examples and
 full rules.
 
-## Who owns a Box
+## Who owns a computer from Nuphos
 
-- A Box belongs to your **team**, and its cost goes to the team's plan (or to the connected instabox account you picked under **Billed to**).
+- It belongs to your **team**, and its cost goes to the team's plan (or to the
+  connected instabox account you picked under **Billed to**).
 - The person who created it is its **owner**. The owner and the people who
-  manage the Box can always use it, pause it, and change who can use it.
-- To change who can use it, open the Box's menu and choose **Manage access…**.
-- Everyone who can use the Box can run Bots on it. When you share a Box, think
-  about the runtime sign-ins on it: shared Bots work with those accounts. See
-  [Runtimes and computers](/runtimes/overview). In **Settings → Computers**, a
-  Box appears only to its owner and people it is shared with, and **Delete**
-  shows only for its owner (while the backend API also allows an Admin to
-  delete a team Box, an Admin can't run work on one unless it is shared with
+  manage the computer can always use it, pause it, and change who can use it.
+- To change who can use it, open the computer's menu and choose **Manage
+  access…**.
+- Everyone who can use the computer can run Bots on it. When you share a
+  computer, think about the runtime sign-ins on it: shared Bots work with those
+  accounts. See [Runtimes and computers](/runtimes/overview). In **Settings →
+  Computers**, it appears only to its owner and people it is shared with, and
+  **Delete** shows only for its owner (while the backend API also allows an
+  Admin to delete one, an Admin can't run work on it unless it is shared with
   them). See [Share a computer](/team/share-a-computer).
 
 ## What it costs
 
-A Box is billed through your team's **computer plan**, monthly in USD. The plan
-sets the total vCPU of Boxes that can run at once. It does not charge for AI
-models: your Bots use your own runtime subscriptions. See [Plans &
+A computer from Nuphos is billed through your team's **computer plan**, monthly
+in USD. The plan sets the total vCPU that can run at once. It does not charge
+for AI models: your Bots use your own runtime subscriptions. See [Plans &
 billing](/billing) for plans and prices. The prices shown at checkout are the
 ones that apply.
 
 ## What you can't do yet
 
-- **Resize a Box.** Create a new Box at the size you need, move your Bots to it,
-  then choose **Delete computer** on the old one.
-- **Reach files on your laptop from a Box.** Clone your repository onto the Box,
-  or keep that Bot on your laptop.
-- **Create a Box as a member.** Ask an Admin, or connect your own
-  computer instead.
+- **Resize a computer.** Rent a new one at the size you need, move your Bots to
+  it, then choose **Delete computer** on the old one.
+- **Reach files on your laptop from a computer from Nuphos.** Clone your
+  repository onto it, or keep that Bot on your laptop.
+- **Rent a computer as a member.** Ask an Admin, or connect your own computer
+  instead.
 
 ## Next steps
 
@@ -200,6 +204,6 @@ ones that apply.
     Computer plans, prices, and what counts against the limit.
   </Card>
   <Card title="Desktop app" icon="desktop" href="/use/desktop-tour">
-    Watch a Bot work on the Box's desktop.
+    Watch a Bot work on the computer's desktop.
   </Card>
 </CardGroup>
