@@ -131,8 +131,8 @@ afterEach(() => {
 
 const handlers = () => boxToolModule(ctx, { publish: async () => {} }).handlers(ctx)
 
-test('lists only Boxes on the team’s instabox accounts', async () => {
-  const result = await handlers().list_boxes!({ label: 'List' })
+test('lists only computers on the team’s instabox accounts', async () => {
+  const result = await handlers().list_computers!({ label: 'List' })
 
   expect(result.structuredContent).toMatchObject({
     accounts: [{ id: accountId, label: 'Team account' }],
@@ -143,7 +143,7 @@ test('lists only Boxes on the team’s instabox accounts', async () => {
 test('an All selection stored before the account was connected still reaches it', async () => {
   selection = []
   selectAll = true
-  const result = await handlers().list_boxes!({ label: 'List' })
+  const result = await handlers().list_computers!({ label: 'List' })
 
   expect(result.structuredContent).toMatchObject({
     accounts: [{ id: accountId, label: 'Team account' }],
@@ -151,12 +151,12 @@ test('an All selection stored before the account was connected still reaches it'
   })
 })
 
-test('creates on the only account and selects the Box for this conversation', async () => {
-  const result = await handlers().create_box!({ label: 'Create' })
+test('creates on the only account and selects the computer for this conversation', async () => {
+  const result = await handlers().create_computer!({ label: 'Create' })
 
   expect(result.isError).not.toBe(true)
   expect(calls).toEqual([
-    ['create', 'actor', teamId, 'Agent Box', { vcpus: undefined, accountId }],
+    ['create', 'actor', teamId, 'Agent computer', { vcpus: undefined, accountId }],
     ['select', { sessionId: 'session', teamId }, expect.anything()],
   ])
   // Selected even when the conversation had no selection yet: the update matches it unfiltered.
@@ -169,27 +169,27 @@ test('creates on the only account and selects the Box for this conversation', as
 
 test('creating needs an administrator and a bound account', async () => {
   role = 'MEMBER'
-  expect((await handlers().create_box!({ label: 'Create' })).isError).toBe(true)
+  expect((await handlers().create_computer!({ label: 'Create' })).isError).toBe(true)
   role = 'ADMINISTRATOR'
   accounts = []
-  expect((await handlers().create_box!({ label: 'Create' })).isError).toBe(true)
+  expect((await handlers().create_computer!({ label: 'Create' })).isError).toBe(true)
   expect(calls).toEqual([])
 })
 
-test('a Box on the deployment’s account is out of reach', async () => {
-  const refused = await handlers().update_box!({
+test('a computer on the deployment’s account is out of reach', async () => {
+  const refused = await handlers().update_computer!({
     label: 'Stop',
     deviceId: 'nuphos-box',
     action: 'stop',
   })
 
   expect(refused.isError).toBe(true)
-  await handlers().update_box!({ label: 'Stop', deviceId: 'team-box', action: 'stop' })
+  await handlers().update_computer!({ label: 'Stop', deviceId: 'team-box', action: 'stop' })
   expect(calls).toEqual([['pause', 'team-box']])
 })
 
-test('deleting a Box whose machine is still pausing keeps it usable', async () => {
-  const result = await handlers().update_box!({
+test('deleting a computer whose machine is still pausing keeps it usable', async () => {
+  const result = await handlers().update_computer!({
     label: 'Delete',
     deviceId: 'team-box',
     action: 'delete',
@@ -202,15 +202,36 @@ test('deleting a Box whose machine is still pausing keeps it usable', async () =
 
 test('a conversation that selected instabox accounts reaches only those', async () => {
   selection = []
-  expect((await handlers().list_boxes!({ label: 'List' })).structuredContent).toMatchObject({
+  expect((await handlers().list_computers!({ label: 'List' })).structuredContent).toMatchObject({
     accounts: [],
     boxes: [],
   })
-  expect((await handlers().create_box!({ label: 'Create' })).isError).toBe(true)
+  expect((await handlers().create_computer!({ label: 'Create' })).isError).toBe(true)
   expect(
-    (await handlers().update_box!({ label: 'Stop', deviceId: 'team-box', action: 'stop' })).isError,
+    (await handlers().update_computer!({ label: 'Stop', deviceId: 'team-box', action: 'stop' }))
+      .isError,
   ).toBe(true)
   selection = [accountId]
+  await handlers().update_computer!({ label: 'Stop', deviceId: 'team-box', action: 'stop' })
+  expect(calls).toEqual([['pause', 'team-box']])
+})
+
+test('the former tool names still run and point to the new ones', async () => {
+  const definitions = boxToolModule(ctx, { publish: async () => {} }).definitions as {
+    name: string
+    description: string
+  }[]
+  const described = Object.fromEntries(definitions.map((d) => [d.name, d.description]))
+
+  for (const [former, name] of [
+    ['list_boxes', 'list_computers'],
+    ['create_box', 'create_computer'],
+    ['update_box', 'update_computer'],
+  ] as const)
+    expect(described[former]).toBe(`Former name of ${name}. Use ${name}.`)
+  expect((await handlers().list_boxes!({ label: 'List' })).structuredContent).toEqual(
+    (await handlers().list_computers!({ label: 'List' })).structuredContent,
+  )
   await handlers().update_box!({ label: 'Stop', deviceId: 'team-box', action: 'stop' })
   expect(calls).toEqual([['pause', 'team-box']])
 })
