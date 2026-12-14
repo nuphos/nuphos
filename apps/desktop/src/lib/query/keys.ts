@@ -37,6 +37,7 @@ export const queryKeys = {
   managedComputers: (teamId: string) => [...queryKeys.team(teamId), 'managed-computers'] as const,
   runtimeInstances: (teamId: string) => [...queryKeys.team(teamId), 'runtime-instances'] as const,
   runtimeQuotas: (teamId: string) => [...queryKeys.team(teamId), 'runtime-quotas'] as const,
+  voiceUsage: (teamId: string) => [...queryKeys.team(teamId), 'voice-usage'] as const,
   runtimeQuotaHistory: (teamId: string, range: string) =>
     [...queryKeys.team(teamId), 'runtime-quota-history', range] as const,
   teamUsage: (teamId: string, query: object) =>
