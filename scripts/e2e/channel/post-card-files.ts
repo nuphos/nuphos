@@ -2,9 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import { agentEvents } from '../agent-log.ts'
 import { openBotChat } from '../channel-quotes.ts'
 import { pushed } from '../media-viewer-scenarios.ts'
-import { artifacts } from '../processes.ts'
+import { artifacts, until } from '../processes.ts'
 import { send } from '../ui.ts'
 
 import type { Scenario } from '../ui.ts'
@@ -29,6 +30,13 @@ const scenario: Scenario = {
       .click()
     await preview.first().waitFor()
     await page.screenshot({ path: `${artifacts}/channel-post-card-files-inbox.png` })
+    // Answer it, so the card does not stay in the Inbox for the scenarios after this one.
+    const answered = () =>
+      agentEvents(stack).filter((event) => event === 'finish E2E_DELIVERY:answered').length
+    const before = answered()
+
+    await page.getByRole('button', { name: 'E2E_DELIVERY:answered' }).last().click()
+    await until('the answer to reach the Bot', async () => answered() > before)
   },
 }
 

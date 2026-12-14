@@ -104,7 +104,9 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
   )
 
   // E2E_POST_CARD:<groupId> posts with that file and opens a card with it, as one channel_post.
-  const card = /E2E_POST_CARD:([a-f0-9]{24})/.exec(read)?.[1]
+  // Only for the newest post: a later wake still carries this one.
+  const card =
+    marker === 'E2E_DELIVERY:post-card' ? /E2E_POST_CARD:([a-f0-9]{24})/.exec(read)?.[1] : undefined
 
   const answer = {
     label: 'Answer',
