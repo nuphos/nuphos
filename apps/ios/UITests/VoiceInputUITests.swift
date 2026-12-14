@@ -34,32 +34,31 @@ final class VoiceInputUITests: XCTestCase {
     /// (the plan changed after the check) opens the same sheet, not an alert.
     func testSubscriptionSheetBeforeRecording() throws {
         let refused: [String: Any] = ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]]
-        let app = try launch(["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions/access": refused])
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        // Launched once per appearance: `XCUIDevice.appearance` does not reach the app on the CI runtime.
+        for dark in [false, true] {
+            let app = try launch(["GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/voice-transcriptions/access": refused], dark: dark)
+            app.staticTexts["release-planning"].firstMatch.tap()
+            let mic = app.buttons["Voice input"]
+            XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone in the chat composer")
+            mic.tap()
 
-        app.staticTexts["release-planning"].firstMatch.tap()
-        let mic = app.buttons["Voice input"]
-        XCTAssertTrue(mic.waitForExistence(timeout: 10), "No microphone in the chat composer")
-        mic.tap()
-
-        let title = app.staticTexts["Voice input needs a subscription"]
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "The microphone did not open the subscription sheet")
-        XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording")
-        XCTAssertFalse(springboard.alerts.firstMatch.exists, "Voice input asked for the microphone")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "The refusal showed an alert as well")
-        for (name, appearance) in [("light", XCUIDevice.Appearance.light), ("dark", .dark)] {
-            XCUIDevice.shared.appearance = appearance
+            let title = app.staticTexts["Voice input needs a subscription"]
+            XCTAssertTrue(title.waitForExistence(timeout: 10), "The microphone did not open the subscription sheet")
+            XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording")
+            XCTAssertFalse(springboard.alerts.firstMatch.exists, "Voice input asked for the microphone")
+            XCTAssertFalse(app.alerts.firstMatch.exists, "The refusal showed an alert as well")
             let shot = XCTAttachment(screenshot: app.screenshot())
-            shot.name = "voice-subscription-\(name)"
+            shot.name = "voice-subscription-\(dark ? "dark" : "light")"
             shot.lifetime = .keepAlways
             add(shot)
-        }
-        XCUIDevice.shared.appearance = .light
 
-        app.buttons["voice-subscription-ok"].tap()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "OK did not close the sheet")
-        XCTAssertTrue(mic.waitForExistence(timeout: 5), "The composer lost its microphone")
-        XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording after the sheet")
+            app.buttons["voice-subscription-ok"].tap()
+            XCTAssertTrue(title.waitForNonExistence(timeout: 5), "OK did not close the sheet")
+            XCTAssertTrue(mic.waitForExistence(timeout: 5), "The composer lost its microphone")
+            XCTAssertFalse(app.buttons["Finish voice input"].exists, "Voice input started recording after the sheet")
+            app.terminate()
+        }
     }
 
     func testSubscriptionSheetWhenATakeIsRefused() throws {
@@ -78,7 +77,7 @@ final class VoiceInputUITests: XCTestCase {
 
     /// The offline chats fixture with `responses` added, launched with the microphone prompt
     /// answered when it comes up.
-    private func launch(_ responses: [String: Any]) throws -> XCUIApplication {
+    private func launch(_ responses: [String: Any], dark: Bool = false) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/channel-responses.json")
@@ -89,7 +88,7 @@ final class VoiceInputUITests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: live) }
 
         let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push"]
+        app.launchArguments = ["-preview-home", "-preview-no-push"] + (dark ? ["-AppleInterfaceStyle", "Dark"] : [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.resetAuthorizationStatus(for: .microphone)
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
