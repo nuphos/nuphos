@@ -352,10 +352,10 @@ describe('conversation denial message', () => {
   })
 
   test('sends a person to the app for a kind manage_connector does not cover', () => {
-    expect(conversationTeamApiRoute('POST', '/linode-accounts')).toBeNull()
-    const message = conversationDenialMessage('POST', '/linode-accounts')
+    expect(conversationTeamApiRoute('POST', '/slack-installations')).toBeNull()
+    const message = conversationDenialMessage('POST', '/slack-installations')
 
-    expect(message).toContain('linode-accounts binding is deliberately reserved for a person')
+    expect(message).toContain('slack-installations binding is deliberately reserved for a person')
     expect(message).toContain('Settings -> Connectors')
     expect(message).not.toContain('manage_connector')
   })

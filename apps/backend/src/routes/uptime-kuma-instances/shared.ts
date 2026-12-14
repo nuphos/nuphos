@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { withoutUrlSecrets } from '@/lib/byos/redact-url'
 import { decryptUptimeKumaSecret, encryptUptimeKumaSecret } from '@/lib/byos/secrets'
 import {
   UptimeKumaApiError,
@@ -7,9 +8,11 @@ import {
   normalizeUptimeKumaBaseUrl,
 } from '@/lib/byos/uptime-kuma'
 import { AppError } from '@/lib/errors'
+import { canRequestUseBinding } from '@/middleware/auth'
 
 import type { UptimeKumaAuthHandle } from '@/lib/byos/uptime-kuma'
-import type { BindingAccess, UptimeKumaInstanceBinding } from '@/models'
+import type { UptimeKumaInstanceBinding } from '@/models'
+import type { Context } from 'hono'
 
 export const baseUrlSchema = z
   .string()
@@ -22,11 +25,19 @@ export const baseUrlSchema = z
     if (reason) ctx.addIssue({ code: z.ZodIssueCode.custom, message: reason })
   })
 
-export function publicView(binding: UptimeKumaInstanceBinding) {
+/**
+ * An instance as a list shows it. An agent conversation reads `baseUrl`
+ * without the user info, query or fragment a token may sit in.
+ */
+export function publicView(binding: UptimeKumaInstanceBinding, c?: Context) {
+  const conversation = Boolean(
+    (c?.var as { conversationAgent?: unknown } | undefined)?.conversationAgent,
+  )
+
   return {
     id: binding.id.toHexString(),
     label: binding.label,
-    baseUrl: binding.baseUrl,
+    baseUrl: conversation ? withoutUrlSecrets(binding.baseUrl) : binding.baseUrl,
     username: binding.username ?? null,
     authType: binding.encryptedAuthToken ? 'token' : 'password',
     createdAt: binding.createdAt,
@@ -37,9 +48,11 @@ export function publicView(binding: UptimeKumaInstanceBinding) {
 // connector lists, Uptime Kuma lists only the instances the request may use.
 export function uptimeKumaInstancesView(
   bindings: UptimeKumaInstanceBinding[] | undefined,
-  canUse: (access: BindingAccess | undefined) => boolean,
+  c: Context,
 ) {
-  return (bindings ?? []).filter((binding) => canUse(binding.access)).map(publicView)
+  return (bindings ?? [])
+    .filter((binding) => canRequestUseBinding(c, binding.access))
+    .map((binding) => publicView(binding, c))
 }
 
 export function uptimeKumaError(err: unknown, fallback: string): AppError {
