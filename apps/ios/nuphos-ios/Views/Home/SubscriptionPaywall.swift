@@ -61,8 +61,7 @@ struct SubscriptionPaywall: View {
         ZStack(alignment: .topLeading) {
             ScrollView {
                 VStack(spacing: 0) {
-                    OnboardingLongTable(mist: Theme.canvas)
-                        .frame(height: min(width * 0.74, 420))
+                    hero(height: min(width * 0.74, 420))
                     VStack(spacing: Theme.Space.medium) {
                         if let webVcpus, let team {
                             title("You’re already", "subscribed")
@@ -405,6 +404,24 @@ struct SubscriptionPaywall: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+
+    /// The website's shared-work art at full resolution, centred on the table, with its painted
+    /// mist cut off so it fades into the canvas in Dark as well as Light.
+    private func hero(height: CGFloat) -> some View {
+        Image("OnboardingSharedWork")
+            .resizable()
+            .scaledToFill()
+            .frame(width: width, height: height / 0.86)
+            .frame(height: height, alignment: .top)
+            .clipped()
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [Theme.canvas.opacity(0), Theme.canvas], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 56)
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Nuphos Bots working together along a long stone table")
+            .accessibilityAddTraits(.isImage)
     }
 
     /// The part of the team's `box-usage` the paywall needs.

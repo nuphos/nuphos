@@ -76,7 +76,7 @@ final class PlanShop {
         if let preview = PreviewStore.current { return preview.restore.map { ($0, 1) } }
         #endif
         try await AppStore.sync()
-        for await case .verified(let transaction) in Transaction.currentEntitlements
+        for await case .verified(let transaction) in StoreKit.Transaction.currentEntitlements
         where TeamPlan.all.contains(where: { $0.id == transaction.productID }) {
             return (transaction.productID, transaction.id)
         }
@@ -100,7 +100,7 @@ final class PlanShop {
         default: .unconfirmed
         }
         if delivery != .unconfirmed {
-            for await case .verified(let transaction) in Transaction.unfinished where transaction.id == id {
+            for await case .verified(let transaction) in StoreKit.Transaction.unfinished where transaction.id == id {
                 await transaction.finish()
             }
         }
@@ -110,11 +110,11 @@ final class PlanShop {
     /// Delivers what no paywall waited for: a purchase cut off before billing confirmed it, an
     /// approved Ask to Buy, a renewal. Runs while the app does.
     static func deliverUnfinished(token: String) async {
-        for await case .verified(let transaction) in Transaction.unfinished { await deliver(transaction, token: token) }
-        for await case .verified(let transaction) in Transaction.updates { await deliver(transaction, token: token) }
+        for await case .verified(let transaction) in StoreKit.Transaction.unfinished { await deliver(transaction, token: token) }
+        for await case .verified(let transaction) in StoreKit.Transaction.updates { await deliver(transaction, token: token) }
     }
 
-    private static func deliver(_ transaction: Transaction, token: String) async {
+    private static func deliver(_ transaction: StoreKit.Transaction, token: String) async {
         guard let teamId = transaction.appAccountToken.flatMap(Self.team) else { return }
         _ = await deliver(transaction.id, teamId: teamId, token: token)
     }
