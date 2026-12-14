@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 
 import { localRuntimeUrl } from './address'
 import { createLocalTunnelBus, guardedReconnect } from './bus'
-import { holderChannel, streamChannel } from './protocol'
+import { desktopFrameSchema, holderChannel, streamChannel } from './protocol'
 import {
   attachRuntimeTunnel,
   closeTunnelsForRestart,
@@ -215,6 +215,16 @@ describe('local runtime tunnel', () => {
     expect(there.data).toEqual(['AP8='])
     here.socket.close()
     there.socket.close()
+  })
+
+  test('a data frame holds at most 8 MiB, in text or in binary', () => {
+    const cap = 8 * 1024 * 1024
+    const valid = (d: string | Buffer) =>
+      desktopFrameSchema.safeParse({ t: 'data', s: 's1', d }).success
+
+    expect(valid(Buffer.alloc(cap))).toBe(true)
+    expect(valid(Buffer.alloc(cap + 1))).toBe(false)
+    expect(valid('a'.repeat(cap + 1))).toBe(false)
   })
 
   test('a team its owner is not in is refused by the holder', async () => {

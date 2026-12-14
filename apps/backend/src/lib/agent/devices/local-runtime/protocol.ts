@@ -209,14 +209,16 @@ export type LocalRuntimeStatus = z.infer<typeof localRuntimeStatusSchema>
 
 const streamIdSchema = z.string().min(1).max(64)
 // One ACP frame; openab caps a session/update well below this.
-const payload = z.string().max(8 * 1024 * 1024)
+const maxPayload = 8 * 1024 * 1024
+const bytes = z.instanceof(Buffer).refine((data) => data.length <= maxPayload)
+const payload = z.string().max(maxPayload).or(bytes)
 
 /** Desktop → backend over the tunnel WebSocket. */
 export const desktopFrameSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('status'), status: localRuntimeStatusSchema }),
   z.object({ t: z.literal('metrics'), metrics: boxMetricsSchema }),
   z.object({ t: z.literal('opened'), s: streamIdSchema }),
-  z.object({ t: z.literal('data'), s: streamIdSchema, d: payload.or(z.instanceof(Buffer)) }),
+  z.object({ t: z.literal('data'), s: streamIdSchema, d: payload }),
   z.object({
     t: z.literal('close'),
     s: streamIdSchema,
