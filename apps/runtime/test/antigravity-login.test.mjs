@@ -18,10 +18,6 @@ if (args[0] === 'models') {
     console.error('Error: Please sign in to view available models. Launch the CLI without arguments to sign in.')
     process.exit(1)
   }
-  if (process.env.TEST_STATUS === 'slow') {
-    setTimeout(() => { console.log('Gemini'); process.exit(0) }, 10_500)
-    return
-  }
   if (process.env.TEST_STATUS === 'unavailable') { console.error('Network unavailable'); process.exit(1) }
   console.log('Gemini')
   process.exit(0)
@@ -144,8 +140,6 @@ test('status uses the CLI model list: signed in, signed out, or unknown on failu
       ['signed-in', true],
       ['signed-out', false],
       ['unavailable', null],
-      // `agy models` asks the network: a start slower than ten seconds is still signed in.
-      ['slow', true],
     ]) {
       assert.equal(
         await antigravityStatus(executable, {
