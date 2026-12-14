@@ -258,16 +258,16 @@ describe('redactTokenShapes', () => {
 })
 
 // Keys are generated per run so no real-looking credential sits in the repo.
-/** An `e2e1.` envelope of an end-to-end encrypted team (#7146): salt, nonce, ciphertext, tag. */
-function envelope(): string {
-  return `e2e1.1.${Buffer.from(crypto.getRandomValues(new Uint8Array(140))).toString('base64url')}`
-}
-
 function randomAlnum(length: number): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
   const bytes = crypto.getRandomValues(new Uint8Array(length))
 
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
+}
+
+/** An `e2e1.` envelope of an end-to-end encrypted team (#7146): salt, nonce, ciphertext, tag. */
+function envelope(): string {
+  return `e2e1.1.${Buffer.from(crypto.getRandomValues(new Uint8Array(140))).toString('base64url')}`
 }
 
 describe('secretlint preset coverage', () => {
@@ -320,6 +320,22 @@ describe('ciphertext', () => {
     expect((await redactSecrets(`${sealed} ${token}`)).redacted).toBe(
       `${sealed} [REDACTED:nuphos-token]`,
     )
+  })
+
+  test('a token behind an envelope prefix is still redacted', async () => {
+    const tokens = [
+      `ghp_${randomAlnum(36)}`,
+      `nup_${randomAlnum(40)}`,
+      `AKIA${randomAlnum(16).toUpperCase()}`,
+    ]
+
+    for (const token of tokens) {
+      for (const text of [`e2e1.1.${token}`, `e2e1.1.${randomAlnum(60)}-${token}`]) {
+        expect((await redactSecrets(text)).redacted).not.toContain(token)
+        expect(redactSecretsSync(text)).not.toContain(token)
+        expect(redactTokenShapesSync(text)).not.toContain(token)
+      }
+    }
   })
 })
 

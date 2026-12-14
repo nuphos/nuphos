@@ -170,29 +170,20 @@ export async function findSecrets(
   return mergeFindings(text, findings)
 }
 
-// Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design: nothing inside one
-// is a secret, and redacting it would destroy it. Its payload holds no `.`, so one envelope ends
-// where the next `e2e1.` begins.
-const ENVELOPE = /e2e1\.\d+\.(?:(?!e2e1\.)[\w-])+/gu
-
-/** Where `text` holds ciphertext: runs of back-to-back envelopes. */
-function sealedRuns(text: string): [number, number][] {
-  const runs: [number, number][] = []
-
-  for (const { index, 0: envelope } of text.matchAll(ENVELOPE)) {
-    const last = runs.at(-1)
-
-    if (last?.[1] === index) last[1] += envelope.length
-    else runs.push([index, index + envelope.length])
-  }
-
-  return runs
-}
+// Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design, so the entropy
+// sweep flags every one, and redacting it would destroy it. Token shapes still count inside one:
+// text dressed up as an envelope must not hide a key. Its payload holds no `.`, so one envelope
+// ends where the next `e2e1.` begins; its payload is at least salt, nonce and tag (44 bytes).
+const SEALED = /(?<![\w.-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/gu
 
 function mergeFindings(text: string, all: SecretFinding[]): SecretFinding[] {
-  const sealed = sealedRuns(text)
+  const sealed = Array.from(text.matchAll(SEALED), ({ index, 0: run }): [number, number] => [
+    index,
+    index + run.length,
+  ])
   const findings = all.filter(
-    ({ range: [from, to] }) => !sealed.some(([start, end]) => from >= start && to <= end),
+    ({ kind, range: [from, to] }) =>
+      kind !== 'high-entropy' || !sealed.some(([start, end]) => from >= start && to <= end),
   )
 
   findings.sort((a, b) => a.range[0] - b.range[0])
