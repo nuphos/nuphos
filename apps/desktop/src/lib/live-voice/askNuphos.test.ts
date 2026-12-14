@@ -112,10 +112,11 @@ test('a question the agent opens is told at once, and the call stays open for th
   bridge.ask([ASK])
   agent.sse({
     type: 'tool-input-start',
-    toolCallId: 'q1',
+    toolCallId: 'toolu_1',
     toolName: 'mcp__nuphos-tools__request_user_decision',
   })
-  agent.sse({ type: 'tool-output-available', toolCallId: 'q1' })
+  // As a runtime reports it: its own call id, and the question's id in the result.
+  agent.sse({ type: 'tool-output-available', toolCallId: 'toolu_1', output: { requestId: 'q1' } })
   agent.questions = [
     {
       id: 'q1',

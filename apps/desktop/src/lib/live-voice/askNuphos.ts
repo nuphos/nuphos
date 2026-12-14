@@ -128,7 +128,10 @@ export function createAskNuphos(
       typeof toolCallId === 'string' &&
       run.decisions.delete(toolCallId)
     ) {
-      run.lookups.push(tellQuestion(run, toolCallId))
+      // The question is filed under the id in the result: a runtime's call has its own id.
+      const { requestId } = (data.output ?? {}) as { requestId?: unknown }
+
+      if (typeof requestId === 'string') run.lookups.push(tellQuestion(run, requestId))
     } else if (type === 'atlas-turn-complete') {
       run.outcome = { result: spoken(run.text.trim() ? run.text : run.answer), details: IN_CHAT }
     } else if (type === 'atlas-turn-paused') {
@@ -138,10 +141,10 @@ export function createAskNuphos(
     }
   }
 
-  async function tellQuestion(run: Run, toolCallId: string) {
+  async function tellQuestion(run: Run, requestId: string) {
     await new Promise((resolve) => setTimeout(resolve, RECORDED_AFTER_MS))
     const questions = await link.openQuestions().catch(() => [])
-    const asked = questions.find((q) => q.id === toolCallId || q.toolCallId === toolCallId)
+    const asked = questions.find((q) => q.id === requestId)
 
     if (asked)
       reply(
