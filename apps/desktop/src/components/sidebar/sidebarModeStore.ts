@@ -28,6 +28,7 @@ export function sidebarMode(teamId: string, fallback: SidebarPage): SidebarPage 
   const current = modes.get(teamId)
 
   if (current !== undefined) return current
+  // Both the navigation label and the sidebar read the selected team first.
   if (openingAccount && teamId) {
     openingAccount = false
     modes.set(teamId, 0)
