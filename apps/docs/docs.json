@@ -12,6 +12,11 @@
     "dark": "/logo/dark.svg",
     "light": "/logo/light.svg"
   },
+  "thumbnails": {
+    "fonts": {
+      "family": "Noto Sans SC"
+    }
+  },
   "navbar": {
     "links": [
       {
@@ -241,6 +246,9 @@
       },
       {
         "language": "zh-Hant",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
         "navbar": {
           "links": [
             {
@@ -268,6 +276,9 @@
       },
       {
         "language": "zh-Hans",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
         "navbar": {
           "links": [
             {
