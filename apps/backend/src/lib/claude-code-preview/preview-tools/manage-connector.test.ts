@@ -18,16 +18,12 @@ const ctx = {
 }
 const scope = { teamId: 'team', sessionId: 'session', userId: 'owner' }
 const HANDLE = `nuphos-sealed:${'a'.repeat(32)}`
-const OTHER_HANDLE = `nuphos-sealed:${'b'.repeat(32)}`
 
 function harness(options: { role?: string; approved?: boolean; result?: unknown } = {}) {
   const requests: unknown[][] = []
   const asked: { sessionId: string; userId: string; request: Record<string, unknown> }[] = []
   const approvals: unknown[][] = []
-  const sealed = new Map([
-    [HANDLE, 'token-one'],
-    [OTHER_HANDLE, 'https://user:pass@mcp.example.com/mcp?key=k'],
-  ])
+  const sealed = new Map([[HANDLE, 'token-one']])
   const taken: unknown[][] = []
   const tool = manageConnectorTool(ctx, {
     role: async () => options.role ?? 'ADMINISTRATOR',
@@ -132,10 +128,15 @@ describe('manage_connector', () => {
       { name: 'Docs', url: 'https://user:raw@mcp.example.com/mcp' },
       { name: HANDLE, url: 'https://mcp.example.com' },
       { name: 'Docs', url: 'https://mcp.example.com', headers: [{ name: HANDLE, value: HANDLE }] },
+      // A sealed URL would hide from the card the host the headers go to.
+      { name: 'Docs', url: HANDLE, headers: [{ name: 'Authorization', value: HANDLE }] },
     ])
       await expect(run({ action: 'create', kind: 'mcp-servers', fields })).rejects.toMatchObject({
         status: 400,
       })
+    await expect(
+      run({ action: 'update', kind: 'uptime-kuma', id: 'kuma-1', fields: { baseUrl: HANDLE } }),
+    ).rejects.toThrow('sealed handle can only go')
     await expect(
       run({
         action: 'create',
@@ -156,16 +157,13 @@ describe('manage_connector', () => {
     })
     const fields = {
       name: 'Docs',
-      url: OTHER_HANDLE,
+      url: 'https://mcp.example.com/mcp',
       headers: [{ name: 'Authorization', value: HANDLE }],
     }
     const result = await run({ action: 'create', kind: 'mcp-servers', fields })
 
     expect(asked).toEqual([])
-    expect(taken).toEqual([
-      [scope, HANDLE],
-      [scope, OTHER_HANDLE],
-    ])
+    expect(taken).toEqual([[scope, HANDLE]])
     expect(writes(requests)).toEqual([
       [
         { userId: 'actor', teamId: 'team' },
@@ -174,7 +172,7 @@ describe('manage_connector', () => {
         undefined,
         {
           name: 'Docs',
-          url: 'https://user:pass@mcp.example.com/mcp?key=k',
+          url: 'https://mcp.example.com/mcp',
           headers: [{ name: 'Authorization', value: 'token-one' }],
         },
       ],
@@ -272,7 +270,7 @@ describe('manage_connector', () => {
     expect(writes(denied.requests)).toEqual([])
   })
 
-  test('an update of a URL or secret asks first and never shows the value', async () => {
+  test('an update of a URL or secret asks first, shows the URL and never the secret', async () => {
     const { run, asked, requests } = harness()
 
     await run({

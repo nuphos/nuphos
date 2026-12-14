@@ -28,8 +28,9 @@ const CLOUD = new Set<ConnectorKind>([
 
 /**
  * Where each kind keeps a value that is a secret: only a sealed handle may go
- * there. A URL slot also takes a plain URL with no user info, query or
- * fragment. Changing a `sensitive` field of a stored connector, like deleting
+ * there. A URL slot takes only a plain URL, with no user info, query or
+ * fragment and never a handle, so the approval card shows the host a secret
+ * goes to. Changing a `sensitive` field of a stored connector, like deleting
  * one, waits for an Admin's Approve on a card the server writes.
  */
 const SLOTS: Partial<
@@ -104,18 +105,16 @@ export function checkedFields({
   for (const { holder, key } of urls) {
     const value = holder[key]
 
-    if (typeof value === 'string' && !isSealedHandle(value) && withoutUrlSecrets(value) !== value)
+    if (typeof value === 'string' && withoutUrlSecrets(value) !== value)
       fail(
-        `\`${key}\` carries user info, a query or a fragment: pass it as a sealed handle from a credential card with \`forConnector: true\`.`,
+        `\`${key}\` carries user info, a query or a fragment: pass the plain URL, and its credentials in the kind's secret fields as sealed handles.`,
       )
   }
   // A handle anywhere else would put a secret where the route stores it in the clear.
-  const placed = [...secrets, ...urls].filter(({ holder, key }) =>
-    isSealedHandle(holder[key]),
-  ).length
+  const placed = secrets.filter(({ holder, key }) => isSealedHandle(holder[key])).length
 
   if (JSON.stringify(fields).split(SEALED_PREFIX).length - 1 !== placed)
-    fail(`A sealed handle can only go where ${kind} keeps a secret or URL.`)
+    fail(`A sealed handle can only go where ${kind} keeps a secret.`)
 
   return fields
 }
@@ -166,8 +165,7 @@ export async function withSecrets(
   fields: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const body = structuredClone(fields)
-  const slots = SLOTS[kind]
-  const placed = [...(slots?.secrets ?? []), ...(slots?.urls ?? [])]
+  const placed = (SLOTS[kind]?.secrets ?? [])
     .flatMap((path) => refs(body, path))
     .filter(({ holder, key }) => isSealedHandle(holder[key]))
 
