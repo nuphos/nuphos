@@ -250,7 +250,8 @@ describe('agent device routes', () => {
     expect((await remove('gone')).status).toBe(200)
     expect(devices[key('user-1', 'gone')]).toBeUndefined()
     expect(disconnected).toEqual([key('user-1', 'gone')])
-    expect((await remove('b1')).status).toBe(400)
+    // A machine Nuphos made needs its provider to go.
+    expect((await remove('b1')).status).toBe(503)
     expect((await remove('theirs')).status).toBe(404)
     credentials.add(key('user-1', 'live'))
 
@@ -742,7 +743,7 @@ describe('agent device routes', () => {
     })
 
     expect(await resumed.json()).toMatchObject({ box: { state: 'running' } })
-    const removed = await app.request('/agent/devices/b1/box?teamId=team-1', { method: 'DELETE' })
+    const removed = await app.request('/agent/devices/b1?teamId=team-1', { method: 'DELETE' })
 
     expect(removed.status).toBe(200)
     expect(calls).toEqual(['pause b1', 'resume b1', 'delete b1'])
