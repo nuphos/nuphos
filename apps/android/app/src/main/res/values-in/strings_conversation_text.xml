@@ -60,7 +60,7 @@
     <string name="convtext_runtime_paused">%1$s sedang dijeda. Akan berjalan lagi saat Anda mengirim pesan.</string>
     <string name="convtext_runtime_starting">%1$s sedang dimulai. Akan siap dalam beberapa detik.</string>
     <string name="convtext_ask_owner">Tanya pemilik</string>
-    <string name="convtext_ask_admin">Tanya admin</string>
+    <string name="convtext_ask_admin">Tanya administrator</string>
     <string name="convtext_server_status">Nuphos mengembalikan status %1$d.</string>
     <string name="convtext_attachments_count">Pilih 1 sampai %1$d lampiran.</string>
     <string name="convtext_attachment_name_length">Nama file lampiran harus 1 sampai 512 karakter.</string>

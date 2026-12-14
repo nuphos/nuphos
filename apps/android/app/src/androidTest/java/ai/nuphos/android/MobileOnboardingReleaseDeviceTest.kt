@@ -56,6 +56,8 @@ class MobileOnboardingReleaseDeviceTest {
     private val requests = CopyOnWriteArrayList<String>()
     /** Each request's query and body, by "METHOD path"; a ZIP body is kept as its size. */
     private val sent = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+    /** The manifest.json of each ZIP body, by "METHOD path". */
+    private val manifests = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
     /** The free computer's Box state, and what the Bot import's apply answers. */
     @Volatile private var boxState = "running"
     @Volatile private var applied = APPLIED
@@ -97,6 +99,10 @@ class MobileOnboardingReleaseDeviceTest {
                     val token = auth.removePrefix("Bearer ")
                     val body = if (raw.size >= 2 && raw[0] == 'P'.code.toByte() && raw[1] == 'K'.code.toByte()) "<zip ${raw.size} bytes>" else String(raw)
                     sent["$method $path"] = target.substringAfter("?", "") to body
+                    if (body.startsWith("<zip ")) java.util.zip.ZipInputStream(raw.inputStream()).use { zip ->
+                        generateSequence { zip.nextEntry }.firstOrNull { it.name == "manifest.json" }
+                            ?.let { manifests["$method $path"] = JSONObject(String(zip.readBytes())) }
+                    }
                     requests += "$method $path"
                     val (status, answer) = answer(method, path, token)
                     val bytes = answer.toByteArray()
@@ -304,6 +310,10 @@ class MobileOnboardingReleaseDeviceTest {
             for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-opencode", "agentRuntime=opencode")) assertTrue("$route lacks $item: $query", item in query)
         }
         assertTrue(sent.getValue("POST agent/bot-imports/preview").second.startsWith("<zip "))
+        // Apply starts the Bot's first turn, which introduces it by the previewed name (#7009).
+        val bot = manifests.getValue("POST agent/bot-imports/preview").getJSONArray("bots").getJSONObject(0)
+        assertEquals("the Bot was previewed under another name than the one picked", "Ada", bot.getString("name"))
+        assertFalse("the Bot's instructions name it \"Nubie the First\"", "Nubie the First" in bot.getString("instructions"))
         val selection = JSONObject(sent.getValue("POST agent/bot-imports/batch-1/apply").second)
         assertEquals("nuphos-guide", selection.getJSONArray("botKeys").getString(0))
         assertEquals(1, selection.getJSONArray("botKeys").length())

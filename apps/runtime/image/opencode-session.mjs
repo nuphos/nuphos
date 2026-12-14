@@ -1,7 +1,18 @@
 // OpenCode can retry a free-tier refusal inside an open prompt without another ACP update.
 // Its loopback status endpoint gives the session-specific retry reason without parsing logs.
 import { randomBytes } from 'node:crypto'
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:net'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 
 // OpenCode allows every tool unless told to ask, and only a tool that asks reaches the
 // conversation's approval rules (Full Access answers it without a card). So the shell
@@ -104,5 +115,68 @@ export async function openCodeRefusal(endpoint, sessionId, directory) {
     return openCodeStatusRefusal(await response.json(), sessionId)
   } catch {
     return undefined
+  }
+}
+
+/** The installed build an executable name resolves to on PATH, or undefined. */
+export function openCodeBuild(executable, env) {
+  const candidates =
+    isAbsolute(executable) || executable.includes('/')
+      ? [executable]
+      : String(env.PATH ?? '')
+          .split(delimiter)
+          .filter(Boolean)
+          .map((directory) => join(directory, executable))
+  for (const candidate of candidates) {
+    try {
+      accessSync(candidate, constants.X_OK)
+      const real = realpathSync(candidate)
+      const stat = statSync(real)
+      if (stat.isFile()) return `${real}:${String(stat.size)}:${String(stat.mtimeMs)}`
+    } catch {
+      // Not this one.
+    }
+  }
+  return undefined
+}
+
+// OpenCode answers `initialize` from its build and the request alone (acp/service.ts), so a
+// shim that answered it once can answer it again without starting OpenCode. A session's own
+// process is then the only one started before the first prompt, instead of a runtime-env
+// process that the session replaces at once. The answers live in the runtime home, by build
+// and by request; another build or request starts OpenCode as before.
+export function openCodeInitializeCache(home, build) {
+  if (!home || !build) return undefined
+  const file = join(home, '.cache', 'nuphos', 'opencode-initialize.json')
+  const load = () => {
+    try {
+      const stored = JSON.parse(readFileSync(file, 'utf8'))
+      return stored?.build === build && Array.isArray(stored.answers) ? stored.answers : []
+    } catch {
+      return []
+    }
+  }
+  return {
+    /** Whether any answer is kept for this build. */
+    has: () => load().length > 0,
+    read: (params) => {
+      const key = JSON.stringify(params ?? null)
+      return load().find((answer) => answer.key === key)?.result
+    },
+    write: (params, result) => {
+      const key = JSON.stringify(params ?? null)
+      const answers = [{ key, result }, ...load().filter((answer) => answer.key !== key)].slice(
+        0,
+        4,
+      )
+      try {
+        mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+        const temporary = `${file}.${String(process.pid)}`
+        writeFileSync(temporary, JSON.stringify({ build, answers }), { mode: 0o600 })
+        renameSync(temporary, file)
+      } catch {
+        // Unkept, the next shim starts OpenCode to answer, as before.
+      }
+    },
   }
 }

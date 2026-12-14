@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { Reorder, useDragControls, useReducedMotion } from 'framer-motion'
 import { Inbox, MessagesSquare } from 'lucide-react'
+import { Reorder, useDragControls, useReducedMotion } from 'motion/react'
 
 import { api } from '../../api'
 import { comboText } from '../../lib/platform'

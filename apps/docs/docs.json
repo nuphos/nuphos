@@ -272,7 +272,10 @@
                   "zh-Hant/introduction",
                   "zh-Hant/quickstart",
                   "zh-Hant/get-started/install",
-                  "zh-Hant/get-started/first-bot"
+                  "zh-Hant/get-started/first-bot",
+                  "zh-Hant/get-started/choose-where-it-runs",
+                  "zh-Hant/concepts",
+                  "zh-Hant/billing"
                 ]
               }
             ]
@@ -307,7 +310,10 @@
                   "zh-Hans/introduction",
                   "zh-Hans/quickstart",
                   "zh-Hans/get-started/install",
-                  "zh-Hans/get-started/first-bot"
+                  "zh-Hans/get-started/first-bot",
+                  "zh-Hans/get-started/choose-where-it-runs",
+                  "zh-Hans/concepts",
+                  "zh-Hans/billing"
                 ]
               }
             ]

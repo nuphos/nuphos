@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="team_role_admin">管理員</string>
+    <string name="team_role_administrator">管理員</string>
     <string name="team_role_editor">編輯者</string>
     <string name="team_role_viewer">檢視者</string>
+    <string name="team_role_summary_administrator">可執行編輯者的所有操作，並管理成員、整合和團隊設定。</string>
+    <string name="team_role_summary_editor">可編輯團隊共用的內容並使用團隊憑證，但不能連接整合或管理成員。</string>
+    <string name="team_role_summary_viewer">可以查看團隊的內容、與 Bot 對話，並對資料庫執行唯讀查詢，但不能編輯共用內容，也不能使用雲端、Kubernetes 或 Git 憑證。</string>
+    <string name="team_role_can">可以</string>
+    <string name="team_role_cannot">不可以</string>
+    <string name="team_capability_view_team">查看團隊的成員、看板、儀表板和已連接的帳號</string>
+    <string name="team_capability_chat">與 Bot 對話並在任務中工作</string>
+    <string name="team_capability_query_databases">對團隊的資料庫執行唯讀查詢</string>
+    <string name="team_capability_use_credentials">使用團隊的雲端、Kubernetes 和 Git 憑證</string>
+    <string name="team_capability_edit_shared_work">建立和編輯看板、設計、架構圖和團隊儀表板</string>
+    <string name="team_capability_change_databases">草擬、核准和執行資料庫變更</string>
+    <string name="team_capability_change_monitors">新增、變更和暫停可用性監控</string>
+    <string name="team_capability_write_team_knowledge">撰寫團隊的技能、指示和記憶</string>
+    <string name="team_capability_create_triggers">建立依排程或事件啟動工作的觸發條件</string>
+    <string name="team_capability_rename_team">重新命名團隊並更換圖片</string>
+    <string name="team_capability_connect_integrations">連接或移除雲端帳號、叢集、資料庫和其他整合</string>
+    <string name="team_capability_manage_members">邀請他人、變更角色和移除成員</string>
+    <string name="team_capability_manage_team_settings">管理 Webhook、MCP servers、執行環境和允許的電子郵件網域</string>
+    <string name="team_role_change_confirm">要將 %1$s 變更為%2$s嗎？%3$s</string>
 </resources>
