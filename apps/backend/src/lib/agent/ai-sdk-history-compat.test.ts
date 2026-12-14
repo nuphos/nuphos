@@ -321,7 +321,7 @@ describe('persisted UIMessage history across ai major versions', () => {
     const failing = tool({
       description: 'Always fails',
       inputSchema: z.object({}),
-      execute: () => {
+      execute: (): { ok: boolean } => {
         throw new Error('backend unavailable')
       },
     })
@@ -354,8 +354,8 @@ describe('persisted UIMessage history across ai major versions', () => {
       },
     ])
     const handlers = module.handlers(ctx)
-    const ok = await handlers.lookup!({ node: 'a' }, {} as never)
-    const bad = await handlers.failing!({}, {} as never)
+    const ok = await handlers.lookup!({ node: 'a' })
+    const bad = await handlers.failing!({})
 
     expect(ok.isError).toBeFalsy()
     expect(JSON.parse((ok.content[0] as { text: string }).text)).toEqual({
@@ -367,18 +367,18 @@ describe('persisted UIMessage history across ai major versions', () => {
     expect(bad.isError).toBe(true)
     expect((bad.content[0] as { text: string }).text).toContain('backend unavailable')
 
-    const callIds = frames.map((f) => f.toolCallId)
+    const callIds = frames.map((f) => String(f.toolCallId))
 
     // Our own live-turn reader, the one read_conversation uses mid-turn.
     expect(liveTurnParts(frames.map(frame))).toEqual([
       {
         type: 'tool',
-        id: callIds[0],
+        id: callIds[0]!,
         name: 'lookup',
         input: { node: 'a' },
         output: expect.objectContaining({ healthy: true }),
       },
-      { type: 'tool', id: callIds[2], name: 'failing', input: {}, output: 'backend unavailable' },
+      { type: 'tool', id: callIds[2]!, name: 'failing', input: {}, output: 'backend unavailable' },
     ])
 
     // The SDK's stream reader over the very same frames, framed as one assistant turn.
