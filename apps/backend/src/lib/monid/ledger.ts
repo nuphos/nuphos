@@ -163,6 +163,56 @@ export async function settleMonidRun(teamId: string, runId: string, costMicroUsd
   return true
 }
 
+/**
+ * Charges a finished run Monid reported for a team. A run this backend holds
+ * settles against its hold; one it never recorded, such as a run the proxy
+ * stopped waiting for, is charged as it is. Each run is charged once.
+ */
+export async function chargeMonidRun(
+  teamId: string,
+  runId: string,
+  costMicroUsd: number,
+  now = new Date(),
+) {
+  if (await settleMonidRun(teamId, runId, costMicroUsd)) return
+  const period = periodOf(now)
+  const expiresAt = new Date(resetsAt(period).getTime() + KEEP_MS)
+
+  try {
+    await monidRuns().insertOne({
+      _id: runId,
+      teamId,
+      period,
+      heldMicroUsd: 0,
+      costMicroUsd,
+      settledAt: now,
+      createdAt: now,
+      expiresAt,
+    })
+  } catch (error) {
+    // Already charged, or another team's run.
+    if (error instanceof MongoServerError && error.code === 11000) return
+    throw error
+  }
+  const charge = () =>
+    monidSpend().updateOne(
+      { _id: spendId(teamId, period) },
+      {
+        $inc: { spentMicroUsd: costMicroUsd },
+        $setOnInsert: { teamId, period, heldMicroUsd: 0, expiresAt },
+      },
+      { upsert: true },
+    )
+
+  try {
+    await charge()
+  } catch (error) {
+    // The month's document was inserted concurrently; it is there now.
+    if (!(error instanceof MongoServerError && error.code === 11000)) throw error
+    await charge()
+  }
+}
+
 const UNIT_MICRO_USD: Record<string, number> = {
   MICRO_DOLLAR: 1,
   CENT: 10_000,

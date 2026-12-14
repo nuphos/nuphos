@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto'
+
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
@@ -10,7 +12,7 @@ import { resetMonidCatalog } from '@/lib/monid/catalog'
 import { requireTeamMember } from '@/middleware/auth'
 import { ensureMonidIndexes, monidRuns, monidSpend } from '@/models/monid'
 
-import { monidRoutes } from './monid'
+import { monidRoutes, monidWebhookRoutes } from './monid'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
@@ -19,11 +21,12 @@ const UNPLANNED = new ObjectId()
 const MEMBER = new ObjectId()
 const OUTSIDER = new ObjectId()
 const KEY = 'monid_platform_test_key_do_not_log'
+const SIGNING_KEY = Buffer.from('monid-webhook-test-key').toString('base64')
 const READ_ONLY = { provider: 'duckduckgo', endpoint: '/duckduckgo/maps' }
 const RUN_A = '01JZ8Y3K4M5N6P7Q8R9S0T1V2A'
 
 type Seen = { method: string; path: string; headers: Headers; body: string }
-type Handler = () => Response
+type Handler = () => Response | Promise<Response>
 
 let seen: Seen[] = []
 let onRun: Handler = () => Response.json({})
@@ -43,6 +46,7 @@ app.use('*', async (c, next) => {
 scoped.use('*', requireTeamMember())
 scoped.route('/monid', monidRoutes)
 app.route('/teams/:teamId', scoped)
+app.route('/monid', monidWebhookRoutes)
 app.onError(errorHandler)
 
 const base = (team = TEAM) => `/teams/${team.toHexString()}/monid`
@@ -76,6 +80,36 @@ async function code(res: Response) {
   return ((await res.json()) as { error?: { code?: string } }).error?.code
 }
 
+let delivery = 0
+
+function webhook(event: object, key = SIGNING_KEY) {
+  const body = JSON.stringify(event)
+  const id = `msg_${String(delivery++)}`
+  const timestamp = String(Math.floor(Date.now() / 1000))
+  const signature = createHmac('sha256', Buffer.from(key, 'base64'))
+    .update(`${id}.${timestamp}.${body}`)
+    .digest('base64')
+
+  return app.request('/monid/webhook', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'webhook-id': id,
+      'webhook-timestamp': timestamp,
+      'webhook-signature': `v1,${signature}`,
+    },
+    body,
+  })
+}
+
+const runEvent = (runId: string, microUsd: number, tenantId: string = TEAM.toHexString()) => ({
+  id: `evt_${runId}`,
+  type: 'run.completed',
+  timestamp: new Date().toISOString(),
+  workspaceId: 'ws_test',
+  data: { ...finished(runId, microUsd), tenantId, ...READ_ONLY },
+})
+
 const upstreamRuns = () => seen.filter((s) => s.path === '/v1/run')
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
@@ -99,6 +133,9 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
             : Response.json({ items: [READ_ONLY], cursor: 'p2' })
         }
         seen.push(entry)
+        if (req.headers.get('authorization') !== `Bearer ${KEY}`) {
+          return Response.json({ error: 'Invalid API key' }, { status: 401 })
+        }
         if (url.pathname === '/v1/run') return onRun()
         if (url.pathname.startsWith('/v1/runs/')) return onRunGet()
 
@@ -135,6 +172,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
       upstreamUrl: `http://127.0.0.1:${String(server.port)}`,
       defaultMonthlyIncludedUsd: 0,
       maxRunCostUsd: 1,
+      webhookSecret: `whsec_${SIGNING_KEY}`,
     }
     seen = []
     catalogFails = false
@@ -340,12 +378,80 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Monid proxy on MongoDB', () => {
     expect((await run({ provider: 'exa', endpoint: '/search', input: {} })).status).toBe(200)
   })
 
+  test('charges a run reported by the webhook once, even one the proxy never recorded', async () => {
+    const id = runIds(30)
+
+    for (let i = 0; i < 2; i++) expect((await webhook(runEvent(id, 400_000))).status).toBe(200)
+    expect(await usage()).toMatchObject({ spentUsd: 0.4, heldUsd: 0 })
+    onRunGet = () => Response.json(finished(id, 400_000))
+    await request('GET', `${base()}/proxy/v1/runs/${id}`)
+    expect(await usage()).toMatchObject({ spentUsd: 0.4, heldUsd: 0 })
+  })
+
+  test('settles a held run from the webhook and ignores the same run for another tenant', async () => {
+    const id = runIds(31)
+
+    onRun = () => Response.json({ runId: id, status: 'RUNNING' }, { status: 202 })
+    await run({ ...READ_ONLY, input: {} })
+    expect((await webhook(runEvent(id, 0, UNPLANNED.toHexString()))).status).toBe(200)
+    expect(await usage(UNPLANNED)).toMatchObject({ spentUsd: 0, heldUsd: 0 })
+    expect(await usage()).toMatchObject({ spentUsd: 0, heldUsd: 1 })
+    expect((await webhook(runEvent(id, 150_000))).status).toBe(200)
+    expect(await usage()).toMatchObject({ spentUsd: 0.15, heldUsd: 0 })
+  })
+
+  test('charges a run once when the webhook arrives before the run response', async () => {
+    const id = runIds(32)
+
+    onRun = async () => {
+      expect((await webhook(runEvent(id, 200_000))).status).toBe(200)
+
+      return Response.json(finished(id, 200_000))
+    }
+    expect((await run({ ...READ_ONLY, input: {} })).status).toBe(200)
+    expect(await usage()).toMatchObject({ spentUsd: 0.2, heldUsd: 0 })
+  })
+
+  test('refuses unsigned webhooks and ignores runs outside a team tenant', async () => {
+    const forged = await webhook(runEvent(runIds(33), 900_000), Buffer.from('x').toString('base64'))
+
+    expect(forged.status).toBe(401)
+    expect((await webhook(runEvent(runIds(34), 900_000, 'main'))).status).toBe(200)
+    expect((await webhook({ type: 'run.started', data: { runId: runIds(35) } })).status).toBe(200)
+    expect(await usage()).toMatchObject({ spentUsd: 0, heldUsd: 0 })
+    config.monid = { ...config.monid, webhookSecret: undefined }
+    expect((await webhook(runEvent(runIds(36), 900_000))).status).toBe(503)
+    expect(await usage()).toMatchObject({ spentUsd: 0 })
+  })
+
+  test("hides the deployment's key and wallet failures from teams and alerts on them", async () => {
+    const before = logged.length
+
+    onRun = () => Response.json({ error: 'Payment required' }, { status: 402 })
+    const broke = await run({ ...READ_ONLY, input: {} })
+
+    expect(broke.status).toBe(503)
+    expect(await code(broke)).toBe('monid_unavailable')
+    expect((await usage()).heldUsd).toBe(0)
+    config.monid = { ...config.monid, apiKey: 'monid_revoked_key' }
+    const revoked = await request('POST', `${base()}/proxy/v1/discover`, {})
+
+    expect(revoked.status).toBe(503)
+    expect(await code(revoked)).toBe('monid_unavailable')
+    await webhook({ type: 'wallet.balance_exhausted', data: { blockedRunId: RUN_A } })
+    const alerts = logged.slice(before).filter((line) => line.includes('monid.account_unavailable'))
+
+    expect(alerts.filter((line) => line.includes('wallet_exhausted'))).toHaveLength(2)
+    expect(alerts.filter((line) => line.includes('key_rejected'))).toHaveLength(1)
+  })
+
   test('never logs the platform key or an authorization header', () => {
     const lines = logged.join('\n')
 
     // The failed catalog refresh above was logged, so logs were captured.
     expect(lines).toContain('monid.catalog_refresh_failed')
     expect(lines).not.toContain(KEY)
+    expect(lines).not.toContain(SIGNING_KEY)
     expect(lines.toLowerCase()).not.toContain('bearer')
     expect(lines.toLowerCase()).not.toContain('authorization')
   })
