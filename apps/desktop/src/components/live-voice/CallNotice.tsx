@@ -88,9 +88,11 @@ function FailedNotice({ call, end }: { call: CallSnapshot; end: CallEnd }) {
         unsubscribed ? t('Live voice needs a subscription.') : t('The call could not connect.')
       }
     >
-      <Button size="sm" variant="secondary" onClick={() => void startCall(call)}>
-        {t('Try again')}
-      </Button>
+      {!unsubscribed && (
+        <Button size="sm" variant="secondary" onClick={() => void startCall(call)}>
+          {t('Try again')}
+        </Button>
+      )}
       <DismissButton />
     </CallFrame>
   )

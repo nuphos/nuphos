@@ -193,6 +193,19 @@ test('says how the call ended', async () => {
     [{ end: { reason: 'limit', at } }, /the call reached its longest length/, 'Call again'],
     [{ end: { reason: 'minutes', at } }, /Voice minutes used up.*resets Jan 1/, 'Change plan'],
     [{ end: { reason: 'failed', at } }, /Voice isn't available right now/, 'Try again'],
+    [
+      {
+        end: {
+          reason: 'failed',
+          at,
+          error: new Error(
+            '__ATLAS_API_ERROR__{"message":"No plan","code":"subscription_required"}',
+          ),
+        },
+      },
+      /Live voice needs a subscription/,
+      'Close',
+    ],
     [{ end: { reason: 'microphone', at } }, /Microphone access needed/, 'Close'],
   ]
 
@@ -201,6 +214,7 @@ test('says how the call ended', async () => {
 
     assert.match(bar.text, expected)
     assert.ok(bar.labels.includes(label), `${label} in ${bar.labels.join(', ')}`)
+    if (label === 'Close') assert.ok(!bar.labels.includes('Try again'), bar.labels.join(', '))
     await bar.unmount()
   }
 })
