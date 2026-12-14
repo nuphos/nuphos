@@ -22,7 +22,7 @@ backend:
   # the chart's variable of the same name (CLIENT_IP_SOURCE, an S3 setting, ...),
   # which is then not rendered.
   extraEnv: []
-  # More than one replica needs Redis (redis.enabled or redis.external).
+  # More than one replica needs Redis (valkey.enabled or redis).
   replicas: 1
   # On SIGTERM the backend stops taking requests and lets agent runs finish
   # within this budget; it is also passed as TERMINATION_GRACE_SECONDS.
@@ -69,7 +69,7 @@ secrets:
   jwtSecret: '' # NUPHOS_JWT_SECRET
   mongoPassword: '' # MONGO_PASSWORD
   storageSecretKey: '' # STORAGE_SECRET_KEY
-  redisPassword: '' # REDIS_PASSWORD, for the bundled or an external Redis
+  redisPassword: '' # REDIS_PASSWORD, for the bundled Valkey or your own Redis
   # One-time token that joins the runtime to a team (`nuphos-admin join-token`). Keep it set.
   runtimeJoinToken: '' # RUNTIME_JOIN_TOKEN
 
@@ -90,36 +90,39 @@ mongo:
   affinity: {}
 
 # Cron triggers, background thread queues, journal sealing and more than one
-# backend replica need Redis. The backend connects through Sentinel, so the
-# bundled Redis is a single node with a single-node Sentinel beside it.
-redis:
+# backend replica need a Redis-compatible server. By default the chart runs a
+# single Valkey; set valkey.enabled to false and fill in redis to use your own,
+# or leave both empty to run one backend replica with its state in memory.
+valkey:
   enabled: true
-  # The Sentinel master name (ATLAS_REDIS_MASTER).
-  masterName: mymaster
-  # With enabled: false, point the backend at your own Sentinel deployment
-  # instead, e.g. [redis-sentinel.redis.svc:26379]. Its password is
-  # secrets.redisPassword (REDIS_PASSWORD). Leave both empty to run without Redis.
-  external:
-    sentinels: []
   image:
-    repository: redis
-    tag: 8.2.13-alpine
+    repository: valkey/valkey
+    tag: 9.2.2-alpine
     pullPolicy: IfNotPresent
   persistence:
     size: 2Gi
     storageClass: ''
   resources:
-    redis:
-      requests:
-        cpu: 50m
-        memory: 64Mi
-    sentinel:
-      requests:
-        cpu: 10m
-        memory: 16Mi
+    requests:
+      cpu: 50m
+      memory: 64Mi
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+# Your own Valkey, Redis or Dragonfly, with valkey.enabled false. Set one of:
+redis:
+  # redis://[user:password@]host:port/db, or rediss:// for TLS. The chart keeps
+  # it in its Secret. Without a password in the URL, secrets.redisPassword is used.
+  url: ''
+  # Or read the URL from a Secret you manage, e.g. the one in secrets.existingSecret.
+  urlSecret:
+    name: ''
+    key: ATLAS_REDIS_URL
+  # Or, for a Sentinel deployment, its addresses, e.g. [redis-sentinel.redis.svc:26379],
+  # with the password in secrets.redisPassword.
+  sentinels: []
+  masterName: mymaster # ATLAS_REDIS_MASTER, with sentinels
 
 storage:
   url: '' # required, e.g. https://storage.nuphos.example.com

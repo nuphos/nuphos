@@ -5,7 +5,7 @@ Order matters: $(VAR) references only see variables listed before them.
 */}}
 {{- define "nuphos.backendEnv" -}}
 {{- $secret := include "nuphos.secretName" . -}}
-{{- $sentinels := include "nuphos.redisSentinels" . -}}
+{{- $redis := include "nuphos.redisSource" . -}}
 {{- $backendUrl := include "nuphos.backendUrl" . -}}
 {{- $storageUrl := include "nuphos.storageUrl" . -}}
 {{- /* The backend reaches storage at its in-cluster address; clients get URLs signed for storage.url. */}}
@@ -88,19 +88,35 @@ Order matters: $(VAR) references only see variables listed before them.
 # Cron triggers, background thread queues, journal sealing and more than one
 # replica need Redis; without it they are off.
 - name: ATLAS_REDIS_ENABLED
-  value: {{ ternary "true" "false" (ne $sentinels "") | quote }}
-{{- if $sentinels }}
-- name: ATLAS_REDIS_SENTINELS
-  value: {{ $sentinels | quote }}
-- name: ATLAS_REDIS_MASTER
-  value: {{ .Values.redis.masterName | quote }}
+  value: {{ ternary "true" "false" (ne $redis "") | quote }}
+{{- if $redis }}
 - name: REDIS_PASSWORD
   valueFrom:
     secretKeyRef:
       name: {{ $secret }}
       key: REDIS_PASSWORD
-      # An external Redis may run without a password.
-      optional: {{ not .Values.redis.enabled }}
+      # Your own Redis may run without a password, or carry it in its URL.
+      optional: {{ ne $redis "valkey" }}
+{{- end }}
+{{- if eq $redis "valkey" }}
+- name: ATLAS_REDIS_URL
+  value: {{ printf "redis://%s-valkey:6379/0" (include "nuphos.fullname" .) }}
+{{- else if has $redis (list "url" "urlSecret") }}
+- name: ATLAS_REDIS_URL
+  valueFrom:
+    secretKeyRef:
+      {{- if eq $redis "url" }}
+      name: {{ $secret }}
+      key: ATLAS_REDIS_URL
+      {{- else }}
+      name: {{ .Values.redis.urlSecret.name }}
+      key: {{ .Values.redis.urlSecret.key }}
+      {{- end }}
+{{- else if eq $redis "sentinels" }}
+- name: ATLAS_REDIS_SENTINELS
+  value: {{ join "," .Values.redis.sentinels | quote }}
+- name: ATLAS_REDIS_MASTER
+  value: {{ .Values.redis.masterName | quote }}
 {{- end }}
 - name: STORAGE_SECRET_KEY
   valueFrom:
