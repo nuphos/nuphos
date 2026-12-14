@@ -124,8 +124,48 @@ test('only a host that updates itself reports the switch, not one in the foregro
       NUPHOS_CLI_VERSION: '0.22.0',
       NUPHOS_CLI_EXE: '/bin/nuphos',
     }),
-    { autoInstall: true },
+    { autoInstall: true, app: { version: '0.22.0' } },
   )
+})
+
+test('Update from the card installs the newest release at once, and says when there is none', async () => {
+  const started: string[] = []
+  const host = (release: string) => {
+    const home = mkdtempSync(path.join(tmpdir(), 'cli-auto-update-'))
+    const [status, handle] = cliAutoUpdate(
+      () => 'http://127.0.0.1:1',
+      () => {},
+      { NUPHOS_AGENT_HOME: home, NUPHOS_CLI_VERSION: '0.22.0', NUPHOS_CLI_EXE: '/bin/nuphos' },
+      {
+        latest: async () => release,
+        update: async (exe) => {
+          started.push(exe)
+
+          return true
+        },
+      },
+    ).wrap(() => ({}))
+
+    return { home, status, handle: handle! }
+  }
+  // The answer reaches the backend before `nuphos update` starts.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 1_100))
+  const current = host('0.22.0')
+  const behind = host('0.23.0')
+
+  await settle()
+  assert.deepEqual(current.status(), { autoInstall: true, app: { version: '0.22.0' } })
+  await assert.rejects(current.handle({ method: 'update' }), /No update is downloaded/u)
+  assert.deepEqual(behind.status().app, {
+    version: '0.22.0',
+    update: { version: '0.23.0', ready: true },
+  })
+  assert.deepEqual(await behind.handle({ method: 'update' }), {})
+  await settle()
+  assert.deepEqual(started, ['/bin/nuphos'])
+  // Noted as tried, so an Update of the same release once more says it came back old.
+  assert.equal(readFileSync(autoInstallFiles(behind.home).tried, 'utf8'), '0.23.0')
+  await assert.rejects(behind.handle({ method: 'update' }), /did not install/u)
 })
 
 test('releases compare by number', () => {

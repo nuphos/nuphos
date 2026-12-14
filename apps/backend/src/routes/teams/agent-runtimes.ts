@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { wakeOfflineBox } from '@/lib/agent/devices/box-wake'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
-import { BOX_UPDATE_TARGETS, boxUpdateStatus } from '@/lib/claude-code-preview/box-update'
+import { UPDATE_TARGETS, computerUpdateStatus } from '@/lib/claude-code-preview/computer-update'
 import { localRuntimeStatus } from '@/lib/claude-code-preview/local-runtime-report'
 import {
   listRuntimeInstances,
@@ -36,7 +36,7 @@ import { registerRuntimeQuotaRoutes } from './runtime-quota'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
 
-const updateBodySchema = z.object({ target: z.enum(BOX_UPDATE_TARGETS).default('all') })
+const updateBodySchema = z.object({ target: z.enum(UPDATE_TARGETS).default('all') })
 
 export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAuthVariables }>) {
   registerRuntimeFileRoutes(teamScoped)
@@ -121,7 +121,7 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
     )
 
     if (instance.kind === 'local') {
-      const runtimeUpdate = await boxUpdateStatus(instance.id)
+      const runtimeUpdate = await computerUpdateStatus(instance.id)
       const status = await localRuntimeStatus(instance.id)
 
       // Sign-in waits here for the agent to answer, and a paused Box never would.
@@ -132,26 +132,23 @@ export function registerAgentRuntimeRoutes(teamScoped: Hono<{ Variables: TeamAut
 
     return c.json(await runtimeStatusWithUpdate(c.get('teamId'), c.get('userId'), instance))
   })
-  teamScoped.post(
-    '/agent-runtimes/:runtimeId/update',
-    requireTeamRole('ADMINISTRATOR'),
-    async (c) => {
-      // With the actor, so a Box's agents (local runtimes) are found as well.
-      const instance = await requireRuntimeInstance(
-        c.get('teamId'),
-        c.req.param('runtimeId'),
-        c.get('userId'),
-      )
+  // Whoever manages the computer may; requestComputerUpdate checks.
+  teamScoped.post('/agent-runtimes/:runtimeId/update', async (c) => {
+    // With the actor, so agents on a computer (local runtimes) are found as well.
+    const instance = await requireRuntimeInstance(
+      c.get('teamId'),
+      c.req.param('runtimeId'),
+      c.get('userId'),
+    )
 
-      // Without a body, as every client before `target` sends it: everything, as before.
-      const { target } = updateBodySchema.parse((await c.req.json().catch(() => null)) ?? {})
+    // Without a body, as every client before `target` sends it: Nuphos.
+    const { target } = updateBodySchema.parse((await c.req.json().catch(() => null)) ?? {})
 
-      return c.json(
-        await requestRuntimeUpdate(c.get('teamId'), instance, c.get('userId'), target),
-        202,
-      )
-    },
-  )
+    return c.json(
+      await requestRuntimeUpdate(c.get('teamId'), instance, c.get('userId'), target),
+      202,
+    )
+  })
 
   // Registering a runtime by address is gone: a runtime joins as a computer.
   for (const path of [
