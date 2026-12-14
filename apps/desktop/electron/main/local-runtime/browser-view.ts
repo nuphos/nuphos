@@ -51,7 +51,7 @@ const clampSide = (value: unknown) =>
 /**
  * One phone watching one dock browser tab, on the device tunnel's `browserView`
  * stream. The first frame names the conversation, the dock tab and the page
- * size; then frames are RFB 3.8 bytes in base64 both ways, security None (the
+ * size; then frames are RFB 3.8 bytes, in base64 from the viewer, security None (the
  * backend admits only the conversation's owner), the same as the iPhone's
  * desktop viewer speaks. Frames come from the page's own compositor and input
  * goes to the page itself, so the Mac's pointer and keyboard are never touched.
@@ -270,7 +270,7 @@ export class BrowserViewStream implements SocketLike {
   }
 
   private out(bytes: Buffer): void {
-    if (this.readyState === 1) this.emit('message', { data: bytes.toString('base64') })
+    if (this.readyState === 1) this.emit('message', { data: bytes })
   }
 
   close(): void {

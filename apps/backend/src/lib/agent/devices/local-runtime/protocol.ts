@@ -216,7 +216,7 @@ export const desktopFrameSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('status'), status: localRuntimeStatusSchema }),
   z.object({ t: z.literal('metrics'), metrics: boxMetricsSchema }),
   z.object({ t: z.literal('opened'), s: streamIdSchema }),
-  z.object({ t: z.literal('data'), s: streamIdSchema, d: payload }),
+  z.object({ t: z.literal('data'), s: streamIdSchema, d: payload.or(z.instanceof(Buffer)) }),
   z.object({
     t: z.literal('close'),
     s: streamIdSchema,
@@ -243,6 +243,8 @@ export type BackendFrame =
       purpose: TunnelPurpose
       provider?: LocalAgentProvider
       instanceId?: string
+      /** The computer may send this stream's bytes in binary frames (`parseFrame`); an older one ignores it. */
+      binary?: true
     }
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
@@ -275,10 +277,6 @@ export type HolderMessage =
   /** The holder's own echo, proving its subscription still delivers. */
   | { t: 'ping'; conn: string }
   | { t: 'metrics'; conn: string; leaseMs: number }
-
-/** The holder → the replica that opened one stream. */
-export type StreamMessage =
-  { t: 'opened' } | { t: 'data'; d: string } | { t: 'close'; code?: number; reason?: string }
 
 export function holderChannel(userId: string, deviceId: string): string {
   return `agent:device:runtime:holder:${userId}:${deviceId}`

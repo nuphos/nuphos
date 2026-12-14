@@ -12,6 +12,7 @@ type Listener = (event: { data?: unknown; code?: number }) => void
 class FakeSocket {
   readyState = 0
   sent: string[] = []
+  bytes: Buffer[] = []
   closed = false
   closeReason: string | undefined
   private listeners = new Map<string, Listener[]>()
@@ -26,8 +27,9 @@ class FakeSocket {
     for (const listener of this.listeners.get(type) ?? []) listener(event)
   }
 
-  send(data: string) {
-    this.sent.push(data)
+  send(data: string | Buffer) {
+    if (typeof data === 'string') this.sent.push(data)
+    else this.bytes.push(data)
   }
 
   close(code?: number, reason?: string) {
@@ -105,6 +107,30 @@ test('relays a stream to that agent’s loopback runtime with the key for its pu
   ])
   backend().emit('message', { data: JSON.stringify({ t: 'close', s: 's1' }) })
   assert.equal(runtime?.socket.closed, true)
+  client.stop()
+})
+
+test('a stream the backend takes in binary sends its bytes as binary frames; others in base64', () => {
+  const { backend, runtimes, frames, client } = setup()
+
+  backend().emit('open')
+  for (const [s, binary] of [
+    ['bin', true],
+    ['b64', false],
+  ] as const)
+    backend().emit('message', {
+      data: JSON.stringify({ t: 'open', s, purpose: 'transport', provider: 'claude-code', binary }),
+    })
+  for (const { socket } of runtimes) {
+    socket.emit('open')
+    socket.emit('message', { data: Buffer.from([0, 255]) })
+  }
+  assert.deepEqual(backend().bytes, [Buffer.from([3, ...Buffer.from('bin'), 0, 255])])
+  assert.deepEqual(frames().slice(-3), [
+    { t: 'opened', s: 'bin' },
+    { t: 'opened', s: 'b64' },
+    { t: 'data', s: 'b64', d: 'AP8=' },
+  ])
   client.stop()
 })
 
@@ -572,7 +598,7 @@ function openab(turn: () => boolean) {
 
   socket.send = (data) => {
     sent(data)
-    const { id, method } = JSON.parse(data) as { id: number; method: string }
+    const { id, method } = JSON.parse(String(data)) as { id: number; method: string }
     const result =
       method === 'initialize' ? {} : { sessions: [{ state: turn() ? 'active' : 'idle' }] }
 
