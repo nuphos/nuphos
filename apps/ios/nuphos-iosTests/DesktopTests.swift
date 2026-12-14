@@ -14,6 +14,7 @@ struct DesktopTests {
         try await signInRefused()
         try await video()
         try await fitWindow()
+        try await pushed()
         h264()
         keysyms()
         print("Desktop viewer tests passed")
@@ -227,6 +228,28 @@ struct DesktopTests {
         let fit = RFBClient.setDesktopSize(width: 600, height: 400, window: true)
         #expect(fit == [251, 0] + be16(600) + be16(400) + [1, 0] + be32(1) + be16(0) + be16(0) + be16(600) + be16(400) + be32(0))
         #expect(RFBClient.setDesktopSize(width: 600, height: 400, window: false)[11] == 0, "Screen 0 is the whole display")
+    }
+
+    /// A server that offers continuous updates pushes frames without requests and fences them; once it
+    /// ends them, the client asks for each frame again.
+    static func pushed() async throws {
+        let recorder = Recorder()
+        let frame = [0, 0] + be16(1) + rect(0, 0, 1, 1, 0) + [0, 0, 0xFF, 0]
+        var server = Array("RFB 003.008\n".utf8) + [1, 1] + be32(0)
+        server += be16(16) + be16(8) + [UInt8](repeating: 0, count: 16) + be32(0)
+        server += [150] + frame + [248, 0, 0, 0] + be32(1 << 31 | 2) + [1, 7] + [150] + frame
+        do {
+            try await run(quietClient(recorder), against: server)
+        } catch is RFBByteStream.Closed {}
+        var expected = Array("RFB 003.008\n".utf8) + [1, 1] + RFBClient.pixelFormat
+        expected += [2, 0] + be16(RFBClient.encodings.count) + RFBClient.encodings.flatMap { be32(Int($0)) }
+        expected += RFBClient.updateRequest(incremental: false, width: 16, height: 8)
+        expected += RFBClient.continuousUpdates(width: 16, height: 8)
+        expected += RFBClient.fence(flags: 2, payload: [7])
+        expected += RFBClient.updateRequest(incremental: true, width: 16, height: 8)
+        expected += RFBClient.updateRequest(incremental: true, width: 16, height: 8)
+        #expect(recorder.sent == expected, "No request while pushed, the fence answered, requests again after the end")
+        #expect(recorder.frames.count == 2)
     }
 
     /// Annex B parsing, and that deltas wait for a keyframe with parameter sets.

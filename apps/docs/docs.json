@@ -12,6 +12,11 @@
     "dark": "/logo/dark.svg",
     "light": "/logo/light.svg"
   },
+  "thumbnails": {
+    "fonts": {
+      "family": "Noto Sans SC"
+    }
+  },
   "navbar": {
     "links": [
       {
@@ -241,6 +246,9 @@
       },
       {
         "language": "zh-Hant",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
         "navbar": {
           "links": [
             {
@@ -260,7 +268,12 @@
             "groups": [
               {
                 "group": "快速開始",
-                "pages": ["zh-Hant/introduction"]
+                "pages": [
+                  "zh-Hant/introduction",
+                  "zh-Hant/quickstart",
+                  "zh-Hant/get-started/install",
+                  "zh-Hant/get-started/first-bot"
+                ]
               }
             ]
           }
@@ -268,6 +281,9 @@
       },
       {
         "language": "zh-Hans",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
         "navbar": {
           "links": [
             {
@@ -287,7 +303,12 @@
             "groups": [
               {
                 "group": "快速开始",
-                "pages": ["zh-Hans/introduction"]
+                "pages": [
+                  "zh-Hans/introduction",
+                  "zh-Hans/quickstart",
+                  "zh-Hans/get-started/install",
+                  "zh-Hans/get-started/first-bot"
+                ]
               }
             ]
           }

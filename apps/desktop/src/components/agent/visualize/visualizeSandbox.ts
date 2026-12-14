@@ -1,13 +1,17 @@
 // The document an inline visualization runs as: the artifact sandbox (opaque
-// origin, error reporting), plus a CSP that keeps the page off the network
-// except for scripts and styles from a few CDNs, the app's theme as CSS
-// variables, and a small bridge that reports the page's height, offers
-// `window.nuphos.sendPrompt` / `insertPrompt`, and hands a clicked link to the
-// app. The page cannot open a window or leave its document itself: the sandbox
-// has no allow-popups, and the main process refuses the frame's navigations
-// (electron/main/visualize-frame-guard.ts).
+// origin, the same network policy, resource hints removed, error reporting),
+// plus the app's theme as CSS variables and a small bridge that reports the
+// page's height, offers `window.nuphos.sendPrompt` / `insertPrompt`, and hands a
+// clicked link to the app. The page cannot open a window or leave its document
+// itself: the sandbox has no allow-popups, and the main process refuses the
+// frame's navigations (electron/main/srcdoc-frame-guard.ts).
 
-import { artifactBootstrap, withArtifactHead } from '../artifacts/artifactSandbox.ts'
+import {
+  ARTIFACT_POLICY,
+  artifactBootstrap,
+  withArtifactHead,
+} from '../artifacts/artifactSandbox.ts'
+import { stripResourceHints } from '../artifacts/resourceHints.ts'
 
 /** Scripts only: no popups, forms, same-origin or top navigation. */
 export const VISUALIZE_FRAME_SANDBOX = 'allow-scripts'
@@ -21,27 +25,6 @@ export const VISUALIZE_PROMPT_MAX = 4000
 export const VISUALIZE_HTML_MAX = 300_000
 export const VISUALIZE_MIN_HEIGHT = 48
 export const VISUALIZE_MAX_HEIGHT = 900
-
-export const VISUALIZE_CDNS = [
-  'https://cdn.jsdelivr.net',
-  'https://unpkg.com',
-  'https://cdnjs.cloudflare.com',
-]
-
-const CSP = [
-  "default-src 'none'",
-  `script-src 'unsafe-inline' 'unsafe-eval' ${VISUALIZE_CDNS.join(' ')}`,
-  `style-src 'unsafe-inline' ${VISUALIZE_CDNS.join(' ')}`,
-  `font-src data: ${VISUALIZE_CDNS.join(' ')}`,
-  'img-src data: blob:',
-  'media-src data: blob:',
-  "connect-src 'none'",
-  'worker-src blob:',
-  "frame-src 'none'",
-  "object-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-].join('; ')
 
 export type VisualizeTheme = { theme: 'light' | 'dark'; vars: Record<string, string> }
 
@@ -121,11 +104,12 @@ document.documentElement.setAttribute('data-theme',api.theme);
 }
 
 export function visualizeSrcDoc(html: string, channel: string, theme: VisualizeTheme): string {
-  const head = `<meta http-equiv="x-dns-prefetch-control" content="off"><meta http-equiv="Content-Security-Policy" content="${CSP}">${themeStyle(
-    theme,
-  )}${artifactBootstrap(channel)}${bridge(channel, theme.theme)}`
+  const head = `${ARTIFACT_POLICY}${themeStyle(theme)}${artifactBootstrap(channel)}${bridge(
+    channel,
+    theme.theme,
+  )}`
 
-  return withArtifactHead(html, head)
+  return withArtifactHead(stripResourceHints(html), head)
 }
 
 /** A message from the page with `channel`, or null when it is not one we accept. */

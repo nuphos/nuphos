@@ -61,9 +61,8 @@ export function createCrashReportRoutes(dependencies: Dependencies) {
       const dump = file instanceof File ? new Uint8Array(await file.arrayBuffer()) : null
 
       if (!dump || !isMinidump(dump)) return c.json({ error: 'invalid_request' }, 400)
-      // The user turned crash reports off after this app launched: Crashpad
-      // only reads that setting at launch, so the app flags the crash and we
-      // drop it here without storing anything.
+      // Desktop releases before 0.130.5 flag a crash this way when the user turned
+      // crash reports off after launch; newer ones stop uploading instead.
       if (fields.upload_off === '1') return c.text('discarded')
       const device =
         typeof fields.device === 'string' && DEVICE.test(fields.device) ? fields.device : 'unknown'

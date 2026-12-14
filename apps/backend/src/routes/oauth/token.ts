@@ -1,4 +1,11 @@
-import { consumeAuthCode, consumeRefreshToken, issueRefreshToken } from '@/lib/oauth/store'
+import { getNuphosUserForCredential } from '@/lib/identity'
+import {
+  authCodeIssuedAt,
+  consumeAuthCode,
+  consumeRefreshToken,
+  issueRefreshToken,
+  refreshTokenIssuedAt,
+} from '@/lib/oauth/store'
 import {
   exchangeConversationToken,
   JWT_TOKEN_TYPE,
@@ -81,6 +88,11 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
       if (!verifyPkceS256(codeVerifier, record.codeChallenge)) {
         return tokenError(c, 'invalid_grant', 'PKCE verification failed')
       }
+      // Like a session, a grant ends with its account: deleted, or signed out
+      // everywhere (a password or two-factor reset) since it was issued.
+      if (!(await getNuphosUserForCredential(record.userId, authCodeIssuedAt(record)))) {
+        return tokenError(c, 'invalid_grant', 'Authorization code is no longer valid')
+      }
 
       const accessToken = signAccessToken({
         userId: record.userId,
@@ -117,6 +129,9 @@ export function registerOauthTokenRoute(oauthRoutes: Hono) {
 
       if (!record) return tokenError(c, 'invalid_grant', 'Refresh token is invalid or expired')
       if (record.clientId !== clientId) return tokenError(c, 'invalid_grant', 'client_id mismatch')
+      if (!(await getNuphosUserForCredential(record.userId, refreshTokenIssuedAt(record)))) {
+        return tokenError(c, 'invalid_grant', 'Refresh token is no longer valid')
+      }
 
       const accessToken = signAccessToken({
         userId: record.userId,
