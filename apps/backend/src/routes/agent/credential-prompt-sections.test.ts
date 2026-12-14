@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
 import { appendUptimeKumaInstanceLines } from './credential-prompt-sections'
+import {
+  appendGrafanaInstanceLines,
+  appendSonarqubeIntegrationLines,
+} from './credential-prompt-sections-devtools'
 
 describe('appendUptimeKumaInstanceLines', () => {
   test('lists baseUrl without the user info, query or fragment a token may sit in', () => {
@@ -22,6 +26,28 @@ describe('appendUptimeKumaInstanceLines', () => {
     const text = lines.join('\n')
 
     expect(text).toContain('baseUrl=https://kuma.example.com/status;')
+    expect(text).not.toMatch(/pass@|token=t|#k/)
+  })
+})
+
+describe('Grafana and SonarQube lines', () => {
+  test('list their URL without the user info, query or fragment a token may sit in', () => {
+    const saved = 'https://user:pass@metrics.example.com/base?token=t#k'
+    const lines: string[] = []
+
+    appendGrafanaInstanceLines(
+      lines,
+      [{ instanceId: '0123456789abcdef01234567', name: 'Grafana', grafanaUrl: saved }],
+      'team-1',
+    )
+    appendSonarqubeIntegrationLines(lines, [
+      { integrationId: '0123456789abcdef01234568', label: 'SonarQube', baseUrl: saved },
+    ])
+
+    const text = lines.join('\n')
+
+    expect(text).toContain('grafanaUrl=https://metrics.example.com/base;')
+    expect(text).toMatch(/baseUrl=https:\/\/metrics\.example\.com\/base$/m)
     expect(text).not.toMatch(/pass@|token=t|#k/)
   })
 })
