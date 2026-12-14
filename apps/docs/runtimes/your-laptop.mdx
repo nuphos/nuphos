@@ -37,8 +37,12 @@ sleeps.
 You'll know it worked when the runtime shows **Online** on the card and you can
 pick it in the message box of a new Task.
 
-Nuphos keeps each runtime's settings apart from your own terminal setup. It may
-ask you to sign in even if the tool is already signed in in your terminal.
+Nuphos keeps each runtime's settings apart from your own terminal setup. Grok Build,
+DeepSeek Harness, Hermes Agent, Cursor, CodeBuddy and MiniMax Code on your own computer
+start signed in when the terminal tool already is: they link only its login file. Signing
+out in Nuphos removes that link and never touches your terminal's login; your terminal's login is then not linked again until the runtime is removed. Other tools may
+ask you to sign in even if they are already signed in in your terminal, and so do Cursor
+and MiniMax Code when they keep the login in the OS keychain instead of a file.
 
 A runtime on your laptop is private to you. To let teammates use it, see
 [Share your computer with teammates](/runtimes/overview#share-your-computer-with-teammates).
@@ -137,7 +141,7 @@ after a restart.
 ## What you can't do yet
 
 - Nuphos cannot keep a laptop awake with the lid closed. For work that must
-  continue overnight, use a [Box or your own server](/runtimes/overview#where-your-agents-can-run).
+  continue overnight, use a [computer from Nuphos or your own server](/runtimes/overview#where-your-agents-can-run).
 - **Prevent Mac auto-sleep** is available on macOS only. On Windows and Linux,
   use the system's power settings.
 - A runtime on your laptop stops when you quit Nuphos.
@@ -149,7 +153,7 @@ after a restart.
     Keep a computer online 24/7.
   </Card>
   <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
-    Compare Boxes, laptops and servers.
+    Compare laptops, servers and computers from Nuphos.
   </Card>
   <Card title="Desktop app" icon="desktop" href="/use/desktop-tour">
     Install the app and find your way around it.

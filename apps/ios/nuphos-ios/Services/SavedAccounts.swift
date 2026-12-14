@@ -15,22 +15,42 @@ struct SavedAccount: Codable, Identifiable, Equatable {
         var activeID: String?
     }
 
+    /// The registry is unreadable or unsafe to write, with the reason as its description.
+    struct Unavailable: LocalizedError { let errorDescription: String? }
+
     static let key = "saved-accounts-v1"
     private var registry = Registry()
     private(set) var hasRegistry = false
     private(set) var error: String?
+    private let read: () throws -> String?
     private let write: (String) throws -> Void
     var accounts: [SavedAccount] { registry.accounts }
     var active: SavedAccount? { guard error == nil else { return nil }; return accounts.first { $0.id == registry.activeID } }
 
-    init(read: () throws -> String? = { try Keychain.load(key) }, write: @escaping (String) throws -> Void = { try Keychain.write($0, for: key) }) {
+    init(read: @escaping () throws -> String? = { try Keychain.load(key) }, write: @escaping (String) throws -> Void = { try Keychain.write($0, for: key) }) {
+        self.read = read
         self.write = write
+        try? load()
+    }
+
+    /// Reads the registry again after a failed read: a launch before the device's
+    /// first unlock cannot read the Keychain, and must not keep that failure for
+    /// the life of the process. A registry still unreadable keeps the error, so
+    /// nothing can overwrite it.
+    func reload() throws {
+        if error != nil { try load() }
+    }
+
+    private func load() throws {
         do {
-            if let raw = try read() {
-                registry = try JSONDecoder().decode(Registry.self, from: Data(raw.utf8))
-                hasRegistry = true
-            }
-        } catch { self.error = String(localized: "Saved accounts could not be read. Try again before adding an account.") }
+            let raw = try read()
+            registry = try raw.map { try JSONDecoder().decode(Registry.self, from: Data($0.utf8)) } ?? Registry()
+            hasRegistry = raw != nil
+            error = nil
+        } catch {
+            self.error = String(localized: "Saved accounts could not be read. Try again before adding an account.")
+            throw Unavailable(errorDescription: self.error)
+        }
         for account in registry.accounts {
             if let token = account.token, !NuphosAPI.rememberOrigin(account.origin, token: token) {
                 error = String(localized: "This session is saved for more than one server. Sign in with a fresh session.")
@@ -45,6 +65,7 @@ struct SavedAccount: Codable, Identifiable, Equatable {
     }
 
     func save(user: NuphosUser, token: String, origin: String) throws {
+        try reload()
         guard NuphosAPI.rememberOrigin(origin, token: token),
               !accounts.contains(where: { $0.token == token && ($0.origin != origin || $0.user.id != user.id) })
         else { throw URLError(.userAuthenticationRequired) }
@@ -78,7 +99,7 @@ struct SavedAccount: Codable, Identifiable, Equatable {
     }
 
     private func commit(_ next: Registry) throws {
-        guard error == nil else { throw URLError(.cannotDecodeContentData) }
+        if let error { throw Unavailable(errorDescription: error) }
         try write(String(decoding: JSONEncoder().encode(next), as: UTF8.self))
         registry = next
         hasRegistry = true

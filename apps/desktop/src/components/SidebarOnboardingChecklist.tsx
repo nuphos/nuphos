@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { useReducedMotion } from 'framer-motion'
 import { Check, ChevronRight, ChevronUp, Minus, Rocket } from 'lucide-react'
+import { useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { api } from '../api'
