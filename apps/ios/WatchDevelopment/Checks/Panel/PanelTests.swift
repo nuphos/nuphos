@@ -21,6 +21,29 @@ final class PanelTests: XCTestCase {
         add(shot)
     }
 
+    /// The portrait (picture and name) is the same size whether or not a pager and its page dots sit below it.
+    @MainActor func testPortraitSizeIgnoresPageDots() {
+        continueAfterFailure = false
+        for size in ["162x197"] {
+            var faces: [CGSize] = []
+            for mode in ["", "switch"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["picker", mode, "dots"] + []
+                app.launch()
+                let face = app.descendants(matching: .any).matching(identifier: "portrait-face").firstMatch
+                XCTAssertTrue(face.waitForExistence(timeout: 6), "\(size) \(mode)")
+                faces.append(face.frame.size)
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "23-PortraitSize-\(size)-" + (mode.isEmpty ? "single" : "pager")
+                shot.lifetime = .keepAlways
+                add(shot)
+                app.terminate()
+            }
+            XCTAssertEqual(faces[0].width, faces[1].width, accuracy: 0.5, "width at \(size)")
+            XCTAssertEqual(faces[0].height, faces[1].height, accuracy: 0.5, "height at \(size)")
+        }
+    }
+
     @MainActor func testPagingPortrait() {
         let app = XCUIApplication()
         let box = picker(app)
@@ -308,6 +331,36 @@ final class PanelTests: XCTestCase {
         app.buttons["return"].tap()
         XCTAssertTrue(app.buttons["畫家"].waitForExistence(timeout: 3))
         XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 3 頁")
+    }
+
+    /// The title and count of the Inbox page stay whole on the 40 mm and 44 mm watch, at a large text size and with
+    /// a count over 99. The left edge of the clock sits 63 pt in from the right.
+    @MainActor func testInboxHeaderFits() {
+        let cases: [(size: String, width: CGFloat, waiting: Int, type: String)] = [
+            ("162x197", 162, 3, "large"), ("162x197", 162, 150, "large"), ("162x197", 162, 150, "accessibility3"),
+            ("184x224", 184, 150, "xxxLarge"), ("184x224", 184, 7, "large"),
+        ]
+        for item in cases {
+            let app = XCUIApplication()
+            continueAfterFailure = false
+            app.launchArguments = ["picker", "inbox", "persist", "firstLaunch", "size:" + item.size, "waiting:\(item.waiting)", "type:" + item.type]
+            app.launch()
+            let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
+            XCTAssertTrue(box.waitForExistence(timeout: 6))
+            XCTAssertEqual(box.frame.width, item.width, accuracy: 1)
+            let title = app.descendants(matching: .any).matching(identifier: "inbox-title").firstMatch
+            let badge = app.descendants(matching: .any).matching(identifier: "inbox-badge").firstMatch
+            _ = badge.waitForExistence(timeout: 3)
+            capture(box, "22-InboxHeader-\(item.size)-\(item.waiting)-\(item.type)")
+            XCTAssertTrue(title.exists)
+            XCTAssertTrue(badge.exists)
+            XCTAssertLessThanOrEqual(title.frame.maxX, badge.frame.minX, "title and count overlap")
+            XCTAssertLessThanOrEqual(badge.frame.maxX, box.frame.maxX - 63 + 1, "count reaches the clock")
+            XCTAssertGreaterThanOrEqual(title.frame.minX, box.frame.minX)
+            XCTAssertGreaterThanOrEqual(title.frame.width, 28, "title is squeezed")
+            XCTAssertGreaterThanOrEqual(badge.frame.width, 20, "count is squeezed")
+            app.terminate()
+        }
     }
 
     @MainActor func testInboxBetweenBotsAndGroups() {

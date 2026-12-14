@@ -69,13 +69,27 @@ struct InboxList: View {
 
     private var waiting: Int { snapshot?.waiting ?? 0 }
 
+    /// The title and the count sit left of the clock. The narrowest watch leaves about 90 pt, so
+    /// the row drops the icon and then the title size before it would squeeze the count.
     private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            headerRow(icon: true, titleSize: 14)
+            headerRow(icon: false, titleSize: 14)
+            headerRow(icon: false, titleSize: 12)
+        }
+        .padding(.leading, 10).padding(.trailing, 63)
+        .frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
+        .background(Ink.canvas)
+    }
+
+    private func headerRow(icon: Bool, titleSize: CGFloat) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: "tray.fill").font(.system(size: 13))
-            Text("收件匣").font(.system(size: 14, weight: .semibold))
+            if icon { Image(systemName: "tray.fill").font(.system(size: 13)).accessibilityHidden(true) }
+            Text("收件匣").font(.system(size: titleSize, weight: .semibold))
+                .lineLimit(1).fixedSize().accessibilityIdentifier("inbox-title")
             if waiting > 0 {
                 Text(verbatim: waiting > 99 ? "99+" : String(waiting))
-                    .font(.system(size: 12, weight: .bold)).monospacedDigit()
+                    .font(.system(size: 12, weight: .bold)).monospacedDigit().lineLimit(1).fixedSize()
                     .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 18)
                     .foregroundStyle(Ink.canvas).background(Ink.needsYou, in: Capsule())
                     .accessibilityIdentifier("inbox-badge")
@@ -83,9 +97,6 @@ struct InboxList: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.leading, 10).padding(.trailing, 63)
-        .frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
-        .background(Ink.canvas)
     }
 
     private func message(icon: String, text: String) -> some View {
