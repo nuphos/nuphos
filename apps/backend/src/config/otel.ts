@@ -92,6 +92,9 @@ export function otelConfig() {
         min: 64,
         max: 65_536,
       }),
+      // Whether OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT is set at all: when it is not,
+      // span attribute values keep no length limit, as in the OTel SDK default.
+      attributeValueLengthLimitSet: Boolean(optional('OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT')?.trim()),
       // Bodies/queries get truncated to keep payloads bounded. Captured query
       // text is also redacted for keys that look secret.
       maxDbStatementLength: boundedInt('OTEL_DB_STATEMENT_LENGTH_LIMIT', 2048, {
