@@ -35,7 +35,7 @@ import {
 import { renewTurnCredentials } from './turn-credential-renewal'
 import { probeFailure } from './turn-diagnostics'
 
-import type { AcpHttpMcpServer, PreviewAgentUpdate } from './openab-acp-client'
+import type { AcpHttpMcpServer } from './openab-acp-client'
 import type { OpenAbPermissionHandler, OpenAbSessionRuntime } from './openab-acp-session'
 import type { RuntimeAttachment } from './runtime-attachments'
 import type { TeamRuntimeEndpoint, TeamSession } from './team-openab-runtime'
@@ -99,7 +99,7 @@ async function promptTurn(args: {
     text: string,
     metadata?: import('./preview-agent-update').PreviewTextMetadata,
   ) => void
-  onAgentUpdate?: (update: PreviewAgentUpdate) => void
+  onAgentUpdate?: (update: import('./preview-agent-update').ShownAgentUpdate) => void
   onPermissionRequest?: OpenAbPermissionHandler
   /** Mints this turn's runtime env again; the running session gets it every 10 minutes. */
   renewRuntimeEnv?: Parameters<typeof renewTurnCredentials>[0]['mint']
