@@ -38,7 +38,7 @@ Only an Admin can invite people.
     Type your teammate's email address, for example `ada@example.com`.
   </Step>
   <Step title="Pick a role">
-    Under **Joins as**, pick **Editor**, **Viewer** or **Admin**. **Editor** is
+    Under **Joins as**, pick **Editor**, **Viewer** or **Administrator**. **Editor** is
     selected by default.
   </Step>
   <Step title="Send it">
@@ -49,14 +49,17 @@ Only an Admin can invite people.
 You'll know it worked when your teammate shows up in the list with **Invited** under
 their email.
 
-{/* shot: members-invite-roles — The Invite member window with Editor, Viewer and Admin under Joins as */}
+<Frame caption="Invite a teammate and choose their role.">
+  <img className="block dark:hidden" src="/images/shots/members-invite-roles-light.avif" alt="The Invite member dialog with dana@example.com filled in, Editor, Viewer, and Administrator under Joins as, and the permissions list below" />
+  <img className="hidden dark:block" src="/images/shots/members-invite-roles-dark.avif" alt="The Invite member dialog with dana@example.com filled in, Editor, Viewer, and Administrator under Joins as, and the permissions list below" />
+</Frame>
 
 If the email doesn't arrive, right-click the invitation and choose **Resend email** or
 **Copy invite link**. The link only works for the invited address.
 
 ## What each role can do
 
-Every member has exactly one role. Use this table to pick one.
+Every member has exactly one role (**Admin** is shown as **Administrator** in the app). Use this table to pick one.
 
 | What you want to do | Admin | Editor | Viewer |
 | --- | :---: | :---: | :---: |
@@ -102,7 +105,10 @@ In short:
 Who can use a single connection is set on the connection itself. See
 [Access control](/security/access-control).
 
-{/* shot: members-list — The Members page with an Admin, an Editor, a Viewer and one pending invitation */}
+<Frame caption="The Members table showing each teammate's role.">
+  <img className="block dark:hidden" src="/images/shots/members-list-light.avif" alt="The team Members table listing Ada Park as Administrator, Ben Ortiz as Editor, and Chen Wei as Viewer" />
+  <img className="hidden dark:block" src="/images/shots/members-list-dark.avif" alt="The team Members table listing Ada Park as Administrator, Ben Ortiz as Editor, and Chen Wei as Viewer" />
+</Frame>
 
 ## Change someone's role
 
@@ -113,7 +119,7 @@ Only an Admin can change roles. You can't change your own role.
     Go to **Settings** → **Members** and right-click the member.
   </Step>
   <Step title="Pick the new role">
-    Choose **Make Admin**, **Make Editor** or **Make Viewer**.
+    Choose **Make Administrator**, **Make Editor** or **Make Viewer**.
   </Step>
   <Step title="Confirm">
     Confirm the change in the dialog.
@@ -122,7 +128,10 @@ Only an Admin can change roles. You can't change your own role.
 
 You'll know it worked when the **Role** column shows the new role.
 
-{/* shot: members-role-menu — The right-click menu on a member, showing Make Admin, Make Viewer and Remove from team */}
+<Frame caption="Change a member’s role or remove them from the row action menu.">
+  <img className="block dark:hidden" src="/images/shots/members-role-menu-light.avif" alt="The team Members table with the row action menu open on Ben Ortiz showing Make Administrator, Make Viewer, and Remove from team" />
+  <img className="hidden dark:block" src="/images/shots/members-role-menu-dark.avif" alt="The team Members table with the row action menu open on Ben Ortiz showing Make Administrator, Make Viewer, and Remove from team" />
+</Frame>
 
 ## Remove someone from the team
 

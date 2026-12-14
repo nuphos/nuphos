@@ -135,7 +135,11 @@ async fn download_and_extract(
     if let Some(ref s3_b64) = s3_checksum_sha256 {
         let mut hasher = Sha256::new();
         hasher.update(&bytes);
-        let actual_hex = format!("{:x}", hasher.finalize());
+        let actual_hex: String = hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         let s3_hex = base64_sha256_to_hex(s3_b64)?;
         if actual_hex != s3_hex {
             anyhow::bail!(
