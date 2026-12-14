@@ -1,0 +1,173 @@
+---
+title: "安裝與登入"
+description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟動的各個畫面。"
+---
+
+本頁帶你從全新下載開始，一路進行到 Nuphos 請你為第一個 Bot 命名為止。**Bot** 是替你做事的 AI 隊友。其他你會遇到的名詞，請見[核心概念](/concepts)。
+
+## 開始之前
+
+- 一台執行 macOS（12.0 或更新版本）、Windows 或 Linux 的電腦。
+- 一個電子郵件地址，個人或工作信箱都可以。
+- 大約五分鐘。
+
+你不需要雲端帳號或 AI 訂閱就能開始。在 Nuphos Cloud 上，新帳號會獲得一台免費的 Box（雲端電腦），裡面已備妥可立即對話的 AI 工具。
+
+## 安裝應用程式
+
+<Steps>
+  <Step title="下載 Nuphos Desktop">
+    前往 [nuphos.ai/download](https://nuphos.ai/download)，下載適用於你系統的應用程式。
+
+    當安裝檔出現在「下載」資料夾中，就表示成功了。
+  </Step>
+  <Step title="安裝並開啟">
+    依照你平常在 macOS 或 Windows 上安裝應用程式的方式執行安裝檔（在 Linux 上，Nuphos 提供未簽署的 AppImage 而非安裝程式：請先將它設為可執行，再執行），然後開啟 **Nuphos**。
+
+    看到 Nuphos 標誌與 **開源的 Grok Bot 替代方案** 這行字，就表示成功了。
+  </Step>
+</Steps>
+
+## 登入
+
+<Frame caption="使用 Google、Apple 或電子郵件登入。">
+  <img className="block dark:hidden" src="/images/shots/sign-in-options-light.avif" alt="Nuphos 登入畫面，顯示「使用 Google 繼續」、「使用 Apple 繼續」、電子郵件欄位與「使用電子郵件繼續」" />
+  <img className="hidden dark:block" src="/images/shots/sign-in-options-dark.avif" alt="Nuphos 登入畫面，顯示「使用 Google 繼續」、「使用 Apple 繼續」、電子郵件欄位與「使用電子郵件繼續」" />
+</Frame>
+
+登入畫面提供以下選項：
+
+- **使用 Google 繼續（Continue with Google）**
+- **使用 Apple 繼續（Continue with Apple）**
+- 電子郵件欄位與 **使用電子郵件繼續（Continue with email）**
+
+你的公司也可能顯示專屬的單一登入（SSO）按鈕。只有在已設定 OAuth 的環境（例如 Nuphos Cloud）才會出現 **使用 Google 繼續（Continue with Google）** 與 **使用 Apple 繼續（Continue with Apple）**；未設定 OAuth 或 OIDC 的自行架設伺服器則只提供電子郵件登入（請見[登入選項](/developers/self-host#sign-in-options)）。請使用你註冊時所用的方式。使用電子郵件驗證碼登入時，會找到該地址既有的帳號；但如果已有使用該電子郵件的帳號，改用 Google 或 Apple 登入會被拒絕。啟用公司單一登入時，則會以電子郵件連結帳號。
+
+### 使用 Google 或 Apple 登入
+
+<Steps>
+  <Step title="選擇按鈕">
+    選擇 **使用 Google 繼續（Continue with Google）** 或 **使用 Apple 繼續（Continue with Apple）**。你的網頁瀏覽器會開啟該供應商的登入頁面。
+  </Step>
+  <Step title="在瀏覽器中完成">
+    在該頁面登入並允許 Nuphos，然後切回應用程式。
+
+    當應用程式離開登入畫面，就表示成功了。如果你太早關閉瀏覽器，請再選擇一次該按鈕。
+  </Step>
+</Steps>
+
+### 使用電子郵件驗證碼登入
+
+<Frame caption="輸入 6 位數的電子郵件驗證碼。">
+  <img className="block dark:hidden" src="/images/shots/sign-in-email-light.avif" alt="電子郵件驗證畫面，要求輸入寄到 ada@example.com 的 6 位數驗證碼，並提供「驗證驗證碼」、「使用其他電子郵件」與「重新傳送驗證碼」" />
+  <img className="hidden dark:block" src="/images/shots/sign-in-email-dark.avif" alt="電子郵件驗證畫面，要求輸入寄到 ada@example.com 的 6 位數驗證碼，並提供「驗證驗證碼」、「使用其他電子郵件」與「重新傳送驗證碼」" />
+</Frame>
+
+<Steps>
+  <Step title="輸入電子郵件">
+    輸入你的電子郵件地址並選擇 **使用電子郵件繼續（Continue with email）**。Nuphos 會寄給你一組 6 位數驗證碼。
+  </Step>
+  <Step title="輸入驗證碼">
+    應用程式會顯示「**輸入寄送至**（你的電子郵件地址）**的 6 位數驗證碼**」。輸入信中的驗證碼並選擇 **驗證驗證碼（Verify code）**。
+
+    當應用程式離開登入畫面，就表示成功了。
+  </Step>
+</Steps>
+
+如果沒有收到驗證碼，請檢查垃圾郵件匣並選擇 **重新傳送驗證碼（Resend code）**。如果輸入了錯誤的地址，請選擇 **使用其他電子郵件（Use a different email）**。
+
+### 兩步驟驗證
+
+<Frame caption="使用驗證器 App、通行金鑰（passkey）或復原碼進行驗證。">
+  <img className="block dark:hidden" src="/images/shots/sign-in-mfa-light.avif" alt="兩步驟驗證畫面，要求輸入 6 位數驗證器代碼，並提供「驗證驗證碼」、「改用復原碼」、「改用密碼金鑰」與「返回登入」" />
+  <img className="hidden dark:block" src="/images/shots/sign-in-mfa-dark.avif" alt="兩步驟驗證畫面，要求輸入 6 位數驗證器代碼，並提供「驗證驗證碼」、「改用復原碼」、「改用密碼金鑰」與「返回登入」" />
+</Frame>
+
+如果你的帳號已開啟兩步驟驗證，在 Google、Apple 或電子郵件驗證碼之後，Nuphos 會再多要求一個步驟：
+
+<Steps>
+  <Step title="輸入驗證器代碼">
+    應用程式會顯示 **請輸入驗證器 App 顯示的 6 位數驗證碼。** 請開啟你的驗證器 App，輸入目前的代碼，並選擇 **驗證驗證碼（Verify code）**。
+
+    當應用程式進入下一個畫面，就表示成功了。
+  </Step>
+</Steps>
+
+你也可以用其他方式完成這個步驟：
+
+- **改用密碼金鑰（Use a passkey）**：在瀏覽器中以通行金鑰確認。
+- **改用復原碼（Use a recovery code）**：輸入你開啟兩步驟驗證時儲存的其中一組復原碼。
+
+如果看到 **驗證碼無效（That code didn’t work）**，請等待下一組代碼後再試一次。選擇 **返回登入（Back to sign-in）** 可以重新開始。
+
+## 同意 AI 資料分享
+
+<Frame caption="使用 Bot 之前，請先檢視並同意 AI 資料分享。">
+  <img className="block dark:hidden" src="/images/shots/onboarding-ai-consent-light.avif" alt="「使用 AI Agent 之前」同意畫面，列出 AI 資料接收方，並提供「同意並繼續」與「暫時不要，先管理我的帳號」" />
+  <img className="hidden dark:block" src="/images/shots/onboarding-ai-consent-dark.avif" alt="「使用 AI Agent 之前」同意畫面，列出 AI 資料接收方，並提供「同意並繼續」與「暫時不要，先管理我的帳號」" />
+</Frame>
+
+登入後的第一個畫面是 **使用 AI Agent 之前（Before you use AI agents）**。Bot 使用其他公司提供的 AI 模型。為了完成你的工作，Nuphos 會把你的提示、對話記錄、你上傳的檔案與圖片，以及已連接工具的相關結果傳送給它們。畫面上的 **誰會收到這些資料（Who receives this data）** 會列出每一家公司。
+
+- 選擇 **同意並繼續（Agree and continue）** 即可使用 Bot。
+- 如果你還不同意，請選擇 **暫時不要，先管理我的帳號（Not now — manage my account）**。你仍可在那裡選擇 **切換帳號（Switch account）** 或 **登出（Log out）**。
+
+選擇 **閱讀隱私權政策（Read the privacy policy）** 可查看詳細內容。
+
+看到 **Bot、任務和收件匣（Bots, Tasks, and your Inbox）** 時，就表示成功了。請選擇 **繼續（Continue）**。
+
+## 首次啟動導覽
+
+接著會有一段簡短的導覽。在第一個畫面之後，直到你建立 Bot 為止，都可以選擇 **上一頁（Back）** 返回上一步。
+
+1. **你的 Bot 透過執行環境工作（Your Bots work with runtimes）**：列出這台電腦上的 AI 工具（Claude Code、Codex 等），並依「已可使用」、「需要登入」或「尚未安裝」分組。它也可能提供你一台免費的雲端電腦。該怎麼選，請見[選擇 Bot 執行的位置](/runtimes/overview)。
+2. **你的 Bot 應該能接觸什麼？**：挑選你常用的工具，例如 GitHub、Slack、Linear 或 Gmail（AWS 等雲端帳號稍後在**連接器**中連接）。你的第一個 Bot 會提議稍後再替你連接。請選擇 **繼續（Continue）**（未選取任何項目時，按鈕會顯示 **略過（Skip）**）。
+3. **知道 Bot 什麼時候需要你（Know when your Bot needs you）**：開啟通知。請見下方說明。
+4. **讓 Nuphos 控制這台 Mac（Let Nuphos control this Mac）**（僅限 macOS）：請見下方說明。
+5. **為第一個 Bot 取名（Name your first Bot）**：為它命名並選擇它的執行環境。接著請繼續閱讀[建立你的第一個 Bot](/zh-Hant/get-started/first-bot)。
+
+### 開啟通知
+
+<Frame caption="開啟桌面通知，就能知道 Bot 何時完成工作或提出問題。">
+  <img className="block dark:hidden" src="/images/shots/onboarding-notifications-light.avif" alt="「知道 Bot 什麼時候需要你」畫面，預覽範例桌面通知，並提供「稍後」與「開啟」" />
+  <img className="hidden dark:block" src="/images/shots/onboarding-notifications-dark.avif" alt="「知道 Bot 什麼時候需要你」畫面，預覽範例桌面通知，並提供「稍後」與「開啟」" />
+</Frame>
+
+Bot 有時需要你：回答問題、核准某個步驟，或查看結果。通知會在這些時候提醒你。
+
+<Steps>
+  <Step title="選擇「開啟（Turn On）」">
+    在 **知道 Bot 什麼時候需要你（Know when your Bot needs you）** 畫面，選擇 **開啟（Turn On）**。你的系統會詢問是否允許 Nuphos 傳送通知，請選擇允許。
+
+    當系統顯示 **通知已開啟（Notifications are on）** 通知，且導覽自動前進，就表示成功了。
+  </Step>
+</Steps>
+
+選擇 **稍後（Later）** 可略過通知並繼續。如果系統拒絕或不支援通知，畫面會顯示通知已關閉；在 macOS 與 Windows 上，可選擇 **打開設定（Open Settings）**，到系統設定中開啟通知。
+
+### 讓 Nuphos 控制這台 Mac（僅限 macOS）
+
+這個畫面會要求兩項 macOS 權限，讓你能從手機或另一台電腦開啟這台 Mac：
+
+- **螢幕錄製（Screen Recording）**：**顯示這台 Mac 的畫面。**
+- **輔助使用（Accessibility）**：**把點擊與按鍵送到這台 Mac。**
+
+請在每一項旁選擇 **允許（Allow）**，並在開啟的 macOS 視窗中打開 Nuphos 的開關。當兩列都顯示 **開啟（On）**，且畫面顯示 **這台 Mac 已可以被控制**，就表示成功了。請選擇 **繼續（Continue）**，或選擇 **稍後（Later）** 略過。
+
+允許「螢幕錄製」之後，請按 ⌘Q 結束 Nuphos 並重新開啟，權限才會生效。
+
+## 目前還無法做到的事
+
+- **將既有帳號改為使用 Google 或 Apple 登入。** 如果已有使用該電子郵件的帳號，Google 或 Apple 登入會被拒絕。請使用你當初註冊的登入方式（電子郵件驗證碼登入會登入該地址既有的帳號）。
+- **略過 AI 資料分享畫面，同時仍使用 Bot。** Bot 需要這項同意。你仍然可以登入、切換帳號或登出。
+
+## 後續步驟
+
+<CardGroup cols={2}>
+  <Card title="建立你的第一個 Bot" icon="robot" href="/zh-Hant/get-started/first-bot">
+    為你的 Bot 命名，並傳送第一則訊息。
+  </Card>
+  <Card title="選擇 Bot 執行的位置" icon="server" href="/runtimes/overview">
+    你的筆電、Box（雲端電腦），或你自己的伺服器。
+  </Card>
+</CardGroup>

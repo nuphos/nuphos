@@ -606,6 +606,74 @@ test('antigravity takes refreshed instructions after a load or resume', async ()
   })
 })
 
+// Reports the context size a prompt names ("used:N"), as an agent does after each turn.
+const USAGE_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  const used = /used:(\\d+)/.exec(JSON.stringify(m.params?.prompt ?? ''))?.[1]
+  if (used) send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'usage_update', used: Number(used), size: 1000000 } } })
+  send({ jsonrpc: '2.0', id: m.id, result: { seen: { params: m.params } } })
+})
+`
+
+test('instructions lead the next prompt again after the agent compacts its context', async () => {
+  const block = { type: 'text', text: '<nuphos-instructions>\nBe Nuphos.\n</nuphos-instructions>' }
+  const leads = (reply) =>
+    reply.result.seen.params.prompt[0].text.startsWith('<nuphos-instructions>')
+
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+
+      assert.ok(leads(await prompt('used:50000')))
+      // The context grows: nothing to repeat.
+      assert.ok(!leads(await prompt('used:90000')))
+      assert.ok(!leads(await prompt('used:120000')))
+      // The agent summarized its history down to a fraction of it.
+      assert.ok(!leads(await prompt('used:8000')))
+      assert.deepEqual((await prompt('used:9000')).result.seen.params.prompt[0], block)
+      assert.ok(!leads(await prompt('used:10000')))
+    },
+    USAGE_AGENT,
+  )
+})
+
+test('a reopened session is given what that open carries, and its context size starts over', async () => {
+  const leads = (reply) =>
+    reply.result.seen.params.prompt[0].text.startsWith('<nuphos-instructions>')
+
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+
+      assert.ok(leads(await prompt('used:100000')))
+      // Reopened without instructions: a later drop has nothing to give again.
+      await call('session/load', { ...session(''), sessionId: 's1' })
+      assert.ok(!leads(await prompt('used:10000')))
+      // Reopened with some: they lead once, and the size before the open does not count
+      // against the first report after it.
+      await call('session/load', { ...session('Be Nuphos.'), sessionId: 's1' })
+      assert.ok(leads(await prompt('used:90000')))
+      await call('session/load', { ...session('Be Nuphos.'), sessionId: 's1' })
+      assert.ok(leads(await prompt('used:20000')))
+      assert.ok(!leads(await prompt('used:25000')))
+    },
+    USAGE_AGENT,
+  )
+})
+
 test('a session without Nuphos context keeps the first agent', async () => {
   await withShim('grok', async ({ call, children }) => {
     await call('initialize', { protocolVersion: 1 })
@@ -1677,6 +1745,93 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
     },
     failsWithFlags,
   )
+})
+
+// An OpenCode stand-in that tells which requests reached its process, in order.
+const COUNTING_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const methods = []
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  methods.push(m.method)
+  const result = m.method === 'initialize'
+    ? { protocolVersion: 1, agentInfo: { name: 'OpenCode', version: '1.0.0' } }
+    : { ...(m.method === 'session/new' ? { sessionId: 's1', configOptions: [] } : {}),
+        methods, home: process.env.HOME }
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }) + '\\n')
+})
+`
+
+test('OpenCode starts once for the first session after a shim of the same build answered initialize', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-runtime-'))
+  const shim = (build, run) =>
+    withShim('opencode', run, COUNTING_AGENT, undefined, {
+      runtimeEnv: { HOME: home },
+      agentBuild: () => build,
+    })
+  try {
+    let first
+    await shim('build-1', async ({ call, children }) => {
+      first = await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      // Without a kept answer: one process for initialize, another for the session.
+      assert.equal(children.length, 2)
+    })
+
+    await shim('build-1', async ({ call, children }) => {
+      const init = await call('initialize', { protocolVersion: 1 })
+
+      assert.deepEqual(init.result, first.result)
+      assert.equal(children.length, 0)
+      const opened = await call('session/new', session(''))
+
+      assert.equal(children.length, 1)
+      assert.deepEqual(opened.result.methods, ['initialize', 'session/new'])
+      assert.match(opened.result.home, /\.nuphos\/session-homes\/[0-9a-f]{64}$/)
+      const prompt = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+
+      assert.deepEqual(prompt.result.methods, ['initialize', 'session/new', 'session/prompt'])
+      assert.equal(children.length, 1)
+    })
+
+    // Another request, or another build, is answered by OpenCode itself.
+    await shim('build-1', async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: {} } })
+      assert.equal(children.length, 1)
+    })
+    await shim('build-2', async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      assert.equal(children.length, 1)
+    })
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('a frame before any session starts OpenCode under the runtime env and initializes it', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'nuphos-shim-runtime-'))
+  const shim = (run) =>
+    withShim('opencode', run, COUNTING_AGENT, undefined, {
+      runtimeEnv: { HOME: home },
+      agentBuild: () => 'build-1',
+    })
+  try {
+    await shim(({ call }) => call('initialize', { protocolVersion: 1 }))
+    await shim(async ({ call, children }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const listed = await call('session/list', {})
+
+      assert.equal(children.length, 1)
+      assert.deepEqual(listed.result.methods, ['initialize', 'session/list'])
+      assert.equal(listed.result.home, home)
+    })
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test('OpenCode shim reads its spawned process status over authenticated HTTP', async () => {

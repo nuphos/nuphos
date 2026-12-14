@@ -19,6 +19,9 @@ internal class RfbProtocol(
     var width = 0; private set
     var height = 0; private set
     private var pixels = IntArray(0)
+    /** The server offered continuous updates, and they are on: it pushes frames, and fences them. */
+    private var offered = false
+    private var pushed = false
     private val inflater = Inflater()
     private suspend fun u8() = read(1)[0].toInt() and 255
     private suspend fun u16(): Int { val b = read(2); return ((b[0].toInt() and 255) shl 8) or (b[1].toInt() and 255) }
@@ -41,13 +44,15 @@ internal class RfbProtocol(
         val w = u16(); val h = u16(); resize(w, h)
         read(16); serverName(read(length(4096)).toString(Charsets.UTF_8))
         send(byteArrayOf(0,0,0,0,32,24,0,1,0,(-1).toByte(),0,(-1).toByte(),0,(-1).toByte(),16,8,0,0,0,0))
-        val encodings = listOf(50,16,1,0,-239,-232,-223,-224)
+        val encodings = listOf(50,16,1,0,-239,-232,-223,-224,-313,-312)
         send(byteArrayOf(2,0) + be16(encodings.size) + encodings.flatMap { be32(it).toList() }.toByteArray())
         ready(width, height); request(false)
         while (true) {
             waiting(true); val type=u8(); waiting(false)
             when (type) {
-            0 -> { update(); request(true) }
+            0 -> { update(); if (!pushed) request(true) }
+            150 -> { pushed = !offered; offered = true; if (pushed) continuous() else request(true) } // The offer, then the end.
+            248 -> { read(3); val flags = i32(); val payload = read(u8()); if (flags and REQUEST != 0) send(fence(flags and 3, payload)) }
             1 -> { read(3); read(u16() * 6) }
             2 -> Unit
             3 -> { read(3); read(length(1 shl 20)) } // Never apply a remote clipboard to the phone.
@@ -55,6 +60,7 @@ internal class RfbProtocol(
             }
         }
     }
+    private fun continuous() = send(byteArrayOf(150.toByte(),1) + be16(0) + be16(0) + be16(width) + be16(height))
     fun request(incremental: Boolean) { if (width > 0) send(byteArrayOf(3, if (incremental) 1 else 0) + be16(0) + be16(0) + be16(width) + be16(height)) }
     private fun inside(x: Int, y: Int, w: Int, h: Int) = w > 0 && h > 0 && x >= 0 && y >= 0 && x.toLong()+w <= width && y.toLong()+h <= height
     private suspend fun update() {
@@ -63,7 +69,7 @@ internal class RfbProtocol(
             val x=u16(); val y=u16(); val w=u16(); val h=u16(); val encoding=i32()
             when (encoding) {
                 -224 -> break
-                -223 -> { resize(w,h); ready(w,h); continue }
+                -223 -> { resize(w,h); ready(w,h); if (pushed) continuous(); continue }
                 -232 -> { pointerPosition(x,y); continue }
                 -239 -> {
                     require(w <= 256 && h <= 256)
@@ -117,6 +123,8 @@ internal class RfbProtocol(
             return byteArrayOf(251.toByte(), 0) + be16(width) + be16(height) + byteArrayOf(1, 0) +
                 be32(if (window) 1 else 0) + be32(0) + be16(width) + be16(height) + be32(0)
         }
+        const val REQUEST = 1 shl 31
+        fun fence(flags: Int,payload: ByteArray)=byteArrayOf(248.toByte(),0,0,0)+be32(flags)+byteArrayOf(payload.size.toByte())+payload
         fun pointer(mask: Int,x: Int,y: Int): ByteArray { require(mask in 0..127 && x in 0..65535 && y in 0..65535); return byteArrayOf(5,mask.toByte())+be16(x)+be16(y) }
         fun key(code: Int,down: Boolean)=byteArrayOf(4,if(down)1 else 0,0,0)+be32(code)
         fun raw(bytes: ByteArray,count: Int,stride: Int)=IntArray(count) { i -> val p=i*stride; (0xff shl 24) or ((bytes[p+2].toInt() and 255) shl 16) or ((bytes[p+1].toInt() and 255) shl 8) or (bytes[p].toInt() and 255) }

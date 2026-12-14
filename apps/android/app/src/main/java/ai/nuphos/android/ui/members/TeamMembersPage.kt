@@ -59,17 +59,12 @@ fun TeamMembersHost(store: AgentStore, team: Team, user: NuphosUser, onLeft: () 
 
 private val ROLES = listOf("ADMINISTRATOR", "EDITOR", "VIEWER")
 
-@Composable
-private fun roleName(role: String?): String = stringResource(when (role) {
-    "ADMINISTRATOR" -> R.string.team_role_admin
-    "VIEWER" -> R.string.team_role_viewer
-    else -> R.string.team_role_editor
-})
-
 /** What a confirm dialog is about to do. */
 private sealed interface Confirm {
     data class Remove(val member: TeamMember) : Confirm
     data class Cancel(val invitation: TeamInvitation) : Confirm
+    /** A role change says what the new role can do before it goes out (#6839). */
+    data class Role(val member: TeamMember, val role: String) : Confirm
     data object Leave : Confirm
 }
 
@@ -90,7 +85,9 @@ fun TeamMembersPage(store: TeamMembersStore) {
         if (state.refreshing && !state.loaded) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (store.canManage) InviteForm(store, locked)
         Section(stringResource(R.string.members_section_members)) {
-            state.members.forEach { member -> MemberRow(store, member, locked, onRemove = { confirm = Confirm.Remove(member) }) }
+            state.members.forEach { member ->
+                MemberRow(store, member, locked, onRole = { confirm = Confirm.Role(member, it) }, onRemove = { confirm = Confirm.Remove(member) })
+            }
         }
         if (state.invitations.isNotEmpty()) Section(stringResource(R.string.members_section_invitations)) {
             state.invitations.forEach { invitation ->
@@ -111,6 +108,11 @@ fun TeamMembersPage(store: TeamMembersStore) {
             stringResource(R.string.members_remove), onDismiss = { confirm = null }) { store.remove(ask.member) }
         is Confirm.Cancel -> ConfirmDialog(stringResource(R.string.members_cancel_confirm, ask.invitation.inviteeEmail),
             stringResource(R.string.members_cancel_invite), onDismiss = { confirm = null }) { store.cancel(ask.invitation) }
+        is Confirm.Role -> {
+            val name = teamRoleName(ask.role)
+            ConfirmDialog(stringResource(R.string.team_role_change_confirm, ask.member.displayName, name, stringResource(teamRoleSummaryRes(ask.role))),
+                name, destructive = false, onDismiss = { confirm = null }) { store.setRole(ask.member, ask.role, name) }
+        }
         Confirm.Leave -> ConfirmDialog(stringResource(R.string.members_leave_confirm),
             stringResource(R.string.members_leave), onDismiss = { confirm = null }) { store.leave() }
         null -> Unit
@@ -118,11 +120,15 @@ fun TeamMembersPage(store: TeamMembersStore) {
 }
 
 @Composable
-private fun ConfirmDialog(message: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun ConfirmDialog(message: String, action: String, destructive: Boolean = true, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(message) },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(action, color = MaterialTheme.colorScheme.error) } },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); onConfirm() }, modifier = Modifier.testTag("confirm-action")) {
+                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -147,13 +153,14 @@ private fun InviteForm(store: TeamMembersStore, locked: Boolean) {
             label = { Text(stringResource(R.string.members_email)) }, modifier = Modifier.fillMaxWidth().testTag("members-invite-email"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
-                OutlinedButton(onClick = { picking = true }, enabled = !locked) {
-                    Text(stringResource(R.string.members_role) + ": " + roleName(role))
+                OutlinedButton(onClick = { picking = true }, enabled = !locked, modifier = Modifier.testTag("members-invite-role")) {
+                    Text(stringResource(R.string.members_role) + ": " + teamRoleName(role))
                 }
                 DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                     ROLES.forEach { option ->
-                        DropdownMenuItem(text = { Text(roleName(option)) }, onClick = { role = option; picking = false },
-                            trailingIcon = { if (option == role) Icon(Icons.Outlined.Check, null) })
+                        DropdownMenuItem(text = { RoleOption(option) }, onClick = { role = option; picking = false },
+                            trailingIcon = { if (option == role) Icon(Icons.Outlined.Check, null) },
+                            modifier = Modifier.testTag("invite-role:$option"))
                     }
                 }
             }
@@ -162,11 +169,13 @@ private fun InviteForm(store: TeamMembersStore, locked: Boolean) {
                 Text(stringResource(R.string.members_invite))
             }
         }
+        // One line for the chosen role, opening onto its can / can't list, so the members stay in view (#6839).
+        RoleSummaryDisclosure(role)
     }
 }
 
 @Composable
-private fun MemberRow(store: TeamMembersStore, member: TeamMember, locked: Boolean, onRemove: () -> Unit) {
+private fun MemberRow(store: TeamMembersStore, member: TeamMember, locked: Boolean, onRole: (String) -> Unit, onRemove: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("member:${member.id}"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -178,7 +187,7 @@ private fun MemberRow(store: TeamMembersStore, member: TeamMember, locked: Boole
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Text(if (store.isOwner(member)) stringResource(R.string.members_owner) else roleName(member.role),
+        Text(if (store.isOwner(member)) stringResource(R.string.members_owner) else teamRoleName(member.role),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (store.canChange(member)) Box {
             IconButton(onClick = { menu = true }, enabled = !locked, modifier = Modifier.testTag("member-menu:${member.id}")) {
@@ -186,9 +195,10 @@ private fun MemberRow(store: TeamMembersStore, member: TeamMember, locked: Boole
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 ROLES.forEach { option ->
-                    val name = roleName(option)
-                    DropdownMenuItem(text = { Text(name) }, trailingIcon = { if (option == member.role) Icon(Icons.Outlined.Check, null) },
-                        onClick = { menu = false; store.setRole(member, option, name) })
+                    DropdownMenuItem(text = { RoleOption(option) }, trailingIcon = { if (option == member.role) Icon(Icons.Outlined.Check, null) },
+                        modifier = Modifier.testTag("member-role:${member.id}:$option"),
+                        // Choosing the role it already has changes nothing, so there is nothing to confirm.
+                        onClick = { menu = false; if (option != member.role) onRole(option) })
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(stringResource(R.string.members_remove), color = MaterialTheme.colorScheme.error) },
@@ -203,7 +213,7 @@ private fun InvitationRow(invitation: TeamInvitation, manage: Boolean, locked: B
     Column(Modifier.fillMaxWidth().testTag("invitation:${invitation.id}")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(invitation.inviteeEmail, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(roleName(invitation.role), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(teamRoleName(invitation.role), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (manage) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onResend, enabled = !locked) { Text(stringResource(R.string.members_resend)) }

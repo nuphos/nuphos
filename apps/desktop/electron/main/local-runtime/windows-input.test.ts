@@ -28,7 +28,8 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
   if (message.method === 'initialize') send({})
   if (message.method === 'notifications/cancelled') fs.appendFileSync(log, 'cancelled\\n')
   if (message.method === 'tools/call') {
-    fs.appendFileSync(log, message.params.name + '\\n')
+    const { name, arguments: args } = message.params
+    fs.appendFileSync(log, (name === 'move_cursor' ? name + ' ' + args.x : name) + '\\n')
     setTimeout(() => send({ content: [] }), 400)
   }
 })
@@ -60,6 +61,56 @@ test('the viewer leaving calls off the event in flight and sends none of the res
     assert.deepEqual(told(), ['press_key', 'cancelled'])
   } finally {
     // This one only pretended not to hear its host stop it.
+    process.kill(Number(readFileSync(`${driver}.pid`, 'utf8')), 'SIGKILL')
+  }
+})
+
+test('a moving pointer goes on at once, and only its newest position waits for the driver', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cua-driver-'))
+  const driver = path.join(dir, 'cua-driver.exe')
+
+  writeFileSync(driver, FAKE_DRIVER, { mode: 0o755 })
+  const input = new WindowsInput(driver)
+  const told = () =>
+    existsSync(`${driver}.log`) ? readFileSync(`${driver}.log`, 'utf8').trim().split('\n') : []
+
+  try {
+    // The first move has no rate to wait for; the two behind it arrive while it is in flight.
+    input.pointer(0, 1, 1)
+    input.pointer(0, 2, 2)
+    input.pointer(0, 3, 3)
+    for (let i = 0; i < 500 && told().length < 2; i++) await wait(10)
+    // Longer than the driver takes to answer, so a third move would have gone by now.
+    await wait(600)
+    assert.deepEqual(told(), ['move_cursor 1', 'move_cursor 3'])
+  } finally {
+    input.close()
+    process.kill(Number(readFileSync(`${driver}.pid`, 'utf8')), 'SIGKILL')
+  }
+})
+
+test('a click drops the move still waiting, so it never lands at a stale position', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cua-driver-'))
+  const driver = path.join(dir, 'cua-driver.exe')
+
+  writeFileSync(driver, FAKE_DRIVER, { mode: 0o755 })
+  const input = new WindowsInput(driver)
+  const told = () =>
+    existsSync(`${driver}.log`) ? readFileSync(`${driver}.log`, 'utf8').trim().split('\n') : []
+
+  try {
+    input.pointer(0, 1, 1)
+    input.pointer(0, 2, 2)
+    input.pointer(0, 3, 3)
+    // Pressed and released where the pointer is now, while moves 2 and 3 waited behind the first.
+    input.pointer(1, 3, 3)
+    input.pointer(0, 3, 3)
+    for (let i = 0; i < 500 && told().length < 2; i++) await wait(10)
+    // Longer than the driver takes to answer, so a waiting move would have gone by now.
+    await wait(600)
+    assert.deepEqual(told(), ['move_cursor 1', 'click'])
+  } finally {
+    input.close()
     process.kill(Number(readFileSync(`${driver}.pid`, 'utf8')), 'SIGKILL')
   }
 })

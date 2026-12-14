@@ -40,7 +40,10 @@ export class RuntimeDesktopSessions {
 
     if (target.deviceId) url.searchParams.set('device', target.deviceId)
 
-    const socket = dialBackend(url, { authorization: `Bearer ${account.token}` })
+    let refused: number | undefined
+    const socket = dialBackend(url, { authorization: `Bearer ${account.token}` }, (status) => {
+      refused = status
+    })
     const send = (event: RuntimeDesktopEvent) => {
       if (!owner.isDestroyed()) owner.send('runtime-desktop:event', event)
     }
@@ -56,7 +59,7 @@ export class RuntimeDesktopSessions {
     })
     socket.addEventListener('close', () => {
       this.close(owner, id)
-      send({ id, type: 'close' })
+      send({ id, type: 'close', refused })
     })
     socket.addEventListener('error', () => socket.close())
   }

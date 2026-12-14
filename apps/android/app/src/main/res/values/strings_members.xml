@@ -33,12 +33,12 @@
     <string name="members_err_self_role">You cannot change your own role.</string>
     <string name="members_err_owner_remove">The owner cannot be removed.</string>
     <string name="members_err_self_remove">You cannot remove yourself. Use Leave team instead.</string>
-    <string name="members_err_last_admin">A team needs at least one admin.</string>
+    <string name="members_err_last_admin">A team needs at least one administrator.</string>
     <string name="members_err_owner_leave">The owner cannot leave. Transfer or delete the team first.</string>
-    <string name="members_err_last_admin_leave">You are the last admin. Make someone else an admin first.</string>
+    <string name="members_err_last_admin_leave">You are the last administrator. Make someone else an administrator first.</string>
     <string name="members_err_member_gone">That member is already gone.</string>
     <string name="members_err_invite_gone">That invitation is already gone.</string>
     <string name="members_err_already_invited">That email has already been invited.</string>
     <string name="members_err_resend_too_soon">This invitation was sent a moment ago. Try again in a few minutes.</string>
-    <string name="members_err_forbidden">Only team admins can do that.</string>
+    <string name="members_err_forbidden">Only team administrators can do that.</string>
 </resources>

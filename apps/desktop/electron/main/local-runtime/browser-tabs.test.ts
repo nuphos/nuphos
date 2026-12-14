@@ -320,6 +320,44 @@ test('show brings the dock tab on screen and opens no new window', async () => {
   assert.deepEqual(focused.at(-1), { action: 'focus', session: 'show-1', team: 't1', dockTab })
 })
 
+test("a Bot answering a chat opens, shows and closes its tab in that chat's dock, and hands back to itself", async () => {
+  const result = runBrowserCall({
+    action: 'open',
+    team: 't1',
+    session: 'bot-1',
+    dock: 'bot-chat-1',
+    url: 'https://example.com/sign-in',
+  })
+
+  await tick()
+  const page = [...dockTabs.values()].at(-1)
+
+  assert.ok(page)
+  page.finish()
+  await result
+  const dockTab = dockTabOf(page)
+
+  assert.deepEqual(opens.at(-1)?.args, ['bot-chat-1', 't1', 'https://example.com/sign-in'])
+  // The Bot still lists and drives the tab as its own; the chat does not.
+  assert.deepEqual(await listed('bot-1'), [page.id])
+  assert.deepEqual(await listed('bot-chat-1'), [])
+  await runBrowserCall({ action: 'show', team: 't1', session: 'bot-1', tab: page.id })
+  assert.deepEqual(focused.at(-1), { action: 'focus', session: 'bot-chat-1', team: 't1', dockTab })
+  handBacks.length = 0
+  onScreen(page, true)
+  onScreen(page, false)
+  assert.deepEqual(handBacks, [
+    { route: '/agent/conversations/bot-1/browser/hand-back?teamId=t1', body: { tab: page.id } },
+  ])
+  await runBrowserCall({ action: 'close', team: 't1', session: 'bot-1', tab: page.id })
+  assert.deepEqual(closedDockTabs.at(-1), {
+    action: 'close',
+    session: 'bot-chat-1',
+    team: 't1',
+    dockTab,
+  })
+})
+
 test('leaving or closing a shown tab hands the browser back once; leaving an unshown one never', async () => {
   const left = await opened('hand-back-1')
   const closed = await opened('hand-back-2')

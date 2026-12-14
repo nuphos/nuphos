@@ -1,0 +1,395 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Nuphos",
+  "colors": {
+    "primary": "#7D36EC",
+    "light": "#A469FF",
+    "dark": "#7D36EC"
+  },
+  "favicon": "/favicon.svg",
+  "logo": {
+    "dark": "/logo/dark.svg",
+    "light": "/logo/light.svg"
+  },
+  "thumbnails": {
+    "fonts": {
+      "family": "Noto Sans SC"
+    }
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Support",
+        "href": "mailto:hello@nuphos.com"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Get Nuphos",
+      "href": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=topbar_cta"
+    }
+  },
+  "navigation": {
+    "global": {
+      "anchors": [
+        {
+          "anchor": "Website",
+          "icon": "globe",
+          "href": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=anchor_website"
+        },
+        {
+          "anchor": "GitHub",
+          "icon": "github",
+          "href": "https://github.com/nuphos/nuphos?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=anchor_github"
+        }
+      ]
+    },
+    "languages": [
+      {
+        "language": "en",
+        "default": true,
+        "tabs": [
+          {
+            "tab": "Documentation",
+            "groups": [
+              {
+                "group": "Get Started",
+                "pages": [
+                  "introduction",
+                  "quickstart",
+                  "get-started/install",
+                  "get-started/first-bot",
+                  "get-started/choose-where-it-runs",
+                  "concepts",
+                  "billing"
+                ]
+              },
+              {
+                "group": "Computers & Runtimes",
+                "pages": [
+                  "runtimes/overview",
+                  "runtimes/cloud-computer",
+                  "runtimes/your-laptop",
+                  "runtimes/your-server",
+                  "runtimes/usage-and-fallback"
+                ]
+              },
+              {
+                "group": "Agents",
+                "pages": [
+                  "agent/custom-acp",
+                  "agent/memory",
+                  "agent/instructions",
+                  "agent/skills",
+                  "agent/triggers",
+                  "agent/local-commands"
+                ]
+              },
+              {
+                "group": "Everyday use",
+                "pages": [
+                  "use/desktop-tour",
+                  "use/bots",
+                  "use/inbox",
+                  "use/tasks",
+                  "use/approvals",
+                  "use/mobile"
+                ]
+              },
+              {
+                "group": "Infrastructure",
+                "pages": [
+                  "infrastructure/clusters",
+                  "infrastructure/compute",
+                  "infrastructure/resources",
+                  "observability/monitoring"
+                ]
+              },
+              {
+                "group": "Work with your team",
+                "pages": [
+                  "team/members-and-roles",
+                  "team/share-a-computer",
+                  "team/group-chats",
+                  "team/sharing-and-visibility",
+                  "team/recipe-one-bot-two-projects",
+                  "team/history-and-files",
+                  "team/audit-log"
+                ]
+              },
+              {
+                "group": "Migrate",
+                "pages": ["migrate/conductor", "migrate/conductor-cloud"]
+              },
+              {
+                "group": "Security & Access",
+                "pages": [
+                  "security/access-control",
+                  "security/iam-trust",
+                  "security/auto-mode",
+                  "security/vault"
+                ]
+              },
+              {
+                "group": "Troubleshooting",
+                "pages": [
+                  "troubleshooting/permission-errors",
+                  "troubleshooting/bot-not-responding",
+                  "troubleshooting/runtime-offline",
+                  "troubleshooting/macos-permissions",
+                  "troubleshooting/is-it-nuphos-or-my-computer",
+                  "troubleshooting/faq"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "Connectors",
+            "groups": [
+              {
+                "group": "Connectors",
+                "pages": ["connectors/overview"]
+              },
+              {
+                "group": "Cloud Providers",
+                "pages": [
+                  "connectors/aws",
+                  "connectors/gcp",
+                  "connectors/azure",
+                  "connectors/tencent",
+                  "connectors/aliyun",
+                  "connectors/volcengine",
+                  "connectors/cloudflare",
+                  "connectors/linode",
+                  "connectors/hetzner",
+                  "connectors/tailscale",
+                  "connectors/zeabur",
+                  "connectors/vercel",
+                  "connectors/huawei",
+                  "connectors/onprem-kubernetes",
+                  "connectors/instabox"
+                ]
+              },
+              {
+                "group": "Project Management",
+                "pages": [
+                  "connectors/linear",
+                  "connectors/jira",
+                  "connectors/asana",
+                  "connectors/trello"
+                ]
+              },
+              {
+                "group": "Personal accounts",
+                "pages": ["connectors/google-workspace"]
+              },
+              {
+                "group": "Compliance",
+                "pages": ["connectors/vanta", "connectors/secureframe"]
+              },
+              {
+                "group": "Source Control",
+                "pages": ["connectors/github", "connectors/gitlab"]
+              },
+              {
+                "group": "Observability",
+                "pages": [
+                  "connectors/grafana",
+                  "connectors/betterstack",
+                  "connectors/uptime-kuma",
+                  "connectors/sentry",
+                  "connectors/sonarqube",
+                  "connectors/posthog"
+                ]
+              },
+              {
+                "group": "Data, Documents & Email",
+                "pages": [
+                  "connectors/mongodb",
+                  "connectors/upstash",
+                  "connectors/notion",
+                  "connectors/plaud",
+                  "connectors/resend",
+                  "connectors/supabase"
+                ]
+              },
+              {
+                "group": "Design",
+                "pages": ["connectors/canva", "connectors/figma"]
+              },
+              {
+                "group": "Messaging",
+                "pages": [
+                  "connectors/slack",
+                  "connectors/discord",
+                  "connectors/lark",
+                  "connectors/telegram"
+                ]
+              },
+              {
+                "group": "Developer Tools",
+                "pages": ["connectors/mcp"]
+              }
+            ]
+          },
+          {
+            "tab": "Developers",
+            "groups": [
+              {
+                "group": "Developers",
+                "pages": ["developers/cli", "developers/self-host"]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "language": "zh-Hant",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
+        "navbar": {
+          "links": [
+            {
+              "label": "支援",
+              "href": "mailto:hello@nuphos.com"
+            }
+          ],
+          "primary": {
+            "type": "button",
+            "label": "取得 Nuphos",
+            "href": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=topbar_cta"
+          }
+        },
+        "tabs": [
+          {
+            "tab": "說明文件",
+            "groups": [
+              {
+                "group": "快速開始",
+                "pages": [
+                  "zh-Hant/introduction",
+                  "zh-Hant/quickstart",
+                  "zh-Hant/get-started/install",
+                  "zh-Hant/get-started/first-bot",
+                  "zh-Hant/get-started/choose-where-it-runs",
+                  "zh-Hant/concepts",
+                  "zh-Hant/billing"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "language": "zh-Hans",
+        "thumbnail": {
+          "eyebrow": "Nuphos Docs"
+        },
+        "navbar": {
+          "links": [
+            {
+              "label": "支持",
+              "href": "mailto:hello@nuphos.com"
+            }
+          ],
+          "primary": {
+            "type": "button",
+            "label": "获取 Nuphos",
+            "href": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=topbar_cta"
+          }
+        },
+        "tabs": [
+          {
+            "tab": "文档",
+            "groups": [
+              {
+                "group": "快速开始",
+                "pages": [
+                  "zh-Hans/introduction",
+                  "zh-Hans/quickstart",
+                  "zh-Hans/get-started/install",
+                  "zh-Hans/get-started/first-bot",
+                  "zh-Hans/get-started/choose-where-it-runs",
+                  "zh-Hans/concepts",
+                  "zh-Hans/billing"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "website": "https://nuphos.ai?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=footer_website",
+      "github": "https://github.com/nuphos/nuphos?utm_source=docs.nuphos.ai&utm_medium=documentation&utm_campaign=docs_navigation&utm_content=footer_github"
+    }
+  },
+  "integrations": {
+    "posthog": {
+      "apiKey": "phc_tD7X8fho5ug5BcC6zTZRWDn7wKFqGk3t3Y5bVE9Z67a9",
+      "apiHost": "https://us.i.posthog.com"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/collaboration/chat-agent",
+      "destination": "/connectors/slack"
+    },
+    {
+      "source": "/security/approvals",
+      "destination": "/use/approvals"
+    },
+    {
+      "source": "/agent/plans",
+      "destination": "/use/approvals"
+    },
+    {
+      "source": "/connectors/capabilities",
+      "destination": "/connectors/overview"
+    },
+    {
+      "source": "/integrations/capabilities",
+      "destination": "/connectors/overview"
+    },
+    {
+      "source": "/integrations/:slug*",
+      "destination": "/connectors/:slug*"
+    },
+    {
+      "source": "/collaboration/teams",
+      "destination": "/team/members-and-roles"
+    },
+    {
+      "source": "/security/permission-admin",
+      "destination": "/troubleshooting/permission-errors"
+    },
+    {
+      "source": "/agent/sessions",
+      "destination": "/use/tasks"
+    },
+    {
+      "source": "/agent/approvals",
+      "destination": "/use/approvals"
+    },
+    {
+      "source": "/agent/runtime",
+      "destination": "/runtimes/overview"
+    },
+    {
+      "source": "/desktop",
+      "destination": "/use/desktop-tour"
+    },
+    {
+      "source": "/cli",
+      "destination": "/developers/cli"
+    },
+    {
+      "source": "/self-host",
+      "destination": "/developers/self-host"
+    }
+  ]
+}

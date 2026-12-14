@@ -1,9 +1,10 @@
-// An inline visualization (src/components/agent/visualize) runs script a model
-// wrote in a sandboxed srcdoc frame, under a CSP that keeps it off the network.
-// The sandbox does not stop a frame navigating itself, by script, a link or a
-// meta refresh, and that request would carry whatever the page put in the URL;
-// the next document would also load without the CSP. So a visualization frame,
-// and every frame inside it, stays on its own document.
+// An HTML artifact (src/components/agent/artifacts) or an inline visualization
+// (src/components/agent/visualize) runs script a model wrote in a sandboxed
+// srcdoc frame, under a CSP that keeps it off the network. The sandbox does not
+// stop a frame navigating itself, by script, a link or a meta refresh, and that
+// request would carry whatever the page put in the URL; the next document would
+// also load without the CSP. So such a frame, and every frame inside it, stays
+// on its own document.
 //
 // The frame is known by its name when it is created, before any of its script
 // has run. The page can rename itself, so from then on the frame's tree node
@@ -11,19 +12,21 @@
 
 import type { WebContents } from 'electron'
 
+export const ARTIFACT_FRAME_NAME = 'nuphos-artifact'
 export const VISUALIZE_FRAME_NAME = 'nuphos-visualize'
 
+const HELD_NAMES = new Set([ARTIFACT_FRAME_NAME, VISUALIZE_FRAME_NAME])
 const OWN_DOCUMENT = new Set(['about:srcdoc', 'about:blank'])
 
 export type GuardedFrame = { name: string; frameTreeNodeId: number; parent: GuardedFrame | null }
 
-/** The visualization frames of one window, and which of their navigations to refuse. */
-export class VisualizeFrames {
+/** The srcdoc frames of one window, and which of their navigations to refuse. */
+export class SrcdocFrames {
   private readonly held = new Set<number>()
 
-  /** Holds `frame` from now on if it is a visualization. */
+  /** Holds `frame` from now on if it is an artifact or a visualization. */
   created(frame: GuardedFrame): void {
-    if (frame.name === VISUALIZE_FRAME_NAME) this.held.add(frame.frameTreeNodeId)
+    if (HELD_NAMES.has(frame.name)) this.held.add(frame.frameTreeNodeId)
   }
 
   /** Whether `frame`, never a window's main frame, must not navigate to `url`. */
@@ -38,9 +41,9 @@ export class VisualizeFrames {
   }
 }
 
-/** Holds every visualization frame in `contents`, and the frames inside them, to their own documents. */
-export function guardVisualizeFrames(contents: WebContents): void {
-  const frames = new VisualizeFrames()
+/** Holds every artifact and visualization frame in `contents`, and the frames inside them, to their own documents. */
+export function guardSrcdocFrames(contents: WebContents): void {
+  const frames = new SrcdocFrames()
 
   contents.on('frame-created', (_event, { frame }) => {
     if (frame) frames.created(frame)

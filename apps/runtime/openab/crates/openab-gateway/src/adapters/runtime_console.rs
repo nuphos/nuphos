@@ -11,7 +11,7 @@ use super::runtime_credentials::{
     random_hex, read_legacy_key, sha256_hex, write_private_atomic, write_private_temp, Binding,
     CredentialStore,
 };
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use argon2::Argon2;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as UrlPath, State};
@@ -22,7 +22,7 @@ use axum::{Json, Router};
 use base64::Engine as _;
 use chrono::{DateTime, Utc};
 use parking_lot::{Mutex, RwLock};
-use rand::RngCore;
+use rand::TryRng;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -100,23 +100,17 @@ pub struct RuntimeConsole {
 }
 
 fn hash_password(password: &str) -> anyhow::Result<String> {
-    let mut salt = [0u8; 16];
-    rand::rngs::OsRng.fill_bytes(&mut salt);
-    let salt = SaltString::encode_b64(&salt).map_err(|e| anyhow::anyhow!("{e}"))?;
+    // argon2 draws the 16-byte salt from the OS.
     Ok(Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
+        .hash_password(password.as_bytes())
         .map_err(|e| anyhow::anyhow!("{e}"))?
         .to_string())
 }
 
 fn verify_password(password: &str, hash: &str) -> bool {
-    PasswordHash::new(hash)
-        .map(|parsed| {
-            Argon2::default()
-                .verify_password(password.as_bytes(), &parsed)
-                .is_ok()
-        })
-        .unwrap_or(false)
+    Argon2::default()
+        .verify_password(password.as_bytes(), hash)
+        .is_ok()
 }
 
 async fn hash_blocking(password: String) -> anyhow::Result<String> {
@@ -131,7 +125,9 @@ async fn verify_blocking(password: String, hash: String) -> bool {
 
 fn generated_password() -> String {
     let mut raw = [0u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut raw);
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut raw)
+        .expect("the OS random source is available");
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw)
 }
 
@@ -876,6 +872,29 @@ mod tests {
     use crate::adapters::runtime_credentials::temp_dir;
 
     const HOST: &str = "runtime.example";
+
+    // Made by the libargon2 reference tool with the parameters the console has
+    // always stored, so passwords saved before an argon2 upgrade keep working.
+    const SAVED_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$bnVwaG9zLWZpeHR1cmUxNg$wBmClkcnycU6EHc9uaNkK5VNF9yKz8nBWrIJYXiSojI";
+
+    #[test]
+    fn a_saved_password_hash_still_verifies() {
+        assert!(verify_password("correct horse battery", SAVED_HASH));
+        assert!(!verify_password("correct horse battery!", SAVED_HASH));
+        assert!(!verify_password("correct horse battery", "not a hash"));
+    }
+
+    #[test]
+    fn new_hashes_keep_the_stored_format() {
+        let hash = hash_password("correct horse battery").unwrap();
+        assert!(
+            hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"),
+            "{hash}"
+        );
+        assert_ne!(hash, hash_password("correct horse battery").unwrap());
+        assert!(verify_password("correct horse battery", &hash));
+        assert!(!verify_password("wrong", &hash));
+    }
 
     fn new_console(dir: PathBuf, window: Duration) -> Arc<RuntimeConsole> {
         Arc::new(RuntimeConsole::open(dir, None, None, window).unwrap())
