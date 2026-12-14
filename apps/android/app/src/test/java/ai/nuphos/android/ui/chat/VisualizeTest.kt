@@ -71,6 +71,9 @@ class VisualizeTest {
         assertFalse(doc.contains("preconnect") || doc.contains("dns-prefetch\" href") || doc.contains("//y.test"))
         assertTrue(doc.contains("<link rel=stylesheet href=\"a.css\">"))
         assertTrue(doc.contains("name=\"viewport\""))
+        val kept = "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/preload.css\"><link rel=stylesheet href=/preload.css><link data-rel=preload href=a.css>"
+        assertEquals(kept, Visualize.stripResourceHints(kept))
+        assertEquals("<p>x</p>", Visualize.stripResourceHints("<link rel=preload href=a.css><link rel='stylesheet preload' href=b.css><p>x</p>"))
         assertEquals(1, Regex("name=.?viewport").findAll(Visualize.artifactDocument("<meta name=viewport content=x><p>a</p>")).count())
     }
 

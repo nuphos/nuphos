@@ -152,11 +152,11 @@ root.setAttribute('data-theme',api.theme);
 
     private val VIEWPORT = Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE)
     private val LINK_TAG = Regex("<link\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
-    private val HINT = Regex("\\brel\\s*=\\s*[\"']?[^\"'>]*\\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\\b", RegexOption.IGNORE_CASE)
+    private val HINT = Regex("(?<![\\w-])rel\\s*=\\s*(?:\"[^\"]*|'[^']*|[^\\s\"'>]*)(?<![\\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\\w-])", RegexOption.IGNORE_CASE)
 
     /**
      * A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
-     * page was opened, so those `<link>` tags are removed.
+     * page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
      */
     fun stripResourceHints(html: String): String =
         if (!html.contains("link", ignoreCase = true)) html else LINK_TAG.replace(html) { if (HINT.containsMatchIn(it.value)) "" else it.value }

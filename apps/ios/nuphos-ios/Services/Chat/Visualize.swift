@@ -143,11 +143,11 @@ enum Visualize {
     }
 
     /// A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
-    /// page was opened, so those `<link>` tags are removed.
+    /// page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
     static func stripResourceHints(_ html: String) -> String {
         guard html.range(of: "link", options: .caseInsensitive) != nil else { return html }
         let tag = #"<link\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#
-        let hint = #"\brel\s*=\s*["']?[^"'>]*\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\b"#
+        let hint = #"(?<![\w-])rel\s*=\s*(?:"[^"]*|'[^']*|[^\s"'>]*)(?<![\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\w-])"#
         guard let regex = try? NSRegularExpression(pattern: tag, options: .caseInsensitive) else { return html }
         var result = html
         for match in regex.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
