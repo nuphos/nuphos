@@ -9,7 +9,7 @@
     <string name="vault_remove_title">보관함에서 %1$s을(를) 제거할까요?</string>
     <string name="vault_items">항목</string>
     <string name="vault_empty">보관함이 비어 있습니다.</string>
-    <string name="vault_shared_with">%1$s명과 공유됨</string>
+    <string name="vault_shared_with">공유 대상: %1$s</string>
     <string name="vault_edit">편집</string>
     <string name="vault_save">저장</string>
     <string name="vault_show">표시</string>
