@@ -41,9 +41,22 @@ for (const [name, prefix] of Object.entries(releases)) {
     // Only a dispatch, so main's reviewed copy of this file is what runs. A
     // tag push would load the file from the tagged commit, which can drop the gate.
     assert.deepEqual(on.match(/^ {2}[a-z_]+:/gmu), ['  workflow_dispatch:'])
-    assert.doesNotMatch(workflow, /github\.ref_name|github\.sha/u)
 
-    const all = jobs(workflow)
+    // Exception: release-ios.yml reads only the store listing (apps/ios/app-store)
+    // from its dispatching main commit; the binary still comes from the tag.
+    const listing =
+      /^ {6}- name: Check out the App Store listing from the dispatching commit\n(?: {8}.*\n)+/mu
+    const checked = workflow.replace(listing, (block) => {
+      assert.match(block, /^ {10}ref: \$\{\{ github\.sha \}\}$/mu)
+      assert.match(block, /^ {10}sparse-checkout: apps\/ios\/app-store$/mu)
+      assert.match(block, /^ {10}persist-credentials: false$/mu)
+
+      return ''
+    })
+
+    assert.doesNotMatch(checked, /github\.ref_name|github\.sha/u)
+
+    const all = jobs(checked)
 
     assert.match(all.provenance, /^ {4}uses: \.\/\.github\/workflows\/release-provenance\.yml$/mu)
     assert.match(all.provenance, /^ {6}tag: \$\{\{ inputs\.tag \}\}$/mu)
