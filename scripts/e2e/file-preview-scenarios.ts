@@ -47,8 +47,7 @@ async function fetchRuntimeFile(
   const body = (await response.json()) as {
     name?: string
     data?: string
-    code?: string
-    error?: string
+    error?: { code?: string; message?: string }
   }
 
   return { status: response.status, body }
@@ -56,7 +55,7 @@ async function fetchRuntimeFile(
 
 function assertArtifactRead(label: string, result: Awaited<ReturnType<typeof fetchRuntimeFile>>) {
   if (result.status !== 200)
-    throw new Error(`${label}: got ${String(result.status)} (${result.body.code ?? ''})`)
+    throw new Error(`${label}: got ${String(result.status)} (${result.body.error?.code ?? ''})`)
   if (result.body.name !== 'artifact-report.md')
     throw new Error(`${label}: unexpected filename ${result.body.name ?? ''}`)
   const decoded = Buffer.from(result.body.data ?? '', 'base64').toString('utf8')
@@ -107,8 +106,10 @@ export const filePreviewScenarios: Scenario[] = [
         path: dotSecretPath,
       })
 
-      if (dotResult.status !== 403 || dotResult.body.code !== 'forbidden_path')
-        throw new Error(`dot-entry: got ${String(dotResult.status)} (${dotResult.body.code ?? ''})`)
+      if (dotResult.status !== 403 || dotResult.body.error?.code !== 'forbidden_path')
+        throw new Error(
+          `dot-entry: got ${String(dotResult.status)} (${dotResult.body.error?.code ?? ''})`,
+        )
 
       // /workspace preview goes through the real backend and shows the "Project" breadcrumb root.
       await page.getByRole('link', { name: 'project-note.md' }).last().click()
