@@ -491,14 +491,23 @@ jobs:
           # A version cannot be edited while a submission holds it. Only
           # submissions that carry an App Store version are withdrawn; in-app
           # events and custom product pages in review are left alone.
-          # A READY_FOR_REVIEW submission is an unsubmitted draft: asc refuses to
-          # cancel it, and the submit below reuses it, so it is left alone.
+          # A READY_FOR_REVIEW submission is an unsubmitted draft. One that
+          # holds an App Store version cannot be reused once it carries items,
+          # and App Store Connect allows five open review submissions at a
+          # time, so those drafts are cancelled before the submit below.
           PENDING='WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES'
           submissions() {
             asc review submissions-list --app "$APP_ID" --platform IOS --state "$1" \
               --include appStoreVersionForReview --output json \
               | jq -r '(.data // .)[] | select(.relationships.appStoreVersionForReview.data != null) | .id'
           }
+          for DRAFT in $(submissions READY_FOR_REVIEW); do
+            if asc submit cancel --id "$DRAFT" --confirm >/dev/null; then
+              echo "Cancelled unsubmitted review draft $DRAFT." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not cancel unsubmitted review draft $DRAFT."
+            fi
+          done
           OPEN="$(submissions "$PENDING")"
           for SUBMISSION in $OPEN; do
             asc review submissions-update --id "$SUBMISSION" --canceled=true --confirm >/dev/null
@@ -531,19 +540,6 @@ jobs:
             fi
           fi
           asc localizations update --version "$VERSION_ID" --locale en-US --whats-new "$(cat whats-new.txt)" >/dev/null
-
-          # An unsubmitted draft that holds an App Store version cannot be
-          # reused once it carries items, and App Store Connect allows five
-          # open review submissions at a time. Cancel those drafts so the
-          # submit below starts from a free slot. Submissions in review are
-          # withdrawn above and anything else is left alone.
-          for DRAFT in $(submissions READY_FOR_REVIEW); do
-            if asc submit cancel --id "$DRAFT" --confirm >/dev/null; then
-              echo "Cancelled unsubmitted review draft $DRAFT." >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "::warning::Could not cancel unsubmitted review draft $DRAFT."
-            fi
-          done
 
           for TYPE in $TYPES; do
             asc screenshots upload --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US \
