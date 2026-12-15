@@ -120,7 +120,7 @@ export function BotGuestChatsSection({
             )
           }
           label={chatLabel(chat)}
-          note={chat.group && !chat.botToBot ? chat.user.name : undefined}
+          note={chat.group ? chat.user.name : undefined}
           onClick={() => setOpen(chat)}
         />
       ))}
