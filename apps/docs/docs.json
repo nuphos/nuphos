@@ -384,6 +384,67 @@
                   "zh-Hant/connectors/onprem-kubernetes",
                   "zh-Hant/connectors/instabox"
                 ]
+              },
+              {
+                "group": "專案管理",
+                "pages": [
+                  "zh-Hant/connectors/linear",
+                  "zh-Hant/connectors/jira",
+                  "zh-Hant/connectors/asana",
+                  "zh-Hant/connectors/trello"
+                ]
+              },
+              {
+                "group": "個人帳號",
+                "pages": ["zh-Hant/connectors/google-workspace"]
+              },
+              {
+                "group": "合規",
+                "pages": ["zh-Hant/connectors/vanta", "zh-Hant/connectors/secureframe"]
+              },
+              {
+                "group": "原始碼管理",
+                "pages": ["zh-Hant/connectors/github", "zh-Hant/connectors/gitlab"]
+              },
+              {
+                "group": "可觀測性",
+                "pages": [
+                  "zh-Hant/connectors/grafana",
+                  "zh-Hant/connectors/betterstack",
+                  "zh-Hant/connectors/uptime-kuma",
+                  "zh-Hant/connectors/sentry",
+                  "zh-Hant/connectors/sonarqube",
+                  "zh-Hant/connectors/posthog"
+                ]
+              },
+              {
+                "group": "資料、文件與郵件",
+                "pages": [
+                  "zh-Hant/connectors/mongodb",
+                  "zh-Hant/connectors/monid",
+                  "zh-Hant/connectors/upstash",
+                  "zh-Hant/connectors/notion",
+                  "zh-Hant/connectors/plaud",
+                  "zh-Hant/connectors/resend",
+                  "zh-Hant/connectors/supabase"
+                ]
+              },
+              {
+                "group": "設計",
+                "pages": ["zh-Hant/connectors/canva", "zh-Hant/connectors/figma"]
+              },
+              {
+                "group": "訊息工具",
+                "pages": [
+                  "zh-Hant/connectors/slack",
+                  "zh-Hant/connectors/discord",
+                  "zh-Hant/connectors/lark",
+                  "zh-Hant/connectors/telegram"
+                ]
+              },
+              {
+                "group": "開發者工具",
+                "pages": ["zh-Hant/connectors/mcp"]
               }
             ]
           },
@@ -541,6 +602,67 @@
                   "zh-Hans/connectors/onprem-kubernetes",
                   "zh-Hans/connectors/instabox"
                 ]
+              },
+              {
+                "group": "项目管理",
+                "pages": [
+                  "zh-Hans/connectors/linear",
+                  "zh-Hans/connectors/jira",
+                  "zh-Hans/connectors/asana",
+                  "zh-Hans/connectors/trello"
+                ]
+              },
+              {
+                "group": "个人账号",
+                "pages": ["zh-Hans/connectors/google-workspace"]
+              },
+              {
+                "group": "合规",
+                "pages": ["zh-Hans/connectors/vanta", "zh-Hans/connectors/secureframe"]
+              },
+              {
+                "group": "源代码管理",
+                "pages": ["zh-Hans/connectors/github", "zh-Hans/connectors/gitlab"]
+              },
+              {
+                "group": "可观测性",
+                "pages": [
+                  "zh-Hans/connectors/grafana",
+                  "zh-Hans/connectors/betterstack",
+                  "zh-Hans/connectors/uptime-kuma",
+                  "zh-Hans/connectors/sentry",
+                  "zh-Hans/connectors/sonarqube",
+                  "zh-Hans/connectors/posthog"
+                ]
+              },
+              {
+                "group": "数据、文档与邮件",
+                "pages": [
+                  "zh-Hans/connectors/mongodb",
+                  "zh-Hans/connectors/monid",
+                  "zh-Hans/connectors/upstash",
+                  "zh-Hans/connectors/notion",
+                  "zh-Hans/connectors/plaud",
+                  "zh-Hans/connectors/resend",
+                  "zh-Hans/connectors/supabase"
+                ]
+              },
+              {
+                "group": "设计",
+                "pages": ["zh-Hans/connectors/canva", "zh-Hans/connectors/figma"]
+              },
+              {
+                "group": "消息工具",
+                "pages": [
+                  "zh-Hans/connectors/slack",
+                  "zh-Hans/connectors/discord",
+                  "zh-Hans/connectors/lark",
+                  "zh-Hans/connectors/telegram"
+                ]
+              },
+              {
+                "group": "开发者工具",
+                "pages": ["zh-Hans/connectors/mcp"]
               }
             ]
           },

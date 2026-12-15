@@ -22,15 +22,23 @@ import type { BoxAccountRef, BoxSize } from './box-instabox-account'
 
 export type { BoxSize } from './box-instabox-account'
 
-/** The team's limit and whether its own document sets it; undefined limit is unlimited. */
+/**
+ * The team's limit, whether its own document sets it, and where that plan is billed:
+ * `stripe` (on the web) or `apple` (the App Store), as the billing service records it.
+ * Plans from before it recorded the source are all Stripe's. Undefined limit is unlimited.
+ */
 export async function teamVcpuLimit(teamId: string) {
   const team = await teams().findOne(
     { _id: new ObjectId(teamId) },
-    { projection: { boxVcpuLimit: 1 } },
+    { projection: { boxVcpuLimit: 1, planSource: 1 } },
   )
   const own = team?.boxVcpuLimit
 
-  return { limit: own ?? config.box.defaultVcpuLimit, own: own !== undefined }
+  return {
+    limit: own ?? config.box.defaultVcpuLimit,
+    own: own !== undefined,
+    source: own === undefined ? null : (team?.planSource ?? 'stripe'),
+  }
 }
 
 /** The team's machines with their states and sizes, as instabox knows them. */
@@ -181,7 +189,7 @@ export async function startWithinLimit<T>(
 
 /** What the Boxes section shows: use against the limit, the sizes to choose from, and where to upgrade. */
 export async function boxUsageView(teamId: string) {
-  const { limit, own } = await teamVcpuLimit(teamId)
+  const { limit, own, source } = await teamVcpuLimit(teamId)
   // An instabox outage leaves usage and sizes unknown rather than failing the read.
   const [usage, sizes] = config.box.instabox
     ? await Promise.all([
@@ -195,6 +203,8 @@ export async function boxUsageView(teamId: string) {
     limitVcpus: limit ?? null,
     /** Whether the limit comes from the team's own subscription. */
     subscribed: own,
+    /** Where that subscription is billed, `stripe` or `apple`; null without one. */
+    planSource: source,
     usedVcpus: usage?.usedVcpus ?? null,
     /** A new Box's default size: the smallest. Kept for Desktops that predate `sizes`. */
     boxVcpus: sizes[0]?.vcpus ?? null,

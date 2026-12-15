@@ -25,6 +25,7 @@ import type { AgentConversation } from './db'
 import type { SessionResource } from './session-resources'
 
 const teamId = new ObjectId().toHexString()
+const conversationId = new ObjectId()
 const resource: SessionResource = {
   id: 'binding-id',
   key: 'github/12/34/56',
@@ -55,7 +56,21 @@ useByosAccount({
 })
 useAgentDb({
   resourceLinks: () => ({
-    deleteOne: async () => ({ deletedCount: 0 }),
+    deleteOne: async (filter: { 'resource.id': string }) => {
+      updates.push([filter])
+      const before = conversation.linkedResources?.length
+
+      conversation.linkedResources = conversation.linkedResources?.filter(
+        (entry) => entry.id !== filter['resource.id'],
+      )
+
+      return { deletedCount: conversation.linkedResources?.length === before ? 0 : 1 }
+    },
+    updateOne: async (...args: unknown[]) => {
+      updates.push(args)
+
+      return { modifiedCount: 1 }
+    },
   }),
   storeResource: async (actor, resource) => {
     updates.push([actor, resource])
@@ -63,21 +78,6 @@ useAgentDb({
     return resource
   },
   getConversationBySessionId: async () => conversation,
-  agentConversations: () => ({
-    updateOne: async (...args: unknown[]) => {
-      updates.push(args)
-      const update = args[1] as { $pull?: { linkedResources?: { id: string } } }
-      const removedId = update.$pull?.linkedResources?.id
-      const before = conversation.linkedResources?.length
-
-      if (removedId)
-        conversation.linkedResources = conversation.linkedResources?.filter(
-          (entry) => entry.id !== removedId,
-        )
-
-      return { modifiedCount: removedId && conversation.linkedResources?.length === before ? 0 : 1 }
-    },
-  }),
 })
 useConversationTurn({
   executeConversationTurn: async (...args: unknown[]) => {
@@ -132,6 +132,7 @@ beforeEach(() => {
   connected = true
   updates = []
   conversation = {
+    _id: conversationId,
     sessionId: 'session',
     userId: 'owner',
     teamId,
@@ -188,7 +189,7 @@ test('participants cannot unlink the conversation thread', async () => {
 test('unlink only updates the authorized conversation', async () => {
   await unlinkSessionResource(actor, resource.id)
   expect(updates).toEqual([
-    [{ sessionId: 'session', teamId }, { $pull: { linkedResources: { id: resource.id } } }],
+    [{ conversationId, sessionId: 'session', teamId, 'resource.id': resource.id }],
   ])
 })
 test('unlink by resource key removes only the matching binding', async () => {
@@ -291,14 +292,14 @@ test('linking an already linked resource refreshes it in place', async () => {
   // One positional update of the existing entry, never a second push.
   expect(updates).toEqual([
     [
-      { sessionId: 'session', 'linkedResources.id': resource.id },
+      { sessionId: 'session', 'resource.id': resource.id },
       {
         $set: {
-          'linkedResources.$.title': 'Verified PR',
-          'linkedResources.$.state': 'open',
-          'linkedResources.$.url': 'https://github.com/org/repo/pull/56',
-          'linkedResources.$.health': 'checks_failed',
-          'linkedResources.$.draft': false,
+          'resource.title': 'Verified PR',
+          'resource.state': 'open',
+          'resource.url': 'https://github.com/org/repo/pull/56',
+          'resource.health': 'checks_failed',
+          'resource.draft': false,
         },
       },
     ],
@@ -320,8 +321,8 @@ test('linking again records a merge that no webhook delivered', async () => {
     {},
     {
       $set: {
-        'linkedResources.$.state': 'merged',
-        'linkedResources.$.mergedAt': '2026-10-29T03:12:00Z',
+        'resource.state': 'merged',
+        'resource.mergedAt': '2026-10-29T03:12:00Z',
       },
     },
   ])
@@ -336,7 +337,7 @@ test('linking again records that the PR is a draft', async () => {
   })
 
   expect(linked).toMatchObject({ state: 'open', draft: true })
-  expect(updates[0]).toMatchObject([{}, { $set: { 'linkedResources.$.draft': true } }])
+  expect(updates[0]).toMatchObject([{}, { $set: { 'resource.draft': true } }])
 })
 test('unselected installations are rejected before contacting GitHub', async () => {
   await expect(

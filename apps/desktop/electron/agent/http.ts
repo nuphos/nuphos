@@ -5,6 +5,7 @@ import { authSession } from '../auth-session.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../client-version.ts'
 import { beginGet, notModified, readJson } from '../conditional-get.ts'
 import { backendFailure, tagRequest } from '../fetch-error.ts'
+import { mainLanguage } from '../main/i18n.ts'
 
 import type { SignedIn } from '../account-request.ts'
 import type { AccountContext } from '../auth-session.ts'
@@ -61,6 +62,7 @@ export async function callJson<T>(
   const headers: Record<string, string> = {
     authorization: `Bearer ${account.token}`,
     [CLIENT_VERSION_HEADER]: CLIENT_VERSION_VALUE,
+    'accept-language': mainLanguage(),
   }
   const requestId = tagRequest(headers)
   const get = beginGet(account, method, route, headers)

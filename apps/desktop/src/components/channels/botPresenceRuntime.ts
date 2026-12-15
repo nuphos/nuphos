@@ -1,7 +1,7 @@
 import { t } from '../../i18n'
 import { chatRowIndicator } from '../../lib/runtimeExecution'
 import { joinNames } from '../agent/joinNames'
-import { presenceLook, presenceNote, presenceViewer } from '../agent/presenceReason'
+import { presenceLook, presenceMessage } from '../agent/presenceReason'
 
 import { failedReplyCause, failedReplyReason } from './failedReplyReason'
 
@@ -19,12 +19,10 @@ export function offlineMembers(agents: ChannelAgent[]): OfflineMember[] {
 
 /**
  * What a group chat's composer says about its member Bots that cannot reply: one is named with
- * why and what next, and its owner gets the fix in its details; several are named with their state.
+ * the backend's sentence and, for its owner, the one fix; several are named with their state.
  */
 export function offlineNotice(
   agents: ChannelAgent[],
-  viewerId: string,
-  nameOf: (userId: string) => string | undefined,
   openBot?: (bot: string) => void,
 ): RuntimeControl['offlineAgent'] {
   const out = offlineMembers(agents)
@@ -44,12 +42,8 @@ export function offlineNotice(
       action: null,
     }
   }
-  const viewer = presenceViewer(first, viewerId, nameOf)
-  const text = t('{name}: {note}', {
-    name: first.title,
-    note: presenceNote(first.presence, viewer),
-  })
-  const label = viewer.owner ? ownerFix(first.presence) : undefined
+  const text = t('{name}: {note}', { name: first.title, note: presenceMessage(first.presence) })
+  const label = actionLabel(first.presence)
 
   return {
     kind,
@@ -66,11 +60,11 @@ function noticeKind({ reason }: OfflinePresence) {
 }
 
 /** The owner's fix, which the Bot's details hold: its Runtime row signs in or switches. */
-function ownerFix({ reason }: OfflinePresence): string | undefined {
-  if (reason === 'owner_removed') return undefined
-  if (reason === 'sign_in_required') return t('Sign in again')
+function actionLabel({ action }: OfflinePresence): string | undefined {
+  if (action === 'sign_in') return t('Sign in again')
+  if (action === 'switch_runtime') return t('Switch runtime')
 
-  return t('Switch runtime')
+  return undefined
 }
 
 /** The runtime's error for the failed turn, empty when it gave none. */

@@ -1,0 +1,111 @@
+---
+title: "Gmail、Google Drive、Calendar、Sheets、Docs 與 Slides"
+description: "透過 Composio 或你團隊自己的 Google OAuth 用戶端，連接你自己的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides。"
+---
+
+Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 屬於[個人帳號](/zh-Hant/connectors/overview#連接個人帳號)：每位成員在**連接器**中連接自己的帳號，而且只有該成員的 Bot 與任務可以使用。團隊中的其他人都無法使用。
+
+成員可以用以下兩種方式之一連接：
+
+- **透過 Composio。** 當你的 Nuphos 已設定 Composio 時，成員不需要管理員做任何設定就能連接。此時**設定 → 一般 → Google OAuth 用戶端**會顯示**選用**，並說明成員可以透過 Composio 連接。
+- **透過你團隊自己擁有的 Google OAuth 用戶端。** 由管理員在你自己的 Google Cloud 專案中建立一次，並儲存到 Nuphos。之後成員就會改透過它連接，而不是透過 Composio。
+
+沒有 Composio 的 Nuphos（例如沒有 Composio API 金鑰的自行架設環境）需要使用你團隊自己的用戶端。在管理員儲存用戶端之前，Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 的**連接**按鈕都會停用。
+
+<Tip>
+  如果你的公司使用 Google Workspace，請在你的 Workspace 組織所擁有的專案中建立用戶端，並選擇 **Internal** 使用者類型。Internal App 不需要經過 Google 驗證，也沒有使用者人數上限。只有你組織內的帳號可以連接。
+</Tip>
+
+## 設定 OAuth 用戶端
+
+如果成員透過 Composio 連接，而且你不需要自己的用戶端，可以略過這一節。
+
+<Steps>
+  <Step title="建立或選擇專案">
+    在 [Google Cloud console](https://console.cloud.google.com/) 中，於你的 Workspace 組織底下替 Nuphos 建立一個專案（或沿用既有專案）。
+  </Step>
+  <Step title="設定同意畫面">
+    開啟 **Google Auth Platform → Branding**，填入 App 名稱與支援電子郵件。在 **Audience** 底下選擇 **Internal**；如果你的成員使用個人 Gmail 帳號，則選擇 **External**（請見[外部應用程式](#外部應用程式)）。
+  </Step>
+  <Step title="啟用 API">
+    在 **APIs & Services → Library** 中，啟用 **Gmail API**、**Google Drive API**、**People API**、**Google Calendar API**、**Google Sheets API**、**Google Docs API** 與 **Google Slides API**。
+  </Step>
+  <Step title="新增範圍">
+    在 **Google Auth Platform → Data Access** 底下新增這些範圍：
+
+    - `https://www.googleapis.com/auth/gmail.modify`
+    - `https://www.googleapis.com/auth/gmail.settings.basic`
+    - `https://www.googleapis.com/auth/contacts.readonly`
+    - `https://www.googleapis.com/auth/drive`
+    - `https://www.googleapis.com/auth/calendar.events`
+    - `https://www.googleapis.com/auth/spreadsheets`
+    - `https://www.googleapis.com/auth/documents`
+    - `https://www.googleapis.com/auth/presentations`
+  </Step>
+  <Step title="建立 Web 用戶端">
+    在 **Google Auth Platform → Clients** 底下，建立類型為 **Web application** 的用戶端，並設定以下 **Authorized redirect URIs**：
+
+    - `https://api.nuphos.ai/personal-credentials/gmail/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-drive/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-calendar/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-sheets/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-docs/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-slides/callback`
+
+    如果你自行架設 Nuphos，請把 `https://api.nuphos.ai` 換成你後端的公開網址（`NUPHOS_PUBLIC_BACKEND_URL`）。
+  </Step>
+  <Step title="儲存到 Nuphos">
+    複製 **Client ID** 與 **Client secret**。在 Nuphos 中開啟**設定 → 一般 → Google OAuth 用戶端**，貼上這兩個值，然後按一下**儲存**。只有管理員可以變更這項設定。
+  </Step>
+</Steps>
+
+一個用戶端即可涵蓋 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides。密鑰會加密儲存，之後不會再顯示。若要輪替密鑰，請替同一個用戶端儲存新的密鑰；成員會保持連接。移除用戶端或儲存不同的用戶端 ID，會中斷每位成員的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 連線，包括透過 Composio 建立的連線。監看 Composio 連線的[觸發條件](/zh-Hant/agent/triggers)會暫停。透過某個用戶端取得的授權，只能搭配簽發它的用戶端使用。如果你的團隊原本沒有用戶端，新增用戶端時會保留既有的 Composio 連線；成員下次重新連接時就會改用你的用戶端。
+
+如果你屬於多個 Nuphos 團隊，需要在每個團隊中分別連接。
+
+## 外部應用程式
+
+如果你沒有使用 Google Workspace，或想讓組織外的帳號也能連接，請選擇 **External** 使用者類型。Gmail 與 Drive 的範圍屬於*受限*範圍，因此 External App 的運作方式有所不同：
+
+- **測試模式。** 當 App 的發布狀態為 **Testing** 時，只有你在 **Audience → Test users** 底下加入的帳號（最多 100 個）可以連接。他們會看到「unverified app」警告，而且 Google 會在 **7 天**後讓他們的授權過期，因此成員每週都必須重新連接。
+- **正式發布。** 若要發布 App，Google 要求受限範圍必須通過 [OAuth app verification](https://support.google.com/cloud/answer/13463073)，其中包括每年一次的安全性評估。在核准之前，請維持測試模式。
+
+## 連接你的帳號
+
+每位成員開啟**連接器**，按一下 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 或 Google Slides 旁的**連接**，然後在瀏覽器中核准請求。透過你團隊自己的用戶端時，請求會要求以下範圍：
+
+- **Gmail** 要求 `gmail.modify` 來讀取、加上標籤、起草與傳送郵件，要求 `gmail.settings.basic` 來管理篩選器，並要求 `contacts.readonly` 來查詢收件對象。
+- **Google Drive** 要求 `drive`：尋找、讀取與儲存檔案。
+- **Google Calendar** 要求 `calendar.events`：讀取、建立與變更活動。它無法分享日曆，也無法變更誰可以查看日曆。
+- **Google Sheets** 要求 `spreadsheets`：建立、讀取與編輯試算表。
+- **Google Docs** 要求 `documents`：建立、讀取與編輯文件。
+- **Google Slides** 要求 `presentations`：建立、讀取與編輯簡報。
+
+如果團隊是在加入 Google Calendar 之前設定用戶端的，成員連接 Google Calendar 前，需要先啟用 **Google Calendar API**，並在用戶端中加入 `calendar.events` 與 `google-calendar` 重新導向 URI。
+
+如果團隊是在加入 Google Sheets、Google Docs 與 Google Slides 之前設定用戶端的，成員想連接哪一項，就要針對該項做同樣的事：啟用 **Google Sheets API**、**Google Docs API** 或 **Google Slides API**，並在用戶端中加入 `spreadsheets`、`documents` 或 `presentations` 範圍，以及對應的 `google-sheets`、`google-docs` 或 `google-slides` 重新導向 URI。否則**連接**按鈕會因重新導向 URI 不符或缺少範圍而失敗。
+
+在加入篩選器與聯絡人功能之前建立的 Gmail 連線仍可繼續使用。若要讓任務管理篩選器並查詢聯絡人，管理員必須先依照上方的設定步驟，在你的 Google Cloud 專案中啟用 **People API**，並在用戶端中加入 `gmail.settings.basic` 與 `contacts.readonly`。接著每位成員重新連接 Gmail 一次。在用戶端加入這些範圍之前重新連接不會有任何改變；重新連接不是透過你團隊自己的用戶端建立的 Gmail 連線也一樣，因為 Google 不允許在那種連線上使用篩選器。
+
+任務在傳送郵件、分享檔案或把任何東西移到垃圾桶之前，都會先詢問。中斷連接會將授權從 Nuphos 中移除。使用你團隊自己的用戶端時，一旦 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 都不再連接，Google 就會撤銷該授權。
+
+<Note>
+  在每個 Nuphos 團隊中，**Gmail**、**Google Drive** 與 **Google Calendar** 各自可以連接一個帳號。若要在同一個團隊中改用其他 Google 帳號，請在**連接器 → 管理連線 → 我的連線**底下按一下**中斷連接**，再連接另一個帳號。如果你屬於多個 Nuphos 團隊，可以在每個團隊中分別連接。若工具支援同時連接多個個人帳號，請見[同一工具的多個帳號](/zh-Hant/connectors/overview#同一工具的多個帳號)。
+</Note>
+
+## 其他個人連線
+
+GitHub、Linear、Outlook、Outlook Calendar、OneDrive 與 Microsoft Teams 也可以在**連接器**中以你自己的帳號連接。它們使用各自的登入方式，而不是這個 Google OAuth 用戶端。分享聊天並不會讓其他成員存取你的 Gmail 或 Drive 帳號。在請任務傳送或分享私人資料之前，請先檢查收件者，以及檔案分享給了誰。
+
+關於驗證要求，請參考 Google 最新的 [OAuth verification guidance](https://support.google.com/cloud/answer/13463073)；相關要求可能取決於受眾、範圍與 App 的部署方式。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="連接器" icon="plug" href="/zh-Hant/connectors/overview">
+    團隊連接器與個人帳號。
+  </Card>
+  <Card title="觸發條件" icon="bolt" href="/zh-Hant/agent/triggers">
+    收到新郵件或發生活動時啟動任務。
+  </Card>
+</CardGroup>

@@ -1,0 +1,116 @@
+{
+  "identifier" : "6E0F2A9C",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [
+
+      ],
+      "name" : "Nuphos plans",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "20.00",
+          "familyShareable" : false,
+          "groupNumber" : 3,
+          "internalID" : "6E0F2A01",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "A 4 vCPU computer for your team",
+              "displayName" : "Starter",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "ai.nuphos.ios.plan.starter.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Starter",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "50.00",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6E0F2A02",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "8 + 4 vCPU computers for your team",
+              "displayName" : "Pro",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "ai.nuphos.ios.plan.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "100.00",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6E0F2A03",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "3 × 8 vCPU computers for your team",
+              "displayName" : "Scale",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "ai.nuphos.ios.plan.scale.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Scale",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

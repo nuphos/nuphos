@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 
 import { sealers } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
+import { withBridgesAllowed } from '@/lib/team-encryption'
 import { createWhatsAppClient, WhatsAppError } from '@/lib/whatsapp/api'
 import { whatsappAgents } from '@/lib/whatsapp/store'
 import { requireAuth } from '@/middleware/auth'
@@ -59,23 +60,25 @@ whatsappRoutes.put('/', async (c) => {
       throw new AppError(400, 'invalid_whatsapp_key', 'WhatsApp rejected this API key')
     }
   }
-  await whatsappAgents().updateOne(
-    { teamId, userId: c.get('userId') },
-    {
-      $set: {
-        token: sealers.whatsapp.seal(apiKey),
-        // Hands the agent to whichever instance polls next: a loop still
-        // holding the old key stops at its next lease renewal.
-        leaseOwner: 'reconnect',
+  await withBridgesAllowed(teamId, () =>
+    whatsappAgents().updateOne(
+      { teamId, userId: c.get('userId') },
+      {
+        $set: {
+          token: sealers.whatsapp.seal(apiKey),
+          // Hands the agent to whichever instance polls next: a loop still
+          // holding the old key stops at its next lease renewal.
+          leaseOwner: 'reconnect',
+        },
+        $unset: {
+          invalid: '',
+          leaseUntil: '',
+          ...(sameKey ? {} : { offset: '', lastMessageId: '', peer: '' }),
+        },
+        $setOnInsert: { sessionId: randomUUID(), createdAt: new Date() },
       },
-      $unset: {
-        invalid: '',
-        leaseUntil: '',
-        ...(sameKey ? {} : { offset: '', lastMessageId: '', peer: '' }),
-      },
-      $setOnInsert: { sessionId: randomUUID(), createdAt: new Date() },
-    },
-    { upsert: true },
+      { upsert: true },
+    ),
   )
 
   return c.json({ connected: true })

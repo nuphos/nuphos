@@ -4,6 +4,7 @@ import {
   ClipboardList,
   HeartPulse,
   Inbox,
+  LayoutDashboard,
   Network,
   Palette,
   ScrollText,
@@ -15,6 +16,7 @@ import { dashboardsPageTitle } from '../../dashboards/view/pageTitle'
 import { t } from '../../i18n'
 import { emptyNavigation, pageLocationForNavigation } from '../../lib/appRoutes'
 import { toAbsoluteAtlasUrl } from '../../lib/webBaseUrl'
+import { TeamBoardsPage } from '../../teamBoards/TeamBoardsPage'
 import { ArchitectureView } from '../../views/ArchitectureView'
 import { ArchivedChatsView } from '../../views/ArchivedChatsView'
 import { ArtifactView } from '../../views/ArtifactView'
@@ -101,6 +103,19 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
   }
 
   if (active === 'team.terminal') return <TerminalView teamId={scope.teamId} filter={filter} />
+  if (active === 'team.boards')
+    return ctx.renderPage(
+      active,
+      t('Boards'),
+      <LayoutDashboard className="size-3.5 text-tertiary" />,
+      <TeamBoardsPage
+        key={scope.teamId}
+        teamId={scope.teamId}
+        currentUserId={ctx.currentUserId}
+        boardId={filter}
+        onOpenBoard={onFilterChange}
+      />,
+    )
 
   if (active === 'team.desktop')
     return <DesktopView teamId={scope.teamId} filter={filter} onFilterChange={onFilterChange} />

@@ -8,6 +8,7 @@ import { requirePublicBackendUrl } from '@/lib/claude-code-preview/runtime-backe
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { bringExternalChatBot } from '@/lib/slack/external-chats'
+import { withBridgesAllowed } from '@/lib/team-encryption'
 import { createTelegramClient, TelegramError } from '@/lib/telegram/api'
 import {
   ensureTelegramExternalChat,
@@ -104,19 +105,21 @@ telegramInstallationsRoutes.put(
 
       // Written before the webhook is set: a team that lost a race for this bot fails on the
       // unique index without having touched the winner's webhook.
-      await telegramBots().updateOne(
-        { teamId },
-        {
-          $set: {
-            botId,
-            username: me.username,
-            token: sealers.telegram.seal(token),
-            webhookSecret: sealers.telegram.seal(secret),
-            createdBy: c.get('userId'),
+      await withBridgesAllowed(teamId, () =>
+        telegramBots().updateOne(
+          { teamId },
+          {
+            $set: {
+              botId,
+              username: me.username,
+              token: sealers.telegram.seal(token),
+              webhookSecret: sealers.telegram.seal(secret),
+              createdBy: c.get('userId'),
+            },
+            $setOnInsert: { createdAt: new Date() },
           },
-          $setOnInsert: { createdAt: new Date() },
-        },
-        { upsert: true },
+          { upsert: true },
+        ),
       )
       try {
         await client.setWebhook(webhookUrlFor(botId), secret)

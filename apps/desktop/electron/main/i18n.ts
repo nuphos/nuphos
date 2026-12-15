@@ -11,10 +11,15 @@ import type { Locale } from '../../src/i18n/languages.ts'
 export type Messages = Record<string, string>
 
 let messages: Messages = {}
+let language: Locale = 'en'
 
-export function setMessages(next: Messages): void {
+export function setMessages(next: Messages, locale: Locale = 'en'): void {
   messages = next
+  language = locale
 }
+
+/** The language picked in the app, which the backend words its own text in. */
+export const mainLanguage = (): Locale => language
 
 /** Same as the windows' t(): English is the key, missing text stays English. */
 export function t(text: string, vars?: Record<string, string | number>): string {

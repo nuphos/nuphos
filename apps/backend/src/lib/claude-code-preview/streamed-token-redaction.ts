@@ -1,3 +1,4 @@
+import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
 import { redactTokenShapesSync } from '@/lib/secrets/scan'
 
 import { redactSignedTokens } from './mcp-token'
@@ -19,6 +20,12 @@ function pendingTokenStart(text: string): number {
 
   while (run > 0 && !SEPARATORS.has(text[run - 1] ?? ' ')) run--
   const tail = text.slice(run)
+  // Sealed text is ciphertext: no token hides in it, whatever its letters spell, and held
+  // back it would come out after the next tool call, an envelope split in two.
+  const last = tail.lastIndexOf('e2e1.')
+
+  if (last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last))
+    return text.length
   const starts = TOKEN_STARTS.flatMap((start) => {
     const inside = tail.indexOf(start.slice(0, 3))
 
