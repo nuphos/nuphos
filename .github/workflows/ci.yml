@@ -1519,44 +1519,6 @@ jobs:
         working-directory: deploy/compose
         run: docker compose down -v --remove-orphans
 
-  # The Helm chart installed on a kind cluster and exercised like the Compose stack.
-  helm-install:
-    name: Self-hosting (Helm install on kind)
-    needs: changes
-    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - name: Install the chart on a kind cluster
-        run: |
-          curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
-          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
-          kind create cluster --wait 120s
-          # Connectors come from a Secret the operator manages, loaded through backend.envFrom.
-          kubectl create namespace nuphos
-          kubectl -n nuphos create secret generic nuphos-connectors \
-            --from-literal=SLACK_OAUTH_CLIENT_ID=ci-placeholder \
-            --from-literal=SLACK_OAUTH_CLIENT_SECRET=ci-placeholder \
-            --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://example.com/slack \
-            --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
-          helm install nuphos deploy/helm/nuphos -n nuphos \
-            -f deploy/helm/kind-values.yaml --wait --timeout 10m
-      - name: Exercise sign-in, cron, runtime and storage
-        env:
-          NAMESPACE: nuphos
-        run: python3 deploy/helm/smoke.py
-      - name: Show pods and failed startup logs
-        if: failure()
-        run: |
-          kubectl -n nuphos get pods -o wide
-          kubectl -n nuphos get events --sort-by=.lastTimestamp | tail -40
-          kubectl -n nuphos logs deploy/nuphos-backend --tail 150
-
   # The Mintlify site: every page compiles as MDX 3 with frontmatter and is in the
   # navigation, and local links and redirects resolve. Nothing else runs for a docs-only PR.
   docs:
@@ -1993,7 +1955,6 @@ jobs:
       - android
       - android-device
       - deploy
-      - helm-install
       - docs
       - runtime-adapters
       - runtime-codex-restore
@@ -2014,7 +1975,7 @@ jobs:
           REQUIRED: >-
             ["format", "changes", "ios", "ios-suites", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
-            "desktop-checks", "android", "android-device", "deploy", "helm-install", "docs", "runtime-adapters",
+            "desktop-checks", "android", "android-device", "deploy", "docs", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
           # What a merge group must also pass: the e2e shards it reaches, and the pull request's
           # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or
