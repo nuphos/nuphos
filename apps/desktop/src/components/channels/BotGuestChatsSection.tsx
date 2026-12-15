@@ -12,7 +12,7 @@ import { Modal } from '../Modal'
 import type { BotGuestChat } from '../../api/bot-directory-types'
 
 /** A Bot-to-Bot chat has no person to name: it reads as the Bots in it. */
-const botToBot = (chat: BotGuestChat) => !chat.group && chat.bots.length > 1
+const botToBot = (chat: BotGuestChat) => chat.botToBot
 
 /** A chat's line: the Bots when they talk to each other, its name when it is a group chat, else the teammate who talks to the Bot. */
 const chatLabel = (chat: BotGuestChat) =>

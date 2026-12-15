@@ -19,7 +19,9 @@ export type GuestChatSummary = {
   /** Its last activity, or when the Bot left it if that was earlier. */
   lastActiveAt: string
   archived: boolean
-  /** The Bots in it, by name: a Bot-to-Bot chat reads as them, not as a person. */
+  /** Opened by a Bot with a teammate's Bot alone: it reads as the Bots, not as a person. */
+  botToBot: boolean
+  /** The Bots in it, by name; only a Bot-to-Bot chat names them. */
   bots: string[]
   /** Opened by the owner's own Bot, which they may read whole, not only what a guest Bot saw. */
   own: boolean
@@ -67,7 +69,7 @@ const ownBotChats = (botId: string, ownerId: string, teamId: string) => ({
   teamId,
   kind: 'channel' as const,
   userId: ownerId,
-  group: { $ne: true as const },
+  botToBot: true as const,
   agentSessionIds: botId,
   'guestSpans.0': { $exists: true },
 })
@@ -89,7 +91,9 @@ function lastSeen(chat: AgentConversation, spans: GuestSpan[]) {
 
 /** The names of the Bots in these chats, by session. */
 async function botNames(chats: AgentConversation[]) {
-  const ids = [...new Set(chats.flatMap((chat) => chat.agentSessionIds ?? []))]
+  const ids = [
+    ...new Set(chats.filter((chat) => chat.botToBot).flatMap((chat) => chat.agentSessionIds ?? [])),
+  ]
   const bots = ids.length
     ? await agentConversations()
         .find({ sessionId: { $in: ids } }, { projection: { sessionId: 1, title: 1 } })
@@ -134,7 +138,10 @@ export async function botGuestChats(
       },
       lastActiveAt: (own ? chat.lastActiveAt : lastSeen(chat, spansOf(chat, botId))).toISOString(),
       archived: Boolean(chat.archivedAt),
-      bots: (chat.agentSessionIds ?? []).flatMap((id) => botTitles.get(id) ?? []),
+      botToBot: Boolean(chat.botToBot),
+      bots: chat.botToBot
+        ? (chat.agentSessionIds ?? []).flatMap((id) => botTitles.get(id) ?? [])
+        : [],
       own,
     }
   })

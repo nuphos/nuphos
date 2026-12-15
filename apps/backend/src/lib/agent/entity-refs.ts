@@ -196,6 +196,7 @@ async function publicBotName(id: string, viewer: Viewer): Promise<Resolved | nul
       sessionId: id,
       teamId: viewer.teamId,
       public: true,
+      archivedAt: { $exists: false },
       kind: { $ne: 'channel' },
       avatar: { $exists: true },
     },

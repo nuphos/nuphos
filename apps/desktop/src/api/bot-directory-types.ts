@@ -18,6 +18,8 @@ export type BotGuestChat = {
   lastActiveAt: string
   archived: boolean
   /** The Bots in it, by name. */
+  /** Opened by a Bot with a teammate's Bot alone. */
+  botToBot: boolean
   bots: string[]
   /** Opened by this Bot's owner's own Bot, which the owner reads whole. */
   own: boolean

@@ -28,6 +28,7 @@ const task = `refs-task-${teamId}`
 const matesTask = `refs-mates-${teamId}`
 const otherTeamsTask = `refs-other-${teamId}`
 const matesPublicBot = `refs-public-bot-${teamId}`
+const matesArchivedBot = `refs-archived-bot-${teamId}`
 const matesPrivateBot = `refs-private-bot-${teamId}`
 const otherTeamsPublicBot = `refs-other-bot-${teamId}`
 const open = new ObjectId()
@@ -101,6 +102,11 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
       conversation(matesTask, mate, { inputRequests: [request('ask-mates', 'Mine?')] }),
       conversation(otherTeamsTask, owner, { teamId: otherTeam.toHexString() }),
       conversation(matesPublicBot, mate, { avatar: 'dog', public: true }),
+      conversation(matesArchivedBot, mate, {
+        avatar: 'owl',
+        public: true,
+        archivedAt: new Date(),
+      }),
       conversation(matesPrivateBot, mate, { avatar: 'cat' }),
       conversation(otherTeamsPublicBot, mate, {
         teamId: otherTeam.toHexString(),
@@ -152,6 +158,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
           matesTask,
           otherTeamsTask,
           matesPublicBot,
+          matesArchivedBot,
           matesPrivateBot,
           otherTeamsPublicBot,
         ],
@@ -238,15 +245,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
   })
 
   test('a teammate’s public Bot the viewer cannot open is still named', async () => {
-    const asked = [matesPublicBot, matesPrivateBot, otherTeamsPublicBot].map((id) => ({
-      kind: 'thread' as const,
-      id,
-    }))
+    const asked = [matesPublicBot, matesPrivateBot, otherTeamsPublicBot, matesArchivedBot].map(
+      (id) => ({
+        kind: 'thread' as const,
+        id,
+      }),
+    )
 
     expect(await resolveEntityRefs(asked, viewer)).toEqual([
       { kind: 'thread', id: matesPublicBot, accessible: false, bot: true, name: matesPublicBot },
       { kind: 'thread', id: matesPrivateBot, accessible: false },
       { kind: 'thread', id: otherTeamsPublicBot, accessible: false },
+      { kind: 'thread', id: matesArchivedBot, accessible: false },
     ])
   })
 

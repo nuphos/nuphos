@@ -6,13 +6,8 @@ import { nestItems } from './nest-items.ts'
 
 import type { AgentConversation } from '../../api/agent-types.ts'
 
-const face = (agent: boolean) => ({
-  id: String(Math.random()),
-  name: 'x',
-  ...(agent && { agent: {} }),
-})
-const channel = (id: string, faces: ReturnType<typeof face>[], group?: true) =>
-  ({ sessionId: id, kind: 'channel', faces, ...(group && { group }) }) as AgentConversation
+const channel = (id: string, extra: Partial<AgentConversation> = {}) =>
+  ({ sessionId: id, kind: 'channel', ...extra }) as AgentConversation
 const chat = (id: number) => ({ sessionId: String(id) }) as AgentConversation
 
 test('sidebar loads all pages, preserves order and deduplicates overlapping pages', async () => {
@@ -283,16 +278,21 @@ test('a poll lists the Tasks above a row even when they sit on a page it does no
   )
 })
 
-test('a Bot-to-Bot chat is not listed, a Bot’s chat with its person and a group are', async () => {
+test('a Bot-to-Bot chat is not listed, a chat the viewer is in with two Bots is', async () => {
   const rows = await loadSidebarChats(
     async (options) =>
       options.kind === 'channel' && options.scope === 'mine'
         ? {
             conversations: [
-              channel('bots', [face(true), face(true)]),
-              channel('bot-chat', [face(true)]),
-              channel('person', [face(false)]),
-              channel('group', [face(true), face(true)], true),
+              channel('bots', { botToBot: true }),
+              // Their own chat with a Bot, to which a second Bot was added: faces `[Nova, Dog]`.
+              channel('with-two-bots', {
+                faces: [
+                  { id: 'nova', name: 'Nova', agent: {} },
+                  { id: 'dog', name: 'Dog', agent: {} },
+                ] as AgentConversation['faces'],
+              }),
+              channel('group', { group: true }),
             ],
             nextCursor: null,
             hasMore: false,
@@ -301,5 +301,5 @@ test('a Bot-to-Bot chat is not listed, a Bot’s chat with its person and a grou
     () => true,
   )
 
-  assert.deepEqual(rows?.map((row) => row.sessionId).sort(), ['bot-chat', 'group', 'person'])
+  assert.deepEqual(rows?.map((row) => row.sessionId).sort(), ['group', 'with-two-bots'])
 })
