@@ -1,4 +1,5 @@
-import { bool } from './env'
+// No imports: scripts/e2e loads this under plain `node --experimental-strip-types`, which cannot
+// resolve the extensionless imports the rest of config/ uses.
 
 /**
  * The timers a local stack (the e2e suite, `bun run dev`) shortens so tests need not wait minutes.
@@ -36,7 +37,8 @@ export const LOCAL_STACK_TIMERS: {
  * `bun run dev` and the e2e stack), else `undefined`. Never applies to production backends.
  */
 export function localStackTimers(): typeof LOCAL_STACK_TIMERS | undefined {
-  return process.env.NODE_ENV !== 'production' && bool('NUPHOS_LOCAL_STACK', false)
+  return process.env.NODE_ENV !== 'production' &&
+    /^(1|true|yes|on)$/i.test(process.env.NUPHOS_LOCAL_STACK ?? '')
     ? LOCAL_STACK_TIMERS
     : undefined
 }
