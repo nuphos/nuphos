@@ -150,7 +150,7 @@ function sealedSocket(runtime: SocketLike, keys: Keys, bound: Map<string, Bound>
 
     for (const listener of listeners) listener({ data })
   }
-  let inbound: Promise<void> | undefined
+  let inbound: Promise<unknown> | undefined
 
   async function admit(message: Rpc): Promise<Rpc> {
     const params = message.params ?? {}
