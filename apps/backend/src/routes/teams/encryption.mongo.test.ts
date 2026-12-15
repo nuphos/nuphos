@@ -8,6 +8,7 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { addVaultDevice, devices } from '@/lib/vault'
 import { approveTeamRecipient, requestTeamKey, rotateTeamKey } from '@/lib/vault-team'
 import { requireTeamMember } from '@/middleware/auth'
@@ -114,5 +115,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     const again = (await (await enable(ADMIN)).json()) as typeof body
 
     expect(again.encryption).toEqual(body.encryption)
+    expect(await teamCapabilities(TEAM.toHexString())).toEqual(body.capabilities)
+    expect((await teamCapabilities(new ObjectId().toHexString())).pushPreviews).toBe(true)
   })
 })
