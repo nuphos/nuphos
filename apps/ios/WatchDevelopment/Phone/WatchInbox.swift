@@ -33,6 +33,9 @@ final class InboxHub {
     }
     private var offered: [UUID: Offer] = [:]
     private var receipts: [UUID: (tag: String, done: Bool)] = [:]
+    #if WATCH_INBOX_CHECKS
+    func hasReceipt(for handle: UUID) -> Bool { receipts[handle] != nil }
+    #endif
     private var pending = Set<UUID>()
 
     static let limits = (steps: 8, options: 20, option: 200, question: 160, body: 400, note: 700)
@@ -124,6 +127,7 @@ final class InboxHub {
         let listed = BotQuestions.grouped(BotQuestions.inbox(all, now: now)).flatMap { $0 }
         var live: [String: UUID] = [:]
         var items: [InboxItem] = []
+        offered = [:]
         var budget = 36000
         for q in listed {
             guard items.count < 30 else { break }
@@ -182,7 +186,6 @@ final class InboxHub {
                 }
             }
             return parts.count == 1 ? parts[0] : ["questions": parts]
-        case .approve, .reject: throw LiveProblem.outdated
         case .snooze, .dismiss:
             return nil
         }

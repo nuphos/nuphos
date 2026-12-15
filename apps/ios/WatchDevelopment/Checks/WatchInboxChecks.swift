@@ -83,7 +83,10 @@ struct WatchInboxChecks {
         try verifyBody(["choices": ["**There**"], "answeredIn": "inbox"])
 
         api.request = .init(id: "r", category: "preference", question: "Why?", options: nil, askedAt: nil)
+        precondition(hub.hasReceipt(for: choice.id))
         let text = try await offer()
+        try await refuse(choice, .choose(1))
+        precondition(!hub.hasReceipt(for: choice.id))
         try await send(text, .text("Here"))
         try verifyBody(["text": "Here", "answeredIn": "inbox"])
 
@@ -104,15 +107,12 @@ struct WatchInboxChecks {
         api.request?.planId = "p"
         let legacy = try await offer()
         precondition(legacy.kind == .unsupported && legacy.why == .plan)
-        try await refuse(legacy, .approve)
-        try await refuse(legacy, .reject)
         try await refuse(legacy, .choose(0))
 
         api.request = .init(id: "decision", category: "approval", question: "Accept sample?",
                             options: ["Accept", "Decline"], askedAt: nil)
         let decision = try await offer()
         precondition(decision.kind == .choice)
-        try await refuse(decision, .approve)
         try await send(decision, .choose(0))
         try verifyBody(["choices": ["Accept"], "answeredIn": "inbox"])
 

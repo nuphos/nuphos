@@ -282,7 +282,7 @@ struct ChoiceBatch: Codable, Equatable {
     let onPhone: Bool
 }
 
-// Prototype Inbox projection (nuphos/nuphos#7000). Opaque handles only: no
+// Inbox projection (nuphos/nuphos#7000). Opaque handles only: no
 // session or request identifiers, no files, and a truncated body.
 enum InboxAct: Codable, Equatable {
     enum Snooze: String, Codable { case hour, tomorrow }
@@ -290,8 +290,6 @@ enum InboxAct: Codable, Equatable {
     case text(String)
     /// One reply per question, in order.
     case form([InboxReply])
-    case approve
-    case reject
     case snooze(Snooze)
     case dismiss
 }
@@ -311,7 +309,7 @@ struct InboxStep: Codable, Equatable {
 }
 
 struct InboxItem: Codable, Equatable, Identifiable {
-    enum Kind: String, Codable { case choice, text, form, approval, unsupported }
+    enum Kind: String, Codable { case choice, text, form, unsupported }
     /// Why a question cannot be answered on the wrist.
     enum Why: String, Codable { case secret, connect, plan, size, other }
     let id: UUID

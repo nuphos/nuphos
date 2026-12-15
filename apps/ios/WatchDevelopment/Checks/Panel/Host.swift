@@ -60,7 +60,7 @@ import SwiftUI
                     Button("返回") { self.result = nil }.accessibilityIdentifier("return")
                 }
             }
-            else if let detailIndex = ["detailChoice", "detailText", "detailUnsupported", "detailForm", "detailMulti", "detailApproval"].firstIndex(where: args.contains) {
+            else if let detailIndex = ["detailChoice", "detailText", "detailUnsupported", "detailForm", "detailMulti", "detailLegacyPlan", "detailDecision"].firstIndex(where: args.contains) {
                 let item = sample[detailIndex]
                 InboxDetail(item: item, act: { @MainActor action in
                     count += 1
@@ -249,8 +249,8 @@ import SwiftUI
                  steps: [.init(text: "主色？", options: ["綠", "藍"], multi: false, free: true),
                          .init(text: "形狀（可複選）", options: ["圓", "方", "扁"], multi: true, free: true)], free: true),
             item("要啟用哪些功能？", .form, steps: [.init(text: "要啟用哪些功能？", options: ["深色模式", "通知", "同步"], multi: true, free: false)]),
-            item("請核准部署計畫", .approval, body: "已附 1 份說明文件，手錶無法開啟。\n\n計畫：升級資料庫\n步驟 3：備份、升級、驗證\n費用：每月約 $12\n最壞情況：服務中斷十分鐘",
-                 source: "畫家", avatar: "01-vermeer-girl")]
+            item("Review old plan?", .unsupported, why: .plan, source: "Bot", avatar: nil),
+            item("Accept sample?", .choice, options: ["Accept", "Decline"], free: true, source: "Bot", avatar: nil)]
     }
     private func describe(_ action: InboxAct) -> String {
         switch action {
@@ -259,8 +259,6 @@ import SwiftUI
         case .form(let replies):
             "form-" + replies.map { $0.words.map { "w" + $0 } ?? "p" + $0.picks.map(String.init).joined(separator: ",") }
                 .joined(separator: "|")
-        case .approve: "approve"
-        case .reject: "reject"
         case .snooze(let when): "snooze-\(when)"
         case .dismiss: "dismiss"
         }

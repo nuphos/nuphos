@@ -67,7 +67,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         return true
     }
 
-    // Prototype Inbox (nuphos/nuphos#7000). The phone sends a compact projection.
+    // Inbox (nuphos/nuphos#7000). The phone sends a compact projection.
     @Published private(set) var inbox: InboxSnapshot?
     @Published private(set) var inboxProblem: LiveProblem?
     @Published private(set) var inboxBusy = false

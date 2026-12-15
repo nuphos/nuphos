@@ -815,20 +815,23 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["inbox-form-p1,2-calls-1"].waitForExistence(timeout: 3))
     }
 
-    @MainActor func testDetailApprovalShowsSummaryAndDecides() {
-        var app = XCUIApplication()
-        let box = detail(app, "detailApproval")
-        XCTAssertTrue(app.staticTexts["inbox-body"].exists)
-        XCTAssertTrue(app.buttons["inbox-approve"].exists)
-        XCTAssertTrue(app.buttons["inbox-reject"].exists)
-        capture(box, "34-DetailApproval")
-        app.buttons["inbox-approve"].tap()
-        XCTAssertTrue(app.staticTexts["inbox-approve-calls-1"].waitForExistence(timeout: 3))
+    @MainActor func testLegacyPlanAndApprovalDecision() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailLegacyPlan")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "inbox-unsupported").firstMatch.exists)
+        XCTAssertFalse(app.buttons["inbox-approve"].exists)
+        XCTAssertFalse(app.buttons["inbox-reject"].exists)
+        capture(box, "40-Legacy")
         app.terminate()
-        app = XCUIApplication()
-        _ = detail(app, "detailApproval")
-        app.buttons["inbox-reject"].tap()
-        XCTAssertTrue(app.staticTexts["inbox-reject-calls-1"].waitForExistence(timeout: 3))
+        let second = XCUIApplication()
+        let view = detail(second, "detailDecision")
+        XCTAssertTrue(second.buttons["inbox-option-0"].exists)
+        XCTAssertTrue(second.buttons["inbox-option-1"].exists)
+        capture(view, "41-Decision")
+        second.buttons["inbox-option-0"].tap()
+        capture(view, "42-Selected")
+        second.buttons["sendMessage"].tap()
+        XCTAssertTrue(second.staticTexts["inbox-choose0-calls-1"].waitForExistence(timeout: 3))
     }
 
     @MainActor private func link(_ state: String, extra: [String] = []) -> XCUIApplication {

@@ -168,7 +168,6 @@ extension InboxItem {
         case .choice: String(localized: "\(options.count) options")
         case .text: String(localized: "Text answer")
         case .form: String(localized: "\(steps.count) questions")
-        case .approval: String(localized: "Plan approval")
         case .unsupported: String(localized: "Can't answer on the watch")
         }
     }
@@ -279,8 +278,6 @@ struct InboxDetail: View {
             }
         case .form:
             form
-        case .approval:
-            approval
         }
         if !working { later }
         if working { WristProgress().frame(maxWidth: .infinity, minHeight: 30).accessibilityLabel("Sending") }
@@ -370,17 +367,6 @@ struct InboxDetail: View {
         problem = nil
         picks[step] = []
         said[step] = words
-    }
-
-    @ViewBuilder private var approval: some View {
-        Button { Task { await submit(.approve, String(localized: "Approved")) } } label: {
-            Label("Approve", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon)
-                .font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 40)
-                .foregroundStyle(Ink.canvas).background(Ink.running, in: Capsule())
-        }
-        .disabled(working).doubleTap(!working)
-        .accessibilityIdentifier("inbox-approve")
-        small(String(localized: "Reject"), id: "inbox-reject", tint: Ink.needsYou) { await submit(.reject, String(localized: "Rejected")) }
     }
 
     @ViewBuilder private func entry(id: String, title: String, _ submit: @escaping (String) -> Void) -> some View {
