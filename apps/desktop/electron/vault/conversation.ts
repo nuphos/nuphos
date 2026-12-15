@@ -12,8 +12,12 @@ import { teamKeys } from './team.ts'
 
 import type { Place } from './envelope.ts'
 
-/** One or more envelopes back to back, as a computer streams a reply (the backend's `ENVELOPES`). */
-const SEALED = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
+/**
+ * A run of envelopes back to back, as a computer streams a reply (the backend's `ENVELOPES`),
+ * anywhere in a string: a steer with files comes back as its envelope and then their names.
+ * Each body stops where the next `e2e1.` begins.
+ */
+const SEALED = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
 
 export const UNREADABLE = 'Can’t decrypt this message on this device.'
 
@@ -77,6 +81,7 @@ export async function sealMessages(
 
   if (!key) throw new Error('Create the team key first.')
   const at = place(teamId, sessionId)
+  const seal = (text: string) => sealField(key, version, at, text)
 
   return messages.map((message) => {
     const { parts } = message as { parts?: unknown[] }
@@ -85,15 +90,21 @@ export async function sealMessages(
 
     return {
       ...(message as object),
-      parts: parts.map((part) => {
-        const { type, text } = part as { type?: unknown; text?: unknown }
-
-        return (type === 'text' || type === 'reasoning') && typeof text === 'string'
-          ? { ...(part as object), text: sealField(key, version, at, text) }
-          : part
-      }),
+      parts: parts.map((part) => sealPart(part, seal)),
     }
   })
+}
+
+/** A part's conversation text sealed: its own, or a steer's the transcript keeps. */
+function sealPart(part: unknown, seal: (text: string) => string) {
+  const { type, text, data } = part as { type?: unknown; text?: unknown; data?: { text?: unknown } }
+
+  if ((type === 'text' || type === 'reasoning') && typeof text === 'string')
+    return { ...(part as object), text: seal(text) }
+  if (type === 'data-steering' && typeof data?.text === 'string')
+    return { ...(part as object), data: { ...data, text: seal(data.text) } }
+
+  return part
 }
 
 /** Steering text, sealed as the turn's messages are. */
@@ -119,8 +130,8 @@ function versionsIn(value: unknown): Set<number> {
   const versions = new Set<number>()
 
   walk(value, (text) => {
-    if (SEALED.test(text))
-      for (const one of text.split(/(?=e2e1\.)/)) versions.add(Number(one.split('.')[1]))
+    for (const [run] of text.matchAll(SEALED))
+      for (const one of run.split(/(?=e2e1\.)/)) versions.add(Number(one.split('.')[1]))
 
     return text
   })
@@ -162,18 +173,20 @@ export async function openConversation<T>(teamId: string | undefined, sessionId:
     return key
   }
 
-  return walk(value, (text, key) => {
-    if (!SEALED.test(text)) return text
+  const at = (key?: string) => place(teamId ?? '', sessionId, key)
 
-    try {
-      return text
-        .split(/(?=e2e1\.)/)
-        .map((one) => openField(open, place(teamId ?? '', sessionId, key), one))
-        .join('')
-    } catch (error) {
-      return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
-    }
-  }) as T
+  return walk(value, (text, key) =>
+    text.replace(SEALED, (run) => {
+      try {
+        return run
+          .split(/(?=e2e1\.)/)
+          .map((one) => openField(open, at(key), one))
+          .join('')
+      } catch (error) {
+        return `${UNREADABLE} ${reason(error, 'It was not sealed for this conversation.')}`
+      }
+    }),
+  ) as T
 }
 
 /**
