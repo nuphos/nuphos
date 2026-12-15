@@ -209,11 +209,6 @@ export function handleDeepLink(url: string) {
   }
 }
 
-/** Opens a new task with the prompt and files in its composer, as an agent-chat link would. */
-export function openAgentChat(payload: agentChatDeepLink.AgentChatDeepLinkPayload) {
-  queueDeepLink('deep-link:agent-chat', payload)
-}
-
 /**
  * Opens a new task with the prompt and files in its composer, as an agent-chat link would.
  * `quiet` leaves the window where it is, for a question asked from another app; a window
