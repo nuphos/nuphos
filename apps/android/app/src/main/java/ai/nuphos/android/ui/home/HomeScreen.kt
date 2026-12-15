@@ -759,8 +759,9 @@ fun HomeScreen(
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
     if (showCreateTeam) CreateTeamSheet(setup) { showCreateTeam = false }
     if (showTeamMembers && membersPage != null) {
-        // From the toolbar's switcher: the Account page's Team members page, in its own sheet.
-        AccountSheet({ showTeamMembers = false }) { close ->
+        // From the toolbar's switcher: the Account page's Team members page, in its own sheet. Closing it reads the
+        // teams again, as iOS's `onDismiss: { await store.loadTeams() }`, so a rename or role change reaches the switcher.
+        AccountSheet({ showTeamMembers = false; store.workScope.launch { store.loadTeams() } }) { close ->
             PushedPage(stringResource(R.string.members_title), close, root = true,
                 titleTag = "members-title", backTag = "members-close", closeLabel = stringResource(R.string.shell_close)) {
                 membersPage(close)
