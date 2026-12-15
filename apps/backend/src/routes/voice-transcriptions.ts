@@ -18,6 +18,27 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024
  */
 export const voiceTranscriptionsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
+/** Refuses a team that cannot use voice input, as both routes answer it. */
+async function assertVoiceAccess(teamId: string) {
+  if (!config.voice.openaiApiKey) {
+    throw new AppError(503, 'voice_unavailable', 'Voice input is not available on this server.')
+  }
+  if (config.box.billingUrl && !(await teamVcpuLimit(teamId)).own) {
+    throw new AppError(
+      402,
+      'subscription_required',
+      'Voice input is included with a Nuphos subscription.',
+    )
+  }
+}
+
+// Asked before recording, so an app does not record a take the team cannot send.
+voiceTranscriptionsRoutes.get('/access', async (c) => {
+  await assertVoiceAccess(c.get('teamId'))
+
+  return c.body(null, 204)
+})
+
 voiceTranscriptionsRoutes.post(
   '/',
   bodyLimit({
@@ -27,18 +48,7 @@ voiceTranscriptionsRoutes.post(
     },
   }),
   async (c) => {
-    const apiKey = config.voice.openaiApiKey
-
-    if (!apiKey) {
-      throw new AppError(503, 'voice_unavailable', 'Voice input is not available on this server.')
-    }
-    if (config.box.billingUrl && !(await teamVcpuLimit(c.get('teamId'))).own) {
-      throw new AppError(
-        402,
-        'subscription_required',
-        'Voice input is included with a Nuphos subscription.',
-      )
-    }
+    await assertVoiceAccess(c.get('teamId'))
 
     const body = await c.req.parseBody()
 
@@ -54,7 +64,7 @@ voiceTranscriptionsRoutes.post(
 
     const res = await fetch(`${config.voice.openaiBaseUrl}/audio/transcriptions`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${apiKey}` },
+      headers: { authorization: `Bearer ${config.voice.openaiApiKey}` },
       body: form,
       signal: AbortSignal.timeout(60_000),
     }).catch(() => null)
