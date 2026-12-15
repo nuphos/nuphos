@@ -384,6 +384,27 @@
                   "zh-Hant/connectors/onprem-kubernetes",
                   "zh-Hant/connectors/instabox"
                 ]
+              },
+              {
+                "group": "專案管理",
+                "pages": [
+                  "zh-Hant/connectors/linear",
+                  "zh-Hant/connectors/jira",
+                  "zh-Hant/connectors/asana",
+                  "zh-Hant/connectors/trello"
+                ]
+              },
+              {
+                "group": "個人帳號",
+                "pages": ["zh-Hant/connectors/google-workspace"]
+              },
+              {
+                "group": "合規",
+                "pages": ["zh-Hant/connectors/vanta", "zh-Hant/connectors/secureframe"]
+              },
+              {
+                "group": "原始碼管理",
+                "pages": ["zh-Hant/connectors/github", "zh-Hant/connectors/gitlab"]
               }
             ]
           },
@@ -541,6 +562,27 @@
                   "zh-Hans/connectors/onprem-kubernetes",
                   "zh-Hans/connectors/instabox"
                 ]
+              },
+              {
+                "group": "项目管理",
+                "pages": [
+                  "zh-Hans/connectors/linear",
+                  "zh-Hans/connectors/jira",
+                  "zh-Hans/connectors/asana",
+                  "zh-Hans/connectors/trello"
+                ]
+              },
+              {
+                "group": "个人账号",
+                "pages": ["zh-Hans/connectors/google-workspace"]
+              },
+              {
+                "group": "合规",
+                "pages": ["zh-Hans/connectors/vanta", "zh-Hans/connectors/secureframe"]
+              },
+              {
+                "group": "源代码管理",
+                "pages": ["zh-Hans/connectors/github", "zh-Hans/connectors/gitlab"]
               }
             ]
           },
