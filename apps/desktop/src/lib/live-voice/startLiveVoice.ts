@@ -3,6 +3,7 @@ import { openInputRequests } from '../agentInputRequests.ts'
 
 import { createAskNuphos } from './askNuphos.ts'
 import { startLiveAudio } from './audioEngine.ts'
+import { createChannelAskNuphos } from './channelAskNuphos.ts'
 import { createLiveCall } from './liveCall.ts'
 
 import type { VoiceCallGrant } from '../../types/voice-call.ts'
@@ -54,6 +55,8 @@ const openWebSocket: OpenSocket = (url, on) => {
 export async function startLiveVoice({
   teamId,
   sessionId,
+  bot,
+  onPost,
   onEvent,
   onState,
   onRequest,
@@ -62,6 +65,10 @@ export async function startLiveVoice({
 }: {
   teamId: string
   sessionId: string
+  /** Set for a 1:1 Bot chat: requests post to the channel and wait for the Bot's reply. */
+  bot?: { botId: string; questionsSessionId?: string }
+  /** Runs after a Bot-chat request is posted, so the open chat refreshes at once. */
+  onPost?: () => void
   onEvent?: (event: LiveEvent) => void
   onState?: (state: LiveCallState, end?: LiveCallEnd) => void
   /** Each request as it starts and each time it moves on. */
@@ -90,35 +97,16 @@ export async function startLiveVoice({
   const audio = await startLiveAudio((data) => {
     if (!muted) call.sendAudio(data)
   })
-  const askNuphos = createAskNuphos(
-    {
-      start: (streamId, text) =>
-        window.api.agentStart({
-          streamId,
-          sessionId,
-          teamId,
-          messages: [{ id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text }] }],
-        }),
-      onEvent: (listener) =>
-        window.api.onAgentEvent(({ streamId, event }) => listener(streamId, event)),
-      openQuestions: async () =>
-        openInputRequests(
-          await api.agentGetConversation(sessionId, teamId, {
-            messages: 'omit',
-            runtimeState: 'omit',
-          }),
-        ),
-    },
-    (response) => {
-      const request = requests.get(response.id)
-      const status = statusOf(response)
+  const respond = (response: FunctionResponse) => {
+    const request = requests.get(response.id)
+    const status = statusOf(response)
 
-      // Asking ends the agent's turn; the question stays until the caller answers it.
-      if (request && !(request.status === 'question' && status === 'done'))
-        track({ ...request, status, question: question(response) })
-      call.sendToolResponse([response])
-    },
-  )
+    // Asking ends the agent's turn; the question stays until the caller answers it.
+    if (request && !(request.status === 'question' && status === 'done'))
+      track({ ...request, status, question: question(response) })
+    call.sendToolResponse([response])
+  }
+  const askNuphos = createBridge({ teamId, sessionId, bot, onPost }, respond)
   const call = createLiveCall({
     api: {
       start: () => granted(api.voiceCallStart(teamId, sessionId)),
@@ -157,6 +145,83 @@ export async function startLiveVoice({
     },
     levels: audio.levels,
   }
+}
+
+function createBridge(
+  {
+    teamId,
+    sessionId,
+    bot,
+    onPost,
+  }: {
+    teamId: string
+    sessionId: string
+    bot?: { botId: string; questionsSessionId?: string }
+    onPost?: () => void
+  },
+  respond: (response: FunctionResponse) => void,
+) {
+  if (!bot)
+    return createAskNuphos(
+      {
+        start: (streamId, text) =>
+          window.api.agentStart({
+            streamId,
+            sessionId,
+            teamId,
+            messages: [{ id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text }] }],
+          }),
+        onEvent: (listener) =>
+          window.api.onAgentEvent(({ streamId, event }) => listener(streamId, event)),
+        openQuestions: async () =>
+          openInputRequests(
+            await api.agentGetConversation(sessionId, teamId, {
+              messages: 'omit',
+              runtimeState: 'omit',
+            }),
+          ),
+      },
+      respond,
+    )
+
+  return createChannelAskNuphos(
+    {
+      botId: bot.botId,
+      post: async (messageId, text) => {
+        await api.agentPostChannelMessage(sessionId, teamId, text, messageId)
+        onPost?.()
+      },
+      readMessages: async () =>
+        (await api.agentGetConversation(sessionId, teamId, { tail: 50, runtimeState: 'omit' }))
+          .messages,
+      onChange: (listener) => {
+        void window.api.agentFollowChanges(teamId)
+
+        return window.api.onAgentChanges((change) => {
+          if (
+            change.teamId === teamId &&
+            (change.sessionId === null || change.sessionId === sessionId)
+          )
+            listener()
+        })
+      },
+      openQuestions: async () =>
+        bot.questionsSessionId
+          ? openInputRequests(
+              await api.agentGetConversation(bot.questionsSessionId, teamId, {
+                messages: 'omit',
+                runtimeState: 'omit',
+              }),
+            )
+          : [],
+      isBotOffline: async () => {
+        const { agents } = await api.agentListChannelAgents(sessionId, teamId)
+
+        return agents.find((a) => a.sessionId === bot.botId)?.presence?.state === 'offline'
+      },
+    },
+    respond,
+  )
 }
 
 function question({ response }: FunctionResponse) {

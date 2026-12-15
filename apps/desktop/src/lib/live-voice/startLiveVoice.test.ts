@@ -7,11 +7,23 @@ import type { FunctionResponse, LiveEvent } from './protocol.ts'
 // The call's connection and the agent link are fakes; the request tracking is real.
 let respond: (response: FunctionResponse) => void
 let onEvent: (event: LiveEvent) => void
+let bridgeUsed: 'task' | 'channel' | undefined
 const sent: FunctionResponse[][] = []
 
 mock.module('./askNuphos.ts', {
   namedExports: {
     createAskNuphos: (_link: unknown, answer: typeof respond) => {
+      bridgeUsed = 'task'
+      respond = answer
+
+      return { ask: () => undefined, cancel: () => undefined, close: () => undefined }
+    },
+  },
+})
+mock.module('./channelAskNuphos.ts', {
+  namedExports: {
+    createChannelAskNuphos: (_link: unknown, answer: typeof respond) => {
+      bridgeUsed = 'channel'
       respond = answer
 
       return { ask: () => undefined, cancel: () => undefined, close: () => undefined }
@@ -45,6 +57,7 @@ test("a question stays on its request when the agent's turn then ends", async ()
     sessionId: 'session',
     onRequest: (request) => requests.push(request),
   })
+  assert.equal(bridgeUsed, 'task')
   onEvent({
     type: 'toolCall',
     calls: [{ id: 'f1', name: 'ask_nuphos', args: { request: 'Deploy the preview' } }],
@@ -61,4 +74,13 @@ test("a question stays on its request when the agent's turn then ends", async ()
     ],
   )
   assert.equal(sent.length, 2)
+})
+
+test('a 1:1 Bot chat uses the channel bridge', async () => {
+  await startLiveVoice({
+    teamId: 'team',
+    sessionId: 'channel-1',
+    bot: { botId: 'bot-1', questionsSessionId: 'bot-1' },
+  })
+  assert.equal(bridgeUsed, 'channel')
 })

@@ -17,6 +17,7 @@ import {
 import { HeaderEdge } from '../ui/header-edge'
 import { toast } from '../ui/toast'
 
+import { botCallTarget } from './botCallTarget'
 import { botOfChannel, ownsBot } from './botChannel'
 import { BotDetailsPanel } from './BotDetails'
 import { ChannelEmptyState } from './ChannelEmptyState'
@@ -171,18 +172,10 @@ export function ChannelPane({
   return (
     <FileDropZone target={dropRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ChannelTitlebar
-        teamId={teamId}
-        channelId={channelId}
-        user={user}
+        {...{ teamId, channelId, user, title, bot, visible, dockOpen, grip, scrollRef }}
         channel={{ detail, chat, agents, refresh }}
-        title={title}
-        bot={bot}
-        visible={visible}
-        dockOpen={dockOpen}
-        grip={grip}
         leading={titlebarLeading}
         className={titlebarClassName}
-        scrollRef={scrollRef}
         onOpenTask={canOpenTask ? (onOpenTask ?? onOpenSession) : undefined}
         onOpenNuphosLink={onOpenNuphosLink}
         onOpenComputers={onOpenAgentSettings}
@@ -258,13 +251,20 @@ export function ChannelPane({
                 onSeedConsumed={prompt.consumed}
                 draftKey={composerDraftKey(teamId, channelId)}
                 dropRegisterRef={dropRef}
-                mentionScope={{
-                  teamId,
-                  sessionId: channelId,
-                  only: { agents, selfId: user.id },
-                }}
+                mentionScope={{ teamId, sessionId: channelId, only: { agents, selfId: user.id } }}
                 placeholder={t('Message {name}', { name: title })}
                 runtimeControl={controls.runtimeControl}
+                callTarget={botCallTarget({
+                  teamId,
+                  channelId,
+                  bot,
+                  title,
+                  detail,
+                  chat,
+                  agents,
+                  botOwned,
+                  runtimeControl: controls.runtimeControl,
+                })}
               />
             </div>
           </ChatColumn>

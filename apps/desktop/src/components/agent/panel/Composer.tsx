@@ -31,6 +31,7 @@ import type { ModelSession } from './useSessionConfig'
 import type { ViewOnlyNotice } from './viewOnlyNotice'
 import type { AgentConversation, AgentSlackThread, LocalAgentSessionInfo } from '../../../api'
 import type { RuntimeExecution } from '../../../lib/runtimeExecution'
+import type { CallTarget } from '../../live-voice/CallButton'
 import type { ReactNode } from 'react'
 
 export function Composer({
@@ -48,6 +49,7 @@ export function Composer({
   credentialSelector,
   runtimeControl,
   modelSession,
+  callTarget,
   newConversationModelControl,
   bypassControl,
   pendingSeed,
@@ -81,6 +83,8 @@ export function Composer({
   credentialSelector?: CredentialSelectorControl
   runtimeControl?: RuntimeControl
   modelSession?: ModelSession
+  /** Explicit voice-call target (e.g., a 1:1 Bot chat); Tasks default to `modelSession`. */
+  callTarget?: CallTarget
   /** Model settings for a conversation that does not exist yet. */
   newConversationModelControl?: ReactNode
   /** Auto Mode ↔ Bypass Permissions picker; absent while the conversation has no session. */
@@ -90,17 +94,13 @@ export function Composer({
   autoFocus?: boolean
   /** Docked sidebar variant: matches the left content card's larger radius. */
   sidebar?: boolean
-  // Panel-level drag-and-drop: the whole chat panel is the drop zone, and the composer publishes
-  // its attach handler here so the panel routes a drop to whichever composer is visible.
+  /** Panel-level drag-and-drop target registration for whichever composer is visible. */
   dropRegisterRef?: { current: ((dt: DataTransfer) => void) | null }
   /** Where this composer's unsent text is kept; see composerDraftKey. */
   draftKey?: string
-  /** Continue a local Claude Code / Codex session on the selected agent. Only
-   *  the new-conversation composer has one; elsewhere the session list keeps
-   *  attaching the log as a file. */
+  /** Continue a local session on the selected agent (new-conversation composer only). */
   onImportSession?: (session: LocalAgentSessionInfo, withChildren?: boolean) => void
-  /** Turns on @teammate mentions; with a session, mentioned outsiders get an
-   *  invite prompt after sending. */
+  /** Turns on @teammate mentions; with a session, mentioned outsiders get an invite prompt. */
   mentionScope?: Parameters<typeof useComposerMentions>[2]
   placeholder?: string
   promptSuggestion?: string | null
@@ -161,6 +161,7 @@ export function Composer({
     recall,
   })
   const { filePaths, isEmpty } = state
+  const call = callTarget ?? modelSession
 
   const sendDisabled = sendBlocked || (isEmpty && filePaths.length === 0) || streaming || readOnly
 
@@ -174,7 +175,7 @@ export function Composer({
       )}
     >
       <div className="relative w-full">
-        {modelSession && <CallBar sessionId={modelSession.sessionId} />}
+        {call && <CallBar sessionId={call.sessionId} />}
         {queued}
         <ComposerOverlays
           {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
@@ -189,11 +190,7 @@ export function Composer({
               ? 'rounded-[24px] px-5 pt-4 pb-3'
               : clsx(
                   'px-3 pt-2.5 pb-2',
-                  // Docked, it reads as part of the same surface as the content card beside it, so
-                  // it takes that card's corner exactly: `rounded-lg`, and the plain round shape
-                  // too. `surface-raised` would otherwise curve it as a squircle, which at the same
-                  // radius starts bending further from the corner and reads as the larger of the
-                  // two. Page mode sits between that and the hero.
+                  // Docked mode uses plain rounded-lg to match the adjacent content card; page uses 14px.
                   sidebar ? 'rounded-lg [corner-shape:round]' : 'rounded-[14px]',
                 ),
           )}
@@ -290,7 +287,7 @@ export function Composer({
               onSubmit={() => actions.submit()}
               onQueue={() => actions.submit('queue')}
               onStop={onStop}
-              voice={{ editor: state.ref, teamId: mentionScope?.teamId, call: modelSession }}
+              voice={{ editor: state.ref, teamId: mentionScope?.teamId, call }}
             />
           </div>
         </div>

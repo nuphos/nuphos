@@ -1,0 +1,268 @@
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+
+import { createChannelAskNuphos } from './channelAskNuphos.ts'
+
+import type { AgentInputRequest, AgentPersistedMessage } from '../../api/agent-types.ts'
+import type { ChannelLink } from './channelAskNuphos.ts'
+import type { FunctionResponse } from './protocol.ts'
+
+const ASK = { id: 'f1', name: 'ask_nuphos', args: { request: 'Check the deploy status' } }
+
+const userPost = (id: string, text: string): AgentPersistedMessage => ({
+  id,
+  role: 'user',
+  parts: [{ type: 'text', text }],
+  metadata: {
+    version: 1,
+    sender: { type: 'user', id: 'user-1', displayName: 'Ada' },
+    source: 'nuphos',
+    sentAt: '2026-12-15T10:00:00Z',
+  },
+})
+
+const botPost = (id: string, text: string, replyToId?: string): AgentPersistedMessage => ({
+  id,
+  role: 'user',
+  parts: [{ type: 'text', text }],
+  metadata: {
+    version: 1,
+    sender: { type: 'agent', id: 'bot-1', displayName: 'Ops helper' },
+    source: 'agent.thread',
+    sentAt: '2026-12-15T10:00:05Z',
+    ...(replyToId ? { replyTo: { id: replyToId, authorName: 'Ada', text: '' } } : {}),
+  },
+})
+
+function setup() {
+  let changeListener: (() => void) | undefined
+  const messages: AgentPersistedMessage[] = []
+  const posted: { messageId: string; text: string }[] = []
+  let questions: AgentInputRequest[] = []
+  let offline = false
+  let postError: Error | undefined
+  let unsubscribed = false
+  const responses: FunctionResponse[] = []
+  let ids = 0
+
+  const link: ChannelLink = {
+    botId: 'bot-1',
+    post: (messageId, text) => {
+      if (postError) return Promise.reject(postError)
+      posted.push({ messageId, text })
+      messages.push(userPost(messageId, text))
+
+      return Promise.resolve()
+    },
+    readMessages: () => Promise.resolve([...messages]),
+    onChange: (listener) => {
+      changeListener = listener
+
+      return () => {
+        unsubscribed = true
+      }
+    },
+    openQuestions: () => Promise.resolve(questions),
+    isBotOffline: () => Promise.resolve(offline),
+  }
+
+  const bridge = createChannelAskNuphos(
+    link,
+    (response) => responses.push(response),
+    () => `m${String(++ids)}`,
+  )
+
+  return {
+    messages,
+    posted,
+    responses,
+    bridge,
+    notify: () => changeListener?.(),
+    setQuestions: (next: AgentInputRequest[]) => {
+      questions = next
+    },
+    setOffline: (next: boolean) => {
+      offline = next
+    },
+    setPostError: (error: Error) => {
+      postError = error
+    },
+    isUnsubscribed: () => unsubscribed,
+  }
+}
+
+const settle = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((resolve) => setImmediate(resolve))
+}
+
+beforeEach(() => {
+  mock.timers.enable({ apis: ['setInterval'] })
+})
+
+afterEach(() => {
+  mock.timers.reset()
+})
+
+test('posts to the 1:1 Bot chat and answers with the Bot reply spoken cleanly', async () => {
+  const ctx = setup()
+
+  ctx.messages.push(botPost('old', 'Earlier reply before this call.'))
+  ctx.bridge.ask([ASK])
+  await settle()
+  assert.deepEqual(ctx.posted, [{ messageId: 'm1', text: 'Check the deploy status' }])
+  assert.deepEqual(ctx.responses, [])
+
+  // System records and other users' messages are ignored; only the Bot's own reply resolves it.
+  ctx.messages.push({
+    id: 'sys-1',
+    role: 'user',
+    parts: [{ type: 'text', text: 'Recorded answer' }],
+    metadata: {
+      version: 1,
+      sender: { type: 'agent', id: 'nuphos:decision', displayName: 'Nuphos' },
+      source: 'nuphos',
+      sentAt: '2026-12-15T10:00:02Z',
+    },
+  })
+  ctx.notify()
+  await settle()
+  assert.deepEqual(ctx.responses, [])
+
+  ctx.messages.push(botPost('r1', '**Staging** is green.\n```sh\nkubectl get pods\n```'))
+  ctx.notify()
+  await settle()
+  assert.deepEqual(ctx.responses, [
+    {
+      id: 'f1',
+      name: 'ask_nuphos',
+      response: {
+        result: 'Staging is green. (code in the chat)',
+        details: 'The full answer is in the chat.',
+      },
+      scheduling: 'WHEN_IDLE',
+    },
+  ])
+  ctx.bridge.close()
+})
+
+test('surfaces a new open question for the Bot while waiting for its final reply', async () => {
+  const ctx = setup()
+
+  // Pre-existing open question from before the request is not re-announced.
+  ctx.setQuestions([
+    {
+      id: 'q-old',
+      category: 'question',
+      question: 'Old question?',
+      askedAt: '2026-12-15T09:00:00Z',
+      status: 'open',
+    },
+  ])
+  ctx.bridge.ask([ASK])
+  await settle()
+  assert.deepEqual(ctx.responses, [])
+
+  ctx.setQuestions([
+    {
+      id: 'q-old',
+      category: 'question',
+      question: 'Old question?',
+      askedAt: '2026-12-15T09:00:00Z',
+      status: 'open',
+    },
+    {
+      id: 'q-new',
+      category: 'approval',
+      question: 'Restart the staging service?',
+      options: ['Restart', 'Cancel'],
+      askedAt: '2026-12-15T10:00:03Z',
+      status: 'open',
+    },
+  ])
+  ctx.notify()
+  await settle()
+  assert.deepEqual(ctx.responses, [
+    {
+      id: 'f1',
+      name: 'ask_nuphos',
+      response: {
+        needs_input: 'Restart the staging service?',
+        options: ['Restart', 'Cancel'],
+        details: 'The question is waiting in the chat.',
+      },
+      scheduling: 'WHEN_IDLE',
+      willContinue: true,
+    },
+  ])
+
+  ctx.messages.push(botPost('r1', 'Restarted and healthy.'))
+  ctx.notify()
+  await settle()
+  assert.equal(ctx.responses.length, 2)
+  assert.deepEqual(ctx.responses[1]?.response, {
+    result: 'Restarted and healthy.',
+    details: 'The full answer is in the chat.',
+  })
+  ctx.bridge.close()
+})
+
+test('handles back-to-back requests answered together and quote replies', async () => {
+  const ctx = setup()
+
+  ctx.bridge.ask([ASK, { id: 'f2', name: 'ask_nuphos', args: { request: 'Also check logs' } }])
+  await settle()
+  ctx.messages.push(botPost('r1', 'Deploy is healthy and logs are clean.'))
+  ctx.notify()
+  await settle()
+  assert.deepEqual(
+    ctx.responses.map(({ id, response }) => [id, response.result]),
+    [
+      ['f1', 'Deploy is healthy and logs are clean.'],
+      ['f2', 'Covered in the reply just posted.'],
+    ],
+  )
+  ctx.bridge.close()
+})
+
+test('reports post errors, offline Bots, unknown requests, and honours cancel/close', async () => {
+  const failing = setup()
+
+  failing.setPostError(new Error('Permission denied'))
+  failing.bridge.ask([
+    { id: 'bad', name: 'other_tool', args: {} },
+    { id: 'empty', name: 'ask_nuphos', args: { request: '  ' } },
+    ASK,
+  ])
+  await settle()
+  assert.deepEqual(
+    failing.responses.map(({ id, response }) => [id, response.error]),
+    [
+      ['bad', 'Unknown request.'],
+      ['empty', 'Unknown request.'],
+      ['f1', 'Permission denied'],
+    ],
+  )
+  failing.bridge.close()
+
+  const off = setup()
+
+  off.bridge.ask([ASK])
+  await settle()
+  off.setOffline(true)
+  mock.timers.tick(3_000)
+  await settle()
+  assert.equal(off.responses[0]?.response.error, 'The Bot is offline and could not reply.')
+  off.bridge.close()
+
+  const cancelled = setup()
+
+  cancelled.bridge.ask([ASK])
+  await settle()
+  cancelled.bridge.cancel(['f1'])
+  cancelled.messages.push(botPost('r1', 'Done.'))
+  cancelled.notify()
+  await settle()
+  assert.deepEqual(cancelled.responses, [])
+  cancelled.bridge.close()
+  assert.equal(cancelled.isUnsubscribed(), true)
+})

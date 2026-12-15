@@ -6322,6 +6322,7 @@
   "{name} is no longer available.": "{name} は利用できなくなりました。",
   "{name} is no longer available. It was removed, or its computer is no longer shared with you.": "{name} は利用できなくなりました。削除されたか、そのコンピュータがあなたと共有されなくなりました。",
   "{name} is now signed in.": "{name} にサインインしました。",
+  "{name} is offline": "{name} はオフラインです",
   "{name} is online and listed under Computers.": "{name} がオンラインになり、コンピューターに表示されています。",
   "{name} is online. Removing it disconnects it now and stops any task running on it. Tasks it ran stay in Nuphos. To add it back, open Nuphos on that computer.": "{name} はオンラインです。削除するとすぐに接続が切れ、実行中のタスクは停止します。実行済みのタスクは Nuphos に残ります。元に戻すには、そのコンピューターで Nuphos を開いてください。",
   "{name} is ready on {computer}": "{name} は {computer} で準備できました",

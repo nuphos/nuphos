@@ -3,7 +3,9 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
 import { useTeamScope } from '@/lib/test/doubles/team-scope'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -81,9 +83,20 @@ useDb({
 })
 
 let sendable = true
+let targetConversation: Record<string, unknown> = {}
+const bots = new Map<string, Record<string, unknown>>()
+const teamMembers = new Set<string>(['user-1', 'user-2'])
 
 useTeamScope({
-  assertConversationSendable: () => Promise.resolve(sendable ? ({} as never) : null),
+  assertConversationSendable: () =>
+    Promise.resolve(sendable ? (targetConversation as never) : null),
+})
+useAgentDb({
+  getConversationBySessionId: (id) => Promise.resolve((bots.get(id) ?? null) as never),
+})
+useIdentity({
+  getTeamMembership: (uid, tid) =>
+    Promise.resolve(tid === TEAM_ID && teamMembers.has(uid) ? ({ role: 'MEMBER' } as never) : null),
 })
 
 const { voiceCallsRoutes, voiceUsageRoutes } = await import('@/routes/voice-calls')
@@ -124,6 +137,11 @@ beforeEach(() => {
   racingMs = 0
   reads = 0
   sendable = true
+  targetConversation = {}
+  bots.clear()
+  teamMembers.clear()
+  teamMembers.add('user-1')
+  teamMembers.add('user-2')
   userId = 'user-1'
   minted = []
   mintFails = false
@@ -242,6 +260,72 @@ describe('POST /teams/:teamId/voice-calls', () => {
     sendable = false
     expect((await start()).status).toBe(404)
     expect(minted).toHaveLength(0)
+  })
+
+  test('allows 1:1 Bot chats for own Bots and teammates’ public Bots, and rejects group chats or unavailable Bots', async () => {
+    const bot = (over: Record<string, unknown> = {}) => ({
+      sessionId: 'bot-1',
+      teamId: TEAM_ID,
+      userId: 'user-1',
+      avatar: '01',
+      ...over,
+    })
+
+    // Own 1:1 Bot chat.
+    targetConversation = {
+      sessionId: 'chat-1',
+      kind: 'channel',
+      userId: 'user-1',
+      teamId: TEAM_ID,
+      agentSessionIds: ['bot-1'],
+    }
+    bots.set('bot-1', bot())
+    expect((await start()).status).toBe(201)
+
+    // Colleague's public Bot in caller's 1:1 chat.
+    targetConversation = {
+      sessionId: 'chat-2',
+      kind: 'channel',
+      userId: 'user-1',
+      teamId: TEAM_ID,
+      agentSessionIds: ['bot-2'],
+      guestAgentIds: ['bot-2'],
+    }
+    bots.set('bot-2', bot({ sessionId: 'bot-2', userId: 'user-2', public: true }))
+    expect((await start()).status).toBe(201)
+
+    // Colleague's Bot turned private: refused before minting.
+    bots.set('bot-2', bot({ sessionId: 'bot-2', userId: 'user-2', public: false }))
+    const priv = await start()
+
+    expect(priv.status).toBe(403)
+    expect(await code(priv)).toBe('bot_unavailable')
+
+    // Archived Bot or Bot whose owner left the team: refused before minting.
+    bots.set(
+      'bot-2',
+      bot({ sessionId: 'bot-2', userId: 'user-2', public: true, archivedAt: new Date() }),
+    )
+    expect((await start()).status).toBe(403)
+
+    bots.set('bot-2', bot({ sessionId: 'bot-2', userId: 'user-2', public: true }))
+    teamMembers.delete('user-2')
+    expect((await start()).status).toBe(403)
+
+    // Group chats (explicit group flag, multiple Bots, or multiple people): refused.
+    for (const group of [
+      { ...targetConversation, group: true },
+      { ...targetConversation, agentSessionIds: ['bot-1', 'bot-2'] },
+      { ...targetConversation, participantIds: ['user-2'] },
+    ]) {
+      targetConversation = group
+      const res = await start()
+
+      expect(res.status).toBe(409)
+      expect(await code(res)).toBe('voice_call_unsupported')
+    }
+
+    expect(minted).toHaveLength(2)
   })
 
   test('removes the call when the token cannot be minted', async () => {
