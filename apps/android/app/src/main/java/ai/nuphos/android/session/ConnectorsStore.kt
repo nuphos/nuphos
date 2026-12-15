@@ -55,6 +55,11 @@ class ConnectorsStore(
     var inventory by mutableStateOf(ConnectorInventory()); private set
     var phase by mutableStateOf(Phase.Idle); private set
     var loadError: String? by mutableStateOf(null); private set
+    /**
+     * [inventory] when it is this team's fetched list: once loaded, and while a refresh reloads one
+     * that had rows. Null before the first load and after a failed one, where the empty list says nothing.
+     */
+    val loadedInventory: ConnectorInventory? get() = inventory.takeIf { phase == Phase.Loaded || (phase == Phase.Loading && it.rows.isNotEmpty()) }
     var actionError: String? by mutableStateOf(null); private set
     var notice: String? by mutableStateOf(null); private set
     var busy by mutableStateOf(false); private set

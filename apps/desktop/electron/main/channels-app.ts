@@ -30,7 +30,7 @@ import { writePersistedThemeSource } from './theme'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
 import { openNotificationSettings, requestNotifications } from './notification-permission'
-import { askMacPermission, readMacPermissions } from './mac-permissions'
+import { askMacPermission, readMacPermissions, relaunchApp, revealMacApp } from './mac-permissions'
 import { mostRecentlyFocusedVisibleAppWindow } from './windows'
 
 import type { PastedAttachmentPayload } from './dialogs'
@@ -49,9 +49,11 @@ export const appChannels = {
   'app:openNotificationSettings': () => openNotificationSettings(),
   'app:macPermissions': () => readMacPermissions(),
   'app:askMacPermission': (_e: unknown, permission: unknown) =>
-    permission === 'screen' || permission === 'accessibility'
+    permission === 'screen' || permission === 'accessibility' || permission === 'microphone'
       ? askMacPermission(permission)
       : undefined,
+  'app:revealMacApp': () => revealMacApp(),
+  'app:relaunch': () => relaunchApp(),
   'atlas:listPersonalCredentials': () => atlas.listPersonalCredentials(),
   'atlas:startPersonalCredential': (
     _e: unknown,

@@ -1,4 +1,5 @@
-import { withRedis } from '@/lib/redis'
+import { config } from '@/config'
+import { redisEnabled, withRedis } from '@/lib/redis'
 
 export type DownloadHandoffRateLimitResult = 'allowed' | 'limited' | 'unavailable'
 
@@ -45,6 +46,36 @@ return 1
 
 export type QuotaWindow = { key: string; limit: number; windowSeconds: number }
 
+// Without Redis the backend runs as a single replica (see the Helm chart), so
+// the same fixed windows live in this process instead of being skipped.
+const localWindows = new Map<string, { count: number; resetAt: number }>()
+
+function consumeLocal(windows: QuotaWindow[]): DownloadHandoffRateLimitResult {
+  // The local dev stack signs every account in from one loopback address and
+  // writes codes to its log instead of mailing them.
+  if (config.localStack) return 'allowed'
+  const now = Date.now()
+
+  if (localWindows.size > 10_000) {
+    for (const [key, entry] of localWindows) if (entry.resetAt <= now) localWindows.delete(key)
+  }
+  const live = windows.map(({ key }) => {
+    const entry = localWindows.get(key)
+
+    return entry && entry.resetAt > now ? entry : undefined
+  })
+
+  if (windows.some((window, i) => (live[i]?.count ?? 0) >= window.limit)) return 'limited'
+  windows.forEach((window, i) => {
+    const entry = live[i]
+
+    if (entry) entry.count++
+    else localWindows.set(window.key, { count: 1, resetAt: now + window.windowSeconds * 1000 })
+  })
+
+  return 'allowed'
+}
+
 /**
  * Consumes one unit from a single window. A rejected request increments
  * nothing, so retries cannot exhaust the quota. Shared by every backend
@@ -54,6 +85,7 @@ export type QuotaWindow = { key: string; limit: number; windowSeconds: number }
  * password route apply the same IP-keyed cap instead of nothing.
  */
 export async function consumeQuota(window: QuotaWindow): Promise<DownloadHandoffRateLimitResult> {
+  if (!redisEnabled()) return consumeLocal([window])
   const result = await withRedis((client) =>
     client.eval(CONSUME_QUOTA_SCRIPT, 1, window.key, window.limit, window.windowSeconds),
   )
@@ -69,6 +101,7 @@ export async function consumePairQuota(
   first: QuotaWindow,
   second: QuotaWindow,
 ): Promise<DownloadHandoffRateLimitResult> {
+  if (!redisEnabled()) return consumeLocal([first, second])
   const result = await withRedis((client) =>
     client.eval(
       CONSUME_PAIR_QUOTA_SCRIPT,
@@ -92,9 +125,9 @@ export async function consumeDownloadHandoffRateLimit(input: {
   ipHash: string
   recipientHash: string
 }): Promise<DownloadHandoffRateLimitResult> {
-  // Sending mail without a shared quota would recreate the public bulk-mail
-  // primitive this guard exists to close, so callers treat 'unavailable' as
-  // fail-closed.
+  // Sending mail without a quota would recreate the public bulk-mail
+  // primitive this guard exists to close, so callers treat 'unavailable'
+  // (Redis configured but unreachable) as fail-closed.
   return consumePairQuota(
     {
       key: `download-handoff:ip:${input.ipHash}`,

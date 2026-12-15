@@ -158,15 +158,15 @@ describe('createLocalExecTool execute', () => {
 
     expect(await none.execute({ label: 'run', command: '{}' }, {})).toEqual({
       error:
-        "No selected device can open a terminal: a Box's `nuphos agent` does not support terminals, and an offline computer cannot open one. Use local_exec on a Box instead.",
+        'No selected device can open a terminal: terminals need a computer that is online and whose `nuphos agent` supports them. Use local_exec instead.',
     })
     expect(await none.execute({ label: 'run', command: '{}', device: 'box' }, {})).toEqual({
       error:
-        "Device box cannot open a terminal: a Box's `nuphos agent` does not support terminals, and an offline computer cannot open one. Use local_exec on a Box instead.",
+        'Device box cannot open a terminal: terminals need a computer that is online and whose `nuphos agent` supports them. Use local_exec instead.',
     })
     expect(await some.execute({ label: 'run', command: '{}', device: 'box' }, {})).toEqual({
       error:
-        "Device box cannot open a terminal: a Box's `nuphos agent` does not support terminals, and an offline computer cannot open one. Use local_exec on a Box instead. Terminals can open on: d1 (MacBook), d2 (Linux box).",
+        'Device box cannot open a terminal: terminals need a computer that is online and whose `nuphos agent` supports them. Use local_exec instead. Terminals can open on: d1 (MacBook), d2 (Linux box).',
     })
     expect(dispatchCalls).toEqual([])
   })

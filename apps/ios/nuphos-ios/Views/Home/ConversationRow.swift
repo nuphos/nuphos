@@ -83,10 +83,11 @@ extension ConversationRow where Accessory == EmptyView {
     }
 }
 
-/// The Bots and Tasks row, laid out as Messages lays out a chat: the state in a
-/// leading gutter, so the time and chevron never move; the avatar; then the title
-/// with its time and chevron over the detail. Bots and Tasks share its columns.
+/// Bots and Tasks share the leading state gutter. At accessibility sizes the
+/// name gets the full text width and the time moves below it alongside the avatar.
 struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     let title: String
     let time: Date
     var depth = 0
@@ -101,37 +102,34 @@ struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View 
         HStack(spacing: 0) {
             // Held open when empty, so a state never moves the row.
             Color.clear.frame(width: ListRowMetrics.gutter).overlay { gutter }
-            HStack(spacing: 13) {
-                // The text sets the row's height; the avatar centres on it, so a
-                // Task's one meta line keeps the shorter pitch.
-                Color.clear.frame(width: ListRowMetrics.avatar).overlay {
-                    avatar.frame(width: ListRowMetrics.avatar, height: ListRowMetrics.avatar)
-                }
-                VStack(alignment: .leading, spacing: 1.5) {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text(title)
-                            .font(.headline)
-                            .foregroundStyle(Theme.heading)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(HistoryTime.stamp(time))
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(Theme.stamp)
-                            .lineLimit(1)
-                        Group {
-                            if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "chevron.forward") }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        name
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) {
+                                portrait
+                                timestamp
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                portrait
+                                timestamp
+                            }
                         }
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Theme.stamp)
-                        .padding(.leading, 11.2)
-                        .accessibilityHidden(true)
+                        summary
                     }
-                    HStack(spacing: 8) {
-                        detail
-                            .font(.subheadline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        // Drawn at its size, but never taller than the line it ends.
-                        accessory.frame(maxHeight: 18)
+                } else {
+                    HStack(spacing: 13) {
+                        // The text determines the height of a compact row.
+                        Color.clear.frame(width: ListRowMetrics.avatar).overlay { portrait }
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                name
+                                Spacer(minLength: 8)
+                                timestamp
+                            }
+                            summary
+                        }
                     }
                 }
             }
@@ -140,6 +138,43 @@ struct ListRow<Gutter: View, Avatar: View, Detail: View, Accessory: View>: View 
         .padding(.top, 12)
         .padding(.bottom, 14.5)
         .contentShape(Rectangle())
+    }
+
+    private var portrait: some View {
+        avatar.frame(width: ListRowMetrics.avatar, height: ListRowMetrics.avatar)
+    }
+
+    private var summary: some View {
+        HStack(spacing: 8) {
+            detail
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // Drawn at its size, but never taller than the line it ends.
+            accessory.frame(maxHeight: 18)
+        }
+    }
+
+    private var name: some View {
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(Theme.heading)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+    }
+
+    private var timestamp: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 11.2) {
+            Text(HistoryTime.stamp(time))
+                .font(.footnote.monospacedDigit())
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            Group {
+                if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "chevron.forward") }
+            }
+            .font(.footnote.weight(.semibold))
+            .accessibilityHidden(true)
+        }
+        .foregroundStyle(Theme.stamp)
+        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
     }
 }
 

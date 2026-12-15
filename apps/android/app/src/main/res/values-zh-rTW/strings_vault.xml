@@ -9,7 +9,7 @@
     <string name="vault_remove_title">要從保險庫移除 %1$s 嗎？</string>
     <string name="vault_items">項目</string>
     <string name="vault_empty">保險庫是空的。</string>
-    <string name="vault_shared_with">已與 %1$s 人共用</string>
+    <string name="vault_shared_with">共享給 %1$s</string>
     <string name="vault_edit">編輯</string>
     <string name="vault_save">儲存</string>
     <string name="vault_show">顯示</string>

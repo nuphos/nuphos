@@ -12,7 +12,7 @@ import { useChannelMissedPosts } from '@/lib/test/doubles/channel-missed-posts'
 import { useDeliverWaitingAnswers } from '@/lib/test/doubles/deliver-waiting-answers'
 import { usePresenceAlerts } from '@/lib/test/doubles/presence-alerts'
 
-import { createDeviceRuntimeRoutes } from './routes-device-runtime'
+import { createDeviceRuntimeRoutes, defaultDependencies } from './routes-device-runtime'
 
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -47,7 +47,11 @@ describe('what a reconnecting computer wakes', () => {
       c.set('userId', 'owner')
       await next()
     })
-    app.route('/agent', createDeviceRuntimeRoutes())
+    // Signed in by the stand-in above, with no credential for the tunnel to check again.
+    app.route(
+      '/agent',
+      createDeviceRuntimeRoutes({ ...defaultDependencies(), signedIn: async () => true }),
+    )
     const server = Bun.serve({
       port: 0,
       websocket,
@@ -75,7 +79,9 @@ describe('what a reconnecting computer wakes', () => {
       const awake = await connect('awake', true)
 
       await new Promise((resolve) => dozing.addEventListener('close', resolve))
-      await Bun.sleep(1_000)
+      // The one that stays turns steady on a heartbeat of its own, up to one beat after the other
+      // is gone; once gone, that one can wake nothing more.
+      while (wakes.length === 0) await Bun.sleep(100)
       expect(wakes).toEqual([onDevice('owner', 'awake')])
       awake.close()
     } finally {

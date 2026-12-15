@@ -106,8 +106,8 @@ fn ensure_tools_capability(
 /// rmcp flattens the transport's HTTP 401/403 + `WWW-Authenticate` into
 /// `ServiceError::TransportSend(DynamicTransportError)` with the structured
 /// `StreamableHttpError` boxed inside, so we downcast to the one concrete
-/// transport error type both dial paths use (`StreamableHttpError<reqwest013::Error>`:
-/// the OAuth dial wraps `AuthClient<reqwest013::Client>` whose `Error = reqwest013::Error`,
+/// transport error type both dial paths use (`StreamableHttpError<reqwest::Error>`:
+/// the OAuth dial wraps `AuthClient<reqwest::Client>` whose `Error = reqwest::Error`,
 /// and the plain dial uses rmcp's reqwest-0.13 client directly). Returns
 /// `Some(required_scope)` on a challenge — the scope from a 403
 /// `insufficient_scope`, or `None` for a plain 401 — and `None` when `e` is
@@ -118,7 +118,7 @@ fn auth_challenge_scope(e: &ServiceError) -> Option<Option<String>> {
     };
     match dyn_err
         .error
-        .downcast_ref::<StreamableHttpError<reqwest013::Error>>()?
+        .downcast_ref::<StreamableHttpError<reqwest::Error>>()?
     {
         StreamableHttpError::AuthRequired(_) => Some(None),
         StreamableHttpError::InsufficientScope(s) => Some(s.required_scope.clone()),
@@ -681,7 +681,7 @@ mod tests {
         assert!(s.contains("call(server, tool"));
     }
 
-    fn transport_send_error(inner: StreamableHttpError<reqwest013::Error>) -> ServiceError {
+    fn transport_send_error(inner: StreamableHttpError<reqwest::Error>) -> ServiceError {
         use rmcp::transport::DynamicTransportError;
         use std::any::TypeId;
         ServiceError::TransportSend(DynamicTransportError::from_parts(
@@ -848,6 +848,32 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("inputSchema"), "got: {err}");
+    }
+
+    #[test]
+    fn validate_args_follows_local_refs_and_names_the_failing_path() {
+        let schema = schema_map(json!({
+            "type": "object",
+            "properties": { "opts": { "$ref": "#/$defs/opts" } },
+            "$defs": {
+                "opts": {
+                    "type": "object",
+                    "properties": { "n": { "type": "integer", "minimum": 1 } },
+                    "required": ["n"]
+                }
+            }
+        }));
+        assert!(validate_args(&schema, &schema_map(json!({ "opts": { "n": 2 } }))).is_ok());
+        let err = validate_args(&schema, &schema_map(json!({ "opts": { "n": "x" } })))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("/opts/n: "), "got: {err}");
+        assert!(err.contains("integer"), "got: {err}");
+        let err = validate_args(&schema, &schema_map(json!({ "opts": { "n": 0 } })))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("/opts/n: "), "got: {err}");
+        assert!(err.contains("minimum"), "got: {err}");
     }
 
     #[test]

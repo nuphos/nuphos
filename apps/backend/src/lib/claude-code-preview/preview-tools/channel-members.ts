@@ -1,14 +1,17 @@
 import { z } from 'zod'
 
-import { getConversationBySessionId } from '@/lib/agent/db'
+import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
 import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
 import { isChannel } from '@/lib/agent/db/channels'
+import { conversationParticipantIds } from '@/lib/agent/db/participants'
+import { resolveEntityRefs } from '@/lib/agent/entity-refs'
 import { getActiveAgentRunForSession, knownRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
 
 import type { AgentConversation } from '@/lib/agent/db'
+import type { EntityRef } from '@/lib/agent/entity-refs'
 import type { PreviewToolContext } from '../preview-tool-context'
 
 export const label = z
@@ -127,9 +130,39 @@ export async function addableBots(
   return agents
 }
 
+/** Whether these Bots are one Bot, and a teammate's: asked alone, it is their direct chat. */
+export async function onlyTeammatesBot(ids: string[], userId: string) {
+  if (ids.length !== 1) return false
+
+  return Boolean(
+    await agentConversations().findOne(
+      { sessionId: ids[0], userId: { $ne: userId } },
+      { projection: { _id: 1 } },
+    ),
+  )
+}
+
 // A refusal is the answer the agent needs, so it gets the reason.
 export function answer(work: Promise<unknown>) {
   return work.then(toolResult, (error: unknown) =>
     toolError(error instanceof Error ? error.message : String(error)),
   )
 }
+
+/** Whether someone in the chat sees one of the post's refs as unavailable. */
+export const hiddenFromSomeone = async (
+  channel: AgentConversation,
+  teamId: string,
+  refs: EntityRef[],
+) =>
+  !channel.external &&
+  refs.length > 0 &&
+  (
+    await Promise.all(
+      conversationParticipantIds(channel).map((userId) =>
+        resolveEntityRefs(refs, { userId, teamId }),
+      ),
+    )
+  )
+    .flat()
+    .some((ref) => !ref.accessible)

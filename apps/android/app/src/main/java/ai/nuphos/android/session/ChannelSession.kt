@@ -11,6 +11,8 @@ import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.model.ChannelPost
 import ai.nuphos.android.model.ChannelReply
+import ai.nuphos.android.model.EntityRef
+import ai.nuphos.android.model.ResolvedEntity
 import ai.nuphos.android.model.ReactionDrafts
 import ai.nuphos.android.model.Reactor
 import kotlinx.coroutines.CancellationException
@@ -65,6 +67,8 @@ class ChannelSession(
         suspend fun runtimeOnline(runtimeId: String, wake: Boolean): Boolean = false
         /** `PUT` adds and `DELETE` removes the viewer's [emoji] on a post. */
         suspend fun react(messageId: String, emoji: String, add: Boolean): Unit = throw UnsupportedOperationException()
+        /** What the objects posts name are now, for the viewer, up to 50 at a time. */
+        suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> = throw UnsupportedOperationException()
     }
 
     class Api(private val token: String, private val teamId: String, private val channelId: String) : Transport {
@@ -112,6 +116,11 @@ class ChannelSession(
         }
         override suspend fun react(messageId: String, emoji: String, add: Boolean) =
             AgentChatApi.setReaction(token, teamId, channelId, messageId, emoji, add)
+        override suspend fun resolve(refs: List<EntityRef>): List<ResolvedEntity> {
+            val body = JsonValue.obj("refs" to JsonValue.Arr(refs.map { JsonValue.obj("kind" to JsonValue.Str(it.kind.name), "id" to JsonValue.Str(it.id)) }))
+            val data = AgentChatApi.send("POST", "teams/${android.net.Uri.encode(teamId)}/entity-refs/resolve", token, body = body, encodedPath = true)
+            return JsonValue.parse(data)?.get("refs")?.arrayValue.orEmpty().mapNotNull(ResolvedEntity::from)
+        }
         private val questions = OpenQuestions.Api(token, teamId)
         override suspend fun pending() = questions.pending()
         override suspend fun answer(sessionId: String, requestId: String, answer: JsonValue) =
@@ -453,7 +462,7 @@ class ChannelSession(
                     Wake.DOWN -> pushed = false
                     Wake.CHANGED -> { changePending.set(false); if (refresh(force = true)) returning = false }
                     // A pushed chat's posts are read only when it changes; who is here still is.
-                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions() }
+                    Wake.TICK -> { if (refresh(force = !loaded, probe = !pushed) && !pushed) returning = false; refreshQuestions(); resolveEntities() }
                 }
             }
         } finally {
@@ -480,6 +489,31 @@ class ChannelSession(
             wakes.send(Wake.DOWN)
             failures = if (System.nanoTime() - started > 30_000_000_000L) 1 else failures + 1
             delay(minOf(30_000L, 500L shl minOf(failures, 6)))
+        }
+    }
+
+    /** The objects the posts name, as cards or as links in their words, as last read. */
+    var entities by mutableStateOf<Map<EntityRef, ResolvedEntity>>(emptyMap())
+        private set
+    private var entitiesRead = 0L
+
+    /**
+     * Reads the objects the posts name: new ones at once, all of them again every 30 s, as the desktop
+     * does, so a to-do done elsewhere shows done. A failed read keeps what was read before; one never
+     * read shows as unavailable, as on the desktop, until the read 30 s on.
+     */
+    suspend fun resolveEntities(now: Long = System.currentTimeMillis()) {
+        val refs = stored.flatMap { it.refs + EntityRef.linked(it.text) }.distinct()
+        if (refs.isEmpty() || (now - entitiesRead < 30_000 && refs.all { it in entities })) return
+        entitiesRead = now
+        for (batch in refs.chunked(50)) {
+            val read = try { transport.resolve(batch) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                entities = batch.associateWith { ResolvedEntity.unavailable(it) } + entities
+                continue
+            }
+            val found = read.associateBy { it.ref }
+            // One the answer leaves out is one the viewer cannot see.
+            entities = entities + batch.associateWith { found[it] ?: ResolvedEntity.unavailable(it) }
         }
     }
 

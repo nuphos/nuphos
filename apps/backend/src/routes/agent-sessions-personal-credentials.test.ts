@@ -91,6 +91,7 @@ const turn = (actor: string, overrides: { sessionId?: string; teamId?: string } 
     conversationOwnerUserId: 'owner',
     sessionId: overrides.sessionId ?? 'conv-1',
     teamId: overrides.teamId ?? TEAM,
+    apiOrigin: 'https://backend.test',
     humanTurn: true,
   })
 

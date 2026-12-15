@@ -70,7 +70,4 @@ struct PageTitleHeader: View {
             .padding(.top, 2)
             .padding(.bottom, 8)
     }
-
-    /// Offset past which the header counts as collapsed.
-    static let collapseThreshold: CGFloat = 36
 }

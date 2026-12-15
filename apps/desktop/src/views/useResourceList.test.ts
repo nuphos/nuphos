@@ -202,6 +202,44 @@ test('a view that stops passing a tick pauses its polls without reading', async 
   await act(() => root.unmount())
 })
 
+test('a list whose connection must be reconnected stops polling and says so over cached rows', async () => {
+  dom.localStorage.clear()
+  dom.localStorage.setItem(
+    'atlas.resource-list.test/revoked',
+    JSON.stringify({ version: 1, updatedAt: 0, items: ['old'] }),
+  )
+  let reads = 0
+  const message = `__ATLAS_API_ERROR__${JSON.stringify({
+    message: 'Authorization expired. Reconnect to continue.',
+    code: 'cloudflare_reconnect_required',
+  })}`
+  const loader = withResourceListCache('test/revoked', () => {
+    reads += 1
+
+    return Promise.reject(new Error(message))
+  })
+  let error: string | null = null
+  const List = ({ pollTick }: { pollTick: number }) => {
+    error = useResourceList(loader, 0, undefined, { pollTick }).error
+
+    return null
+  }
+  const root = createRoot(dom.document.createElement('div') as unknown as HTMLElement)
+  const client = createQueryClient()
+  const render = (pollTick: number) =>
+    act(async () => {
+      root.render(createElement(QueryClientProvider, { client }, createElement(List, { pollTick })))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+  await render(0)
+  await render(1)
+  await render(2)
+  assert.equal(reads, 1)
+  assert.equal(error, message)
+  await act(() => root.unmount())
+})
+
 /** Answers the oldest read once it has started, then waits until the list has settled. */
 async function answerRead(
   waiting: ((rows: string[]) => void)[],

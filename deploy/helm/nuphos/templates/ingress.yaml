@@ -1,35 +1,43 @@
 {{- if .Values.ingress.enabled }}
 {{- $fullname := include "nuphos.fullname" . }}
-{{- $routes := list (list (include "nuphos.backendUrl" .) "backend" 3000) (list (include "nuphos.storageUrl" .) "rustfs" 9000) }}
+{{- $ingress := .Values.ingress }}
+{{- /* One Ingress per host, so each can carry its own annotations. */}}
+{{- $routes := list (dict "name" $fullname "host" (urlParse (include "nuphos.backendUrl" .)).hostname
+  "service" "backend" "port" 3000 "annotations" $ingress.backend.annotations) }}
+{{- if .Values.storage.enabled }}
+{{- $routes = append $routes (dict "name" (printf "%s-storage" $fullname) "host" (urlParse (include "nuphos.storageUrl" .)).hostname
+  "service" "rustfs" "port" 9000 "annotations" $ingress.storage.annotations) }}
+{{- end }}
+{{- range $routes }}
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ $fullname }}
+  name: {{ .name }}
   labels:
-    {{- include "nuphos.labels" . | nindent 4 }}
-  {{- with .Values.ingress.annotations }}
+    {{- include "nuphos.labels" $ | nindent 4 }}
+  {{- with merge (deepCopy .annotations) $ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  {{- with .Values.ingress.className }}
+  {{- with $ingress.className }}
   ingressClassName: {{ . }}
   {{- end }}
-  {{- with .Values.ingress.tls }}
+  {{- with $ingress.tls }}
   tls:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    {{- range $routes }}
-    - host: {{ (urlParse (index . 0)).hostname }}
+    - host: {{ .host }}
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: {{ printf "%s-%s" $fullname (index . 1) }}
+                name: {{ printf "%s-%s" $fullname .service }}
                 port:
-                  number: {{ index . 2 }}
-    {{- end }}
+                  number: {{ .port }}
+{{- end }}
 {{- end }}

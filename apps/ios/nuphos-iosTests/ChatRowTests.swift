@@ -333,7 +333,8 @@ enum ChatRowTests {
         #expect(ChatRow.failedTurn(in: [theirs, failed], userId: "kim", foreignChat: true)?.prompt == "Deploy the API")
         #expect(ChatRow.failedTurn(in: [asked, failed], userId: "me", foreignChat: true) == nil)
         // Copy reports the headline, the error and its time; a stopped line has none.
-        #expect(ChatRow.failureReport(rowId: "interrupted.f.int", in: [asked, failed]) == "Turn failed.\nThe agent could not start.\n2026-01-01T00:00:00.000Z")
+        let headline = String(localized: "Turn failed.")
+        #expect(ChatRow.failureReport(rowId: "interrupted.f.int", in: [asked, failed]) == "\(headline)\nThe agent could not start.\n2026-01-01T00:00:00.000Z")
         #expect(ChatRow.failureReport(rowId: "interrupted.s.int", in: [asked, stopped]) == nil)
     }
 
@@ -376,6 +377,25 @@ enum ChatRowTests {
 
     private static func interrupted(_ reason: ChatPart.TurnInterruptedPart.Reason, _ message: String) -> ChatPart {
         .turnInterrupted(.init(id: "int", reason: reason.rawValue, message: message, createdAt: "2026-01-01T00:00:00.000Z"))
+    }
+
+    @MainActor @Test static func sharedStreamRows() throws {
+        struct Example: Decodable {
+            let name: String
+            let events: [JSONValue]
+            let rows: [String]
+        }
+        let apps = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let file = apps.appending(path: "android/app/src/test/resources/stream-rows.json")
+        let examples = try JSONDecoder().decode([Example].self, from: Data(contentsOf: file))
+        #expect(!examples.isEmpty)
+        for example in examples {
+            var reducer = UIStreamReducer(message: ChatMessage(id: "m", role: .assistant, parts: []))
+            for event in example.events { _ = reducer.apply(event) }
+            let rows = ChatRow.assistantRows(reducer.message, live: true, lastApprovalCallId: nil)
+            #expect(shape(rows) == example.rows, "\(example.name)")
+        }
     }
 
     private static func shape(_ rows: [ChatRow]) -> [String] {
@@ -500,7 +520,7 @@ enum ChatRowTests {
                                            "options": .array([.string("Blank screen"), .string("Late content")])]
         #expect(!drawsRow(choice))
         #expect(!drawsRow(choice, state: .inputAvailable))
-        #expect(!drawsRow(choice, state: .outputError, error: "Interrupted before the tool finished."))
+        #expect(!drawsRow(choice, state: .outputError, error: String(localized: "Interrupted before the tool finished.")))
         #expect(drawsRow(choice, state: .outputError, error: "Request failed"))
         #expect(drawsRow(["category": .string("integration"), "question": .string("Connect GitHub?"),
                                "providers": .array([.string("github")])]))

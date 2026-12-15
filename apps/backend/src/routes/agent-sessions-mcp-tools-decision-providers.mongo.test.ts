@@ -28,7 +28,12 @@ useAgentsIdentity({
 useIdentity({ getTeamMembership: async () => ({ role: 'EDITOR', team: { id: TEAM } }) })
 
 async function rpc(method: string, params?: unknown) {
-  const token = await mintPreviewMcpToken({ userId: USER, sessionId: SESSION, teamId: TEAM })
+  const token = await mintPreviewMcpToken({
+    userId: USER,
+    sessionId: SESSION,
+    teamId: TEAM,
+    apiOrigin: 'https://backend.test',
+  })
   const response = await agentSessions.request(`/${SESSION}/teams/${TEAM}/mcp-tools`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

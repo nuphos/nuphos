@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="members_title">Miembros del equipo</string>
+    <string name="members_entry">Miembros</string>
+    <string name="members_section_members">Miembros</string>
+    <string name="members_section_invitations">Invitaciones pendientes</string>
+    <string name="members_invite_title">Invitar por correo</string>
+    <string name="members_email">Correo electrónico</string>
+    <string name="members_role">Rol</string>
+    <string name="members_invite">Invitar</string>
+    <string name="members_owner">Propietario</string>
+    <string name="members_actions">Acciones para %1$s</string>
+    <string name="members_resend">Reenviar</string>
+    <string name="members_cancel_invite">Cancelar invitación</string>
+    <string name="members_remove">Quitar del equipo</string>
+    <string name="members_remove_confirm">¿Quitar a %1$s del equipo? Perderá el acceso de inmediato.</string>
+    <string name="members_cancel_confirm">¿Cancelar la invitación a %1$s?</string>
+    <string name="members_leave">Salir del equipo</string>
+    <string name="members_leave_confirm">¿Salir de este equipo? Perderás el acceso hasta que alguien te invite de nuevo.</string>
+    <string name="members_invited">Invitación enviada a %1$s.</string>
+    <string name="members_invited_no_email">Se creó la invitación para %1$s, pero no se pudo enviar el correo.</string>
+    <string name="members_resent">Invitación reenviada a %1$s.</string>
+    <string name="members_resent_no_email">La invitación para %1$s sigue activa, pero no se pudo enviar el correo.</string>
+    <string name="members_cancelled">Invitación a %1$s cancelada.</string>
+    <string name="members_role_changed">%1$s ahora es %2$s.</string>
+    <string name="members_removed">%1$s se quitó del equipo.</string>
+    <string name="members_load_failed">No se pudieron cargar los miembros del equipo.</string>
+    <string name="members_err_invalid_email">Introduce un correo electrónico válido.</string>
+    <string name="members_err_invite">No se pudo enviar la invitación.</string>
+    <string name="members_err_member">No se pudo actualizar al miembro.</string>
+    <string name="members_err_leave">No se pudo salir del equipo.</string>
+    <string name="members_err_owner_role">No se puede cambiar el rol del propietario.</string>
+    <string name="members_err_self_role">No puedes cambiar tu propio rol.</string>
+    <string name="members_err_owner_remove">No se puede quitar al propietario.</string>
+    <string name="members_err_self_remove">No puedes quitarte a ti mismo. Usa Salir del equipo.</string>
+    <string name="members_err_last_admin">Un equipo necesita al menos un administrador.</string>
+    <string name="members_err_owner_leave">El propietario no puede salir. Transfiere o elimina el equipo primero.</string>
+    <string name="members_err_last_admin_leave">Eres el último administrador. Nombra a otra persona administradora primero.</string>
+    <string name="members_err_member_gone">Ese miembro ya no está.</string>
+    <string name="members_err_invite_gone">Esa invitación ya no existe.</string>
+    <string name="members_err_already_invited">Ese correo ya fue invitado.</string>
+    <string name="members_err_resend_too_soon">Esta invitación se envió hace un momento. Inténtalo de nuevo en unos minutos.</string>
+    <string name="members_err_forbidden">Solo los administradores del equipo pueden hacerlo.</string>
+</resources>

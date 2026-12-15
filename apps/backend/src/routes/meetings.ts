@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 
 import { AppError } from '@/lib/errors'
 import { handleRecallEvent } from '@/lib/meetings/meetings'
-import { recallConfig, verifyRecallSignature } from '@/lib/meetings/recall'
+import { recallConfig } from '@/lib/meetings/recall'
 import { logError } from '@/lib/observability'
+import { verifyStandardWebhook } from '@/lib/standard-webhooks'
 
 import type { RecallEvent } from '@/lib/meetings/meetings'
 
@@ -14,7 +15,7 @@ meetingsRoutes.post('/recall/webhook', async (c) => {
   const { webhookSecret } = recallConfig()
   const body = await c.req.text()
   const id = c.req.header('webhook-id')
-  const signed = verifyRecallSignature(
+  const signed = verifyStandardWebhook(
     webhookSecret,
     {
       id,

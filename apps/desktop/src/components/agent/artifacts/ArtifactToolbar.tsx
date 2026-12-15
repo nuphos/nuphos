@@ -31,7 +31,7 @@ export type ArtifactViewMode = 'preview' | 'source'
 export type { ToolbarDensity } from './toolbarDensity'
 
 const SEGMENT =
-  'inline-flex h-[26px] w-8 items-center justify-center text-secondary outline-none transition-colors hover:text-main focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus data-[pressed]:bg-state-selected data-[pressed]:text-main'
+  'inline-flex h-[26px] w-8 items-center justify-center text-secondary outline-none transition-colors hover:text-main focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus data-[pressed]:bg-state-selected data-[pressed]:text-main'
 
 export type ArtifactToolbarProps = {
   active: boolean

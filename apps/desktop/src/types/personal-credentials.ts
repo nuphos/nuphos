@@ -1,5 +1,12 @@
 /** Google grants are per team and have no team binding to act as the member. */
-export const GOOGLE_PROVIDERS = ['gmail', 'google-drive', 'google-calendar'] as const
+export const GOOGLE_PROVIDERS = [
+  'gmail',
+  'google-drive',
+  'google-calendar',
+  'google-sheets',
+  'google-docs',
+  'google-slides',
+] as const
 
 /** Microsoft accounts are per team too, and connect only through Composio. */
 export const MICROSOFT_PROVIDERS = [

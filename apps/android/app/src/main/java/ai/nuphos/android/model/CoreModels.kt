@@ -45,6 +45,7 @@ data class Team(
     val avatarUrl: String? = null,
     val isOwner: Boolean? = null,
     val role: String? = null,
+    val ownerID: String? = null,
 ) {
     val isAdministrator: Boolean
         get() = role == "ADMINISTRATOR" || isOwner == true
@@ -92,8 +93,7 @@ enum class HomePage(val title: String, val route: String) {
     companion object {
         fun fromRoute(raw: String?): HomePage = entries.firstOrNull { it.route == raw } ?: Agent
         fun unavailableRoute(raw: String?): Boolean = raw != null && entries.none { it.route == raw }
-        /** Launch opens on Bots when the last listing had a chat or a Bot, as on iOS. */
-        fun launch(hasChats: Boolean): HomePage = if (hasChats) Chats else Agent
+        val launch = Chats
     }
 }
 

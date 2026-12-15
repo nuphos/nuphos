@@ -56,7 +56,13 @@ internal object Grouped {
     val margin = 16.dp
     /** A row's content from its card's edges. */
     val inset = 16.dp
-    val rowHeight = 55.dp
+    /**
+     * A row of one line, a row with a trailing pick mark or menu, and a row of a name over an email: iOS 27's
+     * 55.7, 58 and 65.7 pt from separator to separator, less the 0.5 dp [RowDivider].
+     */
+    val rowHeight = 55.2.dp
+    val controlRowHeight = 57.5.dp
+    val twoLineRowHeight = 65.2.dp
     /** A member's face, and the gap to its name (ChannelMembersSheet.swift:110-111, 122-123). */
     val avatar = 28.dp
     val gap = 10.dp
@@ -179,6 +185,11 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     pending: String?, swipes: ConversationRowInteractions, onAddBot: () -> Unit, onAddPeople: () -> Unit, onOpenBot: (String) -> Unit,
     onRemoveBot: (ChannelAgent) -> Unit, onRemovePerson: (SessionAccess.Participant) -> Unit, onLeave: () -> Unit) {
     item(key = "bots") {
+        // A usage reset counts down while the sheet stays open.
+        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence?.resetsAt != null }
+        val now by produceState(java.time.Instant.now(), counting) {
+            while (counting) { kotlinx.coroutines.delay(60_000); value = java.time.Instant.now() }
+        }
         Group(stringResource(R.string.chats_bots), top = Grouped.firstGap) {
             agents.forEach { agent ->
                 key(agent.sessionId) {
@@ -189,7 +200,9 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                         // Your own Bot opens its details, as its post does; anyone else's is only listed.
                         Line(Modifier.testTag("member-row"), onClick = if (yours) { { onOpenBot(agent.sessionId) } } else null) {
                             AgentAvatar(agent.sessionId, agent.provider, Grouped.avatar)
-                            Name(agent.title)
+                            // Why it cannot reply and what next: its owner fixes it, anyone else asks the owner (#6838).
+                            val owner = members.people.firstOrNull { it.id == agent.ownerId }?.displayName
+                            Name(agent.title, agent.presence?.note(BotPresence.Viewer(yours, owner), now))
                             if (pending == agent.sessionId) Spinner() else agent.presence?.let { PresenceTag(it) }
                         }
                     }
@@ -201,8 +214,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     }
     item(key = "people") {
         val access = members.sharing.access
-        Group(stringResource(R.string.chats_members_people),
-            footer = if (access != null && !members.isOwner) stringResource(R.string.chats_members_owner_only) else null) {
+        Group(stringResource(R.string.chats_members_people)) {
             when {
                 access != null -> {
                     members.people.forEach { person ->
@@ -219,10 +231,10 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                                     else if (person.isOwner) Text(stringResource(R.string.chat_share_owner), style = IosText.body, color = LocalMuted.current)
                                 }
                             }
-                            if (members.isOwner || person != members.people.last()) RowDivider(Grouped.avatar + Grouped.gap)
+                            RowDivider(Grouped.avatar + Grouped.gap)
                         }
                     }
-                    if (members.isOwner) ActionLine(R.drawable.members_user_plus, stringResource(R.string.chat_share_add_people), "members-add-people", onClick = onAddPeople)
+                    ActionLine(R.drawable.members_user_plus, stringResource(R.string.chat_share_add_people), "members-add-people", onClick = onAddPeople)
                 }
                 members.sharing.loadError != null -> Line { Text(members.sharing.loadError.orEmpty(), style = IosText.body, color = LocalMuted.current) }
                 else -> Line { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner() } }
@@ -250,7 +262,7 @@ private fun addPeople(members: ChannelMembers, teamName: String?, search: String
                 // The invite list's separators run from the face, as iOS draws them there.
                 if (i > 0) RowDivider(0.dp)
                 val add = stringResource(R.string.chats_members_add, member.displayName)
-                Line(Modifier.testTag("add-person-row"), gap = Grouped.inviteGap, enabled = sharing.canInvite && pending == null && !members.busy,
+                Line(Modifier.testTag("add-person-row"), gap = Grouped.inviteGap, minHeight = Grouped.twoLineRowHeight, enabled = sharing.canInvite && pending == null && !members.busy,
                     onClick = { onAdd(member) }) {
                     NuphosAvatar(member.asUser(), Grouped.avatar)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -364,6 +376,16 @@ internal fun Line(modifier: Modifier = Modifier, gap: Dp = Grouped.gap, enabled:
 @Composable
 private fun RowScope.Name(text: String) =
     Text(text, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+
+/** A name with a [note] under it, in full, when there is one. */
+@Composable
+private fun RowScope.Name(text: String, note: String?) {
+    if (note == null) return Name(text)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
+        Text(note, Modifier.testTag("member-presence-note"), style = IosText.caption, color = LocalMuted.current)
+    }
+}
 
 /** iOS's separator: hairline, from the text's start to the card's trailing inset. */
 @Composable

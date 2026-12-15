@@ -56,6 +56,7 @@ object PhoneRuntime {
             label = "Nuphos · " + Build.MODEL.take(64),
             client = Http.clientHeader(),
             keepsRunningInBackground = true,
+            delivery = runtimeDelivery(app),
         ) {
             val token = app.authSession.token
             val user = app.authSession.user?.id

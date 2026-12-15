@@ -197,6 +197,23 @@ jobs:
           fi
           security find-identity -v -p codesigning "$KEYCHAIN"
 
+      - name: Install the companion profile for new watch-enabled archives
+        if: inputs.build == ''
+        working-directory: apps/ios
+        env:
+          WATCH_PROFILE_BASE64: ${{ secrets.APPLE_WATCH_APPSTORE_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if ! grep -q 'ai.nuphos.ios.watchkitapp' nuphos-ios.xcodeproj/project.pbxproj; then
+            exit 0
+          fi
+          if [[ -z "$WATCH_PROFILE_BASE64" ]]; then
+            echo '::error::Set APPLE_WATCH_APPSTORE_PROFILE_BASE64 in ios-release for the Apple Watch companion.'
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$WATCH_PROFILE_BASE64" | base64 -d > "$HOME/Library/MobileDevice/Provisioning Profiles/nuphos-watch.mobileprovision"
+
       # codesign refuses an entitlement the profile does not grant, so a
       # profile issued before Push Notifications was enabled ships without push.
       - name: Match push entitlement to the profile
@@ -316,6 +333,10 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive | tail -40
 
+          if grep -q 'ai.nuphos.ios.watchkitapp' nuphos-ios.xcodeproj/project.pbxproj; then
+            python3 WatchDevelopment/verify-bundle.py "$RUNNER_TEMP/nuphos.xcarchive/Products/Applications/nuphos-ios.app"
+          fi
+
       # The shell's frameworks and command table go into the archived app before
       # export, which signs them with the app (as build-app.sh does for Debug).
       # The app finds the runtime with dlsym, so the build fails here if the
@@ -419,6 +440,20 @@ jobs:
       # previous one is still in review withdraws that submission and reuses its
       # version record. A new record starts from the live version's metadata.
       # What's New and the screenshots always come from the repository.
+      - name: Check out the App Store listing from the dispatching commit
+        if: inputs.review && !inputs.runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: listing
+          sparse-checkout: apps/ios/app-store
+          persist-credentials: false
+
+      # The binary is built from the tag. The store listing (screenshots and
+      # their published.txt) is not part of the binary and is published by
+      # its own pull requests, so it is read from the commit this workflow was
+      # dispatched on (main) instead. The tag's copy of the listing is older
+      # than the screenshots published after it.
       - name: Submit the version for App Store review
         if: steps.beta.outputs.build_id != '' && inputs.review && !inputs.runtime
         working-directory: apps/ios
@@ -432,6 +467,8 @@ jobs:
           # Adding the version to the review submission can take longer than
           # asc's default request timeout, which left an unsubmitted draft.
           ASC_TIMEOUT: 120s
+          # The store listing is read from the dispatching main commit, see above.
+          LISTING: ${{ github.workspace }}/listing/apps/ios/app-store
         run: |
           set -euo pipefail
           echo "asc $(asc --version)" >> "$GITHUB_STEP_SUMMARY"
@@ -445,8 +482,8 @@ jobs:
             mkdir -p "$SHOTS/$TYPE"
             curl -fsSL --retry 3 -o "$SHOTS/$TYPE/$(basename "$URL")" "$URL"
             echo "$SHA  $SHOTS/$TYPE/$(basename "$URL")" | shasum -a 256 -c - >/dev/null
-          done < app-store/published.txt
-          TYPES="$(awk '!seen[$1]++ { print $1 }' app-store/published.txt)"
+          done < "$LISTING/published.txt"
+          TYPES="$(awk '!seen[$1]++ { print $1 }' "$LISTING/published.txt")"
           for TYPE in $TYPES; do
             asc screenshots validate --path "$SHOTS/$TYPE" --device-type "$TYPE" >/dev/null
           done
@@ -454,14 +491,23 @@ jobs:
           # A version cannot be edited while a submission holds it. Only
           # submissions that carry an App Store version are withdrawn; in-app
           # events and custom product pages in review are left alone.
-          # A READY_FOR_REVIEW submission is an unsubmitted draft: asc refuses to
-          # cancel it, and the submit below reuses it, so it is left alone.
+          # A READY_FOR_REVIEW submission is an unsubmitted draft. One that
+          # holds an App Store version cannot be reused once it carries items,
+          # and App Store Connect allows five open review submissions at a
+          # time, so those drafts are cancelled before the submit below.
           PENDING='WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES'
           submissions() {
             asc review submissions-list --app "$APP_ID" --platform IOS --state "$1" \
               --include appStoreVersionForReview --output json \
               | jq -r '(.data // .)[] | select(.relationships.appStoreVersionForReview.data != null) | .id'
           }
+          for DRAFT in $(submissions READY_FOR_REVIEW); do
+            if asc submit cancel --id "$DRAFT" --confirm >/dev/null; then
+              echo "Cancelled unsubmitted review draft $DRAFT." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not cancel unsubmitted review draft $DRAFT."
+            fi
+          done
           OPEN="$(submissions "$PENDING")"
           for SUBMISSION in $OPEN; do
             asc review submissions-update --id "$SUBMISSION" --canceled=true --confirm >/dev/null
@@ -510,7 +556,7 @@ jobs:
           # That checksum can be empty for a moment after an upload.
           while read -r TYPE SHA URL; do
             echo "APP_$TYPE $(basename "$URL") $(md5 -q "$SHOTS/$TYPE/$(basename "$URL")")"
-          done < app-store/published.txt | sort -s -k1,1 > "$RUNNER_TEMP/expected.txt"
+          done < "$LISTING/published.txt" | sort -s -k1,1 > "$RUNNER_TEMP/expected.txt"
           for _ in $(seq 1 12); do
             asc screenshots list --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US --output json \
               | jq -r '.sets | sort_by(.set.attributes.screenshotDisplayType)[]
@@ -521,11 +567,51 @@ jobs:
             sleep 10
           done
           if ! diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"; then
-            echo '::error::The screenshots on the version do not match app-store/published.txt; nothing was submitted.'
+            echo '::error::The screenshots on the version do not match the published list; nothing was submitted.'
             exit 1
           fi
 
-          asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm
+          # App Store Connect records the checksum before it has finished
+          # processing an upload, so wait until every screenshot is COMPLETE.
+          # The localizations are listed because the placement check names one
+          # by id and only en-US is uploaded to.
+          asc localizations list --version "$VERSION_ID" --output json \
+            | jq -r '(.data // .)[] | "localization \(.id) \(.attributes.locale)"' || true
+          for _ in $(seq 1 30); do
+            asc screenshots list --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US --output json \
+              > "$RUNNER_TEMP/shots.json"
+            jq -r '.sets[] | .set.attributes.screenshotDisplayType as $t | .screenshots[]
+                | "\($t) \(.attributes.fileName) \(.attributes.assetDeliveryState.state // "?")"' \
+              "$RUNNER_TEMP/shots.json"
+            if jq -e '[.sets[].screenshots[].attributes.assetDeliveryState.state] | any(. == "FAILED")' \
+              "$RUNNER_TEMP/shots.json" >/dev/null; then
+              jq '[.sets[].screenshots[] | select(.attributes.assetDeliveryState.state == "FAILED")
+                  | {fileName: .attributes.fileName, errors: .attributes.assetDeliveryState.errors}]' "$RUNNER_TEMP/shots.json"
+              echo '::error::App Store Connect failed to process a screenshot; nothing was submitted.'
+              exit 1
+            fi
+            if jq -e '[.sets[].screenshots[].attributes.assetDeliveryState.state] | all(. == "COMPLETE")' \
+              "$RUNNER_TEMP/shots.json" >/dev/null; then break; fi
+            sleep 20
+          done
+          if ! jq -e '[.sets[].screenshots[].attributes.assetDeliveryState.state] | all(. == "COMPLETE")' \
+            "$RUNNER_TEMP/shots.json" >/dev/null; then
+            echo '::error::The screenshots are still processing after ten minutes; nothing was submitted.'
+            exit 1
+          fi
+
+          # Each rejected submit can leave a draft submission behind, so the
+          # attempts are few.
+          for TRY in 1 2 3; do
+            STATUS=0
+            asc review submit --app "$APP_ID" --version-id "$VERSION_ID" --build-id "$BUILD_ID" --confirm || STATUS=$?
+            if [[ "$STATUS" == 0 ]]; then break; fi
+            if [[ "$TRY" == 3 ]]; then
+              echo "::error::App Store Connect rejected the review submission three times (asc exit code $STATUS)."
+              exit "$STATUS"
+            fi
+            sleep 60
+          done
           echo "Version $VERSION submitted for App Store review." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release

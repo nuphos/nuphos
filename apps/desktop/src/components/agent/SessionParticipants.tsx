@@ -10,6 +10,7 @@ import { toast } from '../ui/toast'
 import { agentPeople, leaveSession } from './channelPeople'
 import { InviteSection } from './InviteSection'
 import { TIMELINE_CHANGED_EVENT, announceTimelineChange } from './panel/timelineEvents'
+import { memberPresenceNote } from './presenceReason'
 import { agentSessionUrl } from './sessionUrl'
 import { GeneralAccessRow } from './ShareAccess'
 import {
@@ -202,12 +203,13 @@ export function SessionParticipants({
   // A channel's agents count as people here, and so do the viewer's own that could join.
   const agents = channel?.agents ?? []
   const everyone = [...participants, ...agentPeople(agents, currentUserId, channel?.ownerId ?? '')]
-  // Anyone may add their own agent; only the owner invites people.
+  // Anyone in a group chat invites people; a Task's owner alone does.
+  const canInvite = canManage || channel !== undefined
   const invitable: Pickable[] = [
-    ...(canManage ? (members ?? []).filter((m) => !participants.some((p) => p.id === m.id)) : []),
+    ...(canInvite ? (members ?? []).filter((m) => !participants.some((p) => p.id === m.id)) : []),
     ...addable,
   ]
-  const canPick = canManage || addable.length > 0
+  const canPick = canInvite || addable.length > 0
 
   return (
     <Popover.Root onOpenChange={onOpenChange}>
@@ -270,6 +272,7 @@ export function SessionParticipants({
                   pending={pending}
                   onAllowReply={allowReply}
                   onRemove={remove}
+                  presenceNote={memberPresenceNote(agents, currentUserId, participants)}
                 />
                 {canPick ? (
                   <InviteSection

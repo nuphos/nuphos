@@ -8,8 +8,10 @@ import {
   backendLabel,
   cancelAddAccount,
   requestAddAccount,
+  sessionEnded,
   subscribeAddAccount,
   switchToAccount,
+  takeSignInNotice,
   waitingAccounts,
 } from './accounts.ts'
 
@@ -118,4 +120,33 @@ test('over the sign-in screen, shortcuts and keys aimed elsewhere never reach th
   assert.equal(keyBlockedByTakeover(key(inside, { ctrlKey: true }), true), true)
   assert.equal(keyBlockedByTakeover(key(outside), true), true)
   assert.equal(keyBlockedByTakeover(key(inside, { altKey: true }), true), true, 'Alt+Left is Back')
+})
+
+test('an ended session leaves its notice for the sign-in screen, through the reload', async () => {
+  const stored = new Map<string, string>()
+
+  ;(globalThis as { sessionStorage?: unknown }).sessionStorage = {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => void stored.set(k, v),
+    removeItem: (k: string) => void stored.delete(k),
+  }
+  const ended = 'Your session ended.'
+  // The check reloads the window as it finds the session gone: the notice is already there.
+  let seenDuringCheck: string | undefined
+  const gone = async () => {
+    seenDuringCheck = [...stored.values()][0]
+
+    return { loggedIn: false }
+  }
+
+  assert.equal(await sessionEnded(gone, ended), true)
+  assert.equal(seenDuringCheck, ended)
+  assert.equal(takeSignInNotice(), ended)
+  assert.equal(takeSignInNotice(), undefined, 'shown once')
+
+  // One endpoint's own refusal, or a check that failed, signs nobody out and leaves nothing.
+  assert.equal(await sessionEnded(async () => ({ loggedIn: true }), ended), false)
+  assert.equal(await sessionEnded(() => Promise.reject(new Error('ipc')), ended), false)
+  assert.equal(takeSignInNotice(), undefined)
+  delete (globalThis as { sessionStorage?: unknown }).sessionStorage
 })

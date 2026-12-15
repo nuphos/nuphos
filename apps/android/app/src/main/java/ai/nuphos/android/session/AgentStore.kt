@@ -530,13 +530,6 @@ class AgentStore(
         return chat
     }
 
-    private fun rememberHasChats() {
-        prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
-    }
-
-    /** Whether the last listing had a chat or a Bot, so launch can open on Bots before it loads. */
-    val rememberedHasChats: Boolean get() = prefs.getBoolean(HAS_CHATS_KEY, false)
-
     suspend fun loadChannels() {
         if (disposed || !hasAiAccess()) return
         val team = selectedTeam ?: return
@@ -572,15 +565,15 @@ class AgentStore(
                 .distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }.map(::withLocalRead)
             BotFaces.learn(channels)
             channelsLoaded = true
-            rememberHasChats()
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
             rememberLists(team, channels = channels, bots = bots,
                 pins = botPins.favorites?.entries?.mapNotNull { it.sessionId })
             if (current()) loadFavorites()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Keep what was shown; the next refresh tries again.
+            if (current()) recheckTeams(e)
         }
     }
 
@@ -1104,6 +1097,9 @@ class AgentStore(
     var pendingPrompt: ai.nuphos.android.model.ComposerSubmission? = null
 
     private val storeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** For work that has to finish even when the page that started it is gone. */
+    val workScope: CoroutineScope get() = storeScope
     private var loadGeneration = 0
     private data class SessionKey(val teamId: String, val sessionId: String)
     // Insertion-ordered: the last one asked for is last, so the front is the least recently used.
@@ -1205,6 +1201,17 @@ class AgentStore(
         }
     }
 
+    private var teamsRecheckedAt: Long? = null
+
+    /** A refused list read may mean this team was left or deleted: read the memberships again, at most every 30 s, as iOS does. */
+    private fun recheckTeams(e: Exception) {
+        if (e !is NuphosApi.Failure.Unauthorized) return
+        val now = System.nanoTime()
+        if (teamsRecheckedAt?.let { now - it < 30_000_000_000L } == true) return
+        teamsRecheckedAt = now
+        storeScope.launch { loadTeams() }
+    }
+
     fun acceptMemberships(saved: List<Team>, selectId: String? = null): Boolean {
         if (disposed || !hasAiAccess()) return false
         val verified = selectId?.let { id -> saved.firstOrNull { it.id == id } ?: return false }
@@ -1223,6 +1230,8 @@ class AgentStore(
                 unlinkError = null
                 selectedTeam = null
                 resetHistory()
+                savedLists = null
+                launchLists.forget(token)
                 credentials = credentials.reset()
             } else {
                 if (refreshed != old) {
@@ -1338,6 +1347,7 @@ class AgentStore(
             if (generation != loadGeneration || selectedTeam?.id != team.id || workspace != workspaceRevision || disposed || !hasAiAccess()) return
             phase = if (hasLoadedHistory) Phase.Loaded else Phase.Failed
             phaseError = e.message
+            recheckTeams(e)
         } finally {
             if (generation == loadGeneration) {
                 isReloading = false
@@ -1507,7 +1517,6 @@ class AgentStore(
         /** The chats kept in memory, Tasks and Bot chats each (#3526). */
         private const val RETAINED_CHATS = 20
         private const val LAST_TEAM_KEY = "nuphos.workspace.lastTeamId"
-        private const val HAS_CHATS_KEY = "nuphos.home.hasChats"
         private const val PERMISSION_KEY = "nuphos.agentPermissionMode"
     }
 }

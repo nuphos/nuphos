@@ -114,6 +114,19 @@ export function parseMessageMetadata(value: unknown): AgentMessageMetadata | und
       ? { sourceSessionId: m.sourceSessionId }
       : {}),
     ...(replyTo ? { replyTo } : {}),
+    ...(m.source === 'agent.resource' &&
+    m.sender.id === 'nuphos:decision' &&
+    Array.isArray(m.answeredCard?.options) &&
+    m.answeredCard.options.every(
+      (row) => Array.isArray(row) && row.every((item) => typeof item === 'string'),
+    )
+      ? {
+          answeredCard: {
+            ...(typeof m.answeredCard.body === 'string' ? { body: m.answeredCard.body } : {}),
+            options: m.answeredCard.options,
+          },
+        }
+      : {}),
     ...(m.source === 'nuphos' && typeof m.requestId === 'string' && m.requestId
       ? {
           requestId: m.requestId,

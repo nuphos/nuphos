@@ -8,7 +8,7 @@ use crate::config::{self, Prefs};
 use crate::render::clean;
 
 pub const ADD_AGENT_HINT: &str =
-    "Add a Box or connect your computer in Nuphos, or join a self-hosted runtime as a computer with `nuphos agent --join`.";
+    "Rent a computer from Nuphos or connect your own in Nuphos, or join a self-hosted runtime as a computer with `nuphos agent --join`.";
 
 /// `--team` (or `NUPHOS_TEAM`), the team used last time, then the first team.
 pub fn pick_team(teams: &[Value], prefs: &Prefs, wanted: Option<&str>) -> Result<Value> {

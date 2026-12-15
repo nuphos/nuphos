@@ -22,7 +22,22 @@ enum BotQuestionsTests {
         snoozeOffersAnHourTomorrowAndNextMonday()
         aSnoozedQuestionLeavesTheInboxUntilItsTime()
         aDismissalsReasonIsTrimmedAndCapped()
+        askedAndSnoozedTimesReadWithOrWithoutFractions()
         print("Bot questions passed")
+    }
+
+    private static func askedAndSnoozedTimesReadWithOrWithoutFractions() {
+        func question(_ asked: String?, _ snoozed: String?) -> BotQuestion {
+            var request = AgentConversation.InputRequest(id: "t", category: "preference", question: "Q", options: nil, askedAt: asked)
+            request.snoozedUntil = snoozed
+            return BotQuestion(sessionId: "s", title: "s", request: request, runtime: nil, bot: nil)
+        }
+        let both = question("2026-12-11T07:00:00.250Z", "2026-12-11T08:00:00Z")
+        #expect(both.askedDate == Date(timeIntervalSince1970: 1_796_972_400.25))
+        #expect(both.snoozedDate == Date(timeIntervalSince1970: 1_796_976_000))
+        let neither = question(nil, "not a time")
+        #expect(neither.askedDate == nil)
+        #expect(neither.snoozedDate == nil)
     }
 
     private static func setupPreferencesStayInChat() {

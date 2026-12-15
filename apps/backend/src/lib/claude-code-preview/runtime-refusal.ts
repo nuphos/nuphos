@@ -1,11 +1,15 @@
 import { getAgentDevice } from '@/lib/agent/devices/store'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { AppError } from '@/lib/errors'
+import { logEvent } from '@/lib/observability'
 
 import { CodexTurnFailedError, withoutFailureNotice } from './codex-turn-failure'
 import { hostUpdateHint } from './host-minimum-version'
 import { agentHostAway } from './openab-acp-connect'
 import { claudeNotice, runtimeUsageExhaustedMessage, turnFailureCause } from './openab-acp-errors'
+
+import type { LocalAgentRef } from '@/lib/agent/devices/local-runtime/address'
+import type { AgentDevice } from '@/lib/agent/devices/store'
 
 /**
  * The runtime will not take this message now: admission saw it busy, or another
@@ -144,14 +148,52 @@ export async function noteOutdated(
 export const isMessageQueued = (error: unknown) =>
   error instanceof AppError && error.code === 'message_queued'
 
+/** Which check found the runtime gone. Logged only: the answer stays the same for every one. */
+export type RuntimeGoneReason =
+  | 'invalid_id'
+  | 'not_member'
+  | 'not_owner'
+  | 'pending_removal'
+  | 'no_access'
+  | 'not_kept'
+  | 'not_listed'
+
+export type RuntimeKind = 'computer_agent' | 'added_agent' | 'box' | 'remote'
+
+/** A local runtime's kind; whether it runs on a Box is known only once its device is read. */
+export const localRuntimeKind = (
+  ref: Pick<LocalAgentRef, 'instanceId'>,
+  device?: Pick<AgentDevice, 'box'>,
+): RuntimeKind => {
+  if (device?.box) return 'box'
+
+  return ref.instanceId ? 'added_agent' : 'computer_agent'
+}
+
 /**
  * The conversation's runtime is not in the workspace any more, or not for this person: only
  * moving it helps. Removal and lost access read the same, so a computer no longer shared with
- * them is not revealed to still exist.
+ * them is not revealed to still exist. The check that decided it goes to the log instead.
  */
-export const runtimeGone = () =>
-  new AppError(
+export const runtimeGone = (why?: {
+  reason: RuntimeGoneReason
+  teamId: string
+  runtimeId: string
+  kind?: RuntimeKind
+  purpose?: 'transport' | 'steer' | 'control' | 'login'
+}) => {
+  if (why)
+    logEvent('info', 'agent.runtime.not_found', {
+      reason: why.reason,
+      team_id: why.teamId,
+      runtime_id: why.runtimeId,
+      runtime_kind: why.kind,
+      purpose: why.purpose,
+    })
+
+  return new AppError(
     404,
     'runtime_not_found',
     'This runtime is no longer available to you. It was removed, or the computer it runs on is no longer shared with you. Move this conversation to another runtime to continue.',
   )
+}

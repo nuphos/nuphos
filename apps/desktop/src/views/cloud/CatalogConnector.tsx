@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import clsx from 'clsx'
 
 import { Tooltip } from '../../components/ui/tooltip'
@@ -80,9 +81,7 @@ export function CatalogConnector({
           )}
         </span>
       </button>
-      <span className="flex h-7 w-[76px] flex-none items-center justify-center rounded-lg border border-line-control bg-surface-sheet text-[12px] font-medium text-secondary transition-colors group-hover:border-line-control group-hover:text-main">
-        {connected ? t('Manage') : t('Add')}
-      </span>
+      <ChevronRight aria-hidden="true" className="h-4 w-4 flex-none text-tertiary" />
     </div>
   )
 }

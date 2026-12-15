@@ -16,6 +16,17 @@ class RfbProtocolTest {
         assertArrayEquals(intArrayOf(0xffff0000.toInt(),0xff00ff00.toInt()),pixels)
         assertEquals("RFB 003.008\n",String(sent.first())); assertEquals(2,sent.count { it[0]==3.toByte() })
     }
+    @Test fun pushedUpdatesNeedNoRequestsAndFencesAreAnswered()=runBlocking {
+        val pixels=rect(2,1,0,ByteArray(8)); val fence=byteArrayOf(248.toByte(),0,0,0)+RfbProtocol.be32(RfbProtocol.REQUEST or 2)+byteArrayOf(1,7)
+        val bytes=init()+byteArrayOf(150.toByte())+pixels+fence+byteArrayOf(150.toByte())+pixels; var at=0; val sent=mutableListOf<ByteArray>()
+        RfbProtocol({n->if(at+n>bytes.size)throw EOFException();bytes.copyOfRange(at,at+n).also{at+=n}},{sent+=it},{_,_->},{_,_,_->},{_,_,_,_->}).use {
+            try{it.run()}catch(_:EOFException){}
+        }
+        val after=sent.drop(5).map { it[0].toInt() and 255 }
+        assertEquals("One full request, continuous updates on, the fence answered, then requests again once they end",listOf(3,150,248,3,3),after)
+        assertArrayEquals(byteArrayOf(150.toByte(),1,0,0,0,0,0,2,0,1),sent[6])
+        assertArrayEquals(RfbProtocol.fence(2,byteArrayOf(7)),sent[7])
+    }
     @Test fun unsupportedSecurityNeverSendsAnAccountPassword()=runBlocking {
         val bytes="RFB 003.008\n".toByteArray()+byteArrayOf(1,30); var at=0; val sent=mutableListOf<ByteArray>()
         RfbProtocol({n->bytes.copyOfRange(at,at+n).also {at+=n}},{sent+=it},{_,_->},{_,_,_->},{_,_,_,_->}).use {

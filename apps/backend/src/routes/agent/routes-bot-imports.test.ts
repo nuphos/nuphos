@@ -22,9 +22,11 @@ let defaultFails = false
 let ownRuntimes = true
 let teamAgent = false
 const placed: string[] = []
+// What the token is besides its person: an agent run or a CLI token.
+let signedInAs: Record<string, unknown> = {}
 
 useIdentity({
-  authenticateToken: async () => ({ user: { id: caller } }),
+  authenticateToken: async () => ({ user: { id: caller }, ...signedInAs }),
   getTeamMembership: async (_user, team) => (team === teamId && member ? { role: 'MEMBER' } : null),
 })
 useRuntimeCatalog({
@@ -106,6 +108,7 @@ beforeEach(() => {
   placed.length = 0
   reads = 0
   writes = 0
+  signedInAs = {}
 })
 const query = `?teamId=${teamId}&runtimeId=fixture&agentRuntime=codex`
 const request = (path: string, body: string, type = 'application/json') =>
@@ -118,6 +121,19 @@ const request = (path: string, body: string, type = 'application/json') =>
 test('a nonmember cannot upload data or claim a batch', async () => {
   member = false
   expect((await request('preview', 'not a ZIP', 'application/zip')).status).toBe(400)
+  expect(reads).toBe(0)
+  expect(writes).toBe(0)
+})
+
+test.each([
+  ['an agent run', { agentRun: true }],
+  ['an agent token', { cliToken: { id: 'k1', kind: 'agent', name: 'Deploy' } }],
+])('%s cannot preview or apply an import, which stays its person’s', async (_who, as) => {
+  signedInAs = as
+  const selection = JSON.stringify({ botKeys: [], chatKeys: [], enableSchedules: false })
+
+  expect((await request('preview', 'not a ZIP', 'application/zip')).status).toBe(403)
+  expect((await request('b1/apply', selection)).status).toBe(403)
   expect(reads).toBe(0)
   expect(writes).toBe(0)
 })

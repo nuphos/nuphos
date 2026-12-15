@@ -143,7 +143,7 @@ test('a member who cannot subscribe is told to ask an admin, with no button', as
   })
   assert.equal(toasts.length, 1)
   assert.equal(toasts[0].title, 'Voice input needs a subscription')
-  assert.equal(toasts[0].description, 'Ask a team admin to subscribe.')
+  assert.equal(toasts[0].description, 'Ask a team administrator to subscribe.')
   assert.equal(toasts[0].action, undefined)
   await act(() => root.unmount())
 })

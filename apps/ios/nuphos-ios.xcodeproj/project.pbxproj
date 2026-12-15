@@ -7,6 +7,20 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		07A0000000000000000000C8 /* CompanionMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000064 /* CompanionMenu.swift */; platformFilter = ios; };
+		07A0000000000000000000C9 /* CompanionRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000065 /* CompanionRouter.swift */; platformFilter = ios; };
+		07A0000000000000000000CA /* DirectChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000066 /* DirectChat.swift */; platformFilter = ios; };
+		07A0000000000000000000CB /* DirectService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000067 /* DirectService.swift */; platformFilter = ios; };
+		07A0000000000000000000CC /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000068 /* Inbox.swift */; platformFilter = ios; };
+		07A0000000000000000000CD /* NuphosWatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000069 /* NuphosWatchBridge.swift */; platformFilter = ios; };
+		07A0000000000000000000CE /* WatchConversationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006A /* WatchConversationClient.swift */; platformFilter = ios; };
+		07A0000000000000000000CF /* WatchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006B /* WatchSettings.swift */; platformFilter = ios; };
+		07A0000000000000000000D0 /* LiveWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006C /* LiveWire.swift */; platformFilter = ios; };
+		07A0000000000000000000D1 /* WatchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006D /* WatchInput.swift */; platformFilter = ios; };
+		07A0000000000000000000D2 /* WatchSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006E /* WatchSettingsUITests.swift */; platformFilter = ios; };
+		07A000000000000000000003 /* NuphosWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000002 /* NuphosWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		07A00000000000000000001E /* BotAvatars.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000014 /* BotAvatars.xcassets */; };
+		07A00000000000000000001F /* WatchIcon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000015 /* WatchIcon.xcassets */; };
  ABC100000000000000000002 = {isa = PBXBuildFile; productRef = 000000000000000000000201; };
  ABC100000000000000000001 = {isa = PBXBuildFile; productRef = 000000000000000000000211; };
  ABC100000000000000000000 = {isa = PBXBuildFile; productRef = 000000000000000000000221; };
@@ -159,6 +173,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		07A000000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 07A000000000000000000001;
+			remoteInfo = NuphosWatch;
+		};
 		000000000000000000000603 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 000000000000000000000000 /* Project object */;
@@ -190,6 +211,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		07A000000000000000000005 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Watch;
+			dstSubfolderSpec = 1;
+			files = (
+				07A000000000000000000003 /* NuphosWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		000000000000000150000000 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			dstPath = "";
@@ -204,6 +236,20 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		07A000000000000000000064 /* CompanionMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/CompanionMenu.swift; sourceTree = "<group>"; };
+		07A000000000000000000065 /* CompanionRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/CompanionRouter.swift; sourceTree = "<group>"; };
+		07A000000000000000000066 /* DirectChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/DirectChat.swift; sourceTree = "<group>"; };
+		07A000000000000000000067 /* DirectService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/DirectService.swift; sourceTree = "<group>"; };
+		07A000000000000000000068 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/Inbox.swift; sourceTree = "<group>"; };
+		07A000000000000000000069 /* NuphosWatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/NuphosWatchBridge.swift; sourceTree = "<group>"; };
+		07A00000000000000000006A /* WatchConversationClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchConversationClient.swift; sourceTree = "<group>"; };
+		07A00000000000000000006B /* WatchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchSettings.swift; sourceTree = "<group>"; };
+		07A00000000000000000006C /* LiveWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Wire/LiveWire.swift; sourceTree = "<group>"; };
+		07A00000000000000000006D /* WatchInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Wire/WatchInput.swift; sourceTree = "<group>"; };
+		07A00000000000000000006E /* WatchSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/UITests/WatchSettingsUITests.swift; sourceTree = "<group>"; };
+		07A000000000000000000002 /* NuphosWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NuphosWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		07A000000000000000000014 /* BotAvatars.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BotAvatars/BotAvatars.xcassets; sourceTree = "<group>"; };
+		07A000000000000000000015 /* WatchIcon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WatchDevelopment/WatchIcon.xcassets; sourceTree = "<group>"; };
 		000000000000000000000401 /* nuphos-iosUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "nuphos-iosUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000601 /* nuphos-iosTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "nuphos-iosTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000120 /* nuphos-ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "nuphos-ios.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -241,6 +287,16 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		07A000000000000000000029 /* Wire */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchDevelopment/Wire;
+			sourceTree = "<group>";
+		};
+		07A000000000000000000028 /* Watch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchDevelopment/Watch;
+			sourceTree = "<group>";
+		};
 		000000000000000000000610 /* nuphos-iosTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "nuphos-iosTests";
@@ -294,6 +350,11 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		07A000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 		000000000000000630000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
@@ -326,6 +387,28 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		07A000000000000000000004 /* Apple Watch */ = {
+			isa = PBXGroup;
+			children = (
+				07A000000000000000000064 /* CompanionMenu.swift */,
+				07A000000000000000000065 /* CompanionRouter.swift */,
+				07A000000000000000000066 /* DirectChat.swift */,
+				07A000000000000000000067 /* DirectService.swift */,
+				07A000000000000000000068 /* Inbox.swift */,
+				07A000000000000000000069 /* NuphosWatchBridge.swift */,
+				07A00000000000000000006A /* WatchConversationClient.swift */,
+				07A00000000000000000006B /* WatchSettings.swift */,
+				07A00000000000000000006C /* LiveWire.swift */,
+				07A00000000000000000006D /* WatchInput.swift */,
+				07A00000000000000000006E /* WatchSettingsUITests.swift */,
+				07A000000000000000000014 /* BotAvatars.xcassets */,
+				07A000000000000000000015 /* WatchIcon.xcassets */,
+				07A000000000000000000028 /* Watch */,
+				07A000000000000000000029 /* Wire */,
+			);
+			name = "Apple Watch";
+			sourceTree = "<group>";
+		};
 		000000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
@@ -338,6 +421,7 @@
 				000000000000000000000610 /* nuphos-iosTests */,
 				000000000000000000000510 /* NuphosNotifications */,
 				000000000000000000000520 /* BotAvatars */,
+				07A000000000000000000004 /* Apple Watch */,
 				000000000000000000000020 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -345,6 +429,7 @@
 		000000000000000000000020 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				07A000000000000000000002 /* NuphosWatch.app */,
 				000000000000000000000120 /* nuphos-ios.app */,
 				000000000000000000000301 /* NuphosWidgets.appex */,
 				A1022A000000000000000401 /* NuphosShare.appex */,
@@ -358,6 +443,25 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		07A000000000000000000001 /* NuphosWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 07A00000000000000000000B /* Build configuration list for PBXNativeTarget "NuphosWatch" */;
+			buildPhases = (
+				07A000000000000000000008 /* Sources */,
+				07A000000000000000000009 /* Frameworks */,
+				07A00000000000000000000A /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				07A000000000000000000028 /* Watch */,
+				07A000000000000000000029 /* Wire */,
+			);
+			name = NuphosWatch;
+			productName = NuphosWatch;
+			productReference = 07A000000000000000000002 /* NuphosWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 		000000000000000600000000 /* nuphos-iosTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 000000000000000610000000 /* Build configuration list for PBXNativeTarget "nuphos-iosTests" */;
@@ -408,11 +512,13 @@
 				000000000000000120000000 /* Sources */,
 				000000000000000130000000 /* Frameworks */,
 				000000000000000140000000 /* Resources */,
+				07A000000000000000000005 /* Embed Watch Content */,
 				000000000000000150000000 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				07A000000000000000000006 /* PBXTargetDependency */,
 				000000000000000000000304 /* PBXTargetDependency */,
 				A1022A000000000000000404 /* PBXTargetDependency */,
 				000000000000000000000504 /* PBXTargetDependency */,
@@ -536,6 +642,7 @@
 			projectRoot = "";
 			targets = (
 				000000000000000100000000 /* nuphos-ios */,
+				07A000000000000000000001 /* NuphosWatch */,
 				000000000000000200000000 /* NuphosWidgets */,
 				A1022A000000000400000000 /* NuphosShare */,
 				000000000000000400000000 /* nuphos-iosUITests */,
@@ -546,6 +653,13 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		07A00000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+				07A00000000000000000001E /* BotAvatars.xcassets in Resources */,
+				07A00000000000000000001F /* WatchIcon.xcassets in Resources */,
+			);
+		};
 		000000000000000640000000 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
@@ -574,6 +688,11 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		07A000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 		000000000000000620000000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
@@ -582,11 +701,22 @@
 		000000000000000420000000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				07A0000000000000000000D2 /* WatchSettingsUITests.swift in Sources */,
 			);
 		};
 		000000000000000120000000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				07A0000000000000000000C8 /* CompanionMenu.swift in Sources */,
+				07A0000000000000000000C9 /* CompanionRouter.swift in Sources */,
+				07A0000000000000000000CA /* DirectChat.swift in Sources */,
+				07A0000000000000000000CB /* DirectService.swift in Sources */,
+				07A0000000000000000000CC /* Inbox.swift in Sources */,
+				07A0000000000000000000CD /* NuphosWatchBridge.swift in Sources */,
+				07A0000000000000000000CE /* WatchConversationClient.swift in Sources */,
+				07A0000000000000000000CF /* WatchSettings.swift in Sources */,
+				07A0000000000000000000D0 /* LiveWire.swift in Sources */,
+				07A0000000000000000000D1 /* WatchInput.swift in Sources */,
 			);
 		};
 		000000000000000220000000 /* Sources */ = {
@@ -602,6 +732,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		07A000000000000000000006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = 07A000000000000000000001 /* NuphosWatch */;
+			targetProxy = 07A000000000000000000007 /* PBXContainerItemProxy */;
+		};
 		000000000000000000000604 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 000000000000000100000000 /* nuphos-ios */;
@@ -627,6 +763,58 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		07A00000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				PROVISIONING_PROFILE_SPECIFIER = "Nuphos Watch App Store";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6T873K59LQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nuphos;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = ai.nuphos.ios;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.nuphos.ios.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		07A00000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6T873K59LQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Nuphos;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = ai.nuphos.ios;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.nuphos.ios.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
 		000000000000000611000000 /* Debug configuration for PBXNativeTarget "nuphos-iosTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1024,6 +1212,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		07A00000000000000000000B /* Build configuration list for PBXNativeTarget "NuphosWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				07A00000000000000000000C /* Debug */,
+				07A00000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		000000000000000610000000 /* Build configuration list for PBXNativeTarget "nuphos-iosTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

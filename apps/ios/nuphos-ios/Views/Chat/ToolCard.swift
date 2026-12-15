@@ -174,9 +174,7 @@ private struct ArtifactWebView: UIViewRepresentable {
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.accessibilityIdentifier = "artifact.page"
-        let viewport = html.range(of: #"<meta[^>]*name\s*=\s*["']?viewport"#, options: [.regularExpression, .caseInsensitive]) == nil
-            ? "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" : ""
-        view.loadHTMLString("<meta charset=\"utf-8\">\(viewport)\(html)", baseURL: nil)
+        view.loadHTMLString(Visualize.artifactDocument(html), baseURL: nil)
         return view
     }
 
@@ -186,16 +184,21 @@ private struct ArtifactWebView: UIViewRepresentable {
         let open: (URL) -> Void
         init(open: @escaping (URL) -> Void) { self.open = open }
 
+        /// Only the page's own load, and a tap on a link, which leaves for the browser. A script, redirect,
+        /// form or frame cannot move the page or open a link.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-            guard action.navigationType == .linkActivated, let url = action.request.url else { return .allow }
-            if url.fragment != nil, url.absoluteString.hasPrefix("about:") { return .allow }
-            if ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") { open(url) }
+            if action.navigationType == .other, action.targetFrame?.isMainFrame == true, action.request.url?.scheme == "about" { return .allow }
+            if action.navigationType == .linkActivated, let url = action.request.url {
+                if url.fragment != nil, url.absoluteString.hasPrefix("about:") { return .allow }
+                if ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") { open(url) }
+            }
             return .cancel
         }
 
+        /// A page opens no window of its own; a tapped `target=_blank` link goes to the browser.
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = action.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") { open(url) }
+            if action.navigationType == .linkActivated, let url = action.request.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") { open(url) }
             return nil
         }
     }

@@ -39,6 +39,16 @@ struct ProfileSheet: View {
 
                 if store != nil {
                     Section("Integrations") {
+                        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+                        if let store, UIDevice.current.userInterfaceIdiom == .phone {
+                            NavigationLink {
+                                WatchSettings(store: store)
+                            } label: {
+                                Label("Apple Watch", systemImage: "applewatch")
+                            }
+                            .accessibilityIdentifier("watch.settings")
+                        }
+                        #endif
                         NavigationLink {
                             ConnectorsPage().navigationTitle("Connectors")
                         } label: {
@@ -165,7 +175,8 @@ struct ProfileSheet: View {
             .navigationDestination(isPresented: $showTwoFactor) { twoFactor }
             .onAppear { if openTwoFactor { showTwoFactor = true } }
             .sheet(isPresented: $editing) { EditProfileSheet(user: currentUser) }
-            .refreshable { await session.refreshUser() }
+            // Once as the page appears: the plan and account details are read here, nowhere else.
+            .task { await session.refreshUser() }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

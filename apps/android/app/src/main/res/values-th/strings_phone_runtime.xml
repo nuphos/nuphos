@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">ใช้โทรศัพท์เครื่องนี้</string>
     <string name="phone_runtime_use_body">เรียกใช้เอเจนต์บนโทรศัพท์เครื่องนี้ โทรศัพท์จะอยู่ในรายการคอมพิวเตอร์ของคุณจนกว่าคุณจะหยุด</string>
     <string name="phone_runtime_stop">หยุด</string>
+    <string name="phone_dl_check">กำลังตรวจสอบการดาวน์โหลด…</string>
+    <string name="phone_dl_wait">กำลังรอเครือข่าย…</string>
+    <string name="phone_dl_metered">ดาวน์โหลดผ่านเครือข่ายที่คิดค่าบริการตามปริมาณข้อมูลหรือไม่ ยังไม่ทราบขนาดไฟล์</string>
+    <string name="phone_dl_install">กำลังติดตั้ง…</string>
+    <string name="phone_dl_play_size">ยืนยันการดาวน์โหลด %1$s ใน Google Play</string>
+    <string name="phone_dl_play">ยืนยันการดาวน์โหลดใน Google Play</string>
+    <string name="phone_dl_progress">กำลังดาวน์โหลด · %1$d%% · %2$s จาก %3$s</string>
+    <string name="phone_dl_unknown">กำลังดาวน์โหลด · ได้รับ %1$s ยังไม่ทราบขนาดรวม</string>
+    <string name="phone_dl_network">ดาวน์โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="phone_dl_storage">เพิ่มพื้นที่ว่างแล้วลองอีกครั้ง</string>
+    <string name="phone_dl_unsupported">อุปกรณ์นี้ใช้รันไทม์นี้ไม่ได้</string>
+    <string name="phone_dl_failed">ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง</string>
+    <string name="phone_dl_cancel">ยกเลิกการดาวน์โหลด</string>
 </resources>

@@ -34,8 +34,11 @@ const scenario: Scenario = {
       await setBotDetails(page, true)
       const details = page.getByRole('complementary', { name: 'Bot details' })
 
-      await page.waitForTimeout(500)
-      const bars = await details.getByRole('progressbar', { name: 'Usage remaining' }).count()
+      // The gauges follow the usage poll: wait for the second window's, not for a while.
+      const gauges = details.getByRole('progressbar', { name: 'Usage remaining' })
+
+      await gauges.nth(1).waitFor({ timeout: 30_000 })
+      const bars = await gauges.count()
 
       const gauge = await details
         .getByRole('progressbar', { name: 'Usage remaining' })

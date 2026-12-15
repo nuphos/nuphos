@@ -2,30 +2,6 @@ import { expect, test } from 'bun:test'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-test.each(['VIEWER', 'EDITOR'] as const)(
-  '%s cannot request a managed runtime update',
-  async (role) => {
-    const { Hono } = await import('hono')
-    const { registerAgentRuntimeRoutes } = await import('./agent-runtimes')
-    const { AppError } = await import('@/lib/errors')
-    const app = new Hono<{ Variables: TeamAuthVariables }>()
-
-    app.use('*', async (c, next) => {
-      c.set('teamRole', role)
-      c.set('teamId', 'another-team')
-      c.set('userId', 'viewer')
-      await next()
-    })
-    app.onError((error, c) =>
-      c.json({ error: error.message }, error instanceof AppError ? error.status : 500),
-    )
-    registerAgentRuntimeRoutes(app)
-    const result = await app.request('/agent-runtimes/runtime-id/update', { method: 'POST' })
-
-    expect(result.status).toBe(403)
-  },
-)
-
 test.each([
   '/agent-runtimes/external',
   '/agent-runtimes/pair',

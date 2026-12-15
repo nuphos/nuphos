@@ -27,6 +27,26 @@ test('Codex turns off the provider skills the conversation has no credential for
   )
 })
 
+// The rules every OpenCode session gets, after the runtime's own.
+const RULES = {
+  bash: 'ask',
+  shell: 'ask',
+  edit: 'ask',
+  webfetch: 'ask',
+  'nuphos-tools_*': 'ask',
+  'nuphos-credentials_*': 'ask',
+  'nuphos-tools_memory_get': 'allow',
+  'nuphos-tools_channel_read': 'allow',
+  'nuphos-tools_channel_post': 'allow',
+  'nuphos-tools_message_react': 'allow',
+  'nuphos-tools_local_exec': 'allow',
+  'nuphos-tools_local_terminal': 'allow',
+  'nuphos-tools_local_upload': 'allow',
+  'nuphos-tools_local_download': 'allow',
+  'nuphos-tools_local_browser': 'allow',
+  'nuphos-tools_vault_get': 'allow',
+}
+
 // The permission the OpenCode agent starts with, under the runtime's own config content.
 function openCodePermission(hiddenSkills, permission) {
   const env = agentEnv(
@@ -44,41 +64,52 @@ function openCodePermission(hiddenSkills, permission) {
 }
 
 test("the OpenCode agent starts with the session's hidden skills denied", () => {
-  assert.deepEqual(openCodePermission('aws,jira'), { skill: { aws: 'deny', jira: 'deny' } })
-  // Nothing hidden leaves the config as it was.
-  assert.equal(openCodePermission(''), undefined)
+  assert.deepEqual(openCodePermission('aws,jira'), {
+    ...RULES,
+    skill: { aws: 'deny', jira: 'deny' },
+  })
+  // Nothing hidden denies no skill.
+  assert.deepEqual(openCodePermission(''), {
+    ...RULES,
+  })
 })
 
 test("OpenCode keeps the runtime's own rules beside the denials", () => {
-  assert.deepEqual(openCodePermission('aws', { bash: 'ask', skill: 'ask' }), {
-    bash: 'ask',
+  assert.deepEqual(openCodePermission('aws', { read: 'ask', skill: 'ask' }), {
+    read: 'ask',
     skill: { '*': 'ask', aws: 'deny' },
+    ...RULES,
   })
-  assert.deepEqual(openCodePermission('aws', 'allow'), { '*': 'allow', skill: { aws: 'deny' } })
+  assert.deepEqual(openCodePermission('aws', 'allow'), {
+    '*': 'allow',
+    ...RULES,
+    skill: { aws: 'deny' },
+  })
   assert.deepEqual(openCodePermission('aws', { skill: { aws: 'allow', 'k*': 'allow' } }), {
     skill: { 'k*': 'allow', aws: 'deny' },
+    ...RULES,
   })
 })
 
-// OpenCode's own decision for a skill: its config flattened in order, the last matching rule
-// winning (permission/index.ts fromConfig and evaluate), `ask` when none matches.
-function decide(permission, name) {
+// OpenCode's own decision for a call: its config flattened in order after the agent's default
+// `*: allow`, the last matching rule winning (agent.ts defaults, permission/index.ts fromConfig
+// and evaluate).
+function decide(permission, name, tool = 'skill') {
   const match = (text, pattern) =>
     new RegExp('^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(
       text,
     )
-  const rules = Object.entries(
-    typeof permission === 'string' ? { '*': permission } : permission,
-  ).flatMap(([key, value]) =>
+  const rules = Object.entries({
+    '*': 'allow',
+    ...(typeof permission === 'string' ? { '*': permission } : permission),
+  }).flatMap(([key, value]) =>
     Object.entries(typeof value === 'string' ? { '*': value } : value).map(([pattern, action]) => ({
       key,
       pattern,
       action,
     })),
   )
-  return (
-    rules.findLast((rule) => match('skill', rule.key) && match(name, rule.pattern))?.action ?? 'ask'
-  )
+  return rules.findLast((rule) => match(tool, rule.key) && match(name, rule.pattern)).action
 }
 
 test('OpenCode decides every other skill as before and the hidden ones as denied', () => {
@@ -98,4 +129,70 @@ test('OpenCode decides every other skill as before and the hidden ones as denied
         `${JSON.stringify(permission)}: ${name}`,
       )
   }
+})
+
+test('OpenCode asks before the shell, edits and web fetches, whatever else it is told', () => {
+  const configs = [
+    undefined,
+    'allow',
+    { '*': 'allow' },
+    { bash: 'allow', '*': 'allow', edit: { '*.md': 'allow' } },
+    { shell: { 'git *': 'allow' }, webfetch: 'allow' },
+  ]
+  for (const permission of configs)
+    for (const hiddenSkills of ['', 'aws']) {
+      const after = openCodePermission(hiddenSkills, permission)
+      for (const [tool, input] of [
+        ['bash', 'ls'],
+        ['shell', 'git push'],
+        ['edit', 'README.md'],
+        ['webfetch', 'https://example.com/'],
+      ])
+        assert.equal(decide(after, input, tool), 'ask', `${JSON.stringify(permission)}: ${tool}`)
+      assert.equal(
+        decide(after, 'notes.txt', 'read'),
+        decide(permission ?? {}, 'notes.txt', 'read'),
+      )
+    }
+})
+
+test('OpenCode asks before Nuphos tool calls, except the ones that need no card here', () => {
+  const configs = [
+    undefined,
+    'allow',
+    { '*': 'allow' },
+    { 'nuphos-tools_*': 'allow', 'nuphos-credentials_*': 'allow' },
+    { 'nuphos-tools_create_box': 'allow', 'nuphos-tools_memory_get': 'ask', '*': 'allow' },
+  ]
+  for (const permission of configs)
+    for (const hiddenSkills of ['', 'aws']) {
+      const after = openCodePermission(hiddenSkills, permission)
+      const label = (tool) => `${JSON.stringify(permission)}: ${tool}`
+      // OpenCode asks about an MCP tool call under the tool's own name, for any input.
+      for (const tool of [
+        'nuphos-tools_create_box',
+        'nuphos-tools_port_forward_start',
+        'nuphos-tools_local_cua',
+        'nuphos-credentials_get_credential',
+      ])
+        assert.equal(decide(after, '*', tool), 'ask', label(tool))
+      // Claude Code runs these at once, and the backend asks before the computer and Vault ones.
+      for (const tool of [
+        'memory_get',
+        'channel_read',
+        'channel_post',
+        'message_react',
+        'local_exec',
+        'local_terminal',
+        'local_upload',
+        'local_download',
+        'local_browser',
+        'vault_get',
+      ])
+        assert.equal(decide(after, '*', `nuphos-tools_${tool}`), 'allow', label(tool))
+      assert.equal(
+        decide(after, '*', 'github_create_issue'),
+        decide(permission ?? {}, '*', 'github_create_issue'),
+      )
+    }
 })

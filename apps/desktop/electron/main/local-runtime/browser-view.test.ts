@@ -60,7 +60,7 @@ function open(page: ReturnType<typeof fakePage> | null) {
   let closed = false
 
   stream.addEventListener('message', ({ data }) => {
-    received = Buffer.concat([received, Buffer.from(String(data), 'base64')])
+    received = Buffer.concat([received, data as Buffer])
   })
   stream.addEventListener('close', () => {
     closed = true
@@ -231,7 +231,7 @@ test('a refused watch tells the phone why in the handshake, then closes', async 
   let closed = false
 
   stream.addEventListener('message', ({ data }) => {
-    received = Buffer.concat([received, Buffer.from(String(data), 'base64')])
+    received = Buffer.concat([received, data as Buffer])
   })
   stream.addEventListener('close', () => {
     closed = true

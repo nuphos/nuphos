@@ -121,7 +121,9 @@ import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.ConnectorIntents
 import ai.nuphos.android.session.PersonalCredentialReturns
 import ai.nuphos.android.ui.LocalConnectorsStore
+import ai.nuphos.android.ui.connectors.ConnectedEntry
 import ai.nuphos.android.ui.connectors.ConnectorsPage
+import ai.nuphos.android.ui.connectors.rememberConnectorsNavigation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Badge
@@ -270,11 +272,22 @@ fun HomeRoute(
         val notificationAuth = LocalAuthSession.current
         var openingNotification by remember(token, user.id) { mutableStateOf<ai.nuphos.android.notifications.LocalNotificationTarget?>(null) }
         ai.nuphos.android.notifications.NotificationNavigationEffect(notifications.pending,
-            notificationAuth.user?.id, agentStore.selectedTeam?.id, notificationAuth.aiAllowed) { target ->
-            // A listed chat opens at once. Otherwise its detail decides whether it opens as a chat or a Task.
-            if (agentStore.channel(target.sessionId) != null)
-                nav.navigate("channel/${android.net.Uri.encode(target.sessionId)}") { launchSingleTop = true }
-            else openingNotification = target
+            notificationAuth.user?.id, agentStore.selectedTeam?.id, notificationAuth.aiAllowed,
+            agentStore.teamsPhase == AgentStore.Phase.Loaded) { target ->
+            // Another workspace's notification switches to it first, as iOS and the workspace picker do.
+            val team = agentStore.teams.firstOrNull { it.id == target.teamId }
+            if (team != null && agentStore.selectedTeam?.id != team.id) {
+                nav.popBackStack("home", false)
+                agentStore.select(team)
+            }
+            // A workspace no longer listed opens nothing. A listed chat opens at once.
+            // Otherwise its detail decides whether it opens as a chat or a Task.
+            when {
+                agentStore.selectedTeam?.id != target.teamId -> Unit
+                agentStore.channel(target.sessionId) != null ->
+                    nav.navigate("channel/${android.net.Uri.encode(target.sessionId)}") { launchSingleTop = true }
+                else -> openingNotification = target
+            }
         }
         LaunchedEffect(openingNotification, agentStore.workspaceRevision) {
             val target = openingNotification ?: return@LaunchedEffect
@@ -321,8 +334,7 @@ fun HomeRoute(
                             showComposer = !wide,
                             // On a phone the list pane stays composed behind an open chat; it must not poll there.
                             listVisible = wide || !showingDetail,
-                            selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer,
-                            startOnChats = firstBotChat != null)
+                            selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer)
                     }
                 },
                 detailPane = {
@@ -363,12 +375,19 @@ fun HomeRoute(
                         }
                         composable("dock-connectors") {
                             if (membershipsLoading) SplashScreen()
-                            else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
-                                    Text(stringResource(R.string.shell_page_connectors), style = MaterialTheme.typography.titleLarge)
+                            // The connected list and a service's accounts push over the whole page, header included.
+                            else Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                                val connectors = rememberConnectorsNavigation()
+                                ConnectorsPage(connectors) { catalog ->
+                                    Column(Modifier.fillMaxSize()) {
+                                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(onClick = { nav.popBackStack() }) { Text(stringResource(R.string.chat_back)) }
+                                            Text(stringResource(R.string.shell_page_connectors), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                            ConnectedEntry(connectors)
+                                        }
+                                        Box(Modifier.weight(1f)) { catalog() }
+                                    }
                                 }
-                                Box(Modifier.weight(1f)) { ConnectorsPage() }
                             }
                         }
                         composable("plan/{id}") { entry ->
@@ -394,22 +413,11 @@ fun HomeScreen(
     selectedSessionId: String? = null,
     newChatComposer: @Composable () -> Unit = { NewChatComposer(nav) },
     listVisible: Boolean = true,
-    startOnChats: Boolean = false,
+    startOnChats: Boolean = true,
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    // Opened on the cloud tour's first Bot, Home shows Bots, as iOS with `firstBotChat`.
-    var page by rememberSaveable { mutableStateOf(if (startOnChats) HomePage.Chats.route else HomePage.launch(store.rememberedHasChats).route) }
-    // Once chats load, the launch page is corrected unless the viewer already picked one or opened something.
-    var pagePicked by rememberSaveable { mutableStateOf(startOnChats) }
-    // The Bots without a chat come from the history, so wait for both before choosing.
-    val historySettled = store.phase == AgentStore.Phase.Loaded || store.phase == AgentStore.Phase.Failed
-    LaunchedEffect(store.channelsLoaded, historySettled, store.botsList.isEmpty(), store.workspaceRevision) {
-        if (!store.channelsLoaded || !historySettled || pagePicked || selectedSessionId != null) return@LaunchedEffect
-        val current = HomePage.fromRoute(page)
-        if (current == HomePage.Chats || current == HomePage.Agent) page = HomePage.launch(store.botsList.isNotEmpty()).route
-        pagePicked = true
-    }
+    var page by rememberSaveable(user.id) { mutableStateOf(if (startOnChats) HomePage.launch.route else HomePage.Agent.route) }
     val shares = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val shared by shares.state.collectAsState()
     val current = HomePage.fromRoute(page)
@@ -524,7 +532,6 @@ fun HomeScreen(
         // Read `page` state rather than the captured `current` val: HomeNavigationBar can retain
         // a click handler across recompositions where `current` would be stale.
         if (destination == HomePage.fromRoute(page)) return
-        pagePicked = true
         page = destination.route
     }
 
@@ -731,6 +738,7 @@ fun HomeScreen(
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
     if (showProfile) {
+        val membersTeam = store.selectedTeam?.takeIf { auth.aiAllowed }
         ProfileSheet(
             user = user,
             onDismiss = { showProfile = false },
@@ -738,6 +746,9 @@ fun HomeScreen(
             workspaceName = store.selectedTeam?.name,
             teamId = store.selectedTeam?.id,
             workspacePicker = workspacePicker,
+            membersPage = membersTeam?.let { team ->
+                @Composable { onLeft: () -> Unit -> ai.nuphos.android.ui.members.TeamMembersHost(store, team, user, onLeft) }
+            },
         )
     }
 }

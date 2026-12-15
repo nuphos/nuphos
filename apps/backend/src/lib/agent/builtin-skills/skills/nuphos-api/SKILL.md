@@ -49,9 +49,9 @@ bash skills/nuphos-api/scripts/openapi.sh --raw
 bash skills/nuphos-api/scripts/openapi.sh --no-refresh --path clusters
 ```
 
-The script fetches `${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}/openapi.json`, caches it at `/tmp/nuphos-openapi.json`, and prints a compact summary by default so the agent can inspect the live contract without reading a huge JSON blob in every turn. If refresh fails but a cache exists, it falls back to the cached schema.
+The script fetches `$NUPHOS_BACKEND_URL/openapi.json`, caches it at `/tmp/nuphos-openapi.json`, and prints a compact summary by default so the agent can inspect the live contract without reading a huge JSON blob in every turn. If refresh fails but a cache exists, it falls back to the cached schema.
 
-Always call Nuphos backend APIs through the `ac` helper or `${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}`. Do not hard-code `https://api.nuphos.ai`; local dev injects `NUPHOS_BACKEND_URL` so sandbox calls route back through the developer tunnel to the same backend this chat is using.
+Always call Nuphos backend APIs through the `ac` helper or `${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}`. Never hard-code a backend origin such as `https://api.nuphos.ai`: the runtime sets `NUPHOS_BACKEND_URL` to the backend this conversation uses (in local dev, through the developer tunnel), and a call without it must fail rather than go elsewhere.
 
 Do not fetch raw provider credentials from Nuphos credential endpoints just to inspect a third-party provider. For Zeabur, use the documented Nuphos API routes under `/teams/{teamId}/zeabur-providers/...` for providers, projects, and servers. Do not put a Zeabur token into shell commands, logs, or external GraphQL calls.
 
@@ -75,7 +75,7 @@ not available instead of looking for another token or route.
 Reusable helper:
 
 ```bash
-ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}$1" "${@:2}"; }
+ac() { curl -sS -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
 ```
 
 Call the backend with `curl` (this helper or a skill's scripts), not an HTTP
@@ -88,17 +88,27 @@ default client signatures before the request reaches Nuphos. Python's
 
 In a conversation principal (`NUPHOS_SESSION_ID` set) the allow-list is the
 whole story: admin-only routes, `GET /teams/:teamId` itself, and every route
-that creates, edits, or removes a cloud/integration binding are denied no
-matter what role the signed-in user holds. Checking the role proves nothing —
-there is no token or approval that turns them on.
+that creates, edits, or removes a cloud/integration binding are denied over
+HTTP no matter what role the signed-in user holds. Checking the role proves
+nothing — there is no token that turns them on.
+
+Connectors are the exception, through the `manage_connector` tool rather than
+HTTP. For a team Admin it creates, updates or deletes a connector on the same
+route as the app. Ask for each secret with a `request_user_decision`
+`credential` card with `forConnector: true`, and pass the `nuphos-sealed:`
+handle it gives in place of the value. A delete, or a change that spends a
+secret, changes a URL or shares the connector, answers
+`confirmation_required`: a team Admin approves the card, then call again
+with the same arguments and `confirm: <requestId>`. Kinds that a person adds
+with a sign-in or an install can only be deleted; ask for those with an
+`integration` card.
 
 So on `403 conversation_api_forbidden`, do not report it as missing permissions
-and do not ask for the API to be opened. Say plainly that agents cannot perform
-this operation, and name the step the user takes in the Nuphos app (binding a
-cloud account or integration lives under Settings -> Connectors), including
-the exact values they need to enter. Do everything you *can* do first — for a
-cloud onboarding that usually means preparing the service account, role, or
-trust policy with the provider skill — so only the human step is left.
+and do not ask for the API to be opened. For a connector, use
+`manage_connector`. Otherwise say plainly that agents cannot perform this
+operation, and name the step the user takes in the Nuphos app, including the
+exact values they need to enter. Do everything you *can* do first, so only the
+human step is left.
 
 In a classic sandbox (no `NUPHOS_SESSION_ID`) the token is the user's own
 session and admin routes follow the user's team role as usual.

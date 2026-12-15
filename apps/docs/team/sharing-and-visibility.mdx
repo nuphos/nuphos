@@ -1,0 +1,99 @@
+---
+title: "Sharing and visibility"
+description: "See at a glance who can read your Bot chats, Tasks, and group chats, and how to change who sees what."
+---
+
+This page shows you who can read each kind of chat in Nuphos, and how to change it.
+
+Three kinds of chat have different rules:
+
+- A **Bot** is a teammate that remembers your work. Its **direct chat** is your one-on-one chat with it.
+- A **Task** is a one-off job you hand to a runtime, such as Claude Code or Codex. A **runtime** is the AI tool that does the work on a computer.
+- A **Group Chat** is a chat with several teammates and Bots in it.
+
+For other terms, see [Core concepts](/concepts).
+
+## At a glance
+
+| | Bot direct chat | Task | Group Chat |
+| --- | --- | --- | --- |
+| **Who can read it at first** | Only the Bot's owner | Only you on a private computer or hosted runtime; on a shared computer, teammates who can use that computer can open it by link | Only the members you picked |
+| **Can you share it?** | No | Yes | Yes |
+| **Share with specific teammates** | Not possible | Invite them in **Share** | Add them in **Share** |
+| **Share with the whole team** | Not possible | **Everyone in the team** · **Can view** | **Everyone in the team** · **Can view** or **Can view and reply** |
+| **Who can post** | Only the owner | You, plus anyone who can use its computer (even without an invite), or invited teammates on a hosted runtime with no computer | Every member, or the whole team with **Can view and reply** |
+
+<Note>
+  For a Task on a shared computer, teammates who can use that computer can open the Task by link and reply even without an invite — inviting them adds it to their list. An invited teammate who can't use that computer can only read until the computer is shared with them. Run private Tasks on a private computer.
+</Note>
+
+## Bot direct chats
+
+- Your direct chat with your Bot belongs only to you.
+- You can't share it, and you can't hand it to a specific teammate.
+- To work with teammates and a Bot together, put them in a [group chat](/team/group-chats).
+
+A teammate can also chat directly with your Bot if the Bot is public. In that case, you, as the Bot's owner, can view that chat. The dialog tells your teammate: “The Bot’s owner can view this chat.”
+
+## Public and private Bots
+
+A new Bot is private. Only its owner can make it public.
+
+<Steps>
+  <Step title="Open the Bot's settings">
+    Open the Bot and choose **Edit Bot**.
+  </Step>
+  <Step title="Turn Public on or off">
+    Check or clear **Public**.
+  </Step>
+</Steps>
+
+You'll know it worked when your teammates can find the Bot and add it to their chats (when public), or no longer can (when private).
+
+- **Public:** “Teammates can find this Bot and add it to their chats, where it works with your access.”
+- **Back to private:** “Turning this off removes the Bot from teammates’ group chats and it stops replying in their direct chats.” The Bot's owner can still read messages posted while the Bot was in those chats, just not new messages posted after it left.
+
+{/* shot: bot-private-warning — Edit Bot, with the Public checkbox and the text about leaving teammates' group chats */}
+
+## One Bot has one conversation
+
+<Warning>
+  **A Bot keeps one conversation for all its work.** Every message from every group chat it's in goes into that one conversation. It can bring what it learned in one chat into another. Its owner can read every message posted while their Bot was in those chats, even after the Bot leaves or turns private.
+
+  So putting one Bot in two group chats keeps the **people** apart, but not the **Bot's conversation history**. Use a separate Bot for each project to keep their conversations separate (note that ordinary saved personal and team memories are still shared across Bots in the same team; use separate teams for strict isolation). See [One Bot, two private projects](/team/recipe-one-bot-two-projects).
+</Warning>
+
+## Change who can see a Task or group chat
+
+<Steps>
+  <Step title="Open Share">
+    At the top right of the Task or group chat, choose the row of member faces (**Share with a teammate**).
+  </Step>
+  <Step title="Pick the team-wide option">
+    Choose the row above the member list. Then pick **Only people invited** or **Everyone in the team**.
+  </Step>
+  <Step title="Add or remove people">
+    Pick teammates to add, or remove someone from the list.
+  </Step>
+</Steps>
+
+You'll know it worked when the row under the panel title shows the option you picked.
+
+## What you can't do yet
+
+- **Share a Bot's direct chat.** Instead, start a group chat with that Bot and the teammates who need it.
+- **Limit what each teammate can see of one Bot's past work.** Instead, use a separate Bot for each audience.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Group chats" icon="comments" href="/team/group-chats">
+    Create a group chat and add Bots.
+  </Card>
+  <Card title="One Bot, two private projects" icon="lock" href="/team/recipe-one-bot-two-projects">
+    Keep two projects apart from each other.
+  </Card>
+  <Card title="Tasks" icon="list-check" href="/use/tasks">
+    Start a Task and share it.
+  </Card>
+</CardGroup>

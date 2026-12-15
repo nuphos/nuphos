@@ -74,36 +74,52 @@ final class BotPresenceUITests: XCTestCase {
         shot("bot-presence-ios-bot-back-online")
     }
 
+    /// A group chat with Riley's Bot whose computer is away, the viewer's own Bot that is signed
+    /// out, a Bot whose owner is not in the chat and whose runtime was deleted, and a Bot that is online.
+    private func groupChat(_ responses: inout [String: Any]) throws {
+        let id = "chat-bot-box"
+        var listing = try XCTUnwrap(responses["GET /agent/conversations?kind=channel"] as? [String: Any])
+        var listingBody = try XCTUnwrap(listing["body"] as? [String: Any])
+        var rows = try XCTUnwrap(listingBody["conversations"] as? [[String: Any]])
+        let index = try XCTUnwrap(rows.firstIndex { $0["sessionId"] as? String == id })
+        rows[index]["title"] = "Launch planning"
+        let faces: [[String: Any]] = [
+            ["id": "scribe", "name": "Scribe", "agent": ["avatar": "07-ada", "provider": "claude-code"]],
+            ["id": "quill", "name": "Quill", "agent": ["avatar": "09-frida", "provider": "claude-code"]],
+            ["id": "mozart", "name": "Mozart", "agent": ["avatar": "11-mozart", "provider": "claude-code"]],
+            ["id": "atlas", "name": "Atlas", "agent": ["avatar": "02-leonardo", "provider": "claude-code"]],
+        ]
+        rows[index]["faces"] = faces
+        listingBody["conversations"] = rows
+        listing["body"] = listingBody
+        responses["GET /agent/conversations?kind=channel"] = listing
+        var channel = try XCTUnwrap(responses["GET /agent/conversations/\(id)"] as? [String: Any])
+        var body = try XCTUnwrap(channel["body"] as? [String: Any])
+        body["title"] = "Launch planning"
+        body["group"] = true
+        body["faces"] = faces
+        channel["body"] = body
+        responses["GET /agent/conversations/\(id)"] = channel
+        responses["GET /agent/conversations/\(id)/agents"] = ["status": 200, "body": ["agents": [
+            ["sessionId": "scribe", "title": "Scribe", "ownerId": "riley", "avatar": "07-ada",
+             "provider": "claude-code", "presence": offline],
+            ["sessionId": "quill", "title": "Quill", "ownerId": "507f1f77bcf86cd799439011", "avatar": "09-frida",
+             "provider": "claude-code", "presence": ["state": "offline", "reason": "sign_in_required"]],
+            ["sessionId": "mozart", "title": "Mozart", "ownerId": "someone-else", "avatar": "11-mozart",
+             "provider": "claude-code", "presence": ["state": "offline", "reason": "runtime_deleted"]],
+            ["sessionId": "atlas", "title": "Atlas", "ownerId": "someone-else", "avatar": "02-leonardo",
+             "provider": "claude-code", "presence": ["state": "online"]],
+        ]]]
+        let people: [[String: Any]] = [
+            ["id": "507f1f77bcf86cd799439011", "name": "Jordan Lee", "email": "jordan@example.com", "avatarURL": "",
+             "isOwner": true, "role": "owner"],
+            ["id": "riley", "name": "Riley Chen", "email": "riley@example.com", "avatarURL": "", "isOwner": false, "role": "reply"],
+        ]
+        responses["GET /agent/conversations/\(id)/participants"] = ["status": 200, "body": ["generalAccess": "none", "participants": people]]
+    }
+
     func testGroupChatNamesTheOfflineBotAndListsPresence() throws {
-        let app = try launch({ responses in
-            let id = "chat-bot-box"
-            var listing = try XCTUnwrap(responses["GET /agent/conversations?kind=channel"] as? [String: Any])
-            var listingBody = try XCTUnwrap(listing["body"] as? [String: Any])
-            var rows = try XCTUnwrap(listingBody["conversations"] as? [[String: Any]])
-            let index = try XCTUnwrap(rows.firstIndex { $0["sessionId"] as? String == id })
-            rows[index]["title"] = "Launch planning"
-            let faces: [[String: Any]] = [
-                ["id": "scribe", "name": "Scribe", "agent": ["avatar": "07-ada", "provider": "claude-code"]],
-                ["id": "atlas", "name": "Atlas", "agent": ["avatar": "02-leonardo", "provider": "claude-code"]],
-            ]
-            rows[index]["faces"] = faces
-            listingBody["conversations"] = rows
-            listing["body"] = listingBody
-            responses["GET /agent/conversations?kind=channel"] = listing
-            var channel = try XCTUnwrap(responses["GET /agent/conversations/\(id)"] as? [String: Any])
-            var body = try XCTUnwrap(channel["body"] as? [String: Any])
-            body["title"] = "Launch planning"
-            body["group"] = true
-            body["faces"] = faces
-            channel["body"] = body
-            responses["GET /agent/conversations/\(id)"] = channel
-            responses["GET /agent/conversations/\(id)/agents"] = ["status": 200, "body": ["agents": [
-                ["sessionId": "scribe", "title": "Scribe", "ownerId": "someone-else", "avatar": "07-ada",
-                 "provider": "claude-code", "presence": offline],
-                ["sessionId": "atlas", "title": "Atlas", "ownerId": "someone-else", "avatar": "02-leonardo",
-                 "provider": "claude-code", "presence": ["state": "online"]],
-            ]]]
-        }, open: "Launch planning")
+        let app = try launch(groupChat, open: "Launch planning")
         XCTAssertTrue(app.staticTexts["Scribe’s computer is offline."].waitForExistence(timeout: 15),
                       "The group chat did not name the Bot whose computer is away")
         shot("bot-presence-ios-group-chat")
@@ -113,6 +129,49 @@ final class BotPresenceUITests: XCTestCase {
         XCTAssertTrue(scribe.label.contains("Offline"), scribe.label)
         XCTAssertTrue(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("Online"))
         shot("bot-presence-ios-group-bots")
+    }
+
+    /// #6838: each Bot that cannot reply says why and what next under its name. A teammate in the
+    /// chat is named as the one to ask; a Bot whose owner is not in the chat sends the viewer to its
+    /// owner; the viewer's own Bot gets the fix. The shot is named for the appearance it shows, which
+    /// is the simulator's: `XCUIDevice.appearance` does not reach the app on the CI runtime.
+    func testGroupChatBotsSayWhyTheyCannotReply() throws {
+        let app = try launch(groupChat, open: "Launch planning")
+        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
+        app.buttons["bot-details-entry"].tap()
+        let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
+        XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
+        // The owner's name comes with the chat's people, which load after its Bots.
+        let named = "The computer this Bot runs on is asleep or disconnected. Ask Riley Chen to reconnect this Bot."
+        XCTAssertTrue(waitForLabel(scribe, containing: named), scribe.label)
+        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains(
+            "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime."))
+        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.mozart"].label.contains(
+            "This Bot’s runtime was deleted. Ask the Bot’s owner to fix this."))
+        XCTAssertFalse(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("This Bot"),
+                       "A Bot that can reply carries a note")
+        sleep(2)
+        let screen = app.screenshot()
+        let attachment = XCTAttachment(screenshot: screen)
+        attachment.name = "bot-presence-ios-group-bots-notes-\(meanBrightness(screen.image) < 0.5 ? "dark" : "light")"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 10) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while !element.label.contains(text), Date() < end { usleep(200_000) }
+        return element.label.contains(text)
+    }
+
+    /// The screen's average brightness, from 0 for black to 1 for white.
+    private func meanBrightness(_ image: UIImage) -> CGFloat {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        context?.interpolationQuality = .medium
+        if let image = image.cgImage { context?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
+        return CGFloat(Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2])) / (3 * 255)
     }
 
     private func shot(_ name: String) {

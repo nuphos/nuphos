@@ -99,6 +99,29 @@ class ConnectorsStoreTest {
         assertEquals(ConnectorsStore.Phase.Loaded, store.phase)
         assertTrue(store.inventory.rows.isEmpty())
     }
+    @Test fun inventoryNotLoadedIsNotAnEmptyOne() = runTest {
+        var fail = true
+        val first = CompletableDeferred<JsonValue>()
+        var waitFirst = true
+        val store = ConnectorsStore(ConnectorTransport { _, _, _, _, _ ->
+            if (waitFirst) { waitFirst = false; first.await() }
+            else if (fail) error("offline") else JsonValue.parse("""{"notion":[{"id":"n1"}]}""")!!
+        })
+        val loading = async { store.select(admin) }
+        kotlinx.coroutines.yield()
+        assertEquals(ConnectorsStore.Phase.Loading, store.phase)
+        assertNull(store.loadedInventory)
+        first.complete(JsonValue.parse("""{"notion":[{"id":"n1"}]}""")!!)
+        loading.await()
+        assertEquals("n1", store.loadedInventory?.rows?.single()?.bindingId)
+        // A failed reload says nothing about what the team has now.
+        assertFalse(store.refresh())
+        assertEquals(ConnectorsStore.Phase.Failed, store.phase)
+        assertNull(store.loadedInventory)
+        fail = false
+        assertTrue(store.refresh())
+        assertNotNull(store.loadedInventory)
+    }
     @Test fun uncertainLostSaveBlocksDuplicateUntilFormReview() = runTest {
         var posts = 0
         val store = ConnectorsStore(ConnectorTransport { method, _, _, _, _ -> if (method == "POST") { posts++; error("lost response") } else JsonValue.obj() })

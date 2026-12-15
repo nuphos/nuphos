@@ -196,6 +196,13 @@ export const sealers = {
     keyId: () => config.byos.linode.encryptionKeyId,
     recovery: 'Reconnect WhatsApp in Connectors.',
   }),
+  // Bot tokens and webhook secrets share the Linode key: customer-issued secrets.
+  telegram: createSealer({
+    subject: 'Telegram bot token',
+    keyEnvs: [LINODE, CLOUDFLARE],
+    keyId: () => config.byos.linode.encryptionKeyId,
+    recovery: 'Reconnect the Telegram bot in Connectors.',
+  }),
   zeabur: createSealer({
     subject: 'Zeabur credentials',
     keyEnvs: byok('ZEABUR_PROVIDER_ENCRYPTION_KEY'),

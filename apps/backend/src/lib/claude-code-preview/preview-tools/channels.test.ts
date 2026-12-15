@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
-import * as slack from '@/lib/agent/channel-slack-post'
+import * as entityRefs from '@/lib/agent/entity-refs'
+import * as externalChat from '@/lib/agent/channel-external-post'
 import * as transfers from '@/lib/file-transfer/service'
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -539,6 +540,34 @@ test('a teammate’s public Bot can be brought into a chat, a private one cannot
   })
 })
 
+async function openChat(input: Record<string, unknown>) {
+  const result = await tools('agent-a').channel_create?.({ label: 'x', name: 'Chat', ...input })
+
+  if ((result as { isError?: boolean }).isError) throw new Error(JSON.stringify(result))
+
+  return agentConversations().findOne({
+    sessionId: (content(result) as { channelId: string }).channelId,
+  })
+}
+
+test('a chat with only a teammate’s Bot is their direct chat, not a group', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+
+  expect(await openChat({ agents: ['alice-public'] })).not.toHaveProperty('group')
+})
+
+test('a chat with a teammate’s Bot and a person is a group', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+
+  expect(await openChat({ agents: ['alice-public'], people: ['alice'] })).toMatchObject({
+    group: true,
+  })
+})
+
+test('a chat with only the owner’s own Bot stays a group', async () => {
+  expect(await openChat({ agents: ['agent-b'] })).toMatchObject({ group: true })
+})
+
 test('channel_invite adds teammates and public Bots to a chat the agent is in', async () => {
   await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
   await seed('alice-private', { userId: 'alice', avatar: '02-ada' })
@@ -900,6 +929,46 @@ test('a post can carry its question as a card, opened in the same call', async (
   })
 })
 
+test('a card opened with a post shows the post’s files', async () => {
+  const team = '000000000000000000000001'
+  const chat = '00000000-0000-4000-8000-000000000011'
+
+  await seed(chat, { kind: 'channel', agentSessionIds: ['agent-p'], teamId: team })
+  await seed('agent-p', { teamId: team })
+  const get = spyOn(transfers, 'getTransferGroup').mockResolvedValue({
+    groupId: 'shot',
+    status: 'ready',
+    direction: 'download',
+  } as Awaited<ReturnType<typeof transfers.getTransferGroup>>)
+  const ask = mock(() => Promise.resolve({ structuredContent: { requestId: 'card-1' } }))
+  const module = spyOn(decisions, 'decisionToolModule').mockReturnValue({
+    definitions: [],
+    handlers: () => ({ request_user_decision: ask as never }),
+  })
+
+  try {
+    await channelToolModule()
+      .handlers({
+        userId: 'teammate',
+        teamId: team,
+        sessionId: 'agent-p',
+        locale: 'en',
+      } as PreviewToolContext)
+      .channel_post?.({
+        label: 'x',
+        channelId: chat,
+        text: 'The screenshot is in the card below.',
+        files: ['shot'],
+        decision: { category: 'preference', question: 'Ship it?', body: 'See the screenshot.' },
+      })
+  } finally {
+    module.mockRestore()
+    get.mockRestore()
+  }
+
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ files: ['shot'] }))
+})
+
 test('a post carries the objects it is about, up to ten with its card; a Slack post none', async () => {
   await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
   const refs = Array.from({ length: 10 }, (_, i) => ({ kind: 'todo', id: `todo-${String(i)}` }))
@@ -926,7 +995,7 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
 
   // Slack shows no Nuphos objects, and takes no part but the words.
   await seed(CHANNEL_SLACK, { kind: 'channel', external: 'slack', agentSessionIds: ['agent-a'] })
-  const slackPost = spyOn(slack, 'slackPost').mockResolvedValue('slack-ts')
+  const slackPost = spyOn(externalChat, 'externalPost').mockResolvedValue({ id: 'slack-ts' })
 
   try {
     await tools('agent-a').channel_post?.({
@@ -938,6 +1007,45 @@ test('a post carries the objects it is about, up to ten with its card; a Slack p
     expect(slackPost.mock.calls[0]?.[3]).toEqual([])
   } finally {
     slackPost.mockRestore()
+  }
+})
+
+test('a post naming what someone in the chat cannot open gets a hint, and still goes out', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await agentConversations().updateOne(
+    { sessionId: CHANNEL },
+    { $set: { participantIds: ['alice'] } },
+  )
+  // Alice opens only the Trigger t-open; the owner opens everything.
+  const resolve = spyOn(entityRefs, 'resolveEntityRefs').mockImplementation((refs, viewer) =>
+    Promise.resolve(
+      refs.map((ref) => ({
+        ...ref,
+        accessible: viewer.userId !== 'alice' || ref.id === 't-open',
+      })),
+    ),
+  )
+  const post = async (channelId: string, kind: string, id: string) =>
+    (
+      (await tools('agent-a').channel_post?.({
+        label: 'x',
+        channelId,
+        text: 'Done.',
+        refs: [{ kind, id }],
+      })) as { structuredContent: { posted: boolean; hint?: string } }
+    ).structuredContent
+
+  try {
+    for (const kind of ['todo', 'decision', 'trigger'])
+      expect(await post(CHANNEL, kind, 'a1')).toMatchObject({
+        posted: true,
+        hint: expect.stringContaining('unavailable') as string,
+      })
+    expect((await post(CHANNEL, 'trigger', 't-open')).hint).toBeUndefined()
+    expect((await post(OWNER_CHAT, 'todo', 'a1')).hint).toBeUndefined()
+    expect(appended).toHaveLength(5)
+  } finally {
+    resolve.mockRestore()
   }
 })
 

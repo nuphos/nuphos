@@ -122,13 +122,19 @@ const sharedPluginRules = {
   'sonarjs/deprecation': 'off',
   // Off: React already treats props as immutable by contract.
   'sonarjs/prefer-read-only-props': 'off',
+  // Off: without exactOptionalPropertyTypes, `?:` already allows undefined, so
+  // the indexed types it flags would need NonNullable<> wrappers that change nothing.
+  'sonarjs/no-redundant-optional': 'off',
 
   // ---- unicorn: bug-shaped rules only (see backend config) ------------
   'unicorn/no-abusive-eslint-disable': 'error',
   'unicorn/error-message': 'error',
   'unicorn/throw-new-error': 'error',
   'unicorn/no-thenable': 'error',
-  'unicorn/prefer-type-error': 'error',
+  // Off since v80 started flagging guards that reject bad config or remote
+  // payloads. A TypeError is no more accurate there and would change the
+  // error name callers and logs see.
+  'unicorn/prefer-type-error': 'off',
   'unicorn/no-invalid-remove-event-listener': 'error',
   'unicorn/no-single-promise-in-promise-methods': 'error',
   'unicorn/no-await-in-promise-methods': 'error',
@@ -291,6 +297,13 @@ export default defineConfig([
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/switch-exhaustiveness-check': 'off',
     },
+  },
+
+  {
+    // A wrong LINK_MODULE is a setup error, so its top-level assert stops the run
+    // before any test.
+    files: ['scripts/windows-codex-login-link.ts'],
+    rules: { 'sonarjs/assertions-in-test-cases': 'off' },
   },
 
   {

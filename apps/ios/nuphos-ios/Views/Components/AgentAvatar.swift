@@ -19,14 +19,12 @@ struct AgentAvatar: View {
                 // A face this build doesn't ship falls back to the one the id derives, as on Desktop.
                 Group {
                     if let url = photoURL {
-                        AsyncImage(url: url) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                                    .frame(width: size, height: size)
-                                    .clipShape(Circle())
-                            } else {
-                                Image(BotAvatars.asset(for: agentId)).resizable().scaledToFit().frame(width: artworkSize, height: artworkSize)
-                            }
+                        CachedAsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                                .frame(width: size, height: size)
+                                .clipShape(Circle())
+                        } placeholder: {
+                            Image(BotAvatars.asset(for: agentId)).resizable().scaledToFit().frame(width: artworkSize, height: artworkSize)
                         }
                     } else {
                         Image(BotAvatars.asset(named: face) ?? BotAvatars.asset(for: agentId)).resizable().scaledToFit().frame(width: artworkSize, height: artworkSize)

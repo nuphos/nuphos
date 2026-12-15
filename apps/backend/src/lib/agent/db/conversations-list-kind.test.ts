@@ -10,6 +10,7 @@ type Doc = Record<string, unknown>
 
 let lastQuery: Doc | undefined
 const collection = {
+  distinct: () => Promise.resolve([]),
   find(query: Doc) {
     lastQuery = query
 

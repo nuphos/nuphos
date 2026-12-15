@@ -1,8 +1,7 @@
 # Helm chart
 
-[`nuphos/`](nuphos) deploys Nuphos onto any Kubernetes cluster: authenticated single-node MongoDB, RustFS, the
-released backend, and an optional Claude Code runtime. There is no Redis, so
-the backend runs as one replica in in-memory mode.
+[`nuphos/`](nuphos) deploys Nuphos onto any Kubernetes cluster: authenticated single-node MongoDB, RustFS,
+Valkey, the released backend, and an optional Claude Code runtime.
 
 ## Prerequisites
 
@@ -50,7 +49,7 @@ give it a join token, created after the first team exists:
 ```sh
 kubectl -n nuphos exec deploy/nuphos-backend -- \
   nuphos-admin join-token --team <team-id> --label k8s-runtime
-helm upgrade nuphos deploy/helm/nuphos -n nuphos --reuse-values \
+helm upgrade nuphos deploy/helm/nuphos -n nuphos --reset-then-reuse-values \
   --set secrets.runtimeJoinToken=<nbj_...>
 ```
 
@@ -118,7 +117,7 @@ The chart generates the JWT secret, Mongo password and storage secret key
 on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY` and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY` and `GOOGLE_OAUTH_CLIENT_SECRET`. Keep the Mongo password
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GEMINI_API_KEY`. Keep the Mongo password
 alphanumeric: it is placed in the connection URI as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
@@ -168,6 +167,141 @@ Leaving it wrong raises no error — the limits simply apply to everyone at once
 `backend.clientIpSource` (the chart then does not render its own). An
 unrecognised value stops the backend at startup rather than falling back.
 
+## Redis and replicas
+
+The backend keeps cron triggers, background thread queues, journal sealing and
+the state its replicas share in a Redis-compatible server. The chart runs a
+single Valkey (`valkey.enabled`, the default, from the official `valkey/valkey`
+image) with an append-only file on its own volume, and passes its address to
+the backend as `ATLAS_REDIS_URL`. The backend reaches the bundled RustFS at its
+in-cluster address and signs URLs for `storage.url`, and stores sealed journal
+segments in the `nuphos-journal` bucket.
+
+To use your own Valkey, Redis or Dragonfly instead, set `valkey.enabled: false`
+and give the backend its URL, `redis://[user:password@]host:port/db` or
+`rediss://` for TLS. Either put it in `redis.url`, which the chart keeps in its
+Secret, or keep it in a Secret you manage, such as `secrets.existingSecret`:
+
+```yaml
+valkey:
+  enabled: false
+redis:
+  urlSecret:
+    name: nuphos-redis
+    key: ATLAS_REDIS_URL
+```
+
+Without a password in the URL, the backend uses `secrets.redisPassword`
+(`REDIS_PASSWORD`). Set only one of these; the chart refuses more.
+
+With Redis the backend rolls out a new pod before it stops an old one, and
+`backend.replicas` can be above 1. Without it (`valkey.enabled: false` and no
+`redis` settings) cron and the queues are off, the backend runs one replica and
+is recreated on upgrade; the chart refuses more replicas.
+
+A stopping backend drains its agent runs for up to
+`backend.terminationGracePeriodSeconds` (120 by default), which the chart also
+passes to the backend as `TERMINATION_GRACE_SECONDS`.
+
+An entry in `backend.extraEnv` replaces the chart's variable of the same name,
+so any setting the chart renders can be overridden there.
+
+## Existing MongoDB, storage and Secrets
+
+Every stateful service the chart bundles can be replaced by one you already
+run, so the chart can deploy only the backend:
+
+```yaml
+mongo:
+  enabled: false
+  database: nuphos
+  external:
+    uriSecret:
+      name: nuphos-mongo     # a Secret you manage, with the full connection string
+      key: MONGODB_URI
+storage:
+  enabled: false
+  url: https://storage.nuphos.example.com   # what clients and presigned URLs use
+  endpoint: http://minio.storage.svc:9000   # what the backend uses; defaults to url
+  region: us-east-1
+  buckets:
+    fileTransfers: nuphos-file-transfers
+    skills: nuphos-skills
+    journal: nuphos-journal
+valkey:
+  enabled: false
+redis:
+  urlSecret:
+    name: nuphos-backend     # ATLAS_REDIS_URL, e.g. rediss://:password@redis.example.com:6380/0
+    key: ATLAS_REDIS_URL
+runtime:
+  enabled: false
+secrets:
+  existingSecret: nuphos-backend
+```
+
+With `storage.enabled: false` the chart renders no RustFS and no storage
+Ingress; create the buckets yourself, the journal bucket with Object Lock enabled, and put the secret key in
+`STORAGE_SECRET_KEY` of the Secret, next to `storage.accessKey`. The NetworkPolicies
+cover only the services the chart runs; label the backend with
+`backend.podLabels` if your own policies admit clients by label.
+
+When you already keep the backend's settings in a Secret or ConfigMap, load it
+with `backend.envFrom`. A variable the chart sets under `env` wins over the
+same one from `envFrom`, so list the ones to leave to your Secret in
+`backend.omitEnv`, by exact name or by a prefix ending in `*`. The chart sets no
+variable whose value is empty, so unset optional values such as
+`google.clientId` never hide yours.
+
+```yaml
+backend:
+  envFrom:
+    - secretRef:
+        name: nuphos-backend-env
+  omitEnv: [STORAGE_SECRET_KEY, 'NUPHOS_FILE_TRANSFER_S3_*', 'ATLAS_SKILLS_*', 'JOURNAL_*']
+```
+
+The backend also takes:
+
+- `backend.image.digest`, which pins the image by digest instead of tag.
+- `backend.serviceAccount`, to create or name a service account (for example
+  one bound to cloud workload identity) and to mount its token
+  (`automountToken`, off by default).
+- `backend.podDisruptionBudget`, which keeps all but `maxUnavailable` replicas
+  up during node drains.
+- `backend.podAnnotations`, `backend.extraVolumes` and
+  `backend.extraVolumeMounts`, for example to mount a database CA bundle.
+
+The chart renders one Ingress per host, so each can carry its own annotations:
+`ingress.annotations` apply to all of them, and `ingress.backend.annotations`
+and `ingress.storage.annotations` add to or override them for one.
+
+## Upgrading the chart
+
+Upgrade with the values file you installed with, or with
+`--reset-then-reuse-values` (Helm 3.14+). Plain `--reuse-values` keeps the
+previous chart's defaults, so settings added in a newer chart are missing and the
+upgrade fails to render.
+
+## Upgrading to 0.5.0
+
+The storage host moves from the release's Ingress to its own, named
+`<release>-storage`; hosts, paths and TLS are unchanged. The chart no longer sets
+`GOOGLE_OAUTH_CLIENT_ID`, `OIDC_ISSUER` or `OIDC_CLIENT_ID` when they are empty,
+which the backend already treated as unset.
+
+## Upgrading to 0.4.0
+
+The release gains a Valkey StatefulSet with a 2Gi volume, and the upgrade adds
+`REDIS_PASSWORD` to the generated Secret. With `secrets.existingSecret`, add
+`REDIS_PASSWORD` to that Secret before you upgrade, or set `valkey.enabled:
+false` to keep running without Redis. The backend then switches from `Recreate`
+to rolling updates. Cron triggers start firing on upgrade.
+
+The backend reads the Valkey address from `ATLAS_REDIS_URL`, which needs backend
+0.190.1 or later. That is the chart's default image. If you pin
+`backend.image.tag` or `backend.image.digest`, move it to 0.190.1 or later first.
+
 ## Upgrading a console-paired runtime
 
 The runtime no longer serves a console or takes a pairing code, and
@@ -196,8 +330,8 @@ With an unverified sender, sign-in codes are not delivered.
 ## Isolation
 
 The runtime executes agent code. Its pod gets no service account token and
-reads only its join token from the Secret, and a NetworkPolicy admits only
-the backend to MongoDB. The policy needs a CNI that enforces NetworkPolicy. For
+reads only its join token from the Secret, and NetworkPolicies admit only
+the backend to MongoDB and Valkey. The policy needs a CNI that enforces NetworkPolicy. For
 stronger separation, set `runtime.enabled=false` and run the runtime on other
 infrastructure, for example with the
 [Railway runtime project](../railway/README.md#deploy-the-runtime-project).
@@ -208,8 +342,9 @@ the `restricted` Pod Security Standard.
 
 ## Not included
 
-Redis (cron, background thread queues, journal sealing) and backend model
-credentials.
+Backend model credentials, and a highly available MongoDB or Redis: for those,
+point the backend at your own (see
+[Existing MongoDB, storage and Secrets](#existing-mongodb-storage-and-secrets)).
 
 ## Validation
 
@@ -218,4 +353,15 @@ helm lint deploy/helm/nuphos -f deploy/helm/ci-values.yaml --strict
 helm template nuphos deploy/helm/nuphos -f deploy/helm/ci-values.yaml | kubeconform -strict -summary
 ```
 
-CI runs both. It does not install the chart on a cluster.
+To exercise an installed release (sign-in, cron, runtime join, a presigned
+file round trip, and data surviving a restart of every workload):
+
+```sh
+NAMESPACE=nuphos RELEASE=nuphos python3 deploy/helm/smoke.py
+```
+
+It creates a disposable user and team, and stores a runtime join token in the
+release; once that is set, later runs skip the join, because the runtime keeps
+the computer it first joined as. When `backend.url` and `storage.url` name `127.0.0.1`, it reaches them
+through `kubectl port-forward`. CI runs the lint, the schema check, and this
+test against an install on a kind cluster.

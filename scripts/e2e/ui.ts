@@ -13,6 +13,26 @@ export type Scenario = {
   expected?: RegExp
 }
 
+// Sizes the page as a smaller window until `restore`. Not `page.setViewportSize`: the app is
+// attached over CDP without a viewport, so Playwright has none to go back to (#6874).
+export async function sizeWindow(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+
+  return {
+    to: (width: number, height: number) =>
+      cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 0,
+        mobile: false,
+      }),
+    restore: async () => {
+      await cdp.send('Emulation.clearDeviceMetricsOverride')
+      await cdp.detach()
+    },
+  }
+}
+
 /** A post in the open chat's transcript. A sidebar row can preview the same words. */
 export const transcriptPost = (page: Page, text: string) =>
   page.getByRole('paragraph').filter({ hasText: new RegExp(`^${text}$`) })
@@ -106,6 +126,33 @@ export async function openModelChip(page: Page) {
 
     return true
   })
+}
+
+/** The Runtime field of Edit Bot > General, which moves a Bot just as its details' Runtime row
+ *  does. Opens the dialog unless it is already open and returns the field. Moving takes effect at
+ *  once, without Save, so `closeEditBot` closes it afterwards. */
+export async function botRuntimeField(page: Page, name: RegExp) {
+  const dialog = page.getByRole('dialog')
+
+  if (!(await dialog.isVisible())) {
+    await setBotDetails(page, true)
+    await page
+      .getByRole('complementary', { name: 'Bot details' })
+      .getByRole('button', { name: 'Edit Bot' })
+      .click()
+    await dialog.waitFor()
+  }
+
+  return dialog.getByRole('button', { name })
+}
+
+/** Closes Edit Bot without saving, if it is open. */
+export async function closeEditBot(page: Page) {
+  const dialog = page.getByRole('dialog')
+
+  if (!(await dialog.isVisible())) return
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
 }
 
 /** The runtime or model control: a Bot chat's is a row of its details, a Task's a composer chip. */

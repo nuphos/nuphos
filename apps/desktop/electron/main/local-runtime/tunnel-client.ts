@@ -1,16 +1,17 @@
 import { InstanceStreams } from './instance-streams.ts'
 import { reportMetrics } from './metrics-report.ts'
 import { agentsInTurn } from './runtime-turn.ts'
-import { parseFrame } from './tunnel-protocol.ts'
+import { binaryFrame, parseFrame } from './tunnel-protocol.ts'
 import { connectLocalStream } from './tunnel-streams.ts'
 
-import type { LocalAgentProvider } from './agent-cli.ts'
-import type { BackendFrame, StreamPurpose, TunnelDrop } from './tunnel-protocol.ts'
+import type { BackendFrame, OpenFrame, TunnelDrop } from './tunnel-protocol.ts'
 import type { SocketLike, TunnelClientDeps } from './tunnel-streams.ts'
 
 export type { SocketEvent, SocketLike } from './tunnel-streams.ts'
 
 const OPEN = 1
+const CLOSE_SUPERSEDED = 4000
+const CLOSE_REVOKED = 4003
 const RECONNECT_BACKOFF_MS = [500, 1_000, 2_000, 5_000, 10_000]
 
 /** The backend pings every 5s; silence this long means the socket is dead. */
@@ -23,9 +24,6 @@ export function tunnelIdleTimeout(heartbeatMs: unknown): number {
 
   return Math.min(Math.max(Math.round(heartbeatMs * 2.4), 500), TUNNEL_IDLE_TIMEOUT_MS)
 }
-
-const CLOSE_SUPERSEDED = 4000
-const CLOSE_REVOKED = 4003
 
 /** The socket in use, with the time of the last frame it received; unset until it opens. */
 type Live = { socket: SocketLike; lastFrameAt?: number; idleMs?: number }
@@ -100,6 +98,7 @@ export class RuntimeTunnelClient {
         localAttachments: Boolean(this.deps.connectAttachments),
         fileImport: Boolean(this.deps.connectFile),
         secureFileRead: Boolean(this.deps.connectFile),
+        secureFileWrite: Boolean(this.deps.connectAttachments && this.deps.connectFile),
       },
     })
   }
@@ -139,8 +138,10 @@ export class RuntimeTunnelClient {
     }
   }
 
+  /** A frame, or a binary frame's bytes as they are. */
   private send(frame: object): void {
-    if (this.live?.socket.readyState === OPEN) this.live.socket.send(JSON.stringify(frame))
+    if (this.live?.socket.readyState === OPEN)
+      this.live.socket.send(frame instanceof Uint8Array ? frame : JSON.stringify(frame))
   }
 
   /** Silence counts from the last thing the open socket received, its opening included. */
@@ -233,7 +234,7 @@ export class RuntimeTunnelClient {
 
         return
       case 'open':
-        this.open(frame.s, frame.purpose, frame.provider ?? 'claude-code', frame.instanceId)
+        this.open(frame)
 
         return
       case 'data': {
@@ -253,12 +254,7 @@ export class RuntimeTunnelClient {
     }
   }
 
-  private open(
-    s: string,
-    purpose: StreamPurpose,
-    provider: LocalAgentProvider,
-    instanceId?: string,
-  ): void {
+  private open({ s, purpose, provider = 'claude-code', instanceId, binary }: OpenFrame): void {
     if (this.streams.has(s) || this.instanceStreams.has(s)) return
     if (purpose === 'instances') {
       this.instanceStreams.open(s)
@@ -286,9 +282,12 @@ export class RuntimeTunnelClient {
     })
     runtime.addEventListener('message', (event) => {
       if (this.streams.get(s) !== stream) return
-      if (typeof event.data === 'string') {
-        this.send({ t: 'data', s, d: event.data })
-      }
+      const { data } = event
+
+      if (typeof data === 'string') this.send({ t: 'data', s, d: data })
+      // A desktop's bytes, in base64 for a backend that takes no binary frames.
+      else if (Buffer.isBuffer(data))
+        this.send(binary ? binaryFrame(s, data) : { t: 'data', s, d: data.toString('base64') })
     })
     runtime.addEventListener('close', () => {
       if (this.streams.get(s) !== stream) return

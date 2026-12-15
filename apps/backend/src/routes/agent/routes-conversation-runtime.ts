@@ -1,13 +1,16 @@
 import { getReadableConversation } from '@/lib/agent/db'
 import {
+  openInputRequests,
   recordSecretSite,
   resolveInputRequest,
   siteAskedFor,
 } from '@/lib/agent/db/pending-decision'
 import { canReplyIn } from '@/lib/agent/devices/conversation-computer'
+import { captureHumanInteraction } from '@/lib/agent/human-interaction'
 import { removePendingUserMessage } from '@/lib/agent/pending-messages'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store'
 import { SECRET_NAME } from '@/lib/agent/tools-skilled/decision-secrets'
+import { sealConnectorSecret } from '@/lib/byos/connector-grants'
 import {
   conversationExecutionState,
   putConversationSecret,
@@ -127,6 +130,9 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
     claimed && (await removePendingUserMessage(conversation.userId, sessionId, claimed.id))
   const answers = claimed?.chat?.decisionReplyTo
 
+  // A message taken from the queue was counted when it queued.
+  if (!queuedId && conversation.teamId) captureHumanInteraction(c, 'chat', conversation.teamId)
+
   // Someone else took it first, as a turn of its own: that turn resolves its request.
   if (claimed && !removed)
     logEvent('warn', 'agent.steer.queued_message_taken', { session_id: sessionId })
@@ -142,7 +148,8 @@ agent.post('/conversations/:sessionId/steer', async (c) => {
 })
 
 // The secure input card: the value goes to a file on the runtime and only its
-// path comes back. Never log or store the body.
+// path comes back. One asked for manage_connector is sealed here instead and
+// only its handle comes back. Never log or store the body.
 agent.post('/conversations/:sessionId/secrets', async (c) => {
   const userId = c.get('userId')
   const sessionId = c.req.param('sessionId')
@@ -163,9 +170,18 @@ agent.post('/conversations/:sessionId/secrets', async (c) => {
 
   if (!SECRET_NAME.test(name) || !value || value.length > 16_384)
     throw new AppError(400, 'invalid_request', 'A valid name and a value up to 16 KB are required')
-  const path = await putConversationSecret(conversation, { name, value, userId })
+  const forConnector = openInputRequests(conversation).some(
+    (request) => request.secretName === name && request.forConnector,
+  )
+
+  if (forConnector && !conversation.teamId)
+    throw new AppError(400, 'invalid_request', 'This conversation has no team to connect to')
+  const path =
+    forConnector && conversation.teamId
+      ? await sealConnectorSecret({ teamId: conversation.teamId, sessionId, userId }, value)
+      : await putConversationSecret(conversation, { name, value, userId })
   // Asked for a website's form: `fill` will enter this file only on that site.
-  const site = siteAskedFor(conversation, name)
+  const site = forConnector ? undefined : siteAskedFor(conversation, name)
 
   if (site) await recordSecretSite(sessionId, userId, { path, site })
 
@@ -175,6 +191,7 @@ agent.post('/conversations/:sessionId/secrets', async (c) => {
     team_id: teamId,
     session_id: sessionId,
     secret_name: name,
+    sealed: forConnector,
   })
 
   return c.json({ ok: true, path })

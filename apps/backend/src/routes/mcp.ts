@@ -18,7 +18,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { authenticateToken } from '@/lib/identity'
+import { authenticateToken, getNuphosUserForCredential } from '@/lib/identity'
 import { authenticateCliToken, isCliToken } from '@/lib/identity/cli-tokens'
 import { runInTokenTeamScope } from '@/lib/identity/token-team-scope'
 import { fail, handleMcpHttpPayload } from '@/lib/mcp/protocol'
@@ -67,7 +67,11 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
     : isCliToken(token)
       ? await authenticateCliToken(token)
       : await authenticateToken(token)
-  const userId = claims?.sub ?? result?.user.id
+  // An OAuth access token ends with its account, as a session does: deleted,
+  // or signed out everywhere since the token was issued.
+  const userId = claims
+    ? (await getNuphosUserForCredential(claims.sub, new Date(claims.iat * 1000)))?.id
+    : result?.user.id
   const cliToken = result && 'cliToken' in result ? result.cliToken : undefined
 
   if (!userId || !ObjectId.isValid(userId)) {
@@ -92,6 +96,7 @@ const requireMcpAuth: MiddlewareHandler<{ Variables: McpVariables }> = async (c,
 
   c.set('userId', userId)
   c.set('mcpOauthClientId', claims?.client_id)
+  if (result && 'agentRun' in result && result.agentRun) c.set('agentRun', true)
   if (cliToken) {
     c.set('cliToken', cliToken)
     c.set('authToken', token)
@@ -118,6 +123,7 @@ mcp.post('/', async (c) => {
     userId: c.get('userId'),
     client: Object.keys(clientMeta).length > 0 ? clientMeta : undefined,
     ...(cliToken ? { cliToken: { principal: cliToken, token: c.get('authToken') } } : {}),
+    ...(c.get('agentRun') ? { agentRun: true } : {}),
   })
 
   let payload: unknown

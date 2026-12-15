@@ -18,7 +18,6 @@ export type AgentConversationPerson = {
   deactivated?: boolean
 }
 
-/** Owner first, then whoever spoke here or was invited from Share. */
 /** Who in the team may open a session without an invite; only a chat offers 'reply'. */
 export type GeneralAccess = 'none' | 'view' | 'reply'
 /** Who would lose reply if the session moved to a runtime: they cannot use its computer. */
@@ -240,6 +239,7 @@ export type AgentMessageMetadata = {
   /** A person's answer to question card `requestId`, posted for them; `answeredIn` if in the Inbox. */
   requestId?: string
   answeredIn?: 'inbox'
+  answeredCard?: { body?: string; options: string[][] }
   /** A Discord author with no verified Nuphos identity; the name is theirs to choose. */
   unattested?: true
   /** Teammates it @mentions, as the server resolved them. */

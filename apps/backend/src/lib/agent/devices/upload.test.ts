@@ -462,7 +462,7 @@ test('size and rate limits return only their known code', async () => {
   }
 })
 
-test('the hourly limit tells the agent when it resets and not to retry', async () => {
+test('the hourly volume limit tells the agent when it resets and not to retry', async () => {
   const deps = await setup({ onData: (_data, send) => send(createIntent) })
   const result = await dispatchLocalUpload('conversation-owner', 'd1', '/fixture', scope, {
     access,
@@ -482,7 +482,7 @@ test('the hourly limit tells the agent when it resets and not to retry', async (
   expect(result).toEqual({
     error: 'file_transfer_rate_limited',
     message:
-      'This team used its hourly file-transfer limit. It resets at 19:00 UTC. Do not retry; tell the person.',
+      'This team used its hourly file-transfer volume limit. It resets at 19:00 UTC. Do not retry; tell the person.',
     retryAfter: '2026-11-16T19:00:00.000Z',
   })
   deps.tunnel.closed()

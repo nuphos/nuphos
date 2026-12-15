@@ -7,7 +7,7 @@ import { fenceUntrusted } from '../untrusted-content'
 import { canReply, readableConversationScope } from './access'
 import { chatName } from './archive'
 import { guestOf } from './bot-guests'
-import { fromOwner, readNote } from './channel-notes'
+import { fromOwner, fromRequesterBot, readNote, requesterBots } from './channel-notes'
 import { markChannelRead } from './channel-cursor'
 import { agentConversations, agentMessages } from './shared'
 
@@ -21,10 +21,10 @@ export type ChannelFields = {
   /** Absent is an ordinary agent conversation. */
   kind?: 'channel'
   /**
-   * A Slack channel's hidden record (#3702): the Bots talk in Slack, and no
+   * A Slack channel's or Telegram chat's hidden record (#3702): the Bots talk there, and no
    * person ever sees it in Nuphos, so no listing returns it.
    */
-  external?: 'slack'
+  external?: 'slack' | 'telegram'
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
   /** Small, server-encoded WebP shared only through authorized conversation reads. */
@@ -178,6 +178,13 @@ export async function readChannelMessages(
   // A teammate's direct chat with this Bot, even once others join: their posts ask it for work (#5683).
   const requester =
     guestOf(channel, agentSessionId, ownerId) && !channel.group ? channel.userId : undefined
+  const requesterBotIds = requester
+    ? await requesterBots(
+        channel,
+        requester,
+        page.flatMap((doc) => parseMessageMetadata(doc.metadata)?.sender.id ?? []),
+      )
+    : new Set<string>()
   const last = page.at(-1)
 
   if (last && !peek && !history)
@@ -199,7 +206,8 @@ export async function readChannelMessages(
               name: metadata.sender.displayName,
               ...(fromOwner(metadata, ownerId)
                 ? { fromOwner: true }
-                : requester && fromOwner(metadata, requester)
+                : requester &&
+                    (fromOwner(metadata, requester) || fromRequesterBot(metadata, requesterBotIds))
                   ? { fromRequester: true }
                   : {}),
             }

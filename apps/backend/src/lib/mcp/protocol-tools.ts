@@ -77,7 +77,9 @@ export const TOOL_DEFINITIONS = [
           type: 'boolean',
           description:
             'Full Access for a NEW session, set before its first turn. Default true, as ' +
-            'a new Task in the app starts: the agent runs commands without asking. Pass ' +
+            'a new Task in the app starts: the agent runs commands without asking. A task, ' +
+            'or an agent token not bound to a Bot, starts it without Full Access and ' +
+            'cannot pass true: that is its person’s to give. Pass ' +
             'false when the person you work for wants to approve each tool call; each ' +
             'then waits as a tool_authorization in nuphos_check. For an existing session ' +
             'use nuphos_update_session.',

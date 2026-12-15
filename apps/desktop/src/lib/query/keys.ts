@@ -22,7 +22,6 @@ export const queryKeys = {
   participants: (teamId: string, sessionId: string) =>
     [...queryKeys.team(teamId), 'participants', sessionId] as const,
   inbox: (teamId: string) => [...queryKeys.team(teamId), 'inbox'] as const,
-  shareApprovals: (teamId: string) => [...queryKeys.team(teamId), 'share-approvals'] as const,
   channelMentions: (teamId: string) => [...queryKeys.team(teamId), 'channel-mentions'] as const,
   credentialOptions: (teamId: string) => [...queryKeys.team(teamId), 'credential-options'] as const,
   channel: (teamId: string, channelId: string) =>
@@ -38,6 +37,7 @@ export const queryKeys = {
   managedComputers: (teamId: string) => [...queryKeys.team(teamId), 'managed-computers'] as const,
   runtimeInstances: (teamId: string) => [...queryKeys.team(teamId), 'runtime-instances'] as const,
   runtimeQuotas: (teamId: string) => [...queryKeys.team(teamId), 'runtime-quotas'] as const,
+  voiceUsage: (teamId: string) => [...queryKeys.team(teamId), 'voice-usage'] as const,
   runtimeQuotaHistory: (teamId: string, range: string) =>
     [...queryKeys.team(teamId), 'runtime-quota-history', range] as const,
   teamUsage: (teamId: string, query: object) =>
@@ -74,6 +74,30 @@ export const queryKeys = {
   /** The signed-in user's vault: its devices, and its item names. */
   vault: (userId: string) => ['user', userId, 'vault'] as const,
   vaultItems: (userId: string) => [...queryKeys.vault(userId), 'items'] as const,
+  teamGoogleClient: (teamId: string) => [...queryKeys.team(teamId), 'google-client'] as const,
+  /** The signed-in member's own data. Leaving an account reloads every window, so it is not
+   *  keyed by member. */
+  me: () => ['me'] as const,
+  personalCredentials: () => [...queryKeys.me(), 'personal-credentials'] as const,
+  signInSessions: () => [...queryKeys.me(), 'sign-in-sessions'] as const,
+  /** What agents ran on this computer. */
+  deviceAudit: () => ['device', 'audit'] as const,
   /** A cloud resource list, by its `withResourceListCache` key. */
   resourceList: (cacheKey: string) => ['resource-list', cacheKey] as const,
+  /** A bucket's objects, scoped by the bucket list's key, which names the team, account and role. */
+  s3Bucket: (scope: string, bucket: string) => ['aws-s3', scope, bucket] as const,
+  s3Objects: (scope: string, bucket: string, prefix: string) =>
+    [...queryKeys.s3Bucket(scope, bucket), 'objects', prefix] as const,
+  s3Object: (scope: string, bucket: string, key: string, part: 'preview' | 'download-url') =>
+    [...queryKeys.s3Bucket(scope, bucket), part, key] as const,
+  /** One Lambda function's reads, scoped like `s3Bucket`. */
+  lambda: (scope: string, region: string, name: string, ...part: (string | number)[]) =>
+    ['aws-lambda', scope, region, name, ...part] as const,
+  cloudWatchAlarm: (scope: string, arn: string, ...part: (string | number)[]) =>
+    ['aws-cloudwatch-alarm', scope, arn, ...part] as const,
+  /** CloudWatch metrics for one region, scoped like `s3Bucket`. */
+  cloudWatchMetrics: (scope: string, region: string, ...part: (string | number)[]) =>
+    ['aws-cloudwatch-metrics', scope, region, ...part] as const,
+  complianceTests: (teamId: string, provider: string, integrationId: string) =>
+    [...queryKeys.team(teamId), 'compliance-tests', provider, integrationId] as const,
 }

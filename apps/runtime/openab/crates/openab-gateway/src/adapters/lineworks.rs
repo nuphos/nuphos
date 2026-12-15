@@ -156,7 +156,7 @@ pub struct LineWorksAdapter {
 
 impl LineWorksAdapter {
     pub fn new(config: LineWorksConfig) -> Self {
-        let download_client = reqwest::Client::builder()
+        let download_client = crate::http_client::client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(std::time::Duration::from_secs(60))
             .build()
@@ -463,7 +463,7 @@ struct LineWorksContent {
 /// Verify `X-WORKS-Signature`: Base64(HMAC-SHA256(raw body, Bot Secret)).
 fn verify_signature(bot_secret: &str, body: &[u8], signature: &str) -> bool {
     use base64::Engine;
-    use hmac::{Hmac, Mac};
+    use hmac::{Hmac, KeyInit, Mac};
     use sha2::Sha256;
     use subtle::ConstantTimeEq;
 
@@ -1150,7 +1150,7 @@ mod tests {
 
     fn sign(secret: &str, body: &[u8]) -> String {
         use base64::Engine;
-        use hmac::{Hmac, Mac};
+        use hmac::{Hmac, KeyInit, Mac};
         use sha2::Sha256;
         let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(body);
@@ -1179,7 +1179,7 @@ mod tests {
 
         let config = test_config(&server.uri(), &server.uri());
         let cache = LineWorksTokenCache::new();
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
 
         let tok = cache.get_token(&client, &config).await.unwrap();
         assert_eq!(tok, "tok_1");
@@ -1225,7 +1225,7 @@ mod tests {
 
         let config = test_config(&server.uri(), &server.uri());
         let cache = LineWorksTokenCache::new();
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
 
         let tok = cache.get_token(&client, &config).await.unwrap();
         cache.invalidate_if(&tok).await;
@@ -1274,7 +1274,7 @@ mod tests {
         // serves it from cache without a serialized re-exchange.
         let config = test_config("http://unused", "http://127.0.0.1:1");
         let tok = cache
-            .get_token(&reqwest::Client::new(), &config)
+            .get_token(&crate::http_client::client(), &config)
             .await
             .expect("newer token must survive a delayed stale 401");
         assert_eq!(tok, "tok_new");
@@ -1308,6 +1308,15 @@ mod tests {
         assert!(!verify_signature("wrong_secret", body, &good));
         // Signature over different body must not verify.
         assert!(!verify_signature("secret_x", b"other body", &good));
+    }
+
+    /// Base64(HMAC-SHA256(body, secret)), computed outside this crate.
+    #[test]
+    fn signature_matches_a_known_hmac() {
+        let body = br#"{"destination":"U1","events":[]}"#;
+        let expected = "fmce9N04fdSfNsj+lpuWVCS6LeXmVTPRkI+AviUeBL8=";
+        assert_eq!(sign("line-channel-secret", body), expected);
+        assert!(verify_signature("line-channel-secret", body, expected));
     }
 
     // --- Event mapping ---
@@ -1886,7 +1895,7 @@ mod tests {
     #[tokio::test]
     async fn mention_gate_drops_unmentioned_channel_message() {
         let adapter = LineWorksAdapter::new(test_config("http://unused", "http://unused"));
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let mut ev = channel_text_event("hello without mention").await;
         assert!(!passes_mention_gate(&adapter, &client, &mut ev).await);
     }
@@ -1894,7 +1903,7 @@ mod tests {
     #[tokio::test]
     async fn mention_gate_passes_and_strips_mention() {
         let adapter = LineWorksAdapter::new(test_config("http://unused", "http://unused"));
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let mut ev = channel_text_event("@TestBot 幫我查一下").await;
         assert!(passes_mention_gate(&adapter, &client, &mut ev).await);
         assert_eq!(ev.content.text, "幫我查一下");
@@ -1902,7 +1911,7 @@ mod tests {
 
     #[tokio::test]
     async fn mention_gate_skips_dm_and_disabled() {
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         // 1:1 always passes
         let adapter = LineWorksAdapter::new(test_config("http://unused", "http://unused"));
         let mut dm = parse_event(serde_json::json!({
@@ -1939,7 +1948,7 @@ mod tests {
         let mut config = test_config(&server.uri(), &server.uri());
         config.bot_name = None; // force API lookup
         let adapter = LineWorksAdapter::new(config);
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
 
         let mut ev = channel_text_event("@Nuphos (Dev) hi").await;
         assert!(passes_mention_gate(&adapter, &client, &mut ev).await);
@@ -2097,7 +2106,7 @@ mod tests {
         let config = test_config(&server.uri(), &server.uri());
         let cache = LineWorksTokenCache::new();
         let err = cache
-            .get_token(&reqwest::Client::new(), &config)
+            .get_token(&crate::http_client::client(), &config)
             .await
             .expect_err("HTTP 503 must be an error");
         assert!(
@@ -2122,7 +2131,7 @@ mod tests {
         let mut config = test_config(&server.uri(), &server.uri());
         config.bot_name = None; // force API lookup
         let adapter = LineWorksAdapter::new(config);
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         assert!(adapter.bot_name(&client).await.is_none());
         assert!(adapter.bot_name(&client).await.is_none());
     }
@@ -2166,7 +2175,7 @@ mod tests {
 
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("user:U1", "hello back", None),
         )
@@ -2198,7 +2207,7 @@ mod tests {
 
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("C9", "to the channel", None),
         )
@@ -2220,7 +2229,7 @@ mod tests {
         let long_text = "あ".repeat(LINEWORKS_TEXT_LIMIT + 1);
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("user:U1", &long_text, None),
         )
@@ -2240,7 +2249,7 @@ mod tests {
             "delete_message",
         ] {
             let ok = dispatch_lineworks_reply(
-                &reqwest::Client::new(),
+                &crate::http_client::client(),
                 &adapter,
                 &text_reply("user:U1", "x", Some(cmd)),
             )
@@ -2262,7 +2271,7 @@ mod tests {
 
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("user:U1", "# 報告\n- 第一點\n- 第二點", None),
         )
@@ -2303,7 +2312,7 @@ mod tests {
 
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("user:U1", "# 標題\n內容", None),
         )
@@ -2336,7 +2345,7 @@ mod tests {
 
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("user:U1", "純文字回覆，沒有任何排版", None),
         )
@@ -2378,7 +2387,7 @@ mod tests {
 
         let adapter = LineWorksAdapter::new(test_config(&server.uri(), &server.uri()));
         let ok = dispatch_lineworks_reply(
-            &reqwest::Client::new(),
+            &crate::http_client::client(),
             &adapter,
             &text_reply("user:U1", "retry me", None),
         )

@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">Gunakan ponsel ini</string>
     <string name="phone_runtime_use_body">Jalankan agen di ponsel ini. Ponsel ini bergabung dengan komputer Anda sampai Anda menghentikannya.</string>
     <string name="phone_runtime_stop">Hentikan</string>
+    <string name="phone_dl_check">Memeriksa unduhan…</string>
+    <string name="phone_dl_wait">Menunggu jaringan…</string>
+    <string name="phone_dl_metered">Gunakan koneksi berkuota? Ukuran unduhan belum diketahui.</string>
+    <string name="phone_dl_install">Memasang…</string>
+    <string name="phone_dl_play_size">Konfirmasi unduhan %1$s di Google Play.</string>
+    <string name="phone_dl_play">Konfirmasi unduhan di Google Play.</string>
+    <string name="phone_dl_progress">Mengunduh · %1$d%% · %2$s dari %3$s</string>
+    <string name="phone_dl_unknown">Mengunduh · %1$s diterima, total belum diketahui</string>
+    <string name="phone_dl_network">Unduhan gagal. Periksa koneksi dan coba lagi.</string>
+    <string name="phone_dl_storage">Kosongkan ruang penyimpanan dan coba lagi.</string>
+    <string name="phone_dl_unsupported">Runtime tidak tersedia di perangkat ini.</string>
+    <string name="phone_dl_failed">Unduhan gagal. Coba lagi.</string>
+    <string name="phone_dl_cancel">Batalkan unduhan</string>
 </resources>

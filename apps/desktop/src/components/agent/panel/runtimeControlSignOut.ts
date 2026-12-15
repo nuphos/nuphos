@@ -128,5 +128,5 @@ export function wasDeletedFreeBox(
 }
 
 export function deletedFreeBoxText(): string {
-  return t('Your free Box was shut down because it went unused for several days.')
+  return t('Your free computer was shut down because it went unused for several days.')
 }

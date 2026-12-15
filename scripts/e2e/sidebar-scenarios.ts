@@ -4,7 +4,7 @@ import { client, must } from './binding-access-scenarios.ts'
 import { checkDockToggleClear } from './chat-presentation.ts'
 import { artifacts, until } from './processes.ts'
 import { screencast } from './question-scenarios.ts'
-import { newTask, send } from './ui.ts'
+import { newTask, send, sizeWindow } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -112,10 +112,10 @@ export const sidebarScenarios: Scenario[] = [
       await at(2, 300, true, 'the left edge to peek the sidebar once more')
       await at(700, 300, false, 'leaving past the trailing edge to end the peek')
       // Narrow, with the workspace panel open beside the chat.
-      const size = page.viewportSize()
+      const resize = await sizeWindow(page)
 
       try {
-        await page.setViewportSize({ width: 960, height: 680 })
+        await resize.to(960, 680)
         // Emulation keeps the caption reserve of the real window, which puts the panel's
         // toggle past the edge; a real click would scroll the app sideways to reach it.
         await page.getByRole('button', { name: 'Open workspace panel' }).dispatchEvent('click')
@@ -130,7 +130,7 @@ export const sidebarScenarios: Scenario[] = [
         await page.getByRole('button', { name: 'Close workspace panel' }).dispatchEvent('click')
         await page.getByRole('button', { name: 'Open workspace panel' }).waitFor()
       } finally {
-        if (size) await page.setViewportSize(size)
+        await resize.restore()
       }
       await show.click()
       await page.getByRole('button', { name: 'Hide sidebar' }).waitFor()
