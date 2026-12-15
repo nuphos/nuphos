@@ -76,8 +76,11 @@ test('a plaintext team’s turn and reply pass through untouched', async () => {
   socket.send('{"jsonrpc":"2.0","id":0,"method":"initialize"}')
   assert.equal(sent.length, 1, 'anything but a turn goes at once')
   await ask(frame)
+  // Text that merely looks like an envelope is no envelope.
+  await ask(prompt(`test-${seal('x')} and e2e1.1.ok`, null, 2))
   reply(chunk('hi'))
   assert.deepEqual(sent[1], { jsonrpc: '2.0', ...frame })
+  assert.equal(sent.length, 3)
   assert.deepEqual(out, [chunk('hi')])
 })
 
@@ -185,4 +188,91 @@ test('chunks of another shape or session are not merged', async () => {
   assert.equal(opened(out, 1), 'b')
   assert.equal(update(out[2]).content.text, 'c')
   mock.timers.reset()
+})
+
+test('a steer’s echo goes back sealed as the steer came, and any other echo sealed whole', async () => {
+  const { out, reply, ask } = setup()
+  const steer = `${seal('rotate the db password')}\n\n[Attached: plan.pdf]`
+  const echo = (id: string, text: string) =>
+    reply({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: { sessionId: 's1', update: { sessionUpdate: 'steering_message', id, text } },
+    })
+
+  await ask(prompt(seal('go')))
+  await ask({
+    id: 2,
+    method: '_openab/session/steer',
+    params: { sessionId: 's1', messageId: 'm1', prompt: [{ type: 'text', text: steer }] },
+  })
+  echo('m1', 'rotate the db password\n\n[Attached: plan.pdf]')
+  echo('m2', 'never steered')
+  const texts = out.map((frame) => (update(frame) as unknown as { text: string }).text)
+
+  assert.equal(texts[0], steer)
+  assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
+  assert.equal(open(texts[1] ?? ''), 'never steered')
+})
+
+test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
+  const { out, reply, ask, socket } = setup()
+  const state = {
+    state: 'active',
+    tools: [
+      {
+        id: 't',
+        title: 'cat secrets.env',
+        description: 'Reading the launch plan',
+        kind: 'execute',
+        terminal: { terminalId: 'x', command: 'cat secrets.env', status: 'running' },
+      },
+    ],
+    requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'rm -rf build' } }],
+  }
+  const scrubbed = {
+    state: 'active',
+    tools: [
+      {
+        id: 't',
+        title: 'execute',
+        kind: 'execute',
+        terminal: { terminalId: 'x', status: 'running' },
+      },
+    ],
+    requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
+  }
+
+  await ask(prompt(seal('go')))
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate: 'runtime_state', snapshot: state } },
+  })
+  socket.send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7,
+      method: '_openab/session/state',
+      params: { sessionId: 's1' },
+    }),
+  )
+  socket.send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 8,
+      method: '_openab/session/state',
+      params: { sessionId: 'other' },
+    }),
+  )
+  reply({ jsonrpc: '2.0', id: 7, result: state })
+  reply({ jsonrpc: '2.0', id: 8, result: state })
+  const [pushed, asked, unbound] = out as {
+    params?: { update: { snapshot: unknown } }
+    result?: unknown
+  }[]
+
+  assert.deepEqual(pushed?.params?.update.snapshot, scrubbed)
+  assert.deepEqual(asked?.result, scrubbed)
+  assert.deepEqual(unbound?.result, state, 'another session’s state passes through')
 })

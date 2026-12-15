@@ -5,34 +5,26 @@
 // stays bound to the first conversation that named it; anything else is refused unopened.
 // Sealed text keeps its conversation, not its order: nothing stops reordering within one.
 
-import { openField, sealField } from './envelope.ts'
+import { SEALED, envelopes, openField, sealField } from './envelope.ts'
+import { chunkShape, parse, retitled, stateRetitled } from './turn-frames.ts'
 import { redactTokens, unfinishedToken } from './turn-redact.ts'
 
 import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
 import type { Place } from './envelope.ts'
+import type { Rpc } from './turn-frames.ts'
 
 export type Keys = (teamId: string, version?: number) => Promise<Map<number, Buffer>>
 type Bound = { teamId: string; conversationId: string; version: number; key: Buffer }
-type Update = {
-  sessionUpdate?: unknown
-  content?: { text?: unknown }
-  title?: unknown
-  kind?: unknown
-}
-type Params = {
-  sessionId?: unknown
-  prompt?: unknown
-  _meta?: Record<string, unknown>
-  update?: Update
-  toolCall?: Update
-}
-type Rpc = { id?: unknown; method?: string; params?: Params; [field: string]: unknown }
 type Held = { message: Rpc; text: string; shape: string; bound: Bound }
+/**
+ * Agent sessions bound to their conversation, and each steer's text blocks as they came, by
+ * steer id, so the runtime's echo of a steer goes back sealed with the names it was sent with.
+ */
+type Turns = { bound: Map<string, Bound>; steers: Map<string, Map<string, string>> }
 
-/** Envelopes inside other text: each stops where the next `e2e1.` begins. */
-const ENVELOPE = /e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-])+/g
-const CHUNKS = new Set(['agent_message_chunk', 'agent_thought_chunk', 'user_message_chunk'])
 const COALESCE_MS = 100
+/** Requests whose answer is a runtime state, which names the session's tools. */
+const STATE = new Set(['_openab/session/state', '_openab/session/requests'])
 
 const at = ({ teamId, conversationId }: Bound): Place => ({
   teamId,
@@ -41,18 +33,16 @@ const at = ({ teamId, conversationId }: Bound): Place => ({
   field: 'text',
 })
 
-function parse(data: string): Rpc | undefined {
-  try {
-    const value: unknown = JSON.parse(data)
-
-    return value && typeof value === 'object' ? (value as Rpc) : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** Every envelope in the prompt's text blocks opened for `bound`'s conversation; throws otherwise. */
-function opened(prompt: unknown, bound: Bound, keys: Map<number, Buffer>) {
+/**
+ * Every envelope in the prompt's text blocks opened for `bound`'s conversation; throws otherwise.
+ * `sealed` gets each opened block's text as it came, so its echo can go back sealed the same way.
+ */
+function opened(
+  prompt: unknown,
+  bound: Bound,
+  keys: Map<number, Buffer>,
+  sealed?: Map<string, string>,
+) {
   if (!Array.isArray(prompt)) return prompt
   const key = (version: number) => {
     const held = keys.get(version)
@@ -65,12 +55,16 @@ function opened(prompt: unknown, bound: Bound, keys: Map<number, Buffer>) {
   return prompt.map((block: unknown) => {
     const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
 
-    return type === 'text' && typeof text === 'string'
-      ? {
-          ...(block as object),
-          text: text.replace(ENVELOPE, (one) => openOne(key, bound, one)),
-        }
-      : block
+    if (type !== 'text' || typeof text !== 'string') return block
+    const open = text.replace(SEALED, (run) =>
+      envelopes(run)
+        .map((one) => openOne(key, bound, one))
+        .join(''),
+    )
+
+    sealed?.set(open, text)
+
+    return { ...(block as object), text: open }
   })
 }
 
@@ -83,29 +77,6 @@ function openOne(key: (version: number) => Buffer, bound: Bound, one: string) {
   }
 }
 
-const hasEnvelope = (prompt: unknown) =>
-  new RegExp(ENVELOPE.source).test(JSON.stringify(prompt ?? null))
-
-const titled = (call?: Update) =>
-  call && typeof call.title === 'string'
-    ? { ...call, title: typeof call.kind === 'string' ? call.kind : 'other' }
-    : call
-
-/** A tool's title can quote its input, so a sealed turn's tool calls go by their kind instead. */
-function retitled(message: Rpc): Rpc {
-  const { params = {} } = message
-
-  if (message.method === 'session/request_permission')
-    return { ...message, params: { ...params, toolCall: titled(params.toolCall) } }
-  if (
-    message.method === 'session/update' &&
-    String(params.update?.sessionUpdate).startsWith('tool_call')
-  )
-    return { ...message, params: { ...params, update: titled(params.update) } }
-
-  return message
-}
-
 /** A frame of an agent session bound to an encrypted conversation, with that conversation. */
 function inTurn(data: unknown, bound: Map<string, Bound>) {
   const message = typeof data === 'string' ? parse(data) : undefined
@@ -114,17 +85,8 @@ function inTurn(data: unknown, bound: Map<string, Bound>) {
   return message && turn ? { message, turn } : undefined
 }
 
-/** The chunk's shape: everything but its text, which chunks of one shape share an envelope for. */
-function chunkShape(message: Rpc): string | undefined {
-  const { params = {} } = message
-  const { update } = params
-
-  if (message.method !== 'session/update' || !CHUNKS.has(String(update?.sessionUpdate))) return
-  if (typeof update?.content?.text !== 'string') return
-  const blank = { ...update, content: { ...update.content, text: '' } }
-
-  return JSON.stringify({ ...message, params: { ...params, update: blank } })
-}
+const hasEnvelope = (prompt: unknown) =>
+  new RegExp(SEALED.source).test(JSON.stringify(prompt ?? null))
 
 /**
  * `connect` with every runtime socket it opens sealing its turns. `keys` is the team key's
@@ -134,18 +96,20 @@ export function sealingTurns<A extends unknown[]>(
   keys: Keys,
   connect: (...args: A) => SocketLike | null,
 ) {
-  const bound = new Map<string, Bound>()
+  const turns: Turns = { bound: new Map(), steers: new Map() }
 
   return (...args: A) => {
     const runtime = connect(...args)
 
-    return runtime && sealedSocket(runtime, keys, bound)
+    return runtime && sealedSocket(runtime, keys, turns)
   }
 }
 
-function sealedSocket(runtime: SocketLike, keys: Keys, bound: Map<string, Bound>): SocketLike {
+function sealedSocket(runtime: SocketLike, keys: Keys, { bound, steers }: Turns): SocketLike {
   const listeners: ((event: SocketEvent) => void)[] = []
-  const deliver = (message: Rpc | string) => {
+  // This socket's requests for a bound session's runtime state, by id.
+  const asked = new Set<unknown>()
+  const deliver = (message: object | string) => {
     const data = typeof message === 'string' ? message : JSON.stringify(message)
 
     for (const listener of listeners) listener({ data })
@@ -181,8 +145,12 @@ function sealedSocket(runtime: SocketLike, keys: Keys, bound: Map<string, Bound>
       if (message.method === 'session/prompt')
         throw new Error('The turn does not name its team and conversation.')
       const held = await keys(was.teamId)
+      const sealed = new Map<string, string>()
+      const prompt = opened(params.prompt, was, held, sealed)
 
-      return { ...message, params: { ...params, prompt: opened(params.prompt, was, held) } }
+      if (typeof params.messageId === 'string') steers.set(params.messageId, sealed)
+
+      return { ...message, params: { ...params, prompt } }
     }
     if (hasEnvelope(params.prompt)) throw new Error('The turn does not name its conversation.')
 
@@ -192,6 +160,13 @@ function sealedSocket(runtime: SocketLike, keys: Keys, bound: Map<string, Bound>
   function send(data: string | Uint8Array) {
     const message = typeof data === 'string' ? parse(data) : undefined
     const turn = message?.method === 'session/prompt' || message?.method === '_openab/session/steer'
+
+    if (
+      message &&
+      STATE.has(String(message.method)) &&
+      bound.has(String(message.params?.sessionId))
+    )
+      asked.add(message.id)
 
     if (!inbound && !turn) return runtime.send(data)
     inbound = (inbound ?? Promise.resolve())
@@ -239,13 +214,36 @@ function sealedSocket(runtime: SocketLike, keys: Keys, bound: Map<string, Bound>
     if (cut > 0) seal(one, text.slice(0, cut))
   }
 
+  /** The runtime's echo of a steer, sealed as the steer came, or whole when it reads otherwise. */
+  function steering(message: Rpc, turn: Bound): Rpc {
+    const update = message.params?.update
+
+    if (update?.sessionUpdate !== 'steering_message' || typeof update.text !== 'string')
+      return message
+    const sent = steers.get(String(update.id))?.get(update.text)
+
+    steers.delete(String(update.id))
+    const text = sent ?? sealField(turn.key, turn.version, at(turn), update.text)
+
+    return { ...message, params: { ...message.params, update: { ...update, text } } }
+  }
+
+  /** Any frame but a reply chunk, after what is held; a sealed turn's goes by its tools' kinds. */
+  function passed(event: SocketEvent, found?: { message: Rpc; turn: Bound }) {
+    flush(true)
+    if (found) return deliver(retitled(steering(found.message, found.turn)))
+    const answer = asked.size ? parse(String(event.data)) : undefined
+
+    if (answer && asked.delete(answer.id))
+      return deliver({ ...answer, result: stateRetitled(answer.result) })
+    listeners.forEach((listener) => listener(event))
+  }
+
   function received(event: SocketEvent) {
     const found = bound.size ? inTurn(event.data, bound) : undefined
     const shape = found && chunkShape(found.message)
 
-    if (!shape) flush(true)
-    if (!found) return listeners.forEach((listener) => listener(event))
-    if (!shape) return deliver(retitled(found.message))
+    if (!found || !shape) return passed(event, found)
     const text = String(found.message.params?.update?.content?.text)
 
     if (held && held.shape !== shape) flush(true)
