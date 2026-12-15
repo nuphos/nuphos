@@ -11,11 +11,25 @@ $(VAR) references to it still resolve; the rest follow the chart's. */}}
 {{- range $extraEnv }}
 {{- if .name }}{{ $_ := set $extraEnvByName .name . }}{{ end }}
 {{- end }}
+{{- if not (or .Values.mongo.enabled .Values.mongo.external.uriSecret.name .Values.backend.envFrom (hasKey $extraEnvByName "MONGODB_URI")) }}
+{{- fail "mongo.enabled is false: set mongo.external.uriSecret, or provide MONGODB_URI through backend.extraEnv or backend.envFrom" }}
+{{- end }}
+{{- /* omitEnv leaves a variable to envFrom: an exact name, or a prefix ending in *. An empty
+value is skipped too: the backend treats it as unset, and it would hide envFrom's. */}}
 {{- $env := list }}
 {{- $chartNames := dict }}
 {{- range include "nuphos.backendEnv" . | fromYamlArray }}
-{{- $_ := set $chartNames .name true }}
-{{- $env = append $env (get $extraEnvByName .name | default .) }}
+{{- $name := .name }}
+{{- $_ := set $chartNames $name true }}
+{{- if hasKey $extraEnvByName $name }}
+{{- $env = append $env (get $extraEnvByName $name) }}
+{{- else }}
+{{- $omit := and (hasKey . "value") (eq (toString .value) "") }}
+{{- range $.Values.backend.omitEnv }}
+{{- if or (eq . $name) (and (hasSuffix "*" .) (hasPrefix (trimSuffix "*" .) $name)) }}{{ $omit = true }}{{ end }}
+{{- end }}
+{{- if not $omit }}{{ $env = append $env . }}{{ end }}
+{{- end }}
 {{- end }}
 {{- range $extraEnv }}
 {{- if not (hasKey $chartNames (.name | default "")) }}{{ $env = append $env . }}{{ end }}
@@ -64,8 +78,18 @@ spec:
       labels:
         {{- include "nuphos.labels" . | nindent 8 }}
         {{- include "nuphos.selectorLabels" (list . "backend") | nindent 8 }}
+        {{- with .Values.backend.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.backend.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
-      automountServiceAccountToken: false
+      {{- with include "nuphos.backendServiceAccount" . }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.backend.serviceAccount.automountToken }}
       # A stopping backend drains its agent runs within this budget (TERMINATION_GRACE_SECONDS).
       terminationGracePeriodSeconds: {{ .Values.backend.terminationGracePeriodSeconds }}
       securityContext:
@@ -75,12 +99,19 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: {{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag | default (printf "v%s" .Chart.AppVersion) }}
+          {{- with .Values.backend.image }}
+          image: {{ .repository }}{{ if .digest }}@{{ .digest }}{{ else }}:{{ .tag | default (printf "v%s" $.Chart.AppVersion) }}{{ end }}
+          {{- end }}
           imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
           env:
             {{- with $env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          {{- with .Values.backend.envFrom }}
+          # A variable listed under env wins over the same one here.
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 3000
@@ -101,6 +132,14 @@ spec:
               drop: [ALL]
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
+          {{- with .Values.backend.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.backend.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

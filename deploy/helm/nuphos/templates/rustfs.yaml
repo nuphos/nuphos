@@ -1,3 +1,4 @@
+{{- if .Values.storage.enabled }}
 {{- $name := printf "%s-rustfs" (include "nuphos.fullname" .) }}
 apiVersion: v1
 kind: ConfigMap
@@ -117,9 +118,9 @@ spec:
             - name: S3_ENDPOINT
               value: http://127.0.0.1:9000
             - name: BUCKETS
-              value: nuphos-file-transfers nuphos-skills nuphos-journal
+              value: {{ values .Values.storage.buckets | sortAlpha | join " " | quote }}
             - name: LOCKED_BUCKETS
-              value: nuphos-journal
+              value: {{ .Values.storage.buckets.journal | quote }}
           ports:
             - name: http
               containerPort: 9000
@@ -168,3 +169,4 @@ spec:
         resources:
           requests:
             storage: {{ .Values.storage.persistence.size }}
+{{- end }}

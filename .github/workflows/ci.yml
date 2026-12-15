@@ -1537,7 +1537,14 @@ jobs:
           echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
           kind create cluster --wait 120s
-          helm install nuphos deploy/helm/nuphos -n nuphos --create-namespace \
+          # Connectors come from a Secret the operator manages, loaded through backend.envFrom.
+          kubectl create namespace nuphos
+          kubectl -n nuphos create secret generic nuphos-connectors \
+            --from-literal=SLACK_OAUTH_CLIENT_ID=ci-placeholder \
+            --from-literal=SLACK_OAUTH_CLIENT_SECRET=ci-placeholder \
+            --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://example.com/slack \
+            --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          helm install nuphos deploy/helm/nuphos -n nuphos \
             -f deploy/helm/kind-values.yaml --wait --timeout 10m
       - name: Exercise sign-in, cron, runtime and storage
         env:
