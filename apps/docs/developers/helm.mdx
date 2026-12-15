@@ -382,10 +382,13 @@ installation**.
 | Callback URL | `https://api.example.com/github-app/setup` and `https://api.example.com/personal-credentials/github/callback` |
 | Setup URL | `https://api.example.com/github-app/setup` |
 | Webhook URL | `https://api.example.com/github-app/webhook` |
-| Webhook events | **Pull request**. Installation events are always sent. |
+| Webhook events | **Pull request**, **Pull request review**, **Issue comment**, **Check suite** and **Status**. Installation events are always sent. |
 
 Grant the repository permissions your agents need, such as **Contents**,
 **Pull requests** and **Issues**. Nuphos uses whatever the installation allows.
+The review, comment and CI events are what wake a Task linked to a pull
+request, and the last two need read access to **Checks** and **Commit
+statuses**.
 
 | Variable | Needed | Value |
 | --- | --- | --- |
@@ -718,8 +721,9 @@ Back up these, in order of importance:
   copy somewhere safe outside the cluster.
 - **File storage.** Copy the buckets with any S3 tool, or snapshot the RustFS
   volume.
-- **Valkey** needs no backup. It holds queues and schedules that the backend
-  rebuilds.
+- **Valkey** needs no backup for schedules: the backend recreates them when it
+  starts. Jobs still waiting in its queues, such as GitHub events not yet
+  delivered to a Task, are lost with it. Its volume keeps them across restarts.
 
 ## Uninstall
 
