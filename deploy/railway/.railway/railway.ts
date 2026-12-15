@@ -82,7 +82,6 @@ export default defineRailway(() => {
       ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
         VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
       }),
-      ATLAS_REDIS_ENABLED: 'false',
       NUPHOS_FILE_TRANSFER_S3_BUCKET: 'nuphos-file-transfers',
       NUPHOS_FILE_TRANSFER_S3_REGION: 'us-east-1',
       NUPHOS_FILE_TRANSFER_S3_ENDPOINT: `https://${storageDomain}`,

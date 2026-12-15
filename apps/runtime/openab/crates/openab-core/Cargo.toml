@@ -22,7 +22,8 @@ futures-util = "0.3"
 rand = "0.10"
 clap = { version = "4", features = ["derive"] }
 rpassword = "7"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart", "json", "blocking", "stream"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "multipart", "json", "blocking", "stream", "query"] }
+webpki-root-certs = "1"
 bytes = "1"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }

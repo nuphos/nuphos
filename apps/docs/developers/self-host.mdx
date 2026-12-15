@@ -32,7 +32,7 @@ Pick one:
 | Option | Use it for | What you need | Guide |
 | --- | --- | --- | --- |
 | **Docker Compose** | Trying Nuphos on one machine | Docker with Compose v2.24 or later | [`deploy/compose`](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md) |
-| **Kubernetes (Helm)** | Running on a cluster you already operate | Kubernetes 1.27 or later with an Ingress controller, and two DNS names with TLS | [`deploy/helm`](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md) |
+| **Kubernetes (Helm)** | Running on a cluster you already operate | Kubernetes 1.27 or later with an Ingress controller, and two DNS names with TLS | [Deploy on Kubernetes with Helm](/developers/helm) |
 | **Railway** | A managed deployment without your own servers | A Railway account and two custom domains | [`deploy/railway`](https://github.com/nuphos/nuphos/blob/main/deploy/railway/README.md) |
 
 The Docker Compose stack is for development. It listens on `127.0.0.1` only and
@@ -85,10 +85,10 @@ Computers** and you can start a Task on it.
   domain verified in Resend. Without one, email is never sent: run
   `nuphos-admin sign-in-code --email <email>` for each person just before they
   choose **Continue with email**.
-- **Continue with Google** needs a Google OAuth client on your backend. The Helm
-  guide shows the settings.
+- **Continue with Google** needs a Google OAuth client on your backend. The
+  [Helm guide](/developers/helm#sign-in-and-email) shows the settings.
 - **Single sign-on** through an OpenID Connect provider, such as Logto, is set
-  up in the Helm guide. Desktop and iOS show the button. Android does not offer
+  up in the [Helm guide](/developers/helm#sign-in-and-email). Desktop and iOS show the button. Android does not offer
   it yet.
 
 ## Connect the apps
@@ -138,7 +138,7 @@ deployment. See the [IAM trust model](/security/iam-trust).
   your own machines instead.
 - The Docker Compose and Railway guides deploy without Redis, so scheduled
   Triggers do not run there. The Helm chart runs Valkey by default, or uses a
-  Redis you give it.
+  Redis you give it. See the [Helm guide](/developers/helm#more-than-one-backend-replica).
 - The backend's own model calls, such as Task titles and starter suggestions,
   need model credentials the guides do not set up. Chat on a runtime works
   without them.

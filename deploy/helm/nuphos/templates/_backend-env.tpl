@@ -95,32 +95,22 @@ Order matters: $(VAR) references only see variables listed before them.
 - name: VOICE_CALL_MONTHLY_MINUTES
   value: {{ .Values.voice.monthlyMinutes | toString | quote }}
 # Cron triggers, background thread queues, journal sealing and more than one
-# replica need Redis; without it they are off.
-- name: ATLAS_REDIS_ENABLED
-  value: {{ ternary "true" "false" (ne $redis "") | quote }}
-{{- if $redis }}
+# replica need Redis, which ATLAS_REDIS_URL turns on; without it they are off.
+{{- if eq $redis "valkey" }}
 - name: REDIS_PASSWORD
   valueFrom:
     secretKeyRef:
       name: {{ $secret }}
       key: REDIS_PASSWORD
-      # Your own Redis may run without a password, or carry it in its URL.
-      optional: {{ ne $redis "valkey" }}
-{{- end }}
-{{- if eq $redis "valkey" }}
+# The URL carries the password, so it has to be URL-safe.
 - name: ATLAS_REDIS_URL
-  value: {{ printf "redis://%s-valkey:6379/0" (include "nuphos.fullname" .) }}
-{{- else if has $redis (list "url" "urlSecret") }}
+  value: {{ printf "redis://:$(REDIS_PASSWORD)@%s-valkey:6379/0" (include "nuphos.fullname" .) }}
+{{- else if eq $redis "urlSecret" }}
 - name: ATLAS_REDIS_URL
   valueFrom:
     secretKeyRef:
-      {{- if eq $redis "url" }}
-      name: {{ $secret }}
-      key: ATLAS_REDIS_URL
-      {{- else }}
       name: {{ .Values.redis.urlSecret.name }}
       key: {{ .Values.redis.urlSecret.key }}
-      {{- end }}
 {{- end }}
 - name: STORAGE_SECRET_KEY
   valueFrom:

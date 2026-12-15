@@ -2425,7 +2425,7 @@ dependencies = [
  "openab-core",
  "openab-gateway",
  "openab-mcp",
- "reqwest 0.12.28",
+ "reqwest 0.13.4",
  "rustls 0.23.40",
  "serde",
  "serde_json",
@@ -2463,7 +2463,7 @@ dependencies = [
  "pulldown-cmark",
  "rand 0.10.2",
  "regex",
- "reqwest 0.12.28",
+ "reqwest 0.13.4",
  "rmcp",
  "rpassword",
  "rustls 0.23.40",
@@ -2486,6 +2486,7 @@ dependencies = [
  "unicode-width",
  "urlencoding",
  "uuid",
+ "webpki-root-certs",
  "webpki-roots 1.0.8",
  "zip",
 ]
@@ -2510,7 +2511,7 @@ dependencies = [
  "prost",
  "quick-xml",
  "rand 0.10.2",
- "reqwest 0.12.28",
+ "reqwest 0.13.4",
  "serde",
  "serde_json",
  "sha1 0.11.0",
@@ -2523,6 +2524,7 @@ dependencies = [
  "tracing-subscriber",
  "urlencoding",
  "uuid",
+ "webpki-root-certs",
  "wiremock",
 ]
 
@@ -2540,7 +2542,6 @@ dependencies = [
  "libc",
  "oauth2",
  "open",
- "reqwest 0.12.28",
  "reqwest 0.13.4",
  "rmcp",
  "serde",
@@ -2553,6 +2554,7 @@ dependencies = [
  "tracing",
  "url",
  "urlencoding",
+ "webpki-root-certs",
 ]
 
 [[package]]
@@ -3130,7 +3132,6 @@ checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
 dependencies = [
  "base64",
  "bytes",
- "futures-channel",
  "futures-core",
  "futures-util",
  "http 1.4.2",
@@ -3173,6 +3174,7 @@ checksum = "219c5811de6525e5416c7d5d53bb656d3afdbc6c5af816e0802bcfa42dbdc1c3"
 dependencies = [
  "base64",
  "bytes",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "http 1.4.2",
@@ -3183,6 +3185,7 @@ dependencies = [
  "hyper-util",
  "js-sys",
  "log",
+ "mime_guess",
  "percent-encoding",
  "pin-project-lite",
  "quinn",
@@ -3191,6 +3194,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tokio-rustls 0.26.4",

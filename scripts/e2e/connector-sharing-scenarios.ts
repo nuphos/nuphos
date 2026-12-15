@@ -24,11 +24,6 @@ export async function connectorSharingFlow(stack: Flow) {
 
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
   try {
-    must(
-      (await admin('PUT', `/teams/${stack.teamId}/binding-share-default`, { share: 'team' }))
-        .status === 200,
-      'legacy default set to team',
-    )
     const created = await editor.member('POST', `/teams/${stack.teamId}/sonarqube-integrations`, {
       label: 'E2E private connection',
       baseUrl: `http://127.0.0.1:${port}`,

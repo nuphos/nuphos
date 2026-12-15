@@ -120,9 +120,9 @@ test('task-new', async ({ app, shot }) => {
 // docs: tasks/share-a-task, the people a Task is shared with.
 test('task-share', async ({ app, shot }) => {
   await openChat(app, 'Tasks', scene.task)
-  await app.getByRole('button', { name: new RegExp(`${t('Share')}$`) }).click()
+  await app.getByRole('button', { name: new RegExp(`${t('Add people')}$`) }).click()
   const dialog = app.getByRole('dialog', {
-    name: t('Share “{title}”', { title: scene.task }),
+    name: t('Add people'),
     exact: true,
   })
 
