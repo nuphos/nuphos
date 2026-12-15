@@ -11,6 +11,7 @@ import type { FunctionCall, FunctionResponse } from './protocol.ts'
 const IN_CHAT = 'The full answer is in the chat.'
 /** Fallback poll while a request waits, in case the push stream drops or lags. */
 const POLL_MS = 3_000
+
 /** Upper bound on waiting for a Bot reply before failing the request cleanly. */
 export const MAX_WAIT_MS = 5 * 60_000
 
@@ -46,9 +47,9 @@ function unconsumedBotPosts(
   const posts: BotPost[] = []
 
   for (let index = 0; index < messages.length; index++) {
-    const message = messages[index]!
+    const message = messages[index]
 
-    if (consumed.has(message.id)) continue
+    if (!message || consumed.has(message.id)) continue
     const metadata = parseMessageMetadata(message.metadata)
 
     if (!metadata || metadata.sender.type !== 'agent' || metadata.sender.id !== botId) continue
@@ -165,8 +166,7 @@ export function createChannelAskNuphos(
       // Wait for the Bot's turn to end so an interim "On it" post is not spoken as the answer.
       if (working) continue
       const after = unconsumedBotPosts(messages, link.botId, consumed).filter(
-        (post) =>
-          post.index > postIndex && (!post.replyToId || post.replyToId === run.messageId),
+        (post) => post.index > postIndex && (!post.replyToId || post.replyToId === run.messageId),
       )
 
       if (after.length === 0) continue

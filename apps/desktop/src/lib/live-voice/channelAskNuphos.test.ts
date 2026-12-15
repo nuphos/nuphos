@@ -30,7 +30,7 @@ const botPost = (id: string, text: string, replyToId?: string): AgentPersistedMe
     sender: { type: 'agent', id: 'bot-1', displayName: 'Ops helper' },
     source: 'agent.thread',
     sentAt: '2026-12-15T10:00:05Z',
-    ...(replyToId ? { replyTo: { id: replyToId, authorName: 'Ada', text: '' } } : {}),
+    ...(replyToId ? { replyTo: { id: replyToId, authorName: 'Ada', text: 'Quoted' } } : {}),
   },
 })
 
