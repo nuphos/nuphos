@@ -51,9 +51,21 @@ Nuphos 提供的[电脑](/zh-Hans/concepts)会持续在云端在线，因此在�
 
 如果你团队的电脑 vCPU 上限是 0，启动电脑时会显示 **你的团队方案不包含 Nuphos 提供的电脑。选择一个电脑方案即可开始使用。**
 
+## 语音分钟数
+
+在桌面版中与任务进行语音通话会用掉语音分钟数，这些分钟数每个月随订阅提供。**设置 → 电脑**会在运行环境下方的**语音分钟数**行显示：本月上限中已使用的分钟数、显示剩余额度的进度条，以及重置日期。每个月在 1 日 UTC 午夜重置。
+
+一通通话以最长五分钟为一个区块来计算分钟数，每个区块在开始时就完整计入。提前结束通话，不会退还该区块剩下的分钟数。重新连接（例如连接中断之后）会开始新的区块，所以一通一分钟、重新连接过一次的通话会显示已使用 10 分钟。长时间通话会在上一个区块结束前几秒就开始下一个区块，因此用掉的分钟数会比通话实际时长略多。
+
+- **快用完：** 该行会变色，管理员会看到**管理套餐**。
+- **已用完：** 该行显示**上限**，管理员会看到**更改套餐**。在每月重置或套餐更改之前，无法开始新的通话。
+- **没有订阅：** 该行显示**需要订阅**，管理员会看到**订阅**。
+
+其他成员会看到相同的行，但没有套餐操作。没有计费功能的自托管服务器会显示已使用的分钟数，如果设置了每月上限，也会一并显示，而且没有套餐操作。
+
 ## 将电脑计费到你自己的 instabox 账号
 
-Nuphos 的电脑是向 instabox 租用的。如果你的团队已经有 instabox 账号，管理员可以连接它，在该账号上创建的电脑会由 instabox 计费，而不是计入你的 Nuphos 方案，也不会计入你的 vCPU 上限。请见[自带 instabox 账号](/connectors/instabox)。
+Nuphos 的电脑是向 instabox 租用的。如果你的团队已经有 instabox 账号，管理员可以连接它，在该账号上创建的电脑会由 instabox 计费，而不是计入你的 Nuphos 方案，也不会计入你的 vCPU 上限。请见[自带 instabox 账号](/zh-Hans/connectors/instabox)。
 
 连接 instabox 账号后，管理员租用电脑时，**计费对象** 会提供 **你的 Nuphos 套餐** 和每个已连接的账号。请在选择 **创建电脑** 之前先确认。
 
@@ -72,10 +84,10 @@ Nuphos 的电脑是向 instabox 租用的。如果你的团队已经有 instabox
   <Card title="电脑与运行环境" icon="microchip" href="/zh-Hans/runtimes/overview">
     在 Nuphos 提供的电脑、你的笔记本电脑和你自己的服务器之间做选择。
   </Card>
-  <Card title="自带 instabox 账号" icon="server" href="/connectors/instabox">
+  <Card title="自带 instabox 账号" icon="server" href="/zh-Hans/connectors/instabox">
     把电脑计费到你团队已有的账号。
   </Card>
-  <Card title="访问控制" icon="lock" href="/security/access-control">
+  <Card title="访问控制" icon="lock" href="/zh-Hans/security/access-control">
     了解谁可以连接账号和更改设置。
   </Card>
 </CardGroup>

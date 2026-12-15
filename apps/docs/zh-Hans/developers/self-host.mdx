@@ -6,7 +6,7 @@ description: "用 Docker Compose、Kubernetes（Helm）或 Railway 自行托管�
 这一页帮助你在自己掌控的基础设施上运行整套 Nuphos 服务，而不使用 nuphos.ai。Nuphos 是开源项目，所以你的团队可以托管自己的服务器：也就是各个 App 登录时所连接的数据库、文件存储和后端。
 
 <Note>
-  **只是想让 Agent 在你自己的机器上运行？** 这种情况不需要自己的 Nuphos 服务器。继续使用 nuphos.ai，并通过 [`nuphos agent`](/zh-Hans/developers/cli#将这台电脑作为运行环境) 把你的服务器添加为一台[电脑](/zh-Hans/concepts)即可。请见[运行环境与电脑](/zh-Hans/runtimes/overview)。
+  **只是想让 Agent 在你自己的机器上运行？** 这种情况不需要自己的 Nuphos 服务器。继续使用 nuphos.ai，并通过[`nuphos agent`](/zh-Hans/developers/cli#将这台电脑作为运行环境)把你的服务器添加为一台[电脑](/zh-Hans/concepts)即可。请见[运行环境与电脑](/zh-Hans/runtimes/overview)。
 </Note>
 
 ## 你要运行的组件
@@ -18,7 +18,7 @@ description: "用 Docker Compose、Kubernetes（Helm）或 Railway 自行托管�
 - **后端**，桌面版、移动版和 CLI App 都会与它通信
 - **运行环境**，以一台电脑的身份加入你的团队并运行 Agent。这部分可选，也可以在任何其他机器上运行。
 
-部署指南和代码放在一起，位于 [nuphos/nuphos](https://github.com/nuphos/nuphos)，并在那里持续更新。请选择一种：
+部署指南和代码放在一起，位于[nuphos/nuphos](https://github.com/nuphos/nuphos)，并在那里持续更新。请选择一种：
 
 | 方式 | 适用场景 | 需要准备 | 指南 |
 | --- | --- | --- | --- |
@@ -65,21 +65,21 @@ Docker Compose 这套组合仅供开发使用。它只监听 `127.0.0.1`，并�
 
 - **邮箱验证码**需要邮件服务提供商。请设置 Resend API 密钥，以及一个位于已在 Resend 验证的域名上的发件人。未设置时，系统永远不会发送邮件：请在每个人选择**使用邮箱继续**之前，为他们运行 `nuphos-admin sign-in-code --email <email>`。
 - **使用 Google 继续**需要在你的后端上配置 Google OAuth 客户端。[Helm 指南](/zh-Hans/developers/helm#登录与邮件)列出了相关设置。
-- 通过 OpenID Connect 提供商（例如 Logto）的**单点登录**，设置方式请见 [Helm 指南](/zh-Hans/developers/helm#登录与邮件)。桌面版和 iOS 会显示这个按钮，Android 目前尚未提供。
+- 通过 OpenID Connect 提供商（例如 Logto）的**单点登录**，设置方式请见[Helm 指南](/zh-Hans/developers/helm#登录与邮件)。桌面版和 iOS 会显示这个按钮，Android 目前尚未提供。
 
 ## 连接各个 App
 
 - **桌面版和 iOS：** 在登录界面上选择**自托管？设置 API 端点**。
 - **Android：** 在欢迎界面上选择**服务器设置**，并输入你后端的 HTTPS 地址。自托管环境下的 Android App 不会收到推送通知，只有本地通知。
-- **CLI：** 把 `NUPHOS_API_URL` 设为你后端的地址。请见 [CLI](/zh-Hans/developers/cli#环境变量)。
+- **CLI：** 把 `NUPHOS_API_URL` 设为你后端的地址。请见[CLI](/zh-Hans/developers/cli#环境变量)。
 
 ## 实时语音通话
 
-只要你的后端配置了 Gemini API 密钥，桌面版就能与对话中的 Agent 进行实时语音通话。你的后端会用这个密钥签发短期有效的 Gemini Live API 令牌，通话音频从桌面版直接传到 Google，并由 Google 向这个密钥所属的项目计费。你可以限制每个团队每月可通话的分钟数。这个上限以最多五分钟为一个区块来计算分钟数，详见[语音分钟数](/billing#voice-minutes)。各份指南都列出了相关设置。
+只要你的后端配置了 Gemini API 密钥，桌面版就能与对话中的 Agent 进行实时语音通话。你的后端会用这个密钥签发短期有效的 Gemini Live API 令牌，通话音频从桌面版直接传到 Google，并由 Google 向这个密钥所属的项目计费。你可以限制每个团队每月可通话的分钟数。这个上限以最多五分钟为一个区块来计算分钟数，详见[语音分钟数](/zh-Hans/billing#语音分钟数)。各份指南都列出了相关设置。
 
 ## 云账号
 
-AWS、GCP 和其他云服务提供商必须信任*你自己*后端的身份，而不是 nuphos.ai 的身份。请设置你后端的签发者，并使用其绑定对话框中显示的值。OAuth 回调和你的公开后端地址必须与你的部署一致。请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。
+AWS、GCP 和其他云服务提供商必须信任*你自己*后端的身份，而不是 nuphos.ai 的身份。请设置你后端的签发者，并使用其绑定对话框中显示的值。OAuth 回调和你的公开后端地址必须与你的部署一致。请见[IAM 信任模型](/zh-Hans/security/iam-trust)。
 
 ## 运维与升级
 
@@ -92,7 +92,7 @@ AWS、GCP 和其他云服务提供商必须信任*你自己*后端的身份，�
 ## 目前还做不到的事
 
 - 自托管服务器无法向 Nuphos 租用电脑。请改为在你自己的机器上运行这些运行环境。
-- Docker Compose 和 Railway 指南的部署不含 Redis，所以定时触发器不会在那里运行。Helm chart 默认会运行 Valkey，或使用你提供的 Redis。请见 [Helm 指南](/zh-Hans/developers/helm#多个后端副本)。
+- Docker Compose 和 Railway 指南的部署不含 Redis，所以定时触发器不会在那里运行。Helm chart 默认会运行 Valkey，或使用你提供的 Redis。请见[Helm 指南](/zh-Hans/developers/helm#多个后端副本)。
 - 后端自身的模型调用（例如任务标题和起始建议）需要模型凭据，而这些指南并未配置。在运行环境上聊天则不需要这些凭据。
 - 不包含 nuphos.ai 的托管备份与运维工具。
 
