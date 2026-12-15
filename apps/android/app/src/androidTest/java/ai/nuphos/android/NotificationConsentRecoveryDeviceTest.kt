@@ -140,14 +140,15 @@ class NotificationConsentRecoveryDeviceTest {
     }
     @Test fun declinedConsentClearsTapWithoutNavigation() = refusedConsentClearsTap("rejected")
     @Test fun incompatibleConsentVersionClearsTapWithoutNavigation() = refusedConsentClearsTap("version")
-    @Test fun workspaceChangeDuringFailureCannotNavigateToPreviousTarget() {
+    @Test fun workspaceChangeDuringFailureStillRoutesOnceToSwitchBack() {
         failWhileHomeLeaves(); compose.mainClock.advanceTimeBy(2000)
         compose.runOnUiThread { team.value = "other-team" }
         reply = "accepted"
         compose.onNodeWithText("Retry loading consent").performScrollTo().performClick()
         compose.waitUntil(10_000) { auth.aiAllowed }
         compose.mainClock.advanceTimeBy(2000)
-        assertTrue(navigated.isEmpty()); assertNull(pending.value.value)
+        compose.waitUntil(10_000) { navigated.size == 1 }
+        assertEquals(listOf(target), navigated); assertNull(pending.value.value)
     }
     @Test fun accountChangeDuringFailureCannotNavigateToPreviousTarget() {
         failWhileHomeLeaves(); compose.mainClock.advanceTimeBy(2000)

@@ -1,10 +1,10 @@
 import Foundation
 
-/// What a Box's software is and what Update brings, from any of its runtimes' status
+/// What a computer's software is and what Update brings, from any of its runtimes' status
 /// (`GET .../agent-runtimes/:id/status`): the Nuphos runtime and each agent CLI its host runs,
-/// installed and latest. Update (`POST .../update`) installs one of them, or all, by `target`.
+/// installed and latest. Update (`POST .../update`) installs one of them by `target`.
 /// Foundation only, so the tests check it without the app.
-enum BoxUpdate {
+enum ComputerUpdate {
     struct Status: Decodable, Sendable {
         struct Update: Decodable, Sendable {
             struct Agent: Decodable, Sendable {
@@ -20,11 +20,10 @@ enum BoxUpdate {
             var latestVersion: String? = nil
             /// Absent from older backends.
             var agents: [Agent]? = nil
-            /// What one Update can name on its own. Absent where the backend or host updates
-            /// everything at once, so only Update all is offered there.
+            /// What one Update can name. Absent from older backends, so nothing is offered there.
             var targets: [String]? = nil
         }
-        /// Only a Box's runtime that its host reports for has one.
+        /// Only a computer whose host reports, while it is online, has one.
         let runtimeUpdate: Update?
     }
 
@@ -36,11 +35,16 @@ enum BoxUpdate {
         let latest: String?
         var updating = false
         var error: String? = nil
-        var newer: Bool { BoxUpdate.newer(latest, than: current) }
+        var newer: Bool { ComputerUpdate.newer(latest, than: current) }
+    }
+
+    /// Nuphos restarting on a computer into `version`, from an Update asked here.
+    struct Restart: Equatable {
+        let version: String
+        let since: Date
     }
 
     static let runtime = "runtime"
-    static let all = "all"
 
     static func path(teamId: String, runtimeId: String) -> String { "teams/\(teamId)/agent-runtimes/\(runtimeId)" }
 
@@ -58,10 +62,18 @@ enum BoxUpdate {
     /// The row whose own update is running; one update runs at a time.
     static func updating(_ update: Status.Update?) -> Row? { update.flatMap { rows($0).first(where: \.updating) } }
 
-    /// What the page polls for: the CLI updating on each listed Box, by its device id. A Box that
-    /// left the list (deleted or paused) keeps its last read, which must not keep the poll going.
+    /// What the page polls for: the CLI updating on each listed computer, by its device id. A
+    /// computer that left the list keeps its last read, which must not keep the poll going.
     static func updating(_ updates: [String: Status.Update], on deviceIds: [String]) -> [String] {
         deviceIds.compactMap { id in updating(updates[id]).map { "\(id):\($0.id)" } }
+    }
+
+    /// The restarts still underway: not back on their version yet, for at most 5 minutes, after
+    /// which one that has not come back will not on its own and Update is offered again.
+    static func restarting(_ restarts: [String: Restart], updates: [String: Status.Update], now: Date = .now) -> [String: Restart] {
+        restarts.filter { id, restart in
+            updates[id]?.currentVersion != restart.version && now.timeIntervalSince(restart.since) < 5 * 60
+        }
     }
 
     /// The backend's `newerRuntimeVersion`: only two stable versions compare.

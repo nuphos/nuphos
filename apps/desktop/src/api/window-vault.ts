@@ -1,4 +1,10 @@
-import type { VaultDevice, VaultItemSummary, VaultStatus } from '../types/vault'
+import type {
+  TeamKeyBackup,
+  TeamKeyStatus,
+  VaultDevice,
+  VaultItemSummary,
+  VaultStatus,
+} from '../types/vault'
 
 export type WindowVaultApi = {
   vaultStatus(): Promise<VaultStatus>
@@ -17,4 +23,21 @@ export type WindowVaultApi = {
   ): Promise<void>
   vaultShare(name: string, deviceIds: string[], updatedAt: string): Promise<void>
   vaultDelete(name: string): Promise<void>
+  vaultTeamStatus(teamId: string): Promise<TeamKeyStatus>
+  /** For this device, or for `deviceId`: a computer's Vault device this person manages. */
+  vaultTeamJoin(teamId: string, deviceId?: string): Promise<void>
+  /** `fingerprint` is the one the person compared; a key swapped since is refused. */
+  vaultTeamApprove(teamId: string, recipientId: string, fingerprint: string): Promise<void>
+  vaultTeamApproveWithCode(
+    teamId: string,
+    recipientId: string,
+    fingerprint: string,
+    code: string,
+  ): Promise<void>
+  /** Makes the first version or the next one. */
+  vaultTeamRotate(teamId: string): Promise<void>
+  vaultTeamRemove(teamId: string, recipientId: string): Promise<void>
+  /** A new recovery code, returned once to show. */
+  vaultTeamSetRecovery(teamId: string): Promise<string>
+  vaultTeamVerifyRecovery(teamId: string, code: string): Promise<TeamKeyBackup>
 }
