@@ -1,8 +1,8 @@
 import XCTest
 
 /// A teamless account with invitations answers them from Home: the bar opens the list, Accept joins
-/// the team and Reject declines, one answered elsewhere just leaves the list, and each card's role
-/// opens onto what it can and can't do (#6839). Uses a copy of the fixture, rewritten while the app
+/// the team and Reject declines, one answered elsewhere just leaves the list, and each card says what
+/// its role does in one sentence, with a link to the roles docs. Uses a copy of the fixture, rewritten while the app
 /// runs: the app reads it again on every request.
 final class TeamInvitationsUITests: XCTestCase {
     private var live: URL!
@@ -66,27 +66,15 @@ final class TeamInvitationsUITests: XCTestCase {
         XCTAssertFalse(banner.exists)
     }
 
-    func testAnInvitationOpensOntoWhatItsRoleCanDo() throws {
+    func testAnInvitationSaysWhatItsRoleDoesInOneSentence() throws {
         launch()
         app.buttons["invitations.banner"].tap()
         XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5))
-        // Pied Piper invites as an Editor and Hooli as a Viewer; each card shows its role in one line, closed.
-        let editor = summary("Edits the team’s shared work")
-        let viewer = summary("Sees the team’s work")
-        XCTAssertTrue(editor.exists, "No Editor summary on the card")
-        XCTAssertTrue(viewer.exists, "No Viewer summary on the card")
-        XCTAssertFalse(row("can.use-credentials").exists, "The list shows before the summary is opened")
-
-        editor.tap()
-        XCTAssertTrue(row("can.use-credentials").waitForExistence(timeout: 5), "Editor's list lacks the credentials row")
-        XCTAssertTrue(row("cannot.manage-members").exists, "Editor's list doesn't say it can't manage members")
-        XCTAssertFalse(row("cannot.use-credentials").exists, "Editor's list says it can't use credentials")
-        editor.tap()
-        XCTAssertTrue(waitForNo(row("can.use-credentials")), "Editor's list stays open")
-
-        viewer.tap()
-        XCTAssertTrue(row("cannot.use-credentials").waitForExistence(timeout: 5), "Viewer's list doesn't say it can't use credentials")
-        XCTAssertTrue(row("can.query-databases").exists, "Viewer's list lacks read-only queries")
+        // Pied Piper invites as an Editor and Hooli as a Viewer; each card says what its role does in one sentence.
+        XCTAssertTrue(summary("Edits the team’s shared work").exists, "No Editor summary on the card")
+        XCTAssertTrue(summary("Sees the team’s work").exists, "No Viewer summary on the card")
+        XCTAssertTrue(row("role-learn-more").exists, "No link to what each role can do")
+        XCTAssertFalse(row("can.use-credentials").exists, "A card still lists what its role can do")
     }
 
     func testScreenshotsInLightAndDark() throws {
@@ -99,9 +87,6 @@ final class TeamInvitationsUITests: XCTestCase {
             app.buttons["invitations.banner"].tap()
             XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5))
             shot("invitations-sheet-\(style)")
-            summary("Edits the team’s shared work").tap()
-            XCTAssertTrue(row("can.use-credentials").waitForExistence(timeout: 5))
-            shot("invitations-sheet-role-open-\(style)")
             app.buttons["Close"].tap()
             app.buttons["Set up a team"].tap()
             XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5), "The setup sheet lists no invitation")
@@ -118,9 +103,9 @@ final class TeamInvitationsUITests: XCTestCase {
         app.launch()
     }
 
-    /// The first card's role summary that starts with `text`, which opens onto the role's list.
+    /// The first card's role summary that starts with `text`.
     private func summary(_ text: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
     private func row(_ identifier: String) -> XCUIElement {
