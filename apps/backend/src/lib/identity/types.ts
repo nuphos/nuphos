@@ -1,4 +1,5 @@
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
+import type { TeamCapabilities, TeamEncryption } from '@/lib/identity/encryption'
 
 export type NuphosUser = {
   id: string
@@ -25,6 +26,9 @@ export type NuphosTeam = {
   billing: TeamBillingSummary
   /** Free Boxes the cleanup deleted, newest last; a Task on one says why it is gone. */
   freeBoxesDeleted?: { deviceId: string; at: string }[]
+  encryption: TeamEncryption
+  /** What the server may do with this team's text; clients read this, not `encryption`. */
+  capabilities: TeamCapabilities
 }
 
 export type TeamUpdateInput = {

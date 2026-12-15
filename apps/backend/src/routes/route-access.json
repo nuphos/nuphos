@@ -901,6 +901,7 @@
   "POST /teams/:teamId/discord-installations/start-oauth": "admin",
   "POST /teams/:teamId/discord/channels/*": "member",
   "POST /teams/:teamId/discord/channels/:channelId/messages": "member",
+  "POST /teams/:teamId/encryption": "admin",
   "POST /teams/:teamId/entity-refs/resolve": "member",
   "POST /teams/:teamId/file-transfers": "member",
   "POST /teams/:teamId/file-transfers/:groupId/finalize": "member",

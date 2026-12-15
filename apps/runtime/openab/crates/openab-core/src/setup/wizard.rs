@@ -188,7 +188,7 @@ impl DiscordClient {
     fn new(token: &str) -> Self {
         Self {
             token: token.to_string(),
-            http: reqwest::blocking::Client::builder()
+            http: crate::http_client::blocking_client_builder()
                 .timeout(std::time::Duration::from_secs(10))
                 .build()
                 .expect("static HTTP client must build"),
