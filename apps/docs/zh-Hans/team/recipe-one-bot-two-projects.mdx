@@ -1,0 +1,94 @@
+---
+title: "一个 Bot，两个私人项目"
+description: "项目一与一位伙伴合作，项目二与另一位伙伴合作，而且彼此看不到对方的工作。"
+---
+
+本页解答一个常见的问题：“我在项目一与 Alex 合作，在项目二与 Blake 合作，要怎么避免他们看到彼此的工作？”
+
+**Bot** 是一位会记住你工作内容的队友。**群聊**是有多位队友与 Bot 在其中的聊天。其他用语请参考[内核概念](/zh-Hans/concepts)。
+
+## 简短的答案
+
+**每个项目各创建一个群聊与一个 Bot。** 不要让两个项目共用同一个 Bot。
+
+<Warning>
+  **一个 Bot 在两个群聊中，只能将人分开，无法将项目分开。**
+
+  - 每个群聊中的每条消息，都会进入**同一段 Bot 对话**。
+  - Bot 的**对话历史与上下文在两个聊天之间是共用的**，它可能在处理项目二时重复提到项目一的内容。
+  - Bot 的**所有者可以读到 Bot 在群聊期间，聊天里所有人发布的每条消息**，即使 Bot 之后离开或改为私人也一样（移除它只会停止与所有者共享新的消息）。
+
+  **请为每个项目使用独立的 Bot，让聊天历史彼此分开，并避免把机密的项目信息存入共用的个人或团队记忆。**
+</Warning>
+
+## 各种设置能分开什么
+
+| | 一个 Bot 同时在两个聊天中 | 每个项目一个 Bot |
+| --- | --- | --- |
+| Alex 无法阅读项目二的聊天 | 是 | 是 |
+| Blake 无法阅读项目一的聊天 | 是 | 是 |
+| 每个 Bot 的对话历史只留在自己的项目中 | **否** | 是 |
+| 保存的个人与团队记忆在项目之间保持隔离 | **否** | **否**（同一团队内你的 Bot 之间共用） |
+
+## 设置方式
+
+这个范例使用两个虚构的项目：与 Alex 合作的 **Acme website**，以及与 Blake 合作的 **Acme mobile app**。
+
+<Steps>
+  <Step title="为项目一创建 Bot">
+    在侧边栏中选择**新** → **新 Bot**。命名为 `Acme website Bot`，保持**公开**关闭，然后选择**创建**。
+  </Step>
+  <Step title="为项目二创建 Bot">
+    再做一次。命名为 `Acme mobile Bot`，保持**公开**关闭，然后选择**创建**。
+  </Step>
+  <Step title="创建项目一的群聊">
+    选择**新** → **新建群聊**。命名为 `Acme website`。选择 Alex 与 `Acme website Bot`，然后选择**创建**。
+  </Step>
+  <Step title="创建项目二的群聊">
+    选择**新** → **新建群聊**。命名为 `Acme mobile app`。选择 Blake 与 `Acme mobile Bot`，然后选择**创建**。
+  </Step>
+  <Step title="让两个聊天都仅限受邀者">
+    在每个聊天中，打开成员头像（**与队友共享**），确认全团队选项是**仅限受邀者**。
+  </Step>
+</Steps>
+
+<Frame caption="创建每个群聊时，只选择该项目的伙伴与 Bot。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/channel-new-light.avif" alt="新建群聊对话框，已输入聊天名称，并选取一位队友（Ben Ortiz）与一个 Bot（Docs helper）" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/channel-new-dark.avif" alt="新建群聊对话框，已输入聊天名称，并选取一位队友（Ben Ortiz）与一个 Bot（Docs helper）" />
+</Frame>
+
+符合以下情况时，就表示成功了：
+
+- 第一个聊天的**这个聊天里**只列出你、Alex 与 `Acme website Bot`。
+- 第二个聊天的**这个聊天里**只列出你、Blake 与 `Acme mobile Bot`。
+- 每个 Bot 只出现在一个群聊中。
+
+## 维持这样的状态
+
+- **让两个 Bot 都保持私人。** 公开的 Bot 可以被加入其他队友的聊天。请参阅[共享与可见度](/zh-Hans/team/sharing-and-visibility)。
+- **不要加入另一个项目的 Bot。** 聊天中多一个 Bot，就会再次把两个项目连在一起。
+- **加人之前先检查。** 你加入群聊的人，可以读到之前的所有消息。
+- **留意你的访问权。** 两个 Bot 都在你的电脑上以你的访问权运行。在群聊中，Alex 可以请 `Acme website Bot` 使用为该 Bot 选取、且你有权使用的任何连接（管理员也没有例外），即使 Alex 不在该连接的成员列表中也一样。请把每个 Bot 选取的连接缩减到只剩该项目所需。请参阅[访问控制](/security/access-control)。
+- **不要把项目机密存入记忆。** 你的 Bot 保存的一般个人记忆，会在同一团队内你所有的 Bot 之间共用，而团队记忆与团队技能则会与整个团队共用。请告诉你的 Bot 不要把机密的项目细节存入记忆，或使用独立的团队来严格隔离。请参阅[记忆与手册](/agent/memory)。
+
+<Tip>
+  如果 Alex 与 Blake 的项目需要严格隔离，包括各自独立的聊天历史、各自独立的个人与团队记忆，以及各自独立的团队连接器，请把每个项目放在各自的团队中。
+</Tip>
+
+## 目前还做不到的事
+
+- **让一个 Bot 在每个群聊中各有独立的对话历史，或在同一团队内让每个 Bot 各有隔离的一般个人记忆。** 请每个项目使用一个 Bot 以分开聊天历史、不要把机密的项目信息存入个人或团队记忆，或使用独立的团队来严格隔离。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="群聊" icon="comments" href="/zh-Hans/team/group-chats">
+    创建群聊并加入 Bot。
+  </Card>
+  <Card title="共享与可见度" icon="eye" href="/zh-Hans/team/sharing-and-visibility">
+    谁可以阅读 Bot 聊天、任务与群聊。
+  </Card>
+  <Card title="成员与角色" icon="users" href="/zh-Hans/team/members-and-roles">
+    邀请队友并选择他们的角色。
+  </Card>
+</CardGroup>
