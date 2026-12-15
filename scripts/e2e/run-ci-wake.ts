@@ -197,7 +197,7 @@ try {
   )
   const log = backendLog(from).join('\n')
 
-  check('a gone runtime unlinks the PR', (await linked())?.length === 0)
+  check('a gone runtime unlinks the PR', (await linked()) === 0)
   check('and says so at warn', log.includes('"event":"agent.resource.unlinked_runtime_gone"'))
   check('without a failed job', !log.includes('agent.trigger_scheduler.job_failed'))
   await mongo.close()
