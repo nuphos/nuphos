@@ -18,7 +18,7 @@ Nuphos backend: {{ include "nuphos.backendUrl" . }}
    from step 2, then store it (the runtime keeps its own credential after joining, so
    keep the value set):
      kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "nuphos.fullname" . }}-backend -- nuphos-admin join-token --team <team-id> --label k8s-runtime
-     helm upgrade {{ .Release.Name }} <chart> -n {{ .Release.Namespace }} --reuse-values --set secrets.runtimeJoinToken=<nbj_...>
+     helm upgrade {{ .Release.Name }} <chart> -n {{ .Release.Namespace }} --reset-then-reuse-values --set secrets.runtimeJoinToken=<nbj_...>
 
    It then appears under Settings > Computers; sign in to Claude from there.
 {{- end }}

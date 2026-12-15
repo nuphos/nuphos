@@ -6,7 +6,7 @@ import { openInApp } from '../../app/workspace/openInApp'
 import { Button } from '../../components/ui/button'
 import { useTeamRole } from '../../hooks/useTeamRole'
 import { t } from '../../i18n'
-import { voiceUsageQuery } from '../../lib/query/voice'
+import { resetDate, voiceBillingPath, voiceUsageQuery } from '../../lib/query/voice'
 import { quotaWindowTone } from '../../lib/runtimeQuota'
 
 import { QUOTA_LABEL_CLASS } from './runtimePresentation'
@@ -14,15 +14,6 @@ import { QuotaBar } from './RuntimeUsageBar'
 
 import type { VoiceUsage } from '../../types/voice-call'
 import type { ReactNode } from 'react'
-
-/** The month rolls over at midnight UTC, so the date is read in UTC too. */
-function resetDate(resetsAt: string) {
-  return new Date(resetsAt).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
-}
 
 /** The month's minutes as a usage window, so the bar drains and colours like every other. */
 function voiceWindow(usage: VoiceUsage, limitSeconds: number) {
@@ -58,7 +49,7 @@ export function VoiceMinutes({
 }) {
   // Only an administrator changes the plan, and only where the server bills.
   const canChange = isAdmin && usage.billingUrl !== null
-  const openPlan = () => openInApp(`/teams/${encodeURIComponent(teamId)}/settings/billing`)
+  const openPlan = () => openInApp(voiceBillingPath(teamId))
 
   if (!usage.subscribed) {
     return (

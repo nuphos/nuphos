@@ -57,3 +57,12 @@ for none. Fails when more than one is set.
 {{- required "storage.url is required" .Values.storage.url | trimSuffix "/" -}}
 {{- end -}}
 
+{{/* The backend's service account name, empty for the namespace default. */}}
+{{- define "nuphos.backendServiceAccount" -}}
+{{- $sa := .Values.backend.serviceAccount -}}
+{{- if $sa.create -}}
+{{- $sa.name | default (printf "%s-backend" (include "nuphos.fullname" .)) -}}
+{{- else -}}
+{{- $sa.name -}}
+{{- end -}}
+{{- end -}}

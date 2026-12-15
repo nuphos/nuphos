@@ -36,7 +36,10 @@ export async function voiceCallRenew(teamId: string, callId: string): Promise<Vo
   return call('POST', `${voiceCalls(teamId)}/${encodeURIComponent(callId)}/renew`)
 }
 
-/** Ends the call, giving back the rest of its time, with the Live session's usage totals. */
+/**
+ * Ends the call with the Live session's usage totals. Each token's time was charged when
+ * it was granted, so `chargedSeconds` is what the whole call cost.
+ */
 export async function voiceCallEnd(
   teamId: string,
   callId: string,
