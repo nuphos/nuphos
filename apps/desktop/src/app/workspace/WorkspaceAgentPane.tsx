@@ -198,7 +198,6 @@ export function WorkspaceAgentPane({
               key={savedSessionId}
               sessionId={savedSessionId}
               teamId={teamId}
-              title={currentHeading.title}
               currentUserId={user.id}
               canManage={mayRename}
               compact={compact}

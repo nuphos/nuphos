@@ -55,7 +55,7 @@ async function render() {
     ),
   )
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
-  const shown = container.querySelector('[title="Share with a teammate"]') !== null
+  const shown = container.querySelector('[title="Add people"]') !== null
 
   await act(() => root.unmount())
 
