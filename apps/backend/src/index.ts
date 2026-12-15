@@ -102,12 +102,6 @@ if (cancelledPlans > 0) {
 }
 
 await restoreStrandedBotChats()
-// Linked resources live in their own collection (#7217). Idempotent.
-const movedLinks = await backfillResourceLinks()
-
-if (movedLinks > 0) {
-  logEvent('info', 'backend.migration.resource_links_moved', { conversations: movedLinks })
-}
 await backfillPersonalTokenExpiry()
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
@@ -177,6 +171,16 @@ logEvent('info', 'backend.server.listening', {
   host: config.server.listenHost ?? '0.0.0.0',
   port: config.port,
 })
+
+// Reads use only the rows (#7217), so a large backlog moves after listening, not before probes.
+backfillResourceLinks().then(
+  (conversations) => {
+    if (conversations) logEvent('info', 'backend.migration.resource_links_moved', { conversations })
+  },
+  (error: unknown) => {
+    logError('backend.migration.resource_links_failed', error)
+  },
+)
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({

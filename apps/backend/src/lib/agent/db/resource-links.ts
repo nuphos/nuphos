@@ -72,9 +72,13 @@ export async function backfillResourceLinks() {
 
     if (!batch.length) return moved
     for (const { _id } of batch) {
+      // Counted after commit, since the driver may retry the body.
+      let found = false as boolean
+
       await withTransaction(async (session) => {
-        if (await moveLegacyLinks({ _id, ...legacy }, session)) moved += 1
+        found = Boolean(await moveLegacyLinks({ _id, ...legacy }, session))
       })
+      if (found) moved += 1
     }
   }
 }
