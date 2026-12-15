@@ -39,7 +39,7 @@ struct PhoneQuestions {
         }
     }
     // Defense in depth for mislabeled cards. Don't strip part of a question.
-    static func plain(_ string: String) -> Bool {
+    private static func plain(_ string: String) -> Bool {
         let t = string.precomposedStringWithCompatibilityMapping.lowercased()
         guard !t.unicodeScalars.contains(where: {
             $0.properties.generalCategory == .format || ($0.properties.generalCategory == .control && $0 != "\n" && $0 != "\r")

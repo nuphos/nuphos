@@ -30,7 +30,7 @@ struct InboxShape {
     var note = ""
 }
 
-/// Prototype of the watch Inbox (nuphos/nuphos#7000). The phone lists the
+/// Watch Inbox. The phone lists the
 /// open questions, sends a compact projection with opaque handles, and
 /// re-reads the question before every write. The watch never learns a session
 /// or request identifier.
@@ -121,7 +121,7 @@ final class InboxHub {
     // Binds the reviewed text, order, kind and what an answer would send, so a changed question is refused.
     static func check(_ q: BotQuestion, shape: InboxShape) -> String {
         let value: [Any] = [q.sessionId, q.request.id, q.request.question, q.request.body ?? "", shape.kind.rawValue,
-                            shape.why?.rawValue ?? "", shape.raw, shape.steps.map(\.multi), shape.free, shape.note,
+                            shape.why?.rawValue ?? "", shape.raw, q.form?.map(\.question) ?? [], shape.steps.map(\.multi), shape.free, shape.note,
                             q.request.planId ?? ""]
         let data = (try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])) ?? Data()
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -170,6 +170,7 @@ final class InboxHub {
             items.append(item)
         }
         ids = live
+        receipts = receipts.filter { offered[$0.key] != nil || pending.contains($0.key) }
         return InboxSnapshot(items: items, waiting: listed.count, snoozed: snoozed)
     }
 
@@ -211,7 +212,9 @@ final class InboxHub {
     func act(_ handle: UUID, check: String, act: InboxAct, api: InboxAPI, valid: () -> Bool,
              now: Date = Date()) async throws -> UUID {
         guard valid(), let offer = offered[handle], offer.check == check else { throw LiveProblem.outdated }
-        let tag = SHA256.hash(data: (try? JSONEncoder().encode(act)) ?? Data()).map { String(format: "%02x", $0) }.joined()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let tag = SHA256.hash(data: try encoder.encode(act)).map { String(format: "%02x", $0) }.joined()
         if let prior = receipts[handle] {
             guard prior.tag == tag else { throw LiveProblem.outdated }
             if prior.done { return handle }
@@ -263,6 +266,7 @@ final class InboxHub {
     }
 }
 
+#if !WATCH_INBOX_CHECKS
 extension WatchConversationClient: InboxAPI {
     func inboxRows(valid: () -> Bool) async throws -> [AgentConversation] {
         let decoder = JSONDecoder()
@@ -331,3 +335,4 @@ extension WatchConversationClient: InboxAPI {
                             body: ["status": approve ? "approved" : "rejected", "teamId": teamId])
     }
 }
+#endif

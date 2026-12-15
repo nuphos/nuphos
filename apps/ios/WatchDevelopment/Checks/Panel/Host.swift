@@ -82,10 +82,6 @@ import SwiftUI
                     Text(verbatim: "rechecks-\(count)").accessibilityIdentifier("link.calls")
                 }
             }
-            else if args.contains("iconLogic") {
-                Text(verbatim: Host.iconLogicFailures().isEmpty ? "icons-ok" : "icons-bad " + Host.iconLogicFailures().joined(separator: ","))
-                    .accessibilityIdentifier("icon.logic")
-            }
             else if args.contains("toggles") {
                 // The app accent is near-black in light and near-white in dark, so a
                 // switch left to it barely differs from its off state in the dark.
@@ -134,7 +130,7 @@ import SwiftUI
                         count += 1
                         result = item.id == roster[position.wrappedValue].id ? item.name : "incorrect"
                     }, loadMore: { _ in result = "unexpected" },
-                              photo: { $0.photoTag.flatMap(Host.photo(for:)) }, facePhoto: { Host.photo(for: $0) }, section: section)
+                              section: section)
                     }
                 }
                 // The watch pager keeps a strip for its page dots. `dots` makes the panel do the same.
@@ -223,36 +219,7 @@ import SwiftUI
             }
         }
     }
-    private var groups: [LiveTarget] { args.contains("groupFaces") ? faceGroups : plainGroups }
-
-    private static func jpeg(_ color: UIColor) -> Data {
-        UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).jpegData(withCompressionQuality: 0.7) { ctx in
-            color.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
-            UIColor.white.setFill(); ctx.fill(CGRect(x: 16, y: 16, width: 32, height: 32))
-        }
-    }
-
-    /// One group per icon rule: own photo, a lone Bot, two faces, three faces, nobody.
-    private var faceGroups: [LiveTarget] {
-        let bot = { (name: String, asset: String, tint: String?) in LiveFace(name: name, avatar: asset, tint: tint) }
-        return [
-            .init(id: UUID(), name: "照片群", avatar: nil, writable: true, group: true, photoTag: "tag-photo"),
-            .init(id: UUID(), name: "單一成員", avatar: nil, writable: true, group: true,
-                  members: [bot("畫家", "01-vermeer-girl", "sky")]),
-            .init(id: UUID(), name: "兩人群", avatar: nil, writable: true, group: true,
-                  members: [bot("畫家", "01-vermeer-girl", "peach"), LiveFace(name: "Ada Lovelace")]),
-            .init(id: UUID(), name: "三人群", avatar: nil, writable: true, group: true,
-                  members: [bot("音樂家", "06-beethoven", "mint"), LiveFace(name: "王小明", photoTag: "tag-face"),
-                            bot("科學家", "12-newton", nil)]),
-            .init(id: UUID(), name: "沒有成員", avatar: nil, writable: true, group: true),
-        ]
-    }
-
-    static func photo(for tag: String) -> Data? {
-        tag == "tag-photo" ? jpeg(.systemTeal) : tag == "tag-face" ? jpeg(.systemOrange) : nil
-    }
-
-    private let plainGroups: [LiveTarget] = [
+    private let groups: [LiveTarget] = [
         .init(id: UUID(), name: "設計交流", avatar: nil, writable: false, group: true),
         .init(id: UUID(), name: "產品討論", avatar: nil, writable: true, group: true)
     ]
@@ -297,20 +264,6 @@ import SwiftUI
         case .snooze(let when): "snooze-\(when)"
         case .dismiss: "dismiss"
         }
-    }
-    static func iconLogicFailures() -> [String] {
-        let a = LiveFace(name: "A"), b = LiveFace(name: "B"), c = LiveFace(name: "C"), d = LiveFace(name: "D")
-        var bad: [String] = []
-        func expect(_ name: String, _ got: GroupIcon, _ want: GroupIcon) { if got != want { bad.append(name) } }
-        expect("photo-wins", GroupIcon.choose(hasPhoto: true, members: [a, b]), .photo)
-        expect("none", GroupIcon.choose(hasPhoto: false, members: nil), .initial)
-        expect("empty", GroupIcon.choose(hasPhoto: false, members: []), .initial)
-        expect("one", GroupIcon.choose(hasPhoto: false, members: [a]), .single(a))
-        expect("two", GroupIcon.choose(hasPhoto: false, members: [a, b]), .cluster([a, b]))
-        expect("max3", GroupIcon.choose(hasPhoto: false, members: [a, b, c, d]), .cluster([a, b, c]))
-        if LiveFace(name: "Ada Lovelace").initials != "AL" || LiveFace(name: "ada").initials != "AD" { bad.append("initials") }
-        if LiveFace(name: "x", tint: "sky").tintHex != 0xD6E6F7 || LiveFace(name: "x", tint: "nope").tintHex != 0xFFFFFF { bad.append("tint") }
-        return bad
     }
     /// Walks all 32 input combinations against an independent reading of the rules.
     static func linkLogicFailures() -> [String] {

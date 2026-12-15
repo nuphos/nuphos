@@ -454,23 +454,3 @@ struct InboxDetail: View {
         close()
     }
 }
-
-/// Group thumbnails survive relaunches in Caches, and the system may drop them.
-enum PhotoCache {
-    private static var folder: URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("group-photos", isDirectory: true)
-    }
-    static func read(_ tag: String) -> Data? {
-        guard tag.count <= 16, tag.allSatisfy(\.isHexDigit), let url = folder?.appendingPathComponent(tag) else { return nil }
-        return try? Data(contentsOf: url)
-    }
-    static func clear() {
-        if let folder { try? FileManager.default.removeItem(at: folder) }
-    }
-    static func write(_ tag: String, _ data: Data) {
-        guard tag.count <= 16, tag.allSatisfy(\.isHexDigit), let folder else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? data.write(to: folder.appendingPathComponent(tag), options: .atomic)
-    }
-}

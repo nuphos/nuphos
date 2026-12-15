@@ -16,7 +16,6 @@
 		07A0000000000000000000CE /* WatchConversationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006A /* WatchConversationClient.swift */; platformFilter = ios; };
 		07A0000000000000000000CF /* WatchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006B /* WatchSettings.swift */; platformFilter = ios; };
 		07A0000000000000000000D5 /* WatchLinkStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000071 /* WatchLinkStatus.swift */; platformFilter = ios; };
-		07A0000000000000000000D4 /* GroupThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000070 /* GroupThumbnail.swift */; platformFilter = ios; };
 		07A0000000000000000000D3 /* WatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006F /* WatchInbox.swift */; platformFilter = ios; };
 		07A0000000000000000000D0 /* LiveWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006C /* LiveWire.swift */; platformFilter = ios; };
 		07A0000000000000000000D1 /* WatchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006D /* WatchInput.swift */; platformFilter = ios; };
@@ -249,7 +248,6 @@
 		07A00000000000000000006A /* WatchConversationClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchConversationClient.swift; sourceTree = "<group>"; };
 		07A00000000000000000006B /* WatchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchSettings.swift; sourceTree = "<group>"; };
 		07A000000000000000000071 /* WatchLinkStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchLinkStatus.swift; sourceTree = "<group>"; };
-		07A000000000000000000070 /* GroupThumbnail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/GroupThumbnail.swift; sourceTree = "<group>"; };
 		07A00000000000000000006F /* WatchInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchInbox.swift; sourceTree = "<group>"; };
 		07A00000000000000000006C /* LiveWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Wire/LiveWire.swift; sourceTree = "<group>"; };
 		07A00000000000000000006D /* WatchInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Wire/WatchInput.swift; sourceTree = "<group>"; };
@@ -407,7 +405,6 @@
 				07A00000000000000000006A /* WatchConversationClient.swift */,
 				07A00000000000000000006B /* WatchSettings.swift */,
 				07A000000000000000000071 /* WatchLinkStatus.swift */,
-				07A000000000000000000070 /* GroupThumbnail.swift */,
 				07A00000000000000000006F /* WatchInbox.swift */,
 				07A00000000000000000006C /* LiveWire.swift */,
 				07A00000000000000000006D /* WatchInput.swift */,
@@ -729,7 +726,6 @@
 				07A0000000000000000000CE /* WatchConversationClient.swift in Sources */,
 				07A0000000000000000000CF /* WatchSettings.swift in Sources */,
 				07A0000000000000000000D5 /* WatchLinkStatus.swift in Sources */,
-				07A0000000000000000000D4 /* GroupThumbnail.swift in Sources */,
 				07A0000000000000000000D3 /* WatchInbox.swift in Sources */,
 				07A0000000000000000000D0 /* LiveWire.swift in Sources */,
 				07A0000000000000000000D1 /* WatchInput.swift in Sources */,

@@ -132,7 +132,7 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         do {
             switch query.live {
             case .directory(let more):
-                guard sections.bots else { return encode(.failure(.changed)) }
+                guard sections.allows(.bots) else { return encode(.failure(.changed)) }
                 selected = nil
                 let result = try await menu.page(more, fetch: { cursor in
                     try await client.choices(account: scope.account, cursor: cursor)
@@ -152,11 +152,6 @@ final class NuphosWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
                 selected = target
                 return encode(.target(target))
             case .status: return encode(.target(selected))
-            case .photo(let handle, let face):
-                let data: Data?
-                if let face { data = await menu.facePhoto(handle, face: face) } else { data = menu.photo(handle) }
-                guard let data, sameMenu() else { return encode(.failure(.changed)) }
-                return encode(.photo(data))
             case .inbox:
                 guard let hub else { return encode(.failure(.changed)) }
                 return encode(.inbox(try await hub.snapshot(api: client, valid: sameMenu)))

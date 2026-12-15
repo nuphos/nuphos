@@ -64,7 +64,6 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
         guard next != enabled else { return false }
         enabled = next
         next.save()
-        if !next.allows(.groups) { photos = [:]; PhotoCache.clear() }
         return true
     }
 
@@ -74,41 +73,6 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var inboxBusy = false
     @Published var inboxDetail: InboxItem?
     private var inboxTicket = UUID()
-    // Group thumbnails by tag. The phone makes them, the watch only keeps them.
-    private var photos: [String: Data] = [:]
-    @Published private(set) var photoRevision = 0
-
-    func photo(_ target: LiveTarget) -> Data? {
-        target.photoTag.flatMap(photo(tag:))
-    }
-
-    func photo(tag: String) -> Data? {
-        if let hit = photos[tag] { return hit }
-        if let data = PhotoCache.read(tag) { photos[tag] = data; return data }
-        return nil
-    }
-
-    private func fetchPhotos(_ targets: [LiveTarget]) {
-        // The group photo, and each member's uploaded picture, by tag.
-        var missing: [(tag: String, target: LiveTarget, face: Int?)] = []
-        for target in targets where target.isGroup {
-            if let tag = target.photoTag, photo(tag: tag) == nil { missing.append((tag, target, nil)) }
-            for (index, face) in (target.members ?? []).enumerated() {
-                if let tag = face.photoTag, photo(tag: tag) == nil { missing.append((tag, target, index)) }
-            }
-        }
-        guard !missing.isEmpty else { return }
-        Task {
-            for item in missing.prefix(24) {
-                if case .photo(let data) = await WristTransport.call(.photo(item.target.id, face: item.face)), data.count <= 12000 {
-                    photos[item.tag] = data
-                    PhotoCache.write(item.tag, data)
-                    photoRevision += 1
-                }
-            }
-        }
-    }
-
     func refreshInbox() {
         guard !selecting, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         let token = UUID()
@@ -167,7 +131,8 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     /// Called when the page settles on a section that is not fresh yet.
     func showPage() {
         // Groups may have gone away while the page was open.
-        if !sections.contains(page) { page = LastPage.restore(in: sections); return }
+        let settled = LastPage.settle(page, in: sections)
+        if settled != page { page = settled; return }
         LastPage.save(page)
         if page == .inbox { refreshInbox(); return }
         guard live == nil, !selecting, !checking, fresh != page else { return }
@@ -276,7 +241,6 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                 roster.more = continuation
                 rosters[section] = roster
                 fresh = section
-                if section == .groups { fetchPhotos(roster.items) }
                 if page == .inbox { refreshInbox() }
                 // The page changed while this one was loading.
                 else if page != section { load() }
@@ -374,7 +338,7 @@ private struct LiveDirectory: View {
             BotPicker(items: roster.items, more: roster.more, position: link.position(section),
                       reduceMotion: reduceMotion, checking: link.checking && link.page == section,
                       choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
-                      photo: { link.photo($0) }, facePhoto: { link.photo(tag: $0) }, section: section)
+                      section: section)
                 // Neighbouring pages are for looking at. Only the settled page takes taps.
                 .allowsHitTesting(link.page == section)
             }

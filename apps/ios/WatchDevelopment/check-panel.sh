@@ -19,4 +19,4 @@ cd build/Panel
 xcodegen generate
 xcodebuild -project Panel.xcodeproj -scheme Panel -configuration Debug \
   -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath "$PWD/Derived" \
-  -jobs 2 -parallel-testing-enabled NO $PANEL_ONLY test
+  -jobs 2 -parallel-testing-enabled NO ${PANEL_ONLY:-} test
