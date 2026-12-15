@@ -5,10 +5,10 @@ import { starterInstructions } from './starter-instructions.ts'
 
 const base = { locale: 'en', connectorNames: ['Linear'], template: 'TEMPLATE' }
 
-test('a Bot on the free computer hears about the starter Box and its trial', () => {
+test('a Bot on the free computer hears about the free computer and its trial', () => {
   const text = starterInstructions({ ...base, agentRuntime: 'opencode' })
 
-  assert.match(text, /temporary starter Box with free AI trial credit/)
+  assert.match(text, /temporary free computer with free AI trial credit/)
   assert.match(text, /continue beyond the trial/)
   assert.match(text, /Connector interests: Linear\./)
   assert.match(text, /TEMPLATE/)

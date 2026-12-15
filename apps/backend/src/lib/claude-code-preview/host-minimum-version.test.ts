@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'bun:test'
 
+import { tooOldFor } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 
 import {
@@ -39,6 +40,21 @@ describe('the oldest Nuphos a computer may run', () => {
     // A Box's host names its CLI in its status; an older one sends no client header.
     expect(hostOutdated({ status: { agents, cliVersion: '0.4.0' } })).toBe('cli')
     expect(hostOutdated({ status: { agents, cliVersion: '0.21.0' } })).toBeUndefined()
+  })
+
+  test('the Nuphos a CLI host reports as `app` is its CLI, not a Desktop', () => {
+    const status = {
+      agents,
+      cliVersion: '0.40.0',
+      app: { version: '0.40.0', update: { version: '0.41.0', ready: true } },
+    }
+
+    expect(hostOutdated({ client: 'nuphos-cli/0.40.0', status })).toBeUndefined()
+    expect(tooOldFor({ client: 'nuphos-cli/0.40.0', status }, 'cursor')).toBe(false)
+    expect(hostOutdated({ status: { ...status, cliVersion: '0.19.0' } })).toBe('cli')
+    expect(hostUpdateHint({ status: { ...status, cliVersion: '0.19.0' } })).not.toBe(
+      DESKTOP_UPDATE_READY_HINT,
+    )
   })
 
   test('the version a host reports in its status wins over the one it connected with', () => {

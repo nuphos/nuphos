@@ -1,7 +1,7 @@
-import yaml from 'js-yaml'
 import { ArrowUpRight } from 'lucide-react'
 
 import { t } from '../../i18n'
+import { loadYaml } from '../../lib/yaml.ts'
 
 import { ServiceOverview } from './network-service-overview'
 import { Field, Section } from './shared'
@@ -73,7 +73,7 @@ export function NetworkOverview({
   yamlText: string
   onNavigate?: (target: DetailTarget) => void
 }) {
-  const root = record(yaml.load(yamlText))
+  const root = record(loadYaml(yamlText))
   const metadata = record(root.metadata)
   const spec = record(root.spec)
   const namespace = typeof metadata.namespace === 'string' ? metadata.namespace : target.namespace

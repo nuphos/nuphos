@@ -1,5 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
-
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
@@ -7,8 +5,6 @@ import { logEvent } from '@/lib/observability'
 import type { MeetingsConfig } from '@/config/meetings'
 
 type Recall = NonNullable<MeetingsConfig['recall']>
-
-const MAX_SKEW_SECONDS = 5 * 60
 
 export function recallConfig(): Recall {
   const recall = config.meetings.recall
@@ -158,29 +154,4 @@ export async function meetingBotStatus(botId: string) {
     joined: changes.some(({ code }) => code.startsWith('in_call')),
     last: changes.at(-1),
   }
-}
-
-/** Recall signs `id.timestamp.body` with the workspace secret (Standard Webhooks). */
-export function verifyRecallSignature(
-  secret: string,
-  headers: { id?: string; timestamp?: string; signature?: string },
-  body: string,
-  now = Date.now(),
-): boolean {
-  const { id, timestamp, signature } = headers
-
-  if (!id || !timestamp || !signature || !secret.startsWith('whsec_')) return false
-  const skew = Math.abs(now / 1000 - Number(timestamp))
-
-  if (!Number.isFinite(skew) || skew > MAX_SKEW_SECONDS) return false
-  const expected = createHmac('sha256', Buffer.from(secret.slice('whsec_'.length), 'base64'))
-    .update(`${id}.${timestamp}.${body}`)
-    .digest()
-
-  return signature.split(' ').some((versioned) => {
-    const [version, value] = versioned.split(',')
-    const given = Buffer.from(value ?? '', 'base64')
-
-    return version === 'v1' && given.length === expected.length && timingSafeEqual(given, expected)
-  })
 }

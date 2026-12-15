@@ -595,6 +595,19 @@ fn is_current_prompt_activity(message: &JsonRpcMessage, request_id: u64, session
     }
 }
 
+/// The agent updates a prompt relays to an ACP client as they are: thoughts, tools, settings,
+/// and the Nuphos ACP shim's timing of the turn (`ai.nuphos/turnTiming`), which the backend
+/// logs. Other session info stays with the session state.
+fn relays_agent_update(update: &serde_json::Value) -> bool {
+    match update.get("sessionUpdate").and_then(|v| v.as_str()) {
+        Some("agent_thought_chunk" | "tool_call" | "tool_call_update" | "config_option_update") => {
+            true
+        }
+        Some("session_info_update") => update.pointer("/_meta/ai.nuphos~1turnTiming").is_some(),
+        _ => false,
+    }
+}
+
 fn message_matches_session(message: &JsonRpcMessage, session_id: &str) -> bool {
     message
         .params
@@ -1372,15 +1385,7 @@ impl AdapterRouter {
                             if let Some(update) =
                                 notification.params.as_ref().and_then(|p| p.get("update"))
                             {
-                                if matches!(
-                                    update.get("sessionUpdate").and_then(|v| v.as_str()),
-                                    Some(
-                                        "agent_thought_chunk"
-                                            | "tool_call"
-                                            | "tool_call_update"
-                                            | "config_option_update"
-                                    )
-                                ) {
+                                if relays_agent_update(update) {
                                     let _ = adapter
                                         .forward_agent_update(&thread_channel, update.clone())
                                         .await;
@@ -2431,6 +2436,23 @@ mod tests {
 
     fn incoming(value: serde_json::Value) -> JsonRpcMessage {
         serde_json::from_value(value).expect("valid JSON-RPC fixture")
+    }
+
+    #[test]
+    fn prompt_relays_turn_timing_but_not_other_session_info() {
+        for kind in ["agent_thought_chunk", "tool_call", "tool_call_update", "config_option_update"] {
+            assert!(relays_agent_update(&serde_json::json!({"sessionUpdate": kind})));
+        }
+        assert!(relays_agent_update(&serde_json::json!({
+            "sessionUpdate": "session_info_update",
+            "_meta": {"ai.nuphos/turnTiming": {"phase": "first", "promptToFirstEventMs": 12}}
+        })));
+        assert!(!relays_agent_update(&serde_json::json!({
+            "sessionUpdate": "session_info_update",
+            "_meta": {"ai.nuphos/sessionState": {"state": "idle"}}
+        })));
+        assert!(!relays_agent_update(&serde_json::json!({"sessionUpdate": "agent_message_chunk"})));
+        assert!(!relays_agent_update(&serde_json::json!({"sessionUpdate": "usage_update"})));
     }
 
     #[test]

@@ -1,5 +1,5 @@
-import { Reorder, useReducedMotion } from 'framer-motion'
 import { ChevronDown, ChevronRight, GripVertical } from 'lucide-react'
+import { Reorder, useReducedMotion } from 'motion/react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'

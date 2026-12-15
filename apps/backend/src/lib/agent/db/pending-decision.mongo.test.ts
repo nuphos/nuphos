@@ -71,6 +71,35 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('withdrawing a question on a real
     })
   })
 
+  test('the asker corrects its own card, but not a connector card the server wrote', async () => {
+    const [owner, session] = [randomUUID(), randomUUID()]
+    const request = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      category: 'approval',
+      question: 'Delete the connector?',
+      askedAt: new Date(),
+      status: 'open',
+      ...extra,
+    })
+
+    await agentConversations().insertOne({
+      sessionId: session,
+      userId: owner,
+      inputRequests: [request('mine'), request('server', { connectorChange: 'a'.repeat(64) })],
+    } as never)
+
+    expect(await updateInputRequest(session, owner, 'mine', { question: 'Delete it?' })).toBe(true)
+    expect(await updateInputRequest(session, owner, 'server', { question: 'Rename it?' })).toBe(
+      false,
+    )
+    expect((await findInputRequest(session, owner, 'mine'))?.question).toBe('Delete it?')
+    expect((await findInputRequest(session, owner, 'server'))?.question).toBe(
+      'Delete the connector?',
+    )
+
+    await agentConversations().deleteMany({ sessionId: session })
+  })
+
   test('a takeover is stamped once, on the open computer card for that display only', async () => {
     const [owner, session] = [randomUUID(), randomUUID()]
     const request = (id: string, display: number, category = 'computer', deviceId = 'dev-1') => ({

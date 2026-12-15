@@ -36,6 +36,36 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
 - A failed run prints `Kept <dir>` and keeps the backend logs and PNGs there.
 - Playwright's own results go to `target/docs-shots-results`.
 
+## Running in CI
+
+Without a Linux machine, run the `Docs shots` workflow
+(`.github/workflows/docs-shots.yml`) on a hosted runner instead. It runs the
+same script in the same shell, and uploads the images as artifacts rather than
+committing them.
+
+```sh
+gh workflow run docs-shots.yml --ref <branch>               # every shot
+gh workflow run docs-shots.yml --ref <branch> \
+  -f locales=zh-TW,zh-CN -f grep='(^| )(members-list)$'      # only some
+gh run list --workflow docs-shots.yml --limit 3             # find the run
+gh run watch <run-id>
+gh run download <run-id> -n docs-shots -D /tmp/docs-shots    # the AVIFs
+gh run download <run-id> -n docs-shots-previews -D /tmp/previews
+```
+
+- `locales` takes some of `en`, `zh-TW` and `zh-CN`, comma-separated; empty
+  takes them all.
+- `grep` is Playwright's `-g`. It matches the whole title path, so anchor the
+  ids as above to take only those shots.
+- `workers` is Playwright's `--workers`, 1 to 4, and defaults to 1.
+- `docs-shots` holds the AVIFs laid out as in `apps/docs`, with the Chinese ones
+  under `zh-Hant/` and `zh-Hans/`. Copy them into `apps/docs` to commit them.
+  It is kept for 14 days.
+- `docs-shots-previews` holds a PNG of each light shot, for a look in any
+  browser. It is kept for 7 days.
+- A failed run uploads `docs-shots-results` instead: Playwright's results and
+  the `Kept <dir>` with the backend logs and PNGs.
+
 ## How it works
 
 - `scripts/shots/setup.ts` runs once per run:

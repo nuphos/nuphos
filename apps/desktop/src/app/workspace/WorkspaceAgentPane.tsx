@@ -7,6 +7,7 @@ import { EditableConversationTitle } from '../../components/agent/panel/Conversa
 import { SessionHeaderMenu } from '../../components/agent/SessionHeaderMenu'
 import { SessionParticipants } from '../../components/agent/SessionParticipants'
 import { SessionTitlebarResources } from '../../components/agent/SessionTitlebarResources'
+import { CallPill } from '../../components/live-voice/CallPill'
 import { ChatSummaryPanel } from '../../components/agent/summary/ChatSummaryPanel'
 import { ChatSummaryToggle } from '../../components/agent/summary/ChatSummaryToggle'
 import { useOpenQuestions } from '../../components/agent/summary/useOpenQuestions'
@@ -191,6 +192,7 @@ export function WorkspaceAgentPane({
               />
             )}
           </div>
+          <CallPill sessionId={selectedSessionId} />
           {savedSessionId && (
             <SessionParticipants
               key={savedSessionId}

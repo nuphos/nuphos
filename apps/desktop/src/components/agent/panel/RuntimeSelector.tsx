@@ -52,9 +52,12 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /** A group chat's: no runtime of its own, only member Bots that cannot reply (#3308, #6838). */
+  /**
+   * A group chat's member Bots that cannot reply (#3308, #6838), or a Bot's own last reply that
+   * failed (#7045).
+   */
   offlineAgent?: {
-    kind: 'offline' | 'signIn' | 'gone'
+    kind: 'offline' | 'signIn' | 'gone' | 'failed'
     text: string
     action: { label: string; run: () => void } | null
   }

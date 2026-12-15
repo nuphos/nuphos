@@ -19,14 +19,17 @@ class LocalNotificationTargetTest {
         assertEquals(target, pending.take("account", "team", true))
         assertNull(pending.take("account", "team", true))
     }
-    @Test fun wrongAccountOrTeamCannotNavigate() {
+    @Test fun wrongAccountCannotNavigate() {
         val pending = PendingLocalNotification()
         pending.offer(target)
         assertNull(pending.take("other", "team", true))
         assertNull(pending.value.value)
+    }
+    @Test fun anotherWorkspacesTargetIsHandedOverToSwitchToOnce() {
+        val pending = PendingLocalNotification()
         pending.offer(target)
-        assertNull(pending.take("account", "other", true))
-        assertNull(pending.value.value)
+        assertEquals(target, pending.take("account", "other", true))
+        assertNull(pending.take("account", "team", true))
     }
     @Test fun waitForIdentityAndTeamButNeverBypassConsent() {
         val pending = PendingLocalNotification()
@@ -43,13 +46,32 @@ class LocalNotificationTargetTest {
         pending.offer(target); pending.clear()
         assertNull(pending.value.value)
     }
-    @Test fun mismatchedOwnerIsDiscardedEvenWhileConsentIsUnavailable() {
-        for ((account, team) in listOf("other" to "team", "account" to "other")) {
-            val pending = PendingLocalNotification()
-            pending.offer(target)
-            assertNull(pending.take(account, team, false))
-            assertNull(pending.value.value)
-        }
+    @Test fun mismatchedAccountIsDiscardedEvenWhileConsentIsUnavailable() {
+        val pending = PendingLocalNotification()
+        pending.offer(target)
+        assertNull(pending.take("other", "team", false))
+        assertNull(pending.value.value)
+    }
+    @Test fun anotherWorkspacesTargetWaitsForConsent() {
+        val pending = PendingLocalNotification()
+        pending.offer(target)
+        assertNull(pending.take("account", "other", false))
+        assertEquals(target, pending.value.value)
+    }
+
+    @Test fun anotherWorkspacesTargetWaitsForTheTeamList() {
+        val pending = PendingLocalNotification()
+        pending.offer(target)
+        // A cold start selects the cached workspace before the membership list loads.
+        assertNull(pending.take("account", "other", true, teamsLoaded = false))
+        assertEquals(target, pending.value.value)
+        assertEquals(target, pending.take("account", "other", true, teamsLoaded = true))
+    }
+
+    @Test fun sameWorkspacesTargetDoesNotWaitForTheTeamList() {
+        val pending = PendingLocalNotification()
+        pending.offer(target)
+        assertEquals(target, pending.take("account", "team", true, teamsLoaded = false))
     }
 
 }

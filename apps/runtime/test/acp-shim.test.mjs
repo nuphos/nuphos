@@ -9,7 +9,13 @@ import { syncBuiltinESMExports } from 'node:module'
 import { createInterface } from 'node:readline'
 import { mock, test } from 'node:test'
 
-import { SESSION_META, SPAWN_ENV_META, processTree, runShim } from '../image/acp-shim.mjs'
+import {
+  SESSION_META,
+  SPAWN_ENV_META,
+  processTree,
+  runShim,
+  turnTiming,
+} from '../image/acp-shim.mjs'
 
 // A native ACP agent stand-in: answers every request with what it was asked and
 // the env it runs under, so the test can see exactly what reached the agent.
@@ -604,6 +610,74 @@ test('antigravity takes refreshed instructions after a load or resume', async ()
     const first = await prompt(call, 'back')
     assert.deepEqual(first.result.seen.params.prompt, [block('C'), { type: 'text', text: 'back' }])
   })
+})
+
+// Reports the context size a prompt names ("used:N"), as an agent does after each turn.
+const USAGE_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+rl.on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: [] } })
+  const used = /used:(\\d+)/.exec(JSON.stringify(m.params?.prompt ?? ''))?.[1]
+  if (used) send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's1', update: { sessionUpdate: 'usage_update', used: Number(used), size: 1000000 } } })
+  send({ jsonrpc: '2.0', id: m.id, result: { seen: { params: m.params } } })
+})
+`
+
+test('instructions lead the next prompt again after the agent compacts its context', async () => {
+  const block = { type: 'text', text: '<nuphos-instructions>\nBe Nuphos.\n</nuphos-instructions>' }
+  const leads = (reply) =>
+    reply.result.seen.params.prompt[0].text.startsWith('<nuphos-instructions>')
+
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+
+      assert.ok(leads(await prompt('used:50000')))
+      // The context grows: nothing to repeat.
+      assert.ok(!leads(await prompt('used:90000')))
+      assert.ok(!leads(await prompt('used:120000')))
+      // The agent summarized its history down to a fraction of it.
+      assert.ok(!leads(await prompt('used:8000')))
+      assert.deepEqual((await prompt('used:9000')).result.seen.params.prompt[0], block)
+      assert.ok(!leads(await prompt('used:10000')))
+    },
+    USAGE_AGENT,
+  )
+})
+
+test('a reopened session is given what that open carries, and its context size starts over', async () => {
+  const leads = (reply) =>
+    reply.result.seen.params.prompt[0].text.startsWith('<nuphos-instructions>')
+
+  await withShim(
+    'antigravity',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session('Be Nuphos.'))
+      const prompt = (text) =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text }] })
+
+      assert.ok(leads(await prompt('used:100000')))
+      // Reopened without instructions: a later drop has nothing to give again.
+      await call('session/load', { ...session(''), sessionId: 's1' })
+      assert.ok(!leads(await prompt('used:10000')))
+      // Reopened with some: they lead once, and the size before the open does not count
+      // against the first report after it.
+      await call('session/load', { ...session('Be Nuphos.'), sessionId: 's1' })
+      assert.ok(leads(await prompt('used:90000')))
+      await call('session/load', { ...session('Be Nuphos.'), sessionId: 's1' })
+      assert.ok(leads(await prompt('used:20000')))
+      assert.ok(!leads(await prompt('used:25000')))
+    },
+    USAGE_AGENT,
+  )
 })
 
 test('a session without Nuphos context keeps the first agent', async () => {
@@ -1677,6 +1751,175 @@ test('OpenCode retries without endpoint flags if it exits before initialize', as
     },
     failsWithFlags,
   )
+})
+
+// An OpenCode stand-in whose turn waits, thinks, runs one tool and answers.
+const TIMED_AGENT = `
+const rl = require('node:readline').createInterface({ input: process.stdin })
+const say = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+const update = (sessionId, update) => say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update } })
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const configOptions = (model) => [{ id: 'model', category: 'model', type: 'select', currentValue: model, options: [] }]
+rl.on('line', async (line) => {
+  const m = JSON.parse(line)
+  if (m.id === undefined) return
+  if (m.method === 'session/new') return say({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1', configOptions: configOptions('provider/model-a') } })
+  if (m.method === 'session/set_config_option') return say({ jsonrpc: '2.0', id: m.id, result: { configOptions: configOptions(m.params.value) } })
+  if (m.method !== 'session/prompt') return say({ jsonrpc: '2.0', id: m.id, result: {} })
+  const s = m.params.sessionId
+  update(s, { sessionUpdate: 'available_commands_update', availableCommands: [] })
+  await wait(150)
+  update(s, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking.' } })
+  await wait(30)
+  update(s, { sessionUpdate: 'tool_call', toolCallId: 't1', title: 'bash', kind: 'execute', status: 'pending' })
+  await wait(30)
+  update(s, { sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'in_progress' })
+  await wait(30)
+  update(s, { sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' })
+  say({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } })
+})
+`
+
+test('an OpenCode turn reports its model, retries and where its time went, before its first update and its answer', async () => {
+  const watchers = []
+  await withShim(
+    'opencode',
+    async ({ call, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/set_config_option', {
+        sessionId: 's1',
+        configId: 'model',
+        value: 'provider/model-b',
+      })
+      const prompt = call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+      while (!watchers.length) await new Promise((resolve) => setTimeout(resolve, 5))
+      const [{ directory, onEvent }] = watchers
+      const status = (attempt) => ({
+        type: 'session.status',
+        properties: {
+          sessionID: 's1',
+          status: { type: 'retry', attempt, message: 'Rate limited', next: 0 },
+        },
+      })
+      onEvent({ type: 'server.connected', properties: {} })
+      // Two retries of the first model request, then one of the next.
+      onEvent(status(1))
+      onEvent(status(2))
+      onEvent(status(1))
+      onEvent({ ...status(9), properties: { ...status(9).properties, sessionID: 'other' } })
+      const reply = await prompt
+
+      assert.equal(directory, '/workspace')
+      assert.equal(reply.result.stopReason, 'end_turn')
+      const kinds = outputs
+        .filter((message) => message.params?.sessionId === 's1' || message.id === reply.id)
+        .map((message) =>
+          message.method
+            ? (message.params.update._meta?.['ai.nuphos/turnTiming']?.phase ??
+              message.params.update._meta?.['ai.nuphos/sessionState']?.state ??
+              message.params.update.sessionUpdate)
+            : 'answer',
+        )
+      assert.deepEqual(kinds, [
+        'active',
+        'available_commands_update',
+        'first',
+        'agent_thought_chunk',
+        'tool_call',
+        'tool_call_update',
+        'tool_call_update',
+        'end',
+        'idle',
+        'answer',
+      ])
+      const timing = (phase) =>
+        outputs.find(
+          (message) => message.params?.update?._meta?.['ai.nuphos/turnTiming']?.phase === phase,
+        ).params.update._meta['ai.nuphos/turnTiming']
+      const first = timing('first')
+      const end = timing('end')
+
+      assert.equal(first.model, 'provider/model-b')
+      assert.equal(first.firstEventKind, 'agent_thought_chunk')
+      assert.equal(first.retries, 3)
+      assert.equal(first.retryMessage, 'Rate limited')
+      assert.ok(first.promptToFirstEventMs >= 100)
+      assert.equal(first.promptToFirstToolCallMs, undefined)
+      assert.equal(end.model, 'provider/model-b')
+      assert.equal(end.retries, 3)
+      assert.equal(end.promptToFirstEventMs, first.promptToFirstEventMs)
+      assert.ok(end.promptToFirstToolCallMs > end.promptToFirstEventMs)
+      assert.ok(end.promptToFirstToolRunningMs > end.promptToFirstToolCallMs)
+      assert.ok(end.promptToFirstToolResultMs > end.promptToFirstToolRunningMs)
+      assert.ok(end.turnMs >= end.promptToFirstToolResultMs)
+      assert.equal(end.error, undefined)
+    },
+    TIMED_AGENT,
+    undefined,
+    {
+      watchOpenCodeEvents: (endpoint, directory, onEvent) => {
+        watchers.push({ endpoint, directory, onEvent })
+        return () => {}
+      },
+    },
+  )
+})
+
+test('a prompt follows OpenCode events again once the last stream for its directory ended', async () => {
+  const watchers = []
+  await withShim(
+    'opencode',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      const prompt = () =>
+        call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+      await prompt()
+      await prompt()
+      assert.equal(watchers.length, 1)
+
+      watchers[0].onEnd()
+      await prompt()
+
+      assert.equal(watchers.length, 2)
+      assert.equal(watchers[1].directory, '/workspace')
+      assert.equal(watchers[0].stopped, false)
+    },
+    TIMED_AGENT,
+    undefined,
+    {
+      watchOpenCodeEvents: (endpoint, directory, onEvent, onEnd) => {
+        const watcher = { directory, onEnd, stopped: false }
+        watchers.push(watcher)
+        return () => {
+          watcher.stopped = true
+        }
+      },
+    },
+  )
+})
+
+test('a turn timing names the error that ended the turn', () => {
+  const timing = {
+    sentAt: 1000,
+    model: 'm',
+    retries: 3,
+    error: { name: 'APIError', message: 'Bad gateway', statusCode: 502 },
+  }
+  const update = turnTiming('s1', 'end', timing, 4000).params.update
+
+  assert.equal(update.sessionUpdate, 'session_info_update')
+  assert.deepEqual(update._meta['ai.nuphos/turnTiming'], {
+    phase: 'end',
+    model: 'm',
+    turnMs: 3000,
+    retries: 3,
+    error: { name: 'APIError', message: 'Bad gateway', statusCode: 502 },
+  })
 })
 
 // An OpenCode stand-in that tells which requests reached its process, in order.

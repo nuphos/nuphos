@@ -2493,6 +2493,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reaction_mapping_shortcodes_resolve_to_emoji() {
+        let cfg = parse_config_str(
+            "[discord]\nbot_token = \"x\"\n[reactions.mapping]\n\":thumbsup:\" = \"ok\"\n\":white_check_mark:\" = \"done\"\n\":heart:\" = \"love\"\n\":eyes:\" = \"looking\"\n\":not_an_emoji:\" = \"kept\"\n\"\u{1F680}\" = \"ship\"\n",
+            "test",
+        )
+        .unwrap();
+        let mapping = &cfg.reactions.mapping;
+        assert_eq!(mapping.get("\u{1F44D}").map(String::as_str), Some("ok"));
+        assert_eq!(mapping.get("\u{2705}").map(String::as_str), Some("done"));
+        assert_eq!(mapping.get("\u{2764}\u{FE0F}").map(String::as_str), Some("love"));
+        assert_eq!(mapping.get("\u{1F440}").map(String::as_str), Some("looking"));
+        assert_eq!(mapping.get(":not_an_emoji:").map(String::as_str), Some("kept"));
+        assert_eq!(mapping.get("\u{1F680}").map(String::as_str), Some("ship"));
+        assert_eq!(mapping.len(), 6);
+    }
+
+    #[test]
     fn mcp_facade_absent_by_default() {
         // Backward compat: no [mcp] section → no facade, no listener.
         let cfg = parse_config_str("[discord]\nbot_token = \"x\"\n", "test").unwrap();

@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { after, mock, test } from 'node:test'
 
-import yaml from 'js-yaml'
+import * as yaml from 'js-yaml'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-backend-'))
 const desktopFile = path.join(dir, 'desktop.yaml')

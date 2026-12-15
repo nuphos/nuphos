@@ -80,7 +80,7 @@ export default {
       })
       await page.getByText('E2E offline group').filter({ visible: true }).first().click()
       const groupStrip = page.getByText(
-        'E2E Bot: The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.',
+        'E2E Bot: The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.',
         { exact: true },
       )
 
@@ -90,7 +90,7 @@ export default {
       await page.getByRole('button', { name: 'Share' }).first().click()
       await page
         .getByText(
-          'The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.',
+          'The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.',
           { exact: true },
         )
         .waitFor({ timeout: 30_000 })

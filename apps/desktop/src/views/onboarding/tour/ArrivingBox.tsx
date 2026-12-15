@@ -1,4 +1,4 @@
-import { animate, useReducedMotion } from 'framer-motion'
+import { animate, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'

@@ -120,6 +120,9 @@
     <string name="onboarding_try_prompt_gmail">Gmail is connected. Please sum up my three most recent emails without sending anything.</string>
     <string name="onboarding_try_prompt_google_drive">Google Drive is connected. Please list up to three files I edited recently without changing anything.</string>
     <string name="onboarding_try_prompt_google_calendar">Google Calendar is connected. Please list my next three events without changing anything.</string>
+    <string name="onboarding_try_prompt_google_sheets">Google Sheets is connected. Please ask me for a link to a spreadsheet, then read its title and first rows without changing anything.</string>
+    <string name="onboarding_try_prompt_google_docs">Google Docs is connected. Please ask me for a link to a document, then read its title and first paragraph without changing anything.</string>
+    <string name="onboarding_try_prompt_google_slides">Google Slides is connected. Please ask me for a link to a presentation, then read its title and slide titles without changing anything.</string>
     <string name="onboarding_try_prompt_linear">Linear is connected. Please list up to three of my open issues.</string>
     <string name="onboarding_try_prompt_jira">Jira is connected. Please list up to three tickets assigned to me.</string>
     <string name="onboarding_try_prompt_asana">Asana is connected. Please list up to three of my open tasks.</string>

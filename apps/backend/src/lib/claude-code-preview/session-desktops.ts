@@ -6,6 +6,7 @@
 
 import { agentConversations } from '@/lib/agent/db/shared'
 import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { desktopApp } from '@/lib/agent/devices/local-runtime/first-host-version'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { getAgentDevice } from '@/lib/agent/devices/store'
 
@@ -171,12 +172,13 @@ export async function ownComputer(
 
   if (userId !== viewerId && !managesBox) return outdated
   const status = present?.status
+  const app = desktopApp(status)
 
   return {
     ...(status?.desktopOpen === true
       ? { desktopRuntimeId: localRuntimeId({ userId, deviceId, provider: 'claude-code' }) }
       : {}),
-    ...(status?.app ? { app: status.app } : {}),
+    ...(app ? { app } : {}),
     ...outdated,
   }
 }

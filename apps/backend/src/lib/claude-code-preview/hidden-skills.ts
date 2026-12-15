@@ -39,7 +39,14 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   upstash: ['upstash'],
   vanta: ['vanta'],
   zeabur: ['zeabur'],
-  'google-workspace': ['gmail', 'google-drive', 'google-calendar'],
+  'google-workspace': [
+    'gmail',
+    'google-drive',
+    'google-calendar',
+    'google-sheets',
+    'google-docs',
+    'google-slides',
+  ],
   'microsoft-365': ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams'],
 }
 

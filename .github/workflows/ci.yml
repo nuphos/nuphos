@@ -963,16 +963,16 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun run e2e:pr-autobind
-      # A free Box nobody started for a week is deleted; one that ran is kept (#6122).
-      - name: Delete an unstarted free Box
+      # A free computer nobody started for a week is deleted; one that ran is kept (#6122).
+      - name: Delete an unstarted free computer
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-free-box-delete
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun scripts/e2e/run-free-box-delete.ts
-      # The sweep deletes an unused free Box; listing teams brings it back once, without a key (#6123).
-      - name: A user with no computer left gets the free Box again
+      # The sweep deletes an unused free computer; listing teams brings it back once, without a key (#6123).
+      - name: A user with no computer left gets the free computer again
         if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/e2e-free-box-reissue
@@ -1444,6 +1444,9 @@ jobs:
       # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
       # The emulator is disposable and starts with no account, so the conversation link fixture,
       # which skips by default to protect a developer's signed-in emulator, is opted in here.
+      # A cold boot reports completed before the home screen comes up. When it comes up during the
+      # first tests, it covers their activity, and Compose finds no hierarchy to test. So the tests
+      # wait, up to two minutes, for the home screen to have focus.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -1451,7 +1454,9 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
+          script: |
+            adb shell 'for i in $(seq 120); do dumpsys window | grep -q "mCurrentFocus=.*[Ll]auncher" && break; sleep 1; done; echo "waited $i s"; dumpsys window | grep mCurrentFocus'
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
@@ -1513,6 +1518,44 @@ jobs:
         if: always()
         working-directory: deploy/compose
         run: docker compose down -v --remove-orphans
+
+  # The Helm chart installed on a kind cluster and exercised like the Compose stack.
+  helm-install:
+    name: Self-hosting (Helm install on kind)
+    needs: changes
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Install the chart on a kind cluster
+        run: |
+          curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
+          kind create cluster --wait 120s
+          # Connectors come from a Secret the operator manages, loaded through backend.envFrom.
+          kubectl create namespace nuphos
+          kubectl -n nuphos create secret generic nuphos-connectors \
+            --from-literal=SLACK_OAUTH_CLIENT_ID=ci-placeholder \
+            --from-literal=SLACK_OAUTH_CLIENT_SECRET=ci-placeholder \
+            --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://example.com/slack \
+            --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          helm install nuphos deploy/helm/nuphos -n nuphos \
+            -f deploy/helm/kind-values.yaml --wait --timeout 10m
+      - name: Exercise sign-in, cron, runtime and storage
+        env:
+          NAMESPACE: nuphos
+        run: python3 deploy/helm/smoke.py
+      - name: Show pods and failed startup logs
+        if: failure()
+        run: |
+          kubectl -n nuphos get pods -o wide
+          kubectl -n nuphos get events --sort-by=.lastTimestamp | tail -40
+          kubectl -n nuphos logs deploy/nuphos-backend --tail 150
 
   # The Mintlify site: every page compiles as MDX 3 with frontmatter and is in the
   # navigation, and local links and redirects resolve. Nothing else runs for a docs-only PR.
@@ -1827,14 +1870,6 @@ jobs:
           npm install -g @openai/codex@0.170.0
           echo "CODEX_BIN=$(npm prefix -g)\\codex.cmd" >> "$GITHUB_ENV"
           "$(npm prefix -g)/codex.cmd" --version
-      # Real Codex saves each login by renaming a new auth.json over the old one (#2653).
-      # Evidence for the change that moved the login to a hard link, so only when its files change.
-      - name: Before (main) Codex cannot save a login over the hard link
-        if: env.CODEX_LOGIN == 'true'
-        working-directory: apps/desktop/electron/main/local-runtime
-        run: |
-          git show origin/main:apps/desktop/electron/main/local-runtime/agent-home.ts > agent-home.main.ts
-          LINK_MODULE=agent-home.main.ts EXPECT=refused node --test ../../../scripts/windows-codex-login-link.ts
       - name: After (this branch) the newer login reaches the owner and stays
         if: env.CODEX_LOGIN == 'true'
         working-directory: apps/desktop/electron/main/local-runtime
@@ -1958,6 +1993,7 @@ jobs:
       - android
       - android-device
       - deploy
+      - helm-install
       - docs
       - runtime-adapters
       - runtime-codex-restore
@@ -1978,7 +2014,7 @@ jobs:
           REQUIRED: >-
             ["format", "changes", "ios", "ios-suites", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
-            "desktop-checks", "android", "android-device", "deploy", "docs", "runtime-adapters",
+            "desktop-checks", "android", "android-device", "deploy", "helm-install", "docs", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
           # What a merge group must also pass: the e2e shards it reaches, and the pull request's
           # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or

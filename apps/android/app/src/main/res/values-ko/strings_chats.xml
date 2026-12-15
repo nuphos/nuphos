@@ -78,7 +78,7 @@
     <string name="chats_presence_next_new_owner">답장하려면 새 소유자가 필요합니다.</string>
     <string name="chats_presence_next_usage_in">%1$s 후에 다시 답장할 수 있습니다.</string>
     <string name="chats_presence_next_usage">사용량이 초기화되면 다시 답장할 수 있습니다.</string>
-    <string name="chats_presence_next_wake">컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 Box나 다른 런타임으로 전환할 수도 있습니다.</string>
+    <string name="chats_presence_next_wake">컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 다른 런타임으로 전환할 수도 있습니다.</string>
     <string name="chats_presence_next_sign_in">컴퓨터에서 다시 로그인하거나 이 Bot을 다른 런타임으로 전환하세요.</string>
     <string name="chats_presence_next_switch">이 Bot을 다른 런타임으로 전환하세요.</string>
     <string name="chats_presence_next_ask_owner">Bot 소유자에게 해결을 요청하세요.</string>

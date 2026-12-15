@@ -82,6 +82,9 @@ private struct TeamInvitationCard: View {
                 }
                 Spacer(minLength: 0)
             }
+            if let summary = TeamInvitationText.summary(invitation.role) {
+                RoleCapabilityDisclosure(role: invitation.role, summary: summary)
+            }
             if let failure {
                 Text(failure).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
             }
@@ -117,6 +120,57 @@ private struct TeamInvitationCard: View {
     }
 }
 
+/// The role's one-line summary, opening onto what it can and can't do, so the answer is an informed one (#6839).
+/// A received invitation and the invite sheet both show it.
+struct RoleCapabilityDisclosure: View {
+    let role: String?
+    let summary: String
+    @State private var open = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            RoleCapabilityList(role: role).padding(.top, 8)
+        } label: {
+            // A label wrapping onto several lines is centered unless told otherwise; align it with the list.
+            Text(summary).font(.footnote).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .tint(Theme.muted)
+    }
+}
+
+/// Where a role stops: the can / can't list Desktop and Android show, from the same table.
+struct RoleCapabilityList: View {
+    let role: String?
+
+    var body: some View {
+        let split = TeamRoleCapability.split(for: role)
+        VStack(alignment: .leading, spacing: 8) {
+            group(String(localized: "Can"), split.can, allowed: true)
+            if !split.cannot.isEmpty { group(String(localized: "Can’t"), split.cannot, allowed: false) }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func group(_ title: String, _ items: [TeamRoleCapability], allowed: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(Theme.muted)
+            ForEach(items, id: \.id) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: allowed ? "checkmark" : "xmark").font(.caption2.weight(.semibold))
+                        .foregroundStyle(allowed ? Theme.success : Theme.muted).accessibilityHidden(true)
+                    Text(item.label).font(.footnote).foregroundStyle(allowed ? Theme.heading : Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("\(allowed ? "can" : "cannot").\(item.id)")
+            }
+        }
+    }
+}
+
 /// The quieter answer beside the filled one: the sunken fill, the heading's ink.
 private struct InvitationSecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
@@ -140,6 +194,9 @@ enum TeamInvitationText {
         default: return nil
         }
     }
+
+    /// One line on what the role may do, Desktop's words for it.
+    static func summary(_ role: String?) -> String? { TeamRoleCapability.summary(role) }
 
     /// "Editor · invited 2 days ago"; whichever half is unknown is left out.
     static func detail(for invitation: TeamInvitation, now: Date = .now) -> String? {
