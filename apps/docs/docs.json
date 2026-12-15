@@ -375,7 +375,14 @@
                   "zh-Hant/connectors/aliyun",
                   "zh-Hant/connectors/volcengine",
                   "zh-Hant/connectors/cloudflare",
-                  "zh-Hant/connectors/linode"
+                  "zh-Hant/connectors/linode",
+                  "zh-Hant/connectors/hetzner",
+                  "zh-Hant/connectors/tailscale",
+                  "zh-Hant/connectors/zeabur",
+                  "zh-Hant/connectors/vercel",
+                  "zh-Hant/connectors/huawei",
+                  "zh-Hant/connectors/onprem-kubernetes",
+                  "zh-Hant/connectors/instabox"
                 ]
               }
             ]
@@ -525,7 +532,14 @@
                   "zh-Hans/connectors/aliyun",
                   "zh-Hans/connectors/volcengine",
                   "zh-Hans/connectors/cloudflare",
-                  "zh-Hans/connectors/linode"
+                  "zh-Hans/connectors/linode",
+                  "zh-Hans/connectors/hetzner",
+                  "zh-Hans/connectors/tailscale",
+                  "zh-Hans/connectors/zeabur",
+                  "zh-Hans/connectors/vercel",
+                  "zh-Hans/connectors/huawei",
+                  "zh-Hans/connectors/onprem-kubernetes",
+                  "zh-Hans/connectors/instabox"
                 ]
               }
             ]
