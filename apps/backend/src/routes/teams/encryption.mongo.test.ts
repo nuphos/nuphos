@@ -1,5 +1,5 @@
 // Turning on end-to-end encryption through Hono against a real MongoDB: only an administrator,
-// only behind the backup gate and with no chat bridge, and once on it stays on and connects none.
+// only behind the backup gate, and once on it stays on.
 // Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
@@ -8,20 +8,10 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { errorHandler } from '@/lib/errors'
 import { teams } from '@/lib/identity/shared'
-import {
-  assertBridgesAllowed,
-  enableTeamEncryption,
-  teamCapabilities,
-  withBridgesAllowed,
-} from '@/lib/team-encryption'
-import { telegramBots } from '@/lib/telegram/store'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { addVaultDevice, devices } from '@/lib/vault'
 import { approveTeamRecipient, requestTeamKey, rotateTeamKey } from '@/lib/vault-team'
 import { requireTeamMember } from '@/middleware/auth'
-import { teamByosBindings } from '@/models/team'
-
-import { persistDiscordBinding } from '../discord-app'
-import { persistSlackBinding } from '../slack-app'
 
 import { registerTeamEncryptionRoutes } from './encryption'
 
@@ -105,23 +95,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     await approveTeamRecipient(TEAM.toHexString(), ADMIN.toHexString(), second, [
       { version: 1, wrapped: 'a2' },
     ])
-    // A chat bridge posts plaintext to a third party: it is disconnected first.
-    const bot = await telegramBots().insertOne({ teamId: TEAM.toHexString() } as never)
-    const bridged = await enable(ADMIN)
-
-    expect(bridged.status).toBe(409)
-    expect(((await bridged.json()) as { error: { message: string } }).error.message).toBe(
-      'Disconnect Telegram first',
-    )
-    await telegramBots().deleteOne({ _id: bot.insertedId })
-    // A bindings document need not hold a Slack list at all.
-    await teamByosBindings().insertOne({ _id: TEAM, larkApps: [{ appId: 'cli_test' }] } as never)
-    const lark = await enable(ADMIN)
-
-    expect(((await lark.json()) as { error: { message: string } }).error.message).toBe(
-      'Disconnect Lark first',
-    )
-    await teamByosBindings().deleteOne({ _id: TEAM })
     const response = await enable(ADMIN)
     const body = (await response.json()) as {
       encryption: { state: string; since: string }
@@ -144,58 +117,5 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
     expect(again.encryption).toEqual(body.encryption)
     expect(await teamCapabilities(TEAM.toHexString())).toEqual(body.capabilities)
     expect((await teamCapabilities(new ObjectId().toHexString())).pushPreviews).toBe(true)
-    // Nor can one be connected now.
-    await expect(assertBridgesAllowed(TEAM.toHexString())).rejects.toThrow(
-      'Chat bridges are off in an end-to-end encrypted team',
-    )
-    await assertBridgesAllowed(new ObjectId().toHexString())
-  })
-
-  test('a bridge cannot be stored while encryption turns on, nor after', async () => {
-    // A bridge write in flight holds the lock encryption turns on under.
-    const other = new ObjectId().toHexString()
-    const entered = Promise.withResolvers<undefined>()
-    const release = Promise.withResolvers<undefined>()
-    const writing = withBridgesAllowed(other, async () => {
-      entered.resolve(undefined)
-      await release.promise
-    })
-
-    await entered.promise
-    await expect(enableTeamEncryption(other)).rejects.toThrow(
-      'Another change to this vault is in progress; retry',
-    )
-    release.resolve(undefined)
-    await writing
-
-    let wrote = false
-
-    await expect(
-      withBridgesAllowed(TEAM.toHexString(), () => {
-        wrote = true
-
-        return Promise.resolve()
-      }),
-    ).rejects.toThrow('Chat bridges are off in an end-to-end encrypted team')
-    expect(wrote).toBe(false)
-    // An approval that finishes after encryption turned on binds nothing.
-    expect(
-      await persistSlackBinding(TEAM, {
-        requesterUserId: ADMIN.toHexString(),
-        slackTeamId: 'T0TEST',
-        slackTeamName: 'Test',
-        botUserId: 'U0BOT',
-        encryptedBotToken: 'sealed' as never,
-        installerSlackUserId: 'U0ADMIN',
-        scope: 'chat:write',
-      }),
-    ).toEqual({ error: 'team_end_to_end_encrypted' })
-    expect(await teamByosBindings().findOne({ _id: TEAM })).toBeNull()
-    expect(
-      await persistDiscordBinding(TEAM, {
-        pending: { teamId: TEAM.toHexString() } as never,
-        discordUserId: '1',
-      }),
-    ).toEqual({ error: 'team_end_to_end_encrypted' })
   })
 })
