@@ -1,0 +1,113 @@
+---
+title: "Slack"
+description: "在 Slack 安装 Nuphos、连接频道，并选择每个频道由哪个 Bot 回答。"
+---
+
+本页帮助你把 Nuphos 加入 Slack，让 **Bot** 直接在 Slack 频道中回答团队的问题。Bot 是长期运行的助手，拥有自己的名称、聊天与连接（请参阅[术语表](/zh-Hans/concepts)）。
+
+Slack 的设置分成两种角色：
+
+1. **管理员**安装 Slack 应用并连接频道。
+2. 每位成员选择由**自己的**哪个 Bot 在频道中回答。
+
+## 安装 Slack 应用
+
+<Steps>
+  <Step title="打开 Slack 连接器">
+    打开 **连接器** 并选择 **Slack**。你需要在 Nuphos 团队中拥有**管理员**角色才能安装。请参阅[团队与角色](/zh-Hans/team/members-and-roles)。
+  </Step>
+  <Step title="在 Slack 中批准">
+    点击 **安装 Slack 应用**。Slack 会在浏览器中打开。为你要使用的 Slack 批准这个应用。在你回来之前，Nuphos 会显示 **正在等待 Slack 批准…**。
+  </Step>
+  <Step title="查看 Slack">
+    Slack 中的 Nuphos 应用会发给你一条欢迎消息。你的 Slack 账号现在已关联到你的 Nuphos 账号。
+  </Step>
+</Steps>
+
+当 Slack 连接器页面显示 **已连接的频道** 列表（目前是空的）与 **重新安装** 按钮时，就表示成功了。
+
+## 连接频道
+
+只有管理员可以连接频道。
+
+<Steps>
+  <Step title="邀请应用加入频道">
+    在 Slack 中打开频道并邀请 Nuphos 应用。已连接但没有这个应用的频道，会在 Nuphos 中显示 **机器人不在频道中**。
+  </Step>
+  <Step title="在 Nuphos 中关联">
+    在 Slack 连接器页面打开 **连接频道** → **通过 ID 关联**。确认预先填入的 **工作区 ID**，输入 **频道 ID**，然后点击 **关联频道**。在 Slack 中，你可以从频道详情的底部复制频道 ID。
+  </Step>
+</Steps>
+
+当频道出现在 **已连接的频道** 下方，且没有警告标示时，就表示成功了。
+
+## 选择在频道中回答的 Bot
+
+每个已连接的频道只有**一个** Bot。团队中的任何人都可以把自己的一个 Bot 放进还没有 Bot 的频道。
+
+<Steps>
+  <Step title="找到频道">
+    在 Slack 连接器页面的 **已连接的频道** 下方找到该频道。
+  </Step>
+  <Step title="选择你的 Bot">
+    打开 **选择 Bot** 并选择你的一个 Bot。若要再把它移出，请选择 **不指定 Bot**。
+
+    <Frame caption="指派你的一个 Bot 在已连接的 Slack 频道中响应。">
+      <img className="block dark:hidden" src="/zh-Hans/images/shots/slack-channel-bot-pick-light.avif" alt="Slack 的“已连接的频道”卡片，已展开“选择 Bot”下拉菜单，列出 Laptop helper 与 Docs helper" />
+      <img className="hidden dark:block" src="/zh-Hans/images/shots/slack-channel-bot-pick-dark.avif" alt="Slack 的“已连接的频道”卡片，已展开“选择 Bot”下拉菜单，列出 Laptop helper 与 Docs helper" />
+    </Frame>
+  </Step>
+</Steps>
+
+当该频道的选择器显示你的 Bot 名称时，就表示成功了。如果选择器显示 **这里还没有 Bot 回答。**，代表你还没有 Bot，请先[创建一个](/zh-Hans/use/tasks)。
+
+需要知道的规则：
+
+- 如果队友的 Bot 已经在频道中，你会看到“**`<name>` 的 Bot，只有本人能更改。**”请对方把它换掉。
+- 管理员中断连接频道时，也会一并移除它的 Bot。
+- 频道的 Bot 会读取那里发布的每条消息，并以自己的名称回答，不需要任何人 @提及它。
+- Bot 会在消息所在的位置回答：频道中的消息会在频道中得到回答，会话串中的回复会在该会话串中得到回答。若要让它改为在频道消息下方开会话串回答，请在它的[指示](/zh-Hans/agent/instructions)中说明，例如“在这个频道中，一律在会话串中回复。”
+- 如果有人在没有 Bot 的频道中 @提及 Nuphos，对方会收到一条私信回复，引导他们前往这些设置。
+
+## Bot 如何判断是谁在说话
+
+只有在你的 Slack 账号已关联到 Nuphos 账号时，Bot 才能分辨你是谁：
+
+- 安装应用的人会自动关联。
+- Slack 电子邮件与 Nuphos 电子邮件相符的人会自动关联。
+- 如果你的 Slack 电子邮件与 Nuphos 电子邮件不同，就不会关联。Nuphos 应用目前还无法手动关联 Slack 账号，因此请在两边使用相同的电子邮件。
+
+未关联者的消息永远不会被视为来自 Bot 的所有者，因此无法解锁所有者的连接。
+
+## Bot 能从 Slack 做什么
+
+Slack 消息会在 Nuphos 中唤醒 Bot 自己的聊天。它使用自己的连接与自己的[权限模式](/zh-Hans/security/auto-mode)；Slack 消息无法扩大它可以使用的范围。破坏性或高风险的云端更改会等待你的批准；例行的 Slack 回复与动作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)，除非你明确要求代理先确认，否则不会请求批准。请参阅[审批](/zh-Hans/use/approvals)。你要在 Nuphos 的[收件箱](/zh-Hans/use/desktop-tour#收件箱)中回复这些请求，而不是在 Slack 中。
+
+频道中发布的文件与截图会随消息一起发送给 Bot，每个文件上限 25 MB，每条消息上限 50 MB。
+
+请勿在人多的频道中放入敏感数据：频道中的每个人都看得到 Bot 的回答。
+
+## 故障排查
+
+| 你看到的情况 | 该怎么做 |
+| --- | --- |
+| **机器人不在频道中** | 邀请 Nuphos 应用加入该 Slack 频道。 |
+| Bot 选择器呈灰色 | 频道中已有队友的 Bot，只有它的所有者可以更改。 |
+| 你看不到 **连接频道** | 只有管理员可以连接频道，请联系管理员。 |
+| Bot 不理会你的消息 | 确认频道已有 Bot，且该 Bot 在线。请参阅[Bot 没有回应](/zh-Hans/troubleshooting/bot-not-responding)。 |
+| Bot 说 Slack 没有把文件分享给应用 | 请管理员点击 **重新安装**，让应用可以读取文件。共享频道中来自其他组织的文件无法读取，请改用其他方式发送。 |
+| 新的 Slack 功能需要更多访问权限 | 请管理员点击 **重新安装**。已连接的频道与已关联的账号都会保留。 |
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="Bot 与任务" icon="robot" href="/zh-Hans/use/tasks">
+    创建要在 Slack 中回答的 Bot。
+  </Card>
+  <Card title="触发器" icon="bolt" href="/zh-Hans/agent/triggers">
+    把告警与定时任务发送到 Slack 频道。
+  </Card>
+  <Card title="GitHub" icon="github" href="/zh-Hans/connectors/github">
+    让你的 Bot 访问代码与 pull request。
+  </Card>
+</CardGroup>
