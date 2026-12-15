@@ -121,10 +121,11 @@ export default {
         agents: [secondBotId],
       })
       const groupMarker = 'E2E_DELIVERY:group-invite-7239'
+      // Ask from the Bot's own DM so posting in groupId does not wake secondBotId before teardown.
       const groupPost = await callApi(
         stack,
         'POST',
-        `/agent/conversations/${groupId}/channel-messages`,
+        `/agent/conversations/${dm}/channel-messages`,
         { text: `Invite helper E2E_CALL channel_invite ${groupInviteArgs} ${groupMarker}` },
       )
 
