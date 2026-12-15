@@ -1,0 +1,40 @@
+import '@/routes/agent'
+
+import { expect, test } from 'bun:test'
+
+import { useRedis } from '@/lib/test/doubles/redis'
+
+useRedis({ redisEnabled: () => false })
+
+const { createPreviewRunState } = await import('./chat-preview-run')
+const { createAgentRun, registerAgentRun } = await import('./run-registry')
+
+function triggerRun(sessionId: string) {
+  const run = createAgentRun('u1', sessionId, `st-${sessionId}`, undefined, { triggerWoken: true })
+
+  registerAgentRun(run)
+
+  return createPreviewRunState({ run, userId: 'u1', sessionId })
+}
+
+test('a Trigger turn that parks for approval stays Trigger-woken on the stream it resumes on', () => {
+  const state = triggerRun('conv-trigger-approval')
+
+  state.onPause({ kind: 'agent-permission' } as never)
+  expect(state.onResume({ payload: {}, streamId: 'st-approved', resolvedAt: 1 })).toBe(true)
+  expect(state.current().streamId).toBe('st-approved')
+  expect(state.current().triggerWoken).toBe(true)
+  state.finish()
+})
+
+test('a person joining a Trigger turn makes its end notify, across a handoff too', () => {
+  const state = triggerRun('conv-trigger-person')
+
+  state.personJoined()
+  expect(state.current().triggerWoken).toBeUndefined()
+
+  state.onPause({ kind: 'agent-permission' } as never)
+  state.onResume({ payload: {}, streamId: 'st-person-approved', resolvedAt: 1 })
+  expect(state.current().triggerWoken).toBeUndefined()
+  state.finish()
+})

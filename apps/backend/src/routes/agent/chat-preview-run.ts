@@ -166,6 +166,8 @@ export type PreviewRunState = {
   finish: () => void
   /** Drops the frame-bridge subscription without closing the run. */
   unbind: () => void
+  /** A person's message joined the turn, so its end notifies even if only Triggers began it. */
+  personJoined: () => void
 }
 
 export function createPreviewRunState(args: {
@@ -230,6 +232,7 @@ export function createPreviewRunState(args: {
         args.sessionId,
         decision.streamId ?? randomUUID(),
         current.trace,
+        current.triggerWoken ? { triggerWoken: true } : {},
       )
 
       registerAgentRun(next)
@@ -249,6 +252,9 @@ export function createPreviewRunState(args: {
     },
     unbind: () => {
       unbind()
+    },
+    personJoined: () => {
+      delete current.triggerWoken
     },
   }
 }
