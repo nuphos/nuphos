@@ -18,11 +18,11 @@ Conductor 與 Nuphos 解決的是同一個問題的不同部分。Conductor 在�
 | Mac App | 適用 macOS、Windows 與 Linux 的[桌面版 App](/zh-Hant/use/desktop-tour)，另有 [iOS App](https://apps.apple.com/app/nuphos/id6812533633) |
 | 代理（Claude Code、Codex 等） | [執行環境](/zh-Hant/runtimes/overview)：Claude Code、Codex、OpenCode、Grok Build 與 Antigravity，各自以你自己的帳號登入 |
 | 工作區（一個任務、一個分支、一個 worktree） | 一個[代理](/zh-Hant/use/tasks)對話。Nuphos 不會替你建立 worktree；代理會在你指定的資料夾或 worktree 中工作 |
-| 在 App 中新增的儲存庫 | 代理所在電腦上的資料夾，或透過 [GitHub 連接器](/connectors/github)分享的 GitHub 儲存庫 |
+| 在 App 中新增的儲存庫 | 代理所在電腦上的資料夾，或透過 [GitHub 連接器](/zh-Hant/connectors/github)分享的 GitHub 儲存庫 |
 | 並排的多個工作區 | 並排的多個代理；用 **⌘D** 或 **⌘⇧D** 分割視窗 |
 | `conductor.json` 或 `.conductor/settings.toml` 指令碼 | 沒有每個儲存庫專屬的設定檔。把指令碼留在儲存庫中並告訴代理何時執行，或把步驟存成[團隊技能](/zh-Hant/agent/skills) |
 | `CONDUCTOR_*` 環境變數 | 不會設定。請改用 git 與一般路徑（請見[轉換你的指令碼](#3-轉換你的指令碼)） |
-| Diff 檢視器與檢查 | [GitHub 連接器](/connectors/github)中的 Pull Request、commit 與工作流程執行 |
+| Diff 檢視器與檢查 | [GitHub 連接器](/zh-Hant/connectors/github)中的 Pull Request、commit 與工作流程執行 |
 | `~/.claude` 中的 Claude Code 聊天 | 輸入框中的 **繼續 Claude Code 工作階段** 會把它們匯入 Nuphos 對話 |
 | 單一使用者 | 一個[團隊](/zh-Hant/team/members-and-roles)：邀請隊友加入對話，一起引導同一個代理 |
 
@@ -147,7 +147,7 @@ Claude Code 與 Codex 會在你的 Mac 上各自保存工作階段紀錄，分�
 | 合上筆電後讓任務繼續 | 從對話的執行環境選單，把它移到 Nuphos 提供的電腦或你自己的伺服器，然後確認 **移動** |
 | 不在桌前時查看代理狀況 | 在 [iOS App](https://apps.apple.com/app/nuphos/id6812533633) 中開啟對話 |
 | 找隊友加入 | 在對話中 @提及對方，然後選擇 **邀請** |
-| 檢視 Pull Request 或 CI 執行 | 在 [GitHub 連接器](/connectors/github)中開啟 |
+| 檢視 Pull Request 或 CI 執行 | 在 [GitHub 連接器](/zh-Hant/connectors/github)中開啟 |
 | 依排程執行工作 | 建立[觸發條件](/zh-Hant/agent/triggers) |
 
 ## 6. 移除 Conductor
@@ -187,7 +187,7 @@ Claude Code 與 Codex 會在你的 Mac 上各自保存工作階段紀錄，分�
     Claude Code、Codex、OpenCode、Grok Build 與 Antigravity。各自可以在哪裡執行，請見[支援的執行環境](/zh-Hant/runtimes/overview#支援的執行環境)。
   </Accordion>
   <Accordion title="Nuphos 是開源的嗎？可以自行架設嗎？">
-    是的。原始碼位於 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以執行自己的後端。請見[自行架設](/developers/self-host)。
+    是的。原始碼位於 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以執行自己的後端。請見[自行架設](/zh-Hant/developers/self-host)。
   </Accordion>
 </AccordionGroup>
 

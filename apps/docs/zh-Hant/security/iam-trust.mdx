@@ -6,7 +6,7 @@ description: "Nuphos 如何以聯合身分進入你的雲端帳號：短效、�
 對於下列雲端供應商，Nuphos 完全不持有任何長期金鑰。你只要建立一次**信任關係**，Nuphos 就會為每個代理**依需求簽發短效憑證**。這一頁說明每個供應商的運作機制，以及這樣設計的原因。
 
 <Note>
-  只要供應商支援，就會採用聯合身分模型。有些連接器沒有對等的機制，因此確實需要 token 或金鑰，Nuphos 會將它們加密儲存，例如 [Linode](/connectors/linode) 與 [Hetzner](/connectors/hetzner) 的 API token，以及 [Cloudflare](/connectors/cloudflare) 上選用的 R2 S3 憑證。每個連接器頁面都會說明它使用哪一種。
+  只要供應商支援，就會採用聯合身分模型。有些連接器沒有對等的機制，因此確實需要 token 或金鑰，Nuphos 會將它們加密儲存，例如 [Linode](/zh-Hant/connectors/linode) 與 [Hetzner](/zh-Hant/connectors/hetzner) 的 API token，以及 [Cloudflare](/zh-Hant/connectors/cloudflare) 上選用的 R2 S3 憑證。每個連接器頁面都會說明它使用哪一種。
 </Note>
 
 ## AWS：OIDC Web Identity 聯合身分
@@ -27,7 +27,7 @@ Nuphos 運作一個 **OpenID Connect 身分提供者**。當代理需要存取 A
 | 擔任角色後的工作階段有效期限 | 約 1 小時 |
 | Nuphos 儲存的內容 | 僅角色 ARN |
 
-確切的提供者 URL 與信任政策，請見[連接 AWS](/connectors/aws)。
+確切的提供者 URL 與信任政策，請見[連接 AWS](/zh-Hant/connectors/aws)。
 
 <Note>
   較舊的連線可能使用舊版的靜態連接器主體，而不是 OIDC。那種方式沒有依團隊區分的 `sub` 條件，這也是新連線建議採用 OIDC Web Identity 的原因。
@@ -45,7 +45,7 @@ Nuphos 運作一個 **OpenID Connect 身分提供者**。當代理需要存取 A
 | 火山引擎 | `sts:AssumeRoleWithOIDC` | `sts.volcengineapi.com` | 角色 TRN |
 
 <Note>
-  **token 交換**欄位列出的是 Nuphos 用這個 token 呼叫的 API，而不是寫進角色信任政策的內容，兩者的名稱不一定相同。以阿里雲為例，RAM 信任政策會把 `sts:AssumeRole` 授予 OIDC 提供者（並附上 `oidc:iss` / `oidc:aud` / `oidc:sub` 條件），之後 Nuphos 再對它呼叫 `AssumeRoleWithOIDC` STS API。請保留主控台產生的動作；完整的政策請見[連接阿里雲](/connectors/aliyun)。
+  **token 交換**欄位列出的是 Nuphos 用這個 token 呼叫的 API，而不是寫進角色信任政策的內容，兩者的名稱不一定相同。以阿里雲為例，RAM 信任政策會把 `sts:AssumeRole` 授予 OIDC 提供者（並附上 `oidc:iss` / `oidc:aud` / `oidc:sub` 條件），之後 Nuphos 再對它呼叫 `AssumeRoleWithOIDC` STS API。請保留主控台產生的動作；完整的政策請見[連接阿里雲](/zh-Hant/connectors/aliyun)。
 </Note>
 
 這些供應商都不會儲存任何用戶端密鑰、存取金鑰或服務帳戶金鑰。依團隊區分的 `sub` 發揮與在 AWS 上相同的隔離作用：信任被固定在你的團隊，因此其他 Nuphos 團隊都無法用 token 向它交換憑證。
@@ -70,7 +70,7 @@ principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentity
 | 模擬取得的 token 有效期限 | 約 1 小時 |
 | Nuphos 儲存的內容 | 僅服務帳戶電子郵件與專案 ID |
 
-確切的授權方式請見[連接 GCP](/connectors/gcp)，綁定對話框會顯示要使用哪一個主體。
+確切的授權方式請見[連接 GCP](/zh-Hant/connectors/gcp)，綁定對話框會顯示要使用哪一個主體。
 
 ## 為什麼要短效且依代理區分
 
