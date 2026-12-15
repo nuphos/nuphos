@@ -292,8 +292,9 @@ Redis has one way in per setup: the bundled Valkey, or `redis.urlSecret`.
 - `secrets.redisPassword` now sets only the bundled Valkey's password and must
   be URL-safe, as must the password an earlier install kept in the generated
   Secret. The chart refuses to upgrade otherwise; set a new
-  `secrets.redisPassword` and restart the `<release>-valkey` StatefulSet. With your own Redis, put the password in its URL
-  (`redis://:password@host:6379/0`); `REDIS_PASSWORD` no longer fills it in.
+  `secrets.redisPassword` and restart the `<release>-valkey` StatefulSet. With
+  your own Redis, put the password in its URL (`redis://:password@host:6379/0`);
+  `REDIS_PASSWORD` no longer fills it in.
 - The chart passes the bundled Valkey's password in `ATLAS_REDIS_URL`, so a
   `REDIS_PASSWORD` in `secrets.existingSecret` must be URL-safe too.
 - The chart no longer sets `ATLAS_REDIS_ENABLED`: the backend turns Redis on
