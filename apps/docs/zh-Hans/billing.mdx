@@ -35,7 +35,7 @@ Nuphos 提供的[电脑](/zh-Hans/concepts)会持续在云端在线，因此在�
     选择一个方案并完成结账。
   </Step>
   <Step title="管理订阅">
-    选择 **管理账单（Manage billing）** 可以更改方案或银行卡，或取消订阅；发票会显示在账单页面。
+    选择 **管理账单** 可以更改方案或银行卡，或取消订阅；发票会显示在账单页面。
   </Step>
 </Steps>
 
@@ -55,7 +55,7 @@ Nuphos 提供的[电脑](/zh-Hans/concepts)会持续在云端在线，因此在�
 
 Nuphos 的电脑是向 instabox 租用的。如果你的团队已经有 instabox 账号，管理员可以连接它，在该账号上创建的电脑会由 instabox 计费，而不是计入你的 Nuphos 方案，也不会计入你的 vCPU 上限。请见[自带 instabox 账号](/connectors/instabox)。
 
-连接 instabox 账号后，管理员租用电脑时，**计费对象（Billed to）** 会提供 **你的 Nuphos 套餐（Your Nuphos plan）** 和每个已连接的账号。请在选择 **创建电脑（Create computer）** 之前先确认。
+连接 instabox 账号后，管理员租用电脑时，**计费对象** 会提供 **你的 Nuphos 套餐** 和每个已连接的账号。请在选择 **创建电脑** 之前先确认。
 
 ## 你的模型提供商
 
@@ -64,7 +64,7 @@ Nuphos 的电脑是向 instabox 租用的。如果你的团队已经有 instabox
 ## 目前还无法做到的事
 
 - 方案只按 vCPU 销售，没有按成员或按 Bot 计价的方案。较早的文档曾描述过带成员配额的 Free、Dev、Team 和 Business 方案，以及另一种 Scale 方案，这些方案已不存在。
-- 自行部署的 Nuphos 服务器在配置了 `INSTABOX_API_KEY` 后可以提供租用的电脑，并可设置自定义的 vCPU 上限，或不设上限（当未设置 `BOX_DEFAULT_VCPU_LIMIT` 时，账单页面会显示 **此部署中的电脑没有 vCPU 限制。**）。
+- 自行部署的 Nuphos 服务器在配置了 `INSTABOX_API_KEY` 后可以提供租用的电脑，并可设置自定义的 vCPU 上限，或不设上限（当未设置 `COMPUTER_DEFAULT_VCPU_LIMIT` 时，账单页面会显示 **此部署中的电脑没有 vCPU 限制。**）。
 
 ## 后续步骤
 

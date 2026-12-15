@@ -28,13 +28,13 @@ description: "把你維運的伺服器新增為全天候在線的電腦，可透
 
 <Steps>
   <Step title="開啟新增電腦">
-    開啟**設定 → 電腦**（**⌘⇧E**），選擇**新增電腦**（Add computer） → **你自己的電腦**（Your own computer）。
+    開啟**設定 → 電腦**（**⌘⇧E**），選擇**新增電腦** → **你自己的電腦**。
   </Step>
   <Step title="輸入伺服器">
-    在 **SSH 主機**（SSH host）中輸入 `user@host`，或你的 SSH 設定中的主機名稱。選擇**連線**。
+    在 **SSH 主機**中輸入 `user@host`，或你的 SSH 設定中的主機名稱。選擇**連線**。
   </Step>
   <Step title="等待它上線">
-    Nuphos 會自行安裝到伺服器上，並在那裡啟動。連線期間，對話框會顯示**正在等待 \{host\} 上線…**（Waiting for \{host\} to come online…），其中 `{host}` 是你的主機名稱。
+    Nuphos 會自行安裝到伺服器上，並在那裡啟動。連線期間，對話框會顯示**正在等待 \{host\} 上線…**，其中 `{host}` 是你的主機名稱。
   </Step>
 </Steps>
 
@@ -84,7 +84,7 @@ sudo loginctl enable-linger "$USER"
 
 在 macOS 上，LaunchAgent 會在使用者登入這台 Mac 的桌面時啟動。想在重新開機後不需任何人登入就啟動，請為該使用者開啟自動登入。
 
-當 `systemctl --user status nuphos-agent` 顯示 **active (running)**，或在 macOS 上，重新啟動後伺服器在**設定 → 電腦**下的卡片顯示其執行環境為**線上**（Online），就代表成功了。
+當 `systemctl --user status nuphos-agent` 顯示 **active (running)**，或在 macOS 上，重新啟動後伺服器在**設定 → 電腦**下的卡片顯示其執行環境為**線上**，就代表成功了。
 
 ## 在 Docker 中執行
 
@@ -111,7 +111,7 @@ sudo loginctl enable-linger "$USER"
 
   </Step>
   <Step title="登入寫程式工具">
-    當容器出現在**設定 → 電腦**之下，選取它的執行環境圖塊（例如 **Claude Code**），再選擇**登入**（Sign in），即可從 Nuphos 登入；或者對 Claude Code 選擇**使用 Vault 裡的 token**（請見[新增執行環境](/zh-Hant/runtimes/overview#新增執行環境)）。因為加入的容器會把每個執行環境的登入資訊存放在 `nuphos-runtime-home` 磁碟區中它自己的隔離目錄內（Claude Code 為 `CLAUDE_CONFIG_DIR`），所以單純執行 `docker exec … claude auth login` 會寫入容器的預設家目錄，並讓執行環境維持登出狀態。
+    當容器出現在**設定 → 電腦**之下，選取它的執行環境圖塊（例如 **Claude Code**），再選擇**登入**，即可從 Nuphos 登入；或者對 Claude Code 選擇**使用 Vault 裡的 token**（請見[新增執行環境](/zh-Hant/runtimes/overview#新增執行環境)）。因為加入的容器會把每個執行環境的登入資訊存放在 `nuphos-runtime-home` 磁碟區中它自己的隔離目錄內（Claude Code 為 `CLAUDE_CONFIG_DIR`），所以單純執行 `docker exec … claude auth login` 會寫入容器的預設家目錄，並讓執行環境維持登出狀態。
   </Step>
 </Steps>
 
@@ -121,7 +121,7 @@ sudo loginctl enable-linger "$USER"
 
 ## 與你的團隊共享伺服器
 
-新的伺服器只有你自己能使用。想讓隊友在上面執行他們的 Bot 和任務，請開啟它卡片的 **⋯** 選單並選擇**管理存取權…**（Manage access…）。請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
+新的伺服器只有你自己能使用。想讓隊友在上面執行他們的 Bot 和任務，請開啟它卡片的 **⋯** 選單並選擇**管理存取權…**。請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
 
 <Warning>
   任何擁有**使用**權限的人，都會以伺服器的使用者帳號身分行動。他們可以存取它的檔案與上面的每一個登入。請在伺服器上為 Nuphos 準備獨立的使用者帳號，並只給它所需的存取權。

@@ -35,7 +35,7 @@ Nuphos 提供的[電腦](/zh-Hant/concepts)會持續在雲端上線，因此在�
     選擇一個方案並完成結帳。
   </Step>
   <Step title="管理訂閱">
-    選擇 **管理帳單（Manage billing）** 可以變更方案或信用卡，或取消訂閱；發票會顯示在帳單頁面。
+    選擇 **管理帳單** 可以變更方案或信用卡，或取消訂閱；發票會顯示在帳單頁面。
   </Step>
 </Steps>
 
@@ -55,7 +55,7 @@ Nuphos 提供的[電腦](/zh-Hant/concepts)會持續在雲端上線，因此在�
 
 Nuphos 的電腦是向 instabox 租用的。如果你的團隊已經有 instabox 帳號，管理員可以連接它，在該帳號上建立的電腦會由 instabox 計費，而不是計入你的 Nuphos 方案，也不會計入你的 vCPU 上限。請見[自帶 instabox 帳號](/connectors/instabox)。
 
-連接 instabox 帳號後，管理員租用電腦時，**計費對象（Billed to）** 會提供 **你的 Nuphos 方案（Your Nuphos plan）** 與每個已連接的帳號。請在選擇 **建立電腦（Create computer）** 之前先確認。
+連接 instabox 帳號後，管理員租用電腦時，**計費對象** 會提供 **你的 Nuphos 方案** 與每個已連接的帳號。請在選擇 **建立電腦** 之前先確認。
 
 ## 你的模型供應商
 
@@ -64,7 +64,7 @@ Nuphos 的電腦是向 instabox 租用的。如果你的團隊已經有 instabox
 ## 目前還無法做到的事
 
 - 方案只依 vCPU 販售，沒有依成員或依 Bot 計價的方案。較舊的文件曾描述過附有成員配額的 Free、Dev、Team 與 Business 方案，以及另一種 Scale 方案，這些方案已不存在。
-- 自行架設的 Nuphos 伺服器在設定了 `INSTABOX_API_KEY` 後可以提供租用的電腦，並可設定自訂的 vCPU 上限，或不設上限（當未設定 `BOX_DEFAULT_VCPU_LIMIT` 時，帳單頁面會顯示 **此部署環境中的電腦沒有 vCPU 上限。**）。
+- 自行架設的 Nuphos 伺服器在設定了 `INSTABOX_API_KEY` 後可以提供租用的電腦，並可設定自訂的 vCPU 上限，或不設上限（當未設定 `COMPUTER_DEFAULT_VCPU_LIMIT` 時，帳單頁面會顯示 **此部署環境中的電腦沒有 vCPU 上限。**）。
 
 ## 後續步驟
 

@@ -5,6 +5,7 @@ backend:
   image:
     repository: ghcr.io/nuphos/backend
     tag: '' # defaults to v{{ .Chart.AppVersion }}
+    digest: '' # e.g. sha256:...; wins over tag
     pullPolicy: IfNotPresent
   # Where the backend reads a request's client IP from, which is what every
   # per-IP rate limit keys on. `forwarded:<N>` counts from the right of
@@ -18,9 +19,37 @@ backend:
   # user in one bucket or reads an address the caller wrote.
   clientIpSource: forwarded:1
   # Extra env vars, e.g. ATLAS_ADMIN_TEAM_ID, Bedrock credentials or the opt-in
-  # NUPHOS_TELEMETRY_KEY (see deploy/compose/README.md). A CLIENT_IP_SOURCE
-  # entry here wins over clientIpSource above, which is then not rendered.
+  # NUPHOS_TELEMETRY_KEY (see deploy/compose/README.md). An entry here replaces
+  # the chart's variable of the same name (CLIENT_IP_SOURCE, an S3 setting, ...),
+  # which is then not rendered.
   extraEnv: []
+  # Whole Secrets or ConfigMaps as env, e.g. [{ secretRef: { name: nuphos-backend-env } }].
+  # A variable the chart or extraEnv sets wins over the same one here.
+  envFrom: []
+  # Chart variables not to render, so envFrom supplies them: exact names or a
+  # prefix ending in *, e.g. [ATLAS_SKILLS_*, STORAGE_SECRET_KEY].
+  omitEnv: []
+  podLabels: {}
+  podAnnotations: {}
+  # e.g. a CA bundle for an external MongoDB: a Secret volume and its mount.
+  extraVolumes: []
+  extraVolumeMounts: []
+  serviceAccount:
+    create: false
+    # The account to run as; with create, defaults to <release>-backend.
+    name: ''
+    # e.g. a cloud workload identity binding.
+    annotations: {}
+    # The backend does not call the Kubernetes API.
+    automountToken: false
+  podDisruptionBudget:
+    enabled: false
+    maxUnavailable: 1
+  # More than one replica needs Redis (valkey.enabled or redis).
+  replicas: 1
+  # On SIGTERM the backend stops taking requests and lets agent runs finish
+  # within this budget; it is also passed as TERMINATION_GRACE_SECONDS.
+  terminationGracePeriodSeconds: 120
   resources:
     requests:
       cpu: 250m
@@ -54,6 +83,14 @@ oidc:
   clientSecret: '' # OIDC_CLIENT_SECRET, or put it in secrets.existingSecret
   name: SSO # OIDC_DISPLAY_NAME
 
+# Optional. With a Gemini API key set, Desktop can hold live voice calls with
+# an agent: the backend issues short-lived Gemini Live API tokens with the key,
+# and Google bills its project for every call. Add VOICE_CALL_MAX_MINUTES (30
+# by default) or GEMINI_LIVE_MODEL to backend.extraEnv to change those.
+voice:
+  geminiApiKey: '' # GEMINI_API_KEY, or put it in secrets.existingSecret
+  monthlyMinutes: '' # VOICE_CALL_MONTHLY_MINUTES per team; empty is unlimited
+
 # Left empty, each value is generated on first install and kept on upgrade.
 # Tools that render without cluster access (helm template, Argo CD) regenerate
 # them on every render, so set them explicitly or use existingSecret there.
@@ -63,10 +100,19 @@ secrets:
   jwtSecret: '' # NUPHOS_JWT_SECRET
   mongoPassword: '' # MONGO_PASSWORD
   storageSecretKey: '' # STORAGE_SECRET_KEY
+  redisPassword: '' # REDIS_PASSWORD, for the bundled Valkey or your own Redis
   # One-time token that joins the runtime to a team (`nuphos-admin join-token`). Keep it set.
   runtimeJoinToken: '' # RUNTIME_JOIN_TOKEN
 
 mongo:
+  # A single-node replica set in the release. With enabled: false, the backend
+  # reads MONGODB_URI from mongo.external.uriSecret or backend.envFrom.
+  enabled: true
+  database: nuphos # MONGODB_DB
+  external:
+    uriSecret:
+      name: ''
+      key: MONGODB_URI
   image:
     repository: mongo
     tag: 8.0.32
@@ -82,8 +128,51 @@ mongo:
   tolerations: []
   affinity: {}
 
+# Cron triggers, background thread queues, journal sealing and more than one
+# backend replica need a Redis-compatible server. By default the chart runs a
+# single Valkey; set valkey.enabled to false and fill in redis to use your own,
+# or leave both empty to run one backend replica with its state in memory.
+valkey:
+  enabled: true
+  image:
+    repository: valkey/valkey
+    tag: 9.2.2-alpine
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 2Gi
+    storageClass: ''
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Your own Valkey, Redis or Dragonfly, with valkey.enabled false. Set one of:
+redis:
+  # redis://[user:password@]host:port/db, or rediss:// for TLS. The chart keeps
+  # it in its Secret. Without a password in the URL, secrets.redisPassword is used.
+  url: ''
+  # Or read the URL from a Secret you manage, e.g. the one in secrets.existingSecret.
+  urlSecret:
+    name: ''
+    key: ATLAS_REDIS_URL
+
 storage:
   url: '' # required, e.g. https://storage.nuphos.example.com
+  # RustFS in the release. With enabled: false, the backend uses the S3-compatible
+  # service at storage.url (or storage.endpoint) with accessKey and
+  # secrets.storageSecretKey, and the buckets must already exist.
+  enabled: true
+  # Where the backend reaches storage; defaults to the bundled RustFS's in-cluster
+  # address, or storage.url. Presigned URLs always name storage.url.
+  endpoint: ''
+  region: us-east-1
+  buckets:
+    fileTransfers: nuphos-file-transfers
+    skills: nuphos-skills
+    journal: nuphos-journal
   accessKey: nuphos
   image:
     repository: rustfs/rustfs
@@ -128,7 +217,12 @@ ingress:
   className: ''
   # Agent turns stream over WebSockets, so raise proxy timeouts here,
   # e.g. nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'.
+  # Applied to every Ingress; the per-host annotations below win over them.
   annotations: {}
+  backend:
+    annotations: {}
+  storage:
+    annotations: {}
   # e.g. [{ secretName: nuphos-tls, hosts: [api.example.com, storage.example.com] }]
   tls: []
 

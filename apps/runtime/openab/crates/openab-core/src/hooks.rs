@@ -119,7 +119,7 @@ fn write_temp_script(name: &str, content: &str) -> anyhow::Result<PathBuf> {
 
 async fn fetch_and_verify(url: &str, expected_hex: &str) -> anyhow::Result<String> {
     info!(url = url, "fetching hook script from URL");
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
     let resp = client.get(url).send().await?;

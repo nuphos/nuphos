@@ -59,6 +59,17 @@ You see each step the agent takes in the chat as it works.
 
 Risky actions wait for your approval — see [Approvals](/use/approvals).
 
+## Call a Task by voice
+
+In the Desktop app, an empty message box shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Task out loud.
+
+- **During the call:** a bar above the message box shows who is talking, how long the call has run, **Mute** and **End call**.
+- **Ask for work:** say what you need. Your request goes to the chat as your message, and the call bar shows it until it is done. When the agent needs a decision, answer it in the chat. The full answer always stays in the chat.
+- **One call per window:** calling another Task ends the current call. The first Task keeps working on what you already asked. The call goes on while you open other pages, and ends when you close the window.
+- **Minutes:** on Nuphos Cloud, voice calls come with a subscription, which includes voice minutes each month. The call bar warns when few are left, and Admins can change the plan in **Settings › Billing**. A single call also has a maximum length.
+- **Self-hosted:** calls work once your backend sets `GEMINI_API_KEY`. Without billing on your server, every team can call, `VOICE_CALL_MONTHLY_MINUTES` sets each team's minutes a month (no limit when unset), and there is no plan to change. See [Self-host](/developers/self-host#live-voice-calls).
+- **Microphone:** on macOS, allow Nuphos in **System Settings › Privacy & Security › Microphone**.
+
 ## Share a Task
 
 New Tasks start unshared. On a private computer or hosted runtime, only you can read them; on a shared computer, teammates who can use that computer can open the Task by link and reply even without an invite (run private Tasks on a private computer). Share a Task to add it to teammates' lists or let them read it.
@@ -144,7 +155,7 @@ You’ll know it worked when the Bot appears under **Bots** with its own direct 
 
 Your earlier messages aren’t copied into the new direct chat — and they aren’t lost. The original Task stays attached behind the Bot as its underlying session, so the Bot keeps all of its earlier context.
 
-- **Read earlier messages:** While the Bot’s direct chat is still empty, select **See earlier messages with {name}** under its introduction. At any time, you can also select the **Bot’s name at the top** (or press **⌘I** / **Ctrl+I** on desktop) to open **Bot details**, and select **Task**.
+- **Read earlier messages:** While the Bot’s direct chat is still empty, select **See earlier messages with \{name\}** under its introduction. At any time, you can also select the **Bot’s name at the top** (or press **⌘I** / **Ctrl+I** on desktop) to open **Bot details**, and select **Task**.
 - **Turn it back into a Task:** Open **Bot details** → **Task**, open the **⋯** (**More actions**) menu, and select **Turn into a Task** (on mobile, use the Bot’s menu). Its direct chats are archived and the conversation returns to **Tasks**; making it a Bot again later restores its latest direct chat.
 
 ## Come back later

@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 
 import { SessionParticipants } from '../agent/SessionParticipants'
+import { CallPill } from '../live-voice/CallPill'
 
 import { ChannelHeading } from './BotDetails'
 import { BotStatusPill } from './BotStatusPill'
@@ -64,6 +65,7 @@ export function ChannelTitlebar({
           onOpenLink={onOpenNuphosLink}
         />
       </div>
+      <CallPill sessionId={channelId} />
       {/* A Bot's 1:1 chat stays the two of you; a group chat starts from "+" on Bots. */}
       {!bot && (
         <SessionParticipants

@@ -203,20 +203,22 @@ teamScoped.get('/billing/usage', async (c) =>
     }),
   ),
 )
-// The team's Box vCPU limit and use, for the Boxes section.
-teamScoped.get('/box-usage', async (c) => c.json(await boxUsageView(c.get('teamId'))))
-teamScoped.get(
-  '/box-usage/history',
-  zv(
-    'query',
-    z.object({
-      range: z
-        .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
-        .default('1d'),
-    }),
-  ),
-  async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
-)
+// The team's vCPU limit and use for computers from Nuphos. Older clients ask under `/box-usage`.
+for (const path of ['/computer-usage', '/box-usage']) {
+  teamScoped.get(path, async (c) => c.json(await boxUsageView(c.get('teamId'))))
+  teamScoped.get(
+    `${path}/history`,
+    zv(
+      'query',
+      z.object({
+        range: z
+          .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
+          .default('1d'),
+      }),
+    ),
+    async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
+  )
+}
 // What the objects a message points to are now, for the viewer (#6602).
 teamScoped.post(
   '/entity-refs/resolve',

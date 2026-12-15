@@ -24,7 +24,7 @@ rl.on('line', (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
   if (['session/new', 'session/load', 'session/resume'].includes(m.method)) {
-    opened = Date.now()
+    opened = performance.now()
     const delay = delays[Math.min(openings++, delays.length - 1)]
     const servers = JSON.stringify(m.params.mcpServers)
     const total = m.params.mcpServers.length
@@ -47,7 +47,7 @@ rl.on('line', (line) => {
   }
   if (m.method !== 'session/prompt') return out({ id: m.id, result: {} })
   texts.push(m.params.prompt[0].text)
-  out({ id: m.id, result: { stopReason: 'end_turn', after: Date.now() - opened, texts: [...texts] } })
+  out({ id: m.id, result: { stopReason: 'end_turn', after: performance.now() - opened, texts: [...texts] } })
 })
 `
 
@@ -104,9 +104,10 @@ const open = (call, method, mcpServers) =>
     mcpServers,
     ...(method === 'session/new' ? {} : { sessionId: 's1' }),
   })
+// A timer can fire a millisecond before its delay on the clock that reads it.
 const within = (reply, min, max) =>
   assert(
-    reply.result.after >= min && reply.result.after < max,
+    reply.result.after >= min - 2 && reply.result.after < max,
     `answered ${reply.result.after} ms after the session opened, expected ${min}-${max}`,
   )
 

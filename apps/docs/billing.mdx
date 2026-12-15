@@ -73,6 +73,31 @@ frees its vCPUs and does not cancel the subscription.
 If your team's computer vCPU limit is 0, starting a computer shows **Your team's plan doesn't
 include computers from Nuphos. Choose a computer plan to start one.**
 
+## Voice minutes
+
+Voice calls with a Task in the Desktop app use voice minutes, which come with
+the subscription each month. **Settings → Computers** shows them in a **Voice
+minutes** row under the runtimes: the minutes used of the month's limit, a bar
+of what is left, and the reset date. The month resets at midnight UTC on the
+first.
+
+A call uses minutes in blocks of up to five minutes, and each block counts in
+full when it starts. Ending a call early doesn't give the rest of its block
+back. A reconnect, for example after a dropped connection, starts a new block,
+so a one-minute call that reconnected once shows 10 minutes used. A long call
+starts each next block a few seconds before the last one ends, so it uses
+slightly more minutes than it lasts.
+
+- **Running low:** the row changes color, and an Admin sees **Manage plan**.
+- **Used up:** the row shows **Limit**, and an Admin sees **Change plan**. New
+  calls can't start until the month resets or the plan changes.
+- **No subscription:** the row shows **Needs a subscription**, with
+  **Subscribe** for Admins.
+
+Other members see the same row without the plan actions. A self-hosted server
+without billing shows the minutes used, against its monthly limit when it sets
+one, and no plan actions.
+
 ## Bill a computer to your own instabox account
 
 Nuphos rents its computers from instabox. If your team already has an instabox
@@ -97,7 +122,7 @@ share its runtime sign-in, so read
   documents described Free, Dev, Team and Business plans with member quotas,
   and a different Scale plan. Those plans no longer exist.
 - Self-hosted Nuphos servers can rent out computers when `INSTABOX_API_KEY` is configured,
-  and may set a custom vCPU limit or none (when `BOX_DEFAULT_VCPU_LIMIT` is unset,
+  and may set a custom vCPU limit or none (when `COMPUTER_DEFAULT_VCPU_LIMIT` is unset,
   Billing shows **Computers have no vCPU limit on this deployment.**).
 
 ## Next steps
