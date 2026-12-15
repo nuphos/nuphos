@@ -21,6 +21,7 @@ async function callApi<T>(stack: Stack, method: string, path: string, body?: obj
 
 export default {
   name: '1-on-1 Bot chat refuses another Bot while group chats still accept invites (#7239)',
+  expected: /\/agent\/conversations\/[^"]+\/agents","status":403,"error_code":"not_shareable"/u,
   run: async (page, stack) => {
     const dm = agentLog(stack).find((entry) => entry.event === 'channel')?.detail
 
