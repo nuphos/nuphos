@@ -20,6 +20,9 @@ struct BotPresence: Codable, Hashable, Sendable {
     let state: String
     var reason: String? = nil
     var resetsAt: String? = nil
+    /// Why it cannot reply, in the request's language, and what this viewer can do: `sign_in`, `switch_runtime` or `none` (#7214).
+    var message: String? = nil
+    var action: String? = nil
 
     enum Tone { case ready, waiting, down }
 
@@ -35,48 +38,11 @@ struct BotPresence: Codable, Hashable, Sendable {
         }
     }
 
-    /// Who is looking: the Bot's owner fixes it; anyone else is told to ask its owner, by name when known.
-    struct Viewer: Equatable {
-        let owner: Bool
-        var ownerName: String? = nil
-    }
-
-    /// Why it cannot reply and what to do next, in Desktop's words (#6838); nil while it can.
-    func note(_ viewer: Viewer, now: Date = .now) -> String? {
-        guard state == "offline", let why else { return nil }
-        // Its own key: "%@ %@" is a chat timestamp, and Japanese and Chinese join these two without a space.
-        return String(localized: "bot.presence.note", defaultValue: "\(why) \(nextStep(viewer, now: now))")
-    }
-
-    private var why: String? {
-        switch reason {
-        case "computer_offline": String(localized: "The computer this Bot runs on is asleep or disconnected.")
-        case "sign_in_required": String(localized: "This Bot is signed out on its computer.")
-        case "usage_limit": String(localized: "This Bot ran out of usage.")
-        case "runtime_deleted": String(localized: "This Bot’s runtime was deleted.")
-        case "runtime_disabled": String(localized: "This Bot’s runtime was turned off.")
-        case "owner_removed": String(localized: "This Bot’s owner left the team.")
-        default: nil
-        }
-    }
-
-    private func nextStep(_ viewer: Viewer, now: Date) -> String {
-        switch (reason, viewer.owner, viewer.ownerName) {
-        case ("owner_removed", _, _): return String(localized: "It needs a new owner before it can reply.")
-        case ("usage_limit", _, _):
-            guard let time = RuntimeQuota.resetsDuration(resetsAt.flatMap(NuphosAPI.parseDate), now: now) else {
-                return String(localized: "It can reply again once its usage resets.")
-            }
-            return String(localized: "It can reply again in \(time).")
-        case ("computer_offline", true, _):
-            return String(localized: "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.")
-        case ("sign_in_required", true, _): return String(localized: "Sign in again on its computer, or switch this Bot to another runtime.")
-        case (_, true, _): return String(localized: "Switch this Bot to another runtime.")
-        case (_, false, nil): return String(localized: "Ask the Bot’s owner to fix this.")
-        case ("computer_offline", false, let owner?): return String(localized: "Ask \(owner) to reconnect this Bot.")
-        case ("sign_in_required", false, let owner?): return String(localized: "Ask \(owner) to sign this Bot in again.")
-        case (_, false, let owner?): return String(localized: "Ask \(owner) to switch this Bot to another runtime.")
-        }
+    /// Why it cannot reply, as the backend words it (#7214); a backend older than that gets one plain sentence. Nil while it can.
+    var note: String? {
+        guard state == "offline" else { return nil }
+        if let message, !message.trimmingCharacters(in: .whitespaces).isEmpty { return message }
+        return String(localized: "This Bot can’t reply right now.")
     }
 
     /// The line above the composer while an agent's computer is away: a Bot's own
