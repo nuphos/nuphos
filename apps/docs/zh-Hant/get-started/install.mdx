@@ -37,17 +37,17 @@ description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟
 
 登入畫面提供以下選項：
 
-- **使用 Google 繼續（Continue with Google）**
-- **使用 Apple 繼續（Continue with Apple）**
-- 電子郵件欄位與 **使用電子郵件繼續（Continue with email）**
+- **使用 Google 繼續**
+- **使用 Apple 繼續**
+- 電子郵件欄位與 **使用電子郵件繼續**
 
-你的公司也可能顯示專屬的單一登入（SSO）按鈕。只有在已設定 OAuth 的環境（例如 Nuphos Cloud）才會出現 **使用 Google 繼續（Continue with Google）** 與 **使用 Apple 繼續（Continue with Apple）**；未設定 OAuth 或 OIDC 的自行架設伺服器則只提供電子郵件登入（請見[登入選項](/developers/self-host#sign-in-options)）。請使用你註冊時所用的方式。使用電子郵件驗證碼登入時，會找到該地址既有的帳號；但如果已有使用該電子郵件的帳號，改用 Google 或 Apple 登入會被拒絕。啟用公司單一登入時，則會以電子郵件連結帳號。
+你的公司也可能顯示專屬的單一登入（SSO）按鈕。只有在已設定 OAuth 的環境（例如 Nuphos Cloud）才會出現 **使用 Google 繼續** 與 **使用 Apple 繼續**；未設定 OAuth 或 OIDC 的自行架設伺服器則只提供電子郵件登入（請見[登入選項](/developers/self-host#sign-in-options)）。請使用你註冊時所用的方式。使用電子郵件驗證碼登入時，會找到該地址既有的帳號；但如果已有使用該電子郵件的帳號，改用 Google 或 Apple 登入會被拒絕。啟用公司單一登入時，則會以電子郵件連結帳號。
 
 ### 使用 Google 或 Apple 登入
 
 <Steps>
   <Step title="選擇按鈕">
-    選擇 **使用 Google 繼續（Continue with Google）** 或 **使用 Apple 繼續（Continue with Apple）**。你的網頁瀏覽器會開啟該供應商的登入頁面。
+    選擇 **使用 Google 繼續** 或 **使用 Apple 繼續**。你的網頁瀏覽器會開啟該供應商的登入頁面。
   </Step>
   <Step title="在瀏覽器中完成">
     在該頁面登入並允許 Nuphos，然後切回應用程式。
@@ -65,20 +65,20 @@ description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟
 
 <Steps>
   <Step title="輸入電子郵件">
-    輸入你的電子郵件地址並選擇 **使用電子郵件繼續（Continue with email）**。Nuphos 會寄給你一組 6 位數驗證碼。
+    輸入你的電子郵件地址並選擇 **使用電子郵件繼續**。Nuphos 會寄給你一組 6 位數驗證碼。
   </Step>
   <Step title="輸入驗證碼">
-    應用程式會顯示「**輸入寄送至**（你的電子郵件地址）**的 6 位數驗證碼**」。輸入信中的驗證碼並選擇 **驗證驗證碼（Verify code）**。
+    應用程式會顯示「**輸入寄送至**（你的電子郵件地址）**的 6 位數驗證碼**」。輸入信中的驗證碼並選擇 **驗證驗證碼**。
 
     當應用程式離開登入畫面，就表示成功了。
   </Step>
 </Steps>
 
-如果沒有收到驗證碼，請檢查垃圾郵件匣並選擇 **重新傳送驗證碼（Resend code）**。如果輸入了錯誤的地址，請選擇 **使用其他電子郵件（Use a different email）**。
+如果沒有收到驗證碼，請檢查垃圾郵件匣並選擇 **重新傳送驗證碼**。如果輸入了錯誤的地址，請選擇 **使用其他電子郵件**。
 
 ### 兩步驟驗證
 
-<Frame caption="使用驗證器 App、通行金鑰（passkey）或復原碼進行驗證。">
+<Frame caption="使用驗證器 App、密碼金鑰或復原碼進行驗證。">
   <img className="block dark:hidden" src="/zh-Hant/images/shots/sign-in-mfa-light.avif" alt="兩步驟驗證畫面，要求輸入 6 位數驗證器代碼，並提供「驗證驗證碼」、「改用復原碼」、「改用密碼金鑰」與「返回登入」" />
   <img className="hidden dark:block" src="/zh-Hant/images/shots/sign-in-mfa-dark.avif" alt="兩步驟驗證畫面，要求輸入 6 位數驗證器代碼，並提供「驗證驗證碼」、「改用復原碼」、「改用密碼金鑰」與「返回登入」" />
 </Frame>
@@ -87,7 +87,7 @@ description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟
 
 <Steps>
   <Step title="輸入驗證器代碼">
-    應用程式會顯示 **請輸入驗證器 App 顯示的 6 位數驗證碼。** 請開啟你的驗證器 App，輸入目前的代碼，並選擇 **驗證驗證碼（Verify code）**。
+    應用程式會顯示 **請輸入驗證器 App 顯示的 6 位數驗證碼。** 請開啟你的驗證器 App，輸入目前的代碼，並選擇 **驗證驗證碼**。
 
     當應用程式進入下一個畫面，就表示成功了。
   </Step>
@@ -95,10 +95,10 @@ description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟
 
 你也可以用其他方式完成這個步驟：
 
-- **改用密碼金鑰（Use a passkey）**：在瀏覽器中以通行金鑰確認。
-- **改用復原碼（Use a recovery code）**：輸入你開啟兩步驟驗證時儲存的其中一組復原碼。
+- **改用密碼金鑰**：在瀏覽器中以密碼金鑰確認。
+- **改用復原碼**：輸入你開啟兩步驟驗證時儲存的其中一組復原碼。
 
-如果看到 **驗證碼無效（That code didn’t work）**，請等待下一組代碼後再試一次。選擇 **返回登入（Back to sign-in）** 可以重新開始。
+如果看到 **驗證碼無效**，請等待下一組代碼後再試一次。選擇 **返回登入** 可以重新開始。
 
 ## 同意 AI 資料分享
 
@@ -107,24 +107,24 @@ description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟
   <img className="hidden dark:block" src="/zh-Hant/images/shots/onboarding-ai-consent-dark.avif" alt="「使用 AI Agent 之前」同意畫面，列出 AI 資料接收方，並提供「同意並繼續」與「暫時不要，先管理我的帳號」" />
 </Frame>
 
-登入後的第一個畫面是 **使用 AI Agent 之前（Before you use AI agents）**。Bot 使用其他公司提供的 AI 模型。為了完成你的工作，Nuphos 會把你的提示、對話記錄、你上傳的檔案與圖片，以及已連接工具的相關結果傳送給它們。畫面上的 **誰會收到這些資料（Who receives this data）** 會列出每一家公司。
+登入後的第一個畫面是 **使用 AI Agent 之前**。Bot 使用其他公司提供的 AI 模型。為了完成你的工作，Nuphos 會把你的提示、對話記錄、你上傳的檔案與圖片，以及已連接工具的相關結果傳送給它們。畫面上的 **誰會收到這些資料** 會列出每一家公司。
 
-- 選擇 **同意並繼續（Agree and continue）** 即可使用 Bot。
-- 如果你還不同意，請選擇 **暫時不要，先管理我的帳號（Not now — manage my account）**。你仍可在那裡選擇 **切換帳號（Switch account）** 或 **登出（Log out）**。
+- 選擇 **同意並繼續** 即可使用 Bot。
+- 如果你還不同意，請選擇 **暫時不要，先管理我的帳號**。你仍可在那裡選擇 **切換帳號** 或 **登出**。
 
-選擇 **閱讀隱私權政策（Read the privacy policy）** 可查看詳細內容。
+選擇 **閱讀隱私權政策** 可查看詳細內容。
 
-看到 **Bot、任務和收件匣（Bots, Tasks, and your Inbox）** 時，就表示成功了。請選擇 **繼續（Continue）**。
+看到 **Bot、任務和收件匣** 時，就表示成功了。請選擇 **繼續**。
 
 ## 首次啟動導覽
 
-接著會有一段簡短的導覽。在第一個畫面之後，直到你建立 Bot 為止，都可以選擇 **上一頁（Back）** 返回上一步。
+接著會有一段簡短的導覽。在第一個畫面之後，直到你建立 Bot 為止，都可以選擇 **上一頁** 返回上一步。
 
-1. **你的 Bot 透過執行環境工作（Your Bots work with runtimes）**：列出這台電腦上的 AI 工具（Claude Code、Codex 等），並依「已可使用」、「需要登入」或「尚未安裝」分組。它也可能提供你一台免費的雲端電腦。該怎麼選，請見[選擇 Bot 執行的位置](/runtimes/overview)。
-2. **你的 Bot 應該能接觸什麼？**：挑選你常用的工具，例如 GitHub、Slack、Linear 或 Gmail（AWS 等雲端帳號稍後在**連接器**中連接）。你的第一個 Bot 會提議稍後再替你連接。請選擇 **繼續（Continue）**（未選取任何項目時，按鈕會顯示 **略過（Skip）**）。
-3. **知道 Bot 什麼時候需要你（Know when your Bot needs you）**：開啟通知。請見下方說明。
-4. **讓 Nuphos 控制這台 Mac（Let Nuphos control this Mac）**（僅限 macOS）：請見下方說明。
-5. **為第一個 Bot 取名（Name your first Bot）**：為它命名並選擇它的執行環境。接著請繼續閱讀[建立你的第一個 Bot](/zh-Hant/get-started/first-bot)。
+1. **你的 Bot 透過執行環境工作**：列出這台電腦上的 AI 工具（Claude Code、Codex 等），並依「已可使用」、「需要登入」或「尚未安裝」分組。它也可能提供你一台免費的雲端電腦。該怎麼選，請見[選擇 Bot 執行的位置](/runtimes/overview)。
+2. **你的 Bot 應該能接觸什麼？**：挑選你常用的工具，例如 GitHub、Slack、Linear 或 Gmail（AWS 等雲端帳號稍後在**連接器**中連接）。你的第一個 Bot 會提議稍後再替你連接。請選擇 **繼續**（未選取任何項目時，按鈕會顯示 **略過**）。
+3. **知道 Bot 什麼時候需要你**：開啟通知。請見下方說明。
+4. **讓 Nuphos 控制這台 Mac**（僅限 macOS）：請見下方說明。
+5. **為第一個 Bot 取名**：為它命名並選擇它的執行環境。接著請繼續閱讀[建立你的第一個 Bot](/zh-Hant/get-started/first-bot)。
 
 ### 開啟通知
 
@@ -136,23 +136,23 @@ description: "下載 Nuphos Desktop、登入，並在幾分鐘內走完首次啟
 Bot 有時需要你：回答問題、核准某個步驟，或查看結果。通知會在這些時候提醒你。
 
 <Steps>
-  <Step title="選擇「開啟（Turn On）」">
-    在 **知道 Bot 什麼時候需要你（Know when your Bot needs you）** 畫面，選擇 **開啟（Turn On）**。你的系統會詢問是否允許 Nuphos 傳送通知，請選擇允許。
+  <Step title="選擇「開啟」">
+    在 **知道 Bot 什麼時候需要你** 畫面，選擇 **開啟**。你的系統會詢問是否允許 Nuphos 傳送通知，請選擇允許。
 
-    當系統顯示 **通知已開啟（Notifications are on）** 通知，且導覽自動前進，就表示成功了。
+    當系統顯示 **通知已開啟** 通知，且導覽自動前進，就表示成功了。
   </Step>
 </Steps>
 
-選擇 **稍後（Later）** 可略過通知並繼續。如果系統拒絕或不支援通知，畫面會顯示通知已關閉；在 macOS 與 Windows 上，可選擇 **打開設定（Open Settings）**，到系統設定中開啟通知。
+選擇 **稍後** 可略過通知並繼續。如果系統拒絕或不支援通知，畫面會顯示通知已關閉；在 macOS 與 Windows 上，可選擇 **打開設定**，到系統設定中開啟通知。
 
 ### 讓 Nuphos 控制這台 Mac（僅限 macOS）
 
 這個畫面會要求兩項 macOS 權限，讓你能從手機或另一台電腦開啟這台 Mac：
 
-- **螢幕錄製（Screen Recording）**：**顯示這台 Mac 的畫面。**
-- **輔助使用（Accessibility）**：**把點擊與按鍵送到這台 Mac。**
+- **螢幕錄製**：**顯示這台 Mac 的畫面。**
+- **輔助使用**：**把點擊與按鍵送到這台 Mac。**
 
-請在每一項旁選擇 **允許（Allow）**，並在開啟的 macOS 視窗中打開 Nuphos 的開關。當兩列都顯示 **開啟（On）**，且畫面顯示 **這台 Mac 已可以被控制**，就表示成功了。請選擇 **繼續（Continue）**，或選擇 **稍後（Later）** 略過。
+請在每一項旁選擇 **允許**，並在開啟的 macOS 視窗中打開 Nuphos 的開關。當兩列都顯示 **開啟**，且畫面顯示 **這台 Mac 已可以被控制**，就表示成功了。請選擇 **繼續**，或選擇 **稍後** 略過。
 
 允許「螢幕錄製」之後，請按 ⌘Q 結束 Nuphos 並重新開啟，權限才會生效。
 

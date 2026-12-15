@@ -7,24 +7,24 @@ description: "在你自己的筆電上執行 Claude Code、Codex 或 Antigravity
 
 ## 開始之前
 
-- 安裝 [Nuphos 桌面版 App](/use/desktop-tour) 並登入。App 會把你的筆電變成一台電腦。如果不使用 App，請改用 [CLI](/developers/cli#run-this-computer-as-a-runtime)。
+- 安裝 [Nuphos 桌面版 App](/zh-Hant/use/desktop-tour) 並登入。App 會把你的筆電變成一台電腦。如果不使用 App，請改用 [CLI](/developers/cli#run-this-computer-as-a-runtime)。
 - 在該執行環境的供應商有帳號，例如 Claude 或 ChatGPT 方案。
 
 ## 在你的筆電上新增執行環境
 
 <Steps>
   <Step title="找到你筆電的卡片">
-    開啟**設定 → 電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）。你筆電的卡片標示為**這台電腦**（This computer）。
+    開啟**設定 → 電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）。你筆電的卡片標示為**這台電腦**。
   </Step>
   <Step title="選擇執行環境">
-    在卡片上選擇 **+**。**新增執行環境**（New runtime）選單會列出 Claude Code、Codex、Antigravity 與其他執行環境。如果工具缺少，Nuphos 會自動安裝。
+    在卡片上選擇 **+**。**新增執行環境**選單會列出 Claude Code、Codex、Antigravity 與其他執行環境。如果工具缺少，Nuphos 會自動安裝。
   </Step>
   <Step title="登入">
     依照開啟的登入頁面指示，用你的供應商帳號核准存取。
   </Step>
 </Steps>
 
-當卡片上的執行環境顯示**線上**（Online），而且你可以在新任務的訊息輸入框中選到它，就代表成功了。
+當卡片上的執行環境顯示**線上**，而且你可以在新任務的訊息輸入框中選到它，就代表成功了。
 
 Nuphos 會把每個執行環境的設定與你自己的終端機設定分開。即使該工具在你的終端機中已經登入，Nuphos 仍可能要求你登入。
 
@@ -52,7 +52,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 <Steps>
   <Step title="開始登入">
-    在卡片上選擇 **+**，再選擇**登入 Antigravity**。或者選擇變暗的圖塊，再選擇**登入**（Sign in）。
+    在卡片上選擇 **+**，再選擇**登入 Antigravity**。或者選擇變暗的圖塊，再選擇**登入**。
   </Step>
   <Step title="使用 Google 登入">
     選擇**使用 Google 登入**，並在瀏覽器中完成。
@@ -61,7 +61,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 當圖塊不再變暗並顯示**線上**，就代表成功了。
 
-在 Nuphos 桌面版 App 中，你在 shell 中設定的 `GEMINI_API_KEY` 不會傳到 Antigravity。想使用 Gemini API 金鑰或 Vertex AI，請改在該執行環境的**自訂供應商**（Custom provider）中設定。
+在 Nuphos 桌面版 App 中，你在 shell 中設定的 `GEMINI_API_KEY` 不會傳到 Antigravity。想使用 Gemini API 金鑰或 Vertex AI，請改在該執行環境的**自訂供應商**中設定。
 
 ## 當你的筆電休眠時
 
@@ -82,24 +82,24 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 <Steps>
   <Step title="開啟電腦設定">
-    在**設定 → 電腦**中，開啟**這台電腦**的 **⋯** 選單，選擇**設定…**（Settings…）。
+    在**設定 → 電腦**中，開啟**這台電腦**的 **⋯** 選單，選擇**設定…**。
   </Step>
   <Step title="選擇何時保持喚醒">
-    在**防止 Mac 自動睡眠**（Prevent Mac auto-sleep）下，選擇其中一項：
+    在**防止 Mac 自動睡眠**下，選擇其中一項：
 
-    - **本機工作執行期間**（While local tasks are running）：只有在這台 Mac 上的 Agent 正在工作、等待你核准，或開著遠端終端機時。
-    - **登入 Nuphos 期間**（While signed in to Nuphos）：Nuphos 開啟且已登入的整段時間。
+    - **本機工作執行期間**：只有在這台 Mac 上的 Agent 正在工作、等待你核准，或開著遠端終端機時。
+    - **登入 Nuphos 期間**：Nuphos 開啟且已登入的整段時間。
 
-    **僅在連接電源時**（Only while connected to power）預設為開啟，所以使用電池的 Mac 仍會休眠。
+    **僅在連接電源時**預設為開啟，所以使用電池的 Mac 仍會休眠。
 
   </Step>
 </Steps>
 
-當設定顯示**正在讓這台 Mac 保持喚醒**（Keeping this Mac awake），就代表成功了。
+當設定顯示**正在讓這台 Mac 保持喚醒**，就代表成功了。
 
 螢幕仍然可以關閉，也仍然可以鎖定。闔上螢幕或選擇**睡眠**仍然會讓你的 Mac 進入休眠。讓 Mac 保持喚醒會消耗更多電力。
 
-在同一個對話框中，開啟**登入時開啟 Nuphos**（Open Nuphos at login），讓 Nuphos 在重新啟動後自動開啟。
+在同一個對話框中，開啟**登入時開啟 Nuphos**，讓 Nuphos 在重新啟動後自動開啟。
 
 ## 目前還做不到的事
 
@@ -116,7 +116,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
   <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
     比較 Nuphos 提供的電腦、筆電與伺服器。
   </Card>
-  <Card title="桌面版 App" icon="desktop" href="/use/desktop-tour">
+  <Card title="桌面版 App" icon="desktop" href="/zh-Hant/use/desktop-tour">
     安裝 App 並熟悉它的介面。
   </Card>
 </CardGroup>
