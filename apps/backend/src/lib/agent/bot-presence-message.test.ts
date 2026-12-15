@@ -33,7 +33,7 @@ describe('an offline Bot explained to its viewer', () => {
       reason: 'usage_limit',
       resetsAt,
       message: 'This Bot ran out of usage.',
-      action: 'none',
+      action: 'switch_runtime',
     })
   })
 
@@ -41,7 +41,7 @@ describe('an offline Bot explained to its viewer', () => {
     expect(REASONS.map((reason) => action(reason, true))).toEqual([
       'switch_runtime',
       'sign_in',
-      'none',
+      'switch_runtime',
       'switch_runtime',
       'switch_runtime',
       'none',
