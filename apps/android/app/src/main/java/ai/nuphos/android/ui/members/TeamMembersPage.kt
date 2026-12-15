@@ -110,7 +110,7 @@ fun TeamMembersPage(store: TeamMembersStore) {
             stringResource(R.string.members_cancel_invite), onDismiss = { confirm = null }) { store.cancel(ask.invitation) }
         is Confirm.Role -> {
             val name = teamRoleName(ask.role)
-            ConfirmDialog(stringResource(R.string.team_role_change_confirm, ask.member.displayName, name, stringResource(teamRoleSummaryRes(ask.role))),
+            ConfirmDialog(stringResource(R.string.team_role_change_confirm, ask.member.displayName, name, teamRoleSummaryRes(ask.role)?.let { stringResource(it) }.orEmpty()),
                 name, destructive = false, onDismiss = { confirm = null }) { store.setRole(ask.member, ask.role, name) }
         }
         Confirm.Leave -> ConfirmDialog(stringResource(R.string.members_leave_confirm),

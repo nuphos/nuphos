@@ -31,7 +31,6 @@ import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.session.InvitationsStore
 import ai.nuphos.android.ui.members.RoleSummary
-import ai.nuphos.android.ui.members.isKnownTeamRole
 import ai.nuphos.android.ui.members.teamRoleName
 import ai.nuphos.android.ui.profile.TeamAvatar
 import ai.nuphos.android.ui.theme.NuphosRadius
@@ -135,7 +134,7 @@ private fun InvitationCard(
                 }
             }
             // A role newer than the app gets no summary rather than another role's, as on iOS.
-            if (isKnownTeamRole(invitation.role)) RoleSummary(invitation.role, Modifier.testTag("invitation-role:${invitation.id}"))
+            RoleSummary(invitation.role, Modifier.testTag("invitation-role:${invitation.id}"))
             if (error != null) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("invitation-error:${invitation.id}"))
