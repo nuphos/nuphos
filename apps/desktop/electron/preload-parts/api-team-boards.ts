@@ -1,5 +1,7 @@
 import { ipcRenderer } from 'electron'
 
+import type { TeamBoardChange } from '../../src/api/team-board-types'
+
 // Team Boards (#5413) over the official API, and the pushes saying one changed.
 export const teamBoardsApi = {
   teamBoardFolders: (teamId: string) => ipcRenderer.invoke('teamBoards:folders', teamId),
@@ -32,8 +34,8 @@ export const teamBoardsApi = {
   ) => ipcRenderer.invoke('teamBoards:updateItem', teamId, boardId, itemId, { version, data }),
   teamBoardItemDelete: (teamId: string, boardId: string, itemId: string, version: number) =>
     ipcRenderer.invoke('teamBoards:deleteItem', teamId, boardId, itemId, version),
-  onTeamBoardChanges: (cb: (change: { teamId: string; boardId?: string }) => void) => {
-    const handler = (_e: unknown, change: { teamId: string; boardId?: string }) => cb(change)
+  onTeamBoardChanges: (cb: (change: TeamBoardChange) => void) => {
+    const handler = (_e: unknown, change: TeamBoardChange) => cb(change)
 
     ipcRenderer.on('teamBoards:changed', handler)
 

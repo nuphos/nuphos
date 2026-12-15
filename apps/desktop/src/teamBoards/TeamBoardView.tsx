@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../api'
@@ -18,13 +18,11 @@ export function TeamBoardView({
   boardId,
   canEdit,
   onBack,
-  onOpenConversation,
 }: {
   teamId: string
   boardId: string
   canEdit: boolean
   onBack: () => void
-  onOpenConversation: (sessionId: string) => void
 }) {
   const { resolved: theme } = useTheme()
   const { board, items } = useTeamBoard(teamId, boardId)
@@ -59,7 +57,8 @@ export function TeamBoardView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line-control px-2">
+      {/* The workspace panel toggle sits over this row's right end. */}
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line-control pl-2 pr-[var(--dock-toggle-pad)]">
         <IconButton label={t('All Boards')} icon={<ArrowLeft />} size="sm" onClick={onBack} />
         <InlineRename
           value={value.title}
@@ -72,14 +71,6 @@ export function TeamBoardView({
           maxLength={200}
           className="min-w-0 flex-1 truncate text-[13px] font-medium text-main"
         />
-        {value.botId && (
-          <IconButton
-            label={t('Open the Bot')}
-            icon={<Bot />}
-            size="sm"
-            onClick={() => value.botId && onOpenConversation(value.botId)}
-          />
-        )}
         <IconButton
           label={t('Reload')}
           icon={<RefreshCw />}

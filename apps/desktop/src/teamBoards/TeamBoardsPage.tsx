@@ -12,14 +12,12 @@ export function TeamBoardsPage({
   currentUserId,
   boardId,
   onOpenBoard,
-  onOpenConversation,
 }: {
   teamId: string
   currentUserId: string
   boardId: string
   /** '' goes back to the list. */
   onOpenBoard: (boardId: string) => void
-  onOpenConversation: (sessionId: string) => void
 }) {
   const role = useTeamMemberList(teamId)?.find((member) => member.id === currentUserId)?.role
   const canEdit = role === 'ADMINISTRATOR' || role === 'EDITOR'
@@ -32,7 +30,6 @@ export function TeamBoardsPage({
         boardId={boardId}
         canEdit={canEdit}
         onBack={() => onOpenBoard('')}
-        onOpenConversation={onOpenConversation}
       />
     )
 

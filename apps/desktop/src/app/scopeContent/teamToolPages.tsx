@@ -114,7 +114,6 @@ export function renderTeamToolPages(ctx: ScopeRenderContext): React.ReactNode | 
         currentUserId={ctx.currentUserId}
         boardId={filter}
         onOpenBoard={onFilterChange}
-        onOpenConversation={ctx.onOpenConversation}
       />,
     )
 

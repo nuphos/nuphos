@@ -87,6 +87,8 @@ export function TeamBoardsList({ teamId, canEdit, onOpenBoard }: ListProps) {
       </div>
     )
 
+  // The compact list orders Boards and folders by name on purpose. It ignores the team-shared
+  // `position` and `pinnedAt`, so other clients that reorder or pin may show another order.
   const ordered = [...boards].sort((a, b) => byName.compare(a.title, b.title))
   const folderIds = new Set(folders.map((folder) => folder.id))
   const renderRows = (rows: TeamBoardSummary[]) => (
@@ -105,7 +107,8 @@ export function TeamBoardsList({ teamId, canEdit, onOpenBoard }: ListProps) {
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
+    // The workspace panel toggle sits over the top right corner.
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 pr-[var(--dock-toggle-pad)]">
       {editFolders && (
         <form onSubmit={create} className="flex items-center gap-2">
           <input

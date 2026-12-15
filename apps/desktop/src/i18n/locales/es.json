@@ -3554,7 +3554,6 @@
   "Open stack in AWS Console": "Abrir el stack en la consola de AWS",
   "Open storage class {name}": "Abrir clase de almacenamiento {name}",
   "Open team": "Abrir equipo",
-  "Open the Bot": "Abrir el Bot",
   "Open the app → left sidebar {manage} → {secrets} → {federated} → Add credential → scenario {issuer}": "Abre la app → barra lateral izquierda {manage} → {secrets} → {federated} → Add credential → escenario {issuer}",
   "Open the group in Lark → tap the group name at the top → {settings}.": "Abre el grupo en Lark → toca el nombre del grupo en la parte superior → {settings}.",
   "Open the instabox dashboard and go to {page}, or run {command}.": "Abre el panel de instabox y ve a {page}, o ejecuta {command}.",

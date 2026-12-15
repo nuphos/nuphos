@@ -20,4 +20,5 @@ export type TeamBoardItem = {
 }
 
 export type TeamBoardFolder = { id: string; name: string }
+/** A Board (`boardId`) or the team's folders that changed, pushed on the team's change stream. */
 export type TeamBoardChange = { teamId: string; boardId?: string }

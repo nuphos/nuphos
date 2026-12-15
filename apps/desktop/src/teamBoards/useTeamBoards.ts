@@ -39,6 +39,8 @@ export function useTeamBoardFolders(teamId: string) {
       try {
         return await api.teamBoardFolders(teamId)
       } catch (error) {
+        // Backends v0.167.0 to v0.171.0 serve /boards without /board-folders (#5790 arrived
+        // in v0.172.0): show their Boards without folders. Remove once those are retired.
         const { code, message } = parseAtlasError(error)
 
         if (

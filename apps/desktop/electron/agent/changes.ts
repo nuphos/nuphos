@@ -6,6 +6,8 @@ import { agentAccount } from './http.ts'
 import { broadcast } from './notify.ts'
 import { abortableSleep } from './stream-errors.ts'
 
+import type { TeamBoardChange } from '../../src/api/team-board-types'
+
 /**
  * `sessionId` null with `connected`: the stream came up (whatever is on screen reads again)
  * or went down (the team's chats poll until it is back).
@@ -16,8 +18,6 @@ export type AgentChange = {
   connected?: boolean
   groupPhotoChanged?: boolean
 }
-/** A team Board whose page, metadata or items changed, on the same stream. */
-export type TeamBoardChange = { teamId: string; boardId?: string }
 
 // The backend's heartbeat is 5 s: three missed is a dead stream.
 const SILENT_MS = 15_000
