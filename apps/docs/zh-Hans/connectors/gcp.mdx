@@ -1,0 +1,143 @@
+---
+title: "GCP"
+description: "通过引导式设置连接团队自己的 Google Cloud 项目，让 Bot 与任务以短期访问权限在其中工作。"
+---
+
+这一页帮助你连接团队已经拥有的 Google Cloud 项目，让你的 Bot 与任务可以查看并处理 GKE 集群、Compute Engine VM、Cloud Run 服务与防火墙规则等资源。
+
+Nuphos 绝不保存服务账号密钥。你会在项目中创建一个**服务账号**（供软件而非人员使用的 Google Cloud 身份），并让你的 Nuphos 团队**代表**它行事。每当 Bot 或任务需要使用 Google Cloud，Nuphos 会取得一个大约持续一小时的令牌。服务账号的角色就是硬性上限：无论要求 Bot 做什么，都不会超出这些权限。
+
+## 开始之前
+
+- **你需要在 Nuphos 团队中拥有管理员角色。** 连接 GCP 会让 Bot 与任务在真实的云项目中执行操作，所以只有**管理员**可以添加或移除。也只有管理员可以保存或移除这个连接。请见[团队与角色](/zh-Hans/team/members-and-roles)。
+- **你需要在项目中拥有权限**，才能启用 API、创建服务账号并变更 IAM。
+- **先选好项目。** 一个连接只涵盖一个项目。请分开连接 staging 与 production，以便共享给不同的人。
+
+## 引导式设置（推荐）
+
+如果你的电脑上已安装 Google Cloud CLI（`gcloud`），并已登录你要连接的项目，Nuphos 可以在新任务中替你完成设置。
+
+<Steps>
+  <Step title="打开 Google Cloud / Firebase 连接器">
+    打开**连接器**，找到 **Google Cloud / Firebase**，然后开始新的连接。Nuphos 会在这台电脑上寻找 Google Cloud CLI。
+  </Step>
+  <Step title="开始引导式设置">
+    Nuphos 找到 CLI 后，你会看到**接下来交给 Nuphos。**以及三个步骤：**检查你的账号**、**设置连接**与**验证并连接**。点击**在任务中设置**，这台电脑上就会打开一个新任务。
+
+    {/* shot: gcp-guided-setup */}
+  </Step>
+  <Step title="确认项目与访问权限">
+    任务会先检查你的 CLI 使用的是哪个 Google 账号与项目，请确认是你要的项目。接着，在变更任何 IAM 设置之前，它会询问 Bot 应该被允许做哪些事。
+  </Step>
+  <Step title="等待完成">
+    任务会创建服务账号、授予访问权限，然后替你保存并测试连接。你不需要把任何内容粘贴到 Nuphos。
+  </Step>
+</Steps>
+
+当项目出现在你的连接中，而且它的集群与 VM 开始出现在 Nuphos 里，就表示设置成功。
+
+破坏性或高风险的云变更会等待你的审批，个别操作则遵循 [自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
+
+如果 Nuphos 找不到 CLI，或你点击**改为手动设置**，就会看到下方的控制台逐步指南。
+
+## 手动设置
+
+对话框会带你在 Google Cloud 控制台完成六个步骤。以下在适用处附上对应的 `gcloud` 命令；请把 `PROJECT_ID` 换成你的项目 ID。
+
+<Steps>
+  <Step title="启用 API">
+    开启 Cloud Resource Manager API 与 IAM API：
+
+    ```bash
+    gcloud services enable \
+      cloudresourcemanager.googleapis.com \
+      iam.googleapis.com \
+      --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="创建服务账号">
+    将它命名为 `nuphos-connector`：
+
+    ```bash
+    gcloud iam service-accounts create nuphos-connector --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="授予项目访问权限">
+    对话框建议使用 **Infrastructure Admin**（`roles/iam.infrastructureAdmin`）：
+
+    ```bash
+    gcloud projects add-iam-policy-binding PROJECT_ID \
+      --member="serviceAccount:nuphos-connector@PROJECT_ID.iam.gserviceaccount.com" \
+      --role="roles/iam.infrastructureAdmin"
+    ```
+
+    这个角色能变更很多东西。如果你只想让 Bot 查看资源，请改为授予你使用的服务的只读角色。
+  </Step>
+  <Step title="具备访问权限的主体">
+    控制台的创建向导最后有一个主体子步骤。两个字段都保持空白，然后点击**Done**。Nuphos 需要的授权会在下一步直接设置在服务账号上。
+  </Step>
+  <Step title="让 Nuphos 模拟服务账号">
+    在服务账号上授予你的 Nuphos 团队 **Service Account Token Creator** 角色。这是唯一一处要粘贴 Nuphos 的身份而不是你自己的身份。请从对话框复制主体，它是你团队专属的：
+
+    ```bash
+    gcloud iam service-accounts add-iam-policy-binding \
+      nuphos-connector@PROJECT_ID.iam.gserviceaccount.com \
+      --member="PRINCIPAL_FROM_THE_DIALOG" \
+      --role="roles/iam.serviceAccountTokenCreator" \
+      --project=PROJECT_ID
+    ```
+
+    在控制台中请留意**角色**字段：它默认会开在 **Service Account Admin**，那是另一个角色。
+  </Step>
+  <Step title="输入详细信息">
+    输入**服务账号邮箱**（`nuphos-connector@PROJECT_ID.iam.gserviceaccount.com`）与**项目 ID**，然后点击**绑定**。
+  </Step>
+</Steps>
+
+当对话框关闭、项目出现在你的连接中，就表示设置成功。Nuphos 会在保存前先测试它能否代表服务账号行事。这项测试并不能证明该账号具备之后任务需要的所有权限。
+
+## 谁可以使用这个连接
+
+在对话框中，**谁可以使用**决定哪些队友可以为自己的 Bot 与任务选择这个项目。新连接默认只有你能使用。一旦共享出去，就只有管理员可以管理它。请见 [谁可以使用连接](/zh-Hans/security/access-control)。
+
+云账号还有两条额外规则：
+
+- 只有**管理员**与**编辑者**可以使用云账号。查看者即使列在名单上也无法使用。
+- 在共享聊天中，发送消息的人与聊天所有者都必须获准使用这个项目。
+
+## 常见权限错误
+
+| 你看到的情况 | 代表什么 | 怎么处理 |
+| --- | --- | --- |
+| 点击**绑定**时出现 `gcp_service_account_not_impersonable` | Nuphos 还无法代表服务账号行事。 | 确认 Token Creator 授权使用的是对话框中的完整主体。新授权最多可能需要一分钟才会生效，请再试一次。 |
+| 「One or more users named in the policy do not belong to a permitted customer」 | 组织策略（域名限制共享）挡下了这项授权。主体本身没有错。 | 请组织策略管理员在这个项目上允许这一个主体。 |
+| 你无法开始新的 GCP 连接 | 你不是管理员。 | 请管理员连接这个项目。 |
+| 任务运行时出现 `PERMISSION_DENIED` 或 `gcp_service_account_permission_denied` | 服务账号的角色不允许该操作。 | 请负责管理这个项目的人，加上范围最小的缺少角色。 |
+| `gcp_api_disabled` | 任务需要的某个 Google Cloud API 在项目中处于关闭状态。 | 用错误信息中显示的命令启用它，然后再试一次。 |
+
+详情请见[权限错误](/zh-Hans/troubleshooting/permission-errors#云权限错误)。
+
+## 访问权限如何工作
+
+| | |
+| --- | --- |
+| **Nuphos 如何取得访问权限** | 你团队的身份通过工作负载身份联合，代表 `nuphos-connector` 行事 |
+| **如何挡住其他团队** | Token Creator 授权指定的是你团队专属的主体 |
+| **访问权限持续多久** | 大约一小时，需要时才重新创建 |
+| **Nuphos 保存什么** | 只有服务账号邮箱与项目 ID，绝不保存密钥 |
+
+完整的安全设计请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="Kubernetes 集群" icon="dharmachakra" href="/zh-Hans/infrastructure/clusters">
+    浏览 Nuphos 在你项目中找到的 GKE 集群。
+  </Card>
+  <Card title="谁可以使用连接" icon="users" href="/zh-Hans/security/access-control">
+    把项目共享给适合的队友。
+  </Card>
+  <Card title="AWS" icon="aws" href="/zh-Hans/connectors/aws">
+    用相同方式连接 AWS 账号。
+  </Card>
+</CardGroup>

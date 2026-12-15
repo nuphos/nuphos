@@ -38,7 +38,7 @@ function buildOptions(): RedisOptions {
 
 /** One server from ATLAS_REDIS_URL when set, otherwise the Sentinels' master. */
 function redisTarget(): RedisOptions {
-  if (config.redis.url) return parseRedisUrl(config.redis.url, config.redis.password)
+  if (config.redis.url) return parseRedisUrl(config.redis.url)
   if (config.redis.sentinels.length === 0) {
     throw new Error('Set ATLAS_REDIS_URL, or list at least one host:port in ATLAS_REDIS_SENTINELS')
   }

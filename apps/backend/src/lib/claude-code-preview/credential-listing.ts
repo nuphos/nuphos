@@ -224,7 +224,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     idOf: (a) => a.accountId,
     details: (a, id) => ({
       label: a.label,
-      usage: `Computers from Nuphos billed to this instabox account: list_boxes, create_box (accountId=${id}) and update_box. The key stays server-side.`,
+      usage: `Computers from Nuphos billed to this instabox account: list_computers, create_computer (accountId=${id}) and update_computer. The key stays server-side.`,
     }),
     unsetMeansAll: true,
   }),

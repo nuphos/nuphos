@@ -1,0 +1,59 @@
+---
+title: "GitLab"
+description: "連接 gitlab.com 或自行架設的 GitLab 執行個體。"
+---
+
+Nuphos 透過 **OAuth** 連接 GitLab：gitlab.com 開箱即可使用，自行架設的執行個體則需要你先建立一次 OAuth 應用程式。連接後，代理就能處理 merge request、pipeline、issue 與儲存庫內容。
+
+## 連接
+
+### gitlab.com
+
+<Steps>
+  <Step title="開始連接">
+    在**連接器 → 連接 → GitLab** 中，將主機保留為 `https://gitlab.com` 並進行授權。瀏覽器會開啟 GitLab 的授權同意畫面。
+  </Step>
+  <Step title="核准並返回">
+    核准所要求的範圍。GitLab 會重新導向回桌面版 App（透過 `nuphos://gitlab-callback` 連結），連線隨即完成。
+  </Step>
+</Steps>
+
+### 自行架設的 GitLab
+
+如果是自行架設的執行個體，你需要提供自己的 OAuth 應用程式：
+
+<Steps>
+  <Step title="在你的 GitLab 上建立 OAuth 應用程式">
+    在你的 GitLab 中（Admin Area → Applications，或群組／使用者層級的應用程式）建立一個應用程式，範圍設為 **`api`**、**`read_user`**、**`read_repository`**、**`write_repository`**，並將 **redirect URI** 設為 Nuphos 對話框中顯示的值（它指向 Nuphos 後端的 `/gitlab-app/setup`）。
+  </Step>
+  <Step title="在 Nuphos 中輸入主機與應用程式憑證">
+    將 **GitLab 主機**設為你的執行個體網址（例如 `https://gitlab.example.com`），貼上 **Application ID** 與 **Secret**，然後依照上述方式授權。
+  </Step>
+</Steps>
+
+<Note>
+  Nuphos 會對 GitLab 主機套用 SSRF 防護：私人位址、迴路位址與雲端中繼資料位址都會被拒絕。請使用真實且可連線的 HTTPS 主機。
+</Note>
+
+## 在 Nuphos App 中
+
+不必離開 Nuphos，就能瀏覽已連接的命名空間，包括 merge request、pipeline 與儲存庫內容。
+
+## 代理能為你做什麼
+
+當程式碼與 CI 都看得到時，代理就能把已部署的內容與它的來源串連起來。你可以這樣問它：
+
+- *「部署 pipeline 通過了嗎？這次發布了什麼？」*：它會讀取 pipeline 及其背後的 commit。
+- *「上次合併後正式環境就壞了，改了什麼？」*：它會把事故發生的時間區間與已合併的 MR 對照，並讀取 diff。
+- *「替這件事開一個 issue，並附上失敗的 pipeline 連結。」*：請指定專案，並在發布前檢查預計建立的 issue。
+
+## 權限與授權
+
+由團隊管理員連接這個綁定。私人連線只能由擁有者使用、變更或移除；其他連線也可以由管理員使用、變更與移除。請見[成員清單](/zh-Hant/security/access-control)。在請代理使用連線之前，先在對話中選取它。無論提示或權限模式為何，供應商本身的權限永遠是最外層的限制。
+
+具破壞性或高風險的雲端變更會等待你的核准；工單、儲存庫寫入與其他例行動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)執行，除非你明確要求代理先確認，否則不會請求核准。請見[核准](/zh-Hant/use/approvals)。
+
+## 小提醒
+
+- 對於自行架設的執行個體，每個執行個體只需建立**一次** OAuth 應用程式；之後的連接方式就和 gitlab.com 相同。
+- 權杖會加密儲存並自動更新。

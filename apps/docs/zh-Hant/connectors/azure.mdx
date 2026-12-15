@@ -1,0 +1,62 @@
+---
+title: "Microsoft Azure"
+description: "以工作負載身分識別聯合連接 Azure 訂用帳戶，不需要儲存或輪替用戶端密碼。"
+---
+
+Nuphos 透過 **OIDC 工作負載身分識別聯合**連上 Azure。你在 Entra ID 註冊一個應用程式，加上一個信任 Nuphos 簽發者的同盟憑證，再在訂用帳戶上授予該應用程式一個 RBAC 角色。Nuphos 會為每個團隊簽發短效權杖，並在 Entra 換成 ARM 存取權杖。
+
+**不會建立、貼上或儲存任何用戶端密碼**：權杖*本身*就是憑證。Nuphos 只儲存三個 GUID：租用戶、用戶端與訂用帳戶。
+
+## 連接
+
+**連接器 → 連接 → Azure** 中的精靈會帶你完成這些步驟；它顯示的值是你的團隊專屬的，請從 App 中複製，不要從這裡複製。
+
+### 1. 註冊應用程式與同盟憑證
+
+在 Azure 入口網站開啟 **Entra ID → App registrations → New registration**。命名為 `Nuphos`，選擇單一租用戶，不需要重新導向 URI。
+
+接著開啟該應用程式 → **Manage → Certificates & secrets → Federated credentials → Add credential**，情境選擇 **Other issuer**：
+
+| 欄位 | 值 |
+| --- | --- |
+| Issuer | `https://nuphos.ai` |
+| Type | **Explicit subject identifier**（預設值） |
+| Value | `nuphos:team:<your-team-id>`，顯示在精靈中 |
+| Name | `nuphos`（Entra 之後不允許修改） |
+| Audience | `api://AzureADTokenExchange` |
+
+記下應用程式概觀頁面上的**應用程式 (用戶端) 識別碼**，以及 **Microsoft Entra ID → Overview**中你的**目錄 (租用戶) 識別碼**。最後一步會要求填入這兩個值。
+
+### 2. 在訂用帳戶上指派角色
+
+開啟訂用帳戶 → **Access control (IAM) → Add role assignment**。若只要瀏覽就選**Reader**，或依你要完成的工作選擇範圍更廣的角色，例如 AKS 可選*Azure Kubernetes Service Cluster User Role*。
+
+在**成員**分頁選擇 *User, group, or service principal*，再按 **+ Select members**。輸入文字之前面板是空的：搜尋 `Nuphos` 即可找到你註冊的應用程式。
+
+### 3. 綁定訂用帳戶
+
+回到 Nuphos，輸入租用戶、用戶端與訂用帳戶 ID。Nuphos 會在儲存前交換權杖並讀取訂用帳戶，因此同盟憑證不符或缺少角色指派會當場被拒絕，而不是之後才失敗。
+
+## 在 Nuphos App 中
+
+- **應用程式**：綁定在這個訂用帳戶下的應用程式，以及每個應用程式的 RBAC 角色指派，也就是「它實際上能做什麼」的一覽。
+- **叢集**：在訂用帳戶中找到的 AKS 叢集，會和 EKS、GKE 等其他叢集一起出現在共用的 [叢集瀏覽器](/zh-Hant/infrastructure/clusters)中。
+
+## 代理能為你做什麼
+
+代理會在你指派的角色範圍內，透過 Azure Resource Manager 操作訂用帳戶：檢查資源、將資源與你其他[已連接的帳號](/zh-Hant/connectors/overview)交叉比對，並在進行高風險變更之前請求你的[核准](/zh-Hant/use/approvals)。
+
+## 缺少雲端權限
+
+先前的[權限管理流程](/zh-Hant/troubleshooting/permission-errors#舊的權限管理連線)已停用。如果 Azure 回傳 AuthorizationFailed 錯誤，請確認訂用帳戶與應用程式身分，再請有權限的管理員套用範圍最小的缺少 RBAC 指派。代理可以透過所選電腦上已授權的本機 CLI 協助處理。請見[雲端權限錯誤](/zh-Hant/troubleshooting/permission-errors#雲端權限錯誤)。
+
+## 權限與授權
+
+- **你指派的 RBAC 角色**是最外層的上限。如果只想讓代理查看，就指派 Reader。
+- **硬性邊界：誰可以使用。** 只有團隊**管理員**可以綁定訂用帳戶。它一開始只屬於連接它的成員私人所有，該成員可以透過它的[成員清單](/zh-Hant/security/access-control)分享；一旦不再是私人連線，管理員就能管理清單或移除訂用帳戶。
+- **軟性邊界：代理可以用它做什麼。** 指派的 RBAC 角色會限制存取範圍。具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)處理。請見[核准](/zh-Hant/use/approvals)。
+
+## 小提醒
+
+- Entra 會自行抓取簽發者的 JWKS，因此不需要貼上公開金鑰，你這邊也沒有需要輪替的東西。
+- 同盟憑證綁定在**你的團隊**的 subject 上。其他 Nuphos 團隊的權杖無法滿足它，請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。

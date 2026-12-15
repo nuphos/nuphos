@@ -26,6 +26,7 @@ pub use rmcp;
 
 pub mod acp;
 pub mod auth;
+pub(crate) mod http_client;
 pub mod llm;
 pub mod mcp;
 pub mod native;

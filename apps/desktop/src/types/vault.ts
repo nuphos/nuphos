@@ -13,6 +13,35 @@ export type VaultStatus = {
   devices: VaultDevice[]
 }
 
+/** Whether losing every device still leaves a way back to the team key. */
+export type TeamKeyBackup = {
+  recoveryVerifiedAt: string | null
+  personalDevices: number
+  satisfied: boolean
+}
+
+/** A device, computer or recovery code given the team key, or waiting for it. */
+export type TeamKeyRecipient = {
+  id: string
+  userId: string
+  name: string
+  kind: 'device' | 'computer' | 'recovery'
+  state: 'pending' | 'approved'
+  fingerprint: string
+}
+
+export type TeamKeyStatus = {
+  /** This app's device among the recipients, when it asked. */
+  thisRecipientId: string | null
+  /** Whether this app opened every version, not what the backend says. */
+  holds: boolean
+  /** The latest version, or null before the team key is made. */
+  version: number | null
+  rotationRequired: boolean
+  backup: TeamKeyBackup
+  recipients: TeamKeyRecipient[]
+}
+
 export type VaultItemSummary = {
   name: string
   updatedAt: string

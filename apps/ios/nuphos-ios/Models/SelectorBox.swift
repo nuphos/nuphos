@@ -4,8 +4,6 @@ import Foundation
 struct AgentDevice: Decodable, Sendable {
     struct Box: Decodable, Sendable {
         let state: String
-        /// While an Update restarts its host; the backend drops it once the host is back or gives up.
-        var updateStartedAt: String? = nil
     }
     struct Metrics: Decodable, Sendable {
         struct Capacity: Decodable, Sendable {

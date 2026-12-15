@@ -108,7 +108,7 @@ async function thisDevice(remote: RemoteDevice[]) {
     : null
 }
 
-async function enrolledKey() {
+export async function enrolledKey() {
   const mine = await thisDevice(await devices())
 
   if (mine?.state !== 'enrolled')
