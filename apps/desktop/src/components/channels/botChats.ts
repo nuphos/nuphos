@@ -13,15 +13,6 @@ export function botOfChannel(
   return faces?.length === 1 && faces[0]?.agent ? faces[0].id : undefined
 }
 
-/**
- * A chat the viewer's Bot opened with a teammate's Bot alone, marked so when it was made. It is
- * the Bots' to hold, read from each Bot's own panel rather than listed as a chat; one the viewer
- * is in themselves, even with two Bots added, stays listed.
- */
-export function isBotToBotChat(chat: { botToBot?: true } | null | undefined): boolean {
-  return chat?.botToBot === true
-}
-
 /** One page of the viewer's channels, archived ones included. */
 export type ReadChannelPage = (cursor?: string) => Promise<AgentConversationsPage>
 

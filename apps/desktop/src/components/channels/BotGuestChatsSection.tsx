@@ -11,12 +11,9 @@ import { Modal } from '../Modal'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
 
-/** A Bot-to-Bot chat has no person to name: it reads as the Bots in it. */
-const botToBot = (chat: BotGuestChat) => chat.botToBot
-
 /** A chat's line: the Bots when they talk to each other, its name when it is a group chat, else the teammate who talks to the Bot. */
 const chatLabel = (chat: BotGuestChat) =>
-  botToBot(chat) ? chat.bots.join(' & ') : chat.group && chat.title ? chat.title : chat.user.name
+  chat.botToBot ? chat.bots.join(' & ') : chat.group && chat.title ? chat.title : chat.user.name
 
 const clock = (sentAt: string | null) => {
   const date = sentAt ? new Date(sentAt) : null
@@ -114,7 +111,7 @@ export function BotGuestChatsSection({
         <SummaryRow
           key={chat.sessionId}
           icon={
-            botToBot(chat) ? (
+            chat.botToBot ? (
               <Bot className="size-3.5" strokeWidth={1.8} />
             ) : chat.group ? (
               <Users className="size-3.5" strokeWidth={1.8} />
@@ -123,7 +120,7 @@ export function BotGuestChatsSection({
             )
           }
           label={chatLabel(chat)}
-          note={chat.group && !botToBot(chat) ? chat.user.name : undefined}
+          note={chat.group && !chat.botToBot ? chat.user.name : undefined}
           onClick={() => setOpen(chat)}
         />
       ))}
