@@ -50,6 +50,10 @@ export class LocalFileStream implements SocketLike {
       path?: unknown
       action?: unknown
       sessionId?: unknown
+      sessionHomeEpoch?: unknown
+      openabSessionId?: unknown
+      allowWorkspace?: unknown
+      identifyCrossConversation?: unknown
       url?: unknown
       size?: unknown
       sha256?: unknown
@@ -94,6 +98,11 @@ export class LocalFileStream implements SocketLike {
         path: request.path,
         action: request.action,
         sessionId: request.sessionId,
+        sessionHomeEpoch: request.sessionHomeEpoch,
+        openabSessionId:
+          typeof request.openabSessionId === 'string' ? request.openabSessionId : undefined,
+        allowWorkspace: request.allowWorkspace === false ? false : undefined,
+        identifyCrossConversation: request.identifyCrossConversation === true ? true : undefined,
         url: request.url,
         size: request.size,
         sha256: request.sha256,

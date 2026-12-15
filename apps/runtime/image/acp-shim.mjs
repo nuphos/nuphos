@@ -13,7 +13,7 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
-import { lstatSync, mkdirSync, symlinkSync } from 'node:fs'
+import { lstatSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
@@ -274,6 +274,33 @@ function shareFromRuntimeHome(path, sessionHome, runtimeHome) {
     process.stderr.write(
       `nuphos: could not share ${path} with the runtime home: ${error.message}\n`,
     )
+  }
+}
+
+/** Binds an Antigravity artifact directory to its Nuphos conversation for read-only preview. */
+function recordAntigravitySessionOwner(agentHome, agySessionId, nuphosSessionId) {
+  if (
+    typeof agentHome !== 'string' ||
+    !agentHome ||
+    typeof agySessionId !== 'string' ||
+    !agySessionId ||
+    agySessionId === '.' ||
+    agySessionId === '..' ||
+    agySessionId.startsWith('.') ||
+    /[\\/\0]/.test(agySessionId) ||
+    typeof nuphosSessionId !== 'string' ||
+    !nuphosSessionId.trim()
+  )
+    return
+  try {
+    const dir = join(agentHome, '.gemini', 'antigravity-cli', 'brain', agySessionId)
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    writeFileSync(join(dir, '.nuphos-session-id'), `${nuphosSessionId}\n`, {
+      flag: 'wx',
+      mode: 0o600,
+    })
+  } catch {
+    // Already bound or unwritable; never fail a turn for preview metadata.
   }
 }
 
@@ -1041,6 +1068,12 @@ export function runShim({
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
       const sessionId = reply.result?.sessionId ?? params.sessionId
+      if (provider === 'antigravity')
+        recordAntigravitySessionOwner(
+          agentEnvironment?.NUPHOS_AGENT_HOME,
+          sessionId,
+          context?.env?.NUPHOS_SESSION_ID,
+        )
       if (sessionId && typeof params.cwd === 'string') sessionDirectories.set(sessionId, params.cwd)
       // A new session's first prompt can come before the agent reports it is connecting.
       if (spec.mcpReady && !params.sessionId && params.mcpServers.length) mcpWait(sessionId)

@@ -42,6 +42,15 @@ export function nuphosSessionHomeEnv(sessionEnv = {}, runtimeEnv = process.env) 
     nuphosMkdir(dir, { recursive: true, mode: 0o700 })
     if (!nuphosLstat(dir).isDirectory()) throw new Error('Session home must be a directory')
   }
+  try {
+    // Lets file preview map a session home back to its Nuphos conversation; hidden by the dot prefix.
+    nuphosWriteFile(nuphosJoin(home, '.nuphos-session-id'), `${id}\n`, {
+      flag: 'wx',
+      mode: 0o600,
+    })
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+  }
   nuphosKeepSessionHome(root, home)
   // macOS finds the login Keychain through HOME, so without this a session has
   // none and every Keychain user (Chrome, for one) raises "Keychain Not Found".

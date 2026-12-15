@@ -568,6 +568,9 @@ test('antigravity takes the instructions on the first prompt only', async () => 
     ])
     assert.equal(reply.result.seen.env.NUPHOS_AGENT_HOME, home)
     assert.equal(reply.result.seen.params._meta.rules, undefined)
+    const ownerFile = join(home, '.gemini', 'antigravity-cli', 'brain', 's1', '.nuphos-session-id')
+    assert.equal(fs.readFileSync(ownerFile, 'utf8').trim(), 'conversation-1')
+    assert.equal(fs.statSync(ownerFile).mode & 0o777, 0o600)
 
     const first = await call('session/prompt', {
       sessionId: 's1',

@@ -108,3 +108,74 @@ test("an agent instance's files are read from its own workspace, an unknown inst
     assert.equal((await send(LocalFileStream.open(state)!, 'box-check.md')).error, 'file_not_found')
     assert.equal(LocalFileStream.open(state, 'i-2'), null)
   }))
+
+test('reads Antigravity artifacts and forwards cross-conversation and epoch fields', () =>
+  fixture(async (root) => {
+    const workspace = join(root, 'workspace')
+    const agyCli = join(root, 'antigravity-home', '.gemini', 'antigravity-cli')
+    const brain = join(agyCli, 'brain', 'agy-conv-1')
+
+    await mkdir(workspace, { recursive: true })
+    await mkdir(join(brain, '.system_generated'), { recursive: true })
+    await writeFile(join(brain, '.nuphos-session-id'), 'session-a\n')
+    await writeFile(join(brain, 'report.md'), 'hello artifact')
+    await writeFile(join(brain, '.system_generated', 'log.txt'), 'secret')
+    await writeFile(join(agyCli, 'antigravity-oauth-token'), 'oauth-secret')
+
+    const call = (payload: Record<string, unknown>) =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        const stream = new LocalFileStream(workspace)
+
+        stream.addEventListener('open', () => stream.send(JSON.stringify(payload)))
+        stream.addEventListener('message', ({ data }) => resolve(JSON.parse(String(data))))
+        stream.addEventListener('close', () => reject(new Error('closed without a result')))
+      })
+
+    const own = await call({
+      path: join(brain, 'report.md'),
+      action: 'read',
+      sessionId: 'session-a',
+    })
+
+    assert.equal(Buffer.from(String(own.data), 'base64').toString(), 'hello artifact')
+    assert.equal(
+      (
+        await call({
+          path: join(brain, '.system_generated', 'log.txt'),
+          action: 'read',
+          sessionId: 'session-a',
+        })
+      ).error,
+      'forbidden_path',
+    )
+    assert.equal(
+      (
+        await call({
+          path: join(agyCli, 'antigravity-oauth-token'),
+          action: 'read',
+          sessionId: 'session-a',
+        })
+      ).error,
+      'forbidden_path',
+    )
+    assert.deepEqual(
+      await call({
+        path: join(brain, 'report.md'),
+        action: 'read',
+        sessionId: 'session-b',
+        identifyCrossConversation: true,
+      }),
+      { error: 'cross_conversation_owner', ownerSessionId: 'session-a' },
+    )
+    assert.equal(
+      (
+        await call({
+          path: '/workspace/missing.md',
+          action: 'read',
+          sessionId: 'session-a',
+          allowWorkspace: false,
+        })
+      ).error,
+      'forbidden_path',
+    )
+  }))

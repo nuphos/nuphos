@@ -6,6 +6,8 @@ export const RUNTIME_FILE_OUTPUT_MAX = 1024 * 1024
 export const RUNTIME_FILE_PROGRAM = String.raw`
 const fs = await import('node:fs/promises');
 const path = await import('node:path');
+const os = await import('node:os');
+const crypto = await import('node:crypto');
 const constants = (await import('node:fs')).constants;
 const limit = ${RUNTIME_FILE_LIMIT};
 let handle;
@@ -22,14 +24,9 @@ try {
   if (typeof input.path !== 'string' || input.path.length > 4096 || input.path.includes('\0')) throw Error('invalid_path');
   const workspace = input.workspace;
   if (typeof workspace !== 'string' || !path.isAbsolute(workspace)) throw Error('invalid_path');
-  // A saved secret lives outside the workspace, so a runtime with no such directory
-  // (an agent host that is not the runtime image) can still have one read.
   const missing = input.secret === true && !(await fs.lstat(workspace).catch(() => null));
   if (!missing && (await fs.lstat(workspace)).isSymbolicLink()) throw Error('forbidden_path');
-  // The agent runs in this workspace (openab ignores a per-conversation cwd),
-  // so its paths are read here as-is.
   const root = missing ? workspace : await fs.realpath(workspace);
-  // Accept both the adapter's virtual /workspace path and the real local path.
   const virtual = '/workspace';
   if (input.secret === true && (!path.isAbsolute(input.path) || input.path.split(/[\/\\]/).some(part => part === '.' || part === '..'))) throw Error('forbidden_path');
   let requested = input.path === virtual ? root : input.path.startsWith(virtual + '/') ? path.join(root, input.path.slice(virtual.length + 1)) : path.resolve(root, input.path);
@@ -37,48 +34,139 @@ try {
     const relative = path.relative(dir, candidate);
     return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative) ? relative : null;
   };
-  // The conversation owner's own CLI home (apps/runtime/image/session-home.mjs),
-  // where tools that write under ~ leave their output. Its dot-entries hold the
-  // session's logins, so they stay out of reach.
-  const homes = [];
-  if (typeof input.sessionId === 'string') {
-    if (input.sessionHomeEpoch !== undefined && (!Number.isSafeInteger(input.sessionHomeEpoch) || input.sessionHomeEpoch < 0)) throw Error('invalid_path');
-    const hash = (await import('node:crypto')).createHash('sha256').update(input.sessionId).digest('hex');
-    const id = input.sessionHomeEpoch ? hash + '.g-' + input.sessionHomeEpoch : hash;
-    const home = path.join((await import('node:os')).homedir(), '.nuphos', 'session-homes', id);
-    // Like the workspace, a home that is a link is refused rather than followed.
-    const stat = await fs.lstat(home).catch(() => null);
-    if (stat?.isDirectory()) homes.push(home, await fs.realpath(home));
+  const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
+  const nonSymlinkDir = async dir => { const s = await fs.lstat(dir).catch(() => null); return s?.isDirectory() && !s.isSymbolicLink() ? dir : null; };
+  const walkRealDir = async (base, segments) => {
+    if (!(await nonSymlinkDir(base))) return [];
+    let current = base;
+    for (const seg of segments) { current = path.join(current, seg); if (!(await nonSymlinkDir(current))) return []; }
+    const real = await fs.realpath(current).catch(() => null);
+    return real && real !== current ? [current, real] : [current];
+  };
+  const dedupe = list => [...new Set(list)];
+  const userDirs = dedupe([...(path.basename(root) === 'workspace' ? [path.dirname(root)] : []), ...(path.basename(workspace) === 'workspace' ? [path.dirname(workspace)] : [])]);
+  const homeBases = [os.homedir()];
+  for (const dir of userDirs) {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => []))
+      if (entry.isDirectory() && !entry.isSymbolicLink() && /^[a-z0-9-]+-home$/.test(entry.name)) homeBases.push(path.join(dir, entry.name));
   }
-  const inHome = candidate => homes.some(dir => {
-    const relative = within(dir, candidate);
-    return relative !== null && !relative.split(path.sep).some(part => part.startsWith('.'));
-  });
-  // A value the secure input card saved: a cloud runtime keeps those under /tmp
-  // (attachment-job.mjs), outside the workspace. Only a read that asks for one reaches
-  // it. /tmp is a link on macOS, so the directory it resolves to counts as well.
+  const sessionHomeRoots = dedupe((await Promise.all(homeBases.map(b => walkRealDir(b, ['.nuphos', 'session-homes'])))).flat());
+  const brainRoots = dedupe([
+    ...(await walkRealDir(os.homedir(), ['.gemini', 'antigravity-cli', 'brain'])),
+    ...(await Promise.all(userDirs.map(d => walkRealDir(d, ['antigravity-home', '.gemini', 'antigravity-cli', 'brain'])))).flat(),
+  ]);
+  const readOwnerMarker = async dir => {
+    const file = path.join(dir, '.nuphos-session-id');
+    const stat = await fs.lstat(file).catch(() => null);
+    if (!stat || !stat.isFile() || stat.isSymbolicLink() || stat.size > 256) return null;
+    const value = (await fs.readFile(file, 'utf8').catch(() => '')).trim();
+    return /^[A-Za-z0-9_-]{1,200}$/.test(value) ? value : null;
+  };
+  let threadMapCache;
+  const readThreadMap = async () => {
+    if (threadMapCache) return threadMapCache;
+    threadMapCache = new Map();
+    const candidates = dedupe([path.join(os.homedir(), '.openab', 'thread_map.json'), ...userDirs.map(d => path.join(d, 'openab-home-antigravity', '.openab', 'thread_map.json'))]);
+    for (const file of candidates) {
+      const stat = await fs.lstat(file).catch(() => null);
+      if (!stat || !stat.isFile() || stat.isSymbolicLink() || stat.size > 2 * 1024 * 1024) continue;
+      try {
+        const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
+        if (!parsed || typeof parsed !== 'object') continue;
+        for (const [key, agyId] of Object.entries(parsed)) {
+          if (typeof agyId !== 'string' || !agyId) continue;
+          const openabId = key.replace(/^acp:acp_/, 'sess_');
+          if (!threadMapCache.has(agyId)) threadMapCache.set(agyId, openabId);
+        }
+      } catch {}
+    }
+    return threadMapCache;
+  };
+  if (input.sessionHomeEpoch !== undefined && (!Number.isSafeInteger(input.sessionHomeEpoch) || input.sessionHomeEpoch < 0)) throw Error('invalid_path');
+  const sessionHash = typeof input.sessionId === 'string' ? sha256(input.sessionId) : null;
+  const sessionPrefix = sessionHash ? (input.sessionHomeEpoch ? sessionHash + '.g-' + input.sessionHomeEpoch : sessionHash) : null;
+  const sessionHomeDirPattern = /^([0-9a-f]{64})(?:\.g-([1-9][0-9]*))?(?:\.([0-9a-f]{64}))?$/;
+  const matchSessionHome = async candidate => {
+    for (const homesDir of sessionHomeRoots) {
+      const relative = within(homesDir, candidate);
+      if (!relative) continue;
+      const parts = relative.split(path.sep);
+      const match = sessionHomeDirPattern.exec(parts[0]);
+      if (!match || parts.slice(1).some(part => part.startsWith('.'))) continue;
+      const dirPath = path.join(homesDir, parts[0]);
+      if (!(await nonSymlinkDir(dirPath))) continue;
+      return { dirPath, dirName: parts[0], hash: match[1], rest: parts.slice(1) };
+    }
+    return null;
+  };
+  const matchBrain = async candidate => {
+    for (const brainRoot of brainRoots) {
+      const relative = within(brainRoot, candidate);
+      if (!relative) continue;
+      const [convDir, ...rest] = relative.split(path.sep);
+      if (!convDir || convDir.startsWith('.') || rest.length === 0 || rest.some(part => part.startsWith('.'))) continue;
+      const convPath = path.join(brainRoot, convDir);
+      if (!(await nonSymlinkDir(convPath))) continue;
+      return { convDir, convPath };
+    }
+    return null;
+  };
+  const inOwnHome = async candidate => {
+    if (!sessionPrefix) return false;
+    const matched = await matchSessionHome(candidate);
+    return matched !== null && (matched.dirName === sessionPrefix || (matched.dirName.startsWith(sessionPrefix + '.') && matched.rest.length > 0));
+  };
+  const inOwnBrain = async candidate => {
+    if (typeof input.sessionId !== 'string' || input.action === 'import' || input.secret === true) return false;
+    const matched = await matchBrain(candidate);
+    if (!matched) return false;
+    const owner = await readOwnerMarker(matched.convPath);
+    if (owner !== null) return owner === input.sessionId;
+    return typeof input.openabSessionId === 'string' && Boolean(input.openabSessionId) && (await readThreadMap()).get(matched.convDir) === input.openabSessionId;
+  };
   const tmp = ['/tmp', await fs.realpath('/tmp').catch(() => '/tmp')];
   const savedSecret = candidate => input.secret === true && input.action === 'read' && tmp.some(dir => /^nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(dir, candidate) ?? ''));
-  // A Desktop's own attachment job keeps them in its workspace instead, beside the turn's attachments.
   const localSecret = candidate => /^\.nuphos-attachments[\/\\]nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(root, candidate) ?? '');
   const reserved = candidate => candidate.split(path.sep).some(part => /^nuphos-secret-/i.test(part));
-  const inside = candidate => input.secret === true
+  const allowWorkspace = input.allowWorkspace !== false;
+  const inside = async candidate => input.secret === true
     ? savedSecret(candidate) || (input.action === 'read' && localSecret(candidate))
-    : !reserved(candidate) && (within(root, candidate) !== null || inHome(candidate));
-  // Trust only the configured workspace and system temp directory as base aliases.
+    : !reserved(candidate) && ((allowWorkspace && within(root, candidate) !== null) || await inOwnHome(candidate) || await inOwnBrain(candidate));
+  const canIdentifyCrossConversation = input.secret !== true && input.identifyCrossConversation === true && input.action !== 'list' && input.action !== 'import';
+  const identifyOwner = async candidate => {
+    if (reserved(candidate)) return null;
+    const homeMatch = await matchSessionHome(candidate);
+    if (homeMatch && homeMatch.rest.length > 0) {
+      const owner = await readOwnerMarker(homeMatch.dirPath);
+      if (owner && sha256(owner) === homeMatch.hash) return { ownerSessionId: owner };
+    }
+    const brainMatched = await matchBrain(candidate);
+    if (brainMatched) {
+      const owner = await readOwnerMarker(brainMatched.convPath);
+      if (owner) return { ownerSessionId: owner };
+      const openab = (await readThreadMap()).get(brainMatched.convDir);
+      if (openab) return { ownerOpenabSessionId: openab };
+    }
+    return null;
+  };
   if (input.secret === true) {
     const workspaceRelative = within(workspace, requested);
     if (workspaceRelative !== null) requested = path.join(root, workspaceRelative);
     else if (within(tmp[0], requested) !== null) requested = path.join(tmp[1], within(tmp[0], requested));
     if (!savedSecret(requested) && !(input.action === 'read' && localSecret(requested))) throw Error('forbidden_path');
   }
-  if (!inside(requested)) throw Error('forbidden_path');
+  if (!(await inside(requested))) {
+    if (canIdentifyCrossConversation && !reserved(requested) && (await matchSessionHome(requested) || await matchBrain(requested))) {
+      const identified = await identifyOwner(await fs.realpath(requested));
+      if (identified) { process.stdout.write(JSON.stringify({ error: 'cross_conversation_owner', ...identified })); process.exit(0); }
+    }
+    throw Error('forbidden_path');
+  }
   if (input.action === 'import') {
     if (typeof input.sessionId !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(input.sessionId)) throw Error('invalid_path');
     const relative = within(root, requested);
     if (!relative || !relative.split(path.sep).join('/').startsWith('imported/' + input.sessionId + '/') || relative.split(path.sep).some(p => !p || p === '.' || p === '..')) throw Error('forbidden_path');
     if (!Number.isSafeInteger(input.size) || input.size < 0 || input.size > 25 * 1024 * 1024 || !/^[0-9a-f]{64}$/.test(input.sha256)) throw Error('invalid_path');
-    const crypto = await import('node:crypto');
     let bytes = Buffer.alloc(0);
     if (input.size > 0) {
       const url = new URL(input.url);
@@ -120,7 +208,13 @@ try {
     process.exit(0);
   }
   const target = await fs.realpath(requested);
-  if (!inside(target)) throw Error('forbidden_path');
+  if (!(await inside(target))) {
+    if (canIdentifyCrossConversation) {
+      const identified = await identifyOwner(target);
+      if (identified) { process.stdout.write(JSON.stringify({ error: 'cross_conversation_owner', ...identified })); process.exit(0); }
+    }
+    throw Error('forbidden_path');
+  }
   if (input.secret === true && target !== requested) throw Error('forbidden_path');
   const hidden = name => name.startsWith('.') && within(root, target) === null;
   if (input.action === 'list') {
@@ -139,7 +233,6 @@ try {
     process.stdout.write(JSON.stringify({ entries, truncated }));
   } else {
   handle = await fs.open(target, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0));
-  // Linux can validate the opened descriptor, including parent-directory swaps.
   if (process.platform === 'linux') {
     const opened = await fs.realpath('/proc/self/fd/' + handle.fd);
     if (opened !== target) throw Error('forbidden_path');
@@ -153,9 +246,6 @@ try {
   if (input.action === 'stat') {
     process.stdout.write(JSON.stringify({ name, size: stat.size }));
   } else if (input.action === 'upload') {
-    // A file too large to preview goes to the transfer store's presigned URL
-    // instead. The store admitted exactly input.size bytes, so no more than
-    // that is ever read, even from a file still growing.
     if (!Number.isSafeInteger(input.size) || stat.size !== input.size) throw Error('file_changed');
     const data = Buffer.alloc(input.size + 1);
     let length = 0;

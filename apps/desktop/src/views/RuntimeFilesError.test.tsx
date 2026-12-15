@@ -111,3 +111,101 @@ test('a source chat the sidebar has not listed reads Open', async () => {
   })
   assert.ok([...container.querySelectorAll('button')].some((b) => b.textContent === 'Open'))
 })
+
+test('forbidden_path hides internal path, removes Try again, and promotes source button to primary', async () => {
+  const client = new QueryClient()
+  const container = dom.document.createElement('div')
+
+  client.setQueryData(queryKeys.agentSessions('team'), [
+    { sessionId: 'task-1', title: 'Weekly metrics' },
+  ])
+  dom.document.body.append(container)
+  await act(async () => {
+    createRoot(container as unknown as HTMLElement).render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(RuntimeFilesError, {
+          teamId: 'team',
+          error: 'Not allowed to preview this file.',
+          errorCode: 'forbidden_path',
+          filePath:
+            '/data/home/.local/share/nuphos/agent/users/u1/antigravity-home/.gemini/antigravity-cli/brain/conv-1/report.md',
+          source: { label: 'Computer', sessionId: 'task-1' },
+          onRetry: () => undefined,
+          onOpenConversation: () => undefined,
+        }),
+      ),
+    )
+  })
+  const text = container.textContent ?? ''
+
+  assert.ok(text.includes("You can't open this file here"))
+  assert.ok(text.includes('report.md'))
+  assert.ok(!text.includes('antigravity-home'))
+  assert.ok(!text.includes('.gemini'))
+  const buttons = [...container.querySelectorAll('button')]
+
+  assert.equal(buttons.length, 1)
+  assert.equal(buttons[0]?.textContent, 'Weekly metrics')
+})
+
+test('deterministic error without a source shows no dead button; connection error offers Try again', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+
+  await act(async () => {
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(RuntimeFilesError, {
+          teamId: 'team',
+          error: 'This file was moved or deleted on the computer.',
+          errorCode: 'file_not_found',
+          filePath: '/workspace/docs/report.md',
+          source: null,
+          onRetry: () => undefined,
+          onOpenConversation: () => undefined,
+        }),
+      ),
+    )
+  })
+  assert.ok((container.textContent ?? '').includes('This file is gone'))
+  assert.ok((container.textContent ?? '').includes('docs/report.md'))
+  assert.equal(container.querySelectorAll('button').length, 0)
+
+  let retried = 0
+
+  await act(async () => {
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(RuntimeFilesError, {
+          teamId: 'team',
+          error: 'Could not reach the computer running this task.',
+          errorCode: 'runtime_file_unavailable',
+          filePath: '/workspace/',
+          isDirectory: true,
+          source: { label: 'Computer', sessionId: 'task-1' },
+          onRetry: () => {
+            retried += 1
+          },
+          onOpenConversation: () => undefined,
+        }),
+      ),
+    )
+  })
+  assert.ok((container.textContent ?? '').includes("Can't reach the computer"))
+  assert.ok((container.textContent ?? '').includes("Couldn't load this folder."))
+  const tryAgain = [...container.querySelectorAll('button')].find(
+    (b) => b.textContent === 'Try again',
+  )
+
+  assert.ok(tryAgain)
+  await act(async () => tryAgain.click())
+  assert.equal(retried, 1)
+})

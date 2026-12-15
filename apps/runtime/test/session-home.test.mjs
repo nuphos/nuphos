@@ -405,4 +405,6 @@ test('a restored Task gets a distinct home generation across all adapters', (t) 
     next.HOME,
   )
   assert.equal(agentEnv('grok', { env: restored }, host).HOME, next.HOME)
+  assert.equal(readFileSync(join(first.HOME, '.nuphos-session-id'), 'utf8').trim(), 'fictional')
+  assert.equal(statSync(join(first.HOME, '.nuphos-session-id')).mode & 0o777, 0o600)
 })

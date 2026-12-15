@@ -500,8 +500,7 @@ test('a PDF is read by the main process, never fetched by the renderer', async (
 
 test('a rejected preview stays in the file pane instead of toasting on each activation', async () => {
   reset()
-  const message =
-    'Only files inside the source runtime workspace or this conversation’s home can be previewed.'
+  const message = 'Not allowed to preview this file.'
 
   read = async () => {
     throw new Error(`__ATLAS_API_ERROR__${JSON.stringify({ code: 'forbidden_path', message })}`)

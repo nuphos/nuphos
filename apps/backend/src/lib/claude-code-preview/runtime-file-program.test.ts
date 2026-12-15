@@ -319,3 +319,128 @@ test('a saved secret under /tmp is read only when the read asks for one', async 
     await rm(other, { recursive: true, force: true })
   }
 })
+
+test('Antigravity artifacts and local shim session homes are scoped to their conversation and support owner identification', async () => {
+  const userDir = await mkdtemp(join(tmpdir(), 'runtime-agy-'))
+  const workspace = join(userDir, 'workspace')
+  const agyHome = join(userDir, 'antigravity-home')
+  const agyCli = join(agyHome, '.gemini', 'antigravity-cli')
+  const ownBrain = join(agyCli, 'brain', 'agy-conv-own')
+  const otherBrain = join(agyCli, 'brain', 'agy-conv-other')
+  const legacyBrain = join(agyCli, 'brain', 'agy-conv-legacy')
+  const ownShimHome = join(
+    agyHome,
+    '.nuphos',
+    'session-homes',
+    `${createHash('sha256').update('sess-own').digest('hex')}.g-2`,
+  )
+  const otherShimHome = join(
+    agyHome,
+    '.nuphos',
+    'session-homes',
+    createHash('sha256').update('sess-other').digest('hex'),
+  )
+  const spoofedHome = join(
+    agyHome,
+    '.nuphos',
+    'session-homes',
+    createHash('sha256').update('sess-spoofed').digest('hex'),
+  )
+  const openabDir = join(userDir, 'openab-home-antigravity', '.openab')
+
+  try {
+    await mkdir(workspace, { recursive: true })
+    await mkdir(join(ownBrain, '.system_generated'), { recursive: true })
+    await mkdir(otherBrain, { recursive: true })
+    await mkdir(legacyBrain, { recursive: true })
+    await mkdir(ownShimHome, { recursive: true })
+    await mkdir(otherShimHome, { recursive: true })
+    await mkdir(spoofedHome, { recursive: true })
+    await mkdir(openabDir, { recursive: true })
+
+    await writeFile(join(workspace, 'ws.md'), 'workspace')
+    await writeFile(join(agyCli, 'antigravity-oauth-token'), 'oauth-secret')
+    await writeFile(join(agyCli, 'settings.json'), '{}')
+    await writeFile(join(ownBrain, '.nuphos-session-id'), 'sess-own\n')
+    await writeFile(join(ownBrain, 'report.md'), 'own artifact')
+    await writeFile(join(ownBrain, '.system_generated', 'trace.log'), 'internal')
+    await writeFile(join(otherBrain, '.nuphos-session-id'), 'sess-other\n')
+    await writeFile(join(otherBrain, 'summary.md'), 'other artifact')
+    await writeFile(join(legacyBrain, 'legacy.md'), 'legacy artifact')
+    await writeFile(
+      join(openabDir, 'thread_map.json'),
+      JSON.stringify({ 'acp:acp_1111': 'agy-conv-legacy' }),
+    )
+    await writeFile(join(ownShimHome, '.nuphos-session-id'), 'sess-own\n')
+    await writeFile(join(ownShimHome, 'note.txt'), 'shim home file')
+    await writeFile(join(otherShimHome, '.nuphos-session-id'), 'sess-other\n')
+    await writeFile(join(otherShimHome, 'shared.md'), 'other home file')
+    // Mismatched hash vs marker must never be trusted.
+    await writeFile(join(spoofedHome, '.nuphos-session-id'), 'sess-own\n')
+    await writeFile(join(spoofedHome, 'secret.md'), 'spoofed')
+    await symlink(join(agyCli, 'antigravity-oauth-token'), join(ownBrain, 'leak.md'))
+
+    const run = (params: Record<string, unknown>) =>
+      JSON.parse(
+        // eslint-disable-next-line sonarjs/no-os-command-from-path -- Runs the installed Node interpreter against synthetic temporary files, without a shell.
+        execFileSync('node', ['--input-type=module', '-e', RUNTIME_FILE_PROGRAM], {
+          input: JSON.stringify({ workspace, sessionId: 'sess-own', ...params }),
+          env: { PATH: process.env.PATH, HOME: userDir },
+          encoding: 'utf8',
+          timeout: 5000,
+        }),
+      )
+
+    // Own Antigravity artifact is readable; dot-entries, OAuth token, settings, and symlink escapes are refused.
+    expect(Buffer.from(run({ path: join(ownBrain, 'report.md') }).data, 'base64').toString()).toBe(
+      'own artifact',
+    )
+    expect(run({ path: join(ownBrain, '.system_generated', 'trace.log') }).error).toBe(
+      'forbidden_path',
+    )
+    expect(run({ path: join(ownBrain, '.nuphos-session-id') }).error).toBe('forbidden_path')
+    expect(run({ path: join(agyCli, 'antigravity-oauth-token') }).error).toBe('forbidden_path')
+    expect(run({ path: join(agyCli, 'settings.json') }).error).toBe('forbidden_path')
+    expect(run({ path: join(ownBrain, 'leak.md') }).error).toBe('forbidden_path')
+
+    // Local shim session home works with sessionHomeEpoch.
+    expect(
+      Buffer.from(
+        run({ path: join(ownShimHome, 'note.txt'), sessionHomeEpoch: 2 }).data,
+        'base64',
+      ).toString(),
+    ).toBe('shim home file')
+
+    // Legacy Antigravity brain without marker matches openabSessionId via thread_map.json.
+    expect(
+      Buffer.from(
+        run({ path: join(legacyBrain, 'legacy.md'), openabSessionId: 'sess_1111' }).data,
+        'base64',
+      ).toString(),
+    ).toBe('legacy artifact')
+
+    // allowWorkspace: false blocks workspace files while keeping own artifacts readable.
+    expect(run({ path: '/workspace/ws.md', allowWorkspace: false }).error).toBe('forbidden_path')
+    expect(run({ path: join(ownBrain, 'report.md'), allowWorkspace: false }).name).toBe('report.md')
+
+    // Cross-conversation identification returns only the owning id (never file contents).
+    expect(run({ path: join(otherBrain, 'summary.md') }).error).toBe('forbidden_path')
+    expect(
+      run({ path: join(otherBrain, 'summary.md'), identifyCrossConversation: true }),
+    ).toEqual({ error: 'cross_conversation_owner', ownerSessionId: 'sess-other' })
+    expect(
+      run({ path: join(legacyBrain, 'legacy.md'), identifyCrossConversation: true }),
+    ).toEqual({ error: 'cross_conversation_owner', ownerOpenabSessionId: 'sess_1111' })
+    expect(
+      run({ path: join(otherShimHome, 'shared.md'), identifyCrossConversation: true }),
+    ).toEqual({ error: 'cross_conversation_owner', ownerSessionId: 'sess-other' })
+    expect(
+      run({ path: join(spoofedHome, 'secret.md'), identifyCrossConversation: true }).error,
+    ).toBe('forbidden_path')
+    expect(
+      run({ path: join(agyCli, 'antigravity-oauth-token'), identifyCrossConversation: true }).error,
+    ).toBe('forbidden_path')
+  } finally {
+    await rm(userDir, { recursive: true, force: true })
+  }
+})

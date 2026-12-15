@@ -10,6 +10,8 @@ type Props = {
   title: string
   description: ReactNode
   primaryAction?: { label: string; icon?: LucideIcon; onClick: () => void; disabled?: boolean }
+  /** Custom action row when a view needs richer button content than a plain label. */
+  actions?: ReactNode
   /** Rendered only when `onOpenAgentChat` is also provided. */
   agentAction?: { label: string; prompt: string }
   onOpenAgentChat?: (prompt: string, options?: { send?: boolean }) => void
@@ -27,6 +29,7 @@ export function EmptyState({
   title,
   description,
   primaryAction,
+  actions,
   agentAction,
   onOpenAgentChat,
 }: Props) {
@@ -42,7 +45,7 @@ export function EmptyState({
           {description}
         </div>
       </div>
-      {(primaryAction ?? showAgent) && (
+      {(primaryAction ?? actions ?? showAgent) && (
         <div className="mt-1 flex items-center gap-2">
           {primaryAction && (
             <Button size="sm" onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
@@ -50,6 +53,7 @@ export function EmptyState({
               {primaryAction.label}
             </Button>
           )}
+          {actions}
           {showAgent && (
             <Button
               size="sm"

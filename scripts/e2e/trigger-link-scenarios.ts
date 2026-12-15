@@ -105,7 +105,7 @@ export const triggerLinkScenarios: Scenario[] = [
       await send(page, 'Report E2E_FILE_LINK E2E_DELIVERY:link-file-task')
       await page.getByText('ACK E2E_DELIVERY:link-file-task').waitFor()
       await page.getByRole('link', { name: 'missing-report.md' }).last().click()
-      await page.getByText('Could not load runtime files').waitFor()
+      await page.getByText("You can't open this file here").waitFor()
       // The sidebar's row for the Task is a button of the same name; the Files pane comes after it.
       await page
         .getByRole('button', { name: /^Launch report/ })

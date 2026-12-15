@@ -3,69 +3,75 @@ import { randomUUID } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 
 import { getReadableConversation } from '@/lib/agent/db'
-import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
-import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
-import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
+import { liveAttachment } from '@/lib/agent/db/shared'
+import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { AppError } from '@/lib/errors'
 import { createTransfer, finalizeTransfer, resolveDownloads } from '@/lib/file-transfer/service'
 
 import { controlRegistry } from './agent-chat-registry'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
-import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
-import { parseRuntimeFile, parseRuntimeDirectory, parseRuntimeStat } from './runtime-file-codec'
+import { developmentRuntimeEndpoint } from './runtime-catalog'
+import {
+  assertLocalFileCapability,
+  forbiddenPath,
+  readLocalFile,
+  resolveCrossConversation,
+  resolveViewerRuntime,
+  runtimeFileUnavailable as unavailable,
+} from './runtime-file-access'
+import {
+  parseCrossConversationOwner,
+  parseRuntimeDirectory,
+  parseRuntimeFile,
+  parseRuntimeStat,
+} from './runtime-file-codec'
 import { RUNTIME_FILE_OUTPUT_MAX, RUNTIME_FILE_PROGRAM } from './runtime-file-program'
+
+import type { RuntimeInstance } from './runtime-instances'
+import type { TeamRuntimeEndpoint } from './team-openab-runtime'
 
 export { parseRuntimeFile, parseRuntimeDirectory } from './runtime-file-codec'
 export type { RuntimeDirectory } from './runtime-file-codec'
 
-const unavailable = () =>
-  new AppError(
-    503,
-    'runtime_file_unavailable',
-    'The source agent is offline or does not support file preview.',
-  )
-
-async function readLocalFile(
+async function runFileProgram(
   teamId: string,
   actorId: string,
   runtimeId: string,
-  input: string,
+  instance: RuntimeInstance,
+  endpoint: TeamRuntimeEndpoint,
+  params: Record<string, unknown>,
   timeoutMs: number,
 ): Promise<string> {
-  const ref = parseLocalRuntimeId(runtimeId)
+  try {
+    if (instance.kind === 'local')
+      return await readLocalFile(
+        teamId,
+        actorId,
+        runtimeId,
+        JSON.stringify(params),
+        timeoutMs + 5_000,
+      )
+    const client = await controlRegistry.acquire(teamId, endpoint)
 
-  if (!ref) throw unavailable()
-  const socket = new DeviceRuntimeSocket(
-    { ...ref, actorId, teamId, purpose: 'file' },
-    { bus: tunnelBus(), presence: runtimePresenceStore() },
-  )
+    if (!controlRegistry.runtimeJobs(teamId, endpoint).includes('panel')) throw unavailable()
+    const result = await client.runJob(
+      {
+        jobId: randomUUID(),
+        job: 'panel',
+        env: {},
+        stdin: JSON.stringify({ runner: RUNTIME_FILE_PROGRAM, script: '', params }),
+        timeoutMs,
+        maxStdoutBytes: RUNTIME_FILE_OUTPUT_MAX,
+      },
+      timeoutMs + 5_000,
+    )
 
-  return new Promise((resolve, reject) => {
-    const finish = (output?: string) => {
-      clearTimeout(timer)
-      if (settled) return
-      settled = true
-      socket.close()
-      if (output === undefined) reject(unavailable())
-      else resolve(output)
-    }
-    let settled = false
-    const timer = setTimeout(() => {
-      finish()
-    }, timeoutMs)
+    if (result.timedOut || typeof result.stdout !== 'string') throw unavailable()
 
-    socket.addEventListener('open', () => {
-      socket.send(input)
-    })
-    socket.addEventListener('message', ({ data }) => {
-      finish(typeof data === 'string' ? data : undefined)
-    })
-    socket.addEventListener('close', () => {
-      finish()
-    })
-    void socket.connect()
-  })
+    return result.stdout
+  } catch {
+    throw unavailable()
+  }
 }
 
 async function runtimeFileOperation(
@@ -83,34 +89,26 @@ async function runtimeFileOperation(
 ) {
   const conversation = await getReadableConversation(sessionId, userId, teamId)
 
-  // Reading a transcript does not grant access to its runtime filesystem.
-  if (!conversation || conversation.teamId !== teamId || conversation.userId !== userId)
+  if (!conversation || conversation.teamId !== teamId)
     throw new AppError(404, 'not_found', 'Conversation not found')
-  const instance = await requireRuntimeInstance(teamId, runtimeId, userId)
+  const secretRead = 'secret' in request && request.secret
+  const ownerOnly = secretRead || request.action === 'import'
+  const { instance, endpointUserId, allowWorkspace } = await resolveViewerRuntime(
+    teamId,
+    userId,
+    conversation.userId,
+    runtimeId,
+    path,
+    request.action,
+    ownerOnly,
+  )
 
   if (instance.status !== 'active') throw unavailable()
-  const secretRead = 'secret' in request && request.secret
-
-  if (instance.kind === 'local' && (secretRead || request.action === 'import')) {
-    const ref = parseLocalRuntimeId(runtimeId)
-    const presence = ref && (await runtimePresenceStore().get(ref.userId, ref.deviceId))
-
-    if (secretRead && !presence?.status?.secureFileRead)
-      throw new AppError(
-        409,
-        'secure_file_read_unsupported',
-        'Update Desktop to fill secure inputs.',
-      )
-    if (request.action === 'import' && !presence?.status?.fileImport)
-      throw new AppError(
-        409,
-        'file_import_unsupported',
-        'Update the destination Desktop to import workspace files',
-      )
-  }
+  if (instance.kind === 'local' && ownerOnly)
+    await assertLocalFileCapability(runtimeId, Boolean(secretRead), request.action === 'import')
   const endpoint =
     instance.kind === 'local'
-      ? await resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'control')
+      ? await resolveLocalRuntimeEndpoint(teamId, runtimeId, endpointUserId, 'control')
       : instance.kind === 'development'
         ? developmentRuntimeEndpoint(instance.provider, 'control')
         : undefined
@@ -118,51 +116,40 @@ async function runtimeFileOperation(
   if (!endpoint) throw unavailable()
   if (
     conversation.runtimeId !== runtimeId &&
-    !conversation.previousRuntimeUrls?.includes(endpoint.url)
+    !conversation.previousRuntimeUrls?.some((url) => sameRuntimeUrl(url, endpoint.url))
   )
-    throw new AppError(403, 'runtime_mismatch', 'This agent does not belong to the conversation.')
-  const params = {
+    throw new AppError(403, 'runtime_mismatch', 'This computer does not belong to this task.')
+  const run = (params: Record<string, unknown>) =>
+    runFileProgram(teamId, userId, runtimeId, instance, endpoint, params, timeoutMs)
+  const canCrossPreview = !ownerOnly && request.action !== 'list'
+  const openabSessionId = liveAttachment(conversation)?.openabSessionId
+  const output = await run({
     path,
     ...request,
     workspace: '/workspace',
     sessionId,
     sessionHomeEpoch: conversation.sessionHomeEpoch ?? 0,
-  }
-  let output: string
+    ...(openabSessionId ? { openabSessionId } : {}),
+    ...(!allowWorkspace ? { allowWorkspace: false } : {}),
+    ...(canCrossPreview ? { identifyCrossConversation: true } : {}),
+  })
+  const owner = canCrossPreview ? parseCrossConversationOwner(output) : null
 
-  try {
-    if (instance.kind === 'local')
-      output = await readLocalFile(
-        teamId,
-        userId,
-        runtimeId,
-        JSON.stringify(params),
-        timeoutMs + 5_000,
-      )
-    else {
-      const client = await controlRegistry.acquire(teamId, endpoint)
+  if (!owner) return output
+  const source = await resolveCrossConversation(teamId, userId, runtimeId, endpoint.url, owner)
 
-      if (!controlRegistry.runtimeJobs(teamId, endpoint).includes('panel')) throw unavailable()
-      const result = await client.runJob(
-        {
-          jobId: randomUUID(),
-          job: 'panel',
-          env: {},
-          stdin: JSON.stringify({ runner: RUNTIME_FILE_PROGRAM, script: '', params }),
-          timeoutMs,
-          maxStdoutBytes: RUNTIME_FILE_OUTPUT_MAX,
-        },
-        timeoutMs + 5_000,
-      )
+  if (!source) throw forbiddenPath()
+  const sourceOpenab = liveAttachment(source)?.openabSessionId
 
-      if (result.timedOut || typeof result.stdout !== 'string') throw unavailable()
-      output = result.stdout
-    }
-  } catch {
-    throw unavailable()
-  }
-
-  return output
+  return await run({
+    path,
+    ...request,
+    workspace: '/workspace',
+    sessionId: source.sessionId,
+    sessionHomeEpoch: source.sessionHomeEpoch ?? 0,
+    ...(sourceOpenab ? { openabSessionId: sourceOpenab } : {}),
+    allowWorkspace: false,
+  })
 }
 
 export async function importRuntimeFile(input: {
@@ -202,21 +189,12 @@ export async function readRuntimeFile(
   )
 }
 
-/**
- * A file the secure input card saved on the conversation's runtime
- * (`putConversationSecret`). A cloud runtime keeps one under /tmp, in a
- * `nuphos-secret-` batch. Desktop uses the same batch prefix under its attachment root.
- */
 const SAVED_SECRET_PATH = /[\\/]nuphos-secret-[^\\/]+[\\/]\d+[\\/][^\\/]+$/
 
-/** Whether a path has the shape of such a file, with no step back out of it. */
+/** Whether a path has the shape of a file saved by the secure input card, with no step out. */
 export const isSavedSecretPath = (path: string): boolean =>
   SAVED_SECRET_PATH.test(path) && !path.split(/[\\/]/).some((part) => part === '.' || part === '..')
 
-/**
- * The value in one of those files, for `local_browser` `fill`. It is returned
- * to the caller only: never log it or put it in a tool result.
- */
 export async function readSavedSecret(
   teamId: string,
   userId: string,
@@ -248,13 +226,6 @@ export async function listRuntimeFiles(
   )
 }
 
-/**
- * Moves a file too large for the inline preview through the transfer store:
- * the runtime PUTs it to a presigned URL, and Files plays or renders it from a
- * presigned GET (which serves Range requests, so video seeks) or saves it. The
- * transfer belongs to the user, not the conversation, so opening a file in
- * Files does not add a download card to the chat.
- */
 export async function shareRuntimeFile(
   teamId: string,
   userId: string,

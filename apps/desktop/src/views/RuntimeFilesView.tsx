@@ -27,7 +27,7 @@ import { copyLinkWithFeedback } from '../lib/copyLink'
 import { filePreviewKind } from '../lib/filePreviews'
 
 import { RuntimeContentPreview, RuntimeMediaPreview } from './runtimeFilePreviews'
-import { RuntimeFilesError } from './RuntimeFilesError'
+import { isRetryableRuntimeFileError, RuntimeFilesError } from './RuntimeFilesError'
 
 import type { ArtifactViewMode } from '../components/agent/artifacts/ArtifactToolbar'
 
@@ -67,9 +67,10 @@ export function RuntimeFilesView({
   const runtimeSlot = useToolbarSlot('right', isActive)
   const filePathShown = `${path}/${fileName}`
   const entries = directory?.entries ?? []
-  const folders = path.split('/').filter(Boolean)
+  const folders =
+    path === '/workspace' || path.startsWith('/workspace/') ? path.split('/').filter(Boolean) : []
   const breadcrumbs = folders.map((name, index) => ({
-    label: index === 0 ? t('Workspace') : name,
+    label: index === 0 ? t('Project') : name,
     icon: index === 0 ? <FolderOpen className="h-3.5 w-3.5" /> : undefined,
     onClick:
       index < folders.length - 1 || fileName
@@ -86,14 +87,7 @@ export function RuntimeFilesView({
               expand
               segments={
                 fileName
-                  ? [
-                      ...breadcrumbs,
-                      {
-                        label: fileName,
-                        icon: <File className="h-3.5 w-3.5" />,
-                        onClick: undefined,
-                      },
-                    ]
+                  ? [...breadcrumbs, { label: fileName, icon: <File className="h-3.5 w-3.5" /> }]
                   : breadcrumbs
               }
             />
@@ -112,7 +106,7 @@ export function RuntimeFilesView({
                 <span className="truncate">{source.label}</span>
               </span>
             )}
-            {fileName && (
+            {fileName && !error && (
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -167,15 +161,17 @@ export function RuntimeFilesView({
                 <Download className="h-3.5 w-3.5" />
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('Refresh files')}
-              title={t('Refresh files')}
-              onClick={refresh}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-            </Button>
+            {(!error || isRetryableRuntimeFileError(errorCode)) && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('Refresh files')}
+                title={t('Refresh files')}
+                onClick={refresh}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            )}
           </div>,
           runtimeSlot,
         )}
@@ -185,6 +181,7 @@ export function RuntimeFilesView({
           error={error}
           errorCode={errorCode}
           filePath={filePathShown}
+          isDirectory={!fileName}
           source={source}
           onRetry={refresh}
           onOpenConversation={onOpenConversation}
