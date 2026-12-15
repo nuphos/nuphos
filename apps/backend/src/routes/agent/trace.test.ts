@@ -1,5 +1,5 @@
-// Agent lifecycle rows are debugging telemetry: they must reach PostHog without
-// person processing, even when a caller passes its own value for the flag.
+// Agent lifecycle events go to logs and trace spans only. They are not product
+// usage, so they must not reach PostHog, from the server or from a client breadcrumb.
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { PostHog } from 'posthog-node'
@@ -14,7 +14,7 @@ useAuthMiddleware({
   },
 })
 
-const { traceAgentChatEvent } = await import('./trace')
+const { traceAgentChatError, traceAgentChatEvent } = await import('./trace')
 
 await import('./routes-chat')
 const { agent } = await import('./router')
@@ -40,42 +40,24 @@ afterAll(() => {
   capture.mockRestore()
 })
 
-test('agent_lifecycle skips person processing and keeps its properties', () => {
-  traceAgentChatEvent(
-    'info',
-    'agent.chat.run.finished',
-    {
-      requestId: 'r1',
-      userId: 'u1',
-      sessionId: 's1',
-      teamId: 't1',
-      streamId: 'st1',
-      route: '/agent/chat',
-      method: 'POST',
-    },
-    { $process_person_profile: true, outcome: 'ok' },
-    { duration_ms: 12 },
-  )
+const trace = {
+  requestId: 'r1',
+  userId: 'u1',
+  sessionId: 's1',
+  teamId: 't1',
+  streamId: 'st1',
+  route: '/agent/chat',
+  method: 'POST',
+}
 
-  expect(sent).toHaveLength(1)
-  expect(sent[0]).toMatchObject({
-    event: 'agent_lifecycle',
-    distinctId: 'u1',
-    properties: {
-      $process_person_profile: false,
-      phase: 'agent.chat.run.finished',
-      request_id: 'r1',
-      session_id: 's1',
-      team_id: 't1',
-      stream_id: 'st1',
-      route: '/agent/chat',
-      outcome: 'ok',
-      duration_ms: 12,
-    },
-  })
+test('agent lifecycle events and errors send nothing to PostHog', () => {
+  traceAgentChatEvent('info', 'agent.chat.run.finished', trace, { outcome: 'ok' }, { ms: 12 })
+  traceAgentChatError('agent.chat.run.error', new Error('boom'), trace)
+
+  expect(sent).toEqual([])
 })
 
-test('a client breadcrumb becomes a person-less agent_lifecycle row', async () => {
+test('a client breadcrumb sends nothing to PostHog', async () => {
   const app = new Hono().route('/agent', agent)
   const response = await app.request('/agent/chat/st1/report-failure', {
     method: 'POST',
@@ -84,15 +66,5 @@ test('a client breadcrumb becomes a person-less agent_lifecycle row', async () =
   })
 
   expect(response.status).toBeLessThan(300)
-  expect(sent.find((message) => message.event === 'agent_lifecycle')).toMatchObject({
-    distinctId: 'u1',
-    properties: {
-      $process_person_profile: false,
-      phase: 'client.first_byte_timeout',
-      source: 'client',
-      stream_id: 'st1',
-      session_id: 's1',
-      level: 'info',
-    },
-  })
+  expect(sent).toEqual([])
 })

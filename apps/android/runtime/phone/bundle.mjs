@@ -58,11 +58,12 @@ function patchFile(file, transform) {
 
 /**
  * The parts of the desktop runtime (`src`) the phone runs, copied to `rt`: Codex's adapter, its
- * sign-in wrapper and a manifest.json that lists only Codex. The other adapters, their sign-in
+ * sign-in wrapper with the network settings module it imports, and a manifest.json that lists
+ * only Codex. The other adapters, their sign-in
  * wrappers and the desktop's jobs and shell guard stay out: the phone runs no other agent, has no
  * /usr/bin/env for the jobs and no bash to source the guard.
  */
-export const RUNTIME_FILES = ['codex-login.mjs']
+export const RUNTIME_FILES = ['codex-login.mjs', 'network-env.mjs']
 
 export function stageRuntime(src, rt) {
   const manifest = JSON.parse(readFileSync(join(src, 'manifest.json'), 'utf8'))

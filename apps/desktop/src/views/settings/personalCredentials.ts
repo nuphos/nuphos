@@ -2,11 +2,13 @@ import { api } from '../../api'
 import { parseAtlasError } from '../../api/errors'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
+import { personalCredentialsChanged } from '../../lib/query/account'
 import { isTeamScoped } from '../../types'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
 
-/** Fired after the main process claims an OAuth grant, so an open section refetches. */
+/** Fired after the main process claims an OAuth grant, for what waits on a sign-in in the browser.
+ *  Views that show the credentials read them again through `personalCredentialsChanged`. */
 export const PERSONAL_CREDENTIALS_CHANGED = 'personal-credentials:changed'
 
 const NAMES: Record<PersonalCredentialProvider, string> = {
@@ -15,6 +17,9 @@ const NAMES: Record<PersonalCredentialProvider, string> = {
   gmail: 'Gmail',
   'google-drive': 'Google Drive',
   'google-calendar': 'Google Calendar',
+  'google-sheets': 'Google Sheets',
+  'google-docs': 'Google Docs',
+  'google-slides': 'Google Slides',
   outlook: 'Outlook',
   'outlook-calendar': 'Outlook Calendar',
   onedrive: 'OneDrive',
@@ -87,6 +92,21 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
     keywords: 'google calendar events meetings schedule',
   },
   {
+    provider: 'google-sheets',
+    summary: t('Read and edit your spreadsheets.'),
+    keywords: 'google sheets spreadsheets excel csv',
+  },
+  {
+    provider: 'google-docs',
+    summary: t('Read and edit your documents.'),
+    keywords: 'google docs documents word',
+  },
+  {
+    provider: 'google-slides',
+    summary: t('Read and edit your presentations.'),
+    keywords: 'google slides presentations powerpoint deck',
+  },
+  {
     provider: 'outlook',
     summary: t('Read, draft and send your Outlook mail.'),
     keywords: 'microsoft 365 office mail email inbox hotmail',
@@ -127,6 +147,7 @@ export function announcePersonalCredential({
     toast.error(t('Couldn’t connect {name}', { name }), t('Please try again.'))
   }
   window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
+  void personalCredentialsChanged()
 }
 
 /** The personal entries a search keeps; every term has to match, as in the team catalog. */

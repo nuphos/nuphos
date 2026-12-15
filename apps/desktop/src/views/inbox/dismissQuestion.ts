@@ -10,7 +10,7 @@ import type { DecisionCardRef, ReplyQuestion } from '../../components/agent/pane
 
 /**
  * Dismisses an open question from its card: no message is sent, and the agent
- * that asked is told it was dismissed. Every list of open questions, the Inbox
+ * that asked is told it was dismissed, and why when `reason` is given. Every list of open questions, the Inbox
  * and a Bot's chat alike, catches up on the refresh this starts, which also
  * drops one that was already gone. False, with why, when it could not be withdrawn.
  */
@@ -18,9 +18,10 @@ export async function dismissQuestion(
   teamId: string | undefined,
   sessionId: string,
   requestId: string,
+  reason?: string,
 ): Promise<boolean> {
   try {
-    await api.agentResolveDecision(sessionId, requestId, teamId, 'dismissed')
+    await api.agentResolveDecision(sessionId, requestId, teamId, 'dismissed', reason || undefined)
 
     return true
   } catch (error) {
@@ -68,8 +69,8 @@ export function cardAsides(
   const owner = !readOnly && !foreign
 
   return {
-    dismiss: (card: DecisionCardRef) =>
-      dismissQuestion(teamId, sessionId, cardReplyId(card, questions)),
+    dismiss: (card: DecisionCardRef, reason?: string) =>
+      dismissQuestion(teamId, sessionId, cardReplyId(card, questions), reason),
     snooze: owner
       ? (card: DecisionCardRef, until: Date) =>
           void snoozeQuestion(teamId, sessionId, cardReplyId(card, questions), until)

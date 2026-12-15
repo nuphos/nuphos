@@ -32,6 +32,14 @@ export const LOCAL_AGENT_NAMES: Record<LocalAgentProvider, string> = {
  * ACP shim, whose /home/node this home stands in for. openab runs their login wrapper under its own
  * HOME, so the shim and the wrapper are both told the CLI and the home.
  */
+/**
+ * Antigravity keeps its token in the OS keyring under a key with no home in it, so every home of
+ * one OS user shares that sign-in: the computer's own Antigravity uses it as the terminal's `agy`
+ * does. This makes the token a file in the agent's own home instead, for an added agent, which
+ * signs in to an account of its own, and on a Box, whose reset deletes that file.
+ */
+export const FILE_LOGIN_ENV = { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }
+
 export function shimEnv(cliPath: string, home: string): Record<string, string> {
   return { HOME: home, NUPHOS_AGENT_EXECUTABLE: cliPath, NUPHOS_AGENT_HOME: home }
 }

@@ -1,14 +1,15 @@
-// From the registry-free stamp module, NOT runtime.ts — runtime pulls the
-// provider registry, whose native adapter reaches identity.ts and back into
-// this file (import cycle).
+// Import the registry-free stamp to avoid a runtime → identity → conversations cycle.
 import { resolveForNewSession } from '@/lib/agent/memory-slots/session-stamp'
 import { AppError } from '@/lib/errors'
+import { isEnvelope } from '@/lib/identity/encryption'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { canReplyIn } from '../devices/conversation-computer'
 import { fallbackTitle } from '../title-fallback'
 
 import { initialReadGrants, readableConversationScope } from './access'
 import { recordAgentEvent } from './events'
+import { withLinks } from './resource-links'
 import { agentConversations, agentMessages, withTeamScope } from './shared'
 import { initialWatcherIds } from './watch'
 
@@ -22,7 +23,6 @@ import type {
 } from './shared'
 import type { ConversationTimelineEvent } from './timeline-events'
 
-// Model-fallback helpers live in a sibling file; re-exported so import paths hold.
 export {
   buildModelFallbackMark,
   getConversationModelFallbackModelId,
@@ -34,6 +34,10 @@ export async function upsertConversationShell(
   data: ConversationShellInput,
 ): Promise<{ isNew: boolean }> {
   const now = new Date()
+  // An end-to-end encrypted team's first message is not the server's to keep or name it after,
+  // and a title it is given is kept only as ciphertext.
+  const { serverTitles: titles } = await teamCapabilities(data.teamId)
+  const title = titles || isEnvelope(data.title) ? data.title : undefined
   // MongoDB rejects one field in both $setOnInsert and $set (error code 40): a
   // truthy title is $set, so only an empty one is defaulted in $setOnInsert.
   const setOnInsert: Record<string, unknown> = {
@@ -42,7 +46,7 @@ export async function upsertConversationShell(
     // Immutable memory-backend stamp (SPI decision 4 / A3): lives ONLY in
     // $setOnInsert so later upserts can never re-route a running session.
     memoryProvider: resolveForNewSession({ teamId: data.teamId ?? null }).providerId,
-    firstMessage: data.firstMessage.slice(0, 500),
+    firstMessage: titles ? data.firstMessage.slice(0, 500) : '',
     messageCount: 0,
     createdAt: now,
     watcherIds: initialWatcherIds(data.userId, data),
@@ -75,28 +79,18 @@ export async function upsertConversationShell(
     },
   }
 
-  if (!data.title) setOnInsert.title = fallbackTitle(data.firstMessage)
+  if (!title) setOnInsert.title = titles ? fallbackTitle(data.firstMessage) : ''
+  const set = {
+    lastActiveAt: now,
+    ...(data.teamId ? { teamId: data.teamId } : {}),
+    ...(title ? { title } : {}),
+    ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
+  }
   const result = await agentConversations().updateOne(
     withTeamScope({ sessionId: data.sessionId, userId: data.userId }, data.teamId),
     data.delegation
-      ? {
-          $setOnInsert: {
-            ...setOnInsert,
-            lastActiveAt: now,
-            ...(data.teamId ? { teamId: data.teamId } : {}),
-            ...(data.title ? { title: data.title } : {}),
-            ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
-          },
-        }
-      : {
-          $setOnInsert: setOnInsert,
-          $set: {
-            lastActiveAt: now,
-            ...(data.teamId ? { teamId: data.teamId } : {}),
-            ...(data.title ? { title: data.title } : {}),
-            ...(data.credentialAccess ? { credentialAccess: data.credentialAccess } : {}),
-          },
-        },
+      ? { $setOnInsert: { ...setOnInsert, ...set } }
+      : { $setOnInsert: setOnInsert, $set: set },
     // Only a group chat is stored without a runtime; anything else updates an existing one.
     { upsert: Boolean(data.agentRuntime) || data.kind === 'channel' },
   )
@@ -144,13 +138,15 @@ export async function getConversation(
   userId: string,
   teamId?: string,
 ): Promise<AgentConversation | null> {
-  return await agentConversations().findOne(withTeamScope({ sessionId, userId }, teamId))
+  const scope = withTeamScope({ sessionId, userId }, teamId)
+
+  return withLinks(await agentConversations().findOne(scope))
 }
 
 export async function getConversationBySessionId(
   sessionId: string,
 ): Promise<AgentConversation | null> {
-  return await agentConversations().findOne({ sessionId })
+  return withLinks(await agentConversations().findOne({ sessionId }))
 }
 
 export async function setConversationPreviewContext(
@@ -264,10 +260,10 @@ export async function getReadableConversation(
   const scope = readableConversationScope({ sessionId }, viewerUserId, teamId)
   const shared = await agentConversations().findOne(scope)
 
-  if (shared || !scope.teamId) return shared
+  if (shared || !scope.teamId) return withLinks(shared)
   const other = await agentConversations().findOne({ sessionId, teamId: scope.teamId })
 
-  return other && (await canReplyIn(other, viewerUserId)) ? other : null
+  return other && (await canReplyIn(other, viewerUserId)) ? withLinks(other) : null
 }
 
 /** The session's newest assistant message, read alone: a long transcript runs to hundreds of MB. */

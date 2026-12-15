@@ -29,6 +29,7 @@ import { BotDetailsCard } from './BotDetailsCard'
 import { BotGuestChatsSection } from './BotGuestChatsSection'
 import { BotRuntimeSection } from './BotRuntimeSection'
 import { ChatHeaderIcon } from './channelParts'
+import { canChangeGroupPhoto } from './canChangeGroupPhoto'
 import { GroupPhotoButton } from './GroupPhotoButton'
 
 import type { AgentConversation, ChannelAgent, ChannelFace } from '../../api'
@@ -79,7 +80,7 @@ function BotDetailsToggle({
         aria-expanded={open}
         aria-label={t('Bot details')}
         onClick={() => setBotDetailsOpen(bot, !open)}
-        className="group titlebar-no-drag flex h-7 min-w-0 shrink items-center gap-1.5 rounded-lg pr-1.5 pl-1 text-main outline-none hover:bg-state-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-line-focus aria-expanded:bg-state-selected"
+        className="group titlebar-no-drag flex h-7 min-w-0 shrink items-center gap-1.5 rounded-lg pr-1.5 pl-1 text-main outline-none hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-line-focus aria-expanded:bg-state-selected"
       >
         <ChatHeaderIcon faces={faces} title={title} loading={false} />
         <span className="ml-0.5 min-w-0 truncate">{title}</span>
@@ -120,7 +121,7 @@ export function ChannelHeading({
 
   return (
     <>
-      {chat?.isOwner && !chat.external ? (
+      {chat && canChangeGroupPhoto(chat) ? (
         <GroupPhotoButton key={chat.sessionId} teamId={teamId} chat={chat} title={title} />
       ) : (
         <ChatHeaderIcon
@@ -259,6 +260,7 @@ export function BotDetailsPanel({
               }
               onEdited={onEdited}
               onEditTrigger={onEditTrigger}
+              runtime={runtime}
               onClose={() => setBotDetailsOpen(bot, false)}
             />
             <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />

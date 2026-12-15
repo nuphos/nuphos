@@ -81,6 +81,7 @@ export function requestInstances(
       | 'reset'
       | 'desktop'
       | 'update'
+      | 'agentUpdate'
       | 'autoInstall'
       | 'memoryProtection'
       | 'vaultTokens'
@@ -165,7 +166,9 @@ export async function commitLocalAgentInstance(
   agent: RemovableAgent,
   options: Options = {},
 ): Promise<void> {
-  await requestInstances(target, { method: 'commit', ...agent }, options)
+  // The host checks the CLI's login, and may start the agent, before it answers; a first
+  // start can take longer than a request, as stopping one for removal does.
+  await requestInstances(target, { method: 'commit', ...agent }, { timeoutMs: 45_000, ...options })
 }
 
 /** Stops an agent and deletes what it stored. Removing a gone agent succeeds. */

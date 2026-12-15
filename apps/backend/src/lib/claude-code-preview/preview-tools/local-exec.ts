@@ -16,6 +16,7 @@ import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
+import { approvedFirst } from './local-cua-approval'
 
 import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
 import type { ShellPurpose } from '@/lib/agent/devices/manage-access'
@@ -103,7 +104,7 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
     origin: ctx.turnOrigin ?? 'user',
   }
 
-  return toolModuleFromAiSdkTools({
+  const module = toolModuleFromAiSdkTools({
     local_upload: createLocalUploadTool(devices, turn),
     local_download: createLocalDownloadTool(devices, turn),
     local_terminal: createLocalTerminalTool(terminals, turn),
@@ -118,4 +119,13 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
     }),
     ...createVaultTools(devices, turn),
   })
+
+  // What these run or read on a computer is approved first wherever the runtime does not ask.
+  return approvedFirst(module, [
+    'local_upload',
+    'local_download',
+    'local_terminal',
+    'local_exec',
+    'vault_get',
+  ])
 }

@@ -1,0 +1,271 @@
+---
+title: "命令行（CLI）"
+description: "安装 nuphos CLI，在任何机器上登录、把服务器作为电脑运行，并用脚本操作任务和 Bot。"
+---
+
+这一页帮助你从终端使用 Nuphos。`nuphos` 是一个命令行客户端：不带命令运行时，它会打开交互式文本界面；界面中的每个操作也都有对应的命令，所以脚本和其他 Agent 也能使用 Nuphos。
+
+CLI 使用与 App 相同的用语。完整列表请见[术语表](/zh-Hans/concepts#术语表)。
+
+- **任务**是与 Agent 的一段对话。CLI 把任务的 ID 称为 `SESSION`，作用于单个任务的命令会接受 `--session <id>`。用 `nuphos conversations` 查找 ID。
+- **运行环境**是在电脑上登录的编程工具，例如 Claude Code 或 Codex。每个任务都在一个运行环境上运行。`nuphos agents` 会列出它们。
+- **Bot** 是一个有名字、存在于频道中的 Agent。`nuphos bots` 会列出它们。
+
+## 安装
+
+```bash
+curl -fsSL https://nuphos.ai/install | sh
+```
+
+这个脚本会把适用于 macOS 或 Linux（x86_64 或 arm64）的最新版本安装到 `~/.local/bin`。如果该目录不在你的 `PATH` 中，安装程序会打印要添加到 shell 配置文件的确切内容，例如：
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+当 `nuphos --version` 打印出版本号，就说明成功了。
+
+之后运行 `nuphos update`，即可用最新版本覆盖安装这个可执行文件。
+
+## 登录
+
+```bash
+nuphos login
+```
+
+`nuphos login` 会选用第一个可行的方式：
+
+1. **Nuphos 桌面版：** 如果这台机器上的桌面版 App 已经登录，CLI 会沿用该登录状态（即使是只提供邮箱登录的自托管服务器也适用）。
+2. **浏览器：** 如果这台机器可以打开浏览器，它会打开登录页面，提供你的服务器上配置的 Google、Apple 或 OIDC 提供商（请见[登录选项](/zh-Hans/developers/self-host#登录选项)）。CLI 的浏览器流程不提供邮箱验证码登录；在只提供邮箱登录的自托管服务器上，请改为在同一台机器上登录 Nuphos 桌面版。
+3. **登录代码：** 在无显示器的服务器上、通过 SSH，或在容器中，CLI 会改为打印一个简短的代码（在自托管服务器上需要已配置 Google、Apple 或 OIDC 提供商）。即使有浏览器可用，也可以用 `--device` 选择这种方式。
+
+```bash
+nuphos login --device
+```
+
+```text
+To sign in, open https://nuphos.ai/device on any device and enter:
+
+    WDJB-MJHT
+
+Only enter it there yourself; never approve a code someone sent you.
+Waiting for approval…
+```
+
+在你的笔记本电脑或手机上打开 CLI 打印的地址（在 Nuphos Cloud 上是 [nuphos.ai/device](https://nuphos.ai/device)；在你自己的服务器上是 `<your-server>/auth/social/device`），并输入代码：
+
+- 在 **Nuphos Cloud** 上，选择以什么身份让终端登录：
+  - **As me：** 终端以你的身份操作，可使用你所有的团队。
+  - **As an agent：** 终端以你选择的名称（例如“Grok Bot”）登录，并只在你选定的**一个团队**中工作。请见 [Agent 令牌](#agent-令牌)。
+- 在**自托管服务器**上，批准页面只会让终端以你的身份登录（`/auth/social/device` 不提供 Agent 令牌）。
+
+CLI 会自行完成登录。代码在 10 分钟后过期，并且只能使用一次。
+
+<Warning>
+  只批准你自己启动的终端所生成的代码。任何人只要让你批准他的代码，就能访问你的账号。
+</Warning>
+
+当 `nuphos auth status` 显示你的名字，就说明成功了。
+
+```bash
+nuphos auth status   # who is signed in, and where the token is kept
+nuphos logout        # sign the CLI out (Nuphos Desktop stays signed in)
+```
+
+`nuphos logout` 也会在服务器上撤销通过代码建立的登录，所以它在所有被复制过去的地方都会失效。通过代码建立的登录若 90 天未使用就会过期，下一个命令会要求你重新登录。
+
+在 macOS 上，令牌保存在钥匙串中。在其他系统上，它保存在 `~/.config/nuphos/cli.yaml`，只有你的用户可以读取（权限模式 `0600`）。
+
+### 使用另一个 Nuphos 桌面版账号
+
+如果这台机器上的 Nuphos 桌面版登录了不止一个账号，请选择 CLI 要使用哪一个：
+
+```bash
+nuphos auth list                      # Desktop's accounts, and which one the CLI uses
+nuphos auth switch you@example.com    # use that account from now on
+```
+
+若只想在单个命令中使用另一个账号，请加上 `--account <email>`。
+
+## Agent 令牌
+
+Agent 令牌让自动化流程以自己的名称、代表你使用 Nuphos。它发送的消息在桌面版和 iOS 上会显示为 **“Grok Bot · 通过 Ada Lovelace”**，而不是你本人的话。
+
+Agent 令牌：
+
+- 只在一个团队中有效；
+- 在该团队中可以做你能做的事，但以下除外：管理令牌、批准登录代码、更改你的账号或个人资料、管理成员和角色、更改账单、管理团队的运行环境和电脑、导入 Bot、更改保险库的设备或条目，或回答你的问题、工具审批和凭据选择。完全访问权限和任务可使用的连接也仍只能由你更改，所以它创建的 Bot 或任务一开始不具备完全访问权限；
+- 会被记录为它所发布每条消息的发送者，让你能分辨它做了什么。
+
+在 **Nuphos Cloud** 上，有两种方式可以获取 Agent 令牌：
+
+- **在该机器本身上获取：** 在那台机器上运行 `nuphos login --device`，并在批准页面上选择 **As an agent**。不需要复制任何东西。
+- **手动创建：** 在 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 创建一个。令牌只会显示一次。把它交给 CLI 时，不要让它留在 shell 历史记录中：
+
+  ```bash
+  nuphos login --token - < token.txt
+  ```
+
+  用于自动化时，请通过你的进程管理工具的机密设置来设置 `NUPHOS_CLI_TOKEN`。不要在 shell 命令中直接输入有效的令牌、把它提交到脚本中，或粘贴到与 Agent 的聊天里。
+
+自托管服务器没有网页版的令牌页面，它的 `/auth/social/device` 批准页面也只能批准个人登录。若要在自托管服务器上给脚本有范围限制的访问权限，请用 `nuphos bots NAME --token` 创建 [Bot 令牌](#bot-令牌)（在 Nuphos Cloud 和自托管服务器上都适用）。
+
+Agent 令牌只能从浏览器登录创建，所以 CLI 令牌永远无法创建更多令牌。
+
+Agent 令牌可以更改它的消息所显示的名称和头像：
+
+```bash
+nuphos agent-profile --name "Grok Bot" --avatar bot.png
+```
+
+头像可以是 PNG、JPEG 或 WebP 文件，或是可从中下载图片的 `http(s)` URL。
+
+### Bot 令牌
+
+Bot 令牌让脚本以某一个 Bot 的身份操作：它可以读取并发布到该 Bot 的频道，并通过 MCP 操作该 Bot 的任务，除此之外什么都不能做。它在 Bot 被归档或你撤销它之前都有效。只有 Bot 的所有者可以创建：
+
+```bash
+nuphos bots NAME --token > bot-token.txt
+```
+
+令牌只会显示一次，并且会单独打印在 stdout 上，所以请把它重定向到文件，而不是留在终端中。它的 ID 会和撤销用的命令 `nuphos token revoke <id>` 一起输出到 stderr。这个令牌发布的内容会显示为该 Bot 本身的消息，并且它会和你的其他令牌列在一起。
+
+## 查看与撤销
+
+从个人 CLI 登录（Nuphos Cloud 和自托管服务器都适用）：
+
+```bash
+nuphos token list
+nuphos token revoke <id>
+```
+
+在 **Nuphos Cloud** 上，你也可以在浏览器中前往 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 查看并撤销通过代码建立的登录和 Agent 令牌（页面会列出名称、类型、团队、创建时间和最后使用时间；**Revoke** 会立即将其登出；浏览器和桌面版的登录不会列出）。
+
+更改密码会撤销以上所有登录和令牌。
+
+## 将这台电脑作为运行环境
+
+`nuphos agent` 会把这台机器变成你团队的一台[电脑](/zh-Hans/concepts)，并把其中的 Claude Code 和 Codex 作为运行环境来运行，就像桌面版 App 一样，但不需要 App。请在服务器或没有显示器的机器上使用它。它需要 Node.js 22 或更高版本。
+
+```bash
+nuphos login --device   # or: nuphos login --token -
+nuphos agent
+```
+
+若要在不登录的情况下添加机器，请使用只能使用一次的加入令牌。通过 stdin 传入，或设置 `NUPHOS_JOIN_TOKEN`，让它不会留在 shell 历史记录中：
+
+```bash
+nuphos agent --join - < join-token.txt
+```
+
+之后的运行就不再需要两者。`nuphos agent` 如何保持运行取决于机器：
+
+| 机器 | `nuphos agent` 做什么 |
+| --- | --- |
+| 有 systemd 的 Linux | 安装并启动用户服务 `nuphos-agent`，它在崩溃或重启后会重新启动 |
+| macOS | 安装 LaunchAgent `ai.nuphos.agent`，在你登录这台 Mac 时启动 |
+| 没有 systemd 的 Linux，例如容器 | 在前台运行，直到你停止它 |
+
+当这台机器出现在桌面版 App 的**设置 → 电脑**之下，就说明成功了。如果没有出现，请阅读命令打印的日志，例如 `journalctl --user -u nuphos-agent`。
+
+在 Linux 上，除非你的用户启用了 lingering，否则服务只有在你登录一次之后才会在开机时启动。命令会打印开启它的那一行：
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+若要停止服务，在 Linux 上运行 `systemctl --user disable --now nuphos-agent`，在 macOS 上则运行 `nuphos agent` 打印的 `launchctl bootout` 命令。添加运行环境和共享电脑的方式，请见[运行环境与电脑](/zh-Hans/runtimes/overview)。
+
+## 命令
+
+**任务**
+
+| 命令 | 用途 |
+| --- | --- |
+| `nuphos` | 打开交互式文本界面 |
+| `nuphos exec "PROMPT"` | 发送一条消息并打印回复。没有提示时会读取 stdin。`--session <id>` 继续一个任务，`--agent <runtime id or label>` 为新任务选择运行环境，`--approve` 会批准需要审批的命令（否则会被拒绝） |
+| `nuphos conversations [QUERY]` | 列出最近的任务，或按标题或第一条消息中的字词查找任务 |
+| `nuphos resume [SESSION]` | 在某个任务上打开交互式界面，或从中选择一个 |
+| `nuphos model [VALUE]` | 列出运行环境的模型，或设置任务的模型。`--effort` 设置推理强度，`--session <id>` 选择任务 |
+| `nuphos stop --session <id>` | 停止正在进行的回复 |
+| `nuphos triggers [SESSION]` | 列出任务的触发器（定时计划和 Webhook），以及上次和下次运行的时间。不带 `SESSION` 时，列出你自己在团队中的触发器 |
+| `nuphos triggers usage <trigger>` | 显示某个触发器在过去 7 天的花费 |
+
+**运行环境和 Bot**
+
+| 命令 | 用途 |
+| --- | --- |
+| `nuphos agents [NAME]` | 列出运行环境。带上 `NAME` 时，`--session <id>` 会把任务移到该运行环境，`--default` 会让它成为你从这个 CLI 开始新任务时使用的运行环境，`--login` 则让 Nuphos 提供的电脑上名为 `NAME` 的运行环境登录它的提供商。只带 `NAME` 会被拒绝 |
+| `nuphos bots [NAME]` | 列出你在团队中的 Bot。`--create` 会创建一个名为 `NAME` 的 Bot：当你以自己的身份登录时，它以完全访问权限运行；以 Agent 令牌登录时则不具备完全访问权限。`--avatar` 选择它的头像，`--agent <runtime id or label>` 选择它的运行环境。`NAME --token` 会打印 [Bot 令牌](#bot-令牌) |
+| `nuphos agent` | [将这台电脑作为运行环境](#将这台电脑作为运行环境) |
+| `nuphos agent-profile` | 更改 Agent 令牌的名称（`--name`）或头像（`--avatar`） |
+
+**保险库**
+
+| 命令 | 用途 |
+| --- | --- |
+| `nuphos vault enroll` | 把这台机器加入你的[保险库](/zh-Hans/security/vault)。第一台会立即加入，之后的机器需要等待批准。`--name` 设置列表中显示的名称 |
+| `nuphos vault devices` | 列出你保险库中的手机和电脑及其指纹。`*` 标示这一台 |
+| `nuphos vault approve <id>` | 在你核对指纹之后，让一台等待中的手机或电脑读取你的保险库 |
+| `nuphos vault remove-device <id>` | 移除一台手机或电脑。条目不会重新加密，所以请更换它能读取的所有机密 |
+| `nuphos vault set <name>` | 保存一个条目。值从 stdin 读取。新条目只能在这台机器上读取。为已有条目设置新值时，会保留原本可读取它的对象 |
+| `nuphos vault get <name>` | 打印条目的值。在从桌面版 App 加入保险库的电脑上，`--computer` 会以该电脑自己的登录来读取 |
+| `nuphos vault list` / `rm <name>` | 列出条目名称，或删除一个条目 |
+| `nuphos vault team status` | 在端到端加密的团队中：这台机器是否持有团队密钥、密钥是否已备份，以及谁持有它 |
+| `nuphos vault team join` | 在这台机器上请求团队密钥，这台机器必须已在你的保险库中。它会打印供管理员核对的指纹 |
+| `nuphos vault team approve <id>` | 以管理员身份，在你核对指纹之后，把团队密钥交给一台等待中的手机或电脑 |
+
+**账号与设置**
+
+| 命令 | 用途 |
+| --- | --- |
+| `nuphos team [NAME]` | 列出团队，或把 `NAME` 设为默认团队。`--create` 会创建一个名为 `NAME` 的团队 |
+| `nuphos login` | 登录。`--device` 使用代码，`--token` 使用 Agent 令牌 |
+| `nuphos logout` | 让 CLI 登出，并撤销它通过代码建立的登录 |
+| `nuphos auth status` | 当前谁已登录，以及令牌保存在哪里 |
+| `nuphos auth list` / `switch <account>` | 列出已登录 Nuphos 桌面版的账号，或使用其中一个作为 CLI 的登录 |
+| `nuphos token list` / `revoke <id>` | 列出或撤销通过代码建立的登录和 Agent 令牌 |
+| `nuphos update` | 用最新版本覆盖安装这个可执行文件，若 `nuphos agent` 服务正在运行，也会重启它 |
+
+以下选项可以加在任何命令上：
+
+- `--json`：输出机器可读的格式
+- `--team <id or name>`：指定上次使用的团队以外的团队
+- `--account <email>`：只在这个命令中以另一个 Nuphos 桌面版账号运行
+
+## 环境变量
+
+| 变量 | 用途 |
+| --- | --- |
+| `NUPHOS_CLI_TOKEN` | 使用这个令牌代替已保存的登录，并且不会保存它 |
+| `NUPHOS_TEAM` | 默认团队的 ID 或名称 |
+| `NUPHOS_API_URL` | 如果你的团队[运行自己的 Nuphos 服务器](/zh-Hans/developers/self-host)，填入该服务器的地址 |
+| `NUPHOS_JOIN_TOKEN` | 供 `nuphos agent` 使用、只能使用一次的加入令牌 |
+| `NUPHOS_NO_UPDATE_CHECK` | 设为 `1` 可在启动时跳过更新检查 |
+
+## 在脚本中使用 CLI
+
+- 发送工作之前，先运行 `nuphos auth status`，确认命令会使用的团队和运行环境。
+- 如果脚本断开连接，请用 `--session <id>` 继续同一个任务，而不要开始新的任务。在重试任何会更改外部系统的操作之前，先确认该任务是否已经完成。
+- 用 `nuphos agents NAME --session <id>` 把任务移到另一个运行环境时，只会移动对话。它代码仓库中的文件和工具的登录状态都会留在原来的电脑上。
+- 没有 `--approve` 时，`nuphos exec` 运行期间每个需要审批的命令都会被拒绝。只对你确实打算允许其操作的任务使用 `--approve`。它不能代替只给 Agent 只读的云访问权限。
+
+## 目前还做不到的事
+
+- 安装脚本只支持 macOS 和 Linux，没有 Windows 版本。
+- Agent 令牌无法创建令牌、批准登录代码，或管理成员、角色、账单、运行环境、电脑，或保险库的设备和条目，也无法导入 Bot、授予完全访问权限，或回答你的问题、工具审批和凭据选择。
+- `nuphos vault set` 只从 stdin 读取值。若要更改条目的共享对象，请使用桌面版 App。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="电脑与运行环境" icon="microchip" href="/zh-Hans/runtimes/overview">
+    添加运行环境，并与团队共享电脑。
+  </Card>
+  <Card title="保险库" icon="vault" href="/zh-Hans/security/vault">
+    保存只有在你共享时 Agent 才能读取的机密。
+  </Card>
+  <Card title="部署你自己的 Nuphos 服务器" icon="server" href="/zh-Hans/developers/self-host">
+    自行托管整套 Nuphos 服务。
+  </Card>
+</CardGroup>

@@ -6,7 +6,7 @@ import type { DeviceMetrics } from '../../../src/api/device-types.ts'
 export type SocketEvent = { data?: unknown; code?: number }
 export type SocketLike = {
   readonly readyState: number
-  send(data: string): void
+  send(data: string | Uint8Array): void
   close(code?: number, reason?: string): void
   terminate?(): void
   addEventListener(type: string, listener: (event: SocketEvent) => void): void

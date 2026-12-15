@@ -2080,7 +2080,7 @@ pub fn load_config_raw(path: &Path) -> anyhow::Result<String> {
 
 /// Load raw config text from a URL (env vars expanded but secrets NOT resolved).
 pub async fn load_config_raw_from_url(url: &str) -> anyhow::Result<String> {
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let resp = client
@@ -2195,7 +2195,7 @@ fn load_config(path: &Path) -> anyhow::Result<Config> {
 
 #[cfg(test)]
 async fn load_config_from_url(url: &str) -> anyhow::Result<Config> {
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let resp = client
@@ -2491,6 +2491,23 @@ fn default_ambient_context_flushes() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reaction_mapping_shortcodes_resolve_to_emoji() {
+        let cfg = parse_config_str(
+            "[discord]\nbot_token = \"x\"\n[reactions.mapping]\n\":thumbsup:\" = \"ok\"\n\":white_check_mark:\" = \"done\"\n\":heart:\" = \"love\"\n\":eyes:\" = \"looking\"\n\":not_an_emoji:\" = \"kept\"\n\"\u{1F680}\" = \"ship\"\n",
+            "test",
+        )
+        .unwrap();
+        let mapping = &cfg.reactions.mapping;
+        assert_eq!(mapping.get("\u{1F44D}").map(String::as_str), Some("ok"));
+        assert_eq!(mapping.get("\u{2705}").map(String::as_str), Some("done"));
+        assert_eq!(mapping.get("\u{2764}\u{FE0F}").map(String::as_str), Some("love"));
+        assert_eq!(mapping.get("\u{1F440}").map(String::as_str), Some("looking"));
+        assert_eq!(mapping.get(":not_an_emoji:").map(String::as_str), Some("kept"));
+        assert_eq!(mapping.get("\u{1F680}").map(String::as_str), Some("ship"));
+        assert_eq!(mapping.len(), 6);
+    }
 
     #[test]
     fn mcp_facade_absent_by_default() {

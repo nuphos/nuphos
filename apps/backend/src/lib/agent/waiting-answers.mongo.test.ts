@@ -81,7 +81,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
     await arrange('q1')
     mode = 'stopped'
     void deliverWaitingAnswers(sessionId)
-    await settle()
+    // Its turn starts only after the claim, which a loaded runner can take longer than a settle for.
+    while (!started.length) await settle()
     // The restart: nothing in memory, the answer claimed by a delivery that never finished.
     forgetDeliveriesInFlight()
     mode = 'runs'
@@ -116,11 +117,28 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
     expect((await waitingOf(sessionId))[0]!.deliveringAt).toBeInstanceOf(Date)
   })
 
+  test('a lease job does not send again an answer its failed turn released', async () => {
+    await arrange('q1')
+    mode = 'refuses'
+    await deliverWaitingAnswers(sessionId)
+    expect(started).toHaveLength(1)
+
+    // The lease scheduled by that delivery lapses: the answer was released, not cut short, so
+    // it waits for its agent to come back and is not tried every lease until then.
+    await deliverWaitingAnswers(sessionId, true)
+    expect(started).toHaveLength(1)
+    expect(await waitingOf(sessionId)).toHaveLength(1)
+
+    await deliverWaitingAnswers(sessionId)
+    expect(started).toHaveLength(2)
+  })
+
   test('a lapsed claim waits while a turn of the agent runs, then goes out once it ends', async () => {
     await arrange('q1')
     mode = 'stopped'
     void deliverWaitingAnswers(sessionId)
-    await settle()
+    // Its turn starts only after the claim, which a loaded runner can take longer than a settle for.
+    while (!started.length) await settle()
     forgetDeliveriesInFlight()
     mode = 'runs'
     await agentConversations().updateOne(

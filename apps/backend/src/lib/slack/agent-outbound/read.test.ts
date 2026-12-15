@@ -131,20 +131,43 @@ describe('slack read', () => {
     ])
   })
 
-  test('with files, puts a message’s attachments on the runtime and drops the Slack URLs', async () => {
-    const screenshot = {
-      id: 'F1',
-      name: 'screenshot.png',
-      mimetype: 'image/png',
-      url_private: 'https://files.slack.com/files-pri/T1-F1/screenshot.png',
-      url_private_download: 'https://files.slack.com/files-pri/T1-F1/download/screenshot.png',
-    }
+  const screenshot = {
+    id: 'F1',
+    name: 'screenshot.png',
+    mimetype: 'image/png',
+    size: 4,
+    url_private: 'https://files.slack.com/files-pri/T1-F1/screenshot.png',
+    url_private_download: 'https://files.slack.com/files-pri/T1-F1/download/screenshot.png',
+    permalink: 'https://acme.slack.com/files/U1/F1/screenshot.png',
+  }
 
-    page = [{ ts: '2.0', text: 'See the error', files: [screenshot] }]
+  test('without files, lists a message’s attachments without the URLs only the bot token opens', async () => {
+    page = [{ ts: '2.0', text: 'See the error', files: [screenshot] }, { ts: '1.0' }]
 
-    // Without files the page is as Slack sent it, and nothing is downloaded.
-    expect(await read({ channelId: 'C1' })).toMatchObject({ messages: [{ files: [screenshot] }] })
+    const result = await read({ channelId: 'C1' })
+
+    expect(result).toMatchObject({
+      ok: true,
+      messages: [
+        {
+          ts: '2.0',
+          text: 'See the error',
+          files: [{ id: 'F1', name: 'screenshot.png', mimetype: 'image/png', size: 4 }],
+        },
+        { ts: '1.0' },
+      ],
+      note: expect.stringContaining('files: true'),
+    })
+    expect(JSON.stringify(result)).not.toContain('slack.com')
     expect(downloads).toEqual([])
+  })
+
+  test('a page without files carries no note about them', async () => {
+    expect(await read({ channelId: 'C1' })).not.toHaveProperty('note')
+  })
+
+  test('with files, puts a message’s attachments on the runtime and drops the Slack URLs', async () => {
+    page = [{ ts: '2.0', text: 'See the error', files: [screenshot] }]
 
     const result = await read({ channelId: 'C1', files: true })
 

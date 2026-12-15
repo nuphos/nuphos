@@ -1,0 +1,65 @@
+import Foundation
+import Testing
+@testable import nuphos_ios
+
+/// The lookups and cached lists the Bots page reads per row (#6513).
+@MainActor
+enum HomeListIndexTests {
+    @Test static func run() {
+        datesParseAsTheISO8601FormatterDid()
+        aRestoredListAnswersFromItsIndexes()
+        print("Home list index passed")
+    }
+
+    private static func datesParseAsTheISO8601FormatterDid() {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        for raw in ["2026-12-10T04:46:12.651Z", "2026-12-10T04:46:12Z", "2026-12-10T13:46:12.651+09:00", "2026-12-10T13:46:12+09:00"] {
+            let expected = fractional.date(from: raw) ?? plain.date(from: raw)
+            #expect(expected != nil)
+            #expect(NuphosAPI.parseDate(raw) == expected, "\(raw)")
+        }
+        #expect(NuphosAPI.parseDate("yesterday") == nil)
+    }
+
+    private static func row(_ id: String, parent: String? = nil) -> AgentConversation {
+        AgentConversation(
+            sessionId: id, title: id, messageCount: 1, createdAt: .now,
+            lastActiveAt: Date(timeIntervalSince1970: 1_700_000_000), parentSessionId: parent
+        )
+    }
+
+    private static func aRestoredListAnswersFromItsIndexes() {
+        var bot1 = row("b1"); bot1.avatar = "05-rembrandt"
+        var bot2 = row("b2"); bot2.avatar = "05-rembrandt"
+        let thread = row("t1", parent: "b1")
+        var chat = row("c1"); chat.kind = "channel"
+        chat.faces = [ChatFace(id: "b1", name: "b1", avatarURL: nil, agent: .init(avatar: "05-rembrandt", provider: nil))]
+        let token = "list-index-test-token"
+        // A preview run reads no launch cache unless a test names one of its own.
+        setenv("NUPHOS_PREVIEW_LAUNCH_CACHE", "home-list-index-\(UUID().uuidString)", 1)
+        defer { unsetenv("NUPHOS_PREVIEW_LAUNCH_CACHE") }
+        LaunchCache.write(LaunchCache.Agents(
+            team: Team(id: "team-1", name: "Team", role: "EDITOR"), conversations: [bot1, thread],
+            accountKey: LaunchCache.accountKey(token), channels: [chat], bots: [bot1, bot2], pins: ["c1"]))
+        defer { LaunchCache.clear() }
+
+        let store = AgentStore(token: token, loadsHistory: false)
+        #expect(!store.conversations.isEmpty, "the launch cache was not restored")
+        #expect(store.bot(of: chat)?.sessionId == "b1")
+        #expect(store.bot(of: thread) == nil)
+        #expect(store.threads(of: bot1).map(\.sessionId) == ["t1"])
+        #expect(store.threads(of: bot2).isEmpty)
+        #expect(store.title(ofSession: "b2") == "b2")
+        #expect(store.title(ofSession: "t1") == "t1")
+        #expect(store.title(ofSession: "none") == nil)
+        #expect(Set(store.botsList.map(\.sessionId)) == ["c1", "b2"])
+        #expect(store.pins.map(\.sessionId) == ["c1"])
+        #expect(store.isPinned(chat))
+        #expect(!store.isPinned(bot2))
+        #expect(store.nestedBots.map(\.id) == ["b2"])
+        store.search = "x"
+        #expect(Set(store.nestedBots.map(\.id)) == ["c1", "b2"])
+    }
+}

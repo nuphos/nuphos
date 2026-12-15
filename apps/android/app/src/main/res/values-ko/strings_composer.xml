@@ -50,7 +50,6 @@
     <string name="composer_clear">지우기</string>
     <string name="composer_retry">다시 시도</string>
     <string name="composer_loading_iam">IAM을 불러오는 중…</string>
-    <string name="composer_no_computers">사용 가능한 컴퓨터가 없습니다. 여기서 사용하려면 Nuphos에서 컴퓨터를 연결하세요.</string>
     <string name="composer_no_computers_or_iam">사용 가능한 컴퓨터나 IAM이 없습니다. 여기서 사용하려면 Nuphos에서 컴퓨터나 클라우드 계정을 연결하세요.</string>
     <string name="composer_allow_computers">선택한 컴퓨터를 이 에이전트가 조작하도록 허용합니다.</string>
     <string name="composer_permission_mode">권한 모드</string>
@@ -61,7 +60,7 @@
     <string name="composer_runtime_wait">전송 중인 메시지나 업로드가 끝난 후 런타임을 전환하세요.</string>
     <string name="composer_loading_runtimes">런타임 불러오는 중…</string>
     <string name="composer_no_runtimes">사용 가능한 런타임이 없습니다.</string>
-    <string name="composer_no_runtimes_body">컴퓨터에서 Nuphos를 열어 Box를 추가하거나 내 컴퓨터를 연결하세요.</string>
+    <string name="composer_no_runtimes_body">컴퓨터에서 Nuphos를 열어 Nuphos에서 컴퓨터를 빌리거나 내 컴퓨터를 연결하세요.</string>
     <string name="composer_manage_runtimes">컴퓨터 및 런타임 관리</string>
     <string name="composer_refresh_runtimes">런타임 새로 고침</string>
     <string name="composer_move_to">%1$s 런타임으로 이동할까요?</string>
@@ -116,4 +115,9 @@
     <string name="composer_attachments_expired">첨부 파일이 만료되었거나 사용할 수 없습니다</string>
     <string name="composer_save_failed">파일을 저장할 수 없습니다. 다시 시도하세요.</string>
     <string name="composer_retry_attachments">첨부 파일 다시 시도</string>
+    <string name="composer_no_computers_connected">연결된 컴퓨터 없음</string>
+    <string name="composer_no_credentials_connected">연결된 자격 증명 없음</string>
+    <string name="composer_connect_computer">Nuphos에서 컴퓨터를 팀에 연결하면 여기에서 사용할 수 있습니다.</string>
+    <string name="composer_connect_credentials">Nuphos에서 클라우드 계정과 통합을 연결하면 여기에서 사용할 수 있습니다.</string>
+    <string name="composer_loading_credentials">자격 증명 불러오는 중…</string>
 </resources>

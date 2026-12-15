@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
-import { approveAppForComputerUse } from './local-cua-approval'
+import { toolResult } from '@/lib/mcp/protocol'
+
+import { approveAppForComputerUse, approvedFirst } from './local-cua-approval'
 
 import type { AppApprovalDeps } from './local-cua-approval'
-import type { PreviewToolContext } from '../preview-tool-context'
+import type { PreviewToolContext, PreviewToolModule } from '../preview-tool-context'
+import type { ToolResult } from '@/lib/mcp/protocol'
 
 const ctx: PreviewToolContext = { userId: 'u1', teamId: 't1', sessionId: 's1', locale: 'en' }
 const request = {
@@ -28,6 +31,7 @@ function harness(overrides: Partial<AppApprovalDeps>) {
     },
     await: () => Promise.reject(new Error('unexpected wait')),
     timeoutMs: 1_000,
+    ownerBotChat: () => Promise.resolve(false),
     ...overrides,
   }
 
@@ -101,4 +105,117 @@ test('a shared turn uses the conversation Full Access mode for app approval', as
   ).toBe(true)
 
   expect(waits).toEqual([])
+})
+
+const text = (result: ToolResult) => (result.content[0] as { text: string }).text
+
+describe('approvedFirst', () => {
+  const ran: string[] = []
+  const module: PreviewToolModule = {
+    definitions: [{ name: 'local_exec' }, { name: 'vault_list' }],
+    handlers: () => ({
+      local_exec: (args) => {
+        ran.push(`local_exec ${String(args.command)}`)
+
+        return Promise.resolve(toolResult({ stdout: 'ok' }))
+      },
+      vault_list: () => {
+        ran.push('vault_list')
+
+        return Promise.resolve(toolResult({ items: [] }))
+      },
+    }),
+  }
+  const call = async (
+    deps: AppApprovalDeps,
+    over: Partial<PreviewToolContext> = {},
+    name = 'local_exec',
+  ) => {
+    ran.length = 0
+    const handlers = approvedFirst(module, ['local_exec'], deps).handlers({ ...ctx, ...over })
+
+    return handlers[name]!({ command: 'ls' })
+  }
+
+  test('asks on a card in Auto mode on a runtime that does not ask, and runs once approved', async () => {
+    const { deps, frames, waits } = harness({ await: decided('approved') })
+    const result = await call(deps, { agentRuntime: 'opencode' })
+
+    expect(result.isError).toBeUndefined()
+    expect(ran).toEqual(['local_exec ls'])
+    expect(waits).toHaveLength(1)
+    expect(frames.map((frame) => frame.type)).toEqual([
+      'tool-input-available',
+      'tool-approval-request',
+      'tool-output-available',
+    ])
+    expect(frames[0]).toMatchObject({ toolName: 'local_exec', input: { command: 'ls' } })
+  })
+
+  test('does not run what the person does not approve', async () => {
+    const { deps } = harness({ await: decided('rejected') })
+    const result = await call(deps, { agentRuntime: 'opencode' })
+
+    expect(result.isError).toBe(true)
+    expect(text(result)).toBe('Not run: local_exec was not approved.')
+    expect(ran).toEqual([])
+  })
+
+  test('runs at once with Full Access, without a card', async () => {
+    const { deps, frames, waits } = harness({ bypass: () => Promise.resolve(true) })
+    const result = await call(deps, { agentRuntime: 'opencode', turnOrigin: 'trigger' })
+
+    expect(result.isError).toBeUndefined()
+    expect(ran).toEqual(['local_exec ls'])
+    expect([frames, waits]).toEqual([[], []])
+  })
+
+  test('refuses an automatic turn, which nobody is there to approve', async () => {
+    const { deps, frames, waits } = harness({})
+    const result = await call(deps, { agentRuntime: 'opencode', turnOrigin: 'trigger' })
+
+    expect(result.isError).toBe(true)
+    expect(text(result)).toStartWith('Not run: nuphos-tools: local_exec needs approval')
+    expect(ran).toEqual([])
+    expect([frames, waits]).toEqual([[], []])
+  })
+
+  test("still asks an automatic turn in the owner's own Bot chat", async () => {
+    const { deps, waits } = harness({
+      await: decided('approved'),
+      ownerBotChat: () => Promise.resolve(true),
+    })
+    const result = await call(deps, { agentRuntime: 'opencode', turnOrigin: 'trigger' })
+
+    expect(result.isError).toBeUndefined()
+    expect(ran).toEqual(['local_exec ls'])
+    expect(waits).toHaveLength(1)
+  })
+
+  test('leaves the tools it was not given alone', async () => {
+    const { deps, frames } = harness({})
+    const result = await call(
+      deps,
+      { agentRuntime: 'opencode', turnOrigin: 'trigger' },
+      'vault_list',
+    )
+
+    expect(result.isError).toBeUndefined()
+    expect(ran).toEqual(['vault_list'])
+    expect(frames).toEqual([])
+  })
+
+  test.each([['claude-code'], ['codex'], ['antigravity'], [undefined]])(
+    'adds nothing on %p, whose own request already reaches the permission bridge',
+    async (agentRuntime) => {
+      const { deps, frames, waits } = harness({
+        bypass: () => Promise.reject(new Error('unexpected Full Access lookup')),
+      })
+      const result = await call(deps, { agentRuntime, turnOrigin: 'trigger' })
+
+      expect(result.isError).toBeUndefined()
+      expect(ran).toEqual(['local_exec ls'])
+      expect([frames, waits]).toEqual([[], []])
+    },
+  )
 })

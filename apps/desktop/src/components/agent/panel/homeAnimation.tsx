@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useId, useState } from 'react'
 
 import { t } from '../../../i18n'

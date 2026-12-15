@@ -286,7 +286,7 @@ struct MobileOnboardingPreview: View {
                 try Task.checkCancellation()
                 cloudAvailable = devices.boxAvailable == true && devices.canCreateBox == true
                 cloudBox = devices.devices.first { $0.box != nil && $0.access == "manage" }
-                let usage: BoxUsage = try await WorkspaceAPI.request("teams/\(teamID)/box-usage", token: token)
+                let usage: BoxUsage = try await WorkspaceAPI.request("teams/\(teamID)/computer-usage", token: token)
                 try Task.checkCancellation()
                 boxUsage = usage
             }
@@ -367,7 +367,7 @@ struct MobileOnboardingPreview: View {
         defer { creatingBox = false }
         do {
             let created: AgentDevice = try await WorkspaceAPI.request(
-                "agent/devices/boxes", token: token, method: "POST",
+                NewBox.path, token: token, method: "POST",
                 body: .object(["teamId": .string(team.id)])
             )
             guard session.token == token, store?.selectedTeam?.id == team.id else { return }
@@ -539,22 +539,22 @@ struct MobileOnboardingPreview: View {
 
     @ViewBuilder private var cloudPlan: some View {
         if workspaceDraft == nil && !computerChecked {
-            computerProgress("Checking your Box access…")
+            computerProgress("Checking your computer access…")
         } else if hasCloudRuntime && workspaceDraft == nil {
-            intro("Your Box is ready", "Choose how your Bot uses AI.")
+            intro("Your computer is ready", "Choose how your Bot uses AI.")
             primary("Continue") {
                 showingCloudPlan = false
                 path.append(.model)
             }
         } else if creatingBox {
-            computerProgress("Creating your Box…")
+            computerProgress("Creating your computer…")
         } else if let cloudBox, workspaceDraft == nil {
-            intro("Waiting for \(cloudBox.label)", "Continue when your Box’s runtime connects.")
+            intro("Waiting for \(cloudBox.label)", "Continue when your computer’s runtime connects.")
             Button("Check again") { Task { await refreshRuntimes(checkCloud: true) } }
                 .disabled(runtimeRefreshing)
         } else if workspaceDraft == nil && cloudAvailable && boxUsage?.canCreate == true && !upgradeRequired {
-            intro("Set up your Box", "Use your workspace’s available capacity to create a computer.")
-            primary("Create a Box") { Task { await createCloudBox() } }
+            intro("Set up your computer", "Use your workspace’s available capacity to create a computer.")
+            primary("Create a computer") { Task { await createCloudBox() } }
             if let boxError { Text(boxError).foregroundStyle(Theme.attention) }
         } else {
             cloudPaywall

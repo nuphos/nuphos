@@ -24,6 +24,7 @@ export async function laptopOnline(
     agentInstances,
     instances,
     heard,
+    opens,
     owner = { token: stack.token, deviceId: 'e2e-laptop', label: LAPTOP },
   }: {
     diskPercent?: number
@@ -46,6 +47,8 @@ export async function laptopOnline(
     instances?: { provider: string; label: string }[]
     /** Every message the computer is sent, for checking what reached it. */
     heard?: string[]
+    /** The host opens each stream the backend asks for and answers nothing on it, so what is sent on one is heard. */
+    opens?: boolean
     owner?: { token: string; deviceId: string; label: string }
   } = {},
 ): Promise<() => void> {
@@ -62,6 +65,7 @@ export async function laptopOnline(
   tunnel.addEventListener('message', (event: MessageEvent) => {
     tunnel.send(JSON.stringify({ t: 'pong' }))
     heard?.push(String(event.data))
+    if (opens) answerOpen(tunnel, String(event.data))
     if (restoreFails) answerAsOldRuntime(tunnel, String(event.data))
     if (busy) answerAsBusyRuntime(tunnel, String(event.data))
   })
@@ -202,6 +206,12 @@ function answerAsOldRuntime(tunnel: WebSocket, raw: string) {
 }
 
 /** A mid-turn runtime: lets the cache-clear scenario exercise the old busy refusal. */
+function answerOpen(tunnel: WebSocket, raw: string) {
+  const frame = JSON.parse(raw) as { t: string; s?: string }
+
+  if (frame.t === 'open') tunnel.send(JSON.stringify({ t: 'opened', s: frame.s }))
+}
+
 function answerAsBusyRuntime(tunnel: WebSocket, raw: string) {
   const frame = JSON.parse(raw) as { t: string; s?: string; d?: string }
 

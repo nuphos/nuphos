@@ -14,6 +14,7 @@ import { pickedOptions } from './decisionNotice'
 import { formatMessageTimestamp } from './streamText'
 
 import type { DecisionNotice } from './decisionNotice'
+import type { AgentMessageMetadata } from '../../../api/agent-types'
 import type { ReactNode } from 'react'
 
 /**
@@ -21,7 +22,15 @@ import type { ReactNode } from 'react'
  * line per question saying who answered what, which opens to the question as
  * it was asked. The agent gets the notice's own text; none of it is shown here.
  */
-export function AnsweredNotice({ notice, sentAt }: { notice: DecisionNotice; sentAt: string }) {
+export function AnsweredNotice({
+  notice,
+  sentAt,
+  snapshot,
+}: {
+  notice: DecisionNotice
+  sentAt: string
+  snapshot?: AgentMessageMetadata['answeredCard']
+}) {
   const asked = useContext(AskedCardsContext).get(notice.requestId)
   const waiting = useContext(WaitingAnswersContext).get(notice.requestId)
   // The card as it was asked, when this conversation asked it: the notice only excerpts it.
@@ -52,8 +61,17 @@ export function AnsweredNotice({ notice, sentAt }: { notice: DecisionNotice; sen
             pill={tookOver ? outcome.after : answer}
             question={question}
             answer={answer}
-            body={card ? ownBody(card.body, card.questions) : notice.body}
-            options={card?.questions?.[index]?.options ?? card?.options ?? notice.options}
+            body={
+              snapshot?.body ??
+              (card ? ownBody(card.body, card.questions) : undefined) ??
+              notice.body
+            }
+            options={
+              snapshot?.options[index] ??
+              card?.questions?.[index]?.options ??
+              card?.options ??
+              notice.options
+            }
             times={times}
           />
         )

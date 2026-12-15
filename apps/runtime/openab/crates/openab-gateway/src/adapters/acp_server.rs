@@ -1365,16 +1365,32 @@ pub async fn request_permission(
     channel_id: &str,
     relay_required: bool,
     params: Value,
-) -> Result<Option<Value>, String> {
+) -> Result<Value, String> {
     if !relay_required {
-        return Ok(None);
+        return Ok(refused(&params));
     }
     tokio::select! {
         biased;
         _ = operations.cancelled(channel_id) => {
-            Ok(Some(json!({"outcome": {"outcome": "cancelled"}})))
+            Ok(json!({"outcome": {"outcome": "cancelled"}}))
         }
         result = relay_until_answered(registry, channel_id, params) => result,
+    }
+}
+
+/// No client asked to answer this session's permission requests, so nobody can approve the
+/// tool call: the agent's own reject option refuses it, or the request is cancelled.
+fn refused(params: &Value) -> Value {
+    let reject = params
+        .get("options")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|option| option.get("kind").and_then(Value::as_str) == Some("reject_once"))
+        .and_then(|option| option.get("optionId"));
+    match reject {
+        Some(option_id) => json!({"outcome": {"outcome": "selected", "optionId": option_id}}),
+        None => json!({"outcome": {"outcome": "cancelled"}}),
     }
 }
 
@@ -1382,7 +1398,7 @@ async fn relay_until_answered(
     registry: &AcpReplyRegistry,
     channel_id: &str,
     params: Value,
-) -> Result<Option<Value>, String> {
+) -> Result<Value, String> {
     // The grace window opens when the connection is lost, not when the request is first sent:
     // a prompt can wait on a human for minutes before a rollout drops it.
     let mut deadline = None;
@@ -1416,7 +1432,7 @@ async fn relay_permission(
     registry: &AcpReplyRegistry,
     channel_id: &str,
     mut params: Value,
-) -> Result<Option<Value>, String> {
+) -> Result<Value, String> {
     let (session_id, handle) = {
         let reg = registry.lock().unwrap_or_else(|e| e.into_inner());
         let sink = reg
@@ -1467,7 +1483,7 @@ async fn relay_permission(
             ));
         }
     }
-    Ok(Some(result))
+    Ok(result)
 }
 
 /// Extract the `result` from a JSON-RPC response frame, mapping an `error` member to `Err`.
@@ -5357,7 +5373,7 @@ mod acp_requests {
         .await;
         assert_eq!(
             relay.await.unwrap().unwrap(),
-            Some(json!({"outcome": {"outcome": "selected", "optionId": "allow"}}))
+            json!({"outcome": {"outcome": "selected", "optionId": "allow"}})
         );
     }
 
@@ -5419,7 +5435,7 @@ mod acp_requests {
         .await;
         assert_eq!(
             relay.await.unwrap().unwrap(),
-            Some(json!({"outcome": {"outcome": "selected", "optionId": "allow"}}))
+            json!({"outcome": {"outcome": "selected", "optionId": "allow"}})
         );
     }
 
@@ -5500,12 +5516,14 @@ mod acp_requests {
         .await;
         assert_eq!(
             relay.await.unwrap().unwrap(),
-            Some(json!({"outcome": {"outcome": "selected", "optionId": "allow"}}))
+            json!({"outcome": {"outcome": "selected", "optionId": "allow"}})
         );
     }
 
+    // A session whose client never asked to answer permission requests has nobody to approve a
+    // tool call, so it is refused rather than allowed.
     #[tokio::test]
-    async fn permission_request_keeps_legacy_auto_approve_without_opt_in() {
+    async fn permission_request_without_a_client_to_answer_it_is_refused() {
         let registry = new_reply_registry();
         let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
         assert!(super::install_reply_sink(
@@ -5522,17 +5540,31 @@ mod acp_requests {
             },
         ));
 
-        assert_eq!(
+        let operations = crate::adapters::session_operations::SessionOperations::default();
+        let ask = |options| {
             request_permission(
                 &registry,
-                &crate::adapters::session_operations::SessionOperations::default(),
+                &operations,
                 "acp_channel",
                 false,
-                json!({"sessionId": "sess_inner", "options": []}),
+                json!({"sessionId": "sess_inner", "options": options}),
             )
+        };
+        assert_eq!(
+            ask(json!([
+                {"optionId": "always", "name": "Always", "kind": "allow_always"},
+                {"optionId": "once", "name": "Allow", "kind": "allow_once"},
+                {"optionId": "reject", "name": "Reject", "kind": "reject_once"}
+            ]))
             .await
             .unwrap(),
-            None
+            json!({"outcome": {"outcome": "selected", "optionId": "reject"}})
+        );
+        assert_eq!(
+            ask(json!([{"optionId": "once", "name": "Allow", "kind": "allow_once"}]))
+                .await
+                .unwrap(),
+            json!({"outcome": {"outcome": "cancelled"}})
         );
         assert!(
             out_rx.try_recv().is_err(),
@@ -12564,10 +12596,7 @@ mod runtime_authority_tests {
             .await
             .expect("Stop releases the request at once")
             .unwrap();
-        assert_eq!(
-            outcome,
-            Ok(Some(json!({"outcome": {"outcome": "cancelled"}})))
-        );
+        assert_eq!(outcome, Ok(json!({"outcome": {"outcome": "cancelled"}})));
     }
 
     // A prompt that times out while its permission answer is lost (#2350) releases the
@@ -12628,10 +12657,7 @@ mod runtime_authority_tests {
             .await
             .expect("the timeout releases the request at once")
             .unwrap();
-        assert_eq!(
-            outcome,
-            Ok(Some(json!({"outcome": {"outcome": "cancelled"}})))
-        );
+        assert_eq!(outcome, Ok(json!({"outcome": {"outcome": "cancelled"}})));
     }
 
     #[tokio::test]

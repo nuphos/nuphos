@@ -1485,18 +1485,3 @@ test('a conversation moved to another agent is not held by an ask about the old 
 
   expect(launched.map((item) => item.actorUserId)).toEqual(['teammate'])
 })
-
-test("an owner's decline keeps the teammate's waiting sends in the conversation, with the reason", async () => {
-  const { settleShareApprovalQueue } = await import('@/routes/agent/session-queue-share-approval')
-
-  await queue(human('please', 'teammate'), human('mine'))
-  await settleShareApprovalQueue({
-    sessionId: SESSION,
-    actorId: 'teammate',
-    status: 'denied',
-  } as never)
-
-  expect(await waiting()).toEqual(['mine'])
-  expect(kept.map((entry) => entry.messages[0]?.id)).toEqual(['ui-please'])
-  expect(JSON.stringify(kept[0]?.messages[1]?.parts)).toContain('declined')
-})

@@ -29,7 +29,8 @@ test('the backend env points every datastore at the local stack', () => {
   const env = localBackendEnv(stack)
 
   assert.equal(env.MONGODB_URI, 'mongodb://127.0.0.1:27117/?directConnection=true')
-  assert.equal(env.ATLAS_REDIS_ENABLED, 'false')
+  assert.equal(env.ATLAS_REDIS_URL, '')
+  assert.equal(env.ATLAS_REDIS_SENTINELS, '')
   assert.equal(env.NUPHOS_LOCAL_STACK, 'true')
   for (const key of [
     'NUPHOS_FILE_TRANSFER_S3_ENDPOINT',

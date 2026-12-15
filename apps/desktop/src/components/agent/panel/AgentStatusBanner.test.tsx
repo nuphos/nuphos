@@ -20,7 +20,6 @@ mock.module('./useComputerNotice', () => ({
 let boxDeleted = false
 
 mock.module('./deletedFreeBox', () => ({ useDeletedFreeBox: () => boxDeleted }))
-mock.module('./useShareApprovalWait', () => ({ useShareApprovalWait: () => null }))
 mock.module('./signInAsks', () => ({
   rememberSignInAsk: noop,
   useSignInRequest: noop,
@@ -91,7 +90,7 @@ test('moving off an offline computer closes the banner on the old computer’s w
 })
 
 // A Task whose free Box the cleanup deleted says so, rather than that its share was removed.
-test('a gone runtime on a deleted free Box says the Box was deleted', async () => {
+test('a gone runtime on a deleted free Box says the computer was deleted', async () => {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -105,11 +104,50 @@ test('a gone runtime on a deleted free Box says the Box was deleted', async () =
   assert.match(text(), /removed, or its computer is no longer shared with you/)
   boxDeleted = true
   await render()
-  assert.match(text(), /free Box was shut down because it went unused for several days\./)
+  assert.match(text(), /free computer was shut down because it went unused for several days\./)
   assert.doesNotMatch(text(), /starting/)
   // It is not shown as the error it was, and it promises nothing.
   assert.equal(container.querySelector('[role=status] .animate-spin'), null)
   assert.equal(container.querySelector('[role=status] .text-error'), null)
+
+  await act(() => root.unmount())
+})
+
+// #6838: a group chat's member Bot that cannot reply is named with why and what next, and its owner
+// is offered the fix that reason calls for.
+test('a member Bot that cannot reply says why and what next, and offers its fix', async () => {
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  let fixed = 0
+  const text = 'Scribe: This Bot is signed out on its computer.'
+  const control: RuntimeControl = {
+    value: null,
+    statusOnly: true,
+    offlineAgent: {
+      kind: 'signIn',
+      text,
+      action: {
+        label: 'Sign in again',
+        run: () => {
+          fixed += 1
+        },
+      },
+    },
+  }
+
+  await act(() => root.render(createElement(AgentStatusBanner, { control, onSwitchAgent: noop })))
+  const banner = container.querySelector('[role=status]') as Element
+  const fix = [...banner.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Sign in again',
+  )
+
+  assert.equal(banner.getAttribute('aria-hidden'), 'false')
+  assert.ok(banner.textContent?.includes(text), banner.textContent ?? '')
+  assert.ok(fix, 'the owner is offered the fix')
+  await act(() => (fix as unknown as HTMLElement).click())
+  assert.equal(fixed, 1)
 
   await act(() => root.unmount())
 })

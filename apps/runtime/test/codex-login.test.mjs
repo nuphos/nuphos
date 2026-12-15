@@ -373,7 +373,7 @@ test(
   },
 )
 
-test('the sign-in keeps only the phone network settings on Android, and nothing elsewhere', () => {
+test('the sign-in keeps the proxy and CA settings everywhere, and the phone runtime on Android', () => {
   const env = {
     PATH: '/data/app/bin',
     LD_LIBRARY_PATH: '/data/app/lib',
@@ -391,15 +391,31 @@ test('the sign-in keeps only the phone network settings on Android, and nothing 
 
   assert.deepEqual(
     Object.keys(android).sort(),
-    [...ANDROID_LOGIN_ENV, 'CODEX_HOME', 'HOME', 'PATH', 'TERM'].sort(),
+    [
+      ...ANDROID_LOGIN_ENV,
+      'SSL_CERT_FILE',
+      'HTTPS_PROXY',
+      'HTTP_PROXY',
+      'NO_PROXY',
+      'CODEX_HOME',
+      'HOME',
+      'PATH',
+      'TERM',
+    ].sort(),
   )
-  for (const name of ANDROID_LOGIN_ENV) assert.equal(android[name], env[name])
+  for (const name of Object.keys(android).filter((name) => name in env && !name.endsWith('HOME')))
+    assert.equal(android[name], env[name])
   // The fresh CODEX_HOME and the caller's HOME win over the phone's own.
   assert.equal(android.CODEX_HOME, '/c')
   assert.equal(android.HOME, '/h')
 
+  // A computer behind a proxy or a TLS-inspecting gateway needs them as much as a phone does.
   for (const platform of ['linux', 'darwin', 'win32'])
     assert.deepEqual(loginEnvironment({ home: '/h', codexHome: '/c', env, platform }), {
+      SSL_CERT_FILE: '/data/app/ca.pem',
+      HTTPS_PROXY: 'http://127.0.0.1:1',
+      HTTP_PROXY: 'http://127.0.0.1:2',
+      NO_PROXY: 'localhost',
       HOME: '/h',
       CODEX_HOME: '/c',
       PATH: '/data/app/bin',

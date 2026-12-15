@@ -2,7 +2,9 @@ import Foundation
 
 /// The existing device catalog, including its explicit access and metrics freshness.
 struct AgentDevice: Decodable, Sendable {
-    struct Box: Decodable, Sendable { let state: String }
+    struct Box: Decodable, Sendable {
+        let state: String
+    }
     struct Metrics: Decodable, Sendable {
         struct Capacity: Decodable, Sendable {
             let used: Double

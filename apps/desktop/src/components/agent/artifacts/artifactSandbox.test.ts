@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { artifactSrcDoc, parseArtifactClick, readArtifactFrameMessage } from './artifactSandbox.ts'
+import { Window } from 'happy-dom'
 
-const bootstrapAt = (doc: string) => doc.indexOf('<base target="_blank">')
+import {
+  ARTIFACT_CDNS,
+  ARTIFACT_CSP,
+  ARTIFACT_FRAME_SANDBOX,
+  ARTIFACT_LINK_MAX,
+  artifactBootstrap,
+  artifactSrcDoc,
+  parseArtifactClick,
+  readArtifactFrameMessage,
+  withArtifactHead,
+} from './artifactSandbox.ts'
+
+const bootstrapAt = (doc: string) => doc.indexOf('<script>(function(){')
 
 test('the bootstrap runs before anything the page loads', () => {
   const doc = artifactSrcDoc(
@@ -11,50 +23,41 @@ test('the bootstrap runs before anything the page loads', () => {
     'c1',
   )
 
-  assert.ok(doc.startsWith('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'))
   assert.ok(bootstrapAt(doc) < doc.indexOf('cdn.example'))
   assert.ok(doc.includes('"c1"'))
-})
-
-test('a page without a head still gets one, after its doctype', () => {
-  assert.ok(artifactSrcDoc('<html><body>x</body></html>', 'c').startsWith('<html><head><meta'))
-  assert.ok(
-    artifactSrcDoc('<!doctype html><body>x</body>', 'c').startsWith('<!doctype html><head><meta'),
-  )
 })
 
 test('a fragment is wrapped in a standards-mode document', () => {
   const doc = artifactSrcDoc('<div>hi</div>', 'c')
 
   assert.ok(doc.startsWith('<!doctype html><html><head>'))
-  assert.ok(doc.endsWith('<body><div>hi</div></body></html>'))
+  assert.ok(doc.endsWith('</head><div>hi</div>'))
 })
 
-test('a <header> is not mistaken for the head', () => {
-  const doc = artifactSrcDoc('<header>top</header>', 'c')
+// What a browser would make of the page: the policy only counts in the head.
+const POLICY = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'">'
 
-  assert.ok(doc.startsWith('<!doctype html>'))
-  assert.ok(doc.includes('<body><header>top</header></body>'))
-})
+test('the head comes first, whatever the page starts with', () => {
+  const pages = [
+    '<p>x</p>',
+    "<html a='>'><body>x",
+    "<!doctype html><html a='>'><head><title>t</title></head><body>x",
+    "<html><head a='>'></head><body>x",
+    '<html a=">"><body>x',
+    '<!--><body>x',
+    '<!----><body>x',
+    '<!--<head>--><body>x',
+    "<script>var s='<head>'</script>",
+  ]
 
-test('a <head> inside a comment or a script string is the page’s text, not its head', () => {
-  const commented = artifactSrcDoc('<!-- <head> --><!doctype html><p>x</p>', 'c')
+  for (const page of pages) {
+    const document = new Window().document
 
-  assert.ok(commented.startsWith('<!-- <head> --><!doctype html><head><meta'))
-  const scripted = artifactSrcDoc('<script>var t = "<head>"</script><p>x</p>', 'c')
+    document.write(withArtifactHead(page, `${POLICY}<title>ours</title>`))
+    const first = document.head.firstElementChild
 
-  assert.ok(scripted.startsWith('<!doctype html><html><head><meta'))
-  assert.ok(scripted.includes('<body><script>var t = "<head>"</script>'))
-})
-
-test('a comment before the head does not hide it', () => {
-  const doc = artifactSrcDoc(
-    '<!doctype html>\n<!-- made by the agent -->\n<html>\n<head><title>T</title>',
-    'c',
-  )
-
-  assert.ok(doc.includes('<head><meta charset="utf-8"><meta name="viewport"'))
-  assert.ok(doc.indexOf('<base') < doc.indexOf('<title>'))
+    assert.equal(first?.getAttribute('http-equiv'), 'Content-Security-Policy', page)
+  }
 })
 
 test('a page gets a viewport only when it brought none, and defaults it can override', () => {
@@ -115,4 +118,142 @@ test('an arrow key the page left alone is reported, outside fields only', () => 
   assert.ok(doc.includes("type:'arrow'"))
   assert.ok(doc.includes('event.defaultPrevented'))
   assert.ok(doc.includes('input,textarea,select'))
+})
+
+/** The bootstrap running in a page, with what it posts to the app. */
+function runBootstrap(body: string) {
+  const window = new Window({
+    url: 'https://frame.test/',
+    settings: {
+      enableJavaScriptEvaluation: true,
+      suppressInsecureJavaScriptEnvironmentWarning: true,
+    },
+  })
+  const posted: { type: string; message: string }[] = []
+
+  Object.defineProperty(window, 'parent', {
+    value: { postMessage: (message: { type: string; message: string }) => posted.push(message) },
+  })
+  window.document.write(`<html><head>${artifactBootstrap('c')}</head><body>${body}</body></html>`)
+  const click = (id: string) => {
+    const event = new window.MouseEvent('click', { bubbles: true, cancelable: true })
+
+    window.document.getElementById(id)?.dispatchEvent(event)
+
+    return event.defaultPrevented
+  }
+  const open = (url: string) => (window as unknown as { open: (url: string) => unknown }).open(url)
+  const opened = () => posted.filter(({ type }) => type === 'open').map(({ message }) => message)
+
+  return { click, open, opened }
+}
+
+test('the page cannot open a window: a link is handed to the app instead', () => {
+  assert.doesNotMatch(ARTIFACT_FRAME_SANDBOX, /allow-popups|allow-top-navigation|allow-same-origin/)
+  const page = runBootstrap(
+    '<a id="web" href="https://example.com/a">a</a><a id="mail" href="mailto:a@example.com">m</a>' +
+      '<a id="js" href="javascript:void 0">j</a><a id="data" href="data:text/html,x">d</a>',
+  )
+
+  for (const id of ['web', 'mail', 'js', 'data']) {
+    assert.equal(page.click(id), true, id)
+  }
+  page.open('https://example.com/b')
+  // eslint-disable-next-line no-script-url -- fixture, never run
+  page.open('javascript:void 0')
+  assert.deepEqual(page.opened(), [
+    'https://example.com/a',
+    'mailto:a@example.com',
+    'https://example.com/b',
+  ])
+})
+
+const readOpen = (message: string) =>
+  readArtifactFrameMessage({ nuphosArtifact: 'c', type: 'open', message }, 'c')
+
+test('the app opens only an http(s) or mailto link of bounded length', () => {
+  assert.equal(readOpen('https://example.com/a')?.type, 'open')
+  assert.equal(readOpen('mailto:a@example.com')?.type, 'open')
+  // eslint-disable-next-line no-script-url -- fixture, never run
+  assert.equal(readOpen('javascript:void 0'), null)
+  assert.equal(readOpen('file:///etc/hosts'), null)
+  assert.equal(readOpen(`https://example.com/${'a'.repeat(ARTIFACT_LINK_MAX)}`), null)
+})
+
+const parse = (html: string) =>
+  new new Window().DOMParser().parseFromString(html, 'text/html') as unknown as Document
+
+const directives = (policy: string) =>
+  new Map(
+    policy.split(';').map((part) => {
+      const [name = '', ...values] = part.trim().split(/\s+/)
+
+      return [name, values.join(' ')] as const
+    }),
+  )
+
+test('the policy comes first, ahead of the bootstrap and the page', () => {
+  const doc = artifactSrcDoc(
+    '<!doctype html><html><head><script src="https://cdn.jsdelivr.net/npm/x"></script></head><body><p id="x">hi</p></body></html>',
+    'c',
+  )
+  const policy = doc.indexOf(`content="${ARTIFACT_CSP}"`)
+
+  assert.ok(policy > 0)
+  assert.ok(policy < doc.indexOf('x-dns-prefetch-control" content="off"'))
+  assert.ok(doc.indexOf('x-dns-prefetch-control') < bootstrapAt(doc))
+  assert.ok(bootstrapAt(doc) < doc.indexOf('cdn.jsdelivr.net/npm/x'))
+  assert.ok(doc.indexOf('cdn.jsdelivr.net/npm/x') < doc.indexOf('<p id="x">'))
+})
+
+test('the page reaches the network only for scripts, styles and fonts from a few CDNs', () => {
+  const policy = directives(ARTIFACT_CSP)
+  const cdns = ARTIFACT_CDNS.join(' ')
+
+  assert.equal(policy.get('default-src'), "'none'")
+  assert.equal(policy.get('script-src'), `'unsafe-inline' 'unsafe-eval' ${cdns}`)
+  assert.equal(policy.get('style-src'), `'unsafe-inline' ${cdns}`)
+  assert.equal(policy.get('font-src'), `data: ${cdns}`)
+  assert.equal(policy.get('img-src'), 'data: blob:')
+  assert.equal(policy.get('media-src'), 'data: blob:')
+  assert.equal(policy.get('connect-src'), "'none'")
+  assert.equal(policy.get('frame-src'), "'none'")
+  assert.equal(policy.get('form-action'), "'none'")
+  assert.equal(policy.get('base-uri'), "'none'")
+  for (const cdn of ARTIFACT_CDNS) assert.match(cdn, /^https:\/\/[a-z.]+$/)
+  assert.doesNotMatch(ARTIFACT_CSP, /\*|\bhttps?:(?!\/\/)/)
+})
+
+test('resource hints are removed; stylesheets, icons and scripts stay', () => {
+  const page =
+    '<!doctype html><html><head>' +
+    '<link rel="preconnect" href="https://a.test">' +
+    '<link rel="DNS-Prefetch" href="//b.test">' +
+    '<link rel="prefetch" href="https://c.test/x">' +
+    '<link rel="preload" as="image" href="https://d.test/i.png">' +
+    '<link rel="modulepreload" href="https://e.test/m.js">' +
+    '<link rel="prerender" href="https://f.test/">' +
+    '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/x/1/x.css">' +
+    '<link rel="icon" href="data:,">' +
+    '<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>' +
+    '</head><body><canvas id="c"></canvas></body></html>'
+  const doc = artifactSrcDoc(page, 'c', parse)
+
+  for (const host of ['a.test', 'b.test', 'c.test', 'd.test', 'e.test', 'f.test'])
+    assert.doesNotMatch(doc, new RegExp(host.replace('.', '\\.')), host)
+  assert.match(
+    doc,
+    /<link rel="stylesheet" href="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/x\/1\/x\.css">/,
+  )
+  assert.match(doc, /<link rel="icon" href="data:,">/)
+  assert.match(doc, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/chart\.js"><\/script>/)
+  assert.match(doc, /<canvas id="c"><\/canvas>/)
+})
+
+test('a page without resource hints is kept exactly as written', () => {
+  const page =
+    '<!DOCTYPE html><html><head><link rel="stylesheet" href="https://unpkg.com/x.css"></head>' +
+    '<body><a href="#top">link</a><script>var s = "<link rel=preconnect>"</script></body></html>'
+
+  assert.ok(artifactSrcDoc(page, 'c', parse).endsWith(page))
 })

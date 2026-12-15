@@ -15,8 +15,8 @@ use hpke::aead::AesGcm256;
 use hpke::kdf::HkdfSha256;
 use hpke::kem::X25519HkdfSha256;
 use hpke::{Deserializable, Kem, OpModeR, OpModeS, Serializable};
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::rngs::SysRng;
+use rand::TryRng;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -99,13 +99,12 @@ fn public_key_of(device: &Value) -> Result<PublicKey> {
 
 /// Wraps an item key for one device; the item name is bound as associated data.
 pub(crate) fn wrap(item_key: &[u8], name: &str, to: &PublicKey) -> Result<String> {
-    let (encapped, sealed) = hpke::single_shot_seal::<AesGcm256, HkdfSha256, X25519HkdfSha256, _>(
+    let (encapped, sealed) = hpke::single_shot_seal::<AesGcm256, HkdfSha256, X25519HkdfSha256>(
         &OpModeS::Base,
         to,
         WRAP_INFO,
         item_key,
         name.as_bytes(),
-        &mut OsRng,
     )
     .map_err(|e| anyhow!("wrapping the item key: {e}"))?;
     Ok(B64.encode([encapped.to_bytes().as_slice(), &sealed].concat()))
@@ -132,10 +131,10 @@ pub(crate) fn unwrap(wrapped: &str, name: &str, key: &PrivateKey) -> Result<Vec<
 
 pub(crate) fn seal(item_key: &[u8], name: &str, value: &[u8]) -> Result<String> {
     let mut nonce = [0u8; 12];
-    OsRng.fill_bytes(&mut nonce);
+    SysRng.try_fill_bytes(&mut nonce)?;
     let aad = format!("{ITEM_AAD}{name}");
     let sealed = Aes256Gcm::new_from_slice(item_key)?
-        .encrypt(Nonce::from_slice(&nonce), Payload { msg: value, aad: aad.as_bytes() })
+        .encrypt(&Nonce::from(nonce), Payload { msg: value, aad: aad.as_bytes() })
         .map_err(|_| anyhow!("encrypting {}", clean(name)))?;
     Ok(B64.encode([nonce.as_slice(), &sealed].concat()))
 }
@@ -147,7 +146,7 @@ pub(crate) fn open(item_key: &[u8], name: &str, ciphertext: &str) -> Result<Vec<
     }
     let aad = format!("{ITEM_AAD}{name}");
     Aes256Gcm::new_from_slice(item_key)?
-        .decrypt(Nonce::from_slice(&bytes[..12]), Payload { msg: &bytes[12..], aad: aad.as_bytes() })
+        .decrypt(&Nonce::try_from(&bytes[..12])?, Payload { msg: &bytes[12..], aad: aad.as_bytes() })
         .map_err(|_| anyhow!("{} does not decrypt: it was changed or sealed for another name", clean(name)))
 }
 
@@ -191,7 +190,7 @@ pub async fn enroll(ctx: &Ctx, name: Option<String>) -> Result<()> {
         // Removed from the vault elsewhere: start over with a new key.
         forget_device(&ctx.me_id)?;
     }
-    let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+    let (key, public) = X25519HkdfSha256::gen_keypair();
     let added = ctx.api.vault_add_device(&name.unwrap_or_else(hostname), &B64.encode(public.to_bytes())).await?;
     let id = added["id"].as_str().ok_or_else(|| anyhow!("Nuphos did not return a device id"))?.to_string();
     save_device(&ctx.me_id, &Device { id, key })?;
@@ -253,27 +252,37 @@ pub async fn approve(ctx: &Ctx, wanted: &str, yes: bool) -> Result<()> {
         bail!("{} is already enrolled", clean(wanted));
     }
     let public = public_key_of(target)?;
-    let print = fingerprint(&public.to_bytes());
-    if !yes {
-        if !std::io::stdin().is_terminal() {
-            bail!("confirm the fingerprint from a terminal, or pass --yes");
-        }
-        eprint!(
-            "Approve {} with fingerprint {print}? It will read only the items you share with it. [y/N] ",
-            clean(target["name"].as_str().unwrap_or_default())
-        );
-        std::io::stderr().flush()?;
-        let mut answer = String::new();
-        std::io::stdin().read_line(&mut answer)?;
-        if !matches!(answer.trim(), "y" | "Y" | "yes") {
-            bail!("not approved");
-        }
-    }
+    confirm(
+        &format!(
+            "Approve {} with fingerprint {}? It will read only the items you share with it.",
+            clean(target["name"].as_str().unwrap_or_default()),
+            fingerprint(&public.to_bytes())
+        ),
+        yes,
+    )?;
     let approved = ctx.api.vault_approve_device(wanted).await?;
     if ctx.json {
         ctx.print_json(&approved);
     } else {
         println!("Approved {}. Share items with it from Desktop.", clean(wanted));
+    }
+    Ok(())
+}
+
+/// Asks before an approval, unless `--yes`; only a terminal can answer.
+fn confirm(question: &str, yes: bool) -> Result<()> {
+    if yes {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        bail!("confirm the fingerprint from a terminal, or pass --yes");
+    }
+    eprint!("{question} [y/N] ");
+    std::io::stderr().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if !matches!(answer.trim(), "y" | "Y" | "yes") {
+        bail!("not approved");
     }
     Ok(())
 }
@@ -320,7 +329,7 @@ pub async fn set(ctx: &Ctx, name: &str) -> Result<()> {
         bail!("a vault item holds at most {} KiB", MAX_VALUE / 1024);
     }
     let mut item_key = [0u8; 32];
-    OsRng.fill_bytes(&mut item_key);
+    SysRng.try_fill_bytes(&mut item_key)?;
     let devices = ctx.api.vault_devices().await?;
     let listed = ctx.api.vault_items().await?;
     let existing = listed.iter().find(|i| i["name"].as_str() == Some(name));
@@ -366,7 +375,7 @@ fn computer_key(saved: Option<Device>) -> Result<(PrivateKey, bool)> {
     match saved {
         Some(device) if !device.id.is_empty() => bail!("this computer is already in that vault"),
         Some(device) => Ok((device.key, false)),
-        None => Ok((X25519HkdfSha256::gen_keypair(&mut OsRng).0, true)),
+        None => Ok((X25519HkdfSha256::gen_keypair().0, true)),
     }
 }
 
@@ -423,13 +432,227 @@ pub async fn remove(ctx: &Ctx, name: &str) -> Result<()> {
     Ok(())
 }
 
+// --- The team key of an end-to-end encrypted team (nuphos/nuphos#7145) ---
+
+/// A team key is wrapped as an item key is, bound to its team and version in place of an item
+/// name. `check_name` refuses `|`, so a team key and an item key never open as each other.
+fn team_bound(team: &str, version: u64) -> String {
+    format!("nuphos-team-key/v1|{team}|{version}")
+}
+
+/// This device's entry among the team key's recipients, once it asked for the key.
+fn own_recipient<'a>(state: &'a Value, device: &str) -> Option<&'a Value> {
+    state["recipients"].as_array()?.iter().find(|r| r["deviceId"].as_str() == Some(device))
+}
+
+/// Every version of the team key, oldest first, opened with this device's key.
+fn team_keys(state: &Value, team: &str, device: &Device) -> Result<Vec<(u64, Vec<u8>)>> {
+    let mine = own_recipient(state, &device.id)
+        .filter(|r| r["state"] == "approved")
+        .and_then(|r| r["id"].as_str())
+        .ok_or_else(|| anyhow!("this device does not hold the team key: run `nuphos vault team join`"))?;
+    let mut keys = Vec::new();
+    for v in state["versions"].as_array().into_iter().flatten() {
+        let version = v["version"].as_u64().ok_or_else(|| anyhow!("Nuphos returned a team key without a version"))?;
+        let wrapped = v["wraps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|w| w["recipientId"].as_str() == Some(mine))
+            .and_then(|w| w["wrapped"].as_str())
+            .ok_or_else(|| anyhow!("version {version} of the team key is not wrapped for this device"))?;
+        keys.push((version, unwrap(wrapped, &team_bound(team, version), &device.key)?));
+    }
+    Ok(keys)
+}
+
+/// What `team status` says above its recipients. A version this device cannot open is named
+/// there, as Desktop shows it as not held, and the rest of the status is still listed.
+fn team_summary(state: &Value, team: &str, device: Option<&Device>, own: Option<&Value>) -> Vec<String> {
+    if state["versions"].as_array().is_none_or(Vec::is_empty) {
+        return vec!["This team has no team key: it is not end-to-end encrypted.".into()];
+    }
+    let mut lines = vec![match (device, own.and_then(|r| r["state"].as_str())) {
+        (Some(device), Some("approved")) => match team_keys(state, team, device) {
+            Ok(keys) => format!("This device holds the team key (version {}).", keys.last().map_or(0, |(v, _)| *v)),
+            Err(e) => format!("This device does not hold the team key: {e}."),
+        },
+        _ if own.is_some() => "This device waits for an administrator to approve it.".into(),
+        _ => "This device does not hold the team key: run `nuphos vault team join`.".into(),
+    }];
+    if state["rotationRequired"] == true {
+        lines.push("The team key needs a new version: someone who held the latest one no longer does.".into());
+    }
+    lines.push(if state["backup"]["satisfied"] == true {
+        "Backed up: a verified recovery code or two personal devices hold the team key.".into()
+    } else {
+        "Not backed up: verify the recovery code, or give the team key to a second personal device.".into()
+    });
+    lines
+}
+
+/// `nuphos vault team status`: whether this device holds the team key, opened to be sure.
+pub async fn team_status(ctx: &Ctx) -> Result<()> {
+    let team = ctx.team_id();
+    let state = ctx.api.team_key(&team).await?;
+    if ctx.json {
+        ctx.print_json(&state);
+        return Ok(());
+    }
+    let device = load_device(&ctx.me_id)?;
+    let own = device.as_ref().and_then(|d| own_recipient(&state, &d.id));
+    for line in team_summary(&state, &team, device.as_ref(), own) {
+        println!("{line}");
+    }
+    let own_id = own.and_then(|r| r["id"].as_str());
+    for r in state["recipients"].as_array().into_iter().flatten() {
+        let id = r["id"].as_str().unwrap_or_default();
+        let kind = match (r["deviceId"] == "recovery", r["computer"] == true) {
+            (true, _) => "recovery code",
+            (_, true) => "computer",
+            _ => "device",
+        };
+        let print = fingerprint(&B64.decode(r["publicKey"].as_str().unwrap_or_default())?);
+        crate::cli::row(
+            own_id == Some(id),
+            &[id, r["state"].as_str().unwrap_or_default(), &print, kind, r["name"].as_str().unwrap_or_default()],
+        );
+    }
+    Ok(())
+}
+
+/// `nuphos vault team join`: asks for the team key on this enrolled device. An administrator
+/// compares the fingerprint printed here with the one their device shows before approving.
+pub async fn team_join(ctx: &Ctx) -> Result<()> {
+    let device = enrolled_device(ctx)?;
+    let recipient = ctx.api.team_key_request(&ctx.team_id(), &device.id).await?;
+    if ctx.json {
+        ctx.print_json(&recipient);
+    } else if recipient["state"] == "approved" {
+        println!("This device already holds the team key.");
+    } else {
+        println!("This device waits for an administrator. On a device that holds the team key, they run:");
+        println!("  nuphos vault team approve {}", clean(recipient["id"].as_str().unwrap_or_default()));
+        println!(
+            "and check that it shows the fingerprint {}.",
+            fingerprint(&X25519HkdfSha256::sk_to_pk(&device.key).to_bytes())
+        );
+    }
+    Ok(())
+}
+
+/// `nuphos vault team approve RECIPIENT`: once the administrator confirms its fingerprint,
+/// wraps every version of the team key for a pending device.
+pub async fn team_approve(ctx: &Ctx, wanted: &str, yes: bool) -> Result<()> {
+    let device = enrolled_device(ctx)?;
+    let team = ctx.team_id();
+    let state = ctx.api.team_key(&team).await?;
+    let target = state["recipients"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|r| r["id"].as_str() == Some(wanted))
+        .ok_or_else(|| anyhow!("no device {} asked for the team key", clean(wanted)))?;
+    if target["state"] != "pending" {
+        bail!("{} already holds the team key", clean(wanted));
+    }
+    let public = public_key_of(target)?;
+    let keys = team_keys(&state, &team, &device)?;
+    confirm(
+        &format!(
+            "Give {} with fingerprint {} the team key? It will read everything this team encrypts.",
+            clean(target["name"].as_str().unwrap_or_default()),
+            fingerprint(&public.to_bytes())
+        ),
+        yes,
+    )?;
+    let mut wraps = Vec::new();
+    for (version, key) in &keys {
+        wraps.push(json!({ "version": version, "wrapped": wrap(key, &team_bound(&team, *version), &public)? }));
+    }
+    let approved = ctx.api.team_key_approve(&team, wanted, &wraps).await?;
+    if ctx.json {
+        ctx.print_json(&approved);
+    } else {
+        println!("{} now holds the team key.", clean(wanted));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const TEAM: &str = "64b5f1c2e4b0a1d2c3e4f501";
+
+    /// Made by Desktop (`apps/desktop/electron/vault/team-key.ts`) for the private key 0x11 x 32,
+    /// version 2 and the team key 0x77 x 32.
+    #[test]
+    fn opens_a_team_key_desktop_wrapped_only_for_its_team_and_version() {
+        let key = PrivateKey::from_bytes(&[0x11u8; 32]).unwrap();
+        let wrapped = "7kvGc4w8myyYAnknak8z7jQscA8GeHBTif1Nh+pd023gLY5nw0pVplgHxMo6NSo3JCDJqCc9tRktb+XEoqzAJZFIFFXfXGVJqPOc8HXgrZg=";
+        assert_eq!(unwrap(wrapped, &team_bound(TEAM, 2), &key).unwrap(), [0x77u8; 32]);
+        assert!(unwrap(wrapped, &team_bound(TEAM, 1), &key).is_err());
+        assert!(unwrap(wrapped, &team_bound("64b5f1c2e4b0a1d2c3e4f502", 2), &key).is_err());
+        assert!(check_name(&team_bound(TEAM, 2)).is_err());
+    }
+
+    #[test]
+    fn a_device_opens_every_version_only_once_approved() {
+        let (key, public) = X25519HkdfSha256::gen_keypair();
+        let version = |v: u64, k: u8| json!({ "version": v, "wraps": [{ "recipientId": "r1", "wrapped": wrap(&[k; 32], &team_bound(TEAM, v), &public).unwrap() }] });
+        let state = json!({
+            "recipients": [
+                { "id": "r1", "deviceId": "d1", "state": "approved" },
+                { "id": "r2", "deviceId": "d2", "state": "pending" },
+            ],
+            "versions": [version(1, 1), version(2, 2)],
+        });
+        let device = |id: &str| Device { id: id.into(), key: key.clone() };
+        assert_eq!(team_keys(&state, TEAM, &device("d1")).unwrap(), [(1, vec![1u8; 32]), (2, vec![2u8; 32])]);
+        assert!(team_keys(&state, TEAM, &device("d2")).is_err());
+        assert!(team_keys(&state, TEAM, &device("d3")).is_err());
+        assert!(team_keys(&state, "64b5f1c2e4b0a1d2c3e4f502", &device("d1")).is_err());
+    }
+
+    #[test]
+    fn a_team_without_a_team_key_is_not_called_not_backed_up() {
+        let state = json!({ "recipients": [], "versions": [], "backup": { "satisfied": false } });
+        assert_eq!(
+            team_summary(&state, TEAM, None, None),
+            ["This team has no team key: it is not end-to-end encrypted."]
+        );
+    }
+
+    #[test]
+    fn a_version_this_device_cannot_open_still_lists_the_rest_of_the_status() {
+        let (key, public) = X25519HkdfSha256::gen_keypair();
+        let state = json!({
+            "recipients": [
+                { "id": "r1", "deviceId": "d1", "state": "approved" },
+                { "id": "r2", "deviceId": "d2", "state": "approved" },
+            ],
+            "versions": [
+                { "version": 1, "wraps": [{ "recipientId": "r1", "wrapped": wrap(&[1; 32], &team_bound(TEAM, 1), &public).unwrap() }] },
+                { "version": 2, "wraps": [{ "recipientId": "r2", "wrapped": wrap(&[2; 32], &team_bound(TEAM, 2), &public).unwrap() }] },
+            ],
+            "rotationRequired": true,
+            "backup": { "satisfied": true },
+        });
+        let device = Device { id: "d1".into(), key };
+        assert_eq!(
+            team_summary(&state, TEAM, Some(&device), own_recipient(&state, "d1")),
+            [
+                "This device does not hold the team key: version 2 of the team key is not wrapped for this device.",
+                "The team key needs a new version: someone who held the latest one no longer does.",
+                "Backed up: a verified recovery code or two personal devices hold the team key.",
+            ]
+        );
+    }
+
     #[test]
     fn an_item_round_trips_through_a_wrapped_key() {
-        let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (key, public) = X25519HkdfSha256::gen_keypair();
         let item_key = [7u8; 32];
         let wrapped = wrap(&item_key, "github-token", &public).unwrap();
         assert_eq!(unwrap(&wrapped, "github-token", &key).unwrap(), item_key);
@@ -449,9 +672,30 @@ mod tests {
         assert_eq!(open(&item_key, "github-token", sealed).unwrap(), b"ghp_example");
     }
 
+    /// Made by CLI 0.39.2 (hpke 0.12, aes-gcm 0.10) for the private key 0x33 x 32
+    /// and the item key 0x44 x 32: what devices already hold must still open.
+    #[test]
+    fn opens_what_an_earlier_cli_wrapped_and_sealed() {
+        let key = PrivateKey::from_bytes(&[0x33u8; 32]).unwrap();
+        let wrapped = "+RoRtxszWAc2wo9N5ETpZZNM94s8mnW9OjePz+pLs0KurWyDQ95fdptSkkL/+1sVetoe07PdnKfJ3fnb3JGZrAjKQsTlwGOVxo1ifuPmIr4=";
+        let item_key = unwrap(wrapped, "deploy-key", &key).unwrap();
+        assert_eq!(item_key, [0x44u8; 32]);
+        let sealed = "RrKVC/arZTj6vfniiAhrPWTwm4xLGKTD4ZaJM4CJ64PgHlxODxZtTQ==";
+        assert_eq!(open(&item_key, "deploy-key", sealed).unwrap(), b"s3cr3t value");
+    }
+
+    /// A saved private key keeps the public key and fingerprint other devices know it by.
+    #[test]
+    fn a_saved_key_keeps_its_public_key_and_fingerprint() {
+        let public = X25519HkdfSha256::sk_to_pk(&PrivateKey::from_bytes(&[0x33u8; 32]).unwrap());
+        assert_eq!(B64.encode(public.to_bytes()), "ew1H2TQn+DERYHgcfHM/2J+IlwrvSQ2KoO4ZpMuKGxQ=");
+        assert_eq!(fingerprint(&public.to_bytes()), "19BD-195F-8FA9-ECB9-5FDA");
+        assert_eq!(fingerprint(&[0u8; 32]), "6668-7AAD-F862-BD77-6C8F");
+    }
+
     #[test]
     fn a_key_or_ciphertext_moved_to_another_name_does_not_open() {
-        let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (key, public) = X25519HkdfSha256::gen_keypair();
         let item_key = [7u8; 32];
         assert!(unwrap(&wrap(&item_key, "a", &public).unwrap(), "b", &key).is_err());
         assert!(open(&item_key, "b", &seal(&item_key, "a", b"v").unwrap()).is_err());
@@ -459,8 +703,8 @@ mod tests {
 
     #[test]
     fn another_device_cannot_unwrap() {
-        let (_, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
-        let (other, _) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (_, public) = X25519HkdfSha256::gen_keypair();
+        let (other, _) = X25519HkdfSha256::gen_keypair();
         assert!(unwrap(&wrap(&[1u8; 32], "a", &public).unwrap(), "a", &other).is_err());
     }
 
@@ -483,7 +727,7 @@ mod tests {
 
     #[test]
     fn a_computer_opens_only_the_key_wrapped_for_its_own_device() {
-        let (key, public) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (key, public) = X25519HkdfSha256::gen_keypair();
         let item_key = [9u8; 32];
         let found = |device: &str| {
             json!({
@@ -496,7 +740,7 @@ mod tests {
         };
         assert_eq!(open_computer_item(&found("d1"), "deploy", key.clone()).unwrap(), b"value");
         assert!(open_computer_item(&found("d2"), "deploy", key).is_err());
-        let (other, _) = X25519HkdfSha256::gen_keypair(&mut OsRng);
+        let (other, _) = X25519HkdfSha256::gen_keypair();
         assert!(open_computer_item(&found("d1"), "deploy", other).is_err());
     }
 

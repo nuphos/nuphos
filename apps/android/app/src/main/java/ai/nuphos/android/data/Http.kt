@@ -18,7 +18,8 @@ object Http {
 
     val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    val client: OkHttpClient = OkHttpClient.Builder()
+    /** Fixture builds (benchmarks, device tests) replace these before any session exists; shipping code never does. */
+    var client: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(ConsentInterceptor())
         .addInterceptor(StepUpInterceptor())
         .followRedirects(false)
@@ -27,11 +28,13 @@ object Http {
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
+        internal set
 
-    val chatClient: OkHttpClient = client.newBuilder()
+    var chatClient: OkHttpClient = client.newBuilder()
         .readTimeout(60, TimeUnit.MINUTES)
         .callTimeout(60, TimeUnit.MINUTES)
         .build()
+        internal set
 
     fun clientHeader(): String = "nuphos-android/${BuildConfig.VERSION_NAME}"
 

@@ -30,7 +30,7 @@ if [ "$#" -eq 4 ]; then
   fi
 fi
 
-base="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base="${base%/}"
 token="${NUPHOS_TOKEN:-}"
 session="${NUPHOS_SESSION_ID:-}"

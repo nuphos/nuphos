@@ -21,11 +21,14 @@ mock.module('posthog-node', {
 })
 process.env.POSTHOG_KEY = 'phc_test'
 
-const { initMainAnalytics, setAnalyticsTeam } = await import('./analytics.ts')
+const { initMainAnalytics, setAnalyticsTeam, setMainAnalyticsEnabled } =
+  await import('./analytics.ts')
 const { traceStream } = await import('./agent/chat-shared.ts')
 const { backendFailure } = await import('./fetch-error.ts')
 const { dialBackend } = await import('./backend-socket.ts')
 
+// Analytics is off until the user turns it on.
+setMainAnalyticsEnabled(true)
 initMainAnalytics()
 setAnalyticsTeam('t1')
 
@@ -53,12 +56,13 @@ test('agent_stream_lifecycle skips person processing even when a caller sets the
   })
 })
 
-test('backend_request_failed skips person processing', () => {
+test('a failed backend request is logged, not sent to PostHog', () => {
+  const before = sent.length
+
+  mock.method(console, 'warn', () => 0)
   backendFailure(new Error('boom'), '/agent/sessions', 'r1')
 
-  assert.equal(last('backend_request_failed')?.$process_person_profile, false)
-  assert.equal(last('backend_request_failed')?.request_id, 'r1')
-  assert.equal(last('backend_request_failed')?.route, '/agent/sessions')
+  assert.equal(sent.length, before)
 })
 
 test('backend_socket_dial_failed skips person processing', async () => {

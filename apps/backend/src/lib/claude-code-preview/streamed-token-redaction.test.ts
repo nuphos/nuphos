@@ -5,7 +5,12 @@ import { redactStreamedUpdates } from './streamed-token-redaction'
 
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 
-const token = await mintPreviewMcpToken({ userId: 'u1', sessionId: 'conv-1', teamId: 't1' })
+const token = await mintPreviewMcpToken({
+  userId: 'u1',
+  sessionId: 'conv-1',
+  teamId: 't1',
+  apiOrigin: 'https://backend.test',
+})
 const cut = Math.floor(token.length / 2)
 
 function collect() {
@@ -113,4 +118,17 @@ test('a runtime thread going idle releases held text first', () => {
   live.deliver({ kind: 'text', text: 'done ey' })
   live.deliver({ kind: 'status', status: 'idle' })
   expect(emitted()).toBe('done ey|status|')
+})
+
+test('sealed text is never held, so it stays ahead of the tool call that follows', () => {
+  const { live, emitted } = collect()
+  // Envelopes back to back whose ciphertext happens to spell a token's first letters.
+  const sealed = [`e2e1.1.${'A'.repeat(40)}eyJ${'B'.repeat(40)}`, `e2e1.1.${'C'.repeat(60)}ey`]
+
+  for (const envelope of sealed) live.deliver({ kind: 'text', text: envelope })
+  live.deliver({ kind: 'status', status: 'active' })
+  expect(emitted()).toBe(`${sealed.join('')}|status|`)
+  // A token begun after sealed text is held as before.
+  live.deliver({ kind: 'text', text: ` ${token.slice(0, cut)}` })
+  expect(emitted()).toBe(`${sealed.join('')}|status| `)
 })

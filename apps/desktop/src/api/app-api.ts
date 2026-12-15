@@ -28,7 +28,9 @@ export const appApi = {
   appRequestNotifications: () => window.api.appRequestNotifications(),
   appOpenNotificationSettings: () => window.api.appOpenNotificationSettings(),
   appMacPermissions: () => window.api.appMacPermissions(),
-  appAskMacPermission: (permission: MacPermission) => window.api.appAskMacPermission(permission),
+  appAskMacPermission: (permission: MacPermission | 'microphone') =>
+    window.api.appAskMacPermission(permission),
+  appRelaunch: () => window.api.appRelaunch(),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
     window.api.atlasStartPersonalCredential(provider, teamId),
@@ -95,7 +97,7 @@ export const appApi = {
     window.api.onAppOpenDeepLink(cb),
   onBotTemplateDeepLink: (cb: (payload: { id: string; version: string }) => void) =>
     window.api.onBotTemplateDeepLink(cb),
-  onConnectorStaleDeepLink: (cb: (payload: { name: string }) => void) =>
+  onConnectorStaleDeepLink: (cb: (payload: { name: string; provider?: string }) => void) =>
     window.api.onConnectorStaleDeepLink(cb),
   onWebUrlDeepLink: (cb: (url: string) => void) => window.api.onWebUrlDeepLink(cb),
   onPersonalCredentialDeepLink: (cb: (payload: PersonalCredentialDeepLinkPayload) => void) =>
@@ -111,7 +113,7 @@ export const appApi = {
   savePastedAttachments: (payload: PastedAttachmentPayload) =>
     window.api.savePastedAttachments(payload),
   updaterGetState: () => window.api.updaterGetState(),
-  updaterCheck: () => window.api.updaterCheck(),
+  updaterCheck: (manual?: boolean) => window.api.updaterCheck(manual),
   updaterInstall: () => window.api.updaterInstall(),
   updaterGetAutoInstall: () => window.api.updaterGetAutoInstall(),
   updaterSetAutoInstall: (enabled: boolean) => window.api.updaterSetAutoInstall(enabled),
@@ -215,6 +217,12 @@ export const appApi = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => window.api.voiceTranscribe(teamId, file, prompt),
+  voiceCallStart: (teamId: string, sessionId: string) =>
+    window.api.voiceCallStart(teamId, sessionId),
+  voiceCallRenew: (teamId: string, callId: string) => window.api.voiceCallRenew(teamId, callId),
+  voiceCallEnd: (teamId: string, callId: string, usage?: Record<string, number>) =>
+    window.api.voiceCallEnd(teamId, callId, usage),
+  voiceUsage: (teamId: string) => window.api.voiceUsage(teamId),
   localSetupStatus: (teamId: string) => window.api.localSetupStatus(teamId),
   localSetupSync: (teamId: string) => window.api.localSetupSync(teamId),
   localSetupApproveLinks: (

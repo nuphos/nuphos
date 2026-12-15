@@ -2,7 +2,7 @@ import { getInstallationToken } from '@/lib/byos/github'
 import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
 import { logEvent } from '@/lib/observability'
 
-import { agentConversations } from './db'
+import { resourceLinks } from './db'
 
 type CommitPull = { number: number; state: string; head: { sha: string } }
 
@@ -43,8 +43,8 @@ export async function commitPullKeys(commit: {
 }) {
   const prefix = `github/${String(commit.installationId)}/${String(commit.repositoryId)}/`
   // Statuses are frequent; only ask GitHub which PRs hold the commit when one is linked here.
-  const linked = await agentConversations().findOne(
-    { 'linkedResources.key': { $regex: `^${prefix}` } },
+  const linked = await resourceLinks().findOne(
+    { 'resource.key': { $regex: `^${prefix}` } },
     { projection: { _id: 1 } },
   )
 

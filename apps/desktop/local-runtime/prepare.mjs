@@ -344,7 +344,9 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
       })
     cpSync(join(RUNTIME_DIR, ATTACHMENT_JOB), join(out, 'attachment-job.mjs'))
     cpSync(join(RUNTIME_DIR, SESSION_HOMES_JOB), join(out, 'session-home-reclaim-job.mjs'))
-    // Each agent's sign-in wrapper openab runs on request from Nuphos, the ones the runtime image ships.
+    // Each agent's sign-in wrapper openab runs on request from Nuphos, the ones the runtime image ships,
+    // and the proxy and CA settings every one of them passes on to its CLI.
+    cpSync(join(RUNTIME_DIR, 'network-env.mjs'), join(out, 'network-env.mjs'))
     cpSync(join(RUNTIME_DIR, 'claude-login.mjs'), join(out, 'claude-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'codex-login.mjs'), join(out, 'codex-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'grok-login.mjs'), join(out, 'grok-login.mjs'))
@@ -399,6 +401,20 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
           join(desktopDir, 'local-runtime', 'mac-screen-host.swift'),
           '-o',
           join(out, 'mac-screen-host'),
+        ],
+        desktopDir,
+      )
+      // Point and Ask's picture of what the pointer is over (point-helper.ts).
+      run(
+        'xcrun',
+        [
+          'swiftc',
+          '-O',
+          '-target',
+          `${arch}-apple-macosx14.0`,
+          join(desktopDir, 'local-runtime', 'point-helper.swift'),
+          '-o',
+          join(out, 'point-helper'),
         ],
         desktopDir,
       )

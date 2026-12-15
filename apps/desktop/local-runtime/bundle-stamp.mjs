@@ -20,6 +20,7 @@ export const STAMP_SOURCES = [
   'prepare.mjs',
   'computer-use-permission.swift',
   'mac-screen-host.swift',
+  'point-helper.swift',
   'desktop-session.mjs',
   ...PATCH_SOURCES,
 ]
@@ -33,8 +34,10 @@ export const RUNTIME_DIR = join(here, '../../runtime/image')
 /** The openab source the runtime image and the Local runtime both build. */
 export const OPENAB_DIR = join(here, '../../runtime/openab')
 export const RUNTIME_SOURCES = [
+  'patch-session.mjs',
   'runtime-defaults.mjs',
   'cmd-shell.mjs',
+  'network-env.mjs',
   'claude-login.mjs',
   'codex-login.mjs',
   'panel-job.mjs',

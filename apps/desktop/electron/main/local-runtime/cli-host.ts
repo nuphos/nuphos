@@ -20,6 +20,7 @@ import { readDeviceMetrics } from '../device-metrics.ts'
 import { LOCAL_AGENT_PROVIDERS, probeAgentCli } from './agent-cli.ts'
 import { readAgentUsage } from './agent-cli-usage.ts'
 import { prepareAgentHome } from './agent-home.ts'
+import { npmAgentUpdate } from './agent-update-request.ts'
 import { withE2eStagedUpdate } from './app-update-request.ts'
 import { localFileConnectors } from './attachment-stream.ts'
 import { cliAutoUpdate } from './cli-auto-update.ts'
@@ -49,6 +50,7 @@ import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.t
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { runtimeSockets } from './runtime-socket.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 import { agentHostDeps } from './vault-token.ts'
 import { VncStream } from './vnc-stream.ts'
@@ -101,12 +103,10 @@ let tunnel: RuntimeTunnelClient | undefined
 const launchToken = process.env.NUPHOS_SESSION_TOKEN || null
 
 delete process.env.NUPHOS_SESSION_TOKEN
-
 const launch = { token: launchToken, keychainAccount: readCliConfig()?.keychainAccount }
 const currentToken = () => cliSessionToken(readCliConfig(), launch)
 
 setTokenSource(() => Promise.resolve(currentToken())) // API calls go out with the session.
-
 // e2e stands a fake Mac screen host in here (scripts/e2e/fake-mac-screen-host.mjs), on any computer.
 const e2eMacScreenHost = process.env.NUPHOS_E2E_MAC_SCREEN_HOST
 // A Linux computer with Xvnc, XFCE and open-computer-use gives its sessions one desktop (see desktop-session.mjs).
@@ -154,7 +154,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   readCliCache: (userId) => readCliCache(dataDir, userId),
   writeCliCache: (userId, cli) => writeCliCache(dataDir, userId, cli),
   onChange: report,
-  prepareAgentHome,
+  prepareAgentHome: (p, u, w, e) => prepareAgentHome(p, u, w, e, !ownsMachine(deviceCredential)),
   registerDevice: async () => {
     if (deviceCredential) return
     await callJson('PUT', '/agent/devices', {
@@ -168,7 +168,8 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   createProcess: () => new OpenabProcess({ ownsMachine: ownsMachine(deviceCredential) }),
   probeModels: bundledModelProbe(bundle),
   createTunnel: withE2eStagedUpdate(stop, (runtime, runtimeStatus, onChange, runtimeInstances) => {
-    const [autoStatus, autoInstances] = autoUpdate.wrap(runtimeStatus, runtimeInstances)
+    const [agentStatus, agentInstances] = agentUpdates.wrap(runtimeStatus, runtimeInstances)
+    const [autoStatus, autoInstances] = autoUpdate.wrap(agentStatus, agentInstances)
     const [status, instances] = memoryGuard.wrap(runtime, runtimeStatus, autoStatus, autoInstances)
 
     tunnel = new RuntimeTunnelClient({
@@ -193,17 +194,11 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       ...localFileConnectors(() => controller.state(), bundleRoot),
       ...localToolStreams(bundleRoot),
       ...cliBrowser(dataDir, findBrowser(), desktopPool),
-      connectRuntime: (purpose, provider, instanceId) => {
-        const running = runtime(provider, instanceId)
-
-        if (!running) return null
-        const key = purpose === 'control' ? running.controlKey : running.authKey
-
-        return new WebSocket(`ws://127.0.0.1:${String(running.port)}/acp`, [
-          `openab.bearer.${key}`,
-          'acp.v1',
-        ])
-      },
+      // Only the desktop app holds a team key: an encrypted team's turn is refused here.
+      connectRuntime: runtimeSockets(
+        () => Promise.reject(new Error('This host holds no team key.')),
+        runtime,
+      ),
       status,
       onChange: (connected, superseded, revoked) => {
         onChange(connected, superseded, revoked)
@@ -218,7 +213,6 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
 }
 // The operator's own model provider, from this process's environment (host-provider.ts).
 const controller = new LocalRuntimeController(withHostProvider(process.env, deps))
-
 const sendStatus = () => tunnel?.sendStatus()
 
 // A desktop appearing or going changes the status; the pool directory says when.
@@ -230,8 +224,9 @@ const macScreen = enableMacScreen(
   e2eMacScreenHost ? 'darwin' : process.platform,
 )
 const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
-// Keeps this computer's Nuphos current when idle, as the Desktop does (cli-auto-update.ts).
+// Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
 const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
+const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
 const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, {
   ownsMachine: ownsMachine(deviceCredential),
   log,

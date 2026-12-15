@@ -34,6 +34,7 @@ const seeded: Record<string, unknown[]> = {
 }
 
 const recorded = (collection: string) => ({
+  findOne: () => Promise.resolve(null),
   find: (query: unknown) => {
     asked.push({ collection, query })
     let rows = seeded[collection] ?? []
@@ -118,6 +119,15 @@ describe.each(['EDITOR', 'VIEWER'] as const)('a member with %s', (teamRole) => {
       [`s-${MEMBER}`]: self === MEMBER ? 'Editor work' : null,
       [`s-${MEMBER_BY_ROLE.VIEWER}`]: self === MEMBER ? null : 'Viewer work',
     })
+  })
+
+  test('reads the team’s computer usage under its new and old names', async () => {
+    for (const path of ['/computer-usage', '/box-usage']) {
+      const response = await get(path)
+
+      expect([path, response.status]).toEqual([path, 200])
+      expect(await response.json()).toMatchObject({ usedVcpus: null, boxes: [] })
+    }
   })
 
   test('reads their own stats and the whole team’s', async () => {

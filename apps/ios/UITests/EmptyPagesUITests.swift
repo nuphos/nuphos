@@ -53,8 +53,9 @@ final class EmptyPagesUITests: XCTestCase {
         app.tabBars.buttons["Tasks"].tap()
         XCTAssertTrue(tasks.waitForExistence(timeout: 5), "An empty Tasks page has no empty state")
         XCTAssertTrue(tasks.staticTexts["No tasks yet"].exists)
-        XCTAssertTrue(tasks.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Tasks you start")).firstMatch.exists,
-                      "The empty Tasks page has no subtitle")
+        // Tasks lists no Bot-dispatched work (#2341), so the subtitle promises only what you start.
+        XCTAssertTrue(tasks.staticTexts["Tasks you start show up here. Tap + to start one."].exists,
+                      "The empty Tasks page has no subtitle, or still promises Bot work")
     }
 
     private func shot(_ name: String) {

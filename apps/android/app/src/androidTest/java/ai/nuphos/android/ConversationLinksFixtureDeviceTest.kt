@@ -107,6 +107,7 @@ class ConversationLinksFixtureDeviceTest {
                     unexpected += "${request.method} $path"
                     throw IOException("No link-triggered writes are allowed")
                 }
+                path == "/invitations" -> """{"invitations":[]}"""
                 path == "/auth/ai-consent" -> """{"version":"2026-11-23","accepted":true}"""
                 path == "/auth/me" -> Http.json.encodeToString(NuphosUser.serializer(), NuphosUser.preview)
                 path == "/teams" -> """{"teams":[{"id":"$a","name":"Fixture Alpha"},{"id":"$b","name":"Fixture Beta"}]}"""
@@ -283,6 +284,10 @@ class ConversationLinksFixtureDeviceTest {
         val wide = activity!!.resources.configuration.screenWidthDp >= 600
         if (wide) compose.onNodeWithText("New task").performClick()
         else compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("home-tab-agent")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("home-tab-agent").performClick()
         awaitText("Fixture first")
         if (wide) awaitText("Start a new task")
         // A new task is written in its own sheet (top bar '+' on compact, detail launcher on wide).
@@ -394,14 +399,39 @@ class ConversationLinksFixtureDeviceTest {
         identity()
         launch(link(id = "group-from-link"))
         awaitWithoutTaskScreen("Fixture group post: group-from-link")
-        val notification = Intent(app, MainActivity::class.java).setAction(LocalNotifications.ACTION)
-            .setData(Uri.parse("nuphos-local://conversation/${NuphosUser.preview.id}/$a/group-from-notification"))
-            .putExtra(LocalNotifications.ACCOUNT, NuphosUser.preview.id)
-            .putExtra(LocalNotifications.TEAM, a)
-            .putExtra(LocalNotifications.SESSION, "group-from-notification")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        app.startActivity(notification)
+        notification(a, "group-from-notification")
         awaitWithoutTaskScreen("Fixture group post: group-from-notification")
+    }
+
+    private fun notification(team: String, id: String) {
+        app.startActivity(Intent(app, MainActivity::class.java).setAction(LocalNotifications.ACTION)
+            .setData(Uri.parse("nuphos-local://conversation/${NuphosUser.preview.id}/$team/$id"))
+            .putExtra(LocalNotifications.ACCOUNT, NuphosUser.preview.id)
+            .putExtra(LocalNotifications.TEAM, team)
+            .putExtra(LocalNotifications.SESSION, id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    @Test fun anotherWorkspacesNotificationSwitchesToItAndOpensItsChat() {
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        notification(b, "other-team-chat")
+        awaitText("Fixture content: other-team-chat")
+        assertEquals(b, requests.last { it.url.encodedPath.endsWith("/other-team-chat") }.url.queryParameter("teamId"))
+        assertEquals(b, app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null))
+        assertNull(app.localNotifications.pending.value.value)
+    }
+
+    @Test fun unlistedWorkspacesNotificationOpensNothing() {
+        identity()
+        launch(link())
+        awaitText("Fixture content: fixture-chat")
+        notification("507f1f77bcf86cd799439013", "unlisted-team-chat")
+        compose.waitUntil(10_000) { app.localNotifications.pending.value.value == null }
+        compose.waitForIdle()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/unlisted-team-chat") })
+        assertEquals(a, app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).getString("nuphos.workspace.lastTeamId", null))
     }
 
     @Test fun signedOutLinkSurvivesRecreationAndSyntheticLogin() {

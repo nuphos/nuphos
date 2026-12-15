@@ -7,6 +7,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import androidx.activity.ComponentActivity
+import ai.nuphos.android.session.AuthSession
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.edit
@@ -30,8 +32,7 @@ class MainActivity : ComponentActivity() {
     /** Whether the system prompt for notifications was already shown once; it is never shown again. */
     val notificationPermissionAsked: Boolean get() = getPreferences(MODE_PRIVATE).getBoolean("notification_permission_asked", false)
 
-    /** The system prompt counts as shown: also after Later on the tour, so Home does not show it right after. */
-    fun markNotificationPromptAsked() {
+    private fun markNotificationPromptAsked() {
         getPreferences(MODE_PRIVATE).edit { putBoolean("notification_permission_asked", true) }
     }
 
@@ -70,6 +71,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             NuphosTheme {
                 NuphosRoot(auth)
+                // Time to full display for startup measurement: the first real screen is up once the session has been restored.
+                ReportDrawnWhen { auth.state !is AuthSession.State.Restoring }
             }
         }
     }

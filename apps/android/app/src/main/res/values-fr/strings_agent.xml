@@ -70,7 +70,7 @@
     <string name="agent_working">En cours…</string>
     <string name="agent_ok">OK</string>
     <string name="agent_first_runtime_title">Connectez votre premier environnement d’exécution</string>
-    <string name="agent_first_runtime_body">Ouvrez Nuphos sur votre ordinateur pour ajouter une Box ou connecter votre propre ordinateur, ou demandez à un administrateur de l’équipe d’en connecter un.</string>
+    <string name="agent_first_runtime_body">Ouvrez Nuphos sur votre ordinateur pour louer un ordinateur à Nuphos ou connecter le vôtre, ou demandez à un administrateur de l’équipe d’en connecter un.</string>
     <string name="agent_first_runtime_starting_title">%1$s est en cours de préparation</string>
     <string name="agent_first_runtime_starting_body">Il apparaîtra ici dès qu’il sera en ligne. Cela peut prendre une ou deux minutes.</string>
     <string name="agent_cloud">Cloud</string>
@@ -109,6 +109,9 @@
     <string name="agent_resets_in_minutes">réinitialisation dans %1$d min</string>
     <string name="agent_resets_in_hours">réinitialisation dans %1$d h %2$d min</string>
     <string name="agent_resets_in_days">réinitialisation dans %1$d j %2$d h</string>
+    <string name="agent_duration_minutes">%1$d min</string>
+    <string name="agent_duration_hours">%1$d h %2$d min</string>
+    <string name="agent_duration_days">%1$d j %2$d h</string>
     <string name="agent_usage_unavailable">Utilisation indisponible</string>
     <string name="agent_sign_in">Se connecter</string>
     <string name="agent_runtime_unavailable">Environnement d’exécution indisponible</string>

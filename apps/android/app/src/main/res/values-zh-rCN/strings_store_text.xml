@@ -52,8 +52,6 @@
     <string name="storetext_signin_active_now">当前活跃</string>
     <string name="storetext_signin_last_active_just_now">上次活跃：刚刚</string>
     <string name="storetext_signin_last_active">上次活跃：%1$s前</string>
-    <string name="storetext_monitoring_status_unknown">未知</string>
-    <string name="storetext_monitoring_provider_failed">无法加载此提供商。请刷新后重试。</string>
     <string name="storetext_credentials_unavailable">不可用</string>
     <string name="storetext_credentials_load_failed">无法加载 IAM，请重试。</string>
     <string name="storetext_permission_auto_subtitle">有风险的命令需经你批准</string>

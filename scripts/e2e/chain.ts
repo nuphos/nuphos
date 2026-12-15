@@ -24,6 +24,8 @@ export function chain(name: string, scenarios: Scenario[]) {
     let stack: Stack
     let desktop: Desktop | undefined
     let failed = false
+    // The window's size as the app opened, which every scenario leaves it at.
+    let size: number[]
 
     test.beforeAll(async () => {
       test.setTimeout(START_MS)
@@ -37,6 +39,7 @@ export function chain(name: string, scenarios: Scenario[]) {
       stack = await startStack()
       desktop = await startDesktop(stack.apiUrl)
       desktop.page.setDefaultTimeout(30_000)
+      size = await desktop.page.evaluate(() => [window.innerWidth, window.innerHeight])
     })
 
     test.afterAll(async () => {
@@ -65,6 +68,11 @@ export function chain(name: string, scenarios: Scenario[]) {
 
         await app.page.screenshot({ path: `${artifacts}/${String(index + 1)}.png` })
         expect(failures, `"${scenario.name}" made the backend fail`).toEqual([])
+        // A size left behind stays for the rest of the chain, under every later scenario (#6874).
+        expect(
+          await app.page.evaluate(() => [window.innerWidth, window.innerHeight]),
+          `"${scenario.name}" left the window at another size`,
+        ).toEqual(size)
       })
   })
 }

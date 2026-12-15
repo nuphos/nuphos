@@ -1,0 +1,76 @@
+---
+title: "阿里云"
+description: "通过 RAM OIDC 联合连接阿里云账号，无需保存 AccessKey。"
+---
+
+Nuphos 通过 **OIDC Web 身份联合**访问阿里云。你创建一个信任 Nuphos 颁发者的 RAM 身份提供商，以及一个信任该提供商的角色；Nuphos 会为每个团队签发短期令牌，并调用 `sts:AssumeRoleWithOIDC`。
+
+**不会保存任何 AccessKeyId/AccessKeySecret。** Nuphos 只保留角色 ARN 和 OIDC 提供商 ARN，两者都是换取令牌时必需的。
+
+<Note>
+  连接时请选择你的分区：**中国**（`ram.console.aliyun.com`）或**国际站**（`ram.console.alibabacloud.com`）。
+</Note>
+
+## 连接
+
+**连接器 → 连接 → Alibaba Cloud** 中的向导会显示你的团队专属的颁发者、client id 和 subject。请从那里复制。
+
+### 1. 添加身份提供商
+
+在 RAM 控制台中，使用向导提供的颁发者 URL 和 client id 创建一个 **OIDC** 身份提供商。阿里云会自行获取颁发者的 JWKS，所以不需要粘贴密钥。复制提供商的 **ARN**。
+
+### 2. 创建角色
+
+创建一个可信实体为 **IdP → OIDC** 的角色，并选择你刚才添加的提供商。控制台会为你生成信任策略；请添加一个条件，要求 **`oidc:sub`** 等于向导显示的 subject。这个条件会把角色锁定到你的团队，使其他 Nuphos 团队无法扮演它。附加覆盖你要完成的工作的策略（按需覆盖 ACK、ECS、SWAS），并复制角色的 **ARN**。
+
+完成后的信任策略应如下所示。`<account-id>` 和 `<provider-name>` 来自你在步骤 1 复制的提供商 ARN；`<issuer>`、`<client-id>` 和 `<subject>` 是向导显示的三个值，请原样复制，不要手动输入：
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": ["acs:ram::<account-id>:oidc-provider/<provider-name>"]
+      },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "oidc:iss": "<issuer>",
+          "oidc:aud": "<client-id>",
+          "oidc:sub": "<subject>"
+        }
+      }
+    }
+  ]
+}
+```
+
+<Warning>
+  请完全保留控制台生成的 `"Action": "sts:AssumeRole"`。在阿里云 RAM 中，`sts:AssumeRole` 是信任策略唯一能授予 OIDC 提供商的操作；`AssumeRoleWithOIDC` 是 Nuphos 调用的 **STS API** 名称，不是信任策略中的操作。把操作改成 `sts:AssumeRoleWithOIDC` 会导致 STS 拒绝换取令牌，绑定也会失败。同样，请不要删除 `oidc:sub` 条件；缺少它，任何 Nuphos 团队都能扮演这个角色。
+</Warning>
+
+### 3. 绑定角色
+
+在 Nuphos 中输入这两个 ARN。
+
+## 在 Nuphos 应用中
+
+- **ECS 实例**和 **SWAS 实例**：这个账号的计算资源。
+- **集群**：ACK 集群会和 EKS、GKE 等其他集群一起出现在共享的 [集群浏览器](/zh-Hans/infrastructure/clusters)中。
+
+## 代理能为你做什么
+
+代理会在你附加给角色的策略范围内操作这个账号，将它与你其他 [已连接的账号](/zh-Hans/connectors/overview)关联比对，并在进行高风险变更之前请求你的 [审批](/zh-Hans/use/approvals)。
+
+## 权限与授权
+
+由团队管理员连接这个绑定。私有连接只有所有者能使用、更改或移除；其他连接也可以由管理员使用、更改和移除。请见[成员列表](/zh-Hans/security/access-control)。请先在对话中选择这个连接，再让代理使用它。无论提示词或权限模式如何，云服务商的权限始终是最外层的上限。
+
+破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
+
+
+## 验证集群访问
+
+ACK API 访问权限与集群的 Kubernetes RBAC 权限是分开的。先读取预期的账号和集群元数据，再在该集群中验证一次有范围限制的命名空间或工作负载读取。账号级别的列举成功，并不代表 Pod 日志、exec 或写入已获授权。遇到拒绝时，请先判断阻止它的是云 IAM、网络连通性还是集群内的 RBAC，再请管理员做有范围限制的变更。绝不要用盲目授予 cluster-admin 的方式解决读取失败。

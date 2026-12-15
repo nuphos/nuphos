@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -36,9 +35,12 @@ import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
-/** A destination, not a runtime picker: inspecting a runtime never changes the composer selection. */
+/**
+ * A destination, not a runtime picker: inspecting a runtime never changes the composer selection.
+ * [connecting] opens the Connect a computer guide from the host's own Add computer button.
+ */
 @Composable
-fun RuntimesPage() {
+fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
     val auth = LocalAuthSession.current
     val agents = LocalAgentStore.current
     val team = agents.selectedTeam
@@ -89,7 +91,7 @@ fun RuntimesPage() {
                 current() && observations.devices.any { it.online && it.desktopRuntimeId == id }
             }) { desktopRuntimeId = null }
         }
-        if (guide) ConnectComputerFlow { guide = false; observations.refresh() }
+        if (guide || connecting) ConnectComputerFlow { guide = false; onConnectDone(); observations.refresh() }
         adding?.let { target ->
             val device = observations.devices.firstOrNull { it.id == target.device?.id }
             if (device?.canAddRuntime == true) key(device.id) {
@@ -218,7 +220,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                 .let { if (thisPhone != null) withThisPhone(it, thisPhone.deviceId, phoneTitle) else it }
             items(groups, key = { it.key }) { group ->
                 val phone = thisPhone?.takeIf { isThisPhone(group, it.deviceId) }
-                Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                     Column {
                         // This phone's runtimes, and their sign-in, wait until it is online, as on iOS: until then they could not answer.
                         val waiting = phone != null && !phone.online
@@ -247,13 +249,13 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                                         val provider = inventoryProviderName(runtime.provider)
                                         val name = runtime.local?.agentLabel ?: if (runtime.local != null) provider else runtime.label
                                         Text(name, style = MaterialTheme.typography.titleMedium)
-                                        if (name != provider) Text(provider, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (name != provider) Text(provider, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         when {
                                             runtime.deleting -> Text(stringResource(R.string.agent_deleting), style = MaterialTheme.typography.bodySmall)
                                             runtime.status != "active" -> Text(stringResource(R.string.agent_disabled), style = MaterialTheme.typography.bodySmall)
                                             runtime.local?.online == false || group.device?.online == false -> Text(stringResource(offlineWords(group.device)), style = MaterialTheme.typography.bodySmall)
                                             runtime.signedIn == false || store.quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
-                                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         RuntimeInventoryQuota(store.quotas[runtime.id])
                                     }
@@ -298,7 +300,7 @@ internal fun offlineWords(device: ai.nuphos.android.data.RuntimeDevice?): Int = 
 }
 
 @Composable
-private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true) {
+internal fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Icon(if (phone) Icons.Outlined.PhoneAndroid else if (group.key == "cloud") Icons.Outlined.Cloud else if (group.device?.box != null || group.key.startsWith("runtime:"))
@@ -316,9 +318,9 @@ private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, sh
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             group.device?.takeIf { it.online && it.metricsStatus == "live" && it.cpuPercent != null && it.memory != null && it.disk != null }?.let { device ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    InventoryMeter(stringResource(R.string.agent_meter_cpu), requireNotNull(device.cpuPercent), Modifier.weight(1f))
-                    InventoryMeter(stringResource(R.string.agent_meter_mem), requireNotNull(device.memory).used / device.memory.total * 100, Modifier.weight(1f))
-                    InventoryMeter(stringResource(R.string.agent_meter_disk), requireNotNull(device.disk).used / device.disk.total * 100, Modifier.weight(1f))
+                    RuntimeResourceMeter(stringResource(R.string.agent_meter_cpu), requireNotNull(device.cpuPercent), Modifier.weight(1f))
+                    RuntimeResourceMeter(stringResource(R.string.agent_meter_mem), requireNotNull(device.memory).percent.toDouble(), Modifier.weight(1f))
+                    RuntimeResourceMeter(stringResource(R.string.agent_meter_disk), requireNotNull(device.disk).percent.toDouble(), Modifier.weight(1f))
                 }
                 Text(stringResource(R.string.agent_memory_disk, runtimeCapacity(requireNotNull(device.memory)), runtimeCapacity(requireNotNull(device.disk))),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -328,27 +330,11 @@ private fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, sh
 }
 
 @Composable
-private fun InventoryMeter(title: String, percent: Double, modifier: Modifier) {
-    val tint = if (percent >= 95) MaterialTheme.colorScheme.error else if (percent >= 80) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.primary
-    val rounded = kotlin.math.round(percent).toInt()
-    val usage = stringResource(R.string.agent_meter_usage, title)
-    val used = stringResource(R.string.agent_percent_used, rounded)
-    Column(modifier.semantics(mergeDescendants = true) { contentDescription = usage; stateDescription = used },
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.agent_percent, rounded), style = MaterialTheme.typography.bodySmall)
-        }
-        ContinuousUsageBar((percent / 100).toFloat(), Modifier.height(3.dp), tint, MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-@Composable
 private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
-    val tightest = quota?.takeIf { it.available }?.windows?.maxByOrNull { it.usedPercent }
+    val tightest = quota?.tightest
     if (tightest != null) {
         val left = tightest.leftPercent
-        val tint = if (tightest.isExhausted) MaterialTheme.colorScheme.error else if (left <= 20) androidx.compose.ui.graphics.Color(0xFFAF601A) else MaterialTheme.colorScheme.onSurface
+        val tint = if (tightest.isExhausted) MaterialTheme.colorScheme.error else if (left <= 20) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp), itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(Modifier.width(44.dp)) { ContinuousUsageBar(left / 100f, color = tint, trackColor = MaterialTheme.colorScheme.outlineVariant) }
             Text(listOfNotNull(if (tightest.isExhausted) stringResource(R.string.agent_limit_reached) else stringResource(R.string.agent_percent_left, left.toString()),
@@ -361,11 +347,10 @@ private fun RuntimeInventoryQuota(quota: ai.nuphos.android.data.RuntimeQuota?) {
 /** The warning under "Signed out" when the runtime's quota says it needs a sign-in, as iOS's QuotaLine draws it. */
 @Composable
 private fun RuntimeSignInRequired() {
-    val warning = androidx.compose.ui.graphics.Color(0xFFAF601A)
+    val warning = MaterialTheme.colorScheme.tertiary
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(14.dp), tint = warning)
-        Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = warning)
+        Text(stringResource(R.string.agent_sign_in_required), style = MaterialTheme.typography.labelMedium, color = warning)
     }
 }
 internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.RuntimeIdentity.name(provider)

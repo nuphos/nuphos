@@ -1,0 +1,113 @@
+---
+title: "Slack"
+description: "在 Slack 安裝 Nuphos、連接頻道，並選擇每個頻道由哪個 Bot 回答。"
+---
+
+本頁協助你把 Nuphos 加入 Slack，讓 **Bot** 直接在 Slack 頻道中回答團隊的問題。Bot 是長期運作的助手，擁有自己的名稱、聊天與連線（請參閱[名詞解釋](/zh-Hant/concepts)）。
+
+Slack 的設定分成兩種角色：
+
+1. **管理員**安裝 Slack App 並連接頻道。
+2. 每位成員選擇由**自己的**哪個 Bot 在頻道中回答。
+
+## 安裝 Slack App
+
+<Steps>
+  <Step title="開啟 Slack 連接器">
+    開啟 **連接器** 並選擇 **Slack**。你需要在 Nuphos 團隊中擁有**管理員**角色才能安裝。請參閱[團隊與角色](/zh-Hant/team/members-and-roles)。
+  </Step>
+  <Step title="在 Slack 中核准">
+    按一下 **安裝 Slack App**。Slack 會在瀏覽器中開啟。為你要使用的 Slack 核准這個 App。在你回來之前，Nuphos 會顯示 **正在等待 Slack 核准…**。
+  </Step>
+  <Step title="查看 Slack">
+    Slack 中的 Nuphos App 會傳給你一則歡迎訊息。你的 Slack 帳號現在已連結到你的 Nuphos 帳號。
+  </Step>
+</Steps>
+
+當 Slack 連接器頁面顯示 **已連接的頻道** 清單（目前是空的）與 **重新安裝** 按鈕時，就表示成功了。
+
+## 連接頻道
+
+只有管理員可以連接頻道。
+
+<Steps>
+  <Step title="邀請 App 加入頻道">
+    在 Slack 中開啟頻道並邀請 Nuphos App。已連接但沒有這個 App 的頻道，會在 Nuphos 中顯示 **Bot 不在頻道中**。
+  </Step>
+  <Step title="在 Nuphos 中連結">
+    在 Slack 連接器頁面開啟 **連接頻道** → **以 ID 連結**。確認預先填入的 **工作區 ID**，輸入 **頻道 ID**，然後按一下 **連結頻道**。在 Slack 中，你可以從頻道詳細資料的底部複製頻道 ID。
+  </Step>
+</Steps>
+
+當頻道出現在 **已連接的頻道** 底下，且沒有警告標示時，就表示成功了。
+
+## 選擇在頻道中回答的 Bot
+
+每個已連接的頻道只有**一個** Bot。團隊中的任何人都可以把自己的一個 Bot 放進還沒有 Bot 的頻道。
+
+<Steps>
+  <Step title="找到頻道">
+    在 Slack 連接器頁面的 **已連接的頻道** 底下找到該頻道。
+  </Step>
+  <Step title="選擇你的 Bot">
+    開啟 **選擇 Bot** 並選擇你的一個 Bot。若要再把它移出，請選擇 **不指定 Bot**。
+
+    <Frame caption="指派你的一個 Bot 在已連接的 Slack 頻道中回應。">
+      <img className="block dark:hidden" src="/zh-Hant/images/shots/slack-channel-bot-pick-light.avif" alt="Slack 的「已連接的頻道」卡片，已展開「選擇 Bot」下拉選單，列出 Laptop helper 與 Docs helper" />
+      <img className="hidden dark:block" src="/zh-Hant/images/shots/slack-channel-bot-pick-dark.avif" alt="Slack 的「已連接的頻道」卡片，已展開「選擇 Bot」下拉選單，列出 Laptop helper 與 Docs helper" />
+    </Frame>
+  </Step>
+</Steps>
+
+當該頻道的選擇器顯示你的 Bot 名稱時，就表示成功了。如果選擇器顯示 **這裡還沒有 Bot 回答。**，代表你還沒有 Bot，請先[建立一個](/zh-Hant/use/tasks)。
+
+需要知道的規則：
+
+- 如果隊友的 Bot 已經在頻道中，你會看到「**`<name>` 的 Bot，只有本人能變更。**」請對方把它換掉。
+- 管理員中斷連接頻道時，也會一併移除它的 Bot。
+- 頻道的 Bot 會讀取那裡發布的每則訊息，並以自己的名稱回答，不需要任何人 @提及它。
+- Bot 會在訊息所在的位置回答：頻道中的訊息會在頻道中得到回答，討論串中的回覆會在該討論串中得到回答。若要讓它改為在頻道訊息底下開討論串回答，請在它的[指示](/zh-Hant/agent/instructions)中說明，例如「在這個頻道中，一律在討論串中回覆。」
+- 如果有人在沒有 Bot 的頻道中 @提及 Nuphos，對方會收到一則私人回覆，引導他們前往這些設定。
+
+## Bot 如何判斷是誰在說話
+
+只有在你的 Slack 帳號已連結到 Nuphos 帳號時，Bot 才能分辨你是誰：
+
+- 安裝 App 的人會自動連結。
+- Slack 電子郵件與 Nuphos 電子郵件相符的人會自動連結。
+- 如果你的 Slack 電子郵件與 Nuphos 電子郵件不同，就不會連結。Nuphos App 目前還無法手動連結 Slack 帳號，因此請在兩邊使用相同的電子郵件。
+
+未連結者的訊息永遠不會被視為來自 Bot 的擁有者，因此無法解鎖擁有者的連線。
+
+## Bot 能從 Slack 做什麼
+
+Slack 訊息會在 Nuphos 中喚醒 Bot 自己的聊天。它使用自己的連線與自己的[權限模式](/zh-Hant/security/auto-mode)；Slack 訊息無法擴大它可以使用的範圍。破壞性或高風險的雲端變更會等待你的核准；例行的 Slack 回覆與動作則依循[自動模式與完整存取](/zh-Hant/security/auto-mode)，除非你明確要求代理先確認，否則不會請求核准。請參閱[核准](/zh-Hant/use/approvals)。你要在 Nuphos 的[收件匣](/zh-Hant/use/desktop-tour#收件匣)中回覆這些請求，而不是在 Slack 中。
+
+頻道中發布的檔案與螢幕截圖會隨訊息一起傳給 Bot，每個檔案上限 25 MB，每則訊息上限 50 MB。
+
+請勿在人多的頻道中放入敏感資料：頻道中的每個人都看得到 Bot 的回答。
+
+## 疑難排解
+
+| 你看到的情況 | 該怎麼做 |
+| --- | --- |
+| **Bot 不在頻道中** | 邀請 Nuphos App 加入該 Slack 頻道。 |
+| Bot 選擇器呈灰色 | 頻道中已有隊友的 Bot，只有它的擁有者可以變更。 |
+| 你看不到 **連接頻道** | 只有管理員可以連接頻道，請洽詢管理員。 |
+| Bot 不理會你的訊息 | 確認頻道已有 Bot，且該 Bot 在線上。請參閱[Bot 沒有回應](/zh-Hant/troubleshooting/bot-not-responding)。 |
+| Bot 說 Slack 沒有把檔案分享給 App | 請管理員按一下 **重新安裝**，讓 App 可以讀取檔案。共享頻道中來自其他組織的檔案無法讀取，請改用其他方式傳送。 |
+| 新的 Slack 功能需要更多存取權 | 請管理員按一下 **重新安裝**。已連接的頻道與已連結的帳號都會保留。 |
+
+## 後續步驟
+
+<CardGroup cols={2}>
+  <Card title="Bot 與任務" icon="robot" href="/zh-Hant/use/tasks">
+    建立要在 Slack 中回答的 Bot。
+  </Card>
+  <Card title="觸發條件" icon="bolt" href="/zh-Hant/agent/triggers">
+    把警示與排程工作傳送到 Slack 頻道。
+  </Card>
+  <Card title="GitHub" icon="github" href="/zh-Hant/connectors/github">
+    讓你的 Bot 存取程式碼與 pull request。
+  </Card>
+</CardGroup>

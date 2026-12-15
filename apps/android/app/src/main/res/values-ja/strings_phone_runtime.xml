@@ -17,4 +17,17 @@
     <string name="phone_runtime_use">このスマートフォンを使う</string>
     <string name="phone_runtime_use_body">このスマートフォンでエージェントを実行します。停止するまでコンピュータの一覧に加わります。</string>
     <string name="phone_runtime_stop">停止</string>
+    <string name="phone_dl_check">ダウンロードを確認中…</string>
+    <string name="phone_dl_wait">ネットワークを待機中…</string>
+    <string name="phone_dl_metered">従量制の接続でダウンロードしますか？サイズはまだ不明です。</string>
+    <string name="phone_dl_install">インストール中…</string>
+    <string name="phone_dl_play_size">Google Play で %1$s のダウンロードを確認してください。</string>
+    <string name="phone_dl_play">Google Play でダウンロードを確認してください。</string>
+    <string name="phone_dl_progress">ダウンロード中 · %1$d%% · %2$s／%3$s</string>
+    <string name="phone_dl_unknown">ダウンロード中 · %1$s 受信済み、合計サイズは不明</string>
+    <string name="phone_dl_network">ダウンロードに失敗しました。接続を確認して再試行してください。</string>
+    <string name="phone_dl_storage">空き容量を増やして再試行してください。</string>
+    <string name="phone_dl_unsupported">このデバイスではこのランタイムを利用できません。</string>
+    <string name="phone_dl_failed">ダウンロードに失敗しました。再試行してください。</string>
+    <string name="phone_dl_cancel">ダウンロードをキャンセル</string>
 </resources>

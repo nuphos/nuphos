@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 
 import { client } from './binding-access-scenarios.ts'
 import { artifacts, until } from './processes.ts'
-import { newTask, send } from './ui.ts'
+import { newTask, send, sizeWindow } from './ui.ts'
 
 import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
@@ -99,14 +99,12 @@ export const mediaViewerScenarios: Scenario[] = [
       )
       // Page zoom takes a window down to these widths: either side of where the name and
       // the zoom drop out, and 300 px, where Close once ended up off-screen.
-      const size = await page.evaluate(() => ({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      }))
+      const height = await page.evaluate(() => window.innerHeight)
+      const resize = await sizeWindow(page)
 
       try {
         for (const width of [528, 527, 300]) {
-          await page.setViewportSize({ width, height: size.height })
+          await resize.to(width, height)
           await until(`close inside the bar at ${String(width)} px`, async () => {
             const box = await viewer.getByRole('group', { name: 'Viewer controls' }).boundingBox()
             const button = await close.boundingBox()
@@ -121,7 +119,7 @@ export const mediaViewerScenarios: Scenario[] = [
           })
         }
       } finally {
-        await page.setViewportSize(size)
+        await resize.restore()
       }
       // Closed again, so the viewer doesn't cover the page for the next scenario.
       await close.click()

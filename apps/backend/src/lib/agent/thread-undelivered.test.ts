@@ -190,7 +190,7 @@ test('an offline Box is woken and the sender told to resend shortly', async () =
   runtimeError = new AppError(409, 'runtime_offline', 'The computer running this agent is offline.')
   boxResuming = true
 
-  await expect(startThreadTurn(data)).rejects.toThrow('Box that is resuming')
+  await expect(startThreadTurn(data)).rejects.toThrow('computer that is resuming')
   expect(claims).toBe(0)
 })
 

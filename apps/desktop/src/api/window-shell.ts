@@ -125,6 +125,8 @@ export type WindowShellApi = {
   ): () => void
   onAgentPlanUpdated(cb: (payload: { plan: Plan }) => void): () => void
   onAppShortcut(cb: (action: AppShortcutAction) => void): () => void
+  /** The window is closing, or hiding to the tray: whatever holds the microphone lets go. */
+  onWindowClosing(cb: () => void): () => void
   suspendAppShortcuts(suspended: boolean): void
   /** A visible chat owns the session shortcuts, so the main process may swallow them. */
   setSessionShortcutsActive(active: boolean): void

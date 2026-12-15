@@ -11,7 +11,7 @@ import { useGithubAppAuth } from '@/lib/test/doubles/github-app-auth'
 import { useGithubHttp } from '@/lib/test/doubles/github-http'
 import { useIdentity } from '@/lib/test/doubles/identity'
 
-import { executeResourceTurn } from './resource-turn'
+import { executeResourceBatch, executeResourceTurn } from './resource-turn'
 import { authorizedResourceTurn } from './resource-webhook'
 import { resourceCredentialAllowed } from './session-resource-lookup'
 import {
@@ -25,6 +25,7 @@ import type { AgentConversation } from './db'
 import type { SessionResource } from './session-resources'
 
 const teamId = new ObjectId().toHexString()
+const conversationId = new ObjectId()
 const resource: SessionResource = {
   id: 'binding-id',
   key: 'github/12/34/56',
@@ -54,22 +55,29 @@ useByosAccount({
   findGithubInstallation: async () => (connected ? { installationId: 12 } : null),
 })
 useAgentDb({
-  getConversationBySessionId: async () => conversation,
-  agentConversations: () => ({
-    updateOne: async (...args: unknown[]) => {
-      updates.push(args)
-      const update = args[1] as { $pull?: { linkedResources?: { id: string } } }
-      const removedId = update.$pull?.linkedResources?.id
+  resourceLinks: () => ({
+    deleteOne: async (filter: { 'resource.id': string }) => {
+      updates.push([filter])
       const before = conversation.linkedResources?.length
 
-      if (removedId)
-        conversation.linkedResources = conversation.linkedResources?.filter(
-          (entry) => entry.id !== removedId,
-        )
+      conversation.linkedResources = conversation.linkedResources?.filter(
+        (entry) => entry.id !== filter['resource.id'],
+      )
 
-      return { modifiedCount: removedId && conversation.linkedResources?.length === before ? 0 : 1 }
+      return { deletedCount: conversation.linkedResources?.length === before ? 0 : 1 }
+    },
+    updateOne: async (...args: unknown[]) => {
+      updates.push(args)
+
+      return { modifiedCount: 1 }
     },
   }),
+  storeResource: async (actor, resource) => {
+    updates.push([actor, resource])
+
+    return resource
+  },
+  getConversationBySessionId: async () => conversation,
 })
 useConversationTurn({
   executeConversationTurn: async (...args: unknown[]) => {
@@ -124,6 +132,7 @@ beforeEach(() => {
   connected = true
   updates = []
   conversation = {
+    _id: conversationId,
     sessionId: 'session',
     userId: 'owner',
     teamId,
@@ -180,7 +189,7 @@ test('participants cannot unlink the conversation thread', async () => {
 test('unlink only updates the authorized conversation', async () => {
   await unlinkSessionResource(actor, resource.id)
   expect(updates).toEqual([
-    [{ sessionId: 'session', teamId }, { $pull: { linkedResources: { id: resource.id } } }],
+    [{ conversationId, sessionId: 'session', teamId, 'resource.id': resource.id }],
   ])
 })
 test('unlink by resource key removes only the matching binding', async () => {
@@ -283,14 +292,14 @@ test('linking an already linked resource refreshes it in place', async () => {
   // One positional update of the existing entry, never a second push.
   expect(updates).toEqual([
     [
-      { sessionId: 'session', 'linkedResources.id': resource.id },
+      { sessionId: 'session', 'resource.id': resource.id },
       {
         $set: {
-          'linkedResources.$.title': 'Verified PR',
-          'linkedResources.$.state': 'open',
-          'linkedResources.$.url': 'https://github.com/org/repo/pull/56',
-          'linkedResources.$.health': 'checks_failed',
-          'linkedResources.$.draft': false,
+          'resource.title': 'Verified PR',
+          'resource.state': 'open',
+          'resource.url': 'https://github.com/org/repo/pull/56',
+          'resource.health': 'checks_failed',
+          'resource.draft': false,
         },
       },
     ],
@@ -312,8 +321,8 @@ test('linking again records a merge that no webhook delivered', async () => {
     {},
     {
       $set: {
-        'linkedResources.$.state': 'merged',
-        'linkedResources.$.mergedAt': '2026-10-29T03:12:00Z',
+        'resource.state': 'merged',
+        'resource.mergedAt': '2026-10-29T03:12:00Z',
       },
     },
   ])
@@ -328,7 +337,7 @@ test('linking again records that the PR is a draft', async () => {
   })
 
   expect(linked).toMatchObject({ state: 'open', draft: true })
-  expect(updates[0]).toMatchObject([{}, { $set: { 'linkedResources.$.draft': true } }])
+  expect(updates[0]).toMatchObject([{}, { $set: { 'resource.draft': true } }])
 })
 test('unselected installations are rejected before contacting GitHub', async () => {
   await expect(
@@ -448,4 +457,58 @@ test('any other turn failure still fails the job and keeps the link', async () =
   turnError = new Error('model at capacity')
   await expect(executeResourceTurn(delivery, () => {})).rejects.toThrow('model at capacity')
   expect(conversation.linkedResources).toEqual([resource])
+})
+
+test('one wake keeps every authorized event in order, even equal summaries and a stale first link', async () => {
+  const second = {
+    ...resource,
+    id: 'other',
+    key: 'github/12/34/57',
+    url: 'https://github.com/org/repo/pull/57',
+  }
+
+  conversation.linkedResources = [resource, second]
+  await executeResourceBatch([
+    { ...delivery, resourceId: 'removed', summary: 'private' },
+    { ...delivery, messageId: '2' },
+    { ...delivery, messageId: '3' },
+    { ...delivery, messageId: '4', resourceId: second.id, summary: 'merged' },
+  ])
+  expect(turns).toHaveLength(1)
+  expect(turns[0]?.[0]).toMatchObject({ messageId: delivery.messageId })
+  expect(turns[0]?.[2]).toBe(
+    [
+      resource.url + ' — review submitted',
+      resource.url + ' — review submitted',
+      second.url + ' — merged',
+    ].join('\n'),
+  )
+})
+
+test('never hands a different session or a revoked batch to the agent', async () => {
+  await expect(
+    executeResourceBatch([delivery, { ...delivery, sessionId: 'other' }]),
+  ).rejects.toThrow('Mixed resource sessions')
+  connected = false
+  await executeResourceBatch([delivery])
+  expect(turns).toHaveLength(0)
+})
+
+test('a missing runtime removes each affected binding once', async () => {
+  turnError = runtimeGone()
+  conversation.linkedResources = [resource, { ...resource, id: 'other', key: 'github/12/34/57' }]
+  const notified: string[] = []
+
+  await executeResourceBatch(
+    [
+      delivery,
+      { ...delivery, messageId: '2' },
+      { ...delivery, messageId: '3', resourceId: 'other' },
+    ],
+    (ids) => {
+      notified.push(...ids)
+    },
+  )
+  expect(conversation.linkedResources).toEqual([])
+  expect(notified).toEqual(['owner', 'owner'])
 })

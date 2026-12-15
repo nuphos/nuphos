@@ -120,6 +120,46 @@ try {
   } finally {
     await page.screenshot({ path: join(artifacts, 'updated-desktop.png') })
   }
+
+  // #6820: with a self-hosted backend the app asks the release feed nothing by itself, and a
+  // click on Check for updates does. Only loopback answers here, so that check fails, and says so.
+  await browser.close()
+  execFileSync('pkill', ['-KILL', '-f', UPDATED])
+  await until('the updated app to stop', async () => !updatedRunning())
+  spawn(
+    'self-hosted-desktop',
+    [app, '--no-sandbox', `--remote-debugging-port=${String(cdpPort)}`],
+    {
+      env: { ...env, NUPHOS_API_URL: 'http://127.0.0.1:9' },
+    },
+  )
+  await until(
+    'the self-hosted app DevTools port',
+    async () => (await fetch(`${cdp}/json/version`)).ok,
+  )
+  browser = await chromium.connectOverCDP(cdp)
+  const selfHosted = browser.contexts()[0]!.pages()[0]!
+  const updater = () =>
+    selfHosted.evaluate(
+      async () =>
+        (
+          await (
+            window as unknown as { api: { updaterGetState: () => Promise<{ kind: string }> } }
+          ).api.updaterGetState()
+        ).kind,
+    )
+
+  await selfHosted.waitForLoadState('domcontentloaded')
+  // Only the launch poll, skipping its check, says so; a check it made would say error here.
+  await until('the self-hosted app to wait for a click', async () => (await updater()) === 'manual')
+  console.log('PASS a self-hosted app does not check for updates by itself')
+  await selfHosted.evaluate(() =>
+    (
+      window as unknown as { api: { updaterCheck: (manual: boolean) => Promise<void> } }
+    ).api.updaterCheck(true),
+  )
+  await until('the click to end in an error', async () => (await updater()) === 'error')
+  console.log('PASS a click checks the release feed, and an unreachable one shows an error')
 } catch (error) {
   failed = true
   console.error(error)

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -101,6 +102,7 @@ class TaskMarkdownChartParityDeviceTest {
     private val goodImg = "https://example.com/assets/diagram.png"
     private val brokenImg = "https://example.com/assets/broken.png"
     private val slowImg = "https://example.com/assets/slow.png"
+    private val portraitImg = "https://example.com/assets/portrait.png"
     private val nestedImg = "https://example.com/assets/nested.png"
 
     private val channelReply = """
@@ -116,10 +118,14 @@ class TaskMarkdownChartParityDeviceTest {
         2. Monitor error rates
     """.trimIndent()
 
-    private val channelConversation get() = """{"sessionId":"chat-md","kind":"channel","title":"Release channel","isOwner":true,"transcriptUpdatedAt":"t","messageCount":2,"activitySeq":2,"readSeq":2,
+    private val reportGroup = "0123456789abcdef01234567"
+    private fun channelConversation(id: String, text: String, quote: Boolean = false): String {
+        val reply = if (quote) ""","replyTo":{"id":"cu1","authorName":"Preview User","text":"Post the rollout checklist."}""" else ""
+        return """{"sessionId":"$id","kind":"channel","title":"Release channel","isOwner":true,"transcriptUpdatedAt":"t","messageCount":2,"activitySeq":2,"readSeq":2,
         "faces":[{"id":"bot-rel","name":"Release Bot","agent":{"avatar":"05-rembrandt"}}],"messages":[
         {"id":"cu1","role":"user","metadata":{"version":1,"sender":{"type":"user","id":"viewer","displayName":"Preview User"},"sentAt":"2026-11-08T09:55:00Z"},"parts":[{"type":"text","text":"Post the rollout checklist."}]},
-        {"id":"ca1","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"bot-rel","displayName":"Release Bot"},"sourceSessionId":"bot-rel","sentAt":"2026-11-08T09:56:00Z"},"parts":[{"type":"text","text":${jsonString(channelReply)}}]}]}"""
+        {"id":"ca1","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"bot-rel","displayName":"Release Bot"},"sourceSessionId":"bot-rel","sentAt":"2026-11-08T09:56:00Z"$reply},"parts":[{"type":"text","text":${jsonString(text)}}]}]}"""
+    }
 
     private val markdownReply = """
         ### Rollout summary
@@ -193,7 +199,8 @@ class TaskMarkdownChartParityDeviceTest {
                     return if (url == brokenImg) {
                         ErrorResult(null, chain.request, IOException("Synthetic broken image"))
                     } else {
-                        SuccessResult(testPatternBitmap().asImage(), chain.request, DataSource.MEMORY)
+                        val bitmap = if (url == portraitImg) Bitmap.createBitmap(120, 240, Bitmap.Config.ARGB_8888) else testPatternBitmap()
+                        SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
                     }
                 }
             })
@@ -210,7 +217,18 @@ class TaskMarkdownChartParityDeviceTest {
             val body = when {
                 path.endsWith("/agent/conversations/task-md") -> markdownConversation
                 path.endsWith("/agent/conversations/task-chart") -> tripConversation
-                path.endsWith("/agent/conversations/chat-md") -> channelConversation
+                path.endsWith("/agent/conversations/chat-md") -> channelConversation("chat-md", channelReply)
+                path.endsWith("/agent/conversations/chat-image") -> channelConversation("chat-image", "![Rollout]($goodImg)")
+                path.endsWith("/agent/conversations/chat-portrait") -> channelConversation("chat-portrait", "![Portrait]($portraitImg)")
+                path.endsWith("/agent/conversations/chat-nested") -> channelConversation(
+                    "chat-nested", "- Parent item\n    - ![Nested diagram]($nestedImg)")
+                path.endsWith("/agent/conversations/chat-quote") -> channelConversation(
+                    "chat-quote", "Preview\n\n![Rollout]($goodImg)\n\nReady", quote = true)
+                path.endsWith("/agent/conversations/chat-file") -> channelConversation(
+                    "chat-file", "Report\n\n![Report](https://nuphos.ai/_reply-images/$reportGroup)", quote = true)
+                path.endsWith("/chat-file/attachments/$reportGroup") ->
+                    """{"groupId":"$reportGroup","expiresAt":"2099-01-01T00:00:00Z","files":[{"id":"report","fileName":"report.pdf","status":"ready","contentType":"application/pdf"}]}"""
+                path.endsWith("/agent/conversations/chat-short") -> channelConversation("chat-short", "OK")
                 path.endsWith("/queue") -> """{"messages":[]}"""
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"viewer","email":"viewer@example.com","name":"Preview User"}"""
@@ -362,14 +380,72 @@ class TaskMarkdownChartParityDeviceTest {
         assertTrue("Indented list-item image should still load via Coil3ImageTransformerImpl", nestedImg in requestedImages)
     }
 
-    @Test fun channelPostMarkdownCapture() {
+    private fun openChannel(id: String) {
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) {
-                    ChannelScreen("chat-md", onBack = {}, onLink = {})
+                    ChannelScreen(id, onBack = {}, onLink = {})
                 }
             }
         }
+    }
+
+    private fun awaitInChat(matcher: SemanticsMatcher) {
+        compose.waitUntil(10_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(matcher, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test fun channelImageRendersWithoutAnIntrinsicMeasurement() {
+        openChannel("chat-image")
+        awaitInChat(hasTestTag("markdown-image"))
+    }
+
+    @Test fun channelPortraitFitsTheHeightLimitAndKeepsItsBubbleCompact() {
+        openChannel("chat-portrait")
+        awaitInChat(hasTestTag("markdown-image"))
+        compose.onNodeWithTag("markdown-image", useUnmergedTree = true)
+            .assertWidthIsEqualTo(130.dp).assertHeightIsEqualTo(260.dp)
+        val bubble = compose.onNode(hasTestTag("channel-bubble") and hasAnyDescendant(hasTestTag("markdown-image")),
+            useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("The portrait bubble should wrap the image and its padding", bubble.width <= 160.dp)
+    }
+
+    @Test fun channelIndentedListImageUsesTheMarkdownTransformer() {
+        openChannel("chat-nested")
+        compose.waitUntil(10_000) { nestedImg in requestedImages }
+        awaitInChat(hasText("Parent item", substring = true))
+        compose.onNodeWithTag("markdown-image", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun channelImageKeepsTheQuoteAndTextOnBothSides() {
+        openChannel("chat-quote")
+        awaitInChat(hasTestTag("markdown-image"))
+        compose.onNodeWithTag("channel-reply-quote", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Preview", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Ready", useUnmergedTree = true).assertIsDisplayed()
+        capture("channel-image-quote")
+    }
+
+    @Test fun channelFileCitationShowsTheFileInsteadOfLoadingItAsAnImage() {
+        openChannel("chat-file")
+        awaitInChat(hasText("report.pdf"))
+        compose.onNodeWithText("Report", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("channel-reply-quote", useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(requestedImages.none { "_reply-images/" in it })
+        capture("channel-file-quote")
+    }
+
+    @Test fun aShortChannelPostStillWrapsItsWords() {
+        openChannel("chat-short")
+        awaitInChat(hasText("OK"))
+        val bubble = compose.onNode(hasTestTag("channel-bubble") and hasAnyDescendant(hasText("OK")),
+            useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val row = compose.onNodeWithTag("channel-transcript").fetchSemanticsNode().boundsInRoot
+        assertTrue("Short text must not stretch across the chat", bubble.width < row.width / 2)
+    }
+
+    @Test fun channelPostMarkdownCapture() {
+        openChannel("chat-md")
         compose.waitUntil(10_000) {
             compose.onAllNodesWithText("Channel rollout", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }

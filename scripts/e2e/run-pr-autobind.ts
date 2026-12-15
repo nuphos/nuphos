@@ -152,8 +152,9 @@ try {
     })
   }
   const linked = async () =>
-    ((await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources ??
-      []) as { number: number }[]
+    (await db.collection('agent_resource_links').find({ sessionId: id }).toArray()).map(
+      (row) => row.resource as { number: number },
+    )
   const wakes = async () =>
     (await db.collection('agent_messages').find({ sessionId: id, role: 'user' }).toArray())
       .map((message) => JSON.stringify(message))

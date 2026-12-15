@@ -1,0 +1,143 @@
+---
+title: "从 Conductor Cloud 迁移"
+description: "Conductor Cloud 已经停止服务。在 Nuphos 中与团队一起，在 Nuphos 提供的电脑或你自己的机器上，继续你从 Conductor Cloud 保存下来的工作。"
+---
+
+这一页帮助你在 [Nuphos](https://nuphos.ai) 中与团队一起，在 Nuphos 提供的电脑或你自己运行的机器上，继续你从 Conductor Cloud 保存下来的工作。
+
+[Conductor 于 2026 年 11 月 4 日宣布](https://www.conductor.build/changelog)将加入 Meta，而且 Conductor Cloud 将停止服务。
+
+<Warning>
+  **Conductor Cloud 已经停止服务。** 根据 Conductor 的公告，它在 **2026 年 11 月 13 日**变成只读，并在 **2026 年 11 月 20 日**停止服务，Conductor 也从那天开始删除云数据。
+
+  Nuphos 无法访问 Conductor Cloud，也无法从中救回任何东西。只存在于云工作区、从未推送、从未转移到你的 Mac 或导出的工作，Nuphos 都无法获取。关于已删除数据的问题，请联系 Conductor。
+</Warning>
+
+## 对应关系
+
+| Conductor Cloud | Nuphos |
+| --- | --- |
+| 组织 | [团队](/zh-Hans/team/members-and-roles)，具备管理员、编辑者与查看者角色 |
+| Linux 沙箱中的云工作区 | 在 **Nuphos 提供的电脑**上运行的[任务](/zh-Hans/use/tasks)，由 Nuphos 为你的团队运行 |
+| Cloud Computer（共享的仓库、软件与设置） | 一台与整个团队或指定人员共享的 Nuphos 提供的电脑 |
+| 来自 GitHub 的仓库 | [GitHub 连接器](/zh-Hans/connectors/github)，仅限你选择的仓库 |
+| 共享聊天、追踪与 **Reassign to** | 共享任务：邀请队友，一起引导同一个代理 |
+| 本地与云工作区 | 在你的笔记本电脑、你自己的服务器或 Nuphos 提供的电脑上的运行环境。任务可以在它们之间移动 |
+| Routines | [触发器](/zh-Hans/agent/triggers)：cron、webhook 与数据库告警 |
+| 通过 SSH 打开、同步到本地目录 | 从任务打开的电脑[远程桌面](/zh-Hans/use/desktop-tour#远程桌面) |
+| iOS App | [Nuphos iOS App](https://apps.apple.com/app/nuphos/id6812533633) |
+
+## 1. 整理你保存的内容
+
+收集你在 Conductor Cloud 停止服务前带出来的内容：
+
+- **已推送的分支。** 到 GitHub 查看你或你的代理从云工作区推送的分支，包括进行中的 commit。
+- **已转移到 Mac 的工作区。** 用 **Transfer to local** 搬移的云工作区，现在是本地的 Conductor 工作区。请按照[从 Conductor 迁移](/zh-Hans/migrate/conductor)把它搬到 Nuphos。根据 Conductor 的公告，本地的 Conductor App 会持续运行到 2027 年初。
+- **你的数据导出。** 如果你从 **Settings → Account → Export data** 下载过数据导出，请保留它。由于 Nuphos 无法导入 Conductor Cloud 的聊天，这就是你过往聊天的记录。
+- **你的云设置。** 列出你使用过的仓库、setup 脚本、环境变量、密钥与 routines，以便在 Nuphos 中重新创建。请从你原本保存密钥的地方复制密钥值，而不是从聊天记录中复制。
+
+## 2. 设置你的 Nuphos 团队
+
+<Steps>
+  <Step title="安装 Nuphos 并登录">
+    从 [nuphos.ai/download](https://nuphos.ai/download) 下载桌面版 App 并登录。Nuphos 会为你创建一个团队，而你就是它的管理员。
+  </Step>
+  <Step title="连接 GitHub">
+    打开 **连接器 → 连接 → GitHub**，在组织上安装 Nuphos GitHub App，并选择你在 Conductor Cloud 中使用的仓库。请见 [GitHub](/zh-Hans/connectors/github)。
+  </Step>
+  <Step title="添加计算机与运行时">
+    打开 **计算机与运行时 → 添加电脑**，选择代理要在哪里运行：
+
+    - **向 Nuphos 租一台电脑** 会添加一台由 Nuphos 运行的电脑。选择名称、规格以及谁可以使用它。即使每个人的笔记本电脑都合上了，代理仍会继续工作。只有管理员可以租用。
+    - **你自己的电脑** 会添加一台由你管理的服务器，例如位于你自己云账号中的服务器。请见[将这台电脑作为运行环境运行](/zh-Hans/developers/cli#将这台电脑作为运行环境)。
+
+    接着以你自己的账号登录 Claude Code、Codex 或其他[支持的运行环境](/zh-Hans/runtimes/overview#支持的运行环境)。模型用量仍由那份订阅支付。
+
+  </Step>
+  <Step title="准备电脑">
+    在新的运行环境上启动一个任务，让它像你在 Conductor Cloud 的 setup 脚本那样设置你的仓库：
+
+    > “把 `acme/web` 与 `acme/api` clone 到 `~/code`，安装它们的依赖，并运行它们的测试套件。告诉我还缺少什么。”
+
+    把每个新任务都需要的步骤写在仓库的 `CLAUDE.md` 或 `AGENTS.md`，或写成[团队技能](/zh-Hans/agent/skills)，让每个代理都遵循。请自行在电脑上创建 `.env` 文件与其他密钥，不要把它们粘贴到聊天中。
+
+  </Step>
+  <Step title="邀请你的队友">
+    在团队的 **设置 → 成员** 中以邮箱邀请成员并选择角色。各角色能做什么，请见[团队与成员](/zh-Hans/team/members-and-roles)。
+  </Step>
+</Steps>
+
+当你的运行环境在 **设置 → 电脑** 底下显示 **在线**，而且在其上运行的任务可以看到你的仓库时，就代表成功了。
+
+<Info>
+  Nuphos 提供的电脑会通过团队的电脑方案计费，方案由管理员选择。方案限制的是运行中电脑的 vCPU 总数，而不是成员人数。请见[方案与账单](/zh-Hans/billing)。
+</Info>
+
+## 3. 接续每个分支
+
+针对每个已推送的分支，在你的 Nuphos 提供的电脑或服务器上启动一个任务，并告诉它从哪里接手：
+
+> “在新的 worktree 中 checkout `acme/web` 的分支 `fix-login-redirect`，阅读它与 `main` 之间的 diff，然后继续：登录重定向仍然会丢失 `next` 参数。”
+
+如果你有数据导出，请用 **+** → **附加** 把聊天中的相关部分附加到第一条消息，让代理掌握上下文。
+
+如果你把工作区转移到了 Mac，可以继续在那里处理，之后再从任务的运行环境菜单，把任务移到 Nuphos 提供的电脑或服务器。
+
+<Note>
+  如果该分支有未关闭的 Pull Request，请继续推送到同一个分支，让 Pull Request 收到新的 commit。
+</Note>
+
+## 4. 以团队方式工作
+
+- **找人加入。** 在任务中 @提及队友，然后选择 **邀请**。任务中的每个人都会看到相同的工具调用，也都可以引导代理。
+- **交接工作。** 邀请接手的队友。任务与它的记录都会留在原处。
+- **共享电脑。** 电脑的访问设置决定谁可以在上面运行代理。队友也可以分享自己的机器。请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
+- **分享代理学到的东西。** [记忆](/zh-Hans/agent/memory)与[团队技能](/zh-Hans/agent/skills)属于团队，所以下一个代理一开始就会知道上一个代理学到了什么。
+
+## 5. 把 routines 重新创建为触发器
+
+Conductor 的 routine 会变成[触发器](/zh-Hans/agent/triggers)：一个 cron 调度或 webhook，加上每次运行时发送的消息。例如，每晚的依赖检查会变成一个 `0 2 * * *` 的 cron 触发器，消息为“更新 `acme/web` 的依赖、运行测试，如果通过就开一个 Pull Request。”
+
+## 常见问题
+
+<AccordionGroup>
+  <Accordion title="停止服务前我没有保存工作，Nuphos 能帮我救回来吗？">
+    不能。Nuphos 从未拥有 Conductor Cloud 的访问权限。请到 GitHub 查看代理推送过的分支，其他内容请联系 Conductor。
+  </Accordion>
+  <Accordion title="Nuphos 可以导入我的 Conductor Cloud 聊天吗？">
+    无法直接导入。请保留你的数据导出。如果你把工作区转移到了 Mac，而它的 Claude Code 记录出现在 **+** → **继续 Claude Code 会话** 底下，你就可以在 Nuphos 中继续它。
+  </Accordion>
+  <Accordion title="我一定要向 Nuphos 租电脑吗？">
+    不一定。代理可以在你管理的服务器上运行，包括位于你自己云账号中的服务器，也可以在运行桌面版 App 的 Mac 上运行。你可以在同一个团队中混合使用。
+  </Accordion>
+  <Accordion title="模型费用由谁支付？">
+    由你支付，通过每个运行环境登录的账号，例如你的 Claude 或 ChatGPT 方案。Nuphos 不转售模型用量。
+  </Accordion>
+  <Accordion title="我的密钥会放在哪里？">
+    AWS、GCP 与 GitHub 等云账号与工具会以[连接器](/zh-Hans/connectors/overview)的形式连接，代理只会使用它们被允许使用的连接。应用程序密钥（例如 `.env` 文件）则会留在你放置它们的电脑上。
+  </Accordion>
+  <Accordion title="Nuphos 是开源的吗？">
+    是的。源代码位于 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以[运行自己的 Nuphos 服务器](/zh-Hans/developers/self-host)。
+  </Accordion>
+</AccordionGroup>
+
+## 目前还做不到的事
+
+- Nuphos 无法导入 Conductor Cloud 的聊天，也无法救回 Conductor 已删除的数据。
+- Conductor Cloud 的 routines 与 setup 脚本不会沿用过来。请把它们重新创建为触发器、技能与仓库文件。
+
+需要帮助搬移团队吗？请发邮件到 [hello@nuphos.com](mailto:hello@nuphos.com)，或加入 [Discord](https://nuphos.ai/dc)。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="从 Conductor 迁移" icon="arrow-right-arrow-left" href="/zh-Hans/migrate/conductor">
+    从你的 Mac 搬移本地的 Conductor 工作区。
+  </Card>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    在 Nuphos 提供的电脑、你的笔记本电脑与你自己的服务器之间做选择。
+  </Card>
+  <Card title="触发器" icon="clock" href="/zh-Hans/agent/triggers">
+    按计划或通过 webhook 运行代理。
+  </Card>
+</CardGroup>

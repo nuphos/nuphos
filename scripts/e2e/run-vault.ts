@@ -12,7 +12,7 @@ import {
 } from '../../apps/desktop/electron/vault/crypto.ts'
 
 import { startDesktop } from './desktop.ts'
-import { artifacts, freePorts, signInCode, spawn, stopAll, until } from './processes.ts'
+import { artifacts, freePorts, NO_REDIS, signInCode, spawn, stopAll, until } from './processes.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
 
 import type { Desktop } from './desktop.ts'
@@ -89,7 +89,7 @@ try {
       NUPHOS_JWT_SECRET: 'local-e2e-jwt-secret-not-a-production-credential',
       MONGODB_URI: mongoUri,
       MONGODB_DB: 'nuphos_e2e_vault',
-      ATLAS_REDIS_ENABLED: 'false',
+      ...NO_REDIS,
       NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
       NUPHOS_LOCAL_STACK: 'true',
       NUPHOS_BACKEND_URL: apiUrl,

@@ -8,7 +8,7 @@ import { applyLinearIssueWebhook } from './linear-issue-webhook'
 let updates: unknown[] = []
 
 useAgentDb({
-  agentConversations: () => ({
+  resourceLinks: () => ({
     updateMany: async (...args: unknown[]) => {
       updates.push(args)
 
@@ -34,17 +34,17 @@ test('Linear issue webhooks refresh the state of every tag linked to that issue'
     },
   })
   const [filter, update] = updates[0] as [
-    { 'linkedResources.key': { $regex: string } },
+    { 'resource.key': { $regex: string } },
     { $set: Record<string, string> },
   ]
-  const pattern = new RegExp(filter['linkedResources.key'].$regex)
+  const pattern = new RegExp(filter['resource.key'].$regex)
 
   expect(pattern.test(`linear/${new ObjectId().toHexString()}/${issueId}`)).toBe(true)
   expect(pattern.test(`github/1/2/${issueId}`)).toBe(false)
   expect(update.$set).toEqual({
-    'linkedResources.$[resource].title': 'NUPS-1 Ship it',
-    'linkedResources.$[resource].state': 'In Review',
-    'linkedResources.$[resource].stateType': 'started',
+    'resource.title': 'NUPS-1 Ship it',
+    'resource.state': 'In Review',
+    'resource.stateType': 'started',
   })
 
   updates = []

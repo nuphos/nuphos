@@ -48,7 +48,7 @@ private val logos = mapOf(
         "figma" to ("logo-figma-light.svg" to "logo-figma-light.svg"),
         "supabase" to ("logo-supabase-light.svg" to "logo-supabase-light.svg"),
         "vercel" to ("logo-vercel-light.svg" to "logo-vercel-dark.svg"),
-        "canva" to ("logo-canva-light.svg" to "logo-canva-dark.svg"),
+        "canva" to ("logo-canva-light.svg" to "logo-canva-light.svg"),
         "upstash" to ("logo-upstash-light.svg" to "logo-upstash-light.svg"),
         "resend" to ("logo-resend-light.svg" to "logo-resend-light.svg"),
         "posthog" to ("logo-posthog-light.svg" to "logo-posthog-light.svg"),
@@ -65,10 +65,10 @@ fun rememberConnectorImageLoader(): ImageLoader {
 }
 
 @Composable
-fun ConnectorLogo(provider: String, loader: ImageLoader) {
+fun ConnectorLogo(provider: String, loader: ImageLoader, size: androidx.compose.ui.unit.Dp = 20.dp) {
     val files = logos[provider]
     if (files == null) Text(provider.take(2).uppercase())
     else AsyncImage(model = "file:///android_asset/connector-logos/${if (MaterialTheme.colorScheme.background.luminance() < 0.5f) files.second else files.first}",
         imageLoader = loader, contentDescription = ai.nuphos.android.model.ConnectorCatalog.named(provider)?.title
-            ?: ai.nuphos.android.model.PersonalConnectors.named(provider)?.title ?: provider, modifier = Modifier.size(20.dp))
+            ?: ai.nuphos.android.model.PersonalConnectors.named(provider)?.title ?: provider, modifier = Modifier.size(size))
 }

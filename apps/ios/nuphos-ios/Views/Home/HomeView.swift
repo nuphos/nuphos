@@ -27,11 +27,6 @@ struct HomeView: View {
     var firstBotChat: PushTarget? = nil
 
     @State private var page: HomePage = Self.initialPage
-    /// The viewer picked a page, so the default tab no longer applies. A
-    /// DEBUG `-page` launch argument is a pick too.
-    @State private var pageChosen = CommandLine.arguments.contains("-page")
-    /// The next page change is the default tab, not the viewer's pick.
-    @State private var autoPage = false
     @State private var showTeamPicker = false
     @State private var sideTabBar = false
     @State private var showProfile = false
@@ -41,7 +36,6 @@ struct HomeView: View {
     @State private var showNewGroupChat = false
     @State private var openAfterSheet: AgentPage.OpenChat?
     @State private var workspacePage: HomePage? = Self.initialWorkspacePage
-    @State private var titleCollapsed = false
     @State private var store: AgentStore?
     @State private var plans: PlansStore?
     @State private var connectors: ConnectorsStore?
@@ -54,7 +48,6 @@ struct HomeView: View {
         self.firstBotChat = firstBotChat
         if firstBotChat != nil {
             _page = State(initialValue: .chats)
-            _pageChosen = State(initialValue: true)
         }
     }
     @State private var botTask: ChatSession?
@@ -286,9 +279,11 @@ struct HomeView: View {
         .environment(plans)
         .environment(connectors)
         // Wide, a conversation shows its desktop beside it, with the list put away meanwhile.
+        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+        .modifier(WatchSessionBinding(store: store))
+        #endif
         .environment(\.desktopBeside, desktopBeside)
         .tint(Theme.heading)
-        .animation(.easeOut(duration: 0.2), value: titleCollapsed)
         .onAppear {
             var token = session.token
             #if DEBUG
@@ -349,7 +344,6 @@ struct HomeView: View {
         .onChange(of: page) { oldPage, newPage in
             showBotTask = false
             botTask = nil
-            if autoPage { autoPage = false } else { pageChosen = true }
             inbox?.selected = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)
@@ -375,6 +369,9 @@ struct HomeView: View {
         }
         .onChange(of: store?.selectedTeam?.id) { _, teamID in
             Analytics.shared.screen(page.rawValue, teamID: teamID)
+            // The polling above replaces the Inbox only when there is a team: with none left, the
+            // last one's questions would stay on its badge and an open question.
+            if inbox?.teamId != teamID { inbox = nil }
         }
         // The widgets show what the Bots page shows, written whenever it changes (#5803).
         .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
@@ -383,13 +380,6 @@ struct HomeView: View {
         .onChange(of: PushNotifications.shared.pendingTarget, initial: true) { _, target in
             guard let target, !page.isHomeList else { return }
             page = store?.listedConversations.contains { $0.sessionId == target.sessionId } == true ? .agent : .chats
-        }
-        // The default tab, once the chats are known: Chats when there is one.
-        // Never after the viewer picked a page, nor under a chat already open.
-        .onChange(of: store?.channelsLoaded) { _, loaded in
-            guard loaded == true, let store, !pageChosen, openChat == nil, page.isHomeList else { return }
-            let tab: HomePage = store.botsList.isEmpty ? .agent : .chats
-            if tab != page { autoPage = true; page = tab }
         }
         .onChange(of: PushNotifications.shared.pendingConversations, initial: true) { _, show in
             guard show else { return }
@@ -490,7 +480,7 @@ struct HomeView: View {
         min(180, UIScreen.main.bounds.width - 234)
     }
 
-    /// DEBUG: `-page runtimes` opens that page directly, for UI checks.
+    /// DEBUG: allow UI checks to open a specific tab.
     private static var initialPage: HomePage {
         #if DEBUG
         let args = CommandLine.arguments
@@ -499,7 +489,7 @@ struct HomeView: View {
             return page
         }
         #endif
-        return HomePage.hasChats ? .chats : .agent
+        return .chats
     }
 
     @ViewBuilder
@@ -571,7 +561,7 @@ struct HomeView: View {
 
     private func homeList(_ tab: HomePage) -> some View {
         AgentPage(page: .constant(tab),
-                  titleCollapsed: $titleCollapsed, openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
+                  openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
                   insetSelection: usesCompactWorkspaceSwitcher)
 
     }

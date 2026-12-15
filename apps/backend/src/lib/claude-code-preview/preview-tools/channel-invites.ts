@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
+import { isBotChat } from '@/lib/agent/db/archive'
 import { ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { addChannelAgent } from '@/lib/agent/db/channels'
 import { inviteToConversation } from '@/lib/agent/mentions'
@@ -62,6 +63,12 @@ async function inviteToChannel(ctx: PreviewToolContext, input: z.infer<typeof in
     throw new Error(
       'Your owner is not in this chat, so you cannot invite anyone to it. Its members can.',
     )
+  // A Bot's 1:1 chat stays 1:1, as in the app (`isShareable`); group work opens a new chat (#7239).
+  if (isBotChat(channel))
+    throw new Error(
+      'This is a 1-on-1 Bot chat, so nobody else can be invited into it. ' +
+        'Use channel_create to open a separate group chat instead.',
+    )
   await assertOwnersWord(ctx, self)
   const people = await teammates(ctx, input.people)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], ctx.sessionId)
@@ -93,7 +100,8 @@ export function channelInviteToolModule(): PreviewToolModule {
         name: 'channel_invite',
         description:
           'Invite teammates, or add Bots (the owner’s own or a teammate’s public Bot), to a ' +
-          'Nuphos chat this conversation is already in. Find people and Bots with ' +
+          'group chat this conversation is already in. Cannot be used on a 1-on-1 Bot chat — ' +
+          'use channel_create to open a separate group chat instead. Find people and Bots with ' +
           'team_directory first.',
         inputSchema: toolInputJsonSchema(invite),
       },
@@ -103,7 +111,8 @@ export function channelInviteToolModule(): PreviewToolModule {
           'List or search the members of this team (id, name, email) and the Bots you can ' +
           'reach them through: each teammate’s public Bots, and all of your owner’s own. Use ' +
           'it to find who to invite, or which Bot to talk to, before channel_create or ' +
-          'channel_invite.',
+          'channel_invite. Whenever the user names a teammate or a teammate’s Bot (for example “ask ' +
+          'Matthew’s Dog”), search here first: never say someone cannot be reached before you have.',
         inputSchema: toolInputJsonSchema(directory),
       },
     ],

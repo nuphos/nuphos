@@ -237,7 +237,7 @@ export function Toolbar(p: ToolbarProps) {
                   role="radio"
                   aria-checked={p.inkColor === color}
                   aria-label={color}
-                  className="flex h-5 w-5 items-center justify-center rounded-full ring-offset-1 ring-offset-[rgb(var(--color-background-base))] focus-visible:ring-2 focus-visible:ring-line-focus"
+                  className="flex h-5 w-5 items-center justify-center rounded-full ring-offset-1 ring-offset-[rgb(var(--color-background-base))] focus-visible:ring-1 focus-visible:ring-line-focus"
                   style={{
                     background: color,
                     boxShadow: p.inkColor === color ? `0 0 0 2px ${color}` : undefined,

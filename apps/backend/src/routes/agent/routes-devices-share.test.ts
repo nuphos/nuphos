@@ -7,6 +7,7 @@ import { createDeviceShareRoutes } from './routes-devices-share'
 
 import type { DeviceShareRouteDependencies } from './routes-devices-share'
 import type { AgentDevice } from '@/lib/agent/devices/store'
+import type { NuphosTeamRole } from '@/lib/identity/types'
 import type { AuthVariables } from '@/middleware/auth'
 
 const TEAM = '69e989027ab63e8d6a0ffcb6'
@@ -21,7 +22,9 @@ const computer = (extra: Partial<AgentDevice> = {}): AgentDevice => ({
   ...extra,
 })
 
-function app(options: { device?: AgentDevice; userId?: string; stored?: string[] } = {}) {
+function app(
+  options: { device?: AgentDevice; userId?: string; stored?: string[]; role?: NuphosTeamRole } = {},
+) {
   const device = options.device ?? computer()
   // The team's managers in the database now; by default, what the request read.
   const stored = options.stored ?? device.access?.find((grant) => grant.teamId === TEAM)?.managerIds
@@ -29,9 +32,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     set?: { everyone: boolean; userIds: string[] }
     managers?: string[]
     revoked?: string[]
-    dropped?: string[]
-    settled?: string
-    trusted?: string
     untrusted?: string[]
   }[] = []
   const deps: DeviceShareRouteDependencies = {
@@ -41,11 +41,10 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
       listBoxes: async () => (device.box ? [device] : []),
       listGranted: () => Promise.resolve(device.access ? [device] : []),
       findGranted: () => Promise.resolve(device.access && !device.box ? [device] : []),
-      role: async () => 'EDITOR',
+      role: async () => options.role ?? 'EDITOR',
     },
     isMember: async () => true,
     teamMembers: async () => [{ id: 'owner' }, { id: 'mate' }, { id: 'other' }],
-    getDevice: async () => device,
     setUse: async (_owner, _device, _team, use, _by, managers) => {
       // As the guarded update: managers that followed from a read need that read to still hold.
       if (managers?.read && managers.read.join() !== (stored ?? []).join())
@@ -56,55 +55,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     },
     revokeStreams: async (_devices, actorIds) => {
       calls.push({ revoked: actorIds })
-    },
-    dropApprovals: async (_owner, _device, _team, actorIds) => {
-      calls.push({ dropped: actorIds })
-    },
-    pendingApprovals: async () => [
-      {
-        _id: 'waiting',
-        ownerId: 'owner',
-        deviceId: 'mac',
-        teamId: TEAM,
-        sessionId: 's1',
-        actorId: 'mate',
-        status: 'pending',
-        requestedAt: new Date(0),
-      },
-    ],
-    decide: async (_owner, approvalId, approve) =>
-      approvalId === 'known' || approvalId === 'waiting'
-        ? {
-            _id: approvalId,
-            ownerId: 'owner',
-            deviceId: 'mac',
-            teamId: TEAM,
-            sessionId: approvalId === 'known' ? 's1' : 's2',
-            actorId: 'mate',
-            status: approve ? 'approved' : 'denied',
-            requestedAt: new Date(0),
-          }
-        : null,
-    pendingFrom: async ({ actorId, deviceId }) =>
-      actorId === 'mate' && deviceId === 'mac'
-        ? [
-            {
-              _id: 'waiting',
-              ownerId: 'owner',
-              deviceId: 'mac',
-              teamId: TEAM,
-              sessionId: 's2',
-              actorId: 'mate',
-              status: 'pending',
-              requestedAt: new Date(0),
-            },
-          ]
-        : [],
-    settleQueue: async (approval) => {
-      calls.push({ settled: `${approval.sessionId}:${approval.status}` })
-    },
-    trust: async ({ actorId, deviceId, duration }) => {
-      calls.push({ trusted: `${actorId}@${deviceId}:${duration}` })
     },
     listTrusts: async () => [
       {
@@ -128,20 +78,6 @@ function app(options: { device?: AgentDevice; userId?: string; stored?: string[]
     dropTrusts: async (_owner, _device, _team, actorIds) => {
       calls.push({ untrusted: actorIds })
     },
-    conversationTitles: async () => new Map([['s1', 'Today’s weather']]),
-    ownApproval: async (sessionId, actorId) =>
-      sessionId === 's1' && actorId === 'mate'
-        ? {
-            _id: 'waiting',
-            ownerId: 'owner',
-            deviceId: 'mac',
-            teamId: TEAM,
-            sessionId: 's1',
-            actorId: 'mate',
-            status: 'pending',
-            requestedAt: new Date(0),
-          }
-        : null,
   }
   const server = new Hono<{ Variables: AuthVariables }>()
 
@@ -174,7 +110,7 @@ test('an owner shares with chosen teammates; the rest lose their streams', async
   // The owner is never in their own list; only members are kept, and any level means use.
   expect(calls[0]?.set).toEqual({ everyone: false, userIds: ['mate'] })
   expect(calls[1]?.revoked).toEqual(['other'])
-  expect(calls[2]?.dropped).toEqual(['other'])
+  expect(calls[2]?.untrusted).toEqual(['other'])
 })
 
 test('turning sharing off empties the list and revokes everyone', async () => {
@@ -364,11 +300,50 @@ test('only the owner changes managers; a manager may only repeat them', async ()
   expect(repeated.status).toBe(200)
 })
 
-test('a Box or someone else’s computer cannot be shared this way', async () => {
-  const box = app({ device: computer({ box: { provider: 'instabox', teamId: TEAM } }) })
+test('a machine Nuphos made is shared the same way, in its own team only', async () => {
+  const made = computer({ box: { provider: 'instabox', teamId: TEAM } })
+  const { put, calls } = app({ device: made })
+
+  expect((await put({ level: 'full', everyone: false, userIds: ['mate'] })).status).toBe(200)
+  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['mate'] }, managers: [] })
+  expect(calls[1]?.revoked).toEqual(['other'])
+  const elsewhere = app({ device: { ...made, box: { provider: 'instabox', teamId: 'other' } } })
+
+  expect((await elsewhere.put({ level: 'full', everyone: true, userIds: [] })).status).toBe(404)
+})
+
+test('a machine passed on to a new owner is theirs to share, and they stay off its list', async () => {
+  // Its creator left; the machine still runs under their id, owned by whom it passed to.
+  const passed = computer({
+    userId: 'left',
+    box: { provider: 'instabox', teamId: TEAM, createdBy: 'owner' },
+  })
+  const { put, calls } = app({ device: passed })
+
+  expect((await put({ level: 'full', everyone: false, userIds: ['owner', 'mate'] })).status).toBe(
+    200,
+  )
+  expect(calls[0]?.set).toEqual({ everyone: false, userIds: ['mate'] })
+  expect(calls[1]?.revoked).toEqual(['other'])
+})
+
+test('using a machine Nuphos made, or administering its team, does not share it', async () => {
+  const made = computer({
+    box: { provider: 'instabox', teamId: TEAM },
+    access: [{ teamId: TEAM, everyone: false, userIds: ['mate'], managerIds: [] }],
+  })
+  const user = app({ device: made, userId: 'mate' })
+  const admin = app({ device: made, userId: 'other', role: 'ADMINISTRATOR' })
+  const body = { level: 'full', everyone: true, userIds: [] }
+
+  expect((await user.put(body)).status).toBe(404)
+  expect((await admin.put(body)).status).toBe(404)
+  expect([...user.calls, ...admin.calls]).toEqual([])
+})
+
+test('someone else’s computer cannot be shared this way', async () => {
   const someoneElse = app({ userId: 'mate' })
 
-  expect((await box.put({ level: 'approve', everyone: true, userIds: [] })).status).toBe(404)
   expect((await someoneElse.put({ level: 'approve', everyone: true, userIds: [] })).status).toBe(
     404,
   )
@@ -387,78 +362,6 @@ test('reads the current use list as a share', async () => {
     ceiling: 'full',
     managerIds: [],
   })
-})
-
-test('an approval is answered once, and starts what waited for it', async () => {
-  const { server, calls } = app()
-  const answer = (approvalId: string) =>
-    server.request(`/devices/share-approvals/${approvalId}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ approve: true }),
-    })
-
-  expect(await (await answer('known')).json()).toEqual({ id: 'known', status: 'approved' })
-  expect((await answer('gone')).status).toBe(404)
-  expect(calls).toEqual([{ settled: 's1:approved' }])
-})
-
-test('the owner sees which conversation asks', async () => {
-  const { server } = app()
-  const response = await server.request(`/devices/share-approvals?teamId=${TEAM}`)
-
-  expect(((await response.json()) as { approvals: unknown }).approvals).toEqual([
-    {
-      id: 'waiting',
-      deviceId: 'mac',
-      deviceLabel: 'Mac',
-      sessionId: 's1',
-      title: 'Today’s weather',
-      actorId: 'mate',
-      requestedAt: new Date(0).toISOString(),
-    },
-  ])
-})
-
-test('the requester sees whether their own conversation still waits', async () => {
-  const status = async (userId: string, sessionId: string) =>
-    (await (
-      await app({ userId }).server.request(`/devices/share-approvals/mine?sessionId=${sessionId}`)
-    ).json()) as { status: string | null }
-
-  expect(await status('mate', 's1')).toEqual({ status: 'pending' })
-  expect(await status('other', 's1')).toEqual({ status: null })
-  expect(await status('mate', 's2')).toEqual({ status: null })
-})
-
-test('approving with trust also lets the teammate’s other waiting conversations on it go', async () => {
-  const { server, calls } = app()
-  const response = await server.request('/devices/share-approvals/known', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ approve: true, trust: '8h' }),
-  })
-
-  expect(await response.json()).toEqual({ id: 'known', status: 'approved' })
-  expect(calls).toEqual([
-    { trusted: 'mate@mac:8h' },
-    { settled: 's1:approved' },
-    { settled: 's2:approved' },
-  ])
-})
-
-test('a refusal never trusts, and an unknown duration is rejected', async () => {
-  const { server, calls } = app()
-  const answer = (body: unknown) =>
-    server.request('/devices/share-approvals/known', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-
-  expect((await answer({ approve: false, trust: 'always' })).status).toBe(200)
-  expect(calls).toEqual([{ settled: 's1:denied' }])
-  expect((await answer({ approve: true, trust: 'forever' })).status).toBe(400)
 })
 
 test('the owner lists who they trust and takes it back', async () => {
@@ -499,4 +402,21 @@ test('teammates who lose the share lose the trust too', async () => {
     body: JSON.stringify({ level: 'approve', everyone: false, userIds: ['mate'] }),
   })
   expect(calls).toContainEqual({ untrusted: ['other'] })
+})
+
+test('retired share approval list routes answer empty for older desktops', async () => {
+  const { server, calls } = app()
+  const get = async (path: string) => {
+    const response = await server.request(path)
+
+    return [response.status, await response.json()]
+  }
+
+  expect(await get(`/devices/share-approvals?teamId=${TEAM}`)).toEqual([200, { approvals: [] }])
+  expect(await get('/devices/share-approvals/mine?sessionId=s1')).toEqual([200, { status: null }])
+  // The decision route stays retired.
+  expect((await server.request('/devices/share-approvals/known', { method: 'POST' })).status).toBe(
+    404,
+  )
+  expect(calls).toEqual([])
 })

@@ -86,9 +86,15 @@ export function platformConfig() {
       ),
     }),
     redis: {
-      enabled: optional('ATLAS_REDIS_ENABLED') === 'true',
+      // On when either a URL or the Sentinels are set.
+      enabled:
+        optional('ATLAS_REDIS_URL') !== undefined ||
+        optionalList('ATLAS_REDIS_SENTINELS').length > 0,
+      // redis:// or rediss:// to one server. When set it wins over the Sentinels.
+      url: optional('ATLAS_REDIS_URL'),
       sentinels: optionalList('ATLAS_REDIS_SENTINELS'),
       masterName: process.env.ATLAS_REDIS_MASTER ?? 'mymaster',
+      // Sentinel only: a URL carries its own credentials.
       password: optional('REDIS_PASSWORD'),
       db: 0,
       opTimeoutMs: 500,

@@ -131,8 +131,8 @@ async function prompt({ sessionId, prompt: parts, _meta }) {
   // The turn that says a question's credentials are selected continues; it never asks again.
   if (!credentialsSelected(log, sessionId, text) && text.includes('E2E_ASK'))
     await ask(sessionId, text)
-  // A Bot is woken by its chat's posts and answers there, as only channel_post can.
-  const channelId = /\(channelId ([^)]+)\)/.exec(text)?.[1]
+  // A Bot answers in the chat that woke it, the last named: carried history names others first.
+  const channelId = [...text.matchAll(/\(channelId ([^)]+)\)/g)].at(-1)?.[1]
 
   if (channelId) {
     const ask = (toolCall) => permission(sessionId, marker, toolCall)

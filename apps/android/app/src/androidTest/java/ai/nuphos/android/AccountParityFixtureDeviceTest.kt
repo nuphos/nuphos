@@ -49,6 +49,8 @@ class AccountParityFixtureDeviceTest {
     private var savedToken: String? = null
     private var savedAccounts = emptyList<ai.nuphos.android.data.SavedAccount>()
     private var preferences: Map<String, *> = emptyMap<String, Any>()
+    private var launchConsent: Map<String, *> = emptyMap<String, Any>()
+    private fun launchConsentPreferences() = app.getSharedPreferences("nuphos.launch-consent", Context.MODE_PRIVATE)
     @Volatile private var rejectRestoredToken = false
     @Volatile private var consentReadMode = "valid"
     @Volatile private var rejectConsentWrite = false
@@ -79,6 +81,14 @@ class AccountParityFixtureDeviceTest {
             savedToken = app.tokenStore.read()
             savedAccounts = app.tokenStore.accounts
             preferences = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).all.toMap()
+            launchConsent = launchConsentPreferences().all.toMap()
+            // Start as a fresh install, whatever an earlier test or run left: a saved fixture account with a
+            // remembered launch consent makes the restore open Home and read teams before agreement, and a
+            // remembered workspace or chats change what Home loads. after() puts the device's own values back.
+            app.tokenStore.accounts = emptyList()
+            launchConsentPreferences().edit().clear().commit()
+            app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit()
+                .remove("nuphos.workspace.lastTeamId").commit()
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 for (name in listOf("state", "generation", "consentVersion", "consentBusy", "consentError", "profileError", "savedAccounts", "addingFrom")) {
                     authSnapshot["$name\$delegate"] = authState(name).value
@@ -153,6 +163,7 @@ class AccountParityFixtureDeviceTest {
                         if (!validEmailBody) unexpected += read
                         """{"ok":true}"""
                     }
+                    request.method == "GET" && path == "/invitations" -> """{"invitations":[]}"""
                     request.method == "GET" && path == "/teams" -> if (draftNavigation) """{"teams":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaa","name":"Draft fixture"},{"id":"bbbbbbbbbbbbbbbbbbbbbbbb","name":"Other draft fixture"}]}""" else if (draftTeam) """{"teams":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaa","name":"Draft fixture"}]}""" else """{"teams":[]}"""
                     draftTeam && request.method == "GET" && path == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/connectors" -> """{"aws":[],"gcp":[],"cloudflare":[],"linode":[],"hetzner":[],"tencent":[],"aliyun":[],"volcengine":[],"azure":[],"huawei":[],"vanta":[],"secureframe":[],"sonarqube":[],"notion":[],"onprem":[],"upstash":[],"resend":[],"posthog":[],"betterstack":[],"uptimeKuma":[],"tailscale":[],"zeabur":[],"github":[],"gitlab":[],"grafana":[],"linear":[],"jira":[],"asana":[],"sentry":[]}"""
                     draftTeam && request.method == "GET" && path == "/teams/aaaaaaaaaaaaaaaaaaaaaaaa/members" -> """{"members":[]}"""
@@ -174,6 +185,8 @@ class AccountParityFixtureDeviceTest {
                     request.method == "GET" && path.endsWith("/file-transfers/downloads") -> """{"groups":[]}"""
                     request.method == "GET" && path == "/agent/conversations" -> """{"conversations":[]}"""
                     request.method == "GET" && path == "/agent/plans" -> """{"plans":[]}"""
+                    // The onboarding check Home makes for a teamless account, when a run leaves its entry on.
+                    request.method == "GET" && path == "/invitations" -> """{"invitations":[]}"""
                     else -> { unexpected += read; status = 599; "{}" }
                 }
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status)
@@ -201,14 +214,16 @@ class AccountParityFixtureDeviceTest {
             }
             if (savedToken == null) app.tokenStore.clear() else app.tokenStore.write(requireNotNull(savedToken))
             app.tokenStore.accounts = savedAccounts
+            launchConsentPreferences().edit().apply {
+                clear()
+                launchConsent.forEach { (key, value) -> putString(key, value as String) }
+            }.commit()
             originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
             assertTrue("Installed token changed (values withheld)", savedToken == app.tokenStore.read())
             // Loading the fixture's team and chats makes the app remember both.
             app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).edit().apply {
                 val previousTeam = preferences["nuphos.workspace.lastTeamId"] as String?
                 if (previousTeam == null) remove("nuphos.workspace.lastTeamId") else putString("nuphos.workspace.lastTeamId", previousTeam)
-                val previousChats = preferences["nuphos.home.hasChats"] as Boolean?
-                if (previousChats == null) remove("nuphos.home.hasChats") else putBoolean("nuphos.home.hasChats", previousChats)
             }.commit()
             val installed = app.getSharedPreferences("nuphos.prefs", Context.MODE_PRIVATE).all
             val changedKeys = (preferences.keys + installed.keys).filter { preferences[it] != installed[it] }
@@ -258,10 +273,10 @@ class AccountParityFixtureDeviceTest {
         awaitText("Signed-in devices")
     }
     /**
-     * Leaves Account with its own Done button. A system Back goes to whichever window the system has focused,
+     * Leaves Account with its own close button. A system Back goes to whichever window the system has focused,
      * which trails the app by a few frames after a sheet opens or closes, so it can miss the Account sheet.
      */
-    private fun closeAccount() = compose.onNodeWithContentDescription("Done").performClick()
+    private fun closeAccount() = compose.onNodeWithContentDescription(app.getString(R.string.profile_close_account)).performClick()
     /** As iOS, Edit profile lives in the active account's options menu. */
     private fun editProfile() {
         tapByDescription(app.getString(R.string.profile_accounts_options, "account-fixture@example.invalid"))
@@ -319,11 +334,19 @@ class AccountParityFixtureDeviceTest {
         assertEquals(0, count("PUT", "/auth/ai-consent"))
     }
 
+    private fun selectTasks() {
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithTag("home-tab-agent").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNodeWithTag("home-tab-agent").performClick()
+    }
+
     @Test fun rootActivityRecreationRetainsTextAndConfirmedWithdrawalFencesOldComposer() {
         draftTeam = true
         awaitText(app.getString(R.string.profile_consent_title))
         tap(app.getString(R.string.profile_consent_agree))
         compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        selectTasks()
         compose.onNodeWithTag("home-create").performClick()
         val text = "  activity draft\n  "
         compose.onNodeWithContentDescription(app.getString(R.string.composer_ask_nuphos)).performTextReplacement(text)
@@ -354,6 +377,7 @@ class AccountParityFixtureDeviceTest {
         draftNavigation = true
         awaitText(app.getString(R.string.profile_consent_title))
         tap(app.getString(R.string.profile_consent_agree))
+        selectTasks()
         awaitText("Draft chat one")
         val token = requireNotNull(app.authSession.token)
         lateinit var agent: ai.nuphos.android.session.AgentStore
@@ -366,6 +390,7 @@ class AccountParityFixtureDeviceTest {
                 }
             }
         }
+        selectTasks()
         awaitText("Draft chat one")
         // The new-chat composer stays composed at zero size behind an open chat.
         val laidOut = SemanticsMatcher("has a size") { it.size.width > 0 && it.size.height > 0 }

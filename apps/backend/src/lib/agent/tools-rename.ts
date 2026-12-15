@@ -39,7 +39,7 @@ export function renameConversationTool(userId: string, conversationId: string, t
 
           return current &&
             isUnnamedTask(current) &&
-            (await updateConversationTitle(conversationId, userId, title))
+            (await updateConversationTitle(conversationId, userId, teamId, title))
             ? { session_id: conversationId, title }
             : { session_id: conversationId, kept: 'It already has a name someone chose.' }
         }

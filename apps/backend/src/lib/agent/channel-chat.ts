@@ -4,20 +4,20 @@ import { getTeamMembership } from '@/lib/identity'
 import { isUpstreamRateLimit } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { logError } from '@/lib/observability'
 
-import { agentMessages, appendConversationMessages, getConversationBySessionId } from './db'
-import { channelNotice } from './db/channel-notes'
-import { channelNoticeSender, steerQueuedNotice, steerRunningTurn } from './channel-wake'
-import { noteReplyFailed } from './reply-failed'
+import { externalPost } from './channel-external-post'
 import { replyQuote } from './channel-reply'
-import { slackPost } from './channel-slack-post'
+import { channelNoticeSender, steerQueuedNotice, steerRunningTurn } from './channel-wake'
+import { agentMessages, appendConversationMessages, getConversationBySessionId } from './db'
 import { guestOf } from './db/bot-guests'
+import { channelNotice } from './db/channel-notes'
 import { chatName, isChannel } from './db/channels'
-import { bumpConversationActivity } from './db/read-state'
 import { clearReplyFailed } from './db/participants'
+import { bumpConversationActivity } from './db/read-state'
 import { agentConversations } from './db/shared'
 import { notePost } from './mentions'
 import { takeCreatedTriggers } from './pending-created-triggers'
 import { listPendingUserMessages } from './pending-queue'
+import { lastTurnTooLong, noteReplyFailed } from './reply-failed'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
@@ -36,14 +36,7 @@ export async function postChannelMessage(
 ): Promise<boolean> {
   const teamId = channel.teamId
 
-  if (!teamId) return false
-  if (
-    await agentMessages().findOne(
-      { sessionId: channel.sessionId, userId: channel.userId, messageId: post.id },
-      { projection: { _id: 1 } },
-    )
-  )
-    return false
+  if (!teamId || (await hasChannelPost(channel, post.id))) return false
   await appendConversationMessages({
     sessionId: channel.sessionId,
     userId: channel.userId,
@@ -69,6 +62,19 @@ export async function postChannelMessage(
   } else await wakeChannelAgents({ ...channel, teamId }, undefined)
 
   return true
+}
+
+/** Whether a post with this id is on the record: a resent one is stored once. */
+export async function hasChannelPost(
+  channel: Pick<AgentConversation, 'sessionId' | 'userId'>,
+  id: string,
+): Promise<boolean> {
+  const found = await agentMessages().findOne(
+    { sessionId: channel.sessionId, userId: channel.userId, messageId: id },
+    { projection: { _id: 1 } },
+  )
+
+  return found !== null
 }
 
 /**
@@ -127,6 +133,8 @@ export async function postAsAgent(
   cliTokenId?: string,
   /** The Task that wrote the post in the Bot's name. */
   via?: string,
+  /** Answer in a thread under the post answered, where the channel is in Slack. */
+  inThread?: boolean,
 ): Promise<string | undefined> {
   const channel = await getConversationBySessionId(channelId)
 
@@ -135,12 +143,11 @@ export async function postAsAgent(
   const quote = await replyQuote(channel, replyTo)
   // Under the newest post a quote only repeats it. Slack threads by the quote, so keeps it.
   const later = { sessionId: channel.sessionId, userId: channel.userId, index: { $gt: replyTo } }
-  const shown = quote && (channel.external === 'slack' || (await agentMessages().findOne(later)))
-  // A Slack channel's people are in Slack: the post is a Slack message, or nothing.
-  const id =
-    channel.external === 'slack'
-      ? await slackPost(channel, agent, text, files, quote)
-      : randomUUID()
+  const shown = quote && (channel.external || (await agentMessages().findOne(later)))
+  // An external chat's people are in Slack or Telegram: the post is a message there, or nothing.
+  const { id, telegramThreadId } = channel.external
+    ? await externalPost(channel, agent, text, files, quote, inThread === true)
+    : { id: randomUUID() }
   const createdTriggers = await takeCreatedTriggers(channel.sessionId, agent.sessionId)
 
   await postChannelMessage(
@@ -157,6 +164,7 @@ export async function postAsAgent(
           ...(agent.agentRuntime ? { agentRuntime: agent.agentRuntime } : {}),
         },
         source: 'agent.thread',
+        ...(telegramThreadId ? { telegramThreadId } : {}),
         sourceSessionId: via ?? agent.sessionId,
         sentAt: new Date().toISOString(),
         ...(shown ? { replyTo: quote } : {}),
@@ -191,6 +199,8 @@ export async function notifyAgent(
     return
   // An agent runs as its owner, so it goes quiet once its owner leaves the team.
   if (!(await getTeamMembership(agent.userId, channel.teamId))) return
+  // Its last turn here failed as too long for its model, as every one would until it is moved.
+  if (lastTurnTooLong(channel, sessionId)) return
   // Brought in by a teammate, without its owner, it answers only while public (#5683).
   if (!agent.public && guestOf(channel, agent.sessionId, agent.userId)) return
   // The title is a member's words, so it travels only in the metadata.
@@ -211,7 +221,9 @@ export async function notifyAgent(
 export const wakeName = (channel: AgentConversation) =>
   channel.external === 'slack'
     ? `Slack #${(channel.title ?? '').replace(/^#/, '')}`
-    : chatName(channel) || 'Nuphos channel'
+    : channel.external === 'telegram'
+      ? `Telegram ${channel.title ?? 'chat'}`
+      : chatName(channel) || 'Nuphos channel'
 
 /** Starts the notice's turn, or queues it: the id of a queued notice. */
 async function startNotice(

@@ -82,6 +82,9 @@ private struct TeamInvitationCard: View {
                 }
                 Spacer(minLength: 0)
             }
+            if let summary = TeamInvitationText.summary(invitation.role) {
+                RoleSummary(summary: summary)
+            }
             if let failure {
                 Text(failure).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
             }
@@ -117,6 +120,24 @@ private struct TeamInvitationCard: View {
     }
 }
 
+/// The role in one line, with a link to the docs page that lists what each role can do.
+/// A received invitation and the invite sheet both show it.
+struct RoleSummary: View {
+    static let docsURL = URL(string: "https://docs.nuphos.ai/team/members-and-roles")!
+
+    let summary: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(summary).font(.footnote).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Link(String(localized: "Learn more"), destination: Self.docsURL).font(.footnote)
+                .accessibilityIdentifier("role-learn-more")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// The quieter answer beside the filled one: the sunken fill, the heading's ink.
 private struct InvitationSecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
@@ -137,6 +158,16 @@ enum TeamInvitationText {
         case "ADMINISTRATOR": return String(localized: "Administrator")
         case "EDITOR": return String(localized: "Editor")
         case "VIEWER": return String(localized: "Viewer")
+        default: return nil
+        }
+    }
+
+    /// One line on what the role may do, Desktop's words for it; nil for a role the app does not know.
+    static func summary(_ role: String?) -> String? {
+        switch role {
+        case "ADMINISTRATOR": return String(localized: "Everything an Editor can do, plus members, integrations and team settings.")
+        case "EDITOR": return String(localized: "Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.")
+        case "VIEWER": return String(localized: "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
         default: return nil
         }
     }
@@ -235,19 +266,6 @@ struct TeamInvitationsBanner: View {
     }
 }
 
-/// Nothing to answer: what shows up here.
-struct TeamInvitationsEmpty: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            LucideIcon("users", size: 32).foregroundStyle(Theme.muted).accessibilityHidden(true)
-            Text("No pending invitations").font(.title3.weight(.semibold)).foregroundStyle(Theme.heading)
-            Text("An invitation to join a team shows up here.")
-                .font(.callout).foregroundStyle(Theme.body).multilineTextAlignment(.center)
-        }
-        .padding(32).frame(maxWidth: .infinity)
-    }
-}
-
 /// Every invitation waiting for an answer; closes once none is left.
 struct TeamInvitationsSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -256,14 +274,9 @@ struct TeamInvitationsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if invitations.isEmpty {
-                    TeamInvitationsEmpty()
-                } else {
-                    TeamInvitationsList(invitations: invitations) { answered, _ in
-                        invitations.removeAll { $0.id == answered.id }
-                        if invitations.isEmpty { dismiss() }
-                    }.padding(16)
-                }
+                TeamInvitationsList(invitations: invitations) { answered, _ in
+                    invitations.removeAll { $0.id == answered.id }
+                }.padding(16)
             }
             .background(Theme.canvas)
             .navigationTitle("Team invitations")
@@ -273,6 +286,9 @@ struct TeamInvitationsSheet: View {
                     Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close")
                 }
             }
+        }
+        .onChange(of: invitations.isEmpty, initial: true) { _, empty in
+            if empty { dismiss() }
         }
         .presentationDetents([.medium, .large])
     }

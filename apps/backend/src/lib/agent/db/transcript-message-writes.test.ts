@@ -6,7 +6,12 @@ import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { createPreviewAssistantPartAccumulator } from '@/lib/claude-code-preview/preview-transcript'
 
 test('a token streamed across chunks is redacted once the message is assembled', async () => {
-  const token = await mintPreviewMcpToken({ userId: 'u1', sessionId: 'conv-1', teamId: 't1' })
+  const token = await mintPreviewMcpToken({
+    userId: 'u1',
+    sessionId: 'conv-1',
+    teamId: 't1',
+    apiOrigin: 'https://backend.test',
+  })
   const parts = createPreviewAssistantPartAccumulator()
   const cut = Math.floor(token.length / 2)
 
@@ -57,6 +62,34 @@ test('a well-known key an agent printed is redacted inside its own string', asyn
   expect(stored).toContain('the key is [REDACTED:github-token]')
   // A PEM shape split across two parts is not one match that swallows both.
   expect(stored).toContain('-----BEGIN PRIVATE KEY-----')
+})
+
+test("a computer's sealed chunks are stored whole, and a key dressed as one is not", async () => {
+  const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
+  const sealed = `e2e1.1.${'Zm9v'.repeat(48)}e2e1.1.${'cXV4'.repeat(48)}`
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [
+            { type: 'text', text: sealed },
+            { type: 'text', text: `e2e1.1.${key}${'A'.repeat(30)}` },
+          ],
+        },
+      ],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+  const stored = JSON.stringify(writes)
+
+  expect(stored).toContain(sealed)
+  expect(stored).not.toContain(key)
 })
 
 test('a long conversation syncs in linear time', async () => {

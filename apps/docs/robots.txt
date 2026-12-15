@@ -1,0 +1,22 @@
+User-agent: *
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+# Mintlify's generated robots.txt disallows /_next/, but the assets are actually
+# served from /mintlify-assets/_next/ — robots.txt matches on path prefixes, so
+# that rule never applies and every JS chunk stays crawlable. Each deploy stamps
+# a fresh ?dpl= token onto every chunk URL, so one whole batch of URLs is born
+# and the previous batch turns into 404s, which floods Search Console with
+# "Crawled - currently not indexed" entries.
+#
+# Pages are server-rendered (the HTML already carries the full text), so
+# Googlebot does not need the JS bundles to read the content. CSS chunks stay
+# crawlable on purpose, so Googlebot can still render the page with its real
+# layout and styling.
+Disallow: /mintlify-assets/_next/static/chunks/*.js
+
+# Kept from Mintlify's generated file.
+Disallow: /cdn-cgi/
+Allow: /_next/image
+Disallow: /_next/
+
+Sitemap: https://docs.nuphos.ai/sitemap.xml

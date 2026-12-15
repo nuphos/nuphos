@@ -1,0 +1,92 @@
+---
+title: "GitHub"
+description: "安装 Nuphos GitHub 应用，让你的 Bot 和任务可以读取并处理你选择的仓库。"
+---
+
+本页说明如何将 GitHub 连接到你的团队、选择 Nuphos 可以看到哪些仓库，以及决定工作以团队身份还是你本人的身份呈现。
+
+**连接器**是你的 Nuphos 团队与其他服务之间的连接（请见[术语表](/zh-Hans/concepts)）。对 GitHub 而言，连接器就是 **Nuphos GitHub 应用**：你把它安装在 GitHub 组织或个人 GitHub 账号上，再由 GitHub 精确决定它可以访问哪些仓库。没有需要复制或轮换的访问令牌。
+
+## 开始之前
+
+- 你需要在 Nuphos 团队中拥有**管理员**角色，才能安装团队 GitHub 应用。管理员共享给编辑者之后，编辑者就可以使用。查看者无法使用团队 GitHub 连接，但可以改为连接个人 GitHub 账号。请见[团队与角色](/zh-Hans/team/members-and-roles)。
+- 在 GitHub 上，你需要拥有在所选组织或账号上安装应用的权限。如果是组织，通常需要是组织所有者。
+
+## 安装 GitHub 应用
+
+<Steps>
+  <Step title="打开 GitHub 连接器">
+    打开**连接器**，找到 **GitHub**，然后开始创建新连接。**连接 GitHub** 对话框会打开。
+  </Step>
+  <Step title="选择谁可以使用">
+    在**谁可以使用**下，选择可以使用这个连接的队友。新连接在你共享之前都只有你能使用。
+  </Step>
+  <Step title="在 GitHub 上安装">
+    点击**安装 GitHub 应用**。GitHub 会在浏览器中打开。选择组织或个人账号，然后选择 **All repositories** 或 **Only select repositories**。在你操作期间，Nuphos 会显示**正在等待 GitHub… 请在浏览器中完成安装。**
+
+    {/* manual-shot: github-app-install */}
+  </Step>
+  <Step title="在浏览器中授权并确认">
+    安装应用之后，GitHub 会请你授权 Nuphos，以便验证你拥有这个安装。然后浏览器会打开 **Connect GitHub to Nuphos** 页面，点击 **Connect** 即可把这个安装绑定到你的团队。只有在你点击 **Connect** 之后，Nuphos 中的对话框才会关闭。
+  </Step>
+</Steps>
+
+当 GitHub 出现在你的连接中，并且你可以在 Nuphos 中浏览所选的仓库时，就说明成功了。
+
+## 选择 Nuphos 可以看到哪些仓库
+
+仓库清单由 GitHub 控制，而不是 Nuphos。之后若要添加或移除仓库，请在 GitHub 组织或账号设置的 **Installed GitHub Apps** 下打开这个应用，更改它的仓库访问权限。Nuphos 会自动应用更改，你无需重新连接。
+
+请选择足以覆盖工作所需的最小范围。无论你要求什么，Bot 或任务都只能看到应用获准访问的仓库。
+
+## 团队身份或你自己的身份
+
+Bot 或任务可以通过两种方式在 GitHub 上操作：
+
+| | 团队 GitHub 应用 | 你的个人 GitHub 账号 |
+| --- | --- | --- |
+| **由谁连接** | 管理员 | 你 |
+| **位置** | **连接器** → GitHub | **连接器** → **个人** → GitHub |
+| **在 GitHub 上显示为** | Nuphos GitHub 应用 | 你自己的 GitHub 登录身份 |
+| **谁可以使用** | 在其**谁可以使用**名单中的管理员和编辑者 | 只有你 |
+
+团队应用适合用于共同的工作，例如审查 pull request、读取 CI 运行结果，或为团队创建 issue。当你希望 commit、pull request 和评论显示你自己的名字时，请连接**个人账号**。由于团队应用不绑定任何一个人的 GitHub 登录身份，即使有人离开组织，它也能继续工作。
+
+<Note>
+  有些仓库只接受已签名的 commit。当仓库有此要求时，请让 Bot 为它的 commit 签名；用令牌推送本身并不会为 commit 签名。
+</Note>
+
+## 谁可以使用这个连接
+
+- **管理员**：安装应用，并管理或移除任何共享连接。
+- **名单中的管理员和编辑者**：可以为自己的任务和 Bot 选中这个连接。查看者无法使用团队 GitHub 连接。
+- **连接它的人**：在连接仍为私有时，只有这个人可以使用。
+
+Bot 或任务只能通过为它选中的连接访问 GitHub，而且每次请求访问时，Nuphos 都会重新检查名单。具有破坏性或高风险的云变更会等待你的审批；仓库编辑、pull request 和其他例行的 GitHub 操作则遵循[自动模式和完全访问](/zh-Hans/security/auto-mode)，除非你明确要求代理先确认，否则不会请求审批。请见[审批](/zh-Hans/use/approvals)。
+
+## 你可以这样问
+
+- *“上一次部署工作流成功了吗？里面改了什么？”*
+- *“`checkout` 服务在昨天发布后开始失败，有哪些 pull request 被发布出去？”*
+- *“在 `web-app` 中创建一个 issue，概述这次事故。”* 请指明仓库名称，让 Bot 不必猜测。
+
+## 故障排除
+
+- **对话框一直在等待。** 请在 GitHub 打开的浏览器标签页中完成安装。如果你已经关闭它，请点击**取消**，从**连接器**重新打开**连接 GitHub**，再点击**安装 GitHub 应用**。
+- **缺少某个仓库。** 请在 GitHub 上把它添加到应用的仓库访问权限中。
+- **你无法开始创建连接。** 只有管理员可以安装团队应用。请联系管理员，或改为连接你的个人账号。
+- **Bot 表示它没有 GitHub 访问权限。** 请确认你在连接的**谁可以使用**名单中，并且已为该 Bot 或任务选中这个连接。请见[访问控制](/zh-Hans/security/access-control)。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="谁可以使用连接" icon="users" href="/zh-Hans/security/access-control">
+    将连接共享给合适的队友。
+  </Card>
+  <Card title="Slack" icon="slack" href="/zh-Hans/connectors/slack">
+    让 Bot 在团队原本沟通的地方回复大家。
+  </Card>
+  <Card title="审批" icon="circle-check" href="/zh-Hans/use/approvals">
+    了解哪些操作在运行前会等待你。
+  </Card>
+</CardGroup>

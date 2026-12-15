@@ -1,4 +1,4 @@
-// The team's hourly file-transfer limit, as the agent meets it through local_upload.
+// The team's hourly file-transfer volume limit, as the agent meets it through local_upload.
 // Listed in computerScenarios, after the scenarios whose transfers have to go through.
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
@@ -14,9 +14,9 @@ import type { Scenario } from './ui.ts'
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../apps/backend')
 const HOUR_MS = 60 * 60 * 1000
-// TRANSFER_GROUPS_PER_HOUR in apps/backend/src/lib/file-transfer/admission.ts. It is a
+// TRANSFER_BYTES_PER_HOUR in apps/backend/src/lib/file-transfer/admission.ts. It is a
 // constant, so the suite reaches it by filling the hour's counter in its own database.
-const GROUPS_PER_HOUR = 60
+const BYTES_PER_HOUR = 5 * 1024 * 1024 * 1024
 
 /** Fills the team's counters for these hours, or puts back what a fill printed.
  * Prints the counters as they were. */
@@ -33,7 +33,7 @@ function counters(stack: Stack, mode: 'fill' | 'restore', hours: number[], saved
       if (mode === 'fill')
         await admissions.updateOne(
           { _id },
-          { $set: { count: Number(limit) }, $setOnInsert: { bytes: 0, expiresAt: new Date((hour + 2) * ${String(HOUR_MS)}) } },
+          { $set: { bytes: Number(limit) }, $setOnInsert: { count: 0, expiresAt: new Date((hour + 2) * ${String(HOUR_MS)}) } },
           { upsert: true },
         )
     }
@@ -54,7 +54,7 @@ function counters(stack: Stack, mode: 'fill' | 'restore', hours: number[], saved
       mode,
       JSON.stringify(hours),
       saved,
-      String(GROUPS_PER_HOUR),
+      String(BYTES_PER_HOUR),
     ],
     { cwd: BACKEND_DIR, timeout: 10_000 },
   )

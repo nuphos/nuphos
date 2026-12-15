@@ -384,8 +384,11 @@ internal object LoginMetrics {
     val ToolbarButton = 44.dp
     val ToolbarMargin = 16.dp
     val ToolbarIcon = 16.dp
-    /** Below the 44 point buttons and above the header's own 24: measured on an iPhone (mascot top 106 below the status bar), where the source sets no value. */
-    val ToolbarInset = 62.dp
+    /**
+     * iOS's content starts under the inline navigation bar of LoginView.swift's `NavigationStack`, which is 54 points tall on
+     * iPhone (its 44 point buttons plus the bar's own 10), measured on an iPhone 18 Pro running iOS 27.2.
+     */
+    val ToolbarInset = 54.dp
 }
 
 /** `Theme.swift`'s Nuphos Design System colours, light and dark, so the sign-in form shows the same fills and inks as iOS. */

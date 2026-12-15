@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { getRedis, getSubscriber, reconnectSubscriber, redisEnabled } from '@/lib/redis'
 
+import { parseJson } from './protocol'
 import { processSingleton } from './singleton'
 
 export type TunnelBusHandler = (message: string) => void
@@ -182,6 +183,49 @@ export function createRedisTunnelBus(): TunnelBus {
   bus.reconnect = guardedReconnect(bus, reconnectSubscriber)
 
   return bus
+}
+
+type Ends = Map<string, (message: unknown) => void>
+
+/** The ends that met on each bus; a replica has one bus, which every stream and tunnel on it shares. */
+const here = () => processSingleton('here', () => new WeakMap<TunnelBus, Ends>())
+
+/**
+ * Hears `channel` on the bus, and `id` from the ends on this replica: a stream or a tunnel's own
+ * random id, which no other replica has, so a frame between two ends that met here skips the bus
+ * and its JSON. Resolves once the subscription is live, as `subscribe` does.
+ */
+export async function hear<T>(
+  bus: TunnelBus,
+  channel: string,
+  id: string,
+  handler: (message: T | undefined) => void,
+): Promise<() => void> {
+  const away = await bus.subscribe(channel, (raw) => {
+    handler(parseJson<T>(raw))
+  })
+  const ends = here().get(bus) ?? new Map<string, (message: unknown) => void>()
+  const end = handler as (message: unknown) => void
+
+  here().set(bus, ends)
+  ends.set(id, end)
+
+  return () => {
+    if (ends.get(id) === end) ends.delete(id)
+    away()
+  }
+}
+
+/** Whether `id` is on this replica; if so it gets `message` as a microtask, as from the bus. */
+export function sendHere(bus: TunnelBus, id: string, message: unknown): boolean {
+  const end = here().get(bus)?.get(id)
+
+  if (end)
+    queueMicrotask(() => {
+      end(message)
+    })
+
+  return end !== undefined
 }
 
 export function tunnelBus(): TunnelBus {

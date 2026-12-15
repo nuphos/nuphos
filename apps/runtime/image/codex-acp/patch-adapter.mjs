@@ -2,24 +2,28 @@
 // Patch the three config handoffs, and release the thread before a load or
 // resume so its config applies, in the locked upstream bundle. Fail
 // the build if its bytes change, so adapter upgrades require a reviewed port.
-import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { patchRuntimeDefaults, patchSkillsRefresh } from '../runtime-defaults.mjs'
+import {
+  installSessionModules,
+  patchRuntimeDefaults,
+  patchSkillsRefresh,
+  verifyAdapterBundle,
+} from '../patch-session.mjs'
 
 import { patchCodexUserInput } from './ask-user-input.mjs'
 import { patchCodexTurnUsage } from './turn-usage.mjs'
 import { patchCodexUltrafast } from './ultrafast.mjs'
 
-export function patchAdapter(source, helper) {
+export function patchAdapter(source, helper, runtime) {
   const sessionHome = readFileSync(new URL('../session-home.mjs', import.meta.url), 'utf8')
   helper = helper.replace("import { nuphosSessionHomeEnv } from '../session-home.mjs'", '')
-  const digest = createHash('sha256').update(source).digest('hex')
-  if (digest !== '7534a0ad3cc4c9affd0b2da5007fa53ea0f1d6fcd71b2c5ef202e2056a976a97')
-    throw new Error(
-      'Codex ACP bundle changed; review the Nuphos session config patch before upgrading.',
-    )
+  verifyAdapterBundle(
+    source,
+    'Codex',
+    '7534a0ad3cc4c9affd0b2da5007fa53ea0f1d6fcd71b2c5ef202e2056a976a97',
+  )
   const pattern =
     /config: await this\.createSessionConfig\(request\.cwd, additionalDirectories, request\.mcpServers( \?\? \[\])?\),/g
   let count = 0
@@ -189,12 +193,18 @@ export function patchAdapter(source, helper) {
           '// src/index.ts',
           `${restoreHistory}\n${sessionHome}\n${processDeath}\n${codexDeath}\n${helper}\n${steering}\n${mcpBridge}\n${nativeQuestion}\n// src/index.ts`,
         ),
+      'Codex',
+      runtime,
     ),
+    'Codex',
   )
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const target = process.argv[2]
   const helper = readFileSync(new URL('./session-config.mjs', import.meta.url), 'utf8')
-  writeFileSync(target, patchAdapter(readFileSync(target, 'utf8'), helper))
+  writeFileSync(
+    target,
+    patchAdapter(readFileSync(target, 'utf8'), helper, installSessionModules(target)),
+  )
 }

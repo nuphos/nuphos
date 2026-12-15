@@ -1,5 +1,6 @@
 import { ReactFlow, MarkerType } from '@xyflow/react'
 
+import { fitPadding, reactFlowProps } from '../../lib/reactFlow'
 import { edgeTypes, nodeTypes } from '../flowTypes'
 
 import type { Edge, Node, ReactFlowInstance } from '@xyflow/react'
@@ -70,7 +71,7 @@ export function Canvas3D({
         <ReactFlow
           nodes={rfNodes}
           edges={rfEdges}
-          colorMode={colorMode}
+          {...reactFlowProps(colorMode)}
           // Paint the pane the SAME colour as the container. The rotated
           // ReactFlow rectangle can't cover the whole container, so any
           // mismatch (or ReactFlow's own dark pane) shows as a diagonal
@@ -103,7 +104,7 @@ export function Canvas3D({
             iso3dApiRef.current = inst
           }}
           fitView
-          fitViewOptions={{ padding: 0.1 }}
+          fitViewOptions={{ padding: fitPadding(0.1) }}
           proOptions={{ hideAttribution: true }}
         />
       </div>

@@ -1,0 +1,202 @@
+// Turning on end-to-end encryption through Hono against a real MongoDB: only an administrator,
+// only behind the backup gate and with no chat bridge, and once on it stays on and connects none.
+// Runs when TEST_MONGODB_URI is set, with MONGODB_URI pointing at the same server.
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { Hono } from 'hono'
+import { ObjectId } from 'mongodb'
+
+import { closeDb, connectDb } from '@/lib/db'
+import { errorHandler } from '@/lib/errors'
+import { teams } from '@/lib/identity/shared'
+import {
+  assertBridgesAllowed,
+  enableTeamEncryption,
+  teamCapabilities,
+  withBridgesAllowed,
+} from '@/lib/team-encryption'
+import { telegramBots } from '@/lib/telegram/store'
+import { addVaultDevice, devices } from '@/lib/vault'
+import { approveTeamRecipient, requestTeamKey, rotateTeamKey } from '@/lib/vault-team'
+import { requireTeamMember } from '@/middleware/auth'
+import { teamByosBindings } from '@/models/team'
+
+import { persistDiscordBinding } from '../discord-app'
+import { persistSlackBinding } from '../slack-app'
+
+import { registerTeamEncryptionRoutes } from './encryption'
+
+import type { TeamCapabilities } from '@/lib/identity/encryption'
+import type { TeamAuthVariables } from '@/middleware/auth'
+
+const TEAM = new ObjectId()
+const ADMIN = new ObjectId()
+const EDITOR = new ObjectId()
+const KEY = Buffer.alloc(32, 1).toString('base64')
+
+const app = new Hono<{ Variables: TeamAuthVariables }>()
+const scoped = new Hono<{ Variables: TeamAuthVariables }>()
+
+app.use('*', async (c, next) => {
+  c.set('userId', c.req.header('x-test-user') ?? '')
+  c.set('userEmail', 'admin@example.com')
+  await next()
+})
+scoped.use('*', requireTeamMember())
+registerTeamEncryptionRoutes(scoped)
+app.route('/teams/:teamId', scoped)
+app.onError(errorHandler)
+
+const enable = (actor: ObjectId) =>
+  app.request(`/teams/${TEAM.toHexString()}/encryption`, {
+    method: 'POST',
+    headers: { 'x-test-user': actor.toHexString() },
+  })
+
+/** One more enrolled device of the administrator asking for the team key. */
+async function device() {
+  const { id } = await addVaultDevice(ADMIN.toHexString(), 'laptop', KEY)
+
+  await devices().updateOne({ _id: id }, { $set: { state: 'enrolled' } })
+
+  return (await requestTeamKey(TEAM.toHexString(), ADMIN.toHexString(), id)).id
+}
+
+describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () => {
+  beforeAll(async () => {
+    await connectDb()
+    const now = new Date()
+
+    await teams().insertOne({
+      _id: TEAM,
+      name: 'Acme test team',
+      ownerID: ADMIN,
+      members: [
+        { userId: ADMIN, role: 'ADMINISTRATOR', joinedAt: now },
+        { userId: EDITOR, role: 'EDITOR', joinedAt: now },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    } as never)
+    const first = await device()
+
+    await rotateTeamKey(TEAM.toHexString(), ADMIN.toHexString(), true, 1, [
+      { recipientId: first, wrapped: 'a1' },
+    ])
+  })
+  afterAll(async () => {
+    await teams().deleteOne({ _id: TEAM })
+    await closeDb()
+  })
+
+  test('only an administrator, and only once the team key is backed up', async () => {
+    expect((await enable(EDITOR)).status).toBe(403)
+    const refused = await enable(ADMIN)
+
+    expect(refused.status).toBe(409)
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+      'vault_team_backup_required',
+    )
+    expect((await teams().findOne({ _id: TEAM }))?.encryption).toBeUndefined()
+  })
+
+  test('with a second personal device it turns on, and every plaintext feature turns off', async () => {
+    const second = await device()
+
+    await approveTeamRecipient(TEAM.toHexString(), ADMIN.toHexString(), second, [
+      { version: 1, wrapped: 'a2' },
+    ])
+    // A chat bridge posts plaintext to a third party: it is disconnected first.
+    const bot = await telegramBots().insertOne({ teamId: TEAM.toHexString() } as never)
+    const bridged = await enable(ADMIN)
+
+    expect(bridged.status).toBe(409)
+    expect(((await bridged.json()) as { error: { message: string } }).error.message).toBe(
+      'Disconnect Telegram first',
+    )
+    await telegramBots().deleteOne({ _id: bot.insertedId })
+    // A bindings document need not hold a Slack list at all.
+    await teamByosBindings().insertOne({ _id: TEAM, larkApps: [{ appId: 'cli_test' }] } as never)
+    const lark = await enable(ADMIN)
+
+    expect(((await lark.json()) as { error: { message: string } }).error.message).toBe(
+      'Disconnect Lark first',
+    )
+    await teamByosBindings().deleteOne({ _id: TEAM })
+    const response = await enable(ADMIN)
+    const body = (await response.json()) as {
+      encryption: { state: string; since: string }
+      capabilities: TeamCapabilities
+    }
+
+    expect(response.status).toBe(200)
+    expect(body.encryption.state).toBe('enabling')
+    expect(body.capabilities).toEqual({
+      cloudSearch: false,
+      pushPreviews: false,
+      serverTitles: false,
+      liveVoice: 'notice',
+      channelBridges: false,
+      plaintextTurns: false,
+    })
+
+    // Asking again changes nothing.
+    const again = (await (await enable(ADMIN)).json()) as typeof body
+
+    expect(again.encryption).toEqual(body.encryption)
+    expect(await teamCapabilities(TEAM.toHexString())).toEqual(body.capabilities)
+    expect((await teamCapabilities(new ObjectId().toHexString())).pushPreviews).toBe(true)
+    // Nor can one be connected now.
+    await expect(assertBridgesAllowed(TEAM.toHexString())).rejects.toThrow(
+      'Chat bridges are off in an end-to-end encrypted team',
+    )
+    await assertBridgesAllowed(new ObjectId().toHexString())
+  })
+
+  test('a bridge cannot be stored while encryption turns on, nor after', async () => {
+    // A bridge write in flight holds the lock encryption turns on under.
+    const other = new ObjectId().toHexString()
+    const entered = Promise.withResolvers<undefined>()
+    const release = Promise.withResolvers<undefined>()
+    const writing = withBridgesAllowed(other, async () => {
+      entered.resolve(undefined)
+      await release.promise
+    })
+
+    await entered.promise
+    await expect(enableTeamEncryption(other)).rejects.toThrow(
+      'Another change to this vault is in progress; retry',
+    )
+    release.resolve(undefined)
+    await writing
+
+    let wrote = false
+
+    await expect(
+      withBridgesAllowed(TEAM.toHexString(), () => {
+        wrote = true
+
+        return Promise.resolve()
+      }),
+    ).rejects.toThrow('Chat bridges are off in an end-to-end encrypted team')
+    expect(wrote).toBe(false)
+    // An approval that finishes after encryption turned on binds nothing.
+    expect(
+      await persistSlackBinding(TEAM, {
+        requesterUserId: ADMIN.toHexString(),
+        slackTeamId: 'T0TEST',
+        slackTeamName: 'Test',
+        botUserId: 'U0BOT',
+        encryptedBotToken: 'sealed' as never,
+        installerSlackUserId: 'U0ADMIN',
+        scope: 'chat:write',
+      }),
+    ).toEqual({ error: 'team_end_to_end_encrypted' })
+    expect(await teamByosBindings().findOne({ _id: TEAM })).toBeNull()
+    expect(
+      await persistDiscordBinding(TEAM, {
+        pending: { teamId: TEAM.toHexString() } as never,
+        discordUserId: '1',
+      }),
+    ).toEqual({ error: 'team_end_to_end_encrypted' })
+  })
+})

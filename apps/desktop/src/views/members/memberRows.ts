@@ -5,7 +5,7 @@ import type { TeamInvitation, TeamMember, TeamRole } from '../../types'
 export function roleLabel(role: TeamRole): string {
   switch (role) {
     case 'ADMINISTRATOR':
-      return t('Admin')
+      return t('Administrator')
     case 'EDITOR':
       return t('Editor')
     case 'VIEWER':
@@ -24,21 +24,24 @@ export function roleClass(role: TeamRole): string {
   }
 }
 
-/** What each role may do, as the invite and role menus explain it. */
-export function roleDetail(role: TeamRole): string {
+/** One line on what each role may do, for the invite cards, the role badge and the role menu. */
+export function roleSummary(role: TeamRole): string {
   switch (role) {
     case 'ADMINISTRATOR':
-      return t('Everything an Editor can do, plus members, roles and team settings.')
+      return t('Everything an Editor can do, plus members, integrations and team settings.')
     case 'EDITOR':
       return t(
-        'Works with Bots and tasks and adds or changes the team’s connections, dashboards and pages.',
+        'Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.',
       )
     case 'VIEWER':
       return t(
-        'Sees the team’s pages, but can’t change its connections, dashboards or settings, or use its cloud credentials.',
+        'Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
       )
   }
 }
+
+/** The members and roles docs page, which lists what each role can do. */
+export const ROLES_DOCS_URL = 'https://docs.nuphos.ai/team/members-and-roles'
 
 export const INVITE_ROLES: readonly TeamRole[] = ['EDITOR', 'VIEWER', 'ADMINISTRATOR']
 

@@ -66,7 +66,7 @@
     <string name="agent_working">処理中…</string>
     <string name="agent_ok">OK</string>
     <string name="agent_first_runtime_title">最初のランタイムを接続</string>
-    <string name="agent_first_runtime_body">コンピュータで Nuphos を開いて Box を追加するか自分のコンピュータを接続してください。または、チームの管理者に接続を依頼してください。</string>
+    <string name="agent_first_runtime_body">コンピュータで Nuphos を開いて、Nuphos からコンピュータを借りるか自分のコンピュータを接続してください。または、チームの管理者に接続を依頼してください。</string>
     <string name="agent_first_runtime_starting_title">%1$s を準備しています</string>
     <string name="agent_first_runtime_starting_body">オンラインになるとここに表示されます。1〜2 分かかることがあります。</string>
     <string name="agent_cloud">クラウド</string>
@@ -103,6 +103,9 @@
     <string name="agent_resets_in_minutes">%1$d 分後にリセット</string>
     <string name="agent_resets_in_hours">%1$d 時間 %2$d 分後にリセット</string>
     <string name="agent_resets_in_days">%1$d 日 %2$d 時間後にリセット</string>
+    <string name="agent_duration_minutes">%1$d分</string>
+    <string name="agent_duration_hours">%1$d時間%2$d分</string>
+    <string name="agent_duration_days">%1$d日%2$d時間</string>
     <string name="agent_usage_unavailable">使用量を取得できません</string>
     <string name="agent_sign_in">サインイン</string>
     <string name="agent_runtime_unavailable">ランタイムを利用できません</string>

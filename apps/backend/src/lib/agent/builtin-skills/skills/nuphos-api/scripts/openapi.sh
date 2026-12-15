@@ -20,7 +20,7 @@ Options:
   --help                   Show this help.
 
 Environment:
-  NUPHOS_BACKEND_URL       Defaults to https://api.nuphos.ai
+  NUPHOS_BACKEND_URL       Required. Base URL of the Nuphos backend API.
   NUPHOS_TOKEN             Sent as bearer auth when set.
   NUPHOS_OPENAPI_CACHE     Defaults to /tmp/nuphos-openapi.json
 EOF
@@ -75,7 +75,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-base_url="${NUPHOS_BACKEND_URL:-https://api.nuphos.ai}"
+base_url="${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}"
 base_url="${base_url%/}"
 cache_path="${NUPHOS_OPENAPI_CACHE:-/tmp/nuphos-openapi.json}"
 

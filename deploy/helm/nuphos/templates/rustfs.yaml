@@ -1,3 +1,4 @@
+{{- if .Values.storage.enabled }}
 {{- $name := printf "%s-rustfs" (include "nuphos.fullname" .) }}
 apiVersion: v1
 kind: ConfigMap
@@ -39,6 +40,20 @@ data:
           *) echo "bucket $bucket: HTTP $status" >&2; kill -TERM $pid; exit 1 ;;
         esac
       done
+    done
+    # The journal writes every segment under Object Lock, which needs versioning. Both PUTs
+    # are idempotent, so buckets made by older charts get them too.
+    s3put() {
+      status=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/xml' \
+        --aws-sigv4 'aws:amz:us-east-1:s3' --user "$S3_ACCESS_KEY:$S3_SECRET_KEY" \
+        --data "$2" "$S3_ENDPOINT/$1" || true)
+      [ "$status" = 200 ] || { echo "$1: HTTP $status" >&2; kill -TERM $pid; exit 1; }
+    }
+    xmlns='xmlns="http://s3.amazonaws.com/doc/2006-03-01/"'
+    for bucket in $LOCKED_BUCKETS; do
+      s3put "$bucket?versioning=" "<VersioningConfiguration $xmlns><Status>Enabled</Status></VersioningConfiguration>"
+      s3put "$bucket?object-lock=" "<ObjectLockConfiguration $xmlns><ObjectLockEnabled>Enabled</ObjectLockEnabled></ObjectLockConfiguration>"
+      echo "bucket $bucket has Object Lock"
     done
     touch /tmp/buckets-ready
     wait $pid
@@ -103,7 +118,9 @@ spec:
             - name: S3_ENDPOINT
               value: http://127.0.0.1:9000
             - name: BUCKETS
-              value: nuphos-file-transfers nuphos-skills nuphos-journal
+              value: {{ values .Values.storage.buckets | sortAlpha | join " " | quote }}
+            - name: LOCKED_BUCKETS
+              value: {{ .Values.storage.buckets.journal | quote }}
           ports:
             - name: http
               containerPort: 9000
@@ -152,3 +169,4 @@ spec:
         resources:
           requests:
             storage: {{ .Values.storage.persistence.size }}
+{{- end }}

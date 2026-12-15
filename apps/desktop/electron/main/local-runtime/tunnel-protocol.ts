@@ -1,4 +1,5 @@
 import type { LocalAgentProvider } from './agent-cli.ts'
+import type { AgentUpdateStatus } from './agent-update-request.ts'
 import type { AppUpdateStatus } from './app-update-request.ts'
 import type { LocalModelCatalog } from './model-probe.ts'
 
@@ -18,14 +19,18 @@ export type StreamPurpose =
   | 'vnc'
   | 'instances'
 
+export type OpenFrame = {
+  t: 'open'
+  s: string
+  purpose: StreamPurpose
+  provider?: LocalAgentProvider
+  instanceId?: string
+  /** The backend takes this stream's bytes in binary frames; an older one never says so. */
+  binary?: boolean
+}
+
 export type BackendFrame =
-  | {
-      t: 'open'
-      s: string
-      purpose: StreamPurpose
-      provider?: LocalAgentProvider
-      instanceId?: string
-    }
+  | OpenFrame
   | { t: 'data'; s: string; d: string }
   | { t: 'close'; s: string; reason?: string }
   /** `every`: how often the backend pings, which older backends leave out. */
@@ -48,6 +53,11 @@ export function parseFrame(raw: unknown): BackendFrame | null {
   } catch {
     return null
   }
+}
+
+/** A stream's bytes as one binary frame: a byte with the stream id's length, the id, then the bytes. */
+export function binaryFrame(s: string, bytes: Buffer): Buffer {
+  return Buffer.concat([Buffer.from([s.length]), Buffer.from(s, 'latin1'), bytes])
 }
 
 /** Lists only the agents running right now; the owner sees exactly these. */
@@ -91,6 +101,8 @@ export type LocalRuntimeTunnelStatus = {
   app?: AppUpdateStatus
   /** Whether this computer installs updates by itself when idle; the card sets it with `method: 'autoInstall'`. */
   autoInstall?: boolean
+  /** Present where one agent CLI updates with `method: 'agentUpdate'`: the one updating, or why the last failed. */
+  agentUpdate?: AgentUpdateStatus
   /** Whether this computer reclaims memory under pressure; `method: 'memoryProtection'` sets it. */
   memoryProtection?: { enabled: boolean; stopDocker: boolean }
   desktops?: { sessionId: string; display: number }[]

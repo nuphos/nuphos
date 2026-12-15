@@ -60,8 +60,11 @@ try {
   const tmp = ['/tmp', await fs.realpath('/tmp').catch(() => '/tmp')];
   const savedSecret = candidate => input.secret === true && input.action === 'read' && tmp.some(dir => /^nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(dir, candidate) ?? ''));
   // A Desktop's own attachment job keeps them in its workspace instead, beside the turn's attachments.
-  const localSecret = candidate => /^\.nuphos-attachments[\/\\]nuphos-attachments-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(root, candidate) ?? '');
-  const inside = candidate => within(root, candidate) !== null || inHome(candidate) || savedSecret(candidate);
+  const localSecret = candidate => /^\.nuphos-attachments[\/\\]nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(root, candidate) ?? '');
+  const reserved = candidate => candidate.split(path.sep).some(part => /^nuphos-secret-/i.test(part));
+  const inside = candidate => input.secret === true
+    ? savedSecret(candidate) || (input.action === 'read' && localSecret(candidate))
+    : !reserved(candidate) && (within(root, candidate) !== null || inHome(candidate));
   // Trust only the configured workspace and system temp directory as base aliases.
   if (input.secret === true) {
     const workspaceRelative = within(workspace, requested);
@@ -127,7 +130,7 @@ try {
     let truncated = false;
     try {
       for await (const entry of directory) {
-        if (entry.isSymbolicLink() || (!entry.isDirectory() && !entry.isFile()) || hidden(entry.name)) continue;
+        if (reserved(entry.name) || entry.isSymbolicLink() || (!entry.isDirectory() && !entry.isFile()) || hidden(entry.name)) continue;
         if (entries.length === 500) { truncated = true; break; }
         entries.push({ name: entry.name, kind: entry.isDirectory() ? 'directory' : 'file' });
       }

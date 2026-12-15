@@ -60,6 +60,27 @@ jobs:
       - name: Build
         run: |
           bash apps/ios/runtime/scripts/build-rust.sh ${{ matrix.sdk }}
+      # App Store review rejects apps that reference JavaScriptCore SPI (ITMS-90338).
+      - name: No JavaScriptCore SPI
+        run: |
+          libs=("$IOS_RUNTIME_OUT_DIR"/codex/codex-rs/target/*/release/libnuphos_ios_runtime.a)
+          lib=${libs[0]}
+          if [ "${#libs[@]}" -ne 1 ] || [ ! -f "$lib" ]; then
+            echo "::error::expected one staticlib to check, found: ${libs[*]}"
+            exit 1
+          fi
+          # Xcode's nm cannot read the bitcode in Rust's prebuilt standard library members and
+          # exits non-zero, so search every member's bytes for the symbol names instead.
+          if ! grep -q -a 'JSEvaluateScript' "$lib"; then
+            echo "::error::the staticlib has no JavaScriptCore references, so it was not checked"
+            exit 1
+          fi
+          spi=$(grep -a -o -E 'JSContextGroup(Set|Clear)ExecutionTimeLimit' "$lib" | sort -u || true)
+          if [ -n "$spi" ]; then
+            echo "::error::the staticlib references JavaScriptCore SPI: $spi"
+            exit 1
+          fi
+          echo "no JavaScriptCore SPI references in $(basename "$(dirname "$(dirname "$lib")")")"
       - name: Save the cargo registry cache
         if: matrix.sdk == 'iphoneos' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

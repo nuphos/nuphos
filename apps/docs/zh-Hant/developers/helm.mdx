@@ -1,0 +1,677 @@
+---
+title: "使用 Helm 部署到 Kubernetes"
+description: "用 Helm chart 在 Kubernetes 叢集上安裝你自己的 Nuphos 伺服器，從快速開始到正式環境設定。"
+---
+
+這一頁幫助你用 [`deploy/helm`](https://github.com/nuphos/nuphos/tree/main/deploy/helm) 中的 Helm chart，在 Kubernetes 叢集上執行你自己的 Nuphos 伺服器。內容涵蓋快速開始、使用你自己資料庫的正式環境設定、重要設定、連接器、升級與疑難排解。其他架設 Nuphos 的方式，請見[架設你自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)。
+
+## Chart 會安裝什麼
+
+預設情況下，一個 release 會執行 Nuphos 伺服器所需的一切：
+
+| 元件 | 用途 | 設定 |
+| --- | --- | --- |
+| 後端 | 桌面版、行動版與 CLI App 通訊的 API | `backend` |
+| MongoDB | 一個 MongoDB 節點，儲存團隊、任務與設定 | `mongo.enabled` |
+| RustFS | 相容 S3 的檔案儲存空間 | `storage.enabled` |
+| Valkey | 一台 Valkey 伺服器，用於排程的觸發條件、背景佇列與多個後端副本 | `valkey.enabled` |
+| 執行環境 | 叢集中執行 Agent 的一台電腦 | `runtime.enabled` |
+
+你可以關閉每一個內建服務，改讓後端連到你已經在執行的服務。**執行環境**是以一台電腦的身分加入你的團隊，並在上面執行 Agent 的程式。請見[執行環境與電腦](/zh-Hant/runtimes/overview)。
+
+## 開始之前
+
+你需要：
+
+- **Kubernetes 1.27 或更新版本**，並可用 `kubectl` 存取。
+- **Helm 3.14 或更新版本。** 升級時會用到 `--reset-then-reuse-values`，這是 3.14 才加入的。
+- **一個預設的 StorageClass**，或在 `*.persistence.storageClass` 設定中指定的 StorageClass。預設會為 MongoDB 要求 10Gi、為檔案要求 20Gi、為 Valkey 要求 2Gi、為執行環境要求 30Gi。
+- **一個 Ingress controller**，例如 ingress-nginx。本頁範例使用 ingress-nginx。
+- **兩個具備 TLS 的 DNS 名稱**，一個給後端、一個給檔案儲存空間，例如 `api.example.com` 與 `storage.example.com`。App 與執行環境會直接從儲存空間的名稱下載檔案，所以兩者都必須能從團隊成員工作的地方連線。
+- **一個會強制執行 NetworkPolicy 的 CNI**，如果你需要 chart 在執行環境與資料庫之間提供隔離。大多數 CNI 都會。
+
+這個 chart 沒有發布到 Helm 儲存庫。請從儲存庫的副本安裝它：
+
+```bash
+git clone --depth 1 https://github.com/nuphos/nuphos.git
+cd nuphos
+```
+
+## 快速開始
+
+這種安裝方式會在叢集中執行所有元件：MongoDB、Valkey、RustFS、後端與一個執行環境。
+
+<Steps>
+  <Step title="把 DNS 指向你的 Ingress controller">
+    建立 `api.example.com` 與 `storage.example.com`，並把兩者都指向你 Ingress controller 的外部位址。當兩個名稱都解析到該位址，就代表成功了。
+  </Step>
+  <Step title="安裝 chart">
+    把這兩個名稱換成你自己的，並把 `nuphos-tls` 換成 `nuphos` 命名空間中涵蓋這兩個名稱的 TLS Secret：
+
+    ```bash
+    helm install nuphos deploy/helm/nuphos -n nuphos --create-namespace \
+      --set backend.url=https://api.example.com \
+      --set storage.url=https://storage.example.com \
+      --set ingress.className=nginx \
+      --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-read-timeout=3600' \
+      --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-send-timeout=3600' \
+      --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=100m' \
+      --set 'ingress.tls[0].secretName=nuphos-tls' \
+      --set 'ingress.tls[0].hosts={api.example.com,storage.example.com}'
+    ```
+
+    Chart 會產生所需的密碼與金鑰，並在升級時保留它們。當這個指令執行完成，就代表成功了：
+
+    ```bash
+    kubectl -n nuphos rollout status deploy/nuphos-backend
+    ```
+
+  </Step>
+  <Step title="建立第一位使用者與團隊">
+    ```bash
+    kubectl -n nuphos exec deploy/nuphos-backend -- \
+      nuphos-admin bootstrap --email ada@example.com --team "Acme Studio"
+    ```
+
+    它會印出團隊 ID，以及一組 10 分鐘內有效的登入代碼。再執行一次時，會沿用同一位使用者與同一個團隊。當你看到團隊 ID，就代表成功了。
+
+  </Step>
+  <Step title="從桌面版 App 登入">
+    在登入畫面上，選擇**自架？設定 API 端點**，並輸入 `https://api.example.com`。接著選擇**使用電子郵件繼續**，輸入上一步的電子郵件地址與代碼。當你看到你的團隊，就代表成功了。
+  </Step>
+  <Step title="讓執行環境加入你的團隊">
+    印出一組只能使用一次的加入權杖，並把它存進 release：
+
+    ```bash
+    kubectl -n nuphos exec deploy/nuphos-backend -- \
+      nuphos-admin join-token --team <team-id> --label k8s-runtime
+    helm upgrade nuphos deploy/helm/nuphos -n nuphos --reset-then-reuse-values \
+      --set secrets.runtimeJoinToken=<nbj_...>
+    ```
+
+    接著開啟**設定** → **電腦**，從執行環境的卡片讓它登入你自己的 Claude 帳號。當執行環境顯示為**線上**，而且你可以在上面開始一個任務，就代表成功了。
+
+  </Step>
+</Steps>
+
+<Note>
+  快速開始讓每個服務都以單一 pod 執行，沒有高可用性。這對小型團隊來說沒有問題。若是較大的團隊，請依照下方的正式環境設定。
+</Note>
+
+## 正式環境設定
+
+正式環境的安裝通常會把資料放在你已經在維運的服務中，並把機密放在你自己管理的 Secret 中，而不是放在 Helm 儲存的 values 裡。
+
+### 建立 Secret
+
+產生一次後端的機密，並把它們保存在一個 Secret 中：
+
+```bash
+kubectl create namespace nuphos
+kubectl -n nuphos create secret generic nuphos-backend \
+  --from-literal=NUPHOS_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=STORAGE_SECRET_KEY='<your S3 secret access key>' \
+  --from-literal=ATLAS_REDIS_URL='rediss://:<password>@redis.example.com:6380/0'
+kubectl -n nuphos create secret generic nuphos-mongo \
+  --from-literal=MONGODB_URI='mongodb+srv://nuphos:<password>@mongo.example.com/nuphos?tls=true'
+```
+
+當你設定了 `secrets.existingSecret`，chart 就不會建立自己的 Secret，而是從你的 Secret 讀取以下鍵：
+
+| 鍵 | 何時需要 |
+| --- | --- |
+| `NUPHOS_JWT_SECRET` | 一律需要。任何夠長的隨機字串，例如由 `openssl rand -hex 32` 產生。 |
+| `STORAGE_SECRET_KEY` | 一律需要。`storage.accessKey` 對應的 secret key。 |
+| `MONGO_PASSWORD` | 只在使用內建 MongoDB 時需要。請只使用英文字母與數字，因為它會原樣放進連線字串中。 |
+| `REDIS_PASSWORD` | 使用內建 Valkey 時需要。只能使用字母、數字與 `. _ ~ -`，因為 chart 會原樣把它放進 Valkey 的 URL。使用你自己的 Redis 時請省略，並把密碼放進 URL。 |
+| `ATLAS_REDIS_URL` | 當 `redis.urlSecret.name` 指向這個 Secret 時需要。 |
+| `RUNTIME_JOIN_TOKEN` | 選用。執行環境的加入權杖。 |
+| `GEMINI_API_KEY` | 選用。沒有它時，即時語音通話會關閉。 |
+| `RESEND_API_KEY`、`GOOGLE_OAUTH_CLIENT_SECRET`、`OIDC_CLIENT_SECRET` | 選用。請見[登入與電子郵件](#登入與電子郵件)。 |
+
+如果這些值由機密管理工具負責，請透過 `extraObjects`，隨 release 一起產生 `ExternalSecret` 或類似的物件。
+
+### 撰寫 values 檔案
+
+```yaml values.production.yaml
+backend:
+  url: https://api.example.com
+  replicas: 3
+  podDisruptionBudget:
+    enabled: true
+  envFrom:
+    - secretRef:
+        name: nuphos-connectors # see Connectors below
+
+secrets:
+  existingSecret: nuphos-backend
+
+mongo:
+  enabled: false
+  database: nuphos
+  external:
+    uriSecret:
+      name: nuphos-mongo
+      key: MONGODB_URI
+
+valkey:
+  enabled: false
+redis:
+  urlSecret:
+    name: nuphos-backend
+    key: ATLAS_REDIS_URL
+
+storage:
+  enabled: false
+  url: https://storage.example.com # what the apps and download links use
+  region: us-east-1
+  accessKey: AKIAEXAMPLE
+  buckets:
+    fileTransfers: acme-nuphos-file-transfers
+    skills: acme-nuphos-skills
+    journal: acme-nuphos-journal
+
+runtime:
+  enabled: false # run runtimes on other machines
+
+ingress:
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m
+  tls:
+    - secretName: nuphos-tls
+      hosts:
+        - api.example.com
+```
+
+依照[連接器](#連接器)中的說明建立 `nuphos-connectors` Secret，或先把 `envFrom` 拿掉。接著安裝：
+
+```bash
+helm install nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
+```
+
+各部分的說明：
+
+- **MongoDB。** 把完整的連線字串放在 Secret 中，例如來自 MongoDB Atlas 的連線字串。如果你的伺服器使用私有 CA，請用 `backend.extraVolumes` 與 `backend.extraVolumeMounts` 掛載 CA 檔案，並在連線字串中用 `tlsCAFile` 指定它。
+- **Redis。** 可以使用任何 Valkey、Redis 或 Dragonfly 伺服器。URL 的格式為 `redis://[user:password@]host:port/db`，使用 TLS 時則為 `rediss://`。請把密碼放進 URL：後端只會在 Sentinel 時讀取 `REDIS_PASSWORD`，不會用它補齊 URL。請把 URL 保存在 Secret 中，並讓 `redis.urlSecret.name` 指向它，同時設定 `valkey.enabled: false`。Chart 沒有 Sentinel 選項：請把供應商提供的單一位址交給後端。Chart 會以 `ATLAS_REDIS_URL` 傳入它，這會開啟 Redis，而且在兩者都有設定時優先於 `ATLAS_REDIS_SENTINELS`。排程的觸發條件與背景佇列都靠 Redis 執行，回覆也是靠它才能在多個後端副本之間串流。後端從 0.190.1 開始讀取 `ATLAS_REDIS_URL`，所以如果你固定了 `backend.image.tag`，請固定在 0.190.1 或更新版本。
+- **S3 儲存空間。** 任何相容 S3 的服務都可以，例如 Amazon S3、Cloudflare R2 或 MinIO。請在安裝前建立這三個 bucket。建立 journal bucket 時請開啟 Object Lock，因為後端會以保留期限寫入它。關閉 storage 時，chart 不會產生儲存空間的 Ingress，所以 `storage.url` 必須已經可以公開存取。當後端應該透過另一個位址（例如叢集內部位址）連到儲存空間時，請設定 `storage.endpoint`。
+- **TLS 與 Ingress。** 關閉 storage 時，TLS 項目只需要後端的名稱。Agent 的回覆透過 WebSocket 串流，所以請如範例所示調高 proxy 逾時。Bot 套件最大可達 100 MB，這就是 body size 設為 `100m` 的原因。
+
+當 `https://api.example.com/health/ready` 回傳 200，就代表成功了。接著依照快速開始建立第一位使用者與團隊。
+
+## 登入與電子郵件
+
+沒有電子郵件時，使用者要用維運人員印出的代碼登入：
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- \
+  nuphos-admin sign-in-code --email grace@example.com
+```
+
+請在對方選擇**使用電子郵件繼續**之前執行它。代碼在 10 分鐘內有效，輸入錯誤五次後就會鎖定。
+
+若要開啟其他登入方式，請設定以下值。每個機密也可以放在 `secrets.existingSecret` 中，鍵名為括號內的名稱。
+
+| 方式 | 值 | 在供應商端註冊 |
+| --- | --- | --- |
+| 透過 Resend 寄送電子郵件驗證碼 | `email.resendApiKey`（`RESEND_API_KEY`）與 `email.from` | 一個位於你已在 Resend 驗證之網域上的寄件者 |
+| **使用 Google 繼續** | `google.clientId` 與 `google.clientSecret`（`GOOGLE_OAUTH_CLIENT_SECRET`） | 一個類型為 Web application 的 Google OAuth 用戶端，redirect URI 為 `https://api.example.com/auth/social/google/callback` |
+| 單一登入（OpenID Connect） | `oidc.issuer`、`oidc.clientId`、`oidc.clientSecret`（`OIDC_CLIENT_SECRET`）與 `oidc.name` | 一個 Web 應用程式，redirect URI 為 `https://api.example.com/auth/social/oidc/callback`，scopes 為 `openid email profile` |
+
+只有在 issuer、client ID 與 client secret 都設定後，單一登入按鈕才會出現。已驗證的電子郵件會登入使用同一個電子郵件的既有帳號。桌面版與 iOS 會顯示這個按鈕，Android 目前尚未提供單一登入。
+
+若要為你的團隊開啟 `/admin` 頁面，請加入 `nuphos-admin bootstrap` 印出的團隊 ID：
+
+```yaml
+backend:
+  extraEnv:
+    - name: ATLAS_ADMIN_TEAM_ID
+      value: '<team-id>'
+```
+
+## 連接器
+
+[連接器](/zh-Hant/connectors/overview)讓 Agent 能在 GitHub、Slack、Linear 與其他服務中工作。在 nuphos.ai 上，這些都已經為你設定好。在你自己的伺服器上，你需要在每個想使用的供應商建立 App，並把它的金鑰交給後端。
+
+Chart 沒有個別連接器的設定。請把金鑰放在你自己管理的 Secret 中，並用 `backend.envFrom` 載入：
+
+```yaml
+backend:
+  envFrom:
+    - secretRef:
+        name: nuphos-connectors
+```
+
+<Warning>
+  `backend.extraEnv` 會以純文字儲存在 release 與 Deployment 中。只用它來放非機密的值，例如 `ATLAS_ADMIN_TEAM_ID`。Client secret、私密金鑰、Webhook secret 與加密金鑰都應該放在 Secret 中。
+</Warning>
+
+Chart 設定的變數會優先於 `envFrom` 中的同名變數。若要取代某個 chart 變數，請在 `backend.extraEnv` 中設定它，它也可以用 `valueFrom.secretKeyRef` 從 Secret 讀取。
+
+### 加密金鑰
+
+後端會用各連接器自己的金鑰加密該連接器的權杖。每把金鑰都是 32 個隨機位元組，寫成 64 個十六進位字元或 base64：
+
+```bash
+openssl rand -hex 32
+```
+
+每把金鑰只建立一次並妥善保存。如果遺失或變更金鑰，用它封存的權杖就無法讀取，使用者必須重新連接。缺少金鑰或金鑰無效時，後端仍會啟動，但連接器會在第一次使用時以 `credential_key_unavailable` 失敗。
+
+即使不使用 Linear，也一律要設定 `LINEAR_TOKEN_ENCRYPTION_KEY`。它也保護 Google 憑證，而 Slack 與 Lark 在沒有設定自己的金鑰時也會改用它。
+
+若要輪替金鑰，請把舊金鑰設為 `<NAME>_PREVIOUS`、新金鑰設為 `<NAME>`，然後在後端 pod 中重新加密已儲存的權杖：
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- bun scripts/rewrap-byok-secrets.ts
+```
+
+### Secret 範例
+
+這個 Secret 會開啟 GitHub App 與 Slack。其他連接器的變數，請依照下方各節以同樣方式加入。
+
+```bash
+kubectl -n nuphos create secret generic nuphos-connectors \
+  --from-literal=LINEAR_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=GITHUB_APP_ID=123456 \
+  --from-literal=GITHUB_APP_SLUG=acme-nuphos \
+  --from-literal=GITHUB_APP_CLIENT_ID=Iv23liEXAMPLE \
+  --from-literal=GITHUB_APP_CLIENT_SECRET='<client secret>' \
+  --from-file=GITHUB_APP_PRIVATE_KEY=./acme-nuphos.private-key.pem \
+  --from-literal=GITHUB_APP_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=GITHUB_APP_SETUP_REDIRECT=nuphos://github-callback \
+  --from-literal=GITHUB_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=SLACK_OAUTH_CLIENT_ID='<client id>' \
+  --from-literal=SLACK_OAUTH_CLIENT_SECRET='<client secret>' \
+  --from-literal=SLACK_SIGNING_SECRET='<signing secret>' \
+  --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://api.example.com/slack-app/setup \
+  --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+```
+
+把產生的 Webhook secret 從 Secret 複製到 GitHub App 的設定中。之後若要變更 Secret，請編輯它，然後用 `kubectl -n nuphos rollout restart deploy/nuphos-backend` 重新啟動後端。
+
+在下方各節中，每個 URL 都以你的後端 URL 開頭，這裡寫作 `https://api.example.com`。
+
+### GitHub
+
+建立一個 **GitHub App**，並開啟 **Request user authorization (OAuth) during installation**。
+
+| GitHub 上的欄位 | 值 |
+| --- | --- |
+| Callback URL | `https://api.example.com/github-app/setup` 與 `https://api.example.com/personal-credentials/github/callback` |
+| Setup URL | `https://api.example.com/github-app/setup` |
+| Webhook URL | `https://api.example.com/github-app/webhook` |
+| Webhook events | **Pull request**、**Pull request review**、**Issue comment**、**Check suite** 與 **Status**。Installation 事件一律會傳送。 |
+
+授予 Agent 需要的儲存庫權限，例如 **Contents**、**Pull requests** 與 **Issues**。Nuphos 會使用該安裝所允許的一切。Review、留言與 CI 事件會喚醒連結到 pull request 的任務，其中後兩者需要 **Checks** 與 **Commit statuses** 的讀取權限。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `GITHUB_APP_ID` | 是 | App ID |
+| `GITHUB_APP_SLUG` | 是 | App 的 URL 名稱，取自 `github.com/apps/<slug>` |
+| `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET` | 是 | App 的 OAuth 用戶端 |
+| `GITHUB_APP_PRIVATE_KEY` | 是 | PEM 私密金鑰。也可以改把 `GITHUB_APP_PRIVATE_KEY_BASE64` 設為它的 base64 編碼。 |
+| `GITHUB_APP_WEBHOOK_SECRET` | 是 | 一個隨機字串，你也要在 GitHub 上輸入同一個值 |
+| `GITHUB_APP_SETUP_REDIRECT` | 是 | `nuphos://github-callback`，桌面版 App 會在這裡接收結果 |
+| `GITHUB_TOKEN_ENCRYPTION_KEY` | 是 | 一把加密金鑰 |
+
+### Slack
+
+建立一個 Slack App。請先開啟 **Agents & AI Apps**，因為 `assistant:write` scope 需要它。
+
+| Slack 上的欄位 | 值 |
+| --- | --- |
+| OAuth redirect URL | `https://api.example.com/slack-app/setup` |
+| Event Subscriptions request URL | `https://api.example.com/slack/events` |
+| Interactivity request URL | `https://api.example.com/slack/interactions` |
+| Slash command `/nuphos` | `https://api.example.com/slack/commands` |
+| Bot token scopes | `app_mentions:read`, `assistant:write`, `channels:history`, `channels:read`, `chat:write`, `chat:write.customize`, `commands`, `files:read`, `files:write`, `groups:history`, `groups:read`, `im:history`, `im:write`, `reactions:write`, `users:read`, `users:read.email` |
+| Bot events | `app_home_opened`, `app_mention`, `assistant_thread_started`, `assistant_thread_context_changed`, `message.channels`, `message.groups`, `message.im` |
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `SLACK_OAUTH_CLIENT_ID`、`SLACK_OAUTH_CLIENT_SECRET` | 是 | 取自 **Basic Information** |
+| `SLACK_SIGNING_SECRET` | 是 | 取自 **Basic Information** |
+| `SLACK_OAUTH_SETUP_REDIRECT` | 是 | `https://api.example.com/slack-app/setup` |
+| `SLACK_TOKEN_ENCRYPTION_KEY` | 是 | 一把加密金鑰。未設定時改用 `LINEAR_TOKEN_ENCRYPTION_KEY`。 |
+
+### Discord
+
+建立一個附有 bot 的 Discord 應用程式，並開啟 **Message Content** 特權 intent。後端會要求這個 intent，若它是關閉的，後端會停止該 bot。
+
+| Discord 上的欄位 | 值 |
+| --- | --- |
+| Interactions Endpoint URL | `https://api.example.com/discord/interactions` |
+| OAuth2 redirect | `https://api.example.com/discord-app/setup` |
+
+Nuphos 安裝 bot 時會使用 scopes `identify bot applications.commands`，以及 View Channel、Send Messages、Read Message History、Create Public Threads 與 Send Messages in Threads 權限。它會自行註冊 `/nuphos` 指令。
+
+五個變數都需要設定：
+
+| 變數 | 值 |
+| --- | --- |
+| `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET` | 取自 **OAuth2** |
+| `DISCORD_BOT_TOKEN` | 取自 **Bot** |
+| `DISCORD_PUBLIC_KEY` | 應用程式的公開金鑰，64 個十六進位字元 |
+| `DISCORD_OAUTH_REDIRECT` | `https://api.example.com/discord-app/setup` |
+
+### Linear
+
+建立一個 Linear OAuth 應用程式。
+
+| Linear 上的欄位 | 值 |
+| --- | --- |
+| Callback URLs | `https://api.example.com/linear-app/setup` 與 `https://api.example.com/personal-credentials/linear/callback` |
+| Webhook URL | `https://api.example.com/linear-app/webhook` |
+
+Nuphos 會要求 `read,write` scopes。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `LINEAR_OAUTH_CLIENT_ID`、`LINEAR_OAUTH_CLIENT_SECRET` | 是 | 取自該應用程式 |
+| `LINEAR_OAUTH_SETUP_REDIRECT` | 是 | `https://api.example.com/linear-app/setup` |
+| `LINEAR_WEBHOOK_SECRET` | 是 | Linear 為該 Webhook 顯示的簽署密鑰 |
+| `LINEAR_TOKEN_ENCRYPTION_KEY` | 是 | 一把加密金鑰 |
+
+### GitLab
+
+若使用 gitlab.com，請建立一個 OAuth 應用程式。使用自己 GitLab 伺服器的團隊則改為從 Nuphos 新增自己的應用程式，只需要下方的 redirect URL 與金鑰。
+
+| GitLab 上的欄位 | 值 |
+| --- | --- |
+| Redirect URI | `https://api.example.com/gitlab-app/setup` |
+| Scopes | `read_api`、`read_user`、`read_repository`。如果你的 Agent 會推送程式碼，請加上 `write_repository` 或 `api`。 |
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `GITLAB_OAUTH_CLIENT_ID`、`GITLAB_OAUTH_CLIENT_SECRET` | 使用 gitlab.com 時 | 取自該應用程式 |
+| `GITLAB_OAUTH_SETUP_REDIRECT` | 是 | `https://api.example.com/gitlab-app/setup` |
+| `GITLAB_TOKEN_ENCRYPTION_KEY` | 是 | 一把加密金鑰 |
+| `GITLAB_WEBHOOK_SECRET` | 否 | 用於傳送到 `https://api.example.com/gitlab-app/webhook` 之 Webhook 的隨機字串 |
+
+### Cloudflare
+
+建立一個 Cloudflare OAuth 用戶端，redirect URL 為 `https://api.example.com/cloudflare-app/setup`。它需要以下 scopes：`account-settings.read`、`user-details.read`、`memberships.read`、`zone.read`、`dns.write`、`workers-scripts.write`、`workers-routes.write`、`workers-kv-storage.write`、`d1.write`、`page.write`、`workers-r2.write`、`analytics.read` 與 `offline_access`。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `CLOUDFLARE_OAUTH_CLIENT_ID`、`CLOUDFLARE_OAUTH_CLIENT_SECRET` | 是 | 取自該用戶端 |
+| `CLOUDFLARE_OAUTH_SETUP_REDIRECT` | 是 | `https://api.example.com/cloudflare-app/setup` |
+| `CLOUDFLARE_BYOK_ENCRYPTION_KEY` | 是 | 一把加密金鑰 |
+
+### Jira、Asana 與 Sentry
+
+每一個都需要在供應商端建立 OAuth App，並設定四個變數：`<NAME>_OAUTH_CLIENT_ID`、`<NAME>_OAUTH_CLIENT_SECRET`、設為下方 redirect URL 的 `<NAME>_OAUTH_SETUP_REDIRECT`，以及 `<NAME>_TOKEN_ENCRYPTION_KEY`。`<NAME>` 為 `JIRA`、`ASANA` 或 `SENTRY`。
+
+| 連接器 | 要建立的 App | Redirect URL | Scopes |
+| --- | --- | --- | --- |
+| Jira | 一個 Atlassian OAuth 2.0 (3LO) App | `https://api.example.com/jira-app/setup` | `read:jira-work`, `write:jira-work`, `read:jira-user`, `offline_access` |
+| Asana | 一個 Asana OAuth App | `https://api.example.com/asana-app/setup` | `default` |
+| Sentry | 一個 Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read` |
+
+### Lark 與飛書
+
+這兩者沒有全伺服器共用的 App 金鑰。每個團隊在 Lark 或飛書中建立自己的自建應用程式，並在 Nuphos 中輸入它。在該應用程式中，把事件請求 URL 設為 `https://api.example.com/lark/events/<app-id>`，設定一個 Encrypt Key，並訂閱 `im.message.receive_v1`、`im.chat.member.bot.added_v1` 與 `im.chat.member.bot.deleted_v1`。該應用程式至少需要 `im:message:send_as_bot`、`im:resource` 與 `contact:read`。
+
+在伺服器上，把 `LARK_TOKEN_ENCRYPTION_KEY` 設為一把加密金鑰。未設定時改用 `LINEAR_TOKEN_ENCRYPTION_KEY`。
+
+### Google Workspace
+
+沒有全伺服器共用的金鑰。每個團隊在團隊設定中新增自己的 Google OAuth 用戶端。該用戶端必須允許以下 redirect URI：
+
+- `https://api.example.com/personal-credentials/gmail/callback`
+- `https://api.example.com/personal-credentials/google-drive/callback`
+- `https://api.example.com/personal-credentials/google-calendar/callback`
+- `https://api.example.com/personal-credentials/google-sheets/callback`
+- `https://api.example.com/personal-credentials/google-docs/callback`
+- `https://api.example.com/personal-credentials/google-slides/callback`
+
+Google 權杖以 `LINEAR_TOKEN_ENCRYPTION_KEY` 封存。
+
+### Notion 與其他貼上的金鑰
+
+Notion，以及使用者透過貼上權杖來連接的雲端帳號（例如 Linode），在伺服器上只需要一把加密金鑰。請設定它們會改用的 `CLOUDFLARE_BYOK_ENCRYPTION_KEY`，或為其中一個設定專屬金鑰，例如 `NOTION_BYOK_ENCRYPTION_KEY`。`apps/backend/.env.example` 列出了每把金鑰及其備援。
+
+### 透過 Composio 連接 Microsoft 365、Figma、Trello 等服務
+
+Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supabase、Vercel 與 Canva 透過 [Composio](https://composio.dev) 連接。不需要建立 Microsoft App。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `NUPHOS_COMPOSIO_API_KEY` | 是 | 你的 Composio API 金鑰。它會開啟以上所有連接器。 |
+| `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | 使用觸發條件時 | Composio 為傳送到 `https://api.example.com/webhooks/composio` 之 Webhook 顯示的 `whsec_...` secret |
+
+### 會議
+
+若要讓 Agent 加入會議，請設定來自 [Recall.ai](https://www.recall.ai) 的 `RECALL_API_KEY` 與 `RECALL_WEBHOOK_SECRET`。把它的 Webhook 傳送到 `https://api.example.com/meetings/recall/webhook`。
+
+## 設定參考
+
+以下是你最可能會變更的設定。每一項都記錄在 [`values.yaml`](https://github.com/nuphos/nuphos/blob/main/deploy/helm/nuphos/values.yaml) 中。
+
+### 後端
+
+| 設定 | 預設值 | 用途 |
+| --- | --- | --- |
+| `backend.url` | 無，必填 | 後端的公開 HTTPS 位址 |
+| `backend.image.tag`、`backend.image.digest` | chart 的 app 版本 | 要執行哪個後端映像檔。digest 優先於 tag。使用 Redis 時，請使用 0.190.1 或更新版本。 |
+| `backend.replicas` | `1` | 執行多少個後端 pod。超過 1 個需要 Redis。 |
+| `backend.clientIpSource` | `forwarded:1` | 速率限制所用的用戶端 IP 從哪裡取得。請見[用戶端 IP](#用戶端-ip)。 |
+| `backend.terminationGracePeriodSeconds` | `120` | 停止中的後端讓 Agent 執行完成的等待時間 |
+| `backend.extraEnv` | `[]` | 以純文字提供的額外變數。項目會取代 chart 中的同名變數。 |
+| `backend.envFrom` | `[]` | 以變數形式載入的整個 Secret 或 ConfigMap |
+| `backend.podDisruptionBudget.enabled` | `false` | 在節點排空時，除了 `maxUnavailable` 個 pod 之外，其餘 pod 都保持執行 |
+| `backend.serviceAccount` | 無 | 建立或指定一個 service account，例如用於雲端 workload identity |
+| `backend.extraVolumes`、`backend.extraVolumeMounts` | `[]` | 額外的檔案，例如資料庫的 CA bundle |
+| `backend.resources` | 250m CPU、512Mi 記憶體 | Pod 大小。`nodeSelector`、`tolerations` 與 `affinity` 決定 pod 的配置位置。 |
+
+### 資料服務
+
+| 設定 | 預設值 | 用途 |
+| --- | --- | --- |
+| `mongo.enabled` | `true` | 在 release 中執行 MongoDB |
+| `mongo.database` | `nuphos` | 資料庫名稱 |
+| `mongo.external.uriSecret.name`、`.key` | 無、`MONGODB_URI` | 你自己的 MongoDB 連線字串，搭配 `mongo.enabled: false` |
+| `valkey.enabled` | `true` | 在 release 中執行 Valkey |
+| `redis.urlSecret.name`、`.key` | 無、`ATLAS_REDIS_URL` | 你自己的 Redis URL（含密碼），從你管理的 Secret 讀取。需要 `valkey.enabled: false`。 |
+| `storage.enabled` | `true` | 在 release 中執行 RustFS |
+| `storage.url` | 無，必填 | 檔案儲存空間的公開 HTTPS 位址 |
+| `storage.endpoint` | 叢集內的 RustFS，或 `storage.url` | 後端連到儲存空間的位址 |
+| `storage.region`、`storage.accessKey` | `us-east-1`、`nuphos` | S3 區域與 access key |
+| `storage.buckets.*` | `nuphos-file-transfers`、`nuphos-skills`、`nuphos-journal` | Bucket 名稱 |
+| `*.persistence.size`、`*.persistence.storageClass` | 請見[開始之前](#開始之前) | 每個內建服務的磁碟區大小與類別 |
+
+### 機密、網路與其他
+
+| 設定 | 預設值 | 用途 |
+| --- | --- | --- |
+| `secrets.existingSecret` | 無 | 你自己管理的 Secret。設定後 chart 不會建立任何 Secret。 |
+| `secrets.jwtSecret`、`mongoPassword`、`storageSecretKey`、`redisPassword` | 自動產生 | 只有在工具不存取叢集就產生資訊清單時才需要設定 |
+| `secrets.runtimeJoinToken` | 無 | 內建執行環境的加入權杖 |
+| `runtime.enabled` | `true` | 在 release 中執行一個執行環境 |
+| `runtime.image.tag` | chart 的執行環境版本 | 要執行哪個執行環境映像檔 |
+| `ingress.enabled`、`ingress.className` | `true`、無 | 後端與儲存空間的 Ingress |
+| `ingress.annotations` | `{}` | 套用到每個 Ingress 的 annotations。`ingress.backend.annotations` 與 `ingress.storage.annotations` 會為單一主機額外加入。 |
+| `ingress.tls` | `[]` | TLS Secret 及其主機 |
+| `networkPolicy.enabled` | `true` | 只允許後端連到 MongoDB 與 Valkey |
+| `extraObjects` | `[]` | 任何其他要隨 release 安裝的資訊清單 |
+
+不存取叢集就產生資訊清單的工具（例如 `helm template` 或 Argo CD）每次產生時都會建立新密碼。使用這類工具時，請設定 `secrets.*` 值，或使用 `secrets.existingSecret`。
+
+### 用戶端 IP
+
+每一項依 IP 計算的速率限制（例如登入嘗試）都以 `backend.clientIpSource` 指定的位址為依據。請依照後端前方的架構設定它：
+
+| 後端前方是 | 值 |
+| --- | --- |
+| 使用預設設定的 ingress-nginx | `forwarded:1`（預設值） |
+| ingress-nginx 前方還有雲端負載平衡器 | `forwarded:2` |
+| Cloudflare | `cloudflare` |
+| 什麼都沒有 | `socket` |
+
+`forwarded:<N>` 會讀取 `X-Forwarded-For` 從右邊數來第 N 個位址，所以 N 就是 proxy 的數量。設得太低時，所有人會共用同一個限制；設得太高時，呼叫端可以自行選擇自己的位址。設定錯誤不會產生任何錯誤訊息。
+
+## 執行環境與擴充
+
+### 執行環境
+
+內建的執行環境是單一 pod。它不監聽任何連接埠，並在叢集內連到後端，所以不需要 Ingress。它加入之後，請保留 `secrets.runtimeJoinToken` 的設定：權杖只能使用一次，但沒有它的話，執行環境重新啟動時會遺失自己的憑證。
+
+若要新增更多電腦，請在其他機器上執行執行環境。為每一台建立一組加入權杖：
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- \
+  nuphos-admin join-token --team <team-id> --label build-server
+```
+
+接著在那台已安裝 [Nuphos CLI](/zh-Hant/developers/cli) 的機器上執行以下指令。它會從標準輸入讀取權杖，而且不會顯示提示，所以請直接貼上權杖並按 Enter：
+
+```bash
+NUPHOS_API_URL=https://api.example.com nuphos agent --join -
+```
+
+若要讓執行環境與資料庫有更強的隔離，請設定 `runtime.enabled: false`，並在叢集外執行所有執行環境。
+
+### 多個後端副本
+
+後端在有 Redis 時（內建的 Valkey 或你自己的 Redis）可以執行多個 pod。請調高 `backend.replicas` 並開啟 disruption budget：
+
+```yaml
+backend:
+  replicas: 3
+  podDisruptionBudget:
+    enabled: true
+```
+
+有 Redis 時，升級會先啟動新的 pod，再停止舊的 pod。停止中的 pod 會讓正在進行的 Agent 回合最多在 `backend.terminationGracePeriodSeconds` 內完成。
+
+沒有 Redis 時（`valkey.enabled: false`，且未設定 `redis.urlSecret.name`），後端會把狀態保存在記憶體中。排程的觸發條件與背景佇列都會關閉，後端只執行一個 pod，升級時會重新啟動它。這種情況下，chart 會拒絕超過一個副本。
+
+內建的 MongoDB、Valkey 與 RustFS 都是單一 pod。若需要高可用性，請使用託管或叢集化的服務，並讓 chart 指向它們。
+
+## 升級
+
+拉取新版 chart，並用安裝時相同的 values 檔案升級：
+
+```bash
+git pull
+helm upgrade nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
+```
+
+如果你當初是用 `--set` 安裝的，請改用 `--reset-then-reuse-values`。單純的 `--reuse-values` 會保留舊版 chart 的預設值，導致新版 chart 新增的設定缺漏，使升級失敗。
+
+升級前，請閱讀 [chart README](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md#upgrading-the-chart) 中你跳過的每個 chart 版本的說明。
+
+### 升級到 0.6.0
+
+Chart 0.6.0 讓 Redis 在每種設定下只有一個入口：內建的 Valkey，或 `redis.urlSecret`。
+
+- `redis.url` 已移除，只要它還有設定，chart 就會以 `redis.url was removed in chart
+  0.6.0` 停止。請把 URL 放進 Secret，例如放在 `secrets.existingSecret` 的 `ATLAS_REDIS_URL` 下，並讓 `redis.urlSecret` 指向它。
+- 使用你自己的 Redis 時，請把密碼放進 URL。`REDIS_PASSWORD` 不會再補齊它；後端只會在 Sentinel 時讀取它。
+- 內建 Valkey 的密碼會放進 `ATLAS_REDIS_URL`，所以只能使用字母、數字與 `. _ ~ -`。這包括 `secrets.redisPassword`、`secrets.existingSecret` 中的 `REDIS_PASSWORD`，以及先前安裝保存在產生的 Secret 中的密碼。如果保存的密碼含有其他字元，升級會停止；請設定新的 `secrets.redisPassword`，並重新啟動 `<release>-valkey` StatefulSet。
+- Chart 不再設定 `ATLAS_REDIS_ENABLED`。當設定了 `ATLAS_REDIS_URL` 或 `ATLAS_REDIS_SENTINELS` 時，後端就會開啟 Redis。
+- `backend.omitEnv` 已移除，只要它還有設定，chart 就會以 `backend.omitEnv was
+  removed in chart 0.6.0` 停止。請在 `backend.extraEnv` 中設定該變數，以取代 chart 的設定。
+當 `kubectl -n nuphos rollout status deploy/nuphos-backend` 執行完成，而且你的 App 重新連線，就代表成功了。
+
+## 備份
+
+依重要性排序，請備份以下項目：
+
+- **MongoDB。** 它保存了檔案以外的一切。使用內建 MongoDB 時：
+
+  ```bash
+  kubectl -n nuphos exec nuphos-mongo-0 -- sh -c \
+    'mongodump --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' \
+    > nuphos-mongo-$(date +%F).archive.gz
+  ```
+
+  以同樣方式用 `mongorestore --archive --gzip --drop` 還原。使用你自己的 MongoDB 時，請使用它的備份機制。
+
+- **Chart 的 Secret**（`nuphos-secrets` 或你的 `existingSecret`）以及你的連接器 Secret。沒有 JWT secret，所有人都必須重新登入；沒有加密金鑰，每個連接器都必須重新連接。請在叢集外的安全地方保留一份副本。
+- **檔案儲存空間。** 用任何 S3 工具複製 bucket，或為 RustFS 磁碟區建立快照。
+- **Valkey** 不需要為排程備份：後端啟動時會重新建立排程。仍在其佇列中等待的工作（例如尚未傳送到任務的 GitHub 事件）會隨之遺失。它的磁碟區會在重新啟動之間保留這些工作。
+
+## 解除安裝
+
+```bash
+helm uninstall nuphos -n nuphos
+```
+
+這會移除工作負載，但保留你的資料。MongoDB、Valkey、RustFS 與執行環境的磁碟區都會保留，產生的 Secret 也是。在同一個命名空間以相同 release 名稱重新安裝時，會再次使用它們。若要刪除一切，請刪除命名空間：
+
+```bash
+kubectl delete namespace nuphos
+```
+
+<Warning>
+  刪除命名空間會刪除磁碟區與 Secret，連同你所有的資料與金鑰。請先備份。
+</Warning>
+
+## 疑難排解
+
+### 安裝失敗並顯示來自 chart 的訊息
+
+當設定彼此不相容時，chart 會在變更任何東西之前停止。每則訊息都會說明要修改什麼：
+
+| 訊息開頭 | 修正方式 |
+| --- | --- |
+| `backend.replicas above 1 needs Redis` | 開啟 `valkey.enabled`，或設定 `redis.urlSecret.name` |
+| `mongo.enabled is false` | 設定 `mongo.external.uriSecret`，或透過 `backend.extraEnv` 或 `backend.envFrom` 提供 `MONGODB_URI` |
+| `Redis is set twice` | 若要透過 `redis.urlSecret.name` 使用你自己的 Redis，請設定 `valkey.enabled: false` |
+| `redis.url was removed in chart 0.6.0` | 把 URL 放進 Secret，將 `redis.urlSecret.name` 設為它，並設定 `valkey.enabled: false` |
+| `backend.omitEnv was removed in chart 0.6.0` | 在 `backend.extraEnv` 中設定該變數，以取代 chart 的設定 |
+| `REDIS_PASSWORD goes into the bundled Valkey's URL` | 設定新的 URL 安全 `secrets.redisPassword`，並重新啟動 `<release>-valkey` StatefulSet |
+
+### 後端一直沒有就緒
+
+先查看它的記錄，再查看它的健康檢查：
+
+```bash
+kubectl -n nuphos logs deploy/nuphos-backend --tail=100
+curl https://api.example.com/health/db
+curl https://api.example.com/health/redis
+```
+
+常見原因是 MongoDB 連線字串錯誤、後端無法連到的 Redis URL，或你自己的 Secret 中缺少 `NUPHOS_JWT_SECRET`。
+
+### Agent 回覆在一分鐘後中斷
+
+Ingress 關閉了用來串流回覆的 WebSocket。請如快速開始所示，把 `proxy-read-timeout` 與 `proxy-send-timeout` 調高到 `3600`，或調高你的 controller 中對應的逾時設定。
+
+### 檔案上傳或下載失敗
+
+App 與執行環境會開啟指向 `storage.url` 的檔案連結。請確認從團隊成員工作的地方，這個位址可以解析，而且具備有效的憑證。使用 ingress-nginx 時，在你調高 `proxy-body-size` 之前，超過 1 MB 的上傳都會失敗。
+
+### 執行環境沒有出現在設定 → 電腦中
+
+執行環境沒有加入權杖，或它的權杖在加入之前就已經被使用過。請建立新的權杖，並依照快速開始的方式保存，然後用 `kubectl -n nuphos logs nuphos-runtime-0` 查看它的記錄。
+
+### 連接器以 `credential_key_unavailable` 失敗
+
+它的加密金鑰缺少或不是 32 位元組。請見[加密金鑰](#加密金鑰)。
+
+### 速率限制同時影響所有人
+
+`backend.clientIpSource` 與你的 proxy 架構不符，所以每個請求看起來都來自同一個位址。請見[用戶端 IP](#用戶端-ip)。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="架設你自己的 Nuphos 伺服器" icon="server" href="/zh-Hant/developers/self-host">
+    比較 Helm 與 Docker Compose、Railway。
+  </Card>
+  <Card title="執行環境與電腦" icon="microchip" href="/zh-Hant/runtimes/overview">
+    了解執行環境如何加入你的團隊並執行 Agent。
+  </Card>
+  <Card title="連接器" icon="plug" href="/zh-Hant/connectors/overview">
+    了解 Agent 透過每個連接器能做什麼。
+  </Card>
+  <Card title="Nuphos CLI" icon="terminal" href="/zh-Hant/developers/cli">
+    用 `nuphos agent` 加入更多電腦。
+  </Card>
+</CardGroup>

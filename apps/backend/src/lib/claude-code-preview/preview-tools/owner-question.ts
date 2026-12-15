@@ -38,16 +38,17 @@ export const ownerDecision = z
 
 /**
  * Opens the card for a post's `decision` as request_user_decision does, and says how it went.
- * The post has gone out by then, so a failure says not to post again. The card's label is
+ * The post goes out either way, so a failure says not to post again. The card's label is
  * its question: request_user_decision drops the label, and a post's may be longer than it takes.
  */
 export async function askOwner(
   ctx: PreviewToolContext,
   decision: z.infer<typeof ownerDecision>,
+  files: string[] = [],
 ): Promise<unknown> {
   const { request_user_decision: ask } = decisionToolModule().handlers(ctx)
   const result = ask
-    ? await ask({ label: decision.question, ...decision }).catch((err: unknown) =>
+    ? await ask({ label: decision.question, ...decision, files }).catch((err: unknown) =>
         toolError(err instanceof Error ? err.message : String(err)),
       )
     : toolError('No decision card here.')

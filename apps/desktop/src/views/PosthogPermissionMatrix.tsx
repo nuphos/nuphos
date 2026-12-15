@@ -16,7 +16,7 @@ import type { PosthogAccess, PosthogPermissions, PosthogScopeCatalog } from '../
 const LEVELS: PosthogAccess[] = ['none', 'read', 'write']
 
 const SEGMENT_CLASS =
-  'h-7 px-2.5 text-[11.5px] text-secondary outline-none transition-colors hover:text-main focus-visible:ring-2 focus-visible:ring-line-focus data-[pressed]:bg-action-primary data-[pressed]:text-inverse data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 inline-flex items-center gap-1'
+  'h-7 px-2.5 text-[11.5px] text-secondary outline-none transition-colors hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus data-[pressed]:bg-action-primary data-[pressed]:text-inverse data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 inline-flex items-center gap-1'
 
 const GROUP_CLASS =
   'inline-flex overflow-hidden rounded-md border border-line-control divide-x divide-line-control'

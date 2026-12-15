@@ -1,5 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
-
 import { config } from '@/config'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
@@ -7,8 +5,6 @@ import { logEvent } from '@/lib/observability'
 import type { MeetingsConfig } from '@/config/meetings'
 
 type Recall = NonNullable<MeetingsConfig['recall']>
-
-const MAX_SKEW_SECONDS = 5 * 60
 
 export function recallConfig(): Recall {
   const recall = config.meetings.recall
@@ -94,6 +90,14 @@ export async function createMeetingBot(input: {
     meeting_url: input.meetingUrl,
     bot_name: input.botName,
     automatic_video_output: { in_call_recording: image, in_call_not_recording: image },
+    // Everyone in the call is told once, pinned for whoever joins later, what the bot is.
+    chat: {
+      on_bot_join: {
+        send_to: 'everyone',
+        message: `Hi, I'm ${input.botName}, an AI assistant on Nuphos. I transcribe this call live for the person who sent me; no audio or video is recorded. Ask me to leave at any time.`,
+        pin: true,
+      },
+    },
     // Recall leaves an empty call in seconds by default; this also leaves one where only notetakers
     // are left. Bots are told by name only: people who just type in the chat never count as bots.
     automatic_leave: {
@@ -150,29 +154,4 @@ export async function meetingBotStatus(botId: string) {
     joined: changes.some(({ code }) => code.startsWith('in_call')),
     last: changes.at(-1),
   }
-}
-
-/** Recall signs `id.timestamp.body` with the workspace secret (Standard Webhooks). */
-export function verifyRecallSignature(
-  secret: string,
-  headers: { id?: string; timestamp?: string; signature?: string },
-  body: string,
-  now = Date.now(),
-): boolean {
-  const { id, timestamp, signature } = headers
-
-  if (!id || !timestamp || !signature || !secret.startsWith('whsec_')) return false
-  const skew = Math.abs(now / 1000 - Number(timestamp))
-
-  if (!Number.isFinite(skew) || skew > MAX_SKEW_SECONDS) return false
-  const expected = createHmac('sha256', Buffer.from(secret.slice('whsec_'.length), 'base64'))
-    .update(`${id}.${timestamp}.${body}`)
-    .digest()
-
-  return signature.split(' ').some((versioned) => {
-    const [version, value] = versioned.split(',')
-    const given = Buffer.from(value ?? '', 'base64')
-
-    return version === 'v1' && given.length === expected.length && timingSafeEqual(given, expected)
-  })
 }

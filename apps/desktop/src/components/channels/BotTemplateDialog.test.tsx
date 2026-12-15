@@ -16,6 +16,8 @@ let applies: Step[] = []
 // What the backend recorded: the items of the last apply that returned.
 let recorded = [{ kind: 'bot', state: 'pending' }]
 const chosen: { target: Target; copyId: string }[] = []
+// The runtime picked in the dialog's Runtime field; null when there is none to name.
+let picked: { id: string; provider: string } | null = null
 
 const preview = (items: { kind: string; state: string; error?: string }[]) => ({
   id: 'preview',
@@ -50,10 +52,22 @@ mock.module('../../api', () => ({
     agentSetConversationAvatar: () => Promise.resolve(),
   },
 }))
-// Where the Bot runs is not what these tests are about.
+// The card for a team with no runtime is not what these tests are about.
 mock.module('./BotImportRuntime', () => ({
   useBotRuntimeCard: () => ({ blocked: false, card: null }),
 }))
+mock.module('./useBotRuntimeChoice', () => ({
+  // Read when Add is pressed, as the field's current pick is.
+  useBotRuntimeChoice: () => ({
+    get runtime() {
+      return picked
+    },
+    control: {},
+    loading: false,
+    error: null,
+  }),
+}))
+mock.module('./BotRuntimeField', () => ({ BotRuntimeField: () => null }))
 mock.module('./botTemplates', () => ({
   useBotTemplates: () => ({
     data: [
@@ -95,6 +109,7 @@ beforeEach(async () => {
   applies = []
   recorded = [{ kind: 'bot', state: 'pending' }]
   chosen.length = 0
+  picked = null
   const values = {
     window: dom,
     document: dom.document,
@@ -158,6 +173,27 @@ test('a first try refused before any preview starts afresh, asking for no runtim
   assert.deepEqual(chosen[0]!.target, { teamId: 'team' })
   assert.deepEqual(chosen[1]!.target, { teamId: 'team' })
   assert.notEqual(chosen[1]!.copyId, chosen[0]!.copyId)
+})
+
+test('the runtime picked in the dialog is the one the import asks for', async () => {
+  picked = { id: 'codex-on-mac', provider: 'codex' }
+  chooses = [refused, () => Promise.resolve(preview([{ kind: 'bot', state: 'pending' }]))]
+  applies = [() => Promise.reject(new Error('stop here'))]
+
+  await add()
+  // Nothing was made yet, so a retry asks for whatever is picked now.
+  picked = { id: 'claude-on-box', provider: 'claude' }
+  await add('Retry')
+  assert.deepEqual(chosen[0]!.target, {
+    teamId: 'team',
+    runtimeId: 'codex-on-mac',
+    agentRuntime: 'codex',
+  })
+  assert.deepEqual(chosen[1]!.target, {
+    teamId: 'team',
+    runtimeId: 'claude-on-box',
+    agentRuntime: 'claude',
+  })
 })
 
 test('a try that fails after applying retries its copy on the runtime the server placed it on', async () => {
