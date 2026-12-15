@@ -26,9 +26,6 @@ backend:
   # Whole Secrets or ConfigMaps as env, e.g. [{ secretRef: { name: nuphos-backend-env } }].
   # A variable the chart or extraEnv sets wins over the same one here.
   envFrom: []
-  # Chart variables not to render, so envFrom supplies them: exact names or a
-  # prefix ending in *, e.g. [ATLAS_SKILLS_*, STORAGE_SECRET_KEY].
-  omitEnv: []
   podLabels: {}
   podAnnotations: {}
   # e.g. a CA bundle for an external MongoDB: a Secret volume and its mount.
@@ -100,7 +97,7 @@ secrets:
   jwtSecret: '' # NUPHOS_JWT_SECRET
   mongoPassword: '' # MONGO_PASSWORD
   storageSecretKey: '' # STORAGE_SECRET_KEY
-  redisPassword: '' # REDIS_PASSWORD, for the bundled Valkey or your own Redis
+  redisPassword: '' # REDIS_PASSWORD, for the bundled Valkey only. URL-safe characters only.
   # One-time token that joins the runtime to a team (`nuphos-admin join-token`). Keep it set.
   runtimeJoinToken: '' # RUNTIME_JOIN_TOKEN
 
@@ -130,8 +127,8 @@ mongo:
 
 # Cron triggers, background thread queues, journal sealing and more than one
 # backend replica need a Redis-compatible server. By default the chart runs a
-# single Valkey; set valkey.enabled to false and fill in redis to use your own,
-# or leave both empty to run one backend replica with its state in memory.
+# single Valkey; set valkey.enabled to false and redis.urlSecret to use your own,
+# or leave both off to run one backend replica with its state in memory.
 valkey:
   enabled: true
   image:
@@ -149,12 +146,11 @@ valkey:
   tolerations: []
   affinity: {}
 
-# Your own Valkey, Redis or Dragonfly, with valkey.enabled false. Set one of:
+# Your own Valkey, Redis or Dragonfly, with valkey.enabled false.
 redis:
-  # redis://[user:password@]host:port/db, or rediss:// for TLS. The chart keeps
-  # it in its Secret. Without a password in the URL, secrets.redisPassword is used.
-  url: ''
-  # Or read the URL from a Secret you manage, e.g. the one in secrets.existingSecret.
+  # A Secret you manage, e.g. the one in secrets.existingSecret, whose key holds
+  # redis://[user:password@]host:port/db, or rediss:// for TLS. Credentials go
+  # in the URL.
   urlSecret:
     name: ''
     key: ATLAS_REDIS_URL

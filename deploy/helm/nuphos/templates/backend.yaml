@@ -1,8 +1,15 @@
+{{- /* Settings removed in 0.6.0 fail instead of being ignored, since no schema checks values. */}}
+{{- if (.Values.redis | default dict).url }}
+{{- fail "redis.url was removed in chart 0.6.0: put the URL in a Secret, set redis.urlSecret.name to it and valkey.enabled=false" }}
+{{- end }}
+{{- if .Values.backend.omitEnv }}
+{{- fail "backend.omitEnv was removed in chart 0.6.0: set the variable in backend.extraEnv to replace the chart's" }}
+{{- end }}
 {{- $name := printf "%s-backend" (include "nuphos.fullname" .) }}
 {{- $redis := include "nuphos.redisSource" . }}
 {{- $replicas := int .Values.backend.replicas }}
 {{- if and (gt $replicas 1) (not $redis) }}
-{{- fail "backend.replicas above 1 needs Redis: set valkey.enabled, redis.url or redis.urlSecret.name" }}
+{{- fail "backend.replicas above 1 needs Redis: set valkey.enabled or redis.urlSecret.name" }}
 {{- end }}
 {{- /* An entry in extraEnv replaces the chart's variable of the same name in its place, so
 $(VAR) references to it still resolve; the rest follow the chart's. */}}
@@ -14,8 +21,7 @@ $(VAR) references to it still resolve; the rest follow the chart's. */}}
 {{- if not (or .Values.mongo.enabled .Values.mongo.external.uriSecret.name .Values.backend.envFrom (hasKey $extraEnvByName "MONGODB_URI")) }}
 {{- fail "mongo.enabled is false: set mongo.external.uriSecret, or provide MONGODB_URI through backend.extraEnv or backend.envFrom" }}
 {{- end }}
-{{- /* omitEnv leaves a variable to envFrom: an exact name, or a prefix ending in *. An empty
-value is skipped too: the backend treats it as unset, and it would hide envFrom's. */}}
+{{- /* An empty value is skipped: the backend treats it as unset, and it would hide envFrom's. */}}
 {{- $env := list }}
 {{- $chartNames := dict }}
 {{- range include "nuphos.backendEnv" . | fromYamlArray }}
@@ -24,11 +30,7 @@ value is skipped too: the backend treats it as unset, and it would hide envFrom'
 {{- if hasKey $extraEnvByName $name }}
 {{- $env = append $env (get $extraEnvByName $name) }}
 {{- else }}
-{{- $omit := and (hasKey . "value") (eq (toString .value) "") }}
-{{- range $.Values.backend.omitEnv }}
-{{- if or (eq . $name) (and (hasSuffix "*" .) (hasPrefix (trimSuffix "*" .) $name)) }}{{ $omit = true }}{{ end }}
-{{- end }}
-{{- if not $omit }}{{ $env = append $env . }}{{ end }}
+{{- if not (and (hasKey . "value") (eq (toString .value) "")) }}{{ $env = append $env . }}{{ end }}
 {{- end }}
 {{- end }}
 {{- range $extraEnv }}
