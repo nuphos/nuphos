@@ -169,7 +169,7 @@ impl TeamsAdapter {
     pub fn new(config: TeamsConfig) -> Self {
         Self {
             config,
-            client: reqwest::Client::new(),
+            client: crate::http_client::client(),
             token_cache: RwLock::new(None),
             jwks_cache: RwLock::new(None),
         }

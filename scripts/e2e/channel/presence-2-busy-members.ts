@@ -50,7 +50,7 @@ export default {
         document.documentElement.classList.remove('dark')
         document.documentElement.classList.add('light')
       })
-      await page.getByRole('button', { name: 'Share' }).first().click()
+      await page.getByRole('button', { name: 'Members' }).first().click()
       await page.getByText('Busy', { exact: true }).waitFor({ timeout: 30_000 })
       await page.screenshot({ path: `${artifacts}/presence-members-busy-light.png` })
       await page.keyboard.press('Escape')

@@ -276,6 +276,24 @@ impl Api {
         self.call(Method::DELETE, &format!("/vault/items/{}", name), &[], None).await.map(|_| ())
     }
 
+    /// The team key: `{ recipients, versions (with only the caller's wraps), rotationRequired, backup }`.
+    pub async fn team_key(&self, team: &str) -> Result<Value, ApiError> {
+        self.call(Method::GET, &format!("/teams/{team}/vault/team-key"), &[], None).await
+    }
+
+    pub async fn team_key_request(&self, team: &str, device: &str) -> Result<Value, ApiError> {
+        let body = json!({ "deviceId": device });
+        let path = format!("/teams/{team}/vault/team-key/recipients");
+        Ok(self.call(Method::POST, &path, &[], Some(&body)).await?["recipient"].take())
+    }
+
+    /// `wraps` gives the recipient every version: `[{ version, wrapped }]`.
+    pub async fn team_key_approve(&self, team: &str, recipient: &str, wraps: &[Value]) -> Result<Value, ApiError> {
+        let body = json!({ "wraps": wraps });
+        let path = format!("/teams/{team}/vault/team-key/recipients/{recipient}/approve");
+        Ok(self.call(Method::POST, &path, &[], Some(&body)).await?["recipient"].take())
+    }
+
     /// A Task's Triggers, or with no Task the caller's own (the backend
     /// returns a bare array of up to 100).
     pub async fn triggers(&self, team: &str, session: Option<&str>) -> Result<Vec<Value>, ApiError> {

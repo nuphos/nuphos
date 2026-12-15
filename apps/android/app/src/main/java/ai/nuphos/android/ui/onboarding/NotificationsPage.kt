@@ -63,30 +63,35 @@ import ai.nuphos.android.session.TourNotificationAccess
 import ai.nuphos.android.ui.components.BotFace
 import ai.nuphos.android.ui.profile.CurrentAppIcon
 
-private fun readAccess(context: Context, activity: MainActivity?): TourNotificationAccess = TourNotificationAccess.of(
-    granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
-    asked = activity?.notificationPermissionAsked == true,
-)
+private fun notificationsAllowed(context: Context): Boolean =
+    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+private fun readAccess(context: Context, activity: MainActivity?, allowed: (Context) -> Boolean): TourNotificationAccess =
+    TourNotificationAccess.of(granted = allowed(context), asked = activity?.notificationPermissionAsked == true)
 
 /**
  * A lock screen that fills with two notifications as Android shows the app's own, the newest
  * expanded with its reply field, then a way to turn notifications on. As iOS `NotificationsPage`:
  * Turn On shows the system prompt, which Android, as iOS, shows only once
  * ([MainActivity.requestNotificationPermission]); allowing goes on, refusing leaves Later and Open
- * Settings. Coming back from settings shows what changed there.
+ * Settings. Later only goes on, so Home shows the system prompt if it was never shown. Coming back
+ * from settings shows what changed there.
+ *
+ * [allowed] reads whether notifications are allowed. Device tests stand in for it: the suite allows
+ * them for every test, and taking a permission back ends the test process.
  */
 @Composable
-internal fun NotificationsPage(animate: Boolean, next: () -> Unit) {
+internal fun NotificationsPage(animate: Boolean, next: () -> Unit, allowed: (Context) -> Boolean = ::notificationsAllowed) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? MainActivity
     var count by remember { mutableIntStateOf(0) }
     var revealed by remember { mutableStateOf(false) }
     var motion by remember { mutableStateOf<TourMotion>(TourMotion.None) }
-    var access by remember { mutableStateOf(readAccess(context, activity)) }
+    var access by remember { mutableStateOf(readAccess(context, activity, allowed)) }
 
     // Back from settings, or from the system prompt, show what changed.
     LifecycleResumeEffect(Unit) {
-        access = readAccess(context, activity)
+        access = readAccess(context, activity, allowed)
         onPauseOrDispose {}
     }
 
@@ -120,8 +125,7 @@ internal fun NotificationsPage(animate: Boolean, next: () -> Unit) {
                     if (off) Text(stringResource(R.string.onboarding_notifications_off), color = TourColors.muted, fontSize = 13.sp,
                         lineHeight = 18.sp, textAlign = TextAlign.Center)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Later is an answer too: Home does not show the system prompt right after it.
-                        LaterButton { activity?.markNotificationPromptAsked(); next() }
+                        LaterButton(next)
                         if (off) PrimaryButton(stringResource(R.string.onboarding_notifications_open_settings), {
                             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -129,7 +133,7 @@ internal fun NotificationsPage(animate: Boolean, next: () -> Unit) {
                         else PrimaryButton(stringResource(R.string.onboarding_notifications_turn_on), {
                             if (activity == null) next()
                             else activity.requestNotificationPermission { granted ->
-                                access = readAccess(context, activity)
+                                access = readAccess(context, activity, allowed)
                                 if (granted) next()
                             }
                         }, Modifier.weight(1f).testTag("onboarding.next"))

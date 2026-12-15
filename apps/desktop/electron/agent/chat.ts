@@ -1,3 +1,6 @@
+import { atlasErrorInfo } from '../atlas/error.ts'
+import { inOrder, sealMessages } from '../vault/conversation.ts'
+
 import { postChatAttempt } from './chat-attempt'
 import { handleChatHttpFailure } from './chat-http-failure'
 import { resolveStreamOutcome } from './chat-outcome'
@@ -46,9 +49,10 @@ export async function startChat(args: StartChatArgs): Promise<void> {
 
   activeStreams.set(streamId, ac)
   previous?.abort()
+  const opened = inOrder(teamId, sessionId)
   const emit = (event: unknown) => {
     if (activeStreams.get(streamId) !== ac) return
-    broadcast('agent:event', { streamId, event })
+    opened(event, (frame) => broadcast('agent:event', { streamId, event: frame }))
   }
   const state = createChatStreamState(Math.max(0, Math.floor(args.resumeFrom ?? 0)))
   let firstFrameSeen = false
@@ -119,6 +123,16 @@ export async function startChat(args: StartChatArgs): Promise<void> {
 
       return
     }
+    let sent: StartChatArgs
+
+    try {
+      sent = { ...args, messages: await sealMessages(teamId, sessionId, messages) }
+    } catch (e) {
+      // An end-to-end encrypted team's message never leaves unsealed.
+      emit({ type: 'error', error: atlasErrorInfo(e).message })
+
+      return
+    }
     // The turn runs as this account; a sign-out or another account ends it.
     account.signal.addEventListener('abort', () => ac.abort(), { once: true, signal: ac.signal })
 
@@ -144,7 +158,7 @@ export async function startChat(args: StartChatArgs): Promise<void> {
           (explicitResume || state.reconnectAttempts > 0 || state.resumeFrom > 0)
 
         state.forceFreshStart = false
-        const res = await postChatAttempt(ctx, args, account, attemptAc, shouldResume)
+        const res = await postChatAttempt(ctx, sent, account, attemptAc, shouldResume)
 
         if (!res) return
         // The session was busy, or its owner has yet to approve: the message waits in its server queue.

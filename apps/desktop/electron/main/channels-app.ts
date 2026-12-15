@@ -49,7 +49,7 @@ export const appChannels = {
   'app:openNotificationSettings': () => openNotificationSettings(),
   'app:macPermissions': () => readMacPermissions(),
   'app:askMacPermission': (_e: unknown, permission: unknown) =>
-    permission === 'screen' || permission === 'accessibility'
+    permission === 'screen' || permission === 'accessibility' || permission === 'microphone'
       ? askMacPermission(permission)
       : undefined,
   'app:revealMacApp': () => revealMacApp(),

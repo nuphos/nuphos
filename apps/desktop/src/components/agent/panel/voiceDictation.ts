@@ -116,19 +116,21 @@ export function dictationInsert(text: string, before: string): string {
     : words
 }
 
-/** ⌘⇧U on macOS, Ctrl+Shift+U elsewhere: start or stop voice input. */
+/** ⌘⇧U on macOS, Ctrl+Shift+U elsewhere: start or stop voice input. `key` is the letter's code
+ *  for another such shortcut, as KeyL starts a call. */
 export function isVoiceShortcut(
   event: Pick<
     KeyboardEvent,
     'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'code' | 'isComposing'
   >,
   mac: boolean,
+  key = 'KeyU',
 ): boolean {
   return (
     (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
     event.shiftKey &&
     !event.altKey &&
-    event.code === 'KeyU' &&
+    event.code === key &&
     !event.isComposing
   )
 }
