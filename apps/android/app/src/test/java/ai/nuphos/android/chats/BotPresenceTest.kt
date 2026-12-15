@@ -1,9 +1,14 @@
 package ai.nuphos.android.chats
 
 import ai.nuphos.android.data.Http
+import ai.nuphos.android.data.LanguageInterceptor
 import ai.nuphos.android.model.BotPresence
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelAgentsEnvelope
+import okhttp3.Interceptor
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -54,6 +59,26 @@ class BotPresenceTest {
         assertEquals("An older backend sends no sentence", "This Bot can’t reply right now.", BotPresence("offline", "usage_limit").note())
         assertEquals("This Bot can’t reply right now.", BotPresence("offline", "owner_removed", message = " ").note())
         for (presence in listOf(BotPresence("online"), BotPresence("busy"))) assertNull(presence.toString(), presence.note())
+    }
+
+    @Test fun everyRequestAsksForTheAppsLanguageUnlessItAlreadyNamesOne() { // #7214
+        fun sent(request: Request): Request? {
+            var out: Request? = null
+            val chain = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Interceptor.Chain::class.java)) { _, method, args ->
+                when (method.name) {
+                    "request" -> request
+                    "proceed" -> (args!![0] as Request).also { out = it }.let {
+                        Response.Builder().request(it).protocol(Protocol.HTTP_1_1).code(200).message("OK").build()
+                    }
+                    else -> throw UnsupportedOperationException(method.name)
+                }
+            } as Interceptor.Chain
+            LanguageInterceptor { "zh-TW" }.intercept(chain)
+            return out
+        }
+        val plain = Request.Builder().url("https://nuphos.test/agent/conversations").build()
+        assertEquals("zh-TW", sent(plain)?.header("Accept-Language"))
+        assertEquals("ja", sent(plain.newBuilder().header("Accept-Language", "ja").build())?.header("Accept-Language"))
     }
 
     @Test fun aBotOutOfUsageAlsoSaysWhenItCanReplyAgainWhileThatIsStillAhead() {
