@@ -104,7 +104,7 @@ export function registerOnpremEnrolmentRoutes(
           : {}),
         createdAt: now,
         tokenIssuedAt: now,
-        access: await newBindingAccess(c, { now: now }),
+        access: await newBindingAccess(c, { now }),
       }
 
       if (!(await appendCluster(teamId, binding, now))) {

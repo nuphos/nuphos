@@ -89,7 +89,7 @@ linodeAccountsRoutes.post(
       label,
       encryptedToken,
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await appendEnvironmentBinding(
