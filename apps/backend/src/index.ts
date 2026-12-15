@@ -51,7 +51,7 @@ import { backfillPersonalTokenExpiry } from '@/lib/identity/cli-tokens'
 import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
 import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
-import { markShuttingDown } from '@/lib/lifecycle'
+import { markResourceLinksMoved, markShuttingDown } from '@/lib/lifecycle'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
@@ -172,9 +172,10 @@ logEvent('info', 'backend.server.listening', {
   port: config.port,
 })
 
-// Reads use only the rows (#7217), so a large backlog moves after listening, not before probes.
+// Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
 backfillResourceLinks().then(
   (conversations) => {
+    markResourceLinksMoved()
     if (conversations) logEvent('info', 'backend.migration.resource_links_moved', { conversations })
   },
   (error: unknown) => {
