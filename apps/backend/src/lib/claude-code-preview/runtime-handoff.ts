@@ -2,12 +2,13 @@ import { getConversationBySessionId } from '@/lib/agent/db'
 import { isBot } from '@/lib/agent/db/read-state'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
+import { agentRuns } from '@/lib/agent/run-admission'
 import { getActiveAgentRunForSession } from '@/lib/agent/run-store/ownership'
 import { backfillRunIndexes, sweepAbandonedAgentRuns } from '@/lib/agent/run-store/run-index'
 import { ownerKey } from '@/lib/agent/run-store/shared'
 import { sweepQueuedSessions } from '@/lib/agent/session-released'
 import { AppError } from '@/lib/errors'
-import { isShuttingDown } from '@/lib/lifecycle'
+import { RunHandoff, isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
 import { withRedis } from '@/lib/redis'
 
@@ -21,12 +22,14 @@ import { claimRuntimeHandoffs } from './runtime-handoff-claim'
 import {
   RUNTIME_HANDOFFS_KEY as HANDOFFS_KEY,
   advertiseRuntimeHandoffs,
+  noteAdoptedTriggerTurn,
   runtimeHandoffField as field,
   sessionHandoff,
 } from './runtime-handoff-store'
 
 import type { RuntimeHandoff } from './runtime-handoff-store'
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
+import type { AgentRun } from '@/routes/agent/types'
 
 export type { RuntimeHandoff } from './runtime-handoff-store'
 
@@ -72,6 +75,18 @@ async function sessionsToHandOff(): Promise<TeamSession[]> {
   return sessions.filter((session) => session !== undefined)
 }
 
+/** The conversation's latest run here, if it is a Trigger-only turn still running or let go of. */
+function letGoTriggerTurn(conversationId: string): number | undefined {
+  let latest: AgentRun | undefined
+
+  for (const run of agentRuns.values())
+    if (run.sessionId === conversationId && run.createdAt >= (latest?.createdAt ?? 0)) latest = run
+  if (!latest?.triggerWoken) return undefined
+  if (latest.done && !(latest.abortController.signal.reason instanceof RunHandoff)) return undefined
+
+  return latest.turnStartedAt ?? latest.createdAt
+}
+
 /**
  * Let go of every session and close this replica's transports, then advertise
  * the sessions that need a new carrier. Closing first matters: the gateway
@@ -83,7 +98,11 @@ async function sessionsToHandOff(): Promise<TeamSession[]> {
 export async function publishRuntimeHandoffs(): Promise<number> {
   const sessions = await sessionsToHandOff()
   const at = Date.now()
-  const handoffs = sessions.map((session) => ({ ...sessionHandoff(session), at }))
+  const handoffs = sessions.map((session) => ({
+    ...sessionHandoff(session),
+    triggerTurnSince: letGoTriggerTurn(session.conversationId),
+    at,
+  }))
   const clients = new Set<TeamPreviewClient>()
 
   for (const session of sessionsByConversation.values()) {
@@ -160,6 +179,7 @@ export async function adoptRuntimeHandoff(handoff: RuntimeHandoff): Promise<void
     stale.stopObserving?.()
     sessionsByConversation.delete(field(handoff))
   }
+  noteAdoptedTriggerTurn(handoff)
   const session = await openConversationSession(
     handoff.teamId,
     handoff.conversationId,

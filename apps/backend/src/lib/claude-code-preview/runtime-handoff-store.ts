@@ -21,6 +21,8 @@ export type RuntimeHandoff = {
   abandonedStreamId?: string
   /** Where the session ran, so an offline computer is waited for instead of tried. */
   runtimeUrl?: string
+  /** When the carried turn began, if only Triggers began it, so its normal end stays quiet. */
+  triggerTurnSince?: number
 }
 
 export const runtimeHandoffField = (handoff: Pick<RuntimeHandoff, 'teamId' | 'conversationId'>) =>
@@ -37,6 +39,22 @@ export function sessionHandoff(session: TeamSession): Omit<RuntimeHandoff, 'at'>
     humanTurn: Boolean(session.runtime?.env?.NUPHOS_SESSION_ACTOR),
     runtimeUrl: session.endpoint.url,
   }
+}
+
+// Taken by the run the adopted session's output opens; a newer run of the conversation drops it.
+const adoptedTriggerTurns = new Map<string, number>()
+
+export function noteAdoptedTriggerTurn({ conversationId, triggerTurnSince }: RuntimeHandoff) {
+  if (triggerTurnSince === undefined) adoptedTriggerTurns.delete(conversationId)
+  else adoptedTriggerTurns.set(conversationId, triggerTurnSince)
+}
+
+export function takeAdoptedTriggerTurn(conversationId: string): number | undefined {
+  const since = adoptedTriggerTurns.get(conversationId)
+
+  adoptedTriggerTurns.delete(conversationId)
+
+  return since
 }
 
 export async function advertiseRuntimeHandoffs(handoffs: RuntimeHandoff[]): Promise<void> {
