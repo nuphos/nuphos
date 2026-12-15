@@ -6,20 +6,6 @@
     <string name="team_role_summary_administrator">Semua yang bisa dilakukan Editor, ditambah mengelola anggota, integrasi, dan pengaturan tim.</string>
     <string name="team_role_summary_editor">Mengedit pekerjaan bersama tim dan memakai kredensialnya, tetapi tidak bisa menghubungkan integrasi atau mengelola anggota.</string>
     <string name="team_role_summary_viewer">Melihat pekerjaan tim, mengobrol dengan Bot, dan menjalankan kueri database hanya-baca, tetapi tidak bisa mengedit pekerjaan bersama atau memakai kredensial cloud, Kubernetes, atau Git.</string>
-    <string name="team_role_can">Bisa</string>
-    <string name="team_role_cannot">Tidak bisa</string>
-    <string name="team_capability_view_team">Melihat anggota, Boards, dasbor, dan akun terhubung tim</string>
-    <string name="team_capability_chat">Mengobrol dengan Bot dan bekerja di tugas</string>
-    <string name="team_capability_query_databases">Menjalankan kueri hanya-baca di database tim</string>
-    <string name="team_capability_use_credentials">Memakai kredensial cloud, Kubernetes, dan Git tim</string>
-    <string name="team_capability_edit_shared_work">Membuat dan mengedit Boards, desain, diagram arsitektur, dan dasbor tim</string>
-    <string name="team_capability_change_databases">Menyusun, menyetujui, dan menjalankan perubahan database</string>
-    <string name="team_capability_change_monitors">Menambah, mengubah, dan menjeda monitor uptime</string>
-    <string name="team_capability_write_team_knowledge">Menulis skill, instruksi, dan memori tim</string>
-    <string name="team_capability_create_triggers">Membuat Pemicu yang memulai pekerjaan sesuai jadwal atau peristiwa</string>
-    <string name="team_capability_rename_team">Mengganti nama dan gambar tim</string>
-    <string name="team_capability_connect_integrations">Menghubungkan atau menghapus akun cloud, kluster, database, dan integrasi lain</string>
-    <string name="team_capability_manage_members">Mengundang orang, mengubah peran, dan menghapus anggota</string>
-    <string name="team_capability_manage_team_settings">Mengelola webhook, server MCP, runtime, dan domain email yang diizinkan</string>
+    <string name="team_role_learn_more">Pelajari lebih lanjut</string>
     <string name="team_role_change_confirm">Ubah %1$s menjadi %2$s? %3$s</string>
 </resources>

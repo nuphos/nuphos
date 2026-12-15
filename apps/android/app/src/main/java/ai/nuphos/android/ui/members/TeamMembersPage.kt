@@ -169,8 +169,8 @@ private fun InviteForm(store: TeamMembersStore, locked: Boolean) {
                 Text(stringResource(R.string.members_invite))
             }
         }
-        // One line for the chosen role, opening onto its can / can't list, so the members stay in view (#6839).
-        RoleSummaryDisclosure(role)
+        // One line for the chosen role, and a link to what each role can do.
+        RoleSummary(role)
     }
 }
 
