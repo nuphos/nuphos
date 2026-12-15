@@ -154,9 +154,10 @@ and reads these keys from yours:
 | `NUPHOS_JWT_SECRET` | Always. Any long random string, for example from `openssl rand -hex 32`. |
 | `STORAGE_SECRET_KEY` | Always. The secret key for `storage.accessKey`. |
 | `MONGO_PASSWORD` | Only with the bundled MongoDB. Use letters and digits only, because it goes into the connection string as is. |
-| `REDIS_PASSWORD` | Only with the bundled Valkey. With your own Redis, put the password in the URL instead. |
+| `REDIS_PASSWORD` | With the bundled Valkey. With your own Redis it is optional, and the backend uses it only when the URL has no password. |
 | `ATLAS_REDIS_URL` | When `redis.urlSecret.name` points at this Secret. |
 | `RUNTIME_JOIN_TOKEN` | Optional. The runtime's join token. |
+| `GEMINI_API_KEY` | Optional. Without it, live voice calls are off. |
 | `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `OIDC_CLIENT_SECRET` | Optional. See [Sign-in and email](#sign-in-and-email). |
 
 If a secrets manager owns these values, render an `ExternalSecret` or a similar
@@ -529,6 +530,9 @@ its team settings. That client must allow these redirect URIs:
 - `https://api.example.com/personal-credentials/gmail/callback`
 - `https://api.example.com/personal-credentials/google-drive/callback`
 - `https://api.example.com/personal-credentials/google-calendar/callback`
+- `https://api.example.com/personal-credentials/google-sheets/callback`
+- `https://api.example.com/personal-credentials/google-docs/callback`
+- `https://api.example.com/personal-credentials/google-slides/callback`
 
 Google tokens are sealed with `LINEAR_TOKEN_ENCRYPTION_KEY`.
 
@@ -649,7 +653,8 @@ kubectl -n nuphos exec deploy/nuphos-backend -- \
 ```
 
 Then, on that machine, with the [Nuphos CLI](/developers/cli) installed, run
-this and paste the token when it asks:
+this. It reads the token from standard input without a prompt, so paste it
+and press Enter:
 
 ```bash
 NUPHOS_API_URL=https://api.example.com nuphos agent --join -
