@@ -29,6 +29,8 @@ known.set('decision:d1', {
   target: { sessionId: 's1' },
 })
 
+// A teammate's public Bot the viewer cannot open still shows its name.
+known.set('thread:dog', { kind: 'thread', id: 'dog', accessible: false, bot: true, name: 'Dog' })
 known.set('trigger:g1', {
   kind: 'trigger',
   id: 'g1',
@@ -119,6 +121,13 @@ test('a post shows three objects, a row for the rest, and chips that open or say
           onOpen,
           children: 'Broken',
         }),
+        createElement(EntityChip, {
+          key: 'dog',
+          teamId: 'team',
+          entity: { kind: 'thread', id: 'dog' },
+          onOpen,
+          children: 'Dog',
+        }),
         // A Trigger with no Bot has nowhere to open.
         createElement(EntityChip, {
           key: 'trigger',
@@ -133,7 +142,7 @@ test('a post shows three objects, a row for the rest, and chips that open or say
       buttons().map((button) => button.textContent),
       ['Ship the beta?'],
     )
-    assert.equal(container.textContent, 'Ship the beta?UnavailableUnavailableNightly digest')
+    assert.equal(container.textContent, 'Ship the beta?UnavailableUnavailableDogNightly digest')
     act(() => buttons()[0]?.click())
     assert.deepEqual(opened, ['t2', 'd1'])
   } finally {

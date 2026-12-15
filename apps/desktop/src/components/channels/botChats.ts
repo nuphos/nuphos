@@ -13,6 +13,18 @@ export function botOfChannel(
   return faces?.length === 1 && faces[0]?.agent ? faces[0].id : undefined
 }
 
+/**
+ * A chat the viewer's Bot opened with a teammate's Bot: no group, and only Bots in it besides the
+ * viewer. It is the Bots' to hold, read from each Bot's own panel rather than listed as a chat.
+ */
+export function isBotToBotChat(
+  chat: { faces?: ChannelFace[]; group?: true; kind?: string } | null | undefined,
+): boolean {
+  const faces = chat?.group ? undefined : chat?.faces
+
+  return chat?.kind === 'channel' && (faces?.length ?? 0) > 1 && faces!.every((face) => face.agent)
+}
+
 /** One page of the viewer's channels, archived ones included. */
 export type ReadChannelPage = (cursor?: string) => Promise<AgentConversationsPage>
 

@@ -1,3 +1,5 @@
+import { isBotToBotChat } from '../channels/botChats.ts'
+
 import type { AgentConversation, AgentConversationsPage } from '../../api/agent-types.ts'
 
 // A page also carries its rows' parents (and theirs) the viewer may read but it left out.
@@ -48,7 +50,10 @@ export async function loadSidebarChats(
   }
 
   // Agents and group chats share one list (Chats), newest activity first.
-  return [...conversations.values()].sort((a, b) => activityTime(b) - activityTime(a))
+  // A Bot-to-Bot chat is read from its Bots' panels, not listed among the viewer's own chats.
+  return [...conversations.values()]
+    .filter((chat) => !isBotToBotChat(chat))
+    .sort((a, b) => activityTime(b) - activityTime(a))
 }
 
 const LISTINGS = [

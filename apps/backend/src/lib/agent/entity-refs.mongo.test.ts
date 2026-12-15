@@ -27,6 +27,9 @@ const viewer = { userId: owner.toHexString(), teamId }
 const task = `refs-task-${teamId}`
 const matesTask = `refs-mates-${teamId}`
 const otherTeamsTask = `refs-other-${teamId}`
+const matesPublicBot = `refs-public-bot-${teamId}`
+const matesPrivateBot = `refs-private-bot-${teamId}`
+const otherTeamsPublicBot = `refs-other-bot-${teamId}`
 const open = new ObjectId()
 const done = new ObjectId()
 const matesTodo = new ObjectId()
@@ -97,6 +100,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
       }),
       conversation(matesTask, mate, { inputRequests: [request('ask-mates', 'Mine?')] }),
       conversation(otherTeamsTask, owner, { teamId: otherTeam.toHexString() }),
+      conversation(matesPublicBot, mate, { avatar: 'dog', public: true }),
+      conversation(matesPrivateBot, mate, { avatar: 'cat' }),
+      conversation(otherTeamsPublicBot, mate, {
+        teamId: otherTeam.toHexString(),
+        avatar: 'fox',
+        public: true,
+      }),
     ] as never[])
     await todos().insertMany([
       { _id: open, ...viewer, taskId: task, title: 'x'.repeat(200), createdAt: new Date() },
@@ -135,7 +145,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
 
   afterAll(async () => {
     await teams().deleteMany({ _id: { $in: [team, otherTeam] } })
-    await agentConversations().deleteMany({ sessionId: { $in: [task, matesTask, otherTeamsTask] } })
+    await agentConversations().deleteMany({
+      sessionId: {
+        $in: [
+          task,
+          matesTask,
+          otherTeamsTask,
+          matesPublicBot,
+          matesPrivateBot,
+          otherTeamsPublicBot,
+        ],
+      },
+    })
     await todos().deleteMany({ teamId })
     await reminders().deleteMany({ teamId })
     await agentTriggers().deleteMany({ teamId })
@@ -214,6 +235,19 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('resolving entity refs', () => {
       bot: false,
       target: { sessionId: task },
     })
+  })
+
+  test('a teammate’s public Bot the viewer cannot open is still named', async () => {
+    const asked = [matesPublicBot, matesPrivateBot, otherTeamsPublicBot].map((id) => ({
+      kind: 'thread' as const,
+      id,
+    }))
+
+    expect(await resolveEntityRefs(asked, viewer)).toEqual([
+      { kind: 'thread', id: matesPublicBot, accessible: false, bot: true, name: matesPublicBot },
+      { kind: 'thread', id: matesPrivateBot, accessible: false },
+      { kind: 'thread', id: otherTeamsPublicBot, accessible: false },
+    ])
   })
 
   test('missing, a teammate’s private, another team’s and malformed all read the same', async () => {
