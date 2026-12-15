@@ -2,6 +2,11 @@ import { describe, expect, test } from 'bun:test'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 
+import {
+  noteAdoptedTriggerTurn,
+  takeAdoptedTriggerTurn,
+} from '@/lib/claude-code-preview/runtime-handoff-store'
+
 import { createClaudeCodeAutonomousUpdateHandler } from './chat-preview-autonomous'
 import { CONNECTION_LOST_TOOL_ERROR } from './chat-preview-handoff'
 
@@ -143,6 +148,23 @@ describe('autonomous turn interruption', () => {
       update: { kind: 'interrupted', reason: 'runtime_interrupted' },
     })
     expect(h.begins).toHaveLength(0)
+  })
+
+  test('a handed-over Trigger turn that ends without output leaves no marker behind', async () => {
+    const h = harness()
+
+    noteAdoptedTriggerTurn({ conversationId: context.conversationId, triggerTurnSince: 500 })
+    await h.handler.update({
+      ...context,
+      update: { kind: 'interrupted', reason: 'runtime_connection_lost' },
+    })
+    // The dropped connection may still reattach and carry the turn on.
+    expect(takeAdoptedTriggerTurn(context.conversationId)).toBe(500)
+
+    noteAdoptedTriggerTurn({ conversationId: context.conversationId, triggerTurnSince: 500 })
+    await h.handler.update({ ...context, update: { kind: 'complete' } })
+    expect(h.begins).toHaveLength(0)
+    expect(takeAdoptedTriggerTurn(context.conversationId)).toBeUndefined()
   })
 
   test('a dropped runtime connection ends the turn without saying the agent stopped', async () => {

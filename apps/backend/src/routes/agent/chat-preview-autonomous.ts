@@ -13,6 +13,7 @@ import {
   interruptToolSteps,
   turnInterruptedPart,
 } from '@/lib/claude-code-preview/preview-transcript'
+import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { logError } from '@/lib/observability'
 
 import { CONNECTION_LOST_TOOL_ERROR } from './chat-preview-handoff'
@@ -158,7 +159,16 @@ export function createClaudeCodeAutonomousUpdateHandler(deps: AutonomousTurnDeps
             ? openTurn(update)
             : turns.get(key)
 
-        if (!turn) return
+        if (!turn) {
+          // A handed-over Trigger turn that ended with nothing more to say; a later wakeup is not it.
+          if (
+            update.update.kind === 'complete' ||
+            update.update.reason !== 'runtime_connection_lost'
+          )
+            takeAdoptedTriggerTurn(update.conversationId)
+
+          return
+        }
         if (update.update.runtimeSnapshot)
           turn.emit({ type: 'runtime-state', snapshot: update.update.runtimeSnapshot })
         turns.delete(key)
