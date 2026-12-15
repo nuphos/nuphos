@@ -70,6 +70,7 @@ try {
     return /^[A-Za-z0-9_-]{1,200}$/.test(value) ? value : null;
   };
   // Brain ownership comes solely from openab's own thread_map.json (outside the agent-writable brain tree).
+  // An agent running as the same OS user can still edit it, so callers must keep access strictly owner-only.
   let threadMapCache;
   const readThreadMap = async () => {
     if (threadMapCache) return threadMapCache;
