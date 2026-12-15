@@ -17,6 +17,12 @@ export type BotGuestChat = {
   user: { id: string; name: string; email: string; avatarURL: string }
   lastActiveAt: string
   archived: boolean
+  /** Opened by a Bot with a teammate's Bot alone. */
+  botToBot: boolean
+  /** The Bots in it, by name. */
+  bots: string[]
+  /** Opened by this Bot's owner's own Bot, which the owner reads whole. */
+  own: boolean
 }
 
 export type BotGuestMessage = {

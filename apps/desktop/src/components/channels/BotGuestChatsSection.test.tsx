@@ -68,6 +68,9 @@ test('shows teammates’ chats to the owner, group chats by title', async () => 
       user,
       lastActiveAt: '2026-01-01T00:00:00Z',
       archived: false,
+      botToBot: false,
+      bots: [],
+      own: false,
     },
     {
       sessionId: 'c2',
@@ -76,12 +79,35 @@ test('shows teammates’ chats to the owner, group chats by title', async () => 
       user,
       lastActiveAt: '2026-01-01T00:00:00Z',
       archived: false,
+      botToBot: false,
+      bots: [],
+      own: false,
     },
   ]
   const text = await render(true)
 
   assert.ok(text.includes('Alice'))
   assert.ok(text.includes('Launch room'))
+})
+
+test('shows a Bot-to-Bot chat as the Bots in it, not as a person', async () => {
+  chats = [
+    {
+      sessionId: 'c3',
+      group: false,
+      title: '',
+      user,
+      lastActiveAt: '2026-01-01T00:00:00Z',
+      archived: false,
+      botToBot: true,
+      bots: ['Nova', 'Dog'],
+      own: false,
+    },
+  ]
+  const text = await render(true)
+
+  assert.ok(text.includes('Nova & Dog'))
+  assert.ok(!text.includes('Alice'))
 })
 
 test('stays hidden for a non-owner and when there are no chats', async () => {
