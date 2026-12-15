@@ -149,6 +149,16 @@ class ChannelMotionFixtureDeviceTest {
     private val composerTop get() = compose.onNodeWithContentDescription("Message chat-a").fetchSemanticsNode().boundsInRoot.top
     private val jump get() = compose.onNodeWithContentDescription("Scroll to latest")
     private fun settle() { Thread.sleep(800); compose.waitForIdle() }
+    /**
+     * Others' posts up to [total], once the open chat holds them. A read that reached the server is too early to
+     * look: a small one goes first, and the one that brings the posts may still be on its way back.
+     */
+    private fun land(total: Int) {
+        count = total
+        val session = store.channelSession("chat-a")!!
+        compose.waitUntil(12_000) { session.posts.any { it.id == "p$total" } }
+        settle()
+    }
     private fun readOlder() {
         compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText("Post ${count - 20}"))
         settle()
@@ -231,10 +241,7 @@ class ChannelMotionFixtureDeviceTest {
         val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true)
         badge.assertDoesNotExist()
         assertTheJumpCoversNoPost()
-        val reads = detailReads()
-        count = 42
-        compose.waitUntil(12_000) { detailReads() > reads }
-        settle()
+        land(42)
         badge.assertIsDisplayed()
         assertTheJumpCoversNoPost()
         jump.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 new posts"))
@@ -249,10 +256,7 @@ class ChannelMotionFixtureDeviceTest {
     @Test fun theJumpKeepsItsOwnRoomAtLargerText() {
         render(fontScale = 1.3f)
         readOlder()
-        val reads = detailReads()
-        count = 42
-        compose.waitUntil(12_000) { detailReads() > reads }
-        settle()
+        land(42)
         assertTheJumpCoversNoPost()
         val button = jump.fetchSemanticsNode().boundsInRoot
         val badge = compose.onNodeWithTag("channel-jump-count", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -277,10 +281,7 @@ class ChannelMotionFixtureDeviceTest {
         waitFor("Still on its way")
         settle()
         readOlder()
-        val reads = detailReads()
-        count = 42
-        compose.waitUntil(12_000) { detailReads() > reads + 1 }
-        settle()
+        land(42)
         assertTrue("The post is still on its way", session.sending.any { it.text == "Still on its way" })
         jump.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 new posts"))
         jump.performClick()
