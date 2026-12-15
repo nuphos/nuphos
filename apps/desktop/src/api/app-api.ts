@@ -30,7 +30,6 @@ export const appApi = {
   appMacPermissions: () => window.api.appMacPermissions(),
   appAskMacPermission: (permission: MacPermission | 'microphone') =>
     window.api.appAskMacPermission(permission),
-  appRevealMacApp: () => window.api.appRevealMacApp(),
   appRelaunch: () => window.api.appRelaunch(),
   atlasListPersonalCredentials: () => window.api.atlasListPersonalCredentials(),
   atlasStartPersonalCredential: (provider: PersonalCredentialProvider, teamId?: string) =>
