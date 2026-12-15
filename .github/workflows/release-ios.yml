@@ -491,25 +491,25 @@ jobs:
           # A version cannot be edited while a submission holds it. Only
           # submissions that carry an App Store version are withdrawn; in-app
           # events and custom product pages in review are left alone.
-          # A READY_FOR_REVIEW submission is an unsubmitted draft and asc
-          # refuses to cancel it. One that holds an App Store version cannot be
-          # reused, and App Store Connect allows five open review submissions
-          # at a time, so the items are removed from those drafts, which
-          # frees them for the submit below to reuse.
+          # An unsubmitted READY_FOR_REVIEW draft that holds anything cannot be
+          # reused, and App Store Connect allows five open review submissions,
+          # so every draft is emptied and cancelled; what each one holds and
+          # any refusal are logged.
           PENDING='WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES'
           submissions() {
             asc review submissions-list --app "$APP_ID" --platform IOS --state "$1" \
               --include appStoreVersionForReview --output json \
               | jq -r '(.data // .)[] | select(.relationships.appStoreVersionForReview.data != null) | .id'
           }
-          for DRAFT in $(submissions READY_FOR_REVIEW); do
+          for DRAFT in $(asc review submissions-list --app "$APP_ID" --platform IOS --state READY_FOR_REVIEW --output json | jq -r '(.data // .)[].id'); do
             for ITEM in $(asc review items-list --submission "$DRAFT" --output json | jq -r '(.data // .)[].id'); do
-              if asc review items-remove --id "$ITEM" --confirm >/dev/null; then
-                echo "Removed item $ITEM from unsubmitted review draft $DRAFT." >> "$GITHUB_STEP_SUMMARY"
-              else
-                echo "::warning::Could not remove item $ITEM from unsubmitted review draft $DRAFT."
-              fi
+              asc review items-remove --id "$ITEM" --confirm >/dev/null || echo "::warning::Could not remove item $ITEM from draft $DRAFT."
             done
+            if asc review submissions-update --id "$DRAFT" --canceled=true --confirm >/dev/null; then
+              echo "Cancelled unsubmitted review draft $DRAFT." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not cancel unsubmitted review draft $DRAFT."
+            fi
           done
           OPEN="$(submissions "$PENDING")"
           for SUBMISSION in $OPEN; do
