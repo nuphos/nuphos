@@ -3,6 +3,7 @@ import { connect } from 'node:net'
 import { networkInterfaces } from 'node:os'
 
 import { LOCAL_STACK_TIMERS } from '../../apps/backend/src/config/local-stack-timers.ts'
+import { NO_REDIS } from './processes.ts'
 import { E2E_JWT_SECRET } from './slack-stub.ts'
 
 /** The runtime tunnel's timers, as the backend's local-stack preset sets them (NUPHOS_LOCAL_STACK).
@@ -22,7 +23,7 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     NUPHOS_JWT_SECRET: E2E_JWT_SECRET,
     MONGODB_URI: mongoUri,
     MONGODB_DB: 'nuphos_e2e',
-    ATLAS_REDIS_ENABLED: 'false',
+    ...NO_REDIS,
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
     // Also switches on the backend's fast timers (config/local-stack-timers.ts).
     NUPHOS_LOCAL_STACK: 'true',
