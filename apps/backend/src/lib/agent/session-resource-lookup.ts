@@ -48,14 +48,7 @@ export async function resourceCredentialAllowed(
 }
 
 export async function* linkedConversations(key: string) {
-  const seen = new Set<string>()
-
-  for await (const parent of agentConversations().find({ 'linkedResources.key': key })) {
-    seen.add(parent.sessionId)
-    yield parent
-  }
   for await (const row of resourceLinks().find({ 'resource.key': key })) {
-    if (seen.has(row.sessionId)) continue
     const parent = await agentConversations().findOne({
       _id: row.conversationId,
       teamId: row.teamId,
