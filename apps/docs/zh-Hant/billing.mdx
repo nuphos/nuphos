@@ -51,9 +51,21 @@ Nuphos 提供的[電腦](/zh-Hant/concepts)會持續在雲端上線，因此在�
 
 如果你團隊的電腦 vCPU 上限是 0，啟動電腦時會顯示 **你的團隊方案不包含 Nuphos 提供的電腦。選擇一個電腦方案即可開始使用。**
 
+## 語音分鐘數
+
+在桌面版中與任務進行語音通話會用掉語音分鐘數，這些分鐘數每個月隨訂閱提供。**設定 → 電腦**會在執行環境下方的**語音分鐘數**列顯示：本月上限中已使用的分鐘數、顯示剩餘額度的進度條，以及重設日期。每個月在 1 日 UTC 午夜重設。
+
+一通通話以最長五分鐘為一個區塊來計算分鐘數，每個區塊在開始時就完整計入。提早結束通話，不會退還該區塊剩下的分鐘數。重新連線（例如連線中斷之後）會開始新的區塊，所以一通一分鐘、重新連線過一次的通話會顯示已使用 10 分鐘。長時間通話會在上一個區塊結束前幾秒就開始下一個區塊，因此用掉的分鐘數會比通話實際時長略多。
+
+- **快用完：** 該列會變色，管理員會看到**管理方案**。
+- **已用完：** 該列顯示**上限**，管理員會看到**變更方案**。在每月重設或方案變更之前，無法開始新的通話。
+- **沒有訂閱：** 該列顯示**需要訂閱**，管理員會看到**訂閱**。
+
+其他成員會看到相同的列，但沒有方案操作。沒有帳單功能的自行架設伺服器會顯示已使用的分鐘數，若有設定每月上限，也會一併顯示，而且沒有方案操作。
+
 ## 將電腦計費到你自己的 instabox 帳號
 
-Nuphos 的電腦是向 instabox 租用的。如果你的團隊已經有 instabox 帳號，管理員可以連接它，在該帳號上建立的電腦會由 instabox 計費，而不是計入你的 Nuphos 方案，也不會計入你的 vCPU 上限。請見[自帶 instabox 帳號](/connectors/instabox)。
+Nuphos 的電腦是向 instabox 租用的。如果你的團隊已經有 instabox 帳號，管理員可以連接它，在該帳號上建立的電腦會由 instabox 計費，而不是計入你的 Nuphos 方案，也不會計入你的 vCPU 上限。請見[自帶 instabox 帳號](/zh-Hant/connectors/instabox)。
 
 連接 instabox 帳號後，管理員租用電腦時，**計費對象** 會提供 **你的 Nuphos 方案** 與每個已連接的帳號。請在選擇 **建立電腦** 之前先確認。
 
@@ -72,10 +84,10 @@ Nuphos 的電腦是向 instabox 租用的。如果你的團隊已經有 instabox
   <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
     在 Nuphos 提供的電腦、你的筆電與你自己的伺服器之間做選擇。
   </Card>
-  <Card title="自帶 instabox 帳號" icon="server" href="/connectors/instabox">
+  <Card title="自帶 instabox 帳號" icon="server" href="/zh-Hant/connectors/instabox">
     把電腦計費到你團隊已有的帳號。
   </Card>
-  <Card title="存取控制" icon="lock" href="/security/access-control">
+  <Card title="存取控制" icon="lock" href="/zh-Hant/security/access-control">
     了解誰可以連接帳號與變更設定。
   </Card>
 </CardGroup>
