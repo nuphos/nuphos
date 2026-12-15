@@ -56,16 +56,19 @@ final class AccountNavigationUITests: XCTestCase {
     func testAccountScopesAndProfileEditing() throws {
         continueAfterFailure = false
         let app = launchPreview()
-        XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["Computers & runtimes"].exists)
         XCTAssertFalse(app.navigationBars.buttons["Connectors"].exists)
         shot("home-team-and-computers")
-        app.buttons["Switch team"].tap()
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-switch"].waitForExistence(timeout: 5))
+        app.buttons["team-switch"].tap()
         let currentTeam = app.buttons["team-option-64b5f1c2e4b0a1d2c3e4f5a6"]
         XCTAssertTrue(currentTeam.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["team-option-preview-other-team"].isHittable)
         shot("team-switcher")
         currentTeam.tap()
+        app.buttons["Close account"].tap()
         app.buttons["Computers & runtimes"].tap()
         XCTAssertTrue(app.navigationBars["Computers & runtimes"].waitForExistence(timeout: 5))
         shot("account-external-computers")

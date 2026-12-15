@@ -46,8 +46,7 @@ final class WatchSettingsUITests: XCTestCase {
         enable.tap()
         XCTAssertTrue(unlink.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["Close account"].tap()
-        app.buttons["Switch team"].tap()
+        app.buttons["team-switch"].tap()
         let other = app.buttons["team-option-other-team"]
         let first = app.buttons["team-option-" + team]
         XCTAssertTrue(other.waitForExistence(timeout: 5))
@@ -56,6 +55,7 @@ final class WatchSettingsUITests: XCTestCase {
         let changed = other.isSelected ? first : other
         XCTAssertFalse(changed.isSelected)
         changed.tap()
+        app.buttons["Close account"].tap()
         app.buttons["Account"].tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
