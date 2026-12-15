@@ -63,6 +63,11 @@ const turn = [
       { type: 'file', url: 'https://files/a.png', mediaType: 'image/png' },
     ],
   },
+  {
+    id: 'm2',
+    role: 'assistant',
+    parts: [{ type: 'data-steering', data: { text: 'rotate the db password', groupId: 'g1' } }],
+  },
 ]
 
 beforeEach(() => {
@@ -85,7 +90,7 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
   const sent = await sealMessages(TEAM, SESSION, turn)
   const wire = JSON.stringify(sent)
 
-  assert.doesNotMatch(wire, /deploy the api|thinking out loud/)
+  assert.doesNotMatch(wire, /deploy the api|thinking out loud|rotate the db password/)
   assert.match(wire, /https:\/\/files\/a\.png/)
   assert.deepEqual(await openConversation(TEAM, SESSION, sent), turn)
   // Another conversation or team cannot read it.
@@ -94,7 +99,10 @@ test("an encrypted team's turn leaves only as ciphertext, and opens back in its 
   const [elsewhere] = (await openConversation(PLAIN_TEAM, SESSION, sent)) as typeof turn
 
   for (const part of [moved.parts[0], elsewhere.parts[1]])
-    assert.equal(part.text, `${UNREADABLE} It was not sealed for this conversation.`)
+    assert.equal(
+      (part as { text?: string }).text,
+      `${UNREADABLE} It was not sealed for this conversation.`,
+    )
 })
 
 test('a team that turned encryption on stays on; one that is off is asked again', async () => {
@@ -117,6 +125,14 @@ test('streamed envelopes open as one text, and a title opens as a title', async 
     title: 'Release notes',
     lastMessage: { text: 'Hello, world' },
     note: 'plain words',
+  })
+})
+
+test('a steer with files opens its envelope and keeps their names', async () => {
+  const receipt = { text: `${sealed('check the build')}\n\nAttached: build.log` }
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, receipt), {
+    text: 'check the build\n\nAttached: build.log',
   })
 })
 
