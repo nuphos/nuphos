@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict'
+import { beforeEach, mock, test } from 'node:test'
+
+import type { LiveCallEnd, LiveCallState } from './liveCall.ts'
+
+type Options = { sessionId: string; onState(state: LiveCallState, end?: LiveCallEnd): void }
+
+/** One startLiveVoice: the test opens the microphone, or refuses it, when it likes. */
+type Started = {
+  options: Options
+  hungUp: boolean
+  open(): Promise<void>
+  refuse(error: unknown): Promise<void>
+}
+
+const started: Started[] = []
+let closing: (() => void) | undefined
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+mock.module('./startLiveVoice.ts', {
+  namedExports: {
+    startLiveVoice: (options: Options) =>
+      new Promise((resolve, reject) => {
+        const one: Started = {
+          options,
+          hungUp: false,
+          open: async () => {
+            resolve({
+              // As liveCall does: hanging up ends the call, and says so.
+              hangUp: () => {
+                one.hungUp = true
+                options.onState('ended', { reason: 'hangup' })
+              },
+              setMuted: () => undefined,
+              levels: () => ({ input: 0, output: 0 }),
+            })
+            await settle()
+          },
+          refuse: async (error) => {
+            reject(error)
+            await settle()
+          },
+        }
+
+        started.push(one)
+      }),
+  },
+})
+mock.module('../query/client.ts', {
+  namedExports: { queryClient: { invalidateQueries: () => Promise.resolve() } },
+})
+mock.module('react', {
+  namedExports: {
+    useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
+  },
+})
+Object.defineProperty(globalThis, 'window', {
+  configurable: true,
+  value: {
+    api: {
+      onWindowClosing: (listener: () => void) => {
+        closing = listener
+
+        return () => undefined
+      },
+    },
+  },
+})
+
+const { dismissCall, hangUpCall, startCall, useLiveCall } = await import('./callStore.ts')
+
+const call = (sessionId: string) => startCall({ teamId: 't', sessionId, name: sessionId })
+
+beforeEach(() => {
+  hangUpCall()
+  dismissCall()
+  started.length = 0
+})
+
+test('a call replaced while open hangs up, and its late news changes nothing', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  void call('a')
+  const [a] = started
+
+  await a.open()
+  a.options.onState('live')
+  void call('b')
+  const [, b] = started
+
+  assert.ok(a.hungUp)
+  assert.equal(useLiveCall()?.sessionId, 'b')
+  await b.open()
+  b.options.onState('live')
+  b.options.onState('reconnecting')
+  // The old call's news comes in after the new one began to reconnect.
+  a.options.onState('ended', { reason: 'failed' })
+  t.mock.timers.tick(2_000)
+  assert.equal(useLiveCall()?.phase, 'reconnecting')
+  assert.equal(useLiveCall()?.end, undefined)
+})
+
+test('a call replaced or hung up while the microphone opens ends once it is open', async () => {
+  void call('a')
+  void call('b')
+  const [a, b] = started
+
+  assert.equal(useLiveCall()?.sessionId, 'b')
+  await a.open()
+  assert.ok(a.hungUp)
+  assert.equal(useLiveCall()?.phase, 'connecting')
+
+  hangUpCall()
+  assert.equal(useLiveCall()?.end?.reason, 'hangup')
+  await b.open()
+  assert.ok(b.hungUp)
+})
+
+test('closing the window hangs up', async () => {
+  void call('a')
+  await started[0].open()
+  started[0].options.onState('live')
+  closing?.()
+  assert.ok(started[0].hungUp)
+  assert.equal(useLiveCall()?.end?.reason, 'hangup')
+})
+
+test('a hung-up call leaves the bar after a while; other endings stay', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  void call('a')
+  await started[0].open()
+  started[0].options.onState('ended', { reason: 'minutes' })
+  t.mock.timers.tick(60_000)
+  assert.equal(useLiveCall()?.end?.reason, 'minutes')
+
+  void call('b')
+  await started[1].open()
+  hangUpCall()
+  t.mock.timers.tick(7_999)
+  assert.equal(useLiveCall()?.end?.reason, 'hangup')
+  t.mock.timers.tick(1)
+  assert.equal(useLiveCall(), null)
+})
+
+test('only a microphone refusal reads as one', async () => {
+  void call('a')
+  await started[0].refuse(new DOMException('denied', 'NotAllowedError'))
+  assert.equal(useLiveCall()?.end?.reason, 'microphone')
+
+  void call('b')
+  await started[1].refuse(new Error('AudioWorklet failed to load'))
+  assert.equal(useLiveCall()?.end?.reason, 'failed')
+})

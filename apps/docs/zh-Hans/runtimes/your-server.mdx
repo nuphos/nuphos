@@ -28,13 +28,13 @@ description: "把你维护的服务器添加为全天候在线的电脑，可通
 
 <Steps>
   <Step title="打开添加电脑">
-    打开**设置 → 电脑**（**⌘⇧E**），选择**添加电脑**（Add computer） → **你自己的电脑**（Your own computer）。
+    打开**设置 → 电脑**（**⌘⇧E**），选择**添加电脑** → **你自己的电脑**。
   </Step>
   <Step title="输入服务器">
-    在 **SSH 主机**（SSH host）中输入 `user@host`，或你的 SSH 配置中的主机名。选择**连接**（Connect）。
+    在 **SSH 主机**中输入 `user@host`，或你的 SSH 配置中的主机名。选择**连接**。
   </Step>
   <Step title="等待它上线">
-    Nuphos 会自行安装到服务器上，并在那里启动。连接期间，对话框会显示**正在等待 \{host\} 上线…**（Waiting for \{host\} to come online…），其中 `{host}` 是你的主机名。
+    Nuphos 会自行安装到服务器上，并在那里启动。连接期间，对话框会显示**正在等待 \{host\} 上线…**，其中 `{host}` 是你的主机名。
   </Step>
 </Steps>
 
@@ -84,7 +84,7 @@ sudo loginctl enable-linger "$USER"
 
 在 macOS 上，LaunchAgent 会在用户登录这台 Mac 的桌面时启动。想在重启后不需任何人登录就启动，请为该用户开启自动登录。
 
-当 `systemctl --user status nuphos-agent` 显示 **active (running)**，或在 macOS 上，重启后服务器在**设置 → 电脑**下的卡片显示其运行环境为**在线**（Online），就说明成功了。
+当 `systemctl --user status nuphos-agent` 显示 **active (running)**，或在 macOS 上，重启后服务器在**设置 → 电脑**下的卡片显示其运行环境为**在线**，就说明成功了。
 
 ## 在 Docker 中运行
 
@@ -111,7 +111,7 @@ sudo loginctl enable-linger "$USER"
 
   </Step>
   <Step title="登录编程工具">
-    当容器出现在**设置 → 电脑**之下，选中它的运行环境图块（例如 **Claude Code**），再选择**登录**（Sign in），即可从 Nuphos 登录；或者对 Claude Code 选择**使用 Vault 中的 token**（请见[添加运行环境](/zh-Hans/runtimes/overview#添加运行环境)）。因为加入的容器会把每个运行环境的登录信息存放在 `nuphos-runtime-home` 卷中它自己的隔离目录内（Claude Code 为 `CLAUDE_CONFIG_DIR`），所以单纯运行 `docker exec … claude auth login` 会写入容器的默认主目录，并让运行环境保持未登录状态。
+    当容器出现在**设置 → 电脑**之下，选中它的运行环境图块（例如 **Claude Code**），再选择**登录**，即可从 Nuphos 登录；或者对 Claude Code 选择**使用 Vault 中的 token**（请见[添加运行环境](/zh-Hans/runtimes/overview#添加运行环境)）。因为加入的容器会把每个运行环境的登录信息存放在 `nuphos-runtime-home` 卷中它自己的隔离目录内（Claude Code 为 `CLAUDE_CONFIG_DIR`），所以单纯运行 `docker exec … claude auth login` 会写入容器的默认主目录，并让运行环境保持未登录状态。
   </Step>
 </Steps>
 
@@ -121,7 +121,7 @@ sudo loginctl enable-linger "$USER"
 
 ## 与你的团队共享服务器
 
-新的服务器只有你自己能使用。想让队友在上面运行他们的 Bot 和任务，请打开它卡片的 **⋯** 菜单并选择**管理访问权限…**（Manage access…）。请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
+新的服务器只有你自己能使用。想让队友在上面运行他们的 Bot 和任务，请打开它卡片的 **⋯** 菜单并选择**管理访问权限…**。请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
 
 <Warning>
   任何拥有**使用**权限的人，都会以服务器的用户账号身份行动。他们可以访问它的文件和上面的每一个登录。请在服务器上为 Nuphos 准备单独的用户账号，并只给它所需的访问权限。
