@@ -26,6 +26,7 @@ import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
 import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
+import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
 import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
@@ -173,15 +174,7 @@ logEvent('info', 'backend.server.listening', {
 })
 
 // Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
-backfillResourceLinks().then(
-  (conversations) => {
-    markResourceLinksMoved()
-    if (conversations) logEvent('info', 'backend.migration.resource_links_moved', { conversations })
-  },
-  (error: unknown) => {
-    logError('backend.migration.resource_links_failed', error)
-  },
-)
+void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({
