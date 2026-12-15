@@ -197,12 +197,9 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
 
           // Silence never hides approvals, errors, or plans discovered outside MCP. Woken by a
           // Trigger, it reaches the owner with an @mention or a decision card instead.
-          if (
-            outcome.kind === 'finished' &&
-            plan === null &&
-            (run.triggerWoken || !outcome.text.trim())
-          )
-            return null
+          const silent = outcome.kind === 'finished' && (run.triggerWoken || !outcome.text.trim())
+
+          if (silent && plan === null) return null
 
           return { text: outcomeBody(outcome, plan), quiet: outcome.kind === 'finished' && !plan }
         },

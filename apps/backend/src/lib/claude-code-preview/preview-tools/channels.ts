@@ -256,7 +256,7 @@ export function channelToolModule(): PreviewToolModule {
               : [...refs.slice(0, 10 - cards.length), ...cards].map(entityRefPart)
 
             try {
-              const sent = await postAsAgent(
+              await postAsAgent(
                 id,
                 speaker,
                 text,
@@ -265,9 +265,7 @@ export function channelToolModule(): PreviewToolModule {
                 undefined,
                 self.sessionId,
                 parsed.data.inThread === true,
-              )
-
-              if (!sent) throw new Error('The Bot is no longer in this channel.')
+              ).then((sent) => sent ?? Promise.reject(new Error('The Bot is not in this channel.')))
             } catch (err) {
               // A card whose post never went out points at nothing.
               if (typeof requestId === 'string')

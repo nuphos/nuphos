@@ -224,14 +224,11 @@ async function reportIfRestarted(
     if (!(await runtimeRestarted(data))) return
     const again = await requeuedAfter(data, messages, ranTools)
     const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
+    const lost = messages.filter((m) => !again(m))
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
     // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-    await reportUndelivered(
-      data,
-      messages.filter((m) => !again(m)),
-      LOST_TURN,
-    )
+    await reportUndelivered(data, lost, LOST_TURN)
   } catch (error) {
     logError('agent.thread.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }
