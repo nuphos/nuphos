@@ -1,4 +1,5 @@
 import { t } from '../../i18n'
+import { formatResetsDuration } from '../../lib/runtimeQuota'
 
 import type { BotPresence, ChannelAgent } from '../../api/agent-types'
 
@@ -17,9 +18,13 @@ export function presenceLook(presence: BotPresence): { color: string; label: str
   return { color: 'bg-error', label: t('Unavailable') }
 }
 
-/** Why a Bot cannot reply, as the backend words it for this viewer (#7214). */
-export function presenceMessage(presence: OfflinePresence): string {
-  return presence.message || t('This Bot can’t reply right now.')
+/** Why a Bot cannot reply, as the backend words it for this viewer (#7214), and when a Bot out
+ *  of usage can reply again, worked out here so the time stays current. */
+export function presenceMessage(presence: OfflinePresence, now: Date = new Date()): string {
+  const message = presence.message || t('This Bot can’t reply right now.')
+  const time = presence.reason === 'usage_limit' && formatResetsDuration(presence.resetsAt, now)
+
+  return time ? `${message} ${t('It can reply again in {time}.', { time })}` : message
 }
 
 /** The note under a chat member Bot that cannot reply, for the Share card's list. */

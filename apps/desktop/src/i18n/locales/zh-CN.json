@@ -5175,6 +5175,7 @@
   "This Board was deleted.": "此看板已删除。",
   "This Bot can't use any computers yet. Choose what it may use.": "这个 Bot 还不能使用任何电脑。请选择它可以使用的项目。",
   "This Bot can’t reply right now.": "这个 Bot 目前无法回复。",
+  "It can reply again in {time}.": "它将在 {time} 后恢复回复。",
   "This Bot is not ready to move.": "此 Bot 尚不能移动。",
   "This ConfigMap has no data keys.": "此 ConfigMap 没有数据键。",
   "This Loki datasource has no log streams — nothing has pushed logs to it yet.": "此 Loki 数据源没有日志流，目前还没有任何来源推送日志。",

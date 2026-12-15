@@ -5175,6 +5175,7 @@
   "This Board was deleted.": "このボードは削除されました。",
   "This Bot can't use any computers yet. Choose what it may use.": "この Bot はまだどのコンピューターも使えません。使えるものを選んでください。",
   "This Bot can’t reply right now.": "この Bot は今は返信できません。",
+  "It can reply again in {time}.": "{time} 後に再び返信できます。",
   "This Bot is not ready to move.": "このボットはまだ移動できる状態ではありません。",
   "This ConfigMap has no data keys.": "この ConfigMap にはデータキーがありません。",
   "This Loki datasource has no log streams — nothing has pushed logs to it yet.": "この Loki データソースにはログストリームがありません。まだどこからもログが送信されていません。",

@@ -5175,6 +5175,7 @@
   "This Board was deleted.": "Ce tableau a été supprimé.",
   "This Bot can't use any computers yet. Choose what it may use.": "Ce Bot ne peut encore utiliser aucun ordinateur. Choisissez ce qu’il peut utiliser.",
   "This Bot can’t reply right now.": "Ce Bot ne peut pas répondre pour le moment.",
+  "It can reply again in {time}.": "Il pourra répondre à nouveau dans {time}.",
   "This Bot is not ready to move.": "Ce Bot n’est pas prêt à être déplacé.",
   "This ConfigMap has no data keys.": "Ce ConfigMap n’a aucune clé de données.",
   "This Loki datasource has no log streams — nothing has pushed logs to it yet.": "Cette source de données Loki n’a aucun flux de logs — rien ne lui a encore envoyé de logs.",
