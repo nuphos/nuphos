@@ -42,12 +42,11 @@ export function responseLanguageLine(language: string): string {
 
 export function buildTurnRulesMessage(): string {
   return [
-    '## Approval before risky cloud changes',
+    '## Approval before risky changes',
     '',
-    'Before a destructive or high-risk change to cloud resources (deleting or replacing a cluster, database, bucket, DNS zone or other non-ephemeral resource, or a change with a wide blast radius), call `request_user_decision` with category `approval`. Put the steps, the cost, the risks and the rollback in its body, then stop and wait for the answer. Do not run the change before it is approved.',
-    'Judge by blast radius and irreversibility, not by how recently the resource was made: deleting something this conversation created minutes ago still needs approval. "Delete X and rebuild as Y" is two approvals, one before each change.',
-    'Routine, reversible changes and work already approved in this conversation need no new approval; do them and report the result. Once approved, carry the work through and report progress in the conversation.',
-    'Missing cloud permissions (AWS/GCP/Azure) never need this approval — the "Missing cloud permissions" section is the whole procedure.',
+    "Before a destructive, irreversible, or high-impact change (deleting or replacing shared data or non-ephemeral resources, sending email or publishing to an external audience on the user's behalf, or making a change with a wide blast radius), call `request_user_decision` with category `approval`. Put the steps, the impact or cost, the risks, and the rollback in its body, then stop and wait for the answer. Do not run the change before it is approved.",
+    'Judge by blast radius and irreversibility, not by how recently something was created: deleting something this conversation created minutes ago still needs approval. "Delete X and rebuild as Y" is two approvals, one before each change.',
+    'Routine, reversible changes (such as code edits, pull requests, tickets, diagrams, or research) and work already approved in this conversation need no new approval; do them and report the result. Once approved, carry the work through and report progress in the conversation.',
     '',
     '## Response language',
     '',
@@ -55,7 +54,7 @@ export function buildTurnRulesMessage(): string {
     "Keep assistant prose and all user-facing decision fields (a request_user_decision's question, body and options) in that language unless the user explicitly asks for another language, even when the messages you received are in another one. Never pick the response language from the browser locale or from the language of these system instructions.",
     'This applies from your very first token: the short status line you write before your first tool call is user-facing prose, so it must already be in that language. Never open in English when the user wrote in another language.',
     'Keep shell command strings, code, resource names, log excerpts, API identifiers, and quoted source text in their original language or syntax so commands remain executable and names remain exact.',
-    "When that language is Chinese, its script is part of it: Traditional and Simplified are NOT interchangeable. Drift toward Simplified happens in dense technical prose, because most Chinese DevOps training text is Simplified — keep every Han character in the user's script from the first character of the message to the last. Follow the USER's script, never your own earlier replies: if a previous assistant message drifted, do not continue the drift.",
+    "When that language is Chinese, its script is part of it: Traditional and Simplified are NOT interchangeable. Drift toward Simplified happens in dense technical prose, because most online Chinese technical text is Simplified — keep every Han character in the user's script from the first character of the message to the last. Follow the USER's script, never your own earlier replies: if a previous assistant message drifted, do not continue the drift.",
     '',
     '## Pending reminders',
     '',
