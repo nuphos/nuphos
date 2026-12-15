@@ -290,6 +290,17 @@
                 ]
               },
               {
+                "group": "Agent",
+                "pages": [
+                  "zh-Hant/agent/custom-acp",
+                  "zh-Hant/agent/memory",
+                  "zh-Hant/agent/instructions",
+                  "zh-Hant/agent/skills",
+                  "zh-Hant/agent/triggers",
+                  "zh-Hant/agent/local-commands"
+                ]
+              },
+              {
                 "group": "日常使用",
                 "pages": [
                   "zh-Hant/use/desktop-tour",
@@ -298,6 +309,15 @@
                   "zh-Hant/use/tasks",
                   "zh-Hant/use/approvals",
                   "zh-Hant/use/mobile"
+                ]
+              },
+              {
+                "group": "基礎設施",
+                "pages": [
+                  "zh-Hant/infrastructure/clusters",
+                  "zh-Hant/infrastructure/compute",
+                  "zh-Hant/infrastructure/resources",
+                  "zh-Hant/observability/monitoring"
                 ]
               },
               {
@@ -372,6 +392,17 @@
                 ]
               },
               {
+                "group": "Agent",
+                "pages": [
+                  "zh-Hans/agent/custom-acp",
+                  "zh-Hans/agent/memory",
+                  "zh-Hans/agent/instructions",
+                  "zh-Hans/agent/skills",
+                  "zh-Hans/agent/triggers",
+                  "zh-Hans/agent/local-commands"
+                ]
+              },
+              {
                 "group": "日常使用",
                 "pages": [
                   "zh-Hans/use/desktop-tour",
@@ -380,6 +411,15 @@
                   "zh-Hans/use/tasks",
                   "zh-Hans/use/approvals",
                   "zh-Hans/use/mobile"
+                ]
+              },
+              {
+                "group": "基础设施",
+                "pages": [
+                  "zh-Hans/infrastructure/clusters",
+                  "zh-Hans/infrastructure/compute",
+                  "zh-Hans/infrastructure/resources",
+                  "zh-Hans/observability/monitoring"
                 ]
               },
               {
