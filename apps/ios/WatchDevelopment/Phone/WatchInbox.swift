@@ -8,15 +8,6 @@ protocol InboxAPI: AnyObject {
     func answerInbox(session: String, request: String, body: [String: Any]) async throws
     func resolveInbox(session: String, request: String) async throws
     func snoozeInbox(session: String, request: String, until: Date) async throws
-    func planBrief(_ id: String) async throws -> PlanBrief
-    func decidePlan(_ id: String, approve: Bool) async throws
-}
-
-/// What a plan approval shows on the wrist, read again from the plan itself before it is decided.
-struct PlanBrief: Equatable {
-    let status: String
-    let ready: Bool
-    let text: String
 }
 
 /// How one open question is put to the wrist. `raw` holds what an answer sends, option by option,
@@ -38,7 +29,6 @@ struct InboxShape {
 final class InboxHub {
     private struct Offer {
         let session, request, check: String
-        let plan: String?
         let shape: InboxShape
     }
     private var offered: [UUID: Offer] = [:]
@@ -76,19 +66,15 @@ final class InboxHub {
         return String(out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
     }
 
-    /// What the wrist can do with a question: every kind but a secret or a connection, which stay
-    /// unsupported with the reason shown.
-    static func shape(_ q: BotQuestion, brief: PlanBrief?) -> InboxShape {
+    /// Legacy plans are read-only. Current approval decisions use ordinary Inbox options.
+    static func shape(_ q: BotQuestion) -> InboxShape {
         let r = q.request, cap = limits
         if q.secretPart != nil || r.secretName != nil || r.fields != nil
             || (r.category == "credential" && (r.options ?? []).isEmpty) { return InboxShape(kind: .unsupported, why: .secret) }
         if q.connectable { return InboxShape(kind: .unsupported, why: .connect) }
         var notes: [String] = []
         if let files = r.files, !files.isEmpty { notes.append(String(localized: "\(files.count) files are attached separately. The watch can't open them.")) }
-        if r.planId != nil {
-            guard let brief, brief.status == "proposed", brief.ready else { return InboxShape(kind: .unsupported, why: .plan) }
-            return InboxShape(kind: .approval, note: (notes + [brief.text]).joined(separator: "\n"))
-        }
+        if r.planId != nil { return InboxShape(kind: .unsupported, why: .plan) }
         if let desktop = r.desktop {
             notes.append(String(localized: "Do this on the computer \"\(watchText(desktop.title, limit: 60))\", then tap the button below."))
             let done = (r.options ?? []).first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) ?? "I'm done"
@@ -136,21 +122,13 @@ final class InboxHub {
         let all = BotQuestions.open(rows: rows)
         let snoozed = BotQuestions.inbox(all, now: now, snoozed: true).count
         let listed = BotQuestions.grouped(BotQuestions.inbox(all, now: now)).flatMap { $0 }
-        var briefs: [String: PlanBrief] = [:]
-        var asked = Set<String>()
-        for q in listed.prefix(30) {
-            guard let plan = q.request.planId, asked.count < 8, asked.insert(plan).inserted else { continue }
-            briefs[plan] = try? await api.planBrief(plan)
-            guard valid() else { throw LiveProblem.changed }
-        }
-        offered = [:]
         var live: [String: UUID] = [:]
         var items: [InboxItem] = []
         var budget = 36000
         for q in listed {
             guard items.count < 30 else { break }
             let source = byId[q.sourceId]
-            let shape = Self.shape(q, brief: q.request.planId.flatMap { briefs[$0] })
+            let shape = Self.shape(q)
             let own = Self.watchText(q.ownBody ?? "", limit: 4000)
             let body = ([String(own.prefix(Self.limits.body))] + [shape.note]).filter { !$0.isEmpty }.joined(separator: "\n\n")
             let name = String((source?.displayTitle ?? q.title).prefix(80))
@@ -166,7 +144,7 @@ final class InboxHub {
             guard let size = try? JSONEncoder().encode(item).count, size + 1 <= budget else { break }
             budget -= size + 1
             live[check] = id
-            offered[id] = Offer(session: q.sessionId, request: q.request.id, check: check, plan: q.request.planId, shape: shape)
+            offered[id] = Offer(session: q.sessionId, request: q.request.id, check: check, shape: shape)
             items.append(item)
         }
         ids = live
@@ -204,7 +182,8 @@ final class InboxHub {
                 }
             }
             return parts.count == 1 ? parts[0] : ["questions": parts]
-        case .approve, .reject, .snooze, .dismiss:
+        case .approve, .reject: throw LiveProblem.outdated
+        case .snooze, .dismiss:
             return nil
         }
     }
@@ -221,31 +200,20 @@ final class InboxHub {
         }
         var answer = try answerBody(act, offer: offer)
         answer?["answeredIn"] = "inbox"
-        let approval: Bool? = act == .approve ? true : act == .reject ? false : nil
-        if approval != nil { guard offer.shape.kind == .approval, offer.plan != nil else { throw LiveProblem.outdated } }
         guard pending.insert(handle).inserted else { throw LiveProblem.uncertain }
         defer { pending.remove(handle) }
-        if answer != nil || approval != nil { try await api.checkConsent() }
+        if answer != nil { try await api.checkConsent() }
         guard valid() else { throw LiveProblem.changed }
         let rows = try await api.inboxRows(valid: valid)
         guard valid() else { throw LiveProblem.changed }
-        // Still open, not snoozed, still the same reviewed question and, for a plan, the same plan.
+        // Recheck the exact question before writing.
         guard let q = BotQuestions.open(rows: rows).first(where: {
                   $0.sessionId == offer.session && $0.request.id == offer.request }),
               !q.request.isSnoozed(at: now) else { throw LiveProblem.outdated }
-        var brief: PlanBrief?
-        if let plan = offer.plan {
-            do { brief = try await api.planBrief(plan) }
-            catch let problem as LiveProblem { throw problem }
-            catch { throw LiveProblem.service }
-            guard valid() else { throw LiveProblem.changed }
-        }
-        guard Self.check(q, shape: Self.shape(q, brief: brief)) == offer.check else { throw LiveProblem.outdated }
+        guard Self.check(q, shape: Self.shape(q)) == offer.check else { throw LiveProblem.outdated }
         try Task.checkCancellation()
         do {
-            if let approval, let plan = offer.plan {
-                try await api.decidePlan(plan, approve: approval)
-            } else if let answer {
+            if let answer {
                 try await api.answerInbox(session: offer.session, request: offer.request, body: answer)
             } else if act == .dismiss {
                 try await api.resolveInbox(session: offer.session, request: offer.request)
@@ -307,32 +275,6 @@ extension WatchConversationClient: InboxAPI {
         guard UUID(uuidString: session) != nil, PhoneQuestions.validID(request) else { throw LiveProblem.outdated }
         _ = try await post("agent/conversations/" + session + "/decisions/" + request + "/snooze",
                            body: ["until": ISO8601DateFormatter().string(from: until)])
-    }
-
-    func planBrief(_ id: String) async throws -> PlanBrief {
-        guard PhoneQuestions.validID(id) else { throw LiveProblem.outdated }
-        let json: JSONValue
-        do { json = try JSONDecoder().decode(JSONValue.self, from: await get("agent/plans/" + id, query: ["teamId": teamId])) }
-        catch let problem as LiveProblem { throw problem }
-        catch { throw LiveProblem.service }
-        guard let plan = Plan(json: json["plan"] ?? json), plan.id == id else { throw LiveProblem.service }
-        func clip(_ text: String, _ limit: Int) -> String { InboxHub.watchText(text, limit: limit) }
-        var lines = [String(localized: "Plan: \(clip(plan.title, 80))")]
-        if !plan.overview.isEmpty { lines.append(clip(plan.overview, 200)) }
-        if !plan.steps.isEmpty {
-            let titles = plan.steps.prefix(5).map { clip($0.title, 40) }.joined(separator: String(localized: "Plan step separator", defaultValue: ", ", comment: "Between step titles in a plan summary"))
-            lines.append(String(localized: "Steps \(plan.steps.count): \(titles)") + (plan.steps.count > 5 ? "…" : ""))
-        }
-        if let cost = plan.costSummary, !cost.isEmpty { lines.append(String(localized: "Cost: \(clip(cost, 120))")) }
-        if let risk = plan.riskWorstCase, !risk.isEmpty { lines.append(String(localized: "Worst case: \(clip(risk, 120))")) }
-        return PlanBrief(status: plan.status, ready: plan.isReadyForApproval,
-                         text: String(lines.joined(separator: "\n").prefix(InboxHub.limits.note)))
-    }
-
-    func decidePlan(_ id: String, approve: Bool) async throws {
-        guard PhoneQuestions.validID(id) else { throw LiveProblem.outdated }
-        _ = try await patch("agent/plans/" + id,
-                            body: ["status": approve ? "approved" : "rejected", "teamId": teamId])
     }
 }
 #endif

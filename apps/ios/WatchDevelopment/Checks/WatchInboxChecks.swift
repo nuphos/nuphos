@@ -4,7 +4,6 @@ import Foundation
 private final class FakeInbox: InboxAPI {
     var request: AgentConversation.InputRequest? = .init(
         id: "r", category: "preference", question: "Where?", options: ["Here", "**There**"], askedAt: nil)
-    var plan = PlanBrief(status: "proposed", ready: true, text: "Review this plan")
     var consent = 0
     var writes: [String] = []
     var body: [String: Any] = [:]
@@ -23,18 +22,13 @@ private final class FakeInbox: InboxAPI {
     }
 
     func answerInbox(session: String, request: String, body: [String: Any]) async throws {
-        precondition(session == "s" && request == "r")
+        precondition(session == "s" && request == self.request?.id)
         writes.append("answer")
         self.body = body
     }
 
     func resolveInbox(session: String, request: String) async throws { writes.append("dismiss") }
     func snoozeInbox(session: String, request: String, until: Date) async throws { writes.append("snooze") }
-    func planBrief(_ id: String) async throws -> PlanBrief { plan }
-    func decidePlan(_ id: String, approve: Bool) async throws {
-        precondition(id == "p")
-        writes.append(approve ? "approve" : "reject")
-    }
 }
 
 @main
@@ -108,18 +102,19 @@ struct WatchInboxChecks {
 
         api.request = original
         api.request?.planId = "p"
-        let approval = try await offer()
-        let ready = api.plan
-        api.plan = PlanBrief(status: "approved", ready: true, text: ready.text)
-        try await refuse(approval, .approve)
-        api.plan = PlanBrief(status: "proposed", ready: false, text: ready.text)
-        try await refuse(approval, .approve)
-        api.plan = ready
-        api.duringConsent = { throw LiveProblem.denied }
-        try await refuse(approval, .approve, .denied)
-        api.duringConsent = nil
-        try await send(approval, .approve)
-        precondition(api.writes.last == "approve")
+        let legacy = try await offer()
+        precondition(legacy.kind == .unsupported && legacy.why == .plan)
+        try await refuse(legacy, .approve)
+        try await refuse(legacy, .reject)
+        try await refuse(legacy, .choose(0))
+
+        api.request = .init(id: "decision", category: "approval", question: "Accept sample?",
+                            options: ["Accept", "Decline"], askedAt: nil)
+        let decision = try await offer()
+        precondition(decision.kind == .choice)
+        try await refuse(decision, .approve)
+        try await send(decision, .choose(0))
+        try verifyBody(["choices": ["Accept"], "answeredIn": "inbox"])
 
         let before = api.consent
         api.duringConsent = { throw LiveProblem.denied }
