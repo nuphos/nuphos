@@ -1,8 +1,4 @@
-// E2E_FILE_PREVIEW: the reply links two files on this computer, one inside the Files
-// preview limit and one a byte over it (#6043).
-// E2E_ANTIGRAVITY_ARTIFACT / E2E_CROSS_CONV_ARTIFACT: writes an Antigravity brain artifact
-// plus openab's thread_map.json mapping for the current session so real-backend e2e can
-// verify own-conversation and same-owner cross-conversation preview (#7244).
+// E2E_FILE_PREVIEW (#6043) and E2E_ANTIGRAVITY_ARTIFACT / E2E_CROSS_CONV_ARTIFACT (#7244).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'

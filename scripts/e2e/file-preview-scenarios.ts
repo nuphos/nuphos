@@ -13,6 +13,7 @@ import type { Stack } from './stack.ts'
 import type { Scenario } from './ui.ts'
 
 const ARTIFACT_PATH_RECORD = join(tmpdir(), 'nuphos-e2e-antigravity-artifact.txt')
+const CLOSE_FILES = 'Close tab Files'
 
 async function findTask(stack: Stack, marker: string) {
   const search = encodeURIComponent(`E2E_DELIVERY:${marker}`)
@@ -74,11 +75,11 @@ export const filePreviewScenarios: Scenario[] = [
 
       await page.getByRole('link', { name: 'fits.txt' }).last().click()
       await page.getByText('fits-first-line').first().waitFor()
-      await page.getByRole('button', { name: 'Close tab Files' }).click()
+      await page.getByRole('button', { name: CLOSE_FILES }).click()
 
       await page.getByRole('link', { name: 'over.txt' }).last().click()
       await page.getByText('Files over 750 KiB can be downloaded instead.').waitFor()
-      await page.getByRole('button', { name: 'Close tab Files' }).click()
+      await page.getByRole('button', { name: CLOSE_FILES }).click()
     },
   },
   {
@@ -115,7 +116,7 @@ export const filePreviewScenarios: Scenario[] = [
       await page.getByRole('button', { name: 'Project', exact: true }).first().waitFor()
       await page.waitForTimeout(300)
       await page.screenshot({ path: join(artifacts, 'files-workspace-project-breadcrumb.png') })
-      await page.getByRole('button', { name: 'Close tab Files' }).click()
+      await page.getByRole('button', { name: CLOSE_FILES }).click()
 
       // Missing /workspace file shows the "This file is gone" state with no Retry button.
       await page.getByRole('link', { name: 'gone-note.md' }).last().click()
@@ -125,7 +126,7 @@ export const filePreviewScenarios: Scenario[] = [
         throw new Error('Missing file error should not show a Retry button')
       await page.waitForTimeout(300)
       await page.screenshot({ path: join(artifacts, 'files-error-not-found.png') })
-      await page.getByRole('button', { name: 'Close tab Files' }).click()
+      await page.getByRole('button', { name: CLOSE_FILES }).click()
 
       // A second Task of the same owner opens Task 1's Antigravity artifact via cross-conversation resolution.
       await newTask(page)
@@ -149,7 +150,7 @@ export const filePreviewScenarios: Scenario[] = [
         throw new Error('Artifact preview leaked internal antigravity-home path')
       await page.waitForTimeout(300)
       await page.screenshot({ path: join(artifacts, 'files-antigravity-artifact-cross-conv.png') })
-      await page.getByRole('button', { name: 'Close tab Files' }).click()
+      await page.getByRole('button', { name: CLOSE_FILES }).click()
 
       // A non-owner teammate cannot read the owner's Antigravity artifact.
       const viewer = await joinTeam(stack, 'file-viewer')
