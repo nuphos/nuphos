@@ -88,7 +88,7 @@ struct WatchInboxChecks {
         precondition(api.writes == ["answer"])
         try verifyBody(["choices": ["**There**"], "answeredIn": "inbox"])
 
-        api.request?.options = nil
+        api.request = .init(id: "r", category: "preference", question: "Why?", options: nil, askedAt: nil)
         let text = try await offer()
         try await send(text, .text("Here"))
         try verifyBody(["text": "Here", "answeredIn": "inbox"])
