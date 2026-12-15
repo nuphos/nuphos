@@ -89,10 +89,7 @@ export default {
       // The Members card's people list gives the Bot the same sentence from the backend (#7214).
       await page.getByRole('button', { name: 'Members' }).first().click()
       await page
-        .getByText(
-          'The computer this Bot runs on is asleep or disconnected.',
-          { exact: true },
-        )
+        .getByText('The computer this Bot runs on is asleep or disconnected.', { exact: true })
         .waitFor({ timeout: 30_000 })
       await shootBothThemes(page, 'presence-offline-share')
       await page.keyboard.press('Escape')
