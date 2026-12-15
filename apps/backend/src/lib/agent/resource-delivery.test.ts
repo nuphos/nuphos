@@ -58,35 +58,35 @@ useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
 useByosAccount({ findGithubInstallation: async () => ({ installationId: 12 }) })
 useAgentDb({
   resourceLinks: () => ({
-    find: () => [],
-    findOne: async () => null,
-    updateMany: async () => ({ modifiedCount: 0 }),
-  }),
-
-  agentConversations: () => ({
     updateMany: (...args: unknown[]) => {
       stateUpdates.push(args)
 
       return Promise.resolve({ modifiedCount: 1 })
     },
     findOne: async (filter: unknown) => {
-      expect(filter).toEqual({
-        'linkedResources.key': { $regex: '^github/12/34/' },
-      })
+      expect(filter).toEqual({ 'resource.key': { $regex: '^github/12/34/' } })
 
-      return repoLinked ? conversation : null
+      return repoLinked ? { resource: conversation.linkedResources[0] } : null
     },
     find: (filter: unknown) => {
-      expect(filter).toEqual({
-        'linkedResources.key': 'github/12/34/56',
-      })
+      expect(filter).toEqual({ 'resource.key': 'github/12/34/56' })
 
       return {
         async *[Symbol.asyncIterator]() {
-          yield* conversations
+          for (const linked of conversations)
+            yield {
+              conversationId: linked._id,
+              sessionId: linked.sessionId,
+              teamId: linked.teamId,
+              resource: linked.linkedResources[0],
+            }
         },
       }
     },
+  }),
+  agentConversations: () => ({
+    findOne: async (filter: { sessionId: string }) =>
+      conversations.find((linked) => linked.sessionId === filter.sessionId) ?? null,
   }),
 })
 useThreadQueue({
@@ -186,16 +186,15 @@ test('a merge records when it happened on every linked tag', async () => {
     'delivery',
   )
   expect(stateUpdates[0]).toEqual([
-    { _id: { $in: [conversationId] }, 'linkedResources.key': 'github/12/34/56' },
+    { conversationId: { $in: [conversationId] }, 'resource.key': 'github/12/34/56' },
     {
       $set: {
-        'linkedResources.$[resource].state': 'merged',
-        'linkedResources.$[resource].draft': false,
-        'linkedResources.$[resource].health': null,
-        'linkedResources.$[resource].mergedAt': '2026-10-29T03:12:00Z',
+        'resource.state': 'merged',
+        'resource.draft': false,
+        'resource.health': null,
+        'resource.mergedAt': '2026-10-29T03:12:00Z',
       },
     },
-    { arrayFilters: [{ 'resource.key': 'github/12/34/56' }] },
   ])
 })
 
@@ -211,14 +210,8 @@ test('a PR turned into a draft and back marks every linked tag, keeping its heal
       'delivery',
     )
     expect(stateUpdates[0]).toEqual([
-      { _id: { $in: [conversationId] }, 'linkedResources.key': 'github/12/34/56' },
-      {
-        $set: {
-          'linkedResources.$[resource].state': 'open',
-          'linkedResources.$[resource].draft': draft,
-        },
-      },
-      { arrayFilters: [{ 'resource.key': 'github/12/34/56' }] },
+      { conversationId: { $in: [conversationId] }, 'resource.key': 'github/12/34/56' },
+      { $set: { 'resource.state': 'open', 'resource.draft': draft } },
     ])
   }
 })
