@@ -5,6 +5,7 @@ type Backfill = {
   run: () => Promise<number>
   onMoved: () => void
   exit?: (code: number) => void
+  shuttingDown?: () => boolean
 }
 
 // Readiness waits for the backfill (#7217) and liveness is TCP-only, so a failed run would
@@ -16,6 +17,7 @@ export function startResourceLinkBackfill({
   run,
   onMoved,
   exit = (code) => process.exit(code),
+  shuttingDown = isShuttingDown,
 }: Backfill): Promise<void> {
   return run().then(
     (conversations) => {
@@ -25,7 +27,7 @@ export function startResourceLinkBackfill({
     },
     (error: unknown) => {
       logError('backend.migration.resource_links_failed', error)
-      if (!isShuttingDown()) exit(1)
+      if (!shuttingDown()) exit(1)
     },
   )
 }
