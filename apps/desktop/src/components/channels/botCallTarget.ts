@@ -1,5 +1,8 @@
 import { t } from '../../i18n/index.ts'
-import { runtimeControlSendBlock } from '../agent/panel/runtimeControlSignOut.ts'
+import {
+  runtimeControlSendBlock,
+  selectedAgentReachability,
+} from '../agent/panel/runtimeControlSignOut.ts'
 
 import type { AgentConversationDetail, ChannelAgent, ChannelFace } from '../../api/agent-types.ts'
 import type { RuntimeControl } from '../agent/panel/RuntimeSelector'
@@ -7,7 +10,7 @@ import type { CallTarget } from '../live-voice/CallButton'
 
 /**
  * Live voice call target for a 1:1 Bot chat (#7245). Group chats and read-only
- * chats offer no call target; an offline Bot disables calling with a clear tooltip.
+ * chats offer no call target; an offline or blocked Bot disables calling with why.
  */
 export function botCallTarget({
   teamId,
@@ -47,7 +50,10 @@ export function botCallTarget({
         }
       : undefined)
   const offline =
-    agent?.presence?.state === 'offline' || runtimeControlSendBlock(runtimeControl) !== null
+    agent?.presence?.state === 'offline' || selectedAgentReachability(runtimeControl) === 'offline'
+  const disabledReason = offline
+    ? t('{name} is offline', { name: title })
+    : (runtimeControlSendBlock(runtimeControl) ?? undefined)
   const questionsSessionId = botOwned ? (detail.questionsBotId ?? bot) : undefined
 
   return {
@@ -59,6 +65,6 @@ export function botCallTarget({
       ...(questionsSessionId ? { questionsSessionId } : {}),
       ...(face ? { face } : {}),
     },
-    ...(offline ? { disabledReason: t('{name} is offline', { name: title }) } : {}),
+    ...(disabledReason ? { disabledReason } : {}),
   }
 }

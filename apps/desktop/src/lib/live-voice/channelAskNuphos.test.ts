@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 
-import { createChannelAskNuphos } from './channelAskNuphos.ts'
+import { MAX_WAIT_MS, createChannelAskNuphos } from './channelAskNuphos.ts'
 
 import type { AgentInputRequest, AgentPersistedMessage } from '../../api/agent-types.ts'
 import type { ChannelLink } from './channelAskNuphos.ts'
@@ -39,6 +39,7 @@ function setup() {
   const messages: AgentPersistedMessage[] = []
   const posted: { messageId: string; text: string }[] = []
   let questions: AgentInputRequest[] = []
+  let working = false
   let offline = false
   let postError: Error | undefined
   let unsubscribed = false
@@ -63,6 +64,7 @@ function setup() {
       }
     },
     openQuestions: () => Promise.resolve(questions),
+    isBotWorking: () => working,
     isBotOffline: () => Promise.resolve(offline),
   }
 
@@ -81,6 +83,9 @@ function setup() {
     setQuestions: (next: AgentInputRequest[]) => {
       questions = next
     },
+    setWorking: (next: boolean) => {
+      working = next
+    },
     setOffline: (next: boolean) => {
       offline = next
     },
@@ -96,7 +101,7 @@ const settle = async () => {
 }
 
 beforeEach(() => {
-  mock.timers.enable({ apis: ['setInterval'] })
+  mock.timers.enable({ apis: ['setInterval', 'Date'] })
 })
 
 afterEach(() => {
@@ -112,7 +117,7 @@ test('posts to the 1:1 Bot chat and answers with the Bot reply spoken cleanly', 
   assert.deepEqual(ctx.posted, [{ messageId: 'm1', text: 'Check the deploy status' }])
   assert.deepEqual(ctx.responses, [])
 
-  // System records and other users' messages are ignored; only the Bot's own reply resolves it.
+  // System records are ignored; only the Bot's own reply resolves it.
   ctx.messages.push({
     id: 'sys-1',
     role: 'user',
@@ -142,6 +147,57 @@ test('posts to the 1:1 Bot chat and answers with the Bot reply spoken cleanly', 
       scheduling: 'WHEN_IDLE',
     },
   ])
+  ctx.bridge.close()
+})
+
+test('waits for the Bot turn to end so an interim post is not spoken as the final answer', async () => {
+  const ctx = setup()
+
+  ctx.setWorking(true)
+  ctx.bridge.ask([ASK])
+  await settle()
+
+  // Interim acknowledgement while the Bot is still working does not settle the request.
+  ctx.messages.push(botPost('r-interim', 'On it, checking staging now.'))
+  ctx.notify()
+  await settle()
+  assert.deepEqual(ctx.responses, [])
+
+  // Final answer arrives and the Bot turn completes: speaks the final reply.
+  ctx.messages.push(botPost('r-final', 'All 12 pods are healthy.'))
+  ctx.setWorking(false)
+  ctx.notify()
+  await settle()
+  assert.deepEqual(ctx.responses, [
+    {
+      id: 'f1',
+      name: 'ask_nuphos',
+      response: {
+        result: 'All 12 pods are healthy.',
+        details: 'The full answer is in the chat.',
+      },
+      scheduling: 'WHEN_IDLE',
+    },
+  ])
+  ctx.bridge.close()
+})
+
+test('ignores a Bot post that explicitly quotes a different message', async () => {
+  const ctx = setup()
+
+  ctx.messages.push(userPost('typed-1', 'Unrelated typed message'))
+  ctx.bridge.ask([ASK])
+  await settle()
+
+  ctx.messages.push(botPost('r-other', 'Answer to typed message.', 'typed-1'))
+  ctx.notify()
+  await settle()
+  assert.deepEqual(ctx.responses, [])
+
+  ctx.messages.push(botPost('r-voice', 'Deploy is healthy.', 'm1'))
+  ctx.notify()
+  await settle()
+  assert.equal(ctx.responses[0]?.response.result, 'Deploy is healthy.')
   ctx.bridge.close()
 })
 
@@ -206,7 +262,7 @@ test('surfaces a new open question for the Bot while waiting for its final reply
   ctx.bridge.close()
 })
 
-test('handles back-to-back requests answered together and quote replies', async () => {
+test('handles back-to-back requests answered together', async () => {
   const ctx = setup()
 
   ctx.bridge.ask([ASK, { id: 'f2', name: 'ask_nuphos', args: { request: 'Also check logs' } }])
@@ -222,6 +278,28 @@ test('handles back-to-back requests answered together and quote replies', async 
     ],
   )
   ctx.bridge.close()
+})
+
+test('bounds runs that scroll past the recent tail or time out waiting', async () => {
+  const scrolled = setup()
+
+  scrolled.bridge.ask([ASK])
+  await settle()
+  // Once seen in the tail, if m1 scrolls off the 50-message window, the run settles cleanly.
+  scrolled.messages.length = 0
+  scrolled.notify()
+  await settle()
+  assert.match(String(scrolled.responses[0]?.response.error), /scrolled past/)
+  scrolled.bridge.close()
+
+  const timedOut = setup()
+
+  timedOut.bridge.ask([ASK])
+  await settle()
+  mock.timers.tick(MAX_WAIT_MS)
+  await settle()
+  assert.match(String(timedOut.responses[0]?.response.error), /did not reply in time/)
+  timedOut.bridge.close()
 })
 
 test('reports post errors, offline Bots, unknown requests, and honours cancel/close', async () => {

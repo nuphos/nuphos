@@ -262,61 +262,43 @@ describe('POST /teams/:teamId/voice-calls', () => {
     expect(minted).toHaveLength(0)
   })
 
-  test('allows 1:1 Bot chats for own Bots and teammates’ public Bots, and rejects group chats or unavailable Bots', async () => {
-    const bot = (over: Record<string, unknown> = {}) => ({
-      sessionId: 'bot-1',
-      teamId: TEAM_ID,
-      userId: 'user-1',
-      avatar: '01',
-      ...over,
-    })
+  const botDoc = (over: Record<string, unknown> = {}) => ({
+    sessionId: 'bot-1',
+    teamId: TEAM_ID,
+    userId: 'user-1',
+    avatar: '01',
+    ...over,
+  })
 
-    // Own 1:1 Bot chat.
-    targetConversation = {
-      sessionId: 'chat-1',
-      kind: 'channel',
-      userId: 'user-1',
-      teamId: TEAM_ID,
-      agentSessionIds: ['bot-1'],
-    }
-    bots.set('bot-1', bot())
+  const botChatDoc = (over: Record<string, unknown> = {}) => ({
+    sessionId: 'chat-1',
+    kind: 'channel',
+    userId: 'user-1',
+    teamId: TEAM_ID,
+    agentSessionIds: ['bot-1'],
+    ...over,
+  })
+
+  test('allows 1:1 Bot chats for own Bots and teammates’ public Bots', async () => {
+    targetConversation = botChatDoc()
+    bots.set('bot-1', botDoc())
     expect((await start()).status).toBe(201)
 
-    // Colleague's public Bot in caller's 1:1 chat.
-    targetConversation = {
+    targetConversation = botChatDoc({
       sessionId: 'chat-2',
-      kind: 'channel',
-      userId: 'user-1',
-      teamId: TEAM_ID,
       agentSessionIds: ['bot-2'],
       guestAgentIds: ['bot-2'],
-    }
-    bots.set('bot-2', bot({ sessionId: 'bot-2', userId: 'user-2', public: true }))
+    })
+    bots.set('bot-2', botDoc({ sessionId: 'bot-2', userId: 'user-2', public: true }))
     expect((await start()).status).toBe(201)
+    expect(minted).toHaveLength(2)
+  })
 
-    // Colleague's Bot turned private: refused before minting.
-    bots.set('bot-2', bot({ sessionId: 'bot-2', userId: 'user-2', public: false }))
-    const priv = await start()
-
-    expect(priv.status).toBe(403)
-    expect(await code(priv)).toBe('bot_unavailable')
-
-    // Archived Bot or Bot whose owner left the team: refused before minting.
-    bots.set(
-      'bot-2',
-      bot({ sessionId: 'bot-2', userId: 'user-2', public: true, archivedAt: new Date() }),
-    )
-    expect((await start()).status).toBe(403)
-
-    bots.set('bot-2', bot({ sessionId: 'bot-2', userId: 'user-2', public: true }))
-    teamMembers.delete('user-2')
-    expect((await start()).status).toBe(403)
-
-    // Group chats (explicit group flag, multiple Bots, or multiple people): refused.
+  test('rejects group chats before minting a token', async () => {
     for (const group of [
-      { ...targetConversation, group: true },
-      { ...targetConversation, agentSessionIds: ['bot-1', 'bot-2'] },
-      { ...targetConversation, participantIds: ['user-2'] },
+      botChatDoc({ group: true }),
+      botChatDoc({ agentSessionIds: ['bot-1', 'bot-2'] }),
+      botChatDoc({ participantIds: ['user-2'] }),
     ]) {
       targetConversation = group
       const res = await start()
@@ -324,8 +306,43 @@ describe('POST /teams/:teamId/voice-calls', () => {
       expect(res.status).toBe(409)
       expect(await code(res)).toBe('voice_call_unsupported')
     }
+    expect(minted).toHaveLength(0)
+  })
 
-    expect(minted).toHaveLength(2)
+  test('rejects missing, cross-team, channel-typed, archived, removed-owner, and private guest Bots', async () => {
+    targetConversation = botChatDoc()
+    // Missing Bot
+    expect((await start()).status).toBe(403)
+
+    // Cross-team Bot
+    bots.set('bot-1', botDoc({ teamId: '64b5f1c2e4b0a1d2c3e4f599' }))
+    expect((await start()).status).toBe(403)
+
+    // Channel-typed agentSessionIds[0]
+    bots.set('bot-1', botDoc({ kind: 'channel' }))
+    expect((await start()).status).toBe(403)
+
+    // Archived Bot
+    bots.set('bot-1', botDoc({ archivedAt: new Date() }))
+    expect((await start()).status).toBe(403)
+
+    // Private guest Bot
+    targetConversation = botChatDoc({
+      sessionId: 'chat-2',
+      agentSessionIds: ['bot-2'],
+      guestAgentIds: ['bot-2'],
+    })
+    bots.set('bot-2', botDoc({ sessionId: 'bot-2', userId: 'user-2', public: false }))
+    const priv = await start()
+
+    expect(priv.status).toBe(403)
+    expect(await code(priv)).toBe('bot_unavailable')
+
+    // Removed Bot owner
+    bots.set('bot-2', botDoc({ sessionId: 'bot-2', userId: 'user-2', public: true }))
+    teamMembers.delete('user-2')
+    expect((await start()).status).toBe(403)
+    expect(minted).toHaveLength(0)
   })
 
   test('removes the call when the token cannot be minted', async () => {

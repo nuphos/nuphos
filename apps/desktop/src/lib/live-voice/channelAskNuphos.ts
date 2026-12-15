@@ -11,6 +11,8 @@ import type { FunctionCall, FunctionResponse } from './protocol.ts'
 const IN_CHAT = 'The full answer is in the chat.'
 /** Fallback poll while a request waits, in case the push stream drops or lags. */
 const POLL_MS = 3_000
+/** Upper bound on waiting for a Bot reply before failing the request cleanly. */
+export const MAX_WAIT_MS = 5 * 60_000
 
 /** The 1:1 Bot chat the call talks to: posts go to the channel, replies come back there. */
 export type ChannelLink = {
@@ -19,6 +21,8 @@ export type ChannelLink = {
   readMessages(): Promise<AgentPersistedMessage[]>
   onChange(listener: () => void): () => void
   openQuestions(): Promise<AgentInputRequest[]>
+  /** True while the Bot is still mid-turn in this chat, so interim posts don't settle early. */
+  isBotWorking?(): Promise<boolean> | boolean
   isBotOffline?(): Promise<boolean>
 }
 
@@ -26,16 +30,13 @@ type Run = {
   call: FunctionCall
   messageId: string
   posted: boolean
+  postedAt: number
+  seenPost: boolean
   knownQuestions: Set<string>
   toldQuestions: Set<string>
 }
 
-type BotPost = {
-  index: number
-  id: string
-  replyToId?: string
-  text: string
-}
+type BotPost = { index: number; id: string; replyToId?: string; text: string }
 
 function unconsumedBotPosts(
   messages: readonly AgentPersistedMessage[],
@@ -50,13 +51,8 @@ function unconsumedBotPosts(
     if (consumed.has(message.id)) continue
     const metadata = parseMessageMetadata(message.metadata)
 
-    if (
-      !metadata ||
-      metadata.sender.type !== 'agent' ||
-      metadata.sender.id !== botId ||
-      isChannelRecord(metadata.sender)
-    )
-      continue
+    if (!metadata || metadata.sender.type !== 'agent' || metadata.sender.id !== botId) continue
+    if (isChannelRecord(metadata.sender)) continue
     const text = textOf(message).trim()
 
     if (text) posts.push({ index, id: message.id, replyToId: metadata.replyTo?.id, text })
@@ -65,10 +61,21 @@ function unconsumedBotPosts(
   return posts
 }
 
+function postedAtMs(message: AgentPersistedMessage | undefined): number {
+  if (!message) return Number.NaN
+  const metadata = parseMessageMetadata(message.metadata)
+
+  return Date.parse(metadata?.sentAt ?? message.createdAt ?? '')
+}
+
+function scrolledPastTail(run: Run, messages: readonly AgentPersistedMessage[], oldest: number) {
+  return run.seenPost || (messages.length >= 50 && Number.isFinite(oldest) && oldest > run.postedAt)
+}
+
 /**
  * Hands each `ask_nuphos` call to a 1:1 Bot chat by posting it as the caller's message,
- * then waits for the Bot's reply in the channel and answers the voice call with what it
- * said. Open questions for the Bot are told at once while the request stays open.
+ * then waits for the Bot's reply once its turn finishes and answers the voice call with
+ * what it last said. Open questions for the Bot are told at once while the request stays open.
  */
 export function createChannelAskNuphos(
   link: ChannelLink,
@@ -108,6 +115,11 @@ export function createChannelAskNuphos(
     }
   }
 
+  function fail(run: Run, error: string, details?: string) {
+    drop(run)
+    reply(run, { error, ...(details ? { details } : {}) })
+  }
+
   function ensurePoll() {
     if (poll !== undefined || closed || runs.length === 0) return
     poll = setInterval(() => void check(), POLL_MS)
@@ -136,16 +148,25 @@ export function createChannelAskNuphos(
     }
   }
 
-  function settleReplies(messages: readonly AgentPersistedMessage[]) {
+  function settleReplies(messages: readonly AgentPersistedMessage[], working: boolean) {
     const indexOf = new Map(messages.map((message, index) => [message.id, index]))
+    const oldestTime = postedAtMs(messages[0])
 
     for (const run of [...runs]) {
       if (!run.posted || !runs.includes(run)) continue
       const postIndex = indexOf.get(run.messageId)
 
-      if (postIndex === undefined) continue
+      if (postIndex === undefined) {
+        if (scrolledPastTail(run, messages, oldestTime))
+          fail(run, 'The reply scrolled past recent messages. Check the chat.', IN_CHAT)
+        continue
+      }
+      run.seenPost = true
+      // Wait for the Bot's turn to end so an interim "On it" post is not spoken as the answer.
+      if (working) continue
       const after = unconsumedBotPosts(messages, link.botId, consumed).filter(
-        (post) => post.index > postIndex,
+        (post) =>
+          post.index > postIndex && (!post.replyToId || post.replyToId === run.messageId),
       )
 
       if (after.length === 0) continue
@@ -154,10 +175,8 @@ export function createChannelAskNuphos(
 
       for (const post of matched) consumed.add(post.id)
       drop(run)
-      reply(run, {
-        result: spoken(matched.map((post) => post.text).join('\n\n')),
-        details: IN_CHAT,
-      })
+      // Speak the Bot's last post of the turn, matching how the Task bridge speaks its last words.
+      reply(run, { result: spoken(matched.at(-1)!.text), details: IN_CHAT })
       if (quoted.length > 0) continue
       const lastIndex = matched.at(-1)!.index
 
@@ -173,6 +192,14 @@ export function createChannelAskNuphos(
     }
   }
 
+  function settleTimeouts() {
+    const now = Date.now()
+
+    for (const run of [...runs])
+      if (run.posted && now - run.postedAt >= MAX_WAIT_MS)
+        fail(run, 'The Bot did not reply in time. Check the chat for updates.', IN_CHAT)
+  }
+
   async function check() {
     if (closed || runs.length === 0) return
     if (checking) {
@@ -182,20 +209,19 @@ export function createChannelAskNuphos(
     }
     checking = true
     try {
-      const [messages, questions] = await Promise.all([
+      const [messages, questions, working] = await Promise.all([
         link.readMessages().catch(() => null),
         link.openQuestions().catch(() => []),
+        Promise.resolve(link.isBotWorking?.() ?? false).catch(() => false),
       ])
 
       if (closed) return
       announceQuestions(questions)
-      if (messages) settleReplies(messages)
-      if (runs.some((run) => run.posted) && (await link.isBotOffline?.().catch(() => false))) {
-        for (const run of runs.filter((item) => item.posted)) {
-          drop(run)
-          reply(run, { error: 'The Bot is offline and could not reply.', details: IN_CHAT })
-        }
-      }
+      if (messages) settleReplies(messages, working)
+      settleTimeouts()
+      if (runs.some((run) => run.posted) && (await link.isBotOffline?.().catch(() => false)))
+        for (const run of runs.filter((item) => item.posted))
+          fail(run, 'The Bot is offline and could not reply.', IN_CHAT)
     } finally {
       checking = false
       if (recheck && !closed && runs.length > 0) {
@@ -213,13 +239,13 @@ export function createChannelAskNuphos(
     try {
       await link.post(run.messageId, request)
     } catch (error) {
-      drop(run)
-      reply(run, { error: error instanceof Error ? error.message : String(error) })
+      fail(run, error instanceof Error ? error.message : String(error))
 
       return
     }
     if (closed || !runs.includes(run)) return
     run.posted = true
+    run.postedAt = Date.now()
     ensurePoll()
     void check()
   }
@@ -237,6 +263,8 @@ export function createChannelAskNuphos(
           call,
           messageId: newId(),
           posted: false,
+          postedAt: Date.now(),
+          seenPost: false,
           knownQuestions: new Set(),
           toldQuestions: new Set(),
         }

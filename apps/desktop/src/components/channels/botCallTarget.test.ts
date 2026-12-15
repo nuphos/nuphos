@@ -102,6 +102,36 @@ test('marks an offline Bot disabled with its offline tooltip', () => {
   })
 
   assert.equal(byRuntime?.disabledReason, 'Ops helper is offline')
+
+  // Signed-out runtime uses the runtime's own block reason rather than claiming offline.
+  const signedOut = botCallTarget({
+    teamId: 'team-1',
+    channelId: 'chat-1',
+    bot: 'bot-1',
+    title: 'Ops helper',
+    detail: { readOnly: false },
+    chat: { faces: [face] },
+    agents: [agent({ presence: undefined })],
+    botOwned: true,
+    runtimeControl: {
+      value: { id: 'local_1', label: 'Studio', provider: 'claude' },
+      options: [
+        {
+          id: 'local_1',
+          label: 'Studio',
+          provider: 'claude',
+          local: {
+            deviceId: 'dev-1',
+            deviceLabel: 'Studio',
+            online: true,
+            signedIn: false,
+          },
+        },
+      ],
+    },
+  })
+
+  assert.equal(signedOut?.disabledReason, 'The runtime needs to sign in')
 })
 
 test('omits the call target for group chats, loading chats and read-only chats', () => {

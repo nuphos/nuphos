@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { appendLevel } from '../../components/agent/panel/voiceDictation.ts'
+import { refreshChannel } from '../../components/channels/useChannel.ts'
 import { queryClient } from '../query/client.ts'
 import { queryKeys } from '../query/keys.ts'
 
@@ -141,20 +142,7 @@ export async function startCall({
     call.voice = await startLiveVoice({
       teamId,
       sessionId,
-      ...(bot ? { bot } : {}),
-      ...(bot
-        ? {
-            onPost() {
-              const key = queryKeys.channel(teamId, sessionId)
-
-              queryClient.setQueryData<{ revision: string }>(
-                key,
-                (last) => last && { ...last, revision: '' },
-              )
-              void queryClient.invalidateQueries({ queryKey: key, exact: true })
-            },
-          }
-        : {}),
+      ...(bot ? { bot, onPost: () => void refreshChannel(queryClient, teamId, sessionId) } : {}),
       onState(state, end) {
         // A replaced call's late news would clear the next call's timers.
         if (current !== call) return

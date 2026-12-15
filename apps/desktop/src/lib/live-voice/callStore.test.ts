@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { beforeEach, mock, test } from 'node:test'
+import { afterEach, beforeEach, mock, test } from 'node:test'
 
 import type { CallBot } from './callStore.ts'
 import type { LiveCallEnd, LiveCallState } from './liveCall.ts'
@@ -54,6 +54,9 @@ mock.module('./startLiveVoice.ts', {
 mock.module('../query/client.ts', {
   namedExports: { queryClient: { invalidateQueries: () => Promise.resolve() } },
 })
+mock.module('../../components/channels/useChannel.ts', {
+  namedExports: { refreshChannel: () => Promise.resolve() },
+})
 mock.module('react', {
   namedExports: {
     useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
@@ -80,6 +83,11 @@ beforeEach(() => {
   hangUpCall()
   dismissCall()
   started.length = 0
+})
+
+afterEach(() => {
+  hangUpCall()
+  dismissCall()
 })
 
 test('a call replaced while open hangs up, and its late news changes nothing', async (t) => {
@@ -167,4 +175,5 @@ test('preserves Bot call metadata on the snapshot and forwards it to startLiveVo
   assert.deepEqual(useLiveCall()?.bot, bot)
   assert.deepEqual(started[0]?.options.bot, bot)
   await started[0].open()
+  hangUpCall()
 })

@@ -1,5 +1,7 @@
 import { api } from '../../api.ts'
 import { openInputRequests } from '../agentInputRequests.ts'
+import { runtimeStateOf, subscribeRuntimeStates } from '../agentRuntimeStates.ts'
+import { runtimeTypingIn } from '../runtimeExecution.ts'
 
 import { createAskNuphos } from './askNuphos.ts'
 import { startLiveAudio } from './audioEngine.ts'
@@ -196,14 +198,31 @@ function createBridge(
           .messages,
       onChange: (listener) => {
         void window.api.agentFollowChanges(teamId)
-
-        return window.api.onAgentChanges((change) => {
+        const stopChanges = window.api.onAgentChanges((change) => {
           if (
             change.teamId === teamId &&
             (change.sessionId === null || change.sessionId === sessionId)
           )
             listener()
         })
+        let wasTyping = runtimeTypingIn(runtimeStateOf(bot.botId), sessionId)
+        const stopRuntime = subscribeRuntimeStates(() => {
+          const typing = runtimeTypingIn(runtimeStateOf(bot.botId), sessionId)
+
+          if (wasTyping && !typing) listener()
+          wasTyping = typing
+        })
+
+        return () => {
+          stopChanges()
+          stopRuntime()
+        }
+      },
+      isBotWorking: async () => {
+        if (runtimeTypingIn(runtimeStateOf(bot.botId), sessionId)) return true
+        const { agents } = await api.agentListChannelAgents(sessionId, teamId)
+
+        return agents.find((a) => a.sessionId === bot.botId)?.presence?.state === 'busy'
       },
       openQuestions: async () =>
         bot.questionsSessionId
