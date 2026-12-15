@@ -15,6 +15,8 @@ export const appConfigApi = {
   appAskMacPermission: (permission: string) =>
     ipcRenderer.invoke('app:askMacPermission', permission),
   appRelaunch: () => ipcRenderer.invoke('app:relaunch'),
+  pointState: () => ipcRenderer.invoke('point:state'),
+  pointSetEnabled: (enabled: boolean) => ipcRenderer.invoke('point:setEnabled', enabled),
   authAIConsent: () => ipcRenderer.invoke('auth:aiConsent'),
   authSetAIConsent: (accepted: boolean) => ipcRenderer.invoke('auth:setAIConsent', accepted),
   // "Send crash reports and usage data" (main process owns the setting).

@@ -48,6 +48,10 @@ struct RootView: View {
         .task(id: "\(session.token ?? "")\n\(session.user?.id ?? "")") {
             ThisIPhone.shared.signedIn(token: session.token, userId: session.user?.id)
         }
+        // Team plans bought in the App Store that billing hasn't confirmed yet.
+        .task(id: session.token) {
+            if let token = session.token { await PlanShop.deliverUnfinished(token: token) }
+        }
         #endif
         // nuphos.ai's "Open in Nuphos" hands the page over as nuphos://open.
         .onOpenURL { PushNotifications.shared.open($0) }
