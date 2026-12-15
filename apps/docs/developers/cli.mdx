@@ -278,6 +278,9 @@ computer.
 | `nuphos vault set <name>` | Save an item. The value is read from stdin. A new item can be read only on this machine. A new value for an existing item keeps who can read it |
 | `nuphos vault get <name>` | Print an item's value. `--computer` reads it with the computer's own sign-in, on a computer added to Vault from the desktop app |
 | `nuphos vault list` / `rm <name>` | List item names, or delete an item |
+| `nuphos vault team status` | In an end-to-end encrypted team: whether this machine holds the team key, whether the key is backed up, and who holds it |
+| `nuphos vault team join` | Ask for the team key on this machine, which must be in your Vault. It prints the fingerprint an administrator checks |
+| `nuphos vault team approve <id>` | As an administrator, give a waiting phone or computer the team key, after you check its fingerprint |
 
 **Account and setup**
 

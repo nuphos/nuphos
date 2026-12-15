@@ -272,11 +272,22 @@ fun HomeRoute(
         val notificationAuth = LocalAuthSession.current
         var openingNotification by remember(token, user.id) { mutableStateOf<ai.nuphos.android.notifications.LocalNotificationTarget?>(null) }
         ai.nuphos.android.notifications.NotificationNavigationEffect(notifications.pending,
-            notificationAuth.user?.id, agentStore.selectedTeam?.id, notificationAuth.aiAllowed) { target ->
-            // A listed chat opens at once. Otherwise its detail decides whether it opens as a chat or a Task.
-            if (agentStore.channel(target.sessionId) != null)
-                nav.navigate("channel/${android.net.Uri.encode(target.sessionId)}") { launchSingleTop = true }
-            else openingNotification = target
+            notificationAuth.user?.id, agentStore.selectedTeam?.id, notificationAuth.aiAllowed,
+            agentStore.teamsPhase == AgentStore.Phase.Loaded) { target ->
+            // Another workspace's notification switches to it first, as iOS and the workspace picker do.
+            val team = agentStore.teams.firstOrNull { it.id == target.teamId }
+            if (team != null && agentStore.selectedTeam?.id != team.id) {
+                nav.popBackStack("home", false)
+                agentStore.select(team)
+            }
+            // A workspace no longer listed opens nothing. A listed chat opens at once.
+            // Otherwise its detail decides whether it opens as a chat or a Task.
+            when {
+                agentStore.selectedTeam?.id != target.teamId -> Unit
+                agentStore.channel(target.sessionId) != null ->
+                    nav.navigate("channel/${android.net.Uri.encode(target.sessionId)}") { launchSingleTop = true }
+                else -> openingNotification = target
+            }
         }
         LaunchedEffect(openingNotification, agentStore.workspaceRevision) {
             val target = openingNotification ?: return@LaunchedEffect

@@ -33,6 +33,12 @@ watchOS simulator running the companion app's real views with fictional data. Th
 strings are currently Traditional Chinese only; all conversation content is fictional English.
 The images are under `https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/`.
 
+App Store Connect still asked for a Series 3 profile screenshot after the Ultra set, so the same four
+scenes are also published as 312 × 390 opaque RGB PNGs for the Apple Watch Series 3 display type
+under `https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-series3-2026-12-14/`. watchOS 27 has no
+Series 3 simulator, so these were captured on a Series 9 41mm simulator, scaled once and trimmed
+by 3 px per side (solid background). Nothing else is resampled.
+
 ## Existing renderer and iPad set
 
 The `compose.mjs`, `ui.js`, `data.js`, `symbols.swift`, `hero.mjs` and `faces/` files in this
