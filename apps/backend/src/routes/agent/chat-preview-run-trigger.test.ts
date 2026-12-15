@@ -19,11 +19,14 @@ function triggerRun(sessionId: string) {
 
 test('a Trigger turn that parks for approval stays Trigger-woken on the stream it resumes on', () => {
   const state = triggerRun('conv-trigger-approval')
+  const began = state.current().createdAt
 
   state.onPause({ kind: 'agent-permission' } as never)
   expect(state.onResume({ payload: {}, streamId: 'st-approved', resolvedAt: 1 })).toBe(true)
   expect(state.current().streamId).toBe('st-approved')
   expect(state.current().triggerWoken).toBe(true)
+  // A decision card opened before the approval still counts as this turn's.
+  expect(state.current().turnStartedAt).toBe(began)
   state.finish()
 })
 

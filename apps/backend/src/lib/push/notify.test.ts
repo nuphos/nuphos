@@ -320,6 +320,21 @@ describe('turn notifier', () => {
     expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'All done.' } } })
   })
 
+  test('a card opened before an approval handoff still makes the resumed end push', async () => {
+    devices = [device('aa')]
+    const n = notifier({
+      conversation: async () => ({
+        userId: 'owner-1',
+        watcherIds: ['user-1'],
+        inputRequests: [{ status: 'open', askedAt: new Date(1_500) }],
+      }),
+    })
+
+    // The run that took over after the approval began at 3000; the turn began at 1000.
+    await n.runEnded(run({ triggerWoken: true, createdAt: 3_000, turnStartedAt: 1_000 }))
+    expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'All done.' } } })
+  })
+
   test('a Trigger turn still pushes its approval and plan', async () => {
     devices = [device('aa')]
     const n = notifier()

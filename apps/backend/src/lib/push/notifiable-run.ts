@@ -11,6 +11,7 @@ export type NotifiableRun = {
   trace?: { userId: string; teamId?: string }
   channelWoken?: boolean // see AgentRun.channelWoken
   triggerWoken?: boolean // see AgentRun.triggerWoken
+  turnStartedAt?: number // see AgentRun.turnStartedAt
 }
 
 /**
@@ -18,11 +19,12 @@ export type NotifiableRun = {
  * or a decision card. A card does not push, so a turn that opened one still notifies.
  */
 export function quietTriggerEnd(
-  run: Pick<NotifiableRun, 'triggerWoken' | 'createdAt'>,
+  run: Pick<NotifiableRun, 'triggerWoken' | 'createdAt' | 'turnStartedAt'>,
   conversation: { inputRequests?: readonly { status: string; askedAt: Date }[] } | null,
 ): boolean {
+  const since = run.turnStartedAt ?? run.createdAt
   const asked = (conversation?.inputRequests ?? []).some(
-    (request) => request.status === 'open' && new Date(request.askedAt).getTime() >= run.createdAt,
+    (request) => request.status === 'open' && new Date(request.askedAt).getTime() >= since,
   )
 
   return run.triggerWoken === true && !asked

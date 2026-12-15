@@ -235,6 +235,7 @@ export function createPreviewRunState(args: {
         current.triggerWoken ? { triggerWoken: true } : {},
       )
 
+      next.turnStartedAt = current.turnStartedAt ?? current.createdAt
       registerAgentRun(next)
       follow(next)
       current = next
