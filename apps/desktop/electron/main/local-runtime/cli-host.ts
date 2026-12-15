@@ -50,6 +50,7 @@ import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.t
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { runtimeSockets } from './runtime-socket.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 import { agentHostDeps } from './vault-token.ts'
 import { VncStream } from './vnc-stream.ts'
@@ -193,17 +194,11 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       ...localFileConnectors(() => controller.state(), bundleRoot),
       ...localToolStreams(bundleRoot),
       ...cliBrowser(dataDir, findBrowser(), desktopPool),
-      connectRuntime: (purpose, provider, instanceId) => {
-        const running = runtime(provider, instanceId)
-
-        if (!running) return null
-        const key = purpose === 'control' ? running.controlKey : running.authKey
-
-        return new WebSocket(`ws://127.0.0.1:${String(running.port)}/acp`, [
-          `openab.bearer.${key}`,
-          'acp.v1',
-        ])
-      },
+      // Only the desktop app holds a team key: an encrypted team's turn is refused here.
+      connectRuntime: runtimeSockets(
+        () => Promise.reject(new Error('This host holds no team key.')),
+        runtime,
+      ),
       status,
       onChange: (connected, superseded, revoked) => {
         onChange(connected, superseded, revoked)

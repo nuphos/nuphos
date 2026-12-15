@@ -39,7 +39,7 @@ function load(teamId: string) {
 }
 
 /** The team key's versions, kept until a sign-out or account switch; a newer version refetches once. */
-async function keysFor(teamId: string, version?: number) {
+export async function keysFor(teamId: string, version?: number) {
   const { signal } = await signedIn()
 
   if (!watched.has(signal)) {
