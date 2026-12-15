@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="members_title">Membres de l’équipe</string>
+    <string name="members_title">Membres de l\'équipe</string>
     <string name="members_entry">Membres</string>
     <string name="members_section_members">Membres</string>
     <string name="members_section_invitations">Invitations en attente</string>

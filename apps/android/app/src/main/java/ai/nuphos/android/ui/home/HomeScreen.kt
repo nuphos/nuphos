@@ -113,6 +113,7 @@ import ai.nuphos.android.session.WorkspaceSetupStore
 import ai.nuphos.android.ui.invitations.InvitationsBanner
 import ai.nuphos.android.ui.invitations.InvitationsSheet
 import ai.nuphos.android.session.AiAccess
+import ai.nuphos.android.ui.workspace.CreateTeamSheet
 import ai.nuphos.android.ui.workspace.WorkspaceSetupSheet
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.session.AgentStore
@@ -139,7 +140,9 @@ import ai.nuphos.android.session.HomeCreation
 import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
+import ai.nuphos.android.ui.profile.AccountSheet
 import ai.nuphos.android.ui.profile.ProfileSheet
+import ai.nuphos.android.ui.profile.PushedPage
 import ai.nuphos.android.ui.profile.TeamAvatar
 import ai.nuphos.android.ui.profile.TwoFactorResume
 import ai.nuphos.android.ui.profile.WorkspacePickerContent
@@ -436,7 +439,10 @@ fun HomeScreen(
     var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
     var showInvitations by remember { mutableStateOf(false) }
+    // The switcher's Create team and Team members, as iOS's `TeamSwitcherPopover` sheets.
+    var showCreateTeam by remember { mutableStateOf(false) }
     val auth = LocalAuthSession.current
+    var showTeamMembers by remember(user.id, auth.generation, store.workspaceRevision) { mutableStateOf(false) }
     var showWorkspacePicker by remember(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -467,7 +473,7 @@ fun HomeScreen(
                     val accepted = store.acceptMemberships(saved, selected?.id)
                     if (accepted) workspaceRevision = store.workspaceRevision
                     // A verified workspace is now selected, so the sheet has done its job.
-                    if (accepted && selected != null) showSetup = false
+                    if (accepted && selected != null) { showSetup = false; showCreateTeam = false }
                     accepted
                 }
             }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, auth.workspaceWriteReview, setupStrings)
@@ -484,7 +490,7 @@ fun HomeScreen(
             { saved, selected ->
                 if (!current()) false else {
                     val accepted = store.acceptMemberships(saved, selected?.id)
-                    if (accepted && selected != null) { showInvitations = false; showSetup = false }
+                    if (accepted && selected != null) { showInvitations = false; showSetup = false; showCreateTeam = false }
                     accepted
                 }
             }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, setupStrings)
@@ -494,6 +500,7 @@ fun HomeScreen(
         if (!setup.isSourceCurrent()) {
             setup.close()
             showSetup = false
+            showCreateTeam = false
             if (auth.aiAllowed && auth.user?.id == user.id) setupEpoch++
         }
     }
@@ -675,7 +682,12 @@ fun HomeScreen(
             }
         }
     }
-    val workspacePicker: @Composable (() -> Unit) -> Unit = { back ->
+    // The Account page's Members row and the switcher's Team members open this page, with the same rule.
+    val membersTeam = store.selectedTeam?.takeIf { auth.aiAllowed }
+    val membersPage: (@Composable (onLeft: () -> Unit) -> Unit)? = membersTeam?.let { team ->
+        @Composable { onLeft: () -> Unit -> ai.nuphos.android.ui.members.TeamMembersHost(store, team, user, onLeft) }
+    }
+    val workspacePicker: @Composable (back: () -> Unit, onMembers: (() -> Unit)?) -> Unit = { back, onMembers ->
         WorkspacePickerContent(
             teams = store.teams,
             selectedId = store.selectedTeam?.id,
@@ -686,11 +698,14 @@ fun HomeScreen(
                 store.select(team)
                 back()
             },
-            onSetup = {
+            onCreate = {
                 back()
                 showProfile = false
-                showSetup = true
+                setup.close()
+                showSetup = false
+                showCreateTeam = true
             },
+            onMembers = onMembers,
         )
     }
     if (showNewBot) CreateBotDialog(nav, requireCurrentRuntime = true) { showNewBot = false }
@@ -706,7 +721,10 @@ fun HomeScreen(
         ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }, dragHandle = {
             Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
         }) {
-            workspacePicker { showWorkspacePicker = false }
+            workspacePicker({ showWorkspacePicker = false }, if (membersPage != null) ({
+                showWorkspacePicker = false
+                showTeamMembers = true
+            }) else null)
         }
     }
     if (showRuntimes) {
@@ -737,8 +755,18 @@ fun HomeScreen(
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
+    if (showCreateTeam) CreateTeamSheet(setup) { showCreateTeam = false }
+    if (showTeamMembers && membersPage != null) {
+        // From the toolbar's switcher: the Account page's Team members page, in its own sheet. Closing it reads the
+        // teams again, as iOS's `onDismiss: { await store.loadTeams() }`, so a rename or role change reaches the switcher.
+        AccountSheet({ showTeamMembers = false; store.workScope.launch { store.loadTeams() } }) { close ->
+            PushedPage(stringResource(R.string.members_title), close, root = true,
+                titleTag = "members-title", backTag = "members-close", closeLabel = stringResource(R.string.shell_close)) {
+                membersPage(close)
+            }
+        }
+    }
     if (showProfile) {
-        val membersTeam = store.selectedTeam?.takeIf { auth.aiAllowed }
         ProfileSheet(
             user = user,
             onDismiss = { showProfile = false },
@@ -746,9 +774,7 @@ fun HomeScreen(
             workspaceName = store.selectedTeam?.name,
             teamId = store.selectedTeam?.id,
             workspacePicker = workspacePicker,
-            membersPage = membersTeam?.let { team ->
-                @Composable { onLeft: () -> Unit -> ai.nuphos.android.ui.members.TeamMembersHost(store, team, user, onLeft) }
-            },
+            membersPage = membersPage,
         )
     }
 }
