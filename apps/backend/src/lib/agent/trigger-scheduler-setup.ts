@@ -7,7 +7,7 @@ export function buildBullMQConnection() {
   // Mirror lib/redis.ts buildOptions() and fail loudly when Redis is enabled
   // but neither a URL nor sentinels are set, so the misconfiguration shows up
   // at startup instead of silently disabling cron triggers.
-  if (config.redis.url) return parseRedisUrl(config.redis.url, config.redis.password)
+  if (config.redis.url) return parseRedisUrl(config.redis.url)
   if (config.redis.sentinels.length === 0) {
     throw new Error('Set ATLAS_REDIS_URL, or list at least one host:port in ATLAS_REDIS_SENTINELS')
   }

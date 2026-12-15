@@ -8,7 +8,8 @@ test('BullMQ connects to ATLAS_REDIS_URL instead of the Sentinels', () => {
   const saved = { ...config.redis }
 
   config.redis.url = 'rediss://queue.example:6390/1'
-  config.redis.password = 'fallback'
+  // REDIS_PASSWORD belongs to the Sentinels; the URL carries its own credentials.
+  config.redis.password = 'sentinel-only'
   config.redis.sentinels = ['sentinel:26379']
 
   try {
@@ -16,7 +17,6 @@ test('BullMQ connects to ATLAS_REDIS_URL instead of the Sentinels', () => {
       host: 'queue.example',
       port: 6390,
       db: 1,
-      password: 'fallback',
       tls: { servername: 'queue.example' },
     })
   } finally {
