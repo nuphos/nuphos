@@ -1,7 +1,5 @@
 import type { OpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 
-export type BindingShareDefault = 'private' | 'team'
-
 export type NuphosUser = {
   id: string
   email: string
@@ -22,8 +20,6 @@ export type NuphosTeam = {
   contactEmails: string[]
   allowedEmailDomains: string[]
   agentRuntime: OpenAbProvider
-  /** Who a newly connected binding is shared with when its owner does not say. */
-  bindingShareDefault?: BindingShareDefault
   createdAt: string
   role?: NuphosTeamRole
   billing: TeamBillingSummary

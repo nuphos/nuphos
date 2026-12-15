@@ -999,7 +999,6 @@
   "PUT /teams/:teamId/aws-accounts/:accountId/log-groups/retention": "admin",
   "PUT /teams/:teamId/azure-accounts/:accountId/access": "member",
   "PUT /teams/:teamId/betterstack-integrations/:integrationId/access": "member",
-  "PUT /teams/:teamId/binding-share-default": "admin",
   "PUT /teams/:teamId/board-folders/:folderId/position": "editor",
   "PUT /teams/:teamId/boards/:boardId/pin": "editor",
   "PUT /teams/:teamId/boards/:boardId/position": "editor",

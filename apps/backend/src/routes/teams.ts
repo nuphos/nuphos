@@ -75,7 +75,6 @@ import {
 } from '@/routes/teams/conversation-auth'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
-import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
@@ -142,7 +141,6 @@ teamScoped.use('*', dispatchConversationTeamApi)
 
 registerTeamManagementRoutes(teamScoped)
 registerTeamMigrationRoutes(teamScoped)
-registerBindingShareRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
 registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
