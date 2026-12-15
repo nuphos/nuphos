@@ -1,0 +1,823 @@
+---
+title: "Deploy on Kubernetes with Helm"
+description: "Install your own Nuphos server on a Kubernetes cluster with the Helm chart, from a quick start to a production setup."
+---
+
+This page helps you run your own Nuphos server on a Kubernetes cluster with the
+Helm chart in [`deploy/helm`](https://github.com/nuphos/nuphos/tree/main/deploy/helm).
+It covers a quick start, a production setup with your own databases, the
+important settings, connectors, upgrades and troubleshooting. For the other ways
+to host Nuphos, see [Run your own Nuphos server](/developers/self-host).
+
+## What the chart installs
+
+By default one release runs everything a Nuphos server needs:
+
+| Part | What it does | Setting |
+| --- | --- | --- |
+| Backend | The API that the desktop, mobile and CLI apps talk to | `backend` |
+| MongoDB | One MongoDB node that stores teams, Tasks and settings | `mongo.enabled` |
+| RustFS | S3-compatible storage for files | `storage.enabled` |
+| Valkey | One Valkey server for scheduled Triggers, background queues and more than one backend replica | `valkey.enabled` |
+| Runtime | A computer in your cluster that runs the agents | `runtime.enabled` |
+
+You can turn off each bundled service and point the backend at one you already
+run. A **runtime** is the program that joins your team as a computer and runs
+agents on it. See [Runtimes and computers](/runtimes/overview).
+
+## Before you start
+
+You need:
+
+- **Kubernetes 1.27 or later**, with `kubectl` access to it.
+- **Helm 3.14 or later.** Upgrades use `--reset-then-reuse-values`, which
+  arrived in 3.14.
+- **A default StorageClass**, or a StorageClass you name in the
+  `*.persistence.storageClass` settings. The defaults ask for 10Gi for MongoDB,
+  20Gi for files, 2Gi for Valkey and 30Gi for the runtime.
+- **An Ingress controller**, such as ingress-nginx. The examples on this page
+  use ingress-nginx.
+- **Two DNS names with TLS**, one for the backend and one for file storage, for
+  example `api.example.com` and `storage.example.com`. The apps and the runtime
+  download files straight from the storage name, so both must be reachable from
+  where your people work.
+- **A CNI that enforces NetworkPolicy** if you want the chart's isolation
+  between the runtime and your databases. Most do.
+
+The chart is not published to a Helm repository. You install it from a copy of
+the repository:
+
+```bash
+git clone --depth 1 https://github.com/nuphos/nuphos.git
+cd nuphos
+```
+
+## Quick start
+
+This install runs everything in the cluster: MongoDB, Valkey, RustFS, the
+backend and a runtime.
+
+<Steps>
+  <Step title="Point DNS at your Ingress controller">
+    Create `api.example.com` and `storage.example.com` and point both at the
+    external address of your Ingress controller. You'll know it worked when both
+    names resolve to that address.
+  </Step>
+  <Step title="Install the chart">
+    Replace the two names with yours, and `nuphos-tls` with a TLS Secret in the
+    `nuphos` namespace that covers both of them:
+
+    ```bash
+    helm install nuphos deploy/helm/nuphos -n nuphos --create-namespace \
+      --set backend.url=https://api.example.com \
+      --set storage.url=https://storage.example.com \
+      --set ingress.className=nginx \
+      --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-read-timeout=3600' \
+      --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-send-timeout=3600' \
+      --set-string 'ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=100m' \
+      --set 'ingress.tls[0].secretName=nuphos-tls' \
+      --set 'ingress.tls[0].hosts={api.example.com,storage.example.com}'
+    ```
+
+    The chart generates the passwords and keys it needs and keeps them on
+    upgrade. You'll know it worked when this command finishes:
+
+    ```bash
+    kubectl -n nuphos rollout status deploy/nuphos-backend
+    ```
+
+  </Step>
+  <Step title="Create the first user and team">
+    ```bash
+    kubectl -n nuphos exec deploy/nuphos-backend -- \
+      nuphos-admin bootstrap --email ada@example.com --team "Acme Studio"
+    ```
+
+    It prints the team ID and a sign-in code that works for 10 minutes. Running
+    it again reuses the same user and team. You'll know it worked when you see
+    the team ID.
+
+  </Step>
+  <Step title="Sign in from the desktop app">
+    On the sign-in screen, choose **Self-hosted? Set API endpoint** and enter
+    `https://api.example.com`. Then choose **Continue with email** with the
+    address and code from the previous step. You'll know it worked when you see
+    your team.
+  </Step>
+  <Step title="Join the runtime to your team">
+    Print a one-time join token and store it in the release:
+
+    ```bash
+    kubectl -n nuphos exec deploy/nuphos-backend -- \
+      nuphos-admin join-token --team <team-id> --label k8s-runtime
+    helm upgrade nuphos deploy/helm/nuphos -n nuphos --reset-then-reuse-values \
+      --set secrets.runtimeJoinToken=<nbj_...>
+    ```
+
+    Then open **Settings** → **Computers** and sign the runtime in to your own
+    Claude account from its card. You'll know it worked when the runtime shows
+    **Online** and you can start a Task on it.
+
+  </Step>
+</Steps>
+
+<Note>
+  The quick start runs each service as a single pod with no high availability.
+  That's fine for a small team. For a larger one, follow the production setup
+  below.
+</Note>
+
+## Production setup
+
+A production install usually keeps its data in services you already operate,
+and its secrets in Secrets you manage instead of values that Helm stores.
+
+### Create the Secrets
+
+Generate the backend's secrets once and keep them in a Secret:
+
+```bash
+kubectl create namespace nuphos
+kubectl -n nuphos create secret generic nuphos-backend \
+  --from-literal=NUPHOS_JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=STORAGE_SECRET_KEY='<your S3 secret access key>' \
+  --from-literal=ATLAS_REDIS_URL='rediss://:<password>@redis.example.com:6380/0'
+kubectl -n nuphos create secret generic nuphos-mongo \
+  --from-literal=MONGODB_URI='mongodb+srv://nuphos:<password>@mongo.example.com/nuphos?tls=true'
+```
+
+When you set `secrets.existingSecret`, the chart creates no Secret of its own
+and reads these keys from yours:
+
+| Key | Needed |
+| --- | --- |
+| `NUPHOS_JWT_SECRET` | Always. Any long random string, for example from `openssl rand -hex 32`. |
+| `STORAGE_SECRET_KEY` | Always. The secret key for `storage.accessKey`. |
+| `MONGO_PASSWORD` | Only with the bundled MongoDB. Use letters and digits only, because it goes into the connection string as is. |
+| `REDIS_PASSWORD` | With the bundled Valkey. With your own Redis it is optional, and the backend uses it only when the URL has no password. |
+| `ATLAS_REDIS_URL` | When `redis.urlSecret.name` points at this Secret. |
+| `RUNTIME_JOIN_TOKEN` | Optional. The runtime's join token. |
+| `GEMINI_API_KEY` | Optional. Without it, live voice calls are off. |
+| `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `OIDC_CLIENT_SECRET` | Optional. See [Sign-in and email](#sign-in-and-email). |
+
+If a secrets manager owns these values, render an `ExternalSecret` or a similar
+object with the release through `extraObjects`.
+
+### Write the values file
+
+```yaml values.production.yaml
+backend:
+  url: https://api.example.com
+  replicas: 3
+  podDisruptionBudget:
+    enabled: true
+  envFrom:
+    - secretRef:
+        name: nuphos-connectors # see Connectors below
+
+secrets:
+  existingSecret: nuphos-backend
+
+mongo:
+  enabled: false
+  database: nuphos
+  external:
+    uriSecret:
+      name: nuphos-mongo
+      key: MONGODB_URI
+
+valkey:
+  enabled: false
+redis:
+  urlSecret:
+    name: nuphos-backend
+    key: ATLAS_REDIS_URL
+
+storage:
+  enabled: false
+  url: https://storage.example.com # what the apps and download links use
+  region: us-east-1
+  accessKey: AKIAEXAMPLE
+  buckets:
+    fileTransfers: acme-nuphos-file-transfers
+    skills: acme-nuphos-skills
+    journal: acme-nuphos-journal
+
+runtime:
+  enabled: false # run runtimes on other machines
+
+ingress:
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-body-size: 100m
+  tls:
+    - secretName: nuphos-tls
+      hosts:
+        - api.example.com
+```
+
+Create the `nuphos-connectors` Secret as described in
+[Connectors](#connectors), or leave `envFrom` out for now. Then install:
+
+```bash
+helm install nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
+```
+
+Some notes on each part:
+
+- **MongoDB.** Put the full connection string in the Secret, for example one
+  from MongoDB Atlas. If your server uses a private CA, mount the CA file with
+  `backend.extraVolumes` and `backend.extraVolumeMounts` and name it in the
+  connection string with `tlsCAFile`.
+- **Redis.** Use any Valkey, Redis or Dragonfly server. The URL looks like
+  `redis://[user:password@]host:port/db`, or `rediss://` for TLS. Without a
+  password in the URL, the backend uses `REDIS_PASSWORD`. Set only one of
+  `valkey.enabled`, `redis.url` and `redis.urlSecret.name`. There is no
+  Sentinel option in the chart: give the backend the single address your
+  provider hands out. The chart passes it as `ATLAS_REDIS_URL`, which turns
+  Redis on and wins over `ATLAS_REDIS_SENTINELS` if both are set. Redis is what
+  runs scheduled Triggers and background queues, and what lets replies stream
+  across more than one backend replica. The backend reads `ATLAS_REDIS_URL` from
+  0.190.1 on, so if you pin `backend.image.tag`, pin 0.190.1 or later.
+- **S3 storage.** Any S3-compatible service works, such as Amazon S3,
+  Cloudflare R2 or MinIO. Create the three buckets before you install. Create
+  the journal bucket with Object Lock turned on, because the backend writes to
+  it with retention. With storage off, the chart renders no storage Ingress, so
+  `storage.url` must already be public. Set `storage.endpoint` when the backend
+  should reach storage at another address, such as an in-cluster one.
+- **TLS and Ingress.** With storage off, the TLS entry needs only the backend
+  name. Agent replies stream over WebSockets, so raise the proxy timeouts as
+  shown. Bot bundles can be up to 100 MB, which is why the body size is `100m`.
+
+You'll know it worked when `https://api.example.com/health/ready` returns 200.
+Then create the first user and team as in the quick start.
+
+## Sign-in and email
+
+Without email, people sign in with codes an operator prints:
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- \
+  nuphos-admin sign-in-code --email grace@example.com
+```
+
+Run it just before the person chooses **Continue with email**. A code works for
+10 minutes and locks after five wrong tries.
+
+To turn on the other sign-in methods, set these values. Each secret can also go
+in `secrets.existingSecret` under the key in brackets.
+
+| Method | Values | Register at the provider |
+| --- | --- | --- |
+| Email codes through Resend | `email.resendApiKey` (`RESEND_API_KEY`) and `email.from` | A sender on a domain you verified in Resend |
+| **Continue with Google** | `google.clientId` and `google.clientSecret` (`GOOGLE_OAUTH_CLIENT_SECRET`) | A Google OAuth client of type Web application, with the redirect URI `https://api.example.com/auth/social/google/callback` |
+| Single sign-on (OpenID Connect) | `oidc.issuer`, `oidc.clientId`, `oidc.clientSecret` (`OIDC_CLIENT_SECRET`) and `oidc.name` | A web application with the redirect URI `https://api.example.com/auth/social/oidc/callback` and the scopes `openid email profile` |
+
+The single sign-on button appears only when the issuer, client ID and client
+secret are all set. A verified email signs in to the existing account with that
+email. Desktop and iOS show the button. Android does not offer single sign-on
+yet.
+
+To turn on the `/admin` pages for your team, add the team ID that
+`nuphos-admin bootstrap` printed:
+
+```yaml
+backend:
+  extraEnv:
+    - name: ATLAS_ADMIN_TEAM_ID
+      value: '<team-id>'
+```
+
+## Connectors
+
+[Connectors](/connectors/overview) let agents work in GitHub, Slack, Linear and
+other services. On nuphos.ai they're set up for you. On your own server, you
+create an app at each provider you want and give the backend its keys.
+
+The chart has no setting per connector. Put the keys in a Secret you manage and
+load it with `backend.envFrom`:
+
+```yaml
+backend:
+  envFrom:
+    - secretRef:
+        name: nuphos-connectors
+```
+
+<Warning>
+  `backend.extraEnv` is stored as plain text in the release and in the
+  Deployment. Use it only for values that aren't secret, such as
+  `ATLAS_ADMIN_TEAM_ID`. Client secrets, private keys, webhook secrets and
+  encryption keys belong in a Secret.
+</Warning>
+
+A variable the chart sets wins over the same one from `envFrom`. To leave a
+chart variable to your Secret, list it in `backend.omitEnv`, by exact name or by
+a prefix that ends in `*`.
+
+### Encryption keys
+
+The backend encrypts each connector's tokens with its own key. Every key is 32
+random bytes, written as 64 hex characters or as base64:
+
+```bash
+openssl rand -hex 32
+```
+
+Create each key once and keep it. If you lose or change a key, the tokens
+sealed with it can't be read, and people must connect again. A missing or
+invalid key doesn't stop the backend from starting. Instead, the connector
+fails with `credential_key_unavailable` the first time it's used.
+
+Always set `LINEAR_TOKEN_ENCRYPTION_KEY`, even without Linear. It also protects
+Google credentials, and Slack and Lark fall back to it when their own key isn't
+set.
+
+To rotate a key, set the old one as `<NAME>_PREVIOUS` and the new one as
+`<NAME>`, then re-encrypt the stored tokens from a backend pod:
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- bun scripts/rewrap-byok-secrets.ts
+```
+
+### Example Secret
+
+This Secret turns on the GitHub App and Slack. Add the variables of any other
+connector from the sections below in the same way.
+
+```bash
+kubectl -n nuphos create secret generic nuphos-connectors \
+  --from-literal=LINEAR_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=GITHUB_APP_ID=123456 \
+  --from-literal=GITHUB_APP_SLUG=acme-nuphos \
+  --from-literal=GITHUB_APP_CLIENT_ID=Iv23liEXAMPLE \
+  --from-literal=GITHUB_APP_CLIENT_SECRET='<client secret>' \
+  --from-file=GITHUB_APP_PRIVATE_KEY=./acme-nuphos.private-key.pem \
+  --from-literal=GITHUB_APP_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=GITHUB_APP_SETUP_REDIRECT=nuphos://github-callback \
+  --from-literal=GITHUB_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+  --from-literal=SLACK_OAUTH_CLIENT_ID='<client id>' \
+  --from-literal=SLACK_OAUTH_CLIENT_SECRET='<client secret>' \
+  --from-literal=SLACK_SIGNING_SECRET='<signing secret>' \
+  --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://api.example.com/slack-app/setup \
+  --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+```
+
+Copy the generated webhook secret from the Secret into the GitHub App
+settings. To change the Secret later, edit it and restart the backend with
+`kubectl -n nuphos rollout restart deploy/nuphos-backend`.
+
+In the sections below, every URL starts with your backend URL, written here as
+`https://api.example.com`.
+
+### GitHub
+
+Create a **GitHub App** and turn on **Request user authorization (OAuth) during
+installation**.
+
+| Field at GitHub | Value |
+| --- | --- |
+| Callback URL | `https://api.example.com/github-app/setup` and `https://api.example.com/personal-credentials/github/callback` |
+| Setup URL | `https://api.example.com/github-app/setup` |
+| Webhook URL | `https://api.example.com/github-app/webhook` |
+| Webhook events | **Pull request**, **Pull request review**, **Issue comment**, **Check suite** and **Status**. Installation events are always sent. |
+
+Grant the repository permissions your agents need, such as **Contents**,
+**Pull requests** and **Issues**. Nuphos uses whatever the installation allows.
+The review, comment and CI events are what wake a Task linked to a pull
+request, and the last two need read access to **Checks** and **Commit
+statuses**.
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `GITHUB_APP_ID` | Yes | The app ID |
+| `GITHUB_APP_SLUG` | Yes | The app's URL name, from `github.com/apps/<slug>` |
+| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | Yes | The app's OAuth client |
+| `GITHUB_APP_PRIVATE_KEY` | Yes | The PEM private key. Or set `GITHUB_APP_PRIVATE_KEY_BASE64` to it in base64. |
+| `GITHUB_APP_WEBHOOK_SECRET` | Yes | A random string you also enter at GitHub |
+| `GITHUB_APP_SETUP_REDIRECT` | Yes | `nuphos://github-callback`, where the desktop app picks up the result |
+| `GITHUB_TOKEN_ENCRYPTION_KEY` | Yes | An encryption key |
+
+### Slack
+
+Create a Slack app. Turn on **Agents & AI Apps** first, because the
+`assistant:write` scope needs it.
+
+| Field at Slack | Value |
+| --- | --- |
+| OAuth redirect URL | `https://api.example.com/slack-app/setup` |
+| Event Subscriptions request URL | `https://api.example.com/slack/events` |
+| Interactivity request URL | `https://api.example.com/slack/interactions` |
+| Slash command `/nuphos` | `https://api.example.com/slack/commands` |
+| Bot token scopes | `app_mentions:read`, `assistant:write`, `channels:history`, `channels:read`, `chat:write`, `chat:write.customize`, `commands`, `files:read`, `files:write`, `groups:history`, `groups:read`, `im:history`, `im:write`, `reactions:write`, `users:read`, `users:read.email` |
+| Bot events | `app_home_opened`, `app_mention`, `assistant_thread_started`, `assistant_thread_context_changed`, `message.channels`, `message.groups`, `message.im` |
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `SLACK_OAUTH_CLIENT_ID`, `SLACK_OAUTH_CLIENT_SECRET` | Yes | From **Basic Information** |
+| `SLACK_SIGNING_SECRET` | Yes | From **Basic Information** |
+| `SLACK_OAUTH_SETUP_REDIRECT` | Yes | `https://api.example.com/slack-app/setup` |
+| `SLACK_TOKEN_ENCRYPTION_KEY` | Yes | An encryption key. Falls back to `LINEAR_TOKEN_ENCRYPTION_KEY`. |
+
+### Discord
+
+Create a Discord application with a bot, and turn on the **Message Content**
+privileged intent. The backend asks for it and stops the bot if it's off.
+
+| Field at Discord | Value |
+| --- | --- |
+| Interactions Endpoint URL | `https://api.example.com/discord/interactions` |
+| OAuth2 redirect | `https://api.example.com/discord-app/setup` |
+
+Nuphos installs the bot with the scopes `identify bot applications.commands`
+and the permissions View Channel, Send Messages, Read Message History, Create
+Public Threads and Send Messages in Threads. It registers the `/nuphos` command
+itself.
+
+All five variables are needed:
+
+| Variable | Value |
+| --- | --- |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | From **OAuth2** |
+| `DISCORD_BOT_TOKEN` | From **Bot** |
+| `DISCORD_PUBLIC_KEY` | The application's public key, 64 hex characters |
+| `DISCORD_OAUTH_REDIRECT` | `https://api.example.com/discord-app/setup` |
+
+### Linear
+
+Create a Linear OAuth application.
+
+| Field at Linear | Value |
+| --- | --- |
+| Callback URLs | `https://api.example.com/linear-app/setup` and `https://api.example.com/personal-credentials/linear/callback` |
+| Webhook URL | `https://api.example.com/linear-app/webhook` |
+
+Nuphos asks for the scopes `read,write`.
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `LINEAR_OAUTH_CLIENT_ID`, `LINEAR_OAUTH_CLIENT_SECRET` | Yes | From the application |
+| `LINEAR_OAUTH_SETUP_REDIRECT` | Yes | `https://api.example.com/linear-app/setup` |
+| `LINEAR_WEBHOOK_SECRET` | Yes | The signing secret Linear shows for the webhook |
+| `LINEAR_TOKEN_ENCRYPTION_KEY` | Yes | An encryption key |
+
+### GitLab
+
+For gitlab.com, create an OAuth application. Teams that use their own GitLab
+server add their own application from Nuphos instead, and only need the
+redirect URL and the key below.
+
+| Field at GitLab | Value |
+| --- | --- |
+| Redirect URI | `https://api.example.com/gitlab-app/setup` |
+| Scopes | `read_api`, `read_user`, `read_repository`. Add `write_repository` or `api` if your agents push code. |
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `GITLAB_OAUTH_CLIENT_ID`, `GITLAB_OAUTH_CLIENT_SECRET` | For gitlab.com | From the application |
+| `GITLAB_OAUTH_SETUP_REDIRECT` | Yes | `https://api.example.com/gitlab-app/setup` |
+| `GITLAB_TOKEN_ENCRYPTION_KEY` | Yes | An encryption key |
+| `GITLAB_WEBHOOK_SECRET` | No | A random string for webhooks sent to `https://api.example.com/gitlab-app/webhook` |
+
+### Cloudflare
+
+Create a Cloudflare OAuth client with the redirect URL
+`https://api.example.com/cloudflare-app/setup`. It needs the scopes
+`account-settings.read`, `user-details.read`, `memberships.read`, `zone.read`,
+`dns.write`, `workers-scripts.write`, `workers-routes.write`,
+`workers-kv-storage.write`, `d1.write`, `page.write`, `workers-r2.write`,
+`analytics.read` and `offline_access`.
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_OAUTH_CLIENT_ID`, `CLOUDFLARE_OAUTH_CLIENT_SECRET` | Yes | From the client |
+| `CLOUDFLARE_OAUTH_SETUP_REDIRECT` | Yes | `https://api.example.com/cloudflare-app/setup` |
+| `CLOUDFLARE_BYOK_ENCRYPTION_KEY` | Yes | An encryption key |
+
+### Jira, Asana and Sentry
+
+Each needs an OAuth app at the provider and four variables:
+`<NAME>_OAUTH_CLIENT_ID`, `<NAME>_OAUTH_CLIENT_SECRET`,
+`<NAME>_OAUTH_SETUP_REDIRECT` set to the redirect URL below, and
+`<NAME>_TOKEN_ENCRYPTION_KEY`. `<NAME>` is `JIRA`, `ASANA` or `SENTRY`.
+
+| Connector | App to create | Redirect URL | Scopes |
+| --- | --- | --- | --- |
+| Jira | An Atlassian OAuth 2.0 (3LO) app | `https://api.example.com/jira-app/setup` | `read:jira-work`, `write:jira-work`, `read:jira-user`, `offline_access` |
+| Asana | An Asana OAuth app | `https://api.example.com/asana-app/setup` | `default` |
+| Sentry | A Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read` |
+
+### Lark and Feishu
+
+There are no server-wide app keys. Each team creates its own custom app in Lark
+or Feishu and enters it in Nuphos. In that app, set the event request URL to
+`https://api.example.com/lark/events/<app-id>`, set an Encrypt Key, and
+subscribe to `im.message.receive_v1`, `im.chat.member.bot.added_v1` and
+`im.chat.member.bot.deleted_v1`. The app needs at least `im:message:send_as_bot`,
+`im:resource` and `contact:read`.
+
+On the server, set `LARK_TOKEN_ENCRYPTION_KEY` to an encryption key. It falls
+back to `LINEAR_TOKEN_ENCRYPTION_KEY`.
+
+### Google Workspace
+
+There are no server-wide keys. Each team adds its own Google OAuth client in
+its team settings. That client must allow these redirect URIs:
+
+- `https://api.example.com/personal-credentials/gmail/callback`
+- `https://api.example.com/personal-credentials/google-drive/callback`
+- `https://api.example.com/personal-credentials/google-calendar/callback`
+- `https://api.example.com/personal-credentials/google-sheets/callback`
+- `https://api.example.com/personal-credentials/google-docs/callback`
+- `https://api.example.com/personal-credentials/google-slides/callback`
+
+Google tokens are sealed with `LINEAR_TOKEN_ENCRYPTION_KEY`.
+
+### Notion and other pasted keys
+
+Notion and the cloud accounts people connect by pasting a token, such as
+Linode, need only an encryption key on the server. Set
+`CLOUDFLARE_BYOK_ENCRYPTION_KEY`, which they fall back to, or give one its own
+key, such as `NOTION_BYOK_ENCRYPTION_KEY`. `apps/backend/.env.example` lists
+every key and its fallback.
+
+### Microsoft 365, Figma, Trello and others through Composio
+
+Outlook, Outlook Calendar, OneDrive, Microsoft Teams, Figma, Trello, Supabase,
+Vercel and Canva connect through [Composio](https://composio.dev). There is no
+Microsoft app to create.
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `NUPHOS_COMPOSIO_API_KEY` | Yes | Your Composio API key. It turns all of these connectors on. |
+| `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | For triggers | The `whsec_...` secret Composio shows for a webhook sent to `https://api.example.com/webhooks/composio` |
+
+### Meetings
+
+To let agents join meetings, set `RECALL_API_KEY` and `RECALL_WEBHOOK_SECRET`
+from [Recall.ai](https://www.recall.ai). Send its webhook to
+`https://api.example.com/meetings/recall/webhook`.
+
+## Settings reference
+
+These are the settings you're most likely to change. Each one is documented in
+[`values.yaml`](https://github.com/nuphos/nuphos/blob/main/deploy/helm/nuphos/values.yaml).
+
+### Backend
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `backend.url` | none, required | The public HTTPS address of the backend |
+| `backend.image.tag`, `backend.image.digest` | the chart's app version | Which backend image to run. A digest wins over the tag. With Redis, use 0.190.1 or later. |
+| `backend.replicas` | `1` | How many backend pods run. More than 1 needs Redis. |
+| `backend.clientIpSource` | `forwarded:1` | Where the client IP for rate limits comes from. See [Client IP](#client-ip). |
+| `backend.terminationGracePeriodSeconds` | `120` | How long a stopping backend lets agent runs finish |
+| `backend.extraEnv` | `[]` | Extra variables in plain text. An entry replaces the chart's variable of the same name. |
+| `backend.envFrom` | `[]` | Whole Secrets or ConfigMaps loaded as variables |
+| `backend.omitEnv` | `[]` | Chart variables not to set, so `envFrom` supplies them |
+| `backend.podDisruptionBudget.enabled` | `false` | Keeps all but `maxUnavailable` pods up while nodes drain |
+| `backend.serviceAccount` | none | Creates or names a service account, for example for cloud workload identity |
+| `backend.extraVolumes`, `backend.extraVolumeMounts` | `[]` | Extra files, such as a CA bundle for your database |
+| `backend.resources` | 250m CPU, 512Mi memory | Pod size. `nodeSelector`, `tolerations` and `affinity` place the pod. |
+
+### Data services
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `mongo.enabled` | `true` | Runs MongoDB in the release |
+| `mongo.database` | `nuphos` | The database name |
+| `mongo.external.uriSecret.name`, `.key` | none, `MONGODB_URI` | Your own MongoDB connection string, with `mongo.enabled: false` |
+| `valkey.enabled` | `true` | Runs Valkey in the release |
+| `redis.url` | none | Your own Redis URL. The chart keeps it in its Secret. |
+| `redis.urlSecret.name`, `.key` | none, `ATLAS_REDIS_URL` | Your own Redis URL, read from a Secret you manage |
+| `storage.enabled` | `true` | Runs RustFS in the release |
+| `storage.url` | none, required | The public HTTPS address of file storage |
+| `storage.endpoint` | in-cluster RustFS, or `storage.url` | Where the backend reaches storage |
+| `storage.region`, `storage.accessKey` | `us-east-1`, `nuphos` | S3 region and access key |
+| `storage.buckets.*` | `nuphos-file-transfers`, `nuphos-skills`, `nuphos-journal` | Bucket names |
+| `*.persistence.size`, `*.persistence.storageClass` | see [Before you start](#before-you-start) | Volume size and class for each bundled service |
+
+### Secrets, network and extras
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `secrets.existingSecret` | none | A Secret you manage. The chart then creates none. |
+| `secrets.jwtSecret`, `mongoPassword`, `storageSecretKey`, `redisPassword` | generated | Set them only when a tool renders without cluster access |
+| `secrets.runtimeJoinToken` | none | The bundled runtime's join token |
+| `runtime.enabled` | `true` | Runs a runtime in the release |
+| `runtime.image.tag` | the chart's runtime version | Which runtime image to run |
+| `ingress.enabled`, `ingress.className` | `true`, none | The Ingresses for the backend and storage |
+| `ingress.annotations` | `{}` | Annotations on every Ingress. `ingress.backend.annotations` and `ingress.storage.annotations` add to them for one host. |
+| `ingress.tls` | `[]` | TLS Secrets and their hosts |
+| `networkPolicy.enabled` | `true` | Lets only the backend reach MongoDB and Valkey |
+| `extraObjects` | `[]` | Any other manifest to install with the release |
+
+Tools that render without cluster access, such as `helm template` or Argo CD,
+make new passwords on every render. With those, set the `secrets.*` values or
+use `secrets.existingSecret`.
+
+### Client IP
+
+Every per-IP rate limit, such as sign-in attempts, keys on the address that
+`backend.clientIpSource` names. Set it for what sits in front of the backend:
+
+| In front of the backend | Value |
+| --- | --- |
+| ingress-nginx with its default settings | `forwarded:1` (the default) |
+| A cloud load balancer in front of ingress-nginx | `forwarded:2` |
+| Cloudflare | `cloudflare` |
+| Nothing | `socket` |
+
+`forwarded:<N>` reads the Nth address from the right of `X-Forwarded-For`, so N
+is the number of proxies. If it's too low, everyone shares one limit. If it's
+too high, a caller can choose their own address. A wrong value causes no error.
+
+## Runtimes and scaling
+
+### Runtimes
+
+The bundled runtime is a single pod. It listens on no port and reaches the
+backend inside the cluster, so it needs no Ingress. Keep
+`secrets.runtimeJoinToken` set after it joins: the token works once, but
+without it the runtime forgets its credential when it restarts.
+
+To add more computers, run the runtime on other machines. Create a join token
+for each one:
+
+```bash
+kubectl -n nuphos exec deploy/nuphos-backend -- \
+  nuphos-admin join-token --team <team-id> --label build-server
+```
+
+Then, on that machine, with the [Nuphos CLI](/developers/cli) installed, run
+this. It reads the token from standard input without a prompt, so paste it
+and press Enter:
+
+```bash
+NUPHOS_API_URL=https://api.example.com nuphos agent --join -
+```
+
+For stronger isolation from your databases, set `runtime.enabled: false` and
+run every runtime outside the cluster.
+
+### More than one backend replica
+
+The backend can run more than one pod when it has Redis, either the bundled
+Valkey or your own. Raise `backend.replicas` and turn on the disruption budget:
+
+```yaml
+backend:
+  replicas: 3
+  podDisruptionBudget:
+    enabled: true
+```
+
+With Redis, upgrades start a new pod before an old one stops. A stopping pod
+lets running agent turns finish for up to
+`backend.terminationGracePeriodSeconds`.
+
+Without Redis (`valkey.enabled: false` and no `redis` setting), the backend
+keeps its state in memory. Scheduled Triggers and background queues are off,
+the backend runs one pod, and upgrades restart it. The chart refuses more than
+one replica in that case.
+
+The bundled MongoDB, Valkey and RustFS are single pods. For high availability,
+use managed or clustered services and point the chart at them.
+
+## Upgrades
+
+Pull the new chart and upgrade with the same values file you installed with:
+
+```bash
+git pull
+helm upgrade nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
+```
+
+If you installed with `--set` instead, use `--reset-then-reuse-values`. Plain
+`--reuse-values` keeps the old chart's defaults, so settings a newer chart adds
+are missing and the upgrade fails.
+
+Before you upgrade, read the notes for each chart version you skip in the
+[chart README](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md#upgrading-the-chart).
+You'll know it worked when `kubectl -n nuphos rollout status deploy/nuphos-backend`
+finishes and your apps reconnect.
+
+## Backups
+
+Back up these, in order of importance:
+
+- **MongoDB.** It holds everything except files. With the bundled MongoDB:
+
+  ```bash
+  kubectl -n nuphos exec nuphos-mongo-0 -- sh -c \
+    'mongodump --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' \
+    > nuphos-mongo-$(date +%F).archive.gz
+  ```
+
+  Restore it the same way with `mongorestore --archive --gzip --drop`. With
+  your own MongoDB, use its backups.
+
+- **The chart's Secret** (`nuphos-secrets`, or your `existingSecret`) and your
+  connectors Secret. Without the JWT secret everyone must sign in again, and
+  without the encryption keys every connector must be connected again. Keep a
+  copy somewhere safe outside the cluster.
+- **File storage.** Copy the buckets with any S3 tool, or snapshot the RustFS
+  volume.
+- **Valkey** needs no backup for schedules: the backend recreates them when it
+  starts. Jobs still waiting in its queues, such as GitHub events not yet
+  delivered to a Task, are lost with it. Its volume keeps them across restarts.
+
+## Uninstall
+
+```bash
+helm uninstall nuphos -n nuphos
+```
+
+This removes the workloads but keeps your data. The volumes of MongoDB, Valkey,
+RustFS and the runtime stay, and so does the generated Secret. A new install
+with the same release name in the same namespace uses them again. To delete
+everything, delete the namespace:
+
+```bash
+kubectl delete namespace nuphos
+```
+
+<Warning>
+  Deleting the namespace deletes the volumes and the Secret, with all your data
+  and keys. Back them up first.
+</Warning>
+
+## Troubleshooting
+
+### The install fails with a message from the chart
+
+The chart stops before it changes anything when settings don't fit together.
+Each message says what to change:
+
+| Message starts with | Fix |
+| --- | --- |
+| `backend.replicas above 1 needs Redis` | Turn on `valkey.enabled`, or set `redis.url` or `redis.urlSecret.name` |
+| `mongo.enabled is false` | Set `mongo.external.uriSecret`, or give `MONGODB_URI` through `backend.envFrom` |
+| `Redis is set more than once` | Keep only one of `valkey.enabled`, `redis.url` and `redis.urlSecret.name` |
+| `redis.url is kept in the chart's Secret` | With `secrets.existingSecret`, put `ATLAS_REDIS_URL` in your Secret and set `redis.urlSecret.name` |
+
+### The backend doesn't become ready
+
+Check its logs, then its health checks:
+
+```bash
+kubectl -n nuphos logs deploy/nuphos-backend --tail=100
+curl https://api.example.com/health/db
+curl https://api.example.com/health/redis
+```
+
+The usual causes are a wrong MongoDB connection string, a Redis URL the backend
+can't reach, or a missing `NUPHOS_JWT_SECRET` in your own Secret.
+
+### Agent replies stop after a minute
+
+The Ingress closes the WebSocket that streams replies. Raise
+`proxy-read-timeout` and `proxy-send-timeout` to `3600` as in the quick start,
+or the matching timeouts of your controller.
+
+### File uploads or downloads fail
+
+The apps and the runtime open file links that name `storage.url`. Check that
+this address resolves and has a valid certificate from where people work.
+With ingress-nginx, uploads over 1 MB fail until you raise `proxy-body-size`.
+
+### The runtime doesn't appear in Settings → Computers
+
+The runtime has no join token, or its token was already used before it joined.
+Create a new token and store it as in the quick start, then check its logs with
+`kubectl -n nuphos logs nuphos-runtime-0`.
+
+### A connector fails with `credential_key_unavailable`
+
+Its encryption key is missing or isn't 32 bytes. See
+[Encryption keys](#encryption-keys).
+
+### Rate limits hit everyone at once
+
+`backend.clientIpSource` doesn't match your proxies, so every request looks
+like it comes from the same address. See [Client IP](#client-ip).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Run your own Nuphos server" icon="server" href="/developers/self-host">
+    Compare Helm with Docker Compose and Railway.
+  </Card>
+  <Card title="Runtimes and computers" icon="microchip" href="/runtimes/overview">
+    Learn how runtimes join your team and run agents.
+  </Card>
+  <Card title="Connectors" icon="plug" href="/connectors/overview">
+    See what agents can do with each connector.
+  </Card>
+  <Card title="Nuphos CLI" icon="terminal" href="/developers/cli">
+    Join more computers with `nuphos agent`.
+  </Card>
+</CardGroup>

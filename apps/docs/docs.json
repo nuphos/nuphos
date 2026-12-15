@@ -239,7 +239,7 @@
             "groups": [
               {
                 "group": "Developers",
-                "pages": ["developers/cli", "developers/self-host"]
+                "pages": ["developers/cli", "developers/self-host", "developers/helm"]
               }
             ]
           }
