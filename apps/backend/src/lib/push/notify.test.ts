@@ -301,6 +301,25 @@ describe('turn notifier', () => {
     expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'Provider failed' } } })
   })
 
+  test('a Trigger turn that opened a decision card still pushes its end', async () => {
+    devices = [device('aa')]
+    let inputRequests = [
+      { status: 'open', askedAt: new Date(500) },
+      { status: 'answered', askedAt: new Date(2_000) },
+    ]
+    const n = notifier({
+      conversation: async () => ({ userId: 'owner-1', watcherIds: ['user-1'], inputRequests }),
+    })
+
+    // Only a card asked before the turn began, or one already answered: still quiet.
+    await n.runEnded(run({ triggerWoken: true }))
+    expect(sent).toEqual([])
+
+    inputRequests = [...inputRequests, { status: 'open', askedAt: new Date(1_500) }]
+    await n.runEnded(run({ triggerWoken: true }))
+    expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'All done.' } } })
+  })
+
   test('a Trigger turn still pushes its approval and plan', async () => {
     devices = [device('aa')]
     const n = notifier()

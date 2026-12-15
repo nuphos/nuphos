@@ -10,6 +10,7 @@ import { pushDeviceStore } from './devices'
 import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
 import { apsSound, showingOnCard, splitByCard } from './live-activity-quiet'
+import { quietTriggerEnd } from './notifiable-run'
 import { notificationIdentity } from './notification-identity'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
 import { watcherCanRead } from './watchers'
@@ -195,9 +196,9 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         body: async (conversation) => {
           const plan = outcome.kind === 'failed' ? null : await planNumber(run, conversation)
 
-          // Silence never hides approvals, errors, or plans discovered outside MCP. Woken by a
-          // Trigger, it reaches the owner with an @mention or a decision card instead.
-          const silent = outcome.kind === 'finished' && (run.triggerWoken || !outcome.text.trim())
+          // Silence never hides approvals, errors, or plans discovered outside MCP.
+          const quiet = quietTriggerEnd(run, conversation)
+          const silent = outcome.kind === 'finished' && (quiet || !outcome.text.trim())
 
           if (silent && plan === null) return null
 
