@@ -707,7 +707,8 @@ Before you upgrade, read the notes for each chart version you skip in the
 Chart 0.6.0 gives Redis one way in per setup: the bundled Valkey, or
 `redis.urlSecret`.
 
-- `redis.url` is gone. Put the URL in a Secret, for example
+- `redis.url` is gone, and the chart stops with `redis.url was removed in chart
+  0.6.0` while it is set. Put the URL in a Secret, for example
   `secrets.existingSecret` under `ATLAS_REDIS_URL`, and point `redis.urlSecret`
   at it.
 - With your own Redis, put the password in the URL. `REDIS_PASSWORD` no longer
@@ -720,8 +721,9 @@ Chart 0.6.0 gives Redis one way in per setup: the bundled Valkey, or
   `<release>-valkey` StatefulSet.
 - The chart no longer sets `ATLAS_REDIS_ENABLED`. The backend turns Redis on when
   `ATLAS_REDIS_URL` or `ATLAS_REDIS_SENTINELS` is set.
-- `backend.omitEnv` is gone. Set the variable in `backend.extraEnv` to replace
-  the chart's.
+- `backend.omitEnv` is gone, and the chart stops with `backend.omitEnv was
+  removed in chart 0.6.0` while it is set. Set the variable in
+  `backend.extraEnv` to replace the chart's.
 You'll know it worked when `kubectl -n nuphos rollout status deploy/nuphos-backend`
 finishes and your apps reconnect.
 
@@ -782,6 +784,8 @@ Each message says what to change:
 | `backend.replicas above 1 needs Redis` | Turn on `valkey.enabled`, or set `redis.urlSecret.name` |
 | `mongo.enabled is false` | Set `mongo.external.uriSecret`, or give `MONGODB_URI` through `backend.extraEnv` or `backend.envFrom` |
 | `Redis is set twice` | To use your own Redis through `redis.urlSecret.name`, set `valkey.enabled: false` |
+| `redis.url was removed in chart 0.6.0` | Put the URL in a Secret, set `redis.urlSecret.name` to it and `valkey.enabled: false` |
+| `backend.omitEnv was removed in chart 0.6.0` | Set the variable in `backend.extraEnv` to replace the chart's |
 | `REDIS_PASSWORD goes into the bundled Valkey's URL` | Set a new URL-safe `secrets.redisPassword` and restart the `<release>-valkey` StatefulSet |
 
 ### The backend doesn't become ready

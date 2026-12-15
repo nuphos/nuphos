@@ -288,7 +288,8 @@ Redis has one way in per setup: the bundled Valkey, or `redis.urlSecret`.
 
 - `redis.url` is gone. Put the URL in a Secret, for example
   `secrets.existingSecret` under `ATLAS_REDIS_URL`, and point
-  `redis.urlSecret` at it.
+  `redis.urlSecret` at it. While `redis.url` is set, the chart fails with
+  `redis.url was removed in chart 0.6.0`.
 - `secrets.redisPassword` now sets only the bundled Valkey's password and must
   be URL-safe, as must the password an earlier install kept in the generated
   Secret. The chart refuses to upgrade otherwise; set a new
@@ -300,7 +301,8 @@ Redis has one way in per setup: the bundled Valkey, or `redis.urlSecret`.
 - The chart no longer sets `ATLAS_REDIS_ENABLED`: the backend turns Redis on
   when `ATLAS_REDIS_URL` or `ATLAS_REDIS_SENTINELS` is set.
 - `backend.omitEnv` is gone. Set a variable in `backend.extraEnv` to replace the
-  chart's.
+  chart's. While `backend.omitEnv` is set, the chart fails with
+  `backend.omitEnv was removed in chart 0.6.0`.
 
 ## Upgrading to 0.5.0
 

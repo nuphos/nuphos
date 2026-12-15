@@ -2,6 +2,7 @@
 import { connect } from 'node:net'
 import { networkInterfaces } from 'node:os'
 
+import { NO_REDIS } from './processes.ts'
 import { E2E_JWT_SECRET } from './slack-stub.ts'
 
 /** The runtime tunnel's timers, shortened in the same order as the defaults (5 s, 12 s, 15 s).
@@ -18,8 +19,7 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     NUPHOS_JWT_SECRET: E2E_JWT_SECRET,
     MONGODB_URI: mongoUri,
     MONGODB_DB: 'nuphos_e2e',
-    ATLAS_REDIS_URL: '',
-    ATLAS_REDIS_SENTINELS: '',
+    ...NO_REDIS,
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
     NUPHOS_LOCAL_STACK: 'true',
     // An agent host that went away: a turn waits 20 s for it instead of a minute, and its sessions'

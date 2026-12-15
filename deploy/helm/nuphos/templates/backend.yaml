@@ -1,3 +1,10 @@
+{{- /* Settings removed in 0.6.0 fail instead of being ignored, since no schema checks values. */}}
+{{- if (.Values.redis | default dict).url }}
+{{- fail "redis.url was removed in chart 0.6.0: put the URL in a Secret, set redis.urlSecret.name to it and valkey.enabled=false" }}
+{{- end }}
+{{- if .Values.backend.omitEnv }}
+{{- fail "backend.omitEnv was removed in chart 0.6.0: set the variable in backend.extraEnv to replace the chart's" }}
+{{- end }}
 {{- $name := printf "%s-backend" (include "nuphos.fullname" .) }}
 {{- $redis := include "nuphos.redisSource" . }}
 {{- $replicas := int .Values.backend.replicas }}
