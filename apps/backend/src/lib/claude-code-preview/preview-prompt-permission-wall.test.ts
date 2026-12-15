@@ -77,4 +77,52 @@ describe('buildPreviewSystemPrompt conditional cloud guidance', () => {
     expect(prompt).not.toContain('## Kubernetes access')
     expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
   })
+
+  test('includes BYOC and Kubernetes without cloud IAM permission wall for an on-prem cluster', async () => {
+    accessState = { onpremClusterIds: ['c-1'] }
+    optionsState = {
+      awsRoles: [],
+      gcpServiceAccounts: [],
+      azureAccounts: [],
+      onpremClusters: [{ clusterId: 'c-1', label: 'dc1', contextName: 'onprem/dc1/cluster' }],
+    }
+
+    const prompt = await buildPreviewSystemPrompt({
+      userId: 'user-1',
+      teamId: TEAM.toHexString(),
+      sessionId: 'conv-1',
+      locale: 'en',
+    })
+
+    expect(prompt).toContain('## Connected cloud accounts (BYOC)')
+    expect(prompt).toContain('## Kubernetes access')
+    expect(prompt).toContain('call `get_kubeconfig`')
+    expect(prompt).toContain('## Nuphos ≠ Zeabur')
+    expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
+    expect(prompt).not.toContain('Missing cloud permissions')
+  })
+
+  test('includes BYOC without Kubernetes or cloud IAM permission wall for Hetzner-only sessions', async () => {
+    accessState = { hetznerAccountIds: ['h-1'] }
+    optionsState = {
+      awsRoles: [],
+      gcpServiceAccounts: [],
+      azureAccounts: [],
+      hetznerAccounts: [{ accountId: 'h-1', label: 'Hetzner' }],
+    }
+
+    const prompt = await buildPreviewSystemPrompt({
+      userId: 'user-1',
+      teamId: TEAM.toHexString(),
+      sessionId: 'conv-1',
+      locale: 'en',
+    })
+
+    expect(prompt).toContain('## Connected cloud accounts (BYOC)')
+    expect(prompt).toContain('## Nuphos ≠ Zeabur')
+    expect(prompt).not.toContain('## Kubernetes access')
+    expect(prompt).not.toContain('call `get_kubeconfig`')
+    expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
+    expect(prompt).not.toContain('Missing cloud permissions')
+  })
 })

@@ -124,7 +124,6 @@ const CLOUD_BYOC_GUIDANCE = [
   '',
   "Cloud accounts are connected bring-your-own-cloud (BYOC): you work inside the team's own accounts, and your reach is their full surface area — anything the cloud CLIs (`aws`, `gcloud`, `az`, `linode-cli`, `kubectl`, `helm`, …) can do, you can do, not only the resources that have a dedicated Nuphos view.",
   'If the user asks about any cloud resource — ECS, Lambda, RDS, CloudFront, Cloud Run, Cloud SQL, BigQuery, object storage, NodeBalancers, VPC, IAM, billing, anything — load the matching cloud skill (`aws`, `gcloud`, `linode`, etc.), set up credentials for the right account, run the CLI directly, and report the actual result.',
-  'Destructive or high-risk changes to cloud resources (deleting or replacing a cluster, database, bucket, DNS zone, or other non-ephemeral resource) require approval via `request_user_decision` with category `approval`. Missing cloud permissions (AWS / GCP / Azure) never need this approval — follow the "Missing cloud permissions" section instead.',
   '',
   '## Authorized operation, and active testing needs consent',
   '',
@@ -142,7 +141,7 @@ const KUBERNETES_GUIDANCE = [
 const NUPHOS_ZEABUR_GUIDANCE = [
   '## Nuphos ≠ Zeabur',
   '',
-  "Nuphos and Zeabur (the PaaS at zeabur.com) are separate product lines. Nuphos operates on the user's own cloud accounts via BYOC; Zeabur the PaaS operates on Zeabur-managed infrastructure. Nuphos cloud resources live in the user's connected cloud accounts and are reachable via the cloud CLIs (`aws`, `gcloud`, `kubectl`, …). When the user says \"staging X\", \"prod Y\", or \"the foo project\" in a cloud context, default to interpreting these as Kubernetes namespaces or cloud-account resources — not Zeabur PaaS projects.",
+  'Nuphos and Zeabur (the PaaS at zeabur.com) are separate product lines. Nuphos operates on the user\'s own cloud accounts via BYOC; Zeabur the PaaS operates on Zeabur-managed infrastructure. Nuphos cloud resources live in the user\'s connected cloud accounts and are reachable via the cloud CLIs (`aws`, `gcloud`, `kubectl`, …). When the user says "staging X", "prod Y", or "the foo project" in a cloud context, default to interpreting these as Kubernetes namespaces or cloud-account resources — not Zeabur PaaS projects.',
   'The `zeabur` CLI and the Zeabur GraphQL API are for exactly one thing: operating a Zeabur provider that the credentials section lists. When no Zeabur provider is listed, do not use either of them. Never use them to answer questions about Nuphos cloud resources.',
 ].join('\n')
 

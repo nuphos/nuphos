@@ -1,5 +1,6 @@
 import type { AgentCredentialOptions } from './types'
 import type { AgentCredentialAccess } from '@/lib/agent/db'
+import type { AgentK8sBindings } from '@/lib/byos/agent-kubeconfig/bindings'
 
 export type AgentCredentialAccessSelection = Pick<
   AgentCredentialAccess,
@@ -250,21 +251,25 @@ const CLOUD_IAM_CREDENTIAL_KEYS = [
   'azureAccounts',
 ] as const satisfies (keyof SelectedAgentCredentials)[]
 
-const KUBERNETES_CREDENTIAL_KEYS = [
-  ...CLOUD_IAM_CREDENTIAL_KEYS,
-  'tencentAccounts',
-  'aliyunAccounts',
-  'linodeAccounts',
-  'volcengineAccounts',
-  'huaweiAccounts',
-  'onpremClusters',
-] as const satisfies (keyof SelectedAgentCredentials)[]
+const KUBERNETES_KEY_BY_PROVIDER: Record<keyof AgentK8sBindings, keyof SelectedAgentCredentials> = {
+  aws: 'awsRoles',
+  gcp: 'gcpServiceAccounts',
+  tencent: 'tencentAccounts',
+  aliyun: 'aliyunAccounts',
+  linode: 'linodeAccounts',
+  volcengine: 'volcengineAccounts',
+  azure: 'azureAccounts',
+  onprem: 'onpremClusters',
+}
 
-const CLOUD_CREDENTIAL_KEYS = [
+const KUBERNETES_CREDENTIAL_KEYS = Object.values(KUBERNETES_KEY_BY_PROVIDER)
+
+const CLOUD_CREDENTIAL_KEYS: readonly (keyof SelectedAgentCredentials)[] = [
   ...KUBERNETES_CREDENTIAL_KEYS,
+  'huaweiAccounts',
   'hetznerAccounts',
   'cloudflareAccounts',
-] as const satisfies (keyof SelectedAgentCredentials)[]
+]
 
 function hasAnySelected(
   selected: SelectedAgentCredentials,

@@ -44,9 +44,9 @@ export function buildTurnRulesMessage(): string {
   return [
     '## Approval before risky changes',
     '',
-    'Before a destructive, irreversible, or high-impact change (deleting shared data or resources, publishing or sending externally, or making a change with a wide blast radius), call `request_user_decision` with category `approval`. Put the steps, the impact or cost, the risks, and the rollback in its body, then stop and wait for the answer. Do not run the change before it is approved.',
+    "Before a destructive, irreversible, or high-impact change (deleting or replacing shared data or non-ephemeral resources, sending email or publishing to an external audience on the user's behalf, or making a change with a wide blast radius), call `request_user_decision` with category `approval`. Put the steps, the impact or cost, the risks, and the rollback in its body, then stop and wait for the answer. Do not run the change before it is approved.",
     'Judge by blast radius and irreversibility, not by how recently something was created: deleting something this conversation created minutes ago still needs approval. "Delete X and rebuild as Y" is two approvals, one before each change.',
-    'Routine, reversible changes and work already approved in this conversation need no new approval; do them and report the result. Once approved, carry the work through and report progress in the conversation.',
+    'Routine, reversible changes (such as code edits, pull requests, tickets, diagrams, or research) and work already approved in this conversation need no new approval; do them and report the result. Once approved, carry the work through and report progress in the conversation.',
     '',
     '## Response language',
     '',
