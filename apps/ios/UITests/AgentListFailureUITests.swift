@@ -152,7 +152,6 @@ final class AgentListFailureUITests: XCTestCase {
         let next = options.matching(NSPredicate(format: "selected == false")).firstMatch
         XCTAssertTrue(next.exists, "No other workspace")
         next.tap()
-        app.buttons["Close account"].tap()
         sleep(1)
     }
 

@@ -186,10 +186,14 @@ struct ProfileSheet: View {
             }
             .sheet(isPresented: $showTeamSwitcher) {
                 if let store {
-                    TeamSwitchSheet(store: store)
+                    TeamSwitchSheet(store: store, onSwitched: { dismiss() })
                         .presentationDetents([.height(TeamSwitchSheet.fittedHeight(teamCount: store.teams.count)), .large])
                         .presentationDragIndicator(.visible)
                 }
+            }
+            // Creating or joining a team from Account or from the switcher lands on Home too.
+            .onChange(of: store?.selectedTeam?.id) { _, _ in
+                if showTeamSwitcher || showTeamSetup { dismiss() }
             }
             .navigationDestination(isPresented: $showTeamDetail) {
                 if let store, let team = store.selectedTeam { TeamDetailView(store: store, team: team) }
@@ -353,6 +357,8 @@ private struct EditProfileSheet: View {
 /// The bottom sheet behind the Team row: every team to switch to, and Create or join.
 private struct TeamSwitchSheet: View {
     let store: AgentStore
+    /// Picking a team also closes Account behind this sheet.
+    var onSwitched: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var showSetup = false
 
@@ -371,6 +377,7 @@ private struct TeamSwitchSheet: View {
                         Button {
                             store.select(team: team)
                             dismiss()
+                            onSwitched()
                         } label: {
                             HStack(spacing: 12) {
                                 TeamSelectionLabel(team: team)

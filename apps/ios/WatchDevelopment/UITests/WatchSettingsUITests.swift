@@ -55,7 +55,6 @@ final class WatchSettingsUITests: XCTestCase {
         let changed = other.isSelected ? first : other
         XCTAssertFalse(changed.isSelected)
         changed.tap()
-        app.buttons["Close account"].tap()
         app.buttons["Account"].tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.tap()
