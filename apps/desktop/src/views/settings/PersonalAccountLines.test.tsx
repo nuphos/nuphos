@@ -64,7 +64,7 @@ test('Gmail lists both accounts in this team with separate disconnects and offer
     createElement(PersonalAccountLines, {
       accounts: credentialsFor(credentials, 'gmail', 'team'),
       busy: false,
-      canAddMore: canConnectAnotherAccount('gmail', { clientId: 'team-client', composio: false }),
+      canAddMore: canConnectAnotherAccount('gmail', { clientId: null, composio: true }),
       onDisconnect: (a: PersonalCredential) => disconnected.push(a.id),
       onReconnect: ignore,
       onConnectAnother: ignore,

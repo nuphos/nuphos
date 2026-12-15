@@ -2,12 +2,12 @@ import { isGoogle, isTeamScoped } from '../../types/personal-credentials.ts'
 
 import type { PersonalCredential, PersonalCredentialProvider, TeamGoogleClient } from '../../types'
 
-// Only the team's Google client requests account selection. Microsoft always uses Composio.
+// Google supports both connection paths; Microsoft connectors remain single-account.
 export function canConnectAnotherAccount(
   provider: PersonalCredentialProvider,
   client: TeamGoogleClient | null,
 ): boolean {
-  if (isGoogle(provider)) return Boolean(client?.clientId)
+  if (isGoogle(provider)) return Boolean(client?.clientId || client?.composio)
 
   return provider === 'github' || provider === 'linear'
 }

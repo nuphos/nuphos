@@ -48,10 +48,11 @@ test('a Google grant belongs to its team alone', () => {
 const teamClient = { clientId: 'team-client', composio: true }
 const composioOnly = { clientId: null, composio: true }
 
-test('Google only offers another account when the team has its own OAuth client', () => {
+test('Google offers another account through either configured OAuth path', () => {
   for (const provider of GOOGLE_PROVIDERS) {
     assert.ok(canConnectAnotherAccount(provider, teamClient), provider)
-    assert.ok(!canConnectAnotherAccount(provider, composioOnly), provider)
+    assert.ok(canConnectAnotherAccount(provider, composioOnly), provider)
+    assert.ok(!canConnectAnotherAccount(provider, { clientId: null, composio: false }), provider)
     assert.ok(!canConnectAnotherAccount(provider, null), provider)
   }
 })
