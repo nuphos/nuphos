@@ -263,26 +263,28 @@ describe('agents in a channel', () => {
 
   test('a 1-on-1 Bot chat refuses another Bot (#7239)', async () => {
     const dm = await createChannel('')
-    const group = (await (await send('POST', '/channels', { group: true })).json()) as {
-      sessionId: string
-    }
+    const group = 'group-chat'
     const add = (channelId: string, sessionId: string) =>
       send('POST', `/conversations/${channelId}/agents`, { sessionId })
 
+    await seedAgent(group, OWNER, { kind: 'channel', group: true, avatar: undefined })
     await seedAgent('agent-a', OWNER)
     await seedAgent('agent-b', OWNER)
     expect((await add(dm, 'agent-a')).status).toBe(200)
     // Re-adding the same Bot stays idempotent.
     expect((await add(dm, 'agent-a')).status).toBe(200)
     running.add('agent-b')
-    expect((await add(dm, 'agent-b')).status).toBe(403)
+    const refused = await add(dm, 'agent-b')
+
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ error: { code: 'not_shareable' } })
     expect((await agentIds(dm)).ids).toEqual(['agent-a'])
     expect(steers).toEqual([])
 
     // A group chat with one Bot still accepts another.
-    expect((await add(group.sessionId, 'agent-a')).status).toBe(200)
-    expect((await add(group.sessionId, 'agent-b')).status).toBe(200)
-    expect((await agentIds(group.sessionId)).ids).toEqual(['agent-a', 'agent-b'])
+    expect((await add(group, 'agent-a')).status).toBe(200)
+    expect((await add(group, 'agent-b')).status).toBe(200)
+    expect((await agentIds(group)).ids).toEqual(['agent-a', 'agent-b'])
   })
 
   test('anyone who can post brings in a teammate’s public Bot (#5683)', async () => {
