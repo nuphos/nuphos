@@ -26,7 +26,13 @@ export default {
       await pickRuntime(page, computer, /^Claude Code/)
       await is('online', { state: 'online' })
       disconnect(false)
-      await is('offline', { state: 'offline', reason: 'computer_offline' })
+      // The backend words it, and offers its owner the fix (#7214).
+      await is('offline', {
+        state: 'offline',
+        reason: 'computer_offline',
+        message: 'The computer this Bot runs on is asleep or disconnected.',
+        action: 'switch_runtime',
+      })
       disconnect = await computerWithUsage(stack, computer, deviceId)
       await is('online again', { state: 'online' })
       await pickRuntime(page, 'E2E fixture agent', /^Claude Code/)

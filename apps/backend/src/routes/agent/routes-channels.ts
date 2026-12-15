@@ -22,7 +22,6 @@ import { addConversationParticipants } from '@/lib/agent/db/participants'
 import { channelUploadPart, resolveChannelFiles } from '@/lib/agent/channel-attachments'
 import { greetFromTask } from '@/lib/agent/bot-onboarding'
 import { captureHumanInteraction } from '@/lib/agent/human-interaction'
-import { presenceLocale } from '@/lib/agent/bot-presence-message'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { postChannelMessage } from '@/lib/agent/channel-chat'
@@ -89,7 +88,7 @@ async function agentsResponse(
   channel: AgentConversation | null,
 ) {
   const found = channelOrNotFound(channel)
-  const viewer = { id: c.get('userId'), locale: presenceLocale(c.req.header('accept-language')) }
+  const viewer = { id: c.get('userId'), acceptLanguage: c.req.header('accept-language') }
 
   return { agents: await withPresence(found.teamId, await listChannelAgents(found), viewer) }
 }
@@ -161,13 +160,9 @@ channelRoutes.get('/channels/mentions', async (c) => {
 
 channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
   const teamId = await requireTeam(c)
+  const channel = await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId)
 
-  return c.json(
-    await agentsResponse(
-      c,
-      await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId),
-    ),
-  )
+  return c.json(await agentsResponse(c, channel))
 })
 
 // Adding an agent is its owner's word that everyone here may talk to it, so only its

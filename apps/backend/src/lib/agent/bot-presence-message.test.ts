@@ -13,6 +13,11 @@ const REASONS: BotOfflineReason[] = [
   'owner_removed',
 ]
 const offline = (reason: BotOfflineReason) => ({ state: 'offline' as const, reason })
+const action = (reason: BotOfflineReason, owner: boolean) => {
+  const explained = explainPresence(offline(reason), { owner, locale: 'en' })
+
+  return explained.state === 'offline' ? explained.action : undefined
+}
 
 describe('an offline Bot explained to its viewer', () => {
   test('keeps its reason and reset for clients that word it themselves', () => {
@@ -33,12 +38,6 @@ describe('an offline Bot explained to its viewer', () => {
   })
 
   test('its owner is offered the one fix that applies, anyone else none', () => {
-    const action = (reason: BotOfflineReason, owner: boolean) => {
-      const explained = explainPresence(offline(reason), { owner, locale: 'en' })
-
-      return explained.state === 'offline' ? explained.action : undefined
-    }
-
     expect(REASONS.map((reason) => action(reason, true))).toEqual([
       'switch_runtime',
       'sign_in',
@@ -57,7 +56,7 @@ describe('an offline Bot explained to its viewer', () => {
         const message = explained.state === 'offline' ? explained.message : ''
 
         expect(message.trim().length).toBeGreaterThan(0)
-        expect(message).not.toMatch(/[.。]\s*\S.*[.。]$/)
+        expect(message.match(/[.。](?:\s|$)/g)?.length ?? 0).toBeLessThanOrEqual(1)
       }
     }
   })

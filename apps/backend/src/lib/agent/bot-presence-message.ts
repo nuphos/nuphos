@@ -10,7 +10,17 @@ export type ExplainedBotPresence =
   | Exclude<BotPresence, { state: 'offline' }>
   | (Extract<BotPresence, { state: 'offline' }> & { message: string; action: BotOfflineAction })
 
-export const PRESENCE_LOCALES = ['en', 'zh-TW', 'zh-CN', 'ja', 'ko', 'th', 'id', 'es', 'fr'] as const
+export const PRESENCE_LOCALES = [
+  'en',
+  'zh-TW',
+  'zh-CN',
+  'ja',
+  'ko',
+  'th',
+  'id',
+  'es',
+  'fr',
+] as const
 
 export type PresenceLocale = (typeof PRESENCE_LOCALES)[number]
 
