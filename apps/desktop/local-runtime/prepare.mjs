@@ -404,6 +404,20 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
+      // Point and Ask's picture of what the pointer is over (point-helper.ts).
+      run(
+        'xcrun',
+        [
+          'swiftc',
+          '-O',
+          '-target',
+          `${arch}-apple-macosx14.0`,
+          join(desktopDir, 'local-runtime', 'point-helper.swift'),
+          '-o',
+          join(out, 'point-helper'),
+        ],
+        desktopDir,
+      )
       stageCuaDriver(out, target)
     }
     if (target.startsWith('win32')) stageCuaDriver(out, target)
