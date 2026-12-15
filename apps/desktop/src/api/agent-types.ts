@@ -46,6 +46,10 @@ export type BotPresence =
         | 'sign_in_required'
         | 'usage_limit'
       resetsAt?: string
+      /** Why it cannot reply, one sentence in the app's language; absent from an older backend. */
+      message?: string
+      /** The one fix this viewer can make: only the Bot's owner gets one. */
+      action?: 'sign_in' | 'switch_runtime' | 'none'
     }
 
 /** What makes a person an agent: the face it shows, whether this viewer may take it out, and
