@@ -57,7 +57,12 @@ export function createAgentRun(
   sessionId: string,
   streamId: string,
   trace?: AgentRunTrace,
-  options: { runtimeOwned?: boolean; channelIds?: string[]; channelWoken?: boolean } = {},
+  options: {
+    runtimeOwned?: boolean
+    channelIds?: string[]
+    channelWoken?: boolean
+    triggerWoken?: boolean
+  } = {},
 ): AgentRun {
   const now = Date.now()
   const abortController = new AbortController()
@@ -77,6 +82,7 @@ export function createAgentRun(
     ...(options.runtimeOwned ? { runtimeOwned: true } : {}),
     channelIds,
     ...(options.channelWoken ? { channelWoken: true } : {}),
+    ...(options.triggerWoken ? { triggerWoken: true } : {}),
     frames: [],
     done: false,
     abortController,

@@ -104,9 +104,8 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   const run = createAgentRun(conversationOwnerUserId, sessionId, streamId, runTrace, {
     channelIds: params.channelIds,
     channelWoken: params.channelWoken,
+    triggerWoken: params.triggerWoken,
   })
-
-  if (params.quietWhenNoPost) run.quietWhenNoPost = true
 
   // Every caller of this function is headless — nobody on the other end can
   // press Stop, so the turn needs an outer bound of its own.

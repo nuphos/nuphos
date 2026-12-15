@@ -29,7 +29,6 @@ export type CreateTriggerInput = {
   dedupeKey?: string
   /** Ordinary trigger creation defaults to enabled. */
   enabled?: boolean
-  quietWhenNoPost?: boolean
   /** Webhook flood guard: min seconds between runs (default from config; 0 disables). */
   minIntervalSeconds?: number
   payloadFilters?: unknown
@@ -41,7 +40,6 @@ export type UpdateTriggerPatch = {
   name?: string
   messageTemplate?: string
   enabled?: boolean
-  quietWhenNoPost?: boolean
   cronExpression?: string
   timeZone?: string
   minIntervalSeconds?: number

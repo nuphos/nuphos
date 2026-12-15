@@ -50,10 +50,12 @@ Create body:
 }
 ```
 
-For any Trigger, set the optional boolean `quietWhenNoPost` to `true` on
-creation or update to skip the completion push after a successful run that
-sent no message. An internal summary alone does not count as a send.
-The default is `false`. Failures, approvals and questions still notify.
+A turn that only Trigger fires started sends the owner no completion push when
+it finishes normally; its final text stays in the conversation as unread
+activity. Failures, approvals and plans still notify. To reach the owner from
+a Trigger run, @mention them in a `channel_post` or open a decision card with
+`request_user_decision`. When there is nothing to report, end the turn
+without either.
 
 For a webhook trigger, `triggerType` is `webhook`. Optional fields are
 `expiresAt`, `dedupeKey`, and `minIntervalSeconds`. The create response returns
@@ -69,7 +71,7 @@ the template as `payload`; several arrive as
 `payload = { coalesced: N, deliveries: [...] }`, oldest first. Without a queue
 to fire from, the endpoint answers `429` with `Retry-After`.
 
-PATCH accepts `name`, `messageTemplate`, `enabled`, `quietWhenNoPost`, `cronExpression`,
+PATCH accepts `name`, `messageTemplate`, `enabled`, `cronExpression`,
 `timeZone`, `minIntervalSeconds` and `expiresAt`. A new `expiresAt` must be a
 future ISO timestamp; `null` removes the expiry. A Trigger the hourly sweep
 already turned off stays off until you also send `{ "enabled": true }`.

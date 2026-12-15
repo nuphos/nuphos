@@ -13,7 +13,7 @@ import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pe
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 import { recordFailedFires } from './trigger-failed-runs'
-import { recordFiresRan } from './trigger-missed-runs'
+import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
@@ -37,6 +37,7 @@ type ConversationTurn = {
   trigger?: ConversationTriggerRun
   // `answers`: the question this message answers, when it carries a person's answer to one.
 } & Pick<PendingUserMessage, 'answers' | 'speaksIn'>
+
 type TurnArgs = [
   data: ConversationTurn,
   target: AgentConversation,
@@ -164,7 +165,7 @@ export async function runTurn(
         // The channels this turn answers, where a question was answered too: they show it typing.
         channelIds: fresh.flatMap((m) => channelIdOf(m) ?? speaksInOf(m) ?? []),
         ...(fresh.every((message) => channelIdOf(message)) ? { channelWoken: true } : {}),
-        ...(fresh.every((m) => m.quietWhenNoPost) ? { quietWhenNoPost: true } : {}),
+        ...(fresh.every((message) => triggerIdOf(message)) ? { triggerWoken: true } : {}),
         clientResendsRefusal: true,
         // An answer keeps its own wait, with its question (#3055).
         ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),

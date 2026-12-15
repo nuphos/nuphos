@@ -11,7 +11,7 @@ export function conversationTitle(
 }
 
 export type TurnOutcome =
-  | { kind: 'finished'; text: string; sentMessage?: true }
+  | { kind: 'finished'; text: string }
   | { kind: 'approval'; toolName?: string }
   | { kind: 'failed'; cause: string }
 
@@ -55,11 +55,7 @@ function stringField(payload: Payload, key: string): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-// Only a completed send counts. A tool name in commentary or a failed call does not.
-const SEND_TOOLS = new Set(['channel_post', 'send_message_to_thread', 'request_user_decision'])
-
 type FrameScan = {
-  sentMessage?: true
   finalText: string
   approvalTool?: string
   sawApproval: boolean
@@ -85,12 +81,6 @@ function scanFrames(frames: readonly string[]): FrameScan {
     const toolName = stringField(payload, 'toolName')
 
     if (toolCallId && toolName) toolNames.set(toolCallId, toolName)
-    if (
-      type === 'tool-output-available' &&
-      toolCallId &&
-      SEND_TOOLS.has(toolNames.get(toolCallId) ?? '')
-    )
-      scan.sentMessage = true
     if (type === 'text-start') {
       scan.finalText = ''
       textClosed = false
@@ -141,11 +131,7 @@ export function classifyTurn(facts: TurnFacts): TurnOutcome | null {
     return { kind: 'approval', ...(scan.approvalTool ? { toolName: scan.approvalTool } : {}) }
   }
 
-  return {
-    kind: 'finished',
-    text: isEmptyTurnText(scan.finalText) ? '' : scan.finalText,
-    ...(scan.sentMessage ? { sentMessage: true } : {}),
-  }
+  return { kind: 'finished', text: isEmptyTurnText(scan.finalText) ? '' : scan.finalText }
 }
 
 export function plainText(input: string): string {

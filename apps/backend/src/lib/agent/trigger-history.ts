@@ -15,7 +15,6 @@ export const TRIGGER_CONFIG = [
   'targetSessionId',
   'messageTemplate',
   'enabled',
-  'quietWhenNoPost',
   'expiresAt',
   'minIntervalSeconds',
   'payloadFilters',

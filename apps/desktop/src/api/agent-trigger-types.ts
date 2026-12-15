@@ -40,7 +40,6 @@ export type AgentTrigger = {
   targetSessionId?: string
   messageTemplate: string
   enabled: boolean
-  quietWhenNoPost?: boolean
   source?: AgentTriggerSource
   sourceContext?: { sessionId?: string }
   // Auto-disable time (expiry sweep) — set on time-boxed / automation triggers.
@@ -69,7 +68,6 @@ export type UpdateAgentTriggerInput = {
   /** Moves delivery to another conversation; a Trigger cannot be unbound. */
   targetSessionId?: string
   enabled?: boolean
-  quietWhenNoPost?: boolean
 }
 
 export type DeleteAgentTriggerResult = { ok: true; deleted: true }

@@ -28,10 +28,7 @@ const edits: string[] = []
 mock.module('../../../api', () => ({
   api: {
     agentListTriggers: async () => listed,
-    agentUpdateTrigger: async (
-      id: string,
-      patch: { enabled?: boolean; quietWhenNoPost?: boolean },
-    ) => {
+    agentUpdateTrigger: async (id: string, patch: { enabled: boolean }) => {
       updates.push({ id, patch })
 
       return { ...trigger, ...patch }
@@ -125,16 +122,6 @@ test('a Trigger row opens its details, and its switch does not', async () => {
     container.textContent ?? '',
   )
   assert.ok(container.textContent?.includes(trigger.messageTemplate), 'shows what it sends')
-  const quiet = container.querySelector<HTMLButtonElement>(
-    '[aria-label="Mute mobile notifications when no message is sent"]',
-  )
-
-  assert.ok(quiet)
-  assert.equal(quiet.getAttribute('aria-checked'), 'false')
-  await act(async () => quiet.click())
-  assert.deepEqual(updates.splice(0), [{ id: 'trg-1', patch: { quietWhenNoPost: true } }])
-  assert.equal(quiet.getAttribute('aria-checked'), 'true')
-  assert.equal(row.getAttribute('aria-expanded'), 'true')
   const edit = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Edit')
 
   assert.ok(edit, 'an open row offers Edit')

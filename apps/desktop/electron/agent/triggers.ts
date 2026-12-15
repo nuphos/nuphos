@@ -16,7 +16,6 @@ export type AgentTrigger = {
   cronExpression?: string
   messageTemplate: string
   enabled: boolean
-  quietWhenNoPost?: boolean
   lastRunAt?: string
   createdAt: string
   updatedAt: string
@@ -31,7 +30,6 @@ export type UpdateAgentTriggerInput = {
   cronExpression?: string
   targetSessionId?: string
   enabled?: boolean
-  quietWhenNoPost?: boolean
 }
 
 export type DeleteAgentTriggerResult = { ok: true; deleted: true }

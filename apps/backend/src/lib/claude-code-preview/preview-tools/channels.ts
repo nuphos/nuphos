@@ -255,21 +255,25 @@ export function channelToolModule(): PreviewToolModule {
               ? []
               : [...refs.slice(0, 10 - cards.length), ...cards].map(entityRefPart)
 
-            await postAsAgent(
-              id,
-              speaker,
-              text,
-              [...parts, ...objects],
-              replyTo,
-              undefined,
-              self.sessionId,
-              parsed.data.inThread === true,
-            ).catch(async (err: unknown) => {
+            try {
+              const sent = await postAsAgent(
+                id,
+                speaker,
+                text,
+                [...parts, ...objects],
+                replyTo,
+                undefined,
+                self.sessionId,
+                parsed.data.inThread === true,
+              )
+
+              if (!sent) throw new Error('The Bot is no longer in this channel.')
+            } catch (err) {
               // A card whose post never went out points at nothing.
               if (typeof requestId === 'string')
                 await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId)
               throw err
-            })
+            }
             const posted = { posted: true, channelId: id, files: files.length }
             // Only a hint: the post is already out, and a failed check changes nothing.
             const hint = (await hiddenFromSomeone(channel, ctx.teamId, refs).catch(() => false))

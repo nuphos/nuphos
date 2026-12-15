@@ -155,28 +155,6 @@ test('an agent opens a channel as its owner and invites teammates', async () => 
   expect(appended).toHaveLength(0)
 })
 
-test('a hidden channel post records only its own successful turn on the sender', async () => {
-  const sessionId = 'agent-a'
-
-  await agentConversations().updateOne(
-    { sessionId },
-    { $set: { claudeCodePreviewContext: { activeTurnKey: 'turn' } } },
-  )
-  const post = channelToolModule().handlers({
-    userId: 'teammate',
-    teamId: 'team',
-    sessionId,
-    locale: 'en',
-    turnKey: 'turn',
-  } as PreviewToolContext).channel_post
-  const sender = () => agentConversations().findOne({ sessionId })
-
-  await post?.({ label: 'x', channelId: OTHER_CHANNEL, text: 'Cannot post.' })
-  expect((await sender())?.lastChannelPostTurnKey).toBeUndefined()
-  await post?.({ label: 'x', channelId: CHANNEL, text: 'Important.' })
-  expect((await sender())?.lastChannelPostTurnKey).toBe('turn')
-})
-
 test('an agent posts in the channel it opened, as itself', async () => {
   const result = await tools('agent-a').channel_create?.({
     label: 'x',
@@ -1105,6 +1083,28 @@ test('a card whose post fails is withdrawn, not left pointing at nothing', async
     const self = await agentConversations().findOne({ sessionId: 'agent-a' })
 
     expect(result).toMatchObject({ isError: true })
+    expect(self?.inputRequests ?? []).toHaveLength(0)
+  } finally {
+    postAs.mockRestore()
+  }
+})
+
+test('a post the Bot can no longer make fails and withdraws its card', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  // The Bot left between the membership check and the post.
+  const postAs = spyOn(channelChat, 'postAsAgent').mockResolvedValue(undefined)
+
+  try {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+    })
+    const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(result).not.toMatchObject({ structuredContent: { posted: true } })
     expect(self?.inputRequests ?? []).toHaveLength(0)
   } finally {
     postAs.mockRestore()
