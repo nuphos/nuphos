@@ -35,6 +35,16 @@ const recordKey = (teamKey: Buffer, salt: Buffer, kind: Kind) =>
 /** Whether a stored value is an envelope; anything else is legacy plaintext. */
 export const isEnvelope = (value: string) => PREFIX.test(value)
 
+/**
+ * A run of envelopes back to back, as a computer streams a reply (the backend's `ENVELOPES`),
+ * anywhere in a string: a steer with files comes back as its envelope and then their names.
+ * Each body stops where the next `e2e1.` begins and is at least OVERHEAD bytes long.
+ */
+export const SEALED = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+
+/** The envelopes of a SEALED run. */
+export const envelopes = (run: string) => run.split(/(?=e2e1\.)/)
+
 export function sealField(teamKey: Buffer, version: number, at: Place, plain: string): string {
   if (!Number.isInteger(version) || version < 1 || version > MAX_VERSION)
     throw new Error('invalid key version')

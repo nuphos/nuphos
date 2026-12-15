@@ -74,7 +74,9 @@ export function localBackendEnv(stack: LocalStack): Record<string, string> {
     NUPHOS_DEV_HTTP_PORT: '0',
     MONGODB_URI: `mongodb://127.0.0.1:${String(stack.mongoPort)}/?directConnection=true`,
     MONGODB_DB: 'nuphos',
-    ATLAS_REDIS_ENABLED: 'false',
+    // No Redis, even when a shared .env points at one.
+    ATLAS_REDIS_URL: '',
+    ATLAS_REDIS_SENTINELS: '',
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
     NUPHOS_LOCAL_STACK: 'true',
     NUPHOS_FILE_TRANSFER_S3_BUCKET: S3_BUCKETS.fileTransfers,

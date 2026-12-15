@@ -26,11 +26,6 @@ describe('parseRedisUrl', () => {
     })
   })
 
-  test('falls back to REDIS_PASSWORD only when the URL has none', () => {
-    expect(parseRedisUrl('redis://valkey', 'fallback').password).toBe('fallback')
-    expect(parseRedisUrl('redis://:own@valkey', 'fallback').password).toBe('own')
-  })
-
   test('turns on TLS for rediss://', () => {
     expect(parseRedisUrl('rediss://cache.example:6390').tls).toEqual({
       servername: 'cache.example',

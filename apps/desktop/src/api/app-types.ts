@@ -178,7 +178,7 @@ export type WindowMacPermissionsApi = {
   /** Whether Nuphos holds each grant; null off macOS. */
   appMacPermissions(): Promise<Record<MacPermission, boolean> | null>
   /** Asks macOS for that grant, which adds Nuphos to its list, and opens the list in System Settings. */
-  appAskMacPermission(permission: MacPermission): Promise<void>
+  appAskMacPermission(permission: MacPermission | 'microphone'): Promise<void>
   /** Selects Nuphos.app in Finder, to drag into a System Settings list that does not show it. */
   appRevealMacApp(): Promise<void>
   /** Quits and reopens Nuphos, which macOS needs before a new Screen Recording grant applies. */

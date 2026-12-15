@@ -29,7 +29,9 @@ test('data project keeps Mongo private, persistent, authenticated and Redis-free
   assert.equal(mongo.variables.MONGO_INITDB_ROOT_PASSWORD.value, process.env.MONGO_PASSWORD)
   assert.equal(mongo.volumeAttachments['mongo-data'].mountPath, '/data')
   assert.equal(mongo.networking, undefined)
-  assert.equal(backend.variables.ATLAS_REDIS_ENABLED.value, 'false')
+  // No Redis: neither of the two settings that turn it on is set.
+  assert.equal(backend.variables.ATLAS_REDIS_URL, undefined)
+  assert.equal(backend.variables.ATLAS_REDIS_SENTINELS, undefined)
   assert.match(
     backend.variables.MONGODB_URI.value,
     /test-password%40with%3Areserved%2Fcharacters@\$\{\{mongo.RAILWAY_PRIVATE_DOMAIN\}\}/,

@@ -33,6 +33,10 @@ watchOS simulator running the companion app's real views with fictional data. Th
 strings are currently Traditional Chinese only; all conversation content is fictional English.
 The images are under `https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/`.
 
+App Store Connect accepts screenshots for only one Apple Watch display type per version, so the
+Ultra set is the only Watch set listed in `published.txt`. Adding a second Watch type fails the
+upload.
+
 ## Existing renderer and iPad set
 
 The `compose.mjs`, `ui.js`, `data.js`, `symbols.swift`, `hero.mjs` and `faces/` files in this

@@ -1,17 +1,7 @@
 {
   "images": [
     {
-      "filename": "canva-light.svg",
-      "idiom": "universal"
-    },
-    {
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ],
-      "filename": "canva-dark.svg",
+      "filename": "canva.svg",
       "idiom": "universal"
     }
   ],

@@ -81,7 +81,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
     await arrange('q1')
     mode = 'stopped'
     void deliverWaitingAnswers(sessionId)
-    await settle()
+    // Its turn starts only after the claim, which a loaded runner can take longer than a settle for.
+    while (!started.length) await settle()
     // The restart: nothing in memory, the answer claimed by a delivery that never finished.
     forgetDeliveriesInFlight()
     mode = 'runs'
@@ -136,7 +137,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('waiting answers on a real databa
     await arrange('q1')
     mode = 'stopped'
     void deliverWaitingAnswers(sessionId)
-    await settle()
+    // Its turn starts only after the claim, which a loaded runner can take longer than a settle for.
+    while (!started.length) await settle()
     forgetDeliveriesInFlight()
     mode = 'runs'
     await agentConversations().updateOne(
