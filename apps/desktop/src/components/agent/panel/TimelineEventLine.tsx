@@ -97,7 +97,7 @@ function EventLine({
   const people = { actor: <Person person={actor} />, target: <Person person={target} /> }
 
   if (event.kind === 'participant_invited')
-    return <Rule title={title}>{fill(t('{actor} invited {target} into this task'), people)}</Rule>
+    return <Rule title={title}>{fill(t('{actor} added {target} to this task'), people)}</Rule>
   if (target.id === actor.id)
     return <Rule title={title}>{fill(t('{actor} left this task'), people)}</Rule>
 

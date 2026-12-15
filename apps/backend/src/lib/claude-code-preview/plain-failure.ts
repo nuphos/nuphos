@@ -13,10 +13,11 @@ export const AGENT_CLI_UNSTARTABLE_MESSAGE =
 
 /**
  * How each provider words a prompt over its model's context, through any adapter. DeepSeek
- * caps a request's text at 8 MB, which a long conversation can reach before its token limit.
+ * caps a request's text at 8 MB, which a long conversation can reach before its token limit, and
+ * the agent's CLI gives up when even compacting the history would not fit.
  */
 const CONTEXT_TOO_LONG =
-  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds/iu
+  /context_length_exceeded|exceeds? the (?:model(?:['’]s)? )?context (?:limit|length|window)|maximum context length|prompt is too long|out of room in the model['’]s context window|total text input size exceeds|conversation history too large to compact/iu
 /** How providers and proxies word a model they do not serve: LiteLLM, Anthropic, OpenAI. */
 const MODEL_UNAVAILABLE =
   /Invalid model name passed in model=|not_found_error[^}]*"model: |model_not_found|The model `[^`]+` does not exist/iu

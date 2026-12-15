@@ -143,13 +143,16 @@ export function AgentStatusBanner({
   onSwitchAgent?: () => void
 }) {
   const unreachable = unreachableOf(control)
-  // Its agent is gone: nothing else about it matters until the conversation moves.
-  const blocked: BlockedKind | null =
-    (runtimeGone(control) ? 'gone' : null) ??
-    unreachable ??
-    (control.offlineAgent ? 'offline' : null)
   // An agent that can take the message, on a computer about to fail it: said, without blocking.
   const { notice, device, reload } = useComputerNotice({ ...control, model })
+  // Spent credits are the likelier cause of a failed reply, and come with their fix.
+  const offlineKind =
+    control.offlineAgent?.kind === 'failed' && notice?.kind === 'creditOut'
+      ? null
+      : control.offlineAgent?.kind
+  // Its agent is gone: nothing else about it matters until the conversation moves.
+  const blocked: BlockedKind | null =
+    (runtimeGone(control) ? 'gone' : null) ?? unreachable ?? offlineKind ?? null
   const [noticed, setNoticed] = useState(notice)
   const active: BannerKind | null = blocked ?? notice?.kind ?? null
   // The words stay while the banner leaves, so it closes on what it said: about the agent it was
@@ -198,11 +201,11 @@ export function AgentStatusBanner({
       onSwitchAgent,
     )
   if (deleted) copy = { ...copy, text: deletedFreeBoxText() }
-  if (shown === 'offline' && !unreachableOf(spoken) && spoken.offlineAgent)
-    copy = {
-      text: t('{name}’s computer is offline.', { name: spoken.offlineAgent }),
-      action: null,
-    }
+  // Read before the guards: runtimeGone narrows what it is handed.
+  const offline = spoken.offlineAgent
+
+  if (offline && !unreachableOf(spoken) && !runtimeGone(spoken) && !(shown && isNotice(shown)))
+    copy = { text: offline.text, action: offline.action }
   const { text, action } = copy
   const Icon = shown === 'signIn' && selected?.local?.probeError ? CircleAlert : variant?.Icon
   // Only the disk and low-credit warnings are the person's to put away: the rest fail the message.

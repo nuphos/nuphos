@@ -1,5 +1,5 @@
 import confetti from 'canvas-confetti'
-import { useReducedMotion } from 'framer-motion'
+import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 
 import { cssTripletToHex, landingBurstShots } from '../lib/confetti'

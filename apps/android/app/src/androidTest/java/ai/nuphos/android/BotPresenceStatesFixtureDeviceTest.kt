@@ -12,7 +12,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Synthetic Bots only (#3308): a group chat's Bots sheet shows each of the six presence states. */
+/** Synthetic Bots only (#3308, #7214): a group chat's Bots sheet shows each of the six presence states. */
 @RunWith(AndroidJUnit4::class)
 class BotPresenceStatesFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
@@ -39,5 +39,36 @@ class BotPresenceStatesFixtureDeviceTest {
         java.io.File(dir, "presence-states-${if (dark) "dark" else "light"}.png").outputStream().use {
             inst.uiAutomation.takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
+    }
+
+    /** #7214: under a Bot that cannot reply, the backend's sentence, or a plain one from a backend older than that. */
+    @Test fun aBotThatCannotReplySaysWhyAndWhatNext() = reasons(dark = false)
+    @Test fun aBotThatCannotReplySaysWhyAndWhatNextInDark() = reasons(dark = true)
+
+    private fun reasons(dark: Boolean) {
+        val agents = listOf(
+            ChannelAgent("bot-3", "Vermeer", ownerId = "jordan", avatar = "01-vermeer-girl", presence = BotPresence("offline", "computer_offline",
+                message = "The computer this Bot runs on is asleep or disconnected.")),
+            ChannelAgent("bot-4", "Frida", ownerId = "someone-else", avatar = "09-frida", presence = BotPresence("offline", "sign_in_required",
+                message = "This Bot is signed out on its computer.")),
+            ChannelAgent("bot-6", "Mozart", ownerId = "jordan", avatar = "11-mozart", presence = BotPresence("offline", "runtime_deleted")),
+            // A reset still ahead adds when it can reply again.
+            ChannelAgent("bot-5", "Newton", ownerId = "jordan", avatar = "12-newton", presence = BotPresence("offline", "usage_limit",
+                java.time.Instant.now().plusSeconds(3 * 3600 + 25 * 60).toString(), message = "This Bot ran out of usage.")),
+        )
+        agents.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
+        val members = ai.nuphos.android.session.ChannelMembers(ChannelMembersFixtureDeviceTest.Fake(listOf(ChannelMembersFixtureDeviceTest.jordan)), "jordan")
+        compose.setContent { NuphosTheme(darkTheme = dark) { ChannelMembersSheet(members, "Launch review", agents, "jordan") {} } }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("member-row").fetchSemanticsNodes().size == 4 }
+        compose.onNodeWithText("The computer this Bot runs on is asleep or disconnected.").assertIsDisplayed()
+        compose.onNodeWithText("This Bot is signed out on its computer.").assertIsDisplayed()
+        compose.onNodeWithText("This Bot can’t reply right now.").assertIsDisplayed()
+        // "3h 25m" from now, give or take the minutes the test itself takes.
+        compose.onNodeWithText("This Bot ran out of usage. It can reply again in 3h 2", substring = true).assertIsDisplayed()
+        compose.waitForIdle()
+        val shot = inst.uiAutomation.takeScreenshot()
+        // The additional test output is what CI uploads with the report.
+        listOfNotNull(inst.targetContext.getExternalFilesDir("presence"), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { java.io.File(it) })
+            .forEach { dir -> dir.mkdirs(); java.io.File(dir, "presence-reasons-${if (dark) "dark" else "light"}.png").outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
 }

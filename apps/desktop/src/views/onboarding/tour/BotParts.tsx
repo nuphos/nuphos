@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { AnimatePresence, motion } from 'framer-motion'
 import { LoaderCircle } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { t } from '../../../i18n'
@@ -73,7 +73,7 @@ export function LabelPicker({
               onClick={() => !checked && onPick(option)}
               className={clsx(
                 'group pointer-events-auto absolute inset-x-3 inset-y-0 rounded-xl outline-none',
-                'focus-visible:ring-2 focus-visible:ring-line-focus',
+                'focus-visible:ring-1 focus-visible:ring-line-focus',
                 !checked && 'enabled:cursor-pointer',
               )}
             >

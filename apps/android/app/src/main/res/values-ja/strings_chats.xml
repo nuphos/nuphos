@@ -68,6 +68,9 @@
     <string name="chats_presence_sign_in">サインインが必要</string>
     <string name="chats_presence_usage">使用量の上限</string>
     <string name="chats_presence_unavailable">利用不可</string>
+    <string name="chats_presence_cannot_reply">この Bot は今は返信できません。</string>
+    <string name="chats_presence_usage_in">%1$s 後に再び返信できます。</string>
+    <string name="chats_presence_note">%1$s%2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">メンバー</string>
     <string name="chats_members_people">ユーザー</string>
@@ -108,6 +111,9 @@
     <string name="chat_integration_owner_hint">このタスクの認証情報は、タスクの所有者が選べます。</string>
     <string name="chat_integration_connect_hint_admin">アカウントがまだ接続されていませんか？コネクタで追加してから、ここに戻って選んでください。</string>
     <string name="chat_integration_connect_hint_member">アカウントがまだ接続されていませんか？チームの管理者にコネクタで追加してもらい、ここに戻って選んでください。</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">新着メッセージ %1$d 件</item>
+    </plurals>
     <string name="chats_working_open">タスクを開く</string>
     <string name="chats_link_running_for">実行中 · %1$s</string>
     <string name="chats_link_no_access">アクセス権なし</string>

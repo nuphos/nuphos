@@ -158,11 +158,18 @@ describe('availableCredentialAccess', () => {
     ).toEqual([])
   })
 
-  test('excludes custom MCP servers from select-all and default credential access', () => {
+  test('select-all and the default include the custom MCP servers the caller is offered', () => {
     const offered = credentialOptions()
+    const serverId = '66b11a4bd267393baaa22222'
 
-    expect(allCredentialAccessFromOptions(offered, 'u1', true).mcpServerIds).toEqual([])
-    expect(defaultCredentialAccessFromOptions(offered, 'u1').mcpServerIds).toEqual([])
+    expect(allCredentialAccessFromOptions(offered, 'u1', true).mcpServerIds).toEqual([serverId])
+    expect(defaultCredentialAccessFromOptions(offered, 'u1').mcpServerIds).toEqual([serverId])
+    // Without select-all (a teammate's turn, a panel default) none are included.
+    expect(allCredentialAccessFromOptions(offered, 'u1').mcpServerIds).toBeUndefined()
+    // A non-admin is offered none, so select-all includes none.
+    expect(
+      allCredentialAccessFromOptions({ ...offered, mcpServers: [] }, 'u1', true).mcpServerIds,
+    ).toEqual([])
   })
 })
 

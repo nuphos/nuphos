@@ -3,7 +3,7 @@
 // the screen, so a Mac that looks connected also takes clicks and keys (#2947). The host
 // still checks them itself; this only reads and asks.
 
-import { desktopCapturer, shell, systemPreferences } from 'electron'
+import { app, desktopCapturer, shell, systemPreferences } from 'electron'
 
 import { askAccessibility } from './local-runtime/mac-screen-app.ts'
 
@@ -12,9 +12,10 @@ export type MacPermission = 'screen' | 'accessibility'
 /** Whether Nuphos holds each grant; null off macOS, where neither applies. */
 export type MacPermissions = Record<MacPermission, boolean> | null
 
-const PANES: Record<MacPermission, string> = {
+const PANES: Record<MacPermission | 'microphone', string> = {
   screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
   accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+  microphone: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
 }
 
 export function readMacPermissions(): MacPermissions {
@@ -29,15 +30,24 @@ export function readMacPermissions(): MacPermissions {
 /**
  * Asks macOS for the grant, then opens its list in System Settings, where the person turns
  * Nuphos on. macOS lists an app only once it has asked: Accessibility through the trust
- * prompt, Screen Recording through a first capture.
+ * prompt, Screen Recording through a first capture. The microphone, which a voice call
+ * needs, is asked for in place, and its list opens only once it was refused.
  */
-export async function askMacPermission(permission: MacPermission): Promise<void> {
+export async function askMacPermission(permission: MacPermission | 'microphone'): Promise<void> {
   if (process.platform !== 'darwin') return
-  if (permission === 'accessibility') askAccessibility()
+  if (permission === 'microphone') {
+    if (await systemPreferences.askForMediaAccess('microphone')) return
+  } else if (permission === 'accessibility') askAccessibility()
   else
     // 1x1, not 0x0: at 0x0 Electron skips the capture, so macOS would never see one.
     void desktopCapturer
       .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
       .catch(() => undefined)
   await shell.openExternal(PANES[permission])
+}
+
+/** macOS applies a new Screen Recording grant only to a freshly started app. */
+export function relaunchApp(): void {
+  app.relaunch()
+  app.quit()
 }

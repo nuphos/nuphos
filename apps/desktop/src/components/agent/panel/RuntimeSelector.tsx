@@ -52,8 +52,15 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /** A group chat's: no runtime of its own, only a member Bot whose computer is offline (#3308). */
-  offlineAgent?: string
+  /**
+   * A group chat's member Bots that cannot reply (#3308, #6838), or a Bot's own last reply that
+   * failed (#7045).
+   */
+  offlineAgent?: {
+    kind: 'offline' | 'signIn' | 'gone' | 'failed'
+    text: string
+    action: { label: string; run: () => void } | null
+  }
   /** The composer only reports on the agent; it is picked elsewhere, as a Bot's in its details. */
   statusOnly?: boolean
   loading?: boolean
@@ -117,7 +124,7 @@ export function RuntimeSelector({
   asRow?: boolean
   /** Under the row, inside its button: lit and opened with it. */
   rowFooter?: ReactNode
-  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. */
+  /** A full-width form field, boxed like the other inputs of a dialog, instead of a composer chip. Its list opens below. */
   asField?: boolean
 }) {
   const owner = useThisComputer()
@@ -223,8 +230,8 @@ export function RuntimeSelector({
             title={title}
             className={clsx(
               classes,
-              'transition-colors',
-              asField ? 'hover:border-line-focus' : 'hover:bg-state-hover hover:text-main',
+              'transition-colors hover:bg-state-hover',
+              !asField && 'hover:text-main',
             )}
           >
             {content}
@@ -232,7 +239,7 @@ export function RuntimeSelector({
           </MenuTrigger>
         )}
         <MenuContent
-          side={asRow ? 'bottom' : 'top'}
+          side={asRow || asField ? 'bottom' : 'top'}
           align={asField ? 'start' : 'end'}
           className={asField ? 'w-[var(--anchor-width)] min-w-72' : 'w-72'}
         >

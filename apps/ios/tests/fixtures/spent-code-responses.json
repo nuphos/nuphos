@@ -1,0 +1,36 @@
+{
+  "GET /auth/social/login": {
+    "status": 200,
+    "headers": {
+      "X-Nuphos-Social-Providers": "google,apple"
+    },
+    "body": {}
+  },
+  "POST /auth/email/request-code": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  },
+  "POST /auth/email/verify-code": {
+    "status": 200,
+    "body": {
+      "token": "preview-only",
+      "user": {
+        "id": "demo-alex",
+        "name": "Alex Chen",
+        "email": "alex@example.com",
+        "username": "alex",
+        "avatarURL": ""
+      }
+    }
+  },
+  "GET /auth/me": {
+    "status": 503,
+    "body": {
+      "error": {
+        "message": "The server is unavailable. Try again shortly."
+      }
+    }
+  }
+}

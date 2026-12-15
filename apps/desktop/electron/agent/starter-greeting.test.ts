@@ -16,11 +16,11 @@ const BOX_WORDS =
   /\bBox\b|trial|credit|送你|試用|额度|額度|试用|試用クレジット|お試し|체험|크레딧|ทดลอง|เครดิต|uji coba|kredit|prueba|crédito|essai|crédit\b/i
 
 for (const [invite, tools] of INVITES) {
-  test(`a Bot on the free computer keeps the Box wording (${invite})`, () => {
+  test(`a Bot on the free computer keeps the trial wording (${invite})`, () => {
     const text = starterGreeting('en', tools, 'opencode')
 
-    assert.match(text, /^Welcome! This is your first Box/)
-    assert.match(text, /This Box is yours to try for now/)
+    assert.match(text, /^Welcome! This is your first computer from Nuphos/)
+    assert.match(text, /This computer is yours to try for now/)
     if (tools.length) assert.match(text, /trial credit/)
     else assert.match(text, /What would you like to try first\?$/)
   })
@@ -29,7 +29,7 @@ for (const [invite, tools] of INVITES) {
     ['claude-code', 'Claude Code'],
     ['codex', 'Codex'],
   ]) {
-    test(`a Bot on this computer's ${name} never mentions a Box or trial (${invite})`, () => {
+    test(`a Bot on this computer's ${name} never mentions the trial (${invite})`, () => {
       for (const locale of LOCALES) {
         const text = starterGreeting(locale, tools, agentRuntime)
 

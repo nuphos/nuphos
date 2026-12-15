@@ -10,6 +10,7 @@ import { revokeAllCliTokens } from '@/lib/identity/cli-tokens'
 import { revokeAllUserSessions } from '@/lib/identity/sessions'
 import { mapUser, users } from '@/lib/identity/shared'
 import { sha256Hex } from '@/lib/journal/hashing'
+import { revokeAllMcpOAuthGrants } from '@/lib/oauth/store'
 import { clientIp } from '@/lib/request-origin'
 
 import type { Context } from 'hono'
@@ -144,9 +145,20 @@ export async function setPasswordWithEmailCode(input: unknown) {
   if (!result.matchedCount)
     throw new AppError(401, 'unauthorized', 'Account is no longer available')
 
-  // `sessionsInvalidBefore` already refuses them; deleting also drops them
-  // from the user's lists of signed-in devices and CLI tokens.
-  await Promise.all([revokeAllUserSessions(user.id), revokeAllCliTokens(user.id)])
+  await signOutEverywhere(user.id)
 
   return user
+}
+
+/**
+ * After `sessionsInvalidBefore` moves, which already refuses every credential
+ * issued before it: deleting them also drops them from the user's lists of
+ * signed-in devices, CLI tokens and connected apps.
+ */
+export async function signOutEverywhere(userId: string): Promise<void> {
+  await Promise.all([
+    revokeAllUserSessions(userId),
+    revokeAllCliTokens(userId),
+    revokeAllMcpOAuthGrants(userId),
+  ])
 }

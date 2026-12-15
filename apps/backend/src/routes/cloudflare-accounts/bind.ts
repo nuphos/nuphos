@@ -132,7 +132,7 @@ export function registerCloudflareBindRoutes(routes: Hono<{ Variables: TeamAuthV
       authType: 'api_token',
       encryptedApiKey: encryptCloudflareApiKey(apiKey),
       createdAt: new Date(),
-      access: await newBindingAccess(c, { highPrivilege: true }),
+      access: await newBindingAccess(c),
     }
 
     const inserted = await appendEnvironmentBinding(

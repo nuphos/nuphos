@@ -1,9 +1,14 @@
 package ai.nuphos.android.chats
 
 import ai.nuphos.android.data.Http
+import ai.nuphos.android.data.LanguageInterceptor
 import ai.nuphos.android.model.BotPresence
 import ai.nuphos.android.model.ChannelAgent
 import ai.nuphos.android.model.ChannelAgentsEnvelope
+import okhttp3.Interceptor
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -45,6 +50,42 @@ class BotPresenceTest {
         for (reason in listOf("runtime_deleted", "runtime_disabled", "owner_removed", "a_reason_this_build_does_not_know")) {
             assertEquals(reason, red to "Unavailable", BotPresence("offline", reason).tag)
         }
+    }
+
+    @Test fun aBotThatCannotReplyShowsTheSentenceTheBackendSends() { // #7214
+        val sent = Http.json.decodeFromString<BotPresence>("""{"state":"offline","reason":"sign_in_required",
+            "message":"This Bot is signed out on its computer.","action":"sign_in"}""")
+        assertEquals("This Bot is signed out on its computer.", sent.note())
+        assertEquals("An older backend sends no sentence", "This Bot can’t reply right now.", BotPresence("offline", "usage_limit").note())
+        assertEquals("This Bot can’t reply right now.", BotPresence("offline", "owner_removed", message = " ").note())
+        for (presence in listOf(BotPresence("online"), BotPresence("busy"))) assertNull(presence.toString(), presence.note())
+    }
+
+    @Test fun everyRequestAsksForTheAppsLanguageUnlessItAlreadyNamesOne() { // #7214
+        fun sent(request: Request): Request? {
+            var out: Request? = null
+            val chain = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Interceptor.Chain::class.java)) { _, method, args ->
+                when (method.name) {
+                    "request" -> request
+                    "proceed" -> (args!![0] as Request).also { out = it }.let {
+                        Response.Builder().request(it).protocol(Protocol.HTTP_1_1).code(200).message("OK").build()
+                    }
+                    else -> throw UnsupportedOperationException(method.name)
+                }
+            } as Interceptor.Chain
+            LanguageInterceptor { "zh-TW" }.intercept(chain)
+            return out
+        }
+        val plain = Request.Builder().url("https://nuphos.test/agent/conversations").build()
+        assertEquals("zh-TW", sent(plain)?.header("Accept-Language"))
+        assertEquals("ja", sent(plain.newBuilder().header("Accept-Language", "ja").build())?.header("Accept-Language"))
+    }
+
+    @Test fun aBotOutOfUsageAlsoSaysWhenItCanReplyAgainWhileThatIsStillAhead() {
+        val now = java.time.Instant.parse("2026-12-15T10:00:00Z")
+        fun out(resetsAt: String) = BotPresence("offline", "usage_limit", resetsAt, "This Bot ran out of usage.")
+        assertEquals("This Bot ran out of usage. It can reply again in 3h 20m.", out("2026-12-15T13:20:00.000Z").note(now))
+        assertEquals("This Bot ran out of usage.", out("2026-12-15T09:00:00.000Z").note(now))
     }
 
     @Test fun onlyAnOfflineComputerShowsTheStrip() {

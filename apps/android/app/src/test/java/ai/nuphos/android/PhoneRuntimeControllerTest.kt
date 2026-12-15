@@ -1,5 +1,6 @@
 package ai.nuphos.android
 
+import ai.nuphos.android.phone.DownloadStatus
 import ai.nuphos.android.phone.PhoneAccount
 import ai.nuphos.android.phone.PhoneCodexState
 import ai.nuphos.android.phone.PhoneRuntimeController
@@ -7,6 +8,9 @@ import ai.nuphos.android.phone.PhoneRuntimeHost
 import ai.nuphos.android.phone.PhoneRuntimeProcess
 import ai.nuphos.android.phone.PhoneRuntimeState
 import ai.nuphos.android.phone.PhoneRuntimeStore
+import ai.nuphos.android.phone.RuntimeDelivery
+import ai.nuphos.android.phone.RuntimeDelivery.Session
+import ai.nuphos.android.phone.RuntimeDelivery.Stage
 import ai.nuphos.android.phone.StopReason
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,7 +77,7 @@ class PhoneRuntimeControllerTest {
     private val alice = PhoneAccount("https://nuphos.example", "alice", "token-a")
     private val bob = PhoneAccount("https://nuphos.example", "bob", "token-b")
 
-    private class Harness(test: TestScope, background: Boolean) {
+    private class Harness(test: TestScope, background: Boolean, delivery: RuntimeDelivery? = null) {
         val host = FakeHost()
         val store = MemoryStore()
         var account: PhoneAccount? = null
@@ -86,6 +90,7 @@ class PhoneRuntimeControllerTest {
             label = "Nuphos · Test",
             client = "nuphos-android/1.0.0",
             keepsRunningInBackground = background,
+            delivery = delivery,
         ) { account }
         val state get() = controller.state.value
         val last get() = host.launched.last()
@@ -651,5 +656,127 @@ class PhoneRuntimeControllerTest {
         h.controller.foregroundChanged(true)
         runCurrent()
         assertEquals(2, h.host.launched.size)
+    }
+
+    private fun TestScope.downloading(play: FakeDelivery) = Harness(this, true, play).also {
+        it.account = alice
+        it.host.available = false
+        it.controller.foregroundChanged(true)
+        it.controller.start()
+        play.startResult(41)
+    }
+
+    @Test
+    fun oneInstallStartsOneRuntimeOnlyAfterTheModuleIsAvailable() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        h.controller.start()
+        play.event(Session(41, Stage.Downloading, 30, 100))
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        assertEquals(1, play.starts)
+        h.host.available = true
+        play.event(Session(41, Stage.Installed))
+        play.event(Session(41, Stage.Installed))
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+        h.last.connected(true)
+        runCurrent()
+        assertEquals(PhoneRuntimeState.Ready, h.state)
+    }
+
+    @Test
+    fun reportedInstallWithoutExecutablesCanRetryAfterFilesArrive() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        val download = checkNotNull(h.controller.download)
+        play.event(Session(41, Stage.Installed))
+        runCurrent()
+        assertEquals(DownloadStatus.Failed(RuntimeDelivery.Failure.Other), download.status.value)
+        assertTrue(h.host.launched.isEmpty())
+        h.host.available = true
+        download.retry()
+        download.retry()
+        runCurrent()
+        assertNull(download.status.value)
+        assertEquals(1, play.starts)
+        assertEquals(1, h.host.launched.size)
+        assertEquals(PhoneRuntimeState.Starting, h.state)
+    }
+
+    @Test
+    fun cancelAfterMissingFilesClearsOptInAndIgnoresLateInstallation() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        play.event(Session(41, Stage.Installed))
+        assertEquals(DownloadStatus.Failed(RuntimeDelivery.Failure.Other), h.controller.download?.status?.value)
+        h.controller.stop()
+        h.host.available = true
+        play.event(Session(41, Stage.Installed))
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertNull(h.store.enabledFor)
+        assertNull(h.controller.download?.status?.value)
+        assertTrue(h.host.launched.isEmpty())
+    }
+
+    @Test
+    fun changedAccountCannotInheritLateInstall() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        h.account = bob
+        h.controller.accountChanged()
+        h.host.available = true
+        play.event(Session(41, Stage.Installed))
+        runCurrent()
+        assertEquals(listOf(41), play.canceled)
+        assertNull(h.store.enabledFor)
+        assertTrue(h.host.launched.isEmpty())
+    }
+
+    @Test
+    fun identityResetDuringDownloadPreventsRestart() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        h.controller.identityReset()
+        h.host.available = true
+        play.event(Session(41, Stage.Installed))
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertNull(h.store.enabledFor)
+        assertTrue(h.host.launched.isEmpty())
+    }
+
+    @Test
+    fun installInBackgroundWaitsForForegroundEvenWithAService() = runTest {
+        val play = FakeDelivery()
+        val h = downloading(play)
+        h.controller.foregroundChanged(false)
+        h.host.available = true
+        play.event(Session(41, Stage.Installed))
+        h.controller.networkAvailable()
+        runCurrent()
+        assertTrue(h.host.launched.isEmpty())
+        h.controller.foregroundChanged(true)
+        runCurrent()
+        assertEquals(1, h.host.launched.size)
+    }
+
+    @Test
+    fun reopenedAppJoinsPlayInsteadOfStartingAnotherDownload() = runTest {
+        val play = FakeDelivery().apply { existing = Session(24, Stage.Downloading, 5, 20) }
+        val h = Harness(this, true, play)
+        h.account = alice
+        h.host.available = false
+        h.store.enabledFor = alice.key
+        h.controller.foregroundChanged(true)
+        h.controller.accountChanged()
+        h.controller.networkAvailable()
+        runCurrent()
+        assertEquals(0, play.starts)
+        assertEquals(DownloadStatus.Progress(5, 20), h.controller.download?.status?.value)
+        h.controller.stop()
+        assertEquals(listOf(24), play.canceled)
     }
 }

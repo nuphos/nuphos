@@ -1,0 +1,58 @@
+---
+title: "Vanta"
+description: "连接 Vanta 以读取你的合规状态，也就是需要处理的未通过测试。"
+---
+
+Nuphos 通过你在 Vanta 组织中创建的 **OAuth client-credentials 应用**向 Vanta 验证身份。这个连接器是**只读**的：代理会读取哪些合规测试未通过（SOC 2、ISO 27001、HIPAA、PCI、GDPR），并协助你修复，但绝不会写入 Vanta。
+
+## 连接
+
+### 创建 Vanta 应用
+
+<Steps>
+  <Step title="打开 Developer console">
+    以管理员身份登录 Vanta，打开 **Settings → Developer console**。
+  </Step>
+  <Step title="创建 &quot;Manage Vanta&quot; 应用">
+    创建类型为 **Manage Vanta**（OAuth client credentials）的应用，并授予它读取测试的权限。
+  </Step>
+  <Step title="复制凭据">
+    复制 **Client ID**（`vci_…`），并生成 **Client Secret**（`vcs_…`）。密钥只会显示一次。
+  </Step>
+</Steps>
+
+### 在 Nuphos 中连接
+
+在**连接器 → 连接 → Vanta** 中输入：
+
+| 字段 | 说明 |
+| --- | --- |
+| **标签** | 便于识别的名称，例如“Acme Vanta” |
+| **客户端 ID** | 以 `vci_` 开头 |
+| **客户端密钥** | 以 `vcs_` 开头，会加密保存 |
+
+Nuphos 会在保存前通过 Vanta API 验证凭据。访问令牌会按需生成，并且只保存在服务器端；代理通过 Nuphos 代理服务读取数据，永远看不到你的 Vanta 凭据。
+
+## 在 Nuphos App 中
+
+合规工作会**通过代理**进行，Vanta 没有专门的浏览界面。绑定本身位于**连接器**中，在它仍是私有连接时，所有者可以更改它的[成员列表](/zh-Hans/security/access-control)或移除它。共享之后，就只有管理员可以这样做。
+
+## 代理能为你做什么
+
+代理会读取你的合规状态：需要处理的测试（可选择只筛选与基础设施相关的类别），每一项都附有失败说明和建议的修复方法。真正强大的地方在于**跨连接器修复**：
+
+- *“Vanta 现在有哪些项未通过？”*：它会列出未通过的测试及其修复指引。
+- 当未通过的测试对应到你已连接的系统时，例如 [AWS](/zh-Hans/connectors/aws) 上未加密的 S3 存储桶、[Cloudflare](/zh-Hans/connectors/cloudflare) 上缺少的 DNS 记录，或 [GitHub](/zh-Hans/connectors/github) 上的仓库设置，代理可以提议**直接在那里修复**，并使用另一个连接器的权限和相应的审查流程。
+- 修复之后，Vanta 的下一次检查就会反映结果，代理可以持续跟踪，直到测试恢复通过。
+
+## 权限与授权
+
+由团队管理员连接这个绑定。私有连接只能由所有者使用、更改或移除；其他连接也可以由管理员使用、更改和移除。请见[成员列表](/zh-Hans/security/access-control)。在让代理使用连接之前，先在对话中选中它。无论提示词或权限模式如何，服务商本身的权限始终是最外层的限制。
+
+具有破坏性或高风险的云变更会等待你的审批；工单、仓库写入和其他例行操作则遵循[自动模式和完全访问](/zh-Hans/security/auto-mode)，除非你明确要求代理先确认，否则不会请求审批。请见[审批](/zh-Hans/use/approvals)。
+
+## 注意事项
+
+<Info>
+  Vanta 每个应用只允许一个有效的访问令牌，因此请为 Nuphos 使用专用的应用。如果与其他工具共用同一个应用，令牌会互相撤销。
+</Info>

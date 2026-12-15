@@ -82,6 +82,9 @@ private struct TeamInvitationCard: View {
                 }
                 Spacer(minLength: 0)
             }
+            if let summary = TeamInvitationText.summary(invitation.role) {
+                RoleSummary(summary: summary)
+            }
             if let failure {
                 Text(failure).font(.footnote).foregroundStyle(Theme.attention).fixedSize(horizontal: false, vertical: true)
             }
@@ -117,6 +120,24 @@ private struct TeamInvitationCard: View {
     }
 }
 
+/// The role in one line, with a link to the docs page that lists what each role can do.
+/// A received invitation and the invite sheet both show it.
+struct RoleSummary: View {
+    static let docsURL = URL(string: "https://docs.nuphos.ai/team/members-and-roles")!
+
+    let summary: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(summary).font(.footnote).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Link(String(localized: "Learn more"), destination: Self.docsURL).font(.footnote)
+                .accessibilityIdentifier("role-learn-more")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// The quieter answer beside the filled one: the sunken fill, the heading's ink.
 private struct InvitationSecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
@@ -137,6 +158,16 @@ enum TeamInvitationText {
         case "ADMINISTRATOR": return String(localized: "Administrator")
         case "EDITOR": return String(localized: "Editor")
         case "VIEWER": return String(localized: "Viewer")
+        default: return nil
+        }
+    }
+
+    /// One line on what the role may do, Desktop's words for it; nil for a role the app does not know.
+    static func summary(_ role: String?) -> String? {
+        switch role {
+        case "ADMINISTRATOR": return String(localized: "Everything an Editor can do, plus members, integrations and team settings.")
+        case "EDITOR": return String(localized: "Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.")
+        case "VIEWER": return String(localized: "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
         default: return nil
         }
     }

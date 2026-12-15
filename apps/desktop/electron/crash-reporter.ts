@@ -4,9 +4,10 @@
 // minidump and uploads it to the backend, which stores it for symbolication
 // against Electron's public symbols. Packaged builds only.
 //
-// One setting, "Send crash reports and usage data" (default on, saved on this
-// computer), gates crash reports and both PostHog clients. Usage data stops at
-// once, including Crashpad uploads. Re-enabling uploads requires a restart.
+// One setting, "Send crash reports and usage data" (off until the user turns it
+// on, saved on this computer), gates crash reports and both PostHog clients.
+// Turning it off stops both at once. Crash uploads that were off at launch start
+// at the next launch.
 // Usage data goes to Nuphos's own analytics, so it is only sent while the
 // backend is Nuphos Cloud. Crash reports go to the backend itself.
 // Electron itself adds ver, _version, platform and
@@ -29,16 +30,17 @@ import { isDev } from './main/env.ts'
 const ANNOTATE_EVERY_MS = 60_000
 const mb = (bytes: number) => String(Math.round(bytes / 1024 / 1024))
 const settingFile = () => path.join(app.getPath('userData'), 'diagnostics.json')
-let sendDiagnostics = true
+let sendDiagnostics = false
 // The backend Crashpad uploads to. It is read once, at start.
 let crashpadApi: string | undefined
 const sendsUsage = () => sendDiagnostics && isNuphosCloud()
 
+/** On only when the user turned it on. */
 function readSendDiagnostics(): boolean {
   try {
-    return (JSON.parse(readFileSync(settingFile(), 'utf8')) as { send?: unknown }).send !== false
+    return (JSON.parse(readFileSync(settingFile(), 'utf8')) as { send?: unknown }).send === true
   } catch {
-    return true
+    return false
   }
 }
 

@@ -178,5 +178,20 @@ export type WindowMacPermissionsApi = {
   /** Whether Nuphos holds each grant; null off macOS. */
   appMacPermissions(): Promise<Record<MacPermission, boolean> | null>
   /** Asks macOS for that grant, which adds Nuphos to its list, and opens the list in System Settings. */
-  appAskMacPermission(permission: MacPermission): Promise<void>
+  appAskMacPermission(permission: MacPermission | 'microphone'): Promise<void>
+  /** Quits and reopens Nuphos, which macOS needs before a new Screen Recording grant applies. */
+  appRelaunch(): Promise<void>
+  /** Point and Ask's switch, shortcut and the grants it needs (macOS 14 or later). */
+  pointState(): Promise<PointState>
+  pointSetEnabled(enabled: boolean): Promise<PointState>
+}
+
+export type PointState = {
+  supported: boolean
+  enabled: boolean
+  shortcut: string
+  /** False when off, or when another app holds the shortcut. */
+  registered: boolean
+  screenRecording: boolean
+  microphone: 'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown'
 }

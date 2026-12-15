@@ -9,7 +9,6 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import { notionIntegrationsRoutes } from './notion-integrations'
 
-import type { NuphosTeam } from '@/lib/identity'
 import type { TeamAuthVariables } from '@/middleware/auth'
 
 // What the connect dialog sends reaches the binding that is stored.
@@ -37,14 +36,13 @@ beforeEach(() => {
   pushed = undefined
 })
 
-async function connect(share: unknown, teamDefault: 'private' | 'team' = 'private') {
+async function connect(share: unknown) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
     c.set('teamId', new ObjectId().toHexString())
     c.set('userId', 'u1')
     c.set('teamRole', 'ADMINISTRATOR')
-    c.set('team', { bindingShareDefault: teamDefault } as unknown as NuphosTeam)
     await next()
   })
   app.route('/', notionIntegrationsRoutes)
@@ -60,7 +58,7 @@ async function connect(share: unknown, teamDefault: 'private' | 'team' = 'privat
 }
 
 test('only me: the binding is private to the member who connects it', async () => {
-  expect(await connect({ mode: 'private' }, 'team')).toMatchObject({
+  expect(await connect({ mode: 'private' })).toMatchObject({
     memberAllowList: ['u1'],
     ownerUserId: 'u1',
   })
@@ -77,7 +75,6 @@ test('chosen members: they and the member who connects it', async () => {
   })
 })
 
-test('no choice: private despite legacy team defaults', async () => {
-  expect(await connect(undefined, 'team')).toMatchObject({ memberAllowList: ['u1'] })
-  expect(await connect(undefined, 'private')).toMatchObject({ memberAllowList: ['u1'] })
+test('no choice: private to the member who connects it', async () => {
+  expect(await connect(undefined)).toMatchObject({ memberAllowList: ['u1'] })
 })

@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { mergeAgentRegistry, reportedAgents } from '@/lib/agent/devices/agent-registry'
 import { localRuntimeId, parseLocalRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { localRuntimeStatusSchema } from '@/lib/agent/devices/local-runtime/protocol'
+import { real, useObservability } from '@/lib/test/doubles/observability'
 
 import { listOwnLocalRuntimes, resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { localRuntimeModels } from './local-runtime-report'
+import { requireRuntimeInstance } from './runtime-catalog'
+import { runtimeGone } from './runtime-refusal'
 
 import type { LocalRuntimeCatalogDeps } from './local-runtime-catalog'
 import type { RegisteredAgent } from '@/lib/agent/devices/agent-registry'
@@ -836,5 +839,160 @@ describe('a computer without a model list says why', () => {
         },
       }),
     ).toBe('undiscovered')
+  })
+})
+
+describe('each runtime_not_found logs the check that decided it', () => {
+  const INSTANCE = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
+  let logged: unknown[] = []
+
+  useObservability({
+    logEvent: (level, event, fields) => {
+      if (event === 'agent.runtime.not_found') logged.push({ level, ...fields })
+      else real.logEvent(level, event, fields)
+    },
+  })
+  beforeEach(() => {
+    logged = []
+  })
+
+  /** Refused the same way whatever the check, with only the log saying which one. */
+  async function refusal(attempt: Promise<unknown>) {
+    const error = await attempt.catch((refused: unknown) => refused)
+
+    expect(error).toMatchObject({ status: 404, code: 'runtime_not_found', details: undefined })
+    expect((error as Error).message).toBe(runtimeGone().message)
+
+    return logged.splice(0)
+  }
+
+  test('an id that is not a local runtime, and a team the person is not in', async () => {
+    expect(
+      await refusal(resolveLocalRuntimeEndpoint('t1', 'local_bad', 'owner', 'transport', deps)),
+    ).toEqual([
+      {
+        level: 'info',
+        reason: 'invalid_id',
+        team_id: 't1',
+        runtime_id: 'local_bad',
+        purpose: 'transport',
+      },
+    ])
+    expect(
+      await refusal(resolveLocalRuntimeEndpoint('t2', runtimeId, 'owner', 'steer', deps)),
+    ).toEqual([
+      {
+        level: 'info',
+        reason: 'not_member',
+        team_id: 't2',
+        runtime_id: runtimeId,
+        runtime_kind: 'computer_agent',
+        purpose: 'steer',
+      },
+    ])
+  })
+
+  test('a computer not shared with them, and a Box under a forged owner', async () => {
+    expect(
+      await refusal(resolveLocalRuntimeEndpoint('t1', runtimeId, 'teammate', 'control', deps)),
+    ).toEqual([
+      {
+        level: 'info',
+        reason: 'no_access',
+        team_id: 't1',
+        runtime_id: runtimeId,
+        runtime_kind: 'computer_agent',
+        purpose: 'control',
+      },
+    ])
+    const box = {
+      ...device('host', 'box', 'Shared'),
+      box: { provider: 'instabox' as const, teamId: 't1', createdBy: 'creator' },
+      access: [{ teamId: 't1', everyone: false, userIds: ['teammate'], managerIds: [] }],
+    }
+    const forged = localRuntimeId({ userId: 'someone-else', deviceId: 'box', provider: 'codex' })
+
+    expect(
+      await refusal(
+        resolveLocalRuntimeEndpoint('t1', forged, 'teammate', 'transport', {
+          ...deps,
+          access: { ...deps.access, listBoxes: async () => [box] },
+        }),
+      ),
+    ).toEqual([
+      {
+        level: 'info',
+        reason: 'not_owner',
+        team_id: 't1',
+        runtime_id: forged,
+        runtime_kind: 'box',
+        purpose: 'transport',
+      },
+    ])
+  })
+
+  test('an agent pending removal, and an added agent its computer no longer keeps', async () => {
+    const removing: LocalRuntimeCatalogDeps = {
+      ...deps,
+      access: {
+        ...deps.access,
+        getDevice: async (owner, id) => ({
+          ...device(owner, id, 'Olivia’s MacBook'),
+          removedAgents: [
+            {
+              id: 'r1',
+              agent: { provider: 'claude-code' },
+              actorId: 'owner',
+              teamId: 't1',
+              at: new Date(0),
+            },
+          ],
+        }),
+      },
+    }
+    const added = localRuntimeId({ ...ref, instanceId: INSTANCE })
+
+    expect(
+      await refusal(resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'transport', removing)),
+    ).toEqual([
+      {
+        level: 'info',
+        reason: 'pending_removal',
+        team_id: 't1',
+        runtime_id: runtimeId,
+        runtime_kind: 'computer_agent',
+        purpose: 'transport',
+      },
+    ])
+    expect(
+      await refusal(resolveLocalRuntimeEndpoint('t1', added, 'owner', 'transport', deps)),
+    ).toEqual([
+      {
+        level: 'info',
+        reason: 'not_kept',
+        team_id: 't1',
+        runtime_id: added,
+        runtime_kind: 'added_agent',
+        purpose: 'transport',
+      },
+    ])
+  })
+
+  test('a runtime the team does not list', async () => {
+    expect(await refusal(requireRuntimeInstance('t1', 'remote-1'))).toEqual([
+      {
+        level: 'info',
+        reason: 'not_listed',
+        team_id: 't1',
+        runtime_id: 'remote-1',
+        runtime_kind: 'remote',
+      },
+    ])
+  })
+
+  test('a runtime that resolves logs nothing', async () => {
+    await resolveLocalRuntimeEndpoint('t1', runtimeId, 'owner', 'transport', deps)
+
+    expect(logged).toEqual([])
   })
 })

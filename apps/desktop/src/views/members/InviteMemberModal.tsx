@@ -1,12 +1,13 @@
 import clsx from 'clsx'
 import { Mail, UserPlus } from 'lucide-react'
 
+import { api } from '../../api'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { InputGroup, InputGroupInput } from '../../components/ui/input-group'
 import { t } from '../../i18n'
 
-import { INVITE_ROLES, roleDetail, roleLabel } from './memberRows'
+import { INVITE_ROLES, roleLabel, ROLES_DOCS_URL, roleSummary } from './memberRows'
 
 import type { TeamRole } from '../../types'
 import type { FormEvent } from 'react'
@@ -81,12 +82,21 @@ export function InviteMemberModal({
               <span className="min-w-0">
                 <span className="block text-[13px] font-medium text-main">{roleLabel(option)}</span>
                 <span className="block text-[12px] leading-snug text-tertiary">
-                  {roleDetail(option)}
+                  {roleSummary(option)}
                 </span>
               </span>
             </label>
           ))}
-          <p className="text-[11.5px] text-tertiary">{t('You can change it after they join.')}</p>
+          <p className="text-[11.5px] text-tertiary">
+            {t('You can change it after they join.')}{' '}
+            <button
+              type="button"
+              className="text-secondary underline underline-offset-2 hover:text-main"
+              onClick={() => void api.appOpenExternal(ROLES_DOCS_URL)}
+            >
+              {t('Learn more')}
+            </button>
+          </p>
         </fieldset>
         <div className="flex items-center justify-end gap-2 pt-1">
           <button

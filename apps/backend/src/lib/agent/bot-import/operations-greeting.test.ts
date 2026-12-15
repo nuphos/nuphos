@@ -144,7 +144,7 @@ function templateImport(bot: Record<string, unknown>) {
     files: new Map(),
     expandedBytes: 0,
   }
-  const operations = importOperations(batch, archive, async () => {})
+  const operations = importOperations(batch, archive, async () => {}, true)
   const item = batch.items[0]!
   const source = manifest.bots[0]!
 
@@ -177,6 +177,27 @@ test('a template Bot speaks first through a real turn in its private chat', asyn
   expect(chatMembers).toContainEqual([item.privateChatId!, item.sessionId])
 })
 
+test('the first turn and the fallback greeting use the name the Bot was imported under', async () => {
+  // A client renames the template's Bot before preview (#7009): apply speaks under that name.
+  const { apply } = templateImport({ name: 'Ada', greeting: 'Hi, I am ready.' })
+
+  await apply()
+  await settle()
+
+  expect(turns[0]!.text).toContain('You were just added to Nuphos as Ada, from a template.')
+  expect(turns[0]!.text).not.toContain('Research')
+
+  turns = []
+  posted = []
+  turnOutcome = 'silent'
+  const silent = templateImport({ name: 'Ada', greeting: 'Hi, I am ready.' })
+
+  await silent.apply()
+  await settle()
+
+  expect(posted[0]!.metadata).toMatchObject({ sender: { displayName: 'Ada' } })
+})
+
 test('the first turn is told the template requirements', async () => {
   const manifest = botBundleSchema.parse({
     format: 'nuphos-bot-bundle',
@@ -188,7 +209,7 @@ test('the first turn is told the template requirements', async () => {
   const batch = newImportBatch(owner, 'digest', manifest)
   const archive = { digest: 'digest', manifest, files: new Map(), expandedBytes: 0 }
 
-  await importOperations(batch, archive, async () => {}).bot(
+  await importOperations(batch, archive, async () => {}, true).bot(
     manifest.bots[0]!,
     batch.items[0]!,
     true,
@@ -279,7 +300,7 @@ test('a group chat still returns only schedule warnings', async () => {
   const item = batch.items.find((entry) => entry.kind === 'chat')!
   const selected = { ...batch, selection: { botKeys: ['research'], chatKeys: ['group'] } }
 
-  const warnings = await importOperations(selected as never, archive, async () => {}).chat(
+  const warnings = await importOperations(selected as never, archive, async () => {}, true).chat(
     manifest.chats[0]!,
     item,
     ['bot-session'],

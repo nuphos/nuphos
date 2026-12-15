@@ -16,4 +16,13 @@ merge" in CONTRIBUTING.md.
 - **Automated test added or updated:**
 - **Not verified:**
 
+## Checklist
+
+- [ ] **Docs updated:** user-facing changes are reflected in `apps/docs/`, or
+      this change does not affect the docs (say why).
+- [ ] **Open-source and self-hosted use considered:** the change does not
+      depend on hosted Nuphos Cloud services, and environment variables,
+      configuration, setup and upgrade steps and error messages work in a
+      self-hosted deployment, or this does not apply (say why).
+
 <!-- Fixes #<issue> or Refs #<issue> -->

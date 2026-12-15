@@ -859,7 +859,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let id = create_streaming_card(&client, &server.uri(), "tok", "initial")
             .await
             .expect("should return card_id");
@@ -878,7 +878,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let out = create_streaming_card(&client, &server.uri(), "tok", "x")
             .await
             .expect_err("should fail");
@@ -915,7 +915,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let out = update_card_stream(
             &client,
             &server.uri(),
@@ -937,7 +937,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let out = update_card_stream(
             &client,
             &server.uri(),
@@ -962,7 +962,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let out = update_card_stream(
             &client,
             &server.uri(),
@@ -997,7 +997,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let out =
             finish_card_stream(&client, &server.uri(), "tok", card_id, "final text", 9).await;
         assert_eq!(out, CardOutcome::Updated);
@@ -1029,7 +1029,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let mid =
             send_card_message(&client, &server.uri(), "tok", "oc_chat", Some(root), "cardabc").await;
         assert_eq!(mid.as_deref(), Some("om_sent789"));
@@ -1051,7 +1051,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let mid = send_card_message(&client, &server.uri(), "tok", "oc_chat", None, "cardabc").await;
         assert_eq!(mid.as_deref(), Some("om_new456"));
     }

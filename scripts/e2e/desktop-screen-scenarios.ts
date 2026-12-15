@@ -49,7 +49,7 @@ async function painted(page: Page) {
 }
 
 /** The colour bars (about 1000 samples, 8 bars) once the viewer's connecting text is off them. */
-async function shown(page: Page, what: string) {
+export async function shown(page: Page, what: string) {
   const connecting = page
     .getByRole('status')
     .filter({ hasText: /Connecting to the desktop|Reconnecting/u })
@@ -61,7 +61,7 @@ async function shown(page: Page, what: string) {
   })
 }
 
-async function openDesktop(page: Page, label: string) {
+export async function openDesktop(page: Page, label: string) {
   await openComputers(page)
   await page.getByRole('button', { name: `Manage ${label}` }).click()
   await page.getByRole('menuitem', { name: 'Open desktop' }).click()

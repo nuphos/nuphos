@@ -20,6 +20,8 @@ struct BotPresence: Codable, Hashable, Sendable {
     let state: String
     var reason: String? = nil
     var resetsAt: String? = nil
+    /// Why it cannot reply, in the request's language (#7214).
+    var message: String? = nil
 
     enum Tone { case ready, waiting, down }
 
@@ -33,6 +35,20 @@ struct BotPresence: Codable, Hashable, Sendable {
         case (_, "usage_limit"): (.waiting, String(localized: "Out of usage"))
         default: (.down, String(localized: "Unavailable"))
         }
+    }
+
+    /// Why it cannot reply, as the backend words it (#7214); a backend older than that gets one plain sentence. Nil while it can.
+    /// A Bot out of usage also says when it can reply again, worked out here so the time stays current.
+    func note(now: Date = .now) -> String? {
+        guard state == "offline" else { return nil }
+        let why = message.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+            ?? String(localized: "This Bot can’t reply right now.")
+        guard reason == "usage_limit", let time = RuntimeQuota.resetsDuration(resetsAt.flatMap(NuphosAPI.parseDate), now: now) else {
+            return why
+        }
+        let next = String(localized: "It can reply again in \(time).")
+        // Its own key: "%@ %@" is a chat timestamp, and Japanese and Chinese join these two without a space.
+        return String(localized: "bot.presence.note", defaultValue: "\(why) \(next)")
     }
 
     /// The line above the composer while an agent's computer is away: a Bot's own

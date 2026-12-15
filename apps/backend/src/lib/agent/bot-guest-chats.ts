@@ -19,6 +19,12 @@ export type GuestChatSummary = {
   /** Its last activity, or when the Bot left it if that was earlier. */
   lastActiveAt: string
   archived: boolean
+  /** Opened by a Bot with a teammate's Bot alone: it reads as the Bots, not as a person. */
+  botToBot: boolean
+  /** The Bots in it, by name; only a Bot-to-Bot chat names them. */
+  bots: string[]
+  /** Opened by the owner's own Bot, which they may read whole, not only what a guest Bot saw. */
+  own: boolean
 }
 
 export type GuestChatMessage = {
@@ -55,6 +61,23 @@ const teammateChats = (botId: string, ownerId: string, teamId: string) => ({
   participantIds: { $ne: ownerId },
 })
 
+/**
+ * The chats the owner's own Bot opened with a teammate's Bot, which the owner is behind and
+ * may read whole. They are not in the owner's chat list: this is where they read them.
+ */
+const ownBotChats = (botId: string, ownerId: string, teamId: string) => ({
+  teamId,
+  kind: 'channel' as const,
+  userId: ownerId,
+  botToBot: true as const,
+  agentSessionIds: botId,
+  'guestSpans.0': { $exists: true },
+})
+
+const chatsOf = (botId: string, ownerId: string, teamId: string) => ({
+  $or: [teammateChats(botId, ownerId, teamId), ownBotChats(botId, ownerId, teamId)],
+})
+
 const spansOf = (chat: AgentConversation, botId: string) =>
   (chat.guestSpans ?? []).filter((span) => span.agentSessionId === botId)
 
@@ -66,6 +89,20 @@ function lastSeen(chat: AgentConversation, spans: GuestSpan[]) {
   return new Date(Math.min(left, chat.lastActiveAt.getTime()))
 }
 
+/** The names of the Bots in these chats, by session. */
+async function botNames(chats: AgentConversation[]) {
+  const ids = [
+    ...new Set(chats.filter((chat) => chat.botToBot).flatMap((chat) => chat.agentSessionIds ?? [])),
+  ]
+  const bots = ids.length
+    ? await agentConversations()
+        .find({ sessionId: { $in: ids } }, { projection: { sessionId: 1, title: 1 } })
+        .toArray()
+    : []
+
+  return new Map(bots.map((bot) => [bot.sessionId, bot.title]))
+}
+
 /** Who brought the owner's Bot into a chat, newest first; null when it is not their Bot. */
 export async function botGuestChats(
   botId: string,
@@ -74,7 +111,7 @@ export async function botGuestChats(
 ): Promise<GuestChatSummary[] | null> {
   if (!(await ownedBot(botId, ownerId, teamId))) return null
   const chats = await agentConversations()
-    .find(teammateChats(botId, ownerId, teamId))
+    .find(chatsOf(botId, ownerId, teamId))
     .sort({ lastActiveAt: -1 })
     .limit(MAX_CHATS)
     .toArray()
@@ -83,8 +120,11 @@ export async function botGuestChats(
     (await getTeamMembers(teamId, { includeRemoved: true })).map((member) => [member.id, member]),
   )
 
+  const botTitles = await botNames(chats)
+
   return chats.map((chat) => {
     const member = members.get(chat.userId)
+    const own = chat.userId === ownerId
 
     return {
       sessionId: chat.sessionId,
@@ -96,8 +136,13 @@ export async function botGuestChats(
         email: member?.email ?? '',
         avatarURL: member?.avatarURL ?? '',
       },
-      lastActiveAt: lastSeen(chat, spansOf(chat, botId)).toISOString(),
+      lastActiveAt: (own ? chat.lastActiveAt : lastSeen(chat, spansOf(chat, botId))).toISOString(),
       archived: Boolean(chat.archivedAt),
+      botToBot: Boolean(chat.botToBot),
+      bots: chat.botToBot
+        ? (chat.agentSessionIds ?? []).flatMap((id) => botTitles.get(id) ?? [])
+        : [],
+      own,
     }
   })
 }
@@ -111,7 +156,7 @@ export async function botGuestChatMessages(
 ): Promise<GuestChatMessage[] | null> {
   if (!(await ownedBot(botId, ownerId, teamId))) return null
   const chat = await agentConversations().findOne({
-    ...teammateChats(botId, ownerId, teamId),
+    ...chatsOf(botId, ownerId, teamId),
     sessionId: chatId,
   })
 
@@ -120,9 +165,14 @@ export async function botGuestChatMessages(
     .find({
       sessionId: chatId,
       userId: chat.userId,
-      $or: spansOf(chat, botId).map((span) => ({
-        createdAt: { $gte: span.from, ...(span.to ? { $lt: span.to } : {}) },
-      })),
+      // Its owner's own Bot's chat is read whole; a guest's, only while it was there.
+      ...(chat.userId === ownerId
+        ? {}
+        : {
+            $or: spansOf(chat, botId).map((span) => ({
+              createdAt: { $gte: span.from, ...(span.to ? { $lt: span.to } : {}) },
+            })),
+          }),
     })
     .sort({ index: 1 })
     .limit(MAX_MESSAGES)

@@ -45,13 +45,13 @@ Out of scope:
 - Vulnerabilities that require a pre-compromised host, a malicious package the user installed deliberately, or social-engineering of the user.
 - Missing security headers, rate limits, or other best-practice gaps without a concrete exploit path.
 
-## Shared computers and Boxes trust boundary
+## Shared computers trust boundary
 
-Giving someone `use` of a computer or Box shares one trust boundary with them:
+Giving someone `use` of a computer shares one trust boundary with them:
 everyone who can use it shares the same OS account on that host, including its
 files, desktop environment, stored runtime sign-ins and the conversations running
-on it. Share a computer or Box only with people in the same trust group, and give
-teams or members who need isolation their own computer or Box. See
+on it. Share a computer only with people in the same trust group, and give
+teams or members who need isolation their own computer. See
 [Working on a shared computer](docs/shared-computers.md).
 
 ## Disclosure

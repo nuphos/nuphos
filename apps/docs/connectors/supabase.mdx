@@ -1,0 +1,129 @@
+---
+title: "Supabase"
+description: "Connect Supabase so your Bot can read table schemas, run read-only SQL and check logs and advisors."
+---
+
+The Supabase **connector** lets your Bot look into your Supabase projects. A
+connector is a link between Nuphos and another service. See
+[Core concepts](/concepts) for the other terms on this page.
+
+Supabase connects with **OAuth**: you sign in to Supabase in your browser and
+approve access. You never copy or paste a key. Nuphos never sees your Supabase password or token;
+the OAuth token is kept by Composio, the service Nuphos uses to talk to
+Supabase.
+
+The connection is **read-only**. Your Bot can read data, but it can't change
+tables, rows or project settings.
+
+## Before you start
+
+- You need the **Admin** role in your Nuphos team. Editors and Viewers
+  can't add this connector.
+- You need a Supabase account that can open the projects you want to read.
+- Each connection covers **one Supabase organization**. To read projects in
+  another organization, add another connection.
+
+## Connect Supabase
+
+<Steps>
+  <Step title="Open Connectors">
+    In the sidebar, choose **Connectors**. Find **Supabase** under **Databases**
+    and choose **Add**.
+  </Step>
+  <Step title="Choose who can use it">
+    The **Connect Supabase** window opens. Under **Who can use it**, keep only
+    yourself, or add the Admins or Editors who need it (Viewers can't use
+    shared team connectors). New connections are private.
+  </Step>
+  <Step title="Authorize Supabase">
+    Choose **Authorize Supabase**. Your browser opens the sign-in page. Sign in
+    to Supabase, pick the organization, and approve the request. The app shows
+    **Waiting for Supabase… complete the authorization in your browser.** until
+    you finish.
+
+    You'll know it worked when the window closes and the connection appears in
+    **Connectors**.
+  </Step>
+</Steps>
+
+You have 10 minutes to finish in the browser. After that, start again. If the same Admin connects the
+same organization again, Nuphos updates the existing connection and keeps its
+member list; another Admin connecting adds a second connection.
+
+## What your Bot can do
+
+Once the connection is on, your Bot can:
+
+- List your organizations and projects, and check a project's health.
+- List tables and read their columns, indexes and relationships.
+- Run read-only SQL queries.
+- Read project logs.
+- List Edge Functions and migration history.
+- Read Supabase's security and performance advisors.
+
+For example:
+
+> In the project at https://abcdefghijklmnopqrst.supabase.co, how many orders
+> were created yesterday? Check the table schema first.
+
+Tables can hold personal data. Ask for totals or counts when you don't need
+individual rows.
+
+## Who can use it
+
+- Only Admins can add or remove a Supabase connection.
+- A new connection is private: only the Admin who added it can use it. To share
+  it, edit **Who can use it**. Once it is shared, only Admins can manage it.
+  See [Access control](/security/access-control).
+- **Viewers can't use shared team connectors**, even if they are on the
+  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+- Each person who uses it must also select the connection in the chat where
+  they want the Bot to use it. In a Bot or shared chat, both the sender and
+  the chat owner must be allowed to use the connection.
+
+## Fix common problems
+
+- **The Bot says it can't use Supabase.** Check that your team role is Admin
+  or Editor, that you (and the chat owner in a shared chat) are on the
+  **Who can use it** list, and that the connection is selected in this chat.
+- **The Bot says Supabase needs to reconnect.** Supabase no longer accepts the
+  connection. An Admin connects Supabase again.
+- **A query or project lookup fails.** Check the project address and the SQL.
+  The project must belong to the organization you picked when you connected.
+- **A query that changes data fails.** That is expected: the connection is
+  read-only. Make the change in Supabase yourself.
+- **You see "Could not connect Supabase".** Choose **Authorize Supabase** again.
+  If you run your own Nuphos server, it must be reachable over HTTPS and have
+  `NUPHOS_COMPOSIO_API_KEY` configured before OAuth connectors work.
+
+## Remove the connection
+
+To remove a private connection, you must be its owner and an Admin; once shared,
+any Admin can remove it. Open **Connectors** and disconnect it. This deletes it
+from Nuphos. It does not revoke Composio's OAuth app in your Supabase account
+settings — look for **Composio** in your Supabase connected apps to revoke
+access there too.
+
+## What you can't do yet
+
+- **Change data or settings.** Writes, project changes, API keys and secrets are
+  blocked. Make those changes in Supabase yourself, and ask the Bot to check the
+  result afterwards.
+- **Cover several organizations with one connection.** Add one connection per
+  organization.
+- **Let an Editor add Supabase.** Ask an Admin to add it and share it
+  with you.
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Connectors overview" icon="plug" href="/connectors/overview">
+    How connectors work and how Nuphos keeps credentials.
+  </Card>
+  <Card title="MongoDB" icon="database" href="/connectors/mongodb">
+    Connect a MongoDB database.
+  </Card>
+  <Card title="Access control" icon="lock" href="/security/access-control">
+    Choose who can use each connection.
+  </Card>
+</CardGroup>

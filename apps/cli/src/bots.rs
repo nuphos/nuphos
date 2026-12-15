@@ -158,11 +158,7 @@ async fn create_bot(ctx: &Ctx, team: &str, name: &str, avatar: Option<&str>, run
     }
     let id = bot["sessionId"].as_str().ok_or_else(|| anyhow!("The server returned no Bot id."))?;
     let on = runtime.as_ref().map_or_else(|| "the team's default runtime".to_string(), label);
-    println!(
-        "Created Bot {} ({}) on {on}; it runs with Full Access.",
-        clean(bot["title"].as_str().unwrap_or(name)),
-        clean(id)
-    );
+    println!("Created Bot {} ({}) on {on}.", clean(bot["title"].as_str().unwrap_or(name)), clean(id));
     println!("Talk to it with: nuphos exec --session {} \"...\"", clean(id));
     Ok(())
 }

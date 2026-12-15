@@ -9,8 +9,8 @@ import { BADGE_DEBOUNCE_MS, createTurnNotifier } from './notify'
 import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
 import type { PushDevice, PushDeviceStore } from './devices'
 import type { FcmRequest } from './fcm'
-import type { NotifiableRun, TurnNotifierDeps } from './notify'
 import type { PushConversation } from './notification-identity'
+import type { NotifiableRun, TurnNotifierDeps } from './notify'
 
 const credentials: ApnsCredentials = {
   keyId: 'K',
@@ -686,6 +686,44 @@ describe('nudge', () => {
       teamId: 'team-1',
       aps: { alert: { title: 'Sign-in requested', body: 'Shant asked you' }, badge: 3 },
     })
+  })
+
+  test("an end-to-end encrypted team's push says only that something happened", async () => {
+    devices = [
+      device('aa'),
+      { ...device('fcm'), platform: 'android', environment: 'production', projectId: 'p' },
+    ]
+    const android: FcmRequest[] = []
+    const asked: string[] = []
+    const n = notifier({
+      fcmProject: () => 'p',
+      sendFcm: async (_project, request) => {
+        android.push(request)
+
+        return { status: 200, deadToken: false }
+      },
+      previews: async (teamId) => {
+        asked.push(teamId)
+
+        return false
+      },
+    })
+
+    await n.nudge('user-1', { ...push, subtitle: 'Release' })
+    await n.runEnded(run())
+
+    expect(asked).toEqual(['team-1', 'team-1'])
+    for (const request of sent)
+      expect(request.payload.aps).toMatchObject({
+        alert: { title: 'Nuphos', body: 'New activity' },
+      })
+    expect(sent.map((r) => r.payload.aps)).not.toContainEqual(
+      expect.objectContaining({ alert: expect.objectContaining({ subtitle: 'Release' }) }),
+    )
+    expect(android.map(({ title, body, subtitle }) => ({ title, body, subtitle }))).toEqual([
+      { title: 'Nuphos', body: 'New activity', subtitle: undefined },
+      { title: 'Nuphos', body: 'New activity', subtitle: undefined },
+    ])
   })
 
   test('someone who cannot read it is still asked, without a link into it', async () => {

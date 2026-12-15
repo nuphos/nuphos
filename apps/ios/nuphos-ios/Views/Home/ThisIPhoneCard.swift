@@ -5,18 +5,27 @@ import SwiftUI
 /// the runtime. Once Nuphos lists this iPhone, these rows sit in its computer's section, above its
 /// runtimes, the way a Box's state and Resume do; until then they follow `ThisIPhoneHeader`.
 struct ThisIPhoneRows: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var iphone: ThisIPhone { .shared }
 
     var body: some View {
         if iphone.active {
             // Like a Box's state row: what it is doing, and the way to stop it.
-            HStack(spacing: 12) {
-                if iphone.phase == .starting || !iphone.online { ProgressView().controlSize(.small).tint(Theme.muted) }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(status).font(.system(size: 13)).foregroundStyle(Theme.muted)
-                    notes
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if iphone.phase == .starting || !iphone.online {
+                        ProgressView().controlSize(.small).tint(Theme.muted)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(status).font(.footnote).foregroundStyle(Theme.muted)
+                        notes
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
                 Button("Stop") { iphone.stop() }
                     .buttonStyle(.bordered).controlSize(.small)
                     .accessibilityLabel("Stop using this iPhone")
@@ -26,12 +35,15 @@ struct ThisIPhoneRows: View {
         } else {
             // Like Open computer desktop and New runtime: an action row in the computer's section.
             Button { iphone.enable() } label: {
-                Label {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    LucideIcon("play").font(.subheadline).foregroundStyle(Theme.heading)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Use this iPhone").font(.system(size: 15)).foregroundStyle(Theme.heading)
+                        Text("Use this iPhone").font(.subheadline).foregroundStyle(Theme.heading)
                         notes
                     }
-                } icon: { LucideIcon("play").font(.system(size: 15)).foregroundStyle(Theme.heading) }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityIdentifier("this-iphone-enable")
             .listRowInsets(Self.insets)
@@ -39,8 +51,8 @@ struct ThisIPhoneRows: View {
     }
 
     @ViewBuilder private var notes: some View {
-        Text("Works only while Nuphos is open on this iPhone.").font(.system(size: 13)).foregroundStyle(Theme.muted)
-        if let message = iphone.state.message { Text(message).font(.system(size: 13)).foregroundStyle(Theme.attention) }
+        Text("Works only while Nuphos is open on this iPhone.").font(.footnote).foregroundStyle(Theme.muted)
+        if let message = iphone.state.message { Text(message).font(.footnote).foregroundStyle(Theme.attention) }
     }
 
     static let insets = EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20)
@@ -59,11 +71,19 @@ struct ThisIPhoneRows: View {
 
 /// This iPhone's heading before Nuphos lists it as a computer, in the place of its computer header.
 struct ThisIPhoneHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(spacing: 12) {
             LucideIcon("smartphone").font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
-            Text("This iPhone").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.heading)
-            PreviewTag()
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                Text("This iPhone").font(.callout.weight(.semibold)).foregroundStyle(Theme.heading)
+                PreviewTag()
+            }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         // One element, read as "This iPhone, Preview", and a heading like a computer's.
@@ -75,9 +95,11 @@ struct ThisIPhoneHeader: View {
 
 /// Desktop's stage label: small, uppercase, bordered, quiet.
 struct PreviewTag: View {
+    @ScaledMetric(relativeTo: .caption2) private var fontSize: CGFloat = 10
+
     var body: some View {
         Text("PREVIEW")
-            .font(.system(size: 10, weight: .medium)).kerning(0.6).foregroundStyle(Theme.muted)
+            .font(.system(size: fontSize, weight: .medium)).kerning(0.6).foregroundStyle(Theme.muted)
             .padding(.horizontal, 4).padding(.vertical, 1)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.outline, lineWidth: 1))
     }

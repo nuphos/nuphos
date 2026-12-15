@@ -1,6 +1,6 @@
 use crate::acp::connection::AcpConnection;
 use crate::acp::pool::SessionStartError;
-use rand::Rng;
+use rand::RngExt;
 use std::collections::HashMap;
 use std::time::Duration;
 use tracing::warn;
@@ -75,7 +75,7 @@ fn is_locked_state(err: &SessionStartError) -> bool {
 }
 
 fn jittered(base: Duration) -> Duration {
-    base.mul_f64(rand::thread_rng().gen_range(0.75..1.25))
+    base.mul_f64(rand::rng().random_range(0.75..1.25))
 }
 
 #[cfg(all(test, unix))]

@@ -67,7 +67,7 @@ connectorOAuthRoutes.post('/:state/complete', async (c) => {
 
   if (!persist) throw new AppError(404, 'oauth_not_ready', 'Unknown connector provider')
 
-  const access = stagedGrantAccess(ready, c.get('team'))
+  const access = stagedGrantAccess(ready)
 
   return c.json(await persist(teamId, ready.binding as never, access))
 })

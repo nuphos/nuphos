@@ -71,6 +71,9 @@
     <string name="chats_presence_sign_in">Requiere iniciar sesión</string>
     <string name="chats_presence_usage">Sin uso disponible</string>
     <string name="chats_presence_unavailable">No disponible</string>
+    <string name="chats_presence_cannot_reply">Este Bot no puede responder ahora.</string>
+    <string name="chats_presence_usage_in">Podrá responder de nuevo en %1$s.</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Miembros</string>
     <string name="chats_members_people">Personas</string>
@@ -111,6 +114,11 @@
     <string name="chat_integration_owner_hint">El propietario de la tarea puede elegir las credenciales de esta tarea.</string>
     <string name="chat_integration_connect_hint_admin">¿La cuenta aún no está conectada? Añádela en Conectores, vuelve aquí y elígela.</string>
     <string name="chat_integration_connect_hint_member">¿La cuenta aún no está conectada? Pide a un administrador del equipo que la añada en Conectores, vuelve aquí y elígela.</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="one">%1$d mensaje nuevo</item>
+        <item quantity="many">%1$d mensajes nuevos</item>
+        <item quantity="other">%1$d mensajes nuevos</item>
+    </plurals>
     <string name="chats_working_open">Abrir la tarea</string>
     <string name="chats_link_running_for">En curso · %1$s</string>
     <string name="chats_link_no_access">Sin acceso</string>

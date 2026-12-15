@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '../../../api'
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
@@ -112,11 +112,24 @@ function CliSignInRow({ provider }: { provider: CliLoginProvider }) {
 
 /**
  * Any other runtime signs in through the runtime itself, as its card in Settings does, which
- * needs the workspace it is registered in. Before there is one, the row only says so.
+ * needs the workspace it is registered in. A new account may not have that yet when the page
+ * opens, so Sign in looks it up when pressed, and says where to go when there still is none.
  */
 function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
-  const target = useSignInTarget(provider)
-  const [open, setOpen] = useState(false)
+  const findTarget = useSignInTarget(provider)
+  const [target, setTarget] = useState<SignInTarget | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [missing, setMissing] = useState(false)
+
+  const signIn = async () => {
+    setBusy(true)
+    setMissing(false)
+    const found = await findTarget().catch(() => null)
+
+    setBusy(false)
+    if (found) setTarget(found)
+    else setMissing(true)
+  }
 
   return (
     <>
@@ -124,24 +137,30 @@ function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
         provider={provider}
         status="signed-out"
         action={
-          target && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="shrink-0"
-              onClick={() => setOpen(true)}
-            >
-              {t('Sign in')}
-            </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="shrink-0"
+            disabled={busy}
+            onClick={() => void signIn()}
+          >
+            {missing ? t('Try again') : t('Sign in')}
+          </Button>
+        }
+        below={
+          missing && (
+            <p className="text-[12px] text-tertiary">
+              {t('Connect or enable a runtime in Settings → Computers.')}
+            </p>
           )
         }
       />
-      {open && target && (
+      {target && (
         <RuntimeLoginDialog
           teamId={target.teamId}
           instance={target.instance}
           onClose={() => {
-            setOpen(false)
+            setTarget(null)
             void rescanRuntimes().catch(() => null)
           }}
         />
@@ -150,30 +169,25 @@ function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
   )
 }
 
-/** This computer's instance of `provider` in the workspace this account owns, once there is one. */
+type SignInTarget = { teamId: string; instance: RuntimeInstance }
+
+/**
+ * Looks up this computer's instance of `provider` in the workspace this account owns. It is
+ * looked up on demand rather than once on mount, as the workspace or the instance may only
+ * appear after the page has opened.
+ */
 function useSignInTarget(provider: LocalAgentProvider) {
   const deviceId = useLocalRuntimeState()?.deviceId
-  const [target, setTarget] = useState<{ teamId: string; instance: RuntimeInstance } | null>(null)
 
-  useEffect(() => {
-    if (!deviceId) return
-    const run = { live: true }
+  return async (): Promise<SignInTarget | null> => {
+    if (!deviceId) return null
+    const team = (await api.atlasListTeams()).find((each) => each.isOwner)
 
-    void (async () => {
-      const team = (await api.atlasListTeams()).find((each) => each.isOwner)
+    if (!team) return null
+    const instance = (await api.atlasListRuntimeInstances(team.id)).find(
+      (each) => each.provider === provider && each.local?.deviceId === deviceId,
+    )
 
-      if (!team) return
-      const instance = (await api.atlasListRuntimeInstances(team.id)).find(
-        (each) => each.provider === provider && each.local?.deviceId === deviceId,
-      )
-
-      if (run.live && instance) setTarget({ teamId: team.id, instance })
-    })().catch(() => null)
-
-    return () => {
-      run.live = false
-    }
-  }, [deviceId, provider])
-
-  return target
+    return instance ? { teamId: team.id, instance } : null
+  }
 }

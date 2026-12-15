@@ -167,10 +167,25 @@ export async function findSecrets(
     }
   }
 
-  return mergeFindings(findings)
+  return mergeFindings(text, findings)
 }
 
-function mergeFindings(findings: SecretFinding[]): SecretFinding[] {
+// Ciphertext, an `e2e1.` envelope (nuphos/nuphos#7146), is random by design, so the entropy
+// sweep flags every one, and redacting it would destroy it. Token shapes still count inside one:
+// text dressed up as an envelope must not hide a key. Its payload holds no `.`, so one envelope
+// ends where the next `e2e1.` begins; its payload is at least salt, nonce and tag (44 bytes).
+const SEALED = /(?<![\w.-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/gu
+
+function mergeFindings(text: string, all: SecretFinding[]): SecretFinding[] {
+  const sealed = Array.from(text.matchAll(SEALED), ({ index, 0: run }): [number, number] => [
+    index,
+    index + run.length,
+  ])
+  const findings = all.filter(
+    ({ kind, range: [from, to] }) =>
+      kind !== 'high-entropy' || !sealed.some(([start, end]) => from >= start && to <= end),
+  )
+
   findings.sort((a, b) => a.range[0] - b.range[0])
   const merged: SecretFinding[] = []
 
@@ -229,12 +244,12 @@ export async function redactSecrets(text: string): Promise<RedactionResult> {
  * already covers the key shapes, assignments, auth headers and entropy sweep.
  */
 export function redactSecretsSync(text: string): string {
-  return replaceFindings(text, mergeFindings(findNuphosSecrets(text, PROFILES.everything)))
+  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.everything)))
 }
 
 /** `redactTokenShapes` without the secretlint preset, for a caller that cannot await. */
 export function redactTokenShapesSync(text: string): string {
-  return replaceFindings(text, mergeFindings(findNuphosSecrets(text, PROFILES.tokenShapes)))
+  return replaceFindings(text, mergeFindings(text, findNuphosSecrets(text, PROFILES.tokenShapes)))
 }
 
 /** Replaces only well-known token shapes; leaves everything else readable. */

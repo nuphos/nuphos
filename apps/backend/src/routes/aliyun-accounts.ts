@@ -87,7 +87,7 @@ aliyunAccountsRoutes.post(
 
     const id = new ObjectId()
     const createdAt = new Date()
-    const access = await newBindingAccess(c, { now: createdAt, highPrivilege: true })
+    const access = await newBindingAccess(c, { now: createdAt })
 
     const inserted = await appendCheckedBinding(
       teamId,

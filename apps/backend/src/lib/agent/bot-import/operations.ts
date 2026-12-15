@@ -14,6 +14,7 @@ import { requireRuntimeInstance } from '@/lib/claude-code-preview/runtime-catalo
 import { isOpenAbProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { AppError } from '@/lib/errors'
 import { storeAvatar } from '@/lib/identity/avatar-upload'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { ImportScheduleFailure } from './batch'
 import { importedFileReferences, importBotFiles } from './files'
@@ -44,6 +45,8 @@ export async function checkImportDestination(owner: ImportOwner) {
 }
 
 async function saveFacts(batch: ImportBatch, item: ImportItem, memories: string[]) {
+  // An end-to-end encrypted team's Bots run with memory off, so it keeps none of their memories (#7147).
+  if (!memories.length || !(await teamCapabilities(batch.teamId)).cloudSearch) return
   const records = getMemoryProvider('native')?.records
 
   if (!records?.importFacts) throw new Error('Private memory import is unavailable')
@@ -167,6 +170,8 @@ export function importOperations(
   batch: ImportBatch,
   archive: BotBundleArchive,
   save: ImportOperations['save'],
+  /** Whether its importer may give Full Access: a person may, a task or agent token may not. */
+  fullAccess: boolean,
 ): ImportOperations {
   return {
     checkAccess: async (owner) => {
@@ -182,7 +187,7 @@ export function importOperations(
         await createBot(
           batch.userId,
           batch.teamId,
-          true,
+          fullAccess,
           {
             source: { via: 'bot_import' },
             title: source.name,
@@ -199,16 +204,15 @@ export function importOperations(
       await saveTemplateOrigin(batch, item)
       await saveAvatar(batch, item, source, archive)
       await skills(batch, item, source, archive)
-      if (source.memories.length) await saveFacts(batch, item, source.memories)
+      await saveFacts(batch, item, source.memories)
       await importBotFiles(batch, item, source, archive, save)
       const { warnings, created, waiting } = await schedules(batch, item, source, enable)
 
-      if (waiting.length)
-        await saveFacts(
-          batch,
-          item,
-          waiting.map((routine) => routine.fact),
-        )
+      await saveFacts(
+        batch,
+        item,
+        waiting.map((routine) => routine.fact),
+      )
 
       if (item.privateChatId) {
         await upsertConversationShell({

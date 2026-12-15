@@ -2,6 +2,7 @@ import { getConversationPreviewAttachment } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
 import { RunHandoff } from '@/lib/lifecycle'
+import { encryptedTurn } from '@/lib/team-encryption'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -35,7 +36,7 @@ import {
 import { renewTurnCredentials } from './turn-credential-renewal'
 import { probeFailure } from './turn-diagnostics'
 
-import type { AcpHttpMcpServer, PreviewAgentUpdate } from './openab-acp-client'
+import type { AcpHttpMcpServer } from './openab-acp-client'
 import type { OpenAbPermissionHandler, OpenAbSessionRuntime } from './openab-acp-session'
 import type { RuntimeAttachment } from './runtime-attachments'
 import type { TeamRuntimeEndpoint, TeamSession } from './team-openab-runtime'
@@ -46,7 +47,6 @@ export {
 } from './agent-chat-registry'
 
 export { openConversationSession } from './open-conversation-session'
-
 export { setClaudeCodeAutonomousUpdateHandler, setClaudeCodeAutonomousPermissionHandler }
 export type {
   ClaudeCodeAutonomousContext,
@@ -99,7 +99,7 @@ async function promptTurn(args: {
     text: string,
     metadata?: import('./preview-agent-update').PreviewTextMetadata,
   ) => void
-  onAgentUpdate?: (update: PreviewAgentUpdate) => void
+  onAgentUpdate?: (update: import('./preview-agent-update').ShownAgentUpdate) => void
   onPermissionRequest?: OpenAbPermissionHandler
   /** Mints this turn's runtime env again; the running session gets it every 10 minutes. */
   renewRuntimeEnv?: Parameters<typeof renewTurnCredentials>[0]['mint']
@@ -278,7 +278,7 @@ async function promptTurn(args: {
           session.activeTurn = activeTurn
           if (activeTurn.cancelled) client.cancel(session.openabSessionId)
         },
-        { ...nextContext, instructionsUpdate: update.text },
+        { ...nextContext, instructionsUpdate: update.text, e2e: await encryptedTurn(target) },
         attachments,
         lead,
       )

@@ -1,0 +1,87 @@
+---
+title: "IAM 信任模型"
+description: "Nuphos 如何以联合身份进入你的云账号：短效、最小权限，而且不需要长期密钥。"
+---
+
+对于下列云提供商，Nuphos 完全不持有任何长期密钥。你只要创建一次**信任关系**，Nuphos 就会为每个代理**按需签发短效凭据**。这一页说明每个提供商的运行机制，以及这样设计的原因。
+
+<Note>
+  只要提供商支持，就会采用联合身份模型。有些连接器没有对等的机制，因此确实需要 token 或密钥，Nuphos 会将它们加密保存，例如 [Linode](/zh-Hans/connectors/linode) 与 [Hetzner](/zh-Hans/connectors/hetzner) 的 API token，以及 [Cloudflare](/zh-Hans/connectors/cloudflare) 上选用的 R2 S3 凭据。每个连接器页面都会说明它使用哪一种。
+</Note>
+
+## AWS：OIDC Web Identity 联合身份
+
+Nuphos 运行一个 **OpenID Connect 身份提供商**。当代理需要访问 AWS 时，后端会签名一个短效的 OIDC token，并对你创建的 IAM 角色调用 `sts:AssumeRoleWithWebIdentity`。
+
+这个 token 包含：
+
+- **Issuer：** `https://nuphos.ai`（它的发现文档发布于 `https://nuphos.ai/.well-known/openid-configuration`）
+- **Audience（`aud`）：** `sts.amazonaws.com`
+- **Subject（`sub`）：** `nuphos:team:<your-team-id>`
+
+你的角色信任策略会以 `StringEquals` 条件固定这三项。**`sub` 条件是关键的隔离控制**：它把角色绑定到*你的*团队，因此其他 Nuphos 团队都无法担任这个角色，这是防范 confused deputy 问题的标准做法。Nuphos 也会强制规定，一个角色 ARN 只能由一个团队绑定。
+
+| | 值 |
+| --- | --- |
+| OIDC token 有效期 | 约 5 分钟 |
+| 代入角色后的会话有效期 | 约 1 小时 |
+| Nuphos 保存的内容 | 仅角色 ARN |
+
+确切的提供商 URL 与信任策略，请见[连接 AWS](/zh-Hans/connectors/aws)。
+
+<Note>
+  较旧的连接可能使用旧版的静态连接器主体，而不是 OIDC。那种方式没有按团队区分的 `sub` 条件，这也是新连接建议采用 OIDC Web Identity 的原因。
+</Note>
+
+## Azure、腾讯云、阿里云、火山引擎：同一个 Issuer
+
+这四家提供商沿用与 AWS **相同的 Nuphos OIDC 身份提供商**：相同的 Issuer、相同的 JWKS、相同的按团队 `sub`。只有 Audience 不同，因为每个云在自己那一端固定的 client ID 不同。
+
+| 提供商 | Nuphos 调用的 token 交换 | Audience（`aud`） | Nuphos 保存的内容 |
+| --- | --- | --- | --- |
+| Azure | Entra `client_credentials` + `client_assertion` | `api://AzureADTokenExchange` | 租户、客户端与订阅 ID |
+| 腾讯云 | `sts:AssumeRoleWithWebIdentity` | `sts.tencentcloudapi.com` | 角色 ARN + OIDC 提供商名称 |
+| 阿里云 | `sts:AssumeRoleWithOIDC` | `sts.aliyuncs.com` | 角色 ARN + OIDC 提供商 ARN |
+| 火山引擎 | `sts:AssumeRoleWithOIDC` | `sts.volcengineapi.com` | 角色 TRN |
+
+<Note>
+  **token 交换**字段列出的是 Nuphos 用这个 token 调用的 API，而不是写进角色信任策略的内容，两者的名称不一定相同。以阿里云为例，RAM 信任策略会把 `sts:AssumeRole` 授予 OIDC 提供商（并附上 `oidc:iss` / `oidc:aud` / `oidc:sub` 条件），之后 Nuphos 再对它调用 `AssumeRoleWithOIDC` STS API。请保留控制台生成的操作；完整的策略请见[连接阿里云](/zh-Hans/connectors/aliyun)。
+</Note>
+
+这些提供商都不会保存任何客户端密钥、访问密钥或服务账号密钥。按团队区分的 `sub` 发挥与在 AWS 上相同的隔离作用：信任被固定在你的团队，因此其他 Nuphos 团队都无法用 token 向它交换凭据。
+
+## GCP：Workload Identity 联合身份，再模拟服务账号
+
+在 GCP 上，你要在项目中创建一个**连接器服务账号**，并在这个账户上授予 Nuphos **Service Account Token Creator** 角色。之后 Nuphos 会模拟这个账户来签发短效访问 token。差别在于你授权给*哪一个 Nuphos 主体*。
+
+**新的绑定**会指定一个范围限定在你团队的 Workload Identity 主体：
+
+```
+principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/subject/nuphos:team:YOUR_TEAM_ID
+```
+
+这个池位于 Nuphos 自己的 GCP 项目中，你不需要创建任何东西；Nuphos 会用其他云也使用的同一个按团队 token，以联合身份进入这个池。由于 subject 已写进你的授权，而 Google 会用它来核对 token，因此**为其他 Nuphos 团队签发的 token 无法使用你的授权**：这和 AWS 上 `sub` 条件提供的 confused deputy 防护相同，只是改由 IAM 而不是我们的代码来强制运行。
+
+**当前的 GCP 连接都需要 Workload Identity 联合身份。** 较旧的共享平台服务账号／委派方式已不再作为回退。如果某个连接依赖那种方式，请从连接对话框获取团队当前的 Workload Identity 主体，并在连接器服务账号上授予它 Token Creator。自托管的后端必须先设置自己的 WIF 池与提供商，GCP 连接才能成功。
+
+| | 值 |
+| --- | --- |
+| 联合身份 token 有效期 | 约 5 分钟 |
+| 模拟获取的 token 有效期 | 约 1 小时 |
+| Nuphos 保存的内容 | 仅服务账号邮箱与项目 ID |
+
+确切的授权方式请见[连接 GCP](/zh-Hans/connectors/gcp)，绑定对话框会显示要使用哪一个主体。
+
+## 为什么要短效且按代理区分
+
+- **联合身份的云连接不需要常设密钥。** 它们保存的是身份参照，而不是云访问密钥。前面提到的 token 型连接器则有不同的保存与轮换要求。
+- **影响范围有上限。** 凭据大约一小时后就会过期，而且范围限定在请求它的代理。
+- **控制权留在你手上。** 信任是你在自己的云中授予的，你随时都可以编辑角色的信任策略或移除模拟授权来撤销。
+
+## 强化安全
+
+- 一开始让角色／连接器保持**只读**，再按代理的需要逐步扩大权限。
+- 保留 AWS 的 **`sub` 条件**，它就是让角色范围限定在你团队的关键。
+- 使用[成员允许列表](/zh-Hans/security/access-control)，限制哪些人可以使用敏感账号。
+- 通过[审批](/zh-Hans/use/approvals)查看高风险的云变更；若要对代理能做的事设置硬性上限，请使用提供商的 IAM 权限。
+- 遇到[权限错误](/zh-Hans/troubleshooting/permission-errors#云权限错误)时，请交由有权限的管理员处理，不要让运维用的连接器拥有自行提升权限的能力。

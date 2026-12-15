@@ -14,6 +14,7 @@ import { artifacts, until } from '../processes.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
+import type { Page } from 'playwright-core'
 
 async function post(stack: Stack, path: string, body: object) {
   const response = await fetch(`${stack.apiUrl}${path}?teamId=${stack.teamId}`, {
@@ -25,6 +26,18 @@ async function post(stack: Stack, path: string, body: object) {
   if (!response.ok) throw new Error(`${path} answered ${String(response.status)}`)
 
   return (await response.json()) as { sessionId?: string }
+}
+
+/** For review: the window in light and then dark, left in light. */
+async function shootBothThemes(page: Page, name: string) {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((on) => {
+      document.documentElement.classList.remove('light', 'dark')
+      document.documentElement.classList.add(on)
+    }, theme)
+    await page.screenshot({ path: `${artifacts}/${name}-${theme}.png` })
+  }
+  await page.evaluate(() => document.documentElement.classList.replace('dark', 'light'))
 }
 
 export default {
@@ -66,11 +79,36 @@ export default {
         sessionId: bot?.sessionId,
       })
       await page.getByText('E2E offline group').filter({ visible: true }).first().click()
-      const groupStrip = page.getByText('E2E Bot’s computer is offline.', { exact: true })
+      const groupStrip = page.getByText(
+        'E2E Bot: The computer this Bot runs on is asleep or disconnected.',
+        { exact: true },
+      )
 
       await groupStrip.waitFor({ timeout: 60_000 })
-      await page.screenshot({ path: `${artifacts}/presence-offline-group-light.png` })
+      await shootBothThemes(page, 'presence-offline-group')
+      // The Members card's people list gives the Bot the same sentence from the backend (#7214).
+      await page.getByRole('button', { name: 'Members' }).first().click()
+      await page
+        .getByText('The computer this Bot runs on is asleep or disconnected.', { exact: true })
+        .waitFor({ timeout: 30_000 })
+      await shootBothThemes(page, 'presence-offline-share')
+      await page.keyboard.press('Escape')
+      // Its owner's fix opens the Bot's details, where its runtime is changed.
+      await page.getByRole('button', { name: 'Switch runtime', exact: true }).click()
+      await page
+        .getByRole('complementary', { name: 'Bot details' })
+        .getByText(computer)
+        .first()
+        .waitFor({ timeout: 30_000 })
+      await shootBothThemes(page, 'presence-offline-group-details')
       // #6843: the computer back, the strip clears within a presence poll, with nobody posting.
+      await page.getByRole('tab', { name: 'Bots' }).click()
+      await page
+        .locator('[data-sidebar-row]')
+        .filter({ hasText: 'E2E offline group' })
+        .first()
+        .click()
+      await groupStrip.waitFor({ timeout: 30_000 })
       disconnect = await computerWithUsage(stack, computer, deviceId)
       await until('the Bot to read as online again', async () => {
         const presence = (await botPresence(stack)) as { state?: string } | undefined

@@ -2,9 +2,18 @@ import clsx from 'clsx'
 import { Mail, ShieldCheck } from 'lucide-react'
 
 import { Avatar } from '../../components/Avatar'
+import { Tooltip } from '../../components/ui/tooltip'
 import { t } from '../../i18n'
 
-import { formatDate, roleClass, roleLabel, rowDate, rowEmail, rowName } from './memberRows'
+import {
+  formatDate,
+  roleClass,
+  roleLabel,
+  roleSummary,
+  rowDate,
+  rowEmail,
+  rowName,
+} from './memberRows'
 
 import type { MemberRow } from './memberRows'
 import type { Column } from '../../components/Table'
@@ -57,22 +66,26 @@ export function buildMemberColumns(): Column<MemberRow>[] {
       sortAccessor: (row) => (row.kind === 'member' ? row.member.role : 'INVITED'),
       render: (row) =>
         row.kind === 'member' ? (
-          <span
-            className={clsx(
-              'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[12px] font-medium',
-              roleClass(row.member.role),
-            )}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} />
-            {roleLabel(row.member.role)}
-          </span>
+          <Tooltip content={roleSummary(row.member.role)}>
+            <span
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[12px] font-medium',
+                roleClass(row.member.role),
+              )}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} />
+              {roleLabel(row.member.role)}
+            </span>
+          </Tooltip>
         ) : (
           // What they join as; the Member column already says "Invited", and the pending
           // tint and mail icon mark it. "Invited as …" would not fit this column.
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-[12px] font-medium text-warning">
-            <Mail className="w-3.5 h-3.5" strokeWidth={1.8} />
-            {roleLabel(row.invitation.role ?? 'EDITOR')}
-          </span>
+          <Tooltip content={roleSummary(row.invitation.role ?? 'EDITOR')}>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-[12px] font-medium text-warning">
+              <Mail className="w-3.5 h-3.5" strokeWidth={1.8} />
+              {roleLabel(row.invitation.role ?? 'EDITOR')}
+            </span>
+          </Tooltip>
         ),
     },
     {

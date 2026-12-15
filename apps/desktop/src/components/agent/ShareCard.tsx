@@ -61,19 +61,23 @@ export function AvatarStack({
   )
 }
 
-/** The titlebar Share button's face. A narrow pane keeps one avatar, or an icon. */
+/** The titlebar button's face: Add people on a task, Members in a group chat. A narrow pane keeps one avatar, or an icon. */
 export function ShareButtonFace({
   participants,
   compact,
+  chat,
 }: {
   participants: AgentConversationParticipant[]
   compact?: boolean
+  chat?: boolean
 }) {
+  const label = chat ? t('Members') : t('Add people')
+
   if (!compact)
     return (
       <>
         <AvatarStack participants={participants} />
-        {t('Share')}
+        {label}
       </>
     )
 
@@ -81,7 +85,7 @@ export function ShareButtonFace({
     <>
       <AvatarStack participants={participants} visible={1} />
       {participants.length === 0 && <UserPlus className="h-3.5 w-3.5" aria-hidden />}
-      <span className="sr-only">{t('Share')}</span>
+      <span className="sr-only">{label}</span>
     </>
   )
 }
@@ -159,6 +163,7 @@ export function ParticipantList({
   label = t('People'),
   onAllowReply,
   onRemove,
+  presenceNote,
 }: {
   participants: AgentConversationParticipant[]
   label?: string
@@ -169,6 +174,8 @@ export function ParticipantList({
   onAllowReply: (participant: AgentConversationParticipant) => void
   /** On the viewer's own row, this is leaving. */
   onRemove: (participant: AgentConversationParticipant) => void
+  /** Why a Bot that cannot reply is out, and what to do next (#6838). */
+  presenceNote?: (participant: AgentConversationParticipant) => string | undefined
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -176,66 +183,73 @@ export function ParticipantList({
       {participants.map((participant) => {
         const person = !participant.isOwner && !participant.agent
         const self = person && participant.id === currentUserId
+        const note = presenceNote?.(participant)
 
         return (
-          <div
-            key={participant.id}
-            className="flex h-7 items-center gap-2 rounded-md px-1 text-[13px] hover:bg-state-hover"
-          >
-            <PersonFace
-              person={participant}
-              size={18}
-              className={clsx('!rounded-full', participant.deactivated && 'opacity-50')}
-            />
-            <span className="min-w-0 flex-1 truncate text-main">
-              {participant.name}
-              {participant.id === currentUserId && (
-                <span className="text-tertiary"> {t('(you)')}</span>
-              )}
-            </span>
-            {participant.isOwner && (
-              <span className="px-1.5 text-[12px] text-tertiary">{t('Owner')}</span>
-            )}
-            {participant.agent?.presence && <PresenceTag presence={participant.agent.presence} />}
-            {participant.agent?.removable && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={pending !== null}
-                onClick={() => onRemove(participant)}
-              >
-                {t('Remove')}
-              </Button>
-            )}
-            {person && canManage && !self && (
-              <ParticipantMenu
-                canReply={participant.role !== 'view'}
-                disabled={pending !== null}
-                onAllowReply={() => onAllowReply(participant)}
-                onRemove={() => onRemove(participant)}
+          <div key={participant.id} className="rounded-md hover:bg-state-hover">
+            <div className="flex h-7 items-center gap-2 px-1 text-[13px]">
+              <PersonFace
+                person={participant}
+                size={18}
+                className={clsx('!rounded-full', participant.deactivated && 'opacity-50')}
               />
-            )}
-            {person && !canManage && (
-              <span
-                className="px-1.5 text-[12px] text-tertiary"
-                title={
-                  participant.role === 'view'
-                    ? t('They can reply once they can use the computer this task runs on.')
-                    : undefined
-                }
-              >
-                {participant.role === 'view' ? t('Can view') : t('Can reply')}
+              <span className="min-w-0 flex-1 truncate text-main">
+                {participant.name}
+                {participant.id === currentUserId && (
+                  <span className="text-tertiary"> {t('(you)')}</span>
+                )}
               </span>
-            )}
-            {self && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={pending !== null}
-                onClick={() => onRemove(participant)}
-              >
-                {t('Leave')}
-              </Button>
+              {participant.isOwner && (
+                <span className="px-1.5 text-[12px] text-tertiary">{t('Owner')}</span>
+              )}
+              {participant.agent?.presence && (
+                <PresenceTag presence={participant.agent.presence} note={note} />
+              )}
+              {participant.agent?.removable && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending !== null}
+                  onClick={() => onRemove(participant)}
+                >
+                  {t('Remove')}
+                </Button>
+              )}
+              {person && canManage && !self && (
+                <ParticipantMenu
+                  canReply={participant.role !== 'view'}
+                  disabled={pending !== null}
+                  onAllowReply={() => onAllowReply(participant)}
+                  onRemove={() => onRemove(participant)}
+                />
+              )}
+              {person && !canManage && (
+                <span
+                  className="px-1.5 text-[12px] text-tertiary"
+                  title={
+                    participant.role === 'view'
+                      ? t('They can reply once they can use the computer this task runs on.')
+                      : undefined
+                  }
+                >
+                  {participant.role === 'view' ? t('Can view') : t('Can reply')}
+                </span>
+              )}
+              {self && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending !== null}
+                  onClick={() => onRemove(participant)}
+                >
+                  {t('Leave')}
+                </Button>
+              )}
+            </div>
+            {note && (
+              <div className="pb-1 pl-[30px] pr-1 text-[12px] leading-snug text-tertiary">
+                {note}
+              </div>
             )}
           </div>
         )

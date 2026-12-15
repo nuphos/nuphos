@@ -242,8 +242,8 @@ export function connectBlock(
   // A member's own credential is asked for by `credentials`, which draws another row.
   const label =
     provider === 'github'
-      ? t('Ask a team admin to install it')
-      : t('Ask a team admin to connect it')
+      ? t('Ask a team administrator to install it')
+      : t('Ask a team administrator to connect it')
 
   return { label }
 }

@@ -26,6 +26,17 @@ SF Pro Text and exported SF Symbols outlines. It has not received a new simulato
 check; font rasterization and symbol weights may differ from the native app. Marketing callouts
 sit outside the app UI. All conversation data is fictional.
 
+## Apple Watch set — December 14, 2026
+
+Four 422 × 514 opaque RGB PNGs for the Apple Watch Ultra display type, captured natively from a
+watchOS simulator running the companion app's real views with fictional data. The watch UI
+strings are currently Traditional Chinese only; all conversation content is fictional English.
+The images are under `https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/`.
+
+App Store Connect accepts screenshots for only one Apple Watch display type per version, so the
+Ultra set is the only Watch set listed in `published.txt`. Adding a second Watch type fails the
+upload.
+
 ## Existing renderer and iPad set
 
 The `compose.mjs`, `ui.js`, `data.js`, `symbols.swift`, `hero.mjs` and `faces/` files in this

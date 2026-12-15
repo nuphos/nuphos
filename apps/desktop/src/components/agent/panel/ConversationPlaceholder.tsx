@@ -22,7 +22,7 @@ export function ConversationPlaceholder({ unavailable, onNewChat }: Props) {
         icon={MessageSquareOff}
         title={t('You can’t open this chat')}
         description={t(
-          'It may be private, or it may have been deleted. If someone shared it with you, ask them to invite you.',
+          'It may be private, or it may have been deleted. If someone shared it with you, ask them to add you.',
         )}
         primaryAction={{ label: t('New task'), icon: SquarePen, onClick: onNewChat }}
       />

@@ -39,6 +39,16 @@ struct ProfileSheet: View {
 
                 if store != nil {
                     Section("Integrations") {
+                        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+                        if let store, UIDevice.current.userInterfaceIdiom == .phone {
+                            NavigationLink {
+                                WatchSettings(store: store)
+                            } label: {
+                                Label("Apple Watch", systemImage: "applewatch")
+                            }
+                            .accessibilityIdentifier("watch.settings")
+                        }
+                        #endif
                         NavigationLink {
                             ConnectorsPage().navigationTitle("Connectors")
                         } label: {

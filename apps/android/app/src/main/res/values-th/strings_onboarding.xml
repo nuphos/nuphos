@@ -108,6 +108,9 @@
     <string name="onboarding_try_prompt_gmail">เชื่อมต่อ Gmail แล้ว ช่วยสรุปอีเมลล่าสุด 3 ฉบับโดยไม่ต้องส่งอะไรออกไป</string>
     <string name="onboarding_try_prompt_google_drive">เชื่อมต่อ Google Drive แล้ว ช่วยแสดงไฟล์ที่ฉันแก้ไขล่าสุดไม่เกิน 3 ไฟล์โดยไม่ต้องเปลี่ยนแปลงอะไร</string>
     <string name="onboarding_try_prompt_google_calendar">เชื่อมต่อ Google Calendar แล้ว ช่วยแสดงกิจกรรม 3 รายการถัดไปของฉันโดยไม่ต้องเปลี่ยนแปลงอะไร</string>
+    <string name="onboarding_try_prompt_google_sheets">เชื่อมต่อ Google Sheets แล้ว ช่วยขอลิงก์สเปรดชีตจากฉัน แล้วอ่านชื่อและแถวแรก ๆ โดยไม่ต้องเปลี่ยนแปลงอะไร</string>
+    <string name="onboarding_try_prompt_google_docs">เชื่อมต่อ Google Docs แล้ว ช่วยขอลิงก์เอกสารจากฉัน แล้วอ่านชื่อและย่อหน้าแรกโดยไม่ต้องเปลี่ยนแปลงอะไร</string>
+    <string name="onboarding_try_prompt_google_slides">เชื่อมต่อ Google Slides แล้ว ช่วยขอลิงก์งานนำเสนอจากฉัน แล้วอ่านชื่อและชื่อสไลด์แต่ละหน้าโดยไม่ต้องเปลี่ยนแปลงอะไร</string>
     <string name="onboarding_try_prompt_linear">เชื่อมต่อ Linear แล้ว ช่วยแสดง issue ที่ยังเปิดอยู่ของฉันไม่เกิน 3 รายการ</string>
     <string name="onboarding_try_prompt_jira">เชื่อมต่อ Jira แล้ว ช่วยแสดงทิกเก็ตที่มอบหมายให้ฉันไม่เกิน 3 รายการ</string>
     <string name="onboarding_try_prompt_asana">เชื่อมต่อ Asana แล้ว ช่วยแสดงงานที่ยังไม่เสร็จของฉันไม่เกิน 3 รายการ</string>

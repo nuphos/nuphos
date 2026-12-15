@@ -17,6 +17,7 @@ import {
 } from './db'
 import { isChannel } from './db/channels'
 import { relatedQuestionsNote } from './db/pending-decision'
+import { entityLink } from './entity-link'
 import { prepareThread } from './thread-delegation'
 
 import type { AgentConversation } from './db'
@@ -73,6 +74,7 @@ function receipt(
   return {
     status,
     threadId: target.sessionId,
+    ...entityLink('thread', target.sessionId),
     messageId,
     // Where this message runs, which the chat shows on its card.
     ...(target.agentRuntime ? { agentRuntime: target.agentRuntime } : {}),
@@ -212,7 +214,7 @@ async function assertTargetCanRun(target: AgentConversation): Promise<void> {
 
     throw new Error(
       box
-        ? 'The target thread runs on a Box that is resuming now. Resend in about a minute.'
+        ? 'The target thread runs on a computer that is resuming now. Resend in about a minute.'
         : `The target thread cannot run: ${reason} Move it to a running agent with update_task runtimeId, then resend.`,
       { cause: error },
     )

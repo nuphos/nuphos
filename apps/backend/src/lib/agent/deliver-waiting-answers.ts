@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { logError } from '@/lib/observability'
 
 import { getConversationBySessionId } from './db'
+import { clearReplyFailed } from './db/participants'
 import { agentConversations } from './db/shared'
 import { activeRunForSession } from './run-admission'
 import { keepWaitingAnswer } from './waiting-answers'
@@ -19,8 +20,12 @@ const inFlight = new Set<string>()
 /** What a restart does to the deliveries this process was running. */
 export const forgetDeliveriesInFlight = () => inFlight.clear()
 
-/** Sends each waiting answer to the conversation's agent, now. Never throws. */
-export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
+/**
+ * Sends each waiting answer to the conversation's agent, now. Never throws. A lease or recheck
+ * job (`claimedOnly`) only finishes a delivery that was cut short: an answer a failed turn
+ * released is not its to send again, or an agent that never comes back is tried every lease.
+ */
+export async function deliverWaitingAnswers(sessionId: string, claimedOnly = false): Promise<void> {
   try {
     const conversation = await getConversationBySessionId(sessionId)
 
@@ -36,7 +41,7 @@ export async function deliverWaitingAnswers(sessionId: string): Promise<void> {
     } of conversation.waitingAnswers) {
       const key = `${sessionId}:${requestId}`
 
-      if (inFlight.has(key)) continue
+      if (inFlight.has(key) || (claimedOnly && !held)) continue
       // A claim whose lease lapsed is still a delivery while a turn of this agent runs, on
       // any replica; only a stopped process leaves no run behind.
       if (held && (await activeRunForSession(conversation.userId, sessionId))) {
@@ -151,11 +156,14 @@ export async function wakeWhereReplyFailed(agentSessionId: string): Promise<void
     const { wakeChannelAgents } = await import('./channel-chat')
 
     for (const { teamId, ...channel } of channels)
-      if (teamId)
+      if (teamId) {
+        // Moved, it is no longer too long for its model: the record goes, and does not hold it back.
+        await clearReplyFailed(channel.sessionId, agentSessionId)
         await wakeChannelAgents(
-          { ...channel, teamId, agentSessionIds: [agentSessionId] },
+          { ...channel, teamId, agentSessionIds: [agentSessionId], timelineEvents: undefined },
           undefined,
         )
+      }
   } catch (error) {
     logError('agent.channel.wake_failed', error, { session_id: agentSessionId })
   }

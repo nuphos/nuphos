@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { expandAll } from './allSelection.ts'
 import { EMPTY_CREDENTIAL_OPTIONS } from './constants.ts'
 import {
   allCredentialAccess,
-  availableCredentialAccess,
   defaultCredentialAccess,
+  emptyCredentialAccess,
   pruneCredentialAccessToOptions,
 } from './credentialAccess.ts'
 import { buildMcpServerCredentialSections } from './credentialSectionsC.ts'
@@ -14,23 +15,22 @@ import {
   countTotalCredentials,
 } from './credentialSelectorButtonCounts.ts'
 
-test('custom MCP servers stay opt-in in defaultCredentialAccess and allCredentialAccess', () => {
+test('All covers custom MCP servers in defaultCredentialAccess, allCredentialAccess and expandAll', () => {
   const options = {
     ...EMPTY_CREDENTIAL_OPTIONS,
     mcpServers: [{ id: '65f000000000000000000001', name: 'Homelab', url: 'https://1.1.1.1/mcp' }],
   }
 
-  assert.deepEqual(defaultCredentialAccess(options).mcpServerIds, [])
-  assert.deepEqual(allCredentialAccess(options).mcpServerIds, [])
-  assert.deepEqual(availableCredentialAccess(options).mcpServerIds, ['65f000000000000000000001'])
-  assert.equal(countTotalCredentials(options), 1)
-  assert.equal(
-    countSelectedCredentials(
-      { ...defaultCredentialAccess(options), mcpServerIds: ['65f000000000000000000001'] },
-      options,
-    ),
-    1,
+  assert.deepEqual(defaultCredentialAccess(options).mcpServerIds, ['65f000000000000000000001'])
+  assert.deepEqual(allCredentialAccess(options).mcpServerIds, ['65f000000000000000000001'])
+  assert.deepEqual(
+    expandAll({ ...emptyCredentialAccess(), allCredentials: true }, options).mcpServerIds,
+    ['65f000000000000000000001'],
   )
+  assert.equal(countTotalCredentials(options), 1)
+  assert.equal(countSelectedCredentials(defaultCredentialAccess(options), options), 1)
+  // A non-administrator is offered no MCP server, so All covers none.
+  assert.deepEqual(allCredentialAccess(EMPTY_CREDENTIAL_OPTIONS).mcpServerIds, [])
 })
 
 test('pruneCredentialAccessToOptions keeps explicitly selected MCP servers and drops deleted ones', () => {

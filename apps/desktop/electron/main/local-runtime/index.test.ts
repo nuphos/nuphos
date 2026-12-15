@@ -45,6 +45,7 @@ const boundaries: Record<string, Record<string, unknown>> = {
   '../../client-version.ts': { CLIENT_VERSION_HEADER: 'x-test', CLIENT_VERSION_VALUE: 'test' },
   '../../shell-env.ts': { resolveShellEnv: noop },
   '../../vault/computer.ts': { sharedWithComputer: noop, sharedItem: noop },
+  '../../vault/conversation.ts': { keysFor: noop },
   '../app-paths.ts': { leftAloneDir: null },
   // Electron's side of the automatic update switch (Settings > Updates).
   '../auto-update-electron.ts': {

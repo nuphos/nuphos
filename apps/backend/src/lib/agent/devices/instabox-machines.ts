@@ -14,9 +14,26 @@ export async function listMachines(
   return Sandbox.list({ ...conn, metadata })
 }
 
-/** Deletes the machine and its disks. */
+/**
+ * Deletes the machine and its disks. instabox deletes nothing unless the request names the
+ * machine again in X-Confirm-Delete, which this SDK version does not send.
+ */
 export async function killMachine(conn: ConnectionOptions, sandboxId: string): Promise<void> {
-  await Sandbox.kill(sandboxId, conn)
+  const send = conn.fetch ?? fetch
+
+  await Sandbox.kill(sandboxId, {
+    ...conn,
+    fetch: Object.assign(
+      (...[input, init]: Parameters<typeof fetch>) => {
+        const headers = new Headers(init?.headers)
+
+        headers.set('X-Confirm-Delete', sandboxId)
+
+        return send(input, { ...init, headers })
+      },
+      { preconnect: fetch.preconnect },
+    ),
+  })
 }
 
 /** The machine's state as instabox reports it, without waking a paused one. */

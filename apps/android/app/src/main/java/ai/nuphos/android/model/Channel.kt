@@ -3,6 +3,7 @@ package ai.nuphos.android.model
 import ai.nuphos.android.R
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.session.BotQuestion
+import ai.nuphos.android.ui.agent.ResetsIn
 import kotlinx.serialization.Serializable
 import java.time.Instant
 
@@ -27,9 +28,12 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
     }
 }
 
-/** Whether a Bot can reply now (#3308): `online`, `busy`, or `offline` with a `reason`, and `resetsAt` for `usage_limit`. */
+/**
+ * Whether a Bot can reply now (#3308): `online`, `busy`, or `offline` with a `reason`, and `resetsAt` for `usage_limit`.
+ * An offline Bot also carries the backend's `message`, in the request's language (#7214).
+ */
 @Serializable
-data class BotPresence(val state: String, val reason: String? = null, val resetsAt: String? = null) {
+data class BotPresence(val state: String, val reason: String? = null, val resetsAt: String? = null, val message: String? = null) {
     /** The colour of its dot: green can reply, amber needs a person or a wait, red cannot run, as in the runtime menu. */
     enum class Tone { Ready, Waiting, Down }
 
@@ -41,6 +45,17 @@ data class BotPresence(val state: String, val reason: String? = null, val resets
         reason == "sign_in_required" -> Tone.Waiting to Words(R.string.chats_presence_sign_in)
         reason == "usage_limit" -> Tone.Waiting to Words(R.string.chats_presence_usage)
         else -> Tone.Down to Words(R.string.chats_presence_unavailable)
+    }
+
+    /**
+     * Why it cannot reply, as the backend words it; a backend older than that gets one plain sentence. Null while it can.
+     * A Bot out of usage also says when it can reply again, worked out here so the time stays current.
+     */
+    fun note(now: Instant = Instant.now()): String? {
+        if (state != "offline") return null
+        val why = message?.takeIf { it.isNotBlank() } ?: Words(R.string.chats_presence_cannot_reply)
+        val time = ResetsIn.of(resetsAt, now)?.takeIf { reason == "usage_limit" } ?: return why
+        return Words(R.string.chats_presence_note, why, Words(R.string.chats_presence_usage_in, time.duration()))
     }
 }
 
@@ -103,12 +118,18 @@ data class ChannelPost(
                 ?.takeIf { it.isNotEmpty() } ?: return null
             val name = sender["displayName"]?.stringValue?.takeIf { it.isNotBlank() } ?: return null
             val display = TransferUpload.display(message.parts)
-            val downloads = message.parts.mapNotNull { part ->
+            val attached = message.parts.mapNotNull { part ->
                 (part as? ChatPart.Other)?.value?.takeIf { it["type"]?.stringValue == "transfer-download" }
                     ?.get("groupId")?.stringValue?.takeIf { it.isNotEmpty() }
-            }.distinct()
+            }
+            // Only standalone Bot citations are file groups. Resolve them like posted attachments:
+            // the channel endpoint checks that the group was shared here, and Coil cannot read it.
+            val parts = if (type == "agent") ReplyFiles.segments(display.text) else emptyList()
+            val cited = parts.filterIsInstance<ReplyFiles.Segment.Files>().map { it.groupId }
+            val downloads = (attached + cited).distinct()
+            val text = if (cited.isEmpty()) display.text.trim()
+                else parts.filterIsInstance<ReplyFiles.Segment.Text>().joinToString("\n\n") { it.text.trim() }
             val refs = message.parts.mapNotNull { (it as? ChatPart.Other)?.value?.let(EntityRef::from) }.distinct()
-            val text = display.text.trim()
             if (text.isEmpty() && display.uploads.isEmpty() && downloads.isEmpty() && refs.isEmpty()) return null
             val sentAt = metadata["sentAt"]?.stringValue?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: message.createdAt
             val reply = metadata["replyTo"]
