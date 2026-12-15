@@ -2080,7 +2080,7 @@ pub fn load_config_raw(path: &Path) -> anyhow::Result<String> {
 
 /// Load raw config text from a URL (env vars expanded but secrets NOT resolved).
 pub async fn load_config_raw_from_url(url: &str) -> anyhow::Result<String> {
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let resp = client
@@ -2195,7 +2195,7 @@ fn load_config(path: &Path) -> anyhow::Result<Config> {
 
 #[cfg(test)]
 async fn load_config_from_url(url: &str) -> anyhow::Result<Config> {
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let resp = client

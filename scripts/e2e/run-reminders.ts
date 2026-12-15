@@ -4,7 +4,16 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { artifacts, freePorts, logPath, spawn, stop, stopAll, until } from './processes.ts'
+import {
+  artifacts,
+  freePorts,
+  logPath,
+  NO_REDIS,
+  spawn,
+  stop,
+  stopAll,
+  until,
+} from './processes.ts'
 import { initiateReplicaSet, startMongo } from './stack.ts'
 
 import type { ChildProcess } from 'node:child_process'
@@ -35,7 +44,7 @@ const startBackend = async () => {
       NUPHOS_JWT_SECRET: 'local-e2e-jwt-secret-not-a-production-credential',
       MONGODB_URI: mongoUri,
       MONGODB_DB: DB,
-      ATLAS_REDIS_ENABLED: 'false',
+      ...NO_REDIS,
       NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
       NUPHOS_LOCAL_STACK: 'true',
       NUPHOS_BACKEND_URL: apiUrl,

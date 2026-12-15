@@ -14,11 +14,15 @@ const CONTROL_RENEW_MS = 20_000
 /** Well inside a Mac screen's idle grace (mac-screen.ts); on Linux it keeps a watched record among the newest. */
 const WATCHING_MS = 60_000
 
+/** While bytes flow, the session record is confirmed at most this often; a stream still ends within it. */
+const HELD_CHECK_MS = 100
+
 /**
  * One viewer of the computer's desktop, through one session using it, multiplexed
  * on the device tunnel like the other streams. The first frame names the session,
  * the display and the viewer, and the display is connected only while that session
- * uses the desktop (its record, desktop-session.mjs and mac-screen.ts).
+ * uses the desktop (its record, desktop-session.mjs and mac-screen.ts). Frames confirm that
+ * record at most once per HELD_CHECK_MS; a control write reads it first.
  * From then on frames are RFB bytes, in base64 from the viewer: the viewer is the
  * owner and may always type. A control frame from the viewer hands the desktop
  * to them or back to the agents: while a human holds it, its computer-use
@@ -36,6 +40,8 @@ export class VncStream implements SocketLike {
   private watching: ReturnType<typeof setInterval> | undefined
   /** The session stopped using the desktop. */
   private lost = false
+  /** When the record was last confirmed, for the frame interval; starts before any time. */
+  private checkedAt = Number.NEGATIVE_INFINITY
   private held = () => false
   private readonly pool: string
   /**
@@ -77,7 +83,7 @@ export class VncStream implements SocketLike {
   send(data: string): void {
     if (this.readyState !== 1) return
     if (!data.startsWith('{')) {
-      // Every byte checks the session still uses the desktop, not just the timers.
+      // Frames confirm the session still uses the desktop at most once per HELD_CHECK_MS, not only on timers.
       if (this.socket && this.stillHeld()) this.socket.write(Buffer.from(data, 'base64'))
 
       return
@@ -111,7 +117,7 @@ export class VncStream implements SocketLike {
     this.held = () => existsSync(record)
     // Someone is watching: the record stays among the newest kept.
     const touch = () => {
-      if (!this.stillHeld()) return
+      if (!this.confirmHeld()) return
       try {
         utimesSync(record, new Date(), new Date())
       } catch {
@@ -137,7 +143,7 @@ export class VncStream implements SocketLike {
     clearInterval(this.renew)
     this.renew = undefined
     const write = () => {
-      if (!this.stillHeld()) return
+      if (!this.confirmHeld()) return
       try {
         writeFileSync(
           this.control,
@@ -152,14 +158,32 @@ export class VncStream implements SocketLike {
     if (toHuman) this.renew = setInterval(write, CONTROL_RENEW_MS)
   }
 
-  /** False, and the stream ended, once the session stopped using the desktop. */
+  /**
+   * False, and the stream ended, once the session stopped using the desktop. Frames confirm the
+   * record at most once per HELD_CHECK_MS, so a burst of them does not stat it again.
+   */
   private stillHeld(): boolean {
-    if (!this.lost && !this.held()) {
+    if (this.lost) return false
+    const now = Date.now()
+
+    // A clock that stepped backwards must not keep an old confirmation alive; check now.
+    if (now >= this.checkedAt && now - this.checkedAt < HELD_CHECK_MS) return true
+
+    return this.confirmHeld()
+  }
+
+  /** Reads the record now. Control and record writes must not be decided by the frame interval. */
+  private confirmHeld(): boolean {
+    if (this.lost) return false
+    if (!this.held()) {
       this.lost = true
       this.close()
-    }
 
-    return !this.lost
+      return false
+    }
+    this.checkedAt = Date.now()
+
+    return true
   }
 
   close(): void {

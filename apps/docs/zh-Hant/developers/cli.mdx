@@ -1,0 +1,271 @@
+---
+title: "命令列（CLI）"
+description: "安裝 nuphos CLI，在任何機器上登入、把伺服器作為電腦執行，並用指令碼操作任務與 Bot。"
+---
+
+這一頁幫助你從終端機使用 Nuphos。`nuphos` 是一個命令列用戶端：不帶指令執行時，它會開啟互動式文字介面；介面中的每個動作也都有對應的指令，所以指令碼與其他 Agent 也能使用 Nuphos。
+
+CLI 使用和 App 相同的用語。完整清單請見[名詞解釋](/zh-Hant/concepts#名詞解釋)。
+
+- **任務**是與 Agent 的一段對話。CLI 把任務的 ID 稱為 `SESSION`，作用於單一任務的指令會接受 `--session <id>`。用 `nuphos conversations` 查詢 ID。
+- **執行環境**是在電腦上登入的程式開發工具，例如 Claude Code 或 Codex。每個任務都在一個執行環境上執行。`nuphos agents` 會列出它們。
+- **Bot** 是一個有名字、存在於頻道中的 Agent。`nuphos bots` 會列出它們。
+
+## 安裝
+
+```bash
+curl -fsSL https://nuphos.ai/install | sh
+```
+
+這個指令碼會把適用於 macOS 或 Linux（x86_64 或 arm64）的最新版本安裝到 `~/.local/bin`。如果該目錄不在你的 `PATH` 中，安裝程式會印出要加入 shell 設定檔的確切內容，例如：
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+當 `nuphos --version` 印出版本號碼，就代表成功了。
+
+之後執行 `nuphos update`，即可用最新版本覆蓋安裝這個執行檔。
+
+## 登入
+
+```bash
+nuphos login
+```
+
+`nuphos login` 會選用第一個可行的方式：
+
+1. **Nuphos 桌面版：** 如果這台機器上的桌面版 App 已經登入，CLI 會沿用該登入狀態（即使是只提供電子郵件登入的自架伺服器也適用）。
+2. **瀏覽器：** 如果這台機器可以開啟瀏覽器，它會開啟登入頁面，提供你的伺服器上設定的 Google、Apple 或 OIDC 供應商（請見[登入選項](/zh-Hant/developers/self-host#登入選項)）。CLI 的瀏覽器流程不提供電子郵件驗證碼登入；在只提供電子郵件登入的自架伺服器上，請改為在同一台機器上登入 Nuphos 桌面版。
+3. **登入代碼：** 在無螢幕的伺服器上、透過 SSH，或在容器中，CLI 會改為印出一組簡短的代碼（在自架伺服器上需要已設定 Google、Apple 或 OIDC 供應商）。即使有瀏覽器可用，也可以用 `--device` 選擇這個方式。
+
+```bash
+nuphos login --device
+```
+
+```text
+To sign in, open https://nuphos.ai/device on any device and enter:
+
+    WDJB-MJHT
+
+Only enter it there yourself; never approve a code someone sent you.
+Waiting for approval…
+```
+
+在你的筆電或手機上開啟 CLI 印出的網址（在 Nuphos Cloud 上是 [nuphos.ai/device](https://nuphos.ai/device)；在你自己的伺服器上是 `<your-server>/auth/social/device`），並輸入代碼：
+
+- 在 **Nuphos Cloud** 上，選擇要以什麼身分讓終端機登入：
+  - **As me：** 終端機以你的身分行動，可使用你所有的團隊。
+  - **As an agent：** 終端機以你選擇的名稱（例如「Grok Bot」）登入，並只在你挑選的**一個團隊**中工作。請見 [Agent 權杖](#agent-權杖)。
+- 在**自架伺服器**上，核准頁面只會讓終端機以你的身分登入（`/auth/social/device` 不提供 Agent 權杖）。
+
+CLI 會自行完成登入。代碼在 10 分鐘後過期，而且只能使用一次。
+
+<Warning>
+  只核准你自己啟動的終端機所產生的代碼。任何人只要讓你核准他的代碼，就能存取你的帳號。
+</Warning>
+
+當 `nuphos auth status` 顯示你的名字，就代表成功了。
+
+```bash
+nuphos auth status   # who is signed in, and where the token is kept
+nuphos logout        # sign the CLI out (Nuphos Desktop stays signed in)
+```
+
+`nuphos logout` 也會在伺服器上撤銷以代碼建立的登入，所以它在所有被複製過去的地方都會失效。以代碼建立的登入若 90 天未使用就會過期，下一個指令會要求你重新登入。
+
+在 macOS 上，權杖保存在鑰匙圈中。在其他系統上，它儲存在 `~/.config/nuphos/cli.yaml`，只有你的使用者可以讀取（權限模式 `0600`）。
+
+### 使用另一個 Nuphos 桌面版帳號
+
+如果這台機器上的 Nuphos 桌面版登入了不只一個帳號，請挑選 CLI 要使用哪一個：
+
+```bash
+nuphos auth list                      # Desktop's accounts, and which one the CLI uses
+nuphos auth switch you@example.com    # use that account from now on
+```
+
+若只想在單一指令中使用另一個帳號，請加上 `--account <email>`。
+
+## Agent 權杖
+
+Agent 權杖讓自動化流程以自己的名稱、代表你使用 Nuphos。它送出的訊息在桌面版與 iOS 上會顯示為 **「Grok Bot · 代表 Ada Lovelace」**，而不是你本人的話。
+
+Agent 權杖：
+
+- 只在一個團隊中有效；
+- 在該團隊中可以做你能做的事，但以下除外：管理權杖、核准登入代碼、變更你的帳號或個人檔案、管理成員與角色、變更帳單、管理團隊的執行環境與電腦、匯入 Bot、變更保險庫的裝置或項目，或回答你的問題、工具核准與憑證選擇。完整存取權與任務可使用的連線也仍只能由你變更，所以它建立的 Bot 或任務一開始不具備完整存取權；
+- 會被記錄為它所張貼每則訊息的傳送者，讓你能分辨它做了什麼。
+
+在 **Nuphos Cloud** 上，有兩種方式可以取得 Agent 權杖：
+
+- **在該機器本身上取得：** 在那台機器上執行 `nuphos login --device`，並在核准頁面上選擇 **As an agent**。不需要複製任何東西。
+- **手動建立：** 在 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 建立一個。權杖只會顯示一次。把它交給 CLI 時，不要讓它留在 shell 歷史記錄中：
+
+  ```bash
+  nuphos login --token - < token.txt
+  ```
+
+  用於自動化時，請透過你的程序管理工具的機密設定來設定 `NUPHOS_CLI_TOKEN`。不要在 shell 指令中直接輸入有效的權杖、把它提交到指令碼中，或貼到與 Agent 的聊天裡。
+
+自架伺服器沒有網頁版的權杖頁面，它的 `/auth/social/device` 核准頁面也只能核准個人登入。若要在自架伺服器上給指令碼有範圍限制的存取權，請用 `nuphos bots NAME --token` 建立 [Bot 權杖](#bot-權杖)（在 Nuphos Cloud 與自架伺服器上都適用）。
+
+Agent 權杖只能從瀏覽器登入建立，所以 CLI 權杖永遠無法建立更多權杖。
+
+Agent 權杖可以變更它的訊息所顯示的名稱與頭像：
+
+```bash
+nuphos agent-profile --name "Grok Bot" --avatar bot.png
+```
+
+頭像可以是 PNG、JPEG 或 WebP 檔案，或是可從中下載圖片的 `http(s)` URL。
+
+### Bot 權杖
+
+Bot 權杖讓指令碼以某一個 Bot 的身分行動：它可以讀取並張貼到該 Bot 的頻道，並透過 MCP 操作該 Bot 的任務，除此之外什麼都不能做。它在 Bot 被封存或你撤銷它之前都有效。只有 Bot 的擁有者可以建立：
+
+```bash
+nuphos bots NAME --token > bot-token.txt
+```
+
+權杖只會顯示一次，而且會單獨印在 stdout 上，所以請把它重新導向到檔案，而不是留在終端機中。它的 ID 會和撤銷用的指令 `nuphos token revoke <id>` 一起輸出到 stderr。這個權杖所張貼的內容會顯示為該 Bot 本身的訊息，而且它會和你的其他權杖列在一起。
+
+## 檢視與撤銷
+
+從個人 CLI 登入（Nuphos Cloud 與自架伺服器都適用）：
+
+```bash
+nuphos token list
+nuphos token revoke <id>
+```
+
+在 **Nuphos Cloud** 上，你也可以在瀏覽器中前往 [nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens) 檢視並撤銷以代碼建立的登入與 Agent 權杖（頁面會列出名稱、類型、團隊、建立時間與最後使用時間；**Revoke** 會立即將其登出；瀏覽器與桌面版的登入不會列出）。
+
+變更密碼會撤銷以上所有登入與權杖。
+
+## 將這台電腦作為執行環境
+
+`nuphos agent` 會把這台機器變成你團隊的一台[電腦](/zh-Hant/concepts)，並把其中的 Claude Code 與 Codex 作為執行環境來執行，就像桌面版 App 一樣，但不需要 App。請在伺服器或沒有螢幕的機器上使用它。它需要 Node.js 22 或更新版本。
+
+```bash
+nuphos login --device   # or: nuphos login --token -
+nuphos agent
+```
+
+若要在不登入的情況下新增機器，請使用只能使用一次的加入權杖。透過 stdin 傳入，或設定 `NUPHOS_JOIN_TOKEN`，讓它不會留在 shell 歷史記錄中：
+
+```bash
+nuphos agent --join - < join-token.txt
+```
+
+之後的執行就不再需要兩者。`nuphos agent` 如何保持執行取決於機器：
+
+| 機器 | `nuphos agent` 做什麼 |
+| --- | --- |
+| 有 systemd 的 Linux | 安裝並啟動使用者服務 `nuphos-agent`，它在當機或重新開機後會重新啟動 |
+| macOS | 安裝 LaunchAgent `ai.nuphos.agent`，在你登入這台 Mac 時啟動 |
+| 沒有 systemd 的 Linux，例如容器 | 在前景執行，直到你停止它 |
+
+當這台機器出現在桌面版 App 的**設定 → 電腦**之下，就代表成功了。如果沒有出現，請閱讀指令印出的記錄，例如 `journalctl --user -u nuphos-agent`。
+
+在 Linux 上，除非你的使用者啟用了 lingering，否則服務只有在你登入一次之後才會於開機時啟動。指令會印出開啟它的那一行：
+
+```bash
+sudo loginctl enable-linger "$USER"
+```
+
+若要停止服務，在 Linux 上執行 `systemctl --user disable --now nuphos-agent`，在 macOS 上則執行 `nuphos agent` 印出的 `launchctl bootout` 指令。新增執行環境與共享電腦的方式，請見[執行環境與電腦](/zh-Hant/runtimes/overview)。
+
+## 指令
+
+**任務**
+
+| 指令 | 用途 |
+| --- | --- |
+| `nuphos` | 開啟互動式文字介面 |
+| `nuphos exec "PROMPT"` | 送出一則訊息並印出回覆。沒有提示時會讀取 stdin。`--session <id>` 繼續一個任務，`--agent <runtime id or label>` 為新任務挑選執行環境，`--approve` 會核准需要核准的指令（否則會被拒絕） |
+| `nuphos conversations [QUERY]` | 列出最近的任務，或依標題或第一則訊息中的字詞尋找任務 |
+| `nuphos resume [SESSION]` | 在某個任務上開啟互動式介面，或從中挑選一個 |
+| `nuphos model [VALUE]` | 列出執行環境的模型，或設定任務的模型。`--effort` 設定推理強度，`--session <id>` 挑選任務 |
+| `nuphos stop --session <id>` | 停止正在進行的回覆 |
+| `nuphos triggers [SESSION]` | 列出任務的觸發條件（排程與 Webhook），以及上次與下次執行的時間。不帶 `SESSION` 時，列出你自己在團隊中的觸發條件 |
+| `nuphos triggers usage <trigger>` | 顯示某個觸發條件在過去 7 天的花費 |
+
+**執行環境與 Bot**
+
+| 指令 | 用途 |
+| --- | --- |
+| `nuphos agents [NAME]` | 列出執行環境。帶上 `NAME` 時，`--session <id>` 會把任務移到該執行環境，`--default` 會讓它成為你從這個 CLI 開始新任務時使用的執行環境，`--login` 則讓 Nuphos 提供的電腦上名為 `NAME` 的執行環境登入它的供應商。只帶 `NAME` 會被拒絕 |
+| `nuphos bots [NAME]` | 列出你在團隊中的 Bot。`--create` 會建立一個名為 `NAME` 的 Bot：當你以自己的身分登入時，它以完整存取權執行；以 Agent 權杖登入時則不具備完整存取權。`--avatar` 挑選它的頭像，`--agent <runtime id or label>` 挑選它的執行環境。`NAME --token` 會印出 [Bot 權杖](#bot-權杖) |
+| `nuphos agent` | [將這台電腦作為執行環境](#將這台電腦作為執行環境) |
+| `nuphos agent-profile` | 變更 Agent 權杖的名稱（`--name`）或頭像（`--avatar`） |
+
+**保險庫**
+
+| 指令 | 用途 |
+| --- | --- |
+| `nuphos vault enroll` | 把這台機器加入你的[保險庫](/zh-Hant/security/vault)。第一台會立即加入，之後的機器需要等待核准。`--name` 設定清單中顯示的名稱 |
+| `nuphos vault devices` | 列出你保險庫中的手機與電腦及其指紋。`*` 標示這一台 |
+| `nuphos vault approve <id>` | 在你核對指紋之後，讓一台等待中的手機或電腦讀取你的保險庫 |
+| `nuphos vault remove-device <id>` | 移除一台手機或電腦。項目不會重新加密，所以請更換它能讀取的所有機密 |
+| `nuphos vault set <name>` | 儲存一個項目。值從 stdin 讀取。新項目只能在這台機器上讀取。為既有項目設定新值時，會保留原本可讀取它的對象 |
+| `nuphos vault get <name>` | 印出項目的值。在從桌面版 App 加入保險庫的電腦上，`--computer` 會以該電腦自己的登入來讀取 |
+| `nuphos vault list` / `rm <name>` | 列出項目名稱，或刪除一個項目 |
+| `nuphos vault team status` | 在端對端加密的團隊中：這台機器是否持有團隊金鑰、金鑰是否已備份，以及誰持有它 |
+| `nuphos vault team join` | 在這台機器上請求團隊金鑰，這台機器必須已在你的保險庫中。它會印出供管理員核對的指紋 |
+| `nuphos vault team approve <id>` | 以管理員身分，在你核對指紋之後，把團隊金鑰交給一台等待中的手機或電腦 |
+
+**帳號與設定**
+
+| 指令 | 用途 |
+| --- | --- |
+| `nuphos team [NAME]` | 列出團隊，或把 `NAME` 設為預設團隊。`--create` 會建立一個名為 `NAME` 的團隊 |
+| `nuphos login` | 登入。`--device` 使用代碼，`--token` 使用 Agent 權杖 |
+| `nuphos logout` | 讓 CLI 登出，並撤銷它以代碼建立的登入 |
+| `nuphos auth status` | 目前誰已登入，以及權杖保存在哪裡 |
+| `nuphos auth list` / `switch <account>` | 列出已登入 Nuphos 桌面版的帳號，或使用其中一個作為 CLI 的登入 |
+| `nuphos token list` / `revoke <id>` | 列出或撤銷以代碼建立的登入與 Agent 權杖 |
+| `nuphos update` | 用最新版本覆蓋安裝這個執行檔，若 `nuphos agent` 服務正在執行，也會重新啟動它 |
+
+以下選項可以加在任何指令上：
+
+- `--json`：輸出機器可讀的格式
+- `--team <id or name>`：指定上次使用的團隊以外的團隊
+- `--account <email>`：只在這個指令中以另一個 Nuphos 桌面版帳號執行
+
+## 環境變數
+
+| 變數 | 用途 |
+| --- | --- |
+| `NUPHOS_CLI_TOKEN` | 使用這個權杖取代已保存的登入，而且不會保存它 |
+| `NUPHOS_TEAM` | 預設團隊的 ID 或名稱 |
+| `NUPHOS_API_URL` | 如果你的團隊[執行自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，填入該伺服器的位址 |
+| `NUPHOS_JOIN_TOKEN` | 供 `nuphos agent` 使用、只能使用一次的加入權杖 |
+| `NUPHOS_NO_UPDATE_CHECK` | 設為 `1` 可在啟動時略過更新檢查 |
+
+## 在指令碼中使用 CLI
+
+- 送出工作之前，先執行 `nuphos auth status`，確認指令會使用的團隊與執行環境。
+- 如果指令碼中斷連線，請用 `--session <id>` 繼續同一個任務，而不要開始新的任務。在重試任何會變更外部系統的動作之前，先確認該任務是否已經完成。
+- 用 `nuphos agents NAME --session <id>` 把任務移到另一個執行環境時，只會移動對話。它儲存庫中的檔案與工具的登入狀態都會留在原本的電腦上。
+- 沒有 `--approve` 時，`nuphos exec` 執行期間每個需要核准的指令都會被拒絕。只對你確實打算允許其動作的任務使用 `--approve`。它不能取代只給 Agent 唯讀的雲端存取權。
+
+## 目前還做不到的事
+
+- 安裝指令碼只支援 macOS 與 Linux，沒有 Windows 版本。
+- Agent 權杖無法建立權杖、核准登入代碼，或管理成員、角色、帳單、執行環境、電腦，或保險庫的裝置與項目，也無法匯入 Bot、授予完整存取權，或回答你的問題、工具核准與憑證選擇。
+- `nuphos vault set` 只從 stdin 讀取值。若要變更項目的共享對象，請使用桌面版 App。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    新增執行環境，並與團隊共享電腦。
+  </Card>
+  <Card title="保險庫" icon="vault" href="/zh-Hant/security/vault">
+    保存只有在你共享時 Agent 才能讀取的機密。
+  </Card>
+  <Card title="架設你自己的 Nuphos 伺服器" icon="server" href="/zh-Hant/developers/self-host">
+    自行架設整套 Nuphos 服務。
+  </Card>
+</CardGroup>

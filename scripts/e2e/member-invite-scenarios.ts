@@ -42,7 +42,7 @@ export const memberInviteScenarios: Scenario[] = [
       await page.reload()
       await page.getByRole('tab', { name: 'Bots' }).click()
       await rowOf(page, GROUP).click()
-      await page.locator('button[title="Share with a teammate"]').first().click()
+      await page.locator('button[title="Members"]').first().click()
       const search = page.getByLabel('Search teammates')
 
       await search.waitFor()

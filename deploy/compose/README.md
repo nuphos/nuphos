@@ -180,6 +180,24 @@ curl -s -o /dev/null -w '%{http_code}\n' http://nuphos-host.lan:9000/health   # 
 docker compose exec runtime curl -s -o /dev/null -w '%{http_code}\n' http://nuphos-host.lan:9000/health   # on the stack's host
 ```
 
+## Live voice calls (optional)
+
+Desktop can hold a live voice call with a conversation's agent. The call's audio
+goes from Desktop straight to the [Gemini Live API](https://ai.google.dev/gemini-api/docs/live),
+on a short-lived token your backend issues with your Gemini API key. The key
+itself never leaves the backend. Calls are off until a key is set:
+
+```sh
+echo 'GEMINI_API_KEY=<key>' >> .env
+echo 'VOICE_CALL_MONTHLY_MINUTES=600' >> .env   # optional: minutes per team per month; unset is unlimited
+docker compose up -d backend
+```
+
+Google bills the key's project for every call. The backend also limits one call
+to 30 minutes (`VOICE_CALL_MAX_MINUTES`) and uses the model `gemini-4-live`
+(`GEMINI_LIVE_MODEL`). To change either, add it to the `backend` service's
+`environment` in `docker-compose.yml`.
+
 ## Health telemetry (optional, off by default)
 
 An instance can send Nuphos a small health report every 5 minutes, so we learn

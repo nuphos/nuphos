@@ -78,7 +78,7 @@ class NewBoxLiveBackendDeviceTest {
             println("BOX_ANDROID_READY"); shot("ready")
             compose.onNodeWithContentDescription(context.getString(R.string.agent_close_runtime_picker)).performClick()
             val device = runBlocking { BoxApi(token, team.id).inventory().devices.single { it.label == "Android local Box" } }
-            post("${BuildConfig.API_BASE_URL}/agent/devices/${device.id}/box/pause?teamId=${team.id}", true)
+            post("${BuildConfig.API_BASE_URL}/agent/devices/${device.id}/pause?teamId=${team.id}", true)
             compose.waitUntil(40_000) { compose.onAllNodesWithText(context.getString(R.string.box_resume)).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(context.getString(R.string.box_resume)).performScrollTo(); shot("paused")
             println("BOX_ANDROID_PAUSED")

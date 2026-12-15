@@ -1,3 +1,4 @@
+{{- if .Values.mongo.enabled }}
 {{- $name := printf "%s-mongo" (include "nuphos.fullname" .) }}
 apiVersion: v1
 kind: ConfigMap
@@ -155,3 +156,4 @@ spec:
         resources:
           requests:
             storage: {{ .Values.mongo.persistence.size }}
+{{- end }}
