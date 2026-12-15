@@ -311,6 +311,17 @@
                   "zh-Hant/team/history-and-files",
                   "zh-Hant/team/audit-log"
                 ]
+              },
+              {
+                "group": "疑難排解",
+                "pages": [
+                  "zh-Hant/troubleshooting/permission-errors",
+                  "zh-Hant/troubleshooting/bot-not-responding",
+                  "zh-Hant/troubleshooting/runtime-offline",
+                  "zh-Hant/troubleshooting/macos-permissions",
+                  "zh-Hant/troubleshooting/is-it-nuphos-or-my-computer",
+                  "zh-Hant/troubleshooting/faq"
+                ]
               }
             ]
           }
@@ -381,6 +392,17 @@
                   "zh-Hans/team/recipe-one-bot-two-projects",
                   "zh-Hans/team/history-and-files",
                   "zh-Hans/team/audit-log"
+                ]
+              },
+              {
+                "group": "故障排查",
+                "pages": [
+                  "zh-Hans/troubleshooting/permission-errors",
+                  "zh-Hans/troubleshooting/bot-not-responding",
+                  "zh-Hans/troubleshooting/runtime-offline",
+                  "zh-Hans/troubleshooting/macos-permissions",
+                  "zh-Hans/troubleshooting/is-it-nuphos-or-my-computer",
+                  "zh-Hans/troubleshooting/faq"
                 ]
               }
             ]
