@@ -50,11 +50,17 @@ class BotPresenceTest {
     @Test fun aBotThatCannotReplyShowsTheSentenceTheBackendSends() { // #7214
         val sent = Http.json.decodeFromString<BotPresence>("""{"state":"offline","reason":"sign_in_required",
             "message":"This Bot is signed out on its computer.","action":"sign_in"}""")
-        assertEquals("sign_in", sent.action)
-        assertEquals("This Bot is signed out on its computer.", sent.note)
-        assertEquals("An older backend sends no sentence", "This Bot can’t reply right now.", BotPresence("offline", "usage_limit").note)
-        assertEquals("This Bot can’t reply right now.", BotPresence("offline", "owner_removed", message = " ").note)
-        for (presence in listOf(BotPresence("online"), BotPresence("busy"))) assertNull(presence.toString(), presence.note)
+        assertEquals("This Bot is signed out on its computer.", sent.note())
+        assertEquals("An older backend sends no sentence", "This Bot can’t reply right now.", BotPresence("offline", "usage_limit").note())
+        assertEquals("This Bot can’t reply right now.", BotPresence("offline", "owner_removed", message = " ").note())
+        for (presence in listOf(BotPresence("online"), BotPresence("busy"))) assertNull(presence.toString(), presence.note())
+    }
+
+    @Test fun aBotOutOfUsageAlsoSaysWhenItCanReplyAgainWhileThatIsStillAhead() {
+        val now = java.time.Instant.parse("2026-12-15T10:00:00Z")
+        fun out(resetsAt: String) = BotPresence("offline", "usage_limit", resetsAt, "This Bot ran out of usage.")
+        assertEquals("This Bot ran out of usage. It can reply again in 3h 20m.", out("2026-12-15T13:20:00.000Z").note(now))
+        assertEquals("This Bot ran out of usage.", out("2026-12-15T09:00:00.000Z").note(now))
     }
 
     @Test fun onlyAnOfflineComputerShowsTheStrip() {

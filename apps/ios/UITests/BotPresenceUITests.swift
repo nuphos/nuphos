@@ -103,10 +103,10 @@ final class BotPresenceUITests: XCTestCase {
         responses["GET /agent/conversations/\(id)/agents"] = ["status": 200, "body": ["agents": [
             ["sessionId": "scribe", "title": "Scribe", "ownerId": "riley", "avatar": "07-ada",
              "provider": "claude-code", "presence": offline.merging([
-                "message": "The computer this Bot runs on is asleep or disconnected.", "action": "none"]) { $1 }],
+                "message": "The computer this Bot runs on is asleep or disconnected."]) { $1 }],
             ["sessionId": "quill", "title": "Quill", "ownerId": "507f1f77bcf86cd799439011", "avatar": "09-frida",
              "provider": "claude-code", "presence": [
-                "state": "offline", "reason": "sign_in_required", "message": "This Bot is signed out on its computer.", "action": "sign_in"]],
+                "state": "offline", "reason": "sign_in_required", "message": "This Bot is signed out on its computer."]],
             ["sessionId": "mozart", "title": "Mozart", "ownerId": "someone-else", "avatar": "11-mozart",
              "provider": "claude-code", "presence": ["state": "offline", "reason": "runtime_deleted"]],
             ["sessionId": "atlas", "title": "Atlas", "ownerId": "someone-else", "avatar": "02-leonardo",

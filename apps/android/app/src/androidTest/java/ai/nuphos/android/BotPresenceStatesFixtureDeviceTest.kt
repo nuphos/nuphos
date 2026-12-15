@@ -48,9 +48,9 @@ class BotPresenceStatesFixtureDeviceTest {
     private fun reasons(dark: Boolean) {
         val agents = listOf(
             ChannelAgent("bot-3", "Vermeer", ownerId = "jordan", avatar = "01-vermeer-girl", presence = BotPresence("offline", "computer_offline",
-                message = "The computer this Bot runs on is asleep or disconnected.", action = "switch_runtime")),
+                message = "The computer this Bot runs on is asleep or disconnected.")),
             ChannelAgent("bot-4", "Frida", ownerId = "someone-else", avatar = "09-frida", presence = BotPresence("offline", "sign_in_required",
-                message = "This Bot is signed out on its computer.", action = "none")),
+                message = "This Bot is signed out on its computer.")),
             ChannelAgent("bot-6", "Mozart", ownerId = "jordan", avatar = "11-mozart", presence = BotPresence("offline", "runtime_deleted")),
         )
         agents.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }

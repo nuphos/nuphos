@@ -73,6 +73,8 @@
     <string name="chats_presence_usage">Quota épuisé</string>
     <string name="chats_presence_unavailable">Indisponible</string>
     <string name="chats_presence_cannot_reply">Ce Bot ne peut pas répondre pour le moment.</string>
+    <string name="chats_presence_usage_in">Il pourra répondre à nouveau dans %1$s.</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Membres</string>
     <string name="chats_members_people">Personnes</string>

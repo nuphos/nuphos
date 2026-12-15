@@ -69,6 +69,8 @@
     <string name="chats_presence_usage">ใช้งานครบโควตา</string>
     <string name="chats_presence_unavailable">ไม่พร้อมใช้งาน</string>
     <string name="chats_presence_cannot_reply">Bot นี้ตอบกลับไม่ได้ในขณะนี้</string>
+    <string name="chats_presence_usage_in">จะตอบได้อีกครั้งในอีก %1$s</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">สมาชิก</string>
     <string name="chats_members_people">ผู้คน</string>

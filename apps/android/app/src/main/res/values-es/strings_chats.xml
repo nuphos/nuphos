@@ -72,6 +72,8 @@
     <string name="chats_presence_usage">Sin uso disponible</string>
     <string name="chats_presence_unavailable">No disponible</string>
     <string name="chats_presence_cannot_reply">Este Bot no puede responder ahora.</string>
+    <string name="chats_presence_usage_in">Podrá responder de nuevo en %1$s.</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Miembros</string>
     <string name="chats_members_people">Personas</string>

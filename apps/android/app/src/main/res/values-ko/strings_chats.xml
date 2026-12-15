@@ -69,6 +69,8 @@
     <string name="chats_presence_usage">사용량 소진</string>
     <string name="chats_presence_unavailable">사용할 수 없음</string>
     <string name="chats_presence_cannot_reply">이 Bot은 지금 답장할 수 없습니다.</string>
+    <string name="chats_presence_usage_in">%1$s 후에 다시 답장할 수 있습니다.</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">멤버</string>
     <string name="chats_members_people">사람</string>

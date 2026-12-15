@@ -71,8 +71,11 @@
     <string name="chats_presence_sign_in">Needs sign-in</string>
     <string name="chats_presence_usage">Out of usage</string>
     <string name="chats_presence_unavailable">Unavailable</string>
-    <!-- Why a Bot cannot reply comes from the backend (#7214); this is for a backend older than that. -->
+    <!-- Why a Bot cannot reply comes from the backend (#7214); the first is for a backend older than that.
+         The reset time is added here, so it stays current. -->
     <string name="chats_presence_cannot_reply">This Bot can’t reply right now.</string>
+    <string name="chats_presence_usage_in">It can reply again in %1$s.</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Members</string>
     <string name="chats_members_people">People</string>

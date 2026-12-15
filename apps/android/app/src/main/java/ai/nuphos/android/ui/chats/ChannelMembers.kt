@@ -196,7 +196,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                         Line(Modifier.testTag("member-row"), onClick = if (yours) { { onOpenBot(agent.sessionId) } } else null) {
                             AgentAvatar(agent.sessionId, agent.provider, Grouped.avatar)
                             // Why it cannot reply, in the backend's words (#7214).
-                            Name(agent.title, agent.presence?.note)
+                            Name(agent.title, agent.presence?.note())
                             if (pending == agent.sessionId) Spinner() else agent.presence?.let { PresenceTag(it) }
                         }
                     }

@@ -69,6 +69,8 @@
     <string name="chats_presence_usage">用量已用完</string>
     <string name="chats_presence_unavailable">無法使用</string>
     <string name="chats_presence_cannot_reply">這個 Bot 目前無法回覆。</string>
+    <string name="chats_presence_usage_in">它會在 %1$s 後恢復回覆。</string>
+    <string name="chats_presence_note">%1$s%2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">成員</string>
     <string name="chats_members_people">人員</string>

@@ -69,6 +69,8 @@
     <string name="chats_presence_usage">Kuota habis</string>
     <string name="chats_presence_unavailable">Tidak tersedia</string>
     <string name="chats_presence_cannot_reply">Bot ini tidak dapat membalas saat ini.</string>
+    <string name="chats_presence_usage_in">Bot ini dapat membalas lagi dalam %1$s.</string>
+    <string name="chats_presence_note">%1$s %2$s</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Anggota</string>
     <string name="chats_members_people">Orang</string>

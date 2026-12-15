@@ -279,13 +279,20 @@ enum ChannelPostTests {
     private static func showsTheBackendsSentenceForABotThatCannotReply() {
         let json = #"{"state":"offline","reason":"sign_in_required","message":"This Bot is signed out on its computer.","action":"sign_in"}"#
         let sent = try! JSONDecoder().decode(BotPresence.self, from: Data(json.utf8))
-        #expect(sent.action == "sign_in")
-        #expect(sent.note == "This Bot is signed out on its computer.")
-        #expect(BotPresence(state: "offline", reason: "usage_limit").note == "This Bot can’t reply right now.")
-        #expect(BotPresence(state: "offline", reason: "owner_removed", message: " ").note == "This Bot can’t reply right now.")
+        #expect(sent.note() == "This Bot is signed out on its computer.")
+        #expect(BotPresence(state: "offline", reason: "usage_limit").note() == "This Bot can’t reply right now.")
+        #expect(BotPresence(state: "offline", reason: "owner_removed", message: " ").note() == "This Bot can’t reply right now.")
         for presence in [BotPresence(state: "online"), BotPresence(state: "busy")] {
-            #expect(presence.note == nil)
+            #expect(presence.note() == nil)
         }
+
+        // A Bot out of usage also says when it can reply again, while that is still ahead.
+        let now = NuphosAPI.parseDate("2026-12-15T10:00:00.000Z")!
+        func out(_ resetsAt: String) -> BotPresence {
+            BotPresence(state: "offline", reason: "usage_limit", resetsAt: resetsAt, message: "This Bot ran out of usage.")
+        }
+        #expect(out("2026-12-15T13:20:00.000Z").note(now: now) == "This Bot ran out of usage. It can reply again in 3h 20m.")
+        #expect(out("2026-12-15T09:00:00.000Z").note(now: now) == "This Bot ran out of usage.")
     }
 
     private static func offersOnlyMyBotsNotHereYet() {

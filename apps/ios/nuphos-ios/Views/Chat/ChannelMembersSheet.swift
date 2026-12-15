@@ -105,7 +105,7 @@ struct ChannelMembersSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(agent.title).foregroundStyle(Theme.heading).lineLimit(1)
                 // Why it cannot reply, in the backend's words (#7214).
-                if let note = agent.presence?.note {
+                if let note = agent.presence?.note() {
                     Text(note).font(.caption).foregroundStyle(Theme.muted)
                         .accessibilityIdentifier("channel.bot.note.\(agent.sessionId)")
                 }
