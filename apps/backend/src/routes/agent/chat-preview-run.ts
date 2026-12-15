@@ -166,7 +166,10 @@ export type PreviewRunState = {
   finish: () => void
   /** Drops the frame-bridge subscription without closing the run. */
   unbind: () => void
-  /** A person's message joined the turn, so its end notifies even if only Triggers began it. */
+  /**
+   * A person's message joined the turn, so its end notifies even if only Triggers began it.
+   * Any steer counts: its sender is read back by id only after the turn may have ended.
+   */
   personJoined: () => void
 }
 

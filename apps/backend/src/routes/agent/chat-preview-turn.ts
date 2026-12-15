@@ -169,8 +169,8 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
           const placed = steeringReceipt(update.id, update.text)
 
           orderedParts.appendSteering(placed)
+          state.personJoined()
           void takeSteerSender(sessionId, update.id).then((metadata) => {
-            if (metadata?.sender.type === 'user') state.personJoined()
             const receipt = { ...placed, ...(metadata ? { metadata } : {}) }
 
             orderedParts.appendSteering(receipt)

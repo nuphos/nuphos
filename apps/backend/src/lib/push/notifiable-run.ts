@@ -1,3 +1,5 @@
+import type { TurnOutcome } from './turn-outcome'
+
 export type NotifiableRun = {
   userId: string
   sessionId: string
@@ -18,7 +20,7 @@ export type NotifiableRun = {
  * Woken only by Triggers, its normal end stays quiet; it reaches the owner with an @mention
  * or a decision card. A card does not push, so a turn that opened one still notifies.
  */
-export function quietTriggerEnd(
+function quietTriggerEnd(
   run: Pick<NotifiableRun, 'triggerWoken' | 'createdAt' | 'turnStartedAt'>,
   conversation: { inputRequests?: readonly { status: string; askedAt: Date }[] } | null,
 ): boolean {
@@ -28,4 +30,16 @@ export function quietTriggerEnd(
   )
 
   return run.triggerWoken === true && !asked
+}
+
+/** Silence never hides approvals, errors, or plans discovered outside MCP. */
+export function silentEnd(
+  outcome: TurnOutcome,
+  plan: number | null,
+  run: Pick<NotifiableRun, 'triggerWoken' | 'createdAt' | 'turnStartedAt'>,
+  conversation: Parameters<typeof quietTriggerEnd>[1],
+): boolean {
+  if (outcome.kind !== 'finished' || plan !== null) return false
+
+  return !outcome.text.trim() || quietTriggerEnd(run, conversation)
 }
