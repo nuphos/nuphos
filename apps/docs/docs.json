@@ -333,6 +333,19 @@
                 ]
               },
               {
+                "group": "遷移",
+                "pages": ["zh-Hant/migrate/conductor", "zh-Hant/migrate/conductor-cloud"]
+              },
+              {
+                "group": "安全性與存取",
+                "pages": [
+                  "zh-Hant/security/access-control",
+                  "zh-Hant/security/iam-trust",
+                  "zh-Hant/security/auto-mode",
+                  "zh-Hant/security/vault"
+                ]
+              },
+              {
                 "group": "疑難排解",
                 "pages": [
                   "zh-Hant/troubleshooting/permission-errors",
@@ -432,6 +445,19 @@
                   "zh-Hans/team/recipe-one-bot-two-projects",
                   "zh-Hans/team/history-and-files",
                   "zh-Hans/team/audit-log"
+                ]
+              },
+              {
+                "group": "迁移",
+                "pages": ["zh-Hans/migrate/conductor", "zh-Hans/migrate/conductor-cloud"]
+              },
+              {
+                "group": "安全与访问",
+                "pages": [
+                  "zh-Hans/security/access-control",
+                  "zh-Hans/security/iam-trust",
+                  "zh-Hans/security/auto-mode",
+                  "zh-Hans/security/vault"
                 ]
               },
               {
