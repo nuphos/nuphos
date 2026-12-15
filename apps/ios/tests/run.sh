@@ -17,6 +17,7 @@ swiftc nuphos-ios/Models/TeamRoleCapabilities.swift tests/TeamRoleCapabilitiesTe
 "$test_dir/team-role-capabilities-tests" ../desktop/src Shared/Localizable.xcstrings
 swiftc tests/StringCatalogTests.swift -o "$test_dir/string-catalog-tests"
 "$test_dir/string-catalog-tests" Shared/Localizable.xcstrings
+"$test_dir/string-catalog-tests" WatchDevelopment/Watch/Localizable.xcstrings
 "$test_dir/string-catalog-tests" nuphos-ios/InfoPlist.xcstrings
 # A chat's real read builds against UIKit: as Mac Catalyst, it runs here without a simulator.
 macos_sdk=$(xcrun --sdk macosx --show-sdk-path)

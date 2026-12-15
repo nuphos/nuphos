@@ -425,7 +425,7 @@ jobs:
         working-directory: apps/ios
         run: |
           bash tests/sync-strings.sh build
-          git diff --exit-code Shared/Localizable.xcstrings
+          git diff --exit-code Shared/Localizable.xcstrings WatchDevelopment/Watch/Localizable.xcstrings
 
   # The suites run.sh still compiles one by one with swiftc. They get a Mac of their own: after
   # the simulator build and tests (about 18 minutes) they ran past the 35-minute limit (run

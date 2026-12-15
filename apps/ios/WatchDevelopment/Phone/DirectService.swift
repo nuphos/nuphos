@@ -3,7 +3,8 @@ import Foundation
 extension DirectSelection {
     var target: LiveTarget {
         let asset = avatar.flatMap { LiveTarget.bundled.contains($0) ? $0 : nil }
-        return LiveTarget(id: selection, name: name, avatar: asset, writable: access == .send, group: isGroup ? true : nil)
+        return LiveTarget(id: selection, name: name, avatar: asset, writable: access == .send, group: isGroup ? true : nil,
+                          photoTag: thumb.map(GroupThumbnail.tag), members: members)
     }
 }
 
@@ -53,7 +54,8 @@ enum DirectService {
             try await api.respond(to: entry, selection: s, indices: indices)
             guard current() == s else { throw LiveProblem.changed }
             return .answered(card)
-        case .directory, .groups, .choose: throw LiveProblem.changed
+        // The bridge answers these before the router sees them.
+        case .directory, .groups, .choose, .inbox, .inboxAct, .photo: throw LiveProblem.changed
         case .status:
             return .target(current()?.target)
         case .read(let key, let before, let known):
