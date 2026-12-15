@@ -32,8 +32,7 @@ class MainActivity : ComponentActivity() {
     /** Whether the system prompt for notifications was already shown once; it is never shown again. */
     val notificationPermissionAsked: Boolean get() = getPreferences(MODE_PRIVATE).getBoolean("notification_permission_asked", false)
 
-    /** The system prompt counts as shown: also after Later on the tour, so Home does not show it right after. */
-    fun markNotificationPromptAsked() {
+    private fun markNotificationPromptAsked() {
         getPreferences(MODE_PRIVATE).edit { putBoolean("notification_permission_asked", true) }
     }
 

@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import { beforeEach, mock, test } from 'node:test'
+
+import { buildAtlasError } from '../atlas/error.ts'
+
+import { sealField } from './envelope.ts'
+
+import type { Place } from './envelope.ts'
+
+const TEAM = '64b5f1c2e4b0a1d2c3e4f501'
+const PLAIN_TEAM = '64b5f1c2e4b0a1d2c3e4f502'
+const SESSION = 'session-1'
+
+// The backend's team states and this device's team keys, for the signed-in account.
+const held = new Map<number, Buffer>([[1, Buffer.alloc(32, 0x11)]])
+let holdsKey = true
+let approved = true
+let keyFetches = 0
+let teamFetches = 0
+let account = new AbortController()
+
+mock.module('../account-request.ts', {
+  namedExports: { signedIn: async () => ({ signal: account.signal }) },
+})
+mock.module('../atlas/client.ts', {
+  namedExports: {
+    call: async (_method: string, url: string) => {
+      teamFetches += 1
+
+      return { encryption: { state: url.includes(TEAM) ? 'on' : 'off' } }
+    },
+  },
+})
+mock.module('./team.ts', {
+  namedExports: {
+    teamKeys: async () => {
+      keyFetches += 1
+      if (!approved)
+        throw buildAtlasError(
+          'Approve this device from a device already in your vault first.',
+          'vault_desktop',
+        )
+      if (!holdsKey) throw new Error('This device does not hold the team key yet.')
+
+      return new Map(held)
+    },
+  },
+})
+
+const { UNREADABLE, inOrder, openConversation, sealMessages, sealText } =
+  await import('./conversation.ts')
+
+const message = { kind: 'message', recordId: SESSION, field: 'text' } as const
+const sealed = (text: string, at: Partial<Place> = {}, version = 1) =>
+  sealField(held.get(version) as Buffer, version, { teamId: TEAM, ...message, ...at }, text)
+const turn = [
+  {
+    id: 'm1',
+    role: 'user',
+    parts: [
+      { type: 'text', text: 'deploy the api' },
+      { type: 'reasoning', text: 'thinking out loud' },
+      { type: 'file', url: 'https://files/a.png', mediaType: 'image/png' },
+    ],
+  },
+  {
+    id: 'm2',
+    role: 'assistant',
+    parts: [{ type: 'data-steering', data: { text: 'rotate the db password', groupId: 'g1' } }],
+  },
+]
+
+beforeEach(() => {
+  holdsKey = true
+  approved = true
+  keyFetches = 0
+  teamFetches = 0
+  account.abort()
+  account = new AbortController()
+  held.delete(2)
+})
+
+test("a plaintext team's turn leaves as it is", async () => {
+  assert.equal(await sealMessages(PLAIN_TEAM, SESSION, turn), turn)
+  assert.equal(await sealMessages(undefined, SESSION, turn), turn)
+  assert.equal(keyFetches, 0)
+})
+
+test("an encrypted team's turn leaves only as ciphertext, and opens back in its conversation", async () => {
+  const sent = await sealMessages(TEAM, SESSION, turn)
+  const wire = JSON.stringify(sent)
+
+  assert.doesNotMatch(wire, /deploy the api|thinking out loud|rotate the db password/)
+  assert.match(wire, /https:\/\/files\/a\.png/)
+  assert.deepEqual(await openConversation(TEAM, SESSION, sent), turn)
+  // Another conversation or team cannot read it.
+  const [moved] = (await openConversation(TEAM, 'session-2', sent)) as typeof turn
+
+  const [elsewhere] = (await openConversation(PLAIN_TEAM, SESSION, sent)) as typeof turn
+
+  for (const part of [moved.parts[0], elsewhere.parts[1]])
+    assert.equal(
+      (part as { text?: string }).text,
+      `${UNREADABLE} It was not sealed for this conversation.`,
+    )
+})
+
+test('a team that turned encryption on stays on; one that is off is asked again', async () => {
+  await sealMessages(TEAM, SESSION, turn)
+  assert.notEqual(await sealText(TEAM, SESSION, 'steer'), 'steer')
+  assert.equal(teamFetches, 0)
+  await sealText(PLAIN_TEAM, SESSION, 'steer')
+  assert.equal(await sealText(PLAIN_TEAM, SESSION, 'steer'), 'steer')
+  assert.equal(teamFetches, 2)
+})
+
+test('streamed envelopes open as one text, and a title opens as a title', async () => {
+  const detail = {
+    title: sealed('Release notes', { kind: 'title', field: 'title' }),
+    lastMessage: { text: `${sealed('Hello, ')}${sealed('world')}` },
+    note: 'plain words',
+  }
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, detail), {
+    title: 'Release notes',
+    lastMessage: { text: 'Hello, world' },
+    note: 'plain words',
+  })
+})
+
+test('a steer with files opens its envelope and keeps their names', async () => {
+  const receipt = { text: `${sealed('check the build')}\n\nAttached: build.log` }
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, receipt), {
+    text: 'check the build\n\nAttached: build.log',
+  })
+})
+
+test('without the team key nothing is sent, and what arrives reads as why', async () => {
+  holdsKey = false
+  await assert.rejects(sealMessages(TEAM, SESSION, turn), /does not hold the team key/)
+  assert.deepEqual(await openConversation(TEAM, SESSION, { text: sealed('secret') }), {
+    text: `${UNREADABLE} This device does not hold the team key yet.`,
+  })
+  approved = false
+  assert.deepEqual(await openConversation(TEAM, SESSION, { text: sealed('secret') }), {
+    text: `${UNREADABLE} Approve this device from a device already in your vault first.`,
+  })
+})
+
+test('a newer key version is fetched once; one this device lacks reads as why', async () => {
+  await openConversation(TEAM, SESSION, { text: sealed('one') })
+  held.set(2, Buffer.alloc(32, 0x22))
+  assert.deepEqual(await openConversation(TEAM, SESSION, { text: sealed('two', {}, 2) }), {
+    text: 'two',
+  })
+  assert.equal(keyFetches, 2)
+  const three = sealField(Buffer.alloc(32, 0x33), 3, { teamId: TEAM, ...message }, 'three')
+
+  assert.deepEqual(await openConversation(TEAM, SESSION, { text: three }), {
+    text: `${UNREADABLE} This device does not hold that version of the team key.`,
+  })
+})
+
+test('a sign-out drops the keys', async () => {
+  await openConversation(TEAM, SESSION, { text: sealed('a') })
+  await openConversation(TEAM, SESSION, { text: sealed('b') })
+  assert.equal(keyFetches, 1)
+  account.abort()
+  account = new AbortController()
+  await openConversation(TEAM, SESSION, { text: sealed('c') })
+  assert.equal(keyFetches, 2)
+})
+
+test('frames reach the renderer opened and in order', async () => {
+  const seen: unknown[] = []
+  const see = (frame: unknown) => seen.push(frame)
+  const deliver = inOrder(TEAM, SESSION)
+
+  deliver({ type: 'start' }, see)
+  assert.deepEqual(seen, [{ type: 'start' }])
+  deliver({ type: 'text-delta', delta: sealed('Hi') }, see)
+  deliver({ type: 'finish' }, see)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.deepEqual(seen, [
+    { type: 'start' },
+    { type: 'text-delta', delta: 'Hi' },
+    { type: 'finish' },
+  ])
+})

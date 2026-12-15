@@ -7,9 +7,9 @@ import androidx.compose.runtime.getValue
 
 @Composable
 internal fun NotificationNavigationEffect(pending: PendingLocalNotification, account: String?, team: String?,
-    aiAllowed: Boolean, navigate: (LocalNotificationTarget) -> Unit) {
+    aiAllowed: Boolean, teamsLoaded: Boolean = true, navigate: (LocalNotificationTarget) -> Unit) {
     val target by pending.value.collectAsState()
-    LaunchedEffect(target, account, team, aiAllowed) {
-        pending.take(account, team, aiAllowed)?.let(navigate)
+    LaunchedEffect(target, account, team, aiAllowed, teamsLoaded) {
+        pending.take(account, team, aiAllowed, teamsLoaded)?.let(navigate)
     }
 }

@@ -1,0 +1,94 @@
+---
+title: "一個 Bot，兩個私人專案"
+description: "專案一與一位夥伴合作，專案二與另一位夥伴合作，而且彼此看不到對方的工作。"
+---
+
+本頁解答一個常見的問題：「我在專案一與 Alex 合作，在專案二與 Blake 合作，要怎麼避免他們看到彼此的工作？」
+
+**Bot** 是一位會記住你工作內容的隊友。**群組聊天**是有多位隊友與 Bot 在其中的聊天。其他用語請參考[核心概念](/zh-Hant/concepts)。
+
+## 簡短的答案
+
+**每個專案各建立一個群組聊天與一個 Bot。** 不要讓兩個專案共用同一個 Bot。
+
+<Warning>
+  **一個 Bot 在兩個群組聊天中，只能將人分開，無法將專案分開。**
+
+  - 每個群組聊天中的每則訊息，都會進入**同一段 Bot 對話**。
+  - Bot 的**對話歷史與上下文在兩個聊天之間是共用的**，它可能在處理專案二時重複提到專案一的內容。
+  - Bot 的**擁有者可以讀到 Bot 在群組聊天期間，聊天裡所有人發布的每則訊息**，即使 Bot 之後離開或改為私人也一樣（移除它只會停止與擁有者分享新的訊息）。
+
+  **請為每個專案使用獨立的 Bot，讓聊天歷史彼此分開，並避免把機密的專案資訊存入共用的個人或團隊記憶。**
+</Warning>
+
+## 各種設定能分開什麼
+
+| | 一個 Bot 同時在兩個聊天中 | 每個專案一個 Bot |
+| --- | --- | --- |
+| Alex 無法閱讀專案二的聊天 | 是 | 是 |
+| Blake 無法閱讀專案一的聊天 | 是 | 是 |
+| 每個 Bot 的對話歷史只留在自己的專案中 | **否** | 是 |
+| 儲存的個人與團隊記憶在專案之間保持隔離 | **否** | **否**（同一團隊內你的 Bot 之間共用） |
+
+## 設定方式
+
+這個範例使用兩個虛構的專案：與 Alex 合作的 **Acme website**，以及與 Blake 合作的 **Acme mobile app**。
+
+<Steps>
+  <Step title="為專案一建立 Bot">
+    在側邊欄中選擇**新** → **新 Bot**。命名為 `Acme website Bot`，保持**公開**關閉，然後選擇**建立**。
+  </Step>
+  <Step title="為專案二建立 Bot">
+    再做一次。命名為 `Acme mobile Bot`，保持**公開**關閉，然後選擇**建立**。
+  </Step>
+  <Step title="建立專案一的群組聊天">
+    選擇**新** → **新群組聊天**。命名為 `Acme website`。選擇 Alex 與 `Acme website Bot`，然後選擇**建立**。
+  </Step>
+  <Step title="建立專案二的群組聊天">
+    選擇**新** → **新群組聊天**。命名為 `Acme mobile app`。選擇 Blake 與 `Acme mobile Bot`，然後選擇**建立**。
+  </Step>
+  <Step title="讓兩個聊天都僅限受邀者">
+    在每個聊天中，開啟成員頭像（**與隊友分享**），確認全團隊選項是**僅限受邀者**。
+  </Step>
+</Steps>
+
+<Frame caption="建立每個群組聊天時，只選擇該專案的夥伴與 Bot。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/channel-new-light.avif" alt="新群組聊天對話框，已輸入聊天名稱，並選取一位隊友（Ben Ortiz）與一個 Bot（Docs helper）" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/channel-new-dark.avif" alt="新群組聊天對話框，已輸入聊天名稱，並選取一位隊友（Ben Ortiz）與一個 Bot（Docs helper）" />
+</Frame>
+
+符合以下情況時，就表示成功了：
+
+- 第一個聊天的**這個聊天裡**只列出你、Alex 與 `Acme website Bot`。
+- 第二個聊天的**這個聊天裡**只列出你、Blake 與 `Acme mobile Bot`。
+- 每個 Bot 只出現在一個群組聊天中。
+
+## 維持這樣的狀態
+
+- **讓兩個 Bot 都保持私人。** 公開的 Bot 可以被加入其他隊友的聊天。請參閱[分享與可見度](/zh-Hant/team/sharing-and-visibility)。
+- **不要加入另一個專案的 Bot。** 聊天中多一個 Bot，就會再次把兩個專案連在一起。
+- **加人之前先檢查。** 你加入群組聊天的人，可以讀到之前的所有訊息。
+- **留意你的存取權。** 兩個 Bot 都在你的電腦上以你的存取權執行。在群組聊天中，Alex 可以請 `Acme website Bot` 使用為該 Bot 選取、且你有權使用的任何連線（管理員也沒有例外），即使 Alex 不在該連線的成員清單中也一樣。請把每個 Bot 選取的連線縮減到只剩該專案所需。請參閱[存取控制](/security/access-control)。
+- **不要把專案機密存入記憶。** 你的 Bot 儲存的一般個人記憶，會在同一團隊內你所有的 Bot 之間共用，而團隊記憶與團隊技能則會與整個團隊共用。請告訴你的 Bot 不要把機密的專案細節存入記憶，或使用獨立的團隊來嚴格隔離。請參閱[記憶與手冊](/agent/memory)。
+
+<Tip>
+  如果 Alex 與 Blake 的專案需要嚴格隔離，包括各自獨立的聊天歷史、各自獨立的個人與團隊記憶，以及各自獨立的團隊連接器，請把每個專案放在各自的團隊中。
+</Tip>
+
+## 目前還做不到的事
+
+- **讓一個 Bot 在每個群組聊天中各有獨立的對話歷史，或在同一團隊內讓每個 Bot 各有隔離的一般個人記憶。** 請每個專案使用一個 Bot 以分開聊天歷史、不要把機密的專案資訊存入個人或團隊記憶，或使用獨立的團隊來嚴格隔離。
+
+## 後續步驟
+
+<CardGroup cols={3}>
+  <Card title="群組聊天" icon="comments" href="/zh-Hant/team/group-chats">
+    建立群組聊天並加入 Bot。
+  </Card>
+  <Card title="分享與可見度" icon="eye" href="/zh-Hant/team/sharing-and-visibility">
+    誰可以閱讀 Bot 聊天、任務與群組聊天。
+  </Card>
+  <Card title="成員與角色" icon="users" href="/zh-Hant/team/members-and-roles">
+    邀請隊友並選擇他們的角色。
+  </Card>
+</CardGroup>

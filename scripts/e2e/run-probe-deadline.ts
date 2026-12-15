@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { freePorts, logPath, spawn, stopAll, until } from './processes.ts'
+import { freePorts, logPath, NO_REDIS, spawn, stopAll, until } from './processes.ts'
 
 const SLOW_MS = 6_000
 const backendDir = resolve(import.meta.dirname, '../../apps/backend')
@@ -184,7 +184,7 @@ try {
       MONGODB_URI: mongoUri,
       MONGODB_DB: DB,
       NUPHOS_JWT_SECRET: 'local-e2e-jwt-secret-not-a-production-credential',
-      ATLAS_REDIS_ENABLED: 'false',
+      ...NO_REDIS,
       NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
       NUPHOS_LOCAL_STACK: 'true',
     },

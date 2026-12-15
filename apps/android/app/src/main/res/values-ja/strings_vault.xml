@@ -9,7 +9,7 @@
     <string name="vault_remove_title">%1$s をボールトから削除しますか？</string>
     <string name="vault_items">項目</string>
     <string name="vault_empty">ボールトは空です。</string>
-    <string name="vault_shared_with">%1$s 人と共有</string>
+    <string name="vault_shared_with">共有先: %1$s</string>
     <string name="vault_edit">編集</string>
     <string name="vault_save">保存</string>
     <string name="vault_show">表示</string>

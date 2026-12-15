@@ -128,6 +128,13 @@ export const teamChannels = {
     file: { filename: string; bytes: Uint8Array; contentType?: string },
     prompt?: string,
   ) => atlas.voiceTranscribe(teamId, file, prompt),
+  'voice:callStart': (_e: unknown, teamId: string, sessionId: string) =>
+    atlas.voiceCallStart(teamId, sessionId),
+  'voice:callRenew': (_e: unknown, teamId: string, callId: string) =>
+    atlas.voiceCallRenew(teamId, callId),
+  'voice:callEnd': (_e: unknown, teamId: string, callId: string, usage?: Record<string, number>) =>
+    atlas.voiceCallEnd(teamId, callId, usage),
+  'voice:usage': (_e: unknown, teamId: string) => atlas.voiceUsage(teamId),
   'atlas:createTeam': (_e: unknown, name: string) => atlas.createTeam(name),
   'atlas:updateTeam': (_e: unknown, teamId: string, input: { name: string }) =>
     atlas.updateTeam(teamId, input),
