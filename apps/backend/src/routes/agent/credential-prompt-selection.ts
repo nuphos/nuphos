@@ -243,3 +243,44 @@ export function selectAgentCredentials(
 export function hasNoSelectedCredentials(selected: SelectedAgentCredentials): boolean {
   return Object.values(selected).every((items) => items.length === 0)
 }
+
+const CLOUD_IAM_CREDENTIAL_KEYS = [
+  'awsRoles',
+  'gcpServiceAccounts',
+  'azureAccounts',
+] as const satisfies (keyof SelectedAgentCredentials)[]
+
+const KUBERNETES_CREDENTIAL_KEYS = [
+  ...CLOUD_IAM_CREDENTIAL_KEYS,
+  'tencentAccounts',
+  'aliyunAccounts',
+  'linodeAccounts',
+  'volcengineAccounts',
+  'huaweiAccounts',
+  'onpremClusters',
+] as const satisfies (keyof SelectedAgentCredentials)[]
+
+const CLOUD_CREDENTIAL_KEYS = [
+  ...KUBERNETES_CREDENTIAL_KEYS,
+  'hetznerAccounts',
+  'cloudflareAccounts',
+] as const satisfies (keyof SelectedAgentCredentials)[]
+
+function hasAnySelected(
+  selected: SelectedAgentCredentials,
+  keys: readonly (keyof SelectedAgentCredentials)[],
+): boolean {
+  return keys.some((key) => selected[key].length > 0)
+}
+
+export function hasCloudCredentials(selected: SelectedAgentCredentials): boolean {
+  return hasAnySelected(selected, CLOUD_CREDENTIAL_KEYS)
+}
+
+export function hasKubernetesCredentials(selected: SelectedAgentCredentials): boolean {
+  return hasAnySelected(selected, KUBERNETES_CREDENTIAL_KEYS)
+}
+
+export function hasCloudIamCredentials(selected: SelectedAgentCredentials): boolean {
+  return hasAnySelected(selected, CLOUD_IAM_CREDENTIAL_KEYS)
+}
