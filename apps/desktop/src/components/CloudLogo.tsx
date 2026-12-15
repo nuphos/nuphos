@@ -40,6 +40,9 @@ const SRC = {
   gmail: '/gmail.svg',
   'google-drive': '/google-drive.svg',
   'google-calendar': '/google-calendar.svg',
+  'google-sheets': '/google-sheets.svg',
+  'google-docs': '/google-docs.svg',
+  'google-slides': '/google-slides.svg',
   outlook: '/outlook.svg',
   'outlook-calendar': '/outlook.svg',
   onedrive: '/onedrive.svg',
@@ -54,7 +57,7 @@ const SRC = {
   figma: '/figma.svg',
   supabase: '/supabase.svg',
   vercel: '/vercel-dark.svg',
-  canva: '/canva-dark.svg',
+  canva: '/canva.svg',
   upstash: 'https://cdn.simpleicons.org/upstash/00E9A3',
   // Resend's mark is monochrome; no local asset, keep the CDN source.
   resend: 'https://cdn.simpleicons.org/resend/FFFFFF',
@@ -85,7 +88,6 @@ const THEMED_SRC = {
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
   vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
-  canva: { alt: 'Canva', dark: SRC.canva, light: '/canva-light.svg' },
 } as const
 
 export function CloudLogo({ provider, size = 14, className = '' }: Props) {

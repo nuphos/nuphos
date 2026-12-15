@@ -41,7 +41,7 @@ class RuntimeBlockedConflictTest {
         assertEquals("Devices not read yet: not manageable", "Ask owner", ask(null))
         assertEquals("A computer the device list does not have", "Ask owner", ask(emptyList()))
         assertEquals("A runtime the catalog does not list", "Ask owner", ask(devices("manage"), catalog = null))
-        assertEquals("Ask an admin", AgentChatApi.signInAsk("rt_team", runtimes, null, isAdministrator = false))
+        assertEquals("Ask an administrator", AgentChatApi.signInAsk("rt_team", runtimes, null, isAdministrator = false))
         assertNull(AgentChatApi.signInAsk("rt_team", runtimes, null, isAdministrator = true))
         assertNull(AgentChatApi.signInAsk(null, runtimes, null, isAdministrator = false))
     }

@@ -14,13 +14,18 @@ import { getAgentDevice } from './store'
 export async function wakeOfflineBox(runtimeId: string | undefined): Promise<boolean> {
   const ref = runtimeId ? parseLocalRuntimeId(runtimeId) : undefined
 
-  if (!ref || (await isDevicePresent(ref.userId, ref.deviceId))) return false
-  const box = (await getAgentDevice(ref.userId, ref.deviceId))?.box
+  return ref ? wakeOfflineComputer(ref.userId, ref.deviceId) : false
+}
+
+/** The same for the computer itself: true when it is coming up now. */
+export async function wakeOfflineComputer(userId: string, deviceId: string): Promise<boolean> {
+  if (await isDevicePresent(userId, deviceId)) return false
+  const box = (await getAgentDevice(userId, deviceId))?.box
 
   if (!box?.sandboxId) return false
   // Only the deployment's account has a vCPU limit; a team's own account bills it.
   if (!box.accountId) await assertCanResume(box.teamId, box.sandboxId)
-  healBox(ref.userId, ref.deviceId)
+  healBox(userId, deviceId)
 
   return true
 }

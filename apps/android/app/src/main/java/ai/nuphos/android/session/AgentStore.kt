@@ -530,13 +530,6 @@ class AgentStore(
         return chat
     }
 
-    private fun rememberHasChats() {
-        prefs.edit().putBoolean(HAS_CHATS_KEY, botsList.isNotEmpty()).apply()
-    }
-
-    /** Whether the last listing had a chat or a Bot, so launch can open on Bots before it loads. */
-    val rememberedHasChats: Boolean get() = prefs.getBoolean(HAS_CHATS_KEY, false)
-
     suspend fun loadChannels() {
         if (disposed || !hasAiAccess()) return
         val team = selectedTeam ?: return
@@ -572,7 +565,6 @@ class AgentStore(
                 .distinctBy { it.sessionId }.sortedByDescending { it.lastActiveAt }.map(::withLocalRead)
             BotFaces.learn(channels)
             channelsLoaded = true
-            rememberHasChats()
             // Written before the favorites read suspends, so a workspace switch cannot reach it; the pins are the last read.
             rememberLists(team, channels = channels, bots = bots,
                 pins = botPins.favorites?.entries?.mapNotNull { it.sessionId })
@@ -1525,7 +1517,6 @@ class AgentStore(
         /** The chats kept in memory, Tasks and Bot chats each (#3526). */
         private const val RETAINED_CHATS = 20
         private const val LAST_TEAM_KEY = "nuphos.workspace.lastTeamId"
-        private const val HAS_CHATS_KEY = "nuphos.home.hasChats"
         private const val PERMISSION_KEY = "nuphos.agentPermissionMode"
     }
 }

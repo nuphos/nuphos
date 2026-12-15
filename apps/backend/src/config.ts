@@ -14,6 +14,7 @@ import { coreConfig } from './config/core'
 import { dashboardsConfig } from './config/dashboards'
 import { meetingsConfig } from './config/meetings'
 import { messagingConfig } from './config/messaging'
+import { monidConfig } from './config/monid'
 import { otelConfig } from './config/otel'
 import { platformConfig } from './config/platform'
 import { storageConfig } from './config/storage'
@@ -38,5 +39,6 @@ export const config = {
   box: boxConfig(),
   voice: voiceConfig(),
   meetings: meetingsConfig(),
+  monid: monidConfig(),
   webhooks: webhooksConfig(),
 }

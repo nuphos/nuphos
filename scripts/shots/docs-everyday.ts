@@ -56,8 +56,14 @@ test('bot-create', async ({ app, shot }) => {
   const dialog = app.getByRole('dialog', { name: t('New Bot') })
 
   await dialog.getByRole('textbox', { name: t('Bot name') }).fill('Research helper')
-  await dialog.getByRole('radio', { name: 'Frida' }).click()
-  await expect(dialog.getByRole('radio', { name: 'Frida' })).toBeChecked()
+  // The faces are in their own dialog, opened from the avatar.
+  await dialog.getByRole('button', { name: t('Change avatar') }).click()
+  const faces = app.getByRole('dialog', { name: t('Change avatar') })
+
+  await faces.getByRole('radio', { name: 'Frida' }).click()
+  await expect(faces.getByRole('radio', { name: 'Frida' })).toBeChecked()
+  await faces.getByRole('button', { name: t('Done') }).click()
+  await expect(faces).toBeHidden()
   await shot(dialog, { alone: true })
 })
 
@@ -114,9 +120,9 @@ test('task-new', async ({ app, shot }) => {
 // docs: tasks/share-a-task, the people a Task is shared with.
 test('task-share', async ({ app, shot }) => {
   await openChat(app, 'Tasks', scene.task)
-  await app.getByRole('button', { name: new RegExp(`${t('Share')}$`) }).click()
+  await app.getByRole('button', { name: new RegExp(`${t('Add people')}$`) }).click()
   const dialog = app.getByRole('dialog', {
-    name: t('Share “{title}”', { title: scene.task }),
+    name: t('Add people'),
     exact: true,
   })
 

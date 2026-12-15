@@ -82,7 +82,7 @@
     <string name="chats_presence_next_new_owner">It needs a new owner before it can reply.</string>
     <string name="chats_presence_next_usage_in">It can reply again in %1$s.</string>
     <string name="chats_presence_next_usage">It can reply again once its usage resets.</string>
-    <string name="chats_presence_next_wake">Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.</string>
+    <string name="chats_presence_next_wake">Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.</string>
     <string name="chats_presence_next_sign_in">Sign in again on its computer, or switch this Bot to another runtime.</string>
     <string name="chats_presence_next_switch">Switch this Bot to another runtime.</string>
     <string name="chats_presence_next_ask_owner">Ask the Bot’s owner to fix this.</string>

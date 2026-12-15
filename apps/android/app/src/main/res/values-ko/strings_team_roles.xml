@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="team_role_admin">관리자</string>
+    <string name="team_role_administrator">관리자</string>
     <string name="team_role_editor">편집자</string>
     <string name="team_role_viewer">뷰어</string>
+    <string name="team_role_summary_administrator">편집자가 할 수 있는 모든 작업과 함께 멤버, 연동, 팀 설정을 관리합니다.</string>
+    <string name="team_role_summary_editor">팀의 공유 작업을 편집하고 자격 증명을 사용할 수 있지만, 연동을 연결하거나 멤버를 관리할 수는 없습니다.</string>
+    <string name="team_role_summary_viewer">팀의 작업을 보고 봇과 대화하며 데이터베이스에 읽기 전용 쿼리를 실행할 수 있지만, 공유 작업을 편집하거나 클라우드, Kubernetes, Git 자격 증명을 사용할 수는 없습니다.</string>
+    <string name="team_role_can">할 수 있는 작업</string>
+    <string name="team_role_cannot">할 수 없는 작업</string>
+    <string name="team_capability_view_team">팀의 멤버, 보드, 대시보드, 연결된 계정 보기</string>
+    <string name="team_capability_chat">봇과 대화하고 태스크에서 작업</string>
+    <string name="team_capability_query_databases">팀의 데이터베이스에 읽기 전용 쿼리 실행</string>
+    <string name="team_capability_use_credentials">팀의 클라우드, Kubernetes, Git 자격 증명 사용</string>
+    <string name="team_capability_edit_shared_work">보드, 디자인, 아키텍처 다이어그램, 팀 대시보드 만들기 및 편집</string>
+    <string name="team_capability_change_databases">데이터베이스 변경 사항 작성, 승인, 실행</string>
+    <string name="team_capability_change_monitors">가동 시간 모니터 추가, 변경, 일시 중지</string>
+    <string name="team_capability_write_team_knowledge">팀의 스킬, 지침, 메모리 작성</string>
+    <string name="team_capability_create_triggers">일정이나 이벤트에 따라 작업을 시작하는 트리거 만들기</string>
+    <string name="team_capability_rename_team">팀 이름과 사진 변경</string>
+    <string name="team_capability_connect_integrations">클라우드 계정, 클러스터, 데이터베이스 및 기타 연동 연결 또는 제거</string>
+    <string name="team_capability_manage_members">사람 초대, 역할 변경, 멤버 제거</string>
+    <string name="team_capability_manage_team_settings">웹훅, MCP 서버, 런타임, 허용된 이메일 도메인 관리</string>
+    <string name="team_role_change_confirm">%1$s 님을 %2$s(으)로 변경할까요? %3$s</string>
 </resources>

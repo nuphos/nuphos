@@ -68,7 +68,7 @@
     <string name="convtext_runtime_paused">%1$s is paused. It resumes when you send.</string>
     <string name="convtext_runtime_starting">%1$s is starting. It will be ready in a few seconds.</string>
     <string name="convtext_ask_owner">Ask owner</string>
-    <string name="convtext_ask_admin">Ask an admin</string>
+    <string name="convtext_ask_admin">Ask an administrator</string>
     <string name="convtext_server_status">Nuphos returned status %1$d.</string>
 
     <!-- AttachmentTransfers -->

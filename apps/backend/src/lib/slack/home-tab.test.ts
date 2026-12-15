@@ -111,6 +111,10 @@ describe('buildSlackHomeViewFromModel', () => {
     // Channels are connected in Nuphos settings, never from Slack (#3702).
     expect(text).not.toContain('nuphos_link_channel')
     expect(text).toContain('Nuphos → Settings → Slack')
+    expect(text).toContain('Connected credentials you can use')
+    expect(text).not.toContain('Cloud credentials you can use')
+    expect(text).not.toContain('debug a service')
+    expect(text).not.toContain('dig into an alert')
   })
 
   test('unlinked viewer gets link guidance instead of credentials', () => {
@@ -205,5 +209,7 @@ describe('buildDisconnectedSlackHomeView', () => {
 
     expect(text).toContain("isn't connected to a Nuphos team yet")
     expect(text).toContain('Settings → Slack')
+    expect(text).toContain('connected credentials available to you')
+    expect(text).not.toContain('cloud credentials available to you')
   })
 })

@@ -20,7 +20,7 @@ export { HOME_REFRESH_ACTION } from '@/lib/slack/home-tab/blocks'
 
 export type { SlackHomeCredentialGroup, SlackHomeViewModel } from '@/lib/slack/home-tab/blocks'
 
-// Which of the team's cloud credential bindings this Nuphos user may use,
+// Which of the team's connected credential bindings this Nuphos user may use,
 // grouped by provider. Applies the same per-binding member allowlist the REST
 // routes enforce (lib/byos/access.ts); bindings without an access field are
 // team-wide by default.
@@ -116,7 +116,7 @@ export function buildDisconnectedSlackHomeView(): Record<string, unknown> {
         type: 'section',
         text: {
           type: 'mrkdwn',
-          text: "*This Slack workspace isn't connected to a Nuphos team yet.*\nConnect it from the Nuphos desktop app: *Settings → Slack → Connect workspace*. Once connected, this page shows your team, linked channels, and the cloud credentials available to you.",
+          text: "*This Slack workspace isn't connected to a Nuphos team yet.*\nConnect it from the Nuphos desktop app: *Settings → Slack → Connect workspace*. Once connected, this page shows your team, linked channels, and the connected credentials available to you.",
         },
       },
       HOME_FOOTER_BLOCK,

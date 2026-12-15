@@ -181,8 +181,8 @@ export function teamPageLocation(
 
     return pageLocation(navigation.filter ? `${base}/${pathSegment(navigation.filter)}` : base)
   }
-  if (active === 'team.terminal') {
-    const base = `/teams/${pathSegment(scope.teamId)}/terminal`
+  if (active === 'team.terminal' || active === 'team.boards') {
+    const base = `/teams/${pathSegment(scope.teamId)}/${active.slice('team.'.length)}`
 
     return pageLocation(navigation.filter ? `${base}/${pathSegment(navigation.filter)}` : base)
   }

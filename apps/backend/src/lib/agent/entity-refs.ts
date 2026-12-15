@@ -171,7 +171,7 @@ async function resolveThread(id: string, viewer: Viewer): Promise<Resolved | nul
     () => null,
   )
 
-  if (conversation?.teamId !== viewer.teamId) return null
+  if (conversation?.teamId !== viewer.teamId) return publicBotName(id, viewer)
 
   return {
     kind: 'thread',
@@ -184,6 +184,28 @@ async function resolveThread(id: string, viewer: Viewer): Promise<Resolved | nul
     ...(conversation.agentRuntime ? { agentRuntime: conversation.agentRuntime } : {}),
     target: { sessionId: id },
   }
+}
+
+/**
+ * A teammate's public Bot the viewer may not open, such as the one a Bot-to-Bot chat reached:
+ * still unavailable, but named, since the team directory already shows the name to everyone.
+ */
+async function publicBotName(id: string, viewer: Viewer): Promise<Resolved | null> {
+  const bot = await agentConversations().findOne(
+    {
+      sessionId: id,
+      teamId: viewer.teamId,
+      public: true,
+      archivedAt: { $exists: false },
+      kind: { $ne: 'channel' },
+      avatar: { $exists: true },
+    },
+    { projection: { title: 1 } },
+  )
+
+  return bot
+    ? { kind: 'thread', id, accessible: false, bot: true, name: title(bot.title || 'Untitled') }
+    : null
 }
 
 async function threadStatus(conversation: AgentConversation) {

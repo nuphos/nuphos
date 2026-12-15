@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { mock, test } from 'node:test'
 
-import yaml from 'js-yaml'
+import * as yaml from 'js-yaml'
 
 // The real sign-in wiring under plain Node, against a file the packaged app
 // wrote: reaching @napi-rs/keyring here is what made macOS ask for the login

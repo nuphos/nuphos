@@ -10,6 +10,7 @@ import type { RuntimeInstance } from '../../types/runtime'
 import type { ReactNode } from 'react'
 
 let runtime: RuntimeInstance | null = null
+let options: RuntimeInstance[] = []
 const created: unknown[] = []
 const groups: unknown[][] = []
 const introductions: string[] = []
@@ -17,9 +18,39 @@ const introductions: string[] = []
 mock.module('../agent/panel/useNewConversationRuntime', () => ({
   useNewConversationRuntime: () => ({
     newConversationRuntime: runtime,
+    runtimeInstances: options,
     runtimeInstancesLoading: false,
     runtimeInstancesError: null,
+    runtimeQuotas: new Map(),
   }),
+}))
+// The Runtime field as one button per runtime, the shown one marked.
+mock.module('../agent/panel/RuntimeSelector', () => ({
+  RuntimeSelector: ({
+    value,
+    options: list = [],
+    onSelect,
+  }: {
+    value: RuntimeInstance | null
+    options?: RuntimeInstance[]
+    onSelect?: (id: string) => void
+  }) =>
+    createElement(
+      'div',
+      { 'data-runtime-shown': value?.id ?? '' },
+      list.map((one) =>
+        createElement(
+          'button',
+          {
+            type: 'button',
+            key: one.id,
+            'data-runtime': one.id,
+            onClick: () => onSelect?.(one.id),
+          },
+          one.label,
+        ),
+      ),
+    ),
 }))
 mock.module('../../api', () => ({
   api: {
@@ -144,6 +175,8 @@ test('connect before creating, preserving the name and avatar when returning to 
       )
       input.dispatchEvent(new dom.Event('input', { bubbles: true }))
     })
+    // The face is picked in a dialog opened from the avatar.
+    await click('button[aria-label="Change avatar"]')
     await click('[data-pick-avatar]')
     await submit()
     assert.equal(created.length, 0, 'no Bot shell is created before an agent exists')
@@ -164,7 +197,25 @@ test('connect before creating, preserving the name and avatar when returning to 
       status: 'active',
       createdAt: '',
     }
+    const other: RuntimeInstance = {
+      ...runtime,
+      id: 'other-runtime',
+      provider: 'claude-code',
+      label: 'Claude Code',
+    }
+
+    options = [runtime, other]
     await render()
+    // The field starts on the runtime a new chat would use; picking another moves only this Bot.
+    assert.equal(
+      container.querySelector('[data-runtime-shown]')!.getAttribute('data-runtime-shown'),
+      'ready-runtime',
+    )
+    await click('[data-runtime="other-runtime"]')
+    assert.equal(
+      container.querySelector('[data-runtime-shown]')!.getAttribute('data-runtime-shown'),
+      'other-runtime',
+    )
     await submit()
     assert.deepEqual(created, [
       {
@@ -173,9 +224,9 @@ test('connect before creating, preserving the name and avatar when returning to 
         title: 'Helper',
         public: false,
         avatar: '03-mona-lisa',
-        runtimeId: 'ready-runtime',
-        agentRuntime: 'codex',
-        runtimeLabel: 'Codex',
+        runtimeId: 'other-runtime',
+        agentRuntime: 'claude-code',
+        runtimeLabel: 'Claude Code',
       },
     ])
     assert.deepEqual(opened, ['made-chat'])

@@ -10,7 +10,7 @@ use tracing::{debug, error, warn};
 
 /// Reusable HTTP client for downloading attachments (shared across adapters).
 pub static HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder()
+    crate::http_client::client_builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .expect("static HTTP client must build")

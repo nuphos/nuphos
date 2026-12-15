@@ -14,7 +14,6 @@ export const appConfigApi = {
   appMacPermissions: () => ipcRenderer.invoke('app:macPermissions'),
   appAskMacPermission: (permission: string) =>
     ipcRenderer.invoke('app:askMacPermission', permission),
-  appRevealMacApp: () => ipcRenderer.invoke('app:revealMacApp'),
   appRelaunch: () => ipcRenderer.invoke('app:relaunch'),
   pointState: () => ipcRenderer.invoke('point:state'),
   pointSetEnabled: (enabled: boolean) => ipcRenderer.invoke('point:setEnabled', enabled),

@@ -3,6 +3,9 @@ export const onboardingConnectorNames = [
   'Gmail',
   'Google Drive',
   'Google Calendar',
+  'Google Sheets',
+  'Google Docs',
+  'Google Slides',
   'Linear',
   'Jira',
   'Asana',
@@ -27,6 +30,18 @@ const TRY_TASKS: Record<OnboardingConnectorName, { en: string; zhTW: string }> =
   'Google Calendar': {
     en: 'list my next three events without changing anything',
     zhTW: '列出我接下來的三個行程，不做任何修改',
+  },
+  'Google Sheets': {
+    en: 'ask me for a link to a spreadsheet, then read its title and first rows without changing anything',
+    zhTW: '向我索取一份試算表的連結，讀取它的標題和前幾列，不做任何修改',
+  },
+  'Google Docs': {
+    en: 'ask me for a link to a document, then read its title and first paragraph without changing anything',
+    zhTW: '向我索取一份文件的連結，讀取它的標題和第一段，不做任何修改',
+  },
+  'Google Slides': {
+    en: 'ask me for a link to a presentation, then read its title and slide titles without changing anything',
+    zhTW: '向我索取一份簡報的連結，讀取它的標題和各張投影片的標題，不做任何修改',
   },
   Linear: { en: 'list up to three of my open issues', zhTW: '列出我手上最多三筆待辦事項' },
   Jira: { en: 'list up to three tickets assigned to me', zhTW: '列出最多三張指派給我的工單' },

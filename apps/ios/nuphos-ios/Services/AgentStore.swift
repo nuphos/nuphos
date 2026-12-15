@@ -99,7 +99,6 @@ final class AgentStore {
         if bots != botPage.conversations { bots = botPage.conversations }
         // A full listing of this workspace's Bots: the share sheet stops suggesting any other Bot (#5840).
         if query.isEmpty && !botPage.hasMore { BotShareSuggestions.reconcile(keeping: Set(bots.map(\.sessionId))) }
-        if query.isEmpty, HomePage.hasChats == botsList.isEmpty { HomePage.hasChats = !botsList.isEmpty }
         if !channelsLoaded { channelsLoaded = true }
         // A chat the device keeps, which is behind the posts its preview shows, is read now:
         // opened, it shows them at once, as its preview already does (#5791). It is compared

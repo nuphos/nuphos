@@ -113,7 +113,7 @@ pub struct GmailNative {
 impl GmailNative {
     pub fn new(oauth: OauthApp) -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http: crate::http_client::client(),
             store: McpCredentialStore::new(auth_path(), CREDENTIAL_KEY),
             oauth,
             api_base: GMAIL_API_BASE.to_string(),
@@ -784,7 +784,7 @@ pub async fn login(redirect_uri: &str) -> Result<()> {
     if let Some(secret) = &oauth.client_secret {
         form.push(("client_secret", secret.clone()));
     }
-    let resp = reqwest::Client::new()
+    let resp = crate::http_client::client()
         .post(GOOGLE_TOKEN_URL)
         .form(&form)
         .send()

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { appUpdateStatus, appUpdateTunnel, withAppUpdate } from './app-update-request.ts'
+import { appUpdateStatus, appUpdateTunnel, onAppUpdateChange } from './app-update-request.ts'
+import { withAppUpdate } from './cli-auto-update.ts'
 
 function updater(over: { ready?: { failedBefore: boolean } | null } = {}) {
   const calls = { installed: 0, handled: [] as unknown[] }
@@ -95,4 +96,21 @@ test('the card reads and sets the same switch as Settings > Updates', async () =
   // Sent at once, so the card shows it.
   assert.equal(sent, 1)
   assert.equal(await instances({ method: 'desktop' }), 'handled')
+})
+
+test('announces an update status that changed, not each progress tick', () => {
+  let status = appUpdateStatus('0.120.0', { kind: 'up-to-date' })
+  let sent = 0
+  const tick = onAppUpdateChange(
+    () => status,
+    () => sent++,
+  )
+
+  tick()
+  tick()
+  assert.equal(sent, 1)
+  status = { version: '0.120.0', update: { version: '0.121.0', ready: true } }
+  tick()
+  tick()
+  assert.equal(sent, 2)
 })

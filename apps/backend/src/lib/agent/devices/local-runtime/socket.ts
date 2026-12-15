@@ -13,9 +13,9 @@ import type {
   HolderMessage,
   LocalAgentProvider,
   LocalRuntimeStatus,
-  StreamMessage,
   TunnelPurpose,
 } from './protocol'
+import type { StreamMessage } from './stream-relay'
 
 type SocketEvent = { data?: unknown; code?: number; reason?: string }
 type Listener = (event: SocketEvent) => void

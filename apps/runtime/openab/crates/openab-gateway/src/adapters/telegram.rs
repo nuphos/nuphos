@@ -934,7 +934,7 @@ mod tests {
 
     #[tokio::test]
     async fn download_telegram_document_rejects_non_text_extension() {
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let att = download_telegram_document(
             &client,
             "fake-token",

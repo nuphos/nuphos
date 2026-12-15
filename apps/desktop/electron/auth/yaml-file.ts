@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import yaml from 'js-yaml'
+import { dumpYaml, loadYaml } from '../../src/lib/yaml.ts'
 
 /** The file's content, `{}` when empty, `null` when missing or unreadable. */
 export async function readYaml<T extends object>(at: string): Promise<T | null> {
   try {
-    return (yaml.load(await fs.readFile(at, 'utf-8')) as T | null) ?? ({} as T)
+    return (loadYaml(await fs.readFile(at, 'utf-8')) as T | null) ?? ({} as T)
   } catch {
     return null
   }
@@ -22,7 +22,7 @@ export async function writeYaml(at: string, value: object): Promise<void> {
 
   try {
     // skipInvalid drops the fields left `undefined`.
-    await fs.writeFile(temp, yaml.dump(value, { skipInvalid: true }), {
+    await fs.writeFile(temp, dumpYaml(value, { skipInvalid: true }), {
       encoding: 'utf-8',
       mode: 0o600,
     })

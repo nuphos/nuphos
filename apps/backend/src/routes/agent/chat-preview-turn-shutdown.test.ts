@@ -4,7 +4,7 @@ import '@/routes/agent'
 
 import { beforeEach, expect, test } from 'bun:test'
 
-import type { PreviewAgentUpdate } from '@/lib/claude-code-preview/openab-acp-client'
+import type { ShownAgentUpdate } from '@/lib/claude-code-preview/preview-agent-update'
 import type { UIMessage } from 'ai'
 
 import { RunHandoff } from '@/lib/lifecycle'
@@ -41,7 +41,7 @@ useChatPreviewPrepare({
 useClaudeCodePreviewRuntime({
   runClaudeCodePreviewPrompt: (args: {
     onTextDelta: (delta: string) => void
-    onAgentUpdate?: (update: PreviewAgentUpdate) => void
+    onAgentUpdate?: (update: ShownAgentUpdate) => void
   }) =>
     new Promise(() => {
       args.onTextDelta('Creating the project.')

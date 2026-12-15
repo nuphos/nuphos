@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="team_role_admin">Admin</string>
+    <string name="team_role_administrator">Administrator</string>
     <string name="team_role_editor">Editor</string>
     <string name="team_role_viewer">Viewer</string>
+    <string name="team_role_summary_administrator">Everything an Editor can do, plus members, integrations and team settings.</string>
+    <string name="team_role_summary_editor">Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.</string>
+    <string name="team_role_summary_viewer">Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.</string>
+    <string name="team_role_can">Can</string>
+    <string name="team_role_cannot">Can’t</string>
+    <string name="team_capability_view_team">See the team’s members, Boards, dashboards and connected accounts</string>
+    <string name="team_capability_chat">Chat with Bots and work in tasks</string>
+    <string name="team_capability_query_databases">Run read-only queries on the team’s databases</string>
+    <string name="team_capability_use_credentials">Use the team’s cloud, Kubernetes and Git credentials</string>
+    <string name="team_capability_edit_shared_work">Create and edit Boards, designs, architecture diagrams and team dashboards</string>
+    <string name="team_capability_change_databases">Draft, approve and run database changes</string>
+    <string name="team_capability_change_monitors">Add, change and pause uptime monitors</string>
+    <string name="team_capability_write_team_knowledge">Write the team’s skills, instructions and memories</string>
+    <string name="team_capability_create_triggers">Create Triggers that start work on a schedule or an event</string>
+    <string name="team_capability_rename_team">Rename the team and change its picture</string>
+    <string name="team_capability_connect_integrations">Connect or remove cloud accounts, clusters, databases and other integrations</string>
+    <string name="team_capability_manage_members">Invite people, change roles and remove members</string>
+    <string name="team_capability_manage_team_settings">Manage webhooks, MCP servers, runtimes and allowed email domains</string>
+    <string name="team_role_change_confirm">Change %1$s to %2$s? %3$s</string>
 </resources>

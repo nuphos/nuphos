@@ -106,9 +106,9 @@ test('only runtime/<id> reaches the runtime route; a conversation id stays one s
     desktops.close(owner, sessionId)
   }
   assert.deepEqual(urls.slice(-3), [
-    `${base}/runtime/local_u1_d-1/2`,
-    `${base}/runtime/2`,
-    `${base}/c0ffee-1/2`,
+    `${base}/runtime/local_u1_d-1/2?binary=1`,
+    `${base}/runtime/2?binary=1`,
+    `${base}/c0ffee-1/2?binary=1`,
   ])
 })
 
@@ -136,9 +136,26 @@ test("a computer card's other computer goes along, since display numbers are per
   await desktops.start(owner, 'own', target)
   desktops.close(owner, 'own')
   assert.deepEqual(urls.slice(-2), [
-    'wss://api.example.test/teams/team/runtime-desktop/chat/2?device=mac+1',
-    'wss://api.example.test/teams/team/runtime-desktop/chat/2',
+    'wss://api.example.test/teams/team/runtime-desktop/chat/2?device=mac+1&binary=1',
+    'wss://api.example.test/teams/team/runtime-desktop/chat/2?binary=1',
   ])
+})
+
+test('binary frames reach the page as bytes; an older backend’s base64 text as it is', async () => {
+  const desktops = new RuntimeDesktopSessions()
+  const { owner, sent } = page()
+
+  await desktops.start(owner, 'view', target)
+  const socket = sockets.at(-1) as FakeSocket & { binaryType?: string }
+
+  assert.equal(socket.binaryType, 'arraybuffer')
+  socket.dispatchEvent(new MessageEvent('message', { data: new Uint8Array([1, 2, 3]).buffer }))
+  socket.dispatchEvent(new MessageEvent('message', { data: 'AQID' }))
+  assert.deepEqual(sent, [
+    { id: 'view', type: 'data', data: new Uint8Array([1, 2, 3]).buffer },
+    { id: 'view', type: 'data', data: 'AQID' },
+  ])
+  desktops.close(owner, 'view')
 })
 
 test('the status the backend refused a desktop with reaches the view', async () => {

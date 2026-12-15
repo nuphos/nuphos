@@ -29,7 +29,7 @@ export async function startRedis(): Promise<Record<string, string>> {
     readFileSync(logPath('sentinel'), 'utf8').includes('+monitor master mymaster'),
   )
 
-  return { ATLAS_REDIS_ENABLED: 'true', ATLAS_REDIS_SENTINELS: `127.0.0.1:${sentinelPort}` }
+  return { ATLAS_REDIS_SENTINELS: `127.0.0.1:${sentinelPort}` }
 }
 
 /** Starts a replica on its own address and, once it is ready, sends the newest one SIGTERM. */
