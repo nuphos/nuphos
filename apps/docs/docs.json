@@ -405,6 +405,29 @@
               {
                 "group": "原始碼管理",
                 "pages": ["zh-Hant/connectors/github", "zh-Hant/connectors/gitlab"]
+              },
+              {
+                "group": "可觀測性",
+                "pages": [
+                  "zh-Hant/connectors/grafana",
+                  "zh-Hant/connectors/betterstack",
+                  "zh-Hant/connectors/uptime-kuma",
+                  "zh-Hant/connectors/sentry",
+                  "zh-Hant/connectors/sonarqube",
+                  "zh-Hant/connectors/posthog"
+                ]
+              },
+              {
+                "group": "資料、文件與郵件",
+                "pages": [
+                  "zh-Hant/connectors/mongodb",
+                  "zh-Hant/connectors/monid",
+                  "zh-Hant/connectors/upstash",
+                  "zh-Hant/connectors/notion",
+                  "zh-Hant/connectors/plaud",
+                  "zh-Hant/connectors/resend",
+                  "zh-Hant/connectors/supabase"
+                ]
               }
             ]
           },
@@ -583,6 +606,29 @@
               {
                 "group": "源代码管理",
                 "pages": ["zh-Hans/connectors/github", "zh-Hans/connectors/gitlab"]
+              },
+              {
+                "group": "可观测性",
+                "pages": [
+                  "zh-Hans/connectors/grafana",
+                  "zh-Hans/connectors/betterstack",
+                  "zh-Hans/connectors/uptime-kuma",
+                  "zh-Hans/connectors/sentry",
+                  "zh-Hans/connectors/sonarqube",
+                  "zh-Hans/connectors/posthog"
+                ]
+              },
+              {
+                "group": "数据、文档与邮件",
+                "pages": [
+                  "zh-Hans/connectors/mongodb",
+                  "zh-Hans/connectors/monid",
+                  "zh-Hans/connectors/upstash",
+                  "zh-Hans/connectors/notion",
+                  "zh-Hans/connectors/plaud",
+                  "zh-Hans/connectors/resend",
+                  "zh-Hans/connectors/supabase"
+                ]
               }
             ]
           },
