@@ -1,0 +1,89 @@
+---
+title: "是 Nuphos 的問題，還是我的電腦？"
+description: "分辨問題出在某一台電腦或某個 Bot，還是整個 Nuphos，並知道各種情況下該怎麼做。"
+---
+
+本頁協助你判斷問題是出在某一台電腦上，還是出在 Nuphos 本身，讓你知道該由誰來處理。
+
+每個 **Bot**（屬於某一個人的 AI 隊友）都在某一台**電腦**上的**執行環境**（實際執行工作的 AI 工具）中運作；電腦可以是筆電、伺服器，或是向 Nuphos 租用的電腦。大多數問題出在單一電腦，而不是 Nuphos。這些名詞請參閱[核心概念](/zh-Hant/concepts)。
+
+## 快速檢查
+
+| 你看到的情況 | 最可能的原因 |
+|---|---|
+| 一個 Bot 顯示**離線**，其他的都正常 | 該 Bot 所在的電腦已關機、進入睡眠或離線 |
+| 某位隊友的所有 Bot 都顯示**離線** | 該隊友的電腦已關機或進入睡眠 |
+| 只有你自己的 Bot 卡住 | 你的電腦、它的網路連線，或電腦上的 Nuphos 已被關閉 |
+| Bot 顯示**需要登入**或**用量已用完** | 問題在該執行環境，而不是 Nuphos |
+| 你的電腦顯示**重新連線中…** | 你的電腦失去連線，或 Nuphos 正在重新啟動以進行更新 |
+| 不同電腦上的許多 Bot 同時失敗，你與隊友都是如此 | 可能是 Nuphos 的問題 |
+
+{/* shot: composer-reconnecting — The message under the chat box that says the runtime is reconnecting */}
+
+## 先檢查你自己的電腦
+
+<Steps>
+  <Step title="檢查網際網路">
+    開啟任何一個網站。如果什麼都載入不了，請先修復你的網路連線。
+  </Step>
+  <Step title="確認 Nuphos 已開啟且電腦沒有睡眠">
+    電腦上必須正在執行 Nuphos，而且電腦不能處於睡眠狀態。請打開螢幕或喚醒電腦。
+  </Step>
+  <Step title="查看電腦的狀態">
+    開啟 **設定** → **電腦**，找到這台電腦。如果顯示**重新連線中…**，請等候一分鐘，Nuphos 會自動重新連線。
+  </Step>
+  <Step title="試試另一台電腦或另一個執行環境">
+    傳訊息給在其他地方執行的 Bot，例如 Nuphos 提供的電腦上的 Bot。如果它有回應，代表 Nuphos 運作正常，問題出在第一台電腦。
+  </Step>
+  <Step title="詢問隊友">
+    問問隊友他們的 Bot 是否有回應。如果他們的正常，問題就出在你這一邊。
+  </Step>
+</Steps>
+
+當你修復失敗的那一步後，Bot 又能回覆，就代表問題出在你的電腦。
+
+如果是屬於別人的 Bot，請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。只有擁有者能修復他們的電腦。
+
+## 更新看起來可能像是服務中斷
+
+Nuphos 會為了更新而重新啟動。重新啟動期間，該電腦上的 Bot 會暫時無法回覆，你可能會看到**重新連線中…**。
+
+**Nuphos 應用程式：**
+
+- 在 Nuphos Cloud 上，若在 **設定** → **更新** 中開啟了**自動安裝更新**，應用程式只會在沒有任何任務執行中，且電腦已閒置 10 分鐘時，才會重新啟動以安裝已就緒的更新。你可以在該處關閉這個開關。
+- 使用自行架設的後端時，應用程式只有在你開啟 **設定** → **更新** 並選擇**檢查更新**時，才會檢查更新。
+- 若要立即安裝已就緒的更新，請開啟**說明**並選擇**重新啟動以更新至 *版本***，或開啟 **設定** → **更新** 並選擇**重新啟動**。
+
+{/* shot: desktop-restart-to-update — The Help menu with Restart to update to a new version */}
+
+**`nuphos` 命令列工具：**
+
+- 它會在兩個回合之間自動更新。
+- 若要立即更新，請執行 `nuphos update`。如果某台電腦的版本太舊，Nuphos 會顯示「在它上面執行「nuphos update」。」
+
+## 真的是 Nuphos 的問題時
+
+如果上面的檢查都通過了，但許多電腦上的 Bot 仍然失敗，問題可能出在 Nuphos。
+
+如果你使用的是**自行架設**的 Nuphos 後端，請先聯絡負責維運伺服器的人（檢查後端記錄與版本），因為 Nuphos 團隊無法看到自行架設的實例。
+
+在 **Nuphos Cloud** 上，目前還沒有公開的狀態頁面。你可以用下列任一方式回報服務中斷：
+
+- 到 [github.com/nuphos/nuphos/issues](https://github.com/nuphos/nuphos/issues) 開一個 issue。
+- 寄信至 [hello@nuphos.com](mailto:hello@nuphos.com)。
+
+請說明你看到的情況、開始的時間，以及你嘗試過哪些檢查。請不要附上密碼、金鑰或其他機密資訊。
+
+## 後續步驟
+
+<CardGroup cols={3}>
+  <Card title="用量上限與備援" icon="gauge" href="/zh-Hant/runtimes/usage-and-fallback">
+    當執行環境用完額度時，讓 Bot 持續運作。
+  </Card>
+  <Card title="電腦與執行環境" icon="server" href="/zh-Hant/runtimes/overview">
+    了解 Bot 在哪裡執行，以及如何新增電腦。
+  </Card>
+  <Card title="桌面應用程式導覽" icon="desktop" href="/zh-Hant/use/desktop-tour">
+    熟悉 Nuphos 應用程式。
+  </Card>
+</CardGroup>
