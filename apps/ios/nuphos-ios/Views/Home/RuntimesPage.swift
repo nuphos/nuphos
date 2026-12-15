@@ -15,14 +15,16 @@ struct RuntimesPage: View {
     /// The Box its owner asked to delete, until they confirm.
     @State private var deleting: AgentDevice?
     @State private var deleteFailure: String?
-    /// Each Box's software by device, for its header's chip and its sheet.
-    @State private var updates: [String: BoxUpdate.Status.Update] = [:]
-    /// The Box whose software sheet is open.
+    /// Each computer's software by device, for its header's chip and its sheet.
+    @State private var updates: [String: ComputerUpdate.Status.Update] = [:]
+    /// The computers Nuphos restarts on for an Update asked here, by device.
+    @State private var restarts: [String: ComputerUpdate.Restart] = [:]
+    /// The computer whose software sheet is open.
     @State private var software: SoftwareTarget?
 
     struct SoftwareTarget: Identifiable {
         let deviceId: String
-        /// Any runtime on the Box: each reports the same host.
+        /// Any runtime on the computer: each reports the same host.
         let runtimeId: String
         var id: String { deviceId }
     }
@@ -74,17 +76,22 @@ struct RuntimesPage: View {
         }
         .sheet(item: $software) { target in
             if let team = store.selectedTeam {
-                BoxSoftwareSheet(team: team, deviceId: target.deviceId, runtimeId: target.runtimeId, update: $updates[target.deviceId])
+                ComputerSoftwareSheet(team: team, deviceId: target.deviceId, runtimeId: target.runtimeId,
+                                      update: $updates[target.deviceId], restart: $restarts[target.deviceId])
                     .environment(store)
             }
         }
         .task(id: softwareKey) { await loadUpdates() }
-        // A CLI's own update shows in its status, read again until it is back, whether its sheet is open or not.
-        .task(id: cliUpdates) {
-            guard !cliUpdates.isEmpty else { return }
+        // An update shows in the status, read again until it is back, whether its sheet is open or not.
+        .task(id: cliUpdates + restarts.keys.sorted()) {
+            guard !cliUpdates.isEmpty || !restarts.isEmpty else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 await loadUpdates()
+                let underway = ComputerUpdate.restarting(restarts, updates: updates)
+                // Nuphos came back, maybe with new models.
+                if underway.count < restarts.count { Task { await store.loadRuntimes() } }
+                restarts = underway
             }
         }
         .desktop($desktop)
@@ -224,58 +231,58 @@ struct RuntimesPage: View {
         #endif
     }
 
-    /// The Boxes whose software can be read, by any of their runtimes.
+    /// The computers whose software can be read, by any of their runtimes.
     private var softwareTargets: [SoftwareTarget] {
         boxes.compactMap { box in
-            guard let device = box.device, device.box != nil, let runtime = box.agents.first else { return nil }
+            guard let device = box.device, let runtime = box.agents.first else { return nil }
             return SoftwareTarget(deviceId: device.deviceId, runtimeId: runtime.id)
         }
     }
 
-    /// Read again when a Box's runtimes change or its restart begins or ends.
+    /// Read again when a computer's runtimes change.
     private var softwareKey: String {
-        "\(store.selectedTeam?.id ?? "")|" + softwareTargets.map { target in
-            "\(target.runtimeId)\(store.agentDevices.first { $0.deviceId == target.deviceId }?.box?.updateStartedAt ?? "")"
-        }.joined(separator: ",")
+        "\(store.selectedTeam?.id ?? "")|" + softwareTargets.map(\.runtimeId).joined(separator: ",")
     }
 
-    /// The CLIs updating on their own, by Box.
-    private var cliUpdates: [String] { BoxUpdate.updating(updates, on: softwareTargets.map(\.deviceId)) }
+    /// The CLIs updating on their own, by computer.
+    private var cliUpdates: [String] { ComputerUpdate.updating(updates, on: softwareTargets.map(\.deviceId)) }
 
     private func loadUpdates() async {
         guard let team = store.selectedTeam else { return }
         let token = store.token
-        await withTaskGroup(of: (String, BoxUpdate.Status?).self) { group in
+        await withTaskGroup(of: (String, ComputerUpdate.Status?).self) { group in
             for target in softwareTargets {
                 group.addTask {
-                    let status: BoxUpdate.Status? = try? await WorkspaceAPI.request(
-                        BoxUpdate.path(teamId: team.id, runtimeId: target.runtimeId) + "/status", token: token)
+                    let status: ComputerUpdate.Status? = try? await WorkspaceAPI.request(
+                        ComputerUpdate.path(teamId: team.id, runtimeId: target.runtimeId) + "/status", token: token)
                     return (target.deviceId, status)
                 }
             }
-            // A failed or cancelled read keeps what was last read, as the sheet does.
-            for await (deviceId, status) in group where status != nil { updates[deviceId] = status?.runtimeUpdate }
+            // A failed or cancelled read, or a computer away, keeps what was last read, as the sheet does.
+            for await (deviceId, status) in group {
+                if let update = status?.runtimeUpdate { updates[deviceId] = update }
+            }
         }
     }
 
-    /// A runtime whose CLI, or the Nuphos on its Box, is restarting for an update.
+    /// A runtime whose CLI, or the Nuphos on its computer, is restarting for an update.
     private func updating(_ runtime: RuntimeInstance, in box: SelectorBox) -> Bool {
         guard let device = box.device else { return false }
-        return device.box?.updateStartedAt != nil || BoxUpdate.updating(updates[device.deviceId])?.id == runtime.provider.rawValue
+        return restarts[device.deviceId] != nil || ComputerUpdate.updating(updates[device.deviceId])?.id == runtime.provider.rawValue
     }
 
-    /// A Box's software: Update while anything is outdated, Updating… while it runs, a chevron otherwise.
+    /// A computer's software, once its host reported it: Update while anything is outdated,
+    /// Updating… while it runs, a chevron otherwise.
     @ViewBuilder private func softwareChip(_ box: SelectorBox) -> some View {
-        if let target = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id }), let device = box.device {
-            let update = updates[target.deviceId]
+        if let target = softwareTargets.first(where: { "device:\($0.deviceId)" == box.id }), let update = updates[target.deviceId] {
             Button { software = target } label: {
-                if device.box?.updateStartedAt != nil || BoxUpdate.updating(update) != nil {
+                if restarts[target.deviceId] != nil || ComputerUpdate.updating(update) != nil {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.mini).tint(Theme.muted)
                         Text("Updating…")
                     }
                     .modifier(SoftwareChip(tint: Theme.muted))
-                } else if let update, BoxUpdate.outdated(update) {
+                } else if ComputerUpdate.outdated(update) {
                     HStack(spacing: 6) {
                         LucideIcon("rotate-cw").font(.system(size: 14))
                         Text("Update")
@@ -325,7 +332,7 @@ struct RuntimesPage: View {
                     LucideIcon("ellipsis").foregroundStyle(Theme.muted).frame(width: 44, height: 44).contentShape(.rect)
                 }
                 // Restarting Nuphos stops everything on the computer: nothing else starts meanwhile.
-                .disabled(device.box?.updateStartedAt != nil)
+                .disabled(restarts[device.deviceId] != nil)
                 .accessibilityLabel("Computer actions")
                 .accessibilityIdentifier("actions-\(box.id)")
             }

@@ -22,9 +22,9 @@ const GREY = `${ROUND} bg-surface-sunken text-main enabled:hover:bg-state-hover`
 
 /**
  * The live microphone level, newest at the right; the part not yet recorded is a
- * dotted baseline.
+ * dotted baseline. `tone` colours the recorded bars.
  */
-function Waveform({ levels }: { levels: number[] }) {
+export function Waveform({ levels, tone = 'text-main' }: { levels: number[]; tone?: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
 
@@ -57,10 +57,7 @@ function Waveform({ levels }: { levels: number[] }) {
               width={BAR}
               height={height}
               rx={BAR / 2}
-              className={clsx(
-                'fill-current',
-                level === null ? 'text-tertiary opacity-50' : 'text-main',
-              )}
+              className={clsx('fill-current', level === null ? 'text-tertiary opacity-50' : tone)}
             />
           )
         })}

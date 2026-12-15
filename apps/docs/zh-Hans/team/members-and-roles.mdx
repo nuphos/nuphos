@@ -1,0 +1,144 @@
+---
+title: "成员与角色"
+description: "邀请队友、为每个人选择角色，并清楚了解管理员、编辑者与查看者各自能做什么。"
+---
+
+本页说明如何邀请成员加入团队，以及该给他们哪个角色。
+
+**团队**是 Nuphos 中存放 Bot、任务、连接与团队知识的共用空间。其他用语请参考[术语表](/zh-Hans/concepts)。
+
+## 创建或加入团队
+
+第一次登录时，Nuphos 会让你进入属于自己的团队。如果你还没有自己的团队，Nuphos 会在你设置第一个 Bot 时替你创建一个。
+
+你也可以加入其他团队：
+
+- **如果有队友邀请你，** 侧边栏左下角会出现一个小信封按钮。点击即可打开**团队邀请**，再点击**接受**。
+- **如果团队允许你的邮箱域名注册，** 请打开侧边栏顶端的团队菜单，选择**创建或加入团队**，然后在**加入团队**底下点击该团队旁的**加入**。
+
+若要创建另一个团队，请从同一个菜单选择**创建或加入团队**。
+
+## 邀请队友
+
+只有管理员可以邀请成员。
+
+<Steps>
+  <Step title="打开成员页面">
+    前往**设置** → **成员**。
+  </Step>
+  <Step title="开始邀请">
+    点击**邀请**。
+  </Step>
+  <Step title="输入对方的邮箱">
+    输入队友的邮箱地址，例如 `ada@example.com`。
+  </Step>
+  <Step title="选择角色">
+    在**加入身份**底下选择**编辑者**、**查看者**或**管理员**。默认会选取**编辑者**。
+  </Step>
+  <Step title="邀请">
+    点击**邀请**。
+  </Step>
+</Steps>
+
+当队友出现在列表中，且邮箱下方显示**已邀请**时，就表示成功了。
+
+<Frame caption="邀请队友并选择他们的角色。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/members-invite-roles-light.avif" alt="邀请成员对话框，已填入 dana@example.com，加入身份下有编辑者、查看者与管理员选项，下方是权限列表" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/members-invite-roles-dark.avif" alt="邀请成员对话框，已填入 dana@example.com，加入身份下有编辑者、查看者与管理员选项，下方是权限列表" />
+</Frame>
+
+如果没有收到邮件，请在邀请上按右键，选择**重新发送邮件**或**复制邀请链接**。此链接只适用于被邀请的邮箱地址。
+
+## 各角色能做什么
+
+每位成员只会有一个角色。请参考下表选择角色。
+
+| 你想做的事 | 管理员 | 编辑者 | 查看者 |
+| --- | :---: | :---: | :---: |
+| 与 Bot 聊天并在任务中工作 | 可以 | 可以 | 可以 |
+| 邀请成员、变更角色、移除成员 | 可以 | 不可以 | 不可以 |
+| 删除团队 | 仅所有者 | 不可以 | 不可以 |
+| 设置允许的邮箱域名 | 可以 | 不可以 | 不可以 |
+| 变更团队名称与图片 | 可以 | 可以 | 不可以 |
+| 连接或移除团队连接、Webhook 与 MCP 服务器 | 可以 | 不可以 | 不可以 |
+| 使用云端凭据与 kubeconfig | 可以 | 可以 | 不可以 |
+| 对团队数据库运行唯读查找 | 可以 | 可以 | 可以 |
+| 管理数据库变更提案与运行监控 | 可以 | 可以 | 不可以 |
+| 向 Nuphos 租一台电脑 | 可以 | 不可以 | 不可以 |
+| 编辑看板 | 可以 | 可以 | 不可以 |
+| 创建与编辑团队技能 | 可以 | 可以 | 不可以 |
+| 删除团队技能 | 可以 | 不可以 | 不可以 |
+| 写入团队记忆与团队指令 | 可以 | 可以 | 不可以 |
+| 创建触发器 | 可以 | 可以 | 不可以 |
+| 使用仅限自己的非云端连接（GitHub 与 GitLab 除外） | 可以 | 可以 | 可以 |
+| 使用队友的电脑 | 仅限已共享 | 仅限已共享 | 仅限已共享 |
+
+简单来说：
+
+- **管理员**可以做编辑者能做的所有事，还能添加或移除团队连接、管理成员与角色，以及变更团队设置。只有**团队所有者**可以删除团队。
+- **编辑者**负责与 Bot 和任务交互，可使用共用的云端凭据与令牌，管理已连接工具上的数据库变更与运行监控，并编辑仪表板与看板。
+- **查看者**可以查看团队的页面，并对团队数据库运行唯读查找，但不能变更连接、仪表板或设置。即使连接仅限自己使用，查看者也无法取得云端凭据、kubeconfig 或 GitHub／GitLab 令牌。不过，他们仍可使用其他仅限自己的非云端连接（例如 Linear 或 Jira），以及自己的个人账号。
+
+<Warning>
+  作为管理员，并不代表你能使用其他人的电脑。电脑的访问权只来自该电脑上的共享设置。管理员可以移除团队向 Nuphos 租用的任何电脑，但除非该电脑已共享给他，否则无法在上面运行工作。请参阅[共享电脑](/zh-Hans/team/share-a-computer)。
+</Warning>
+
+谁能使用单一连接，是在该连接本身设置的。请参阅[访问控制](/security/access-control)。
+
+<Frame caption="成员表格，显示每位队友的角色。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/members-list-light.avif" alt="团队成员表格，列出 Ada Park 为管理员、Ben Ortiz 为编辑者、Chen Wei 为查看者" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/members-list-dark.avif" alt="团队成员表格，列出 Ada Park 为管理员、Ben Ortiz 为编辑者、Chen Wei 为查看者" />
+</Frame>
+
+## 变更成员角色
+
+只有管理员可以变更角色。你无法变更自己的角色。
+
+<Steps>
+  <Step title="找到成员">
+    前往**设置** → **成员**，在该成员上按右键。
+  </Step>
+  <Step title="选择新角色">
+    选择**设为管理员**、**设为编辑者**或**设为查看者**。
+  </Step>
+  <Step title="确认">
+    在对话框中确认变更。
+  </Step>
+</Steps>
+
+当**角色**栏显示新角色时，就表示成功了。
+
+<Frame caption="从行的操作菜单变更成员角色或将其移除。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/members-role-menu-light.avif" alt="团队成员表格，Ben Ortiz 的行操作菜单已打开，显示设为管理员、设为查看者与从团队移除" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/members-role-menu-dark.avif" alt="团队成员表格，Ben Ortiz 的行操作菜单已打开，显示设为管理员、设为查看者与从团队移除" />
+</Frame>
+
+## 将成员移出团队
+
+在成员上按右键，选择**从团队中移除**。他们会失去团队聊天与电脑的访问权。
+
+- **他们共享出来的个人电脑**会停止与这个团队共享，因此队友在这些电脑上运行的任务会停止运作。
+- **他们向 Nuphos 租用的电脑**会留在团队中：拥有权会转交给团队所有者，既有的共享设置不会改变，所以原本就有访问权的队友可以继续使用。
+
+## 目前还做不到的事
+
+- **自定义角色。** 目前只有三种角色，无法通过勾选个别权限来创建自己的角色。若要限制谁能使用某个连接，请改用该连接的成员列表。请参阅[访问控制](/security/access-control)。
+- **依 Bot 设置历史记录访问权。** 你无法只让某人访问某个 Bot 的过往聊天。若要将工作分开，请为每个项目使用不同的 Bot。
+
+## 你的团队 ID
+
+每个团队都有一个 ID，可在**设置** → **通用**中找到。设置云端信任时会用到它，例如 AWS 的信任条件 `nuphos:team:<your-team-id>`。请参阅[连接 AWS](/connectors/aws)。
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="共享电脑" icon="desktop" href="/zh-Hans/team/share-a-computer">
+    让队友在你的电脑上运行他们的任务。
+  </Card>
+  <Card title="访问控制" icon="lock" href="/security/access-control">
+    选择谁可以使用每个连接。
+  </Card>
+  <Card title="连接器" icon="plug" href="/connectors/overview">
+    连接团队已在使用的工具。
+  </Card>
+</CardGroup>

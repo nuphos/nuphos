@@ -152,14 +152,17 @@ registerSignInRequestRoutes(teamScoped)
 registerVaultTeamKeyRoutes(teamScoped)
 registerTeamEncryptionRoutes(teamScoped)
 
-teamScoped.get('/usage', async (c) =>
-  c.json(
-    await getTeamUsageSeries(c.get('teamId'), {
-      userId: c.get('userId'),
-      teamRole: c.get('teamRole'),
-    }),
-  ),
-)
+// `/billing/usage` is read-only compatibility for dashboard scripts and older desktop clients.
+for (const path of ['/usage', '/billing/usage']) {
+  teamScoped.get(path, async (c) =>
+    c.json(
+      await getTeamUsageSeries(c.get('teamId'), {
+        userId: c.get('userId'),
+        teamRole: c.get('teamRole'),
+      }),
+    ),
+  )
+}
 teamScoped.get('/agent-changes', teamAgentChanges)
 // Every member sees the whole team's activity and stats; only an administrator
 // sees the titles of other members' sessions.
@@ -194,29 +197,22 @@ teamScoped.get('/usage/query', zv('query', usageQuerySchema), async (c) => {
 
   return c.json({ rows, names: await usageNames(c.get('teamId'), viewer, groupBy, rows) })
 })
-// Read-only compatibility for saved dashboard scripts and older desktop clients.
-teamScoped.get('/billing/usage', async (c) =>
-  c.json(
-    await getTeamUsageSeries(c.get('teamId'), {
-      userId: c.get('userId'),
-      teamRole: c.get('teamRole'),
-    }),
-  ),
-)
-// The team's Box vCPU limit and use, for the Boxes section.
-teamScoped.get('/box-usage', async (c) => c.json(await boxUsageView(c.get('teamId'))))
-teamScoped.get(
-  '/box-usage/history',
-  zv(
-    'query',
-    z.object({
-      range: z
-        .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
-        .default('1d'),
-    }),
-  ),
-  async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
-)
+// The team's vCPU limit and use for computers from Nuphos. Older clients ask under `/box-usage`.
+for (const path of ['/computer-usage', '/box-usage']) {
+  teamScoped.get(path, async (c) => c.json(await boxUsageView(c.get('teamId'))))
+  teamScoped.get(
+    `${path}/history`,
+    zv(
+      'query',
+      z.object({
+        range: z
+          .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
+          .default('1d'),
+      }),
+    ),
+    async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
+  )
+}
 // What the objects a message points to are now, for the viewer (#6602).
 teamScoped.post(
   '/entity-refs/resolve',

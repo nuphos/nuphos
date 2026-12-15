@@ -1,11 +1,38 @@
 {{- $name := printf "%s-backend" (include "nuphos.fullname" .) }}
-{{- $secret := include "nuphos.secretName" . }}
-{{- $storageUrl := include "nuphos.storageUrl" . }}
-{{- /* An explicit CLIENT_IP_SOURCE in extraEnv wins, so it is never set twice. */}}
+{{- $redis := include "nuphos.redisSource" . }}
+{{- $replicas := int .Values.backend.replicas }}
+{{- if and (gt $replicas 1) (not $redis) }}
+{{- fail "backend.replicas above 1 needs Redis: set valkey.enabled, redis.url or redis.urlSecret.name" }}
+{{- end }}
+{{- /* An entry in extraEnv replaces the chart's variable of the same name in its place, so
+$(VAR) references to it still resolve; the rest follow the chart's. */}}
 {{- $extraEnv := .Values.backend.extraEnv | default list }}
-{{- $extraEnvNames := dict }}
+{{- $extraEnvByName := dict }}
 {{- range $extraEnv }}
-{{- if .name }}{{ $_ := set $extraEnvNames .name true }}{{ end }}
+{{- if .name }}{{ $_ := set $extraEnvByName .name . }}{{ end }}
+{{- end }}
+{{- if not (or .Values.mongo.enabled .Values.mongo.external.uriSecret.name .Values.backend.envFrom (hasKey $extraEnvByName "MONGODB_URI")) }}
+{{- fail "mongo.enabled is false: set mongo.external.uriSecret, or provide MONGODB_URI through backend.extraEnv or backend.envFrom" }}
+{{- end }}
+{{- /* omitEnv leaves a variable to envFrom: an exact name, or a prefix ending in *. An empty
+value is skipped too: the backend treats it as unset, and it would hide envFrom's. */}}
+{{- $env := list }}
+{{- $chartNames := dict }}
+{{- range include "nuphos.backendEnv" . | fromYamlArray }}
+{{- $name := .name }}
+{{- $_ := set $chartNames $name true }}
+{{- if hasKey $extraEnvByName $name }}
+{{- $env = append $env (get $extraEnvByName $name) }}
+{{- else }}
+{{- $omit := and (hasKey . "value") (eq (toString .value) "") }}
+{{- range $.Values.backend.omitEnv }}
+{{- if or (eq . $name) (and (hasSuffix "*" .) (hasPrefix (trimSuffix "*" .) $name)) }}{{ $omit = true }}{{ end }}
+{{- end }}
+{{- if not $omit }}{{ $env = append $env . }}{{ end }}
+{{- end }}
+{{- end }}
+{{- range $extraEnv }}
+{{- if not (hasKey $chartNames (.name | default "")) }}{{ $env = append $env . }}{{ end }}
 {{- end }}
 apiVersion: v1
 kind: Service
@@ -30,10 +57,19 @@ metadata:
     {{- include "nuphos.labels" . | nindent 4 }}
     {{- include "nuphos.selectorLabels" (list . "backend") | nindent 4 }}
 spec:
+  replicas: {{ $replicas }}
+  {{- if $redis }}
+  # Replicas share their state through Redis, so a new pod starts before an old one stops.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  {{- else }}
   # Without Redis the backend keeps its state in memory, so never run two at once.
-  replicas: 1
   strategy:
     type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "nuphos.selectorLabels" (list . "backend") | nindent 6 }}
@@ -42,105 +78,40 @@ spec:
       labels:
         {{- include "nuphos.labels" . | nindent 8 }}
         {{- include "nuphos.selectorLabels" (list . "backend") | nindent 8 }}
+        {{- with .Values.backend.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.backend.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
-      automountServiceAccountToken: false
+      {{- with include "nuphos.backendServiceAccount" . }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      automountServiceAccountToken: {{ .Values.backend.serviceAccount.automountToken }}
+      # A stopping backend drains its agent runs within this budget (TERMINATION_GRACE_SECONDS).
+      terminationGracePeriodSeconds: {{ .Values.backend.terminationGracePeriodSeconds }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: backend
-          image: {{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag | default (printf "v%s" .Chart.AppVersion) }}
+          {{- with .Values.backend.image }}
+          image: {{ .repository }}{{ if .digest }}@{{ .digest }}{{ else }}:{{ .tag | default (printf "v%s" $.Chart.AppVersion) }}{{ end }}
+          {{- end }}
           imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
           env:
-            - name: NODE_ENV
-              value: production
-            - name: PORT
-              value: '3000'
-            - name: MONGO_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: MONGO_PASSWORD
-            - name: MONGODB_URI
-              value: mongodb://nuphos:$(MONGO_PASSWORD)@{{ include "nuphos.mongoHost" . }}:27017/nuphos?authSource=admin&replicaSet=rs0&directConnection=true
-            - name: MONGODB_DB
-              value: nuphos
-            {{- if not (hasKey $extraEnvNames "CLIENT_IP_SOURCE") }}
-            - name: CLIENT_IP_SOURCE
-              value: {{ .Values.backend.clientIpSource | quote }}
-            {{- end }}
-            - name: NUPHOS_JWT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: NUPHOS_JWT_SECRET
-            - name: NUPHOS_AUTH_BASE_URL
-              value: {{ include "nuphos.backendUrl" . }}
-            - name: NUPHOS_BACKEND_URL
-              value: {{ include "nuphos.backendUrl" . }}
-            - name: NUPHOS_PUBLIC_BACKEND_URL
-              value: {{ include "nuphos.backendUrl" . }}
-            # Optional: without both, email sign-in is off and `nuphos-admin` issues codes.
-            - name: RESEND_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: RESEND_API_KEY
-                  optional: true
-            - name: NUPHOS_EMAIL_FROM
-              value: {{ .Values.email.from | quote }}
-            # Optional: without both, sign-in offers no Google button.
-            - name: GOOGLE_OAUTH_CLIENT_ID
-              value: {{ .Values.google.clientId | quote }}
-            - name: GOOGLE_OAUTH_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: GOOGLE_OAUTH_CLIENT_SECRET
-                  optional: true
-            # Optional: without issuer, client id and secret, sign-in offers no OIDC button.
-            - name: OIDC_ISSUER
-              value: {{ .Values.oidc.issuer | quote }}
-            - name: OIDC_CLIENT_ID
-              value: {{ .Values.oidc.clientId | quote }}
-            - name: OIDC_DISPLAY_NAME
-              value: {{ .Values.oidc.name | quote }}
-            - name: OIDC_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: OIDC_CLIENT_SECRET
-                  optional: true
-            - name: ATLAS_REDIS_ENABLED
-              value: 'false'
-            - name: STORAGE_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secret }}
-                  key: STORAGE_SECRET_KEY
-            - name: NUPHOS_FILE_TRANSFER_S3_BUCKET
-              value: nuphos-file-transfers
-            - name: NUPHOS_FILE_TRANSFER_S3_REGION
-              value: us-east-1
-            - name: NUPHOS_FILE_TRANSFER_S3_ENDPOINT
-              value: {{ $storageUrl }}
-            - name: NUPHOS_FILE_TRANSFER_S3_ACCESS_KEY_ID
-              value: {{ .Values.storage.accessKey | quote }}
-            - name: NUPHOS_FILE_TRANSFER_S3_SECRET_ACCESS_KEY
-              value: $(STORAGE_SECRET_KEY)
-            - name: ATLAS_SKILLS_BUCKET
-              value: nuphos-skills
-            - name: ATLAS_SKILLS_S3_REGION
-              value: us-east-1
-            - name: ATLAS_SKILLS_S3_ENDPOINT
-              value: {{ $storageUrl }}
-            - name: ATLAS_SKILLS_S3_ACCESS_KEY_ID
-              value: {{ .Values.storage.accessKey | quote }}
-            - name: ATLAS_SKILLS_S3_SECRET_ACCESS_KEY
-              value: $(STORAGE_SECRET_KEY)
-            {{- with $extraEnv }}
+            {{- with $env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+          {{- with .Values.backend.envFrom }}
+          # A variable listed under env wins over the same one here.
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 3000
@@ -155,8 +126,20 @@ spec:
               port: http
             initialDelaySeconds: 30
             periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
+          {{- with .Values.backend.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.backend.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
