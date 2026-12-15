@@ -18,11 +18,11 @@ Conductor 与 Nuphos 解决的是同一个问题的不同部分。Conductor 在�
 | Mac App | 适用 macOS、Windows 与 Linux 的[桌面版 App](/zh-Hans/use/desktop-tour)，另有 [iOS App](https://apps.apple.com/app/nuphos/id6812533633) |
 | 代理（Claude Code、Codex 等） | [运行环境](/zh-Hans/runtimes/overview)：Claude Code、Codex、OpenCode、Grok Build 与 Antigravity，各自以你自己的账号登录 |
 | 工作区（一个任务、一个分支、一个 worktree） | 一个[代理](/zh-Hans/use/tasks)对话。Nuphos 不会替你创建 worktree；代理会在你指定的文件夹或 worktree 中工作 |
-| 在 App 中添加的仓库 | 代理所在电脑上的文件夹，或通过 [GitHub 连接器](/connectors/github)分享的 GitHub 仓库 |
+| 在 App 中添加的仓库 | 代理所在电脑上的文件夹，或通过 [GitHub 连接器](/zh-Hans/connectors/github)分享的 GitHub 仓库 |
 | 并排的多个工作区 | 并排的多个代理；用 **⌘D** 或 **⌘⇧D** 分割窗口 |
 | `conductor.json` 或 `.conductor/settings.toml` 脚本 | 没有每个仓库专属的配置文件。把脚本留在仓库中并告诉代理何时运行，或把步骤存成[团队技能](/zh-Hans/agent/skills) |
 | `CONDUCTOR_*` 环境变量 | 不会设置。请改用 git 与普通路径（请见[转换你的脚本](#3-转换你的脚本)） |
-| Diff 查看器与检查 | [GitHub 连接器](/connectors/github)中的 Pull Request、commit 与工作流程运行 |
+| Diff 查看器与检查 | [GitHub 连接器](/zh-Hans/connectors/github)中的 Pull Request、commit 与工作流程运行 |
 | `~/.claude` 中的 Claude Code 聊天 | 输入框中的 **继续 Claude Code 会话** 会把它们导入 Nuphos 对话 |
 | 单一用户 | 一个[团队](/zh-Hans/team/members-and-roles)：邀请队友加入对话，一起引导同一个代理 |
 
@@ -147,7 +147,7 @@ Claude Code 与 Codex 会在你的 Mac 上各自保存会话记录，分别位�
 | 合上笔记本电脑后让任务继续 | 从对话的运行环境菜单，把它移到 Nuphos 提供的电脑或你自己的服务器，然后确认 **移动** |
 | 不在桌前时查看代理状况 | 在 [iOS App](https://apps.apple.com/app/nuphos/id6812533633) 中打开对话 |
 | 找队友加入 | 在对话中 @提及对方，然后选择 **邀请** |
-| 查看 Pull Request 或 CI 运行 | 在 [GitHub 连接器](/connectors/github)中打开 |
+| 查看 Pull Request 或 CI 运行 | 在 [GitHub 连接器](/zh-Hans/connectors/github)中打开 |
 | 按计划运行工作 | 创建[触发器](/zh-Hans/agent/triggers) |
 
 ## 6. 移除 Conductor
@@ -187,7 +187,7 @@ Claude Code 与 Codex 会在你的 Mac 上各自保存会话记录，分别位�
     Claude Code、Codex、OpenCode、Grok Build 与 Antigravity。各自可以在哪里运行，请见[支持的运行环境](/zh-Hans/runtimes/overview#支持的运行环境)。
   </Accordion>
   <Accordion title="Nuphos 是开源的吗？可以自托管吗？">
-    是的。源代码位于 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以运行自己的后端。请见[自托管](/developers/self-host)。
+    是的。源代码位于 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以运行自己的后端。请见[自托管](/zh-Hans/developers/self-host)。
   </Accordion>
 </AccordionGroup>
 
