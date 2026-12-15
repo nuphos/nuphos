@@ -104,10 +104,12 @@ struct ChannelMembersSheet: View {
             AgentAvatar(agentId: agent.sessionId, runtime: agent.provider, size: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(agent.title).foregroundStyle(Theme.heading).lineLimit(1)
-                // Why it cannot reply, in the backend's words (#7214).
-                if let note = agent.presence?.note() {
-                    Text(note).font(.caption).foregroundStyle(Theme.muted)
-                        .accessibilityIdentifier("channel.bot.note.\(agent.sessionId)")
+                // Why it cannot reply, in the backend's words (#7214); a usage reset counts down while the sheet stays open.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    if let note = agent.presence?.note(now: context.date) {
+                        Text(note).font(.caption).foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("channel.bot.note.\(agent.sessionId)")
+                    }
                 }
             }
             Spacer()

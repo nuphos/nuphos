@@ -185,6 +185,11 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     pending: String?, swipes: ConversationRowInteractions, onAddBot: () -> Unit, onAddPeople: () -> Unit, onOpenBot: (String) -> Unit,
     onRemoveBot: (ChannelAgent) -> Unit, onRemovePerson: (SessionAccess.Participant) -> Unit, onLeave: () -> Unit) {
     item(key = "bots") {
+        // A usage reset counts down while the sheet stays open.
+        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence?.resetsAt != null }
+        val now by produceState(java.time.Instant.now(), counting) {
+            while (counting) { kotlinx.coroutines.delay(60_000); value = java.time.Instant.now() }
+        }
         Group(stringResource(R.string.chats_bots), top = Grouped.firstGap) {
             agents.forEach { agent ->
                 key(agent.sessionId) {
@@ -196,7 +201,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                         Line(Modifier.testTag("member-row"), onClick = if (yours) { { onOpenBot(agent.sessionId) } } else null) {
                             AgentAvatar(agent.sessionId, agent.provider, Grouped.avatar)
                             // Why it cannot reply, in the backend's words (#7214).
-                            Name(agent.title, agent.presence?.note())
+                            Name(agent.title, agent.presence?.note(now))
                             if (pending == agent.sessionId) Spinner() else agent.presence?.let { PresenceTag(it) }
                         }
                     }
