@@ -201,9 +201,16 @@ test('a Bot whose queue a usage limit holds is out of usage in the list, as its 
     ],
     { userId: 'user-a' } as never,
     'team-a',
+    'zh-TW',
   )) as { presence?: unknown }[]
 
-  expect(held?.presence).toEqual({ state: 'offline', reason: 'usage_limit', resetsAt: until })
+  expect(held?.presence).toEqual({
+    state: 'offline',
+    reason: 'usage_limit',
+    resetsAt: until,
+    message: '這個 Bot 的用量已用完。',
+    action: 'none',
+  })
   expect(free?.presence).toEqual({ state: 'online' })
 })
 

@@ -22,6 +22,7 @@ import { addConversationParticipants } from '@/lib/agent/db/participants'
 import { channelUploadPart, resolveChannelFiles } from '@/lib/agent/channel-attachments'
 import { greetFromTask } from '@/lib/agent/bot-onboarding'
 import { captureHumanInteraction } from '@/lib/agent/human-interaction'
+import { presenceLocale } from '@/lib/agent/bot-presence-message'
 import { withPresence } from '@/lib/agent/channel-agent-presence'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { postChannelMessage } from '@/lib/agent/channel-chat'
@@ -83,10 +84,14 @@ function channelOrNotFound(conversation: AgentConversation | null): AgentConvers
   return conversation
 }
 
-async function agentsResponse(channel: AgentConversation | null) {
+async function agentsResponse(
+  c: Context<{ Variables: AuthVariables }>,
+  channel: AgentConversation | null,
+) {
   const found = channelOrNotFound(channel)
+  const viewer = { id: c.get('userId'), locale: presenceLocale(c.req.header('accept-language')) }
 
-  return { agents: await withPresence(found.teamId, await listChannelAgents(found)) }
+  return { agents: await withPresence(found.teamId, await listChannelAgents(found), viewer) }
 }
 
 channelRoutes.post('/channels', async (c) => {
@@ -159,6 +164,7 @@ channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
 
   return c.json(
     await agentsResponse(
+      c,
       await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId),
     ),
   )
@@ -190,7 +196,7 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   await greetFromTask(userId, teamId, agentSessionId, channel)
   if (channel && joins) await steerMembershipNotice(agentSessionId, teamId, channel, true)
 
-  return c.json(await agentsResponse(channel))
+  return c.json(await agentsResponse(c, channel))
 })
 
 // Either side may end it: the channel's owner, or the agent's owner, even when
