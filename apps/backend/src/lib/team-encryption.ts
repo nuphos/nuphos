@@ -2,11 +2,13 @@
 import { ObjectId } from 'mongodb'
 
 import { AppError } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
 import { exclusive } from '@/lib/vault'
 import { lockOf } from '@/lib/vault-team'
 import { backupStatus } from '@/lib/vault-team-recovery'
 
+import type { TeamCapabilities } from '@/lib/identity/encryption'
 import type { NuphosTeam } from '@/lib/identity/types'
 
 /**
@@ -33,4 +35,15 @@ export function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
 
     return mapTeam(team)
   })
+}
+
+/** What the server may still do with this team's data; a team it cannot find keeps them all. */
+export async function teamCapabilities(teamId: string): Promise<TeamCapabilities> {
+  if (!ObjectId.isValid(teamId)) return capabilities()
+  const team = await teams().findOne(
+    { _id: new ObjectId(teamId) },
+    { projection: { encryption: 1 } },
+  )
+
+  return capabilities(team?.encryption?.state)
 }
