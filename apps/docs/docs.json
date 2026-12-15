@@ -359,6 +359,28 @@
             ]
           },
           {
+            "tab": "連接器",
+            "groups": [
+              {
+                "group": "連接器",
+                "pages": ["zh-Hant/connectors/overview", "zh-Hant/connectors/from-a-task"]
+              },
+              {
+                "group": "雲端供應商",
+                "pages": [
+                  "zh-Hant/connectors/aws",
+                  "zh-Hant/connectors/gcp",
+                  "zh-Hant/connectors/azure",
+                  "zh-Hant/connectors/tencent",
+                  "zh-Hant/connectors/aliyun",
+                  "zh-Hant/connectors/volcengine",
+                  "zh-Hant/connectors/cloudflare",
+                  "zh-Hant/connectors/linode"
+                ]
+              }
+            ]
+          },
+          {
             "tab": "開發者",
             "groups": [
               {
@@ -482,6 +504,28 @@
                   "zh-Hans/troubleshooting/macos-permissions",
                   "zh-Hans/troubleshooting/is-it-nuphos-or-my-computer",
                   "zh-Hans/troubleshooting/faq"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "连接器",
+            "groups": [
+              {
+                "group": "连接器",
+                "pages": ["zh-Hans/connectors/overview", "zh-Hans/connectors/from-a-task"]
+              },
+              {
+                "group": "云服务商",
+                "pages": [
+                  "zh-Hans/connectors/aws",
+                  "zh-Hans/connectors/gcp",
+                  "zh-Hans/connectors/azure",
+                  "zh-Hans/connectors/tencent",
+                  "zh-Hans/connectors/aliyun",
+                  "zh-Hans/connectors/volcengine",
+                  "zh-Hans/connectors/cloudflare",
+                  "zh-Hans/connectors/linode"
                 ]
               }
             ]

@@ -1,0 +1,143 @@
+---
+title: "AWS"
+description: "通过引导式设置连接团队自己的 AWS 账号，让 Bot 与任务以短期访问权限在其中工作。"
+---
+
+这一页帮助你连接团队已经拥有的 AWS 账号，让你的 Bot 与任务可以查看并处理 EKS 集群、EC2 实例、S3 bucket 与 Lambda 函数等资源。
+
+Nuphos 绝不保存 AWS 访问密钥。你会在自己的账号中创建一个只有你的 Nuphos 团队能使用的 **IAM 角色**。每当 Bot 或任务需要使用 AWS，Nuphos 会借用这个角色大约一小时，之后访问权限就会到期。角色的权限就是硬性上限：无论要求 Bot 做什么，都不会超出这些权限。
+
+## 开始之前
+
+- **你需要在 Nuphos 团队中拥有管理员角色。** 连接 AWS 会让 Bot 与任务在真实的云账号中执行操作，所以只有**管理员**可以添加或移除。也只有管理员可以保存或移除这个连接。请见[团队与角色](/zh-Hans/team/members-and-roles)。
+- **你需要在要连接的 AWS 账号中拥有创建 IAM 角色与身份提供者的权限。**
+- **先选好账号。** 请连接你希望 Bot 在其中工作的账号，而不只是你刚好登录的那一个。许多团队会把 staging 与 production 建成两个独立连接，以便共享给不同的人。
+
+## 引导式设置（推荐）
+
+如果你的电脑上已安装 AWS CLI（`aws`），并已登录你要连接的账号，Nuphos 可以在新任务中替你完成设置。
+
+<Steps>
+  <Step title="打开 AWS 连接器">
+    打开**连接器**，找到 **AWS**，然后开始新的连接。Nuphos 会在这台电脑上寻找 AWS CLI。
+  </Step>
+  <Step title="开始引导式设置">
+    Nuphos 找到 CLI 后，你会看到**接下来交给 Nuphos。**以及三个步骤：**检查你的账号**、**设置连接**与**验证并连接**。点击**在任务中设置**，这台电脑上就会打开一个新任务。
+
+    {/* shot: aws-guided-setup */}
+  </Step>
+  <Step title="确认账号与访问权限">
+    任务会先检查你的 CLI 登录的是哪个 AWS 账号，请确认是你要的账号。接着，在创建任何资源之前，它会询问 Bot 应该被允许做哪些事。建议先从只读访问权限开始，之后可以再放宽。
+  </Step>
+  <Step title="等待完成">
+    任务会创建身份提供者与角色，然后替你保存并测试连接。你不需要把任何内容粘贴到 Nuphos。
+  </Step>
+</Steps>
+
+当 AWS 账号出现在你的连接中，而且它的集群与实例开始出现在 Nuphos 里，就表示设置成功。
+
+破坏性或高风险的云变更会等待你的审批，个别操作则遵循 [自动模式与完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
+
+如果 Nuphos 找不到 CLI，或你点击**改为手动设置**，就会看到下方的控制台逐步指南。
+
+## 在 AWS 控制台手动设置
+
+对话框会带你完成五个步骤，以下说明每个步骤的作用。
+
+<Steps>
+  <Step title="创建身份提供者">
+    在 IAM 控制台打开 **Identity providers → Add provider**，然后选择**OpenID Connect**：
+
+    - **Provider URL:** `https://nuphos.ai`
+    - **Audience:** `sts.amazonaws.com`
+
+    点击 **Add provider**。如果你已经在这个 AWS 账号中添加过，请点击**下一步**略过。
+  </Step>
+  <Step title="创建角色与信任关系">
+    打开 **IAM → Create role**，选择 **Web identity**。选择 `nuphos.ai` 提供者与 `sts.amazonaws.com` audience。接着点击 **Add condition**：key 填 `nuphos.ai:sub`、condition 选 `StringEquals`，值填入你团队的值（对话框会显示，可直接复制）。完成后的信任策略如下：
+
+    ```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Federated": "arn:aws:iam::<your-account-id>:oidc-provider/nuphos.ai"
+          },
+          "Action": "sts:AssumeRoleWithWebIdentity",
+          "Condition": {
+            "StringEquals": {
+              "nuphos.ai:aud": "sts.amazonaws.com",
+              "nuphos.ai:sub": "nuphos:team:<your-team-id>"
+            }
+          }
+        }
+      ]
+    }
+    ```
+
+    <Warning>
+      不要移除 `nuphos.ai:sub` 条件。它把角色锁定在你的团队；少了它，任何 Nuphos 团队都能承担这个角色。
+    </Warning>
+  </Step>
+  <Step title="添加权限">
+    选择 Nuphos 在这个账号中可以做哪些事：
+
+    - **从最小权限开始**：为你使用的服务选择只读策略，例如 `AmazonEC2ReadOnlyAccess` 与 `AmazonS3ReadOnlyAccess`。
+    - **或直接使用 `AdministratorAccess`**：对全新或专用账号来说最简单，但 Bot 可以变更任何东西。
+  </Step>
+  <Step title="命名并创建角色">
+    为角色命名（例如 `NuphosRole`）。确认信任策略同时包含 `aud` 与 `sub` 条件，然后点击 **Create role**。
+  </Step>
+  <Step title="绑定角色">
+    打开新角色，从摘要中复制它的 **ARN**，粘贴到 **IAM 角色 ARN**（格式类似 `arn:aws:iam::123456789012:role/NuphosRole`），然后点击**绑定**。
+  </Step>
+</Steps>
+
+当对话框关闭、账号出现在你的连接中，就表示设置成功。Nuphos 会在保存前先测试角色，所以有问题的信任策略会立即失败，而不是之后才出错。
+
+## 谁可以使用这个连接
+
+在对话框中，**谁可以使用**决定哪些队友可以为自己的 Bot 与任务选择这个账号。新连接默认只有你能使用。一旦共享出去，就只有管理员可以管理它。请见 [谁可以使用连接](/zh-Hans/security/access-control)。
+
+云账号还有两条额外规则：
+
+- 只有**管理员**与**编辑者**可以使用云账号。查看者即使列在名单上也无法使用。
+- 在共享聊天中，发送消息的人与聊天所有者都必须获准使用这个账号。
+
+## 常见权限错误
+
+| 你看到的情况 | 代表什么 | 怎么处理 |
+| --- | --- | --- |
+| 点击**绑定**时出现 `role_not_assumable` | Nuphos 无法借用这个角色。信任策略有误，或仍在更新中。 | 确认提供者 URL 是 `https://nuphos.ai`、audience 是 `sts.amazonaws.com`，且 `sub` 是 `nuphos:team:<your-team-id>`。等一分钟后再试一次。 |
+| 你无法开始新的 AWS 连接 | 你不是管理员。 | 请管理员连接这个账号。 |
+| 你的 Bot 或任务没有这个账号可选 | 你不在它的**谁可以使用**名单上，或你是查看者。 | 请管理员把它共享给你。 |
+| 任务运行时出现 `AccessDenied` 或 `aws_role_permission_denied` | IAM 角色不允许该操作。 | 请负责管理这个 AWS 账号的人，为角色加上范围最小的缺少权限。 |
+
+详情请见[权限错误](/zh-Hans/troubleshooting/permission-errors#云权限错误)。
+
+## 访问权限如何工作
+
+| | |
+| --- | --- |
+| **Nuphos 如何取得访问权限** | 通过 `sts:AssumeRoleWithWebIdentity` 承担你的 IAM 角色 |
+| **如何挡住其他团队** | `sub` 条件 `nuphos:team:<team-id>` |
+| **访问权限持续多久** | 大约一小时，需要时才重新创建 |
+| **Nuphos 保存什么** | 只有角色 ARN，绝不保存你的 AWS 密钥 |
+
+每个 AWS 连接都使用这个 OIDC 信任策略；没有这个策略的角色无法被承担。完整的安全设计请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="Kubernetes 集群" icon="dharmachakra" href="/zh-Hans/infrastructure/clusters">
+    浏览 Nuphos 在你账号中找到的 EKS 集群。
+  </Card>
+  <Card title="谁可以使用连接" icon="users" href="/zh-Hans/security/access-control">
+    把账号共享给适合的队友。
+  </Card>
+  <Card title="GCP" icon="google" href="/zh-Hans/connectors/gcp">
+    用相同方式连接 Google Cloud 项目。
+  </Card>
+</CardGroup>
