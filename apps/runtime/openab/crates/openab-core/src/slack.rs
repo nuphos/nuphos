@@ -106,10 +106,10 @@ impl SlackAdapter {
         Self {
             // Bound every Slack Web API call; an unbounded inline gating call in the
             // read loop could otherwise stall the Socket Mode idle-timeout watchdog.
-            client: reqwest::Client::builder()
+            client: crate::http_client::client_builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
-                .unwrap_or_else(|_| reqwest::Client::new()),
+                .unwrap_or_else(|_| crate::http_client::client()),
             bot_token,
             bot_user_id: tokio::sync::OnceCell::new(),
             user_cache: tokio::sync::Mutex::new(HashMap::new()),
@@ -2691,7 +2691,7 @@ mod socket_keepalive_tests {
             std::future::pending::<()>().await;
         });
 
-        let client = reqwest::Client::builder()
+        let client = crate::http_client::client_builder()
             .resolve("slack.com", addr)
             .build()
             .expect("build client");

@@ -11,6 +11,7 @@ pub mod error_display;
 pub mod format;
 pub mod gateway;
 pub mod hooks;
+pub mod http_client;
 pub mod markdown;
 pub mod media;
 pub mod multibot_cache;
