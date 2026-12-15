@@ -1,0 +1,144 @@
+name: Docs shots
+
+# Takes the docs screenshots (docs/screenshots.md) on a hosted runner, for anyone without a
+# Linux machine to run scripts/docs-shots.sh on. It uploads the AVIFs, a PNG preview of each
+# light one, and on failure the run's logs; it never commits them.
+#   gh workflow run docs-shots.yml --ref <branch> -f locales=zh-TW -f grep='(^| )(members-list)$'
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: The image set, from scripts/shots/sets.ts
+        type: choice
+        options: [docs]
+        default: docs
+      locales:
+        description: Some of en, zh-TW and zh-CN, comma-separated; empty takes them all
+        type: string
+        default: ''
+      grep:
+        description: Playwright's -g, say (^| )(members-list|bots-list)$; empty takes every shot
+        type: string
+        default: ''
+      workers:
+        description: Playwright workers, 1 to 4
+        type: string
+        default: '1'
+
+permissions: {}
+
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    # One app takes every shot in turn, so a full run of each locale and theme is long.
+    timeout-minutes: 45
+    concurrency:
+      group: docs-shots-${{ github.run_id }}
+    permissions:
+      contents: read
+      attestations: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Plain Nix, without FlakeHub, which would need an ID token; no diagnostics leave the runner.
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        with:
+          determinate: false
+          diagnostic-endpoint: ''
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
+          diagnostic-endpoint: ''
+      # Ubuntu 24.04 keeps unprivileged user namespaces from Chrome, so Electron cannot start its
+      # sandbox otherwise.
+      - name: Let Chrome start its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      # Attested openab from openab-cache.yml on main; otherwise the next step compiles it.
+      - id: openab
+        uses: ./.github/actions/openab-binaries
+      # Without the bundle the onboarding runtime list shows every runtime as unavailable.
+      - name: Stage the local runtime
+        working-directory: apps/desktop
+        run: node local-runtime/prepare.mjs --targets linux-x64 --require
+      # The shots shell's Electron runs the app, so pnpm need not download its own.
+      - name: Install dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          bun install --frozen-lockfile
+          (cd apps/backend && bun install --frozen-lockfile)
+          (cd apps/desktop && pnpm install --frozen-lockfile)
+      # The inputs reach the script only through the environment. TMPDIR keeps a failed run's
+      # `Kept <dir>` where the last step can upload it.
+      - name: Take the shots
+        env:
+          SET: ${{ inputs.set }}
+          LOCALES: ${{ inputs.locales }}
+          GREP: ${{ inputs.grep }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          if [[ ! "$SET" =~ ^[a-z][a-z0-9-]*$ ]]; then
+            echo "::error::set must be a name from scripts/shots/sets.ts"
+            exit 1
+          fi
+          if [[ -n "$LOCALES" && ! "$LOCALES" =~ ^(en|zh-TW|zh-CN)(,(en|zh-TW|zh-CN))*$ ]]; then
+            echo "::error::locales must be some of en, zh-TW and zh-CN, comma-separated"
+            exit 1
+          fi
+          if [[ ! "$WORKERS" =~ ^[1-4]$ ]]; then
+            echo "::error::workers must be 1 to 4"
+            exit 1
+          fi
+          args=(--workers="$WORKERS")
+          if [[ -n "$GREP" ]]; then args+=(-g "$GREP"); fi
+          if [[ -n "$LOCALES" ]]; then export DOCS_SHOTS_LOCALES="$LOCALES"; fi
+          export TMPDIR="$RUNNER_TEMP/docs-shots-work"
+          mkdir -p "$TMPDIR"
+          nix develop path:scripts/shots --command \
+            bash scripts/docs-shots.sh "$SET" "$RUNNER_TEMP/docs-shots-out" -- "${args[@]}"
+      # A PNG of each light shot, which a browser opens without an AVIF viewer.
+      - name: Make PNG previews
+        run: |
+          avifdec="$(nix develop path:scripts/shots --command bash -c 'command -v avifdec')"
+          cd "$RUNNER_TEMP/docs-shots-out"
+          find . -name '*-light.avif' | sort | while IFS= read -r avif; do
+            png="$RUNNER_TEMP/docs-shots-previews/${avif%.avif}.png"
+            mkdir -p "$(dirname "$png")"
+            "$avifdec" "$avif" "$png" >/dev/null
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: docs-shots
+          path: ${{ runner.temp }}/docs-shots-out
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: docs-shots-previews
+          path: ${{ runner.temp }}/docs-shots-previews
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: docs-shots-results
+          path: |
+            target/docs-shots-results
+            ${{ runner.temp }}/docs-shots-work
+          if-no-files-found: ignore
+          retention-days: 7
