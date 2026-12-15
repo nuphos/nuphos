@@ -11,6 +11,9 @@ export type AgentChatDeepLinkPayload = {
   cwd?: string
   source?: string
   teamId?: string
+  /** Point and Ask only, never read from a link: send at once, into this task when set. */
+  send?: boolean
+  sessionId?: string
 }
 
 export type AppOpenDeepLinkPayload = {
@@ -184,6 +187,42 @@ export type WindowMacPermissionsApi = {
   /** Point and Ask's switch, shortcut and the grants it needs (macOS 14 or later). */
   pointState(): Promise<PointState>
   pointSetEnabled(enabled: boolean): Promise<PointState>
+}
+
+/** What the Point and Ask HUD is told: a new question, or a key pressed in another app. */
+export type PointHudEvent = 'ask' | 'shortcut' | 'escape'
+
+/** A question on the HUD: where the pointer was, what it was over, and its picture. */
+export type PointAsk = {
+  id: number
+  /** The display the HUD covers, in screen points; everything below is relative to it. */
+  display: { x: number; y: number; width: number; height: number }
+  point: { x: number; y: number }
+  window: {
+    app: string
+    title: string
+    bounds: { x: number; y: number; width: number; height: number }
+  } | null
+  picture: { thumbnail: string; width: number; height: number } | null
+  error: 'no-screen-access' | 'no-display' | 'failed' | null
+  /** The team and task Nuphos showed when the shortcut was pressed. */
+  teamId: string | null
+  sessionId: string | null
+}
+
+/** The Point and Ask HUD's own window, loaded with `?point`. */
+export type WindowPointHudApi = {
+  pointHudAsk(): Promise<PointAsk | null>
+  onPointHud(listener: (event: PointHudEvent) => void): () => void
+  /** Into the task open when it was asked (`current`), or a new one. False when there is no
+   * picture or no question to send. */
+  pointHudSend(question: string, teamId: string, current: boolean): Promise<boolean>
+  pointHudClose(): Promise<void>
+  pointHudRetry(): Promise<void>
+  pointHudCapturesMouse(captures: boolean): Promise<void>
+  /** Brings Nuphos forward, at `path` when given. */
+  pointHudOpenNuphos(path: string | null): Promise<void>
+  pointHudOpenMicrophoneSettings(): Promise<void>
 }
 
 export type PointState = {
