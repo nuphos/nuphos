@@ -30,8 +30,3 @@ export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
     channelBridges: plaintext,
   }
 }
-
-/** An `e2e1.` envelope (#7146): ciphertext a member's device or a computer sealed. */
-export function isEnvelope(value: string): boolean {
-  return /^e2e1\.\d+\.[\w-]+$/u.test(value)
-}
