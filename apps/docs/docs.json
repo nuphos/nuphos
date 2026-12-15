@@ -357,6 +357,19 @@
                 ]
               }
             ]
+          },
+          {
+            "tab": "開發者",
+            "groups": [
+              {
+                "group": "開發者",
+                "pages": [
+                  "zh-Hant/developers/cli",
+                  "zh-Hant/developers/self-host",
+                  "zh-Hant/developers/helm"
+                ]
+              }
+            ]
           }
         ]
       },
@@ -469,6 +482,19 @@
                   "zh-Hans/troubleshooting/macos-permissions",
                   "zh-Hans/troubleshooting/is-it-nuphos-or-my-computer",
                   "zh-Hans/troubleshooting/faq"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "开发者",
+            "groups": [
+              {
+                "group": "开发者",
+                "pages": [
+                  "zh-Hans/developers/cli",
+                  "zh-Hans/developers/self-host",
+                  "zh-Hans/developers/helm"
                 ]
               }
             ]
