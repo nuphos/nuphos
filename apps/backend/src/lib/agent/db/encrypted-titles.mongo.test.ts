@@ -15,7 +15,7 @@ const PLAIN = new ObjectId()
 const ENCRYPTED = new ObjectId()
 const USER = new ObjectId().toHexString()
 const FIRST = 'Rotate the staging database password tonight'
-const SEALED = `e2e1.1.${'c2VhbGVk'.repeat(8)}`
+const SEALED = 'e2e1.1.c2VhbGVk'
 
 const sync = (teamId: ObjectId, title = '') =>
   syncConversationTranscriptUnlocked({
