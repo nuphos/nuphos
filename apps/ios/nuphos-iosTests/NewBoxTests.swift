@@ -21,8 +21,8 @@ struct NewBoxTests {
     }
 
     private static func sendsDesktopsRequest() {
-        #expect(NewBox.path == "agent/devices/boxes")
-        #expect(NewBox.resumePath(deviceId: "box-1") == "agent/devices/box-1/box/resume")
+        #expect(NewBox.path == "agent/devices")
+        #expect(NewBox.resumePath(deviceId: "box-1") == "agent/devices/box-1/resume")
         #expect(NewBox.defaultName(after: []) == "Computer 1")
         #expect(NewBox.defaultName(after: ["Computer 2", "Computer 10", "Mac", "My Computer 40"]) == "Computer 11")
 
@@ -74,7 +74,7 @@ struct NewBoxTests {
         #expect(!NewBox.resumable(state: "running", access: "owner"))
         #expect(!NewBox.resumable(state: "creating", access: "owner"))
 
-        #expect(NewBox.deletePath(deviceId: "box-1") == "agent/devices/box-1/box")
+        #expect(NewBox.deletePath(deviceId: "box-1") == "agent/devices/box-1")
         #expect(NewBox.deletable(isBox: true, access: "owner"))
         #expect(!NewBox.deletable(isBox: true, access: "manage"), "only its owner deletes a Box")
         #expect(!NewBox.deletable(isBox: true, access: "use"))
