@@ -1,3 +1,5 @@
+import { openConversation } from '../vault/conversation.ts'
+
 import { callJson } from './http'
 
 import type { ConversationsPage } from './types'
@@ -47,5 +49,12 @@ export async function listConversations(
 
   const route = `/agent/conversations?${String(params)}`
 
-  return callJson<ConversationsPage>('GET', route, undefined, 12_000)
+  const page = await callJson<ConversationsPage>('GET', route, undefined, 12_000)
+
+  return {
+    ...page,
+    conversations: await Promise.all(
+      page.conversations.map((c) => openConversation(c.teamId ?? teamId, c.sessionId, c)),
+    ),
+  }
 }

@@ -1,0 +1,138 @@
+---
+title: "群聊"
+description: "创建群聊、邀请需要的队友与 Bot，并了解多个 Bot 在同一个聊天中时由谁回答。"
+---
+
+本页协助你为项目创建群聊、加入合适的成员与 Bot，并了解谁会回答。
+
+**群聊**是有多位队友与 Bot 在其中的聊天。**Bot** 是一位会记住你工作内容的 AI 队友，隶属于团队中的某一个人。其他用语请参考[内核概念](/zh-Hans/concepts)。
+
+<Frame caption="项目群聊，队友在其中与 Bot 协作。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/channel-project-light.avif" alt="website-redesign 群聊，Ben Ortiz 与 Ada Park 与 Docs helper 协作，包含 @Docs helper 的提及与回复" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/channel-project-dark.avif" alt="website-redesign 群聊，Ben Ortiz 与 Ada Park 与 Docs helper 协作，包含 @Docs helper 的提及与回复" />
+</Frame>
+
+## 何时使用群聊
+
+- 你希望队友与 Bot 在同一个地方处理同一件事。
+- 你希望项目中的每个人都能看到相同的问题与回答。
+- 如果是只有你该看到的工作，请改在与 Bot 的直接聊天中进行，那个聊天只有你看得到。请参阅[共享与可见度](/zh-Hans/team/sharing-and-visibility)。
+
+## 创建群聊
+
+<Steps>
+  <Step title="打开“新”菜单">
+    在侧边栏中选择**新**（**+** 按钮）。
+  </Step>
+  <Step title="选择新建群聊">
+    选择**新建群聊**。
+  </Step>
+  <Step title="为聊天命名">
+    输入名称，例如 `Website redesign`。名称是选填的，若不填，聊天会以成员名称命名。
+  </Step>
+  <Step title="选择队友与 Bot">
+    选择你要加入聊天的每位队友与 Bot。你可以选择自己的 Bot，以及任何队友已设为公开的 Bot。
+  </Step>
+  <Step title="创建聊天">
+    选择**创建**。
+  </Step>
+</Steps>
+
+当新聊天打开，并显示“这里的每个人都会看到每条消息，并自己决定要不要回复，就像普通的群聊。”时，就表示成功了。
+
+<Frame caption="创建群聊、命名，并选择要加入的队友与 Bot。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/channel-new-light.avif" alt="新建群聊对话框，已输入 pricing-launch，并选取 Ben Ortiz 与 Docs helper" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/channel-new-dark.avif" alt="新建群聊对话框，已输入 pricing-launch，并选取 Ben Ortiz 与 Docs helper" />
+</Frame>
+
+<Note>
+  如果你只选了一个 Bot 且名称留空，Nuphos 会打开你与该 Bot 的直接聊天，而不是群聊。请输入名称，或再选一位成员，才会维持为群聊。
+</Note>
+
+<Warning>
+  当你选择队友的 Bot 时，对话框会显示“Bot 的所有者可以查看这个对话。”即使你没有邀请对方，该队友也能读到 Bot 在聊天期间，聊天里所有人发布的每一条消息。移除 Bot 或关闭**公开**，只会让他们看不到之后的新消息，不会让他们看不到先前已发布的消息。
+</Warning>
+
+## 稍后再加入成员或 Bot
+
+群聊中的任何人都可以再加入更多队友与 Bot。
+
+<Steps>
+  <Step title="打开共享">
+    在聊天右上角，选择成员头像那一排（**与队友共享**），**共享**面板就会打开。
+  </Step>
+  <Step title="选择要加入的对象">
+    选择你要加入的队友与 Bot。
+  </Step>
+  <Step title="加入他们">
+    选择添加按钮。依你选择的人数，按钮会显示**添加 1 人**或**添加 2 人**。
+  </Step>
+</Steps>
+
+当新成员出现在**这个聊天里**底下时，就表示成功了。
+
+{/* shot: channel-add-bot — The Share panel of a group chat, with a Bot being added under In this chat */}
+
+<Note>
+  你加入的人可以读到整个聊天内容，包括他们加入之前的消息。加入新成员之前，请先检查聊天记录。
+</Note>
+
+## 选择团队中还有谁可以查看聊天
+
+由聊天的所有者在**共享**面板中成员列表上方的那一行设置。
+
+| 选项 | 谁可以阅读 | 谁可以发言 |
+| --- | --- | --- |
+| **仅限受邀者** | 聊天成员 | 聊天成员 |
+| **团队所有成员** · **可查看** | 团队中的所有人 | 聊天成员 |
+| **团队所有成员** · **可查看和回复** | 团队中的所有人 | 团队中的所有人 |
+
+只有所有者可以变更此设置。其他成员会看到“只有所有者可以更改访问权限。”
+
+## 更换聊天的照片
+
+在桌面版，聊天的所有者可以用以下两种方式更换聊天的照片：
+
+- 点击聊天顶端的照片。
+- 在侧边栏的聊天上右键点击，或打开它的 **⋯**（**更多操作**）菜单，然后选择**更换照片**。
+
+其他成员无法更换照片，关联到 Slack 频道的聊天中，任何人也都无法更换。
+
+## Bot 在群聊中的行为
+
+- **每个 Bot 都会读到每条消息。** 每个 Bot 会像人一样，自行判断消息是否是给它的。
+- **提及 Bot，就能把消息指向它。** 输入 **@** 并选择 Bot 的名称。
+- **Bot 之间可以互相回答。** 每个 Bot 都被引导为只在消息是给它时才发言，而 Nuphos 不会在来回达到一定次数后自动暂停 Bot 之间的回复。如果 Bot 一直来回回复，请发一条消息介入，或把其中一个移出聊天。
+- **Bot 以其所有者的权限运行。** 在群聊中，Bot 会在其所有者的电脑上运行，并可使用为它选取、且所有者有权使用的连接（管理员也没有例外），即使发言的队友不在那些连接的成员列表中也一样。请只邀请你信任能使用该 Bot 权限的人，或缩减为该 Bot 选取的连接。请参阅[访问控制](/security/access-control)。
+- **队友的 Bot 只有在公开时才会留在聊天中。** 如果所有者关闭**公开**，该 Bot 就会离开队友的群聊（所有者仍可读到 Bot 在聊天期间，聊天里所有人发布的消息，只是看不到之后的新消息）。
+
+### 主导 Bot
+
+有些群聊有一个**主导 Bot**。主导 Bot 负责确保每条消息都得到回答。
+
+- 如果有消息没有得到回答，Nuphos 只会提醒主导 Bot，所以你只会得到一个回答，而不是每个 Bot 各回一次。
+- 没有主导 Bot 的聊天中，每个读到该消息的 Bot 都会收到这个提醒。
+
+当你用**从 Grok Bot 导入…**带入共用聊天时，该聊天就会有主导 Bot。导入检阅画面会在 Bot 名称旁显示**主导 Bot**。
+
+{/* shot: channel-lead-bot — The Grok Bot import review, showing a shared chat with its Lead Bot */}
+
+## 目前还做不到的事
+
+- **为你在 Nuphos 中创建的聊天指定主导 Bot。** 请改在聊天中说明由哪个 Bot 回答，或用 **@** 提及该 Bot。
+- **对新加入的人隐藏较早的消息。** 请改为新成员另开一个新的群聊。
+- **让一个 Bot 在每个聊天中各有独立的记忆。** Bot 在它所在的所有聊天中，共用同一份记忆。请参阅[一个 Bot，两个私人项目](/zh-Hans/team/recipe-one-bot-two-projects)。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="共享与可见度" icon="eye" href="/zh-Hans/team/sharing-and-visibility">
+    谁可以阅读 Bot 聊天、任务与群聊。
+  </Card>
+  <Card title="一个 Bot，两个私人项目" icon="lock" href="/zh-Hans/team/recipe-one-bot-two-projects">
+    让两个项目彼此分开。
+  </Card>
+  <Card title="成员与角色" icon="users" href="/zh-Hans/team/members-and-roles">
+    邀请队友并选择他们的角色。
+  </Card>
+</CardGroup>

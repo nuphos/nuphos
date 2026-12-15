@@ -12,8 +12,8 @@ import type { GeneralAccess } from '../../api/agent-types'
 const GENERAL_OPTIONS: { value: GeneralAccess; title: string; detail: string }[] = [
   {
     value: 'none',
-    title: t('Only people invited'),
-    detail: t('Only you and the people you invite'),
+    title: t('Only people added'),
+    detail: t('Only you and the people you add'),
   },
   { value: 'view', title: t('Everyone in the team'), detail: t('Can view') },
   { value: 'reply', title: t('Everyone in the team'), detail: t('Can view and reply') },

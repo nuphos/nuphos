@@ -117,8 +117,8 @@ The chart generates the JWT secret, Mongo password and storage secret key
 on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GEMINI_API_KEY`. Keep the Mongo password
-alphanumeric: it is placed in the connection URI as is. `extraObjects` renders any manifest with the release, such
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GEMINI_API_KEY`. Keep the Mongo and Redis
+passwords alphanumeric: they are placed in connection URIs as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
 variables and never calls a secrets manager itself.
@@ -179,8 +179,8 @@ segments in the `nuphos-journal` bucket.
 
 To use your own Valkey, Redis or Dragonfly instead, set `valkey.enabled: false`
 and give the backend its URL, `redis://[user:password@]host:port/db` or
-`rediss://` for TLS. Either put it in `redis.url`, which the chart keeps in its
-Secret, or keep it in a Secret you manage, such as `secrets.existingSecret`:
+`rediss://` for TLS, through a Secret you manage, such as
+`secrets.existingSecret`. Credentials go in the URL:
 
 ```yaml
 valkey:
@@ -191,12 +191,11 @@ redis:
     key: ATLAS_REDIS_URL
 ```
 
-Without a password in the URL, the backend uses `secrets.redisPassword`
-(`REDIS_PASSWORD`). Set only one of these; the chart refuses more.
+The chart refuses `redis.urlSecret` while `valkey.enabled` is on.
 
 With Redis the backend rolls out a new pod before it stops an old one, and
 `backend.replicas` can be above 1. Without it (`valkey.enabled: false` and no
-`redis` settings) cron and the queues are off, the backend runs one replica and
+`redis.urlSecret`) cron and the queues are off, the backend runs one replica and
 is recreated on upgrade; the chart refuses more replicas.
 
 A stopping backend drains its agent runs for up to
@@ -248,17 +247,17 @@ cover only the services the chart runs; label the backend with
 
 When you already keep the backend's settings in a Secret or ConfigMap, load it
 with `backend.envFrom`. A variable the chart sets under `env` wins over the
-same one from `envFrom`, so list the ones to leave to your Secret in
-`backend.omitEnv`, by exact name or by a prefix ending in `*`. The chart sets no
-variable whose value is empty, so unset optional values such as
-`google.clientId` never hide yours.
+same one from `envFrom`; to change one, set it in `backend.extraEnv`, which
+replaces it by name. The chart sets no variable whose value is empty, so unset
+optional values such as `google.clientId` never hide yours, and turning off
+`mongo.enabled`, `storage.enabled` or `valkey.enabled` drops the variables of that
+service.
 
 ```yaml
 backend:
   envFrom:
     - secretRef:
         name: nuphos-backend-env
-  omitEnv: [STORAGE_SECRET_KEY, 'NUPHOS_FILE_TRANSFER_S3_*', 'ATLAS_SKILLS_*', 'JOURNAL_*']
 ```
 
 The backend also takes:
@@ -282,6 +281,28 @@ Upgrade with the values file you installed with, or with
 `--reset-then-reuse-values` (Helm 3.14+). Plain `--reuse-values` keeps the
 previous chart's defaults, so settings added in a newer chart are missing and the
 upgrade fails to render.
+
+## Upgrading to 0.6.0
+
+Redis has one way in per setup: the bundled Valkey, or `redis.urlSecret`.
+
+- `redis.url` is gone. Put the URL in a Secret, for example
+  `secrets.existingSecret` under `ATLAS_REDIS_URL`, and point
+  `redis.urlSecret` at it. While `redis.url` is set, the chart fails with
+  `redis.url was removed in chart 0.6.0`.
+- `secrets.redisPassword` now sets only the bundled Valkey's password and must
+  be URL-safe, as must the password an earlier install kept in the generated
+  Secret. The chart refuses to upgrade otherwise; set a new
+  `secrets.redisPassword` and restart the `<release>-valkey` StatefulSet. With
+  your own Redis, put the password in its URL (`redis://:password@host:6379/0`);
+  `REDIS_PASSWORD` no longer fills it in.
+- The chart passes the bundled Valkey's password in `ATLAS_REDIS_URL`, so a
+  `REDIS_PASSWORD` in `secrets.existingSecret` must be URL-safe too.
+- The chart no longer sets `ATLAS_REDIS_ENABLED`: the backend turns Redis on
+  when `ATLAS_REDIS_URL` or `ATLAS_REDIS_SENTINELS` is set.
+- `backend.omitEnv` is gone. Set a variable in `backend.extraEnv` to replace the
+  chart's. While `backend.omitEnv` is set, the chart fails with
+  `backend.omitEnv was removed in chart 0.6.0`.
 
 ## Upgrading to 0.5.0
 
