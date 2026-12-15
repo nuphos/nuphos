@@ -3,6 +3,7 @@
 // session. Split out of preview-transcript.ts, which sits at the max-lines
 // limit.
 import { renderAttributedMessage } from '@/lib/agent/message-metadata'
+import { ENVELOPE_IN_TEXT } from '@/lib/identity/encryption'
 
 import { backgroundWorkNotice } from './background-work'
 import { steeringHistoryText } from './steering-receipt'
@@ -42,6 +43,14 @@ function partText(part: unknown): string | null {
   return null
 }
 
+/** Where a cut at `from` keeps sealed text whole: past the end of the envelope it would split. */
+function outsideEnvelopes(text: string, from: number): number {
+  for (const { index, 0: one } of text.matchAll(ENVELOPE_IN_TEXT))
+    if (index < from && from < index + one.length) return index + one.length
+
+  return from
+}
+
 /**
  * What an existing conversation looked like before this turn, for the first
  * prompt of a freshly created inner session — a pod replaced, a session
@@ -79,9 +88,10 @@ export function previewHistoryPreamble(
     let line = render(text)
 
     // Only the newest message is ever cut, and from its start: its end is the
-    // latest correction or answer, the part an agent most needs.
+    // latest correction or answer, the part an agent most needs. An envelope is kept whole or
+    // left out, since a computer opens only whole ones.
     if (line.length > budget && lines.length === 0)
-      line = render(`…${text.slice(line.length - budget + 1)}`)
+      line = render(`…${text.slice(outsideEnvelopes(text, line.length - budget + 1))}`)
     if (line.length > budget) {
       omitted = true
       break

@@ -56,6 +56,19 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   return capabilities(team?.encryption?.state)
 }
 
+export type EncryptedTurn = { teamId: string; conversationId: string }
+
+/**
+ * How an end-to-end encrypted team's turn names its team and conversation (nuphos/nuphos#7150):
+ * the computer opens the turn and seals the reply for exactly that place, and refuses otherwise.
+ */
+export async function encryptedTurn({
+  teamId,
+  conversationId,
+}: EncryptedTurn): Promise<EncryptedTurn | undefined> {
+  return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
+}
+
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
 export async function assertBridgesAllowed(teamId: string): Promise<void> {
   if (!(await teamCapabilities(teamId)).channelBridges)
