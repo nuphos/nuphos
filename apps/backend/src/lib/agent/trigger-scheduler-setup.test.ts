@@ -9,6 +9,7 @@ test('BullMQ connects to ATLAS_REDIS_URL instead of the Sentinels', () => {
 
   config.redis.url = 'rediss://queue.example:6390/1'
   // REDIS_PASSWORD belongs to the Sentinels; the URL carries its own credentials.
+  // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- fake fixture, never sent anywhere
   config.redis.password = 'sentinel-only'
   config.redis.sentinels = ['sentinel:26379']
 
