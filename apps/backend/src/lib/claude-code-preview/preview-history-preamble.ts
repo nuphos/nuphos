@@ -3,7 +3,7 @@
 // session. Split out of preview-transcript.ts, which sits at the max-lines
 // limit.
 import { renderAttributedMessage } from '@/lib/agent/message-metadata'
-import { ENVELOPE_IN_TEXT } from '@/lib/identity/encryption'
+import { ENVELOPE_RUNS } from '@/lib/identity/encryption'
 
 import { backgroundWorkNotice } from './background-work'
 import { steeringHistoryText } from './steering-receipt'
@@ -43,10 +43,14 @@ function partText(part: unknown): string | null {
   return null
 }
 
-/** Where a cut at `from` keeps sealed text whole: past the end of the envelope it would split. */
+/** Where a cut at `from` keeps sealed text whole: at the next envelope after the one it would split. */
 function outsideEnvelopes(text: string, from: number): number {
-  for (const { index, 0: one } of text.matchAll(ENVELOPE_IN_TEXT))
-    if (index < from && from < index + one.length) return index + one.length
+  for (const { index, 0: run } of text.matchAll(ENVELOPE_RUNS)) {
+    if (index >= from || from >= index + run.length) continue
+    const next = run.indexOf('e2e1.', from - index)
+
+    return next < 0 ? index + run.length : index + next
+  }
 
   return from
 }

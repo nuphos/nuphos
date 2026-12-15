@@ -42,8 +42,8 @@ export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
  */
 export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
 
-/** Envelopes inside other text: each stops where the next `e2e1.` begins. */
-export const ENVELOPE_IN_TEXT = /e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-])+/g
+/** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
+export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
 
 export function isEnvelope(value: unknown): value is string {
   return typeof value === 'string' && ENVELOPES.test(value)
