@@ -32,8 +32,6 @@ jobs:
     runs-on: ubuntu-24.04
     # One app takes every shot in turn, so a full run of each locale and theme is long.
     timeout-minutes: 45
-    concurrency:
-      group: docs-shots-${{ github.run_id }}
     permissions:
       contents: read
       attestations: read
@@ -75,14 +73,18 @@ jobs:
       - name: Stage the local runtime
         working-directory: apps/desktop
         run: node local-runtime/prepare.mjs --targets linux-x64 --require
-      # The shots shell's Electron runs the app, so pnpm need not download its own.
+      # In the shots shell, whose Electron runs the app, so pnpm need not download its own. pnpm
+      # builds node-pty there with the shell's compiler instead of taking the build the cached
+      # store kept from outside it, which the app failed to load. Loading it here fails at once
+      # with the real error, not later as a timeout waiting for the window.
       - name: Install dependencies
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: |
-          bun install --frozen-lockfile
-          (cd apps/backend && bun install --frozen-lockfile)
-          (cd apps/desktop && pnpm install --frozen-lockfile)
+          nix develop path:scripts/shots --command bash -euo pipefail -c '
+            bun install --frozen-lockfile
+            (cd apps/backend && bun install --frozen-lockfile)
+            (cd apps/desktop && pnpm install --frozen-lockfile --config.side-effects-cache=false)
+            ELECTRON_RUN_AS_NODE=1 electron -e "require(\"./apps/desktop/node_modules/node-pty/build/Release/pty.node\")"
+          '
       # The inputs reach the script only through the environment. TMPDIR keeps a failed run's
       # `Kept <dir>` where the last step can upload it.
       - name: Take the shots
