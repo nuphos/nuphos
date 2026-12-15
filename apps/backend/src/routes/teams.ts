@@ -68,7 +68,6 @@ import { teamConnectorsRoutes } from '@/routes/team-connectors'
 import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
-import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import {
   dispatchConversationTeamApi,
