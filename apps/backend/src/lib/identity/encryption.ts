@@ -17,8 +17,6 @@ export type TeamCapabilities = {
   liveVoice: 'available' | 'notice'
   /** Slack, Discord and other chat bridges, which post plaintext to a third party. */
   channelBridges: boolean
-  /** Turns a computer reads as they come; otherwise each names its place to open and seal in. */
-  plaintextTurns: boolean
 }
 
 export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
@@ -30,7 +28,6 @@ export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
     serverTitles: plaintext,
     liveVoice: plaintext ? 'available' : 'notice',
     channelBridges: plaintext,
-    plaintextTurns: plaintext,
   }
 }
 
@@ -41,9 +38,6 @@ export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
  * A payload holds at least salt, nonce and tag: 44 bytes, 59 characters of base64url.
  */
 export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
-
-/** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
-export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
 
 export function isEnvelope(value: unknown): value is string {
   return typeof value === 'string' && ENVELOPES.test(value)

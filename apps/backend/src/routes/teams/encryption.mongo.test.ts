@@ -136,7 +136,6 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team encryption on MongoDB', () 
       serverTitles: false,
       liveVoice: 'notice',
       channelBridges: false,
-      plaintextTurns: false,
     })
 
     // Asking again changes nothing.
