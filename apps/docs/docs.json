@@ -299,6 +299,18 @@
                   "zh-Hant/use/approvals",
                   "zh-Hant/use/mobile"
                 ]
+              },
+              {
+                "group": "團隊協作",
+                "pages": [
+                  "zh-Hant/team/members-and-roles",
+                  "zh-Hant/team/share-a-computer",
+                  "zh-Hant/team/group-chats",
+                  "zh-Hant/team/sharing-and-visibility",
+                  "zh-Hant/team/recipe-one-bot-two-projects",
+                  "zh-Hant/team/history-and-files",
+                  "zh-Hant/team/audit-log"
+                ]
               }
             ]
           }
@@ -357,6 +369,18 @@
                   "zh-Hans/use/tasks",
                   "zh-Hans/use/approvals",
                   "zh-Hans/use/mobile"
+                ]
+              },
+              {
+                "group": "团队协作",
+                "pages": [
+                  "zh-Hans/team/members-and-roles",
+                  "zh-Hans/team/share-a-computer",
+                  "zh-Hans/team/group-chats",
+                  "zh-Hans/team/sharing-and-visibility",
+                  "zh-Hans/team/recipe-one-bot-two-projects",
+                  "zh-Hans/team/history-and-files",
+                  "zh-Hans/team/audit-log"
                 ]
               }
             ]
