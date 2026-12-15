@@ -4,6 +4,8 @@ import SwiftUI
 struct SavedAccountsView: View {
     @Environment(AuthSession.self) private var session
     var allowAdding = false
+    /// Account's tighter rows, matching the other list rows there.
+    var compact = false
     var editProfile: (() -> Void)? = nil
     var onContinueWithActiveAccount: (() -> Void)? = nil
     @State private var removing: SavedAccount?
@@ -31,7 +33,6 @@ struct SavedAccountsView: View {
                     }
                     .foregroundStyle(Theme.heading)
                     .frame(minHeight: 44)
-                    .padding(.vertical, rowPadding)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -117,8 +118,8 @@ struct SavedAccountsView: View {
     private var separator: some View { Divider().padding(.leading, iconSize + 12) }
 
     /// The Account sheet lists these rows next to Integrations, so it uses a tighter row than sign-in.
-    private var iconSize: CGFloat { allowAdding ? 28 : 36 }
-    private var rowPadding: CGFloat { allowAdding ? 0 : 8 }
+    private var iconSize: CGFloat { compact ? 28 : 36 }
+    private var rowPadding: CGFloat { compact ? 0 : 8 }
 
     private func serverLabel(_ origin: String) -> String? {
         guard let url = URL(string: origin), url != NuphosAPI.defaultBaseURL else { return nil }

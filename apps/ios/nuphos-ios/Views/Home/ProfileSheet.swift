@@ -38,7 +38,7 @@ struct ProfileSheet: View {
                 if let store { teamSection(store) }
 
                 Section("Signed-in accounts") {
-                    SavedAccountsView(allowAdding: true, editProfile: { editing = true })
+                    SavedAccountsView(allowAdding: true, compact: true, editProfile: { editing = true })
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
                 .listRowBackground(Theme.surface)
@@ -219,11 +219,9 @@ struct ProfileSheet: View {
     private func teamSection(_ store: AgentStore) -> some View {
         Section("Team") {
             if let team = store.selectedTeam {
-                Button { showTeamDetail = true } label: { teamRow(team, chevron: true) }
+                Button { showTeamDetail = true } label: { teamRow(team) }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("team-current")
-            }
-            if store.selectedTeam != nil {
                 Button { showTeamSwitcher = true } label: {
                     Label { Text("Switch team") } icon: { LucideIcon("arrow-left-right") }
                 }
@@ -239,7 +237,7 @@ struct ProfileSheet: View {
     }
 
     /// Laid out like the Integrations rows (default list height and insets) so the sections match.
-    private func teamRow(_ team: Team, chevron: Bool) -> some View {
+    private func teamRow(_ team: Team) -> some View {
         HStack {
             Label {
                 Text(team.name).foregroundStyle(Theme.heading)
@@ -247,9 +245,7 @@ struct ProfileSheet: View {
                 TeamAvatar(team: team, size: 24)
             }
             Spacer(minLength: 0)
-            if chevron {
-                LucideIcon("chevron-right", size: 16).foregroundStyle(Theme.muted)
-            }
+            LucideIcon("chevron-right", size: 16).foregroundStyle(Theme.muted)
         }
         .contentShape(Rectangle())
     }
@@ -379,7 +375,7 @@ private struct TeamSwitchSheet: View {
                             HStack(spacing: 12) {
                                 TeamSelectionLabel(team: team)
                                 if current {
-                                    LucideIcon("check").accessibilityLabel("Current team")
+                                    LucideIcon("check").accessibilityHidden(true)
                                 }
                             }
                             .frame(minHeight: 44)

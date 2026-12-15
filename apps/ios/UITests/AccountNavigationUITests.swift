@@ -32,6 +32,17 @@ final class AccountNavigationUITests: XCTestCase {
         captureFirstUse("No runtime — computers")
     }
 
+    func testNoTeamAccountOffersCreateOrJoinOnly() throws {
+        let app = try launchFirstUse(hasTeam: false)
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 12))
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-setup"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["team-current"].exists)
+        XCTAssertFalse(app.buttons["team-switch"].exists)
+        app.buttons["team-setup"].tap()
+        XCTAssertTrue(app.textFields["Team name"].waitForExistence(timeout: 5))
+    }
+
     private func launchFirstUse(hasTeam: Bool) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "tests/fixtures/channel-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])

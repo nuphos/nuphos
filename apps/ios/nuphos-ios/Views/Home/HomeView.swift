@@ -61,12 +61,12 @@ struct HomeView: View {
                           isPortrait: portraitWindow,
                           hasVerticalBar: hasVerticalBar)
     }
-    private var usesCompactWorkspaceSwitcher: Bool { sidebarLayout == .duoLandscape && !desktopOpen }
+    private var isDuoLandscapeWithoutDesktop: Bool { sidebarLayout == .duoLandscape && !desktopOpen }
     private var usesConversationDrawer: Bool {
         sidebarLayout.usesDrawer(hasConversation: openChat != nil, desktopOpen: desktopOpen)
     }
     private var canToggleSidebar: Bool {
-        usesConversationDrawer || (usesCompactWorkspaceSwitcher && openChat != nil)
+        usesConversationDrawer || (isDuoLandscapeWithoutDesktop && openChat != nil)
     }
     private var columns: Binding<NavigationSplitViewVisibility> {
         NavigationSplitViewVisibility.homeSidebar($visibleColumns, allowsToggle: canToggleSidebar)
@@ -125,12 +125,12 @@ struct HomeView: View {
             .navigationTitle(Text(verbatim: coverHeader ? "" : store?.selectedTeam?.name ?? ""))
             .toolbar(removing: canToggleSidebar ? nil : .sidebarToggle)
             .toolbar {
-                if !coverHeader, sizeClass != .regular || openChat != nil || usesCompactWorkspaceSwitcher {
+                if !coverHeader, sizeClass != .regular || openChat != nil || isDuoLandscapeWithoutDesktop {
                     // On iPhone the account sits at the leading edge; the actions stay trailing.
                     if accountLeading {
                         ToolbarItem(placement: .topBarLeading) { accountButton.buttonStyle(.plain) }
                     }
-                    if usesCompactWorkspaceSwitcher || usesConversationDrawer {
+                    if isDuoLandscapeWithoutDesktop || usesConversationDrawer {
                         ToolbarItem(placement: .topBarTrailing) {
                             HStack(spacing: 0) { homeActions(includeAccount: !accountLeading) }.buttonStyle(.plain)
                                 .glass(interactive: true, in: Capsule())
@@ -251,7 +251,7 @@ struct HomeView: View {
                 }
             }
             .toolbar {
-                if sizeClass == .regular, openChat == nil, !usesCompactWorkspaceSwitcher {
+                if sizeClass == .regular, openChat == nil, !isDuoLandscapeWithoutDesktop {
                     ToolbarItemGroup(placement: .topBarTrailing) { homeActions(includeAccount: true) }
                 }
             }
@@ -528,7 +528,7 @@ struct HomeView: View {
     private func homeList(_ tab: HomePage) -> some View {
         AgentPage(page: .constant(tab),
                   openChat: $openChat, showNewBot: tab == .chats ? $showNewBot : .constant(false),
-                  insetSelection: usesCompactWorkspaceSwitcher)
+                  insetSelection: isDuoLandscapeWithoutDesktop)
 
     }
 
