@@ -6,7 +6,7 @@ description: "Get a runtime working again when its computer is offline or it ask
 This page helps you bring a runtime back when it shows as offline or asks you to sign in again.
 
 A **runtime** is one coding tool, such as Claude Code, Codex or Antigravity, installed on a computer.
-A **computer** is the machine it runs on: your laptop, your own server, or a **Box** (cloud computer) that Nuphos runs for your team.
+A **computer** is the machine it runs on: your laptop, your own server, or a computer that Nuphos runs for your team.
 See the [Glossary](/concepts) for the other terms on this page.
 
 ## Check what the runtime says
@@ -28,7 +28,7 @@ Every runtime shows its state on its computer's card.
 | What you see | What it means | What to do |
 |---|---|---|
 | **Online** | The runtime is ready. | Nothing. |
-| **Connecting…** or **Starting…** | Nuphos is still reaching the computer. A new Box can take about a minute. | Wait a minute, then look again. |
+| **Connecting…** or **Starting…** | Nuphos is still reaching the computer. A new computer from Nuphos can take about a minute. | Wait a minute, then look again. |
 | **Offline** or **Unreachable** | Nuphos can't reach that computer. | Follow [The computer is offline](#the-computer-is-offline). |
 | **Sign in required**, or a greyed-out icon that reads **Sign in** | The runtime is installed, but its sign-in expired or was never done. | Follow [The runtime needs you to sign in](#the-runtime-needs-you-to-sign-in). |
 | **Disabled** | An Admin turned off a hosted or external team runtime (a computer's own runtimes have no disabled state — they are added or removed). | Ask an Admin to choose **Enable runtime**. |
@@ -39,16 +39,16 @@ Nuphos can only use a runtime while its computer is on and connected to the inte
 What to check depends on the kind of computer.
 
 <Frame caption="Settings → Computers showing an offline laptop beside running computers.">
-  <img className="block dark:hidden" src="/images/shots/runtime-offline-light.avif" alt="Settings → Computers showing Ada's MacBook marked Offline beside running Studio server and Studio Box computers" />
-  <img className="hidden dark:block" src="/images/shots/runtime-offline-dark.avif" alt="Settings → Computers showing Ada's MacBook marked Offline beside running Studio server and Studio Box computers" />
+  <img className="block dark:hidden" src="/images/shots/runtime-offline-light.avif" alt="Settings → Computers showing Ada's MacBook marked Offline beside running Studio server and a computer from Nuphos" />
+  <img className="hidden dark:block" src="/images/shots/runtime-offline-dark.avif" alt="Settings → Computers showing Ada's MacBook marked Offline beside running Studio server and a computer from Nuphos" />
 </Frame>
 
 <Steps>
   <Step title="Your laptop">
     Wake the laptop, connect it to the internet, and open the Nuphos app on it. A laptop that is asleep or closed is offline.
   </Step>
-  <Step title="A Box (cloud computer)">
-    On the Box's card in **Settings** → **Computers**, open the menu and choose **Resume**. If the menu shows **Retry**, choose it.
+  <Step title="A computer from Nuphos">
+    On the computer's card in **Settings** → **Computers**, open the menu and choose **Resume**. If the menu shows **Retry**, choose it.
   </Step>
   <Step title="Your own server">
     Sign in to the server and check that `nuphos agent` is still running.
@@ -90,7 +90,7 @@ You'll know it worked when Nuphos says the runtime **is now signed in** and its 
 **Antigravity** is Google's coding tool. Its command is `agy`. Whether Nuphos reuses your terminal's `agy` sign-in depends on the runtime and operating system:
 
 - **Your personal Mac or Windows computer's default Antigravity runtime:** Nuphos deliberately shares your operating system's keyring with `agy` in your terminal. An existing terminal login on the same user account should be detected automatically — and signing in again with another Google account in Nuphos also changes that shared terminal login.
-- **Added Antigravity runtimes, Boxes, and Linux without an OS keyring:** Nuphos tells `agy` to store its sign-in in a separate file inside that runtime's own home folder instead of the OS keyring (or `agy` falls back to file storage on Linux when no keyring is available). Your terminal's `agy` sign-in is not read or changed, so Nuphos asks you to sign in once for that runtime.
+- **Added Antigravity runtimes, computers from Nuphos, and Linux without an OS keyring:** Nuphos tells `agy` to store its sign-in in a separate file inside that runtime's own home folder instead of the OS keyring (or `agy` falls back to file storage on Linux when no keyring is available). Your terminal's `agy` sign-in is not read or changed, so Nuphos asks you to sign in once for that runtime.
 
 {/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
 

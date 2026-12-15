@@ -1,3 +1,5 @@
+import { CONNECTOR_KIND_COLLECTIONS } from '@/lib/byos/connector-kinds'
+
 export const CONNECTOR_COLLECTIONS = new Set([
   'aws-accounts',
   'gcp-projects',
@@ -36,7 +38,10 @@ export const CONNECTOR_COLLECTIONS = new Set([
   'canva-integrations',
   'slack-installations',
   'lark-installations',
+  'mcp-servers',
 ])
+
+const MANAGED_COLLECTIONS = new Set<string>(Object.values(CONNECTOR_KIND_COLLECTIONS))
 
 const DOMAIN_COLLECTIONS = new Set([
   'connectors',
@@ -85,6 +90,9 @@ export function conversationDenialMessage(method: string, suffix: string | null)
 
   if (collection === null || !CONNECTOR_COLLECTIONS.has(collection)) {
     return `${opening} ${BOUNDARY} Do the work through a capability the conversation already has, or tell the user which step to take in the Nuphos app.`
+  }
+  if (MUTATIONS.has(normalizedMethod) && MANAGED_COLLECTIONS.has(collection)) {
+    return `${opening} ${BOUNDARY} Use the manage_connector tool instead: it runs this route with the same checks, takes secrets only as sealed handles from a credential card, and asks a team Admin to confirm every delete, every URL, secret or sharing change, and every create that spends a secret or shares the connector.`
   }
   if (MUTATIONS.has(normalizedMethod)) {
     return `${opening} ${BOUNDARY} Creating, editing, or removing a ${collection} binding is deliberately reserved for a person: ask the user to do it in the Nuphos app under Settings -> Connectors, and say exactly which values they need to enter.`

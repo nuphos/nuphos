@@ -29,6 +29,7 @@ import { setupRuntimeImageAuditIndexes } from '@/lib/claude-code-preview/runtime
 import { setupRuntimeLoginIndexes } from '@/lib/claude-code-preview/runtime-login-store'
 import { setupRuntimeMetricIndexes } from '@/lib/claude-code-preview/runtime-metrics-store'
 import { setupRuntimeQuotaHistoryIndexes } from '@/lib/claude-code-preview/runtime-quota-history'
+import { setupConnectorGrantIndexes } from '@/lib/byos/connector-grants'
 import { setupCrashReportIndexes } from '@/lib/crash-reports'
 import { setupDiscordIndexes } from '@/lib/discord/store'
 import { setupDownloadLinkEmailIndexes } from '@/lib/download-link-email'
@@ -50,6 +51,8 @@ import { setupLiveActivityIndexes } from '@/lib/push/live-activity-store'
 import { setupSlackAgentIndexes } from '@/lib/slack/agent-bot'
 import { unwatchExternalChats } from '@/lib/slack/external-chats'
 import { setupVaultIndexes } from '@/lib/vault'
+import { setupVaultTeamIndexes } from '@/lib/vault-team'
+import { setupVoiceCallIndexes } from '@/lib/voice-calls'
 import { setupWebhookIndexes } from '@/lib/webhooks/store'
 import { setupTelegramIndexes } from '@/lib/telegram/store'
 import { setupWhatsAppIndexes } from '@/lib/whatsapp/store'
@@ -57,6 +60,7 @@ import { ensureBoardFolderIndexes } from '@/models/board-folders'
 import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
 import { agentInstructions } from '@/models/instructions'
+import { ensureMonidIndexes } from '@/models/monid'
 import {
   teamHomeLayouts,
   teamInvitations,
@@ -91,9 +95,11 @@ export async function setupIndexes(): Promise<void> {
     ['core', setupCoreIndexes],
     ['boards', ensureBoardIndexes],
     ['board-folders', ensureBoardFolderIndexes],
+    ['monid', ensureMonidIndexes],
     ['identity', setupIdentityIndexes],
     ['email-otp', setupEmailOtpIndexes],
     ['vault', setupVaultIndexes],
+    ['vault-team', setupVaultTeamIndexes],
     ['token-revocation', setupTokenRevocationIndexes],
     ['password-login', setupPasswordIndexes],
     ['download-link-email', setupDownloadLinkEmailIndexes],
@@ -125,6 +131,7 @@ export async function setupIndexes(): Promise<void> {
     ['lark-agent', setupLarkAgentIndexes],
     ['telegram', setupTelegramIndexes],
     ['whatsapp', setupWhatsAppIndexes],
+    ['voice-calls', setupVoiceCallIndexes],
     // Every registered memory provider's setup(), per-provider fail-soft: a
     // broken provider reports availability {state:'error'}, boot continues.
     ['memory-providers', runMemoryProviderSetup],
@@ -153,6 +160,7 @@ export async function setupIndexes(): Promise<void> {
     ['runtime-auth-refusals', setupRuntimeAuthRefusalIndexes],
     ['agent-instructions', setupAgentInstructionIndexes],
     ['team-mcp-servers', setupTeamMcpServerIndexes],
+    ['connector-grants', setupConnectorGrantIndexes],
     ['team-webhooks', setupWebhookIndexes],
     // Idempotent cleanup, not an index; remove once every deployment ran it.
     ['slack-external-chats-unwatched', unwatchExternalChats],

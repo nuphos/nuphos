@@ -16,6 +16,10 @@ import { stripResourceHints } from '../artifacts/resourceHints.ts'
 /** Scripts only: no popups, forms, same-origin or top navigation. */
 export const VISUALIZE_FRAME_SANDBOX = 'allow-scripts'
 
+/** Removes WebRTC, which the document's connect-src policy does not cover. Team Boards share it. */
+export const FRAME_NETWORK_BOOTSTRAP =
+  "['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});"
+
 /** The fence languages a visualization is written in. */
 export const VISUALIZE_LANGUAGES = ['nuphos-visualize', 'visualize']
 
@@ -63,7 +67,7 @@ function bridge(channel: string, theme: 'light' | 'dark'): string {
   // ES5 and self-contained, like the artifact bootstrap it follows.
   const script = `(function(){
 var channel=${JSON.stringify(channel)},max=${String(VISUALIZE_PROMPT_MAX)},listeners=[];
-['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
+${FRAME_NETWORK_BOOTSTRAP}
 function post(type,text){try{parent.postMessage({nuphosVisualize:channel,type:type,text:text},'*')}catch(e){}}
 function prompt(type,text){
 if(typeof text!=='string')return false;text=text.trim();

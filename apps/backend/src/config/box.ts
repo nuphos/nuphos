@@ -26,21 +26,48 @@ export type BoxConfig = {
   openRouterManagementKey?: string
 }
 
+const VCPU_LIMIT = { min: 0, max: 10_000 }
+const MONTHLY_HOURS = { min: 0, max: 744 }
+const DELETE_AFTER_DAYS = { min: 1, max: 30 }
+
+// Each BOX_* key is the former name of its COMPUTER_* key, read only when the new one is unset.
 export function boxConfig(): BoxConfig {
   const apiKey = optional('INSTABOX_API_KEY')
-  const downloadUrl = optional('NUPHOS_BOX_DOWNLOAD_URL') ?? optional('BOX_DEV_DOWNLOAD_URL')
+  const downloadUrl =
+    optional('NUPHOS_COMPUTER_DOWNLOAD_URL') ??
+    optional('NUPHOS_BOX_DOWNLOAD_URL') ??
+    optional('BOX_DEV_DOWNLOAD_URL')
+  const given = (key: string, former: string) => optional(key) ?? optional(former)
 
   return {
-    autoUpdate: bool('BOX_AUTO_UPDATE', true),
+    autoUpdate: bool('COMPUTER_AUTO_UPDATE', bool('BOX_AUTO_UPDATE', true)),
     ...(downloadUrl ? { downloadUrl } : {}),
-    ...(optional('BOX_DEFAULT_VCPU_LIMIT')
-      ? { defaultVcpuLimit: boundedInt('BOX_DEFAULT_VCPU_LIMIT', 0, { min: 0, max: 10_000 }) }
+    ...(given('COMPUTER_DEFAULT_VCPU_LIMIT', 'BOX_DEFAULT_VCPU_LIMIT')
+      ? {
+          defaultVcpuLimit: boundedInt(
+            'COMPUTER_DEFAULT_VCPU_LIMIT',
+            boundedInt('BOX_DEFAULT_VCPU_LIMIT', 0, VCPU_LIMIT),
+            VCPU_LIMIT,
+          ),
+        }
       : {}),
-    ...(optional('BOX_DEFAULT_MONTHLY_HOURS')
-      ? { defaultMonthlyHours: boundedInt('BOX_DEFAULT_MONTHLY_HOURS', 0, { min: 0, max: 744 }) }
+    ...(given('COMPUTER_DEFAULT_MONTHLY_HOURS', 'BOX_DEFAULT_MONTHLY_HOURS')
+      ? {
+          defaultMonthlyHours: boundedInt(
+            'COMPUTER_DEFAULT_MONTHLY_HOURS',
+            boundedInt('BOX_DEFAULT_MONTHLY_HOURS', 0, MONTHLY_HOURS),
+            MONTHLY_HOURS,
+          ),
+        }
       : {}),
-    ...(optional('BOX_FREE_DELETE_AFTER_DAYS')
-      ? { freeDeleteAfterDays: boundedInt('BOX_FREE_DELETE_AFTER_DAYS', 0, { min: 1, max: 30 }) }
+    ...(given('COMPUTER_FREE_DELETE_AFTER_DAYS', 'BOX_FREE_DELETE_AFTER_DAYS')
+      ? {
+          freeDeleteAfterDays: boundedInt(
+            'COMPUTER_FREE_DELETE_AFTER_DAYS',
+            boundedInt('BOX_FREE_DELETE_AFTER_DAYS', 0, DELETE_AFTER_DAYS),
+            DELETE_AFTER_DAYS,
+          ),
+        }
       : {}),
     ...(optional('OPENROUTER_MANAGEMENT_KEY')
       ? { openRouterManagementKey: optional('OPENROUTER_MANAGEMENT_KEY') }

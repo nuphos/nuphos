@@ -84,7 +84,7 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         let deviceId = runtimes.first { $0.id == runtimeId }?.local?.deviceId
         let device = devices?.first { $0.deviceId == deviceId }
         if SelectorBox.canSignIn(local: local, device: device, administrator: isAdministrator) { return nil }
-        return local ? String(localized: "Ask owner") : String(localized: "Ask an admin")
+        return local ? String(localized: "Ask owner") : String(localized: "Ask an administrator")
     }
 
     /// The signed-out computer's agent whose chat reads the devices `signInAsk` decides from: a chat

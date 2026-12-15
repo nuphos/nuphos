@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "nuphos-cli"
-version = "0.39.3"
+version = "0.40.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1874,6 +1874,7 @@ dependencies = [
  "clap",
  "crossterm",
  "futures-util",
+ "hkdf",
  "hpke",
  "keyring-core",
  "open",

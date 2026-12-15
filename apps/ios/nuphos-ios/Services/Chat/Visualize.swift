@@ -127,7 +127,34 @@ enum Visualize {
             + "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             + themeStyle(dark: dark, vars: vars(dark: dark))
             + "<script>\(bridge.replacingOccurrences(of: "__THEME__", with: dark ? "dark" : "light"))</script></head>"
-            + html
+            + stripResourceHints(html)
+    }
+
+    /// An HTML artifact's document: the same content policy as an inline page, ahead of anything the
+    /// page writes, with its resource hints removed. A page that sets no viewport gets a device-width one.
+    static func artifactDocument(_ html: String) -> String {
+        let hasViewport = html.range(of: #"<meta[^>]*name\s*=\s*["']?viewport"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return "<!doctype html><html><head>"
+            + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">"
+            + "<meta http-equiv=\"Content-Security-Policy\" content=\"\(csp)\">"
+            + "<meta charset=\"utf-8\">"
+            + (hasViewport ? "" : "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
+            + "</head>" + stripResourceHints(html)
+    }
+
+    /// A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
+    /// page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
+    static func stripResourceHints(_ html: String) -> String {
+        guard html.range(of: "link", options: .caseInsensitive) != nil else { return html }
+        let tag = #"<link\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#
+        let hint = #"(?<![\w-])rel\s*=\s*(?:"[^"]*|'[^']*|[^\s"'>]*)(?<![\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\w-])"#
+        guard let regex = try? NSRegularExpression(pattern: tag, options: .caseInsensitive) else { return html }
+        var result = html
+        for match in regex.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+            guard let range = Range(match.range, in: result), result[range].range(of: hint, options: [.regularExpression, .caseInsensitive]) != nil else { continue }
+            result.removeSubrange(range)
+        }
+        return result
     }
 
     /// What the running page is told when the app's theme changes.

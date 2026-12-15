@@ -1,6 +1,6 @@
 // Scenarios about keeping a computer's Nuphos current from its card (#3521): the switch for
 // updating by itself, which the computer keeps and which waits for a turn (#5543), and Update on
-// a Box, which installs at once.
+// a Box, which its host installs at once.
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -18,7 +18,7 @@ import type { Page } from 'playwright-core'
 
 const SWITCH = 'Install updates automatically'
 const SELF_UPDATING = 'E2E self-updating computer'
-const OLD_BOX = 'E2E Box on an old CLI'
+const STAGED_BOX = 'E2E Box with an update staged'
 const RESTARTED = 'E2E self-updating mini'
 const TURN_RELEASE = join(artifacts, 'self-update-release')
 
@@ -28,10 +28,6 @@ async function settingsSwitch(page: Page, label: string) {
   await page.getByRole('menuitem', { name: 'Settings…' }).click()
   await page.getByRole('switch', { name: SWITCH }).waitFor()
 }
-
-// Where Update stops on this stack: starting the install on the Box (resumeBox) needs a URL
-// for the Box to dial back on, which this stack does not have (box-scenarios.ts).
-const NO_PUBLIC_URL = 'no public URL for a computer from Nuphos to reach'
 
 export const computerUpdateScenarios: Scenario[] = [
   {
@@ -116,38 +112,45 @@ export const computerUpdateScenarios: Scenario[] = [
     },
   },
   {
-    // A Box on an older CLI: Update on its card, once confirmed, starts the install on the Box.
-    name: 'Update on a Box with an older CLI starts the install on it once confirmed',
-    expected: new RegExp(
-      `${NO_PUBLIC_URL}|"path":"/teams/[^"]+/agent-runtimes/[^"]+/update","status":503`,
-    ),
+    // A Box is updated as every computer is, by its host: Update on its card, once confirmed, asks
+    // the host to restart into the release it staged (`method: 'update'`).
+    name: 'Update on a Box asks its host to restart into the release it staged, once confirmed',
+    // The fixture host answers nothing: Update, and the card's own requests, time out once heard,
+    // or end as it leaves.
+    expected: /agent_instance_timeout|error_code":"runtime_offline"/u,
     run: async (page, stack) => {
-      const from = backendLines()
-      // The Update request's own error, raised in resumeBox under requestBoxUpdate.
-      const started = () =>
-        backendLog(from).some(
-          (line) =>
-            line.includes(NO_PUBLIC_URL) &&
-            line.includes('at resumeBox') &&
-            line.includes('requestBoxUpdate'),
-        )
-      const goOffline = await laptopOnline(stack, { box: OLD_BOX, cliVersion: '0.0.1' })
+      const heard: string[] = []
+      // A request rides in a stream frame's `d`, as JSON of its own.
+      const asked = () =>
+        heard.some((message) => {
+          const { d } = JSON.parse(message) as { d?: string }
+
+          return d?.includes('"method":"update"') === true
+        })
+      // The release is the one the e2e backend calls newest (cli-release-stub.ts).
+      const goOffline = await laptopOnline(stack, {
+        box: STAGED_BOX,
+        app: { version: '0.0.1', update: { version: '99.0.0', ready: true } },
+        // Update is asked on the stream a host that adds agents takes requests on.
+        agentInstances: true,
+        opens: true,
+        heard,
+      })
 
       try {
         await openComputers(page)
-        await page.getByRole('button', { name: `Manage ${OLD_BOX}` }).click()
-        const update = page.getByRole('menuitem', { name: /^Update to v\d/ })
+        await page.getByRole('button', { name: `Manage ${STAGED_BOX}` }).click()
+        const update = page.getByRole('menuitem', { name: 'Update to v99.0.0' })
 
-        // The newest release is fixed for the e2e backend (cli-release-stub.ts).
         await update.waitFor()
         await update.click()
         const confirm = page.getByRole('alertdialog')
 
-        await confirm.getByText(`Update ${OLD_BOX}?`).waitFor()
-        if (started()) throw new Error('The install started before Update was confirmed')
+        await confirm.getByText(`Update ${STAGED_BOX}?`).waitFor()
+        if (asked()) throw new Error('The host was asked to update before Update was confirmed')
         await page.screenshot({ path: join(artifacts, 'box-update-confirm.png') })
         await confirm.getByRole('button', { name: 'Update and restart' }).click()
-        await until('the install to start on the Box', async () => started())
+        await until('the host to be asked to update', async () => asked())
         await page.getByText('Back to app', { exact: true }).click()
       } finally {
         goOffline()

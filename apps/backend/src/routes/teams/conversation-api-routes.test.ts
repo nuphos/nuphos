@@ -114,6 +114,13 @@ describe('dashboardPanelTeamApiRoute', () => {
   })
 })
 
+test('Monid usage and proxy reach their canonical handlers but not dashboard panels', () => {
+  expect(conversationTeamApiRoute('GET', '/monid/usage')).toBe('canonical')
+  expect(conversationTeamApiRoute('POST', '/monid/proxy/v1/run')).toBe('canonical')
+  expect(conversationTeamApiRoute('GET', '/monid')).toBeNull()
+  expect(dashboardPanelTeamApiRoute('POST', '/monid/proxy/v1/run')).toBeNull()
+})
+
 test('allows Boards CRUD and the existing team stream for ordinary conversation principals', () => {
   for (const [method, path] of [
     ['GET', '/boards'],

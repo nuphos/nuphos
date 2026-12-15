@@ -90,7 +90,7 @@ export const avatarBackgroundScenarios: Scenario[] = [
       // This chat's members button: the one wearing the Bot's face. Stacked faces overlap, so
       // the disc is in the button rather than fully on screen.
       const members = page
-        .locator('button[title="Share with a teammate"]')
+        .locator('button[title="Members"]')
         .filter({ has: page.locator('[data-avatar-background="sky"]') })
         .first()
 

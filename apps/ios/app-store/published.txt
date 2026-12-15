@@ -6,3 +6,7 @@ IPAD_PRO_3GEN_129  d61071b7d8d341581b77167ef4c926bd744f79f4e95cec0a32ad9286fbc4d
 IPAD_PRO_3GEN_129  e3916937d2e112e5d4c3b8502e8e6f755e0a700d881714cac76b524c83aebd5c  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/ipad/02-keep-going.png
 IPAD_PRO_3GEN_129  63c27072bf1bc2b9709b4859271104573a54c25d480f8ade3b8ac91cd98c52c1  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/ipad/03-room.png
 IPAD_PRO_3GEN_129  c2e763f6230ce0088ba98675e914dc573d37af4289542888696829854015348d  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/ipad/04-agents.png
+WATCH_ULTRA  0a805d212719caa8969f8c9d94cd8d660e311c17b8caab28fdf0c7f99304600f  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/01-bots.png
+WATCH_ULTRA  2b483cc4819628b65b704d4396ef1aa3463bcc1104cca2bffa0e299bb6e71461  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/02-bot-chat.png
+WATCH_ULTRA  e68a524d5f48e9681d5572fd2cdbc3b41391581651458f1e2358ad0a7eb903d1  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/03-choices.png
+WATCH_ULTRA  ce589df00a3a8adb5495ef66a0ed69a2cb7c1abf6da7602f0fea4adec48f44c4  https://cdn.zeabur.com/nuphos/app-store/ios/en-US/watch-2026-12-14/04-group-draft.png

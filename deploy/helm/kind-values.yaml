@@ -1,0 +1,15 @@
+# The kind install CI runs deploy/helm/smoke.py against. The test reaches both
+# URLs through kubectl port-forward, so presigned URLs work from the runner.
+backend:
+  url: http://127.0.0.1:3000
+  replicas: 2
+  clientIpSource: socket
+  # CI creates this Secret with placeholder Slack OAuth settings; smoke.py checks
+  # that the backend sees them.
+  envFrom:
+    - secretRef:
+        name: nuphos-connectors
+storage:
+  url: http://127.0.0.1:9000
+ingress:
+  enabled: false

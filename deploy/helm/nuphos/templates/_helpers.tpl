@@ -30,6 +30,15 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- printf "%s-0.%s.%s.svc" $name $name .Release.Namespace -}}
 {{- end -}}
 
+{{/*
+Where the backend's Redis comes from: valkey, urlSecret, or empty for none.
+*/}}
+{{- define "nuphos.redisSource" -}}
+{{- if and .Values.valkey.enabled .Values.redis.urlSecret.name -}}
+{{- fail "Redis is set twice: to use your own Redis through redis.urlSecret.name, set valkey.enabled=false" -}}
+{{- end -}}
+{{- if .Values.valkey.enabled }}valkey{{ else if .Values.redis.urlSecret.name }}urlSecret{{ end -}}
+{{- end -}}
 
 {{- define "nuphos.backendUrl" -}}
 {{- required "backend.url is required" .Values.backend.url | trimSuffix "/" -}}
@@ -39,3 +48,12 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- required "storage.url is required" .Values.storage.url | trimSuffix "/" -}}
 {{- end -}}
 
+{{/* The backend's service account name, empty for the namespace default. */}}
+{{- define "nuphos.backendServiceAccount" -}}
+{{- $sa := .Values.backend.serviceAccount -}}
+{{- if $sa.create -}}
+{{- $sa.name | default (printf "%s-backend" (include "nuphos.fullname" .)) -}}
+{{- else -}}
+{{- $sa.name -}}
+{{- end -}}
+{{- end -}}

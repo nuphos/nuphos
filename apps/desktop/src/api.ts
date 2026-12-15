@@ -30,6 +30,7 @@ import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
 import { shellApi } from './api/shell-api.ts'
+import { teamBoardsApi } from './api/team-boards-api.ts'
 import { teamApi } from './api/team-api.ts'
 import { vaultApi } from './api/vault-api.ts'
 import { webhooksApi } from './api/webhooks-api.ts'
@@ -64,8 +65,10 @@ import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
 import type { WindowSessionAccessApi } from './api/window-session-access.ts'
 import type { WindowShellApi } from './api/window-shell.ts'
+import type { WindowTeamBoardsApi } from './api/window-team-boards.ts'
 import type { WindowTeamApi } from './api/window-team.ts'
 import type { WindowVaultApi } from './api/window-vault.ts'
+import type { WindowVoiceCallApi } from './api/window-voice-call.ts'
 import type { WindowWebhooksApi } from './api/window-webhooks.ts'
 
 export * from './api/agent-audit-types.ts'
@@ -75,6 +78,7 @@ export * from './api/app-types.ts'
 export * from './api/device-types.ts'
 export * from './api/errors.ts'
 export * from './api/plan-types.ts'
+export * from './api/team-board-types.ts'
 export * from './api/watch-types.ts'
 
 declare global {
@@ -87,6 +91,7 @@ declare global {
       WindowAppApi &
       WindowPointHudApi &
       WindowTeamApi &
+      WindowTeamBoardsApi &
       WindowCloudflareApi &
       WindowCloudflarePagesApi &
       WindowProviderAccessApi &
@@ -112,7 +117,8 @@ declare global {
       WindowMcpServersApi &
       WindowDeviceApi &
       WindowBrowserExtensionsApi &
-      WindowVaultApi
+      WindowVaultApi &
+      WindowVoiceCallApi
   }
 }
 
@@ -120,6 +126,7 @@ const rawApi = {
   ...k8sApi,
   ...appApi,
   ...teamApi,
+  ...teamBoardsApi,
   ...cloudflareApi,
   ...cloudflarePagesApi,
   ...providerAccessApi,

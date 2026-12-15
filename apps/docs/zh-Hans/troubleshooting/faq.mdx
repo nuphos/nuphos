@@ -1,0 +1,176 @@
+---
+title: "常见问题"
+description: "新团队最常问的问题的快速解答：角色、离线的 Bot、私有项目、登录、macOS 权限、历史记录和用量上限。"
+---
+
+本页解答新团队最常问的问题。每个答案都很简短，并链接到包含完整步骤的页面。
+
+先了解几个会看到的词：**Bot** 是归属于你的 AI 队友。**群聊**是多位同事和 Bot 一起交流的聊天。**电脑**是 Bot 工作所在的机器，可以是你的笔记本电脑、服务器，或向 Nuphos 租用的电脑。其余术语请参见[术语表](/zh-Hans/concepts#术语表)。
+
+## 团队与访问
+
+<AccordionGroup>
+  <Accordion title="管理员、编辑者和查看者各能做什么？">
+    每位成员都有一个团队角色。
+
+    - **管理员：**管理成员、角色和邀请，设置或移除团队连接、Webhook 和 MCP 服务器，并向 Nuphos 租用电脑。只有**团队所有者**可以删除团队。
+    - **编辑者：**更改团队名称和头像，使用共享的云凭据和 kubeconfig，管理数据库变更和可用性监控，编辑看板，写入团队记忆和指令，并创建团队技能和触发器。新成员默认是编辑者。
+    - **查看者：**查看共享页面并与 Bot 对话，但不能更改连接、仪表盘或设置，也不能获取云凭据或 kubeconfig（即使是在私有连接上）。查看者仍然可以使用其他仅对自己私有的非云连接（但不包括 GitHub 和 GitLab），以及自己的个人账号。
+
+    请参见[成员与角色](/zh-Hans/team/members-and-roles#各角色能做什么)。
+  </Accordion>
+  <Accordion title="我是管理员，为什么不能使用同事的电脑？">
+    团队角色不会带来电脑的访问权限。电脑属于连接它的人：只有所有者可以授予或撤销**管理**权限，而所有者或管理者可以与他人共享**使用**权限。
+
+    在**设置 → 电脑**中，你只能看到自己拥有的电脑，或与你共享的电脑。管理员可以移除团队向 Nuphos 租用的任何电脑，而笔记本电脑和服务器只有它们的所有者才能移除；除非电脑已与你共享，否则没有任何团队角色可以在别人的电脑上运行工作。请让电脑的所有者或管理者与你共享。请参见[共享电脑](/zh-Hans/team/share-a-computer)。
+  </Accordion>
+  <Accordion title="我想让不同的人参与两个私有项目，建两个群聊不就够了吗？">
+    不够。请使用**两个独立的 Bot**，每个项目一个。
+
+    Bot 在它发言的每个聊天中都共用同一段对话。如果同一个 Bot 同时在两个群聊中，它在一个群聊里读到的内容可能会出现在另一个群聊里。
+
+    所以请为每个项目创建一个 Bot，并且只把该 Bot 加入该项目的群聊。请参见[一个 Bot，两个私有项目](/zh-Hans/team/recipe-one-bot-two-projects)和[共享与可见性](/zh-Hans/team/sharing-and-visibility)。
+  </Accordion>
+</AccordionGroup>
+
+## Bot 与电脑
+
+<AccordionGroup>
+  <Accordion title="我自己的 Bot 正常，为什么群聊里的 Bot 显示离线或不可用？">
+    每个 Bot 都运行在其所有者的电脑上。当某个 Bot 出现问题时，原因在所有者那一边，所以你无法从自己这边修复。
+
+    | 标签 | 含义 |
+    | --- | --- |
+    | **离线** | 所有者的电脑已关机、已休眠或未联网 |
+    | **不可用** | 所有者已离开团队，或 Bot 使用的运行环境已被移除或关闭 |
+    | **需要登录** | 所有者需要在那台电脑上重新登录该运行环境 |
+    | **用量已用完** | 运行环境已达到用量上限，并会显示恢复时间 |
+
+    请通知该 Bot 的所有者。请参见 [Bot 没有回应](/zh-Hans/troubleshooting/bot-not-responding)。
+  </Accordion>
+  <Accordion title="笔记本电脑休眠或关机后，我的 Bot 还能继续工作吗？">
+    不能。笔记本电脑上的 Bot 会在电脑休眠、关机或断网时停止。在电脑恢复之前，它会显示**离线**。
+
+    对于需要全天候持续进行的工作，请使用服务器或 Nuphos 提供的电脑，它们在你合上笔记本电脑后仍会保持开机。请参见[选择运行位置](/zh-Hans/get-started/choose-where-it-runs)和 [Nuphos 提供的电脑](/zh-Hans/runtimes/cloud-computer)。
+  </Accordion>
+  <Accordion title="我已经在终端里登录了 Antigravity 的 agy，为什么 Nuphos 还要我再登录一次？">
+    这是正常的。Nuphos 使用它自己单独的设置来运行 `agy`，因此无法沿用你终端里的登录。
+
+    在 Nuphos 中登录一次即可：
+
+    <Steps>
+      <Step title="打开电脑">
+        前往**设置** → **电脑**。
+      </Step>
+      <Step title="登录">
+        在 Antigravity 卡片上选择**登录**，并完成 Google 登录。
+      </Step>
+    </Steps>
+
+    当卡片不再显示**登录以使用你的订阅**时，就说明已经生效。你也可以改用 Gemini API 密钥。请参见[运行环境离线](/zh-Hans/troubleshooting/runtime-offline)。
+  </Accordion>
+  <Accordion title="在我的 Mac 上，Nuphos 能看到屏幕，但无法点击。或者权限列表中没有 Nuphos。">
+    macOS 需要两项权限。**屏幕录制**让 Nuphos 能看到屏幕，**辅助功能**让它能点击和输入。
+
+    <Steps>
+      <Step title="打开设置">
+        打开**系统设置** → **隐私与安全性** → **屏幕录制**。
+      </Step>
+      <Step title="如果缺少 Nuphos，请添加">
+        如果列表中没有 Nuphos，请选择 **+**，进入**应用程序**，选择 **Nuphos**。
+      </Step>
+      <Step title="打开开关">
+        打开 Nuphos 旁边的开关。
+      </Step>
+      <Step title="对辅助功能做同样的操作">
+        在**隐私与安全性** → **辅助功能**下重复以上步骤。
+      </Step>
+      <Step title="重启 Nuphos">
+        按 **⌘Q** 完全退出 Nuphos，然后再次打开它。
+      </Step>
+    </Steps>
+
+    当 Nuphos 可以在你的 Mac 上点击和输入时，就说明已经生效。请参见 [macOS 权限](/zh-Hans/troubleshooting/macos-permissions)。
+  </Accordion>
+</AccordionGroup>
+
+## 历史记录、文件与记录
+
+<AccordionGroup>
+  <Accordion title="新成员能看到他们加入群聊之前的消息吗？">
+    可以。新成员可以阅读整个群聊，包括较早的消息。在添加他人之前，请先检查历史记录。
+
+    如果某位同事的 Bot 加入了你的群聊，它的所有者只能看到他们的 Bot 在群聊期间的消息。
+  </Accordion>
+  <Accordion title="谁可以打开聊天中的文件？">
+    任何能阅读该聊天的人都可以打开其中的文件。如果你共享了一个任务，它的文件也会一并共享。
+  </Accordion>
+  <Accordion title="我能看到团队里谁做了什么吗？">
+    可以。打开**设置** → **团队** → **审计日志**。每位成员都可以打开它。你无权阅读的私有任务会显示为**私密会话**，不显示其内容。
+
+    审计日志目前还不会记录角色变更、邀请或连接器变更等团队变更。请参见[审计日志](/zh-Hans/team/audit-log)。
+  </Accordion>
+  <Accordion title="有同事要接手我的工作，我该怎么做？">
+    1. 把你的任务共享给他们。他们可以看到完整的历史记录和文件。
+    2. 把他们加入你的群聊。
+    3. 让你的 Bot 在任务中写一份简短的交接说明。
+
+    你无法单独为某一个 Bot 设置历史记录访问权限。对于私有工作，请使用单独的 Bot。请参见[历史记录与文件](/zh-Hans/team/history-and-files)和[共享与可见性](/zh-Hans/team/sharing-and-visibility)。
+  </Accordion>
+  <Accordion title="桌面应用会发送崩溃报告或使用数据吗？">
+    除非你开启，否则不会。打开**设置** → **隐私**，打开**发送崩溃报告和使用数据**。这个选择只保存在那台电脑上。
+
+    崩溃报告包含应用版本、系统详情，以及应用崩溃时的内存快照。快照可能包含应用的环境变量和屏幕内容的片段。崩溃报告在收到 7 天后删除。使用数据涵盖各项功能的使用情况。
+
+    关闭该设置会立即停止这两项。开启后，崩溃报告会在 Nuphos 重启后开始发送。
+  </Accordion>
+  <Accordion title="我把任务变成了 Bot，新的聊天是空的。我之前的消息去哪了？">
+    你之前的消息没有丢失。它们保留在 Bot 的底层会话中（因此 Bot 保有完整的上下文），而 Nuphos 会开启一个新的私聊用来与 Bot 对话。
+
+    在新聊天仍是空的时候，选择 Bot 介绍下方的**查看之前与 \{name\} 的对话**即可打开它们。发送过消息之后，请改用 **Bot 详情**：
+
+    <Steps>
+      <Step title="打开 Bot 详情">
+        在 Bot 的私聊中，选择**顶部的 Bot 名称**（或在桌面版上按 **⌘I** / **Ctrl+I**）。
+      </Step>
+      <Step title="打开之前的对话">
+        选择**任务**，查看原任务中的所有之前的消息。
+      </Step>
+    </Steps>
+
+    当原任务打开并显示它所有之前的消息时，就说明已经生效。要把它移回**任务**，请在该**任务**视图中打开 **⋯**（**更多操作**）菜单，选择**变回任务**。请参见[把任务变成 Bot](/zh-Hans/use/tasks#把任务变成-bot)。
+  </Accordion>
+</AccordionGroup>
+
+## 用量与服务中断
+
+<AccordionGroup>
+  <Accordion title="我的 Bot 显示用量已用完，怎么办？">
+    运行环境用完了套餐的额度。Bot 会显示额度何时重置。
+
+    想在此期间继续工作，请设置**备用**：另一个会在重置前接手的运行环境。前往**设置** → **电脑**，在该运行环境卡片的**备用**下选择另一个运行环境（或直接在卡住的任务上选择**设置备用**）。备用设置对整个团队生效。同事与你共享的电脑永远不会被选为备用。
+
+    请参见[用量与备用](/zh-Hans/runtimes/usage-and-fallback)。
+  </Accordion>
+  <Accordion title="是 Nuphos 出了故障，还是只是我的电脑有问题？">
+    先检查你自己的电脑：
+
+    1. **只有一个 Bot 受影响吗？**如果其他 Bot 仍能回答，问题就出在那个 Bot 的电脑上。
+    2. **你的电脑处于唤醒状态并且在线吗？**休眠的笔记本电脑会显示**离线**。
+    3. **聊天里提示正在重新连接吗？**Nuphos 正在重新连接，通常发生在更新之后。请稍等片刻。
+    4. **有更新在等待吗？**在 **Nuphos Cloud** 上，如果启用了**自动安装更新**，桌面应用会在空闲时自动安装更新。自托管服务器使用手动**检查更新**，请先询问你的服务器运维人员。要立即应用已就绪的更新，请使用帮助菜单中的**重启以更新**。
+
+    如果所有电脑上的所有 Bot 同时停止，请检查你的网络连接，并参见[是 Nuphos 的问题，还是我的电脑？](/zh-Hans/troubleshooting/is-it-nuphos-or-my-computer#更新看起来可能像服务中断)。
+  </Accordion>
+</AccordionGroup>
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="运行环境与电脑" icon="microchip" href="/zh-Hans/runtimes/overview">
+    连接并修复你的 Bot 所运行的电脑。
+  </Card>
+  <Card title="成员与角色" icon="users" href="/zh-Hans/team/members-and-roles">
+    邀请同事并选择他们的角色。
+  </Card>
+</CardGroup>

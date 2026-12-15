@@ -182,7 +182,7 @@ githubAppRoutes.post('/confirm', async (c) => {
   const membership = await getTeamMembership(state.u, state.t)
 
   if (membership?.role === 'ADMINISTRATOR') {
-    const access = initialBindingAccess({ userId: state.u, team: membership.team, share: state.sh })
+    const access = initialBindingAccess({ userId: state.u, share: state.sh })
 
     await bindGithubInstallation(new ObjectId(state.t), state.i, access)
   }

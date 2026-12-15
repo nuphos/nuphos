@@ -154,6 +154,7 @@ await m.close()`,
   await until('the first Bot to be saved', async () => pinned() !== undefined)
   assert.equal(pinned()?.agentRuntime, 'claude-code')
   assert.ok(!String(pinned()?.runtimeId).endsWith('_opencode'), 'the Bot not to run on the Box')
+  await page.locator('#sidebar-bots-tab[aria-selected="true"]').waitFor()
   await shot(page, '6-team-with-first-bot')
   console.log('PASS the tour installs Claude Code, signs it in, and starts the first Bot on it')
 } catch (error) {

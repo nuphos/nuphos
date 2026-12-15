@@ -1,0 +1,24 @@
+// Team Boards (#5413) as the official API returns them.
+
+export type TeamBoardSummary = {
+  id: string
+  title: string
+  /** The Bot the board belongs to, when it was made for one. */
+  botId: string | null
+  folderId?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type TeamBoard = TeamBoardSummary & { html: string }
+
+/** One JSON record on a board; `version` guards a write against a newer one. */
+export type TeamBoardItem = {
+  id: string
+  version: number
+  data: Record<string, unknown>
+}
+
+export type TeamBoardFolder = { id: string; name: string }
+/** A Board (`boardId`) or the team's folders that changed, pushed on the team's change stream. */
+export type TeamBoardChange = { teamId: string; boardId?: string }

@@ -60,7 +60,7 @@
     <string name="composer_runtime_wait">送信中のメッセージまたはアップロードが完了してから、ランタイムを切り替えてください。</string>
     <string name="composer_loading_runtimes">ランタイムを読み込み中…</string>
     <string name="composer_no_runtimes">利用できるランタイムがありません。</string>
-    <string name="composer_no_runtimes_body">コンピュータで Nuphos を開いて、Box を追加するか自分のコンピュータを接続してください。</string>
+    <string name="composer_no_runtimes_body">コンピュータで Nuphos を開いて、Nuphos からコンピュータを借りるか、自分のコンピュータを接続してください。</string>
     <string name="composer_manage_runtimes">コンピュータとランタイムを管理</string>
     <string name="composer_refresh_runtimes">ランタイムを更新</string>
     <string name="composer_move_to">%1$s に移動しますか？</string>

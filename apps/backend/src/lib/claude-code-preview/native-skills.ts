@@ -28,8 +28,13 @@ export function nativeSkillFiles(files: { relPath: string; content: Buffer }[]):
     const root = file.relPath.split('/', 1)[0]
 
     // `plan` collides with Claude Code's /plan UI command. `knowledge-base`
-    // only answers where the deployment set RAG_API_KEY.
-    return root !== 'plan' && (root !== 'knowledge-base' || !!config.agent.ragApiKey)
+    // only answers where the deployment set RAG_API_KEY, and `monid` where it
+    // set MONID_API_KEY.
+    return (
+      root !== 'plan' &&
+      (root !== 'knowledge-base' || !!config.agent.ragApiKey) &&
+      (root !== 'monid' || !!config.monid.apiKey)
+    )
   })
   const totalBytes = selected.reduce((total, file) => total + file.content.byteLength, 0)
 

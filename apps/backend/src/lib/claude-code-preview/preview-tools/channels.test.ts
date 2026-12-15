@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
 import { agentConversations, agentMessages } from '@/lib/agent/db'
 import * as channelChat from '@/lib/agent/channel-chat'
@@ -717,6 +717,49 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   ])
 })
 
+test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {
+  const dm = '00000000-0000-4000-8000-000000000012'
+  const group = '00000000-0000-4000-8000-000000000013'
+
+  await seed(dm, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed(group, { kind: 'channel', group: true, agentSessionIds: ['agent-a'] })
+  const { result: botInvite, steers } = await steered(() =>
+    tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: dm,
+      agents: ['agent-b'],
+    }),
+  )
+  const personInvite = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: dm,
+    people: ['bob'],
+  })
+
+  expect(botInvite).toMatchObject({ isError: true })
+  expect(JSON.stringify(botInvite)).toContain('channel_create')
+  expect(personInvite).toMatchObject({ isError: true })
+  expect(JSON.stringify(personInvite)).toContain('channel_create')
+  expect(steers).toEqual([])
+  const unchanged = await agentConversations().findOne({ sessionId: dm })
+
+  expect(unchanged?.agentSessionIds).toEqual(['agent-a'])
+  expect(unchanged?.participantIds).toBeUndefined()
+
+  // A group chat with one Bot still takes invites.
+  const allowed = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: group,
+    agents: ['agent-b'],
+  })
+
+  expect(content(allowed)).toEqual({ channelId: group, people: [], agents: ['agent-b'] })
+  expect((await agentConversations().findOne({ sessionId: group }))?.agentSessionIds).toEqual([
+    'agent-a',
+    'agent-b',
+  ])
+})
+
 test('a read leaves nothing to read again, but history re-reads earlier posts without moving the place', async () => {
   const chat = '00000000-0000-4000-8000-000000000010'
 
@@ -905,6 +948,46 @@ test('a post can carry its question as a card, opened in the same call', async (
     kind: 'decision',
     id: self?.inputRequests?.[0]?.id,
   })
+})
+
+test('a card opened with a post shows the post’s files', async () => {
+  const team = '000000000000000000000001'
+  const chat = '00000000-0000-4000-8000-000000000011'
+
+  await seed(chat, { kind: 'channel', agentSessionIds: ['agent-p'], teamId: team })
+  await seed('agent-p', { teamId: team })
+  const get = spyOn(transfers, 'getTransferGroup').mockResolvedValue({
+    groupId: 'shot',
+    status: 'ready',
+    direction: 'download',
+  } as Awaited<ReturnType<typeof transfers.getTransferGroup>>)
+  const ask = mock(() => Promise.resolve({ structuredContent: { requestId: 'card-1' } }))
+  const module = spyOn(decisions, 'decisionToolModule').mockReturnValue({
+    definitions: [],
+    handlers: () => ({ request_user_decision: ask as never }),
+  })
+
+  try {
+    await channelToolModule()
+      .handlers({
+        userId: 'teammate',
+        teamId: team,
+        sessionId: 'agent-p',
+        locale: 'en',
+      } as PreviewToolContext)
+      .channel_post?.({
+        label: 'x',
+        channelId: chat,
+        text: 'The screenshot is in the card below.',
+        files: ['shot'],
+        decision: { category: 'preference', question: 'Ship it?', body: 'See the screenshot.' },
+      })
+  } finally {
+    module.mockRestore()
+    get.mockRestore()
+  }
+
+  expect(ask).toHaveBeenCalledWith(expect.objectContaining({ files: ['shot'] }))
 })
 
 test('a post carries the objects it is about, up to ten with its card; a Slack post none', async () => {

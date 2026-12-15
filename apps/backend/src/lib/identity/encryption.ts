@@ -1,0 +1,50 @@
+// What an end-to-end encrypted team (nuphos/nuphos#7147) leaves the server able to do. Clients
+// and server readers ask `capabilities`, never the state, so the rule lives in one place.
+
+/** `enabling`: new records are encrypted while older ones migrate (#7151), which sets `on`. */
+export type EncryptionState = 'off' | 'enabling' | 'on'
+
+export type TeamEncryption = { state: EncryptionState; since: string | null }
+
+export type TeamCapabilities = {
+  /** Server-side conversation and memory search. */
+  cloudSearch: boolean
+  /** Message text in push notifications. */
+  pushPreviews: boolean
+  /** Titles the backend generates from conversation text. */
+  serverTitles: boolean
+  /** Live Voice sends audio to a realtime voice provider: `notice` means say so before a call. */
+  liveVoice: 'available' | 'notice'
+  /** Slack, Discord and other chat bridges, which post plaintext to a third party. */
+  channelBridges: boolean
+  /** Turns a computer reads as they come; otherwise each names its place to open and seal in. */
+  plaintextTurns: boolean
+}
+
+export function capabilities(state: EncryptionState = 'off'): TeamCapabilities {
+  const plaintext = state === 'off'
+
+  return {
+    cloudSearch: plaintext,
+    pushPreviews: plaintext,
+    serverTitles: plaintext,
+    liveVoice: plaintext ? 'available' : 'notice',
+    channelBridges: plaintext,
+    plaintextTurns: plaintext,
+  }
+}
+
+/**
+ * One or more `e2e1.` envelopes (#7146): ciphertext a member's device or a computer sealed.
+ * A computer seals an agent's reply chunk by chunk, so its stored text is envelopes back to
+ * back; a `.` appears only in their prefixes, so a reader splits before each `e2e1.<version>.`.
+ * A payload holds at least salt, nonce and tag: 44 bytes, 59 characters of base64url.
+ */
+export const ENVELOPES = /^(?:e2e1\.[1-9]\d{0,3}\.[\w-]{59,})+$/
+
+/** Runs of envelopes back to back inside other text; each envelope starts at an `e2e1.`. */
+export const ENVELOPE_RUNS = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
+
+export function isEnvelope(value: unknown): value is string {
+  return typeof value === 'string' && ENVELOPES.test(value)
+}

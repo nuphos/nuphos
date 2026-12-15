@@ -2,12 +2,17 @@
 import { connect } from 'node:net'
 import { networkInterfaces } from 'node:os'
 
+import { LOCAL_STACK_TIMERS } from '../../apps/backend/src/config/local-stack-timers.ts'
+import { NO_REDIS } from './processes.ts'
 import { E2E_JWT_SECRET } from './slack-stub.ts'
 
-/** The runtime tunnel's timers, shortened in the same order as the defaults (5 s, 12 s, 15 s).
+/** The runtime tunnel's timers, as the backend's local-stack preset sets them (NUPHOS_LOCAL_STACK).
  *  The backend pings; the Desktop, told how often, gives up after 2.4 pings (4.8 s here), and the
  *  backend after that. */
-export const E2E_TUNNEL = { heartbeatMs: 2_000, backendIdleMs: 6_000 }
+export const E2E_TUNNEL = {
+  heartbeatMs: LOCAL_STACK_TIMERS.tunnelHeartbeatMs,
+  backendIdleMs: LOCAL_STACK_TIMERS.tunnelIdleTimeoutMs,
+}
 
 export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
   return {
@@ -18,20 +23,10 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     NUPHOS_JWT_SECRET: E2E_JWT_SECRET,
     MONGODB_URI: mongoUri,
     MONGODB_DB: 'nuphos_e2e',
-    ATLAS_REDIS_ENABLED: 'false',
+    ...NO_REDIS,
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
+    // Also switches on the backend's fast timers (config/local-stack-timers.ts).
     NUPHOS_LOCAL_STACK: 'true',
-    // An agent host that went away: a turn waits 20 s for it instead of a minute, and its sessions'
-    // reattach back-off sums to 33 s instead of 108 s. The order holds: 20 < 33 < 40. The longest
-    // planned outage outside channel-away is about 8 s (question-scenarios).
-    NUPHOS_TURN_OFFLINE_GRACE_MS: '20000',
-    NUPHOS_SESSION_REATTACH_DELAYS_MS: '0,1000,2000,5000,10000,15000',
-    NUPHOS_TUNNEL_HEARTBEAT_MS: String(E2E_TUNNEL.heartbeatMs),
-    NUPHOS_TUNNEL_IDLE_TIMEOUT_MS: String(E2E_TUNNEL.backendIdleMs),
-    // The dashboard refresh scheduler looks for due slots every 2 s instead of once a minute.
-    NUPHOS_DASHBOARD_SCHEDULE_SWEEP_MS: '2000',
-    // A failed webhook delivery is first retried after about 1 s instead of 10 s.
-    NUPHOS_WEBHOOK_FIRST_RETRY_MS: '1000',
     // Cloudflare is never reached: a scenario answers for it on this redirect.
     CLOUDFLARE_OAUTH_CLIENT_ID: 'e2e-cloudflare-client',
     CLOUDFLARE_OAUTH_CLIENT_SECRET: 'e2e-cloudflare-secret-not-a-production-credential',

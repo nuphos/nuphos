@@ -1,12 +1,13 @@
 import type { AgentCredentialAccess } from './agent-credential-types.ts'
 import type { AgentInputRequest } from './agent-input-request.ts'
+import type { ChannelFace } from './channel-face-types.ts'
 import type { AgentChannelPost, AgentMessageMention, AgentMessageReply } from './mention-types.ts'
 import type { AgentMessageReaction } from './reaction-types.ts'
 import type { SessionResource } from './session-resource-types'
 import type { AgentProvider } from '../types/runtime.ts'
 
 export type { AgentMessageMention, AgentMessageReply, ChannelMention } from './mention-types.ts'
-export type { AgentInputRequest, AgentMessageReaction }
+export type { AgentInputRequest, AgentMessageReaction, ChannelFace }
 
 /** Someone on a conversation: its owner, or a teammate who joined it. */
 export type AgentConversationPerson = {
@@ -68,14 +69,6 @@ export type AgentConversationParticipant = AgentConversationPerson & {
 /** An agent in a channel: its session, which is the agent. */
 export type ChannelAgent = AgentFace & { sessionId: string; title: string; ownerId: string }
 
-/** A member a chat's icon shows (up to two, whoever spoke last first): a person, or an agent by its session. */
-export type ChannelFace = {
-  id: string
-  name: string
-  avatarURL?: string
-  agent?: { avatar?: string; avatarBackground?: string; provider?: AgentProvider }
-}
-
 export type AgentConversation = {
   /** Answered questions whose agent has not run the answer yet, with the line their card shows. */
   waitingAnswers?: { requestId: string; note: string }[]
@@ -84,6 +77,8 @@ export type AgentConversation = {
   external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
   group?: true
+  /** Opened by a Bot asking one teammate's Bot alone: the Bots' own chat, not a person's. */
+  botToBot?: true
   groupPhoto?: string
   faces?: ChannelFace[]
   /** A channel's agents, as their session ids. */

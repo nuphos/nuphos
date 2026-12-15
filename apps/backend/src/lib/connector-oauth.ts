@@ -4,10 +4,8 @@ import { config } from '@/config'
 import { canUseAllowList, isPrivateAccess } from '@/lib/byos/access'
 import { initialBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
-import { getTeamMembership } from '@/lib/identity'
 import { connectorOAuthReady } from '@/models'
 
-import type { NuphosTeam } from '@/lib/identity/types'
 import type { BindingAccess, BindingShareChoice, ConnectorOAuthReady } from '@/models'
 import type { ObjectId } from 'mongodb'
 
@@ -56,19 +54,6 @@ export function reboundAccess(
   return existing.access ? { access: existing.access } : {}
 }
 
-/**
- * OAuth connectors that stay private to the member who connects them whatever
- * the team default, like the cloud accounts.
- */
-export const HIGH_PRIVILEGE_PROVIDERS: ReadonlySet<string> = new Set([
-  'cloudflare',
-  'trello',
-  'figma',
-  'supabase',
-  'vercel',
-  'canva',
-])
-
 const READY_TTL_MS = 10 * 60_000
 
 /**
@@ -89,13 +74,7 @@ export async function finishConnectorOAuth<B extends object>(input: {
   draft: B
   persist: ConnectorBindPersist<B>
 }): Promise<Record<string, string>> {
-  const membership = await getTeamMembership(input.requesterUserId, input.teamId.toHexString())
-  const access = initialBindingAccess({
-    userId: input.requesterUserId,
-    team: membership?.team,
-    share: input.share,
-    highPrivilege: HIGH_PRIVILEGE_PROVIDERS.has(input.provider),
-  })
+  const access = initialBindingAccess({ userId: input.requesterUserId, share: input.share })
 
   if (!(input.defer ?? config.byos.connectorOAuthDeferredBind)) {
     return { state: input.state, ...(await input.persist(input.teamId, input.draft, access)) }
@@ -146,17 +125,9 @@ export async function claimConnectorOAuth(input: {
  * kept start private to the member who connected them.
  */
 export function stagedGrantAccess(
-  ready: Pick<ConnectorOAuthReady, 'access' | 'provider' | 'requesterUserId'>,
-  team: Pick<NuphosTeam, 'bindingShareDefault'> | undefined,
+  ready: Pick<ConnectorOAuthReady, 'access' | 'requesterUserId'>,
 ): BindingAccess {
-  return (
-    ready.access ??
-    initialBindingAccess({
-      userId: ready.requesterUserId,
-      team,
-      highPrivilege: HIGH_PRIVILEGE_PROVIDERS.has(ready.provider),
-    })
-  )
+  return ready.access ?? initialBindingAccess({ userId: ready.requesterUserId })
 }
 
 function sha256(value: string): string {
