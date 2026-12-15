@@ -7,17 +7,10 @@ import { signedIn } from '../account-request.ts'
 import { call } from '../atlas/client.ts'
 import { atlasErrorInfo } from '../atlas/error.ts'
 
-import { openField, sealField } from './envelope.ts'
+import { SEALED, envelopes, openField, sealField } from './envelope.ts'
 import { teamKeys } from './team.ts'
 
 import type { Place } from './envelope.ts'
-
-/**
- * A run of envelopes back to back, as a computer streams a reply (the backend's `ENVELOPES`),
- * anywhere in a string: a steer with files comes back as its envelope and then their names.
- * Each body stops where the next `e2e1.` begins.
- */
-const SEALED = /(?<![\w-])(?:e2e1\.[1-9]\d{0,3}\.(?:(?!e2e1\.)[\w-]){59,})+/g
 
 export const UNREADABLE = 'Can’t decrypt this message on this device.'
 
@@ -43,7 +36,7 @@ function load(teamId: string) {
 }
 
 /** The team key's versions, kept until a sign-out or account switch; a newer version refetches once. */
-async function keysFor(teamId: string, version?: number) {
+export async function keysFor(teamId: string, version?: number) {
   const { signal } = await signedIn()
 
   if (!watched.has(signal)) {
@@ -131,7 +124,7 @@ function versionsIn(value: unknown): Set<number> {
 
   walk(value, (text) => {
     for (const [run] of text.matchAll(SEALED))
-      for (const one of run.split(/(?=e2e1\.)/)) versions.add(Number(one.split('.')[1]))
+      for (const one of envelopes(run)) versions.add(Number(one.split('.')[1]))
 
     return text
   })
@@ -178,8 +171,7 @@ export async function openConversation<T>(teamId: string | undefined, sessionId:
   return walk(value, (text, key) =>
     text.replace(SEALED, (run) => {
       try {
-        return run
-          .split(/(?=e2e1\.)/)
+        return envelopes(run)
           .map((one) => openField(open, at(key), one))
           .join('')
       } catch (error) {
