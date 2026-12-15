@@ -50,7 +50,14 @@ const collection = {
   },
 }
 
-useDb({ db: () => ({ collection: () => collection }) })
+// No conversation here has linked resources.
+const links = { find: () => ({ sort: () => ({ toArray: () => Promise.resolve([]) }) }) }
+
+useDb({
+  db: () => ({
+    collection: (name: string) => (name === 'agent_resource_links' ? links : collection),
+  }),
+})
 
 const TEAM = '64b5f1c2e4b0a1d2c3e4f5a6'
 const VIEWER = '642802f4c38340345aa2384d'

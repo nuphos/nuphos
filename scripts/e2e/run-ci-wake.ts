@@ -99,27 +99,30 @@ try {
       },
       { upsert: true },
     )
-  await db.collection('agent_conversations').updateOne(
-    { sessionId: id },
-    {
-      $set: {
-        'credentialAccess.githubInstallationIds': ['77'],
-        linkedResources: [
-          {
-            id: 'pr',
-            key: 'github/77/34/7',
-            provider: 'github',
-            integrationId: '77',
-            repository: 'acme/app',
-            number: 7,
-            title: 'A change',
-            url: 'https://github.com/acme/app/pull/7',
-            state: 'open',
-          },
-        ],
-      },
+  const task = await db
+    .collection('agent_conversations')
+    .findOneAndUpdate(
+      { sessionId: id },
+      { $set: { 'credentialAccess.githubInstallationIds': ['77'] } },
+    )
+
+  must(task !== null, 'the chat to be stored')
+  await db.collection('agent_resource_links').insertOne({
+    conversationId: task._id,
+    sessionId: id,
+    teamId: stack.teamId,
+    resource: {
+      id: 'pr',
+      key: 'github/77/34/7',
+      provider: 'github',
+      integrationId: '77',
+      repository: 'acme/app',
+      number: 7,
+      title: 'A change',
+      url: 'https://github.com/acme/app/pull/7',
+      state: 'open',
     },
-  )
+  })
   const suiteDone = async (delivery: string) => {
     const body = JSON.stringify({
       action: 'completed',
@@ -186,10 +189,9 @@ try {
   head = 'd'.repeat(40)
   checkRuns = [run(3, 'Backend', 'completed'), run(4, 'Desktop', 'completed')]
   await suiteDone(randomUUID())
-  const linked = async () =>
-    (await db.collection('agent_conversations').findOne({ sessionId: id }))?.linkedResources
+  const linked = () => db.collection('agent_resource_links').countDocuments({ sessionId: id })
 
-  await until('the PR to be unlinked', async () => (await linked())?.length === 0)
+  await until('the PR to be unlinked', async () => (await linked()) === 0)
   await until('the unlink to be logged', async () =>
     backendLog(from).join('\n').includes('"event":"agent.resource.unlinked_runtime_gone"'),
   )

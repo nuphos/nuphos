@@ -45,6 +45,7 @@ export async function setupAgentIndexes(): Promise<void> {
       { background: true, partialFilterExpression: { archivedAt: { $exists: true } } },
     )
     await setupLinkIndexes()
+    // backfillResourceLinks finds the conversations still holding an embedded array.
     await c.createIndex({ 'linkedResources.key': 1 }, { background: true })
     // The Inbox: a team's chats with an open question, or asking someone to sign in.
     // Without both, its $or reads the team's whole history to find a few.

@@ -25,6 +25,7 @@ import {
 import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
+import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
 import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
@@ -101,6 +102,12 @@ if (cancelledPlans > 0) {
 }
 
 await restoreStrandedBotChats()
+// Linked resources live in their own collection (#7217). Idempotent.
+const movedLinks = await backfillResourceLinks()
+
+if (movedLinks > 0) {
+  logEvent('info', 'backend.migration.resource_links_moved', { conversations: movedLinks })
+}
 await backfillPersonalTokenExpiry()
 
 // A queued message starts when the turn ahead lets go; a runtime back wakes its agents.
