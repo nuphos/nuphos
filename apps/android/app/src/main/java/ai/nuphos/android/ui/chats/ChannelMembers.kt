@@ -186,7 +186,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     onRemoveBot: (ChannelAgent) -> Unit, onRemovePerson: (SessionAccess.Participant) -> Unit, onLeave: () -> Unit) {
     item(key = "bots") {
         // A usage reset counts down while the sheet stays open.
-        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence?.resetsAt != null }
+        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence.resetsAt != null }
         val now by produceState(java.time.Instant.now(), counting) {
             while (counting) { kotlinx.coroutines.delay(60_000); value = java.time.Instant.now() }
         }
