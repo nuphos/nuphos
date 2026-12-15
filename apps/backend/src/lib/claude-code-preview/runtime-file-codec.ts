@@ -3,20 +3,14 @@ import { AppError } from '@/lib/errors'
 import { RUNTIME_FILE_LIMIT, RUNTIME_FILE_OUTPUT_MAX } from './runtime-file-program'
 
 const unavailable = () =>
-  new AppError(
-    503,
-    'runtime_file_unavailable',
-    'Could not reach the computer running this task.',
-  )
+  new AppError(503, 'runtime_file_unavailable', 'Could not reach the computer running this task.')
 
-export type CrossConversationOwner =
-  | { ownerSessionId: string }
-  | { ownerOpenabSessionId: string }
+export type CrossConversationOwner = { ownerSessionId: string } | { ownerOpenabSessionId: string }
 
 /**
  * Extracts a cross-conversation owner hint returned by RUNTIME_FILE_PROGRAM.
- * Never exposed to clients: the backend must verify read access to that
- * conversation before re-issuing a scoped read-only request.
+ * Never exposed to clients: the backend must verify ownership and access to
+ * that conversation before re-issuing a scoped read-only request.
  */
 export function parseCrossConversationOwner(output: string): CrossConversationOwner | null {
   if (output.length > RUNTIME_FILE_OUTPUT_MAX) return null
@@ -29,7 +23,10 @@ export function parseCrossConversationOwner(output: string): CrossConversationOw
   }
   if (!result || typeof result !== 'object' || result.error !== 'cross_conversation_owner')
     return null
-  if (typeof result.ownerSessionId === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(result.ownerSessionId))
+  if (
+    typeof result.ownerSessionId === 'string' &&
+    /^[A-Za-z0-9_-]{1,200}$/.test(result.ownerSessionId)
+  )
     return { ownerSessionId: result.ownerSessionId }
   if (
     typeof result.ownerOpenabSessionId === 'string' &&
@@ -53,7 +50,6 @@ export function parseRuntimeFile(output: string) {
   const errors: Record<string, [400 | 403 | 404 | 413, string]> = {
     file_not_found: [404, 'This file was moved or deleted on the computer.'],
     forbidden_path: [403, 'Not allowed to preview this file.'],
-    cross_conversation_owner: [403, 'Not allowed to preview this file.'],
     invalid_path: [400, 'Invalid file path.'],
     not_a_file: [400, 'This item is a folder, not a file.'],
     file_too_large: [413, 'File preview is limited to 750 KiB.'],
@@ -62,7 +58,7 @@ export function parseRuntimeFile(output: string) {
   if (typeof result.error === 'string') {
     const failure = Object.hasOwn(errors, result.error) ? errors[result.error] : undefined
 
-    if (failure) throw new AppError(failure[0], result.error === 'cross_conversation_owner' ? 'forbidden_path' : result.error, failure[1])
+    if (failure) throw new AppError(failure[0], result.error, failure[1])
     throw unavailable()
   }
   if (

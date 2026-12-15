@@ -327,7 +327,7 @@ test('Antigravity artifacts and local shim session homes are scoped to their con
   const agyCli = join(agyHome, '.gemini', 'antigravity-cli')
   const ownBrain = join(agyCli, 'brain', 'agy-conv-own')
   const otherBrain = join(agyCli, 'brain', 'agy-conv-other')
-  const legacyBrain = join(agyCli, 'brain', 'agy-conv-legacy')
+  const forgedBrain = join(agyCli, 'brain', 'agy-conv-forged')
   const ownShimHome = join(
     agyHome,
     '.nuphos',
@@ -352,7 +352,7 @@ test('Antigravity artifacts and local shim session homes are scoped to their con
     await mkdir(workspace, { recursive: true })
     await mkdir(join(ownBrain, '.system_generated'), { recursive: true })
     await mkdir(otherBrain, { recursive: true })
-    await mkdir(legacyBrain, { recursive: true })
+    await mkdir(forgedBrain, { recursive: true })
     await mkdir(ownShimHome, { recursive: true })
     await mkdir(otherShimHome, { recursive: true })
     await mkdir(spoofedHome, { recursive: true })
@@ -361,15 +361,18 @@ test('Antigravity artifacts and local shim session homes are scoped to their con
     await writeFile(join(workspace, 'ws.md'), 'workspace')
     await writeFile(join(agyCli, 'antigravity-oauth-token'), 'oauth-secret')
     await writeFile(join(agyCli, 'settings.json'), '{}')
-    await writeFile(join(ownBrain, '.nuphos-session-id'), 'sess-own\n')
     await writeFile(join(ownBrain, 'report.md'), 'own artifact')
     await writeFile(join(ownBrain, '.system_generated', 'trace.log'), 'internal')
-    await writeFile(join(otherBrain, '.nuphos-session-id'), 'sess-other\n')
     await writeFile(join(otherBrain, 'summary.md'), 'other artifact')
-    await writeFile(join(legacyBrain, 'legacy.md'), 'legacy artifact')
+    // A forged marker inside the agent-writable brain tree must never grant access.
+    await writeFile(join(forgedBrain, '.nuphos-session-id'), 'sess-own\n')
+    await writeFile(join(forgedBrain, 'forged.md'), 'forged artifact')
     await writeFile(
       join(openabDir, 'thread_map.json'),
-      JSON.stringify({ 'acp:acp_1111': 'agy-conv-legacy' }),
+      JSON.stringify({
+        'acp:acp_1111': 'agy-conv-own',
+        'acp:acp_2222': 'agy-conv-other',
+      }),
     )
     await writeFile(join(ownShimHome, '.nuphos-session-id'), 'sess-own\n')
     await writeFile(join(ownShimHome, 'note.txt'), 'shim home file')
@@ -384,26 +387,37 @@ test('Antigravity artifacts and local shim session homes are scoped to their con
       JSON.parse(
         // eslint-disable-next-line sonarjs/no-os-command-from-path -- Runs the installed Node interpreter against synthetic temporary files, without a shell.
         execFileSync('node', ['--input-type=module', '-e', RUNTIME_FILE_PROGRAM], {
-          input: JSON.stringify({ workspace, sessionId: 'sess-own', ...params }),
+          input: JSON.stringify({
+            workspace,
+            sessionId: 'sess-own',
+            openabSessionId: 'sess_1111',
+            ...params,
+          }),
           env: { PATH: process.env.PATH, HOME: userDir },
           encoding: 'utf8',
           timeout: 5000,
         }),
       )
 
-    // Own Antigravity artifact is readable; dot-entries, OAuth token, settings, and symlink escapes are refused.
+    // Own Antigravity artifact is readable via thread_map.json; dot-entries, OAuth token, settings, symlink escapes, and forged brain markers are refused.
     expect(Buffer.from(run({ path: join(ownBrain, 'report.md') }).data, 'base64').toString()).toBe(
       'own artifact',
     )
     expect(run({ path: join(ownBrain, '.system_generated', 'trace.log') }).error).toBe(
       'forbidden_path',
     )
-    expect(run({ path: join(ownBrain, '.nuphos-session-id') }).error).toBe('forbidden_path')
     expect(run({ path: join(agyCli, 'antigravity-oauth-token') }).error).toBe('forbidden_path')
     expect(run({ path: join(agyCli, 'settings.json') }).error).toBe('forbidden_path')
     expect(run({ path: join(ownBrain, 'leak.md') }).error).toBe('forbidden_path')
+    expect(run({ path: join(forgedBrain, 'forged.md') }).error).toBe('forbidden_path')
+    expect(
+      run({ path: join(forgedBrain, 'forged.md'), identifyCrossConversation: true }).error,
+    ).toBe('forbidden_path')
 
-    // Local shim session home works with sessionHomeEpoch.
+    // Local shim session home requires an exact epoch match (epoch 0 never matches .g-2).
+    expect(run({ path: join(ownShimHome, 'note.txt'), sessionHomeEpoch: 0 }).error).toBe(
+      'forbidden_path',
+    )
     expect(
       Buffer.from(
         run({ path: join(ownShimHome, 'note.txt'), sessionHomeEpoch: 2 }).data,
@@ -411,29 +425,22 @@ test('Antigravity artifacts and local shim session homes are scoped to their con
       ).toString(),
     ).toBe('shim home file')
 
-    // Legacy Antigravity brain without marker matches openabSessionId via thread_map.json.
-    expect(
-      Buffer.from(
-        run({ path: join(legacyBrain, 'legacy.md'), openabSessionId: 'sess_1111' }).data,
-        'base64',
-      ).toString(),
-    ).toBe('legacy artifact')
-
     // allowWorkspace: false blocks workspace files while keeping own artifacts readable.
     expect(run({ path: '/workspace/ws.md', allowWorkspace: false }).error).toBe('forbidden_path')
     expect(run({ path: join(ownBrain, 'report.md'), allowWorkspace: false }).name).toBe('report.md')
 
     // Cross-conversation identification returns only the owning id (never file contents).
     expect(run({ path: join(otherBrain, 'summary.md') }).error).toBe('forbidden_path')
-    expect(
-      run({ path: join(otherBrain, 'summary.md'), identifyCrossConversation: true }),
-    ).toEqual({ error: 'cross_conversation_owner', ownerSessionId: 'sess-other' })
-    expect(
-      run({ path: join(legacyBrain, 'legacy.md'), identifyCrossConversation: true }),
-    ).toEqual({ error: 'cross_conversation_owner', ownerOpenabSessionId: 'sess_1111' })
+    expect(run({ path: join(otherBrain, 'summary.md'), identifyCrossConversation: true })).toEqual({
+      error: 'cross_conversation_owner',
+      ownerOpenabSessionId: 'sess_2222',
+    })
     expect(
       run({ path: join(otherShimHome, 'shared.md'), identifyCrossConversation: true }),
-    ).toEqual({ error: 'cross_conversation_owner', ownerSessionId: 'sess-other' })
+    ).toEqual({
+      error: 'cross_conversation_owner',
+      ownerSessionId: 'sess-other',
+    })
     expect(
       run({ path: join(spoofedHome, 'secret.md'), identifyCrossConversation: true }).error,
     ).toBe('forbidden_path')

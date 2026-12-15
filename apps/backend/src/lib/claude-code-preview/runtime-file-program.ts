@@ -24,9 +24,14 @@ try {
   if (typeof input.path !== 'string' || input.path.length > 4096 || input.path.includes('\0')) throw Error('invalid_path');
   const workspace = input.workspace;
   if (typeof workspace !== 'string' || !path.isAbsolute(workspace)) throw Error('invalid_path');
+  // A saved secret lives outside the workspace, so a runtime with no such directory
+  // (an agent host that is not the runtime image) can still have one read.
   const missing = input.secret === true && !(await fs.lstat(workspace).catch(() => null));
   if (!missing && (await fs.lstat(workspace)).isSymbolicLink()) throw Error('forbidden_path');
+  // The agent runs in this workspace (openab ignores a per-conversation cwd),
+  // so its paths are read here as-is.
   const root = missing ? workspace : await fs.realpath(workspace);
+  // Accept both the adapter's virtual /workspace path and the real local path.
   const virtual = '/workspace';
   if (input.secret === true && (!path.isAbsolute(input.path) || input.path.split(/[\/\\]/).some(part => part === '.' || part === '..'))) throw Error('forbidden_path');
   let requested = input.path === virtual ? root : input.path.startsWith(virtual + '/') ? path.join(root, input.path.slice(virtual.length + 1)) : path.resolve(root, input.path);
@@ -44,6 +49,8 @@ try {
     return real && real !== current ? [current, real] : [current];
   };
   const dedupe = list => [...new Set(list)];
+  // The conversation owner's own CLI home (apps/runtime/image/session-home.mjs) and
+  // Antigravity artifact directory. Dot-entries hold logins and internal logs, so they stay out of reach.
   const userDirs = dedupe([...(path.basename(root) === 'workspace' ? [path.dirname(root)] : []), ...(path.basename(workspace) === 'workspace' ? [path.dirname(workspace)] : [])]);
   const homeBases = [os.homedir()];
   for (const dir of userDirs) {
@@ -62,6 +69,7 @@ try {
     const value = (await fs.readFile(file, 'utf8').catch(() => '')).trim();
     return /^[A-Za-z0-9_-]{1,200}$/.test(value) ? value : null;
   };
+  // Brain ownership comes solely from openab's own thread_map.json (outside the agent-writable brain tree).
   let threadMapCache;
   const readThreadMap = async () => {
     if (threadMapCache) return threadMapCache;
@@ -84,7 +92,7 @@ try {
   };
   if (input.sessionHomeEpoch !== undefined && (!Number.isSafeInteger(input.sessionHomeEpoch) || input.sessionHomeEpoch < 0)) throw Error('invalid_path');
   const sessionHash = typeof input.sessionId === 'string' ? sha256(input.sessionId) : null;
-  const sessionPrefix = sessionHash ? (input.sessionHomeEpoch ? sessionHash + '.g-' + input.sessionHomeEpoch : sessionHash) : null;
+  const requestedEpoch = input.sessionHomeEpoch ?? 0;
   const sessionHomeDirPattern = /^([0-9a-f]{64})(?:\.g-([1-9][0-9]*))?(?:\.([0-9a-f]{64}))?$/;
   const matchSessionHome = async candidate => {
     for (const homesDir of sessionHomeRoots) {
@@ -95,7 +103,7 @@ try {
       if (!match || parts.slice(1).some(part => part.startsWith('.'))) continue;
       const dirPath = path.join(homesDir, parts[0]);
       if (!(await nonSymlinkDir(dirPath))) continue;
-      return { dirPath, dirName: parts[0], hash: match[1], rest: parts.slice(1) };
+      return { dirPath, hash: match[1], epoch: match[2] ? Number(match[2]) : 0, actor: match[3] ?? null, rest: parts.slice(1) };
     }
     return null;
   };
@@ -112,20 +120,21 @@ try {
     return null;
   };
   const inOwnHome = async candidate => {
-    if (!sessionPrefix) return false;
+    if (!sessionHash) return false;
     const matched = await matchSessionHome(candidate);
-    return matched !== null && (matched.dirName === sessionPrefix || (matched.dirName.startsWith(sessionPrefix + '.') && matched.rest.length > 0));
+    return matched !== null && matched.hash === sessionHash && matched.epoch === requestedEpoch && (matched.actor === null || matched.rest.length > 0);
   };
   const inOwnBrain = async candidate => {
-    if (typeof input.sessionId !== 'string' || input.action === 'import' || input.secret === true) return false;
+    if (typeof input.openabSessionId !== 'string' || !input.openabSessionId || input.action === 'import' || input.secret === true) return false;
     const matched = await matchBrain(candidate);
-    if (!matched) return false;
-    const owner = await readOwnerMarker(matched.convPath);
-    if (owner !== null) return owner === input.sessionId;
-    return typeof input.openabSessionId === 'string' && Boolean(input.openabSessionId) && (await readThreadMap()).get(matched.convDir) === input.openabSessionId;
+    return matched !== null && (await readThreadMap()).get(matched.convDir) === input.openabSessionId;
   };
+  // A value the secure input card saved: a cloud runtime keeps those under /tmp
+  // (attachment-job.mjs), outside the workspace. Only a read that asks for one reaches
+  // it. /tmp is a link on macOS, so the directory it resolves to counts as well.
   const tmp = ['/tmp', await fs.realpath('/tmp').catch(() => '/tmp')];
   const savedSecret = candidate => input.secret === true && input.action === 'read' && tmp.some(dir => /^nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(dir, candidate) ?? ''));
+  // A Desktop's own attachment job keeps them in its workspace instead, beside the turn's attachments.
   const localSecret = candidate => /^\.nuphos-attachments[\/\\]nuphos-secret-[^\/\\]+[\/\\]\d+[\/\\][^\/\\]+$/.test(within(root, candidate) ?? '');
   const reserved = candidate => candidate.split(path.sep).some(part => /^nuphos-secret-/i.test(part));
   const allowWorkspace = input.allowWorkspace !== false;
@@ -142,13 +151,12 @@ try {
     }
     const brainMatched = await matchBrain(candidate);
     if (brainMatched) {
-      const owner = await readOwnerMarker(brainMatched.convPath);
-      if (owner) return { ownerSessionId: owner };
       const openab = (await readThreadMap()).get(brainMatched.convDir);
       if (openab) return { ownerOpenabSessionId: openab };
     }
     return null;
   };
+  // Trust only the configured workspace and system temp directory as base aliases.
   if (input.secret === true) {
     const workspaceRelative = within(workspace, requested);
     if (workspaceRelative !== null) requested = path.join(root, workspaceRelative);
@@ -233,6 +241,7 @@ try {
     process.stdout.write(JSON.stringify({ entries, truncated }));
   } else {
   handle = await fs.open(target, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0));
+  // Linux can validate the opened descriptor, including parent-directory swaps.
   if (process.platform === 'linux') {
     const opened = await fs.realpath('/proc/self/fd/' + handle.fd);
     if (opened !== target) throw Error('forbidden_path');
@@ -246,6 +255,9 @@ try {
   if (input.action === 'stat') {
     process.stdout.write(JSON.stringify({ name, size: stat.size }));
   } else if (input.action === 'upload') {
+    // A file too large to preview goes to the transfer store's presigned URL
+    // instead. The store admitted exactly input.size bytes, so no more than
+    // that is ever read, even from a file still growing.
     if (!Number.isSafeInteger(input.size) || stat.size !== input.size) throw Error('file_changed');
     const data = Buffer.alloc(input.size + 1);
     let length = 0;

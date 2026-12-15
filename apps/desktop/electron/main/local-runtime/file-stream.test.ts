@@ -109,15 +109,20 @@ test("an agent instance's files are read from its own workspace, an unknown inst
     assert.equal(LocalFileStream.open(state, 'i-2'), null)
   }))
 
-test('reads Antigravity artifacts and forwards cross-conversation and epoch fields', () =>
+test('reads Antigravity artifacts via thread_map.json and forwards cross-conversation and epoch fields', () =>
   fixture(async (root) => {
     const workspace = join(root, 'workspace')
     const agyCli = join(root, 'antigravity-home', '.gemini', 'antigravity-cli')
     const brain = join(agyCli, 'brain', 'agy-conv-1')
+    const openabDir = join(root, 'openab-home-antigravity', '.openab')
 
     await mkdir(workspace, { recursive: true })
     await mkdir(join(brain, '.system_generated'), { recursive: true })
-    await writeFile(join(brain, '.nuphos-session-id'), 'session-a\n')
+    await mkdir(openabDir, { recursive: true })
+    await writeFile(
+      join(openabDir, 'thread_map.json'),
+      JSON.stringify({ 'acp:acp_1111': 'agy-conv-1' }),
+    )
     await writeFile(join(brain, 'report.md'), 'hello artifact')
     await writeFile(join(brain, '.system_generated', 'log.txt'), 'secret')
     await writeFile(join(agyCli, 'antigravity-oauth-token'), 'oauth-secret')
@@ -135,6 +140,7 @@ test('reads Antigravity artifacts and forwards cross-conversation and epoch fiel
       path: join(brain, 'report.md'),
       action: 'read',
       sessionId: 'session-a',
+      openabSessionId: 'sess_1111',
     })
 
     assert.equal(Buffer.from(String(own.data), 'base64').toString(), 'hello artifact')
@@ -144,6 +150,7 @@ test('reads Antigravity artifacts and forwards cross-conversation and epoch fiel
           path: join(brain, '.system_generated', 'log.txt'),
           action: 'read',
           sessionId: 'session-a',
+          openabSessionId: 'sess_1111',
         })
       ).error,
       'forbidden_path',
@@ -154,6 +161,7 @@ test('reads Antigravity artifacts and forwards cross-conversation and epoch fiel
           path: join(agyCli, 'antigravity-oauth-token'),
           action: 'read',
           sessionId: 'session-a',
+          openabSessionId: 'sess_1111',
         })
       ).error,
       'forbidden_path',
@@ -163,9 +171,10 @@ test('reads Antigravity artifacts and forwards cross-conversation and epoch fiel
         path: join(brain, 'report.md'),
         action: 'read',
         sessionId: 'session-b',
+        openabSessionId: 'sess_2222',
         identifyCrossConversation: true,
       }),
-      { error: 'cross_conversation_owner', ownerSessionId: 'session-a' },
+      { error: 'cross_conversation_owner', ownerOpenabSessionId: 'sess_1111' },
     )
     assert.equal(
       (

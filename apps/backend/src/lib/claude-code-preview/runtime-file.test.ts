@@ -1,23 +1,31 @@
 import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import * as transfers from '@/lib/file-transfer/service'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
 import { controlRegistry } from './agent-chat-registry'
-import { readRuntimeFile, parseRuntimeFile, shareRuntimeFile, listRuntimeFiles } from './runtime-file'
+import { parseRuntimeFile, readRuntimeFile, shareRuntimeFile } from './runtime-file'
 
 let conversations: Record<string, Record<string, unknown> | null>
-let openabLookup: { sessionId: string } | null
+let openabLookup: Record<string, { sessionId: string }>
 let calls = 0
 const endpoint = { runtimeId: 'r', url: 'wss://agent.test/acp', authKey: 'fixture' }
 
 useAgentDb({
-  getReadableConversation: async (sessionId: string) =>
-    conversations[sessionId] ?? conversations['*'] ?? null,
-  agentConversations: () => ({
-    findOne: async () => openabLookup,
-  }) as unknown as ReturnType<typeof import('@/lib/agent/db').agentConversations>,
+  getReadableConversation: async (sessionId: string) => conversations[sessionId] ?? null,
+  agentConversations: () =>
+    ({
+      findOne: async (filter: Record<string, unknown>) => {
+        const key = filter['claudeCodePreview.openabSessionId']
+
+        return typeof key === 'string' ? (openabLookup[key] ?? null) : null
+      },
+    }) as unknown as ReturnType<typeof import('@/lib/agent/db').agentConversations>,
 })
 useRuntimeCatalog({
   requireRuntimeInstance: async () => ({
@@ -55,7 +63,7 @@ beforeEach(() => {
     jobs.mockRestore()
   }
   calls = 0
-  openabLookup = null
+  openabLookup = {}
   conversations = { s: { sessionId: 's', userId: 'owner', teamId: 'team', runtimeId: 'r' } }
 })
 
@@ -68,7 +76,7 @@ test('reads the requested source through its panel job', async () => {
   expect(calls).toBe(1)
 })
 
-test('rejects another viewer on workspace paths, wrong team, and unrelated runtime before reading', async () => {
+test('rejects another viewer, team and unrelated runtime before reading', async () => {
   for (const value of [
     null,
     { sessionId: 's', userId: 'someone', teamId: 'team', runtimeId: 'r' },
@@ -81,100 +89,113 @@ test('rejects another viewer on workspace paths, wrong team, and unrelated runti
   expect(calls).toBe(0)
 })
 
-test('a non-owner viewer without computer access cannot list workspace but can preview conversation outputs with allowWorkspace false', async () => {
+test('end-to-end with real file program: reads own and cross-conversation Antigravity artifacts and refuses another user', async () => {
   restore()
-  const seen: Record<string, unknown>[] = []
-  const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({
-    runJob: async (request: { stdin: string }) => {
-      seen.push(JSON.parse(request.stdin).params)
+  const userDir = await mkdtemp(join(tmpdir(), 'runtime-file-e2e-'))
+  const workspace = join(userDir, 'workspace')
+  const agyCli = join(userDir, 'antigravity-home', '.gemini', 'antigravity-cli')
+  const ownBrain = join(agyCli, 'brain', 'agy-own')
+  const otherOwnBrain = join(agyCli, 'brain', 'agy-subtask')
+  const someoneBrain = join(agyCli, 'brain', 'agy-someone')
+  const openabDir = join(userDir, 'openab-home-antigravity', '.openab')
 
-      return { stdout: JSON.stringify({ name: 'report.md', data: 'aGk=', size: 2 }) }
-    },
-  } as unknown as Awaited<ReturnType<typeof controlRegistry.acquire>>)
-  const jobs = spyOn(controlRegistry, 'runtimeJobs').mockReturnValue(['panel'])
+  try {
+    await mkdir(workspace, { recursive: true })
+    await mkdir(join(ownBrain, '.system_generated'), { recursive: true })
+    await mkdir(otherOwnBrain, { recursive: true })
+    await mkdir(someoneBrain, { recursive: true })
+    await mkdir(openabDir, { recursive: true })
+    await writeFile(join(ownBrain, 'own.md'), 'own report')
+    await writeFile(join(ownBrain, '.system_generated', 'log.txt'), 'hidden')
+    await writeFile(join(otherOwnBrain, 'subtask.md'), 'subtask report')
+    await writeFile(join(someoneBrain, 'private.md'), 'someone else')
+    await writeFile(join(agyCli, 'antigravity-oauth-token'), 'oauth-secret')
+    await writeFile(
+      join(openabDir, 'thread_map.json'),
+      JSON.stringify({
+        'acp:acp_own': 'agy-own',
+        'acp:acp_sub': 'agy-subtask',
+        'acp:acp_someone': 'agy-someone',
+      }),
+    )
 
-  restore = () => {
-    acquire.mockRestore()
-    jobs.mockRestore()
-  }
-  conversations = { s: { sessionId: 's', userId: 'someone', teamId: 'team', runtimeId: 'r' } }
-
-  await expect(listRuntimeFiles('team', 'viewer', 'r', 's', '/workspace')).rejects.toThrow(
-    'Not allowed to preview this file.',
-  )
-  const file = await readRuntimeFile(
-    'team',
-    'viewer',
-    'r',
-    's',
-    '/home/node/.gemini/antigravity-cli/brain/conv-1/report.md',
-  )
-
-  expect(file.name).toBe('report.md')
-  expect(seen[0]?.allowWorkspace).toBe(false)
-})
-
-test('cross-conversation preview authorizes readable source conversation and blocks private ones', async () => {
-  restore()
-  const seen: Record<string, unknown>[] = []
-  const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({
-    runJob: async (request: { stdin: string }) => {
-      const params = JSON.parse(request.stdin).params as Record<string, unknown>
-
-      seen.push(params)
-      if (params.identifyCrossConversation)
-        return {
-          stdout: JSON.stringify({ error: 'cross_conversation_owner', ownerSessionId: 'source-s' }),
+    const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({
+      runJob: async (request: { stdin: string }) => {
+        const { runner, params } = JSON.parse(request.stdin) as {
+          runner: string
+          params: Record<string, unknown>
         }
+        // eslint-disable-next-line sonarjs/no-os-command-from-path -- Runs the real file program against synthetic temporary files, without a shell.
+        const stdout = execFileSync('node', ['--input-type=module', '-e', runner], {
+          input: JSON.stringify({ ...params, workspace }),
+          env: { PATH: process.env.PATH, HOME: userDir },
+          encoding: 'utf8',
+          timeout: 5000,
+        })
 
-      return { stdout: JSON.stringify({ name: 'summary.md', data: 'b2s=', size: 2 }) }
-    },
-  } as unknown as Awaited<ReturnType<typeof controlRegistry.acquire>>)
-  const jobs = spyOn(controlRegistry, 'runtimeJobs').mockReturnValue(['panel'])
+        return { stdout }
+      },
+    } as unknown as Awaited<ReturnType<typeof controlRegistry.acquire>>)
+    const jobs = spyOn(controlRegistry, 'runtimeJobs').mockReturnValue(['panel'])
 
-  restore = () => {
-    acquire.mockRestore()
-    jobs.mockRestore()
-  }
-  conversations = {
-    s: { sessionId: 's', userId: 'owner', teamId: 'team', runtimeId: 'r' },
-    'source-s': {
-      sessionId: 'source-s',
-      userId: 'teammate',
-      teamId: 'team',
-      runtimeId: 'r',
-      sessionHomeEpoch: 1,
-    },
-  }
+    restore = () => {
+      acquire.mockRestore()
+      jobs.mockRestore()
+    }
+    conversations = {
+      s: {
+        sessionId: 's',
+        userId: 'owner',
+        teamId: 'team',
+        runtimeId: 'r',
+        claudeCodePreview: { openabSessionId: 'sess_own', runtimeUrl: endpoint.url },
+      },
+      'sub-s': {
+        sessionId: 'sub-s',
+        userId: 'owner',
+        teamId: 'team',
+        runtimeId: 'r',
+        claudeCodePreview: { openabSessionId: 'sess_sub', runtimeUrl: endpoint.url },
+      },
+      'other-user-s': {
+        sessionId: 'other-user-s',
+        userId: 'someone',
+        teamId: 'team',
+        runtimeId: 'r',
+        claudeCodePreview: { openabSessionId: 'sess_someone', runtimeUrl: endpoint.url },
+      },
+    }
+    openabLookup = {
+      sess_sub: { sessionId: 'sub-s' },
+      sess_someone: { sessionId: 'other-user-s' },
+    }
 
-  const file = await readRuntimeFile(
-    'team',
-    'owner',
-    'r',
-    's',
-    '/home/node/.gemini/antigravity-cli/brain/agy-2/summary.md',
-  )
+    const own = await readRuntimeFile('team', 'owner', 'r', 's', join(ownBrain, 'own.md'))
 
-  expect(file).toEqual({ name: 'summary.md', data: 'b2s=', size: 2 })
-  expect(seen).toHaveLength(2)
-  expect(seen[1]).toMatchObject({
-    sessionId: 'source-s',
-    sessionHomeEpoch: 1,
-    allowWorkspace: false,
-  })
-  expect(seen[1]?.identifyCrossConversation).toBeUndefined()
+    expect(Buffer.from(own.data, 'base64').toString()).toBe('own report')
 
-  // Private source conversation (getReadableConversation returns null) fails with forbidden_path.
-  conversations = { s: { sessionId: 's', userId: 'owner', teamId: 'team', runtimeId: 'r' } }
-  await expect(
-    readRuntimeFile(
+    const cross = await readRuntimeFile(
       'team',
       'owner',
       'r',
       's',
-      '/home/node/.gemini/antigravity-cli/brain/agy-private/secret.md',
-    ),
-  ).rejects.toThrow('Not allowed to preview this file.')
+      join(otherOwnBrain, 'subtask.md'),
+    )
+
+    expect(Buffer.from(cross.data, 'base64').toString()).toBe('subtask report')
+
+    await expect(
+      readRuntimeFile('team', 'owner', 'r', 's', join(someoneBrain, 'private.md')),
+    ).rejects.toThrow('Not allowed to preview this file.')
+    await expect(
+      readRuntimeFile('team', 'owner', 'r', 's', join(ownBrain, '.system_generated', 'log.txt')),
+    ).rejects.toThrow('Not allowed to preview this file.')
+    await expect(
+      readRuntimeFile('team', 'owner', 'r', 's', join(agyCli, 'antigravity-oauth-token')),
+    ).rejects.toThrow('Not allowed to preview this file.')
+  } finally {
+    await rm(userDir, { recursive: true, force: true })
+  }
 })
 
 test('a moved conversation reads the original runtime without redirecting', async () => {
@@ -193,10 +214,13 @@ test('a moved conversation reads the original runtime without redirecting', asyn
 test('maps file errors and rejects malformed runtime responses', () => {
   expect(() => parseRuntimeFile('{"error":"file_not_found"}')).toThrow('moved or deleted')
   expect(() => parseRuntimeFile('{"error":"file_too_large"}')).toThrow('750 KiB')
-  expect(() =>
-    parseRuntimeFile('{"error":"cross_conversation_owner","ownerSessionId":"secret"}'),
-  ).toThrow('Not allowed to preview this file.')
-  for (const value of ['garbage', 'null', '{}', '{"name":"x","size":99,"data":"aGk="}'])
+  for (const value of [
+    'garbage',
+    'null',
+    '{}',
+    '{"name":"x","size":99,"data":"aGk="}',
+    '{"error":"cross_conversation_owner","ownerSessionId":"secret"}',
+  ])
     expect(() => parseRuntimeFile(value)).toThrow()
 })
 

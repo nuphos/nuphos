@@ -5,48 +5,30 @@ import { EmptyState } from '../components/EmptyState'
 import { Button } from '../components/ui/button'
 import { t } from '../i18n'
 
+import { displayFileLabel, isRetryableRuntimeFileError } from './runtimeFilesErrorState'
+
 import type { LucideIcon } from 'lucide-react'
 
-const NON_RETRYABLE_CODES = new Set([
-  'forbidden_path',
-  'invalid_path',
-  'runtime_mismatch',
-  'not_found',
-  'file_not_found',
-  'not_a_file',
-  'not_a_directory',
-])
-
-/** Deterministic policy, path, and missing-file rejections will not succeed on retry. */
-export function isRetryableRuntimeFileError(errorCode?: string): boolean {
-  return !errorCode || !NON_RETRYABLE_CODES.has(errorCode)
-}
-
-/** Shows a project-relative path inside /workspace, or the basename alone for other paths. */
-export function displayFileLabel(filePath: string): string | null {
-  const trimmed = filePath.replace(/\/+$/, '')
-
-  if (!trimmed || trimmed === '/workspace') return null
-  if (trimmed.startsWith('/workspace/')) return trimmed.slice('/workspace/'.length)
-
-  return trimmed.split('/').filter(Boolean).at(-1) ?? null
-}
-
 function describeError(
+  error: string,
   errorCode: string | undefined,
   isDirectory: boolean,
 ): { icon: LucideIcon; title: string; message: string; retryable: boolean } {
-  if (
-    errorCode === 'forbidden_path' ||
-    errorCode === 'invalid_path' ||
-    errorCode === 'runtime_mismatch'
-  ) {
+  if (errorCode === 'forbidden_path') {
     return {
       icon: Lock,
       title: t("You can't open this file here"),
       message: t(
         "It's outside what this Task or Bot is allowed to share. Ask it to attach a copy, then open the new link.",
       ),
+      retryable: false,
+    }
+  }
+  if (errorCode === 'invalid_path' || errorCode === 'runtime_mismatch') {
+    return {
+      icon: Lock,
+      title: t("You can't open this file here"),
+      message: error,
       retryable: false,
     }
   }
@@ -69,20 +51,29 @@ function describeError(
       retryable: false,
     }
   }
+  if (!errorCode || errorCode === 'runtime_file_unavailable' || errorCode === 'runtime_offline') {
+    return {
+      icon: WifiOff,
+      title: t("Can't reach the computer"),
+      message: isDirectory
+        ? t("Couldn't load this folder. Check that the computer is online, then try again.")
+        : t("Check that it's online, then try again."),
+      retryable: true,
+    }
+  }
 
   return {
-    icon: WifiOff,
-    title: t("Can't reach the computer"),
-    message: isDirectory
-      ? t("Couldn't load this folder. Check that the computer is online, then try again.")
-      : t("Check that it's online, then try again."),
-    retryable: true,
+    icon: FileQuestion,
+    title: t('Preview unavailable'),
+    message: error,
+    retryable: isRetryableRuntimeFileError(errorCode),
   }
 }
 
 /** A preview failure belongs to its file and source, not to unrelated chats. */
 export function RuntimeFilesError({
   teamId,
+  error,
   errorCode,
   filePath,
   isDirectory = false,
@@ -99,7 +90,7 @@ export function RuntimeFilesError({
   onRetry: () => void
   onOpenConversation: (sessionId: string) => void
 }) {
-  const { icon, title, message, retryable } = describeError(errorCode, isDirectory)
+  const { icon, title, message, retryable } = describeError(error, errorCode, isDirectory)
   const fileLabel = displayFileLabel(filePath)
   const sourceButton = source ? (
     <Button

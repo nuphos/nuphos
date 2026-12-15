@@ -27,7 +27,8 @@ import { copyLinkWithFeedback } from '../lib/copyLink'
 import { filePreviewKind } from '../lib/filePreviews'
 
 import { RuntimeContentPreview, RuntimeMediaPreview } from './runtimeFilePreviews'
-import { isRetryableRuntimeFileError, RuntimeFilesError } from './RuntimeFilesError'
+import { RuntimeFilesError } from './RuntimeFilesError'
+import { isRetryableRuntimeFileError } from './runtimeFilesErrorState'
 
 import type { ArtifactViewMode } from '../components/agent/artifacts/ArtifactToolbar'
 

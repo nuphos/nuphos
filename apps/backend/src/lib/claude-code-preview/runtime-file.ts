@@ -10,13 +10,12 @@ import { createTransfer, finalizeTransfer, resolveDownloads } from '@/lib/file-t
 
 import { controlRegistry } from './agent-chat-registry'
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
-import { developmentRuntimeEndpoint } from './runtime-catalog'
+import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import {
   assertLocalFileCapability,
   forbiddenPath,
   readLocalFile,
   resolveCrossConversation,
-  resolveViewerRuntime,
   runtimeFileUnavailable as unavailable,
 } from './runtime-file-access'
 import {
@@ -89,26 +88,20 @@ async function runtimeFileOperation(
 ) {
   const conversation = await getReadableConversation(sessionId, userId, teamId)
 
-  if (!conversation || conversation.teamId !== teamId)
+  // Reading a transcript does not grant access to its runtime filesystem.
+  if (!conversation || conversation.teamId !== teamId || conversation.userId !== userId)
     throw new AppError(404, 'not_found', 'Conversation not found')
-  const secretRead = 'secret' in request && request.secret
-  const ownerOnly = secretRead || request.action === 'import'
-  const { instance, endpointUserId, allowWorkspace } = await resolveViewerRuntime(
-    teamId,
-    userId,
-    conversation.userId,
-    runtimeId,
-    path,
-    request.action,
-    ownerOnly,
-  )
+  const instance = await requireRuntimeInstance(teamId, runtimeId, userId)
 
   if (instance.status !== 'active') throw unavailable()
+  const secretRead = 'secret' in request && request.secret
+  const ownerOnly = secretRead || request.action === 'import'
+
   if (instance.kind === 'local' && ownerOnly)
-    await assertLocalFileCapability(runtimeId, Boolean(secretRead), request.action === 'import')
+    await assertLocalFileCapability(runtimeId, secretRead, request.action === 'import')
   const endpoint =
     instance.kind === 'local'
-      ? await resolveLocalRuntimeEndpoint(teamId, runtimeId, endpointUserId, 'control')
+      ? await resolveLocalRuntimeEndpoint(teamId, runtimeId, userId, 'control')
       : instance.kind === 'development'
         ? developmentRuntimeEndpoint(instance.provider, 'control')
         : undefined
@@ -130,7 +123,6 @@ async function runtimeFileOperation(
     sessionId,
     sessionHomeEpoch: conversation.sessionHomeEpoch ?? 0,
     ...(openabSessionId ? { openabSessionId } : {}),
-    ...(!allowWorkspace ? { allowWorkspace: false } : {}),
     ...(canCrossPreview ? { identifyCrossConversation: true } : {}),
   })
   const owner = canCrossPreview ? parseCrossConversationOwner(output) : null
@@ -189,12 +181,21 @@ export async function readRuntimeFile(
   )
 }
 
+/**
+ * A file the secure input card saved on the conversation's runtime
+ * (`putConversationSecret`). A cloud runtime keeps one under /tmp, in a
+ * `nuphos-secret-` batch. Desktop uses the same batch prefix under its attachment root.
+ */
 const SAVED_SECRET_PATH = /[\\/]nuphos-secret-[^\\/]+[\\/]\d+[\\/][^\\/]+$/
 
-/** Whether a path has the shape of a file saved by the secure input card, with no step out. */
+/** Whether a path has the shape of such a file, with no step back out of it. */
 export const isSavedSecretPath = (path: string): boolean =>
   SAVED_SECRET_PATH.test(path) && !path.split(/[\\/]/).some((part) => part === '.' || part === '..')
 
+/**
+ * The value in one of those files, for `local_browser` `fill`. It is returned
+ * to the caller only: never log it or put it in a tool result.
+ */
 export async function readSavedSecret(
   teamId: string,
   userId: string,
@@ -226,6 +227,13 @@ export async function listRuntimeFiles(
   )
 }
 
+/**
+ * Moves a file too large for the inline preview through the transfer store:
+ * the runtime PUTs it to a presigned URL, and Files plays or renders it from a
+ * presigned GET (which serves Range requests, so video seeks) or saves it. The
+ * transfer belongs to the user, not the conversation, so opening a file in
+ * Files does not add a download card to the chat.
+ */
 export async function shareRuntimeFile(
   teamId: string,
   userId: string,

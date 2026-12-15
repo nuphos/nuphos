@@ -208,4 +208,27 @@ test('deterministic error without a source shows no dead button; connection erro
   assert.ok(tryAgain)
   await act(async () => tryAgain.click())
   assert.equal(retried, 1)
+
+  // Unknown backend error codes show the server's own message instead of "Can't reach the computer".
+  await act(async () => {
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(RuntimeFilesError, {
+          teamId: 'team',
+          error: 'This runtime is no longer available to you.',
+          errorCode: 'runtime_not_found',
+          filePath: '/workspace/report.md',
+          source: null,
+          onRetry: () => undefined,
+          onOpenConversation: () => undefined,
+        }),
+      ),
+    )
+  })
+  assert.ok((container.textContent ?? '').includes('Preview unavailable'))
+  assert.ok((container.textContent ?? '').includes('This runtime is no longer available to you.'))
+  assert.ok(!(container.textContent ?? '').includes("Can't reach the computer"))
+  assert.equal(container.querySelectorAll('button').length, 0)
 })

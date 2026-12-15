@@ -5,18 +5,14 @@ import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence
 import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 import { AppError } from '@/lib/errors'
 
-import { requireRuntimeInstance } from './runtime-catalog'
-
 import type { CrossConversationOwner } from './runtime-file-codec'
-import type { RuntimeInstance } from './runtime-instances'
 import type { AgentConversation } from '@/lib/agent/db'
 
 export const runtimeFileUnavailable = () =>
-  new AppError(
-    503,
-    'runtime_file_unavailable',
-    'Could not reach the computer running this task.',
-  )
+  new AppError(503, 'runtime_file_unavailable', 'Could not reach the computer running this task.')
+
+export const forbiddenPath = () =>
+  new AppError(403, 'forbidden_path', 'Not allowed to preview this file.')
 
 export async function readLocalFile(
   teamId: string,
@@ -72,14 +68,6 @@ export async function assertLocalFileCapability(
     )
 }
 
-export const forbiddenPath = () =>
-  new AppError(403, 'forbidden_path', 'Not allowed to preview this file.')
-
-/** Paths that can only ever resolve inside the runtime's shared workspace. */
-export function isWorkspaceOnlyPath(path: string): boolean {
-  return !path.startsWith('/') || path === '/workspace' || path.startsWith('/workspace/')
-}
-
 /** Whether `conversation` ran on `runtimeId`, moved off `endpointUrl`, or shares the same computer root. */
 export function sameRuntimeOrDevice(
   conversation: Pick<AgentConversation, 'runtimeId' | 'previousRuntimeUrls'>,
@@ -101,44 +89,9 @@ export function sameRuntimeOrDevice(
 }
 
 /**
- * Resolves the runtime instance and workspace permission for `userId` reading
- * `ownerUserId`'s conversation. Mutating/secret operations stay owner-only;
- * read-only viewers without computer access stay scoped to conversation outputs.
- */
-export async function resolveViewerRuntime(
-  teamId: string,
-  userId: string,
-  ownerUserId: string,
-  runtimeId: string,
-  path: string,
-  action: 'read' | 'list' | 'stat' | 'upload' | 'import',
-  ownerOnly: boolean,
-): Promise<{ instance: RuntimeInstance; endpointUserId: string; allowWorkspace: boolean }> {
-  if (ownerUserId === userId)
-    return {
-      instance: await requireRuntimeInstance(teamId, runtimeId, userId),
-      endpointUserId: userId,
-      allowWorkspace: true,
-    }
-  if (ownerOnly) throw new AppError(404, 'not_found', 'Conversation not found')
-  const viewerInstance = await requireRuntimeInstance(teamId, runtimeId, userId).catch(() => null)
-
-  if (viewerInstance?.kind === 'local')
-    return { instance: viewerInstance, endpointUserId: userId, allowWorkspace: true }
-  // Reading a transcript without computer access never exposes the shared workspace or listings.
-  if (action === 'list' || isWorkspaceOnlyPath(path)) throw forbiddenPath()
-
-  return {
-    instance: await requireRuntimeInstance(teamId, runtimeId, ownerUserId),
-    endpointUserId: ownerUserId,
-    allowWorkspace: false,
-  }
-}
-
-/**
- * Authorizes read-only preview of another conversation's output directory on the
- * same computer: the viewer must have read access to that conversation in this
- * team, and the conversation must belong to this runtime or computer.
+ * Authorizes read-only preview of another conversation's output directory on
+ * the same computer: the source conversation must belong to the same owner in
+ * this team and run on this runtime or computer.
  */
 export async function resolveCrossConversation(
   teamId: string,
@@ -161,7 +114,8 @@ export async function resolveCrossConversation(
   if (!targetSessionId) return null
   const source = await getReadableConversation(targetSessionId, viewerId, teamId)
 
-  if (!source || source.teamId !== teamId) return null
+  // Reading a transcript does not grant access to another user's runtime filesystem.
+  if (!source || source.teamId !== teamId || source.userId !== viewerId) return null
   if (!sameRuntimeOrDevice(source, runtimeId, endpointUrl)) return null
 
   return source
