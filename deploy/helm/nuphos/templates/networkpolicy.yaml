@@ -1,4 +1,5 @@
 {{- if .Values.networkPolicy.enabled }}
+{{- if .Values.mongo.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -21,6 +22,7 @@ spec:
               {{- include "nuphos.selectorLabels" (list . "mongo") | nindent 14 }}
       ports:
         - port: 27017
+{{- end }}
 {{- if .Values.valkey.enabled }}
 ---
 apiVersion: networking.k8s.io/v1

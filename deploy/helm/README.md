@@ -49,7 +49,7 @@ give it a join token, created after the first team exists:
 ```sh
 kubectl -n nuphos exec deploy/nuphos-backend -- \
   nuphos-admin join-token --team <team-id> --label k8s-runtime
-helm upgrade nuphos deploy/helm/nuphos -n nuphos --reuse-values \
+helm upgrade nuphos deploy/helm/nuphos -n nuphos --reset-then-reuse-values \
   --set secrets.runtimeJoinToken=<nbj_...>
 ```
 
@@ -206,6 +206,90 @@ passes to the backend as `TERMINATION_GRACE_SECONDS`.
 An entry in `backend.extraEnv` replaces the chart's variable of the same name,
 so any setting the chart renders can be overridden there.
 
+## Existing MongoDB, storage and Secrets
+
+Every stateful service the chart bundles can be replaced by one you already
+run, so the chart can deploy only the backend:
+
+```yaml
+mongo:
+  enabled: false
+  database: nuphos
+  external:
+    uriSecret:
+      name: nuphos-mongo     # a Secret you manage, with the full connection string
+      key: MONGODB_URI
+storage:
+  enabled: false
+  url: https://storage.nuphos.example.com   # what clients and presigned URLs use
+  endpoint: http://minio.storage.svc:9000   # what the backend uses; defaults to url
+  region: us-east-1
+  buckets:
+    fileTransfers: nuphos-file-transfers
+    skills: nuphos-skills
+    journal: nuphos-journal
+valkey:
+  enabled: false
+redis:
+  urlSecret:
+    name: nuphos-backend     # ATLAS_REDIS_URL, e.g. rediss://:password@redis.example.com:6380/0
+    key: ATLAS_REDIS_URL
+runtime:
+  enabled: false
+secrets:
+  existingSecret: nuphos-backend
+```
+
+With `storage.enabled: false` the chart renders no RustFS and no storage
+Ingress; create the buckets yourself, the journal bucket with Object Lock enabled, and put the secret key in
+`STORAGE_SECRET_KEY` of the Secret, next to `storage.accessKey`. The NetworkPolicies
+cover only the services the chart runs; label the backend with
+`backend.podLabels` if your own policies admit clients by label.
+
+When you already keep the backend's settings in a Secret or ConfigMap, load it
+with `backend.envFrom`. A variable the chart sets under `env` wins over the
+same one from `envFrom`, so list the ones to leave to your Secret in
+`backend.omitEnv`, by exact name or by a prefix ending in `*`. The chart sets no
+variable whose value is empty, so unset optional values such as
+`google.clientId` never hide yours.
+
+```yaml
+backend:
+  envFrom:
+    - secretRef:
+        name: nuphos-backend-env
+  omitEnv: [STORAGE_SECRET_KEY, 'NUPHOS_FILE_TRANSFER_S3_*', 'ATLAS_SKILLS_*', 'JOURNAL_*']
+```
+
+The backend also takes:
+
+- `backend.image.digest`, which pins the image by digest instead of tag.
+- `backend.serviceAccount`, to create or name a service account (for example
+  one bound to cloud workload identity) and to mount its token
+  (`automountToken`, off by default).
+- `backend.podDisruptionBudget`, which keeps all but `maxUnavailable` replicas
+  up during node drains.
+- `backend.podAnnotations`, `backend.extraVolumes` and
+  `backend.extraVolumeMounts`, for example to mount a database CA bundle.
+
+The chart renders one Ingress per host, so each can carry its own annotations:
+`ingress.annotations` apply to all of them, and `ingress.backend.annotations`
+and `ingress.storage.annotations` add to or override them for one.
+
+## Upgrading the chart
+
+Upgrade with the values file you installed with, or with
+`--reset-then-reuse-values` (Helm 3.14+). Plain `--reuse-values` keeps the
+previous chart's defaults, so settings added in a newer chart are missing and the
+upgrade fails to render.
+
+## Upgrading to 0.5.0
+
+The storage host moves from the release's Ingress to its own, named
+`<release>-storage`; hosts, paths and TLS are unchanged. The chart no longer sets
+`GOOGLE_OAUTH_CLIENT_ID`, `OIDC_ISSUER` or `OIDC_CLIENT_ID` when they are empty,
+which the backend already treated as unset.
+
 ## Upgrading to 0.4.0
 
 The release gains a Valkey StatefulSet with a 2Gi volume, and the upgrade adds
@@ -259,8 +343,8 @@ the `restricted` Pod Security Standard.
 ## Not included
 
 Backend model credentials, and a highly available MongoDB or Redis: for those,
-point the backend at your own through `backend.extraEnv` (`MONGODB_URI`) and
-`redis`.
+point the backend at your own (see
+[Existing MongoDB, storage and Secrets](#existing-mongodb-storage-and-secrets)).
 
 ## Validation
 
@@ -277,6 +361,7 @@ NAMESPACE=nuphos RELEASE=nuphos python3 deploy/helm/smoke.py
 ```
 
 It creates a disposable user and team, and stores a runtime join token in the
-release. When `backend.url` and `storage.url` name `127.0.0.1`, it reaches them
+release; once that is set, later runs skip the join, because the runtime keeps
+the computer it first joined as. When `backend.url` and `storage.url` name `127.0.0.1`, it reaches them
 through `kubectl port-forward`. CI runs the lint, the schema check, and this
 test against an install on a kind cluster.
