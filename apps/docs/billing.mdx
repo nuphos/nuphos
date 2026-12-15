@@ -84,7 +84,9 @@ first.
 A call uses minutes in blocks of up to five minutes, and each block counts in
 full when it starts. Ending a call early doesn't give the rest of its block
 back. A reconnect, for example after a dropped connection, starts a new block,
-so a one-minute call that reconnected once shows 10 minutes used.
+so a one-minute call that reconnected once shows 10 minutes used. A long call
+starts each next block a few seconds before the last one ends, so it uses
+slightly more minutes than it lasts.
 
 - **Running low:** the row changes color, and an Admin sees **Manage plan**.
 - **Used up:** the row shows **Limit**, and an Admin sees **Change plan**. New
