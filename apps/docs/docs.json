@@ -428,6 +428,23 @@
                   "zh-Hant/connectors/resend",
                   "zh-Hant/connectors/supabase"
                 ]
+              },
+              {
+                "group": "設計",
+                "pages": ["zh-Hant/connectors/canva", "zh-Hant/connectors/figma"]
+              },
+              {
+                "group": "訊息工具",
+                "pages": [
+                  "zh-Hant/connectors/slack",
+                  "zh-Hant/connectors/discord",
+                  "zh-Hant/connectors/lark",
+                  "zh-Hant/connectors/telegram"
+                ]
+              },
+              {
+                "group": "開發者工具",
+                "pages": ["zh-Hant/connectors/mcp"]
               }
             ]
           },
@@ -629,6 +646,23 @@
                   "zh-Hans/connectors/resend",
                   "zh-Hans/connectors/supabase"
                 ]
+              },
+              {
+                "group": "设计",
+                "pages": ["zh-Hans/connectors/canva", "zh-Hans/connectors/figma"]
+              },
+              {
+                "group": "消息工具",
+                "pages": [
+                  "zh-Hans/connectors/slack",
+                  "zh-Hans/connectors/discord",
+                  "zh-Hans/connectors/lark",
+                  "zh-Hans/connectors/telegram"
+                ]
+              },
+              {
+                "group": "开发者工具",
+                "pages": ["zh-Hans/connectors/mcp"]
               }
             ]
           },
