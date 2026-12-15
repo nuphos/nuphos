@@ -72,17 +72,35 @@ const request = (value: unknown) => {
   return fields?.toolCall ? { ...fields, toolCall: titled(fields.toolCall) } : value
 }
 
+/** A background task's name is the command it runs. */
+function task(value: unknown) {
+  const { name: _name, ...rest } = record(value) ?? {}
+
+  return record(value) ? rest : value
+}
+
+/** A list, or a map by id as the runtime keeps it for a client that asks for no snapshots. */
+function each(value: unknown, change: (one: unknown) => unknown) {
+  if (Array.isArray(value)) return value.map(change)
+  const fields = record(value)
+
+  return fields
+    ? Object.fromEntries(Object.entries(fields).map(([id, one]) => [id, change(one)]))
+    : value
+}
+
 /** A runtime state, pushed or asked for, or a request list: its tools go by their kinds. */
 export function stateRetitled(value: unknown): unknown {
   const fields = record(value)
 
   if (!fields) return value
-  const { tools, requests } = fields
+  const { tools, requests, asyncTasks } = fields
 
   return {
     ...fields,
-    ...(Array.isArray(tools) && { tools: tools.map(tool) }),
-    ...(Array.isArray(requests) && { requests: requests.map(request) }),
+    ...(tools !== undefined && { tools: each(tools, tool) }),
+    ...(requests !== undefined && { requests: each(requests, request) }),
+    ...(asyncTasks !== undefined && { asyncTasks: each(asyncTasks, task) }),
   }
 }
 

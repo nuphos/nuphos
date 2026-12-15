@@ -125,6 +125,8 @@ test('a turn is refused unopened when its envelopes are not for the conversation
     prompt(seal('other conversation', 'conv-2')),
     prompt(seal('no conversation named'), null),
     prompt(seal('half named'), { teamId: TEAM }),
+    // An envelope at the start of a line, which JSON would escape to `\n<envelope>`.
+    prompt(`see\n${seal('on a new line')}`, null),
   ]
 
   for (const frame of refusals) {
@@ -229,6 +231,7 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
       },
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'rm -rf build' } }],
+    asyncTasks: { a: { id: 'a', name: 'tail -f launch.log', state: 'running' } },
   }
   const scrubbed = {
     state: 'active',
@@ -241,6 +244,7 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
       },
     ],
     requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
+    asyncTasks: { a: { id: 'a', state: 'running' } },
   }
 
   await ask(prompt(seal('go')))
@@ -265,9 +269,19 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
       params: { sessionId: 'other' },
     }),
   )
+  // Without snapshots negotiated the runtime answers with its tools by id.
+  socket.send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 9,
+      method: '_openab/session/state',
+      params: { sessionId: 's1' },
+    }),
+  )
   reply({ jsonrpc: '2.0', id: 7, result: state })
   reply({ jsonrpc: '2.0', id: 8, result: state })
-  const [pushed, asked, unbound] = out as {
+  reply({ jsonrpc: '2.0', id: 9, result: { tools: { t: state.tools[0] } } })
+  const [pushed, asked, unbound, raw] = out as {
     params?: { update: { snapshot: unknown } }
     result?: unknown
   }[]
@@ -275,4 +289,5 @@ test('a bound session’s runtime state names its tools by kind, pushed or asked
   assert.deepEqual(pushed?.params?.update.snapshot, scrubbed)
   assert.deepEqual(asked?.result, scrubbed)
   assert.deepEqual(unbound?.result, state, 'another session’s state passes through')
+  assert.deepEqual(raw?.result, { tools: { t: scrubbed.tools[0] } })
 })

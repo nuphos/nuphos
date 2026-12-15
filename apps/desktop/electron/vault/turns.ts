@@ -86,7 +86,12 @@ function inTurn(data: unknown, bound: Map<string, Bound>) {
 }
 
 const hasEnvelope = (prompt: unknown) =>
-  new RegExp(SEALED.source).test(JSON.stringify(prompt ?? null))
+  Array.isArray(prompt) &&
+  prompt.some((block: unknown) => {
+    const { type, text } = (block ?? {}) as { type?: unknown; text?: unknown }
+
+    return type === 'text' && typeof text === 'string' && new RegExp(SEALED.source).test(text)
+  })
 
 /**
  * `connect` with every runtime socket it opens sealing its turns. `keys` is the team key's
