@@ -237,7 +237,7 @@ function NewBotForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         void create()
@@ -254,15 +254,13 @@ function NewBotForm({
         identityLocked={Boolean(createdBot)}
         disabled={loading}
         submitLabel={createdBot ? t('Retry setup') : t('Create')}
-        footer={
-          <BotRuntimeField control={runtimeChoice.control} disabled={busy || Boolean(createdBot)} />
-        }
       >
         <PublicBotField
           checked={isPublic}
           onChange={setIsPublic}
           disabled={busy || Boolean(createdBot)}
         />
+        <BotRuntimeField control={runtimeChoice.control} disabled={busy || Boolean(createdBot)} />
       </BotIdentityFields>
     </form>
   )

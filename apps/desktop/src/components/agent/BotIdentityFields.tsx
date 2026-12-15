@@ -3,6 +3,8 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { Field } from '../../views/settings/shared'
+import { inputClasses } from '../../views/settings/styles'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 
@@ -27,7 +29,6 @@ export function BotIdentityFields({
   submitLabel,
   identityLocked = false,
   children,
-  footer,
 }: {
   name: string
   onNameChange: (name: string) => void
@@ -41,9 +42,8 @@ export function BotIdentityFields({
   submitLabel: string
   /** A partially created Bot keeps its identity while setup is retried. */
   identityLocked?: boolean
+  /** Fields under the name, such as Public and the Runtime. */
   children?: ReactNode
-  /** Shown beside the submit button, on its row: a create dialog's runtime. */
-  footer?: ReactNode
 }) {
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const [picking, setPicking] = useState(false)
@@ -60,26 +60,27 @@ export function BotIdentityFields({
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        {/* The face is picked in its own dialog, so the form stays short. */}
-        <button
-          type="button"
-          aria-label={t('Change avatar')}
-          title={t('Change avatar')}
-          disabled={busy || identityLocked}
-          onClick={() => setPicking(true)}
-          className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus disabled:cursor-default"
-        >
-          {face('size-10')}
-          {/* Says the face is editable; a bare avatar doesn't read as a button. */}
-          <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full border border-main bg-elevated text-secondary shadow-sm group-hover:text-main group-disabled:hidden">
-            <Pencil className="size-2.5" strokeWidth={2.25} />
-          </span>
-        </button>
+      {/* The face is picked in its own dialog, so the form stays short. */}
+      <button
+        type="button"
+        aria-label={t('Change avatar')}
+        title={t('Change avatar')}
+        disabled={busy || identityLocked}
+        onClick={() => setPicking(true)}
+        className="group relative self-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus disabled:cursor-default"
+      >
+        {face('size-16')}
+        {/* Says the face is editable; a bare avatar doesn't read as a button. */}
+        <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border border-main bg-elevated text-secondary shadow-sm group-hover:text-main group-disabled:hidden">
+          <Pencil className="size-3" strokeWidth={2.25} />
+        </span>
+      </button>
+      <Field label={t('Name')}>
         <input
           aria-label={t('Bot name')}
-          placeholder={t('Name')}
           autoFocus
+          // The modal would otherwise land on the avatar button, the first control.
+          data-autofocus
           maxLength={120}
           value={name}
           disabled={busy || identityLocked}
@@ -88,16 +89,15 @@ export function BotIdentityFields({
             if (event.key !== 'Escape') event.stopPropagation()
             if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
           }}
-          className="min-w-0 flex-1 rounded-md border border-main bg-main px-3 py-2 text-[13px] text-main outline-none focus:border-line-focus"
+          className={inputClasses}
         />
-      </div>
+      </Field>
       {children}
-      <div className="flex items-end justify-end gap-3">
-        {footer && <div className="min-w-0 flex-1">{footer}</div>}
+      <div className="flex justify-end">
         <Button
           type="submit"
           variant="neutral"
-          size={footer ? 'md' : 'sm'}
+          size="sm"
           disabled={busy || disabled || !name.trim()}
         >
           {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
