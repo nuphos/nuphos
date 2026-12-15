@@ -897,7 +897,7 @@ class HomeNavigationFixtureDeviceTest {
     }
 
     @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
-        render(); waitText("Synthetic active conversation")
+        render(); select("agent"); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("team-members").performClick()
