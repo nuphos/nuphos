@@ -123,7 +123,7 @@ kubectl -n nuphos create secret generic nuphos-mongo \
 | `NUPHOS_JWT_SECRET` | 始终需要。任意足够长的随机字符串，例如由 `openssl rand -hex 32` 生成。 |
 | `STORAGE_SECRET_KEY` | 始终需要。`storage.accessKey` 对应的 secret key。 |
 | `MONGO_PASSWORD` | 仅在使用内置 MongoDB 时需要。请只使用英文字母和数字，因为它会原样放进连接字符串中。 |
-| `REDIS_PASSWORD` | 使用内置 Valkey 时需要。使用你自己的 Redis 时可省略，后端只会在 URL 中没有密码时使用它。 |
+| `REDIS_PASSWORD` | 使用内置 Valkey 时需要。只能使用字母、数字和 `. _ ~ -`，因为 chart 会原样把它放进 Valkey 的 URL。使用你自己的 Redis 时请省略，并把密码放进 URL。 |
 | `ATLAS_REDIS_URL` | 当 `redis.urlSecret.name` 指向这个 Secret 时需要。 |
 | `RUNTIME_JOIN_TOKEN` | 可选。运行环境的加入令牌。 |
 | `GEMINI_API_KEY` | 可选。没有它时，实时语音通话会关闭。 |
@@ -196,7 +196,7 @@ helm install nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
 各部分的说明：
 
 - **MongoDB。** 把完整的连接字符串放在 Secret 中，例如来自 MongoDB Atlas 的连接字符串。如果你的服务器使用私有 CA，请用 `backend.extraVolumes` 和 `backend.extraVolumeMounts` 挂载 CA 文件，并在连接字符串中用 `tlsCAFile` 指定它。
-- **Redis。** 可以使用任何 Valkey、Redis 或 Dragonfly 服务器。URL 的格式为 `redis://[user:password@]host:port/db`，使用 TLS 时则为 `rediss://`。URL 中没有密码时，后端会使用 `REDIS_PASSWORD`。`valkey.enabled`、`redis.url` 和 `redis.urlSecret.name` 只能设置其中一个。Chart 没有 Sentinel 选项：请把提供商给出的单个地址交给后端。Chart 会以 `ATLAS_REDIS_URL` 传入它，这会开启 Redis，并且在两者都设置时优先于 `ATLAS_REDIS_SENTINELS`。定时触发器和后台队列都靠 Redis 运行，回复也是靠它才能在多个后端副本之间流式传输。后端从 0.190.1 开始读取 `ATLAS_REDIS_URL`，所以如果你固定了 `backend.image.tag`，请固定在 0.190.1 或更高版本。
+- **Redis。** 可以使用任何 Valkey、Redis 或 Dragonfly 服务器。URL 的格式为 `redis://[user:password@]host:port/db`，使用 TLS 时则为 `rediss://`。请把密码放进 URL：后端只会在 Sentinel 时读取 `REDIS_PASSWORD`，不会用它补全 URL。请把 URL 保存在 Secret 中，并让 `redis.urlSecret.name` 指向它，同时设置 `valkey.enabled: false`。Chart 没有 Sentinel 选项：请把提供商给出的单个地址交给后端。Chart 会以 `ATLAS_REDIS_URL` 传入它，这会开启 Redis，并且在两者都设置时优先于 `ATLAS_REDIS_SENTINELS`。定时触发器和后台队列都靠 Redis 运行，回复也是靠它才能在多个后端副本之间流式传输。后端从 0.190.1 开始读取 `ATLAS_REDIS_URL`，所以如果你固定了 `backend.image.tag`，请固定在 0.190.1 或更高版本。
 - **S3 存储。** 任何兼容 S3 的服务都可以，例如 Amazon S3、Cloudflare R2 或 MinIO。请在安装前创建这三个 bucket。创建 journal bucket 时请开启 Object Lock，因为后端会以保留期限写入它。关闭 storage 时，chart 不会生成存储的 Ingress，所以 `storage.url` 必须已经可以公开访问。当后端应该通过另一个地址（例如集群内部地址）访问存储时，请设置 `storage.endpoint`。
 - **TLS 和 Ingress。** 关闭 storage 时，TLS 条目只需要后端的名称。Agent 的回复通过 WebSocket 流式传输，所以请如示例所示调高代理超时。Bot 包最大可达 100 MB，这就是 body size 设为 `100m` 的原因。
 
@@ -249,7 +249,7 @@ backend:
   `backend.extraEnv` 会以明文存储在 release 和 Deployment 中。只用它来放非机密的值，例如 `ATLAS_ADMIN_TEAM_ID`。Client secret、私钥、Webhook secret 和加密密钥都应该放在 Secret 中。
 </Warning>
 
-Chart 设置的变量会优先于 `envFrom` 中的同名变量。若要让某个 chart 变量改由你的 Secret 提供，请把它列在 `backend.omitEnv` 中，可以用完整名称，或用以 `*` 结尾的前缀。
+Chart 设置的变量会优先于 `envFrom` 中的同名变量。若要替换某个 chart 变量，请在 `backend.extraEnv` 中设置它，它也可以用 `valueFrom.secretKeyRef` 从 Secret 读取。
 
 ### 加密密钥
 
@@ -463,7 +463,6 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `backend.terminationGracePeriodSeconds` | `120` | 停止中的后端让 Agent 运行完成的等待时间 |
 | `backend.extraEnv` | `[]` | 以明文提供的额外变量。条目会替换 chart 中的同名变量。 |
 | `backend.envFrom` | `[]` | 以变量形式加载的整个 Secret 或 ConfigMap |
-| `backend.omitEnv` | `[]` | 不要设置的 chart 变量，让 `envFrom` 提供它们 |
 | `backend.podDisruptionBudget.enabled` | `false` | 在节点排空时，除了 `maxUnavailable` 个 pod 之外，其余 pod 都保持运行 |
 | `backend.serviceAccount` | 无 | 创建或指定一个 service account，例如用于云 workload identity |
 | `backend.extraVolumes`、`backend.extraVolumeMounts` | `[]` | 额外的文件，例如数据库的 CA bundle |
@@ -477,8 +476,7 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `mongo.database` | `nuphos` | 数据库名称 |
 | `mongo.external.uriSecret.name`、`.key` | 无、`MONGODB_URI` | 你自己的 MongoDB 连接字符串，配合 `mongo.enabled: false` |
 | `valkey.enabled` | `true` | 在 release 中运行 Valkey |
-| `redis.url` | 无 | 你自己的 Redis URL。Chart 会把它保存在自己的 Secret 中。 |
-| `redis.urlSecret.name`、`.key` | 无、`ATLAS_REDIS_URL` | 你自己的 Redis URL，从你管理的 Secret 读取 |
+| `redis.urlSecret.name`、`.key` | 无、`ATLAS_REDIS_URL` | 你自己的 Redis URL（含密码），从你管理的 Secret 读取。需要 `valkey.enabled: false`。 |
 | `storage.enabled` | `true` | 在 release 中运行 RustFS |
 | `storage.url` | 无，必填 | 文件存储的公开 HTTPS 地址 |
 | `storage.endpoint` | 集群内的 RustFS，或 `storage.url` | 后端访问存储的地址 |
@@ -550,7 +548,7 @@ backend:
 
 有 Redis 时，升级会先启动新的 pod，再停止旧的 pod。停止中的 pod 会让正在进行的 Agent 轮次最多在 `backend.terminationGracePeriodSeconds` 内完成。
 
-没有 Redis 时（`valkey.enabled: false`，且没有任何 `redis` 设置），后端会把状态保存在内存中。定时触发器和后台队列都会关闭，后端只运行一个 pod，升级时会重启它。这种情况下，chart 会拒绝超过一个副本。
+没有 Redis 时（`valkey.enabled: false`，且未设置 `redis.urlSecret.name`），后端会把状态保存在内存中。定时触发器和后台队列都会关闭，后端只运行一个 pod，升级时会重启它。这种情况下，chart 会拒绝超过一个副本。
 
 内置的 MongoDB、Valkey 和 RustFS 都是单个 pod。如果需要高可用性，请使用托管或集群化的服务，并让 chart 指向它们。
 
@@ -565,7 +563,20 @@ helm upgrade nuphos deploy/helm/nuphos -n nuphos -f values.production.yaml
 
 如果你当初是用 `--set` 安装的，请改用 `--reset-then-reuse-values`。单纯的 `--reuse-values` 会保留旧版 chart 的默认值，导致新版 chart 新增的设置缺失，使升级失败。
 
-升级前，请阅读 [chart README](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md#upgrading-the-chart) 中你跳过的每个 chart 版本的说明。当 `kubectl -n nuphos rollout status deploy/nuphos-backend` 执行完成，并且你的 App 重新连接，就说明成功了。
+升级前，请阅读 [chart README](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md#upgrading-the-chart) 中你跳过的每个 chart 版本的说明。
+
+### 升级到 0.6.0
+
+Chart 0.6.0 让 Redis 在每种设置下只有一个入口：内置的 Valkey，或 `redis.urlSecret`。
+
+- `redis.url` 已移除，只要它还有设置，chart 就会以 `redis.url was removed in chart
+  0.6.0` 停止。请把 URL 放进 Secret，例如放在 `secrets.existingSecret` 的 `ATLAS_REDIS_URL` 下，并让 `redis.urlSecret` 指向它。
+- 使用你自己的 Redis 时，请把密码放进 URL。`REDIS_PASSWORD` 不会再补全它；后端只会在 Sentinel 时读取它。
+- 内置 Valkey 的密码会放进 `ATLAS_REDIS_URL`，所以只能使用字母、数字和 `. _ ~ -`。这包括 `secrets.redisPassword`、`secrets.existingSecret` 中的 `REDIS_PASSWORD`，以及先前安装保存在生成的 Secret 中的密码。如果保存的密码含有其他字符，升级会停止；请设置新的 `secrets.redisPassword`，并重启 `<release>-valkey` StatefulSet。
+- Chart 不再设置 `ATLAS_REDIS_ENABLED`。当设置了 `ATLAS_REDIS_URL` 或 `ATLAS_REDIS_SENTINELS` 时，后端就会开启 Redis。
+- `backend.omitEnv` 已移除，只要它还有设置，chart 就会以 `backend.omitEnv was
+  removed in chart 0.6.0` 停止。请在 `backend.extraEnv` 中设置该变量，以替换 chart 的设置。
+当 `kubectl -n nuphos rollout status deploy/nuphos-backend` 执行完成，并且你的 App 重新连接，就说明成功了。
 
 ## 备份
 
@@ -609,10 +620,12 @@ kubectl delete namespace nuphos
 
 | 消息开头 | 修复方式 |
 | --- | --- |
-| `backend.replicas above 1 needs Redis` | 开启 `valkey.enabled`，或设置 `redis.url` 或 `redis.urlSecret.name` |
-| `mongo.enabled is false` | 设置 `mongo.external.uriSecret`，或通过 `backend.envFrom` 提供 `MONGODB_URI` |
-| `Redis is set more than once` | `valkey.enabled`、`redis.url` 和 `redis.urlSecret.name` 只保留其中一个 |
-| `redis.url is kept in the chart's Secret` | 使用 `secrets.existingSecret` 时，把 `ATLAS_REDIS_URL` 放进你的 Secret，并设置 `redis.urlSecret.name` |
+| `backend.replicas above 1 needs Redis` | 开启 `valkey.enabled`，或设置 `redis.urlSecret.name` |
+| `mongo.enabled is false` | 设置 `mongo.external.uriSecret`，或通过 `backend.extraEnv` 或 `backend.envFrom` 提供 `MONGODB_URI` |
+| `Redis is set twice` | 若要通过 `redis.urlSecret.name` 使用你自己的 Redis，请设置 `valkey.enabled: false` |
+| `redis.url was removed in chart 0.6.0` | 把 URL 放进 Secret，将 `redis.urlSecret.name` 设为它，并设置 `valkey.enabled: false` |
+| `backend.omitEnv was removed in chart 0.6.0` | 在 `backend.extraEnv` 中设置该变量，以替换 chart 的设置 |
+| `REDIS_PASSWORD goes into the bundled Valkey's URL` | 设置新的 URL 安全 `secrets.redisPassword`，并重启 `<release>-valkey` StatefulSet |
 
 ### 后端一直没有就绪
 
