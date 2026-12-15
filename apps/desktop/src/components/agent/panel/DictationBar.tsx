@@ -24,7 +24,7 @@ const GREY = `${ROUND} bg-surface-sunken text-main enabled:hover:bg-state-hover`
  * The live microphone level, newest at the right; the part not yet recorded is a
  * dotted baseline.
  */
-export function Waveform({ levels }: { levels: number[] }) {
+function Waveform({ levels }: { levels: number[] }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
 
