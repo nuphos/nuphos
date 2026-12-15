@@ -714,6 +714,27 @@ test('shutdown hands on a Trigger-only turn it let go of, with when that turn be
   }
 })
 
+test('shutdown hands on a Trigger-only turn its reattached session has not carried on yet', async () => {
+  hold(
+    'reattached',
+    Promise.resolve({ ...snapshot, state: 'active', phase: 'resume_disconnected' }),
+  )
+  // The run its dropped connection closed; the rest of the turn has not spoken yet.
+  const lost = createAgentRun('owner', 'reattached', 'st-reattached', undefined, {
+    triggerWoken: true,
+  })
+
+  registerAgentRun(lost)
+  lost.done = true
+  noteAdoptedTriggerTurn({ conversationId: 'reattached', triggerTurnSince: 1000 })
+
+  expect(await publishRuntimeHandoffs()).toBe(1)
+  expect(JSON.parse(stored.get('team:reattached')!).triggerTurnSince).toBe(1000)
+  takeAdoptedTriggerTurn('reattached')
+  lost.releaseOwnership()
+  agentRuns.delete(lost.key)
+})
+
 test('the adopting replica carries a Trigger-only turn on quietly, until someone steers into it', async () => {
   await adoptRuntimeHandoff({ ...handoff(Date.now()), triggerTurnSince: 1000 })
   const carried = () => [...agentRuns.values()].find((run) => run.sessionId === 'conv' && !run.done)

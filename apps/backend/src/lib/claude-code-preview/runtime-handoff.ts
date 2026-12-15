@@ -23,6 +23,7 @@ import {
   RUNTIME_HANDOFFS_KEY as HANDOFFS_KEY,
   advertiseRuntimeHandoffs,
   noteAdoptedTriggerTurn,
+  pendingTriggerTurn,
   runtimeHandoffField as field,
   sessionHandoff,
 } from './runtime-handoff-store'
@@ -75,10 +76,15 @@ async function sessionsToHandOff(): Promise<TeamSession[]> {
   return sessions.filter((session) => session !== undefined)
 }
 
-/** The conversation's latest run here, if it is a Trigger-only turn still running or let go of. */
+/**
+ * A Trigger-only turn this replica still carries: one a reattached session has yet to carry on,
+ * or the conversation's latest run here, still running or let go of.
+ */
 function letGoTriggerTurn(conversationId: string): number | undefined {
+  const pending = pendingTriggerTurn(conversationId)
   let latest: AgentRun | undefined
 
+  if (pending !== undefined) return pending
   for (const run of agentRuns.values())
     if (run.sessionId === conversationId && run.createdAt >= (latest?.createdAt ?? 0)) latest = run
   if (!latest?.triggerWoken) return undefined

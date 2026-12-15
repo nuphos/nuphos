@@ -9,6 +9,7 @@ import {
   OpenAbConnectionLostError,
   OpenAbRpcError,
 } from '@/lib/claude-code-preview/openab-acp-errors'
+import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useChatPreviewPrepare } from '@/lib/test/doubles/chat-preview-prepare'
 import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
@@ -189,6 +190,27 @@ test('a lost runtime connection hands the turn to the reattached session instead
   expect(run.frames.join('')).not.toContain('turn-interrupted')
   expect(run.frames.join('')).toContain('atlas-turn-complete')
   expect(run.done).toBe(true)
+})
+
+test('a Trigger-only turn whose connection dropped stays quiet in the reattached session', async () => {
+  cause = new OpenAbConnectionLostError(offline, true)
+  const quiet = createAgentRun(
+    'user-failure',
+    'session-trigger-lost',
+    'run-trigger-lost',
+    undefined,
+    {
+      triggerWoken: true,
+    },
+  )
+  const person = createAgentRun('user-failure', 'session-person-lost', 'run-person-lost')
+
+  quiet.turnStartedAt = 500
+  await runClaudeCodePreviewChatTurn(turnArgs(quiet))
+  await runClaudeCodePreviewChatTurn(turnArgs(person))
+
+  expect(takeAdoptedTriggerTurn('session-trigger-lost')).toBe(500)
+  expect(takeAdoptedTriggerTurn('session-person-lost')).toBeUndefined()
 })
 
 test('a connection lost before the turn ran any tool is a plain connection loss', async () => {

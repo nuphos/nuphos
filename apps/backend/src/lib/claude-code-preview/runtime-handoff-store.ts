@@ -41,12 +41,21 @@ export function sessionHandoff(session: TeamSession): Omit<RuntimeHandoff, 'at'>
   }
 }
 
-// Taken by the run the adopted session's output opens; a newer run of the conversation drops it.
+// Taken by the run the adopted or reattached session's output opens; a newer run of the
+// conversation drops it.
 const adoptedTriggerTurns = new Map<string, number>()
 
-export function noteAdoptedTriggerTurn({ conversationId, triggerTurnSince }: RuntimeHandoff) {
+export function noteAdoptedTriggerTurn({
+  conversationId,
+  triggerTurnSince,
+}: Pick<RuntimeHandoff, 'conversationId' | 'triggerTurnSince'>) {
   if (triggerTurnSince === undefined) adoptedTriggerTurns.delete(conversationId)
   else adoptedTriggerTurns.set(conversationId, triggerTurnSince)
+}
+
+/** A Trigger-only turn no run here has carried on yet, so a handoff passes it along. */
+export function pendingTriggerTurn(conversationId: string): number | undefined {
+  return adoptedTriggerTurns.get(conversationId)
 }
 
 export function takeAdoptedTriggerTurn(conversationId: string): number | undefined {
@@ -79,5 +88,11 @@ export async function advertiseRuntimeHandoffs(handoffs: RuntimeHandoff[]): Prom
  * output connection before it cancels the turn's tool permission requests.
  */
 export async function publishLostSessionHandoff(session: TeamSession): Promise<void> {
-  await advertiseRuntimeHandoffs([{ ...sessionHandoff(session), at: Date.now() }])
+  await advertiseRuntimeHandoffs([
+    {
+      ...sessionHandoff(session),
+      triggerTurnSince: pendingTriggerTurn(session.conversationId),
+      at: Date.now(),
+    },
+  ])
 }

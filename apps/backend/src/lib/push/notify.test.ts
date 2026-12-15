@@ -349,6 +349,19 @@ describe('turn notifier', () => {
     })
   })
 
+  test('a Trigger turn carried on by a later run still finds the plan it proposed', async () => {
+    devices = [device('aa')]
+    const n = notifier({
+      proposedPlanNumber: async (_sessionId, _owner, since) => (since.getTime() <= 500 ? 7 : null),
+    })
+
+    // Resumed after an approval or a handoff: the run began after the plan, the turn before it.
+    await n.runEnded(run({ triggerWoken: true, createdAt: 1_000, turnStartedAt: 500 }))
+    expect(sent[0]?.payload).toMatchObject({
+      aps: { alert: { body: 'Plan #7 is waiting for approval' } },
+    })
+  })
+
   test('pushes a live approval once, not again when the turn parks on it', async () => {
     const n = notifier()
     const gated = run({
