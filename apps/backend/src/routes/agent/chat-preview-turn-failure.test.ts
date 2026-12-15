@@ -397,6 +397,21 @@ const outOfUsage = () =>
     -32603,
   )
 
+test("a person's queued message folded into a Trigger turn makes its end notify", async () => {
+  cause = 'ENOSPC: no space left on device'
+  carried = [waiting('queued-person', 'also this')]
+  const run = createAgentRun('user-failure', 'session-failure', 'run-carried-trigger', undefined, {
+    triggerWoken: true,
+  })
+
+  try {
+    await runClaudeCodePreviewChatTurn(turnArgs(run)).catch(() => {})
+  } finally {
+    carried = []
+  }
+  expect(run.triggerWoken).toBeUndefined()
+})
+
 test("a person's queued message whose agent is out of usage goes back to the queue, unrecorded", async () => {
   const { drainPendingUserMessages, enqueuePendingUserMessage } =
     await import('@/lib/agent/pending-messages')

@@ -128,6 +128,7 @@ when that is what you intend. A prompt is not an IAM restriction.
 
 A turn that only trigger fires started sends no push notification when it
 finishes normally. Its reply stays in the conversation and marks it unread.
+A Task under a Bot has no unread state, so nothing marks that reply.
 Failures, approvals, plans and a turn that opened a decision card still
 notify the owner. If a person's message is in the same turn, its end notifies
 as usual.

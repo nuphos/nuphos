@@ -8,6 +8,8 @@ useRedis({ redisEnabled: () => false })
 
 const { createPreviewRunState } = await import('./chat-preview-run')
 const { createAgentRun, registerAgentRun } = await import('./run-registry')
+const { noteAdoptedTriggerTurn, pendingTriggerTurn } =
+  await import('@/lib/claude-code-preview/runtime-handoff-store')
 
 function triggerRun(sessionId: string) {
   const run = createAgentRun('u1', sessionId, `st-${sessionId}`, undefined, { triggerWoken: true })
@@ -39,5 +41,14 @@ test('a person joining a Trigger turn makes its end notify, across a handoff too
   state.onPause({ kind: 'agent-permission' } as never)
   state.onResume({ payload: {}, streamId: 'st-person-approved', resolvedAt: 1 })
   expect(state.current().triggerWoken).toBeUndefined()
+  state.finish()
+})
+
+test('a person steering in after shutdown recorded the handoff makes the adopted end notify', () => {
+  const state = triggerRun('conv-trigger-handed')
+
+  noteAdoptedTriggerTurn({ conversationId: 'conv-trigger-handed', triggerTurnSince: 500 })
+  state.personJoined()
+  expect(pendingTriggerTurn('conv-trigger-handed')).toBeUndefined()
   state.finish()
 })

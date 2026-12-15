@@ -9,6 +9,7 @@ import { takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { usageResetsAtOf } from '@/lib/agent/reply-failed'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { bindPreviewRunFrameBridge } from '@/lib/claude-code-preview/run-frame-bridge'
+import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 
 import {
@@ -259,6 +260,8 @@ export function createPreviewRunState(args: {
     },
     personJoined: () => {
       delete current.triggerWoken
+      // A handoff recorded during shutdown must not keep the adopting replica quiet.
+      takeAdoptedTriggerTurn(args.sessionId)
     },
   }
 }
