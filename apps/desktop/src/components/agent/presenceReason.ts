@@ -24,7 +24,12 @@ export function presenceMessage(presence: OfflinePresence, now: Date = new Date(
   const message = presence.message || t('This Bot can’t reply right now.')
   const time = presence.reason === 'usage_limit' && formatResetsDuration(presence.resetsAt, now)
 
-  return time ? `${message} ${t('It can reply again in {time}.', { time })}` : message
+  if (!time) return message
+
+  return t('{reason} {step}', {
+    reason: message,
+    step: t('It can reply again in {time}.', { time }),
+  })
 }
 
 /** The note under a chat member Bot that cannot reply, for the Share card's list. */
