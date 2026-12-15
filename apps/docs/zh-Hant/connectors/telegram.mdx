@@ -1,0 +1,165 @@
+---
+title: "Telegram"
+description: "連接 Telegram 機器人，讓你的某個 Bot 在有人提及它時，於 Telegram 群組中回答。"
+---
+
+Telegram **連接器**讓你的某個 Bot 參與 Telegram 群組。群組中的人提及 Telegram 機器人，你的 Bot 就會在那裡回覆。連接器是 Nuphos 與其他服務之間的連結。本頁的其他用語請參閱[核心概念](/zh-Hant/concepts)。
+
+本頁中有兩種東西都叫做 bot：
+
+- **Telegram 機器人**是你在 Telegram 中用 @BotFather 建立的帳號，也就是群組中大家看到的那個帳號。
+- **Bot** 是 Nuphos 中會記得你工作內容的隊友。它負責執行工作，並撰寫由 Telegram 機器人發布的回覆。
+
+Telegram 透過 @BotFather 提供的 **bot token** 連接，而不是登入 Telegram。
+
+<Note>
+  Nuphos 應用程式目前還沒有 Telegram 設定畫面。現階段請依照下方說明，在終端機中向 Nuphos API 傳送幾個請求來設定 Telegram。
+</Note>
+
+## 開始之前
+
+- 你需要在 Nuphos 團隊中擁有**管理員**角色，才能新增 Telegram 機器人並連接群組。之後任何成員都可以把自己的 Bot 帶進已連接的群組。
+- 你需要一個 Telegram 帳號，以及一個你可以新增成員的群組。
+- 你需要一個可以使用 `curl` 的終端機。
+- 你的團隊只能有**一個** Telegram 機器人。一個 Telegram 機器人只能屬於一個 Nuphos 團隊。
+
+## 準備權杖
+
+<Steps>
+  <Step title="建立 Telegram 機器人">
+    在 Telegram 中開啟與 **@BotFather** 的聊天並傳送 `/newbot`。依照它的提問選擇名稱與使用者名稱。BotFather 會回覆一組 bot token。
+
+    把這組權杖存到名為 `telegram-token.txt` 的檔案中。不要把它貼到聊天或共用的檔案中。任何持有這組權杖的人都能控制這個 Telegram 機器人。
+  </Step>
+  <Step title="建立 Nuphos 權杖">
+    用你的管理員帳號登入[nuphos.ai/settings/tokens](https://nuphos.ai/settings/tokens)，為你的團隊建立一組權杖。權杖只會顯示一次。把它存到名為 `nuphos-token.txt` 的檔案中。這組權杖能做什麼，請參閱[Agent 權杖](/zh-Hant/developers/cli#agent-權杖)。
+  </Step>
+  <Step title="設定終端機">
+    找出你的團隊 ID：它是 nuphos.ai 上任何團隊頁面網址中 `/teams/` 後面的部分。接著在存放這兩個檔案的資料夾中執行以下幾行：
+
+    ```bash
+    TEAM=your-team-id
+    API=https://api.nuphos.ai
+    AUTH="Authorization: Bearer $(cat nuphos-token.txt)"
+    ```
+
+    如果你自行架設 Nuphos 伺服器，請把 `API` 設為你伺服器的網址。
+  </Step>
+</Steps>
+
+## 連接 Telegram 機器人
+
+<Steps>
+  <Step title="把 bot token 傳送給 Nuphos">
+    ```bash
+    printf '{"token":"%s"}' "$(cat telegram-token.txt)" |
+      curl -sS -X PUT "$API/teams/$TEAM/telegram" -H "$AUTH" \
+        -H "Content-Type: application/json" --data @-
+    ```
+
+    Nuphos 會向 Telegram 驗證這組權杖，並開始接收訊息。
+
+    當回應中顯示你的 Telegram 機器人的 `username` 時，就表示成功了。
+  </Step>
+  <Step title="把 Telegram 機器人加入群組">
+    在 Telegram 中開啟你的群組，新增成員，然後依使用者名稱選擇你的 Telegram 機器人。
+  </Step>
+  <Step title="在 Nuphos 中找到群組">
+    ```bash
+    curl -sS "$API/teams/$TEAM/telegram" -H "$AUTH"
+    ```
+
+    當你的群組 `title` 出現在 `chats` 底下，且顯示 `"connected": false` 時，就表示成功了。複製它的 `id`。如果找不到群組，請把 Telegram 機器人從群組中移除後再重新加入。
+  </Step>
+  <Step title="連接群組">
+    ```bash
+    CHAT=the-id-you-copied
+    curl -sS -X PUT "$API/teams/$TEAM/telegram/chats/$CHAT" -H "$AUTH"
+    ```
+
+    當回應顯示 `"connected": true` 時，就表示成功了。
+  </Step>
+</Steps>
+
+在啟用話題的群組中，你可以單獨連接某個話題。先在該話題中提及 Telegram 機器人一次，該話題就會以獨立項目出現在 `chats` 底下，再連接那個項目即可。否則，連接群組就會涵蓋它的所有話題。
+
+## 把你的 Bot 帶進群組
+
+每個已連接的群組只會由**一個** Bot 回答。只有 Bot 的擁有者可以把它帶進群組，任何成員都可以為自己擁有的 Bot 這麼做。
+
+<Steps>
+  <Step title="找出你的 Bot ID">
+    在已登入的[Nuphos 命令列工具](/zh-Hant/developers/cli)中執行 `nuphos bots --json`。複製你要使用的 Bot 的 `sessionId`。
+  </Step>
+  <Step title="把 Bot 帶進群組">
+    ```bash
+    curl -sS -X POST "$API/teams/$TEAM/telegram/chats/$CHAT/bots" -H "$AUTH" \
+      -H "Content-Type: application/json" \
+      --data '{"botSessionId":"YOUR-BOT-ID"}'
+    ```
+
+    這個步驟請使用你自己的 Nuphos 權杖。
+  </Step>
+  <Step title="打聲招呼">
+    在 Telegram 群組中傳送一則提及 Telegram 機器人的訊息，例如 `@your_bot_username what can you do?`
+
+    當 Telegram 機器人在群組中回覆時，就表示成功了。
+  </Step>
+</Steps>
+
+## Bot 在群組中如何運作
+
+- 只有在有人 **@提及** Telegram 機器人、**回覆**它的某則訊息，或傳送 `/status` 之類的**指令**時，Bot 才會看到訊息。群組中的其他訊息會保持私密。
+- Telegram 群組中的任何人都能與它對話，包括你 Nuphos 團隊以外的人。Nuphos 會把他們的訊息當成外部訊息轉交，絕不會當成隊友的指示。
+- Bot 會以其擁有者的存取權執行，使用為它選取的連線與擁有者的電腦（沒有管理員例外）。在連接有外部人士的群組前，請先想清楚它可能分享哪些內容。
+- 回覆只有文字。Bot 會讀取訊息的文字與說明文字，但不會讀取照片或檔案本身。
+
+有風險的步驟可以先請求你的核准。請參閱[核准](/zh-Hant/use/approvals)。
+
+## 解決常見問題
+
+- **「A bot token is required」或「Telegram rejected this bot token」。** 請確認 `telegram-token.txt` 中只有 BotFather 提供的完整權杖，沒有其他內容。
+- **「This bot is already connected to another team」。** 為這個團隊建立新的 Telegram 機器人，或先從另一個團隊移除它。
+- **「Add the bot to the chat first」。** Telegram 機器人還沒加入群組，或你複製了錯誤的 `id`。
+- **「Only a Bot’s owner can bring it into a Telegram chat」。** 請使用你自己的 Nuphos 權杖，並選擇你擁有的 Bot。
+- **「This chat already has a teammate’s Bot」。** 只有該 Bot 的擁有者可以變更它。
+- **「Requires one of: ADMINISTRATOR」。** 新增 Telegram 機器人與連接群組需要管理員的權杖。
+- **Bot 沒有回答。** 請確認群組顯示 `"connected": true`、已有 Bot 被帶進群組，且你的訊息有提及 Telegram 機器人或回覆它。
+
+## 中斷連接
+
+若要讓 Bot 停止在某個群組中回答，請中斷該群組的連接：
+
+```bash
+curl -sS -X DELETE "$API/teams/$TEAM/telegram/chats/$CHAT" -H "$AUTH"
+```
+
+若要從團隊中移除 Telegram 機器人，並中斷它所有群組的連接：
+
+```bash
+curl -sS -X DELETE "$API/teams/$TEAM/telegram" -H "$AUTH"
+```
+
+兩者都需要管理員。中斷連接不會刪除已在 Telegram 中發布的訊息。若要永久停用這個 Telegram 機器人，也請透過 @BotFather 刪除它。
+
+## 目前還無法做到
+
+- **在 Nuphos 應用程式中設定 Telegram。** 請使用本頁的 API 請求。
+- **在 Telegram 私人聊天中與 Bot 對話。** 它只會在群組中回答。
+- **讓 Bot 傳送檔案或圖片。** 請改為分享連結。
+- **每個團隊連接一個以上的 Telegram 機器人。** 連接不同的權杖會取代舊的 Telegram 機器人，並中斷它所有群組的連接。
+- **讓兩個 Bot 在同一個群組中回答。** 請為每個 Bot 使用不同的群組或不同的話題。
+
+## 後續步驟
+
+<CardGroup cols={3}>
+  <Card title="Slack" icon="slack" href="/zh-Hant/connectors/slack">
+    把你的 Bot 帶進 Slack 頻道。
+  </Card>
+  <Card title="Discord" icon="discord" href="/zh-Hant/connectors/discord">
+    在你的 Discord 伺服器中使用 Bot。
+  </Card>
+  <Card title="命令列工具" icon="terminal" href="/zh-Hant/developers/cli">
+    從終端機登入並管理權杖。
+  </Card>
+</CardGroup>

@@ -33,7 +33,7 @@ useByosAccount({ findGitlabBinding: async () => binding })
 useAgentDb({
   storeResource: async (_actor, resource) => resource,
   getConversationBySessionId: async () => conversation,
-  agentConversations: () => ({ updateOne: async () => ({ modifiedCount: 1 }) }),
+  resourceLinks: () => ({ updateOne: async () => ({ modifiedCount: 1 }) }),
 })
 useByosGitlab({
   apiRequest: <T>(_team: ObjectId, _binding: GitlabBinding, path: string): Promise<T> => {

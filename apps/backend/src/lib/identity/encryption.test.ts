@@ -11,6 +11,7 @@ describe('capabilities', () => {
         serverTitles: true,
         liveVoice: 'available',
         channelBridges: true,
+        plaintextTurns: true,
       })
   })
 
@@ -22,6 +23,7 @@ describe('capabilities', () => {
         serverTitles: false,
         liveVoice: 'notice',
         channelBridges: false,
+        plaintextTurns: false,
       })
   })
 })

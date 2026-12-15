@@ -104,7 +104,7 @@ tailscaleClientsRoutes.post(
         ? { federation }
         : { encryptedClientSecret: encryptTailscaleClientSecret(clientSecret!) }),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now, highPrivilege: true }),
+      access: await newBindingAccess(c, { now }),
     }
 
     // The uniqueness check is part of the append, so two concurrent

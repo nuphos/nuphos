@@ -62,7 +62,7 @@ description: "把你维护的服务器添加为全天候在线的电脑，可通
 
 当服务器出现在**设置 → 电脑**之下，就说明成功了。
 
-第一次运行之后，服务器会保留自己的登录状态，之后不再需要这个令牌。请见 [CLI 参考](/developers/cli#run-this-computer-as-a-runtime)。
+第一次运行之后，服务器会保留自己的登录状态，之后不再需要这个令牌。请见 [CLI 参考](/zh-Hans/developers/cli#将这台电脑作为运行环境)。
 
 ## Nuphos 如何保持运行
 
@@ -117,7 +117,7 @@ sudo loginctl enable-linger "$USER"
 
 当容器出现在**设置 → 电脑**之下，且它的运行环境显示**在线**，就说明成功了。如果它没有出现，请运行 `docker logs nuphos-runtime`。
 
-如果你的团队使用自托管的 Nuphos，也请在 `nuphos.env` 中把 `NUPHOS_API_URL` 设为你的后端地址。请见[自托管 Nuphos](/developers/self-host)。
+如果你的团队使用自托管的 Nuphos，也请在 `nuphos.env` 中把 `NUPHOS_API_URL` 设为你的后端地址。请见[自托管 Nuphos](/zh-Hans/developers/self-host)。
 
 ## 与你的团队共享服务器
 
@@ -139,10 +139,10 @@ sudo loginctl enable-linger "$USER"
   <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
     添加更多运行环境，并设置备用。
   </Card>
-  <Card title="CLI" icon="terminal" href="/developers/cli">
+  <Card title="CLI" icon="terminal" href="/zh-Hans/developers/cli">
     每一个 `nuphos` 命令，包括 `nuphos agent`。
   </Card>
-  <Card title="自托管 Nuphos" icon="server" href="/developers/self-host">
+  <Card title="自托管 Nuphos" icon="server" href="/zh-Hans/developers/self-host">
     在你自己的服务器上运行整个 Nuphos 服务。
   </Card>
 </CardGroup>

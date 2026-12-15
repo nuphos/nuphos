@@ -3,7 +3,7 @@ title: "Kubernetes 集群"
 description: "浏览并操作你的托管和自建 Kubernetes 集群：工作负载、网络、配置、存储和 RBAC。"
 ---
 
-连接[云账号](/connectors/overview)后，Nuphos 会发现其中的 Kubernetes 集群，让你直接浏览和操作，或把工作交给[代理](/zh-Hans/use/tasks)。
+连接[云账号](/zh-Hans/connectors/overview)后，Nuphos 会发现其中的 Kubernetes 集群，让你直接浏览和操作，或把工作交给[代理](/zh-Hans/use/tasks)。
 
 | 服务商 | 服务 |
 | --- | --- |
@@ -25,7 +25,7 @@ description: "浏览并操作你的托管和自建 Kubernetes 集群：工作负
 
 ## 连接到集群
 
-从账号中打开集群，Nuphos 就会为你配置访问权限，无需手动处理 `kubeconfig`。云访问权限取决于连接的身份；集群令牌和 kubeconfig 则有各自的有效期和 RBAC 权限。云 IAM 授权不一定等于集群内的授权。请见 [IAM 信任模型](/security/iam-trust)。
+从账号中打开集群，Nuphos 就会为你配置访问权限，无需手动处理 `kubeconfig`。云访问权限取决于连接的身份；集群令牌和 kubeconfig 则有各自的有效期和 RBAC 权限。云 IAM 授权不一定等于集群内的授权。请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。
 
 ## 可以浏览的内容
 
@@ -49,4 +49,4 @@ description: "浏览并操作你的托管和自建 Kubernetes 集群：工作负
 
 ## 连接私有或自行管理的集群
 
-中继向导、集群凭据和 RBAC 检查，请按照[自建 Kubernetes](/connectors/onprem-kubernetes)操作。这也适用于在云虚拟机上自行管理的集群。更改工作负载之前，请先验证你对目标命名空间有读取权限。停止访问时，请审慎移除中继和不再需要的 RBAC。
+中继向导、集群凭据和 RBAC 检查，请按照[自建 Kubernetes](/zh-Hans/connectors/onprem-kubernetes)操作。这也适用于在云虚拟机上自行管理的集群。更改工作负载之前，请先验证你对目标命名空间有读取权限。停止访问时，请审慎移除中继和不再需要的 RBAC。

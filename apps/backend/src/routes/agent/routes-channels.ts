@@ -8,6 +8,7 @@ import {
   getReadableConversation,
   upsertConversationShell,
 } from '@/lib/agent/db'
+import { isBotChat } from '@/lib/agent/db/archive'
 import { mayAddChannelAgent } from '@/lib/agent/db/bot-guests'
 import { listChannelAgents } from '@/lib/agent/db/channel-agents'
 import {
@@ -180,6 +181,10 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
     throw new AppError(403, 'forbidden', 'Only its owner can add this private Bot')
 
   const joins = !found.agentSessionIds?.includes(agentSessionId)
+
+  // A Bot's 1:1 chat stays 1:1, matching `isShareable` on participants (#7239).
+  if (joins && isBotChat(found))
+    throw new AppError(403, 'not_shareable', 'A 1-on-1 Bot chat cannot add another Bot')
   const channel = await addChannelAgent(channelId, agentSessionId, userId)
 
   await greetFromTask(userId, teamId, agentSessionId, channel)

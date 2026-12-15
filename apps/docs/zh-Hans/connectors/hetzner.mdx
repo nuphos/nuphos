@@ -1,0 +1,50 @@
+---
+title: "Hetzner"
+description: "连接 Hetzner Cloud 项目，以管理服务器、网络等资源。"
+---
+
+Nuphos 使用**项目范围的 API 令牌**向 Hetzner Cloud 进行身份验证，让代理可以检查并操作该项目中的资源。
+
+## 连接
+
+### 创建 API 令牌
+
+在 Hetzner Cloud Console 中打开你的项目，前往 **Security → API
+Tokens**。只需检查时选择 **Read**；只有在需要变更时才选择 **Read & Write**。
+
+Hetzner 令牌仅限单个项目。如需处理多个项目，请为每个项目各连接一个令牌。
+
+### 在 Nuphos 中连接
+
+在 **连接器 → 连接 → Hetzner Cloud** 中输入：
+
+| 字段 | 说明 |
+| --- | --- |
+| **标签** | 易记的名称，例如“我的 Hetzner 项目” |
+| **API 令牌** | 你创建的项目令牌 |
+
+Nuphos 会先通过 Hetzner API 验证令牌再保存；无效或已吊销的令牌会被拒绝。令牌会加密存储。
+
+## 在 Nuphos 应用中
+
+绑定的项目会有一个 **服务器** 页面，列出项目中的 Cloud 服务器及其状态、类型和地址。除此列表之外的所有操作，例如云硬盘、网络、防火墙和负载均衡器，都**通过代理**完成。绑定本身位于 **连接器** 中，在绑定仍为私有时，其所有者可以更改它的[成员列表](/zh-Hans/security/access-control)或将其移除。一旦共享，就只有管理员可以这样做。
+
+## 代理能为你做什么
+
+代理会在沙箱中通过 `hcloud` CLI 操作 Hetzner Cloud，包括服务器、云硬盘、网络、防火墙、负载均衡器、浮动 IP 和镜像。你可以这样问它：
+
+- *“Hetzner 项目里有哪些东西在运行？费用是多少？”*：它会列出服务器和资源并进行汇总。
+- *“为 staging runner 创建一台新服务器”*：它会创建服务器；删除或替换服务器则会等待你的[审批](/zh-Hans/use/approvals)。
+- *“在 web 防火墙上开放 443 端口”*：请说明预期的规则，并检查生成的防火墙策略。
+
+## 权限与授权
+
+此绑定由团队管理员连接。私有连接只能由其所有者使用、更改或移除；其他连接则也可以由管理员使用、更改和移除。请参阅[成员列表](/zh-Hans/security/access-control)。请先在对话中选择该连接，再让代理使用它。无论提示内容或权限模式如何，提供商权限始终是最外层的限制。
+
+破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式与完全访问](/zh-Hans/security/auto-mode)。请参阅[审批](/zh-Hans/use/approvals)。
+
+## 须知
+
+<Info>
+  Hetzner Cloud 没有托管的 Kubernetes 服务，因此这里没有可获取的集群或 kubeconfig。如果你在 Hetzner 上自行管理 Kubernetes，请通过本地集群中继连接，请参阅[Kubernetes 集群](/zh-Hans/infrastructure/clusters)。
+</Info>

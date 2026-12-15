@@ -43,7 +43,9 @@ describe('updateConversationTitle', () => {
   })
 
   test('stores a generated title', async () => {
-    expect(await updateConversationTitle('s1', 'u1', '  Sandbox pod loss alert  ')).toBe(true)
+    expect(await updateConversationTitle('s1', 'u1', undefined, '  Sandbox pod loss alert  ')).toBe(
+      true,
+    )
     expect(convs.docs[0]!.title).toBe('Sandbox pod loss alert')
   })
 
@@ -51,8 +53,8 @@ describe('updateConversationTitle', () => {
   // Writing it through blanks the insert-time title, and every reader then falls
   // back to the raw first message.
   test('refuses to blank an existing title', async () => {
-    expect(await updateConversationTitle('s1', 'u1', '')).toBe(false)
-    expect(await updateConversationTitle('s1', 'u1', '   \n ')).toBe(false)
+    expect(await updateConversationTitle('s1', 'u1', undefined, '')).toBe(false)
+    expect(await updateConversationTitle('s1', 'u1', undefined, '   \n ')).toBe(false)
     expect(convs.docs[0]!.title).toBe('Grafana alert delivery for rul...')
   })
 })
@@ -64,7 +66,7 @@ describe('manual conversation titles', () => {
 
   test('a trimmed manual title survives a late generated title', async () => {
     expect(await renameConversation('s1', 'owner', 'team', '  Incident review  ')).toBe(true)
-    expect(await updateConversationTitle('s1', 'owner', 'Generated title')).toBe(false)
+    expect(await updateConversationTitle('s1', 'owner', undefined, 'Generated title')).toBe(false)
     expect(convs.docs[0]?.title).toBe('Incident review')
     expect(await renameConversation('s1', 'owner', 'team', 'Follow-up')).toBe(true)
   })

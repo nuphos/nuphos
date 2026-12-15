@@ -1,0 +1,161 @@
+---
+title: "MCP"
+description: "从 Claude Code、Codex 或其他 MCP 客户端把工作交给你的 Nuphos 团队，并为你的 Bot 添加自己的 MCP server。"
+---
+
+**MCP**（Model Context Protocol）是让 AI 工具调用其他工具的标准方式。Nuphos 以两个方向使用它：
+
+- **从你的 AI 工具使用 Nuphos。** 把 Nuphos MCP server 添加 Claude Code、Codex 或其他 MCP 客户端。之后你的工具就能在团队中启动[任务](/zh-Hans/concepts#任务)、跟踪进度并读取结果。
+- **为你的 Bot 提供自己的 MCP server。** 管理员添加团队自行运行的 MCP server 后，你的 Bot 与任务就能调用它的工具。
+
+## 从 Claude Code 使用 Nuphos
+
+<Steps>
+  <Step title="添加 server">
+    在终端中运行：
+
+    ```bash
+    claude mcp add --transport http nuphos https://api.nuphos.ai/mcp
+    ```
+  </Step>
+  <Step title="登录">
+    打开 Claude Code 并运行 `/mcp`。选择 **nuphos**，再选择 **Authenticate**。浏览器会打开一个 Nuphos 页面。
+  </Step>
+  <Step title="批准">
+    点击 **Authorize**。如果你还没登录 Nuphos，请先用你的电子邮件与 Nuphos 发给你的验证码登录。如果你的账号启用了双重验证，也请输入验证器应用中的验证码或一组恢复码。
+  </Step>
+</Steps>
+
+当 `/mcp` 把 **nuphos** 显示为已连接时，就表示成功了。之后 Claude Code 会保持登录，直到你的账号在所有设备上退出登录为止，例如你重置密码时。届时请运行 `/mcp` 并重新验证。
+
+现在来试试看。向 Claude Code 提出类似 *“问问 Nuphos 为什么 staging 部署失败。”* 的要求。它会在你的团队中启动一个任务、等待答案并显示给你。这个任务也会出现在 Nuphos 侧边栏中，让你和队友可以打开并跟进。
+
+## 从 Codex 使用 Nuphos
+
+<Steps>
+  <Step title="添加 server">
+    在 `~/.codex/config.toml` 中添加以下几行：
+
+    ```toml
+    [mcp_servers.nuphos]
+    url = "https://api.nuphos.ai/mcp"
+    ```
+  </Step>
+  <Step title="登录">
+    在终端中运行以下命令，然后在打开的浏览器页面中点击 **Authorize**：
+
+    ```bash
+    codex mcp login nuphos
+    ```
+  </Step>
+</Steps>
+
+当 Codex 列出 `nuphos_` 工具时，就表示成功了。
+
+## 从其他 MCP 客户端使用 Nuphos
+
+任何支持通过 HTTP 使用 MCP 并以 OAuth 登录的客户端，用法都一样。把它指向：
+
+```
+https://api.nuphos.ai/mcp
+```
+
+如果你的客户端无法以 OAuth 登录，请改为在标头中发送 Nuphos 令牌：
+
+```
+Authorization: Bearer <your Nuphos token>
+```
+
+请把令牌保存在客户端的设置中，绝不要放在提示词或代码库里。如何创建令牌，请参阅[Agent 令牌](/zh-Hans/developers/cli#agent-令牌)。
+
+## 你的 AI 工具能做什么
+
+你的 AI 工具通过 Nuphos 所做的一切，都是以你的身份进行：
+
+- 它只看得到你所属的团队，以及你能打开的任务。
+- 它只会使用你获准使用的[连接器](/zh-Hans/connectors/overview)，无法访问任何你在应用中访问不到的内容。
+- 新任务可以使用你所有的连接器，但[Resend](/zh-Hans/connectors/resend) 除外；它会发送邮件，在你启用之前都是关闭的。
+- 破坏性或高风险的云端更改仍会等待你的[审批](/zh-Hans/use/approvals)，而且任务的[权限模式](/zh-Hans/security/auto-mode)会应用到每个命令，与在应用中相同。
+
+属于 Bot 的令牌则会改以该 Bot 的身份运行，而且只限于该 Bot 所在的团队。
+
+<Accordion title="工具参考">
+
+你的 AI 工具会自行挑选这些工具，你不需要自己调用。在这些工具中，`session_id` 是任务的 ID。
+
+| 工具 | 用途 |
+| --- | --- |
+| `nuphos_list_teams` | 列出你的团队与它们的 `team_id`。请先调用这个工具。 |
+| `nuphos_list_runtimes` | 列出你在某个团队中可以用来启动任务的[运行环境](/zh-Hans/runtimes/overview)，以及每个运行环境目前是否可用。 |
+| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。 |
+| `nuphos_check` | 显示任务目前的状态：`running`、`waiting_for_input`、附带答案的 `completed` 或 `failed`，以及任何等待你处理的问题或批准。`from_index` 会返回部分历史记录。 |
+| `nuphos_events` | 以流式返回目前运行中的回合：在某个 `cursor` 之后的文字、推理与工具调用。 |
+| `nuphos_files` | 列出任务发布的文件，例如截图、录屏与日志，并附上短期有效的下载链接。 |
+| `nuphos_stop` | 停止目前运行中的回合，效果与停止按钮相同。 |
+| `nuphos_list_queue` | 列出任务中等待运行的消息。 |
+| `nuphos_remove_queued` | 收回一条你自己还在等待中的消息。 |
+| `nuphos_list_sessions` | 按标题中的关键字，或按是否等待输入，找出团队中的任务。 |
+| `nuphos_find_pr_sessions` | 找出链接到某个 GitHub pull request 的任务。 |
+| `nuphos_update_session` | 更改任务的模型、推理强度或完全访问。 |
+| `nuphos_archive_session` | 归档你的某个任务，或以 `archived: false` 还原它。 |
+| `nuphos_list_credentials` | 列出你在某个团队中可以使用的连接器，以及任务已启用了哪些。 |
+| `nuphos_update_credentials` | 替换任务可以使用的连接器组合。 |
+| `nuphos_capabilities` | 显示团队的运行环境与 Nuphos 能做什么。 |
+| `nuphos_webhooks` | 列出、创建、更改、删除或测试团队 webhook。仅限管理员。 |
+
+若要跟踪一个长时间的任务，而不必卡在单一请求上等待：
+
+1. 调用 `nuphos_list_runtimes`，挑一个可用的运行环境。
+2. 以它的 `runtime_id` 与 `wait: false` 调用 `nuphos_ask`。它会返回 `session_id`。
+3. 以该 `session_id` 调用 `nuphos_events`，并把每次调用返回的 `cursor` 返回去。
+4. 若要改变方向，就对同一个任务再发送一次 `nuphos_ask`，或用 `nuphos_stop` 结束这个回合。
+5. 当 `nuphos_events` 报告 `running: false` 或 `turn_ended: true` 时，用 `nuphos_check` 读取答案。
+
+如果你的客户端超时，任务仍会继续运行。以相同的 `session_id` 调用 `nuphos_check` 即可获取结果。
+
+`nuphos_update_credentials` 会替换你发送的云端与服务列表。空的或缺少的列表会移除该类别。GitHub、个人账号与团队身份在你省略时会保留目前的值，传入 `[]` 则会清除它们。更改会从下一次 `nuphos_ask` 开始生效。
+
+</Accordion>
+
+## 为你的 Bot 添加自己的 MCP server
+
+如果你的团队自行运行 MCP server，管理员可以添加它，让 Bot 与任务调用它的工具。
+
+<Steps>
+  <Step title="打开 MCP server 对话框">
+    点击侧边栏底部的 **连接器**，搜索 **自定义 MCP server**（位于 **自定义** 下方），然后点击它。
+  </Step>
+  <Step title="填写详情">
+    输入 **名称** 与 server 的 **URL**。如果 server 需要密钥，请在 **标头** 下方点击 **添加标头**，然后输入标头名称与值（例如 `Authorization` / `Bearer …`）。
+  </Step>
+  <Step title="保存">
+    点击 **保存**。
+  </Step>
+</Steps>
+
+当你看到 **已保存 MCP server** 时，就表示成功了。已保存的标头值会保持隐藏。编辑 server 时把它留白，即可保留原本的值。
+
+只有管理员可以为任务提供自定义 MCP server。若管理员的任务在 **凭据** 选择器中选择了 **全部**，就能立即使用新的 MCP server。否则，请在任务需要时，于聊天的 **凭据** 选择器中选择它。
+
+自定义 MCP server 只支持搭配静态标头的远程 Streamable HTTP（不支持 stdio 或 OAuth）。旧版 HTTP+SSE 端点（通常以 `/sse` 结尾）无法使用：请改用 server 的 Streamable HTTP 端点，通常以 `/mcp` 结尾。公开 URL 必须使用 `https://` 且不能带查询字符串；server 名称必须以字母或数字开头，且只能包含字母、数字、连字符与下划线（最多 64 个字符）。
+
+## 自行部署 Nuphos
+
+如果你自行部署 Nuphos，请在上述每个步骤中，把 `https://api.nuphos.ai` 换成你后端的公开 URL。
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="连接器" icon="plug" href="/zh-Hans/connectors/overview">
+    连接任务要使用的工具。
+  </Card>
+  <Card title="CLI" icon="terminal" href="/zh-Hans/developers/cli">
+    创建令牌，并从终端运行 Nuphos。
+  </Card>
+  <Card title="审批" icon="shield-check" href="/zh-Hans/use/approvals">
+    了解哪些更改会等待你处理。
+  </Card>
+  <Card title="运行环境" icon="microchip" href="/zh-Hans/runtimes/overview">
+    选择由什么来运行你的任务。
+  </Card>
+</CardGroup>

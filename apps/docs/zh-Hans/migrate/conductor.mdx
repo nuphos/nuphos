@@ -1,0 +1,194 @@
+---
+title: "从 Conductor 迁移"
+description: "把你的仓库、worktree、脚本，以及 Claude Code 或 Codex 会话，从 Conductor Mac App 搬到 Nuphos。"
+---
+
+[Conductor 于 2026 年 11 月 4 日宣布](https://www.conductor.build/changelog)将加入 Meta。本地的 Conductor App 会持续获得新模型与重大修正直到 2027 年初，所以存放在你 Mac 上的工作不必急着搬移。这份指南说明准备好之后，如何把这些工作带进 [Nuphos](https://nuphos.ai)。
+
+<Warning>
+  **正在使用 Conductor Cloud 吗？** 云工作区会在 **2026 年 11 月 13 日**变成只读，而 Conductor 会从 **2026 年 11 月 20 日**开始删除云数据。请先按照[从 Conductor Cloud 迁移](/zh-Hans/migrate/conductor-cloud)操作。
+</Warning>
+
+## 两者如何搭配
+
+Conductor 与 Nuphos 解决的是同一个问题的不同部分。Conductor 在你的 Mac 上为每个任务创建专属的 git worktree。Nuphos 则让你已经在使用的代码代理（例如 Claude Code 或 Codex）在团队可以加入的对话中运行，运行位置可以是你的 Mac、你自己的服务器，或 Nuphos 提供的电脑。你的代码仍然留在 git 中，所以搬移主要就是让代理指向同样的文件夹。
+
+| Conductor | Nuphos |
+| --- | --- |
+| Mac App | 适用 macOS、Windows 与 Linux 的[桌面版 App](/zh-Hans/use/desktop-tour)，另有 [iOS App](https://apps.apple.com/app/nuphos/id6812533633) |
+| 代理（Claude Code、Codex 等） | [运行环境](/zh-Hans/runtimes/overview)：Claude Code、Codex、OpenCode、Grok Build 与 Antigravity，各自以你自己的账号登录 |
+| 工作区（一个任务、一个分支、一个 worktree） | 一个[代理](/zh-Hans/use/tasks)对话。Nuphos 不会替你创建 worktree；代理会在你指定的文件夹或 worktree 中工作 |
+| 在 App 中添加的仓库 | 代理所在电脑上的文件夹，或通过 [GitHub 连接器](/zh-Hans/connectors/github)分享的 GitHub 仓库 |
+| 并排的多个工作区 | 并排的多个代理；用 **⌘D** 或 **⌘⇧D** 分割窗口 |
+| `conductor.json` 或 `.conductor/settings.toml` 脚本 | 没有每个仓库专属的配置文件。把脚本留在仓库中并告诉代理何时运行，或把步骤存成[团队技能](/zh-Hans/agent/skills) |
+| `CONDUCTOR_*` 环境变量 | 不会设置。请改用 git 与普通路径（请见[转换你的脚本](#3-转换你的脚本)） |
+| Diff 查看器与检查 | [GitHub 连接器](/zh-Hans/connectors/github)中的 Pull Request、commit 与工作流程运行 |
+| `~/.claude` 中的 Claude Code 聊天 | 输入框中的 **继续 Claude Code 会话** 会把它们导入 Nuphos 对话 |
+| 单一用户 | 一个[团队](/zh-Hans/team/members-and-roles)：邀请队友加入对话，一起引导同一个代理 |
+
+## 1. 安装 Nuphos 并添加本地运行环境
+
+<Steps>
+  <Step title="安装桌面版 App">
+    从 [nuphos.ai/download](https://nuphos.ai/download) 下载 Nuphos 并登录。第一次登录时，Nuphos 会替你创建一个团队。
+  </Step>
+  <Step title="使用 Mac 上已有的 Claude Code 或 Codex">
+    打开 **计算机与运行时**，在这台电脑的卡片上选择 **+**（**新运行环境**）。选择 Claude Code、Codex、OpenCode 或 Grok Build。Nuphos 会使用电脑上已安装的 CLI，缺少时会替你安装，并以你自己的账号登录。推理会继续使用你现有的订阅；请见[方案与账单](/zh-Hans/billing)。
+  </Step>
+  <Step title="启动任务">
+    在侧边栏选择 **新建任务**，并在输入框中选择本地运行环境。
+  </Step>
+</Steps>
+
+本地运行环境只有在 Nuphos 打开时才会运行。若要在合上笔记本电脑后让代理继续工作，请向 Nuphos 租一台电脑，或在 **运行环境** 底下添加你自己的服务器。请见[运行环境与电脑](/zh-Hans/runtimes/overview)。
+
+## 2. 继续在现有的 worktree 中工作
+
+Conductor 会把每个工作区创建成一个 git worktree，通常位于 `~/conductor/workspaces/<repo>/<workspace>`。worktree 就是普通的 git checkout，所以不需要导出任何东西。从原始仓库列出它们：
+
+```bash
+git worktree list
+```
+
+本地运行环境以你的身份在 Mac 上运行，所以代理可以在这些文件夹中的任何一个工作。每个工作区启动一个代理，并在第一条消息中指明文件夹：
+
+> “在 `~/conductor/workspaces/web/warsaw` 中工作。它位于分支 `fix-login-redirect`。阅读它与 `main` 之间的 diff，然后继续这项任务。”
+
+本地运行环境也有自己的 **工作目录**，位于 **计算机与运行时** 中这台电脑的 **⋯** 菜单 → **设置…**。你没有指定文件夹时，代理会从那里开始。
+
+<Tip>
+  如果你想在卸载 Conductor 之前，把 worktree 搬到 `~/conductor` 以外的地方，请用 git 搬移，让仓库继续追踪它们：`git worktree move ~/conductor/workspaces/web/warsaw ~/code/web-warsaw`。
+</Tip>
+
+若是新任务，请要求代理创建它需要的 worktree，例如“从 `origin/main` 为新分支 `add-billing-export` 创建一个 worktree，并在那里工作”。Nuphos 本身不管理 worktree，所以代理会像你一样使用 `git worktree`。
+
+<Warning>
+  在工作区的分支推送出去或你搬移 worktree 之前，不要在 Conductor 中归档该工作区。归档会运行你的归档脚本，并在 Conductor 中结束这个工作区。
+</Warning>
+
+## 3. 转换你的脚本
+
+Conductor 会从 `.conductor/settings.toml` 或较旧的 `conductor.json` 读取 setup、run 与 archive 脚本。Nuphos 没有对等的文件，也不会在对话开始时自行运行脚本。请把这些命令移到仓库原本就有的文件中，并告诉代理何时运行。
+
+一个典型的 `conductor.json`：
+
+```json conductor.json
+{
+  "scripts": {
+    "setup": "pnpm install && cp \"$CONDUCTOR_ROOT_PATH/.env\" .env",
+    "run": "pnpm dev --port $CONDUCTOR_PORT",
+    "archive": "./scripts/archive.sh"
+  },
+  "runScriptMode": "nonconcurrent"
+}
+```
+
+会变成仓库中的一个脚本：
+
+```bash scripts/setup.sh
+#!/usr/bin/env bash
+set -euo pipefail
+pnpm install
+# The main checkout is the first entry in `git worktree list`.
+root="$(git worktree list --porcelain | sed -n 's/^worktree //p' | head -n 1)"
+[ -f .env ] || cp "$root/.env" .env
+```
+
+再加上一段让代理阅读的说明。Claude Code 会自行读取仓库中的 `CLAUDE.md`，Codex 则会读取 `AGENTS.md`：
+
+```markdown CLAUDE.md
+## Working in a new worktree
+- Run `scripts/setup.sh` once before anything else.
+- Start the dev server with `pnpm dev --port <port>`. Pick a free port and
+  tell me which one you used.
+- Before deleting a worktree, run `scripts/archive.sh`.
+```
+
+有哪些改变：
+
+- **`CONDUCTOR_ROOT_PATH`**：如上所示，使用 `git worktree list` 的第一个条目，或使用绝对路径。
+- **`CONDUCTOR_WORKSPACE_PATH`**：当前目录，或 `git rev-parse --show-toplevel`。
+- **`CONDUCTOR_WORKSPACE_NAME`**：文件夹名称 `basename "$PWD"`，或分支名称 `git branch --show-current`。
+- **`CONDUCTOR_PORT`**：Nuphos 不会分配端口。请明确传入端口，或让开发服务器自行选择一个可用的端口。
+- **Run 按钮与 `run_mode`**：没有 Run 按钮。请要求代理启动服务器；为了避免两个服务器抢同一个端口，请在 `CLAUDE.md` 中说明。
+- **归档脚本**：只有在你或代理运行时才会运行。
+
+如果相同的步骤适用于许多仓库，请把它们存成一个[团队技能](/zh-Hans/agent/skills)，让团队中的每个代理都遵循。
+
+### 让代理帮你转换
+
+把以下内容粘贴给在该仓库中工作的 Nuphos 代理：
+
+> “这个仓库在 `conductor.json` 或 `.conductor/settings.toml` 中有 Conductor 设置。把 setup、run 与 archive 脚本移到 `scripts/`，把每个 `CONDUCTOR_*` 变量换成 git 或普通 shell 的等效写法，并在 `CLAUDE.md`（若有 `AGENTS.md` 也一并）加上一小段说明，告诉代理何时运行每个脚本。保留 Conductor 文件，并在 commit 之前让我看 diff。”
+
+## 4. 带入你的代理会话
+
+Claude Code 与 Codex 会在你的 Mac 上各自保存会话记录，分别位于 `~/.claude/projects` 与 `~/.codex/sessions`。Nuphos 可以接续这些记录：
+
+<Steps>
+  <Step title="开始新的对话">
+    选择 **新建任务**，并选择你要接续使用的运行环境。
+  </Step>
+  <Step title="打开会话列表">
+    在输入框中选择 **+** → **继续 Claude Code 会话**（或 **继续 Codex 会话**），然后选择会话。
+  </Step>
+  <Step title="继续工作">
+    会话中的轮次会成为新对话的记录，代理在你发送第一条消息时，会把它们当作自己先前的上下文。非常长的会话可能会跳过最早的轮次；确认消息会告诉你跳过了多少。
+  </Step>
+</Steps>
+
+导入的对话就是普通的 Nuphos 对话，所以之后你可以把它移到 Nuphos 提供的电脑，或邀请队友加入。
+
+## 5. 在 Nuphos 中的日常工作
+
+| 你想要 | 在 Nuphos 中 |
+| --- | --- |
+| 同时运行多个任务 | 每个任务启动一个代理，并用 **⌘D** 分割窗口 |
+| 合上笔记本电脑后让任务继续 | 从对话的运行环境菜单，把它移到 Nuphos 提供的电脑或你自己的服务器，然后确认 **移动** |
+| 不在桌前时查看代理状况 | 在 [iOS App](https://apps.apple.com/app/nuphos/id6812533633) 中打开对话 |
+| 找队友加入 | 在对话中 @提及对方，然后选择 **邀请** |
+| 查看 Pull Request 或 CI 运行 | 在 [GitHub 连接器](/zh-Hans/connectors/github)中打开 |
+| 按计划运行工作 | 创建[触发器](/zh-Hans/agent/triggers) |
+
+## 6. 移除 Conductor
+
+当你在意的每个工作区都已推送或搬移后：
+
+1. 在每个仓库中运行 `git worktree list`，确认仍需要的 worktree 都位于 `~/conductor` 以外，或它们的分支都已推送。
+2. 结束 Conductor 并删除这个 App。
+3. 用 `git worktree remove <path>` 移除剩下的 worktree，然后在每个仓库中运行 `git worktree prune`。
+4. `~/conductor` 清空后将它删除。
+5. 在不再需要的仓库中移除 `conductor.json` 或 `.conductor/`。
+
+## 有哪些不同
+
+- **不会自动创建 worktree。** Conductor 会为每个工作区创建分支与 worktree。在 Nuphos 中，代理会在你要求时用 git 创建。
+- **没有 setup 或 run 脚本挂钩。** 脚本只有在你或代理运行时才会运行，并按照 `CLAUDE.md`、`AGENTS.md` 或团队技能的指引。
+- **没有内置的端口分配。** 请明确选择端口。
+- **有更多运行位置。** 同一个对话可以在你的 Mac、你自己的服务器与 Nuphos 提供的电脑之间移动。
+- **明确的分享。** 团队技能与团队记忆可以在整个团队中重复使用。对话访问权限、电脑访问权限与个人凭据各有独立的控制；隶属于团队并不会让所有私有工作都变成公开。
+
+## 常见问题
+
+<AccordionGroup>
+  <Accordion title="我需要重新 clone 仓库吗？">
+    不需要。本地运行环境会在你 Mac 上现有的文件夹中工作，包括 Conductor 的 worktree。只有在你把工作搬到另一台电脑（例如 Nuphos 提供的电脑）时，才需要重新 clone。
+  </Accordion>
+  <Accordion title="Nuphos 会针对模型用量收费吗？">
+    不会。每个运行环境都以你自己的 Claude、ChatGPT 或其他提供商账号登录，推理会使用那份订阅。你团队的 Nuphos 方案是另外计算的；请见[方案与账单](/zh-Hans/billing)。
+  </Accordion>
+  <Accordion title="试用 Nuphos 期间，我可以继续使用 Conductor 吗？">
+    可以。两者都在普通的 git worktree 上运行。请避免让两个代理同时编辑同一个 worktree。
+  </Accordion>
+  <Accordion title="Nuphos 会读取我的 .conductor/settings.toml 吗？">
+    不会。Nuphos 没有每个仓库专属的配置文件。请按照[转换你的脚本](#3-转换你的脚本)中的说明转换脚本。
+  </Accordion>
+  <Accordion title="我可以使用哪些代理？">
+    Claude Code、Codex、OpenCode、Grok Build 与 Antigravity。各自可以在哪里运行，请见[支持的运行环境](/zh-Hans/runtimes/overview#支持的运行环境)。
+  </Accordion>
+  <Accordion title="Nuphos 是开源的吗？可以自托管吗？">
+    是的。源代码位于 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以运行自己的后端。请见[自托管](/zh-Hans/developers/self-host)。
+  </Accordion>
+</AccordionGroup>
+
+有问题吗？请发邮件到 [hello@nuphos.com](mailto:hello@nuphos.com)，或加入 [Discord](https://nuphos.ai/dc)。

@@ -9,11 +9,15 @@ function focusables(root: Element): HTMLElement[] {
   )
 }
 
-/** Without a child's autoFocus, the first control in the body (not the header's ✕). */
+/**
+ * Without a child's autoFocus, a `data-autofocus` control, else the first
+ * control in the body (not the header's ✕).
+ */
 export function focusIntoModal(panel: HTMLElement, body: HTMLElement | null, firstControl = true) {
   if (panel.contains(document.activeElement)) return
+  const preferred = focusables(panel).find((el) => el.hasAttribute('data-autofocus'))
   const target = firstControl
-    ? ((body && focusables(body).at(0)) ?? focusables(panel).at(0) ?? panel)
+    ? (preferred ?? (body && focusables(body).at(0)) ?? focusables(panel).at(0) ?? panel)
     : panel
 
   target.focus({ preventScroll: true })

@@ -1,0 +1,53 @@
+---
+title: "Better Stack"
+description: "连接 Better Stack，使用可用性监控、故障和遥测数据。"
+---
+
+Better Stack 使用**两组独立的 API 令牌**：一组用于 Uptime，一组用于 Telemetry。你提供自己在用的那一组即可（至少一组）。有了它们，代理就能处理你的可用性监控、故障和遥测数据。
+
+## 连接
+
+### 创建令牌
+
+- **Uptime API 令牌**：在 Better Stack 的 Uptime API 设置中获取。
+- **Telemetry API 令牌**：在 Better Stack 的 Telemetry API 设置中获取。
+
+### 在 Nuphos 中连接
+
+在 **连接器 → 连接 → Better Stack** 中输入：
+
+| 字段 | 说明 |
+| --- | --- |
+| **标签** | 一个易记的名称，例如“生产环境 Better Stack” |
+| **Uptime API 令牌** | 可选，用于监控项、心跳和故障 |
+| **Telemetry API 令牌** | 可选，用于仪表盘、数据源和指标 |
+
+至少需要一组令牌。你提供的每组令牌都会在保存前通过 Better Stack API 进行验证。
+
+### 可选的额外设置
+
+- **仪表盘团队 ID**：让 Nuphos 可以直接链接到你的 Better Stack 仪表盘。
+- **Prometheus webhook 地址**：保存 Better Stack 为其 Prometheus 集成提供的入站地址。Alertmanager 会把告警发送到该地址，**发往 Better Stack**；这不是 Nuphos 触发器的地址。
+
+## 在 Nuphos 应用中
+
+你的监控项、心跳和故障会汇总到统一的[监控概览](/zh-Hans/observability/monitoring)：在同一个地方查看你汇总的所有可观测性服务的可用性与存活状态，并附上返回 Better Stack 查看完整详情的直接链接。
+
+## 代理能为你做什么
+
+代理可以列出并管理 Uptime 监控项、心跳和故障，也能读取 Telemetry 仪表盘、数据源和指标。实际上可以这样用：
+
+- *“现在有服务挂了吗？”*：它会读取监控项和进行中的故障，并整理摘要。
+- *“为新的 API 端点设置可用性监控”*：在创建之前，请先检查目标、类型、频率和通知目的地。
+- *“为什么夜间作业的心跳没有上报？”*：它会结合 Better Stack 的信号和通过你其他[连接器](/zh-Hans/connectors/overview)看到的信息，找出原因。
+
+## 权限与授权
+
+由团队管理员创建这个连接。私有连接只能由其所有者使用、更改或移除；其他连接也可以由管理员使用、更改和移除。请参阅[成员列表](/zh-Hans/security/access-control)。在要求代理使用之前，请先在对话中选择这个连接。无论提示内容或权限模式如何，服务提供商的权限始终是外层上限。
+
+破坏性或高风险的云变更会等待你的审批；工单、仓库写入和其他例行操作则按照[自动模式与完全访问](/zh-Hans/security/auto-mode)进行，除非你明确要求代理先确认，否则不会请求审批。请参阅[审批](/zh-Hans/use/approvals)。
+
+## 须知
+
+- 两组令牌彼此独立：你可以先从一个产品开始，之后再更新这个连接添加另一组。
+- 如需让 Better Stack 故障触发代理工作，请另外创建一个指向 Nuphos webhook 触发器的 Better Stack 出站 webhook。在确认这个监听已上线之前，请回读它的范围和投递设置，并验证投递成功。入站的 Prometheus 地址和出站的 Nuphos 地址方向正好相反。

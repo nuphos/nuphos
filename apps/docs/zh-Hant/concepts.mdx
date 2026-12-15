@@ -50,7 +50,7 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
 
 ### 連接器
 
-**連接器**把 Nuphos 與外部工具連結起來，例如 GitHub、Linear、Slack、AWS 或 Google Cloud。團隊連接器屬於整個團隊：管理員負責連接與移除，並管理共用的存取權限；編輯者則可以使用共用憑證，並管理已連接工具中的項目，例如可用性監控與資料庫變更。部分工具還提供**個人帳號**連接，只屬於你本人，讓你的 Bot 與任務能以你的身分行事，包括 GitHub、Linear、Google 與 Microsoft 365。開啟側邊欄底部的 **連接器** 即可新增。請見[連接器總覽](/connectors/overview)。
+**連接器**把 Nuphos 與外部工具連結起來，例如 GitHub、Linear、Slack、AWS 或 Google Cloud。團隊連接器屬於整個團隊：管理員負責連接與移除，並管理共用的存取權限；編輯者則可以使用共用憑證，並管理已連接工具中的項目，例如可用性監控與資料庫變更。部分工具還提供**個人帳號**連接，只屬於你本人，讓你的 Bot 與任務能以你的身分行事，包括 GitHub、Linear、Google 與 Microsoft 365。開啟側邊欄底部的 **連接器** 即可新增。請見[連接器總覽](/zh-Hant/connectors/overview)。
 
 ## 誰能看到與使用什麼
 
@@ -61,7 +61,7 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
 - **外部帳號本身的權限。** Nuphos 無法授予已連接的雲端或工具帳號本來就沒有的權限。
 - **誰能使用這台電腦。** 在你自己電腦上的執行環境，也能使用已儲存在那台電腦上的登入狀態。請只與你信任的人共用電腦。
 
-加入團隊本身並不會讓你自動取得每一個私人聊天或每一台電腦的存取權。請見[存取控制](/security/access-control)與 [IAM 信任模型](/security/iam-trust)。
+加入團隊本身並不會讓你自動取得每一個私人聊天或每一台電腦的存取權。請見[存取控制](/zh-Hant/security/access-control)與 [IAM 信任模型](/zh-Hant/security/iam-trust)。
 
 ## Bot 保存的知識
 
@@ -69,17 +69,17 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
 - **技能**把一套流程連同所需的指令碼與檔案打包起來。
 - **記憶**儲存事實與已驗證的流程，供之後使用。
 
-這三者都可以屬於團隊，也可以只屬於你自己。分享團隊並不會分享你的個人項目。Bot 會在需要時查詢記憶，而不是把所有記憶都載入每個聊天。請見[指示](/agent/instructions)、[技能](/agent/skills)與[記憶](/agent/memory)。
+這三者都可以屬於團隊，也可以只屬於你自己。分享團隊並不會分享你的個人項目。Bot 會在需要時查詢記憶，而不是把所有記憶都載入每個聊天。請見[指示](/zh-Hant/agent/instructions)、[技能](/zh-Hant/agent/skills)與[記憶](/zh-Hant/agent/memory)。
 
 ## 核准與權限模式
 
 在進行破壞性或高風險的雲端變更之前，Bot 會在你的收件匣中請求你的**核准**。請求內容會列出步驟、成本、風險，以及如何復原這項變更。並非每項變更都需要核准，只有高風險的才需要。
 
-**自動模式**與**完整存取**是另外兩回事，它們控制的是執行環境本身在執行指令前停下來詢問的頻率。兩者都無法讓已連接的雲端帳號獲得它原本沒有的權限。請見[核准](/zh-Hant/use/approvals)與[權限模式](/security/auto-mode)。
+**自動模式**與**完整存取**是另外兩回事，它們控制的是執行環境本身在執行指令前停下來詢問的頻率。兩者都無法讓已連接的雲端帳號獲得它原本沒有的權限。請見[核准](/zh-Hant/use/approvals)與[權限模式](/zh-Hant/security/auto-mode)。
 
 ## 自動化
 
-**觸發條件**會依排程或在收到 webhook 時啟動工作。觸發條件儲存在 Nuphos 中，因此關閉應用程式後仍會繼續運作；但你留在聊天室中執行的指令則不會。在自動化一項工作之前，請先確認執行環境、連接器、權限模式，以及結果的去向。請見[觸發條件與自動化](/agent/triggers)。
+**觸發條件**會依排程或在收到 webhook 時啟動工作。觸發條件儲存在 Nuphos 中，因此關閉應用程式後仍會繼續運作；但你留在聊天室中執行的指令則不會。在自動化一項工作之前，請先確認執行環境、連接器、權限模式，以及結果的去向。請見[觸發條件與自動化](/zh-Hant/agent/triggers)。
 
 ## 後續步驟
 
@@ -90,7 +90,7 @@ Nuphos 是專為團隊打造的開源 Grok Bot 替代方案（與 xAI 無關）�
   <Card title="選擇工作執行的位置" icon="server" href="/zh-Hant/runtimes/overview">
     比較你自己的電腦與 Nuphos 提供的電腦。
   </Card>
-  <Card title="連接你的工具" icon="plug" href="/connectors/overview">
+  <Card title="連接你的工具" icon="plug" href="/zh-Hant/connectors/overview">
     讓你的 Bot 能使用 GitHub、Linear、雲端等服務。
   </Card>
 </CardGroup>

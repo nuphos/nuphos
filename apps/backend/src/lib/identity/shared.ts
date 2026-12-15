@@ -52,8 +52,6 @@ export type NuphosTeamDoc = {
   allowedEmailDomains?: string[]
   /** Stored value; the retired `nuphos` and absent both map to Claude Code. */
   agentRuntime?: string
-  /** Unset is `private`. */
-  bindingShareDefault?: string
   members: {
     userId: ObjectId
     role: NuphosTeamRole
@@ -67,6 +65,8 @@ export type NuphosTeamDoc = {
   monidMonthlyIncludedUsd?: number
   /** Minutes a month the team may spend in live voice calls; written only by the billing service. */
   voiceMinutesLimit?: number
+  /** Where the plan behind those limits is billed; written only by the billing service. */
+  planSource?: 'stripe' | 'apple'
   /** Held while a Box starts in this team, so two starts cannot both pass its limit. */
   boxStartLease?: { token: string; until: Date }
   /** The latest free Boxes the cleanup deleted (#6122), so a Task on one can say why it is gone. */
@@ -107,7 +107,6 @@ export function mapTeam(team: NuphosTeamDoc): NuphosTeam {
     contactEmails: team.contactEmails,
     allowedEmailDomains: team.allowedEmailDomains ?? [],
     agentRuntime: runtimeProvider(team.agentRuntime),
-    bindingShareDefault: team.bindingShareDefault === 'team' ? 'team' : 'private',
     createdAt: team.createdAt.toISOString(),
     billing: summarizeBilling(),
     freeBoxesDeleted: team.freeBoxesDeleted?.map(({ deviceId, at }) => ({
