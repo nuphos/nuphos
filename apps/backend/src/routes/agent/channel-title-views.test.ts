@@ -72,6 +72,7 @@ async function listed() {
     [chat()] as never,
     { id: viewer } as never,
     teamId,
+    'en',
   )) as {
     title: string
   }[]

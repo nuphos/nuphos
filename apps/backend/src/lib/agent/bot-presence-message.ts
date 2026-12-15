@@ -136,7 +136,8 @@ export function presenceLocale(acceptLanguage: string | undefined): PresenceLoca
 function offlineAction(reason: BotOfflineReason, owner: boolean): BotOfflineAction {
   if (!owner) return 'none'
   if (reason === 'sign_in_required') return 'sign_in'
-  if (reason === 'usage_limit' || reason === 'owner_removed') return 'none'
+  // Moving a Bot that ran out of usage to another runtime lets it reply again.
+  if (reason === 'owner_removed') return 'none'
 
   return 'switch_runtime'
 }

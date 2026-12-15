@@ -103,7 +103,7 @@ export async function serializeConversationList<T extends ListedConversation>(
   conversations: T[],
   viewer: Parameters<typeof serializeConversationForViewer>[1],
   teamId: string | undefined,
-  locale: PresenceLocale = 'en',
+  locale: PresenceLocale,
 ): Promise<Record<string, unknown>[]> {
   const sessionIds = conversations.map((conversation) => conversation.sessionId)
   const slackThreadsPromise: Promise<SlackAgentThreadSummary[]> = getSlackAgentThreadsBySessionIds(
