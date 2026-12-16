@@ -44,7 +44,7 @@ import type {
   PublishPreviewFrame,
 } from '../preview-tool-context'
 import type { AiSdkToolLike } from './ai-sdk-adapter'
-import type { PersonalCredentialRef } from '@/lib/agent/tools-skilled/decision-tools'
+import type { CredentialRef } from '@/lib/agent/tools-skilled/decision-credentials'
 import type { ExplicitUserDecision } from '@/lib/agent/tools-skilled/types'
 import type { ToolHandler } from '@/lib/mcp/protocol'
 
@@ -194,7 +194,7 @@ function requestHandler(
           ? { providers: args.providers.filter(isConnectableProvider) }
           : {}),
         ...(category === 'integration' && Array.isArray(args.credentials)
-          ? { credentials: args.credentials as PersonalCredentialRef[] }
+          ? { credentials: args.credentials as CredentialRef[] }
           : {}),
         ...(about.length ? { about } : {}),
         ...(files.length ? { files } : {}),

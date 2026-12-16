@@ -1,4 +1,4 @@
-import { allCredentialAccess } from './credentialAccess.ts'
+import { allCredentialAccess, usableMcpServerIds } from './credentialAccess.ts'
 import { usableDeviceIds } from './credentialSections.ts'
 
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
@@ -15,7 +15,9 @@ export function expandAll(
 
   return {
     ...value,
-    ...(value.allCredentials ? credentials : {}),
+    ...(value.allCredentials
+      ? { ...credentials, mcpServerIds: usableMcpServerIds(options.mcpServers) }
+      : {}),
     ...(value.allDevices ? { deviceIds: usableDeviceIds(options.devices) } : {}),
   }
 }

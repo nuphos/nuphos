@@ -14,4 +14,8 @@ export const mcpServersChannels = {
   ) => atlas.updateMcpServer(teamId, serverId, input),
   'atlas:deleteMcpServer': (_e: unknown, teamId: string, serverId: string) =>
     atlas.deleteMcpServer(teamId, serverId),
+  'atlas:startMcpServerOAuth': (_e: unknown, teamId: string, serverId: string) =>
+    atlas.startMcpServerOAuth(teamId, serverId),
+  'atlas:disconnectMcpServerOAuth': (_e: unknown, teamId: string, serverId: string) =>
+    atlas.disconnectMcpServerOAuth(teamId, serverId),
 }
