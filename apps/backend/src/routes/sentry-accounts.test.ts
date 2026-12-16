@@ -3,15 +3,20 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { encryptSentrySecret } from '@/lib/byos/secrets'
 import { errorHandler } from '@/lib/errors'
 import { useModels } from '@/lib/test/doubles/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { SentryAccountBinding } from '@/models'
 
 const teamId = new ObjectId()
 const userId = new ObjectId().toHexString()
 
+let currentRole: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' = 'ADMINISTRATOR'
 let pendingInserts: Record<string, unknown>[] = []
+let storedBindings: SentryAccountBinding[] = []
+let savedSentryKeyEnv: string | undefined
 let savedSentryConfig: {
   clientId?: string
   clientSecret?: string
@@ -29,23 +34,26 @@ useModels({
     deleteOne: async () => ({ deletedCount: 1 }),
   }),
   teamByosBindings: () => ({
-    findOne: async () => ({
-      sentryAccounts: [
-        {
-          id: new ObjectId('65f0a1b2c3d4e5f60718293a'),
-          label: 'Existing Read-Only Sentry',
-          userId: 'sentry-user-1',
-          userName: 'Jane Sample',
-          userEmail: 'jane@example.test',
-          scope: 'org:read project:read team:read member:read event:read',
-          createdAt: new Date('2026-12-01T00:00:00.000Z'),
-        },
-      ],
-    }),
+    findOne: async () => ({ sentryAccounts: storedBindings }),
+    updateOne: async (_filter: unknown, update: Record<string, unknown>) => {
+      const setObj = update.$set as Record<string, unknown> | undefined
+      const pushObj = update.$push as { sentryAccounts?: SentryAccountBinding } | undefined
+
+      if (setObj && 'sentryAccounts.$[el]' in setObj) {
+        const next = setObj['sentryAccounts.$[el]'] as SentryAccountBinding
+
+        storedBindings = storedBindings.map((row) => (row.id.equals(next.id) ? next : row))
+      } else if (pushObj?.sentryAccounts) {
+        storedBindings.push(pushObj.sentryAccounts)
+      }
+
+      return { modifiedCount: 1 }
+    },
   }),
 })
 
 const { resolveSentryScopeParam, sentryAccountsRoutes } = await import('@/routes/sentry-accounts')
+const { persistSentryBinding } = await import('@/routes/sentry-app')
 
 const app = new Hono<{ Variables: TeamAuthVariables }>()
 
@@ -53,22 +61,46 @@ app.onError(errorHandler)
 app.use('*', async (c, next) => {
   c.set('teamId', teamId.toHexString())
   c.set('userId', userId)
-  c.set('teamRole', 'ADMINISTRATOR')
+  c.set('teamRole', currentRole)
   await next()
 })
 app.route('/sentry-accounts', sentryAccountsRoutes)
 
 beforeEach(() => {
+  currentRole = 'ADMINISTRATOR'
   pendingInserts = []
+  savedSentryKeyEnv = process.env.SENTRY_TOKEN_ENCRYPTION_KEY
+  process.env.SENTRY_TOKEN_ENCRYPTION_KEY = 'c'.repeat(64)
   savedSentryConfig = { ...config.byos.sentry }
   config.byos.sentry.clientId = 'sentry-client-id'
   config.byos.sentry.clientSecret = 'sentry-client-secret'
   config.byos.sentry.setupRedirect = 'https://backend.example.invalid/sentry-app/setup'
   config.byos.sentry.encryptionKey = 'c'.repeat(64)
+  storedBindings = [
+    {
+      id: new ObjectId('65f0a1b2c3d4e5f60718293a'),
+      label: 'Existing Read-Only Sentry',
+      userId: 'sentry-user-1',
+      userName: 'Jane Sample',
+      userEmail: 'jane@example.test',
+      scope: 'org:read project:read team:read member:read event:read',
+      encryptedAccessToken: encryptSentrySecret('tok-old'),
+      encryptedRefreshToken: null,
+      accessTokenExpiresAt: null,
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+      access: {
+        memberAllowList: ['*'],
+        updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+        updatedBy: userId,
+      },
+    },
+  ]
 })
 
 afterEach(() => {
   Object.assign(config.byos.sentry, savedSentryConfig)
+  if (savedSentryKeyEnv === undefined) delete process.env.SENTRY_TOKEN_ENCRYPTION_KEY
+  else process.env.SENTRY_TOKEN_ENCRYPTION_KEY = savedSentryKeyEnv
 })
 
 describe('resolveSentryScopeParam', () => {
@@ -86,14 +118,6 @@ describe('resolveSentryScopeParam', () => {
     expect(resolveSentryScopeParam(['alerts:write'])).toBe(
       'org:read project:read team:read member:read event:read alerts:write alerts:read',
     )
-  })
-
-  test('never includes org:admin or other disallowed scopes', () => {
-    const resolved = resolveSentryScopeParam(['org:admin', 'member:admin', 'event:write'])
-
-    expect(resolved).not.toContain('org:admin')
-    expect(resolved).not.toContain('member:admin')
-    expect(resolved).toContain('event:write')
   })
 })
 
@@ -164,13 +188,52 @@ describe('POST /sentry-accounts/start-oauth', () => {
     expect(pendingInserts).toHaveLength(0)
   })
 
-  test('preserves existing read-only bindings unchanged in GET /', async () => {
-    const res = await app.request('/sentry-accounts')
+  test.each(['EDITOR', 'VIEWER'] as const)(
+    'rejects non-Administrator role %s with 403',
+    async (role) => {
+      currentRole = role
+      const res = await app.request('/sentry-accounts/start-oauth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scopes: ['event:write'] }),
+      })
 
-    expect(res.status).toBe(200)
-    const data = (await res.json()) as { accounts: { scope: string }[] }
+      expect(res.status).toBe(403)
+      expect(pendingInserts).toHaveLength(0)
+    },
+  )
 
-    expect(data.accounts).toHaveLength(1)
-    expect(data.accounts[0]?.scope).toBe('org:read project:read team:read member:read event:read')
+  test('preserves existing read-only bindings unchanged in GET / and stores token-response scope on reconnect', async () => {
+    const beforeRes = await app.request('/sentry-accounts')
+
+    expect(beforeRes.status).toBe(200)
+    const before = (await beforeRes.json()) as { accounts: { scope: string }[] }
+
+    expect(before.accounts[0]?.scope).toBe('org:read project:read team:read member:read event:read')
+
+    // Reconnecting the same Sentry account persists the exact scope returned by
+    // Sentry's token exchange while preserving the existing binding ID.
+    await persistSentryBinding(
+      teamId,
+      {
+        userId: 'sentry-user-1',
+        userName: 'Jane Sample',
+        userEmail: 'jane@example.test',
+        scope: 'org:read project:read team:read member:read event:read event:write',
+        encryptedAccessToken: encryptSentrySecret('tok-new'),
+        encryptedRefreshToken: null,
+        accessTokenExpiresAt: null,
+      },
+      { memberAllowList: ['*'], updatedAt: new Date(), updatedBy: userId },
+    )
+
+    const afterRes = await app.request('/sentry-accounts')
+    const after = (await afterRes.json()) as { accounts: { id: string; scope: string }[] }
+
+    expect(after.accounts).toHaveLength(1)
+    expect(after.accounts[0]?.id).toBe('65f0a1b2c3d4e5f60718293a')
+    expect(after.accounts[0]?.scope).toBe(
+      'org:read project:read team:read member:read event:read event:write',
+    )
   })
 })

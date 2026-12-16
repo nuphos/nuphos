@@ -131,7 +131,7 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
                 <div className="min-w-0 flex-1">
                   <div className="text-[12.5px] leading-none text-main">{t('Triage issues')}</div>
                   <div className="mt-1 text-[10.5px] text-tertiary">
-                    {t('Resolve, ignore, assign, and comment on issues')}
+                    {t('Resolve, ignore, assign, comment on, and bulk-update issues')}
                   </div>
                 </div>
                 <Checkbox
@@ -144,11 +144,9 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
               <label className="flex items-center gap-2.5 rounded-lg border border-line-control bg-state-selected px-3 py-2">
                 <TagIcon className="h-3.5 w-3.5 text-tertiary" strokeWidth={1.8} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12.5px] leading-none text-main">
-                    {t('Manage releases')}
-                  </div>
+                  <div className="text-[12.5px] leading-none text-main">{t('Manage releases')}</div>
                   <div className="mt-1 text-[10.5px] text-tertiary">
-                    {t('Create and update Sentry releases')}
+                    {t('Create, update, and delete releases, deploys, and artifacts')}
                   </div>
                 </div>
                 <Checkbox
@@ -165,7 +163,7 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
                 <div className="min-w-0 flex-1">
                   <div className="text-[12.5px] leading-none text-main">{t('Manage alerts')}</div>
                   <div className="mt-1 text-[10.5px] text-tertiary">
-                    {t('Read and update project alert rules')}
+                    {t('Create, edit, and delete alert rules and notification actions')}
                   </div>
                 </div>
                 <Checkbox

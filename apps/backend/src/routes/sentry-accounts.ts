@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { bindingShareSchema } from '@/lib/byos/initial-access'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import {
   buildAuthorizeUrl,
@@ -57,17 +57,12 @@ export const SENTRY_ALLOWED_SCOPES = [
 
 export type SentryAllowedScope = (typeof SENTRY_ALLOWED_SCOPES)[number]
 
-const ALLOWED_SCOPE_SET = new Set<string>(SENTRY_ALLOWED_SCOPES)
 const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000
 
-export function resolveSentryScopeParam(selected?: readonly string[]): string {
-  const scopes = new Set<string>(SENTRY_BASELINE_SCOPES)
+export function resolveSentryScopeParam(selected?: readonly SentryAllowedScope[]): string {
+  const scopes = new Set<SentryAllowedScope>(SENTRY_BASELINE_SCOPES)
 
-  for (const raw of selected ?? []) {
-    const trimmed = raw.trim()
-
-    if (ALLOWED_SCOPE_SET.has(trimmed)) scopes.add(trimmed)
-  }
+  for (const scope of selected ?? []) scopes.add(scope)
   if (scopes.has('alerts:write')) scopes.add('alerts:read')
 
   return [...scopes].join(' ')
@@ -112,16 +107,11 @@ sentryAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), asyn
     throw new AppError(503, 'sentry_oauth_not_configured', 'Sentry OAuth is not fully configured')
   }
 
+  const share = await requestedBindingShare(c)
   const rawBody: unknown = await c.req.json().catch(() => ({}))
-  const bodyObj = rawBody && typeof rawBody === 'object' ? (rawBody as Record<string, unknown>) : {}
-  const shareParsed = z.object({ share: bindingShareSchema.optional() }).safeParse(bodyObj)
-
-  if (!shareParsed.success) {
-    throw new AppError(400, 'invalid_share', 'share is not a valid choice')
-  }
   const scopesParsed = z
     .object({ scopes: z.array(z.enum(SENTRY_ALLOWED_SCOPES)).max(16).optional() })
-    .safeParse(bodyObj)
+    .safeParse(rawBody && typeof rawBody === 'object' ? rawBody : {})
 
   if (!scopesParsed.success) {
     throw new AppError(
@@ -138,7 +128,7 @@ sentryAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), asyn
   const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
 
   await sentryPendingOAuth().insertOne({
-    ...(shareParsed.data.share ? { share: shareParsed.data.share } : {}),
+    ...share,
     _id: state,
     teamId,
     requesterUserId,
