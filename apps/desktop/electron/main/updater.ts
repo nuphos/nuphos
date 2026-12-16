@@ -131,7 +131,8 @@ async function downloadNewest(manual: boolean) {
 
 /** A read-only volume the launch check missed: say so, and stop downloading. */
 function stopIfReadOnly(err: unknown): boolean {
-  if (!(err instanceof Error) || classifyUpdaterError(err.message) !== 'read_only_volume') return false
+  if (!(err instanceof Error) || classifyUpdaterError(err.message) !== 'read_only_volume')
+    return false
   const bundle = bundlePath(process.execPath)
 
   location = bundle ? readOnlyLocation(bundle) : { kind: 'read-only', movable: false }
@@ -217,7 +218,8 @@ export function updateLocation(): AppLocation {
 }
 
 function macAppLocation(): AppLocation {
-  const bundle = process.platform === 'darwin' && app.isPackaged ? bundlePath(process.execPath) : null
+  const bundle =
+    process.platform === 'darwin' && app.isPackaged ? bundlePath(process.execPath) : null
 
   return bundle ? appLocation(bundle) : { kind: 'writable' }
 }

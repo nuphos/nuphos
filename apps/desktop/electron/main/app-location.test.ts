@@ -12,7 +12,10 @@ const fs = (access?: () => void, existing: string[] = []) => ({
 })
 
 test('the bundle is three levels above the executable', () => {
-  assert.equal(bundlePath('/Volumes/Nuphos/Nuphos.app/Contents/MacOS/Nuphos'), '/Volumes/Nuphos/Nuphos.app')
+  assert.equal(
+    bundlePath('/Volumes/Nuphos/Nuphos.app/Contents/MacOS/Nuphos'),
+    '/Volumes/Nuphos/Nuphos.app',
+  )
   assert.equal(bundlePath('/usr/local/bin/electron'), null)
 })
 
@@ -28,13 +31,18 @@ test('a copy on a disk image can move into Applications', () => {
 })
 
 test('only a read-only volume counts, not a copy this user cannot write', () => {
-  assert.deepEqual(appLocation('/Applications/Nuphos.app', fs(failing('EACCES'))), { kind: 'writable' })
+  assert.deepEqual(appLocation('/Applications/Nuphos.app', fs(failing('EACCES'))), {
+    kind: 'writable',
+  })
 })
 
 const translocated = '/private/var/folders/x/T/AppTranslocation/0A1B/d/Nuphos.app'
 
 test('a translocated copy moves when Applications has none to replace', () => {
-  assert.deepEqual(appLocation(translocated, fs(failing('EROFS'))), { kind: 'read-only', movable: true })
+  assert.deepEqual(appLocation(translocated, fs(failing('EROFS'))), {
+    kind: 'read-only',
+    movable: true,
+  })
 })
 
 test('a translocated copy never trashes the copy in Applications it may have come from', () => {

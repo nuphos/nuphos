@@ -11,7 +11,8 @@ import type { ReadOnlyLocation } from './app-location.ts'
 /** Electron's error when someone cancels the administrator prompt. */
 const CANCELED = 'User rejected the authorization request'
 
-const parentWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(0) ?? null
+const parentWindow = () =>
+  BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(0) ?? null
 
 /** Asked once per launch while this copy runs from a read-only volume, since it never
  * updates there. Moving quits the app and reopens it from Applications. */
