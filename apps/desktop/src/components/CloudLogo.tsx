@@ -7,10 +7,8 @@ import { t } from '../i18n'
 import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
 import { UiIcon } from './ui/ui-icon'
 
-export type CloudLogoProvider = keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
-
 type Props = {
-  provider: CloudLogoProvider
+  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
   size?: number
   className?: string
 }

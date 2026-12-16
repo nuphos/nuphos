@@ -1,7 +1,7 @@
 import { t } from '../../../i18n/index.ts'
 
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
-import type { CloudLogoProvider } from '../../CloudLogo'
+import type { CredentialSectionProvider } from '../../../types/app-misc'
 
 export type CredentialSelectorControl = {
   options: AgentCredentialOptions
@@ -16,7 +16,7 @@ export type CredentialSelectorControl = {
 
 export type CredentialSection = {
   id: string
-  provider: CloudLogoProvider
+  provider: CredentialSectionProvider
   title: string
   subtitle?: string
   items: { id: string; label: string; sublabel: string }[]
