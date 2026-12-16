@@ -347,7 +347,10 @@ jobs:
             esac
           done < "$RUNNER_TEMP/changed"
           echo "version_only=$only" | tee -a "$GITHUB_OUTPUT"
-          echo "changed=$(tr '\n' ' ' < "$RUNNER_TEMP/changed")" >> "$GITHUB_OUTPUT"
+          # Only a change inside scripts/e2e can skip an e2e shard (affected.ts); any other path runs
+          # them all, as no list does. A long-lived pull request's list outgrew the ok job's NEEDS.
+          grep -qv '^scripts/e2e/' "$RUNNER_TEMP/changed" ||
+            echo "changed=$(tr '\n' ' ' < "$RUNNER_TEMP/changed")" >> "$GITHUB_OUTPUT"
 
   ios:
     name: iOS (simulator build)

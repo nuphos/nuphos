@@ -585,6 +585,9 @@ enum AgentChatAPI {
 
     static let encoder = ChatMessage.wireEncoder
 
+    /// The language the app shows, which the backend writes an offline Bot's sentence in (#7214).
+    static var appLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
+
     static var clientVersion: String {
         "nuphos-ios/\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")"
     }
@@ -608,6 +611,7 @@ enum AgentChatAPI {
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
         request.setValue("application/json", forHTTPHeaderField: "accept")
+        request.setValue(appLanguage, forHTTPHeaderField: "accept-language")
         request.setValue(clientVersion, forHTTPHeaderField: "x-atlas-client")
         request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = timeout

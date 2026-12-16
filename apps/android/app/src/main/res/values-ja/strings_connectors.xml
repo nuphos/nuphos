@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">自分のメールを読み、下書きし、送信します。</string>
     <string name="connectors_personal_summary_google_drive">自分のファイルを検索、閲覧、保存します。</string>
     <string name="connectors_personal_summary_google_calendar">予定を確認し、イベントを設定します。</string>
+    <string name="connectors_personal_summary_google_sheets">スプレッドシートを読み取り、編集します。</string>
+    <string name="connectors_personal_summary_google_docs">ドキュメントを読み取り、編集します。</string>
+    <string name="connectors_personal_summary_google_slides">スライドを読み取り、編集します。</string>
     <string name="connectors_personal_summary_outlook">Outlook のメールを読み、下書きし、送信します。</string>
     <string name="connectors_personal_summary_outlook_calendar">Outlook の予定を確認し、イベントを設定します。</string>
     <string name="connectors_personal_summary_onedrive">自分の OneDrive のファイルを検索、読み取り、保存します。</string>

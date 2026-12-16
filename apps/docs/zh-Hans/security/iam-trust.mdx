@@ -6,7 +6,7 @@ description: "Nuphos 如何以联合身份进入你的云账号：短效、最�
 对于下列云提供商，Nuphos 完全不持有任何长期密钥。你只要创建一次**信任关系**，Nuphos 就会为每个代理**按需签发短效凭据**。这一页说明每个提供商的运行机制，以及这样设计的原因。
 
 <Note>
-  只要提供商支持，就会采用联合身份模型。有些连接器没有对等的机制，因此确实需要 token 或密钥，Nuphos 会将它们加密保存，例如 [Linode](/connectors/linode) 与 [Hetzner](/connectors/hetzner) 的 API token，以及 [Cloudflare](/connectors/cloudflare) 上选用的 R2 S3 凭据。每个连接器页面都会说明它使用哪一种。
+  只要提供商支持，就会采用联合身份模型。有些连接器没有对等的机制，因此确实需要 token 或密钥，Nuphos 会将它们加密保存，例如 [Linode](/zh-Hans/connectors/linode) 与 [Hetzner](/zh-Hans/connectors/hetzner) 的 API token，以及 [Cloudflare](/zh-Hans/connectors/cloudflare) 上选用的 R2 S3 凭据。每个连接器页面都会说明它使用哪一种。
 </Note>
 
 ## AWS：OIDC Web Identity 联合身份
@@ -27,7 +27,7 @@ Nuphos 运行一个 **OpenID Connect 身份提供商**。当代理需要访问 A
 | 代入角色后的会话有效期 | 约 1 小时 |
 | Nuphos 保存的内容 | 仅角色 ARN |
 
-确切的提供商 URL 与信任策略，请见[连接 AWS](/connectors/aws)。
+确切的提供商 URL 与信任策略，请见[连接 AWS](/zh-Hans/connectors/aws)。
 
 <Note>
   较旧的连接可能使用旧版的静态连接器主体，而不是 OIDC。那种方式没有按团队区分的 `sub` 条件，这也是新连接建议采用 OIDC Web Identity 的原因。
@@ -45,7 +45,7 @@ Nuphos 运行一个 **OpenID Connect 身份提供商**。当代理需要访问 A
 | 火山引擎 | `sts:AssumeRoleWithOIDC` | `sts.volcengineapi.com` | 角色 TRN |
 
 <Note>
-  **token 交换**字段列出的是 Nuphos 用这个 token 调用的 API，而不是写进角色信任策略的内容，两者的名称不一定相同。以阿里云为例，RAM 信任策略会把 `sts:AssumeRole` 授予 OIDC 提供商（并附上 `oidc:iss` / `oidc:aud` / `oidc:sub` 条件），之后 Nuphos 再对它调用 `AssumeRoleWithOIDC` STS API。请保留控制台生成的操作；完整的策略请见[连接阿里云](/connectors/aliyun)。
+  **token 交换**字段列出的是 Nuphos 用这个 token 调用的 API，而不是写进角色信任策略的内容，两者的名称不一定相同。以阿里云为例，RAM 信任策略会把 `sts:AssumeRole` 授予 OIDC 提供商（并附上 `oidc:iss` / `oidc:aud` / `oidc:sub` 条件），之后 Nuphos 再对它调用 `AssumeRoleWithOIDC` STS API。请保留控制台生成的操作；完整的策略请见[连接阿里云](/zh-Hans/connectors/aliyun)。
 </Note>
 
 这些提供商都不会保存任何客户端密钥、访问密钥或服务账号密钥。按团队区分的 `sub` 发挥与在 AWS 上相同的隔离作用：信任被固定在你的团队，因此其他 Nuphos 团队都无法用 token 向它交换凭据。
@@ -70,7 +70,7 @@ principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentity
 | 模拟获取的 token 有效期 | 约 1 小时 |
 | Nuphos 保存的内容 | 仅服务账号邮箱与项目 ID |
 
-确切的授权方式请见[连接 GCP](/connectors/gcp)，绑定对话框会显示要使用哪一个主体。
+确切的授权方式请见[连接 GCP](/zh-Hans/connectors/gcp)，绑定对话框会显示要使用哪一个主体。
 
 ## 为什么要短效且按代理区分
 

@@ -68,14 +68,17 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     CompositionLocalProvider(LocalGroupedColors provides colors) {
         ModalBottomSheet(onDismissRequest = { if (!state.creating) onDismiss() }, sheetState = sheet, containerColor = colors.sheet) {
             Column(Modifier.fillMaxWidth().imePadding().testTag("new-group-sheet")) {
-                Bar(state.creating, onCancel = onDismiss) { scope.launch { state.create()?.let(onCreated) } }
+                GroupedSheetBar(stringResource(R.string.chats_new_group_chat), "new-group", state.creating, onCancel = onDismiss) {
+                    scope.launch { state.create()?.let(onCreated) }
+                }
                 SearchField(search, stringResource(R.string.chats_new_group_search), "new-group-search", filled = true,
                     enabled = !state.creating) { search = it }
                 LazyColumn(Modifier.fillMaxWidth().testTag("new-group-list"),
                     contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
                     item(key = "name") {
                         Group(null, footer = stringResource(R.string.chats_new_group_name_note), top = Grouped.firstGap) {
-                            NameField(state.name, enabled = !state.creating, onChange = state::rename)
+                            GroupedNameField(state.name, stringResource(R.string.chats_new_group_name), "new-group-name",
+                                enabled = !state.creating, onChange = state::rename)
                         }
                     }
                     if (state.alone) item(key = "alone") { Alone(team.name) }
@@ -121,18 +124,21 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** The navigation bar: Cancel and Create as glass capsules, the title inline between them, a spinner while it creates. */
+/**
+ * A form sheet's navigation bar: Cancel and Create as glass capsules, the title inline between them, a spinner while it
+ * creates. Tagged [tag]-cancel, [tag]-create and [tag]-creating.
+ */
 @Composable
-private fun Bar(creating: Boolean, onCancel: () -> Unit, onCreate: () -> Unit) {
+internal fun GroupedSheetBar(title: String, tag: String, creating: Boolean, canCreate: Boolean = true, onCancel: () -> Unit, onCreate: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
-        GlassButton(Modifier.align(Alignment.CenterStart).height(Grouped.control).testTag("new-group-cancel"), CircleShape, onCancel, enabled = !creating) {
+        GlassButton(Modifier.align(Alignment.CenterStart).height(Grouped.control).testTag("$tag-cancel"), CircleShape, onCancel, enabled = !creating) {
             Text(stringResource(R.string.cancel), Modifier.padding(horizontal = 16.dp), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
         }
-        Text(stringResource(R.string.chats_new_group_chat), Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1,
+        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1,
             overflow = TextOverflow.Ellipsis, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
         Box(Modifier.align(Alignment.CenterEnd).height(Grouped.control), contentAlignment = Alignment.Center) {
-            if (creating) Box(Modifier.padding(horizontal = 16.dp).testTag("new-group-creating")) { Spinner() }
-            else GlassButton(Modifier.height(Grouped.control).testTag("new-group-create"), CircleShape, onCreate) {
+            if (creating) Box(Modifier.padding(horizontal = 16.dp).testTag("$tag-creating")) { Spinner() }
+            else GlassButton(Modifier.height(Grouped.control).testTag("$tag-create"), CircleShape, onCreate, enabled = canCreate) {
                 Text(stringResource(R.string.chats_new_bot_create), Modifier.padding(horizontal = 16.dp), style = IosText.headline,
                     color = MaterialTheme.colorScheme.onSurface)
             }
@@ -140,15 +146,15 @@ private fun Bar(creating: Boolean, onCancel: () -> Unit, onCreate: () -> Unit) {
     }
 }
 
-/** The name's row: a plain field with its placeholder, as a TextField in a List. */
+/** A name's row: a plain field with its placeholder, as a TextField in a List. */
 @Composable
-private fun NameField(value: String, enabled: Boolean, onChange: (String) -> Unit) {
+internal fun GroupedNameField(value: String, label: String, tag: String, enabled: Boolean, modifier: Modifier = Modifier,
+    onChange: (String) -> Unit) {
     Line {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            val label = stringResource(R.string.chats_new_group_name)
             if (value.isEmpty()) Text(label, style = IosText.body, color = LocalMuted.current, maxLines = 1)
             // The placeholder is only drawn: the field itself carries it as its label for TalkBack.
-            BasicTextField(value, onChange, Modifier.fillMaxWidth().testTag("new-group-name").semantics { contentDescription = label },
+            BasicTextField(value, onChange, modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
                 enabled = enabled, singleLine = true,
                 textStyle = IosText.body.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))

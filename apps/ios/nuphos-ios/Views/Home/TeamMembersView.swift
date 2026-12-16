@@ -90,7 +90,7 @@ struct TeamMembersSheet: View {
             .confirmationDialog(changingRole.map { String(localized: "Change \($0.member.displayName) to \($0.role.title)?") } ?? "", isPresented: Binding(get: { changingRole != nil }, set: { if !$0 { changingRole = nil } }), titleVisibility: .visible, presenting: changingRole) { change in
                 Button(change.role.title) { run { try await setRole(change.member, change.role) } }
             } message: { change in
-                if let summary = TeamRoleCapability.summary(change.role.rawValue) { Text(summary) }
+                if let summary = TeamInvitationText.summary(change.role.rawValue) { Text(summary) }
             }
             .confirmationDialog("Remove this member?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
                 Button("Remove \(member.displayName)", role: .destructive) { run { try await remove(member) } }
@@ -282,9 +282,9 @@ private struct InviteByEmailSheet: View {
                     Picker("Role", selection: $role) {
                         ForEach(TeamRole.allCases) { Text($0.title).tag($0) }
                     }
-                    // The chosen role in one line, opening onto what it can and can't do (#6839).
-                    if let summary = TeamRoleCapability.summary(role.rawValue) {
-                        RoleCapabilityDisclosure(role: role.rawValue, summary: summary)
+                    // The chosen role in one line, and a link to what each role can do.
+                    if let summary = TeamInvitationText.summary(role.rawValue) {
+                        RoleSummary(summary: summary)
                     }
                 } footer: {
                     if let failure { Text(failure).foregroundStyle(Theme.attention) }

@@ -9,6 +9,7 @@ import { createNotificationTools } from '@/lib/agent/tools-skilled/notification-
 import { createLarkOutboundContext } from '@/lib/lark/agent-outbound'
 import { createSlackOutboundContext } from '@/lib/slack/agent-outbound'
 import { resolveInstalledWorkspaceBot } from '@/lib/slack/installations'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { createSlackReplyToolContext } from '@/routes/slack/reply-tools'
 
 import { runtimeAttachments } from '../runtime-attachments'
@@ -64,6 +65,7 @@ async function slackReplyTools(ctx: PreviewToolContext): Promise<Record<string, 
 }
 
 async function outboundTools(ctx: PreviewToolContext): Promise<Record<string, unknown>> {
+  if (!(await teamCapabilities(ctx.teamId)).channelBridges) return {}
   const [slackOutbound, larkOutbound] = await Promise.all([
     createSlackOutboundContext({
       userId: ctx.userId,

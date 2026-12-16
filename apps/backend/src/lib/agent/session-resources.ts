@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 
-import { agentConversations, getConversationBySessionId, resourceLinks, storeResource } from './db'
+import { getConversationBySessionId, resourceLinks, storeResource } from './db'
 import { resolveConversationAccess } from './devices/conversation-computer'
 import { linkFields } from './resource-updates'
 import { resolveResource } from './session-resource-lookup'
@@ -129,22 +129,14 @@ export async function unlinkSessionResource(actor: ResourceActor, id: string) {
 
 export async function removeBinding(conversation: AgentConversation, id: string) {
   const { sessionId, teamId } = conversation
-  const removed = await agentConversations().updateOne(
-    { sessionId, teamId },
-    { $pull: { linkedResources: { id } } },
-  )
-
-  if (removed.modifiedCount && !conversation.resourceLinkRevision) return true
-
-  const key = conversation.linkedResources?.find((link) => link.id === id)?.key
   const row = await resourceLinks().deleteOne({
     conversationId: conversation._id,
     sessionId,
     teamId,
-    ...(key && removed.modifiedCount ? { 'resource.key': key } : { 'resource.id': id }),
+    'resource.id': id,
   })
 
-  return Boolean(removed.modifiedCount || row.deletedCount)
+  return row.deletedCount > 0
 }
 
 /** The bind input that looks a stored resource up again. */
@@ -198,16 +190,10 @@ async function writeFreshResource(
     ...(fresh.mergedAt ? { mergedAt: fresh.mergedAt } : {}),
   }
 
-  const updated = await agentConversations().updateOne(
-    { sessionId, 'linkedResources.id': resource.id },
-    { $set: linkFields('linkedResources.$.', changes) },
+  await resourceLinks().updateOne(
+    { sessionId, 'resource.id': resource.id },
+    { $set: linkFields('resource.', changes) },
   )
-
-  if (updated.matchedCount === 0)
-    await resourceLinks().updateOne(
-      { sessionId, 'resource.id': resource.id },
-      { $set: linkFields('resource.', changes) },
-    )
 
   return { ...resource, ...fresh }
 }

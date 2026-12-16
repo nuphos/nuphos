@@ -27,6 +27,8 @@ export type ChannelFields = {
   external?: 'slack' | 'telegram'
   /** Started as a group chat: never a Bot's 1:1 chat, even with only one Bot in it. */
   group?: true
+  /** Opened by a Bot asking one teammate's Bot alone (#6620): the Bots' own chat, not a person's. */
+  botToBot?: true
   /** Small, server-encoded WebP shared only through authorized conversation reads. */
   groupPhoto?: string
   agentSessionIds?: string[]

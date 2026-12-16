@@ -3,7 +3,7 @@ title: "Kubernetes 叢集"
 description: "瀏覽並操作你的代管與自建 Kubernetes 叢集：工作負載、網路、組態、儲存空間與 RBAC。"
 ---
 
-連接[雲端帳號](/connectors/overview)後，Nuphos 會找出其中的 Kubernetes 叢集，讓你直接瀏覽與操作，或把工作交給[代理](/zh-Hant/use/tasks)。
+連接[雲端帳號](/zh-Hant/connectors/overview)後，Nuphos 會找出其中的 Kubernetes 叢集，讓你直接瀏覽與操作，或把工作交給[代理](/zh-Hant/use/tasks)。
 
 | 服務供應商 | 服務 |
 | --- | --- |
@@ -25,7 +25,7 @@ description: "瀏覽並操作你的代管與自建 Kubernetes 叢集：工作負
 
 ## 連線到叢集
 
-從帳號中開啟叢集，Nuphos 就會為你建立存取權，不需要手動處理 `kubeconfig`。雲端存取權取決於連接的身分；叢集權杖與 kubeconfig 則有各自的有效期限與 RBAC 權限。雲端 IAM 授權不一定等於叢集內的授權。請見 [IAM 信任模型](/security/iam-trust)。
+從帳號中開啟叢集，Nuphos 就會為你建立存取權，不需要手動處理 `kubeconfig`。雲端存取權取決於連接的身分；叢集權杖與 kubeconfig 則有各自的有效期限與 RBAC 權限。雲端 IAM 授權不一定等於叢集內的授權。請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。
 
 ## 可以瀏覽的內容
 
@@ -49,4 +49,4 @@ description: "瀏覽並操作你的代管與自建 Kubernetes 叢集：工作負
 
 ## 連接私有或自行管理的叢集
 
-中繼精靈、叢集憑證與 RBAC 檢查，請依照[自建 Kubernetes](/connectors/onprem-kubernetes)操作。這也適用於在雲端 VM 上自行管理的叢集。變更工作負載之前，請先驗證你對目標命名空間有讀取權限。停止存取時，請審慎移除中繼與不再需要的 RBAC。
+中繼精靈、叢集憑證與 RBAC 檢查，請依照[自建 Kubernetes](/zh-Hant/connectors/onprem-kubernetes)操作。這也適用於在雲端 VM 上自行管理的叢集。變更工作負載之前，請先驗證你對目標命名空間有讀取權限。停止存取時，請審慎移除中繼與不再需要的 RBAC。

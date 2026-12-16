@@ -420,7 +420,7 @@ struct AgentSignInInstructions: View {
 }
 
 /// Desktop's Box badge, for a Box that is not running, and its Resume for a paused one
-/// (`POST /agent/devices/:id/box/resume`), refused by the plan as a create is.
+/// (`POST /agent/devices/:id/resume`), refused by the plan as a create is.
 private struct BoxStateRow: View {
     @Environment(AgentStore.self) private var store
     let device: AgentDevice

@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">Baca, buat draf, dan kirim email Anda.</string>
     <string name="connectors_personal_summary_google_drive">Cari, baca, dan simpan file Anda sendiri.</string>
     <string name="connectors_personal_summary_google_calendar">Cek jadwal Anda dan atur acara.</string>
+    <string name="connectors_personal_summary_google_sheets">Baca dan edit spreadsheet Anda.</string>
+    <string name="connectors_personal_summary_google_docs">Baca dan edit dokumen Anda.</string>
+    <string name="connectors_personal_summary_google_slides">Baca dan edit presentasi Anda.</string>
     <string name="connectors_personal_summary_outlook">Baca, buat draf, dan kirim email Outlook Anda.</string>
     <string name="connectors_personal_summary_outlook_calendar">Cek jadwal Outlook Anda dan atur acara.</string>
     <string name="connectors_personal_summary_onedrive">Cari, baca, dan simpan file OneDrive Anda sendiri.</string>

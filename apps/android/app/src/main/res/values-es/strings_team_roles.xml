@@ -6,20 +6,6 @@
     <string name="team_role_summary_administrator">Todo lo que puede hacer un Editor, además de gestionar miembros, integraciones y la configuración del equipo.</string>
     <string name="team_role_summary_editor">Edita el trabajo compartido del equipo y usa sus credenciales, pero no puede conectar integraciones ni gestionar miembros.</string>
     <string name="team_role_summary_viewer">Ve el trabajo del equipo, chatea con los Bots y ejecuta consultas de solo lectura en bases de datos, pero no puede editar el trabajo compartido ni usar credenciales de nube, Kubernetes o Git.</string>
-    <string name="team_role_can">Puede</string>
-    <string name="team_role_cannot">No puede</string>
-    <string name="team_capability_view_team">Ver los miembros, Tableros, paneles y cuentas conectadas del equipo</string>
-    <string name="team_capability_chat">Chatear con los Bots y trabajar en tareas</string>
-    <string name="team_capability_query_databases">Ejecutar consultas de solo lectura en las bases de datos del equipo</string>
-    <string name="team_capability_use_credentials">Usar las credenciales de nube, Kubernetes y Git del equipo</string>
-    <string name="team_capability_edit_shared_work">Crear y editar Tableros, diseños, diagramas de arquitectura y paneles del equipo</string>
-    <string name="team_capability_change_databases">Redactar, aprobar y ejecutar cambios en bases de datos</string>
-    <string name="team_capability_change_monitors">Añadir, cambiar y pausar monitores de disponibilidad</string>
-    <string name="team_capability_write_team_knowledge">Escribir las habilidades, instrucciones y memorias del equipo</string>
-    <string name="team_capability_create_triggers">Crear Disparadores que inician trabajo según un horario o un evento</string>
-    <string name="team_capability_rename_team">Cambiar el nombre y la imagen del equipo</string>
-    <string name="team_capability_connect_integrations">Conectar o quitar cuentas de nube, clústeres, bases de datos y otras integraciones</string>
-    <string name="team_capability_manage_members">Invitar personas, cambiar roles y quitar miembros</string>
-    <string name="team_capability_manage_team_settings">Gestionar webhooks, servidores MCP, entornos de ejecución y dominios de correo permitidos</string>
+    <string name="team_role_learn_more">Más información</string>
     <string name="team_role_change_confirm">¿Cambiar a %1$s a %2$s? %3$s</string>
 </resources>
