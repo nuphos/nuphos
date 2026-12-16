@@ -1,12 +1,5 @@
 import clsx from 'clsx'
-import {
-    ChevronRight,
-  LogOut,
-  Monitor,
-  Settings,
-  SlidersHorizontal,
-  Users,
-} from 'lucide-react'
+import { LogOut, Settings, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -15,22 +8,16 @@ import { signOutLocally } from '../../app/signOutLocally'
 import { t } from '../../i18n'
 import { Avatar } from '../Avatar'
 import { SidebarSearchButton } from '../session-search/SidebarSearchButton'
+import { SkeletonReveal } from '../SkeletonReveal'
 import { Kbd } from '../ui/kbd'
-import {
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuSubmenu,
-  MenuSubmenuTrigger,
-  MenuTrigger,
-} from '../ui/menu'
-import { renderWorkspaceMenuOptions } from '../WorkspaceMenuOptions'
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/menu'
 import { toast } from '../ui/toast'
 
 import { SidebarAccountItems } from './account-items'
 import { SidebarHistoryButtons } from './history-buttons'
 import { SidebarToggleButton } from './nav-stack'
+import { TeamSwitcherMenu } from './team-switcher-menu'
+import type { TeamSwitcherActions } from './team-switcher-menu'
 import { SidebarStatsButton } from './SidebarStatsButton'
 
 import type { ChatLookup, HistoryTimeline } from './historyRows'
@@ -87,27 +74,50 @@ export function SidebarHeaderBar({
   )
 }
 
+/** Placeholder shown while the team segment is still loading; SkeletonReveal pulses it. */
+function SidebarTeamSwitcherSkeleton() {
+  return (
+    <div className="px-2.5 pb-1.5">
+      <div className="h-9 flex items-center gap-2.5 px-2">
+        <div className="h-5 w-5 flex-shrink-0 rounded-md bg-state-selected" />
+        <div className="h-3.5 w-28 rounded bg-state-selected" />
+      </div>
+    </div>
+  )
+}
+
+/** The team switcher, revealed from its skeleton once the team segment loads. */
+export function SidebarTeamSwitcher({
+  teamSegment,
+  loading,
+  ...actions
+}: TeamSwitcherActions & { teamSegment?: BreadcrumbSegment; loading: boolean }) {
+  if (!teamSegment && !loading) return null
+
+  return (
+    <SkeletonReveal ready={Boolean(teamSegment)} skeleton={<SidebarTeamSwitcherSkeleton />}>
+      {teamSegment && <TeamSwitcherMenu teamSegment={teamSegment} {...actions} />}
+    </SkeletonReveal>
+  )
+}
+
 export function SidebarUserEntry({
   user,
   onOpenUserSettings,
   onLogout,
   compact = false,
-  teamSegment,
-  ...teamActions
 }: {
   compact?: boolean
   user: UserInfo
   onOpenUserSettings?: () => void
   onLogout: () => void
-  teamSegment?: BreadcrumbSegment
-} & TeamMenuActions) {
+}) {
   const name = user.name || user.username || user.email
   const [waiting, setWaiting] = useState<AccountSummary[]>([])
 
   return (
     <Menu
       onOpenChange={(open) => {
-        if (open) teamSegment?.onExpand?.()
         if (open)
           api
             .authListAccounts()
@@ -147,7 +157,6 @@ export function SidebarUserEntry({
           </div>
         </div>
         <MenuSeparator />
-        <SidebarAvatarTeamSection teamSegment={teamSegment} {...teamActions} />
         <SidebarAccountItems waiting={waiting} />
         <MenuSeparator />
         {onOpenUserSettings && (
@@ -181,121 +190,5 @@ export function SidebarUserEntry({
         )}
       </MenuContent>
     </Menu>
-  )
-}
-
-export type TeamMenuActions = {
-  teamLoading?: boolean
-  onOpenComputers?: () => void
-  onOpenTeamSettings?: () => void
-  onOpenMyPreferences?: () => void
-  onCreateTeam?: () => void
-}
-
-/** Stands in the team row while the team loads; it takes no input. */
-function AvatarTeamSkeleton() {
-  return (
-    <div aria-busy="true" className="pointer-events-none animate-pulse">
-      <div className="flex h-8 items-center gap-2.5 px-2">
-        <div className="h-5 w-5 flex-shrink-0 rounded-md bg-state-selected" />
-        <div className="h-3.5 w-28 rounded bg-state-selected" />
-      </div>
-      <div className="flex h-8 items-center gap-2.5 px-2">
-        <div className="h-3.5 w-3.5 flex-shrink-0 rounded bg-state-selected" />
-        <div className="h-3 w-36 rounded bg-state-selected" />
-      </div>
-    </div>
-  )
-}
-
-/**
- * The Team section of the avatar menu: the current team (hover, arrow or tap
- * opens the flat switcher with create or join), then its entries
- * (computers, settings, preferences).
- */
-function SidebarAvatarTeamSection({
-  teamSegment,
-  teamLoading,
-  onOpenComputers,
-  onOpenTeamSettings,
-  onOpenMyPreferences,
-  onCreateTeam,
-}: { teamSegment?: BreadcrumbSegment } & TeamMenuActions) {
-  const createItem = onCreateTeam && (
-    <MenuItem icon={<Users className="h-3.5 w-3.5" />} onClick={() => onCreateTeam()}>
-      {t('Create or join team')}
-    </MenuItem>
-  )
-
-  if ((!teamSegment && teamLoading) || teamSegment?.loading)
-    return (
-      <>
-        <AvatarTeamSkeleton />
-        <MenuSeparator />
-      </>
-    )
-  if (!teamSegment && !onCreateTeam) return null
-  if (!teamSegment)
-    return (
-      <>
-        {createItem}
-        <MenuSeparator />
-      </>
-    )
-
-  const hasOptions = Boolean(teamSegment.options && teamSegment.options.length > 0)
-
-  return (
-    <>
-      <MenuSubmenu>
-        <MenuSubmenuTrigger
-          icon={
-            <span className="flex items-center [&>*]:!h-5 [&>*]:!w-5 [&>svg]:!h-5 [&>svg]:!w-5">
-              {teamSegment.icon}
-            </span>
-          }
-          chevron={<ChevronRight className="w-3 h-3" />}
-          disabled={!hasOptions}
-        >
-          <span className="truncate font-medium">{teamSegment.label}</span>
-        </MenuSubmenuTrigger>
-        <MenuContent align="start" className="w-[260px]">
-          {renderWorkspaceMenuOptions(teamSegment.options ?? [])}
-          {createItem && (
-            <>
-              <MenuSeparator />
-              {createItem}
-            </>
-          )}
-        </MenuContent>
-      </MenuSubmenu>
-      {onOpenComputers && (
-        <MenuItem
-          icon={<Monitor className="h-3.5 w-3.5" />}
-          hint={<Kbd combo="mod+shift+e" />}
-          onClick={() => onOpenComputers()}
-        >
-          {t('Computers & runtimes')}
-        </MenuItem>
-      )}
-      {onOpenTeamSettings && (
-        <MenuItem
-          icon={<Settings className="h-3.5 w-3.5" />}
-          hint={<Kbd combo="mod+shift+," />}
-          onClick={() => onOpenTeamSettings()}
-        >
-          {t('Team settings')}
-        </MenuItem>
-      )}
-      {onOpenMyPreferences && (
-        <MenuItem
-          icon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-          onClick={() => onOpenMyPreferences()}
-        >
-          {t('My preferences')}
-        </MenuItem>
-      )}
-      <MenuSeparator />
-    </>
   )
 }
