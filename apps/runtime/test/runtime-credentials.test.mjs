@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
@@ -171,6 +172,45 @@ test('the MCP bridge answers a call whose keepalive stream ends without JSON', a
   ])
 })
 
+test('the MCP bridge never sends a call on a connection the backend may have dropped', async () => {
+  // Like a backend or proxy that closed an idle connection: a socket answers once, then resets.
+  const server = createNetServer((socket) => {
+    let received = ''
+    let answered = false
+    socket.on('data', (chunk) => {
+      if (answered) return socket.resetAndDestroy()
+      received += chunk
+      const [head, sent = ''] = received.split('\r\n\r\n')
+      if (sent.length < Number(/content-length: (\d+)/i.exec(head)?.[1] ?? Infinity)) return
+      answered = true
+      const body = JSON.stringify({ jsonrpc: '2.0', id: JSON.parse(sent).id, result: {} })
+      socket.write(
+        `HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: keep-alive\r\ncontent-length: ${String(body.length)}\r\n\r\n${body}`,
+      )
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const url = new URL(`http://127.0.0.1:${String(server.address().port)}/mcp`)
+  const written = []
+
+  try {
+    for (const id of [1, 2]) {
+      await relay(`{"jsonrpc":"2.0","id":${String(id)},"method":"tools/call"}`, {
+        url,
+        env: {},
+        write: (m) => written.push(m),
+      })
+    }
+  } finally {
+    server.close()
+  }
+
+  assert.deepEqual(written, [
+    { jsonrpc: '2.0', id: 1, result: {} },
+    { jsonrpc: '2.0', id: 2, result: {} },
+  ])
+})
+
 test('the MCP bridge logs each call it relays by structure only', async () => {
   const logged = []
   const options = {
@@ -282,6 +322,28 @@ test('the MCP bridge leaves out a proxy Node could not start with', () => {
     { name: 'HTTP_PROXY', value: 'https://proxy.example:8443' },
     { name: 'NO_PROXY', value: 'localhost' },
   ])
+})
+
+test('the MCP bridge takes ALL_PROXY for a scheme with no proxy of its own', () => {
+  const bridgeEnv = (env) =>
+    nuphosBridgeMcpServers(
+      [http('nuphos-tools', 'Bearer spawn')],
+      { OPENAB_CREDENTIALS_DIR: '/c', ...env },
+      '/node',
+    )[0].env.slice(2)
+
+  assert.deepEqual(
+    bridgeEnv({ all_proxy: 'http://all.example:7890', HTTPS_PROXY: 'http://proxy.example:8080' }),
+    [
+      { name: 'HTTPS_PROXY', value: 'http://proxy.example:8080' },
+      { name: 'HTTP_PROXY', value: 'http://all.example:7890' },
+    ],
+  )
+  assert.deepEqual(bridgeEnv({ ALL_PROXY: 'http://all.example:7890', HTTPS_PROXY: 'proxy:3128' }), [
+    { name: 'HTTPS_PROXY', value: 'http://all.example:7890' },
+    { name: 'HTTP_PROXY', value: 'http://all.example:7890' },
+  ])
+  assert.deepEqual(bridgeEnv({ ALL_PROXY: 'socks5://127.0.0.1:7890' }), [])
 })
 
 test('the MCP bridge reaches the backend through the proxy it is given', async (t) => {

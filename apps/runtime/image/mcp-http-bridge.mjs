@@ -18,13 +18,24 @@ export function currentAuthorization(env) {
   }
 }
 
+// Calls can be far apart, by when the backend or a proxy may have closed an idle connection,
+// and a call sent on it fails. So no connection is kept; the rest of the default agent's
+// options, the proxy among them, stay.
+const oneShot = (transport) =>
+  new transport.Agent({ ...transport.globalAgent.options, keepAlive: false })
+const agents = { 'http:': oneShot(http), 'https:': oneShot(https) }
+
 // Decision waits can hold a tool call open for many minutes, so no timeouts.
 export function postJson(url, headers, body) {
   const transport = url.protocol === 'https:' ? https : http
   return new Promise((resolve, reject) => {
     const request = transport.request(
       url,
-      { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) } },
+      {
+        method: 'POST',
+        agent: agents[url.protocol],
+        headers: { ...headers, 'content-length': Buffer.byteLength(body) },
+      },
       (response) => {
         const chunks = []
         response.on('data', (chunk) => chunks.push(chunk))

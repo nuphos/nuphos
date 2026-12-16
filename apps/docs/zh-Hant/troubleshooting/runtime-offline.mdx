@@ -212,7 +212,7 @@ Antigravity 已安裝但尚未登入時，會顯示**登入以使用你的訂閱
 這通常表示這台電腦透過 proxy 上網，或經過會用自己的憑證檢查 TLS 的閘道。
 Nuphos 工具使用的設定和執行環境的其他部分相同：
 
-- Proxy 用 `HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY`。Proxy 要寫出協定，例如 `http://proxy.example.com:3128`；沒有 `http://` 或 `https://` 的值會被略過。
+- Proxy 用 `HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY`。Proxy 要寫出協定，例如 `http://proxy.example.com:3128`；沒有 `http://` 或 `https://` 的值會被略過。沒設定前兩者時會改用 `ALL_PROXY`，但同樣只接受 `http://` 或 `https://`，這裡不支援 `socks5://` proxy。
 - `NODE_EXTRA_CA_CERTS` 填閘道 CA 憑證（PEM 檔）的路徑。
 
 <AccordionGroup>

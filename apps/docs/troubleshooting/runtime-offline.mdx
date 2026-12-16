@@ -212,7 +212,7 @@ When it can't, the conversation doesn't open and shows **The Nuphos tools could 
 This usually means the computer reaches the internet through a proxy, or through a gateway that inspects TLS with its own certificate.
 The Nuphos tools use the same settings as the rest of the runtime:
 
-- `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for a proxy. Write each proxy with its scheme, such as `http://proxy.example.com:3128`. A value without `http://` or `https://` is ignored.
+- `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for a proxy. Write each proxy with its scheme, such as `http://proxy.example.com:3128`. A value without `http://` or `https://` is ignored. `ALL_PROXY` is used when the others are unset, but only with `http://` or `https://`: a `socks5://` proxy is not supported here.
 - `NODE_EXTRA_CA_CERTS` for the path to your gateway's CA certificate, as a PEM file.
 
 <AccordionGroup>

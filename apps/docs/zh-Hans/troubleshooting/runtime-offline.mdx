@@ -208,7 +208,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 这通常表示这台电脑通过代理上网，或经过会用自己的证书检查 TLS 的网关。
 Nuphos 工具使用的设置和运行环境的其他部分相同：
 
-- 代理用 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY`。代理要写出协议，例如 `http://proxy.example.com:3128`；没有 `http://` 或 `https://` 的值会被忽略。
+- 代理用 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY`。代理要写出协议，例如 `http://proxy.example.com:3128`；没有 `http://` 或 `https://` 的值会被忽略。没设置前两者时会改用 `ALL_PROXY`，但同样只接受 `http://` 或 `https://`，这里不支持 `socks5://` 代理。
 - `NODE_EXTRA_CA_CERTS` 填网关 CA 证书（PEM 文件）的路径。
 
 <AccordionGroup>
