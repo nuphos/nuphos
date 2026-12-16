@@ -21,8 +21,7 @@ import { PersonalConnectors } from './personal-connectors'
 import { InstalledList } from './team-home-installed'
 
 import type { IntegrationPlatformRow } from './team-home-bind'
-import type { PersonalCredentialProvider, GithubInstallation } from '../../types'
-import type { ManagedConnectorView } from '../../types'
+import type { GithubInstallation, ManagedConnectorView, PersonalCredentialProvider } from '../../types'
 import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
 
 function summarizeConnection(
@@ -52,12 +51,8 @@ function summarizeConnection(
 
     if (github.length > 0) return { text: githubConnectedSummary(github), attention: false }
   }
-
   if (item.key === 'mcp' && installed.length === 1) {
-    return {
-      text: `${installed[0].account} · ${installed[0].status}`,
-      attention: false,
-    }
+    return { text: `${installed[0].account} · ${installed[0].status}`, attention: false }
   }
 
   return {

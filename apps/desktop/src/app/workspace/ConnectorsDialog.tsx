@@ -7,6 +7,7 @@ import { t } from '../../i18n'
 import { mcpServersQuery } from '../../lib/query/mcp-servers'
 import { ConnectorHeaderContext } from '../../views/cloud/connector-header'
 import { TeamHomeView } from '../../views/CloudViews'
+import { ManagedConnectorInfoView } from '../../views/connector-info/ManagedConnectorDetail'
 import { ConnectorInfoView } from '../../views/ConnectorInfoView'
 import {
   connectorInfoActions,
@@ -173,6 +174,17 @@ function ConnectorDetail({
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   onOpenSettingsSection: (section: string) => void
 }) {
+  if (detail.provider === 'monid') {
+    return (
+      <ManagedConnectorInfoView
+        teamId={info.scope.teamId}
+        connector={info.accounts?.managedConnectors?.find((i) => i.id === detail.connectorId)}
+        onExit={() => onDetailChange(null)}
+        onConnectionsChanged={ws.refreshConnectors}
+      />
+    )
+  }
+
   return (
     <ConnectorInfoView
       teamId={info.scope.teamId}
@@ -183,9 +195,6 @@ function ConnectorDetail({
       inAppActionsForConnection={(id) => connectorInfoActions(info, id)}
       disconnectActionForConnection={(id) => connectorInfoDisconnectAction(info, id)}
       onpremCluster={(id) => info.accounts?.onprem.find((cluster) => cluster.id === id)}
-      managedConnector={info.accounts?.managedConnectors?.find(
-        (item) => item.id === detail.connectorId,
-      )}
       attentionForConnection={(id) => connectorInfoAttention(info, id)}
       onExit={() => onDetailChange(null)}
       onConnectionsChanged={ws.refreshConnectors}

@@ -14,7 +14,6 @@ import { ConnectorInfoSkeleton } from './connector-info/ConnectorInfoSkeleton'
 import { ConnectorManagementSection } from './connector-info/ConnectorManagementSection'
 import { DisconnectConnectorDialog } from './connector-info/DisconnectConnectorDialog'
 import { loadConnectorInfos } from './connector-info/loadConnectorInfo'
-import { ManagedConnectorInfoView } from './connector-info/ManagedConnectorDetail'
 import { hasConnectorManagement } from './connector-info/managementProviders'
 import { mcpServerConnectionMeta, useCustomMcpOAuthReload } from './connector-info/mcpServerActions'
 import { McpServerEditorDialog } from './connector-info/McpServerEditorDialog'
@@ -24,7 +23,7 @@ import { ReplaceInstaboxKeyDialog } from './ReplaceInstaboxKeyDialog'
 import { useResetOnKey } from './useResetOnKey'
 
 import type { ConnectorInfoProvider } from '../lib/appRoutes'
-import type { ManagedConnectorView, OnpremCluster } from '../types'
+import type { OnpremCluster } from '../types'
 import type { TeamHomeBindFlowHandle } from './cloud/team-home-bind-flow'
 import type { ConnectorInfoAction } from './connector-info/ConnectorInfoPage'
 import type { DisconnectTarget } from './connector-info/DisconnectConnectorDialog'
@@ -65,7 +64,6 @@ export function ConnectorInfoView({
   inAppActionsForConnection,
   disconnectActionForConnection,
   onpremCluster,
-  managedConnector,
   attentionForConnection,
   onExit,
   onConnectionsChanged,
@@ -74,7 +72,7 @@ export function ConnectorInfoView({
 }: {
   teamId: string
   currentUserId: string
-  provider: ConnectorInfoProvider
+  provider: Exclude<ConnectorInfoProvider, 'monid'>
   connectorId: string
   refreshKey: number
   /** Reports the connector's display name so the breadcrumb/tab can refine a
@@ -87,7 +85,6 @@ export function ConnectorInfoView({
   disconnectActionForConnection: (connectorId: string) => (() => Promise<void>) | undefined
   /** The on-prem cluster behind a connection, for its access-credential editor. */
   onpremCluster?: (connectorId: string) => OnpremCluster | undefined
-  managedConnector?: ManagedConnectorView
   /** What a connection needs before it works again; undefined when healthy. */
   attentionForConnection?: (connectorId: string) => string | undefined
   /** Returns to the Connectors list; Esc calls it when nothing else claims the key. */
@@ -118,7 +115,6 @@ export function ConnectorInfoView({
     () => setState('loading'),
   )
   useEffect(() => {
-    if (provider === 'monid') return
     let cancelled = false
 
     loadConnectorInfos(teamId, provider)
@@ -168,17 +164,6 @@ export function ConnectorInfoView({
   const onBindingsChanged = () => {
     setReloadKey((key) => key + 1)
     onConnectionsChanged()
-  }
-
-  if (provider === 'monid') {
-    return (
-      <ManagedConnectorInfoView
-        teamId={teamId}
-        connector={managedConnector}
-        rootRef={rootRef}
-        onConnectionsChanged={onBindingsChanged}
-      />
-    )
   }
 
   return (

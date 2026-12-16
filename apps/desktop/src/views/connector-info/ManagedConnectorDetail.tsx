@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { t } from '../../i18n'
 import {
@@ -11,22 +11,25 @@ import { CATALOG } from '../addIntegrationCatalog'
 
 import { ConnectorInfoHeader } from './ConnectorInfoPage'
 import { McpServerEditorDialog } from './McpServerEditorDialog'
+import { useEscapeToExit } from './useEscapeToExit'
 
 import type { ManagedConnectorView } from '../../types'
-import type { RefObject } from 'react'
 
 export function ManagedConnectorInfoView({
   teamId,
   connector,
-  rootRef,
+  onExit,
   onConnectionsChanged,
 }: {
   teamId: string
   connector?: ManagedConnectorView
-  rootRef?: RefObject<HTMLDivElement | null>
+  onExit?: () => void
   onConnectionsChanged: () => void
 }) {
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const [mcpOpen, setMcpOpen] = useState(false)
+
+  useEscapeToExit(onExit, rootRef)
   const id = connector?.id ?? 'monid'
   const name = connector?.name ?? 'Monid'
   const catalogItem = CATALOG.flatMap((category) => category.items).find((item) => item.key === id)
