@@ -82,7 +82,11 @@ function requestableAs(provider: string, id: string): string | undefined {
   return isConnectableProvider(name) ? name : undefined
 }
 
-function unselectedEntry(provider: string, id: string, label: string): UnselectedCredentialEntry {
+export function unselectedEntry(
+  provider: string,
+  id: string,
+  label: string,
+): UnselectedCredentialEntry {
   const requestable = requestableAs(provider, id)
   // The member's own credential is asked for exactly: `providers` is answered by any access.
   const ask =
@@ -170,4 +174,38 @@ export function composioLister(
     details: (i, id) =>
       viaTeamApi(`${i.label} (${i.handle})`, `POST /${provider}-integrations/${id}/execute`),
   })
+}
+
+export const managedConnectorLister: Lister = (selectedIds, options) => {
+  const items = options.managedConnectors ?? []
+  const chosen = new Set(selectedIds ?? items.map((item) => item.id))
+  const result: SessionCredentials = { selected: [], unselected: [] }
+
+  for (const item of items) {
+    const budgetNote =
+      item.status === 'exhausted'
+        ? 'Included · Limit reached'
+        : `Included · $${item.spentUsd.toFixed(2)} / $${item.includedUsd.toFixed(2)}`
+    const label = `${item.label} (${budgetNote})`
+
+    if (chosen.has(item.id)) {
+      result.selected.push({
+        provider: item.id,
+        id: item.id,
+        label,
+        usage: `Included with your team plan (no API key needed; read-only endpoints only). Follow skills/${item.id}/SKILL.md.`,
+      })
+    } else {
+      result.unselected.push(unselectedEntry(item.id, item.id, label))
+    }
+  }
+
+  return result
+}
+
+export const usableDeviceLister: Lister = (selectedIds, options) => {
+  const listed = deviceLister(selectedIds, options)
+  const usable = new Set(options.devices.filter((d) => d.available).map((d) => d.deviceId))
+
+  return { ...listed, unselected: listed.unselected.filter((entry) => usable.has(entry.id)) }
 }

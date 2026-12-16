@@ -40,6 +40,7 @@ export type AgentCredentialAccessSelection = Pick<
   | 'upstashAccountIds'
   | 'cloudflareAccountIds'
   | 'instaboxAccountIds'
+  | 'managedConnectorIds'
   | 'deviceIds'
 >
 
@@ -234,6 +235,10 @@ export function selectAgentCredentials(
       access.instaboxAccountIds,
       (account) => account.accountId,
     ),
+    managedConnectors:
+      access.managedConnectorIds === undefined
+        ? (options.managedConnectors ?? [])
+        : pick(options.managedConnectors, access.managedConnectorIds, (connector) => connector.id),
     // Only devices usable now are offered to the model; a selected offline one waits.
     devices: pick(options.devices, access.deviceIds, (device) => device.deviceId).filter(
       (device) => device.available,

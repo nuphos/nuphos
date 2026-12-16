@@ -11,6 +11,7 @@ export type ConnectorSelectionKey =
   | 'tencentAccountIds'
   | 'aliyunAccountIds'
   | 'volcengineAccountIds'
+  | 'managedConnectorIds'
 
 const SELECTION_SCOPED_CONNECTORS = new Map<string, ConnectorSelectionKey>([
   ['github-installations', 'githubInstallationIds'],
@@ -35,6 +36,11 @@ export type ScopedConnectorBinding = {
 
 /** Null for the collection itself, so listing stays open to every conversation. */
 export function selectionScopedConnectorBinding(path: string): ScopedConnectorBinding | null {
+  const managed = /^\/(monid)(?:\/|$)/u.exec(path)?.[1]
+
+  if (managed) {
+    return { collection: managed, bindingId: managed, key: 'managedConnectorIds' }
+  }
   const match = /^\/([^/]+)\/([^/]+)(?:\/|$)/u.exec(path)
   const collection = match?.[1]
   const bindingId = match?.[2]

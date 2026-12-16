@@ -11,8 +11,9 @@ import { personalCredentialDetails, setupHint, vended, vendedAccountHint } from 
 import { describeCredentialIdentities } from './credential-identities'
 import {
   composioLister,
-  deviceLister,
+  usableDeviceLister,
   lister,
+  managedConnectorLister,
   vendedAccount,
   viaSkill,
   viaTeamApi,
@@ -228,6 +229,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     }),
     unsetMeansAll: true,
   }),
+  managedConnectorIds: managedConnectorLister,
   personalCredentialIds: lister({
     provider: 'personal',
     available: (o) => o.personalCredentials,
@@ -235,13 +237,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     details: personalCredentialDetails,
     unsetMeansAll: true,
   }),
-  deviceIds: (selectedIds, options) => {
-    const listed = deviceLister(selectedIds, options)
-    const usable = new Set(options.devices.filter((d) => d.available).map((d) => d.deviceId))
-
-    // Only a device usable now is worth asking the user to tick.
-    return { ...listed, unselected: listed.unselected.filter((entry) => usable.has(entry.id)) }
-  },
+  deviceIds: usableDeviceLister,
 }
 
 export function partitionCredentials(
