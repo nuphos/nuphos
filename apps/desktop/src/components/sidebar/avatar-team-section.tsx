@@ -23,10 +23,6 @@ function AvatarTeamSkeleton() {
         <div className="h-5 w-5 flex-shrink-0 rounded-md bg-state-selected" />
         <div className="h-3.5 w-28 rounded bg-state-selected" />
       </div>
-      <div className="flex h-8 items-center gap-2.5 px-2">
-        <div className="h-3.5 w-3.5 flex-shrink-0 rounded bg-state-selected" />
-        <div className="h-3 w-36 rounded bg-state-selected" />
-      </div>
     </div>
   )
 }
@@ -50,10 +46,42 @@ export function SidebarAvatarTeamSection({
     </MenuItem>
   )
 
+  const entries = (
+    <>
+      {onOpenComputers && (
+        <MenuItem
+          icon={<Monitor className="h-3.5 w-3.5" />}
+          hint={<Kbd combo="mod+shift+e" />}
+          onClick={() => onOpenComputers()}
+        >
+          {t('Computers & runtimes')}
+        </MenuItem>
+      )}
+      {onOpenTeamSettings && (
+        <MenuItem
+          icon={<Settings className="h-3.5 w-3.5" />}
+          hint={<Kbd combo="mod+shift+," />}
+          onClick={() => onOpenTeamSettings()}
+        >
+          {t('Team settings')}
+        </MenuItem>
+      )}
+      {onOpenMyPreferences && (
+        <MenuItem
+          icon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+          onClick={() => onOpenMyPreferences()}
+        >
+          {t('My preferences')}
+        </MenuItem>
+      )}
+    </>
+  )
+
   if ((!teamSegment && teamLoading) || teamSegment?.loading)
     return (
       <>
         <AvatarTeamSkeleton />
+        {entries}
         <MenuSeparator />
       </>
     )
@@ -92,32 +120,7 @@ export function SidebarAvatarTeamSection({
           )}
         </MenuContent>
       </MenuSubmenu>
-      {onOpenComputers && (
-        <MenuItem
-          icon={<Monitor className="h-3.5 w-3.5" />}
-          hint={<Kbd combo="mod+shift+e" />}
-          onClick={() => onOpenComputers()}
-        >
-          {t('Computers & runtimes')}
-        </MenuItem>
-      )}
-      {onOpenTeamSettings && (
-        <MenuItem
-          icon={<Settings className="h-3.5 w-3.5" />}
-          hint={<Kbd combo="mod+shift+," />}
-          onClick={() => onOpenTeamSettings()}
-        >
-          {t('Team settings')}
-        </MenuItem>
-      )}
-      {onOpenMyPreferences && (
-        <MenuItem
-          icon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-          onClick={() => onOpenMyPreferences()}
-        >
-          {t('My preferences')}
-        </MenuItem>
-      )}
+      {entries}
       <MenuSeparator />
     </>
   )

@@ -86,12 +86,17 @@ test('avatar menu without a team only offers create or join', async () => {
   }
 })
 
-test('avatar menu shows an inert skeleton in the team row while teams load', async () => {
-  const { root, items } = await openAvatarMenu({ teamLoading: true, onCreateTeam: () => {} })
+test('avatar menu shows an inert skeleton in the team row while teams load and keeps the other entries', async () => {
+  const { root, items } = await openAvatarMenu({
+    teamLoading: true,
+    onCreateTeam: () => {},
+    onOpenTeamSettings: () => {},
+  })
 
   try {
     assert.ok(dom.document.querySelector('[aria-busy="true"]'))
     assert.ok(!items.some((item) => /Create or join team/.test(item.textContent ?? '')))
+    assert.ok(items.some((item) => /Team settings/.test(item.textContent ?? '')))
   } finally {
     await act(() => root.unmount())
   }
