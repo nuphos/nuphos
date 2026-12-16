@@ -11,8 +11,8 @@ export function filePreview({ send, sessionId, text }) {
   const over = join(dir, 'over.txt')
 
   mkdirSync(dir, { recursive: true })
-  writeFileSync(fits, `fits-first-line\n${'x'.repeat(600 * 1024)}\n`)
-  writeFileSync(over, 'x'.repeat(750 * 1024 + 1))
+  writeFileSync(fits, `fits-first-line\n${'x'.repeat(900 * 1024)}\n`)
+  writeFileSync(over, 'x'.repeat(5 * 1024 * 1024 + 1))
   send({
     method: 'session/update',
     params: {

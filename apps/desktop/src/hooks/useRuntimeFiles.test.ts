@@ -28,6 +28,8 @@ let transfer = async () => ({
   size: 46_000_000,
   url: 'https://store/clip',
 })
+let transferMaxBytes: (number | undefined)[] = []
+let readOne = async (): Promise<Uint8Array | null> => new TextEncoder().encode('%PDF')
 let linkedTransfer = async () => ({
   ...(await transfer()),
   origin: 'this-computer' as 'this-computer' | 'agent',
@@ -64,20 +66,34 @@ mock.module('../api.ts', {
 
         return read().then((file) => ({ ...file, origin: 'this-computer' }))
       },
-      atlasTransferLinkedFile: () => {
+      atlasTransferLinkedFile: (
+        _teamId: string,
+        _runtimeId: string,
+        _sessionId: string,
+        _path: string,
+        maxBytes?: number,
+      ) => {
         calls.push('linked-transfer')
+        transferMaxBytes.push(maxBytes)
 
         return linkedTransfer()
       },
-      atlasTransferRuntimeFile: () => {
+      atlasTransferRuntimeFile: (
+        _teamId: string,
+        _runtimeId: string,
+        _sessionId: string,
+        _path: string,
+        maxBytes?: number,
+      ) => {
         calls.push('transfer')
+        transferMaxBytes.push(maxBytes)
 
         return transfer()
       },
       fileTransferReadOne: async () => {
         calls.push('read-one')
 
-        return new TextEncoder().encode('%PDF')
+        return readOne()
       },
       fileTransferDownloadOne: async () => {
         calls.push('download')
@@ -152,7 +168,9 @@ function reset() {
   slots.length = 0
   calls = []
   listed = []
+  transferMaxBytes = []
   errorToasts = 0
+  readOne = async () => new TextEncoder().encode('%PDF')
   resolveConversation = async () => ({ runtimeId: 'runtime', runtimeLabel: 'Local' })
   list = async () => ({ entries: [], truncated: false })
   read = async () => ({ name: 'report.txt', data: 'aGk=', size: 2 })
@@ -405,7 +423,7 @@ test('a video plays from the transfer store without trying the inline read', asy
   assert.deepEqual(calls, ['source', 'list', 'source', 'transfer'])
 })
 
-test('an image too large to read inline is transferred; other large files offer download', async () => {
+test('an image too large to read inline is transferred; non-media files over 5 MiB offer download', async () => {
   reset()
   read = async () => {
     throw tooLarge()
@@ -416,12 +434,97 @@ test('an image too large to read inline is transferred; other large files offer 
   render()
   await settle()
   assert.equal(render().media?.kind, 'image')
+  transfer = async () => {
+    throw tooLarge()
+  }
   render().openFile('dump.bin')
   render()
   await settle()
   assert.equal(render().media, undefined)
   assert.equal(render().tooLarge, true)
-  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'source', 'read'])
+  assert.deepEqual(transferMaxBytes, [undefined, 5 * 1024 * 1024])
+  assert.deepEqual(calls, [
+    'source',
+    'list',
+    'source',
+    'read',
+    'transfer',
+    'source',
+    'read',
+    'transfer',
+  ])
+})
+
+test('a remote text file between 750 KiB and 5 MiB previews via transfer and reuses it for download', async () => {
+  reset()
+  read = async () => {
+    throw tooLarge()
+  }
+  transfer = async () => ({
+    groupId: 'g-large',
+    fileId: 'f-large',
+    fileName: 'report.md',
+    size: 1_200_000,
+    url: 'https://store/report',
+  })
+  readOne = async () => new TextEncoder().encode('# Large report\nbody')
+  render()
+  await settle()
+  render().openFile('report.md')
+  render()
+  await settle()
+  await settle()
+  assert.deepEqual(render().preview, { text: '# Large report\nbody' })
+  assert.equal(render().tooLarge, undefined)
+  assert.deepEqual(transferMaxBytes, [5 * 1024 * 1024])
+  await render().download()
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'read-one', 'download'])
+})
+
+test('a remote binary file between 750 KiB and 5 MiB shows preview unavailable without tooLarge', async () => {
+  reset()
+  read = async () => {
+    throw tooLarge()
+  }
+  transfer = async () => ({
+    groupId: 'g-bin',
+    fileId: 'f-bin',
+    fileName: 'archive.bin',
+    size: 900_000,
+    url: 'https://store/archive',
+  })
+  readOne = async () => new Uint8Array([0x00, 0x01, 0x02])
+  render()
+  await settle()
+  render().openFile('archive.bin')
+  render()
+  await settle()
+  await settle()
+  assert.equal(render().preview, null)
+  assert.equal(render().tooLarge, undefined)
+})
+
+test('an older backend ignoring maxBytes still falls back to tooLarge when readOne caps at 5 MiB', async () => {
+  reset()
+  read = async () => {
+    throw tooLarge()
+  }
+  transfer = async () => ({
+    groupId: 'g-big',
+    fileId: 'f-big',
+    fileName: 'huge.log',
+    size: 6 * 1024 * 1024,
+    url: 'https://store/huge',
+  })
+  readOne = async () => null
+  render()
+  await settle()
+  render().openFile('huge.log')
+  render()
+  await settle()
+  await settle()
+  assert.equal(render().tooLarge, true)
+  assert.equal(render().preview, null)
 })
 
 test('media over the transfer store limit says so instead of offering download', async () => {

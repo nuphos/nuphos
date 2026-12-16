@@ -1,11 +1,11 @@
-// #6043: the Files panel previews a text file up to 750 KiB, and offers a download for one a byte over.
+// #7256: the Files panel previews text files up to 5 MiB, and offers a download for one a byte over.
 import { newTask, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
 export const filePreviewScenarios: Scenario[] = [
   {
-    name: 'Files previews a 600 KiB text file and offers a download for one over 750 KiB',
+    name: 'Files previews a 900 KiB text file and offers a download for one over 5 MiB',
     run: async (page) => {
       await newTask(page)
       await send(page, 'Open them E2E_FILE_PREVIEW E2E_DELIVERY:file-preview')
@@ -16,7 +16,7 @@ export const filePreviewScenarios: Scenario[] = [
       await page.getByRole('button', { name: 'Close tab Files' }).click()
 
       await page.getByRole('link', { name: 'over.txt' }).last().click()
-      await page.getByText('Files over 750 KiB can be downloaded instead.').waitFor()
+      await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
       await page.getByRole('button', { name: 'Close tab Files' }).click()
     },
   },
