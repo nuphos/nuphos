@@ -8,7 +8,6 @@ const dom = new Window()
 let zoomCallback: ((step: 'in' | 'out' | 'reset') => void) | null = null
 const copied: string[] = []
 
-dom.document.documentElement.className = 'light'
 Object.defineProperty(dom, 'api', {
   configurable: true,
   value: {
@@ -53,6 +52,7 @@ for (const [key, value] of Object.entries(browser)) {
 }
 
 const renderedThemes: string[] = []
+let invalidAttempts = 0
 
 mock.module('@streamdown/mermaid', () => ({
   mermaid: {
@@ -64,12 +64,15 @@ mock.module('@streamdown/mermaid', () => ({
         initialize() {
           return null
         },
-        async render(_id: string, source: string) {
-          if (source.includes('INVALID')) throw new Error('Parse error')
+        async render(id: string, source: string) {
+          if (source.includes('INVALID')) {
+            invalidAttempts += 1
+            throw new Error('Parse error')
+          }
           renderedThemes.push(config?.theme ?? 'default')
 
           return {
-            svg: `<svg viewBox="0 0 400 200"><text>${source.slice(0, 12)}</text></svg>`,
+            svg: `<svg id="${id}" viewBox="0 0 400 200"><style>#${id} text{fill:#fff;}</style><text>${source.slice(0, 12)}</text></svg>`,
           }
         },
       }
@@ -77,10 +80,18 @@ mock.module('@streamdown/mermaid', () => ({
   },
 }))
 
+const { ThemeContext } = await import('../../../hooks/useTheme')
 const { MermaidBlock } = await import('./MermaidBlock')
 const { createRoot } = await import('react-dom/client')
 
-test('streaming and failed Mermaid blocks stay code blocks silently', async () => {
+const LIGHT_THEME = {
+  preference: 'light' as const,
+  resolved: 'light' as const,
+  setPreference: () => null,
+}
+
+test('streaming and failed Mermaid blocks stay code blocks silently and cache failures', async () => {
+  invalidAttempts = 0
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -89,34 +100,53 @@ test('streaming and failed Mermaid blocks stay code blocks silently', async () =
   try {
     await act(async () => {
       root.render(
-        createElement(MermaidBlock, {
-          code: 'graph LR\nA-->B',
-          language: 'mermaid',
-          isIncomplete: true,
-        }),
+        createElement(
+          ThemeContext.Provider,
+          { value: LIGHT_THEME },
+          createElement(MermaidBlock, {
+            code: 'graph LR\nA-->B',
+            language: 'mermaid',
+            isIncomplete: true,
+          }),
+        ),
       )
     })
     assert.equal(container.querySelector('[data-testid="mermaid-block"]'), null)
     assert.ok(container.querySelector('[data-streamdown="code-block"]'))
 
-    await act(async () => {
-      root.render(
+    const renderInvalid = () =>
+      createElement(
+        ThemeContext.Provider,
+        { value: LIGHT_THEME },
         createElement(MermaidBlock, {
-          code: 'INVALID syntax',
+          code: 'INVALID syntax once',
           language: 'mermaid',
           isIncomplete: false,
         }),
       )
+
+    await act(async () => {
+      root.render(renderInvalid())
     })
     assert.equal(container.querySelector('[data-testid="mermaid-block"]'), null)
     assert.ok(container.querySelector('[data-streamdown="code-block"]'))
+    assert.equal(invalidAttempts, 1)
+
+    // Remounting the same invalid block hits the cached failure instead of re-parsing.
+    await act(async () => {
+      root.render(createElement('div'))
+    })
+    await act(async () => {
+      root.render(renderInvalid())
+    })
+    assert.equal(invalidAttempts, 1)
   } finally {
     await act(async () => root.unmount())
     container.remove()
   }
 })
 
-test('inline card does not capture plain wheel and fullscreen supports zoom, shortcuts and copy', async () => {
+test('inline card scopes SVG ids, lazy-mounts lightbox, and supports zoom, shortcuts and copy', async () => {
   copied.length = 0
   const container = dom.document.createElement('div')
 
@@ -126,17 +156,26 @@ test('inline card does not capture plain wheel and fullscreen supports zoom, sho
   try {
     await act(async () => {
       root.render(
-        createElement(MermaidBlock, {
-          code: 'flowchart LR\nStart-->End',
-          language: 'mermaid',
-          isIncomplete: false,
-        }),
+        createElement(
+          ThemeContext.Provider,
+          { value: LIGHT_THEME },
+          createElement(MermaidBlock, {
+            code: 'flowchart LR\nStart-->End',
+            language: 'mermaid',
+            isIncomplete: false,
+          }),
+        ),
       )
     })
     const card = container.querySelector('[data-testid="mermaid-block"]')
 
     assert.ok(card, 'renders inline mermaid card')
     assert.equal(renderedThemes.at(-1), 'default')
+    assert.equal(
+      dom.document.querySelector('[data-testid="mermaid-lightbox"]'),
+      null,
+      'lightbox is not mounted while closed',
+    )
 
     const preview = container.querySelector(
       '[data-testid="mermaid-preview-button"]',
@@ -155,6 +194,12 @@ test('inline card does not capture plain wheel and fullscreen supports zoom, sho
 
     assert.ok(lightbox, 'clicking diagram opens fullscreen lightbox')
     assert.ok(zoomCallback, 'fullscreen claims Cmd/Ctrl zoom keys')
+
+    const inlineSvgId = preview.querySelector('svg')?.getAttribute('id')
+    const lightboxSvgId = lightbox.querySelector('svg')?.getAttribute('id')
+
+    assert.ok(inlineSvgId && lightboxSvgId, 'both SVGs have ids')
+    assert.notEqual(inlineSvgId, lightboxSvgId, 'inline and lightbox SVG ids do not collide')
 
     const zoomIn = lightbox.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement
     const zoomOut = lightbox.querySelector('button[aria-label="Zoom out"]') as HTMLButtonElement
@@ -193,6 +238,11 @@ test('inline card does not capture plain wheel and fullscreen supports zoom, sho
       closeBtn.click()
     })
     assert.equal(zoomCallback, null, 'closing releases zoom keys')
+    assert.equal(
+      dom.document.querySelector('[data-testid="mermaid-lightbox"]'),
+      null,
+      'lightbox unmounts after close',
+    )
   } finally {
     await act(async () => root.unmount())
     container.remove()

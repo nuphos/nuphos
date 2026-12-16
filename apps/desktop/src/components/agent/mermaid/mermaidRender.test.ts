@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { acceptsMermaidSource, MERMAID_SOURCE_MAX, parseSvgSize } from './mermaidRender.ts'
+import {
+  acceptsMermaidSource,
+  MERMAID_SOURCE_MAX,
+  parseSvgSize,
+  scopeSvgIds,
+} from './mermaidRender.ts'
 
 test('parseSvgSize reads viewBox dimensions including negatives and decimals', () => {
   assert.deepEqual(
@@ -35,4 +40,18 @@ test('acceptsMermaidSource rejects empty or oversized input', () => {
   assert.equal(acceptsMermaidSource('graph TD\nA-->B'), true)
   assert.equal(acceptsMermaidSource('a'.repeat(MERMAID_SOURCE_MAX)), true)
   assert.equal(acceptsMermaidSource('a'.repeat(MERMAID_SOURCE_MAX + 1)), false)
+})
+
+test('scopeSvgIds namespaces ids, references and style selectors without touching hex colors', () => {
+  const raw =
+    '<svg id="m1" aria-labelledby="title-1"><style>#m1 .node{fill:#fff;stroke:#123456;}</style>' +
+    '<title id="title-1">T</title><defs><marker id="arr"></marker></defs>' +
+    '<path marker-end="url(#arr)" /><use xlink:href="#arr" href="#arr" /></svg>'
+  const scoped = scopeSvgIds(raw, ':r1:-lightbox')
+
+  assert.match(scoped, /id="m1-r1-lightbox"/)
+  assert.match(scoped, /aria-labelledby="title-1-r1-lightbox"/)
+  assert.match(scoped, /#m1-r1-lightbox \.node\{fill:#fff;stroke:#123456;\}/)
+  assert.match(scoped, /marker-end="url\(#arr-r1-lightbox\)"/)
+  assert.match(scoped, /xlink:href="#arr-r1-lightbox" href="#arr-r1-lightbox"/)
 })

@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import clsx from 'clsx'
 import { Check, Copy, Minus, Plus, X } from 'lucide-react'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { historyShortcut } from '../../../lib/historyShortcut'
@@ -13,6 +13,8 @@ import { MAX_ZOOM } from '../panel/imageZoom'
 import { useImageZoom } from '../panel/useImageZoom'
 import { useClaimPageZoomKeys } from '../panel/useViewerVisit'
 
+import { scopeSvgIds } from './mermaidRender'
+
 import type { ImageZoom } from '../panel/useImageZoom'
 import type { MermaidDiagram, MermaidTheme } from './mermaidRender'
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
@@ -23,17 +25,9 @@ const ICON_BUTTON = 'h-7 w-7 rounded-md disabled:bg-transparent disabled:opacity
 const PERCENT_BUTTON =
   'inline-flex h-7 min-w-[3.75rem] items-center justify-center rounded-md px-2 text-[13px] tabular-nums text-secondary outline-none transition-colors hover:bg-state-hover hover:text-primary focus-visible:ring-2 focus-visible:ring-line-focus motion-reduce:transition-none'
 
-function DiagramBar({
-  zoom,
-  copied,
-  onCopy,
-  onClose,
-}: {
-  zoom: ImageZoom
-  copied: boolean
-  onCopy: () => void
-  onClose: () => void
-}) {
+type BarProps = { zoom: ImageZoom; copied: boolean; onCopy: () => void; onClose: () => void }
+
+function DiagramBar({ zoom, copied, onCopy, onClose }: BarProps) {
   const { scale, enlarged, stepZoom } = zoom
 
   return (
@@ -102,17 +96,15 @@ function DiagramBar({
   )
 }
 
-function DiagramViewport({
-  diagram,
-  theme,
-  zoom,
-  onClose,
-}: {
+type ViewportProps = {
   diagram: MermaidDiagram
+  svg: string
   theme: MermaidTheme
   zoom: ImageZoom
   onClose: () => void
-}) {
+}
+
+function DiagramViewport({ diagram, svg, theme, zoom, onClose }: ViewportProps) {
   const { view, scale, attachViewport, handleViewportKey } = zoom
   const [dragging, setDragging] = useState(false)
   const dragOrigin = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
@@ -182,8 +174,7 @@ function DiagramViewport({
       <div
         className="grid place-items-center p-6"
         onClick={(event) => {
-          if (dragged.current) return
-          if (event.target === event.currentTarget) onClose()
+          if (!dragged.current && event.target === event.currentTarget) onClose()
         }}
         style={{
           minWidth: Math.max(view.width, canvasWidth + 48),
@@ -197,40 +188,37 @@ function DiagramViewport({
             theme === 'light' ? 'bg-white' : 'bg-surface-sheet',
           )}
           style={{ width: canvasWidth, height: canvasHeight, padding: cardPad }}
-          dangerouslySetInnerHTML={{ __html: diagram.svg }}
+          dangerouslySetInnerHTML={{ __html: svg }}
         />
       </div>
     </div>
   )
 }
 
-export function MermaidLightbox({
-  open,
-  diagram,
-  source,
-  theme,
-  onClose,
-}: {
-  open: boolean
+type LightboxProps = {
   diagram: MermaidDiagram
   source: string
   theme: MermaidTheme
+  idSuffix: string
   onClose: () => void
-}) {
+}
+
+export function MermaidLightbox({ diagram, source, theme, idSuffix, onClose }: LightboxProps) {
   const setToastTarget = useContext(ToastPortalTarget)
   const [copied, setCopied] = useState(false)
   const copyTimer = useRef<number | undefined>(undefined)
 
-  const zoom = useImageZoom(open ? `${theme}:${String(diagram.svg.length)}:${source}` : undefined)
+  const scopedSvg = useMemo(() => scopeSvgIds(diagram.svg, idSuffix), [diagram.svg, idSuffix])
+  const zoom = useImageZoom(`${theme}:${String(diagram.svg.length)}:${source}`)
   const { setSize, stepZoom, handleKey } = zoom
 
   useEffect(() => {
-    if (open) setSize({ width: diagram.width + 96, height: diagram.height + 96 })
-  }, [open, diagram.width, diagram.height, setSize])
+    setSize({ width: diagram.width + 96, height: diagram.height + 96 })
+  }, [diagram.width, diagram.height, setSize])
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
-  useClaimPageZoomKeys(open, stepZoom)
+  useClaimPageZoomKeys(true, stepZoom)
 
   const dismissOnEmpty = (event: MouseEvent) => {
     if (event.target === event.currentTarget) onClose()
@@ -260,18 +248,13 @@ export function MermaidLightbox({
   }
 
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
-    >
+    <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-lightbox bg-[var(--viewer-scrim)] opacity-100 backdrop-blur-[4px] transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           aria-label={t('Mermaid diagram')}
           data-testid="mermaid-lightbox"
-          ref={open ? setToastTarget : undefined}
+          ref={setToastTarget}
           onKeyDown={handlePopupKey}
           onMouseDown={(event) => event.button === BACK_BUTTON && event.preventDefault()}
           onMouseUp={(event) => {
@@ -287,7 +270,13 @@ export function MermaidLightbox({
           className="titlebar-no-drag fixed inset-0 z-lightbox flex flex-col outline-none transition-opacity duration-100 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none"
         >
           <div className="flex min-h-0 flex-1 items-center justify-center px-4 pt-10">
-            <DiagramViewport diagram={diagram} theme={theme} zoom={zoom} onClose={onClose} />
+            <DiagramViewport
+              diagram={diagram}
+              svg={scopedSvg}
+              theme={theme}
+              zoom={zoom}
+              onClose={onClose}
+            />
           </div>
           <div className="flex justify-center pb-4 pt-4" onClick={dismissOnEmpty}>
             <DiagramBar zoom={zoom} copied={copied} onCopy={handleCopy} onClose={onClose} />

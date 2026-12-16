@@ -1,5 +1,5 @@
 import { Check, Copy, Maximize2 } from 'lucide-react'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { CodeBlock, CodeBlockCopyButton } from 'streamdown'
 
 import { ThemeContext } from '../../../hooks/useTheme'
@@ -10,38 +10,18 @@ import {
   acceptsMermaidSource,
   getCachedMermaidDiagram,
   renderMermaidDiagram,
+  scopeSvgIds,
 } from './mermaidRender'
 
 import type { MermaidDiagram, MermaidTheme } from './mermaidRender'
 import type { CustomRendererProps } from 'streamdown'
 
-function readDocumentTheme(): MermaidTheme {
-  if (typeof document === 'undefined') return 'dark'
-
-  return document.documentElement.classList.contains('light') ? 'light' : 'dark'
-}
-
-function useMermaidTheme(): MermaidTheme {
-  const ctx = useContext(ThemeContext)
-  const [fallbackTheme, setFallbackTheme] = useState<MermaidTheme>(readDocumentTheme)
-
-  useEffect(() => {
-    if (ctx || typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
-    const observer = new MutationObserver(() => setFallbackTheme(readDocumentTheme()))
-
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-
-    return () => observer.disconnect()
-  }, [ctx])
-
-  return ctx ? ctx.resolved : fallbackTheme
-}
-
 const HEADER_BUTTON =
   'inline-flex h-5 w-5 items-center justify-center rounded text-tertiary transition-colors hover:bg-state-hover hover:text-main focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-focus'
 
 export function MermaidBlock({ code, isIncomplete }: CustomRendererProps) {
-  const theme = useMermaidTheme()
+  const theme: MermaidTheme = useContext(ThemeContext)?.resolved ?? 'dark'
+  const instanceId = useId()
   const renderable = !isIncomplete && acceptsMermaidSource(code)
   const currentKey = `${theme}\0${code}`
   const cached = renderable ? getCachedMermaidDiagram(code, theme) : undefined
@@ -51,12 +31,22 @@ export function MermaidBlock({ code, isIncomplete }: CustomRendererProps) {
   const copyTimer = useRef<number | undefined>(undefined)
 
   const latest = rendered?.key === currentKey ? rendered.diagram : null
-  const diagram = renderable ? (cached ?? latest) : null
+  let diagram: MermaidDiagram | null = null
+
+  if (renderable) {
+    if (cached !== undefined) diagram = cached
+    else diagram = latest
+  }
+
+  const inlineSvg = useMemo(
+    () => (diagram ? scopeSvgIds(diagram.svg, `${instanceId}-inline`) : ''),
+    [diagram, instanceId],
+  )
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
   useEffect(() => {
-    if (!renderable || cached) return
+    if (!renderable || cached !== undefined) return
     let active = true
 
     renderMermaidDiagram(code, theme)
@@ -135,17 +125,19 @@ export function MermaidBlock({ code, isIncomplete }: CustomRendererProps) {
         >
           <div
             className="flex w-full items-center justify-center [&_svg]:h-auto [&_svg]:max-h-[388px] [&_svg]:max-w-full [&_svg]:w-auto"
-            dangerouslySetInnerHTML={{ __html: diagram.svg }}
+            dangerouslySetInnerHTML={{ __html: inlineSvg }}
           />
         </button>
       </div>
-      <MermaidLightbox
-        open={fullscreen}
-        diagram={diagram}
-        source={code}
-        theme={theme}
-        onClose={() => setFullscreen(false)}
-      />
+      {fullscreen && (
+        <MermaidLightbox
+          diagram={diagram}
+          source={code}
+          theme={theme}
+          idSuffix={`${instanceId}-lightbox`}
+          onClose={() => setFullscreen(false)}
+        />
+      )}
     </>
   )
 }
