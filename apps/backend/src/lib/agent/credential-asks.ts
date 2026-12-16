@@ -52,7 +52,12 @@ export function selectedProviders(request: InputRequest, added: AddedCredentialI
   return (request.providers ?? []).filter((provider) => {
     const key = isConnectableProvider(provider) ? CONNECTABLE_PROVIDERS[provider] : undefined
 
-    return Boolean((key && added[key]?.length) || added.personalCredentialIds?.includes(provider))
+    const matched =
+      key === 'managedConnectorIds'
+        ? added.managedConnectorIds?.includes(provider)
+        : Boolean(key && added[key]?.length)
+
+    return Boolean(matched || added.personalCredentialIds?.includes(provider))
   })
 }
 

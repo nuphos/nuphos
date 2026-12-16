@@ -2,6 +2,8 @@ import { t } from '../../../i18n/index.ts'
 import { mcpOAuthStatusLabel } from '../../../views/connector-info/mcpServerStatus.ts'
 
 import type { CredentialSection } from './credentialSections'
+import { managedPickerSublabel } from '../../../lib/managedConnectorFormat.ts'
+
 import type { AgentCredentialOptions } from '../../../api'
 
 export function buildGithubCredentialSections(
@@ -259,4 +261,19 @@ export function buildMcpServerCredentialSections(
       }),
     },
   ]
+}
+
+export function buildManagedConnectorCredentialSections(
+  connectors: AgentCredentialOptions['managedConnectors'] = [],
+): CredentialSection[] {
+  return connectors.map((connector) => {
+    const label = managedPickerSublabel(connector)
+
+    return {
+      id: connector.id,
+      provider: connector.id,
+      title: connector.label,
+      items: [{ id: connector.id, label, sublabel: '' }],
+    }
+  })
 }

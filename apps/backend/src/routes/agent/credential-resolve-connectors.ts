@@ -11,6 +11,7 @@ export type ConnectorCredentialAccess = Pick<
   | 'upstashAccountIds'
   | 'cloudflareAccountIds'
   | 'instaboxAccountIds'
+  | 'managedConnectorIds'
   | 'personalCredentialIds'
 >
 
@@ -74,6 +75,11 @@ export function resolveConnectorCredentialAccess(
       selection.instaboxAccountIds,
       options.instaboxAccounts,
       (account) => account.accountId,
+    ),
+    managedConnectorIds: narrow(
+      selection.managedConnectorIds,
+      options.managedConnectors ?? [],
+      (connector) => connector.id,
     ),
     // Only the saver's own Personal Credentials can be selected.
     personalCredentialIds: narrow(

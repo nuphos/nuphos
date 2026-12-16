@@ -1,6 +1,7 @@
 import { t } from '../../../i18n/index.ts'
 
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
+import type { CredentialSectionProvider } from '../../../types/app-misc'
 
 export type CredentialSelectorControl = {
   options: AgentCredentialOptions
@@ -15,45 +16,7 @@ export type CredentialSelectorControl = {
 
 export type CredentialSection = {
   id: string
-  provider:
-    | 'aws'
-    | 'gcp'
-    | 'linode'
-    | 'hetzner'
-    | 'tencent'
-    | 'aliyun'
-    | 'volcengine'
-    | 'huawei'
-    | 'azure'
-    | 'onprem-k8s'
-    | 'betterstack'
-    | 'uptime-kuma'
-    | 'linear'
-    | 'jira'
-    | 'asana'
-    | 'trello'
-    | 'sentry'
-    | 'posthog'
-    | 'plaud'
-    | 'instabox'
-    | 'tailscale'
-    | 'zeabur'
-    | 'vanta'
-    | 'secureframe'
-    | 'resend'
-    | 'github'
-    | 'gitlab'
-    | 'grafana'
-    | 'sonarqube'
-    | 'notion'
-    | 'figma'
-    | 'supabase'
-    | 'vercel'
-    | 'canva'
-    | 'upstash'
-    | 'cloudflare'
-    | 'device'
-    | 'mcp'
+  provider: CredentialSectionProvider
   title: string
   subtitle?: string
   items: { id: string; label: string; sublabel: string }[]
