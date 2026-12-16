@@ -201,7 +201,7 @@ export type PromptSessionContext = {
   /** Changed standing instructions for this prompt only; the Codex adapter injects them. */
   instructionsUpdate?: string
   /** An end-to-end encrypted team's turn: the computer opens and seals it for this place. */
-  e2e?: { teamId: string; conversationId: string }
+  e2e?: { teamId: string; conversationId: string; parentId?: string }
 }
 
 // Re-presents the turn's session context on every prompt. OpenAB stores it for
