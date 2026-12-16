@@ -83,6 +83,8 @@ export function ConfirmCard({
             value={target}
             onValueChange={onTarget}
             options={targets}
+            // A modal backdrop would cover the card and let the HUD pass its clicks through.
+            modal={false}
           />
         </div>
       )}
