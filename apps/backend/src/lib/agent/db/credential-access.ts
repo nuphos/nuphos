@@ -1,4 +1,5 @@
 import type { CredentialAllFlags } from './access'
+import type { ManagedConnectorId } from '@/lib/managed-connector-types'
 import type { PersonalCredentialProvider } from '@/models/personal-credentials'
 
 /** Which team bindings a conversation selected; see routes/agent/team-scope.ts. */
@@ -43,6 +44,7 @@ export type AgentCredentialAccess = {
   upstashAccountIds?: string[]
   cloudflareAccountIds?: string[]
   instaboxAccountIds?: string[]
+  managedConnectorIds?: ManagedConnectorId[]
   // Optional for docs older than device selection; devices are user-owned, never team-shared.
   deviceIds?: string[]
   mcpServerIds?: string[] // remote MCP servers ticked here; absent or empty selects none

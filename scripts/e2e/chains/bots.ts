@@ -5,12 +5,14 @@ import { botPersonalConnectScenarios } from '../bot-personal-connect-scenarios.t
 import { chain } from '../chain.ts'
 import { botChatDismissScenarios } from '../chat-dismiss-scenarios.ts'
 import { runEndTraceScenario } from '../run-end-trace-scenario.ts'
+import { sidebarNavScenarios } from '../sidebar-nav-scenarios.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 
 chain('bots', [
   ...signInScenarios,
   createBotScenario,
   ...botChatScenarios,
+  ...sidebarNavScenarios,
   ...botPersonalConnectScenarios,
   ...botChatDismissScenarios,
   botBrowserScenario,

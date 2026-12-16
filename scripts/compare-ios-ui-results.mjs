@@ -27,6 +27,13 @@ export function definedTests(source) {
   return new Set([...source.matchAll(/\bfunc (test\w+)\(/g)].map((match) => match[1]))
 }
 
+/** Main's results of only the suites a run of some (`tests`, `-only-testing` identifiers) ran. */
+export function selected(main, tests) {
+  const suites = new Set(tests.split(' ').map((test) => test.split('/')[1]))
+
+  return new Map([...main].filter(([test]) => suites.has(test.split('/')[0])))
+}
+
 const testName = (test) => test.split('/').at(-1).replace(/\(\)$/, '')
 
 /** `added`: tests the pull request's own diff adds. `defined`: tests its checkout has, if known. */
@@ -46,14 +53,11 @@ export function compare(branch, main, added = new Set(), defined) {
     else if (before === undefined && !added.has(testName(test))) notOnMain.push(test)
     else newFailures.push(test)
   }
-  // Fewer tests than main means the run stopped partway, as when the app crashes: a test that
-  // passed on main and never ran here counts as failing. A renamed test keeps the count, and a test
-  // added to main after this checkout's merge ref is not in it.
-  if (branch.size < main.size) {
-    for (const [test, before] of main)
-      if (before === 'Passed' && !branch.has(test) && (!defined || defined.has(testName(test))))
-        newFailures.push(`${test} (did not run)`)
-  }
+  // A test that passed on main and never ran here counts as failing, as when the app crashes. A
+  // renamed test, or one added to main after this checkout's merge ref, is not in `defined`.
+  for (const [test, before] of main)
+    if (before === 'Passed' && !branch.has(test) && (!defined || defined.has(testName(test))))
+      newFailures.push(`${test} (did not run)`)
 
   return {
     newFailures: newFailures.sort(),
@@ -84,7 +88,9 @@ export function summary({ newFailures, stillFailing, fixed, notOnMain = [] }, to
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [branchFile, mainFile] = process.argv.slice(2)
   const branch = results(JSON.parse(readFileSync(branchFile, 'utf8')))
-  const main = results(JSON.parse(readFileSync(mainFile, 'utf8')))
+  const nightly = results(JSON.parse(readFileSync(mainFile, 'utf8')))
+  // A pull request runs some suites, so main's other tests did not run here on purpose.
+  const main = process.env.TESTS ? selected(nightly, process.env.TESTS) : nightly
   // The pull request's own diff: a test it took from main is not in it.
   const added = addedTests(readFileSync(process.env.PR_DIFF, 'utf8'))
   const tests = new URL('../apps/ios/UITests/', import.meta.url)

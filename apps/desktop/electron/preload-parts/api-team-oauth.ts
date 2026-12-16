@@ -36,7 +36,7 @@ export const teamOAuthApi = {
   atlasStartAsanaOAuth: (teamId: string, share?: BindingShare) =>
     ipcRenderer.invoke('atlas:startAsanaOAuth', teamId, share),
   atlasCancelAsanaOAuth: (teamId: string) => ipcRenderer.invoke('atlas:cancelAsanaOAuth', teamId),
-  atlasStartSentryOAuth: (teamId: string, share?: BindingShare) =>
-    ipcRenderer.invoke('atlas:startSentryOAuth', teamId, share),
+  atlasStartSentryOAuth: (teamId: string, share?: BindingShare, scopes?: string[]) =>
+    ipcRenderer.invoke('atlas:startSentryOAuth', teamId, share, scopes),
   atlasCancelSentryOAuth: (teamId: string) => ipcRenderer.invoke('atlas:cancelSentryOAuth', teamId),
 }

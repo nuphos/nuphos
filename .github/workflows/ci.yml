@@ -1292,14 +1292,12 @@ jobs:
         run: node --test scripts/fill-mobile-locales.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
-      - name: Test the iOS UI suite's lane pick
-        run: node --test scripts/ios-ui-lanes.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
-        run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs
+        run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1937,7 +1935,7 @@ jobs:
   # The one required check. Pull requests and the merge queue need the fast checks that ran
   # to pass (a job skipped because nothing it covers changed counts as passing); full mode,
   # nightly and before a release, needs every job to pass.
-  # The queue does not run the iOS UI suite, which takes hours of a scarce Mac. It reads the
+  # The queue does not run the iOS UI suite, which takes a scarce Mac. It reads the
   # result of the run the pull request's approval started (ios-ui.yml), so a pull request whose
   # run is still going or failed does not merge. A batched group's ref names only its last pull
   # request; each earlier one is checked by the gate of its own entry, which fails it in seconds.

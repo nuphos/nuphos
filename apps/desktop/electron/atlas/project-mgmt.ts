@@ -270,11 +270,12 @@ export async function listSentryAccounts(teamId: string): Promise<SentryAccount[
 export async function startSentryOAuth(
   teamId: string,
   share?: BindingShare,
+  scopes?: string[],
 ): Promise<SentryOAuthStart> {
   return call<SentryOAuthStart>(
     'POST',
     `/teams/${teamId}/sentry-accounts/start-oauth`,
-    withShare({}, share),
+    withShare(scopes?.length ? { scopes } : {}, share),
     { retry: false },
   )
 }

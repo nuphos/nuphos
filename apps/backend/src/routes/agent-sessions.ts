@@ -177,9 +177,7 @@ teamScoped.post('/mcp-tools', (c) =>
       sessionId: agent.sessionId,
     })
 
-    return usesTools(payload)
-      ? nuphosToolsMcp(ctx)
-      : { surface: nuphosToolsSurface([], ctx.agentRuntime), tools: {} }
+    return usesTools(payload) ? nuphosToolsMcp(ctx) : { surface: nuphosToolsSurface([]), tools: {} }
   }),
 )
 

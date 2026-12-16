@@ -55,4 +55,5 @@ export const options: AgentCredentialOptions = {
   canvaIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
+  managedConnectors: [],
 }

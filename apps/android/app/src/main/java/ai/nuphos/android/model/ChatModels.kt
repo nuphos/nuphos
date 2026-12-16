@@ -225,7 +225,9 @@ sealed class ChatPart {
                 if (input?.get("category")?.stringValue != "credential") return null
                 val name = input["secretName"]?.stringValue?.takeIf { SECRET_NAME.matches(it) } ?: return null
                 val fields = secretFields(input["fields"], input["site"])
-                return SecretRequest(name, input["question"]?.stringValue.orEmpty(), fields, input["site"]?.stringValue.takeIf { fields != null })
+                // Sealed for manage_connector only as the backend reads it: `true` and no `fields`.
+                val forConnector = input["fields"] == null && input["forConnector"] == JsonValue.Bool(true)
+                return SecretRequest(name, input["question"]?.stringValue.orEmpty(), fields, input["site"]?.stringValue.takeIf { fields != null }, forConnector)
             }
 
         /**
@@ -307,9 +309,10 @@ sealed class ChatPart {
 
         /**
          * With `fields` and a `site` it asks for a website form's details together; fields
-         * the app cannot read leave the one masked input for `name`.
+         * the app cannot read leave the one masked input for `name`. With [forConnector] its one
+         * value is sealed for a connector by the backend instead of written to a file.
          */
-        data class SecretRequest(val name: String, val reason: String, val fields: List<SecretField>? = null, val site: String? = null) {
+        data class SecretRequest(val name: String, val reason: String, val fields: List<SecretField>? = null, val site: String? = null, val forConnector: Boolean = false) {
             companion object {
                 /** The reply that answers the request, before the file's path; the desktop's text. */
                 fun savedReply(name: String) = "🔒 $name saved to "

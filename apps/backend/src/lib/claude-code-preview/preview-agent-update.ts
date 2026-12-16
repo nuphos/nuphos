@@ -1,5 +1,3 @@
-import { DISPATCH_TOOL } from './preview-tools/antigravity-dispatcher'
-
 import type { TurnTiming } from './turn-timing'
 
 export type PreviewTextMetadata = {
@@ -136,36 +134,24 @@ export function nuphosToolName(mcpToolId: string | undefined): string | null {
     : null
 }
 
-// The dispatcher's title as Claude Code and Antigravity put it (#5108). Antigravity's
-// `mcp_<server>_<tool>` is ambiguous on its own, but no server Nuphos does not send
-// can be named `nuphos-tools_…` (the team MCP server routes reserve it).
-const DISPATCHER_TITLES = new Set([
-  `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}`,
-  `Run mcp_nuphos-tools_${DISPATCH_TOOL}`,
-])
-
 // codex-acp sends an MCP call as `mcp.<server>.<tool>` with its arguments
 // wrapped in `{ server, tool, arguments }`, and completes it with the wrapped
-// input again but no title. Antigravity, which can declare only one tool, runs
-// them all through a dispatcher that wraps them the same way, as
-// `{ tool, arguments }` (#5108). Read both as Claude Code's
-// `mcp__<server>__<tool>` with the arguments as its input, so what the agent
-// ran is what the unattended rules, the desktop's cards and the step title see.
+// input again but no title. Antigravity loads MCP tools lazily and sends a call as
+// `MCP Tool <tool>` wrapped in `{ ServerName, ToolName, Arguments }`. Read both as
+// Claude Code's `mcp__<server>__<tool>` with the arguments as its input, so what the
+// agent ran is what the unattended rules, the desktop's cards and the step title see.
 function asClaudeCodeMcpCall(payload: Record<string, unknown>): Record<string, unknown> {
   const input = payload.rawInput
   const fields = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
-  const { server, tool, arguments: args } = fields
+  const codex = 'arguments' in fields
+  const server = codex ? fields.server : fields.ServerName
+  const tool = codex ? fields.tool : fields.ToolName
+  const args = codex ? fields.arguments : fields.Arguments
 
-  // A call without `arguments` only read a schema and ran nothing, so it stays the
-  // dispatcher's own call, as does one that names the dispatcher itself.
-  if (typeof payload.title === 'string' && DISPATCHER_TITLES.has(payload.title))
-    return 'arguments' in fields && typeof tool === 'string' && tool !== DISPATCH_TOOL
-      ? { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${tool}`, rawInput: args ?? {} }
-      : { ...payload, title: `${NUPHOS_TOOLS_PREFIX}${DISPATCH_TOOL}` }
-  if (!('arguments' in fields) || typeof tool !== 'string' || typeof server !== 'string')
+  if (!(codex || 'Arguments' in fields) || typeof tool !== 'string' || typeof server !== 'string')
     return payload
   if (payload.title === undefined) return { ...payload, rawInput: args ?? {} }
-  if (payload.title !== `mcp.${server}.${tool}`) return payload
+  if (payload.title !== (codex ? `mcp.${server}.${tool}` : `MCP Tool ${tool}`)) return payload
 
   return { ...payload, title: `mcp__${server}__${tool}`, rawInput: args ?? {} }
 }

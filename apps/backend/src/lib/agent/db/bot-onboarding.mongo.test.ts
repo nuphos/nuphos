@@ -1,14 +1,16 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { randomUUID } from 'node:crypto'
 
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+
+import { botPersonaInstructions } from '@/lib/agent/bot-persona'
 import { closeDb, connectDb } from '@/lib/db'
 
 import { getConversations } from './conversations-list'
 import { updateBotSelf } from './maintenance'
 import { resolveInputRequest } from './pending-decision'
+import { agentConversations } from './shared'
 
 import type { InputRequest } from './pending-decision'
-import { agentConversations } from './shared'
 
 const teamId = randomUUID()
 const userId = randomUUID()
@@ -31,7 +33,7 @@ const seed = (sessionId: string, fields = {}) =>
     createdAt: new Date(),
     lastActiveAt: new Date(),
     ...fields,
-  } as never)
+  })
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('persisted Bot onboarding', () => {
   beforeAll(() => connectDb())
@@ -92,5 +94,21 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('persisted Bot onboarding', () =>
     expect(inbox.find((row) => row.sessionId === 'complete')?.inputRequests?.[0]?.id).toBe(
       'next-work',
     )
+  })
+
+  test('a Bot rewriting its own instructions keeps the personality its owner picked', async () => {
+    const section = botPersonaInstructions('coach')
+
+    await seed('keeps-persona', { instructions: `Starter.\n\n${section}` })
+    await seed('plain', { instructions: 'Starter.' })
+    expect(
+      await updateBotSelf('keeps-persona', userId, teamId, { instructions: 'You are tt.' }),
+    ).toBe(true)
+    expect(await updateBotSelf('plain', userId, teamId, { instructions: 'You are tt.' })).toBe(true)
+    const saved = async (sessionId: string) =>
+      (await agentConversations().findOne({ sessionId }))?.instructions
+
+    expect(await saved('keeps-persona')).toBe(`You are tt.\n\n${section}`)
+    expect(await saved('plain')).toBe('You are tt.')
   })
 })
