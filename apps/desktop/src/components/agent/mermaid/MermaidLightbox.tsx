@@ -157,7 +157,7 @@ function DiagramViewport({ diagram, svg, theme, zoom, onClose }: ViewportProps) 
       aria-label={t('Mermaid diagram')}
       data-testid="mermaid-lightbox-viewport"
       tabIndex={0}
-      className="h-full w-full overflow-auto overscroll-contain outline-none focus-visible:ring-1 focus-visible:ring-line-focus"
+      className="h-full w-full overflow-auto overscroll-contain outline-none"
       style={{ touchAction: 'none', cursor: dragging ? 'grabbing' : 'grab' }}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && handleViewportKey(event)) event.preventDefault()
