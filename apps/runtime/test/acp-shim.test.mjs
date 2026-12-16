@@ -130,7 +130,10 @@ test('the Nuphos tools check passes only when the bridge lists the tools', async
   ]
 
   assert.equal(await nuphosToolsProblem([]), undefined)
-  assert.equal(await nuphosToolsProblem(tools(`http://127.0.0.1:${backend.address().port}/mcp`)), undefined)
+  assert.equal(
+    await nuphosToolsProblem(tools(`http://127.0.0.1:${backend.address().port}/mcp`)),
+    undefined,
+  )
   assert.match(await nuphosToolsProblem(tools('http://nuphos-backend.invalid/mcp')), /ENOTFOUND/u)
   const missing = tools('http://127.0.0.1:9/mcp')
   missing[0].args[0] = join(dir, 'no-bridge.mjs')

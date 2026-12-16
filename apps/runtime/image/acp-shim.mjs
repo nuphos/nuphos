@@ -439,7 +439,10 @@ export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
     const timer = setTimeout(() => done(`no answer in ${timeoutMs / 1000}s`), timeoutMs)
     child.on('error', (error) => done(error.message))
     child.on('close', (code) => {
-      const error = stderr.split('\n').find((line) => /Error\b/u.test(line))?.trim()
+      const error = stderr
+        .split('\n')
+        .find((line) => /Error\b/u.test(line))
+        ?.trim()
       done(`the MCP bridge exited (${code})${error ? `: ${error}` : ''}`)
     })
     child.stderr.on('data', (chunk) => (stderr = `${stderr}${chunk}`.slice(0, 4000)))
