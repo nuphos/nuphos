@@ -1,3 +1,5 @@
+import { BlockList, isIP } from 'node:net'
+
 import { z } from 'zod'
 
 import {
@@ -34,26 +36,21 @@ const idCsv = z
         value.split(',').every((item) => trelloId.safeParse(item).success)),
   )
 
-const PRIVATE_IPV4_RANGES: readonly ((a: number, b: number) => boolean)[] = [
-  (a) => a === 0 || a === 10 || a === 127,
-  (a, b) => a === 169 && b === 254,
-  (a, b) => a === 172 && b >= 16 && b <= 31,
-  (a, b) => a === 192 && b === 168,
-  (a, b) => a === 100 && b >= 64 && b <= 127,
-]
+const PRIVATE_IPS = new BlockList()
 
-function isPrivateHost(host: string): boolean {
-  if (!host || host === 'localhost' || host === '::1') return true
-  if (host.endsWith('.local') || host.endsWith('.internal')) return true
-  if (host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) return true
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host)
-
-  if (!ipv4) return false
-  const a = Number(ipv4[1])
-  const b = Number(ipv4[2])
-
-  return PRIVATE_IPV4_RANGES.some((match) => match(a, b))
-}
+PRIVATE_IPS.addSubnet('0.0.0.0', 8, 'ipv4')
+PRIVATE_IPS.addSubnet('10.0.0.0', 8, 'ipv4')
+PRIVATE_IPS.addSubnet('100.64.0.0', 10, 'ipv4')
+PRIVATE_IPS.addSubnet('127.0.0.0', 8, 'ipv4')
+PRIVATE_IPS.addSubnet('169.254.0.0', 16, 'ipv4')
+PRIVATE_IPS.addSubnet('172.16.0.0', 12, 'ipv4')
+PRIVATE_IPS.addSubnet('192.0.0.0', 24, 'ipv4')
+PRIVATE_IPS.addSubnet('192.168.0.0', 16, 'ipv4')
+PRIVATE_IPS.addSubnet('198.18.0.0', 15, 'ipv4')
+PRIVATE_IPS.addAddress('::', 'ipv6')
+PRIVATE_IPS.addAddress('::1', 'ipv6')
+PRIVATE_IPS.addSubnet('fc00::', 7, 'ipv6')
+PRIVATE_IPS.addSubnet('fe80::', 10, 'ipv6')
 
 function isPublicHttpsUrl(raw: string): boolean {
   try {
@@ -62,7 +59,15 @@ function isPublicHttpsUrl(raw: string): boolean {
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false
     const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/gu, '')
 
-    return !isPrivateHost(host)
+    if (!host) return false
+    const ipVersion = isIP(host)
+
+    if (ipVersion) return !PRIVATE_IPS.check(host, ipVersion === 4 ? 'ipv4' : 'ipv6')
+    const name = host.replace(/\.+$/u, '')
+
+    return Boolean(
+      name && name !== 'localhost' && !name.endsWith('.local') && !name.endsWith('.internal'),
+    )
   } catch {
     return false
   }

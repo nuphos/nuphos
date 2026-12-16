@@ -306,12 +306,30 @@ describe('expanded Trello curated allow-list', () => {
   })
 
   test('rejects unsafe attachment URLs, board permission fields and invalid member lists', () => {
+    for (const okUrl of [
+      'https://fcbarcelona.com/',
+      'https://fdroid.org/',
+      'https://docs.example.com/spec.pdf',
+    ]) {
+      expect(
+        trelloToolArguments('TRELLO_ADD_CARDS_ATTACHMENTS_BY_ID_CARD', { idCard: ID, url: okUrl }),
+      ).toEqual({ idCard: ID, url: okUrl })
+    }
     for (const badUrl of [
       'http://example.com/file',
       'https://127.0.0.1/secret',
       'https://169.254.169.254/latest/meta-data',
       'https://10.0.0.1/internal',
+      'https://192.0.0.1/reserved',
+      'https://198.18.0.1/bench',
+      'https://[::]/',
+      'https://[::1]/',
+      'https://[::ffff:127.0.0.1]/x',
+      'https://[::ffff:a9fe:a9fe]/',
+      'https://[fd00::1]/',
       'https://localhost/admin',
+      'https://localhost./',
+      'https://metadata.google.internal./',
       'https://user:pass@example.com/file',
     ]) {
       expect(() =>
