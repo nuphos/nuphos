@@ -29,7 +29,6 @@ struct ConversationTriggers: View {
     /// The Trigger whose details open over the list once it loads: one a post named (#6602).
     var opening: String? = nil
     @State private var opened: String?
-    @State private var openedByPost = false
     @State private var triggers: [ConversationTrigger] = []
     @State private var loading = true
     @State private var pending: Set<String> = []
@@ -74,14 +73,14 @@ struct ConversationTriggers: View {
             .navigationTitle("Triggers")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .refreshable { await reload() }
-            .task {
+        }
+        // On the stack, not the list: the list's own task restarts each time Back reveals it, which opened the details again.
+        .task {
+            await reload()
+            opened = opening
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
                 await reload()
-                // This task restarts each time the list reappears, so it opens the post's Trigger only the first time.
-                if !openedByPost { openedByPost = true; opened = opening }
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    await reload()
-                }
             }
         }
     }

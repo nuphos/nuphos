@@ -24,9 +24,11 @@ final class ChannelEntityRefsUITests: XCTestCase {
         card.tap()
         let instruction = app.staticTexts["trigger-instruction"].firstMatch
         XCTAssertTrue(instruction.waitForExistence(timeout: 10))
+        keep(app.screenshot(), "trigger-details-before-back")
         app.navigationBars.buttons["Triggers"].firstMatch.tap()
         XCTAssertTrue(app.buttons["trigger-row-trigger-nightly"].waitForExistence(timeout: 5))
         XCTAssertFalse(instruction.waitForExistence(timeout: 3), "The details reopened after Back")
+        keep(app.screenshot(), "trigger-list-after-back")
     }
 
     private func check(_ style: String) throws {
