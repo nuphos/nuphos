@@ -474,7 +474,7 @@ pub struct McpRuntimeManager {
     /// refresh_token (which providers like Google cascade-revoke). The outer
     /// `tokio::Mutex` is held only for `HashMap` get/insert, never across the
     /// inner manager's network work.
-    auth_clients: Arc<tokio::sync::Mutex<HashMap<String, AuthClient<reqwest013::Client>>>>,
+    auth_clients: Arc<tokio::sync::Mutex<HashMap<String, AuthClient<reqwest::Client>>>>,
     /// Per-server connect serialization (#969 A2/C3). `connect()` holds the
     /// named server's lock across the whole dial so two concurrent callers
     /// can't both spawn a child / ping loop; the second waiter proceeds after
@@ -591,14 +591,19 @@ impl McpRuntimeManager {
         &self,
         name: &str,
         server_url: &str,
-    ) -> Result<AuthClient<reqwest013::Client>> {
+    ) -> Result<AuthClient<reqwest::Client>> {
         let mut cache = self.auth_clients.lock().await;
         if let Some(client) = cache.get(name) {
             return Ok(client.clone());
         }
-        let mut manager = AuthorizationManager::new(server_url)
-            .await
-            .map_err(|e| anyhow!("mcp server {name:?} oauth init failed: {e}"))?;
+        // rmcp's own `AuthorizationManager::new` client would verify through the
+        // platform verifier, which panics in the standalone Android binary.
+        let oauth_http = crate::http_client::OAuthHttp::new()
+            .map_err(|e| anyhow!("mcp server {name:?} oauth http client build failed: {e}"))?;
+        let mut manager =
+            AuthorizationManager::new_with_oauth_http_client(server_url, Arc::new(oauth_http))
+                .await
+                .map_err(|e| anyhow!("mcp server {name:?} oauth init failed: {e}"))?;
         manager.set_credential_store(McpCredentialStore::new(
             self.auth_path.clone(),
             name.to_string(),
@@ -606,7 +611,7 @@ impl McpRuntimeManager {
         // Bound the refresh round-trip (driven via `get_access_token`) so the
         // per-tenant lock held across it is provably released before another
         // process's lock deadline — see `crate::auth::REFRESH_HTTP_TIMEOUT`.
-        let http = reqwest013::Client::builder()
+        let http = crate::http_client::client_builder()
             .timeout(crate::auth::REFRESH_HTTP_TIMEOUT)
             .build()
             .map_err(|e| anyhow!("mcp server {name:?} oauth http client build failed: {e}"))?;
@@ -1817,7 +1822,7 @@ fn build_device_oauth_client(
 /// closure in `oauth_http_send`, so no oauth2 reqwest feature / version
 /// coupling is needed).
 fn oauth_http_client() -> Result<reqwest::Client> {
-    reqwest::Client::builder()
+    crate::http_client::client_builder()
         .build()
         .context("build reqwest client")
 }
@@ -1936,7 +1941,7 @@ enum Dial {
         url: String,
         /// rmcp OAuth client for oauth-protected servers (injects the bearer
         /// per request and refreshes as needed); `None` for anonymous HTTP.
-        client: Option<AuthClient<reqwest013::Client>>,
+        client: Option<AuthClient<reqwest::Client>>,
     },
 }
 
@@ -2042,7 +2047,12 @@ impl Dial {
                     .with_context(|| format!("mcp handshake with {url:?}"))
                 }
                 None => {
-                    let transport = StreamableHttpClientTransport::from_uri(url.as_str());
+                    // Not `from_uri`: rmcp's default client would skip the pinned roots.
+                    let cfg = StreamableHttpClientTransportConfig::with_uri(url.as_str());
+                    let transport = StreamableHttpClientTransport::with_client(
+                        crate::http_client::mcp_transport_client(),
+                        cfg,
+                    );
                     OpenabClientHandler::new(
                         name.to_string(),
                         tools_cache,

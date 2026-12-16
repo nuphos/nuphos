@@ -275,7 +275,7 @@ async fn exchange_authorization_code(
         .redirect_uri()
         .ok_or_else(|| anyhow!("{} has no loopback redirect", vendor.namespace()))?;
     let client_id = vendor.client_id();
-    let client = reqwest::Client::new();
+    let client = crate::http_client::client();
     let req = client.post(vendor.token_url());
     let resp = match vendor.token_body() {
         TokenBodyFormat::Json => {
@@ -964,7 +964,7 @@ async fn refresh_token(store: &TokenStore) -> Result<TokenStore> {
     let client_id = vendor.client_id();
     // Bound the refresh so the per-tenant lock (held across this call) is provably
     // released before another process's lock deadline — see REFRESH_HTTP_TIMEOUT.
-    let client = reqwest::Client::builder()
+    let client = crate::http_client::client_builder()
         .timeout(REFRESH_HTTP_TIMEOUT)
         .build()?;
     // Body encoding comes from the vendor descriptor: Anthropic takes JSON (and
@@ -1151,7 +1151,7 @@ pub async fn login_anthropic_browser_flow(no_browser: bool) -> Result<()> {
 // Device code flow
 pub async fn login_codex_device_flow() -> Result<()> {
     println!("Starting OpenAI Codex device-code login...\n");
-    let client = reqwest::Client::new();
+    let client = crate::http_client::client();
     let client_id = CodexVendor.client_id();
 
     let resp = client
@@ -1397,7 +1397,7 @@ async fn login_device_code_flow(vendor: &dyn OAuthVendor) -> Result<()> {
         )
     })?;
     let client_id = vendor.client_id();
-    let client = reqwest::Client::new();
+    let client = crate::http_client::client();
 
     let mut fields: Vec<(&str, &str)> =
         vec![("client_id", client_id.as_str()), ("scope", vendor.scope())];

@@ -25,6 +25,8 @@ import {
 import { cancelOpenAgentPlans } from '@/lib/agent/plans'
 import { drainAgentProducers, stopHttpWithDeadline } from '@/lib/agent/producer-drain'
 import { startQueuedTurn } from '@/lib/agent/queued-turn'
+import { backfillResourceLinks } from '@/lib/agent/db/resource-links'
+import { startResourceLinkBackfill } from '@/lib/agent/db/resource-links-startup'
 import { flushGuardWrites } from '@/lib/agent/run-store'
 import { installQueuedTurnStarter } from '@/lib/agent/session-released'
 import { initStuckTurnProbe, shutdownStuckTurnProbe } from '@/lib/agent/stuck-turn-probe'
@@ -38,6 +40,7 @@ import {
   publishRuntimeHandoffs,
   startRuntimeHandoffAdoption,
 } from '@/lib/claude-code-preview/runtime-handoff'
+import { startCrashReportCleanup } from '@/lib/crash-reports'
 import { recoverDashboardPanelExecutions } from '@/lib/dashboards/exec-service'
 import { dashboardRefreshScheduler } from '@/lib/dashboards/refresh-schedule'
 import { connectDb, closeDb } from '@/lib/db'
@@ -49,7 +52,7 @@ import { backfillPersonalTokenExpiry } from '@/lib/identity/cli-tokens'
 import { initInternalTokens } from '@/lib/internal-token'
 import { initJournalSealer, shutdownJournalSealer } from '@/lib/journal/seal-scheduler'
 import { runLegacyBindingMigrations } from '@/lib/legacy-binding-migrations'
-import { markShuttingDown } from '@/lib/lifecycle'
+import { markResourceLinksMoved, markShuttingDown } from '@/lib/lifecycle'
 import { setupMcpOAuthIndexes } from '@/lib/oauth/store'
 import { logError, logEvent } from '@/lib/observability'
 import { shutdownPostHog } from '@/lib/posthog'
@@ -125,6 +128,7 @@ logEvent('info', 'backend.stuck_turn_probe.ready')
 
 startAgentRunStallSweeper()
 const stopBotImportCleanup = startBotImportCleanup()
+const stopCrashReportCleanup = startCrashReportCleanup()
 const stopDecisionExpirySweep = startDecisionExpirySweep()
 const stopLiveActivityIdleSweep = startLiveActivityIdleSweep()
 const stopFreeBoxSweep = startFreeBoxSweep()
@@ -168,6 +172,9 @@ logEvent('info', 'backend.server.listening', {
   host: config.server.listenHost ?? '0.0.0.0',
   port: config.port,
 })
+
+// Readiness waits for this (#7217); listening first keeps a large backlog clear of liveness.
+void startResourceLinkBackfill({ run: backfillResourceLinks, onMoved: markResourceLinksMoved })
 
 const devHttpServer = config.server.devHttpPort
   ? Bun.serve({
@@ -213,6 +220,7 @@ async function shutdown(sig: string) {
   conversationAutoArchive.shutdown()
   shutdownStuckTurnProbe()
   stopBotImportCleanup()
+  stopCrashReportCleanup()
   stopDecisionExpirySweep()
   stopLiveActivityIdleSweep()
   stopFreeBoxSweep()

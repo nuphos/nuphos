@@ -1,3 +1,5 @@
+import { withoutUrlSecrets } from '@/lib/byos/redact-url'
+
 import { safePromptField } from './credential-prompt-sections'
 
 import type { AgentCredentialOptions } from './types'
@@ -96,7 +98,7 @@ export function appendGrafanaInstanceLines(
   lines.push('', 'Grafana instances (append any Grafana API path to proxyBase):')
   for (const instance of grafanaInstances) {
     const name = safePromptField(instance.name)
-    const grafanaUrl = safePromptField(instance.grafanaUrl)
+    const grafanaUrl = safePromptField(withoutUrlSecrets(instance.grafanaUrl))
 
     lines.push(
       `- instanceId=${instance.instanceId}; name=${name}; grafanaUrl=${grafanaUrl}; proxyBase="/teams/${teamId}/grafana-instances/${instance.instanceId}/proxy"`,
@@ -112,7 +114,7 @@ export function appendSonarqubeIntegrationLines(
   lines.push('', 'SonarQube integrations:')
   for (const integration of sonarqubeIntegrations) {
     const label = safePromptField(integration.label)
-    const baseUrl = safePromptField(integration.baseUrl)
+    const baseUrl = safePromptField(withoutUrlSecrets(integration.baseUrl))
 
     lines.push(`- integrationId=${integration.integrationId}; label=${label}; baseUrl=${baseUrl}`)
   }

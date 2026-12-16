@@ -1,0 +1,50 @@
+---
+title: "Hetzner"
+description: "連接 Hetzner Cloud 專案，以管理伺服器、網路等資源。"
+---
+
+Nuphos 使用**專案範圍的 API 權杖**向 Hetzner Cloud 進行驗證，讓代理可以檢查並操作該專案中的資源。
+
+## 連接
+
+### 建立 API 權杖
+
+在 Hetzner Cloud Console 中開啟你的專案，前往 **Security → API
+Tokens**。只需檢查時選擇 **Read**；只有在需要變更時才選擇 **Read & Write**。
+
+Hetzner 權杖僅限單一專案。若要處理多個專案，請為每個專案各連接一個權杖。
+
+### 在 Nuphos 中連接
+
+在 **連接器 → 連接 → Hetzner Cloud** 中輸入：
+
+| 欄位 | 說明 |
+| --- | --- |
+| **標籤** | 易記的名稱，例如「我的 Hetzner 專案」 |
+| **API 權杖** | 你建立的專案權杖 |
+
+Nuphos 會先透過 Hetzner API 驗證權杖再儲存；無效或已撤銷的權杖會被拒絕。權杖會以加密方式儲存。
+
+## 在 Nuphos 應用程式中
+
+綁定的專案會有一個 **伺服器** 頁面，列出專案中的 Cloud 伺服器及其狀態、類型與位址。除此清單之外的所有操作，例如磁碟區、網路、防火牆與負載平衡器，都**透過代理**完成。綁定本身位於 **連接器** 中，在綁定仍為私人時，其擁有者可以變更它的[成員清單](/zh-Hant/security/access-control)或將它移除。一旦共用，就只有管理員可以這麼做。
+
+## 代理能為你做什麼
+
+代理會在沙箱中透過 `hcloud` CLI 操作 Hetzner Cloud，包括伺服器、磁碟區、網路、防火牆、負載平衡器、浮動 IP 與映像檔。你可以這樣問它：
+
+- *「Hetzner 專案裡有哪些東西在執行？費用是多少？」*：它會列出伺服器與資源並加以摘要。
+- *「為 staging runner 建立一台新伺服器」*：它會建立伺服器；刪除或替換伺服器則會等待你的[核准](/zh-Hant/use/approvals)。
+- *「在 web 防火牆上開放 443 連接埠」*：請說明預期的規則，並檢查產生的防火牆政策。
+
+## 權限與授權
+
+此綁定由團隊管理員連接。私人連線只能由其擁有者使用、變更或移除；其他連線則也可以由管理員使用、變更與移除。請參閱[成員清單](/zh-Hant/security/access-control)。請先在對話中選取該連線，再要求代理使用它。無論提示內容或權限模式為何，供應商權限始終是最外層的限制。
+
+破壞性或高風險的雲端變更會等待你的核准，個別動作則遵循[自動模式與完整存取](/zh-Hant/security/auto-mode)。請參閱[核准](/zh-Hant/use/approvals)。
+
+## 須知
+
+<Info>
+  Hetzner Cloud 沒有代管的 Kubernetes 服務，因此這裡沒有可取得的叢集或 kubeconfig。如果你在 Hetzner 上自行管理 Kubernetes，請透過地端叢集中繼連接，請參閱[Kubernetes 叢集](/zh-Hant/infrastructure/clusters)。
+</Info>

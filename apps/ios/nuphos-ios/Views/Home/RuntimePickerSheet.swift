@@ -57,7 +57,7 @@ struct RuntimePicker: View {
                 } else if !store.runtimesLoaded {
                     ProgressView("Loading runtimes…").tint(Theme.muted)
                 } else if choices.isEmpty {
-                    ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to add a Box or connect your own computer."))
+                    ContentUnavailableView("No runtimes", image: "lucide-cpu", description: Text("Open Nuphos on your computer to rent a computer from Nuphos or connect your own."))
                 } else { boxList }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

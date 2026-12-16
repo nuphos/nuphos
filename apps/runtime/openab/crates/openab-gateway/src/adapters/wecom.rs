@@ -335,7 +335,7 @@ impl WecomAdapter {
     pub fn new(config: WecomConfig) -> Self {
         Self {
             token_cache: Arc::new(WecomTokenCache::new()),
-            client: reqwest::Client::new(),
+            client: crate::http_client::client(),
             dedupe: DedupeCache::new(),
             pending_streams: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
             config,
@@ -670,20 +670,20 @@ fn parse_xml_fields(xml: &str) -> Result<std::collections::HashMap<String, Strin
     loop {
         let text = match reader.read_event() {
             Ok(Event::Start(e)) => {
-                current_tag = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                current_tag = e.name().as_ref().to_owned();
                 continue;
             }
             Ok(Event::End(_)) => {
                 current_tag.clear();
                 continue;
             }
-            Ok(Event::Text(e)) => e.decode()?.into_owned(),
-            Ok(Event::CData(e)) => String::from_utf8_lossy(&e).into_owned(),
+            Ok(Event::Text(e)) => e.into_inner().into_owned(),
+            Ok(Event::CData(e)) => e.into_inner().into_owned(),
             Ok(Event::GeneralRef(e)) => match e.resolve_char_ref()? {
                 Some(ch) => ch.to_string(),
                 None => {
-                    let name = e.decode()?;
-                    resolve_predefined_entity(&name)
+                    let name: &str = &e;
+                    resolve_predefined_entity(name)
                         .ok_or_else(|| anyhow::anyhow!("unknown xml entity &{name};"))?
                         .to_string()
                 }
@@ -1558,6 +1558,18 @@ mod tests {
     }
 
     #[test]
+    fn parse_a_pretty_printed_message_with_mixed_content() {
+        let xml = "<xml>\n  <ToUserName><![CDATA[ww_test_corp]]></ToUserName>\n  <FromUserName><![CDATA[user001]]></FromUserName>\n  <MsgType><![CDATA[text]]></MsgType>\n  <Content><![CDATA[a]]>&amp;<![CDATA[ b ]]>&#x263A;</Content>\n  <MsgId>42</MsgId>\n</xml>\n";
+
+        let msg = parse_message_xml(xml).unwrap();
+        assert_eq!(msg.from_user, "user001");
+        assert_eq!(msg.msg_type, "text");
+        assert_eq!(msg.content, "a& b \u{263A}");
+        assert_eq!(msg.msg_id, "42");
+        assert!(parse_message_xml("<xml><Content>&bogus;</Content></xml>").is_err());
+    }
+
+    #[test]
     fn parse_callback_envelope() {
         let xml = r#"<xml><ToUserName><![CDATA[ww_test_corp]]></ToUserName><Encrypt><![CDATA[some_encrypted_base64]]></Encrypt><AgentID><![CDATA[1000002]]></AgentID></xml>"#;
 
@@ -1594,7 +1606,7 @@ mod tests {
             .await;
 
         let cache = WecomTokenCache::with_base_url(server.uri());
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let token = cache.get_token(&client, "ww_test_corp", "test_secret").await.unwrap();
         assert_eq!(token, "test_token_abc");
 

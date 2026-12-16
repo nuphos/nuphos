@@ -3,7 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { createTeamMemoryTools } from '@/lib/agent/memory-native/tools'
 import { createTodoTools } from '@/lib/agent/todos'
 import { createSessionTools } from '@/lib/agent/tools-sessions'
+import { createArtifactTool } from '@/lib/agent/tools-skilled/artifact-tool'
+import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
 import { createLocalExecTool } from '@/lib/agent/tools-skilled/local-tools'
+import { createTeamSkillTools } from '@/lib/agent/tools-team-skills'
 import {
   ANTIGRAVITY_DECLARATION_BUDGET,
   ANTIGRAVITY_NUPHOS_RESERVE,
@@ -16,9 +19,17 @@ import { nuphosToolsSurface } from '../nuphos-tools-mcp'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
 import { DISPATCH_TOOL } from './antigravity-dispatcher'
+import { boxToolModule } from './boxes'
+import { channelInviteToolModule } from './channel-invites'
 import { channelToolModule } from './channels'
+import { connectorToolModule } from './connectors'
 import { decisionToolModule } from './decisions'
 import { kubeconfigToolModule } from './kubeconfig'
+import { localBrowserToolModule } from './local-browser'
+import { localCuaToolModule } from './local-cua'
+import { meetingToolModule } from './meetings'
+import { reactionToolModule } from './reactions'
+import { sessionResourceToolModule } from './session-resources'
 import { threadToolModule } from './threads'
 
 import { toolModulesForRuntime } from './index'
@@ -44,12 +55,18 @@ const probe: PreviewToolModule = {
   handlers: () => ({ probe: async (args) => toolResult({ echoed: args.word }) }),
 }
 
-// The real factories behind a spread of the tools, none of which Antigravity could declare.
+// The real factories behind most of the tools, so the budget test measures close to what
+// a conversation declares. None of them could be declared on Antigravity one by one.
 function modules() {
   return [
     toolModuleFromAiSdkTools(
       createTeamMemoryTools({ userId: 'u', teamId: 't', conversationId: 's' }),
     ),
+    toolModuleFromAiSdkTools(createTeamSkillTools('u', 't', { conversationId: 's' })),
+    toolModuleFromAiSdkTools({
+      render_chart: createChartTool(),
+      render_artifact: createArtifactTool(),
+    }),
     toolModuleFromAiSdkTools(createSessionTools('u', 's', 't')),
     toolModuleFromAiSdkTools(createTodoTools('u', 's', 't')),
     toolModuleFromAiSdkTools({
@@ -60,8 +77,16 @@ function modules() {
     }),
     threadToolModule(),
     channelToolModule(),
+    channelInviteToolModule(),
+    reactionToolModule(),
+    meetingToolModule(),
+    sessionResourceToolModule(),
+    connectorToolModule(ctx),
+    boxToolModule(ctx),
     decisionToolModule(),
     kubeconfigToolModule(),
+    localCuaToolModule,
+    localBrowserToolModule,
     probe,
   ]
 }

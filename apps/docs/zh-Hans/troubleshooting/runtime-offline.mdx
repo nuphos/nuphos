@@ -1,0 +1,221 @@
+---
+title: "运行环境离线或需要登录"
+description: "当运行环境所在的电脑离线，或提示需要登录时，让它重新正常工作，包括 Antigravity。"
+---
+
+本页帮助你在运行环境显示为离线或要求重新登录时，让它恢复正常。
+
+**运行环境**是安装在电脑上的一个编程工具，例如 Claude Code、Codex 或 Antigravity。**电脑**是它所运行的机器：你的笔记本电脑、你自己的服务器，或 Nuphos 为你的团队运行的电脑。本页用到的其他术语请参见[术语表](/zh-Hans/concepts)。
+
+## 查看运行环境的状态
+
+每个运行环境的状态都显示在其所在电脑的卡片上。
+
+<Steps>
+  <Step title="打开设置">
+    在 Nuphos 中打开**设置**。
+  </Step>
+  <Step title="打开电脑">
+    选择**电脑**。每台电脑都有一张卡片，上面列出它的运行环境。
+  </Step>
+  <Step title="找到运行环境">
+    找到你的 Bot 使用的运行环境。图标变灰表示该运行环境目前无法工作。将鼠标悬停在上面可以看到原因。
+  </Step>
+</Steps>
+
+| 你看到的内容 | 含义 | 怎么做 |
+|---|---|---|
+| **在线** | 运行环境已就绪。 | 无需操作。 |
+| **正在连接…**或**正在启动…** | Nuphos 仍在连接这台电脑。Nuphos 提供的新电脑可能需要约一分钟。 | 等一分钟，再看一次。 |
+| **离线**或**无法访问** | Nuphos 无法连接到那台电脑。 | 按照[电脑离线](#电脑离线)处理。 |
+| **需要登录**，或显示**登录**的灰色图标 | 运行环境已安装，但它的登录已过期或从未登录。 | 按照[运行环境需要你登录](#运行环境需要你登录)处理。 |
+| **已停用** | 管理员关闭了托管或外部的团队运行环境（电脑自己的运行环境没有停用状态，只能添加或移除）。 | 请管理员选择**启用运行环境**。 |
+
+## 电脑离线
+
+只有当电脑开机并连接到互联网时，Nuphos 才能使用其运行环境。该检查什么，取决于电脑的类型。
+
+<Frame caption="设置 → 电脑，显示一台离线的笔记本电脑，旁边是正在运行的电脑。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/runtime-offline-light.avif" alt="设置 → 电脑，显示 Ada 的 MacBook 标记为离线，旁边是正在运行的 Studio server 和一台 Nuphos 提供的电脑" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/runtime-offline-dark.avif" alt="设置 → 电脑，显示 Ada 的 MacBook 标记为离线，旁边是正在运行的 Studio server 和一台 Nuphos 提供的电脑" />
+</Frame>
+
+<Steps>
+  <Step title="你的笔记本电脑">
+    唤醒笔记本电脑，连接互联网，并在上面打开 Nuphos 应用。休眠或合上盖子的笔记本电脑就是离线的。
+  </Step>
+  <Step title="Nuphos 提供的电脑">
+    在**设置** → **电脑**中该电脑的卡片上，打开菜单并选择**恢复**。如果菜单显示**重试**，请选择它。
+  </Step>
+  <Step title="你自己的服务器">
+    登录服务器，检查 `nuphos agent` 是否仍在运行。
+  </Step>
+</Steps>
+
+当运行环境的图标不再是灰色，并显示**在线**时，就说明已经恢复。
+
+<Note>
+  如果这台电脑属于某位同事，只有对方才能让它重新上线。请让对方去检查。
+</Note>
+
+## 运行环境需要你登录
+
+登录可能会过期，也可能被模型提供商撤销。请在运行环境的详情中重新登录。
+
+<Steps>
+  <Step title="打开运行环境">
+    在**设置** → **电脑**中，选择电脑卡片上灰色的运行环境图标。
+  </Step>
+  <Step title="开始登录">
+    选择**登录**。如果该运行环境之前登录过，你也可以打开它的**⋯**菜单并选择**重新登录**。
+  </Step>
+  <Step title="批准访问">
+    选择使用你的账号登录，例如**使用 Claude 登录**。在提供商的页面上批准访问。如果页面显示验证码，请把它粘贴回 Nuphos。
+  </Step>
+</Steps>
+
+{/* shot: runtime-sign-in-again — A runtime's details with the Sign in button and the ⋯ menu open on Sign in again */}
+
+当 Nuphos 提示该运行环境已登录，并且它的图标显示**在线**时，就说明已经生效。
+
+<Note>
+  托管或外部的团队运行环境（不绑定在某一台电脑上）可能会显示**未登录。请让团队管理员登录。**只有管理员才能登录该运行环境。请把本页链接发给他们。
+</Note>
+
+## 为什么 Nuphos 没有检测到我现有的 Antigravity 的 `agy` 登录？
+
+**Antigravity** 是 Google 的编程工具，它的命令是 `agy`。Nuphos 是否会沿用你终端里 `agy` 的登录，取决于运行环境和操作系统：
+
+- **你个人 Mac 或 Windows 电脑上默认的 Antigravity 运行环境：**Nuphos 有意与你终端里的 `agy` 共用操作系统的钥匙串。同一用户账号下已有的终端登录应该会被自动检测到，而在 Nuphos 中用另一个 Google 账号重新登录，也会改变这个共用的终端登录。
+- **后来添加的 Antigravity 运行环境、Nuphos 提供的电脑，以及没有系统钥匙串的 Linux：**Nuphos 会让 `agy` 把登录信息保存在该运行环境自己主目录下的单独文件中，而不是系统钥匙串（在 Linux 上没有可用的钥匙串时，`agy` 也会退回到文件存储）。你终端里 `agy` 的登录既不会被读取，也不会被更改，因此 Nuphos 会要求你为该运行环境登录一次。
+
+{/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
+
+### Nuphos 在哪里查找 `agy`
+
+Nuphos 会在 `PATH` 中的每个文件夹里查找 `agy` 命令，然后再查找以下文件夹。
+
+<Tabs>
+  <Tab title="macOS 和 Linux">
+    - `~/.local/bin`
+    - `~/.claude/local`
+    - `~/.grok/bin`
+    - `~/.opencode/bin`
+    - `/opt/homebrew/bin`
+    - `/usr/local/bin`
+  </Tab>
+  <Tab title="Windows">
+    - `%USERPROFILE%\.local\bin`
+    - `%USERPROFILE%\.grok\bin`
+    - `%LOCALAPPDATA%\agy\bin`
+    - `%APPDATA%\npm`
+    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
+    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
+  </Tab>
+</Tabs>
+
+如果 Nuphos 在这些位置都找不到 `agy`，Antigravity 会显示**安装此运行环境以开始使用**。请使用 Google 的安装程序安装，然后重新打开 Nuphos：
+
+<CodeGroup>
+```bash macOS 和 Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+</CodeGroup>
+
+如果你把 `agy` 安装在了别处，请把它移到上面的某个文件夹，或把它所在的文件夹加入 `PATH`。
+
+### 为 Nuphos 登录 Antigravity
+
+当 Antigravity 已安装但尚未登录时，它会显示**登录以使用你的订阅**。
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**，找到安装了 `agy` 的那台电脑的卡片。
+  </Step>
+  <Step title="打开 Antigravity 登录">
+    任选其一：
+    - 点击卡片上的 **+**，然后选择**登录 Antigravity**。如果卡片上还没有 Antigravity，请选择 **Antigravity**。
+    - 或者选择灰色的 Antigravity 图标，然后选择**登录**。
+  </Step>
+  <Step title="使用 Google 登录">
+    选择**使用 Google 登录**。浏览器中会打开一个 Google 页面。
+  </Step>
+  <Step title="批准访问">
+    选择你的 Google 账号并批准访问。如果 Google 显示验证码，请复制它并粘贴到 Nuphos 中。
+  </Step>
+</Steps>
+
+{/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
+
+当 Nuphos 提示 **Antigravity 已登录**，并且 Antigravity 图标不再是灰色时，就说明已经生效。
+
+{/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
+
+### 改用 Gemini API 密钥或 Vertex AI
+
+你不必使用 Google 账号登录。你可以给 Antigravity 提供 Gemini API 密钥，或在你的 Google Cloud 项目中使用 Vertex AI。
+
+<Note>
+  在 Nuphos 桌面应用中，在终端里设置 `GEMINI_API_KEY` 不会传给 Antigravity，因此请改为在 Nuphos 的**自定义提供商**中输入密钥。在运行 `nuphos agent` 的服务器或 Docker 容器上，运维人员环境中的 `GEMINI_API_KEY` 和 `GOOGLE_GEMINI_BASE_URL`（设置了 `AGY_ADC_AUTH` 时则为 Vertex AI 变量）会被直接传入。
+</Note>
+
+<Steps>
+  <Step title="打开运行环境的详情">
+    在运行 Antigravity 的电脑上，打开**设置** → **电脑**，然后选择 Antigravity 图标。
+  </Step>
+  <Step title="设置自定义提供商">
+    在**自定义提供商**下，选择**设置**。
+  </Step>
+  <Step title="选择提供商">
+    在**提供商**中任选其一：
+    - 使用 Gemini API 密钥时选择**自定义端点**。将**基础 URL** 设为 `https://generativelanguage.googleapis.com`，并把你的密钥粘贴到 **API 密钥**。
+    - 使用 Vertex AI 时选择 **Google Cloud**。输入你的**项目 ID** 和**位置**，例如 `global` 或 `us-central1`。请先在那台电脑上运行 `gcloud auth application-default login`。
+  </Step>
+  <Step title="测试并保存">
+    选择**测试连接**，然后选择**保存**。
+  </Step>
+</Steps>
+
+当**自定义提供商**部分显示你的提供商，并且 Antigravity 图标不再是灰色时，就说明已经生效。
+
+<Note>
+  使用 **Google Cloud** 时，Nuphos 无法读取你的用量和配额，因此它们会显示为未知。
+</Note>
+
+### 在 Docker 中运行的运行环境上登录
+
+<AccordionGroup>
+  <Accordion title="从电脑的终端登录">
+    对于在 Docker 中运行的运行环境，详情中可能会显示**未登录。请在此处登录，或在运行环境所在主机上登录：**，后面跟着一条命令。你可以改为在该主机的终端中登录，而不用 Nuphos 应用：
+
+    ```bash
+    docker exec -it <container> agy acp --login
+    ```
+
+    把 `<container>` 替换成该运行环境所在容器的名称。然后按照 `agy` 打印出的登录链接操作。
+  </Accordion>
+</AccordionGroup>
+
+## 还是解决不了？
+
+- 如果 Bot 没有回答，请阅读[运行环境与电脑](/zh-Hans/runtimes/overview)，了解它使用的是哪个运行环境和哪台电脑。
+- 如果是通过手机或另一台电脑远程打开的 Mac，请参见 [macOS 权限](/zh-Hans/troubleshooting/macos-permissions)。
+- 联系 [hello@nuphos.com](mailto:hello@nuphos.com)，并说明是哪个运行环境、你看到的是哪种状态。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="运行环境与电脑" icon="server" href="/zh-Hans/runtimes/overview">
+    了解运行环境、电脑和 Bot 是如何配合的。
+  </Card>
+  <Card title="macOS 权限" icon="apple" href="/zh-Hans/troubleshooting/macos-permissions">
+    让 Nuphos 显示并控制你的 Mac。
+  </Card>
+  <Card title="桌面应用" icon="desktop" href="/zh-Hans/use/desktop-tour">
+    熟悉 Nuphos 应用的各个部分。
+  </Card>
+</CardGroup>

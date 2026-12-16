@@ -1,9 +1,11 @@
 import '@/routes/agent'
 
-import { expect, test } from 'bun:test'
+import { afterAll, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
 import { fallbackTitle } from '@/lib/agent/title-fallback'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useModels } from '@/lib/test/doubles/models'
 import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
@@ -19,6 +21,12 @@ useModels({ agentInstructions: () => collection })
 let taskRecord: AgentConversation | null = null
 
 useAgentDb({ getConversationBySessionId: () => Promise.resolve(taskRecord) })
+
+const encryption = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities())
+
+afterAll(() => {
+  encryption.mockRestore()
+})
 
 const { buildPreviewSystemPrompt } = await import('./preview-prompt')
 
@@ -116,4 +124,17 @@ test("a new Task's prompt is the same before and after its first turn stores its
   } as AgentConversation
   expect(await buildPreviewSystemPrompt(args)).toBe(first)
   taskRecord = null
+})
+
+test("an end-to-end encrypted team's agent is not told to rename its task", async () => {
+  const args = {
+    userId: 'user-1',
+    teamId: TEAM_ID.toHexString(),
+    sessionId: 'new-task',
+    locale: 'en',
+  }
+
+  expect(await buildPreviewSystemPrompt(args)).toContain('## Naming this task')
+  encryption.mockResolvedValueOnce(capabilities('on'))
+  expect(await buildPreviewSystemPrompt(args)).not.toContain('## Naming this task')
 })

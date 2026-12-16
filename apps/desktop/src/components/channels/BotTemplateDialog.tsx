@@ -10,6 +10,8 @@ import { Modal } from '../Modal'
 import { Button } from '../ui/button'
 
 import { useBotRuntimeCard } from './BotImportRuntime'
+import { BotRuntimeField } from './BotRuntimeField'
+import { useBotRuntimeChoice } from './useBotRuntimeChoice'
 import { ipcErrorMessage, useBotTemplates } from './botTemplates'
 import { loadChannelAhead } from './useChannel'
 
@@ -36,10 +38,20 @@ export function BotTemplateDialog({
   const templates = useBotTemplates()
   const card = templates.data?.find((entry) => entry.id === template.id)
   const runtime = useBotRuntimeCard(teamId)
+  const choice = useBotRuntimeChoice(teamId)
+  // Once an attempt may have made the Bot, its runtime is settled: a retry stays there.
+  const [settled, setSettled] = useState(false)
 
   async function add() {
     if (!card || running.current) return
-    attempt.current ??= { copyId: crypto.randomUUID(), target: { teamId }, staged: false }
+
+    const picked = choice.runtime
+
+    attempt.current ??= {
+      copyId: crypto.randomUUID(),
+      target: picked ? { teamId, runtimeId: picked.id, agentRuntime: picked.provider } : { teamId },
+      staged: false,
+    }
     const operation = attempt.current
 
     running.current = true
@@ -52,6 +64,7 @@ export function BotTemplateDialog({
       // From here a Bot may exist even if nothing records it yet, so every later failure,
       // including a retry's, keeps the attempt on this runtime.
       operation.staged = true
+      setSettled(true)
       const target = { teamId, ...preview.target }
 
       operation.target = target
@@ -154,7 +167,9 @@ export function BotTemplateDialog({
               )}
             </div>
             <div className="space-y-5">
-              {runtime.card}
+              {runtime.card ?? (
+                <BotRuntimeField control={choice.control} disabled={busy || settled} />
+              )}
               {error && (
                 <p role="alert" className="text-status-danger">
                   {error}

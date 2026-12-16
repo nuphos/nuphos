@@ -41,7 +41,7 @@ No runtime in the list? Connect one first — see [Runtimes](/runtimes/overview)
 
 ## Give it the right access
 
-In the message box, use the **Credentials** picker to choose the connected accounts the Task needs. A **connector** links Nuphos to another service, such as GitHub or AWS. New Tasks start on **All** (every connected account you can use, including ones added later; custom remote MCP servers stay opt-in).
+In the message box, use the **Credentials** picker to choose the connected accounts the Task needs. A **connector** links Nuphos to another service, such as GitHub or AWS. New Tasks start on **All** (every connected account you can use, including ones added later).
 
 - A Task a Bot started uses that Bot’s accounts and computers. Change them on the Bot.
 - A team account still follows its member list: in a shared Task, both the person sending the message and the Task's owner must be allowed to use it (with no Admin exception). See [Access control](/security/access-control).
@@ -59,20 +59,31 @@ You see each step the agent takes in the chat as it works.
 
 Risky actions wait for your approval — see [Approvals](/use/approvals).
 
+## Call a Task by voice
+
+In the Desktop app, an empty message box shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Task out loud.
+
+- **During the call:** a bar above the message box shows who is talking, how long the call has run, **Mute** and **End call**.
+- **Ask for work:** say what you need. Your request goes to the chat as your message, and the call bar shows it until it is done. When the agent needs a decision, answer it in the chat. The full answer always stays in the chat.
+- **One call per window:** calling another Task ends the current call. The first Task keeps working on what you already asked. The call goes on while you open other pages, and ends when you close the window.
+- **Minutes:** on Nuphos Cloud, voice calls come with a subscription, which includes voice minutes each month. The call bar warns when few are left, and Admins can change the plan in **Settings › Billing**. A single call also has a maximum length.
+- **Self-hosted:** calls work once your backend sets `GEMINI_API_KEY`. Without billing on your server, every team can call, `VOICE_CALL_MONTHLY_MINUTES` sets each team's minutes a month (no limit when unset), and there is no plan to change. See [Self-host](/developers/self-host#live-voice-calls).
+- **Microphone:** on macOS, allow Nuphos in **System Settings › Privacy & Security › Microphone**.
+
 ## Share a Task
 
 New Tasks start unshared. On a private computer or hosted runtime, only you can read them; on a shared computer, teammates who can use that computer can open the Task by link and reply even without an invite (run private Tasks on a private computer). Share a Task to add it to teammates' lists or let them read it.
 
 <Steps>
-  <Step title="Open Share">
-    In the Task, select **Share**.
+  <Step title="Open Add people">
+    In the Task, select **Add people**.
   </Step>
   <Step title="Add people">
     Add the teammates you want. Each person shows **Can reply** if they can
     already use the Task's computer, or **Can view** until they can use it.
   </Step>
   <Step title="Choose who else can see it">
-    Open the general access menu. Pick **Only people invited** to keep it to
+    Open the general access menu. Pick **Only people added** to keep it to
     the people you added, or **Everyone in the team** to let every teammate
     read it.
   </Step>
@@ -84,11 +95,11 @@ New Tasks start unshared. On a private computer or hosted runtime, only you can 
 You’ll know it worked when your teammates can open the Task from the link or their sidebar.
 
 <Frame caption="Share a Task with teammates and choose whether they can view or reply.">
-  <img className="block dark:hidden" src="/images/shots/task-share-light.avif" alt="The Share dialog for a Task showing Everyone in the team set to Can view, Ada Park as Owner, Ben Ortiz with Can view, and Add teammates" />
-  <img className="hidden dark:block" src="/images/shots/task-share-dark.avif" alt="The Share dialog for a Task showing Everyone in the team set to Can view, Ada Park as Owner, Ben Ortiz with Can view, and Add teammates" />
+  <img className="block dark:hidden" src="/images/shots/task-share-light.avif" alt="The Add people dialog for a Task showing Everyone in the team set to Can view, Ada Park as Owner, Ben Ortiz with Can view, and Add teammates" />
+  <img className="hidden dark:block" src="/images/shots/task-share-dark.avif" alt="The Add people dialog for a Task showing Everyone in the team set to Can view, Ada Park as Owner, Ben Ortiz with Can view, and Add teammates" />
 </Frame>
 
-{/* shot: task-general-access-menu — The general access menu with Only people invited and Everyone in the team */}
+{/* shot: task-general-access-menu — The general access menu with Only people added and Everyone in the team */}
 
 People you share with see the whole Task, from the first message.
 
@@ -100,7 +111,7 @@ People you share with see the whole Task, from the first message.
   the apps signed in on that computer are powerful.
 </Note>
 
-To stop sharing, open the person’s access menu and select **Remove**, or set general access back to **Only people invited**. Removing someone from a Task doesn’t remove their access to the computer or to any connector. If they still have access to a shared computer the Task runs on, they can still open the Task by link and reply.
+To stop sharing, open the person’s access menu and select **Remove**, or set general access back to **Only people added**. Removing someone from a Task doesn’t remove their access to the computer or to any connector. If they still have access to a shared computer the Task runs on, they can still open the Task by link and reply.
 
 ## Move a Task to another runtime
 
@@ -144,7 +155,7 @@ You’ll know it worked when the Bot appears under **Bots** with its own direct 
 
 Your earlier messages aren’t copied into the new direct chat — and they aren’t lost. The original Task stays attached behind the Bot as its underlying session, so the Bot keeps all of its earlier context.
 
-- **Read earlier messages:** Open the Bot’s chat, select the **Bot’s name at the top** (or press **⌘I** / **Ctrl+I** on desktop) to open **Bot details**, and select **Task**.
+- **Read earlier messages:** While the Bot’s direct chat is still empty, select **See earlier messages with \{name\}** under its introduction. At any time, you can also select the **Bot’s name at the top** (or press **⌘I** / **Ctrl+I** on desktop) to open **Bot details**, and select **Task**.
 - **Turn it back into a Task:** Open **Bot details** → **Task**, open the **⋯** (**More actions**) menu, and select **Turn into a Task** (on mobile, use the Bot’s menu). Its direct chats are archived and the conversation returns to **Tasks**; making it a Bot again later restores its latest direct chat.
 
 ## Come back later

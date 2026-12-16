@@ -3,6 +3,7 @@ package ai.nuphos.android.ui.chat
 import ai.nuphos.android.model.ChatRow
 import ai.nuphos.android.model.ChatTime
 import ai.nuphos.android.ui.components.MarkdownText
+import ai.nuphos.android.ui.theme.Fold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,39 +101,40 @@ internal fun AnsweredLine(row: ChatRow.Answered, onLink: (String) -> Unit) {
         question.waiting?.let {
             Text(it, style = MaterialTheme.typography.labelSmall, color = colors.tertiary, modifier = Modifier.padding(horizontal = 6.dp))
         }
-        if (!expanded) return@Column
-        Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("answered-card")) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(question.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-                // The body reads under the question, in the secondary color.
-                question.body?.let { MaterialTheme(colorScheme = colors.copy(onSurface = colors.onSurfaceVariant)) { MarkdownText(it, onLink = onLink, compact = true) } }
-                val picked = question.picked
-                for (option in question.options) {
-                    val chosen = option in picked
-                    Surface(
-                        shape = CircleShape,
-                        color = if (chosen) colors.onSurface else colors.surfaceContainerHighest,
-                        contentColor = if (chosen) colors.surface else colors.onSurface.copy(alpha = 0.45f),
-                        modifier = Modifier.fillMaxWidth().semantics { selected = chosen },
-                    ) {
-                        Row(
-                            Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
+        Fold(expanded) {
+            Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("answered-card")) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(question.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                    // The body reads under the question, in the secondary color.
+                    question.body?.let { MaterialTheme(colorScheme = colors.copy(onSurface = colors.onSurfaceVariant)) { MarkdownText(it, onLink = onLink, compact = true) } }
+                    val picked = question.picked
+                    for (option in question.options) {
+                        val chosen = option in picked
+                        Surface(
+                            shape = CircleShape,
+                            color = if (chosen) colors.onSurface else colors.surfaceContainerHighest,
+                            contentColor = if (chosen) colors.surface else colors.onSurface.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth().semantics { selected = chosen },
                         ) {
-                            if (chosen) Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text(option, style = MaterialTheme.typography.labelLarge)
+                            Row(
+                                Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (chosen) Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text(option, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
+                    if (picked.isEmpty()) Surface(shape = RoundedCornerShape(9.dp), color = colors.onSurface.copy(alpha = 0.05f), modifier = Modifier.fillMaxWidth()) {
+                        Text(question.answer, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    val answered = question.answered?.let(ChatTime::label).orEmpty()
+                    Text(
+                        question.asked?.let { stringResource(R.string.chat_answered_asked_and_answered, ChatTime.label(it), answered) } ?: stringResource(R.string.chat_answered_from_inbox, answered),
+                        style = MaterialTheme.typography.bodySmall, color = colors.outline,
+                    )
                 }
-                if (picked.isEmpty()) Surface(shape = RoundedCornerShape(9.dp), color = colors.onSurface.copy(alpha = 0.05f), modifier = Modifier.fillMaxWidth()) {
-                    Text(question.answer, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                }
-                val answered = question.answered?.let(ChatTime::label).orEmpty()
-                Text(
-                    question.asked?.let { stringResource(R.string.chat_answered_asked_and_answered, ChatTime.label(it), answered) } ?: stringResource(R.string.chat_answered_from_inbox, answered),
-                    style = MaterialTheme.typography.bodySmall, color = colors.outline,
-                )
             }
         }
     }

@@ -20,6 +20,7 @@ export const STAMP_SOURCES = [
   'prepare.mjs',
   'computer-use-permission.swift',
   'mac-screen-host.swift',
+  'point-helper.swift',
   'desktop-session.mjs',
   ...PATCH_SOURCES,
 ]

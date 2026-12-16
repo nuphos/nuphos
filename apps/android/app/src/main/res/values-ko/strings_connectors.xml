@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">내 메일을 읽고, 작성하고, 보냅니다.</string>
     <string name="connectors_personal_summary_google_drive">내 파일을 찾고, 읽고, 저장합니다.</string>
     <string name="connectors_personal_summary_google_calendar">일정을 확인하고 이벤트를 만듭니다.</string>
+    <string name="connectors_personal_summary_google_sheets">내 스프레드시트를 읽고 편집합니다.</string>
+    <string name="connectors_personal_summary_google_docs">내 문서를 읽고 편집합니다.</string>
+    <string name="connectors_personal_summary_google_slides">내 프레젠테이션을 읽고 편집합니다.</string>
     <string name="connectors_personal_summary_outlook">Outlook 메일을 읽고, 초안을 작성하고, 보냅니다.</string>
     <string name="connectors_personal_summary_outlook_calendar">Outlook 일정을 확인하고 이벤트를 만듭니다.</string>
     <string name="connectors_personal_summary_onedrive">내 OneDrive 파일을 찾고, 읽고, 저장합니다.</string>

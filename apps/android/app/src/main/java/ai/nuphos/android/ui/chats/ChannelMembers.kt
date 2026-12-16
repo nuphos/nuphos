@@ -186,7 +186,7 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
     onRemoveBot: (ChannelAgent) -> Unit, onRemovePerson: (SessionAccess.Participant) -> Unit, onLeave: () -> Unit) {
     item(key = "bots") {
         // A usage reset counts down while the sheet stays open.
-        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence?.resetsAt != null }
+        val counting = agents.any { it.presence?.reason == "usage_limit" && it.presence.resetsAt != null }
         val now by produceState(java.time.Instant.now(), counting) {
             while (counting) { kotlinx.coroutines.delay(60_000); value = java.time.Instant.now() }
         }
@@ -200,9 +200,8 @@ private fun LazyListScope.membersPage(members: ChannelMembers, agents: List<Chan
                         // Your own Bot opens its details, as its post does; anyone else's is only listed.
                         Line(Modifier.testTag("member-row"), onClick = if (yours) { { onOpenBot(agent.sessionId) } } else null) {
                             AgentAvatar(agent.sessionId, agent.provider, Grouped.avatar)
-                            // Why it cannot reply and what next: its owner fixes it, anyone else asks the owner (#6838).
-                            val owner = members.people.firstOrNull { it.id == agent.ownerId }?.displayName
-                            Name(agent.title, agent.presence?.note(BotPresence.Viewer(yours, owner), now))
+                            // Why it cannot reply, in the backend's words (#7214).
+                            Name(agent.title, agent.presence?.note(now))
                             if (pending == agent.sessionId) Spinner() else agent.presence?.let { PresenceTag(it) }
                         }
                     }

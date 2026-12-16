@@ -209,6 +209,11 @@ export function handleDeepLink(url: string) {
   }
 }
 
+/** Opens a new task with the prompt and files in its composer, as an agent-chat link would. */
+export function openAgentChat(payload: agentChatDeepLink.AgentChatDeepLinkPayload) {
+  queueDeepLink('deep-link:agent-chat', payload)
+}
+
 /**
  * Opens a Nuphos page in the workspace, as a `nuphos://open` link would;
  * resolves once the workspace has it.

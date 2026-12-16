@@ -265,6 +265,11 @@ function randomAlnum(length: number): string {
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
 }
 
+/** An `e2e1.` envelope of an end-to-end encrypted team (#7146): salt, nonce, ciphertext, tag. */
+function envelope(): string {
+  return `e2e1.1.${Buffer.from(crypto.getRandomValues(new Uint8Array(140))).toString('base64url')}`
+}
+
 describe('secretlint preset coverage', () => {
   test('OpenAI project keys and Anthropic keys are redacted by provider', async () => {
     const openai = `sk-proj-${randomAlnum(74)}T3BlbkFJ${randomAlnum(74)}`
@@ -296,6 +301,41 @@ describe('findSecrets', () => {
     expect(await findSecrets(`password=hunter22 blob ${randomAlnum(40)}`, 'tokenShapes')).toEqual(
       [],
     )
+  })
+})
+
+describe('ciphertext', () => {
+  test('an envelope, or back-to-back envelopes, is left whole', async () => {
+    for (const text of [envelope(), envelope() + envelope() + envelope()]) {
+      expect((await redactSecrets(text)).redacted).toBe(text)
+      expect(redactSecretsSync(text)).toBe(text)
+      expect(await findEmbeddedSecret(text)).toBeNull()
+    }
+  })
+
+  test('a secret beside one is still found', async () => {
+    const token = `nup_${randomAlnum(40)}`
+    const sealed = envelope()
+
+    expect((await redactSecrets(`${sealed} ${token}`)).redacted).toBe(
+      `${sealed} [REDACTED:nuphos-token]`,
+    )
+  })
+
+  test('a token behind an envelope prefix is still redacted', async () => {
+    const tokens = [
+      `ghp_${randomAlnum(36)}`,
+      `nup_${randomAlnum(40)}`,
+      `AKIA${randomAlnum(16).toUpperCase()}`,
+    ]
+
+    for (const token of tokens) {
+      for (const text of [`e2e1.1.${token}`, `e2e1.1.${randomAlnum(60)}-${token}`]) {
+        expect((await redactSecrets(text)).redacted).not.toContain(token)
+        expect(redactSecretsSync(text)).not.toContain(token)
+        expect(redactTokenShapesSync(text)).not.toContain(token)
+      }
+    }
   })
 })
 

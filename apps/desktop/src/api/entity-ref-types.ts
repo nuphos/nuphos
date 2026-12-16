@@ -8,8 +8,9 @@ export type EntityRef = { kind: EntityRefKind; id: string }
  * ref says nothing about what the viewer may not see.
  */
 export type ResolvedEntityRef = EntityRef &
+  // A teammate's public Bot the viewer may not open still has its name.
   (
-    | { accessible: false }
+    | { accessible: false; bot?: true; name?: string }
     | {
         accessible: true
         title: string

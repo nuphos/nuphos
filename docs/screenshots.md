@@ -1,8 +1,9 @@
 # Docs screenshots
 
 The Nuphos app screenshots on the docs site live in `apps/docs/images/shots/`,
-created when `scripts/docs-shots.sh` writes into `apps/docs` (`apps/docs/mint.json`
-now exists; pass `[out]` to write elsewhere).
+created when `scripts/docs-shots.sh` writes into `apps/docs` (`apps/docs/docs.json`
+now exists; pass `[out]` to write elsewhere). The Chinese pages' shots go to
+`apps/docs/zh-Hant/images/shots/` and `apps/docs/zh-Hans/images/shots/`.
 `scripts/docs-shots.sh` takes them from the real Desktop app, signed in to a
 backend on loopback that holds a made-up team. Do not edit that folder by hand:
 a full run empties it and takes every shot again.
@@ -28,9 +29,42 @@ On Linux without `DISPLAY`, `scripts/docs-shots.sh` wraps Playwright in `xvfb-ru
 
 - Arguments after `--` go to Playwright. A run limited this way leaves the
   other images in place.
-- Every run takes each shot in both themes.
+- Every run takes each shot in both themes and in every locale of the set:
+  `en`, `zh-TW` and `zh-CN`, the app's own locale codes. `DOCS_SHOTS_LOCALES=zh-TW`
+  takes only some of them. The tests find what they press by the app's text in
+  the shot's locale, with `t()` from `scripts/shots/i18n.ts`.
 - A failed run prints `Kept <dir>` and keeps the backend logs and PNGs there.
 - Playwright's own results go to `target/docs-shots-results`.
+
+## Running in CI
+
+Without a Linux machine, run the `Docs shots` workflow
+(`.github/workflows/docs-shots.yml`) on a hosted runner instead. It runs the
+same script in the same shell, and uploads the images as artifacts rather than
+committing them.
+
+```sh
+gh workflow run docs-shots.yml --ref <branch>               # every shot
+gh workflow run docs-shots.yml --ref <branch> \
+  -f locales=zh-TW,zh-CN -f grep='(^| )(members-list)$'      # only some
+gh run list --workflow docs-shots.yml --limit 3             # find the run
+gh run watch <run-id>
+gh run download <run-id> -n docs-shots -D /tmp/docs-shots    # the AVIFs
+gh run download <run-id> -n docs-shots-previews -D /tmp/previews
+```
+
+- `locales` takes some of `en`, `zh-TW` and `zh-CN`, comma-separated; empty
+  takes them all.
+- `grep` is Playwright's `-g`. It matches the whole title path, so anchor the
+  ids as above to take only those shots.
+- `workers` is Playwright's `--workers`, 1 to 4, and defaults to 1.
+- `docs-shots` holds the AVIFs laid out as in `apps/docs`, with the Chinese ones
+  under `zh-Hant/` and `zh-Hans/`. Copy them into `apps/docs` to commit them.
+  It is kept for 14 days.
+- `docs-shots-previews` holds a PNG of each light shot, for a look in any
+  browser. It is kept for 7 days.
+- A failed run uploads `docs-shots-results` instead: Playwright's results and
+  the `Kept <dir>` with the backend logs and PNGs.
 
 ## How it works
 

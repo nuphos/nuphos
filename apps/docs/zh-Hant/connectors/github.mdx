@@ -1,0 +1,92 @@
+---
+title: "GitHub"
+description: "安裝 Nuphos GitHub App，讓你的 Bot 與任務可以讀取並處理你選擇的儲存庫。"
+---
+
+本頁說明如何將 GitHub 連接到你的團隊、選擇 Nuphos 可以看到哪些儲存庫，以及決定工作要以團隊身分還是你本人的身分呈現。
+
+**連接器**是你的 Nuphos 團隊與其他服務之間的連結（請見[名詞解釋](/zh-Hant/concepts)）。對 GitHub 而言，連接器就是 **Nuphos GitHub App**：你把它安裝在 GitHub 組織或個人 GitHub 帳號上，再由 GitHub 精確決定它可以存取哪些儲存庫。沒有需要複製或輪替的存取權杖。
+
+## 開始之前
+
+- 你需要在 Nuphos 團隊中具備**管理員**角色，才能安裝團隊 GitHub App。管理員分享給編輯者之後，編輯者就可以使用。檢視者無法使用團隊 GitHub 連線，但可以改為連接個人 GitHub 帳號。請見[團隊與角色](/zh-Hant/team/members-and-roles)。
+- 在 GitHub 上，你需要具備在所選組織或帳號上安裝 App 的權限。如果是組織，通常需要是組織擁有者。
+
+## 安裝 GitHub App
+
+<Steps>
+  <Step title="開啟 GitHub 連接器">
+    開啟**連接器**，找到 **GitHub**，然後開始建立新連線。**連接 GitHub** 對話框會開啟。
+  </Step>
+  <Step title="選擇誰可以使用">
+    在**誰可以使用**底下，選擇可以使用這個連線的隊友。新連線在你分享之前都只有你能使用。
+  </Step>
+  <Step title="在 GitHub 上安裝">
+    按一下**安裝 GitHub App**。GitHub 會在瀏覽器中開啟。選擇組織或個人帳號，然後選擇 **All repositories** 或 **Only select repositories**。在你操作期間，Nuphos 會顯示**正在等待 GitHub… 請在瀏覽器中完成安裝。**
+
+    {/* manual-shot: github-app-install */}
+  </Step>
+  <Step title="在瀏覽器中授權並確認">
+    安裝 App 之後，GitHub 會請你授權 Nuphos，以便驗證你擁有這個安裝。接著瀏覽器會開啟 **Connect GitHub to Nuphos** 頁面，按一下 **Connect** 即可把這個安裝綁定到你的團隊。只有在你按下 **Connect** 之後，Nuphos 中的對話框才會關閉。
+  </Step>
+</Steps>
+
+當 GitHub 出現在你的連線中，而且你可以在 Nuphos 中瀏覽所選的儲存庫時，就代表成功了。
+
+## 選擇 Nuphos 可以看到哪些儲存庫
+
+儲存庫清單由 GitHub 控制，而不是 Nuphos。之後若要新增或移除儲存庫，請在 GitHub 組織或帳號設定的 **Installed GitHub Apps** 底下開啟這個 App，變更它的儲存庫存取權。Nuphos 會自動套用變更，你不需要重新連接。
+
+請選擇足以涵蓋工作所需的最小範圍。無論你要求什麼，Bot 或任務都只能看到 App 獲准存取的儲存庫。
+
+## 團隊身分或你自己的身分
+
+Bot 或任務可以用兩種方式在 GitHub 上操作：
+
+| | 團隊 GitHub App | 你的個人 GitHub 帳號 |
+| --- | --- | --- |
+| **由誰連接** | 管理員 | 你 |
+| **位置** | **連接器** → GitHub | **連接器** → **個人** → GitHub |
+| **在 GitHub 上顯示為** | Nuphos GitHub App | 你自己的 GitHub 登入身分 |
+| **誰可以使用** | 列在其**誰可以使用**清單中的管理員與編輯者 | 只有你 |
+
+團隊 App 適合用於共同的工作，例如審查 pull request、讀取 CI 執行結果，或替團隊開立 issue。當你希望 commit、pull request 與留言顯示你自己的名字時，請連接**個人帳號**。由於團隊 App 不綁定任何一個人的 GitHub 登入身分，即使有人離開組織，它也能繼續運作。
+
+<Note>
+  有些儲存庫只接受已簽章的 commit。當儲存庫有此要求時，請要求 Bot 簽署它的 commit；用權杖推送本身並不會簽署 commit。
+</Note>
+
+## 誰可以使用這個連線
+
+- **管理員**：安裝 App，並管理或移除任何共用連線。
+- **清單中的管理員與編輯者**：可以替自己的任務與 Bot 選取這個連線。檢視者無法使用團隊 GitHub 連線。
+- **連接它的人**：在連線仍為私人時，只有這個人可以使用。
+
+Bot 或任務只能透過替它選取的連線存取 GitHub，而且每次請求存取時，Nuphos 都會重新檢查清單。具破壞性或高風險的雲端變更會等待你的核准；儲存庫編輯、pull request 與其他例行的 GitHub 動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)執行，除非你明確要求代理先確認，否則不會請求核准。請見[核准](/zh-Hant/use/approvals)。
+
+## 你可以這樣問
+
+- *「上一次部署工作流程成功了嗎？裡面改了什麼？」*
+- *「`checkout` 服務在昨天發布後開始失敗，有哪些 pull request 被發布出去？」*
+- *「在 `web-app` 中開一個 issue，摘要說明這次事故。」* 請指明儲存庫名稱，讓 Bot 不必猜測。
+
+## 疑難排解
+
+- **對話框一直在等待。** 請在 GitHub 開啟的瀏覽器分頁中完成安裝。如果你已經關閉它，請按一下**取消**，從**連接器**重新開啟**連接 GitHub**，再按一下**安裝 GitHub App**。
+- **少了某個儲存庫。** 請在 GitHub 上把它加入 App 的儲存庫存取權。
+- **你無法開始建立連線。** 只有管理員可以安裝團隊 App。請詢問管理員，或改為連接你的個人帳號。
+- **Bot 表示它沒有 GitHub 存取權。** 請確認你在連線的**誰可以使用**清單中，並且已替該 Bot 或任務選取這個連線。請見[存取控制](/zh-Hant/security/access-control)。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="誰可以使用連線" icon="users" href="/zh-Hant/security/access-control">
+    將連線分享給合適的隊友。
+  </Card>
+  <Card title="Slack" icon="slack" href="/zh-Hant/connectors/slack">
+    讓 Bot 在團隊原本溝通的地方回覆大家。
+  </Card>
+  <Card title="核准" icon="circle-check" href="/zh-Hant/use/approvals">
+    了解哪些動作在執行前會等待你。
+  </Card>
+</CardGroup>

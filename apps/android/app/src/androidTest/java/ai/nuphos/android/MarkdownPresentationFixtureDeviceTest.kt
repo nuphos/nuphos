@@ -130,4 +130,14 @@ class MarkdownPresentationFixtureDeviceTest {
         assertEquals(24f, (text.left - marker.left) / density, 0.5f)
         assertTrue("The marker must sit within the first line", marker.top >= text.top && marker.bottom <= text.top + 26 * density * compose.density.fontScale + 1)
     }
+
+    @Test fun aCompactLinkWithoutAMarkKeepsTheRegularWeight() {
+        compose.setContent { NuphosTheme { MarkdownText("Read [the notes](https://example.test/notes) first.", compact = true) } }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("the notes", substring = true, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        val link = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
+        // Only a chat post's links, which lead with a mark, turn medium and dotted.
+        assertNull(link?.fontWeight)
+    }
 }

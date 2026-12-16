@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { AnimatePresence, motion } from 'framer-motion'
 import { Bot, Inbox, ListChecks, LoaderCircle } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'

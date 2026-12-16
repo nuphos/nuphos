@@ -7,13 +7,14 @@ import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { logEvent } from '@/lib/observability'
 import { getSlackBindingForTeam, publicSlackInstallationView } from '@/lib/slack/installations'
-import { deleteSlackWorkspaceMappings, revokeSlackBotAccess } from '@/lib/slack/uninstall'
 import {
   buildAuthorizeUrl,
   getDefaultClientCredentials,
   getSetupRedirect,
   isSlackOAuthConfigured,
 } from '@/lib/slack/oauth'
+import { deleteSlackWorkspaceMappings, revokeSlackBotAccess } from '@/lib/slack/uninstall'
+import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
 import { slackPendingOAuth, teamByosBindings } from '@/models'
 import { registerSlackInstallationStatusRoutes } from '@/routes/slack-installations/status-channels'
@@ -35,6 +36,7 @@ slackInstallationsRoutes.get('/', async (c) => {
 })
 
 slackInstallationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
+  await assertBridgesAllowed(c.get('teamId'))
   if (!isSlackOAuthConfigured()) {
     throw new AppError(
       503,

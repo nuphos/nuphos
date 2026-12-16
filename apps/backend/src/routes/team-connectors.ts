@@ -10,7 +10,6 @@ import { listSlackChannelMappings } from '@/lib/slack/agent-bot'
 import { getSlackBindingForTeam, publicSlackInstallationView } from '@/lib/slack/installations'
 import { summarizeSlackLinkedChannels } from '@/lib/slack/linked-channels'
 import { isSlackOAuthConfigured } from '@/lib/slack/oauth'
-import { canRequestUseBinding } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
 import { aliyunAccountsView } from '@/routes/aliyun-accounts'
 import { publicView as asanaAccountView } from '@/routes/asana-accounts'
@@ -122,7 +121,9 @@ teamConnectorsRoutes.get('/', async (c) => {
       doc?.secureframeIntegrations,
       secureframeIntegrationView,
     ),
-    sonarqube: connectorViews('sonarqube', doc?.sonarqubeIntegrations, sonarqubePublicView),
+    sonarqube: connectorViews('sonarqube', doc?.sonarqubeIntegrations, (b) =>
+      sonarqubePublicView(b, c),
+    ),
     notion: connectorViews('notion', doc?.notionIntegrations, notionIntegrationView),
     onprem: connectorViews('onprem', doc?.onpremClusters, onpremClusterView),
     upstash: connectorViews('upstash', doc?.upstashAccounts, upstashAccountView),
@@ -140,14 +141,12 @@ teamConnectorsRoutes.get('/', async (c) => {
       doc?.betterStackIntegrations,
       betterStackIntegrationView,
     ),
-    uptimeKuma: uptimeKumaInstancesView(doc?.uptimeKumaInstances, (access) =>
-      canRequestUseBinding(c, access),
-    ),
+    uptimeKuma: uptimeKumaInstancesView(doc?.uptimeKumaInstances, c),
     tailscale: connectorViews('tailscale', doc?.tailscaleClients, tailscaleClientView),
     zeabur: zeaburBindings.flatMap(zeaburProviderView),
     github: connectorViews('github', doc?.githubInstallations, githubInstallationView),
     gitlab: connectorViews('gitlab', doc?.gitlabAccounts, gitlabBindingView),
-    grafana: connectorViews('grafana', doc?.grafanaInstances, grafanaInstanceView),
+    grafana: connectorViews('grafana', doc?.grafanaInstances, (b) => grafanaInstanceView(b, c)),
     linear: connectorViews('linear', doc?.linearWorkspaces, linearWorkspaceView),
     jira: connectorViews('jira', doc?.jiraSites, jiraSiteView),
     asana: connectorViews('asana', doc?.asanaAccounts, asanaAccountView),

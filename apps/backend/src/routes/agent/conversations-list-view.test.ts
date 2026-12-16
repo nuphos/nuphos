@@ -81,6 +81,7 @@ async function list(...sessionIds: string[]) {
     sessionIds.map(conversation),
     { userId: 'user-a' } as never,
     'team-a',
+    'en',
   )) as { runtimeState: { state: string; channelIds?: string[] }; activeRun: unknown }[]
 }
 
@@ -171,6 +172,7 @@ test('a row leaves out what only the open conversation or the server reads', asy
     ],
     { userId: 'user-a' } as never,
     'team-a',
+    'en',
   )) as Record<string, unknown>[]
 
   expect(row?.title).toBe('Slim')
@@ -201,9 +203,16 @@ test('a Bot whose queue a usage limit holds is out of usage in the list, as its 
     ],
     { userId: 'user-a' } as never,
     'team-a',
+    'zh-TW',
   )) as { presence?: unknown }[]
 
-  expect(held?.presence).toEqual({ state: 'offline', reason: 'usage_limit', resetsAt: until })
+  expect(held?.presence).toEqual({
+    state: 'offline',
+    reason: 'usage_limit',
+    resetsAt: until,
+    message: '這個 Bot 的用量已用完。',
+    action: 'none',
+  })
   expect(free?.presence).toEqual({ state: 'online' })
 })
 
@@ -215,6 +224,7 @@ test("a group chat says so, so a client never takes it for a Bot's 1:1 chat", as
     ],
     { userId: 'user-a' } as never,
     'team-a',
+    'en',
   )) as Record<string, unknown>[]
 
   expect(group?.group).toBe(true)

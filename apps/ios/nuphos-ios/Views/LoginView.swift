@@ -320,7 +320,7 @@ struct LoginView: View {
             .allowsHitTesting(false).accessibilityHidden(true)
         }
         .onChange(of: credential) {
-            if error != nil { clearFeedback() }
+            if error != nil, !credential.isEmpty { clearFeedback() }
             guard path.last == .code, validCode, !signingIn else { return }
             codeFocused = false
             Task { await signIn(password: false) }
@@ -406,7 +406,11 @@ struct LoginView: View {
         defer { busy = false }
         do {
             try await session.emailSignIn(email: cleanEmail, credential: credential, password: password)
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            self.error = error.localizedDescription
+            // A code is single-use, and the server may have taken it before the sign-in failed.
+            if !password { credential = "" }
+        }
     }
 
     private func sendCode() async {

@@ -3,14 +3,14 @@
 // (agent turns, commands, terminals, desktops), as the replica holding the tunnel records on
 // its presence, or while one of its agents is mid-turn: a tool can run long without output.
 // One replica sweeps each minute: two pausing the same Box raced, and usage was noted twice.
-// Once an hour, where the deployment sets BOX_FREE_DELETE_AFTER_DAYS, it also deletes free Boxes
+// Once an hour, where the deployment sets COMPUTER_FREE_DELETE_AFTER_DAYS, it also deletes free Boxes
 // nobody started for that many days (#6122); a returning user gets a new one (box-first-team).
 
 import { Sandbox } from '@insforge/instabox-sdk'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import { boxAgentBusy, hostAgents } from '@/lib/claude-code-preview/box-update'
+import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update'
 import { teams } from '@/lib/identity/shared'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
@@ -80,7 +80,7 @@ const defaultDeps: FreeSweepDeps = {
     const status = (await runtimePresenceStore().get(userId, deviceId))?.status
 
     for (const id of status ? hostAgents({ userId, deviceId }, status) : [])
-      if (await boxAgentBusy(teamId, id, userId)) return true
+      if (await agentBusy(teamId, id, userId)) return true
 
     return false
   },

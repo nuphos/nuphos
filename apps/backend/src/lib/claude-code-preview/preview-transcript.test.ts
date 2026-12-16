@@ -287,6 +287,19 @@ describe('previewHistoryPreamble', () => {
     expect(preamble?.length).toBeLessThan(35_000)
   })
 
+  test('cuts a sealed turn only between envelopes, so each one left still opens', () => {
+    const envelopes = ['a', 'b', 'c', 'd', 'e'].map((fill) => `e2e1.1.${fill.repeat(9_000)}`)
+    const preamble = previewHistoryPreamble([
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: envelopes.join('') }] },
+      { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'next' }] },
+    ] as unknown as UIMessage[])
+    const kept = preamble?.split('…')[1] ?? ''
+
+    expect(kept.startsWith('e2e1.1.')).toBe(true)
+    expect(envelopes.some((one) => kept.startsWith(one))).toBe(true)
+    expect(kept.endsWith(envelopes[4] ?? '')).toBe(true)
+  })
+
   test('previewCompactionSummary reads the stored summary text', async () => {
     expect(await previewCompactionSummary('s', 'u')).toBe('Earlier: set up the cluster.')
   })

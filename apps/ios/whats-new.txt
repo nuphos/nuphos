@@ -1,3 +1,3 @@
-Feature: A Team members screen lets everyone see members and leave a team, and lets administrators invite and manage members. Group chats now show why a Bot cannot reply.
+Feature: An opt-in Apple Watch companion is now embedded in the app. Team members can see what each role can and cannot do.
 
-Fix: Channel rows and on-device runtime controls adapt to iPad and larger text sizes.
+Fix: Saved accounts are recovered after a failed Keychain read, and sign-in errors show on the code screen. Live desktop viewing uses flow control, and the first Bot is introduced by the name you picked.
