@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from '../components/ui/toast'
 import { t } from '../i18n'
 import { CONNECTOR_INFO_LABELS } from '../lib/appRoutes'
-import { deleteMcpServer, mcpServersQuery } from '../lib/query/mcp-servers'
+import { useTeamRole } from '../hooks/useTeamRole'
+import { mcpServersQuery } from '../lib/query/mcp-servers'
 
 import { installedConnectorAddAction } from './cloud/connector-actions'
 import { TeamHomeBindFlow } from './cloud/team-home-bind-flow'
@@ -15,6 +16,7 @@ import { DisconnectConnectorDialog } from './connector-info/DisconnectConnectorD
 import { loadConnectorInfos } from './connector-info/loadConnectorInfo'
 import { ManagedConnectorInfoView } from './connector-info/ManagedConnectorDetail'
 import { hasConnectorManagement } from './connector-info/managementProviders'
+import { mcpServerConnectionMeta, useCustomMcpOAuthReload } from './connector-info/mcpServerActions'
 import { McpServerEditorDialog } from './connector-info/McpServerEditorDialog'
 import { useEscapeToExit } from './connector-info/useEscapeToExit'
 import { ManageOnpremCredentialDialog } from './ManageOnpremCredentialDialog'
@@ -106,7 +108,10 @@ export function ConnectorInfoView({
   const [manageAccess, setManageAccess] = useState<OnpremCluster | null>(null)
   const [replaceKey, setReplaceKey] = useState<{ id: string; name: string } | null>(null)
   const [mcpEditor, setMcpEditor] = useState<McpServerEditorTarget>(null)
+  const isAdmin = useTeamRole(teamId) === 'ADMINISTRATOR'
   const mcpServers = useQuery({ ...mcpServersQuery(teamId), enabled: provider === 'mcp' }).data
+
+  useCustomMcpOAuthReload(provider === 'mcp', () => setReloadKey((key) => key + 1))
 
   useResetOnKey(
     `${teamId}|${provider}|${connectorId}|${String(refreshKey)}|${String(reloadKey)}`,
@@ -149,10 +154,17 @@ export function ConnectorInfoView({
   useEscapeToExit(onExit, rootRef)
 
   const providerLabel = CONNECTOR_INFO_LABELS[provider]
-  const addAction = installedConnectorAddAction(provider)
-  const mcpServer = (id: string) => mcpServers?.find((server) => server.id === id) ?? null
+  const addAction = provider === 'mcp' && !isAdmin ? null : installedConnectorAddAction(provider)
+  const mcpMeta = (id: string) =>
+    mcpServerConnectionMeta({
+      teamId,
+      server: mcpServers?.find((server) => server.id === id) ?? null,
+      isAdmin,
+      onEdit: setMcpEditor,
+      onChanged: onBindingsChanged,
+    })
   const disconnectAction = (id: string) =>
-    provider === 'mcp' ? () => deleteMcpServer(teamId, id) : disconnectActionForConnection(id)
+    provider === 'mcp' ? mcpMeta(id).disconnectAction : disconnectActionForConnection(id)
   const onBindingsChanged = () => {
     setReloadKey((key) => key + 1)
     onConnectionsChanged()
@@ -208,11 +220,13 @@ export function ConnectorInfoView({
                     },
                   ]
                 : []),
-              ...(provider === 'mcp'
-                ? [{ label: t('Edit'), onOpen: () => setMcpEditor(mcpServer(connection.id)) }]
-                : []),
+              ...(provider === 'mcp' ? mcpMeta(connection.id).actions : []),
             ],
             canDisconnect: Boolean(disconnectAction(connection.id)),
+            disconnectLabel:
+              provider === 'mcp' ? mcpMeta(connection.id).disconnectLabel : undefined,
+            statusLabel: provider === 'mcp' ? mcpMeta(connection.id).statusLabel : undefined,
+            statusTone: provider === 'mcp' ? mcpMeta(connection.id).statusTone : undefined,
             attention: attentionForConnection?.(connection.id),
             details:
               connection.id === selectedId && hasConnectorManagement(provider) ? (

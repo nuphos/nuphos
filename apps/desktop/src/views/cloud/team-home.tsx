@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { t } from '../../i18n'
 import { CONNECTOR_INFO_LABELS } from '../../lib/appRoutes'
 
+import { mcpServerAuthType, mcpServerRowStatus } from '../connector-info/mcpServerStatus'
+
 import { applyFilter } from './shared'
 import { TeamHomeBindFlow } from './team-home-bind-flow'
 import { buildCloudConnectorRows } from './team-home-rows-cloud'
@@ -148,7 +150,10 @@ export function TeamHomeView({
       provider: 'mcp' as const,
       account: server.name,
       principal: server.url,
-      status: t('MCP server'),
+      status: mcpServerRowStatus(server),
+      ...(mcpServerAuthType(server) === 'oauth' && server.oauthStatus === 'expired'
+        ? { attention: t('Sign-in expired') }
+        : {}),
       onAction: () =>
         onOpenConnectorInfo({ provider: 'mcp', connectorId: server.id, name: server.name }),
     })),

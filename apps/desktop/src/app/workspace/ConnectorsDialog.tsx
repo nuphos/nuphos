@@ -222,8 +222,7 @@ function ConnectorsList({
   onOpenConnectorInfo: (detail: ConnectorDetailRef) => void
 }) {
   const { accounts } = info
-  const isAdmin = ws.currentTeam?.role === 'ADMINISTRATOR'
-  const mcpServers = useQuery({ ...mcpServersQuery(info.scope.teamId), enabled: isAdmin }).data
+  const mcpServers = useQuery(mcpServersQuery(info.scope.teamId)).data
 
   return (
     <TeamHomeView

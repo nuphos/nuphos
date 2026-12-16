@@ -84,9 +84,12 @@ oidc:
 # an agent: the backend issues short-lived Gemini Live API tokens with the key,
 # and Google bills its project for every call. Add VOICE_CALL_MAX_MINUTES (30
 # by default) or GEMINI_LIVE_MODEL to backend.extraEnv to change those.
+# With an OpenAI API key set, the mobile apps can use voice input: the backend
+# sends recordings to OpenAI for transcription, billed to the key's account.
 voice:
   geminiApiKey: '' # GEMINI_API_KEY, or put it in secrets.existingSecret
   monthlyMinutes: '' # VOICE_CALL_MONTHLY_MINUTES per team; empty is unlimited
+  openaiApiKey: '' # OPENAI_API_KEY, or put it in secrets.existingSecret
 
 # Left empty, each value is generated on first install and kept on upgrade.
 # Tools that render without cluster access (helm template, Argo CD) regenerate

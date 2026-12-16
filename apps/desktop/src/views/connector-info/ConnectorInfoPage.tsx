@@ -64,11 +64,13 @@ function ConnectionDetails({
   providerLabel,
   actions,
   onDisconnect,
+  disconnectLabel,
 }: {
   info: ConnectorInfo
   providerLabel: string
   actions: ConnectorInfoAction[]
   onDisconnect?: () => void
+  disconnectLabel?: string
 }) {
   const externalUrl = info.externalUrl
   const hasActions = actions.length > 0 || Boolean(externalUrl) || Boolean(onDisconnect)
@@ -114,7 +116,7 @@ function ConnectionDetails({
                 className="flex h-8 items-center gap-1.5 rounded-lg border border-status-danger/25 bg-status-danger/5 px-3 text-[12.5px] font-medium text-status-danger transition-colors hover:border-status-danger/40 hover:bg-status-danger/10"
               >
                 <Unplug className="h-3.5 w-3.5" strokeWidth={1.9} />
-                {t('Disconnect')}
+                {disconnectLabel ?? t('Disconnect')}
               </button>
             )}
           </div>
@@ -157,6 +159,9 @@ export function ConnectorInfoPage({
     inAppActions?: ConnectorInfoAction[]
     details?: ReactNode
     canDisconnect?: boolean
+    disconnectLabel?: string
+    statusLabel?: string
+    statusTone?: 'success' | 'warning' | 'neutral'
     /** Replaces "Connected" when the connection needs someone to act. */
     attention?: string
   }[]
@@ -233,10 +238,14 @@ export function ConnectorInfoPage({
                   <div className="flex items-center gap-1.5 rounded-full border border-line-control/55 bg-surface px-2.5 py-1 text-[11.5px] text-secondary">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        connection.attention ? 'bg-warning' : 'bg-status-success'
+                        connection.attention || connection.statusTone === 'warning'
+                          ? 'bg-warning'
+                          : connection.statusTone === 'neutral'
+                            ? 'bg-line-control'
+                            : 'bg-status-success'
                       }`}
                     />
-                    {connection.attention ?? t('Connected')}
+                    {connection.attention ?? connection.statusLabel ?? t('Connected')}
                   </div>
                   <ChevronRight
                     className={`h-4 w-4 flex-none text-tertiary transition-transform duration-[280ms] ${
@@ -256,6 +265,7 @@ export function ConnectorInfoPage({
                       info={connection.info}
                       providerLabel={providerLabel}
                       actions={connection.inAppActions ?? []}
+                      disconnectLabel={connection.disconnectLabel}
                       onDisconnect={
                         connection.canDisconnect
                           ? () => onDisconnect(connection.id, connection.info.name)
