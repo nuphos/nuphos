@@ -63,7 +63,7 @@ async function verifyMermaidTheme(
   await page.screenshot({ path: `${artifacts}/mermaid-inline-${colorScheme}.png` })
 
   await preview.click()
-  await lightbox.locator('svg').waitFor()
+  await lightbox.getByTestId('mermaid-lightbox-canvas').locator('svg').waitFor()
   await page.waitForTimeout(150)
   await page.screenshot({ path: `${artifacts}/mermaid-fullscreen-${colorScheme}.png` })
 
