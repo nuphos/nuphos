@@ -135,6 +135,7 @@ export function PointStageCard({ q, ask }: { q: PointQuestion; ask: PointAsk }) 
     case 'recording':
       return (
         <RecordingCard
+          shortcut={ask.shortcut}
           target={ask.window && windowName(ask.window)}
           levels={q.recorder.levels}
           elapsedMs={q.recorder.elapsedMs}
