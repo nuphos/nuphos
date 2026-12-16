@@ -1,3 +1,5 @@
+import { isDocxFile } from './docxPreview.ts'
+
 // Agents cite files they touched as plain markdown links — an absolute
 // runtime path, or one relative to the workspace, optionally with a `:line`
 // suffix. Those paths live on the conversation's runtime, so a click opens
@@ -64,7 +66,9 @@ function encodeBase64(bytes: Uint8Array): string {
 export function runtimeFilePreviewFromBytes(
   bytes: Uint8Array,
   base64?: string,
-): { image: string } | { text: string } | null {
+  fileName?: string,
+): { image: string } | { text: string } | { docx: Uint8Array } | null {
+  if (fileName && isDocxFile(fileName)) return { docx: bytes }
   const head = Array.from(bytes.subarray(0, 12))
   let type: string | undefined
 
@@ -87,8 +91,8 @@ export function runtimeFilePreviewFromBytes(
 
 export function runtimeFilePreview(
   file: RuntimeFileContent,
-): { image: string } | { text: string } | null {
+): { image: string } | { text: string } | { docx: Uint8Array } | null {
   const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
 
-  return runtimeFilePreviewFromBytes(bytes, file.data)
+  return runtimeFilePreviewFromBytes(bytes, file.data, file.name)
 }
