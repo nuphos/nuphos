@@ -6,7 +6,7 @@ import { agentConversations } from './shared'
 
 import type { ClosedInputRequest } from './closed-input-requests'
 import type { SecretField } from '@/lib/agent/tools-skilled/decision-secrets'
-import type { CredentialRef } from '@/lib/agent/tools-skilled/decision-tools'
+import type { CredentialRef } from '@/lib/agent/tools-skilled/decision-credentials'
 import type { ExplicitUserDecision } from '@/lib/agent/tools-skilled/types'
 import type { WaitingAnswer } from '@/lib/agent/waiting-answers'
 import type { ConnectorCard } from '@/lib/byos/connector-grants'

@@ -3,7 +3,7 @@ import { parseAtlasError } from '../../api/errors'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { personalCredentialsChanged } from '../../lib/query/account'
-import { refreshAllMcpServers, refreshMcpServers } from '../../lib/query/mcp-servers'
+import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
@@ -162,12 +162,13 @@ export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPa
     })
 
     window.dispatchEvent(event)
-    if (teamId) refreshMcpServers(teamId)
-    else refreshAllMcpServers()
-    window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
-    if (error && !event.defaultPrevented) {
-      toast.error(t("Sign-in didn't finish. Try again."))
+    if (error) {
+      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
+
+      return
     }
+    if (teamId) refreshMcpServers(teamId)
+    window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
 
     return
   }

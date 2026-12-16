@@ -2,14 +2,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 
 import { contextFields } from './decision-about'
-import {
-  CREDENTIAL_REF,
-  CUSTOM_MCP_CREDENTIAL_REF,
-  PERSONAL_CREDENTIAL_REF,
-  integrationTargetProblem,
-  isCredentialRef,
-  isPersonalCredentialRef,
-} from './decision-credentials'
+import { CREDENTIAL_REF, integrationTargetProblem } from './decision-credentials'
 import {
   bodyField,
   bodyRequired,
@@ -70,20 +63,6 @@ export const CONNECTABLE_PROVIDERS = {
 } as const satisfies Record<string, SelectionKey>
 
 export type ConnectableProvider = keyof typeof CONNECTABLE_PROVIDERS
-
-export {
-  CREDENTIAL_REF,
-  CUSTOM_MCP_CREDENTIAL_REF,
-  PERSONAL_CREDENTIAL_REF,
-  integrationTargetProblem,
-  isCredentialRef,
-  isPersonalCredentialRef,
-}
-export type {
-  CredentialRef,
-  CustomMcpCredentialRef,
-  PersonalCredentialRef,
-} from './decision-credentials'
 
 /** A `computer` card's answers, which its clients draw as its own buttons. */
 export const COMPUTER_OPTIONS = ["I'm done", 'Skip'] as const

@@ -115,7 +115,6 @@ export function CustomMcpConnectCard({
   const credentials = useContext(ConnectCardContext)?.credentials
   const interactive = Boolean(credentials && teamId) && state === 'open'
   const [phases, setPhases] = useState<Record<string, Phase>>({})
-  const [claimedIds, setClaimedIds] = useState<string[]>([])
   const servers = credentials?.options.mcpServers ?? []
 
   const serverOf = (id: string) =>
@@ -125,6 +124,7 @@ export function CustomMcpConnectCard({
     setPhases((prev) => ({ ...prev, [id.toLowerCase()]: phase }))
 
   useEffect(() => {
+    if (!interactive || !credentials) return
     const onOAuthEvent = (raw: Event) => {
       const event = raw as CustomEvent<PersonalCredentialDeepLinkPayload | undefined>
       const detail = event.detail
@@ -139,16 +139,22 @@ export function CustomMcpConnectCard({
       const normalized = matched.toLowerCase()
       const wasConnecting = phases[normalized] === 'connecting'
 
-      if (wasConnecting) event.preventDefault()
+      if (!wasConnecting) {
+        // Another surface completed sign-in: refresh options so this open card
+        // updates to "Use in task", without silently mutating its selection.
+        if (!detail.error) credentials.onOpen()
+
+        return
+      }
+      event.preventDefault()
       if (detail.error) {
-        if (wasConnecting) setPhase(normalized, 'error')
+        setPhase(normalized, 'error')
 
         return
       }
       setPhase(normalized, 'idle')
-      setClaimedIds((prev) => (prev.includes(normalized) ? prev : [...prev, normalized]))
-      credentials?.onOpen()
-      if (credentials && !credentials.value.allCredentials) {
+      credentials.onOpen()
+      if (!credentials.value.allCredentials) {
         const nextIds = selectMcpServerId(credentials.value.mcpServerIds, matched)
 
         if (nextIds.length !== credentials.value.mcpServerIds.length) {
@@ -160,17 +166,17 @@ export function CustomMcpConnectCard({
     window.addEventListener(CUSTOM_MCP_OAUTH_CHANGED, onOAuthEvent)
 
     return () => window.removeEventListener(CUSTOM_MCP_OAUTH_CHANGED, onOAuthEvent)
-  }, [credentials, phases, serverIds])
+  }, [credentials, interactive, phases, serverIds])
 
-  const statusOf = (serverId: string): CustomMcpRowStatus => {
-    const normalized = serverId.toLowerCase()
-
-    if (claimedIds.includes(normalized)) return 'connected'
-
-    return credentials
-      ? customMcpConnectStatus(serverId, credentials.value, servers, phases[normalized] ?? 'idle')
+  const statusOf = (serverId: string): CustomMcpRowStatus =>
+    credentials
+      ? customMcpConnectStatus(
+          serverId,
+          credentials.value,
+          servers,
+          phases[serverId.toLowerCase()] ?? 'idle',
+        )
       : 'idle'
-  }
 
   async function signIn(serverId: string) {
     if (!teamId) return

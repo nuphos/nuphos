@@ -22,21 +22,6 @@ export function refreshMcpServers(teamId: string) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.credentialOptions(teamId) })
 }
 
-/** After a deep link without a known team id: refresh every team's MCP list and credential options. */
-export function refreshAllMcpServers() {
-  void queryClient.invalidateQueries({
-    predicate: (query) => {
-      const key = query.queryKey
-
-      return (
-        Array.isArray(key) &&
-        key[0] === 'team' &&
-        (key[2] === 'mcp-servers' || key[2] === 'credential-options')
-      )
-    },
-  })
-}
-
 export async function deleteMcpServer(teamId: string, id: string) {
   await api.atlasDeleteMcpServer(teamId, id)
   refreshMcpServers(teamId)

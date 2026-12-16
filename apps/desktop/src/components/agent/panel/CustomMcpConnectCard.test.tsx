@@ -16,9 +16,9 @@ mock.module('../../../views/settings/personalCredentials', () => ({
 
 const { ConnectCardContext } = await import('./connectCardContext')
 const { parseConnectRequest } = await import('./connectCardModel')
-const { customMcpConnectStatus } = await import('./customMcpCardModel')
 const { allCredentialAccess } = await import('./credentialAccess')
 const { CustomMcpConnectCard } = await import('./CustomMcpConnectCard')
+const { customMcpConnectStatus } = await import('./customMcpCardModel')
 
 const SERVER_ID = '65f000000000000000000001'
 
@@ -108,24 +108,25 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
   const root = createRoot(container as unknown as HTMLElement)
   const onChange = mock()
   const onOpen = mock()
-  const access = {
-    value: { ...allCredentialAccess({}), mcpServerIds: [] },
-    options: {
-      mcpServers: [
-        {
-          id: SERVER_ID,
-          name: 'Linear MCP',
-          url: 'https://mcp.linear.example/mcp',
-          authType: 'oauth' as const,
-          oauthStatus: 'not_signed_in' as const,
-        },
-      ],
-    },
-    onChange,
-    onOpen,
-  } as unknown as NonNullable<ConnectCardContextValue['credentials']>
+  const makeAccess = (oauthStatus: 'not_signed_in' | 'connected', mcpServerIds: string[]) =>
+    ({
+      value: { ...allCredentialAccess({}), mcpServerIds },
+      options: {
+        mcpServers: [
+          {
+            id: SERVER_ID,
+            name: 'Linear MCP',
+            url: 'https://mcp.linear.example/mcp',
+            authType: 'oauth' as const,
+            oauthStatus,
+          },
+        ],
+      },
+      onChange,
+      onOpen,
+    }) as unknown as NonNullable<ConnectCardContextValue['credentials']>
 
-  await act(() =>
+  const renderCard = (access: NonNullable<ConnectCardContextValue['credentials']>) =>
     root.render(
       createElement(
         ConnectCardContext.Provider,
@@ -138,8 +139,9 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
           state: 'open',
         }),
       ),
-    ),
-  )
+    )
+
+  await act(() => renderCard(makeAccess('not_signed_in', [])))
 
   assert.ok(container.textContent?.includes('Sign in to Linear MCP'), container.textContent)
   assert.ok(
@@ -190,9 +192,106 @@ test('CustomMcpConnectCard handles sign-in completion and inline error without e
     dom.dispatchEvent(okEvent)
   })
   assert.equal(okEvent.defaultPrevented, true)
-  assert.ok(container.textContent?.includes('Connected'), container.textContent)
   assert.equal(onOpen.mock.calls.length, 1)
   assert.deepEqual(onChange.mock.calls.at(-1)?.[0].mcpServerIds, [SERVER_ID])
+
+  // Once options reload with the connected status and selected id, card shows done state.
+  await act(() => renderCard(makeAccess('connected', [SERVER_ID])))
+  assert.ok(container.textContent?.includes('Connected'), container.textContent)
+
+  await act(() => root.unmount())
+})
+
+test('CustomMcpConnectCard never mutates credentials in closed cards or cards that did not start sign-in', async () => {
+  const dom = setUpDom()
+  const { createRoot } = await import('react-dom/client')
+  const container = dom.document.createElement('div')
+
+  dom.document.body.append(container)
+  const root = createRoot(container as unknown as HTMLElement)
+  const onChangeOpen = mock()
+  const onOpenOpen = mock()
+  const onChangeClosed = mock()
+  const onOpenClosed = mock()
+
+  const baseOptions = {
+    mcpServers: [
+      {
+        id: SERVER_ID,
+        name: 'Linear MCP',
+        url: 'https://mcp.linear.example/mcp',
+        authType: 'oauth' as const,
+        oauthStatus: 'not_signed_in' as const,
+      },
+    ],
+  }
+
+  await act(() =>
+    root.render(
+      createElement(
+        'div',
+        null,
+        createElement(
+          ConnectCardContext.Provider,
+          {
+            value: {
+              send: () => true,
+              credentials: {
+                value: { ...allCredentialAccess({}), mcpServerIds: [] },
+                options: baseOptions,
+                onChange: onChangeOpen,
+                onOpen: onOpenOpen,
+              } as unknown as NonNullable<ConnectCardContextValue['credentials']>,
+            },
+          },
+          createElement(CustomMcpConnectCard, {
+            toolCallId: 'call-open-idle',
+            teamId: 'team-1',
+            serverIds: [SERVER_ID],
+            reason: 'Idle open card',
+            state: 'open',
+          }),
+        ),
+        createElement(
+          ConnectCardContext.Provider,
+          {
+            value: {
+              send: () => true,
+              credentials: {
+                value: { ...allCredentialAccess({}), mcpServerIds: [] },
+                options: baseOptions,
+                onChange: onChangeClosed,
+                onOpen: onOpenClosed,
+              } as unknown as NonNullable<ConnectCardContextValue['credentials']>,
+            },
+          },
+          createElement(CustomMcpConnectCard, {
+            toolCallId: 'call-closed',
+            teamId: 'team-1',
+            serverIds: [SERVER_ID],
+            reason: 'Closed card',
+            state: 'closed',
+          }),
+        ),
+      ),
+    ),
+  )
+
+  const externalEvent = new dom.CustomEvent(personalCredentials.CUSTOM_MCP_OAUTH_CHANGED, {
+    detail: { provider: 'custom-mcp', serverId: SERVER_ID, teamId: 'team-1' },
+    cancelable: true,
+  })
+
+  await act(() => {
+    dom.dispatchEvent(externalEvent)
+  })
+  assert.equal(externalEvent.defaultPrevented, false)
+  // Open idle card reloads options so it can offer "Use in task", without mutating selection.
+  assert.equal(onOpenOpen.mock.calls.length, 1)
+  assert.equal(onChangeOpen.mock.calls.length, 0)
+  // Closed card does nothing at all.
+  assert.equal(onOpenClosed.mock.calls.length, 0)
+  assert.equal(onChangeClosed.mock.calls.length, 0)
 
   await act(() => root.unmount())
 })
