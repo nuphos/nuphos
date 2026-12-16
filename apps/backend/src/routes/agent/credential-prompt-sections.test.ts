@@ -40,14 +40,18 @@ describe('Grafana and SonarQube lines', () => {
       [{ instanceId: '0123456789abcdef01234567', name: 'Grafana', grafanaUrl: saved }],
       'team-1',
     )
-    appendSonarqubeIntegrationLines(lines, [
-      { integrationId: '0123456789abcdef01234568', label: 'SonarQube', baseUrl: saved },
-    ])
+    appendSonarqubeIntegrationLines(
+      lines,
+      [{ integrationId: '0123456789abcdef01234568', label: 'SonarQube', baseUrl: saved }],
+      'team-1',
+    )
 
     const text = lines.join('\n')
 
     expect(text).toContain('grafanaUrl=https://metrics.example.com/base;')
-    expect(text).toMatch(/baseUrl=https:\/\/metrics\.example\.com\/base$/m)
+    expect(text).toContain(
+      'baseUrl=https://metrics.example.com/base; proxyBase="/teams/team-1/sonarqube-integrations/0123456789abcdef01234568/proxy"',
+    )
     expect(text).not.toMatch(/pass@|token=t|#k/)
   })
 })
