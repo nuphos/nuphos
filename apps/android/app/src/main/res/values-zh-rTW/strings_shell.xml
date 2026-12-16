@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">轉寫並編輯</string>
     <string name="shell_voice_transcribe_send">轉寫並傳送</string>
     <string name="shell_voice_subscription">語音輸入包含在 Nuphos 訂閱方案中。</string>
+    <string name="shell_voice_not_on_server">此伺服器未提供語音輸入。</string>
     <string name="shell_voice_prompt_save_failed">無法儲存提示詞。</string>
     <string name="shell_voice_prompt">轉寫提示詞</string>
     <string name="shell_voice_reset_prompt">重設提示詞</string>

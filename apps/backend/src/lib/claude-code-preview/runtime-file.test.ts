@@ -151,3 +151,41 @@ test('a large file is sized, uploaded to a new download transfer, then finalized
   // The user's own transfer: no download card in the conversation.
   expect(create.mock.calls[0]?.[0].sessionId).toBeUndefined()
 })
+
+test('shareRuntimeFile rejects files over maxBytes right after stat without uploading', async () => {
+  const params: { action?: string }[] = []
+  const acquire = spyOn(controlRegistry, 'acquire').mockResolvedValue({
+    runJob: async (input: { stdin?: string }) => {
+      const parsed = JSON.parse(input.stdin ?? '{}') as { params: { action?: string } }
+
+      params.push(parsed.params)
+
+      return { stdout: JSON.stringify({ name: 'big.log', size: 6 * 1024 * 1024 }) }
+    },
+  } as unknown as Awaited<ReturnType<typeof controlRegistry.acquire>>)
+  const create = spyOn(transfers, 'createTransfer')
+
+  restore = () => {
+    acquire.mockRestore()
+    create.mockRestore()
+  }
+  conversation = {
+    sessionId: 's',
+    userId: 'owner',
+    teamId: '0123456789abcdef01234567',
+    runtimeId: 'r',
+  }
+
+  await expect(
+    shareRuntimeFile(
+      '0123456789abcdef01234567',
+      'owner',
+      'r',
+      's',
+      '/data/big.log',
+      5 * 1024 * 1024,
+    ),
+  ).rejects.toMatchObject({ code: 'file_too_large', status: 413 })
+  expect(params.map((p) => p.action)).toEqual(['stat'])
+  expect(create).not.toHaveBeenCalled()
+})

@@ -66,7 +66,7 @@ fun ShareSessionSheet(state: SharingState, url: String?, viewerId: String?, onDi
     CompositionLocalProvider(LocalGroupedColors provides colors) {
         ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = colors.sheet) {
             Column(Modifier.fillMaxWidth().imePadding()) {
-                SheetBar(stringResource(R.string.chat_share), onDone = onDismiss)
+                SheetBar(stringResource(R.string.chat_share_add_people), onDone = onDismiss)
                 LazyColumn(Modifier.fillMaxWidth().testTag("share-sheet"),
                     contentPadding = PaddingValues(start = Grouped.margin, end = Grouped.margin, bottom = 24.dp)) {
                     if (url != null) item(key = "link") {

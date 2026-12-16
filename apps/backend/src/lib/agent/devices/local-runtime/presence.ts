@@ -2,6 +2,7 @@ import { redisEnabled, withRedis } from '@/lib/redis'
 
 import { parseJson } from './protocol'
 import { processSingleton } from './singleton'
+import { statusAgents } from './status-agents'
 
 import type { BoxMetrics } from '../metrics-schema'
 import type { LocalRuntimeStatus } from './protocol'
@@ -36,21 +37,14 @@ export function publishAtOnce(
   reported: LocalRuntimeStatus,
 ): boolean {
   return (
-    Object.entries(reported.agents).some(
-      ([provider, agent]) =>
-        agent?.models?.models.length &&
-        !agent.models.failed &&
-        previousStatus?.agents[provider as keyof LocalRuntimeStatus['agents']]?.models?.failed,
-    ) ||
-    (reported.instances ?? []).some(
-      (agent) =>
-        agent.models?.models.length &&
-        !agent.models.failed &&
-        previousStatus?.instances?.some(
-          (previous) => previous.instanceId === agent.instanceId && previous.models?.failed,
-        ),
-    ) ||
-    JSON.stringify(previousStatus?.agentUpdate) !== JSON.stringify(reported.agentUpdate)
+    statusAgents(reported).some((agent) => {
+      if (!agent.models?.models.length || agent.models.failed) return false
+      const previous = agent.instanceId
+        ? previousStatus?.instances?.find((entry) => entry.instanceId === agent.instanceId)
+        : previousStatus?.agents[agent.provider]
+
+      return Boolean(previous?.models?.failed)
+    }) || JSON.stringify(previousStatus?.agentUpdate) !== JSON.stringify(reported.agentUpdate)
   )
 }
 

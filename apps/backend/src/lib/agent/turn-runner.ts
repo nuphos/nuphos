@@ -52,6 +52,8 @@ export type TriggerRunParams = {
   channelIds?: string[]
   /** Only channel posts started this turn: its end is not pushed to the owner. */
   channelWoken?: boolean
+  /** Only Trigger fires started this turn: a plain finish is not pushed to the owner. */
+  triggerWoken?: boolean
   /** No message in the turn came from a person or a human answer. */
   internalWoken?: boolean
 }
