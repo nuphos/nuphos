@@ -9,6 +9,7 @@ import { resolveEntityRefs } from '@/lib/agent/entity-refs'
 import { getActiveAgentRunForSession, knownRunChannels } from '@/lib/agent/run-store'
 import { getTeamMembers, getTeamMembership } from '@/lib/identity'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
+import { plaintextRefused } from '@/lib/team-encryption'
 
 import type { AgentConversation } from '@/lib/agent/db'
 import type { EntityRef } from '@/lib/agent/entity-refs'
@@ -38,9 +39,13 @@ export async function memberChannel(ctx: PreviewToolContext, id: string) {
 
 /**
  * A channel this conversation posts in, and who speaks there: itself as a Bot, else the Bot
- * above it, as a Task opens a chat in its Bot's place. That Bot must be in the channel.
+ * above it, as a Task opens a chat in its Bot's place. That Bot must be in the channel. In an
+ * end-to-end encrypted team it says only what its computer sealed (#7259).
  */
-export async function speakerIn(ctx: PreviewToolContext, id: string) {
+export async function speakerIn(ctx: PreviewToolContext, id: string, text: string) {
+  const refused = await plaintextRefused(ctx.teamId, text)
+
+  if (refused) throw new Error(refused)
   const self = await owner(ctx)
   const speaker = await speakingBot(self).catch(() => self)
   const channel = await getConversationBySessionId(id)
