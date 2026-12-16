@@ -61,6 +61,7 @@ export const CONNECTABLE_PROVIDERS = {
   volcengine: 'volcengineAccountIds',
   huawei: 'huaweiAccountIds',
   'onprem-k8s': 'onpremClusterIds',
+  monid: 'managedConnectorIds',
 } as const satisfies Record<string, SelectionKey>
 
 export type ConnectableProvider = keyof typeof CONNECTABLE_PROVIDERS

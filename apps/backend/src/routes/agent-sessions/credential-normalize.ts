@@ -1,3 +1,4 @@
+import { isManagedConnectorId } from '@/lib/managed-connector-types'
 import { PERSONAL_CREDENTIAL_PROVIDERS } from '@/models'
 
 import type { PersonalCredentialProvider } from '@/models'
@@ -57,6 +58,9 @@ export function normalizeCredentialAccess(
     upstashAccountIds: optionalCredentialIds(access?.upstashAccountIds),
     cloudflareAccountIds: optionalCredentialIds(access?.cloudflareAccountIds),
     instaboxAccountIds: optionalCredentialIds(access?.instaboxAccountIds),
+    managedConnectorIds: optionalCredentialIds(access?.managedConnectorIds)?.filter(
+      isManagedConnectorId,
+    ),
     personalCredentialIds: optionalCredentialIds(access?.personalCredentialIds)?.filter(
       (id): id is PersonalCredentialProvider =>
         (PERSONAL_CREDENTIAL_PROVIDERS as readonly string[]).includes(id),
