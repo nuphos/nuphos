@@ -264,4 +264,24 @@ describe('createTeamMcpProxyHandler', () => {
     expect(res.status).toBe(413)
     expect(await res.text()).toContain('payload_too_large')
   })
+
+  test('refuses OAuth custom MCP servers on the team proxy (direct runtime connect only)', async () => {
+    const server = { ...serverDoc(), authType: 'oauth' as const, headers: [] }
+
+    rows.push(server as unknown as Doc)
+    const app = makeApp({
+      selectedIds: [server._id.toHexString()],
+      fetch: async () => {
+        throw new Error('must not dial')
+      },
+    })
+
+    const res = await app.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('mcp_server_direct_only')
+  })
 })

@@ -1,9 +1,9 @@
 import { ObjectId } from 'mongodb'
 
 import { credentialSourceOf } from '@/lib/agent/db/credential-source'
-import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { OutboundBlockedError, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError, logEvent } from '@/lib/observability'
+import { personalCustomMcpToken } from '@/lib/personal-credentials/custom-mcp-oauth-store'
 import { withAllExpanded } from '@/routes/agent/credential-access'
 
 import {
@@ -13,9 +13,11 @@ import {
   declarationBytes,
 } from './declaration-budget'
 import { listRemoteMcpDeclaration, mcpListFailure } from './remote-declaration'
+import { resolveServerHeaders } from './server-headers'
 import { mcpServerUrlReason, reservedMcpServerName, teamMcpServers } from './team-servers'
 
 import type { McpToolDeclaration } from './declaration-budget'
+import type { ResolveCustomMcpOAuthToken } from './server-headers'
 import type { TeamMcpServer } from './team-servers'
 import type { AcpHttpMcpServer } from '@/lib/claude-code-preview/openab-acp-session'
 
@@ -50,6 +52,7 @@ export type AssembleMcpServersArgs = {
    * is then authorized live and dialed via `pinnedFetch` on the backend.
    */
   proxy?: CustomMcpProxyTarget
+  resolveOAuthToken?: ResolveCustomMcpOAuthToken
   /** Classifies the host the way a dial would. Defaults to `resolvePublicTarget`. */
   checkEgress?: (url: string) => Promise<void>
   /** Reads the server's tool declaration. Defaults to a streamable-HTTP `tools/list`. */
@@ -123,17 +126,6 @@ function unreadNotice(name: string, err: unknown): string {
   )
 }
 
-function openHeaders(server: TeamMcpServer): { name: string; value: string }[] | undefined {
-  try {
-    return server.headers.map((header) => ({
-      name: header.name,
-      value: decryptCustomMcpSecret(header.value),
-    }))
-  } catch {
-    return undefined
-  }
-}
-
 type ListDeclaration = NonNullable<AssembleMcpServersArgs['listDeclaration']>
 
 // Antigravity shares one declaration budget across every MCP server (#4148). A server
@@ -199,14 +191,14 @@ export async function assembleConversationMcpServers(
       notices.push(`${server.name} was not added: its name is reserved for Nuphos. Rename it.`)
       continue
     }
-    const headers = openHeaders(server)
+    const resolved = await resolveServerHeaders(server, args.resolveOAuthToken)
 
-    if (!headers) {
-      notices.push(
-        `${server.name} was not added: its headers could not be decrypted. Re-enter them.`,
-      )
+    if ('notice' in resolved) {
+      notices.push(resolved.notice)
       continue
     }
+    const { headers, isOAuth } = resolved
+
     try {
       await checkEgress(server.url)
     } catch (err) {
@@ -222,7 +214,7 @@ export async function assembleConversationMcpServers(
       }
       used = room.used
     }
-    if (args.proxy) {
+    if (args.proxy && !isOAuth) {
       const base = args.proxy.baseUrl.endsWith('/')
         ? args.proxy.baseUrl.slice(0, -1)
         : args.proxy.baseUrl
@@ -249,6 +241,8 @@ export async function assembleConversationMcpServers(
 export async function selectedConversationMcpServers(args: {
   conversationId: string
   teamId: string
+  /** Active turn actor; personal OAuth MCP grants are resolved only for this user. */
+  actorUserId?: string
   agentRuntime?: string
   proxy?: CustomMcpProxyTarget
 }): Promise<ConversationMcpServers> {
@@ -278,11 +272,14 @@ export async function selectedConversationMcpServers(args: {
       : await teamMcpServers()
           .find({ teamId: args.teamId, _id: { $in: ids } })
           .toArray()
+  const tokenOwner = args.actorUserId ?? source.userId
   const built = await assembleConversationMcpServers({
     selectedIds,
     servers: found,
     agentRuntime: args.agentRuntime ?? source.agentRuntime,
     proxy: args.proxy,
+    resolveOAuthToken: (server) =>
+      personalCustomMcpToken(tokenOwner, args.teamId, server._id.toHexString()),
   })
 
   logEvent('info', 'agent.mcp.custom_servers', {

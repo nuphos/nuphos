@@ -4,7 +4,7 @@ import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
-import { mcpServerUrlReason, teamMcpServers } from './team-servers'
+import { mcpServerAuthType, mcpServerUrlReason, teamMcpServers } from './team-servers'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -93,6 +93,13 @@ export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
 
     if (!server) {
       throw new AppError(404, 'mcp_server_not_found', 'MCP server not found.')
+    }
+    if (mcpServerAuthType(server) === 'oauth') {
+      throw new AppError(
+        400,
+        'mcp_server_direct_only',
+        'Browser sign-in MCP servers connect directly from the runtime, not through the team proxy.',
+      )
     }
 
     const blocked = mcpServerUrlReason(server.url)

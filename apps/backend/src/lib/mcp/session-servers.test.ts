@@ -683,6 +683,79 @@ describe('listRemoteMcpDeclaration', () => {
   })
 })
 
+describe('assembleConversationMcpServers (OAuth 2.1 direct connect)', () => {
+  test('connects OAuth custom MCP directly with personal Bearer token even when proxy is set, without logging token value', async () => {
+    const id = new ObjectId()
+    const logged: Record<string, unknown>[] = []
+    const oauthServer: TeamMcpServer = {
+      _id: id,
+      teamId: 'team-1',
+      name: 'PersonalOAuthMcp',
+      url: 'https://oauth-mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+      createdBy: 'admin-1',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }
+
+    const built = await assembleConversationMcpServers({
+      selectedIds: [id.toHexString()],
+      servers: [oauthServer],
+      proxy: { baseUrl: 'https://backend.test/mcp-servers', authorization: 'Bearer conv-tok' },
+      checkEgress: async () => undefined,
+      resolveOAuthToken: async () => ({ status: 'connected', token: 'user-personal-oauth-secret' }),
+      log: (fields) => logged.push(fields),
+    })
+
+    expect(built.notices).toEqual([])
+    expect(built.servers).toEqual([
+      {
+        name: 'PersonalOAuthMcp',
+        type: 'http',
+        url: 'https://oauth-mcp.example.com/mcp',
+        headers: [{ name: 'Authorization', value: 'Bearer user-personal-oauth-secret' }],
+      },
+    ])
+    expect(JSON.stringify(logged)).not.toContain('user-personal-oauth-secret')
+  })
+
+  test('omits OAuth server with actionable notice when actor is not signed in or sign-in expired', async () => {
+    const id = new ObjectId()
+    const oauthServer: TeamMcpServer = {
+      _id: id,
+      teamId: 'team-1',
+      name: 'PersonalOAuthMcp',
+      url: 'https://oauth-mcp.example.com/mcp',
+      authType: 'oauth',
+      headers: [],
+      createdBy: 'admin-1',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }
+
+    const unsigned = await assembleConversationMcpServers({
+      selectedIds: [id.toHexString()],
+      servers: [oauthServer],
+      checkEgress: async () => undefined,
+      resolveOAuthToken: async () => ({ status: 'not_signed_in' }),
+    })
+
+    expect(unsigned.servers).toEqual([])
+    expect(unsigned.notices[0]).toContain('sign in with your own account')
+
+    const expired = await assembleConversationMcpServers({
+      selectedIds: [id.toHexString()],
+      servers: [oauthServer],
+      checkEgress: async () => undefined,
+      resolveOAuthToken: async () => ({ status: 'expired' }),
+    })
+
+    expect(expired.servers).toEqual([])
+    expect(expired.notices[0]).toContain('sign-in expired')
+  })
+})
+
 afterAll(() => {
   config.byos.outbound.allowPrivateHosts = allowPrivateHosts
 })

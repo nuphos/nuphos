@@ -206,7 +206,7 @@ async function promptTurn(args: {
     // credentials or personal context.
     const rebind = session.client !== client || principalChanged
 
-    if (rebind || sessionContextStale(session, Date.now())) {
+    if (rebind || sessionContextStale(session, Date.now(), nextContext.mcpServers)) {
       const { alive } = await client.loadSession(
         session.openabSessionId,
         RUNTIME_CWD,

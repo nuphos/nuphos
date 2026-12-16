@@ -6,22 +6,24 @@
 import { credentialSource, getConversationBySessionId } from '@/lib/agent/db'
 import { getDefaultClientCredentials } from '@/lib/byos/linear'
 import { refreshTokens } from '@/lib/byos/linear-oauth'
+import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import {
   personalCredentialSubject,
   verifyPreviewMcpToken,
 } from '@/lib/claude-code-preview/mcp-token'
 import { logError } from '@/lib/observability'
-import { personalCredentials } from '@/models'
+import { CUSTOM_MCP_PROVIDER, personalCredentials } from '@/models'
 
 import { accountRequired, chooseCredential } from './choose'
 import { githubUserInstallationIds, refreshGithubToken } from './github'
 import { isGoogleProvider, refreshGoogleToken, teamGoogleClient } from './google'
+import { refreshOAuth21Token } from './oauth21'
 import { open, seal } from './seal'
 
 import type { ProviderTokens } from './github'
 import type { GoogleProvider } from './google'
 import type { MicrosoftProvider } from './microsoft'
-import type { PersonalCredential } from '@/models'
+import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
 
 export type PersonalToken = { token: string; expiresAt: Date | null; login: string }
 
@@ -47,7 +49,20 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
   let tokens: ProviderTokens
 
   try {
-    if (doc.provider === 'github') {
+    if (doc.oauth) {
+      const clientSecret = doc.oauth.encryptedClientSecret
+        ? decryptCustomMcpSecret(doc.oauth.encryptedClientSecret)
+        : undefined
+
+      tokens = await refreshOAuth21Token({
+        tokenEndpoint: doc.oauth.tokenEndpoint,
+        clientId: doc.oauth.clientId,
+        clientSecret,
+        authMethod: doc.oauth.tokenEndpointAuthMethod,
+        refreshToken,
+        resource: doc.oauth.resource,
+      })
+    } else if (doc.provider === 'github') {
       tokens = await refreshGithubToken(refreshToken)
     } else if (isGoogleProvider(doc.provider)) {
       const client = doc.teamId ? await teamGoogleClient(doc.teamId) : null
@@ -192,7 +207,10 @@ export async function ownPersonalCredentialOptions(userId: string, teamId: strin
     .toArray()
 
   return docs
-    .filter((doc) => !doc.teamId || doc.teamId === teamId)
+    .filter(
+      (doc): doc is typeof doc & { provider: PersonalCredentialProvider } =>
+        doc.provider !== CUSTOM_MCP_PROVIDER && (!doc.teamId || doc.teamId === teamId),
+    )
     .map((doc) => ({
       id: doc._id.toHexString(),
       provider: doc.provider,
@@ -236,6 +254,9 @@ export async function teamCredentialFor(
 
   return chooseCredential(docs, connectionId)
 }
+
+/** The token of an already resolved Google account. */
+export const personalTokenOf = currentToken
 
 /** The token of an already resolved Google account. */
 export const personalGoogleTokenOf = currentToken
