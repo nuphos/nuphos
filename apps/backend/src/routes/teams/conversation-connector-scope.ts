@@ -33,8 +33,10 @@ export type ScopedConnectorBinding = {
   key: ConnectorSelectionKey
 }
 
-/** Null for the collection itself, so listing stays open to every conversation. */
+/** Null for the collection itself and non-binding helpers, so they stay open to every conversation. */
 export function selectionScopedConnectorBinding(path: string): ScopedConnectorBinding | null {
+  // Session-scoped helper under the collection, not an installation binding.
+  if (path === '/github-installations/session-trailer') return null
   const match = /^\/([^/]+)\/([^/]+)(?:\/|$)/u.exec(path)
   const collection = match?.[1]
   const bindingId = match?.[2]
