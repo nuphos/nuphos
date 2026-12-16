@@ -144,10 +144,10 @@ export function appendFigmaIntegrationLines(
   teamId: string,
 ) {
   if (figmaIntegrations.length === 0) return
-  lines.push('', 'Figma integrations (reads and comments, via Composio):')
+  lines.push('', 'Figma integrations (reads, comments and Dev Resources, via Composio):')
   for (const integration of figmaIntegrations) {
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/figma/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the figma skill to read files, nodes, rendered images and comments, and to comment or react as the authorizing member — post only the comments the user asked for, and nothing here can edit the design itself. Never print credentials.`,
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/figma/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the figma skill to read projects, files, nodes, versions, components, styles, variables and rendered images, and to manage comments or Dev Resources as the authorizing member — write only what the user asked for, and nothing here can edit the design canvas itself. Never print credentials.`,
     )
   }
 }

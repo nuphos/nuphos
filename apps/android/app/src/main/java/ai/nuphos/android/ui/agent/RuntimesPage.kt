@@ -73,10 +73,13 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
             }
         }
         val thisPhone = rememberThisPhone(observations::refresh)
+        val software = remember { ComputerSoftwareStore(current, api::computerUpdate, api::updateComputer, expired) }
+        val softwareEntry = computerSoftware(software, observations, current, scope)
         if (current()) {
         RuntimeInventory(observations, thisPhone = thisPhone,
             onRuntime = { setup.clearSignInFocus(); runtimeId = it; managing = true }, onAdd = { adding = it }, onConnect = { guide = true }, resume = { BoxResumeButton(it, observations::refresh) },
             onDesktop = { desktopRuntimeId = it },
+            software = softwareEntry.chip, onRefresh = softwareEntry.refresh, restarting = softwareEntry.restarting, updating = softwareEntry.updating,
             deleteBox = { device ->
                 if (!current()) throw CancellationException()
                 try {
@@ -138,6 +141,14 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
     deleteBox: (suspend (RuntimeDevice) -> Unit)? = null,
     onDesktop: ((String) -> Unit)? = null,
     thisPhone: ThisPhone? = null,
+    /** A computer's software entry on its header (#7042), drawn only where it has one. */
+    software: (@Composable (RuntimeGroup) -> Unit)? = null,
+    /** Pull to refresh also reads what [software] shows. */
+    onRefresh: () -> Unit = {},
+    /** Whether Nuphos restarts on this computer: its other actions wait until it is back, as on iOS. */
+    restarting: (deviceId: String) -> Boolean = { false },
+    /** Whether a provider's CLI on a computer, or the Nuphos there, is restarting for an update. */
+    updating: (deviceId: String, provider: String) -> Boolean = { _, _ -> false },
 ) {
     val deleteScope = rememberCoroutineScope()
     var confirmingBox by remember { mutableStateOf<RuntimeDevice?>(null) }
@@ -186,7 +197,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
     var userRefreshing by remember(store) { mutableStateOf(false) }
     LaunchedEffect(store.loading) { if (!store.loading) userRefreshing = false }
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = userRefreshing && store.loading,
-        onRefresh = { if (!store.loading) { userRefreshing = true; store.refresh() } },
+        onRefresh = { if (!store.loading) { userRefreshing = true; store.refresh(); onRefresh() } },
         modifier = Modifier.fillMaxSize()) {
         if (!store.loaded) {
             Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
@@ -224,12 +235,13 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                     Column {
                         // This phone's runtimes, and their sign-in, wait until it is online, as on iOS: until then they could not answer.
                         val waiting = phone != null && !phone.online
-                        RuntimeInventoryHost(group, phone = phone != null, showCount = !waiting)
+                        val held = group.device?.let { restarting(it.id) } == true
+                        RuntimeInventoryHost(group, phone = phone != null, showCount = !waiting, trailing = software?.let { entry -> { entry(group) } })
                         // This phone's own controls sit with its runtime rows, not in a card of their own.
                         phone?.controls?.invoke()
                         val desktopId = group.device?.takeIf { it.online }?.desktopRuntimeId
                         if (desktopId != null && onDesktop != null) {
-                            TextButton(onClick = { onDesktop(desktopId) }, modifier = Modifier.padding(start = 60.dp)) {
+                            TextButton(onClick = { onDesktop(desktopId) }, enabled = !held, modifier = Modifier.padding(start = 60.dp)) {
                                 Icon(Icons.Outlined.Computer, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.shell_desktop))
@@ -252,6 +264,8 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                                         if (name != provider) Text(provider, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         when {
                                             runtime.deleting -> Text(stringResource(R.string.agent_deleting), style = MaterialTheme.typography.bodySmall)
+                                            group.device?.let { updating(it.id, runtime.provider) } == true -> Text(stringResource(R.string.software_updating),
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             runtime.status != "active" -> Text(stringResource(R.string.agent_disabled), style = MaterialTheme.typography.bodySmall)
                                             runtime.local?.online == false || group.device?.online == false -> Text(stringResource(offlineWords(group.device)), style = MaterialTheme.typography.bodySmall)
                                             runtime.signedIn == false || store.quotas[runtime.id]?.needsSignIn == true -> Text(stringResource(R.string.agent_signed_out),
@@ -265,7 +279,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                             }
                         }
                         if (waiting) Unit
-                        else if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) },
+                        else if (group.device?.canAddRuntime == true) TextButton(onClick = { onAdd(group) }, enabled = !held,
                             modifier = Modifier.padding(horizontal = 16.dp).testTag("new-runtime-${group.device.id}")) {
                             Text(stringResource(R.string.new_runtime_title))
                         } else if (group.runtimes.isEmpty() && group.device?.box == null && phone == null) Text(
@@ -276,7 +290,7 @@ fun RuntimeInventory(store: RuntimesStore, onRuntime: (String) -> Unit, onAdd: (
                         if (deleteBox != null && device?.box != null && device.access == "owner") {
                             TextButton(
                                 onClick = { confirmingBox = device },
-                                enabled = !deletingBox && !store.loading,
+                                enabled = !deletingBox && !store.loading && !held,
                                 modifier = Modifier.padding(start = 48.dp).testTag("delete-box-${device.id}"),
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             ) {
@@ -300,22 +314,28 @@ internal fun offlineWords(device: ai.nuphos.android.data.RuntimeDevice?): Int = 
 }
 
 @Composable
-internal fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true) {
+internal fun RuntimeInventoryHost(group: RuntimeGroup, phone: Boolean = false, showCount: Boolean = true, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.width(28.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Icon(if (phone) Icons.Outlined.PhoneAndroid else if (group.key == "cloud") Icons.Outlined.Cloud else if (group.device?.box != null || group.key.startsWith("runtime:"))
                 androidx.compose.material.icons.Icons.Outlined.Inventory2 else Icons.Outlined.Computer, null, Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(group.title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            val boxState = when (group.device?.box?.state) {
-                "creating" -> R.string.box_state_starting; "connecting" -> R.string.box_state_connecting
-                "paused" -> R.string.box_state_paused; "error" -> R.string.box_state_error; else -> null
+            // The entry sits beside the name and count only, so the meters keep the full width, as iOS's SelectorBoxHeader.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(group.title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    val boxState = when (group.device?.box?.state) {
+                        "creating" -> R.string.box_state_starting; "connecting" -> R.string.box_state_connecting
+                        "paused" -> R.string.box_state_paused; "error" -> R.string.box_state_error; else -> null
+                    }
+                    boxState?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+                    // The count matches the rows below it, so it is left out while this phone's rows are hidden.
+                    if (showCount) Text(pluralStringResource(R.plurals.agent_runtime_count, group.runtimes.size, group.runtimes.size),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                trailing?.invoke()
             }
-            boxState?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
-            // The count matches the rows below it, so it is left out while this phone's rows are hidden.
-            if (showCount) Text(pluralStringResource(R.plurals.agent_runtime_count, group.runtimes.size, group.runtimes.size),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             group.device?.takeIf { it.online && it.metricsStatus == "live" && it.cpuPercent != null && it.memory != null && it.disk != null }?.let { device ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RuntimeResourceMeter(stringResource(R.string.agent_meter_cpu), requireNotNull(device.cpuPercent), Modifier.weight(1f))

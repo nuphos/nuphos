@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createPointAndAsk, POINT_SHORTCUT, pointMessage } from './point-and-ask-core.ts'
+import {
+  createPointAndAsk,
+  POINT_SHORTCUT,
+  POINT_SHORTCUTS,
+  pointMessage,
+  pointPreference,
+} from './point-and-ask-core.ts'
 
 import type { PointCapture, PointShortcuts } from './point-and-ask-core.ts'
 import type { PointSnapshotResult } from './point-helper.ts'
@@ -98,6 +104,18 @@ test('reports a shortcut another app holds', () => {
 
   pointAndAsk.setEnabled(true)
   assert.equal(pointAndAsk.registered, false)
+  // Another shortcut is free.
+  pointAndAsk.setEnabled(true, POINT_SHORTCUTS[1])
+  assert.equal(pointAndAsk.registered, true)
+  assert.deepEqual([...keys.held.keys()], [POINT_SHORTCUTS[1]])
+})
+
+test('a new shortcut lets the old one go', () => {
+  const { keys, pointAndAsk } = setup()
+
+  pointAndAsk.setEnabled(true)
+  pointAndAsk.setEnabled(true, POINT_SHORTCUTS[2])
+  assert.deepEqual([...keys.held.keys()], [POINT_SHORTCUTS[2]])
 })
 
 test('the shortcut pictures what the pointer is over and opens the HUD', async () => {
@@ -186,4 +204,27 @@ test('a snapshot that throws is a failed capture', async () => {
 
   await pointAndAsk.ask()
   assert.deepEqual(opened[0]?.picture, { ok: false, error: 'failed' })
+})
+
+test('a saved preference reads back, and anything else is off with the default shortcut', () => {
+  const read = (text: string) => pointPreference(() => text)
+
+  assert.deepEqual(read('{"enabled":true,"shortcut":"Shift+Command+Space"}'), {
+    enabled: true,
+    shortcut: 'Shift+Command+Space',
+  })
+  assert.deepEqual(read('{"enabled":true}'), { enabled: true, shortcut: POINT_SHORTCUT })
+  assert.deepEqual(read('{"enabled":"yes","shortcut":"F1"}'), {
+    enabled: false,
+    shortcut: POINT_SHORTCUT,
+  })
+  for (const text of ['null', '5', '"on"', '[]', 'not json', '']) {
+    assert.deepEqual(read(text), { enabled: false, shortcut: POINT_SHORTCUT }, text)
+  }
+  assert.deepEqual(
+    pointPreference(() => {
+      throw new Error('ENOENT')
+    }),
+    { enabled: false, shortcut: POINT_SHORTCUT },
+  )
 })

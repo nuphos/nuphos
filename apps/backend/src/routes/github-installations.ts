@@ -15,7 +15,7 @@ import {
   listInstallationRepositories,
 } from '@/lib/byos/github'
 import { githubInstallStartUrl, signInstallFlowState } from '@/lib/byos/github-install-flow'
-import { bindingShareSchema } from '@/lib/byos/initial-access'
+import { bindingShareOf, bindingShareSchema } from '@/lib/byos/initial-access'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
@@ -83,7 +83,7 @@ githubInstallationsRoutes.get('/install-url', requireTeamRole('ADMINISTRATOR'), 
       t: c.get('teamId'),
       u: c.get('userId'),
       ...(state ? { s: state } : {}),
-      ...(share?.data ? { sh: share.data } : {}),
+      ...(share?.data ? { sh: bindingShareOf(share.data, c) } : {}),
     }),
   )
 

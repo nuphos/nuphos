@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
 import { client, must } from './binding-access-scenarios.ts'
-import { PRINTED_SECRET, PRINTED_SESSION } from './fixture-commands.mjs'
+import { GLUED_ENVELOPE, PRINTED_SECRET, PRINTED_SESSION } from './fixture-commands.mjs'
 import { artifacts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -18,6 +18,18 @@ const check = (label: string, ok: boolean) => {
   if (!ok) failed = true
 }
 const leaks = (text: string) => [PRINTED_SECRET, PRINTED_SESSION].some((key) => text.includes(key))
+// What follows each sealed run the agent streamed a token glued to (#7150).
+const afterGlued = (text: string) => text.split(GLUED_ENVELOPE).slice(1)
+// The text a live chat stream carries, its deltas joined.
+const streamedText = (stream: string) =>
+  stream
+    .split('\n')
+    .filter((line) => line.startsWith('data: {'))
+    .map((line) => JSON.parse(line.slice('data: '.length)) as { type?: string; delta?: unknown })
+    .map((event) =>
+      event.type === 'text-delta' && typeof event.delta === 'string' ? event.delta : '',
+    )
+    .join('')
 
 try {
   console.log(`Artifacts: ${artifacts}`)
@@ -51,6 +63,17 @@ try {
   check('the live stream never carries the keys', !leaks(live.text))
   check('the stored transcript holds the tool call', transcript.includes('cat ~/.aws/credentials'))
   check('the stored transcript never carries the keys', !leaks(transcript))
+  const streamed = afterGlued(streamedText(live.text))
+  const kept = afterGlued(transcript)
+
+  check(
+    'the live stream redacts a token glued to sealed text, wherever it was split',
+    streamed.length === 3 && streamed.every((rest) => rest.startsWith('[redacted] glued')),
+  )
+  check(
+    'the stored transcript redacts it too',
+    kept.length > 0 && kept.every((rest) => rest.startsWith('[redacted] glued')),
+  )
   await mongo.close()
 } catch (error) {
   console.error(error)

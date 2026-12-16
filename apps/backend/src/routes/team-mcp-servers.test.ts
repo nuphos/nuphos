@@ -517,6 +517,7 @@ describe('team MCP server routes', () => {
         provider: 'custom-mcp',
         teamId: 'team-1',
         customMcpServerId: created.id,
+        customMcpServerUrl: 'https://oauth.example.com/mcp',
       },
       {
         _id: 'g2',
@@ -524,6 +525,7 @@ describe('team MCP server routes', () => {
         provider: 'custom-mcp',
         teamId: 'team-1',
         customMcpServerId: created.id,
+        customMcpServerUrl: 'https://oauth.example.com/mcp',
       },
     )
     const listed = JSON.parse(await bodyOf(await call('GET', ''))) as {

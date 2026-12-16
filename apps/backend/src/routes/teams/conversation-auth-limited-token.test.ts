@@ -64,6 +64,22 @@ describe('a limited token on the /teams mount', () => {
     expect(await get('/teams/team-1/agent-triggers/t1', false)).toBe('200 reached')
   })
 
+  test('session-trailer reaches the route for an unlimited token regardless of installation selection', async () => {
+    install({
+      getAgentCredentialAccess: () => Promise.resolve({ githubInstallationIds: ['166381069'] }),
+    })
+    expect(await get('/teams/team-1/github-installations/session-trailer', false)).toBe(
+      '200 reached',
+    )
+    install({ getAgentCredentialAccess: () => Promise.resolve({ githubInstallationIds: [] }) })
+    expect(await get('/teams/team-1/github-installations/session-trailer', false)).toBe(
+      '200 reached',
+    )
+    expect(await get('/teams/team-1/github-installations/session-trailer')).toContain(
+      'This token is limited to credentials',
+    )
+  })
+
   test('Slack mapping reads require an unlimited token in its own team', async () => {
     expect(await get('/teams/team-1/slack/mappings', false)).toBe('200 reached')
     expect(await get('/teams/team-1/slack/mappings')).toContain(

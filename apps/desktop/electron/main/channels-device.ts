@@ -78,7 +78,7 @@ export const deviceChannels = {
       ? { ...local, origin: 'this-computer' as const }
       : { ...(await atlas.readRuntimeFile(...args)), origin: 'agent' as const }
   },
-  'atlas:transferLinkedFile': (_e: unknown, ...args: [string, string, string, string]) =>
+  'atlas:transferLinkedFile': (_e: unknown, ...args: [string, string, string, string, number?]) =>
     transferLinkedFile(args, getLocalRuntimeState().workspace, {
       uploadFiles,
       resolveDownloads,
