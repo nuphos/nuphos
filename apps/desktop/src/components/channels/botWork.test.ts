@@ -317,6 +317,16 @@ test('botChatFallbackWorking activates for active main turns or running sub-Task
     }),
     true,
   )
+  // Main Task answering a different group channel: suppressed in this 1:1 chat.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', turn({ channelIds: ['other-channel'] })),
+      kids: [],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    false,
+  )
   // Main Task held on a question/tool approval: card answers it, so no fallback.
   assert.equal(
     botChatFallbackWorking({

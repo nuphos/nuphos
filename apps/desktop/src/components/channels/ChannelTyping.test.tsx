@@ -214,6 +214,7 @@ test('fallbackBot renders a compact Handling it line when no live turn is typing
 
   assert.ok(fallbackMarkup.includes('data-open="true"'))
   assert.ok(fallbackMarkup.includes('data-fallback="true"'))
+  assert.ok(fallbackMarkup.includes('aria-label="Atlas is handling it"'))
   assert.ok(fallbackMarkup.includes('Handling it'))
   assert.ok(fallbackMarkup.includes('codex-shimmer-text'))
   assert.ok(fallbackMarkup.includes('transition-delay:0ms'))

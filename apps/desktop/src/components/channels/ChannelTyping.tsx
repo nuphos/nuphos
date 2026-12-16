@@ -33,7 +33,7 @@ function crowdWords(names: string[]): string {
 }
 
 function typingLabel(faces: ChannelFace[], words: string, fallback: boolean): string {
-  if (fallback && faces[0]) return `${faces[0].name}: ${t('Handling it')}`
+  if (fallback && faces[0]) return t('{name} is handling it', { name: faces[0].name })
   if (faces.length === 1) return t('{name} is thinking', { name: faces[0].name })
 
   return words

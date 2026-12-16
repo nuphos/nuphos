@@ -188,6 +188,15 @@ export function botDescendantIds(
   return kids
 }
 
+function isMainTurnFallback(bot: Run | undefined, botPresenceState?: string): boolean {
+  const state = bot?.runtimeState
+
+  if (state)
+    return runtimeTurnActive(state) && !state.requests?.length && !state.channelIds?.length
+
+  return Boolean(bot?.conversation.activeRun) || botPresenceState === 'busy'
+}
+
 /**
  * Whether a 1:1 Bot chat should show its compact fallback working line
  * ("Handling it"): true when the Bot's main Task has an active turn or any
@@ -214,11 +223,7 @@ export function botChatFallbackWorking({
     !bot.runtimeState.requests?.length
   )
     return false
-  const mainRunning = bot?.runtimeState
-    ? runtimeTurnActive(bot.runtimeState) && !bot.runtimeState.requests?.length
-    : Boolean(bot?.conversation.activeRun) || botPresenceState === 'busy'
-
-  if (mainRunning) return true
+  if (isMainTurnFallback(bot, botPresenceState)) return true
 
   return kids.some((kid) => subAgentState(kid.conversation, kid.runtimeState) === 'running')
 }
