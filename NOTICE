@@ -15,3 +15,11 @@ The macOS and Windows builds of Nuphos Desktop and the macOS builds of the
 Nuphos CLI bundle Cua Driver from trycua/cua, under the MIT License, Copyright
 (c) 2025 Cua AI, Inc. Its LICENSE and THIRD_PARTY_NOTICES.md ship beside the
 binary as cua-driver-LICENSE and cua-driver-THIRD_PARTY_NOTICES.md.
+
+The Apple Watch companion draws its Inbox and Group chats section icons from
+the Lucide inbox and messages-square icons (lucide-icons/lucide), under the ISC
+License, Copyright (c) 2026 Lucide Icons and Contributors. Permission to use,
+copy, modify, and/or distribute this software for any purpose with or without
+fee is hereby granted, provided that the above copyright notice and this
+permission notice appear in all copies. The software is provided "as is"
+without warranty of any kind; see https://github.com/lucide-icons/lucide/blob/main/LICENSE.

@@ -1,8 +1,7 @@
 import Foundation
 
-enum WristInputError: String, Error {
-    case empty = "請先輸入文字。"
-    case tooLong = "請縮短到 400 字以內。"
+enum WristInputError: Error {
+    case empty, tooLong
 }
 
 func clean(_ value: String) throws -> String {
