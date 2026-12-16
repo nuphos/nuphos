@@ -1,4 +1,5 @@
 import { descendantSessionIds } from './archive'
+import { hasBotAncestor } from './read-state'
 import { agentConversations } from './shared'
 
 /**
@@ -40,11 +41,12 @@ export async function setConversationWatched(
   teamId: string | undefined,
   userId: string,
   watched: boolean,
-): Promise<void> {
+): Promise<boolean> {
   if (watched) {
+    if (await hasBotAncestor(sessionId)) return false
     await agentConversations().updateOne({ sessionId }, { $addToSet: { watcherIds: userId } })
 
-    return
+    return true
   }
   const descendants = await descendantSessionIds(sessionId, {
     teamId: teamId ?? { $exists: false },
@@ -54,4 +56,6 @@ export async function setConversationWatched(
     { sessionId: { $in: [sessionId, ...descendants] } },
     { $pull: { watcherIds: userId } },
   )
+
+  return true
 }

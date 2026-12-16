@@ -3,8 +3,9 @@ import { pruneAvatars } from '@/lib/identity/avatar-upload'
 import { isEnvelope } from '@/lib/identity/encryption'
 import { teamCapabilities } from '@/lib/team-encryption'
 
-import { isBotChat } from './archive'
+import { descendantSessionIds, isBotChat } from './archive'
 import { pushTimelineEvent } from './participants'
+import { isBot } from './read-state'
 import { agentConversations, withTeamScope } from './shared'
 
 import type { BotAvatarBackground } from '../bot-avatars'
@@ -178,43 +179,57 @@ export async function setConversationParent(
 
     return result.matchedCount > 0 ? 'ok' : 'not_found'
   }
-  const conversation = await agentConversations().findOne(filter, { projection: { teamId: 1 } })
+  const conversation = await agentConversations().findOne(filter, {
+    projection: { teamId: 1, kind: 1, avatar: 1 },
+  })
 
   if (!conversation) return 'not_found'
-  if (!(await isValidParent(sessionId, userId, conversation.teamId, parentSessionId))) {
-    return 'invalid_parent'
-  }
+  const parentCheck = await validateParent(sessionId, userId, conversation.teamId, parentSessionId)
+
+  if (!parentCheck.valid) return 'invalid_parent'
   await agentConversations().updateOne(filter, { $set: { parentSessionId } })
+  if (!isBot(conversation) && conversation.kind !== 'channel' && parentCheck.underBot) {
+    const descendants = await descendantSessionIds(sessionId, {
+      teamId: conversation.teamId ?? { $exists: false },
+    })
+
+    await agentConversations().updateMany(
+      { sessionId: { $in: [sessionId, ...descendants] } },
+      { $set: { watcherIds: [] } },
+    )
+  }
 
   return 'ok'
 }
 
 // The parent must be the same owner's conversation in the same team, and must
 // not sit below this one: the sidebars drop every row of a loop.
-async function isValidParent(
+async function validateParent(
   sessionId: string,
   userId: string,
   teamId: string | undefined,
   parentSessionId: string,
-): Promise<boolean> {
-  const projection = { sessionId: 1, parentSessionId: 1, teamId: 1 }
+): Promise<{ valid: false } | { valid: true; underBot: boolean }> {
+  const projection = { sessionId: 1, parentSessionId: 1, teamId: 1, kind: 1, avatar: 1 }
   let next = await agentConversations().findOne(
     { sessionId: parentSessionId, userId },
     { projection },
   )
 
-  if (!teamId || next?.teamId !== teamId) return false
+  if (!teamId || next?.teamId !== teamId) return { valid: false }
   const seen = new Set([sessionId])
+  let underBot = false
 
   while (next) {
-    if (seen.has(next.sessionId)) return false
+    if (seen.has(next.sessionId)) return { valid: false }
+    if (isBot(next)) underBot = true
     seen.add(next.sessionId)
     next = next.parentSessionId
       ? await agentConversations().findOne({ sessionId: next.parentSessionId }, { projection })
       : null
   }
 
-  return true
+  return { valid: true, underBot }
 }
 
 export async function getCompactionSummary(

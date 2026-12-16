@@ -15,7 +15,13 @@ agent.on(['PUT', 'DELETE'], '/conversations/:sessionId/watch', async (c) => {
   if (!conversation) throw new AppError(404, 'not_found', 'Conversation not found')
   const watching = c.req.method === 'PUT'
 
-  await setConversationWatched(sessionId, conversation.teamId, userId, watching)
+  if (!(await setConversationWatched(sessionId, conversation.teamId, userId, watching))) {
+    throw new AppError(
+      409,
+      'bot_subtask_not_watchable',
+      'A Task under a Bot does not send push notifications',
+    )
+  }
 
   return c.json({ ok: true, watching })
 })

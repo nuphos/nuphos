@@ -122,7 +122,7 @@ afterEach(() => {
 })
 
 describe('turn notifier', () => {
-  test("a Bot's push opens the Bot chat; its Tasks do too, other Tasks open themselves", async () => {
+  test("a Bot's push opens the Bot chat; its sub-tasks never push; other Tasks open themselves", async () => {
     const bot = {
       userId: 'owner-1',
       title: 'Bot',
@@ -139,16 +139,18 @@ describe('turn notifier', () => {
       'chat-1': { ...task, kind: 'channel', parentSessionId: 'bot-1' },
     }
     const lookup = async (id: string) => docs[id] ?? null
-    const ended = async (id: string) => {
+    const ended = async (id: string, overrides: Partial<NotifiableRun> = {}) => {
       sent = []
-      await notifier({ conversation: lookup }).runEnded({ ...run(), sessionId: id })
+      await notifier({ conversation: lookup }).runEnded({ ...run(overrides), sessionId: id })
 
       return sent[0]?.payload
     }
 
-    expect(await ended('bot-1')).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
-    expect(await ended('task-1')).toMatchObject({ sessionId: 'task-1', botId: 'bot-1' })
-    expect(await ended('task-2')).toMatchObject({ sessionId: 'task-2', botId: 'bot-1' })
+    expect(
+      await ended('bot-1', { frames: [frame({ type: 'error', errorText: 'Bot failed' })] }),
+    ).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
+    expect(await ended('task-1')).toBeUndefined()
+    expect(await ended('task-2')).toBeUndefined()
     expect(await ended('task-3')).not.toHaveProperty('botId')
     expect(await ended('chat-1')).not.toHaveProperty('botId')
   })
@@ -163,7 +165,9 @@ describe('turn notifier', () => {
       agentRuntime: 'grok',
     }
 
-    await notifier({ conversation: async () => conversation }).runEnded(run())
+    await notifier({ conversation: async () => conversation }).runEnded(
+      run({ frames: [frame({ type: 'error', errorText: 'Provider failed' })] }),
+    )
     expect(sent[0]?.payload.agentIdentity).toEqual({
       isBot: true,
       avatar: '07-ada',
@@ -479,7 +483,7 @@ describe('FCM dispatch', () => {
         },
       })
 
-    await n(bot).runEnded(run())
+    await n(bot).runEnded(run({ frames: [frame({ type: 'error', errorText: 'Provider failed' })] }))
     expect(requests[0]?.agentIdentity).toEqual({ isBot: true, avatar: '07-ada', provider: 'grok' })
     expect(sent[0]?.payload.agentIdentity).toEqual(requests[0]?.agentIdentity)
     requests.length = 0
@@ -815,5 +819,148 @@ describe('replies a Live Activity already shows', () => {
     expect(sent).toHaveLength(2)
     expect(aps('aa')).toMatchObject({ alert: { body: 'All done.' }, sound: 'default' })
     expect(aps('aa')['interruption-level']).toBeUndefined()
+  })
+})
+
+describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
+  const bot: PushConversation = {
+    userId: 'owner-1',
+    title: 'Ops Bot',
+    teamId: 'team-1',
+    watcherIds: ['user-1'],
+    avatar: '07-ada',
+    agentRuntime: 'grok',
+  }
+  const childTask: PushConversation = {
+    userId: 'owner-1',
+    title: 'Sub-task',
+    teamId: 'team-1',
+    watcherIds: ['user-1'],
+    parentSessionId: 'bot-1',
+  }
+  const grandChildTask: PushConversation = {
+    userId: 'owner-1',
+    title: 'Nested sub-task',
+    teamId: 'team-1',
+    watcherIds: ['user-1'],
+    parentSessionId: 'task-1',
+  }
+  const nestedBot: PushConversation = {
+    ...bot,
+    title: 'Child Bot',
+    parentSessionId: 'bot-1',
+  }
+
+  test('silences normal Bot completion pushes while keeping failures, approvals, plans and unnotified cards', async () => {
+    devices = [device('aa')]
+    let currentBot: PushConversation = bot
+    const n = notifier({ conversation: async () => currentBot })
+
+    // Normal finished turn (e.g. woken by agent.thread, scheduled-work, resource or Trigger) stays silent.
+    await n.runEnded(run({ sessionId: 'bot-1' }))
+    expect(sent).toEqual([])
+
+    // A decision card already pushed to the 1:1 chat (channelId set) does not double-push on runEnded.
+    currentBot = {
+      ...bot,
+      inputRequests: [{ status: 'open', askedAt: new Date(1_500), channelId: 'chan-1' }],
+    }
+    await n.runEnded(run({ sessionId: 'bot-1', createdAt: 1_000 }))
+    expect(sent).toEqual([])
+
+    // An older or resolved card does not trigger a completion push either.
+    currentBot = {
+      ...bot,
+      inputRequests: [
+        { status: 'open', askedAt: new Date(500) },
+        { status: 'resolved', askedAt: new Date(1_500) },
+      ],
+    }
+    await n.runEnded(run({ sessionId: 'bot-1', createdAt: 1_000 }))
+    expect(sent).toEqual([])
+
+    // An unnotified open card opened during this turn (no channelId) still pushes.
+    currentBot = {
+      ...bot,
+      inputRequests: [{ status: 'open', askedAt: new Date(1_500) }],
+    }
+    await n.runEnded(run({ sessionId: 'bot-1', createdAt: 1_000 }))
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.payload).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
+
+    // Failure, approval and proposed plan still push for a Bot.
+    sent = []
+    currentBot = bot
+    now += SESSION_COALESCE_MS * 2
+    await n.runEnded(
+      run({
+        sessionId: 'bot-1',
+        frames: [frame({ type: 'error', errorText: 'Provider failed' })],
+      }),
+    )
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.payload).toMatchObject({
+      aps: { alert: { body: 'Provider failed' } },
+      sessionId: 'bot-1',
+      botId: 'bot-1',
+    })
+
+    sent = []
+    now += SESSION_COALESCE_MS * 2
+    await n.runEnded(run({ sessionId: 'bot-1', awaitingAuthorization: true }))
+    expect(sent).toHaveLength(1)
+
+    sent = []
+    now += SESSION_COALESCE_MS * 2
+    planNumber = 4
+    await n.runEnded(run({ sessionId: 'bot-1' }))
+    expect(sent[0]?.payload).toMatchObject({
+      aps: { alert: { body: 'Plan #4 is waiting for approval' } },
+    })
+  })
+
+  test('blocks every push from direct and nested Bot sub-tasks without suppressing nested Bots', async () => {
+    devices = [device('aa')]
+    const docs: Record<string, PushConversation> = {
+      'bot-1': bot,
+      'task-1': childTask,
+      'task-2': grandChildTask,
+      'bot-2': nestedBot,
+    }
+    const n = notifier({ conversation: async (id) => docs[id] ?? null })
+
+    for (const id of ['task-1', 'task-2']) {
+      await n.runEnded(run({ sessionId: id }))
+      await n.runEnded(
+        run({ sessionId: id, frames: [frame({ type: 'error', errorText: 'Task crashed' })] }),
+      )
+      await n.approvalRequested(run({ sessionId: id }))
+      await n.nudge('user-1', {
+        sessionId: id,
+        teamId: 'team-1',
+        title: 'Mentioned',
+        body: 'Check this',
+      })
+    }
+    expect(sent).toEqual([])
+
+    // A nested Bot is its own root (NOT_A_BOT): its failure and nudges still push.
+    await n.runEnded(
+      run({
+        sessionId: 'bot-2',
+        frames: [frame({ type: 'error', errorText: 'Nested bot error' })],
+      }),
+    )
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.payload).toMatchObject({ sessionId: 'bot-2', botId: 'bot-2' })
+
+    sent = []
+    await n.nudge('user-1', {
+      sessionId: 'bot-2',
+      teamId: 'team-1',
+      title: 'Bot signed out',
+      body: 'Sign in again',
+    })
+    expect(sent).toHaveLength(1)
   })
 })
