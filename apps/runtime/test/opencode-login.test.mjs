@@ -445,65 +445,95 @@ async function loginV2(answers, { attempt = {}, statuses = ['complete'] } = {}) 
   return { frames, calls }
 }
 
-test('OpenCode 2.x is told apart from 1.x by its integration list', async () => {
+test('OpenCode 2.x is told apart from 1.x by /provider and /api/integration', async () => {
   const server = { base: 'http://127.0.0.1:1', authorization: 'Basic x' }
-  const answering = (response) => async () => response
+  const html = { ok: true, json: async () => JSON.parse('<!doctype html>') }
+  const json = (body) => ({ ok: true, json: async () => body })
+  const routing = (routes) => async (url) => {
+    const { pathname } = new URL(url)
+    const answer = routes[pathname]
+    return typeof answer === 'function' ? answer() : answer
+  }
 
-  assert.equal(
-    await isOpenCodeV2(server, answering({ ok: true, json: async () => ({ data: INTEGRATIONS }) })),
-    true,
-  )
-  // 1.19 answers the path too, with no integrations: its providers are on /provider (#3616).
-  let emptyCalls = 0
+  // 2.x serves HTML on /provider and JSON on /api/integration, even while its catalog is still empty (#7313).
   assert.equal(
     await isOpenCodeV2(
       server,
-      async () => {
-        emptyCalls += 1
-        return { ok: true, json: async () => ({ data: [] }) }
-      },
-      { pollMs: 5, timeoutMs: 25 },
+      routing({ '/provider': html, '/api/integration': json({ data: INTEGRATIONS }) }),
+    ),
+    true,
+  )
+  assert.equal(
+    await isOpenCodeV2(
+      server,
+      routing({ '/provider': html, '/api/integration': json({ data: [] }) }),
+    ),
+    true,
+  )
+  // 1.18/1.19 also expose /api/integration (empty at startup, then populated) while serving /provider as JSON (#3616).
+  assert.equal(
+    await isOpenCodeV2(
+      server,
+      routing({ '/provider': json(PROVIDERS), '/api/integration': json({ data: [] }) }),
     ),
     false,
   )
-  assert.ok(emptyCalls >= 2, `expected empty-list retries before fallback, got ${emptyCalls}`)
-
-  // 1.x serves its web app for any unknown path; non-JSON, non-2xx, and errors stop at once.
-  const countOnce = async (fetchImpl) => {
-    let calls = 0
-    const result = await isOpenCodeV2(
+  assert.equal(
+    await isOpenCodeV2(
       server,
-      async (...args) => {
-        calls += 1
-        return fetchImpl(...args)
-      },
-      { pollMs: 5, timeoutMs: 200 },
-    )
-    assert.equal(result, false)
-    assert.equal(calls, 1)
-  }
-  const html = { ok: true, json: async () => JSON.parse('<!doctype html>') }
-  await countOnce(answering(html))
-  await countOnce(answering({ ok: true, json: async () => ({ data: null }) }))
-  await countOnce(answering({ ok: false, status: 404 }))
-  await countOnce(async () => {
-    throw new Error('refused')
-  })
+      routing({ '/provider': json(PROVIDERS), '/api/integration': json({ data: INTEGRATIONS }) }),
+    ),
+    false,
+  )
+  // Older 1.x serves its web app for /api/integration.
+  assert.equal(
+    await isOpenCodeV2(server, routing({ '/provider': json(PROVIDERS), '/api/integration': html })),
+    false,
+  )
+  assert.equal(
+    await isOpenCodeV2(
+      server,
+      routing({
+        '/provider': { ok: false, status: 404 },
+        '/api/integration': { ok: false, status: 404 },
+      }),
+    ),
+    false,
+  )
+  assert.equal(
+    await isOpenCodeV2(server, async () => {
+      throw new Error('refused')
+    }),
+    false,
+  )
 })
 
-test('2.x: isOpenCodeV2 retries while the integration catalog is still loading', async () => {
-  const server = { base: 'http://127.0.0.1:1', authorization: 'Basic x' }
-  let calls = 0
-  const result = await isOpenCodeV2(
-    server,
-    async () => {
-      calls += 1
-      return { ok: true, json: async () => ({ data: calls < 3 ? [] : INTEGRATIONS }) }
+test('2.x: runOpenCodeLoginV2 polls /api/integration while the catalog is still loading', async () => {
+  const frames = []
+  let integrationCalls = 0
+  await runOpenCodeLoginV2({
+    server: { base: 'http://127.0.0.1:1', authorization: 'Basic x' },
+    lines: (async function* () {
+      yield 'free'
+    })(),
+    emit: (frame) => frames.push(frame),
+    fetchImpl: async (url) => {
+      assert.equal(new URL(url).pathname, '/api/integration')
+      integrationCalls += 1
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: integrationCalls < 3 ? [] : INTEGRATIONS }),
+      }
     },
-    { pollMs: 5, timeoutMs: 500 },
-  )
-  assert.equal(result, true)
-  assert.equal(calls, 3)
+    pollMs: 0,
+    catalogPollMs: 5,
+    catalogTimeoutMs: 500,
+  })
+  assert.equal(integrationCalls, 3)
+  assert.equal(frames[0]?.type, 'choose')
+  assert.ok(frames[0].options.some((option) => option.value === 'anthropic'))
+  assert.deepEqual(frames.slice(1), [{ type: 'authenticated' }])
 })
 
 test(
@@ -524,7 +554,7 @@ test(
           "  if (req.url === '/api/integration') {",
           '    hits += 1',
           "    res.writeHead(200, { 'content-type': 'application/json' })",
-          '    res.end(JSON.stringify({ data: hits < 3 ? [] : integrations }))',
+          '    res.end(JSON.stringify({ data: hits < 4 ? [] : integrations }))',
           '    return',
           '  }',
           "  if (req.url === '/api/integration/anthropic/connect/key' && req.method === 'POST') {",

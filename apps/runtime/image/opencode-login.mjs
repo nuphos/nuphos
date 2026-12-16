@@ -319,32 +319,22 @@ export function fieldApplies(field, answers) {
 }
 
 // OpenCode 2.x can start listening before its integration catalog finishes loading (#7313).
-const V2_PROBE_POLL_MS = 150
-const V2_PROBE_TIMEOUT_MS = 5000
+const CATALOG_POLL_MS = 150
+const CATALOG_TIMEOUT_MS = 5000
 
-/** OpenCode 2.x lists its integrations here; 1.x answers the path with its web app. */
-export async function isOpenCodeV2(
-  server,
-  fetchImpl = fetch,
-  { pollMs = V2_PROBE_POLL_MS, timeoutMs = V2_PROBE_TIMEOUT_MS } = {},
-) {
-  const deadline = Date.now() + timeoutMs
-  let remaining = timeoutMs
-  do {
-    const response = await fetchImpl(`${server.base}/api/integration`, {
-      headers: { authorization: server.authorization },
-    }).catch(() => undefined)
-    if (!response?.ok) return false
-    const body = await response.json().catch(() => undefined)
-    if (!Array.isArray(body?.data)) return false
-    if (body.data.length > 0) return true
-    // 1.19 always answers with an empty list (#3616); 2.x populates it shortly after listen (#7313).
-    remaining = deadline - Date.now()
-    if (remaining > 0) {
-      await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, remaining)))
-    }
-  } while (remaining > 0)
-  return false
+/**
+ * OpenCode 1.x (including 1.18/1.19, which also expose /api/integration while still reading
+ * credentials from auth.json) serves providers as JSON on /provider; 2.x serves its web app there
+ * and uses /api/integration.
+ */
+export async function isOpenCodeV2(server, fetchImpl = fetch) {
+  const headers = { authorization: server.authorization }
+  const json = (path) =>
+    fetchImpl(`${server.base}${path}`, { headers })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .catch(() => undefined)
+  const [provider, integration] = await Promise.all([json('/provider'), json('/api/integration')])
+  return !Array.isArray(provider?.all) && Array.isArray(integration?.data)
 }
 
 /** Asks for every field a 2.x method's form shows, in order; hidden fields keep their default. */
@@ -383,6 +373,8 @@ export async function runOpenCodeLoginV2({
   emit = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`),
   fetchImpl = fetch,
   pollMs = 2000,
+  catalogPollMs = CATALOG_POLL_MS,
+  catalogTimeoutMs = CATALOG_TIMEOUT_MS,
 }) {
   const api = async (method, path, body) => {
     const response = await fetchImpl(`${server.base}${path}`, {
@@ -422,8 +414,16 @@ export async function runOpenCodeLoginV2({
     throw new LoginError('Sign-in expired')
   }
 
+  const catalogDeadline = Date.now() + catalogTimeoutMs
+  let catalog = await api('GET', '/api/integration')
+  while (Array.isArray(catalog) && catalog.length === 0) {
+    const remaining = catalogDeadline - Date.now()
+    if (remaining <= 0) break
+    await new Promise((resolve) => setTimeout(resolve, Math.min(catalogPollMs, remaining)))
+    catalog = await api('GET', '/api/integration')
+  }
   // Environment variables are not a sign-in; an integration with only those is not offered.
-  const all = (await api('GET', '/api/integration')).filter((integration) =>
+  const all = catalog.filter((integration) =>
     (integration.methods ?? []).some((method) => method.type !== 'env'),
   )
   const connected = all.filter(({ connections }) => connections?.length).map(({ id }) => id)
