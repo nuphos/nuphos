@@ -4,11 +4,10 @@ import { Laptop as LaptopIcon, Plug } from 'lucide-react'
 
 import { t } from '../i18n'
 
-import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
 import { UiIcon } from './ui/ui-icon'
 
 type Props = {
-  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
+  provider: keyof typeof SRC | 'onprem-k8s' | 'device' | 'mcp'
   size?: number
   className?: string
 }
@@ -102,17 +101,6 @@ export function CloudLogo({ provider, size = 14, className = '' }: Props) {
         <Plug size={size} strokeWidth={1.75} />
       </span>
     )
-
-  if (provider === 'mongodb') {
-    return (
-      <span
-        className={`flex flex-shrink-0 items-center justify-center ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <DatabaseEngineGlyph engine="mongodb" className="h-full w-full" />
-      </span>
-    )
-  }
 
   if (provider === 'aws') {
     return (

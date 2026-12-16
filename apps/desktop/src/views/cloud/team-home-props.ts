@@ -6,7 +6,6 @@ import type {
   AzureAccount,
   BetterStackIntegration,
   CloudflareAccount,
-  DatabaseConnection,
   GcpProject,
   GithubInstallation,
   GitlabBinding,
@@ -98,7 +97,6 @@ export type TeamHomeViewProps = {
   onFilterChange: (filter: string) => void
   refreshKey: number
   onCount: (n: number) => void
-  databaseConnections: DatabaseConnection[]
   /** Open a fresh agent chat and auto-send the given prompt. */
   onOpenAgentChat: (prompt: string) => void
   /** Open the full-screen settings overlay at the given section (Slack

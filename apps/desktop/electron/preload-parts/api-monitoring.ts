@@ -1,23 +1,6 @@
 import { ipcRenderer } from 'electron'
 
-export const databasesApi = {
-  atlasTestDatabaseConnectionInput: (
-    teamId: string,
-    input: {
-      engine: 'mongodb' | 'postgresql' | 'mysql'
-      connectionUri: string
-      networkMode: 'public' | 'tailscale' | 'cluster-relay'
-      tailscale?: { bindingId: string; tag: string }
-    },
-  ) => ipcRenderer.invoke('atlas:testDatabaseConnectionInput', teamId, input),
-  atlasCreateDatabaseConnection: (teamId: string, input: unknown) =>
-    ipcRenderer.invoke('atlas:createDatabaseConnection', teamId, input),
-  atlasUpdateDatabaseConnection: (teamId: string, connectionId: string, patch: unknown) =>
-    ipcRenderer.invoke('atlas:updateDatabaseConnection', teamId, connectionId, patch),
-  atlasTestStoredDatabaseConnection: (teamId: string, connectionId: string) =>
-    ipcRenderer.invoke('atlas:testStoredDatabaseConnection', teamId, connectionId),
-  atlasDeleteDatabaseConnection: (teamId: string, connectionId: string) =>
-    ipcRenderer.invoke('atlas:deleteDatabaseConnection', teamId, connectionId),
+export const monitoringApi = {
   atlasBindUptimeKumaInstance: (
     teamId: string,
     input: {

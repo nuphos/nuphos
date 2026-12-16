@@ -6,7 +6,6 @@ import { browserExtensionsApi } from './api/browser-extensions-api.ts'
 import { channelsApi } from './api/channels-api.ts'
 import { cloudflareApi } from './api/cloudflare-api.ts'
 import { cloudflarePagesApi } from './api/cloudflare-pages-api.ts'
-import { databaseApi } from './api/database-api.ts'
 import { deviceApi } from './api/device-api.ts'
 import {
   isAccountGone,
@@ -48,7 +47,6 @@ import type { WindowBrowserExtensionsApi } from './api/window-browser-extensions
 import type { WindowChannelsApi } from './api/window-channels.ts'
 import type { WindowCloudflarePagesApi } from './api/window-cloudflare-pages.ts'
 import type { WindowCloudflareApi } from './api/window-cloudflare.ts'
-import type { WindowDatabaseApi } from './api/window-database.ts'
 import type { WindowDeviceApi } from './api/window-device.ts'
 import type { WindowGcpClustersApi } from './api/window-gcp-clusters.ts'
 import type { WindowGitApi } from './api/window-git.ts'
@@ -97,7 +95,6 @@ declare global {
       WindowCloudflareApi &
       WindowCloudflarePagesApi &
       WindowProviderAccessApi &
-      WindowDatabaseApi &
       WindowMonitoringApi &
       WindowIntegrationsApi &
       WindowMonidApi &
@@ -133,7 +130,6 @@ const rawApi = {
   ...cloudflareApi,
   ...cloudflarePagesApi,
   ...providerAccessApi,
-  ...databaseApi,
   ...monitoringApi,
   ...integrationsApi,
   ...monidApi,

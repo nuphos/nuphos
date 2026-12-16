@@ -90,9 +90,6 @@ export const SIMPLE_PROVIDER_ROUTES: Record<
   'uptime-kuma': {
     scope: (teamId, id) => ({ kind: 'uptime-kuma-instance', teamId, instanceId: id }),
   },
-  mongodb: {
-    scope: (teamId, id) => ({ kind: 'database-connection', teamId, connectionId: id }),
-  },
   tailscale: {
     scope: (teamId, id) => ({ kind: 'tailscale-client', teamId, clientId: id }),
   },

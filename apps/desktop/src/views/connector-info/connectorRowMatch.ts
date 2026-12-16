@@ -9,7 +9,7 @@ export function connectorRowFor(
   provider: string,
   connectorId: string,
 ): IntegrationPlatformRow | undefined {
-  const rowProvider = provider === 'mongodb' ? 'database' : provider
+  const rowProvider = provider
   const exact = rows.find((row) => row.key === `${rowProvider}:${connectorId}`)
 
   if (exact || connectorId !== provider) return exact

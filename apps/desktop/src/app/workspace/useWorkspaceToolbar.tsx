@@ -171,7 +171,6 @@ export function useToolbarSlots() {
 
 export function useWorkspaceToolbar(a: Args) {
   const {
-    databaseConnectionsByTeam,
     grafanaInstancesByTeam,
     githubInstallationsByTeam,
     gitlabNamespacesByTeam,
@@ -197,19 +196,11 @@ export function useWorkspaceToolbar(a: Args) {
       computeRootIntegrations({
         teamId,
         accounts,
-        databaseConnectionsByTeam,
         grafanaInstancesByTeam,
         githubInstallationsByTeam,
         gitlabNamespacesByTeam,
       }),
-    [
-      accounts,
-      teamId,
-      databaseConnectionsByTeam,
-      grafanaInstancesByTeam,
-      githubInstallationsByTeam,
-      gitlabNamespacesByTeam,
-    ],
+    [accounts, teamId, grafanaInstancesByTeam, githubInstallationsByTeam, gitlabNamespacesByTeam],
   )
   const identitySegment = useMemo<BreadcrumbSegment | undefined>(
     () => computeIdentitySegment({ scope, accounts, active, updateActiveTab }),

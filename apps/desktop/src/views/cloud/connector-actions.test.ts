@@ -4,15 +4,7 @@ import test from 'node:test'
 import { installedConnectorAddAction } from './connector-actions.ts'
 
 test('multi-connection kinds keep a plain Add', () => {
-  for (const key of [
-    'aws',
-    'gcp',
-    'azure',
-    'cloudflare',
-    'github',
-    'grafana',
-    'mongodb',
-  ] as const) {
+  for (const key of ['aws', 'gcp', 'azure', 'cloudflare', 'github', 'grafana'] as const) {
     assert.deepEqual(installedConnectorAddAction(key), { label: 'Add', mode: 'install' })
   }
 })
