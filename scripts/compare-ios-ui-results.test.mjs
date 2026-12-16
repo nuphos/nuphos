@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { addedTests, compare, definedTests, results, summary } from './compare-ios-ui-results.mjs'
+import {
+  addedTests,
+  compare,
+  definedTests,
+  results,
+  selected,
+  summary,
+} from './compare-ios-ui-results.mjs'
 
 const run = (cases) => ({
   testNodes: [
@@ -87,6 +94,17 @@ test('a run that stopped partway fails on the tests it never ran', () => {
   const branch = results(run({ 'A/testOne()': 'Passed' }))
 
   assert.deepEqual(compare(branch, main).newFailures, ['A/testTwo() (did not run)'])
+})
+
+test("a run of some suites is compared with main's run of those suites alone", () => {
+  const main = results(
+    run({ 'A/testOne()': 'Passed', 'A/testTwo()': 'Passed', 'B/testOther()': 'Passed' }),
+  )
+  const branch = results(run({ 'A/testOne()': 'Passed' }))
+  const some = selected(main, 'nuphos-iosUITests/A nuphos-iosUITests/C')
+
+  assert.deepEqual([...some.keys()], ['A/testOne()', 'A/testTwo()'])
+  assert.deepEqual(compare(branch, some).newFailures, ['A/testTwo() (did not run)'])
 })
 
 test("a checkout behind main is not charged for main's tests it does not define", () => {
