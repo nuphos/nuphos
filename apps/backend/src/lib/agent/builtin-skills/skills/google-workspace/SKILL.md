@@ -77,7 +77,9 @@ bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_SEND_EMAIL '{"re
 bash skills/google-workspace/scripts/composio.sh <teamId> GMAIL_ADD_LABEL_TO_EMAIL '{"message_id":"<id>","remove_label_ids":["UNREAD"]}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLEDRIVE_FIND_FILE '{"q":"name contains '"'"'roadmap'"'"' and trashed = false"}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLEDRIVE_DOWNLOAD_FILE '{"fileId":"<id>","mime_type":"text/plain"}'
+bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLECALENDAR_LIST_CALENDARS '{}'
 bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLECALENDAR_EVENTS_LIST '{"calendarId":"primary"}'
+bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLECALENDAR_FREE_BUSY_QUERY '{"timeMin":"2026-01-01T00:00:00Z","timeMax":"2026-01-02T00:00:00Z","items":[{"id":"primary"}]}'
 ```
 
 `GOOGLEDRIVE_DOWNLOAD_FILE` also exports Google Docs and Sheets; `mime_type`
