@@ -230,6 +230,11 @@ export function createPreviewRunState(args: {
         args.sessionId,
         decision.streamId ?? randomUUID(),
         current.trace,
+        {
+          channelIds: current.channelIds,
+          channelWoken: current.channelWoken,
+          internalWoken: current.internalWoken,
+        },
       )
 
       registerAgentRun(next)
