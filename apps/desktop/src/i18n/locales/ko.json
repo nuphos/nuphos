@@ -1016,7 +1016,7 @@
   "Connect Nuphos to your code, data, cloud, and everyday tools.": "Nuphos를 코드, 데이터, 클라우드, 일상 도구에 연결하세요.",
   "Connect Slack in Settings to enable channel notifications.": "채널 알림을 사용하려면 설정에서 Slack을 연결하세요.",
   "Connect Slack in Settings to enable private notifications.": "비공개 알림을 사용하려면 설정에서 Slack을 연결하세요.",
-  "Connect Supabase through Composio to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings. Write-enabled connections run SQL and Edge Functions with project-level privileges. Access starts with the authorizing member only.": "Composio를 통해 Supabase에 연결하여 프로젝트, SQL 마이그레이션, Edge Functions, Storage 및 비비밀 설정을 읽고 업데이트합니다. 쓰기가 활성화된 연결은 프로젝트 수준 권한으로 SQL과 Edge Functions를 실행합니다. 처음에는 승인한 멤버만 액세스할 수 있습니다.",
+  "Connect Supabase through Composio to read projects, table schemas, logs and advisors, and run read-only SQL. The connection is read-only. Access starts with the authorizing member only.": "Composio를 통해 Supabase에 연결하여 프로젝트, 테이블 스키마, 로그, 어드바이저를 읽고 읽기 전용 SQL을 실행합니다. 이 연결은 읽기 전용입니다. 처음에는 승인한 멤버만 액세스할 수 있습니다.",
   "Connect Trello through Composio to read boards and lists and create, update, move or comment on cards. Access starts with the authorizing member only.": "Composio를 통해 Trello에 연결하여 보드와 목록을 읽고 카드를 만들거나 업데이트, 이동하고 댓글을 달 수 있습니다. 처음에는 승인한 멤버만 접근할 수 있습니다.",
   "Connect Vercel through Composio with Vercel OAuth to read projects, deployments, logs and domains. The connection is read-only. Access starts with the authorizing member only.": "Composio를 통해 Vercel OAuth로 Vercel에 연결하여 프로젝트, 배포, 로그, 도메인을 읽습니다. 이 연결은 읽기 전용입니다. 처음에는 승인한 멤버만 액세스할 수 있습니다.",
   "Connect a Kubernetes cluster": "Kubernetes 클러스터 연결",
