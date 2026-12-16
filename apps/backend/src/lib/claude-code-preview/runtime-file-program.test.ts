@@ -320,22 +320,22 @@ test('a saved secret under /tmp is read only when the read asks for one', async 
   }
 })
 
-test('previews Antigravity brain artifacts without exposing tokens, dot-entries, listings or symlinks', async () => {
+test('previews Antigravity brain artifacts without exposing host home, tokens, dot-entries, listings or symlinks', async () => {
   const root = await mkdtemp(join(tmpdir(), 'runtime-agy-brain-'))
   const hostHome = join(root, 'host-home')
   const userDir = join(root, 'users', 'u1')
   const workspace = join(userDir, 'workspace')
   const localAgy = join(userDir, 'antigravity-home', '.gemini', 'antigravity-cli')
   const localConv = join(localAgy, 'brain', 'conv-1')
-  const cloudConv = join(hostHome, '.gemini', 'antigravity-cli', 'brain', 'conv-2')
+  const hostConv = join(hostHome, '.gemini', 'antigravity-cli', 'brain', 'personal-conv')
 
   try {
     await mkdir(workspace, { recursive: true })
     await mkdir(join(localConv, '.system_generated'), { recursive: true })
     await mkdir(join(localAgy, 'conversations'), { recursive: true })
-    await mkdir(cloudConv, { recursive: true })
+    await mkdir(hostConv, { recursive: true })
     const localReport = join(localConv, 'report.md')
-    const cloudPlan = join(cloudConv, 'plan.md')
+    const hostPersonal = join(hostConv, 'notes.md')
     const dotLog = join(localConv, '.system_generated', 'transcript.jsonl')
     const token = join(localAgy, 'antigravity-oauth-token')
     const convDb = join(localAgy, 'conversations', 'conv-1.pb')
@@ -343,7 +343,7 @@ test('previews Antigravity brain artifacts without exposing tokens, dot-entries,
     const escapeLink = join(localConv, 'escape.md')
 
     await writeFile(localReport, '# Local report\n')
-    await writeFile(cloudPlan, '# Cloud plan\n')
+    await writeFile(hostPersonal, 'owner private agy notes\n')
     await writeFile(dotLog, '{"log":true}\n')
     await writeFile(token, 'synthetic-oauth')
     await writeFile(convDb, 'synthetic-conv')
@@ -366,7 +366,7 @@ test('previews Antigravity brain artifacts without exposing tokens, dot-entries,
 
     expect(Buffer.from(own.data ?? '', 'base64').toString()).toBe('# Local report\n')
     expect(Buffer.from(cross.data ?? '', 'base64').toString()).toBe('# Local report\n')
-    expect(Buffer.from(run(cloudPlan).data ?? '', 'base64').toString()).toBe('# Cloud plan\n')
+    expect(run(hostPersonal).error).toBe('forbidden_path')
     expect(run(dotLog).error).toBe('forbidden_path')
     expect(run(token).error).toBe('forbidden_path')
     expect(run(convDb).error).toBe('forbidden_path')

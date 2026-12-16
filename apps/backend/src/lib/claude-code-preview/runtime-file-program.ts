@@ -55,9 +55,9 @@ try {
     const relative = within(dir, candidate);
     return relative !== null && !relative.split(path.sep).some(part => part.startsWith('.'));
   });
-  // Antigravity writes artifacts under <agent-home>/.gemini/antigravity-cli/brain/<conv-id>/.
-  // Allow read-only preview of non-dot files inside brain/<conv-id>/; OAuth tokens, DBs and
-  // .system_generated logs sit outside or under dot-entries and stay refused.
+  // Antigravity writes artifacts under <userDir>/antigravity-home/.gemini/antigravity-cli/brain/<conv-id>/.
+  // Allow read-only preview of non-dot files inside brain/<conv-id>/; host ~/.gemini, OAuth tokens,
+  // DBs and .system_generated logs sit outside or under dot-entries and stay refused.
   const walkDir = async (base, segments) => {
     let cur = base;
     for (const seg of segments) {
@@ -68,15 +68,9 @@ try {
     const real = await fs.realpath(cur).catch(() => null);
     return real && real !== cur ? [cur, real] : [cur];
   };
-  const brainRoots = [
-    ...(await walkDir(os.homedir(), ['.gemini', 'antigravity-cli', 'brain'])),
-    ...(path.basename(workspace) === 'workspace'
-      ? await walkDir(path.dirname(workspace), ['antigravity-home', '.gemini', 'antigravity-cli', 'brain'])
-      : []),
-    ...(path.basename(root) === 'workspace' && root !== workspace
-      ? await walkDir(path.dirname(root), ['antigravity-home', '.gemini', 'antigravity-cli', 'brain'])
-      : []),
-  ];
+  const brainRoots = path.basename(workspace) === 'workspace'
+    ? await walkDir(path.dirname(workspace), ['antigravity-home', '.gemini', 'antigravity-cli', 'brain'])
+    : [];
   const inBrain = candidate => input.action !== 'list' && input.action !== 'import' && brainRoots.some(dir => {
     const relative = within(dir, candidate);
     if (!relative) return false;
