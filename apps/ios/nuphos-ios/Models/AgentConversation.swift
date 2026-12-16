@@ -173,8 +173,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     var faces: [ChatFace]?
     /// A group chat's own photo, base64 WebP, which its icon shows in place of the faces.
     var groupPhoto: String?
-    /// A chat's agent members, all of them; a Bot in any chat needs no row of its own.
-    var agentSessionIds: [String]?
     /// A Bot's: whether it can reply now, as a chat's member list shows it.
     var presence: BotPresence? = nil
     /// The folder a Task works in; Tasks group under it as projects, as on Desktop.
@@ -272,7 +270,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
         faces = try? c.decodeIfPresent([ChatFace].self, forKey: .faces)
         groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
-        agentSessionIds = try? c.decodeIfPresent([String].self, forKey: .agentSessionIds)
         workspace = try? c.decodeIfPresent(Workspace.self, forKey: .workspace)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
         avatarBackground = try? c.decodeIfPresent(String.self, forKey: .avatarBackground)
