@@ -102,7 +102,7 @@ export function reportedLocalAgent(
 
 /**
  * The agents this person may place a conversation on, in a team they belong to:
- * their own computers, the Boxes shared with them, and teammates' computers shared with them.
+ * their own computers and the computers shared with them.
  */
 export async function listOwnLocalRuntimes(
   teamId: string,
@@ -114,7 +114,7 @@ export async function listOwnLocalRuntimes(
   const listed = await Promise.all(
     devices.map(async (device): Promise<LocalRuntimeInstance[]> => {
       // A teammate's computer: the desktop's approval wait still reads its level.
-      const shared = !device.box && deviceOwner(device) !== userId
+      const shared = deviceOwner(device) !== userId
       const presence = await deps.getPresence(device.userId, device.deviceId)
       // Every agent this computer ever had signed in, plus whatever it reports now (an
       // added agent appears once signed in; until then only its sign-in reaches it).

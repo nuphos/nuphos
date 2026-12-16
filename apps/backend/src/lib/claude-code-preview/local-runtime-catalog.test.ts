@@ -603,6 +603,8 @@ describe('team Box runtime authorization before transport', () => {
     expect(listed[0]?.local.ownerUserId).toBe('heir')
     expect(listed[0]?.id.startsWith('local_host_box')).toBe(true)
     expect(listed[0]?.label).not.toContain('(shared)')
+    // Someone else's, like any teammate's computer: never run on without being chosen.
+    expect(listed[0]?.local.shared).toEqual({ level: 'full' })
     box.box.teamId = 't2'
     expect(await listOwnLocalRuntimes('t1', 'teammate', shared)).toEqual([])
   })

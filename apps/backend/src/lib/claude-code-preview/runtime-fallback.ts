@@ -45,15 +45,13 @@ export function runtimeFailed(error: unknown): boolean {
 
 /**
  * Where a turn sent by `actorId` may run, among the agents they may use. Only the owner
- * runs on their own computers; anyone may run on a Box or a team agent. A teammate's shared
- * computer is never chosen without a person choosing it.
+ * runs on their own computers; anyone may run on a team agent. A teammate's shared computer
+ * is never chosen without a person choosing it.
  */
 function usableBy(instance: RuntimeInstance, conversation: Conversation, actorId: string) {
   if (instance.kind !== 'local') return true
 
-  return (
-    !instance.local?.shared && (actorId === conversation.userId || Boolean(instance.local?.box))
-  )
+  return !instance.local?.shared && actorId === conversation.userId
 }
 
 /** A Box asleep is woken by the turn; moving away would strand its files. */

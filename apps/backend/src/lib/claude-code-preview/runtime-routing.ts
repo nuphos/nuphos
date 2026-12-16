@@ -25,10 +25,10 @@ export function setupRequired(provider: OpenAbProvider): never {
 }
 
 /**
- * The agent a conversation nothing pins runs on: a ready team agent, else the owner's first
- * online Box agent, else the owner's own signed-in agent on any computer they may use, shared
- * ones included, most recently used first. Only that last step reaches a teammate's shared
- * computer: an agent there is the owner's when they added it, so another member's is never chosen.
+ * The agent a conversation nothing pins runs on: a ready team agent, else the owner's own
+ * signed-in agent on any computer they may use, shared ones included, most recently used
+ * first. On a teammate's shared computer an agent is the owner's when they added it, so
+ * another member's is never chosen.
  */
 export function defaultConversationRuntimeId(
   instances: readonly Pick<RuntimeInstance, 'id' | 'provider' | 'status' | 'kind' | 'local'>[],
@@ -52,9 +52,6 @@ export function defaultConversationRuntimeId(
 
   // A ready team agent runs it: the caller resolves the team's own.
   if (instances.some((instance) => instance.kind !== 'local' && usable(instance))) return undefined
-  const box = instances.find((instance) => instance.local?.box && usable(instance))
-
-  if (box) return box.id
   // Nothing else could run it: the owner signing in to an agent is the choice.
   const own = (instance: (typeof instances)[number]) =>
     instance.status === 'active' &&
