@@ -22,9 +22,7 @@ export function allCredentialAccessFromOptions(
     azureAccountIds: options.azureAccounts.map((account) => account.accountId),
     huaweiAccountIds: options.huaweiAccounts.map((account) => account.accountId),
     onpremClusterIds: options.onpremClusters.map((cluster) => cluster.clusterId),
-    betterStackIntegrationIds: options.betterStackIntegrations.map(
-      (integration) => integration.integrationId,
-    ),
+    betterStackIntegrationIds: options.betterStackIntegrations.map((i) => i.integrationId),
     uptimeKumaInstanceIds: options.uptimeKumaInstances.map((instance) => instance.instanceId),
     linearWorkspaceIds: options.linearWorkspaces.map((workspace) => workspace.workspaceId),
     jiraSiteIds: options.jiraSites.map((site) => site.siteId),
@@ -35,14 +33,10 @@ export function allCredentialAccessFromOptions(
     tailscaleClientIds: options.tailscaleClients.map((client) => client.clientId),
     zeaburIds: options.zeaburProviders.map((provider) => provider.zeaburId),
     vantaIntegrationIds: options.vantaIntegrations.map((integration) => integration.integrationId),
-    secureframeIntegrationIds: options.secureframeIntegrations.map(
-      (integration) => integration.integrationId,
-    ),
+    secureframeIntegrationIds: options.secureframeIntegrations.map((i) => i.integrationId),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map((entry) => entry.integrationId),
     figmaIntegrationIds: (options.figmaIntegrations ?? []).map((entry) => entry.integrationId),
-    supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map(
-      (entry) => entry.integrationId,
-    ),
+    supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map((i) => i.integrationId),
     vercelIntegrationIds: (options.vercelIntegrations ?? []).map((entry) => entry.integrationId),
     canvaIntegrationIds: (options.canvaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
@@ -56,9 +50,7 @@ export function allCredentialAccessFromOptions(
           githubInstallationIds: options.githubInstallations.map((entry) => entry.installationId),
           gitlabBindingIds: options.gitlabBindings.map((entry) => entry.bindingId),
           grafanaInstanceIds: options.grafanaInstances.map((entry) => entry.instanceId),
-          sonarqubeIntegrationIds: options.sonarqubeIntegrations.map(
-            (entry) => entry.integrationId,
-          ),
+          sonarqubeIntegrationIds: options.sonarqubeIntegrations.map((i) => i.integrationId),
           notionIntegrationIds: options.notionIntegrations.map((entry) => entry.integrationId),
           upstashAccountIds: options.upstashAccounts.map((entry) => entry.accountId),
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
