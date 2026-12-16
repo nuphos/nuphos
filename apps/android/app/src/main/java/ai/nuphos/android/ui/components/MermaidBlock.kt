@@ -38,10 +38,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +78,7 @@ internal object Mermaid {
     const val MAX_HEIGHT = 360
     const val PLACEHOLDER_HEIGHT = 140
     const val ORIGIN = "https://mermaid.nuphos.invalid"
+    const val PAGE_URL = "$ORIGIN/index.html"
     const val SCRIPT_URL = "$ORIGIN/mermaid.min.js"
 
     val CSP = listOf(
@@ -124,7 +125,7 @@ internal object Mermaid {
         }
         val literal = jsonString(source)
         val initialDark = if (dark) "true" else "false"
-        return """<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="$CSP"><meta name="viewport" content="$viewport"><style>:root{color-scheme:$scheme;}html,body{$bodyStyle}$svgRule</style><script src="/mermaid.min.js"></script></head><body><div id="root"></div><script>(function(){var SOURCE=$literal;var seq=0;var render=function(isDark){if(typeof mermaid==='undefined'){NuphosMermaid.error();return;}document.documentElement.style.colorScheme=isDark?'dark':'light';try{mermaid.initialize({startOnLoad:false,securityLevel:'strict',suppressErrorRendering:true,theme:isDark?'dark':'default',fontFamily:'sans-serif'});var id='nuphos-m-'+(++seq);mermaid.render(id,SOURCE).then(function(res){var root=document.getElementById('root');root.innerHTML=res.svg;var svg=root.querySelector('svg');if(!svg){NuphosMermaid.error();return;}requestAnimationFrame(function(){var r=svg.getBoundingClientRect();NuphosMermaid.ready(Math.ceil(r.height+24));});}).catch(function(){NuphosMermaid.error();});}catch(e){NuphosMermaid.error();}};window.__nuphosMermaidTheme=function(isDark){render(!!isDark);};render($initialDark);})();</script></body></html>"""
+        return """<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="$CSP"><meta name="viewport" content="$viewport"><style>:root{color-scheme:$scheme;}html,body{$bodyStyle}$svgRule</style><script src="/mermaid.min.js"></script></head><body><div id="root"></div><script>(function(){var SOURCE=$literal;var seq=0;var render=function(isDark){if(typeof mermaid==='undefined'){NuphosMermaid.error();return;}document.documentElement.style.colorScheme=isDark?'dark':'light';try{mermaid.initialize({startOnLoad:false,securityLevel:'strict',suppressErrorRendering:true,theme:isDark?'dark':'default',fontFamily:'sans-serif'});var id='nuphos-m-'+(++seq);mermaid.render(id,SOURCE).then(function(res){var root=document.getElementById('root');root.innerHTML=res.svg;var svg=root.querySelector('svg');if(!svg){NuphosMermaid.error();return;}setTimeout(function(){var r=svg.getBoundingClientRect();NuphosMermaid.ready(Math.max(1,Math.ceil(r.height+24)));},0);}).catch(function(){NuphosMermaid.error();});}catch(e){NuphosMermaid.error();}};window.__nuphosMermaidTheme=function(isDark){render(!!isDark);};render($initialDark);})();</script></body></html>"""
     }
 }
 
@@ -221,7 +222,7 @@ internal fun MermaidBlock(source: String, codeShade: Color, fallback: @Composabl
                     source = source,
                     dark = dark,
                     fullscreen = false,
-                    modifier = Modifier.fillMaxSize().alpha(if (ready) 1f else 0f),
+                    modifier = Modifier.fillMaxSize(),
                     onReady = { measured ->
                         height = Mermaid.clampHeight(measured)
                         ready = true
@@ -355,6 +356,10 @@ private fun MermaidWebView(
     onReady: (Int) -> Unit,
     onError: () -> Unit,
 ) {
+    val latestReady by rememberUpdatedState(onReady)
+    val latestError by rememberUpdatedState(onError)
+    val html = remember(source, fullscreen) { Mermaid.document(source, dark = dark, fullscreen = fullscreen) }
+
     key(source, fullscreen) {
         AndroidView(
             modifier = modifier,
@@ -374,15 +379,32 @@ private fun MermaidWebView(
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    addJavascriptInterface(MermaidBridge(onReady = onReady, onError = onError), "NuphosMermaid")
+                    addJavascriptInterface(
+                        MermaidBridge(onReady = { latestReady(it) }, onError = { latestError() }),
+                        "NuphosMermaid",
+                    )
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
                         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-                            if (request.url.toString() == Mermaid.SCRIPT_URL) {
+                            val url = request.url.toString()
+                            if (url == Mermaid.PAGE_URL) {
+                                return WebResourceResponse(
+                                    "text/html",
+                                    "utf-8",
+                                    200,
+                                    "OK",
+                                    mapOf("Content-Security-Policy" to Mermaid.CSP),
+                                    ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)),
+                                )
+                            }
+                            if (url == Mermaid.SCRIPT_URL) {
                                 return WebResourceResponse(
                                     "application/javascript",
                                     "utf-8",
+                                    200,
+                                    "OK",
+                                    emptyMap(),
                                     context.assets.open("mermaid.min.js"),
                                 )
                             }
@@ -397,22 +419,16 @@ private fun MermaidWebView(
                         }
 
                         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                            if (request.isForMainFrame) onError()
+                            if (request.isForMainFrame) latestError()
                         }
 
                         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                            onError()
+                            latestError()
                             return true
                         }
                     }
                     tag = dark
-                    loadDataWithBaseURL(
-                        Mermaid.ORIGIN,
-                        Mermaid.document(source, dark = dark, fullscreen = fullscreen),
-                        "text/html",
-                        "utf-8",
-                        null,
-                    )
+                    loadUrl(Mermaid.PAGE_URL)
                 }
             },
             update = { view ->

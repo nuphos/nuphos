@@ -23,3 +23,9 @@ copy, modify, and/or distribute this software for any purpose with or without
 fee is hereby granted, provided that the above copyright notice and this
 permission notice appear in all copies. The software is provided "as is"
 without warranty of any kind; see https://github.com/lucide-icons/lucide/blob/main/LICENSE.
+
+The iOS and Android apps bundle Mermaid (mermaid-js/mermaid, version 11.17.2)
+for offline diagram rendering, under the MIT License, Copyright (c) 2014 - 2022
+Knut Sveidqvist, including its bundled third-party dependencies (such as
+DOMPurify, D3, Dagre, Cytoscape, and Lodash under their respective open-source
+licenses; see https://github.com/mermaid-js/mermaid/blob/v11.17.2/LICENSE).
