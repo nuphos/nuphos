@@ -283,3 +283,45 @@ test('the % menu offers Zoom to fit and fixed zoom steps', async () => {
     labels.join(', '),
   )
 })
+
+test('right-clicking the image opens a menu that copies or downloads it', async () => {
+  const used: string[] = []
+  const { calls } = await open({
+    onDownload: (i) => used.push(`download ${String(i)}`),
+    onCopy: () => used.push('copy'),
+  })
+  const image = dom.document.querySelector('img') as unknown as HTMLElement
+  const event = new dom.MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+
+  await act(async () => {
+    image.dispatchEvent(event)
+    await settle()
+  })
+
+  assert.equal(event.defaultPrevented, true)
+  const items = [...dom.document.querySelectorAll('[role="menuitem"]')]
+
+  assert.deepEqual(
+    items.map((i) => i.textContent),
+    ['Copy image', 'Download'],
+  )
+  await act(async () => (items[1] as HTMLElement).click())
+  assert.deepEqual(used, ['download 1'])
+  assert.deepEqual(calls.index, [], 'the viewer stays open')
+})
+
+test('arrows at the image sides step through the group and wrap', async () => {
+  const { calls } = await open({ index: 0 })
+  const arrows = [...dom.document.querySelectorAll('button[aria-hidden="true"]')] as HTMLElement[]
+
+  assert.equal(arrows.length, 2)
+  await act(async () => arrows[0]?.click())
+  await act(async () => arrows[1]?.click())
+
+  assert.deepEqual(calls.index, [1, 1])
+})
+
+test('a single image has no side arrows', async () => {
+  await open({ images: images.slice(0, 1), index: 0 })
+  assert.equal(dom.document.querySelectorAll('button[aria-hidden="true"]').length, 0)
+})

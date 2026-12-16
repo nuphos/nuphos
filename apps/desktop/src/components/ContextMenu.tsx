@@ -40,6 +40,8 @@ type Props = {
   y: number
   items: ContextMenuItem[]
   onClose: () => void
+  /** Stacking class for the menu, when it opens above something that sits over the usual layer (e.g. `z-lightbox`). */
+  positionerClassName?: string
 }
 
 /**
@@ -49,7 +51,7 @@ type Props = {
  * collision-aware positioning, outside-click / Escape dismissal, and keyboard
  * navigation for free.
  */
-export function ContextMenu({ x, y, items, onClose: dismiss }: Props) {
+export function ContextMenu({ x, y, items, onClose: dismiss, positionerClassName }: Props) {
   const [confirmAction, setConfirmAction] = useState<ContextMenuAction | null>(null)
   // The menu takes focus while open; closing hands it back, e.g. to the row ⇧F10 opened it from.
   const [returnFocus] = useState(() => document.activeElement)
@@ -133,6 +135,7 @@ export function ContextMenu({ x, y, items, onClose: dismiss }: Props) {
         side="bottom"
         align="start"
         sideOffset={4}
+        positionerClassName={positionerClassName}
         // `!bg-elevated` overrides MenuContent's default `bg-main` so the
         // right-click menu sits on the lighter elevated surface.
         className="titlebar-no-drag min-w-[200px] py-1 text-[12.5px] !bg-elevated"
