@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createPointAndAsk, POINT_SHORTCUT, pointPrompt } from './point-and-ask-core.ts'
+import { createPointAndAsk, POINT_SHORTCUT, pointMessage } from './point-and-ask-core.ts'
 
-import type { PointShortcuts } from './point-and-ask-core.ts'
+import type { PointCapture, PointShortcuts } from './point-and-ask-core.ts'
 import type { PointSnapshotResult } from './point-helper.ts'
 
 const window = {
@@ -48,6 +48,8 @@ function setup(snapshot: () => Promise<PointSnapshotResult> = () => Promise.reso
   const delivered: unknown[] = []
   const removed: string[] = []
   const points: unknown[] = []
+  const opened: PointCapture[] = []
+  const hudKeys: string[] = []
   const pointAndAsk = createPointAndAsk({
     shortcuts: keys.api,
     cursor: () => ({ x: 640, y: 412 }),
@@ -56,33 +58,18 @@ function setup(snapshot: () => Promise<PointSnapshotResult> = () => Promise.reso
 
       return snapshot()
     },
+    hud: { open: (capture) => opened.push(capture), key: (key) => hudKeys.push(key) },
     deliver: (chat) => delivered.push(chat),
     remove: (file) => removed.push(file),
   })
 
-  return { keys, delivered, removed, points, pointAndAsk }
+  return { keys, delivered, removed, points, opened, hudKeys, pointAndAsk }
 }
 
-/** A picture that arrives when the test says so. */
-function later() {
-  let resolve: ((result: PointSnapshotResult) => void) | undefined
-  const promise = new Promise<PointSnapshotResult>((done) => {
-    resolve = done
-  })
-
-  return { promise, arrive: () => resolve?.(picture()) }
-}
-
-test('says what the marker points at', () => {
-  assert.equal(
-    pointPrompt(window),
-    'Pointed at: Safari — "Pricing" (marker in the attached screenshot)',
-  )
-  assert.equal(
-    pointPrompt({ ...window, title: '' }),
-    'Pointed at: Safari (marker in the attached screenshot)',
-  )
-  assert.equal(pointPrompt(null), 'Pointed at the marker in the attached screenshot')
+test('the message is the question, then what the marker points at', () => {
+  assert.equal(pointMessage(' Why? ', window), 'Why?\n\nPointed at: Safari — "Pricing"')
+  assert.equal(pointMessage('Why?', { ...window, title: '' }), 'Why?\n\nPointed at: Safari')
+  assert.equal(pointMessage('Why?', null), 'Why?')
 })
 
 test('holds the shortcut only while on', () => {
@@ -104,6 +91,7 @@ test('reports a shortcut another app holds', () => {
     shortcuts: keys.api,
     cursor: () => ({ x: 0, y: 0 }),
     snapshot: () => Promise.resolve(picture()),
+    hud: { open: () => 0, key: () => 0 },
     deliver: () => 0,
     remove: () => 0,
   })
@@ -112,52 +100,90 @@ test('reports a shortcut another app holds', () => {
   assert.equal(pointAndAsk.registered, false)
 })
 
-test('the shortcut opens a task with the picture of what the pointer is over', async () => {
-  const { delivered, points, pointAndAsk } = setup()
+test('the shortcut pictures what the pointer is over and opens the HUD', async () => {
+  const { keys, opened, points, delivered, pointAndAsk } = setup()
 
   await pointAndAsk.ask()
   assert.deepEqual(points, [{ x: 640, y: 412 }])
+  assert.deepEqual(opened, [{ point: { x: 640, y: 412 }, picture: picture() }])
+  assert.equal(keys.held.has('Escape'), true)
+  assert.deepEqual(delivered, [])
+})
+
+test('keys while the HUD is open go to it', async () => {
+  const { keys, hudKeys, points, pointAndAsk } = setup()
+
+  await pointAndAsk.ask()
+  await pointAndAsk.ask()
+  keys.press('Escape')
+  assert.deepEqual(hudKeys, ['shortcut', 'escape'])
+  assert.equal(points.length, 1)
+})
+
+test('sending delivers the question with its picture and lets go of Escape', async () => {
+  const { keys, delivered, pointAndAsk } = setup()
+
+  await pointAndAsk.ask()
+  assert.equal(pointAndAsk.send('   ', null), false)
+  assert.equal(pointAndAsk.send('Why?', 'session-1'), true)
   assert.deepEqual(delivered, [
     {
-      prompt: 'Pointed at: Safari — "Pricing" (marker in the attached screenshot)',
+      prompt: 'Why?\n\nPointed at: Safari — "Pricing"',
       files: ['/pictures/point-1.jpg'],
+      sessionId: 'session-1',
     },
   ])
-})
-
-test('Escape is held only while a picture is on its way, and drops it', async () => {
-  const slow = later()
-  const { keys, delivered, removed, pointAndAsk } = setup(() => slow.promise)
-  const asking = pointAndAsk.ask()
-
-  assert.equal(keys.held.has('Escape'), true)
-  keys.press('Escape')
-  slow.arrive()
-  await asking
   assert.equal(keys.held.has('Escape'), false)
-  assert.deepEqual(delivered, [])
-  assert.deepEqual(removed, ['/pictures/point-1.jpg'])
+  // Sent once: a second send has nothing left to send.
+  assert.equal(pointAndAsk.send('Why?', null), false)
 })
 
-test('a second press while a picture is on its way does nothing', async () => {
-  const slow = later()
-  const { delivered, points, pointAndAsk } = setup(() => slow.promise)
+test('cancelling drops the picture and lets go of Escape', async () => {
+  const { keys, delivered, removed, pointAndAsk } = setup()
+
+  await pointAndAsk.ask()
+  pointAndAsk.cancel()
+  assert.deepEqual(removed, ['/pictures/point-1.jpg'])
+  assert.deepEqual(delivered, [])
+  assert.equal(keys.held.has('Escape'), false)
+})
+
+test('a second press while the picture is on its way does nothing', async () => {
+  let arrive = () => {}
+  const slow = new Promise<PointSnapshotResult>((done) => {
+    arrive = () => done(picture())
+  })
+  const { opened, points, pointAndAsk } = setup(() => slow)
   const asking = pointAndAsk.ask()
 
   await pointAndAsk.ask()
-  slow.arrive()
+  arrive()
   await asking
   assert.equal(points.length, 1)
-  assert.equal(delivered.length, 1)
+  assert.equal(opened.length, 1)
 })
 
-test('no picture opens no task and lets go of Escape', async (t) => {
-  t.mock.method(console, 'warn', () => 0)
-  const { keys, delivered, pointAndAsk } = setup(() =>
-    Promise.resolve({ ok: false, error: 'no-screen-access' }),
-  )
+test('a failed capture opens the HUD to say so, and can be tried again', async () => {
+  const results: PointSnapshotResult[] = [{ ok: false, error: 'no-display' }, picture()]
+  const { opened, points, pointAndAsk } = setup(() => Promise.resolve(results.shift()!))
 
   await pointAndAsk.ask()
-  assert.deepEqual(delivered, [])
-  assert.equal(keys.held.has('Escape'), false)
+  assert.equal(pointAndAsk.send('Why?', null), false)
+  await pointAndAsk.retry()
+  assert.deepEqual(points, [
+    { x: 640, y: 412 },
+    { x: 640, y: 412 },
+  ])
+  assert.deepEqual(
+    opened.map((capture) => capture.picture.ok),
+    [false, true],
+  )
+  assert.equal(pointAndAsk.send('Why?', null), true)
+})
+
+test('a snapshot that throws is a failed capture', async () => {
+  const { opened, pointAndAsk } = setup(() => Promise.reject(new Error('boom')))
+
+  await pointAndAsk.ask()
+  assert.deepEqual(opened[0]?.picture, { ok: false, error: 'failed' })
 })
