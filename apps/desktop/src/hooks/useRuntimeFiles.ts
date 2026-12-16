@@ -6,7 +6,6 @@ import { PDF_PREVIEW_BYTES_MAX } from '../components/agent/panel/transferDownloa
 import { botOfChannel } from '../components/channels/botChats.ts'
 import { toast } from '../components/ui/toast.ts'
 import { t } from '../i18n/index.ts'
-import { DOCX_MAX_BYTES } from '../lib/docxArchive.ts'
 import { runtimeFilePreview } from '../lib/runtimeFileLink.ts'
 
 type Source = {
@@ -19,14 +18,14 @@ type Source = {
 }
 type Directory = { entries: { name: string; kind: 'directory' | 'file' }[]; truncated: boolean }
 type Transfer = Awaited<ReturnType<typeof api.atlasTransferRuntimeFile>>
-type MediaKind = 'image' | 'video' | 'audio' | 'pdf' | 'docx'
+type MediaKind = 'image' | 'video' | 'audio' | 'pdf'
 type Result = {
   source: Source | null
   directory: Directory | null
   preview: ReturnType<typeof runtimeFilePreview>
   loading: boolean
   /** Played or rendered from the transfer store; saved from there too. */
-  media?: { kind: MediaKind; url: string; bytes?: Uint8Array; transfer: Transfer }
+  media?: { kind: MediaKind; url: string; transfer: Transfer }
   /** Over the inline limit and not media: offered as a download instead. */
   tooLarge?: boolean
   /** Over the transfer store's limit as well: nothing to offer. */
@@ -40,7 +39,6 @@ const MEDIA: [MediaKind, RegExp][] = [
   ['video', /\.(mp4|mov|m4v|webm)$/i],
   ['audio', /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i],
   ['pdf', /\.pdf$/i],
-  ['docx', /\.docx$/i],
 ]
 const mediaKind = (name: string) => MEDIA.find(([, pattern]) => pattern.test(name))?.[0]
 const tooLargeError = (error: unknown) => parseAtlasError(error).code === 'file_too_large'
@@ -54,19 +52,16 @@ async function transferMedia(target: Source, path: string, kind: MediaKind, link
     path === linkedPath ? api.atlasTransferLinkedFile : api.atlasTransferRuntimeFile
   )(target.teamId, target.runtimeId, target.sessionId, path)
 
-  if (kind !== 'pdf' && kind !== 'docx') return { kind, url: transfer.url, transfer }
+  if (kind !== 'pdf') return { kind, url: transfer.url, transfer }
   const { groupId, fileId } = transfer
-  const maxBytes = kind === 'docx' ? DOCX_MAX_BYTES : PDF_PREVIEW_BYTES_MAX
-  const bytes = await api.fileTransferReadOne({ teamId: target.teamId, groupId, fileId, maxBytes })
+  const bytes = await api.fileTransferReadOne({
+    teamId: target.teamId,
+    groupId,
+    fileId,
+    maxBytes: PDF_PREVIEW_BYTES_MAX,
+  })
 
-  if (!bytes) {
-    if (kind === 'docx' && transfer.size > DOCX_MAX_BYTES)
-      throw new Error(
-        `__ATLAS_API_ERROR__${JSON.stringify({ code: 'file_too_large', message: 'File preview is limited to 5 MB.' })}`,
-      )
-    throw new Error(t('Preview unavailable'))
-  }
-  if (kind === 'docx') return { kind, url: '', bytes, transfer }
+  if (!bytes) throw new Error(t('Preview unavailable'))
 
   return {
     kind,
@@ -152,7 +147,7 @@ export function useRuntimeFiles(
           const kind = mediaKind(fileName)
           // Images small enough still come inline; other media always streams.
           const inline =
-            kind && kind !== 'image' && kind !== 'docx'
+            kind && kind !== 'image'
               ? null
               : await readFile(target, `${path}/${fileName}`, linked).catch((error: unknown) => {
                   if (kind && tooLargeError(error)) return null
@@ -204,7 +199,7 @@ export function useRuntimeFiles(
           'origin' in details &&
           details.origin === 'this-computer'
         // Media reached the transfer store, which refused it too.
-        const overLimit = tooLarge && Boolean(mediaKind(fileName)) && mediaKind(fileName) !== 'docx'
+        const overLimit = tooLarge && Boolean(mediaKind(fileName))
 
         setResult({
           source: local && target ? { ...target, label: t('This computer'), local: true } : target,

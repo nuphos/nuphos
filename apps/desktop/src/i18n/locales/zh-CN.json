@@ -5202,7 +5202,6 @@
   "This disconnects the external runtime. Its files remain on the external machine. Your tasks stay in Nuphos and can be moved to another runtime with their history.": "此操作将断开外部运行环境的连接，其文件仍保留在外部机器上。你的任务会保留在 Nuphos 中，并可连同历史记录一起移至其他运行环境。",
   "This file could not be previewed.": "无法预览此文件。",
   "This file format cannot be previewed.": "无法预览此文件格式。",
-  "This file is password-protected.": "此文件受密码保护。",
   "This folder is empty": "此文件夹为空",
   "This image could not be read. Try a PNG, JPEG or WebP.": "无法读取此图片。请尝试 PNG、JPEG 或 WebP 格式。",
   "This instance may not have any completed analyses, or the token user may not have Browse permission on its projects.": "此实例可能还没有任何已完成的分析，或者令牌用户对其项目没有 Browse 权限。",

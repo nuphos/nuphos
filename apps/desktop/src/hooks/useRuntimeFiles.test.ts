@@ -527,37 +527,3 @@ test('unexpected read failures show a safe retry message instead of raw IPC deta
   await settle()
   assert.equal(render(true, 0, '/workspace/report.txt').error, 'This file could not be previewed.')
 })
-
-test('a small .docx previews inline and a >750 KiB .docx reads via main-process transfer', async () => {
-  reset()
-  read = async () => ({ name: 'brief.docx', data: 'UEsDBAoAAA==', size: 7 })
-  render()
-  await settle()
-  render().openFile('brief.docx')
-  render()
-  await settle()
-  const small = render()
-
-  assert.ok(small.preview && 'docx' in small.preview)
-  assert.equal(small.media, undefined)
-
-  read = async () => {
-    throw tooLarge()
-  }
-  transfer = async () => ({
-    groupId: 'g-docx',
-    fileId: 'f-docx',
-    fileName: 'large.docx',
-    size: 1_100_000,
-    url: 'https://store/docx',
-  })
-  render().openFile('large.docx')
-  render()
-  await settle()
-  await settle()
-  const large = render()
-
-  assert.equal(large.media?.kind, 'docx')
-  assert.ok(large.media?.bytes instanceof Uint8Array)
-  assert.ok(calls.includes('read-one'))
-})

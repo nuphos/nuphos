@@ -60,10 +60,6 @@ export function RuntimeFilesView({
     openInBrowser,
   } = useRuntimeFiles(teamId, conversationId, isActive, refreshKey, filePath)
   const [downloading, setDownloading] = useState(false)
-  const startDownload = () => {
-    setDownloading(true)
-    void download().finally(() => setDownloading(false))
-  }
   const [opening, setOpening] = useState(false)
   const [docView, setDocView] = useState<ArtifactViewMode>('preview')
   const docKind = fileName && preview && 'text' in preview ? filePreviewKind(fileName) : null
@@ -90,7 +86,14 @@ export function RuntimeFilesView({
               expand
               segments={
                 fileName
-                  ? [...breadcrumbs, { label: fileName, icon: <File className="h-3.5 w-3.5" /> }]
+                  ? [
+                      ...breadcrumbs,
+                      {
+                        label: fileName,
+                        icon: <File className="h-3.5 w-3.5" />,
+                        onClick: undefined,
+                      },
+                    ]
                   : breadcrumbs
               }
             />
@@ -156,7 +159,10 @@ export function RuntimeFilesView({
                 aria-label={t('Download file')}
                 title={t('Download')}
                 disabled={downloading}
-                onClick={startDownload}
+                onClick={() => {
+                  setDownloading(true)
+                  void download().finally(() => setDownloading(false))
+                }}
               >
                 <Download className="h-3.5 w-3.5" />
               </Button>
@@ -211,16 +217,9 @@ export function RuntimeFilesView({
               fileName={fileName}
               teamId={teamId}
               view={docView}
-              onDownload={startDownload}
-              downloading={downloading}
             />
           ) : media ? (
-            <RuntimeMediaPreview
-              media={media}
-              fileName={fileName}
-              onDownload={startDownload}
-              downloading={downloading}
-            />
+            <RuntimeMediaPreview media={media} fileName={fileName} />
           ) : overLimit ? (
             <EmptyState
               icon={FileQuestion}
@@ -236,7 +235,10 @@ export function RuntimeFilesView({
                 label: downloading ? t('Downloading…') : t('Download'),
                 icon: Download,
                 disabled: downloading,
-                onClick: startDownload,
+                onClick: () => {
+                  setDownloading(true)
+                  void download().finally(() => setDownloading(false))
+                },
               }}
             />
           ) : (
