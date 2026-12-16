@@ -24,7 +24,6 @@ const NAMES: Record<PersonalCredentialProvider, string> = {
   'outlook-calendar': 'Outlook Calendar',
   onedrive: 'OneDrive',
   'microsoft-teams': 'Microsoft Teams',
-  robinhood: 'Robinhood',
 }
 
 export function nameOf(provider: PersonalCredentialProvider): string {
@@ -127,22 +126,7 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
     summary: t('Read and post your chats and channel messages. Work or school account.'),
     keywords: 'microsoft 365 office teams chat channel meetings',
   },
-  {
-    provider: 'robinhood',
-    summary: t('Read your holdings and trade in a separate MCP account. Only you can use it.'),
-    keywords: 'stocks trading brokerage portfolio equities options crypto mcp',
-  },
 ]
-
-/**
- * Explicit opt-in gate for the Robinhood personal connector (off by default everywhere,
- * including local dev builds, until VITE_ROBINHOOD_MCP_ENABLED=true is set).
- */
-export function isRobinhoodConnectorEnabled(
-  env: Record<string, unknown> = import.meta.env,
-): boolean {
-  return env.VITE_ROBINHOOD_MCP_ENABLED === 'true'
-}
 
 /** Global handler for the claimed nuphos://personal-credential deep link. */
 export function announcePersonalCredential({
@@ -167,12 +151,8 @@ export function announcePersonalCredential({
 }
 
 /** The personal entries a search keeps; every term has to match, as in the team catalog. */
-export function matchingPersonalConnectors(
-  terms: string[],
-  robinhoodEnabled = isRobinhoodConnectorEnabled(),
-) {
+export function matchingPersonalConnectors(terms: string[]) {
   return PERSONAL_CONNECTORS.filter(({ provider, summary, keywords }) => {
-    if (provider === 'robinhood' && !robinhoodEnabled) return false
     const haystack = `${nameOf(provider)} ${summary} ${provider} personal ${keywords}`.toLowerCase()
 
     return terms.every((term) => haystack.includes(term))

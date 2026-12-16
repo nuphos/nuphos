@@ -1,5 +1,3 @@
-import { isExplicitOptInPersonal } from '../../../types/personal-credentials.ts'
-
 import { allCredentialAccess } from './credentialAccess.ts'
 import { usableDeviceIds } from './credentialSections.ts'
 
@@ -15,19 +13,9 @@ export function expandAll(
   if (!value.allCredentials && !value.allDevices) return value
   const { deviceIds: _devices, ...credentials } = allCredentialAccess(options)
 
-  const explicitPersonal = (value.personalCredentialIds ?? []).filter(isExplicitOptInPersonal)
-  const expandedCredentials = value.allCredentials
-    ? {
-        ...credentials,
-        personalCredentialIds: [
-          ...new Set([...(credentials.personalCredentialIds ?? []), ...explicitPersonal]),
-        ],
-      }
-    : {}
-
   return {
     ...value,
-    ...expandedCredentials,
+    ...(value.allCredentials ? credentials : {}),
     ...(value.allDevices ? { deviceIds: usableDeviceIds(options.devices) } : {}),
   }
 }
