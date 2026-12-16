@@ -28,14 +28,10 @@ const CALLS =
   'canonical Nuphos REST API. Every call renders its own card in the Nuphos chat UI — ' +
   'do not re-describe the output in prose beyond what the user needs. Every ' +
   "tool takes a `label`: a 5-12 word summary of this call in the user's " +
-  'language, shown as the step title. For save_memory, always pass `scope` ' +
-  'explicitly: use `team` for shared infrastructure state or changes, ' +
-  'operational decisions, and reusable findings; use `personal` only for ' +
-  'user-specific preferences or context.'
+  'language, shown as the step title.'
 
 export const NUPHOS_TOOLS_INSTRUCTIONS =
-  `Nuphos's native tools for this conversation: memory (save_memory / ` +
-  `memory_get), charts, artifacts, team-skill authoring, decisions, local Desktop actions, ` +
+  `Nuphos's native tools for this conversation: charts, artifacts, team-skill authoring, decisions, local Desktop actions, ` +
   `connectors (create_connector / manage_connector), computers from Nuphos on team instabox accounts (list_computers / create_computer / update_computer), Nuphos sub-agents (create_thread / send_message_to_thread / update_task / list_agent_runtimes / set_thread_parent / archive_thread / stop_thread), Nuphos channels (channel_read / channel_post / channel_create / channel_invite / team_directory), emoji reactions on people's messages (message_react), meetings (meeting_join / meeting_chat / meeting_leave, when set up), and channel delivery. ${
     SUB_AGENTS
   }List yours with list_recent_conversations children:true. ${

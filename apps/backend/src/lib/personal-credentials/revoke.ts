@@ -3,13 +3,15 @@ import { ObjectId } from 'mongodb'
 import { pauseComposioTriggersForAccount } from '@/lib/agent/trigger-service/composio'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
-import { personalCredentials } from '@/models'
+import { CUSTOM_MCP_PROVIDER, personalCredentials } from '@/models'
 
 import { deleteComposioAccount } from './composio'
 import { revokeGithubToken } from './github'
 import { GOOGLE_PROVIDERS, isGoogleProvider, revokeGoogleToken } from './google'
-import { isTeamScoped } from './team-scoped'
+import { revokeOAuth21Token } from './oauth21'
+import { resolveOAuth21ClientCredentials } from './oauth21-client-resolve'
 import { open } from './seal'
+import { isTeamScoped } from './team-scoped'
 
 import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
 
@@ -31,6 +33,20 @@ async function revokeAtProvider(doc: PersonalCredential): Promise<void> {
   if (!doc.encryptedAccessToken) return
   const token = open(doc.provider, doc.encryptedAccessToken)
 
+  if (doc.oauth) {
+    if (!doc.oauth.revocationEndpoint) return
+    const client = await resolveOAuth21ClientCredentials(doc)
+
+    if (!client) return
+
+    return revokeOAuth21Token({
+      revocationEndpoint: doc.oauth.revocationEndpoint,
+      clientId: client.clientId,
+      clientSecret: client.clientSecret,
+      authMethod: doc.oauth.tokenEndpointAuthMethod,
+      token,
+    })
+  }
   if (doc.provider === 'github') return revokeGithubToken(token)
   if (isGoogleProvider(doc.provider)) return revokeGoogleToken(token)
   await fetch(LINEAR_REVOKE_URL, {
@@ -102,6 +118,12 @@ export async function deleteAllPersonalCredentials(userId: string): Promise<void
 
   // In turn, so the last Google grant of each team still sees it is the last and revokes.
   for (const doc of docs) {
+    if (doc.provider === CUSTOM_MCP_PROVIDER) {
+      const deleted = await personalCredentials().findOneAndDelete({ _id: doc._id, userId })
+
+      if (deleted) await revokeQuietly(deleted)
+      continue
+    }
     await deletePersonalCredential(userId, doc.provider, doc.teamId, doc._id.toHexString())
   }
 }
