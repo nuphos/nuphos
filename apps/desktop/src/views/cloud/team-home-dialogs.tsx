@@ -1,6 +1,5 @@
 import { BindAccountDialog } from '../BindAccountDialog'
 import { BindAsanaDialog } from '../BindAsanaDialog'
-import { BindDatabaseDialog } from '../BindDatabaseDialog'
 import { BindDiscordDialog } from '../BindDiscordDialog'
 import { BindGithubDialog } from '../BindGithubDialog'
 import { BindGitlabDialog } from '../BindGitlabDialog'
@@ -49,8 +48,6 @@ export function TeamHomeBindDialogs({
   setBindSonarqubeOpen,
   bindOnpremOpen,
   setBindOnpremOpen,
-  bindDatabaseOpen,
-  setBindDatabaseOpen,
   bindSlackOpen,
   setBindSlackOpen,
   bindDiscordOpen,
@@ -86,8 +83,6 @@ export function TeamHomeBindDialogs({
   setBindSonarqubeOpen: (open: boolean) => void
   bindOnpremOpen: boolean
   setBindOnpremOpen: (open: boolean) => void
-  bindDatabaseOpen: boolean
-  setBindDatabaseOpen: (open: boolean) => void
   bindSlackOpen: boolean
   setBindSlackOpen: (open: boolean) => void
   bindDiscordOpen: boolean
@@ -109,7 +104,6 @@ export function TeamHomeBindDialogs({
       bindGrafanaOpen,
       bindSonarqubeOpen,
       bindOnpremOpen,
-      bindDatabaseOpen,
       bindSlackOpen,
       bindDiscordOpen,
       bindLarkOpen,
@@ -238,16 +232,6 @@ export function TeamHomeBindDialogs({
           }}
         />
       )}
-      <BindDatabaseDialog
-        open={bindDatabaseOpen}
-        teamId={teamId}
-        onClose={() => setBindDatabaseOpen(false)}
-        onBound={() => {
-          setBindDatabaseOpen(false)
-          onChanged()
-          window.dispatchEvent(new Event('nuphos:databases-changed'))
-        }}
-      />
 
       <BindSlackDialog
         open={bindSlackOpen}

@@ -11,7 +11,6 @@ import { teamOAuthApi } from './preload-parts/api-team-oauth'
 import { cloudOpsApi } from './preload-parts/api-cloud-ops'
 import { cloudflareApi } from './preload-parts/api-cloudflare'
 import { connectApi } from './preload-parts/api-connect'
-import { databasesApi } from './preload-parts/api-databases'
 import { deviceApi } from './preload-parts/api-device'
 import { githubCliApi } from './preload-parts/api-github-cli'
 import { instructionsApi } from './preload-parts/api-instructions'
@@ -46,7 +45,6 @@ const api = {
   ...voiceApi,
   ...cloudflareApi,
   ...cloudAccountsApi,
-  ...databasesApi,
   ...deviceApi,
   ...awsApi,
   ...cloudOpsApi,

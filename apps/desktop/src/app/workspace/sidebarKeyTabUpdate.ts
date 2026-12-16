@@ -40,7 +40,7 @@ export function sidebarKeyTabUpdate(
     }
   }
   const integrationMatch =
-    /^integration:(aws|gcp|gcp-monitoring|azure|cloudflare|linode|hetzner|tencent|aliyun|volcengine|betterstack|uptime-kuma|secureframe|vanta|tailscale|zeabur|grafana|github|gitlab|mongodb):(.+)$/.exec(
+    /^integration:(aws|gcp|gcp-monitoring|azure|cloudflare|linode|hetzner|tencent|aliyun|volcengine|betterstack|uptime-kuma|secureframe|vanta|tailscale|zeabur|grafana|github|gitlab):(.+)$/.exec(
       key,
     )
 

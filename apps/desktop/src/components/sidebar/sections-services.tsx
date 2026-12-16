@@ -3,17 +3,10 @@ import {
   PanelsTopLeft as PanelsTopLeftIcon,
   TriangleAlert as TriangleAlertIcon,
   Bell,
-  ChartLine,
-  Compass,
   Database,
   GitPullRequest,
-  Layers,
   LayoutDashboard,
-  Scroll,
-  Settings2,
   ShieldAlert,
-  ShieldCheck,
-  Terminal,
   Workflow,
 } from 'lucide-react'
 
@@ -62,34 +55,6 @@ export function betterStackSections(): Section[] {
           ),
           enabled: true,
         },
-      ],
-    },
-  ]
-}
-
-export function databaseSections(): Section[] {
-  return [
-    {
-      title: t('Data'),
-      items: [
-        { key: 'database.overview', label: t('Overview'), icon: Compass, enabled: true },
-        { key: 'database.collections', label: t('Collections'), icon: Layers, enabled: true },
-        { key: 'database.query', label: t('Query'), icon: Terminal, enabled: true },
-      ],
-    },
-    {
-      title: t('Operations'),
-      items: [
-        { key: 'database.changes', label: t('Changes'), icon: GitPullRequest, enabled: true },
-        { key: 'database.monitoring', label: t('Monitoring'), icon: ChartLine, enabled: true },
-      ],
-    },
-    {
-      title: t('Governance'),
-      items: [
-        { key: 'database.access', label: t('Access'), icon: ShieldCheck, enabled: true },
-        { key: 'database.audit', label: t('Audit'), icon: Scroll, enabled: true },
-        { key: 'database.settings', label: t('Settings'), icon: Settings2, enabled: true },
       ],
     },
   ]

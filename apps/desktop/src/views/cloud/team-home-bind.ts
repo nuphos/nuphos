@@ -47,7 +47,6 @@ export const BIND_DIALOG_KEYS = [
   'discord',
   'lark',
   'whatsapp',
-  'mongodb',
   'mcp',
 ] as const
 
@@ -80,7 +79,6 @@ export type IntegrationPlatformRow = {
     | 'discord'
     | 'slack'
     | 'lark'
-    | 'mongodb'
     | 'onprem-k8s'
     | 'mcp'
   account: string

@@ -65,29 +65,6 @@ export function useTabConnectorActions({
   const onExitToConnectors = useCallback(() => {
     enterScopeInTab(tabId, { kind: 'team', teamId: tab.scope.teamId }, 'team.agent')
   }, [enterScopeInTab, tab.scope.teamId, tabId])
-  // Arriving from the Connectors table lands on the connection's access policy,
-  // mirroring AWS/GCP/Cloudflare, whose rows open their permission page rather
-  // than their operational content. The sidebar entry still opens Overview.
-  const onOpenDatabaseConnection = useCallback(
-    (connectionId: string) => {
-      enterScopeInTab(
-        tabId,
-        { kind: 'database-connection', teamId: tab.scope.teamId, connectionId },
-        'database.access',
-      )
-    },
-    [enterScopeInTab, tab.scope.teamId, tabId],
-  )
-  const onOpenDatabaseConnectionOverview = useCallback(
-    (connectionId: string) => {
-      enterScopeInTab(tabId, {
-        kind: 'database-connection',
-        teamId: tab.scope.teamId,
-        connectionId,
-      })
-    },
-    [enterScopeInTab, tab.scope.teamId, tabId],
-  )
   const onOpenAzureSubscriptionApps = useCallback(
     (subscriptionId: string) => {
       enterScopeInTab(
@@ -231,8 +208,6 @@ export function useTabConnectorActions({
     onOpenAwsAccountRoles,
     onOpenAwsAccountResources,
     onExitToConnectors,
-    onOpenDatabaseConnection,
-    onOpenDatabaseConnectionOverview,
     onOpenAzureSubscriptionApps,
     onOpenGcpProjectServiceAccounts,
     onOpenGcpProjectResources,

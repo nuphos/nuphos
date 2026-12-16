@@ -5,7 +5,6 @@ import type { KubernetesClusterSelection } from '../../lib/kubernetesCluster'
 import type {
   AwsEc2Instance,
   AwsLightsailInstance,
-  DatabaseConnection,
   GcpComputeInstance,
   GithubInstallation,
   GitlabBinding,
@@ -32,7 +31,6 @@ export type WorkspaceTabPaneProps = {
   accounts: AccountSet | undefined
   /** Dev-only console override — see the `onboarding.firstRun` hook. */
   firstRunDevForced: boolean
-  databaseConnections: DatabaseConnection[] | undefined
   githubInstallations: GithubInstallation[]
   gitlabBindings: GitlabBinding[]
   grafanaInstances: GrafanaInstance[]

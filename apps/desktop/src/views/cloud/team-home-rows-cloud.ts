@@ -1,7 +1,5 @@
 import { api } from '../../api'
 import { t } from '../../i18n/index.ts'
-import { databaseEngineLabel } from '../../lib/databaseEngine'
-import { isDatabaseEngineReleased } from '../../lib/databaseRelease'
 
 import { awsRoleName } from './team-home-bind'
 
@@ -10,7 +8,6 @@ import type {
   AwsAccount,
   BetterStackIntegration,
   CloudflareAccount,
-  DatabaseConnection,
   GcpProject,
   HetznerAccount,
   LinodeAccount,
@@ -29,7 +26,6 @@ export function buildCloudConnectorRows({
   hetznerAccounts,
   onpremClusters,
   betterStackIntegrations,
-  databaseConnections,
   uptimeKumaInstances,
   tailscaleClients,
   zeaburProviders,
@@ -43,7 +39,6 @@ export function buildCloudConnectorRows({
   hetznerAccounts: HetznerAccount[]
   onpremClusters: OnpremCluster[]
   betterStackIntegrations: BetterStackIntegration[]
-  databaseConnections: DatabaseConnection[]
   uptimeKumaInstances: UptimeKumaInstance[]
   tailscaleClients: TailscaleOAuthClient[]
   zeaburProviders: ZeaburProvider[]
@@ -195,22 +190,6 @@ export function buildCloudConnectorRows({
         }),
       onDelete: () => api.atlasUnbindBetterStackIntegration(teamId, integration.id),
     })),
-    ...databaseConnections
-      .filter((connection) => isDatabaseEngineReleased(connection.engine))
-      .map((connection) => ({
-        key: `database:${connection.id}`,
-        provider: 'mongodb' as const,
-        account: connection.name,
-        principal: connection.endpoint,
-        status: t('{engine} connection', { engine: databaseEngineLabel(connection.engine) }),
-        onAction: () =>
-          onOpenConnectorInfo({
-            provider: 'mongodb',
-            connectorId: connection.id,
-            name: connection.name,
-          }),
-        onDelete: () => api.atlasDeleteDatabaseConnection(teamId, connection.id),
-      })),
     ...uptimeKumaInstances.map((instance) => ({
       key: `uptime-kuma:${instance.id}`,
       provider: 'uptime-kuma' as const,

@@ -116,16 +116,6 @@ const PROVIDER_SECTIONS: Record<string, SectionDef[]> = {
     { active: 'betterstack.dashboards', segment: 'dashboards' },
   ],
   'uptime-kuma': [{ active: 'uptime-kuma.monitors', segment: 'monitors' }],
-  mongodb: [
-    { active: 'database.overview', segment: 'overview' },
-    { active: 'database.collections', segment: 'collections' },
-    { active: 'database.query', segment: 'query' },
-    { active: 'database.changes', segment: 'changes' },
-    { active: 'database.monitoring', segment: 'monitoring' },
-    { active: 'database.access', segment: 'access' },
-    { active: 'database.audit', segment: 'audit' },
-    { active: 'database.settings', segment: 'settings' },
-  ],
   tailscale: [{ active: 'tailscale.devices', segment: 'devices', aliases: ['tailscale/devices'] }],
   zeabur: [
     { active: 'zeabur.projects', segment: 'projects' },

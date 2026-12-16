@@ -1,8 +1,6 @@
 import { cfBase } from './cf-dns'
 import { call } from './client'
 
-import type { DatabaseConnection } from './database-types'
-
 export type CloudflareD1Database = {
   uuid: string
   name: string
@@ -64,19 +62,6 @@ export async function getCloudflareD1Database(
   return call<CloudflareD1Database>(
     'GET',
     `${cfBase(teamId, accountId)}/d1/databases/${encodeURIComponent(databaseId)}`,
-  )
-}
-
-export async function openCloudflareD1InDatabases(
-  teamId: string,
-  accountId: string,
-  databaseId: string,
-): Promise<DatabaseConnection> {
-  return call<DatabaseConnection>(
-    'POST',
-    `${cfBase(teamId, accountId)}/d1/databases/${encodeURIComponent(databaseId)}/open-in-databases`,
-    undefined,
-    { retry: false },
   )
 }
 

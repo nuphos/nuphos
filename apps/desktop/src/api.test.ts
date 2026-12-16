@@ -123,11 +123,11 @@ test('decideErrorToast surfaces subscription_required (the agent 402 must be vis
 // A router 404 clears the whitelist (the backend authored it) but means the app
 // is calling a route this backend doesn't have — a deployment-skew diagnostic,
 // never something the user can act on. It reached a real user as
-// "Failed to load databases / Route GET /teams/<id>/database-connections not found".
+// "Failed to load resource / Route GET /teams/<id>/missing-resource not found".
 test('decideErrorToast suppresses router 404s but not missing-record 404s', () => {
   for (const payload of [
     {
-      message: 'Route GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/database-connections not found',
+      message: 'Route GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/missing-resource not found',
       code: 'route_not_found',
     },
     // Backends released before the route_not_found code.

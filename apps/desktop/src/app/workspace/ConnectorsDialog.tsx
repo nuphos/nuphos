@@ -221,7 +221,6 @@ function ConnectorsList({
   return (
     <TeamHomeView
       teamId={info.scope.teamId}
-      databaseConnections={info.databaseConnections ?? []}
       awsAccounts={accounts?.aws ?? []}
       gcpProjects={accounts?.gcp ?? []}
       cloudflareAccounts={accounts?.cloudflare ?? []}

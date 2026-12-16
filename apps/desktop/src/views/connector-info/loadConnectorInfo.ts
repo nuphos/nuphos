@@ -211,8 +211,6 @@ async function listConnectorIds(
       return unique((await api.atlasListGcpProjects(teamId)).map((item) => item.projectId))
     case 'cloudflare':
       return unique((await api.atlasListCloudflareAccounts(teamId)).map((item) => item.accountId))
-    case 'mongodb':
-      return (await api.atlasListDatabaseConnections(teamId)).map((item) => item.id)
     case 'onprem-k8s':
       return (await api.atlasListOnpremClusters(teamId)).clusters.map((item) => item.id)
     case 'notion':

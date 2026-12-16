@@ -17,7 +17,6 @@ import type {
   AwsEcsCluster,
   AwsLightsailInstance,
   CloudflareZone,
-  DatabaseConnection,
   GcpComputeInstance,
   GcpProject,
   GithubInstallation,
@@ -96,9 +95,6 @@ export type ScopeContentProps = {
   onOpenAwsAccountRoles: (accountId: string) => void
   onOpenAwsAccountResources: (accountId: string) => void
   onExitToConnectors: () => void
-  onOpenDatabaseConnection: (connectionId: string) => void
-  onOpenDatabaseConnectionOverview: (connectionId: string) => void
-  databaseConnections: DatabaseConnection[] | undefined
   onOpenAzureSubscriptionApps: (subscriptionId: string) => void
   onOpenGcpProjectServiceAccounts: (projectId: string) => void
   onOpenGcpProjectResources: (projectId: string) => void
@@ -173,7 +169,6 @@ export type ScopeRenderContext = ScopeContentProps & {
   renderPage: RenderPage
   renderActiveNavPage: RenderActiveNavPage
   clusterAccess: ReturnType<typeof useClusterAccessProbe>
-  scopedDatabaseConnection: DatabaseConnection | undefined
   awsRoleId: string | undefined
   gcpServiceAccountId: string | undefined
 }

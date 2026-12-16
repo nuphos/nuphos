@@ -19,7 +19,6 @@ import type {
   AzureAccount,
   BetterStackIntegration,
   CloudflareAccount,
-  DatabaseEngine,
   GcpProject,
   HetznerAccount,
   HuaweiAccount,
@@ -64,7 +63,6 @@ export type ConnectorCrumbEntry = {
   id: string
   label: string
   sublabel?: string
-  engine?: DatabaseEngine
 }
 
 export type AccountSet = {

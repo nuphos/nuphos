@@ -15,7 +15,6 @@ import type {
   AtlasTeam,
   AwsEc2Instance,
   AwsLightsailInstance,
-  DatabaseConnection,
   GcpComputeInstance,
   GrafanaInstance,
   LkeCluster,
@@ -90,7 +89,6 @@ export type BreadcrumbContext = {
     serviceAccountId?: string
     instance: GcpComputeInstance
   }) => void
-  databaseConnectionsByTeam: Record<string, DatabaseConnection[] | undefined>
 }
 
 /** A section pushes its crumbs into `out`; returning true ends the trail. */
