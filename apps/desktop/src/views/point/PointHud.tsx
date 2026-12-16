@@ -1,5 +1,7 @@
+import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 
+import { SURFACE } from './pointParts'
 import { cardPosition, EDGE, windowName } from './pointPlacement'
 import { PointStageCard } from './PointStageCard'
 import { usePointQuestion } from './usePointQuestion'
@@ -109,7 +111,11 @@ export function PointHud() {
       {ask.picture && !UNMARKED.has(stage.kind) && <Marks ask={ask} />}
       <div
         ref={card}
-        className="group absolute overflow-hidden rounded-2xl border border-line-control bg-surface-raised p-4 text-main shadow-[0_16px_48px_-16px_rgba(0,0,0,0.4)] empty:hidden"
+        className={clsx(
+          'group absolute empty:hidden',
+          // The question's capsule draws its own face.
+          stage.kind !== 'confirm' && `overflow-hidden rounded-2xl p-4 ${SURFACE}`,
+        )}
         style={{ left: position.x, top: position.y, visibility: size.width ? 'visible' : 'hidden' }}
         data-point-card
       >

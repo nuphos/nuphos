@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,13 +18,16 @@ browser.Event = dom.Event
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
+// The avatar loads its face from the app; the chip only needs it in place.
+void mock.module('../../components/agent/AgentAvatar', () => ({ AgentAvatar: () => null }))
+
 const { ConfirmCard } = await import('./PointCards')
 
 // The HUD takes the mouse only over these (PointHud); anywhere else clicks reach the app below.
 const CAPTURES = '[data-point-card], [role="listbox"]'
 const noop = () => null
 
-test('an open Send to menu leaves nothing over the screen that the HUD lets clicks through', async () => {
+test('the open target menu leaves nothing over the screen that the HUD lets clicks through', async () => {
   const host = document.createElement('div')
 
   document.body.append(host)
@@ -38,7 +41,6 @@ test('an open Send to menu leaves nothing over the screen that the HUD lets clic
         createElement(ConfirmCard, {
           team: 'Acme',
           thumbnail: 'data:image/png;base64,',
-          pointed: 'Chart',
           question: 'Why?',
           onChange: noop,
           task: null,
@@ -46,7 +48,6 @@ test('an open Send to menu leaves nothing over the screen that the HUD lets clic
           target: 'new',
           onTarget: noop,
           onSend: noop,
-          onCancel: noop,
         }),
       ),
     ),
@@ -66,5 +67,44 @@ test('an open Send to menu leaves nothing over the screen that the HUD lets clic
   )
 
   assert.deepEqual(covers, [])
+  await act(async () => root.unmount())
+})
+
+test('the capsule is one row: no header, no Cancel, and Send waits for a question', async () => {
+  const host = document.createElement('div')
+
+  document.body.append(host)
+  const root = createRoot(host)
+  const sent: string[] = []
+  const render = (question: string) =>
+    root.render(
+      createElement(ConfirmCard, {
+        team: 'Acme',
+        thumbnail: 'data:image/png;base64,',
+        question,
+        onChange: noop,
+        task: null,
+        bots: null,
+        target: 'new',
+        onTarget: noop,
+        onSend: () => sent.push(question),
+      }),
+    )
+
+  await act(async () => render(' '))
+  const send = host.querySelector<HTMLButtonElement>('[aria-label="Send"]')
+
+  assert.ok(send?.disabled, 'nothing to send yet')
+  // With nowhere else to send it, there is no chip; nor a header or a Cancel button.
+  assert.equal(host.querySelector('[aria-label="Send to"]'), null)
+  assert.equal(host.querySelectorAll('button').length, 1)
+  await act(async () => render('Why?'))
+  const field = host.querySelector('textarea')
+
+  assert.equal(document.activeElement, field, 'the question takes focus')
+  await act(async () => {
+    field?.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }) as never)
+  })
+  assert.deepEqual(sent, ['Why?'])
   await act(async () => root.unmount())
 })

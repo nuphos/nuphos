@@ -1,23 +1,46 @@
 import clsx from 'clsx'
-import { CheckCircle2, ExternalLink, Monitor, MousePointer2, TriangleAlert } from 'lucide-react'
+import {
+  ArrowUp,
+  CheckCircle2,
+  ExternalLink,
+  MessageSquare,
+  Monitor,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react'
 
+import { AgentAvatar } from '../../components/agent/AgentAvatar'
 import { Button } from '../../components/ui/button'
 import { AppSelect } from '../../components/ui/select'
 import { t } from '../../i18n'
 
-import { CloseButton, Hint, Hints, QuestionField, ReturnMark } from './pointParts'
+import { Hint, Hints, QuestionField, ROUND, SURFACE } from './pointParts'
 
 import type { AskableBot } from '../../dashboards/askBot'
 import type { SentInto } from './pointTarget'
 import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 // The cards around the question: reading it back before it goes, what stopped it, and where it
 // went.
 
+/** The question's chip: where it goes, with a picture of it. */
+function targetLabel(icon: ReactNode, name: string) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {icon}
+      <span className="truncate">{name}</span>
+    </span>
+  )
+}
+
+/**
+ * One floating row under the spot: what was pictured, the question, where it goes and Send,
+ * with its keys beneath.
+ */
 export function ConfirmCard({
   team,
   thumbnail,
-  pointed,
   question,
   onChange,
   task,
@@ -25,11 +48,9 @@ export function ConfirmCard({
   target,
   onTarget,
   onSend,
-  onCancel,
 }: {
   team: string
   thumbnail: string
-  pointed: string
   question: string
   onChange: (value: string) => void
   /** The task open in Nuphos, which the question can go into instead of a new one. */
@@ -40,45 +61,49 @@ export function ConfirmCard({
   target: string
   onTarget: (target: string) => void
   onSend: () => void
-  onCancel: () => void
 }) {
+  const icon = 'size-4 shrink-0 text-tertiary'
   const targets = [
-    { value: 'new', label: t('New task') },
+    { value: 'new', label: targetLabel(<Plus className={icon} />, t('New task')) },
     ...(task === null
       ? []
       : [
           {
             value: 'current',
-            label: task ? t('Current task · {title}', { title: task }) : t('Current task'),
+            label: targetLabel(
+              <MessageSquare className={icon} />,
+              task ? t('Current task · {title}', { title: task }) : t('Current task'),
+            ),
           },
         ]),
-    ...(bots ?? []).map((bot) => ({ value: bot.id, label: bot.name })),
+    ...(bots ?? []).map((bot) => ({
+      value: bot.id,
+      label: targetLabel(
+        <AgentAvatar agentId={bot.id} avatar={bot.avatar} size={18} showBadge={false} />,
+        bot.name,
+      ),
+    })),
   ]
 
   return (
-    <div className="flex w-[420px] flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 text-[13px] font-medium">{t('Ask about this')}</div>
-        <span className="max-w-[140px] truncate text-[12px] text-tertiary">{team}</span>
-        <CloseButton onClick={onCancel} />
-      </div>
-      <img
-        src={thumbnail}
-        alt=""
-        className="max-h-[200px] w-full rounded-lg border border-line-control object-contain"
-      />
-      <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-secondary">
-        <MousePointer2 className="size-3.5 shrink-0 text-tertiary" />
-        <span className="truncate">{t('Pointed at: {target}', { target: pointed })}</span>
-      </div>
-      <QuestionField value={question} onChange={onChange} onSubmit={onSend} />
-      {targets.length > 1 && (
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-[12px] text-secondary">{t('Send to')}</span>
+    <div className="flex w-[520px] flex-col items-center gap-1.5">
+      <div className={`flex w-full items-center gap-2 rounded-[28px] p-2 ${SURFACE}`}>
+        <img
+          src={thumbnail}
+          alt=""
+          className="h-10 w-12 shrink-0 rounded-l-[20px] rounded-r-lg border border-line-control object-cover"
+        />
+        <QuestionField
+          value={question}
+          onChange={onChange}
+          onSubmit={onSend}
+          className="max-h-24 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[14px] text-main outline-none [field-sizing:content] placeholder:text-quaternary"
+        />
+        {targets.length > 1 && (
           <AppSelect
             size="sm"
-            className="min-w-0 flex-1"
-            triggerClassName="w-full text-[12px]"
+            className="max-w-[180px] shrink-0"
+            triggerClassName="!rounded-full !border-transparent !bg-surface-sunken !pl-1.5 text-[13px] hover:!bg-state-hover"
             ariaLabel={t('Send to')}
             value={target}
             onValueChange={onTarget}
@@ -86,20 +111,23 @@ export function ConfirmCard({
             // A modal backdrop would cover the card and let the HUD pass its clicks through.
             modal={false}
           />
-        </div>
-      )}
-      <div className="flex items-center gap-2">
+        )}
+        <button
+          type="button"
+          className={`${ROUND} size-[38px] bg-action-primary text-inverse enabled:hover:opacity-90`}
+          aria-label={t('Send')}
+          disabled={!question.trim()}
+          onClick={onSend}
+        >
+          <ArrowUp className="size-4" strokeWidth={2.4} />
+        </button>
+      </div>
+      <div className={`rounded-full px-2.5 py-1 ${SURFACE}`}>
         <Hints>
-          <Hint combo="esc">{t('cancel')}</Hint>
+          <Hint combo="enter">{t('send')}</Hint>
+          <Hint combo="esc">{t('close')}</Hint>
+          <span className="max-w-[160px] truncate">{team}</span>
         </Hints>
-        <div className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          {t('Cancel')}
-        </Button>
-        <Button size="sm" disabled={!question.trim()} onClick={onSend}>
-          {t('Send')}
-          <ReturnMark />
-        </Button>
       </div>
     </div>
   )
