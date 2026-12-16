@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Modal } from '../../components/Modal'
 import { t } from '../../i18n'
@@ -79,6 +79,10 @@ function TeamConnectorsDialog({
   )
   const info = useMainPageConnectorInfo(ws, teamId, close)
   const { openSettingsSection, stableOpenAgentChatWithPrompt, refreshConnectors } = ws
+
+  useEffect(() => {
+    if (open) refreshConnectors()
+  }, [open, refreshConnectors])
   // Settings and a new chat both open behind the dialog; close it to show them.
   const onOpenSettingsSection = (section: string) => {
     close()

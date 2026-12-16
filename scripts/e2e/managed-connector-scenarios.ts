@@ -42,7 +42,7 @@ function mintConversationToken(stack: Stack, userId: string, sessionId: string):
 
   return execFileSync('bun', ['-e', run, userId, sessionId, stack.teamId, stack.apiUrl], {
     cwd: BACKEND_DIR,
-    env: { ...process.env, NUPHOS_JWT_SECRET: E2E_JWT_SECRET },
+    env: { ...process.env, MONGODB_URI: stack.mongoUri, NUPHOS_JWT_SECRET: E2E_JWT_SECRET },
     timeout: 10_000,
   })
     .toString()
@@ -114,11 +114,12 @@ export const managedConnectorScenarios: Scenario[] = [
         await page.getByText('Read-only · no API key needed', { exact: true }).waitFor()
         assert.equal(await page.getByRole('button', { name: 'Disconnect', exact: true }).count(), 0)
         await page.keyboard.press('Escape')
-        await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'detached' })
 
         // 2. Start a conversation and verify real server-side enforcement when toggling Monid in picker.
         await newTask(page)
         await send(page, 'E2E_DELIVERY:monid-picker-enforcement')
+        await page.getByText('ACK E2E_DELIVERY:monid-picker-enforcement', { exact: true }).waitFor()
         let target: { sessionId: string; userId: string } | null = null
 
         await until('conversation with Monid selection to be saved', async () => {
@@ -169,6 +170,7 @@ export const managedConnectorScenarios: Scenario[] = [
 
           return res.status === 200
         })
+        await page.keyboard.press('Escape')
       } finally {
         inDatabase(
           stack,
