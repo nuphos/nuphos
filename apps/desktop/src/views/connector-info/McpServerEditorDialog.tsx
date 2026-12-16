@@ -154,7 +154,7 @@ export function McpServerEditorDialog({
           <p className="mt-1.5 text-[12px] text-tertiary">
             {draft.authType === 'oauth'
               ? t('Each person signs in with their own account.')
-              : t('Shared with admins and the team.')}
+              : t('Managed by team admins; shared across team conversations.')}
           </p>
           {switchingAuthType && (
             <p className="mt-1.5 text-[12px] text-warning">
