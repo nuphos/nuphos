@@ -11,12 +11,19 @@ import type { MouseEvent } from 'react'
 export function useImageMenu(
   index: number,
   {
+    open,
     still,
     onCopy,
     onDownload,
-  }: { still: boolean; onCopy?: (i: number) => void; onDownload?: (i: number) => void },
+  }: {
+    open: boolean
+    still: boolean
+    onCopy?: (i: number) => void
+    onDownload?: (i: number) => void
+  },
 ) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const [wasOpen, setWasOpen] = useState(open)
   const items: ContextMenuItem[] = []
 
   if (still && onCopy)
@@ -29,13 +36,19 @@ export function useImageMenu(
       onSelect: () => onDownload(index),
     })
 
+  // The viewer stays mounted while closed; a menu left open must not return at its old spot.
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (!open) setAt(null)
+  }
+
   return {
     onContextMenu: (event: MouseEvent) => {
       if (!items.length || !(event.target instanceof HTMLImageElement)) return
       event.preventDefault()
       setAt({ x: event.clientX, y: event.clientY })
     },
-    menu: at && items.length > 0 && (
+    menu: open && at && items.length > 0 && (
       <ContextMenu
         x={at.x}
         y={at.y}

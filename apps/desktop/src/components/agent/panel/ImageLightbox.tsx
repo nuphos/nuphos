@@ -153,7 +153,12 @@ export function ImageLightbox({
   const { growing, land } = useGrowing(visit, still !== undefined)
   const items = images.map(viewerItem)
   const close = () => onIndexChange(null)
-  const imageMenu = useImageMenu(i, { still: still !== undefined, onCopy, onDownload })
+  const imageMenu = useImageMenu(i, {
+    open: index !== null,
+    still: still !== undefined,
+    onCopy,
+    onDownload,
+  })
 
   // ⌘/Ctrl with = − 0 zoom the image instead of the whole window while it shows.
   useClaimPageZoomKeys(index !== null && still !== undefined, zoom.stepZoom)
