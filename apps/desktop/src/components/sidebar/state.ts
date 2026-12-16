@@ -2,9 +2,10 @@ import { CONNECTOR_CATEGORIES } from '../../lib/connectorCategories.ts'
 
 import { isBotTreeFold } from './chat-sections.ts'
 
-export const MIN_SIDEBAR_WIDTH = 220
+/** Wide enough for the header row (traffic lights, toggle, search, stats, boards, history) to show whole. */
+export const MIN_SIDEBAR_WIDTH = 280
 export const MAX_SIDEBAR_WIDTH = 380
-export const DEFAULT_SIDEBAR_WIDTH = 248
+export const DEFAULT_SIDEBAR_WIDTH = 280
 export const SIDEBAR_WIDTH_KEY = 'nuphos.sidebarWidth'
 
 /** The width the person last dragged the sidebar to, within bounds. */

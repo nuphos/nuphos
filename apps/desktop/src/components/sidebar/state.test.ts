@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
 import { nestItems } from './nest-items.ts'
-import { loadGroupState, subscribeGroupState, writeGroupFold } from './state.ts'
+import {
+  DEFAULT_SIDEBAR_WIDTH,
+  MAX_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_KEY,
+  loadGroupState,
+  storedSidebarWidth,
+  subscribeGroupState,
+  writeGroupFold,
+} from './state.ts'
 
 const values = new Map<string, string>()
 
@@ -73,4 +82,12 @@ test('a folded parent stays folded across everything except its own toggle', () 
 
   writeGroupFold(TEAM, PARENT, 'open')
   assert.deepEqual(visibleKeys(parentWithThread), [PARENT, 'agent-session:a'])
+})
+
+test('a sidebar width saved below the minimum comes back at the minimum', () => {
+  assert.ok(MIN_SIDEBAR_WIDTH <= DEFAULT_SIDEBAR_WIDTH && DEFAULT_SIDEBAR_WIDTH <= MAX_SIDEBAR_WIDTH)
+  values.set(SIDEBAR_WIDTH_KEY, '220')
+  assert.equal(storedSidebarWidth(), MIN_SIDEBAR_WIDTH)
+  values.set(SIDEBAR_WIDTH_KEY, '999')
+  assert.equal(storedSidebarWidth(), MAX_SIDEBAR_WIDTH)
 })
