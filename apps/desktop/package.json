@@ -154,7 +154,7 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Nuphos uses automation to notify Computer Use when an agent turn ends.",
-        "NSMicrophoneUsageDescription": "Nuphos uses the microphone for voice input in the composer."
+        "NSMicrophoneUsageDescription": "Nuphos uses the microphone for voice input."
       },
       "notarize": true,
       "binaries": [

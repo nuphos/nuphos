@@ -2,9 +2,10 @@ import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch } from '@/lib/net/safe-outbound'
 import { parseObjectId } from '@/lib/objectid'
+import { personalCustomMcpToken } from '@/lib/personal-credentials/custom-mcp-oauth-store'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
-import { mcpServerUrlReason, teamMcpServers } from './team-servers'
+import { mcpServerAuthType, mcpServerUrlReason, teamMcpServers } from './team-servers'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -61,6 +62,7 @@ export type McpProxyFetch = typeof pinnedFetch
 export type TeamMcpProxyDeps = {
   fetch?: McpProxyFetch
   getAccess?: typeof getAgentCredentialAccess
+  resolveOAuthToken?: typeof personalCustomMcpToken
 }
 
 /**
@@ -75,6 +77,7 @@ export type TeamMcpProxyDeps = {
 export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
   const fetchUpstream = deps.fetch ?? pinnedFetch
   const getAccess = deps.getAccess ?? getAgentCredentialAccess
+  const resolveOAuthToken = deps.resolveOAuthToken ?? personalCustomMcpToken
 
   return async (c: Context<{ Variables: AgentVars & TeamAuthVariables }>) => {
     const teamId = c.get('teamId')
@@ -109,16 +112,44 @@ export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
       if (value) headers.set(name, value)
     }
 
-    try {
-      for (const header of server.headers) {
-        headers.set(header.name, decryptCustomMcpSecret(header.value))
-      }
-    } catch {
-      throw new AppError(
-        502,
-        'mcp_headers_unavailable',
-        'MCP server headers could not be decrypted. Re-enter them.',
+    if (mcpServerAuthType(server) === 'oauth') {
+      const auth = await resolveOAuthToken(
+        c.get('agent').userId,
+        teamId,
+        server._id.toHexString(),
+        server.url,
       )
+
+      if (auth.status !== 'connected') {
+        if (auth.status === 'not_signed_in') {
+          throw new AppError(
+            401,
+            'mcp_oauth_sign_in_required',
+            'Sign in with your own account to use this MCP server.',
+          )
+        }
+        if (auth.status === 'expired') {
+          throw new AppError(401, 'mcp_oauth_expired', 'Your sign-in expired. Sign in again.')
+        }
+        throw new AppError(
+          503,
+          'mcp_oauth_refresh_unavailable',
+          'Could not refresh your sign-in right now. Try again shortly.',
+        )
+      }
+      headers.set('Authorization', `Bearer ${auth.token}`)
+    } else {
+      try {
+        for (const header of server.headers) {
+          headers.set(header.name, decryptCustomMcpSecret(header.value))
+        }
+      } catch {
+        throw new AppError(
+          502,
+          'mcp_headers_unavailable',
+          'MCP server headers could not be decrypted. Re-enter them.',
+        )
+      }
     }
 
     const method = c.req.method.toUpperCase()

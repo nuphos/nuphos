@@ -51,7 +51,7 @@ async function openDashboardsPage(page: Page, stack: Stack) {
   return link
 }
 
-const NO_RUNTIME = "Runtimes on your own computer can't run dashboard panels"
+const NO_RUNTIME = 'No computer that can run this panel is online'
 
 /** Records the panel's latest run as one no agent could take (#4168), the way the backend fails it. */
 function failForNoAgent(stack: Stack, panelId: string) {
@@ -69,7 +69,7 @@ function failForNoAgent(stack: Stack, panelId: string) {
       finishedAt: new Date(),
     })
     await client.close()`
-  const message = `${NO_RUNTIME}. A team runtime or a computer from Nuphos can. Ask a team admin to rent one, then refresh.`
+  const message = `${NO_RUNTIME}. Its author's own computers and the team's computers from Nuphos can. Bring one online, then refresh.`
 
   execFileSync('bun', ['-e', script, stack.mongoUri, panelId, message], {
     cwd: resolve(import.meta.dirname, '../../apps/backend'),
@@ -196,8 +196,8 @@ export const dashboardUiScenarios: Scenario[] = [
   },
   {
     // #4168: a panel no agent could run said "bring one online" to someone whose agents were.
-    // This stack has no Boxes, so an Administrator is not offered one to rent.
-    name: 'a panel no agent can run says why, and offers no Box on a backend without Boxes',
+    // This stack rents no computers, so an Administrator is not offered one.
+    name: 'a panel no agent can run says why, and offers no computer on a backend that rents none',
     expected: /"event":"dashboard\.panel\.exec_failed".*"kind":"no_runtime"/,
     run: async (page, stack) => {
       const owner = api(stack, stack.token)
@@ -233,12 +233,12 @@ export const dashboardUiScenarios: Scenario[] = [
       const rent = page.getByRole('button', { name: 'Rent a computer from Nuphos' })
       const notShown = await rent.waitFor({ timeout: 5_000 }).catch(() => true)
 
-      if (notShown !== true) throw new Error('A backend without Boxes offered a computer to rent')
+      if (notShown !== true) throw new Error('A backend that rents none offered a computer')
     },
   },
   {
     // #4168: a member reads the backend's words, no button; the open Task 404s in the new team.
-    name: 'a member sees why no agent can run a panel, and is sent to a team admin',
+    name: 'a member sees why no agent can run a panel, and is offered no computer to rent',
     expected: /dashboard\.panel\.exec_failed|"path":"\/agent\/conversations\/[\w-]+","status":404/,
     run: async (page, stack) => {
       const anonymous = api(stack, '')
@@ -291,7 +291,7 @@ export const dashboardUiScenarios: Scenario[] = [
         .click()
       // The app learned its teams before joining this one, as a member's would.
       await page.getByRole('button', { name: 'Reload teams' }).click()
-      await page.getByText('Ask a team admin to rent one, then refresh.').waitFor()
+      await page.getByText(NO_RUNTIME).waitFor()
       if ((await page.getByRole('button', { name: 'Rent a computer from Nuphos' }).count()) > 0)
         throw new Error('A member was offered a computer to rent')
       await shot(page, '12-no-agent-member')

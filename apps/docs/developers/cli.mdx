@@ -282,6 +282,8 @@ computer.
 | `nuphos vault team join` | Ask for the team key on this machine, which must be in your Vault. It prints the fingerprint an administrator checks |
 | `nuphos vault team approve <id>` | As an administrator, give a waiting phone or computer the team key, after you check its fingerprint |
 
+In an end-to-end encrypted team, a computer that runs `nuphos agent` without the desktop app can serve the team's turns. Add the computer to your Vault from the desktop app, then have an administrator approve it for the team key. Until then, it refuses the team's turns.
+
 **Account and setup**
 
 | Command | What it does |

@@ -688,6 +688,36 @@ describe('Live Activities for watched conversations', () => {
     expect(await devicesShowingSession(shown, 'viewer', 'session-5')).toEqual(new Set(['phone-v']))
   })
 
+  test('a watched Bot sub-task (direct or nested) joins no card and starts none (#7276)', async () => {
+    devices.viewer = [phone('viewer', 'phone-v', 'start-v')]
+    await store.addToken('session-1', { ...token('la-v'), deviceId: 'phone-v' }, row('One'))
+    conversations['bot-1'] = {
+      ...conversations['session-5']!,
+      title: 'Ops Bot',
+      avatar: '02-leonardo',
+    }
+    conversations['sub-1'] = {
+      ...conversations['session-5']!,
+      title: 'Child task',
+      parentSessionId: 'bot-1',
+    }
+    conversations['sub-2'] = {
+      ...conversations['session-5']!,
+      title: 'Grandchild task',
+      parentSessionId: 'sub-1',
+    }
+
+    for (const id of ['sub-1', 'sub-2']) {
+      await record(id, RUNNING)
+      await record(id, APPROVAL)
+      await record(id, IDLE)
+    }
+
+    expect(sent).toEqual([])
+    expect(tokensOf('sub-1')).toEqual([])
+    expect(tokensOf('sub-2')).toEqual([])
+  })
+
   test('a conversation that stops running joins no card', async () => {
     devices.teammate = [phone('teammate', 'phone-t', 'start-t')]
     await record('session-5', IDLE)

@@ -23,6 +23,7 @@ const endpoint = {
 }
 const noop = () => {}
 let state: EncryptionState = 'off'
+let parent: string | undefined
 let sent: PromptSessionContext | undefined
 const client = {
   loadSession: async () => ({ alive: true }),
@@ -45,6 +46,7 @@ useAgentDb({
   }),
   consumeConversationRetracted: async () => false,
   consumeConversationWorkLost: async () => false,
+  getConversationBySessionId: async () => (parent ? { parentSessionId: parent } : null) as never,
 })
 useDb({
   db: () => ({ collection: () => ({ findOne: async () => ({ encryption: { state } }) }) }),
@@ -55,6 +57,7 @@ useSessionExecutionState({
 
 beforeEach(() => {
   sent = undefined
+  parent = undefined
   acquire = spyOn(registry, 'acquire').mockResolvedValue(client)
 })
 afterEach(() => {
@@ -90,4 +93,11 @@ test('an encrypted team’s turn names its team and conversation; a plaintext te
   expect(sent).toBeDefined()
   expect(sent?.e2e).toBeUndefined()
   expect(JSON.stringify(promptMeta(false, sent))).not.toContain('ai.nuphos/e2e')
+})
+
+test('a Task’s turn in an encrypted team also names its parent', async () => {
+  state = 'on'
+  parent = 'parent'
+  await turn()
+  expect(sent?.e2e).toEqual({ teamId: TEAM, conversationId: 'conversation', parentId: 'parent' })
 })

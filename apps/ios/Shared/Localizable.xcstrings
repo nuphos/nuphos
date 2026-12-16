@@ -66431,13 +66431,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享给"
+            "value" : "分享给"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享給"
+            "value" : "分享給"
           }
         }
       }
@@ -66483,13 +66483,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享给 %@"
+            "value" : "分享给 %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享給 %@"
+            "value" : "分享給 %@"
           }
         }
       }

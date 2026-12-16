@@ -50,7 +50,7 @@ const noMeter = () => {
  * `AnalyserNode` on the same stream. Returns what stops it. A context that
  * starts suspended is resumed, or the waveform would stay flat.
  */
-function meterStream(stream: MediaStream, onLevel: (level: number) => void): () => void {
+export function meterStream(stream: MediaStream, onLevel: (level: number) => void): () => void {
   const context = new AudioContext()
 
   if (context.state === 'suspended')
