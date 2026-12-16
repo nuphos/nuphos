@@ -8,15 +8,16 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useTeamRole } from '../hooks/useTeamRole'
 import { t } from '../i18n'
 import { memberDisplayName, normalizeAllowList } from '../lib/bindingAccess'
-import { bindingShareStatus, canEditBindingAccess } from '../lib/bindingShare'
+import { bindingOwner, bindingShareStatus, canEditBindingAccess } from '../lib/bindingShare'
 
-import { AllowListSelect } from './binding-access-allow-list'
 import { PROVIDERS } from './binding-access-providers'
 import { Button } from './ui/button'
+import { AppSelect } from './ui/select'
 import { toast } from './ui/toast'
 
-import type { BindingAccessProvider } from './binding-access-providers'
+import type { BindingShareStatus } from '../lib/bindingShare'
 import type { BindingAccess, TeamMember } from '../types'
+import type { BindingAccessProvider } from './binding-access-providers'
 
 export { AllowListSelect } from './binding-access-allow-list'
 export type { BindingAccessProvider } from './binding-access-providers'
@@ -31,6 +32,30 @@ function memberLabelById(userId: string, members: TeamMember[]): string {
   const member = members.find((item) => item.id === userId)
 
   return member ? memberDisplayName(member) : t('a previous team member')
+}
+
+/** What a choice saves, or null while it names no one (an older list of chosen members). */
+function chosenAllowList(
+  share: BindingShareStatus,
+  privateTo: string | undefined,
+): string[] | null {
+  if (share === 'team') return ['*']
+
+  return share === 'private' && privateTo ? [privateTo] : null
+}
+
+/**
+ * The loaded binding's list, who it is shared with, and who a private binding
+ * belongs to: its owner, or whoever makes an unowned one private.
+ */
+function loadedState(access: BindingAccess | null, me: string | undefined) {
+  const list = normalizeAllowList(access?.memberAllowList ?? [])
+
+  return {
+    list,
+    status: bindingShareStatus(list, access?.ownerUserId),
+    privateTo: bindingOwner(list, access?.ownerUserId) ?? me,
+  }
 }
 
 export function BindingAccessSection({
@@ -53,7 +78,7 @@ export function BindingAccessSection({
 }) {
   const config = PROVIDERS[provider]
   const [members, setMembers] = useState<TeamMember[]>([])
-  const [memberAllowList, setMemberAllowList] = useState<string[]>([])
+  const [share, setShare] = useState<BindingShareStatus>('private')
   const [loadedAccess, setLoadedAccess] = useState<BindingAccess | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -83,13 +108,13 @@ export function BindingAccessSection({
       .then(([teamMembers, access]) => {
         if (req !== reqRef.current) return
         setMembers(teamMembers)
-        setMemberAllowList(normalizeAllowList(access.memberAllowList))
+        setShare(bindingShareStatus(normalizeAllowList(access.memberAllowList), access.ownerUserId))
         setLoadedAccess(access)
       })
       .catch((err: unknown) => {
         if (req !== reqRef.current) return
         setMembers([])
-        setMemberAllowList([])
+        setShare('private')
         setLoadedAccess(null)
         if (parseAtlasError(err).code === 'forbidden') setHidden(true)
         else toast.apiError(t('Failed to load access settings'), err)
@@ -106,20 +131,24 @@ export function BindingAccessSection({
     }
   }, [teamId, provider, resourceId, secondaryId, refreshKey])
 
+  const { list: loadedList, status: loadedShare, privateTo } = loadedState(loadedAccess, me)
+  const nextAllowList = chosenAllowList(share, privateTo)
+
   async function save() {
     const req = reqRef.current
 
+    if (!nextAllowList) return
     setSaving(true)
     try {
       const next = await config.save(
         teamId,
         resourceId,
-        { memberAllowList: normalizeAllowList(memberAllowList) },
+        { memberAllowList: nextAllowList },
         secondaryId,
       )
 
       if (req !== reqRef.current) return
-      setMemberAllowList(normalizeAllowList(next.memberAllowList))
+      setShare(bindingShareStatus(normalizeAllowList(next.memberAllowList), next.ownerUserId))
       setLoadedAccess(next)
       onAccessChanged?.(next)
     } catch (err) {
@@ -132,16 +161,7 @@ export function BindingAccessSection({
 
   if (hidden) return null
   const canEdit =
-    loadedAccess !== null &&
-    canEditBindingAccess(
-      normalizeAllowList(loadedAccess.memberAllowList),
-      loadedAccess.ownerUserId,
-      me,
-      isAdmin,
-    )
-
-  // "Specific people" with nobody picked would leave the binding usable by no one.
-  const nobodySelected = normalizeAllowList(memberAllowList).length === 0
+    loadedAccess !== null && canEditBindingAccess(loadedList, loadedAccess.ownerUserId, me, isAdmin)
 
   return (
     <section className="px-6 py-4 border-t border-line-control/60">
@@ -163,9 +183,7 @@ export function BindingAccessSection({
               {t('Owner')}: {memberLabelById(loadedAccess.ownerUserId, members)}
             </span>
           )}
-          <span>
-            {SHARE_LABELS[bindingShareStatus(memberAllowList, loadedAccess.ownerUserId)]()}
-          </span>
+          <span>{SHARE_LABELS[loadedShare]()}</span>
         </p>
       )}
       {loading ? (
@@ -176,10 +194,7 @@ export function BindingAccessSection({
         <>
           {!canEdit && (
             <p className="mb-3 text-[12px] text-tertiary">
-              {bindingShareStatus(
-                normalizeAllowList(loadedAccess.memberAllowList),
-                loadedAccess.ownerUserId,
-              ) === 'private'
+              {loadedShare === 'private'
                 ? t('Only its owner can change who may use it.')
                 : t('Once it is shared, only team administrators can change who may use it.')}
             </p>
@@ -191,17 +206,38 @@ export function BindingAccessSection({
             )}
             aria-disabled={!canEdit}
           >
-            <AllowListSelect
-              title={t('Access')}
-              subtitle={t(
-                'Members allowed to use this {resource}. Their Bots and tasks can use it only when they also select it for that Bot or task.',
-                { resource: config.resourceLabel },
-              )}
-              allowList={memberAllowList}
-              members={members}
-              onChange={setMemberAllowList}
-            />
+            <div className="flex items-center justify-between gap-3 py-4">
+              <div className="min-w-0">
+                <div className="text-[13px] font-medium text-main">{t('Access')}</div>
+                <div className="mt-0.5 text-[12px] text-tertiary">
+                  {t(
+                    'Bots and tasks can use this {resource} only when it is also selected for that Bot or task.',
+                    { resource: config.resourceLabel },
+                  )}
+                </div>
+              </div>
+              <AppSelect
+                size="sm"
+                ariaLabel={t('Access')}
+                value={share === 'members' ? '' : share}
+                placeholder={SHARE_LABELS.members()}
+                options={[
+                  { value: 'private', label: SHARE_LABELS.private() },
+                  { value: 'team', label: SHARE_LABELS.team() },
+                ]}
+                onValueChange={(next) => setShare(next === 'team' ? 'team' : 'private')}
+                disabled={!canEdit}
+                triggerClassName="w-48"
+              />
+            </div>
           </div>
+          {canEdit && share === 'members' && (
+            <p className="mt-3 text-[12px] text-tertiary">
+              {t(
+                'Sharing with specific people is no longer available. Choose Private or Everyone in the team.',
+              )}
+            </p>
+          )}
           <div className="mt-3">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[11.5px] text-tertiary">
@@ -222,7 +258,7 @@ export function BindingAccessSection({
                 size="sm"
                 type="button"
                 onClick={() => void save()}
-                disabled={saving || !canEdit || nobodySelected}
+                disabled={saving || !canEdit || !nextAllowList}
               >
                 {saving ? t('Saving...') : t('Save access')}
               </Button>
