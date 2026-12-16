@@ -45,6 +45,18 @@ Bot 出现在 **Bot** 下面，且它的聊天打开时，就说明成功了。
 
 如果你还没连接**运行环境**，选择 **创建** 时会先请你 **连接 runtime**。运行环境是在电脑上实际干活的 AI 编程代理，例如 Claude Code 或 Codex。请见[运行环境](/zh-Hans/runtimes/overview)。
 
+## Bot 的个性
+
+用 **New Bot** 创建的 Bot 一开始就有默认个性：反应快、说话干、带点嘴贫，但事实一定讲对。创建约四小时后，Bot 会在聊天中发一条消息，并在你的 **收件箱** 放一张卡片，问你这个语气合不合你的意。
+
+- **Keep it** 保持当前的个性。
+- **Make it gentler** 或 **Make it wilder** 会按你的选择，改写 Bot 指令中的个性部分。
+- **Something else** 或直接输入文字，可以用自己的话描述想要的语气。
+
+Bot 只会问一次。你随时都可以在聊天中直接告诉它要换语气，例如“说话温和一点”或“别再损我了”。如果你在 check-in 之前已经调整过语气，Bot 就不会再问。
+
+这个 check-in 是一个以你的名义创建、只会运行一次的 **Personality check-in** Trigger。它会出现在你的 Trigger 列表中，运行后会自动停用。如果你自行部署 Nuphos，定时（cron）Trigger 需要 Redis；没有 Redis 的话，check-in 不会运行，Bot 会保持默认语气。
+
 ## 选择运行环境和模型
 
 新的 Bot 会使用与新任务相同的运行环境。你可以随时更改。

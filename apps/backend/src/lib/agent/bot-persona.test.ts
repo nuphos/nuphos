@@ -51,6 +51,7 @@ test('the check-in is one UTC minute after the delay, fires once and expires', a
     dedupeKey: 'bot-persona-check-in:bot',
   })
   expect((input.expiresAt as Date).getTime()).toBeGreaterThan(at.getTime())
+  expect(input.messageTemplate).toContain(`expiresAt ${(input.expiresAt as Date).toISOString()}`)
   expect(ctx).toMatchObject({ userId: 'u', teamId: 't', via: 'bot_persona' })
 })
 test('the check-in asks once, offers a gentler voice and saves the change', () => {
@@ -62,6 +63,13 @@ test('the check-in asks once, offers a gentler voice and saves the change', () =
   expect(text).toContain('update_self')
   expect(text).toContain(BOT_PERSONA_HEADING)
   expect(text).toContain('Never raise this check-in again')
+})
+test('the check-in is skipped when the owner already changed the voice', () => {
+  const text = botPersonaCheckInMessage('chat')
+
+  expect(text).toContain('already changed your voice')
+  expect(text).toContain('post nothing')
+  expect(text.indexOf('already changed your voice')).toBeLessThan(text.indexOf('channel_post'))
 })
 test('a check-in that cannot be scheduled never fails the Bot', async () => {
   fail = true

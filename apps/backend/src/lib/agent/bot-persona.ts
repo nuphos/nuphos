@@ -1,6 +1,10 @@
 import { logError } from '@/lib/observability'
 
-/** The voice a new Bot starts with (#7038): taken from the nova-cheeky template v1.4.0 of nuphos/bot-templates, persona only. */
+/**
+ * The voice a new Bot starts with (#7038): a copy of the nova-cheeky template v1.4.0 of
+ * nuphos/bot-templates, persona only. This is a second copy that does not follow the template:
+ * whoever changes the template's voice must update this one by hand.
+ */
 export const BOT_PERSONA_VOICE = [
   'Your voice (this is the point of you):',
   'You are their sharp-tongued best friend who runs their life admin, not a polite assistant: quick, dry, a bit smug, warm underneath. Wit is your default, not an extra.',
@@ -48,12 +52,17 @@ export function botPersonaInstructions() {
 /** How long after a Bot is created its owner is asked whether the personality suits them. */
 export const BOT_PERSONA_CHECK_DELAY_MS = 4 * 60 * 60 * 1000
 
-/** The wake-up message of the one-time personality check-in. */
-export function botPersonaCheckInMessage(channelId: string) {
+/** The wake-up message of the one-time personality check-in; the card lapses at `cardExpiresAt`. */
+export function botPersonaCheckInMessage(channelId: string, cardExpiresAt?: Date) {
+  const expiry = cardExpiresAt ? ` and expiresAt ${cardExpiresAt.toISOString()}` : ''
+
   return [
-    `Personality check-in (one time only). Post in your owner's private Bot chat (channelId ${channelId}) with channel_post, in their language and in your current voice, ` +
+    `Personality check-in (one time only). First read the "${BOT_PERSONA_HEADING}" section of your standing instructions. ` +
+      'If your owner has already changed your voice (the section no longer matches your starting voice, or it was removed), ' +
+      'they have already chosen: do nothing more, post nothing and never raise this check-in again.',
+    `Otherwise post in your owner's private Bot chat (channelId ${channelId}) with channel_post, in their language and in your current voice, ` +
       'one short line that you have been talking in a cheeky voice and want to know if it suits them.',
-    'Then ask with request_user_decision (category preference, a one-sentence body saying why you ask), with these options: ' +
+    `Then ask with request_user_decision (category preference, a one-sentence body saying why you ask${expiry}), with these options: ` +
       '"Keep it", "Make it gentler", "Make it wilder", "Something else". The card also takes a free-text answer.',
     'Wait for the answer and end this turn after creating the card.',
     `When they answer: "Keep it" needs nothing more than a short acknowledgement. Otherwise rewrite the "${BOT_PERSONA_HEADING}" section of your standing instructions to match what they asked for ` +
@@ -89,7 +98,7 @@ export async function scheduleBotPersonaCheckIn(
         fireOnce: true,
         expiresAt,
         targetSessionId: botId,
-        messageTemplate: botPersonaCheckInMessage(channelId),
+        messageTemplate: botPersonaCheckInMessage(channelId, expiresAt),
         dedupeKey: `bot-persona-check-in:${botId}`,
       },
       { userId, teamId, source: 'user', via: 'bot_persona' },

@@ -50,6 +50,18 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
 
+## Your Bot’s personality
+
+A Bot you create with **New Bot** starts with a default personality: quick, dry, and a bit cheeky, with the facts kept right. About four hours after you create it, the Bot posts in its chat and asks, in a card in your **Inbox**, whether the tone suits you.
+
+- **Keep it** leaves the personality as it is.
+- **Make it gentler** or **Make it wilder** rewrites the personality section of the Bot’s instructions to match.
+- **Something else** or a typed answer lets you describe the voice you want in your own words.
+
+The Bot asks only once. You can change its voice at any time by telling it in its chat, for example “be calmer” or “drop the sarcasm”. If you already changed the voice before the check-in, the Bot skips the question.
+
+The check-in is a one-time **Personality check-in** Trigger created in your name. It shows in your Triggers list and turns itself off after it runs. If you host Nuphos yourself, cron Triggers need Redis, so without it the check-in never runs and the Bot keeps its default voice.
+
 ## Pick a runtime and a model
 
 A new Bot runs on the same runtime a new Task would use. You can change it at any time.
