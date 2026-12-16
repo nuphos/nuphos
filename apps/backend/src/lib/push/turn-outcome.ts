@@ -93,6 +93,9 @@ function scanFrames(frames: readonly string[]): FrameScan {
       scan.approvalTool = toolCallId ? toolNames.get(toolCallId) : undefined
     } else if (type === 'error') {
       scan.errorText = stringField(payload, 'errorText') ?? 'The agent stopped with an error.'
+    } else if (type === 'turn-interrupted' && payload.reason === 'error') {
+      // A runtime-started turn reports its runtime's failure only this way.
+      scan.errorText ??= stringField(payload, 'message') ?? 'The agent stopped with an error.'
     } else if (type === 'atlas-turn-complete' || type === 'atlas-turn-paused') {
       scan.terminal = { type, reason: stringField(payload, 'reason') }
     }

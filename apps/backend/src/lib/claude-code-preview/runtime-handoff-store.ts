@@ -21,6 +21,8 @@ export type RuntimeHandoff = {
   abandonedStreamId?: string
   /** Where the session ran, so an offline computer is waited for instead of tried. */
   runtimeUrl?: string
+  /** When the carried turn began, if only Triggers began it, so its normal end stays quiet. */
+  triggerTurnSince?: number
 }
 
 export const runtimeHandoffField = (handoff: Pick<RuntimeHandoff, 'teamId' | 'conversationId'>) =>
@@ -37,6 +39,31 @@ export function sessionHandoff(session: TeamSession): Omit<RuntimeHandoff, 'at'>
     humanTurn: Boolean(session.runtime?.env?.NUPHOS_SESSION_ACTOR),
     runtimeUrl: session.endpoint.url,
   }
+}
+
+// Taken by the run the adopted or reattached session's output opens; a newer run of the
+// conversation drops it.
+const adoptedTriggerTurns = new Map<string, number>()
+
+export function noteAdoptedTriggerTurn({
+  conversationId,
+  triggerTurnSince,
+}: Pick<RuntimeHandoff, 'conversationId' | 'triggerTurnSince'>) {
+  if (triggerTurnSince === undefined) adoptedTriggerTurns.delete(conversationId)
+  else adoptedTriggerTurns.set(conversationId, triggerTurnSince)
+}
+
+/** A Trigger-only turn no run here has carried on yet, so a handoff passes it along. */
+export function pendingTriggerTurn(conversationId: string): number | undefined {
+  return adoptedTriggerTurns.get(conversationId)
+}
+
+export function takeAdoptedTriggerTurn(conversationId: string): number | undefined {
+  const since = adoptedTriggerTurns.get(conversationId)
+
+  adoptedTriggerTurns.delete(conversationId)
+
+  return since
 }
 
 export async function advertiseRuntimeHandoffs(handoffs: RuntimeHandoff[]): Promise<void> {
@@ -61,5 +88,11 @@ export async function advertiseRuntimeHandoffs(handoffs: RuntimeHandoff[]): Prom
  * output connection before it cancels the turn's tool permission requests.
  */
 export async function publishLostSessionHandoff(session: TeamSession): Promise<void> {
-  await advertiseRuntimeHandoffs([{ ...sessionHandoff(session), at: Date.now() }])
+  await advertiseRuntimeHandoffs([
+    {
+      ...sessionHandoff(session),
+      triggerTurnSince: pendingTriggerTurn(session.conversationId),
+      at: Date.now(),
+    },
+  ])
 }
