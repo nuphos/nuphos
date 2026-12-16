@@ -38,9 +38,10 @@ enum BotWidgetFeedTests {
         // The viewer wrote last: the bubble is the Bot's, so it gets no post rather than the viewer's words (#6570).
         let wrote = rows(#"[{"sessionId":"c","kind":"channel","faces":[{"id":"ada","agent":{"avatar":"a"}}],"lastMessage":{"text":"Thanks!","mine":true}}]"#)
         precondition(BotWidgetFeed.bots(team: "t", channels: wrote, bots: bots, asking: []).first { $0.sessionId == "c" }?.lastMessage == nil)
-        // A group chat is never a Bot's chat.
-        let group = rows(#"[{"sessionId":"g","kind":"channel","group":true,"faces":[{"id":"ada","agent":{"avatar":"a"}}]}]"#)
+        // A group chat is never a Bot's chat, and must not hide a Bot without a 1:1 chat (#7359).
+        let group = rows(#"[{"sessionId":"g","kind":"channel","group":true,"agentSessionIds":["ben"],"faces":[{"id":"ben","agent":{"avatar":"06-x"}}]}]"#)
         precondition(BotWidgetFeed.bots(team: "t", channels: group, bots: [], asking: []).isEmpty)
+        precondition(BotWidgetFeed.bots(team: "t", channels: group, bots: bots, asking: []).map(\.botId).contains("ben"), "a Bot only in a group chat disappeared from the widget")
 
         // The app is not running and its snapshot is stale: the widget lists the server itself, one query per list,
         // with the shared sign-in's token, and a failed list leaves nothing to show instead of a half list.

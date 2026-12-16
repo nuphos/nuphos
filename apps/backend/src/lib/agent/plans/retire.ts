@@ -10,13 +10,12 @@ const RETIRED =
 /**
  * Agents now ask for approval with a decision instead of a Plan, so a Plan left
  * open would wait forever. Cancels each one, clears its question from the Inbox
- * and tells its conversation why. Database changes keep their Plans. Idempotent.
+ * and tells its conversation why. Idempotent.
  */
 export async function cancelOpenAgentPlans(): Promise<number> {
   const open = await plans()
     .find({
       status: { $in: ['proposed', 'approved', 'executing'] },
-      'actions.type': { $ne: 'mongodb.change' },
     })
     .toArray()
   let cancelled = 0

@@ -1,6 +1,5 @@
 import { conversationSettingsApiOperations } from './conversation-settings'
 import { credentialApiOperations } from './credentials'
-import { databaseConnectionApiOperations } from './database-connections'
 import { feedbackApiOperations } from './feedback'
 import { oauthApiOperations } from './oauth'
 import { planApiOperations } from './plans'
@@ -13,7 +12,6 @@ export const atlasApiOperations = [
   ...conversationSettingsApiOperations,
   ...zeaburProviderApiOperations,
   ...planApiOperations,
-  ...databaseConnectionApiOperations,
   ...feedbackApiOperations,
   ...oauthApiOperations,
   ...triggerHistoryApiOperations,
