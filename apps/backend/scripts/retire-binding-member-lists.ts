@@ -12,12 +12,11 @@
 // before and after, so the dry run doubles as the list of people to tell. The old
 // list is kept in `access.retiredMemberList` and `--rollback` puts it back. Dry
 // run unless --apply; a write lands only while the access is still the one read.
-// Database connections keep their own member lists and are only reported here.
 
 import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb } from '../src/lib/db'
-import { databaseConnections, teamByosBindings } from '../src/models'
+import { teamByosBindings } from '../src/models'
 
 import type { BindingAccess } from '../src/models'
 
@@ -146,20 +145,6 @@ async function writeAccess(found: Found, next: BindingAccess): Promise<boolean> 
   return result.modifiedCount > 0
 }
 
-/** Prints database connections whose own member list names others; they are not changed. */
-async function reportDatabaseConnections(): Promise<void> {
-  const cursor = databaseConnections().find({}, { projection: { teamId: 1, access: 1 } })
-
-  for await (const connection of cursor) {
-    if (!namesOthers(connection.access)) continue
-    console.log(
-      `team ${String(connection.teamId)} database connection ${connection._id.toHexString()}: ` +
-        `not changed, owner=${connection.access.ownerUserId ?? '-'} ` +
-        `members=[${connection.access.memberAllowList.join(',')}]`,
-    )
-  }
-}
-
 async function main(): Promise<void> {
   const apply = process.argv.includes('--apply')
   const rollback = process.argv.includes('--rollback')
@@ -182,7 +167,6 @@ async function main(): Promise<void> {
       )
       counts[written ? change : 'skipped'] += 1
     }
-    if (!rollback) await reportDatabaseConnections()
     console.log(
       `${apply ? 'applied' : 'dry run, nothing written'}: ${String(counts.team)} to team, ` +
         `${String(counts.owner)} owner recorded, ${String(counts.restored)} restored, ` +
