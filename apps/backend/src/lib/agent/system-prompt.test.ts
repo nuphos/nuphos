@@ -104,7 +104,9 @@ describe('vendored prompt files', () => {
 
     expect(prompt).toContain('`team_directory`')
     expect(prompt).toContain('`channel_create`')
-    expect(prompt).toContain('If you already share a chat with them, post there with `channel_post`')
+    expect(prompt).toContain(
+      'If you already share a chat with them, post there with `channel_post`',
+    )
     expect(prompt).toContain('when your owner asks')
     expect(prompt).toContain('Never say a message was delivered unless a tool call sent it')
   })
