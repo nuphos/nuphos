@@ -19,15 +19,9 @@ export const botTurnScenarios: Scenario[] = [
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
       await page.getByText('Message E2E Bot', { exact: true }).waitFor()
       await openBotTask(page)
-      const task = page.locator('.t-bot-task-mode:visible')
+      const task = page.locator('main[data-workspace-focus-surface="session"]:visible')
 
       await task.getByRole('button', { name: 'Toggle task summary' }).waitFor()
-      // The Task slides in from the right; its header is measured once it has arrived.
-      await page.waitForFunction(() => {
-        const box = document.querySelector('.t-bot-task-mode')?.getBoundingClientRect()
-
-        return box !== undefined && box.right <= window.innerWidth + 1
-      })
       await page.waitForTimeout(300)
       // #3561: the Task's header kept its summary toggle under the workspace panel toggle.
       for (const theme of ['light', 'dark']) {
@@ -35,7 +29,7 @@ export const botTurnScenarios: Scenario[] = [
           document.documentElement.classList.remove('light', 'dark')
           document.documentElement.classList.add(value)
         }, theme)
-        await checkDockToggleClear(page, `Bot Task header ${theme}`, '.t-bot-task-mode header')
+        await checkDockToggleClear(page, `Bot Task header ${theme}`, '.workspace-agent-titlebar')
         await page.getByRole('button', { name: 'Open workspace panel' }).click()
         await page.getByRole('button', { name: 'Close workspace panel' }).waitFor()
         await page.waitForTimeout(500)
@@ -72,9 +66,9 @@ export const botTurnScenarios: Scenario[] = [
             entry.agent === 'second' && entry.marker === marker && entry.event === 'finish',
         ),
       )
-      await task.getByRole('button', { name: 'Back to chat' }).click()
+      await page.getByRole('button', { name: 'Back' }).click()
       // The scenarios after this one find a single composer on the page, and the chat at full width.
-      await task.waitFor({ state: 'detached' })
+      await page.getByText('Message E2E Bot', { exact: true }).waitFor()
       await setBotDetails(page, false)
     },
   },

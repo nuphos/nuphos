@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
 import { nestItems } from './nest-items.ts'
-import { loadGroupState, subscribeGroupState, writeGroupFold } from './state.ts'
+import {
+  DEFAULT_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_KEY,
+  loadGroupState,
+  storedSidebarWidth,
+  subscribeGroupState,
+  writeGroupFold,
+} from './state.ts'
 
 const values = new Map<string, string>()
 
@@ -73,4 +81,19 @@ test('a folded parent stays folded across everything except its own toggle', () 
 
   writeGroupFold(TEAM, PARENT, 'open')
   assert.deepEqual(visibleKeys(parentWithThread), [PARENT, 'agent-session:a'])
+})
+
+test('minimum and default sidebar widths clear the macOS header row at 90% and 100% zoom', () => {
+  // pl-3.5 (14) + pr-2 (8) + lead pad (14 + 54 / 0.9 = 74) + 4*28 (112) + 2*24 + 2 (50) = 258px at 90%.
+  const macHeaderAt90Pct = 14 + 8 + (14 + 54 / 0.9) + 4 * 28 + (2 * 24 + 2)
+
+  assert.ok(
+    MIN_SIDEBAR_WIDTH >= macHeaderAt90Pct,
+    `MIN_SIDEBAR_WIDTH (${String(MIN_SIDEBAR_WIDTH)}) must be >= ${String(macHeaderAt90Pct)}`,
+  )
+  assert.ok(DEFAULT_SIDEBAR_WIDTH >= MIN_SIDEBAR_WIDTH)
+  values.set(SIDEBAR_WIDTH_KEY, '220')
+  assert.equal(storedSidebarWidth(), MIN_SIDEBAR_WIDTH)
+  values.set(SIDEBAR_WIDTH_KEY, '248')
+  assert.equal(storedSidebarWidth(), MIN_SIDEBAR_WIDTH)
 })

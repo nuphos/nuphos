@@ -53,10 +53,10 @@ export function SidebarHeaderBar({
   onSearch?: () => void
 }) {
   return (
-    <div className="titlebar-drag desk-titlebar-row flex-shrink-0 flex items-center justify-between px-3.5">
+    <div className="titlebar-drag desk-titlebar-row flex-shrink-0 flex items-center justify-between pl-3.5 pr-2">
       {/* On macOS the leading padding clears the traffic lights; elsewhere
         (Windows/Linux) there are none, so the toggle sits flush left. */}
-      <div className="titlebar-no-drag flex items-center titlebar-lead-pad">
+      <div className="titlebar-no-drag flex items-center titlebar-lead-pad [&_button]:w-7">
         {onToggleCollapse && <SidebarToggleButton collapsed={false} onClick={onToggleCollapse} />}
         {onSearch && <SidebarSearchButton onSearch={onSearch} />}
         {stats && <SidebarStatsButton {...stats} />}
