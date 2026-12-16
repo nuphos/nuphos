@@ -1,22 +1,18 @@
-import { Toggle } from '@base-ui/react/toggle'
-import { ToggleGroup } from '@base-ui/react/toggle-group'
 import clsx from 'clsx'
 import { CheckCircle2, ExternalLink, Monitor, MousePointer2, TriangleAlert } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
+import { AppSelect } from '../../components/ui/select'
 import { t } from '../../i18n'
 
 import { CloseButton, Hint, Hints, QuestionField, ReturnMark } from './pointParts'
 
+import type { AskableBot } from '../../dashboards/askBot'
+import type { SentInto } from './pointTarget'
 import type { LucideIcon } from 'lucide-react'
 
 // The cards around the question: reading it back before it goes, what stopped it, and where it
 // went.
-
-const SEGMENT =
-  'inline-flex h-7 min-w-0 items-center gap-1 px-2.5 text-[12px] text-secondary outline-none transition-colors hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus data-[pressed]:bg-state-selected data-[pressed]:text-main'
-
-export type ConfirmTarget = 'new' | 'current'
 
 export function ConfirmCard({
   team,
@@ -25,6 +21,7 @@ export function ConfirmCard({
   question,
   onChange,
   task,
+  bots,
   target,
   onTarget,
   onSend,
@@ -37,11 +34,27 @@ export function ConfirmCard({
   onChange: (value: string) => void
   /** The task open in Nuphos, which the question can go into instead of a new one. */
   task: string | null
-  target: ConfirmTarget
-  onTarget: (target: ConfirmTarget) => void
+  /** The Bots it can go to instead; null until listed. */
+  bots: AskableBot[] | null
+  /** `new`, `current` or a Bot's id. */
+  target: string
+  onTarget: (target: string) => void
   onSend: () => void
   onCancel: () => void
 }) {
+  const targets = [
+    { value: 'new', label: t('New task') },
+    ...(task === null
+      ? []
+      : [
+          {
+            value: 'current',
+            label: task ? t('Current task · {title}', { title: task }) : t('Current task'),
+          },
+        ]),
+    ...(bots ?? []).map((bot) => ({ value: bot.id, label: bot.name })),
+  ]
+
   return (
     <div className="flex w-[420px] flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -59,25 +72,19 @@ export function ConfirmCard({
         <span className="truncate">{t('Pointed at: {target}', { target: pointed })}</span>
       </div>
       <QuestionField value={question} onChange={onChange} onSubmit={onSend} />
-      {task !== null && (
-        <ToggleGroup
-          value={[target]}
-          onValueChange={(next) => {
-            // Pressing the chosen one again leaves it chosen.
-            if (next.length) onTarget(next[0])
-          }}
-          className="flex divide-x divide-line-control overflow-hidden rounded-md border border-line-control"
-          aria-label={t('Send to')}
-        >
-          <Toggle value="new" className={clsx(SEGMENT, 'shrink-0')}>
-            {t('New task')}
-          </Toggle>
-          <Toggle value="current" className={clsx(SEGMENT, 'flex-1')}>
-            <span className="truncate">
-              {task ? t('Current task · {title}', { title: task }) : t('Current task')}
-            </span>
-          </Toggle>
-        </ToggleGroup>
+      {targets.length > 1 && (
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-[12px] text-secondary">{t('Send to')}</span>
+          <AppSelect
+            size="sm"
+            className="min-w-0 flex-1"
+            triggerClassName="w-full text-[12px]"
+            ariaLabel={t('Send to')}
+            value={target}
+            onValueChange={onTarget}
+            options={targets}
+          />
+        </div>
       )}
       <div className="flex items-center gap-2">
         <Hints>
@@ -136,10 +143,13 @@ export function NoticeCard({ notice, onCancel }: { notice: Notice; onCancel: () 
   )
 }
 
-function sentTitle(into: string | null) {
+function sentTitle(into: SentInto | null) {
   if (into === null) return t('Sent to a new task')
+  if (into.bot) return t('Sent to {name}', { name: into.title })
 
-  return into ? t('Added to "{title}"', { title: into }) : t('Added to the current task')
+  return into.title
+    ? t('Added to "{title}"', { title: into.title })
+    : t('Added to the current task')
 }
 
 /**
@@ -151,8 +161,8 @@ export function SentCard({
   onOpen,
   onDone,
 }: {
-  /** The task it was added to, '' when its title is unknown; null for a new task. */
-  into: string | null
+  /** The task or Bot it went to (title '' when unknown); null for a new task. */
+  into: SentInto | null
   onOpen: () => void
   onDone: () => void
 }) {

@@ -4604,6 +4604,7 @@
   "Sensitive paths redacted: {paths}": "Chemins sensibles masqués : {paths}",
   "Sent a file": "A envoyé un fichier",
   "Sent to a new task": "Envoyé dans une nouvelle tâche",
+  "Sent to {name}": "Envoyé à {name}",
   "Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.": "Envoyés avec chaque requête, p. ex. Authorization: Bearer <key>. Les valeurs sont stockées chiffrées et ne sont plus jamais affichées.",
   "Sentry account": "Compte Sentry",
   "Series": "Série",

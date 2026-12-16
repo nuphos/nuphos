@@ -182,6 +182,7 @@ export function PointStageCard({ q, ask }: { q: PointQuestion; ask: PointAsk }) 
             question={q.question}
             onChange={q.setQuestion}
             task={q.task}
+            bots={q.bots}
             target={q.target}
             onTarget={q.setTarget}
             onSend={() => void q.send()}

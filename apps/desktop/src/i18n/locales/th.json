@@ -4604,6 +4604,7 @@
   "Sensitive paths redacted: {paths}": "เส้นทางที่ละเอียดอ่อนซึ่งถูกปกปิด: {paths}",
   "Sent a file": "ส่งไฟล์แล้ว",
   "Sent to a new task": "ส่งไปยังงานใหม่แล้ว",
+  "Sent to {name}": "ส่งถึง {name} แล้ว",
   "Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.": "ส่งไปกับทุกคำขอ เช่น Authorization: Bearer <key> ค่าจะถูกเข้ารหัสเก็บไว้และจะไม่แสดงอีก",
   "Sentry account": "บัญชี Sentry",
   "Series": "ชุดข้อมูล",

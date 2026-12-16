@@ -4604,6 +4604,7 @@
   "Sensitive paths redacted: {paths}": "已遮蔽敏感路徑：{paths}",
   "Sent a file": "傳送了檔案",
   "Sent to a new task": "已傳送到新任務",
+  "Sent to {name}": "已傳送給 {name}",
   "Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.": "隨每個請求傳送，例如 Authorization: Bearer <key>。值會加密儲存，之後不再顯示。",
   "Sentry account": "Sentry 帳號",
   "Series": "序列",

@@ -4604,6 +4604,7 @@
   "Sensitive paths redacted: {paths}": "Jalur sensitif disamarkan: {paths}",
   "Sent a file": "Mengirim file",
   "Sent to a new task": "Terkirim ke tugas baru",
+  "Sent to {name}": "Dikirim ke {name}",
   "Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.": "Dikirim di setiap permintaan, mis. Authorization: Bearer <key>. Nilai disimpan terenkripsi dan tidak ditampilkan lagi.",
   "Sentry account": "Akun Sentry",
   "Series": "Seri",

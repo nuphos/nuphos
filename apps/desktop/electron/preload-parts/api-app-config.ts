@@ -28,8 +28,8 @@ export const appConfigApi = {
 
     return () => ipcRenderer.off('point:hud', handler)
   },
-  pointHudSend: (question: string, teamId: string, current: boolean) =>
-    ipcRenderer.invoke('point:hudSend', question, teamId, current),
+  pointHudSend: (question: string, teamId: string, target: string) =>
+    ipcRenderer.invoke('point:hudSend', question, teamId, target),
   pointHudClose: () => ipcRenderer.invoke('point:hudClose'),
   pointHudRetry: () => ipcRenderer.invoke('point:hudRetry'),
   pointHudCapturesMouse: (captures: boolean) => ipcRenderer.invoke('point:hudMouse', captures),

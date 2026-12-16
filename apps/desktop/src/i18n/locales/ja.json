@@ -4604,6 +4604,7 @@
   "Sensitive paths redacted: {paths}": "秘匿した機密パス：{paths}",
   "Sent a file": "ファイルを送信しました",
   "Sent to a new task": "新しいタスクに送信しました",
+  "Sent to {name}": "{name} に送信しました",
   "Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.": "すべてのリクエストに付与されます（例: Authorization: Bearer <key>）。値は暗号化して保存され、再表示されません。",
   "Sentry account": "Sentry アカウント",
   "Series": "系列",

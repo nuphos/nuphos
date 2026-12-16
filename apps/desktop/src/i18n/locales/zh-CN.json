@@ -4604,6 +4604,7 @@
   "Sensitive paths redacted: {paths}": "已脱敏的敏感路径：{paths}",
   "Sent a file": "发送了文件",
   "Sent to a new task": "已发送到新任务",
+  "Sent to {name}": "已发送给 {name}",
   "Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.": "随每个请求发送，例如 Authorization: Bearer <key>。值会加密存储，之后不再显示。",
   "Sentry account": "Sentry 账号",
   "Series": "序列",
