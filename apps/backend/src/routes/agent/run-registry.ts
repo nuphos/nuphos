@@ -5,7 +5,6 @@ import {
 } from '@/lib/agent/pending-messages'
 import { agentRuns, claimAgentRunForSession } from '@/lib/agent/run-admission'
 import { addRunChannels, startAgentRunOwnership } from '@/lib/agent/run-store'
-import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { AppError } from '@/lib/errors'
 import { isShuttingDown } from '@/lib/lifecycle'
 import { logError, logEvent } from '@/lib/observability'
@@ -58,12 +57,7 @@ export function createAgentRun(
   sessionId: string,
   streamId: string,
   trace?: AgentRunTrace,
-  options: {
-    runtimeOwned?: boolean
-    channelIds?: string[]
-    channelWoken?: boolean
-    triggerWoken?: boolean
-  } = {},
+  options: { runtimeOwned?: boolean; channelIds?: string[]; channelWoken?: boolean } = {},
 ): AgentRun {
   const now = Date.now()
   const abortController = new AbortController()
@@ -83,7 +77,6 @@ export function createAgentRun(
     ...(options.runtimeOwned ? { runtimeOwned: true } : {}),
     channelIds,
     ...(options.channelWoken ? { channelWoken: true } : {}),
-    ...(options.triggerWoken ? { triggerWoken: true } : {}),
     frames: [],
     done: false,
     abortController,
@@ -118,8 +111,6 @@ export function registerAgentRun(run: AgentRun): void {
     })
     throw new AppError(503, 'server_draining', 'Server is shutting down; please retry')
   }
-  // A new turn, not the adopted one carried on.
-  if (!run.runtimeOwned) takeAdoptedTriggerTurn(run.sessionId)
   agentRuns.set(run.key, run)
   traceAgentChatEvent('info', 'agent.chat.run.registered', run.trace, {
     run_key: run.key,

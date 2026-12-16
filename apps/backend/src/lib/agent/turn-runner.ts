@@ -52,8 +52,6 @@ export type TriggerRunParams = {
   channelIds?: string[]
   /** Only channel posts started this turn: its end is not pushed to the owner. */
   channelWoken?: boolean
-  /** Only Trigger fires started this turn: a plain finish is not pushed to the owner. */
-  triggerWoken?: boolean
 }
 
 export type AgentRunOutcome = {

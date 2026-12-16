@@ -9,7 +9,6 @@ import { takePendingUserMessages } from '@/lib/agent/pending-queue'
 import { usageResetsAtOf } from '@/lib/agent/reply-failed'
 import { requeueTurnQueue } from '@/lib/agent/session-released'
 import { bindPreviewRunFrameBridge } from '@/lib/claude-code-preview/run-frame-bridge'
-import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { outOfUsageUntilReset } from '@/lib/claude-code-preview/runtime-refusal'
 
 import {
@@ -167,11 +166,6 @@ export type PreviewRunState = {
   finish: () => void
   /** Drops the frame-bridge subscription without closing the run. */
   unbind: () => void
-  /**
-   * A person's message joined the turn, so its end notifies even if only Triggers began it.
-   * Any steer counts: its sender is read back by id only after the turn may have ended.
-   */
-  personJoined: () => void
 }
 
 export function createPreviewRunState(args: {
@@ -236,10 +230,8 @@ export function createPreviewRunState(args: {
         args.sessionId,
         decision.streamId ?? randomUUID(),
         current.trace,
-        current.triggerWoken ? { triggerWoken: true } : {},
       )
 
-      next.turnStartedAt = current.turnStartedAt ?? current.createdAt
       registerAgentRun(next)
       follow(next)
       current = next
@@ -257,11 +249,6 @@ export function createPreviewRunState(args: {
     },
     unbind: () => {
       unbind()
-    },
-    personJoined: () => {
-      delete current.triggerWoken
-      // A handoff recorded during shutdown must not keep the adopting replica quiet.
-      takeAdoptedTriggerTurn(args.sessionId)
     },
   }
 }

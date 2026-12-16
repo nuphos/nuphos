@@ -13,7 +13,7 @@ import { buildPendingUserMessage, hasPendingUserMessage, speaksInOf } from './pe
 import { requeueTurnQueue } from './session-released'
 import { noteReplyFailed, usageResetsAtOf } from './reply-failed'
 import { recordFailedFires } from './trigger-failed-runs'
-import { recordFiresRan, triggerIdOf } from './trigger-missed-runs'
+import { recordFiresRan } from './trigger-missed-runs'
 import { liveTriggerMessages } from './trigger-pending'
 import { readTurnHistory } from './turn-history'
 import { reconnecting, undeliveredLead } from './turn-offline'
@@ -165,7 +165,6 @@ export async function runTurn(
         // The channels this turn answers, where a question was answered too: they show it typing.
         channelIds: fresh.flatMap((m) => channelIdOf(m) ?? speaksInOf(m) ?? []),
         ...(fresh.every((message) => channelIdOf(message)) ? { channelWoken: true } : {}),
-        ...(fresh.every((message) => triggerIdOf(message)) ? { triggerWoken: true } : {}),
         clientResendsRefusal: true,
         // An answer keeps its own wait, with its question (#3055).
         ...(fresh.some((message) => message.answers) ? {} : { waitsOutUsage: true }),
@@ -224,11 +223,14 @@ async function reportIfRestarted(
     if (!(await runtimeRestarted(data))) return
     const again = await requeuedAfter(data, messages, ranTools)
     const [head, ...rest] = ((await unmarkRead?.(messages)) ?? messages).filter(again)
-    const lost = messages.filter((m) => !again(m))
 
     await requeueTurnQueue(data.userId, data.targetSessionId, rest, head)
     // An answer in it was read: requeuedAfter said the cut, and it stays answered (#5109).
-    await reportUndelivered(data, lost, LOST_TURN)
+    await reportUndelivered(
+      data,
+      messages.filter((m) => !again(m)),
+      LOST_TURN,
+    )
   } catch (error) {
     logError('agent.thread.lost_turn_check_failed', error, { session_id: data.targetSessionId })
   }

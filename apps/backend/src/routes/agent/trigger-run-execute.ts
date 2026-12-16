@@ -104,7 +104,6 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   const run = createAgentRun(conversationOwnerUserId, sessionId, streamId, runTrace, {
     channelIds: params.channelIds,
     channelWoken: params.channelWoken,
-    triggerWoken: params.triggerWoken,
   })
 
   // Every caller of this function is headless — nobody on the other end can
