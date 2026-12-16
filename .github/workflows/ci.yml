@@ -736,6 +736,7 @@ jobs:
       # The gha cache needs a buildx builder; the default docker driver cannot read it.
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
         with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
@@ -1504,6 +1505,14 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+      # Docker Hub through mirror.gcr.io (see the Backend job), tagged with the names the
+      # Compose file, the backend's Dockerfile and the Railway test use.
+      - name: Pull the Docker Hub images
+        run: |
+          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 oven/bun:1.4.3-alpine; do
+            docker pull "mirror.gcr.io/$image"
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
       - parallel:
           - name: Start the Compose stack and exercise sign-in, runtime and storage
             working-directory: deploy/compose
@@ -1555,7 +1564,13 @@ jobs:
           curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
           echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
-          kind create cluster --wait 120s
+          for image in library/mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0; do
+            docker pull "mirror.gcr.io/$image"
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
+          kind create cluster --wait 120s \
+            --image mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          kind load docker-image mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0
           # Connectors come from a Secret the operator manages, loaded through backend.envFrom.
           kubectl create namespace nuphos
           kubectl -n nuphos create secret generic nuphos-connectors \
@@ -1711,6 +1726,11 @@ jobs:
           persist-credentials: false
       - name: Set up Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # The gateway base is a Rust build that takes far longer than everything
       # else here, and the runtime image only copies its `openab` binary, so CI
       # borrows a published base and build.yml builds the real one. Layers come from
