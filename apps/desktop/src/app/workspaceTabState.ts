@@ -24,6 +24,7 @@ import type {
   HetznerAccount,
   HuaweiAccount,
   InstaboxAccount,
+  ManagedConnectorView,
   JiraSite,
   LarkInstallation,
   LinearWorkspace,
@@ -82,6 +83,7 @@ export type AccountSet = {
   resend: ResendIntegration[]
   trello: TrelloIntegration[]
   instabox: InstaboxAccount[]
+  managedConnectors?: ManagedConnectorView[]
   tencent: TencentAccount[]
   aliyun: AliyunAccount[]
   volcengine: VolcengineAccount[]

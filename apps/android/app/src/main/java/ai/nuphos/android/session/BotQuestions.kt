@@ -51,9 +51,10 @@ data class BotQuestion(
             "fields" to JsonValue.Arr(fields.map { JsonValue.obj("name" to JsonValue.Str(it.name), "label" to JsonValue.Str(it.label)) }),
             "site" to JsonValue.Str(site),
         )
+        val sealed = if (request.forConnector == true) listOf("forConnector" to JsonValue.Bool(true)) else emptyList()
         return ChatPart.Tool(request.id, "request_user_decision", isDynamic = true, state = ChatPart.Tool.State.InputAvailable,
             input = JsonValue.obj("category" to JsonValue.Str(request.category.orEmpty()),
-                "question" to JsonValue.Str(request.question), "secretName" to JsonValue.Str(name), *form.toTypedArray()))
+                "question" to JsonValue.Str(request.question), "secretName" to JsonValue.Str(name), *form.toTypedArray(), *sealed.toTypedArray()))
             .takeIf { it.secretRequest != null }
     }
 

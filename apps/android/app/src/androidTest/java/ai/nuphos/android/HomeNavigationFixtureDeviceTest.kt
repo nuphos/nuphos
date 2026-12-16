@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.input.key.Key
@@ -71,6 +72,8 @@ class HomeNavigationFixtureDeviceTest {
     @Volatile private var memberships = emptyList<Team>()
     /** When each `GET /teams` arrived, on the uptime clock. */
     private val teamReadsAt = CopyOnWriteArrayList<Long>()
+    /** `GET /teams` answers 401, as once the sign-in has expired. */
+    @Volatile private var teamsExpired = false
     private lateinit var savedConfiguration: Configuration
     private lateinit var savedMetrics: DisplayMetrics
     @Volatile private var archiveFailure = false
@@ -142,6 +145,7 @@ class HomeNavigationFixtureDeviceTest {
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
                 val teamInvitations = request.method == "GET" && path in setOf("/teams/${a.id}/invitations", "/teams/${b.id}/invitations")
+                val leave = request.method == "POST" && path == "/teams/${a.id}/leave"
                 if (teamRead) teamReadsAt += android.os.SystemClock.uptimeMillis()
                 val policy = request.method == "GET" && path == "/agent/plan-approval-policy" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val mfa = request.method == "GET" && path == "/auth/mfa"
@@ -150,7 +154,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -170,7 +174,7 @@ class HomeNavigationFixtureDeviceTest {
                     devices -> if (computerNotificationsFixture)
                         """{"devices":[{"deviceId":"fixture-mac","label":"Fixture Mac","online":true},{"deviceId":"fixture-other","label":"Other computer","online":false}]}"""
                     else """{"devices":[]}"""
-                    teamRead -> { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
+                    teamRead -> if (teamsExpired) { code = 401; "{}" } else { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
                     invitationsRead -> """{"invitations":[]}"""
                     discovery -> "{\"teams\":[]}"
                     archive -> {
@@ -204,6 +208,7 @@ class HomeNavigationFixtureDeviceTest {
                     plans -> """{"plans":[],"hasMore":false}"""
                     members -> """{"members":[]}"""
                     teamInvitations -> """{"invitations":[]}"""
+                    leave -> { memberships = memberships.filter { it.id != a.id }; "{}" }
                     mfa -> """{"enabled":false}"""
                     // A sign-in older than ten minutes may not start setup (the backend's rule for accounts without 2FA).
                     mfaSetup -> if (signedInAgain) """{"secret":"JBSWY3DPEHPK3PXP","otpauthUrl":"otpauth://totp/Nuphos:fixture?secret=JBSWY3DPEHPK3PXP"}"""
@@ -906,35 +911,116 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
+    private fun openTeamMembersFromTheToolbar() {
         render(); select("agent"); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("team-members").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("members-close").fetchSemanticsNodes().isNotEmpty() }
+        awaitMembersPage()
+    }
+
+    /** The Account page's own Members row, or with [switcher] its Team row and that page's Team members. */
+    private fun openTeamMembersFromAccount(switcher: Boolean = false) {
+        render(); select("agent"); waitText("Synthetic active conversation")
+        compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
+        val row = app.getString(if (switcher) R.string.profile_workspace else R.string.members_entry)
+        compose.waitUntil(8_000) { inAccount(row).fetchSemanticsNodes().isNotEmpty() }
+        inAccount(row).onFirst().performScrollTo().performClick()
+        if (switcher) {
+            compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("team-members").performClick()
+        }
+        awaitMembersPage()
+    }
+
+    private fun inAccount(text: String) = compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("account-sheet")))
+
+    private fun awaitMembersPage() {
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("members-title").fetchSemanticsNodes().isNotEmpty() }
         fun read(path: String) = requests.any { it.method == "GET" && it.url.encodedPath == path }
         compose.waitUntil(8_000) { read("/teams/${a.id}/members") && read("/teams/${a.id}/invitations") }
-        // Reads that other work starts on its own come first: wait for 3 s without one, so only Close can start the next.
+        // Reads that other work starts on its own come first: wait for 3 s without one, so only closing can start the next.
         val opened = android.os.SystemClock.uptimeMillis()
         compose.waitUntil(20_000) {
             android.os.SystemClock.uptimeMillis() - maxOf(opened, teamReadsAt.lastOrNull() ?: 0L) >= 3_000
         }
+    }
+
+    /** Renames the team elsewhere, then [close]s the members page, which must read the teams again. */
+    private fun assertClosingReadsTheTeamsAgain(close: () -> Unit) {
         val before = teamReadsAt.size
         // A rename made while the page was open: closing it must bring the new name to the toolbar, as on iOS.
         memberships = listOf(a.copy(name = "Fixture Alpha Renamed"), b)
         val closed = android.os.SystemClock.uptimeMillis()
-        compose.onNodeWithTag("members-close").performClick()
+        close()
         runCatching { compose.waitUntil(3_000) { teamReadsAt.size > before } }
         val after = teamReadsAt.drop(before).map { it - closed }
         assertTrue("Closing Team members must read the teams again within 2 s; reads after Close (ms): $after",
             after.firstOrNull()?.let { it < 2_000 } == true)
-        compose.waitUntil(8_000) {
-            compose.onAllNodes(hasText("Fixture Alpha Renamed") and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+        awaitToolbarTeam("Fixture Alpha Renamed")
+        compose.onNodeWithTag("members-title").assertDoesNotExist()
         noWrites()
     }
+
+    private fun awaitToolbarTeam(name: String) {
+        runCatching {
+            compose.waitUntil(8_000) {
+                compose.onAllNodes(hasText(name) and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        assertEquals("The toolbar's team", name, agent.selectedTeam?.name)
+        compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
+        openTeamMembersFromTheToolbar()
+        assertClosingReadsTheTeamsAgain { compose.onNodeWithTag("members-close").performClick() }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+    }
+
+    @Test fun teamMembersFromTheSwitcherSignsOutWhenTheSignInExpired() {
+        openTeamMembersFromTheToolbar()
+        teamsExpired = true
+        compose.onNodeWithTag("members-close").performClick()
+        runCatching { compose.waitUntil(8_000) { auth.state is AuthSession.State.SignedOut } }
+        assertEquals("An expired sign-in found on Close signs out, as when home loads",
+            AuthSession.State.SignedOut(NuphosApi.Failure.Unauthorized.message), auth.state)
+    }
+
+    @Test fun teamMembersFromAccountReadsTheTeamsAgainOnBack() {
+        openTeamMembersFromAccount()
+        assertClosingReadsTheTeamsAgain { compose.onNodeWithTag("account-page-back").performClick() }
+        // Back returns to the Account page, whose Team row has the new name too.
+        compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        inAccount("Fixture Alpha Renamed").onFirst().assertExists()
+    }
+
+    @Test fun teamMembersFromAccountsSwitcherReadsTheTeamsAgainOnBack() {
+        openTeamMembersFromAccount(switcher = true)
+        assertClosingReadsTheTeamsAgain { pressSystemBack() }
+        // Back returns to the switcher, which lists the new name.
+        compose.onNode(hasTestTag("team-option-${a.id}") and hasAnyAncestor(hasTestTag("account-sheet")))
+            .assertIsDisplayed().assertTextContains("Fixture Alpha Renamed")
+    }
+
+    @Test fun teamMembersFromAccountReadsTheTeamsAgainWhenTheSheetIsDismissed() {
+        openTeamMembersFromAccount()
+        // The scrim's own action: like a drag down, it dismisses the whole sheet with the members page still open.
+        val scrim = compose.onNodeWithContentDescription(app.getString(androidx.compose.ui.R.string.close_sheet))
+        assertClosingReadsTheTeamsAgain { scrim.performSemanticsAction(SemanticsActions.OnClick) }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+    }
+
+    @Test fun leavingATeamFromAccountSelectsARemainingTeam() {
+        openTeamMembersFromAccount()
+        compose.onNodeWithTag("members-leave").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-action").performClick()
+        awaitToolbarTeam(b.name)
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+        assertEquals(listOf("/teams/${a.id}/leave"), requests.filter { it.method != "GET" }.map { it.url.encodedPath })
+    }
+
     @Test fun teamSwitchKeepsTheFixedListSelectors() {
         render(); select("agent"); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()

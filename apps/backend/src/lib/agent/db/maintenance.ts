@@ -3,6 +3,8 @@ import { pruneAvatars } from '@/lib/identity/avatar-upload'
 import { isEnvelope } from '@/lib/identity/encryption'
 import { teamCapabilities } from '@/lib/team-encryption'
 
+import { carryBotPersona } from '../bot-persona'
+
 import { isBotChat } from './archive'
 import { pushTimelineEvent } from './participants'
 import { agentConversations, withTeamScope } from './shared'
@@ -124,10 +126,24 @@ export async function updateBotSelf(
   sessionId: string,
   userId: string,
   teamId: string | undefined,
-  update: BotSelfUpdate,
+  requested: BotSelfUpdate,
   via: 'update_self' | 'bot_import' = 'update_self',
 ): Promise<boolean> {
+  let update = requested
+
   if (update.botOnboarding && !update.instructions?.trim()) return false
+  if (update.instructions) {
+    // The Bot's own rewrite must not drop the personality its owner picked (#7038).
+    const current = await agentConversations().findOne(
+      withTeamScope({ sessionId, userId, avatar: { $exists: true } }, teamId),
+      { projection: { instructions: 1 } },
+    )
+
+    update = {
+      ...update,
+      instructions: carryBotPersona(current?.instructions, update.instructions),
+    }
+  }
   const bot = await agentConversations().findOneAndUpdate(
     withTeamScope(
       {

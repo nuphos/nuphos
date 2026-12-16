@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Modal } from '../../components/Modal'
 import { t } from '../../i18n'
 import { mcpServersQuery } from '../../lib/query/mcp-servers'
 import { ConnectorHeaderContext } from '../../views/cloud/connector-header'
 import { TeamHomeView } from '../../views/CloudViews'
+import { ManagedConnectorInfoView } from '../../views/connector-info/ManagedConnectorDetail'
 import { ConnectorInfoView } from '../../views/ConnectorInfoView'
 import {
   connectorInfoActions,
@@ -79,6 +80,10 @@ function TeamConnectorsDialog({
   )
   const info = useMainPageConnectorInfo(ws, teamId, close)
   const { openSettingsSection, stableOpenAgentChatWithPrompt, refreshConnectors } = ws
+
+  useEffect(() => {
+    if (open) refreshConnectors()
+  }, [open, refreshConnectors])
   // Settings and a new chat both open behind the dialog; close it to show them.
   const onOpenSettingsSection = (section: string) => {
     close()
@@ -169,6 +174,17 @@ function ConnectorDetail({
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   onOpenSettingsSection: (section: string) => void
 }) {
+  if (detail.provider === 'monid') {
+    return (
+      <ManagedConnectorInfoView
+        teamId={info.scope.teamId}
+        connector={info.accounts?.managedConnectors?.find((i) => i.id === detail.connectorId)}
+        onExit={() => onDetailChange(null)}
+        onConnectionsChanged={ws.refreshConnectors}
+      />
+    )
+  }
+
   return (
     <ConnectorInfoView
       teamId={info.scope.teamId}
@@ -239,6 +255,7 @@ function ConnectorsList({
       resendIntegrations={accounts?.resend ?? []}
       trelloIntegrations={accounts?.trello ?? []}
       instaboxAccounts={accounts?.instabox ?? []}
+      managedConnectors={accounts?.managedConnectors ?? []}
       tencentAccounts={accounts?.tencent ?? []}
       aliyunAccounts={accounts?.aliyun ?? []}
       volcengineAccounts={accounts?.volcengine ?? []}

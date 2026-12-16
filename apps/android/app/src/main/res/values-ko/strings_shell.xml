@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">받아쓰고 편집</string>
     <string name="shell_voice_transcribe_send">받아쓰고 보내기</string>
     <string name="shell_voice_subscription">음성 입력은 Nuphos 구독에 포함되어 있습니다.</string>
+    <string name="shell_voice_not_on_server">이 서버에서는 음성 입력을 사용할 수 없습니다.</string>
     <string name="shell_voice_prompt_save_failed">프롬프트를 저장할 수 없습니다.</string>
     <string name="shell_voice_prompt">받아쓰기 프롬프트</string>
     <string name="shell_voice_reset_prompt">프롬프트 초기화</string>

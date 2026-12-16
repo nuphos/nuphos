@@ -23,6 +23,42 @@ function ConnectorLogo({ provider, size }: { provider: ConnectorInfoProvider; si
   return <CloudLogo provider={provider} size={size} />
 }
 
+export function ConnectorInfoHeader({
+  provider,
+  providerLabel,
+  description,
+  badge,
+}: {
+  provider: ConnectorInfoProvider
+  providerLabel: string
+  description: string
+  badge?: string
+}) {
+  return (
+    <header>
+      <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-line-control/60 bg-surface shadow-sm">
+        <ConnectorLogo provider={provider} size={31} />
+      </div>
+
+      <div className="mt-5 min-w-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[20px] font-medium leading-tight tracking-[-0.015em] text-main">
+              {providerLabel}
+            </h1>
+            {badge && (
+              <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium leading-tight text-secondary">
+                {badge}
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-tertiary">{description}</p>
+        </div>
+      </div>
+    </header>
+  )
+}
+
 function ConnectionDetails({
   info,
   providerLabel,
@@ -142,20 +178,11 @@ export function ConnectorInfoPage({
 
   return (
     <div className="w-full px-8 pb-8 pt-2">
-      <header>
-        <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-line-control/60 bg-surface shadow-sm">
-          <ConnectorLogo provider={provider} size={31} />
-        </div>
-
-        <div className="mt-5 min-w-0">
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-medium leading-tight tracking-[-0.015em] text-main">
-              {providerLabel}
-            </h1>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-tertiary">{description}</p>
-          </div>
-        </div>
-      </header>
+      <ConnectorInfoHeader
+        provider={provider}
+        providerLabel={providerLabel}
+        description={description}
+      />
 
       <section className="mt-10">
         <div className="flex items-center justify-between border-b border-line-control/55 pb-2.5">
