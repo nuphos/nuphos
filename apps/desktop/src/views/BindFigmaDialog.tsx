@@ -69,7 +69,7 @@ export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
       onClose={close}
       title={t('Connect {name}', { name: 'Figma' })}
       description={t(
-        'Connect Figma through Composio to read design files, rendered frames and comments, and to write in comment threads. It cannot change the designs themselves. Access starts with the authorizing member only.',
+        'Connect Figma through Composio to read projects, files, components, variables and rendered frames, and manage comments and Dev Resources. It cannot change the designs themselves. Access starts with the authorizing member only.',
       )}
       width={460}
     >

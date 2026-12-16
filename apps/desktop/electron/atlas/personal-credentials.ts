@@ -1,6 +1,10 @@
 import { call } from './client'
 
-import type { PersonalCredential, PersonalCredentialProvider } from '../../src/types/team'
+import type {
+  PersonalCredential,
+  PersonalCredentialDeepLinkProvider,
+  PersonalCredentialProvider,
+} from '../../src/types/team'
 
 // The signed-in member's own GitHub / Linear grants — user-scoped, not team-scoped.
 export async function listPersonalCredentials(): Promise<PersonalCredential[]> {
@@ -65,10 +69,16 @@ export async function deletePersonalCredential(
 }
 
 export function completePersonalCredential(
-  provider: PersonalCredentialProvider,
+  provider: PersonalCredentialDeepLinkProvider,
   state: string,
   code: string,
-): Promise<PersonalCredential> {
+): Promise<
+  Omit<Partial<PersonalCredential>, 'provider'> & {
+    provider?: PersonalCredentialDeepLinkProvider
+    serverId?: string
+    teamId?: string
+  }
+> {
   return call(
     'POST',
     `/personal-credentials/${provider}/complete`,

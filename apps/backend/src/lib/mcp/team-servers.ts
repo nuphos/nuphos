@@ -56,9 +56,9 @@ export const teamMcpServers = (): Collection<TeamMcpServer> =>
 /** Conservative identifier pattern so names stay safe for ACP/CLI tool namespacing. */
 export const MCP_SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
-// These names already identify the ACP servers Nuphos sends itself. Antigravity titles a
-// call `mcp_<server>_<tool>`, so a name that extends one with `_` could title its tool
-// exactly like one of ours, which the unattended rules trust (#5108).
+// These names already identify the ACP servers Nuphos sends itself. Every runtime's MCP call
+// is read as `mcp__<server>__<tool>`, so a name that extends one with `_` could make an id
+// that starts like one of ours, which the unattended rules trust (#5108).
 const RESERVED_SERVER_NAME = /^nuphos-(credentials|tools)(_|$)/i
 
 /** Whether a team server may not use this name: it is, or could pass for, a Nuphos server. */

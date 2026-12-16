@@ -19,7 +19,6 @@ import { clusterSections, ecsClusterSections } from './sections-k8s'
 import {
   betterStackSections,
   complianceSections,
-  databaseSections,
   grafanaSections,
   repositorySections,
   teamSections,
@@ -92,8 +91,6 @@ export function sectionsFor(
       return betterStackSections()
     case 'uptime-kuma-instance':
       return uptimeKumaSections()
-    case 'database-connection':
-      return databaseSections()
     case 'compliance-integration':
       return complianceSections(scope.provider)
     case 'tailscale-client':
@@ -189,8 +186,6 @@ export function sidebarView(
       return { key: `betterstack:${scope.integrationId}`, level: 1 }
     case 'uptime-kuma-instance':
       return { key: `uptime-kuma:${scope.instanceId}`, level: 1 }
-    case 'database-connection':
-      return { key: `database:${scope.connectionId}`, level: 1 }
     case 'compliance-integration':
       return { key: `compliance:${scope.provider}:${scope.integrationId}`, level: 1 }
     case 'tailscale-client':

@@ -13,7 +13,6 @@ import { useWatchedDockTab } from '../watchedDockTabs'
 
 import type { TabContextMenuState } from './tabsTypes'
 import type { TabPointerDrag } from './useTabDragPreview'
-import type { DatabaseConnection } from '../../../types'
 import type { AccountSet, WorkspaceTabState } from '../../workspaceTabState'
 import type {
   CSSProperties,
@@ -27,7 +26,6 @@ import type {
 type WorkspaceTabItemProps = {
   tab: WorkspaceTabState
   accounts: AccountSet | undefined
-  databaseConnections: DatabaseConnection[]
   selected: boolean
   showClose: boolean
   dragging: boolean
@@ -49,7 +47,6 @@ type WorkspaceTabItemProps = {
 export function WorkspaceTabItem({
   tab,
   accounts,
-  databaseConnections,
   selected,
   showClose,
   dragging,
@@ -67,7 +64,7 @@ export function WorkspaceTabItem({
   suppressTabClickRef,
   setTabContextMenu,
 }: WorkspaceTabItemProps) {
-  const meta = workspaceTabDisplayMeta(tab, accounts, databaseConnections)
+  const meta = workspaceTabDisplayMeta(tab, accounts)
   // An Overview page is already a permanent sidebar row, so there is
   // nothing to pin — only tabs the sidebar can't otherwise reach
   // (chats, drill-downs, filtered pages) get the star.

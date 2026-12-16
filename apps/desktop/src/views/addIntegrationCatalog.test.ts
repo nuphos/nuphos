@@ -106,3 +106,17 @@ test('stale install callbacks can only reopen known provider keys, never their l
   for (const key of [undefined, null, 'GitHub', 'unknown', 'constructor', '__proto__'])
     assert.equal(isAddIntegrationKey(key), false)
 })
+
+test('Databases catalog contains only Upstash and Supabase, never mongodb', () => {
+  const databases = CATALOG.find((category) => category.id === 'databases')
+
+  assert.ok(databases)
+  assert.deepEqual(
+    databases.items.map((item) => item.key),
+    ['upstash', 'supabase'],
+  )
+  assert.equal(
+    CATALOG.flatMap((category) => category.items).some((item) => String(item.key) === 'mongodb'),
+    false,
+  )
+})

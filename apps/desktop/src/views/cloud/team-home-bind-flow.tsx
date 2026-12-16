@@ -70,7 +70,6 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindGrafanaOpen, setBindGrafanaOpen] = useState(false)
   const [bindSonarqubeOpen, setBindSonarqubeOpen] = useState(false)
   const [bindOnpremOpen, setBindOnpremOpen] = useState(false)
-  const [bindDatabaseOpen, setBindDatabaseOpen] = useState(false)
   const [bindSlackOpen, setBindSlackOpen] = useState(slackBindRequested ?? false)
   const [bindDiscordOpen, setBindDiscordOpen] = useState(false)
   const [bindLarkOpen, setBindLarkOpen] = useState(false)
@@ -99,10 +98,7 @@ export const TeamHomeBindFlow = forwardRef<
   // parent supplies it; otherwise keep purely local state.
   const [localAddOpen, setLocalAddOpen] = useState(false)
   const addOpen = addIntegrationOpen ?? localAddOpen
-  const setAddOpen = (open: boolean) => {
-    if (onAddIntegrationOpenChange) onAddIntegrationOpenChange(open)
-    else setLocalAddOpen(open)
-  }
+  const setAddOpen = onAddIntegrationOpenChange ?? setLocalAddOpen
 
   function handlePickIntegration(key: AddIntegrationKey, mode: BindMode = 'install') {
     setAddOpen(false)
@@ -152,6 +148,9 @@ export const TeamHomeBindFlow = forwardRef<
       case 'plaud':
         setBindPlaudOpen(true)
         break
+      case 'monid':
+        onFocusConnector?.({ provider: 'monid', connectorId: 'monid', name: 'Monid' })
+        break
       case 'grafana':
         setBindGrafanaOpen(true)
         break
@@ -172,9 +171,6 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'whatsapp':
         setBindWhatsAppOpen(true)
-        break
-      case 'mongodb':
-        setBindDatabaseOpen(true)
         break
       case 'mcp':
         setMcpEditorOpen(true)
@@ -219,8 +215,6 @@ export const TeamHomeBindFlow = forwardRef<
         setBindSonarqubeOpen={setBindSonarqubeOpen}
         bindOnpremOpen={bindOnpremOpen}
         setBindOnpremOpen={setBindOnpremOpen}
-        bindDatabaseOpen={bindDatabaseOpen}
-        setBindDatabaseOpen={setBindDatabaseOpen}
         bindSlackOpen={bindSlackOpen}
         setBindSlackOpen={setBindSlackOpen}
         bindDiscordOpen={bindDiscordOpen}

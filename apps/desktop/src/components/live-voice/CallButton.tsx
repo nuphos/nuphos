@@ -8,16 +8,26 @@ import { useTeamRole } from '../../hooks/useTeamRole'
 import { t } from '../../i18n'
 import { callIsOpen, startCall, useLiveCall } from '../../lib/live-voice/callStore'
 import { comboParts, isMac } from '../../lib/platform'
-import { agentSessionsQuery } from '../sidebar/agentSessions'
 import { voiceBillingPath, voiceUsageQuery } from '../../lib/query/voice'
 import { isVoiceShortcut } from '../agent/panel/voiceDictation'
+import { agentSessionsQuery } from '../sidebar/agentSessions'
 import { AppAlertDialog } from '../ui/alert-dialog'
 import { toast } from '../ui/toast'
 
+import type { CallBot } from '../../lib/live-voice/callStore'
 import type { ReactNode, RefObject } from 'react'
 
 /** The conversation a call from this composer is with. */
-export type CallTarget = { teamId: string; sessionId: string }
+export type CallTarget = {
+  teamId: string
+  sessionId: string
+  /** Fallback name when the sidebar list has not loaded this chat yet. */
+  name?: string
+  /** Set for a 1:1 Bot chat; absent for a Task. */
+  bot?: CallBot
+  /** Why a call cannot start right now, e.g. an offline Bot. */
+  disabledReason?: string
+}
 
 const SHORTCUT = comboParts('mod+shift+l', isMac).join(isMac ? '' : '+')
 
@@ -44,16 +54,24 @@ export function CallButton({
     ...agentSessionsQuery(target.teamId),
     select: (rows) => rows.find((row) => row.sessionId === target.sessionId)?.title,
   })
-  const name = title || t('Task')
+  const name = title || target.name || t('Task')
   const isAdmin = useTeamRole(target.teamId) === 'ADMINISTRATOR'
   const call = useLiveCall()
   const [replacing, setReplacing] = useState<string | null>(null)
   const inThisCall = callIsOpen(call) && call.sessionId === target.sessionId
+  const disabled = inThisCall || Boolean(target.disabledReason)
   const available = usage?.available === true
 
-  const dial = () => void startCall({ teamId: target.teamId, sessionId: target.sessionId, name })
+  const dial = () =>
+    void startCall({
+      teamId: target.teamId,
+      sessionId: target.sessionId,
+      name,
+      ...(target.bot ? { bot: target.bot } : {}),
+    })
 
   const start = () => {
+    if (disabled) return
     if (!usage?.subscribed) {
       toast.info(
         t('Live voice needs a subscription.'),
@@ -72,7 +90,6 @@ export function CallButton({
 
       return
     }
-    if (inThisCall) return
     if (callIsOpen(call)) setReplacing(call.name)
     else dial()
   }
@@ -101,19 +118,19 @@ export function CallButton({
           title={
             inThisCall
               ? t('In a call with {name}', { name })
-              : `${t('Start a voice call')} (${SHORTCUT})`
+              : (target.disabledReason ?? `${t('Start a voice call')} (${SHORTCUT})`)
           }
         >
           <button
             type="button"
             onClick={start}
-            disabled={inThisCall}
+            disabled={disabled}
             aria-label={t('Start a voice call')}
             className={clsx(
               hero ? 'h-8 w-8 rounded-full' : 'h-7 w-7 rounded-full',
               'flex items-center justify-center transition-colors',
-              inThisCall
-                ? 'text-tertiary'
+              disabled
+                ? 'cursor-not-allowed text-tertiary'
                 : 'bg-action-primary text-inverse hover:bg-action-primary/90',
             )}
           >

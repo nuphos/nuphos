@@ -54,6 +54,7 @@ struct AssistantMarkdown: View {
                     switch segment {
                     case .markdown(let text): markdown(text, selectionRequest: index == firstText ? selectionRequest : 0)
                     case .visualize(let html): visualization(html)
+                    case .mermaid(let code): mermaid(code)
                     case .image(let url, let alt):
                         if let resolveTransfer, let groupId = MarkdownImages.replyGroupId(url) {
                             TransferCard(groupIds: [groupId], fromUser: false, resolve: resolveTransfer)
@@ -69,21 +70,30 @@ struct AssistantMarkdown: View {
     /// A finished page runs in a sandboxed web view; where it cannot, or fails, it stays the code it was.
     @ViewBuilder private func visualization(_ html: String) -> some View {
         #if canImport(UIKit)
-        VisualizeBlock(html: html) { markdown(Self.fenced(html), selectionRequest: 0) }
+        VisualizeBlock(html: html) { markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0) }
         #else
-        markdown(Self.fenced(html), selectionRequest: 0)
+        markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0)
         #endif
     }
 
-    /// `html` as a code fence that no backtick run inside it can close.
-    private static func fenced(_ html: String) -> String {
+    /// A finished Mermaid block renders in an offline sandboxed web view; on failure it stays code.
+    @ViewBuilder private func mermaid(_ code: String) -> some View {
+        #if canImport(UIKit)
+        MermaidBlock(source: code) { markdown(Self.fenced(code, language: "mermaid"), selectionRequest: 0) }
+        #else
+        markdown(Self.fenced(code, language: "mermaid"), selectionRequest: 0)
+        #endif
+    }
+
+    /// `content` as a code fence that no backtick run inside it can close.
+    private static func fenced(_ content: String, language: String) -> String {
         var longest = 0, run = 0
-        for character in html {
+        for character in content {
             run = character == "`" ? run + 1 : 0
             longest = max(longest, run)
         }
         let fence = String(repeating: "`", count: max(3, longest + 1))
-        return "\(fence)nuphos-visualize\n\(html)\n\(fence)"
+        return "\(fence)\(language)\n\(content)\n\(fence)"
     }
 
     private func markdown(_ text: String, selectionRequest: Int) -> some View {

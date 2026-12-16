@@ -118,7 +118,7 @@ export const INSTALL_HINT: Record<LocalAgentProvider, string> = {
   codex: 'Install Codex on this computer to run it as a local runtime.',
   grok: 'Install Grok Build on this computer to run it as a local runtime.',
   antigravity:
-    'Install Antigravity CLI 1.5.0 or newer on this computer to run it as a local runtime.',
+    'Install Antigravity CLI 1.5.26 or newer on this computer to run it as a local runtime.',
   opencode: 'Install OpenCode on this computer to run it as a local runtime.',
   dsh: 'Install DeepSeek Harness with `npm install -g @deepseek-ai/dsh@latest` (Node.js 24.9 or newer) to run it as a local runtime.',
   hermes:

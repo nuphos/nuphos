@@ -1,6 +1,9 @@
 import { t } from '../../../i18n/index.ts'
+import { mcpOAuthStatusLabel } from '../../../views/connector-info/mcpServerStatus.ts'
 
 import type { CredentialSection } from './credentialSections'
+import { managedPickerSublabel } from '../../../lib/managedConnectorFormat.ts'
+
 import type { AgentCredentialOptions } from '../../../api'
 
 export function buildGithubCredentialSections(
@@ -241,11 +244,36 @@ export function buildMcpServerCredentialSections(
       id: 'mcp',
       provider: 'mcp' as const,
       title: t('MCP servers'),
-      items: servers.map((server) => ({
-        id: server.id,
-        label: server.name,
-        sublabel: server.url ?? '',
-      })),
+      items: servers.map((server) => {
+        const host = server.url ? server.url.replace(/^https?:\/\//, '') : ''
+        const sublabel =
+          server.authType === 'oauth'
+            ? host
+              ? `${mcpOAuthStatusLabel(server.oauthStatus)} · ${host}`
+              : mcpOAuthStatusLabel(server.oauthStatus)
+            : (server.url ?? '')
+
+        return {
+          id: server.id,
+          label: server.name,
+          sublabel,
+        }
+      }),
     },
   ]
+}
+
+export function buildManagedConnectorCredentialSections(
+  connectors: AgentCredentialOptions['managedConnectors'] = [],
+): CredentialSection[] {
+  return connectors.map((connector) => {
+    const label = managedPickerSublabel(connector)
+
+    return {
+      id: connector.id,
+      provider: connector.id,
+      title: connector.label,
+      items: [{ id: connector.id, label, sublabel: '' }],
+    }
+  })
 }

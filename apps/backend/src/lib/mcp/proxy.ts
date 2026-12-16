@@ -152,46 +152,70 @@ export function createTeamMcpProxyHandler(deps: TeamMcpProxyDeps = {}) {
       }
     }
 
-    const method = c.req.method.toUpperCase()
-    const body =
-      method === 'POST' ? await readBoundedBody(c.req.raw, MAX_PROXY_BODY_BYTES) : undefined
-
-    let upstream: Response
-
-    try {
-      upstream = await fetchUpstream(server.url, {
-        method,
-        headers,
-        body,
-        signal: c.req.raw.signal,
-      })
-    } catch (err) {
-      if (err instanceof OutboundBlockedError) {
-        throw new AppError(err.status, 'outbound_blocked', err.message)
-      }
-      throw new AppError(502, 'mcp_upstream_error', 'Remote MCP server request failed.')
-    }
-
-    if (upstream.status >= 300 && upstream.status < 400) {
-      await upstream.body?.cancel().catch(() => undefined)
-      throw new AppError(
-        502,
-        'upstream_redirect_blocked',
-        'Remote MCP server returned a redirect, which is not allowed.',
-      )
-    }
-
-    const responseHeaders = new Headers()
-
-    for (const name of PASSTHROUGH_RESPONSE_HEADERS) {
-      const value = upstream.headers.get(name)
-
-      if (value) responseHeaders.set(name, value)
-    }
-
-    return new Response(upstream.body, {
-      status: upstream.status,
-      headers: responseHeaders,
-    })
+    return forwardMcpHttpRequest(c.req.raw, server.url, headers, fetchUpstream)
   }
+}
+
+/** Copies safe Streamable HTTP MCP headers from the incoming request. */
+export function passthroughMcpRequestHeaders(req: Request): Headers {
+  const headers = new Headers()
+
+  for (const name of PASSTHROUGH_REQUEST_HEADERS) {
+    const value = req.headers.get(name)
+
+    if (value) headers.set(name, value)
+  }
+
+  return headers
+}
+
+/**
+ * Forwards one Streamable HTTP MCP request through `pinnedFetch` with a
+ * 1 MiB body limit and redirects refused. Shared by team and personal MCP proxies.
+ */
+export async function forwardMcpHttpRequest(
+  req: Request,
+  targetUrl: string,
+  headers: Headers,
+  fetchUpstream: McpProxyFetch = pinnedFetch,
+): Promise<Response> {
+  const method = req.method.toUpperCase()
+  const body = method === 'POST' ? await readBoundedBody(req, MAX_PROXY_BODY_BYTES) : undefined
+  let upstream: Response
+
+  try {
+    upstream = await fetchUpstream(targetUrl, {
+      method,
+      headers,
+      body,
+      signal: req.signal,
+    })
+  } catch (err) {
+    if (err instanceof OutboundBlockedError) {
+      throw new AppError(err.status, 'outbound_blocked', err.message)
+    }
+    throw new AppError(502, 'mcp_upstream_error', 'Remote MCP server request failed.')
+  }
+
+  if (upstream.status >= 300 && upstream.status < 400) {
+    await upstream.body?.cancel().catch(() => undefined)
+    throw new AppError(
+      502,
+      'upstream_redirect_blocked',
+      'Remote MCP server returned a redirect, which is not allowed.',
+    )
+  }
+
+  const responseHeaders = new Headers()
+
+  for (const name of PASSTHROUGH_RESPONSE_HEADERS) {
+    const value = upstream.headers.get(name)
+
+    if (value) responseHeaders.set(name, value)
+  }
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: responseHeaders,
+  })
 }

@@ -61,6 +61,8 @@ class ChannelTypingFixtureDeviceTest {
     private val reads = CopyOnWriteArrayList<Int>()
     @Volatile private var messages = 1
     @Volatile private var running = false
+    @Volatile private var isOneOnOneBot = false
+    @Volatile private var subTaskRunning = false
     @Volatile private var answering = "chat-a"
     /** Extra fields of the agent's runtime state, as its running tools or a pending request. */
     @Volatile private var step = ""
@@ -78,7 +80,14 @@ class ChannelTypingFixtureDeviceTest {
         val posts = (1..messages).joinToString(",") {
             """{"id":"p$it","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"agent-ops","displayName":"Release ops"},"sentAt":"2026-11-03T09:0$it:00Z","sourceSessionId":"agent-ops"},"parts":[{"type":"text","text":"Post $it"}]}"""
         }
-        return """{"kind":"channel","title":"chat-a","transcriptUpdatedAt":"t$messages","messageCount":$messages,"activitySeq":$messages,"messages":[$posts]}"""
+        val title = if (isOneOnOneBot) "Release ops" else "chat-a"
+        val botChat = if (isOneOnOneBot) ""","group":false,"faces":[{"id":"agent-ops","name":"Release ops","agent":{"avatar":"02-leonardo"}}]""" else ""
+        return """{"kind":"channel","title":"$title","transcriptUpdatedAt":"t$messages","messageCount":$messages,"activitySeq":$messages$botChat,"messages":[$posts]}"""
+    }
+    private fun conversationsList(): String {
+        if (!isOneOnOneBot) return """{"conversations":[],"hasMore":false}"""
+        val kidRun = if (subTaskRunning) ""","activeRun":{"streamId":"kid-run-1"},"runtimeState":{"state":"active","schemaVersion":2,"phase":"working"}""" else ""
+        return """{"conversations":[{"sessionId":"agent-ops","title":"Release ops","avatar":"02-leonardo","createdAt":"2026-11-03T09:00:00Z","lastActiveAt":"2026-11-03T09:01:00Z","runtimeState":{"state":"idle","schemaVersion":2,"phase":"idle"}},{"sessionId":"kid-1","parentSessionId":"agent-ops","title":"Draft release notes","createdAt":"2026-11-03T09:00:00Z","lastActiveAt":"2026-11-03T09:01:00Z"$kidRun}],"hasMore":false}"""
     }
     /** The agent is asked directly, so being past the first page of the agent list makes no difference. */
     private fun agent(): String {
@@ -104,8 +113,8 @@ class ChannelTypingFixtureDeviceTest {
                     if (failFullReads && request.url.queryParameter("tail") != "1") { code = 500; "{}" } else detail()
                 }
                 path.endsWith("/agent/conversations/agent-ops") -> { checks.incrementAndGet(); if (failChecks) { code = 500; "{}" } else agent() }
-                path.endsWith("/agents") -> """{"agents":[{"sessionId":"agent-ops","title":"Release ops"}]}"""
-                path.endsWith("/agent/conversations") -> { if (request.url.queryParameter("kind") == null) listings.incrementAndGet(); """{"conversations":[],"hasMore":false}""" }
+                path.endsWith("/agents") -> """{"agents":[{"sessionId":"agent-ops","title":"Release ops","avatar":"02-leonardo"}]}"""
+                path.endsWith("/agent/conversations") -> { if (request.url.queryParameter("kind") == null) listings.incrementAndGet(); conversationsList() }
                 path.endsWith("/read") -> """{"activitySeq":1,"readSeq":1,"unread":false}"""
                 else -> "{}"
             }
@@ -156,8 +165,15 @@ class ChannelTypingFixtureDeviceTest {
     private fun capture(name: String) {
         compose.waitForIdle()
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        java.io.File(compose.activity.getExternalFilesDir(null), "$name-${if (dark) "dark" else "light"}.png").outputStream()
-            .use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        val fileName = "$name-${if (dark) "dark" else "light"}.png"
+        val dirs = listOfNotNull(
+            compose.activity.getExternalFilesDir(null),
+            InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let { java.io.File(it) },
+        )
+        for (dir in dirs) {
+            dir.mkdirs()
+            java.io.File(dir, fileName).outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
     private val dots = hasContentDescription("Release ops is thinking")
     private fun showing() = compose.onAllNodes(dots).fetchSemanticsNodes().isNotEmpty()
@@ -371,5 +387,52 @@ class ChannelTypingFixtureDeviceTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(8_000) { checks.get() > stopped }
         assertEquals(listed, listings.get())
+    }
+
+    @Test fun fallbackThinkingShowsCompactLineWithoutCapsule() {
+        val agent = ChannelAgent("agent-ops", "Release ops", avatar = "02-leonardo")
+        val agents = mutableStateOf(listOf(agent))
+        val opened = AtomicInteger()
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    Surface(Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            TypingSlot(agents.value, workOf = { { opened.incrementAndGet(); Unit } }, fallback = true)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("channel-work-line"))
+            .assertExists()
+            .assertHasNoClickAction()
+            .assertContentDescriptionEquals("Release ops is thinking")
+            .assert(hasText("Thinking…"))
+        compose.onNode(hasTestTag("channel-work-elapsed")).assertDoesNotExist()
+        capture("channel-work-line-fallback")
+        inst.runOnMainSync { agents.value = emptyList() }
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("channel-work-line")).assertDoesNotExist()
+    }
+
+    @Test fun subTaskShowsFallbackThinkingInBotChatAndClearsWhenDone() {
+        isOneOnOneBot = true
+        subTaskRunning = true
+        runBlocking { store.reload() }
+        render()
+        compose.waitUntil(8_000) { showing() }
+        compose.onNode(hasTestTag("channel-work-line"))
+            .assertExists()
+            .assertHasNoClickAction()
+            .assertContentDescriptionEquals("Release ops is thinking")
+            .assert(hasText("Thinking…"))
+        compose.onNode(hasTestTag("channel-work-elapsed")).assertDoesNotExist()
+        capture("channel-work-line-bot-subtask")
+        subTaskRunning = false
+        runBlocking { store.reload() }
+        compose.waitUntil(8_000) { !showing() }
+        capture("channel-work-line-bot-subtask-done")
     }
 }

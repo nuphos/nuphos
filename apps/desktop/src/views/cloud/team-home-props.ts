@@ -6,7 +6,6 @@ import type {
   AzureAccount,
   BetterStackIntegration,
   CloudflareAccount,
-  DatabaseConnection,
   GcpProject,
   GithubInstallation,
   GitlabBinding,
@@ -14,6 +13,7 @@ import type {
   HetznerAccount,
   HuaweiAccount,
   InstaboxAccount,
+  ManagedConnectorView,
   JiraSite,
   LarkInstallation,
   LinearWorkspace,
@@ -64,6 +64,7 @@ export type TeamHomeViewProps = {
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]
+  managedConnectors?: ManagedConnectorView[]
   tencentAccounts: TencentAccount[]
   aliyunAccounts: AliyunAccount[]
   volcengineAccounts: VolcengineAccount[]
@@ -94,7 +95,6 @@ export type TeamHomeViewProps = {
   onFilterChange: (filter: string) => void
   refreshKey: number
   onCount: (n: number) => void
-  databaseConnections: DatabaseConnection[]
   /** Open a fresh agent chat and auto-send the given prompt. */
   onOpenAgentChat: (prompt: string) => void
   /** Open the full-screen settings overlay at the given section (Slack
