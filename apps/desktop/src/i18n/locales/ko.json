@@ -5224,6 +5224,7 @@
   "This disconnects the external runtime. Its files remain on the external machine. Your tasks stay in Nuphos and can be moved to another runtime with their history.": "외부 런타임의 연결이 해제됩니다. 파일은 외부 머신에 그대로 남습니다. 작업은 Nuphos에 유지되며 기록과 함께 다른 런타임으로 옮길 수 있습니다.",
   "This file could not be previewed.": "이 파일을 미리 볼 수 없습니다.",
   "This file format cannot be previewed.": "이 파일 형식은 미리 볼 수 없습니다.",
+  "This file is password-protected.": "이 파일은 암호로 보호되어 있습니다.",
   "This folder is empty": "이 폴더는 비어 있습니다",
   "This image could not be read. Try a PNG, JPEG or WebP.": "이 이미지를 읽을 수 없습니다. PNG, JPEG 또는 WebP를 사용해 보세요.",
   "This instance may not have any completed analyses, or the token user may not have Browse permission on its projects.": "이 인스턴스에 완료된 분석이 없거나, 토큰 사용자에게 프로젝트의 Browse 권한이 없을 수 있습니다.",
