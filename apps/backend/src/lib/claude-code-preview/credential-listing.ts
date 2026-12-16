@@ -10,6 +10,7 @@ import {
   composioLister,
   deviceLister,
   lister,
+  managedConnectorLister,
   vendedAccount,
   viaSkill,
   viaTeamApi,
@@ -225,6 +226,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     }),
     unsetMeansAll: true,
   }),
+  managedConnectorIds: managedConnectorLister,
   personalCredentialIds: lister({
     provider: 'personal',
     available: (o) => o.personalCredentials,
@@ -260,12 +262,10 @@ export function partitionCredentials(
   )
 }
 
-export function flattenSelectedCredentials(
+export const flattenSelectedCredentials = (
   selection: AgentCredentialSelection,
   options: AgentCredentialOptions,
-): ClaudeCodeCredentialEntry[] {
-  return partitionCredentials(selection, options).selected
-}
+): ClaudeCodeCredentialEntry[] => partitionCredentials(selection, options).selected
 
 export async function listSessionCredentials(
   agent: AgentRef,
@@ -275,7 +275,6 @@ export async function listSessionCredentials(
     getAgentCredentialAccess(agent, teamId),
     getAgentCredentialOptions(teamId, agent.userId),
   ])
-
   const owner = agent.conversationOwnerUserId
 
   if (!owner || owner === agent.userId) return partitionCredentials(selection, options)

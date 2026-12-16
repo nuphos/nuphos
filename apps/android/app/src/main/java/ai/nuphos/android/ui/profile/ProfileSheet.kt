@@ -50,7 +50,7 @@ import ai.nuphos.android.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit, onMembers: (() -> Unit)?) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onDismiss: () -> Unit) {
+fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit, onMembers: (() -> Unit)?) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onMembersClosed: () -> Unit = {}, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val injectedVoice = ai.nuphos.android.voice.LocalVoiceServices.current
     val voiceServices = remember(context, injectedVoice) { injectedVoice ?: ai.nuphos.android.voice.deviceVoiceServices(context) }
@@ -70,7 +70,9 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
     var vault by remember(user.id) { mutableStateOf(false) }
     var withdraw by remember(user.id) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    AccountSheet(onDismiss) { close ->
+    // Every way off the members page: back, leaving the team, and dragging the whole sheet down.
+    val closeMembers: () -> Unit = { if (showingMembers) { showingMembers = false; onMembersClosed() } }
+    AccountSheet({ closeMembers(); onDismiss() }) { close ->
         PushedPage(stringResource(R.string.account), close, root = true, titleTag = "account-sheet-title", backTag = "account-sheet-close") {
             ProfileContent(
                 canWithdraw = auth.aiAllowed,
@@ -140,9 +142,9 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
             }
         }
         if (showingMembers && membersPage != null) {
-            PushedPage(stringResource(R.string.members_title), { showingMembers = false }, titleTag = "members-title") {
+            PushedPage(stringResource(R.string.members_title), closeMembers, titleTag = "members-title") {
                 // Leaving the team closes the whole sheet, animating it down like the X.
-                membersPage { showingMembers = false; close() }
+                membersPage { closeMembers(); close() }
             }
         }
         if (computerNotifications && canSubscribe) {

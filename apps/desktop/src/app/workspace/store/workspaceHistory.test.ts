@@ -128,3 +128,42 @@ test('a new navigation from an earlier entry still drops the Forward entries', (
   actions.openMainPage(TEAM_A, page('team.runtimes'))
   assert.equal(selectHistoryStep(store.getState(), 1), null)
 })
+
+test('opening a Bot Task records a surfaceHistory entry so Back and Forward step between chat and Task', () => {
+  const { store, actions } = setup()
+
+  actions.selectSession('bot-chat')
+  assert.equal(selectHistoryStep(store.getState(), -1), null)
+  assert.equal(store.getState().botTaskSessionId, null)
+
+  actions.openBotTask('bot-task')
+  assert.equal(store.getState().sessionId, 'bot-chat')
+  assert.equal(store.getState().botTaskSessionId, 'bot-task')
+  assert.equal(selectHistoryStep(store.getState(), -1), 'surface')
+  assert.equal(selectHistoryStep(store.getState(), 1), null)
+
+  actions.stepSurface(-1)
+  assert.equal(store.getState().sessionId, 'bot-chat')
+  assert.equal(store.getState().botTaskSessionId, null)
+  assert.equal(selectHistoryStep(store.getState(), 1), 'surface')
+
+  actions.stepSurface(1)
+  assert.equal(store.getState().sessionId, 'bot-chat')
+  assert.equal(store.getState().botTaskSessionId, 'bot-task')
+
+  // Closing via Back to chat steps back to the chat entry and keeps Forward pointing at the Task.
+  actions.openBotTask(null)
+  assert.equal(store.getState().sessionId, 'bot-chat')
+  assert.equal(store.getState().botTaskSessionId, null)
+  assert.equal(selectHistoryStep(store.getState(), 1), 'surface')
+})
+
+test('selecting the same Bot chat while its Task is open closes the Task', () => {
+  const { store, actions } = setup()
+
+  actions.selectSession('bot-chat')
+  actions.openBotTask('bot-task')
+  actions.selectSession('bot-chat')
+  assert.equal(store.getState().sessionId, 'bot-chat')
+  assert.equal(store.getState().botTaskSessionId, null)
+})

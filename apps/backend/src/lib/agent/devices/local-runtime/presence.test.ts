@@ -5,8 +5,11 @@ import { useRedis } from '@/lib/test/doubles/redis'
 import {
   createMemoryPresenceStore,
   createRedisPresenceStore,
+  publishAtOnce,
   RUNTIME_PRESENCE_TTL_SEC,
 } from './presence'
+
+import type { LocalRuntimeStatus } from './protocol'
 
 const stored = new Map<string, string>()
 const calls: string[][] = []
@@ -65,5 +68,36 @@ describe('memory presence store', () => {
     expect((await store.get('u1', 'd1'))?.conn).toBe('c1')
     await store.claim('u1', 'd1', 'c2')
     expect(await store.put('u1', 'd1', { conn: 'c1', seenAt: now })).toBe(false)
+  })
+})
+
+describe('publishAtOnce', () => {
+  test('publishes immediately when an added instance recovers from a failed model catalog', () => {
+    const id = '11111111-1111-4111-8111-111111111111'
+    const base = {
+      instanceId: id,
+      provider: 'codex' as const,
+      label: 'Work',
+      state: 'ready' as const,
+      cli: { installed: true, loggedIn: true },
+    }
+    const failed: LocalRuntimeStatus = {
+      agents: {},
+      instances: [
+        { ...base, models: { models: [], defaultModel: '', controls: {}, failed: true } },
+      ],
+    }
+    const recovered: LocalRuntimeStatus = {
+      agents: {},
+      instances: [
+        {
+          ...base,
+          models: { models: [{ id: 'm1', name: 'Model 1' }], defaultModel: 'm1', controls: {} },
+        },
+      ],
+    }
+
+    expect(publishAtOnce(failed, recovered)).toBe(true)
+    expect(publishAtOnce(recovered, recovered)).toBe(false)
   })
 })

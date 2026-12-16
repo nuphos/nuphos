@@ -104,6 +104,7 @@ export async function executeAgentForTrigger(params: TriggerRunParams): Promise<
   const run = createAgentRun(conversationOwnerUserId, sessionId, streamId, runTrace, {
     channelIds: params.channelIds,
     channelWoken: params.channelWoken,
+    triggerWoken: params.triggerWoken,
     internalWoken: params.internalWoken,
   })
 

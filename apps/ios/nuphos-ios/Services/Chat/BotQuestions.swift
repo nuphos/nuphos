@@ -36,6 +36,7 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
             input["fields"] = .array(fields.map { .object(["name": .string($0.name), "label": .string($0.label)]) })
             input["site"] = .string(site)
         }
+        if request.forConnector == true { input["forConnector"] = .bool(true) }
         let part = ChatPart.ToolPart(
             toolCallId: request.id, toolName: "request_user_decision", isDynamic: true, state: .inputAvailable,
             input: .object(input))

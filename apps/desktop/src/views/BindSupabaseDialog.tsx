@@ -72,7 +72,7 @@ export function BindSupabaseDialog({ open, teamId, onClose, onBound }: Props) {
       onClose={close}
       title={t('Connect {name}', { name: 'Supabase' })}
       description={t(
-        'Connect Supabase through Composio to read projects, table schemas, logs and advisors, and run read-only SQL. The connection is read-only. Access starts with the authorizing member only.',
+        'Connect Supabase through Composio to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings. Write-enabled connections run SQL and Edge Functions with project-level privileges. Access starts with the authorizing member only.',
       )}
       width={460}
     >

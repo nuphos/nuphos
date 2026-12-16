@@ -12,6 +12,22 @@ mock.module('./AgentAvatarGrid', () => ({ AgentAvatarGrid: () => null }))
 mock.module('./AvatarBackgroundPicker', () => ({ AvatarBackgroundPicker: () => null }))
 mock.module('./BotAvatarImage', () => ({ BotAvatarImage: () => null }))
 mock.module('./PublicBotField', () => ({ PublicBotField: () => null }))
+mock.module('./BotPersonaField', () => ({
+  BotPersonaField: ({
+    value,
+    disabled,
+    onChange,
+  }: {
+    value: string | null
+    disabled?: boolean
+    onChange: (value: string) => void
+  }) =>
+    createElement('button', {
+      'data-persona-field': String(value),
+      disabled,
+      onClick: () => onChange('coach'),
+    }),
+}))
 
 const dom = new Window()
 const browser: Record<string, unknown> = {
@@ -78,4 +94,31 @@ test('without a runtime to pick, or without anything to pick it from, there is n
 
   assert.equal(field(readOnly.container), undefined)
   await readOnly.unmount()
+})
+
+test("the General page shows the Bot's personality and hands a pick to the dialog", async () => {
+  const picked: string[] = []
+  const page = await render({
+    persona: { value: 'cheeky', onChange: (persona) => picked.push(persona) },
+  })
+  const personality = page.container.querySelector<HTMLButtonElement>('[data-persona-field]')
+
+  assert.equal(personality?.getAttribute('data-persona-field'), 'cheeky')
+  await act(async () => personality?.click())
+  assert.deepEqual(picked, ['coach'])
+  await page.unmount()
+  const without = await render({})
+
+  assert.equal(without.container.querySelector('[data-persona-field]'), null)
+  await without.unmount()
+})
+
+test('the personality is locked while a pick is being applied', async () => {
+  const page = await render({ persona: { value: null, onChange: () => null, busy: true } })
+
+  assert.equal(
+    page.container.querySelector<HTMLButtonElement>('[data-persona-field]')?.disabled,
+    true,
+  )
+  await page.unmount()
 })

@@ -397,6 +397,12 @@ final class ChannelSession {
         }
     }
 
+    /// Posts a caller-supplied message id for a live voice `ask_nuphos` request and refreshes the chat.
+    func postSpokenMessage(id: String, text: String) async throws {
+        try await deliver(id: id, text: text, reply: nil, upload: nil)
+        await refresh(force: true)
+    }
+
     /// The share extension's one post (#5732): returns once the chat has it, or throws.
     /// `check` is its sign-in, run before the upload, before the post, and between them.
     func post(_ submission: ComposerSubmission, check: @escaping () throws -> Void) async throws {

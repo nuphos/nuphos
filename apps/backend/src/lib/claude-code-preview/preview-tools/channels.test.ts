@@ -1131,3 +1131,25 @@ test('a card whose post fails is withdrawn, not left pointing at nothing', async
     postAs.mockRestore()
   }
 })
+
+test('a post the Bot can no longer make fails and withdraws its card', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  // The Bot left between the membership check and the post.
+  const postAs = spyOn(channelChat, 'postAsAgent').mockResolvedValue(undefined)
+
+  try {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+    })
+    const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(result).not.toMatchObject({ structuredContent: { posted: true } })
+    expect(self?.inputRequests ?? []).toHaveLength(0)
+  } finally {
+    postAs.mockRestore()
+  }
+})

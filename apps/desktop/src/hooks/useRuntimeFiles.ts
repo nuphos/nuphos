@@ -136,7 +136,9 @@ export function useRuntimeFiles(
             const transferred = await transferPreviewBytes(target, fullPath, linked)
 
             if (cancelled) return
-            const preview = runtimeFilePreviewFromBytes(transferred.bytes)
+            const preview = transferred.bytes
+              ? runtimeFilePreviewFromBytes(transferred.bytes, undefined, fileName)
+              : null
 
             if (!preview)
               toast.error(t('Preview unavailable'), t('This file format cannot be previewed.'))

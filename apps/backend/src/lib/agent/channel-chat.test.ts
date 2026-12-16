@@ -40,6 +40,7 @@ import { startQueuedTurn } from './queued-turn'
 import { installQueuedTurnStarter } from './session-released'
 import { installTurnRunner, resetTurnRunner } from './turn-runner'
 import { noteReplyFailed } from './reply-failed'
+import { taskReports } from './task-reports'
 
 import type { AgentConversation } from './db'
 import type { MessageMetadata } from './message-metadata'
@@ -1958,9 +1959,188 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   })
 
   test('a turn that reported with report_task is not woken again', async () => {
-    reply = [{ type: 'dynamic-tool', toolName: 'mcp__nuphos-tools__report_task', input: {} }]
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    reply = [
+      {
+        type: 'tool-report_task',
+        state: 'output-available',
+        input: { report_id: 'r1', status: 'done', summary: 'Done.' },
+      },
+    ]
+    await taskReports().insertOne({
+      _id: 'report-1',
+      userId: 'lead-owner',
+      teamId: TEAM,
+      sessionId: 'agent-a',
+      parentSessionId: 'lead',
+      reportId: 'r1',
+      status: 'done',
+      summary: 'Done.',
+      createdAt: new Date(Date.now() + 1_000),
+    })
     await delegate()
     expect(turns).toHaveLength(1)
+  })
+
+  test('a failed report_task (output-error) still reminds the child Task and notifies its parent if retry stays unreported', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    reply = [
+      {
+        type: 'tool-report_task',
+        state: 'output-error',
+        errorText: 'Validation failed',
+        input: { report_id: 'r1', status: 'done', summary: 'Done.' },
+      },
+    ]
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a', 'lead'])
+    expect(turns[1]!.text).toContain('threadId lead')
+    expect(turns[2]!.text).toContain('agent-a')
+    expect(turns[2]!.text).toContain('read_conversation')
+  })
+
+  test('when the reminder retry writes a TaskReport, the parent fallback notice is not sent', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    let call = 0
+
+    installTurnRunner({
+      claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
+      runAgentForTrigger: async ({ sessionId, messages }) => {
+        call++
+        const last = messages.at(-1)!
+        const part = last.parts[0]
+        const agent = (await agentConversations().findOne({ sessionId }))!
+        const stored = await agentMessages().countDocuments({ sessionId })
+
+        turns.push({ sessionId, text: part?.type === 'text' ? part.text : '' })
+        const parts =
+          call === 1
+            ? [{ type: 'tool-report_task', state: 'output-error', errorText: 'Boom', input: {} }]
+            : [{ type: 'tool-report_task', state: 'output-available', input: {} }]
+
+        if (call === 2)
+          await taskReports().insertOne({
+            _id: 'report-retry',
+            userId: 'lead-owner',
+            teamId: TEAM,
+            sessionId: 'agent-a',
+            parentSessionId: 'lead',
+            reportId: 'r2',
+            status: 'done',
+            summary: 'Recovered.',
+            createdAt: new Date(Date.now() + 1_000),
+          })
+        for (const [offset, message] of [
+          { id: last.id, role: 'user', parts: last.parts, metadata: last.metadata },
+          { id: `${last.id}-reply`, role: 'assistant', parts },
+        ].entries())
+          await agentMessages().insertOne({
+            sessionId,
+            userId: agent.userId,
+            index: stored + offset,
+            messageId: message.id,
+            role: message.role,
+            parts: message.parts,
+            metadata: message.metadata,
+            createdAt: new Date(),
+          } as never)
+
+        return { status: 'completed', finishReason: 'stop' }
+      },
+    })
+
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+  })
+
+  test('an open user decision card on the child Task suppresses the parent fallback notice', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      {
+        $set: {
+          parentSessionId: 'lead',
+          userId: 'lead-owner',
+          inputRequests: [
+            {
+              id: 'dec-1',
+              category: 'approval',
+              question: 'Approve release?',
+              body: 'Needs sign-off.',
+              status: 'open',
+              askedAt: new Date(),
+            },
+          ],
+        },
+      },
+    )
+    reply = [{ type: 'tool-report_task', state: 'output-error', errorText: 'Boom', input: {} }]
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+  })
+
+  test('a failed send_message_to_thread (output-error) still triggers a reminder', async () => {
+    reply = [
+      {
+        type: 'tool-send_message_to_thread',
+        state: 'output-error',
+        errorText: 'Queue full',
+        input: { threadId: 'lead', prompt: 'Rejected.' },
+      },
+    ]
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
+  })
+
+  test('a TaskReport recorded before the wake does not suppress the reminder for a new wake', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    await taskReports().insertOne({
+      _id: 'report-old',
+      userId: 'lead-owner',
+      teamId: TEAM,
+      sessionId: 'agent-a',
+      parentSessionId: 'lead',
+      reportId: 'r-old',
+      status: 'done',
+      summary: 'Old turn.',
+      createdAt: new Date(Date.now() - 60_000),
+    })
+    reply = [{ type: 'tool-report_task', state: 'output-error', errorText: 'Boom', input: {} }]
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a', 'lead'])
+  })
+
+  test('a TaskReport with deliveryError does not count as reported', async () => {
+    await agentConversations().updateOne(
+      { sessionId: 'agent-a' },
+      { $set: { parentSessionId: 'lead', userId: 'lead-owner' } },
+    )
+    await taskReports().insertOne({
+      _id: 'report-failed-enqueue',
+      userId: 'lead-owner',
+      teamId: TEAM,
+      sessionId: 'agent-a',
+      parentSessionId: 'lead',
+      reportId: 'r-err',
+      status: 'done',
+      summary: 'Enqueue failed.',
+      deliveryError: 'Report delivery could not be queued.',
+      createdAt: new Date(Date.now() + 1_000),
+    })
+    reply = [{ type: 'tool-report_task', state: 'output-error', errorText: 'Boom', input: {} }]
+    await delegate()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a', 'lead'])
   })
 
   test('the agent that asked first is not woken to answer the report it gets back', async () => {

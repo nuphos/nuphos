@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">Transkripsikan dan edit</string>
     <string name="shell_voice_transcribe_send">Transkripsikan dan kirim</string>
     <string name="shell_voice_subscription">Input suara sudah termasuk dalam langganan Nuphos.</string>
+    <string name="shell_voice_not_on_server">Input suara tidak tersedia di server ini.</string>
     <string name="shell_voice_prompt_save_failed">Tidak dapat menyimpan prompt.</string>
     <string name="shell_voice_prompt">Prompt transkripsi</string>
     <string name="shell_voice_reset_prompt">Setel ulang prompt</string>

@@ -4,6 +4,7 @@ import { syncZeaburProviderBindings } from '@/lib/byos/account'
 import { connectorSharing } from '@/lib/byos/connector-sharing'
 import { getDiscordConnection } from '@/lib/discord/connection'
 import { getLarkBindingForTeam, publicLarkInstallationView } from '@/lib/lark/installations'
+import { teamManagedConnectors } from '@/lib/managed-connectors'
 import { parseObjectId } from '@/lib/objectid'
 import { logError } from '@/lib/observability'
 import { listSlackChannelMappings } from '@/lib/slack/agent-bot'
@@ -84,19 +85,28 @@ teamConnectorsRoutes.get('/', async (c) => {
   const teamRole = c.get('teamRole')
 
   const doc = await teamByosBindings().findOne({ _id: teamId })
-  const [aws, gcp, zeaburBindings, slackBinding, slackMappings, larkBinding, discord] =
-    await Promise.all([
-      awsAccountsView(doc?.awsRoles, userId, teamRole),
-      gcpProjectsView(doc?.gcpServiceAccounts, userId, teamRole, teamId.toHexString()),
-      syncZeaburProviderBindings(teamId, {
-        minIntervalMs: ZEABUR_IDENTITY_SYNC_INTERVAL_MS,
-        fallbackOnError: true,
-      }),
-      getSlackBindingForTeam(teamId),
-      listSlackChannelMappings(teamId.toHexString()),
-      getLarkBindingForTeam(teamId),
-      getDiscordConnection(teamId.toHexString(), userId),
-    ])
+  const [
+    aws,
+    gcp,
+    zeaburBindings,
+    slackBinding,
+    slackMappings,
+    larkBinding,
+    discord,
+    managedConnectors,
+  ] = await Promise.all([
+    awsAccountsView(doc?.awsRoles, userId, teamRole),
+    gcpProjectsView(doc?.gcpServiceAccounts, userId, teamRole, teamId.toHexString()),
+    syncZeaburProviderBindings(teamId, {
+      minIntervalMs: ZEABUR_IDENTITY_SYNC_INTERVAL_MS,
+      fallbackOnError: true,
+    }),
+    getSlackBindingForTeam(teamId),
+    listSlackChannelMappings(teamId.toHexString()),
+    getLarkBindingForTeam(teamId),
+    getDiscordConnection(teamId.toHexString(), userId),
+    teamManagedConnectors(teamId.toHexString()),
+  ])
 
   // A team without its own installation can still have Slack through channel
   // mappings served by other workspaces' installations — surface that so the
@@ -160,5 +170,6 @@ teamConnectorsRoutes.get('/', async (c) => {
     lark: {
       installation: larkBinding ? publicLarkInstallationView(larkBinding) : null,
     },
+    managedConnectors,
   })
 })

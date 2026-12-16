@@ -6,7 +6,6 @@ import { createHash } from 'node:crypto'
 import { mergeToolHandlers } from './preview-tool-context'
 import { resolvePreviewToolContext } from './preview-tool-context-resolve'
 import { previewToolModules } from './preview-tools'
-import { DISPATCH_INSTRUCTIONS } from './preview-tools/antigravity-dispatcher'
 
 import type { PreviewToolContext, PreviewToolModule } from './preview-tool-context'
 import type { McpSurface, ToolHandler } from '@/lib/mcp/protocol'
@@ -39,17 +38,10 @@ export const NUPHOS_TOOLS_INSTRUCTIONS =
   }When the user asks for an artifact, a document, or to see HTML, an SVG or a full file ` +
   `rendered, show it with render_artifact; it opens beside the chat. ${CALLS}`
 
-export function nuphosToolsSurface(
-  modules: readonly PreviewToolModule[],
-  agentRuntime?: string,
-): McpSurface {
+export function nuphosToolsSurface(modules: readonly PreviewToolModule[]): McpSurface {
   return {
     serverName: 'nuphos-tools',
-    // Antigravity sees one dispatcher instead of the tools, so it is told how to reach them.
-    instructions:
-      agentRuntime === 'antigravity'
-        ? DISPATCH_INSTRUCTIONS + NUPHOS_TOOLS_INSTRUCTIONS
-        : NUPHOS_TOOLS_INSTRUCTIONS,
+    instructions: NUPHOS_TOOLS_INSTRUCTIONS,
     toolDefinitions: modules.flatMap((module) => [...module.definitions]),
   }
 }
@@ -61,7 +53,7 @@ export async function nuphosToolsMcp(
   const modules = await previewToolModules(ctx)
 
   return {
-    surface: nuphosToolsSurface(modules, ctx.agentRuntime),
+    surface: nuphosToolsSurface(modules),
     tools: mergeToolHandlers(modules, ctx),
   }
 }

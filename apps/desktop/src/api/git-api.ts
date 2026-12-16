@@ -101,8 +101,8 @@ export const gitApi = {
   atlasUnbindAsana: (teamId: string, bindingId: string) =>
     window.api.atlasUnbindAsana(teamId, bindingId),
   atlasListSentryAccounts: (teamId: string) => window.api.atlasListSentryAccounts(teamId),
-  atlasStartSentryOAuth: (teamId: string, share?: BindingShare) =>
-    window.api.atlasStartSentryOAuth(teamId, share),
+  atlasStartSentryOAuth: (teamId: string, share?: BindingShare, scopes?: string[]) =>
+    window.api.atlasStartSentryOAuth(teamId, share, scopes),
   atlasCancelSentryOAuth: (teamId: string) => window.api.atlasCancelSentryOAuth(teamId),
   atlasUnbindSentry: (teamId: string, bindingId: string) =>
     window.api.atlasUnbindSentry(teamId, bindingId),

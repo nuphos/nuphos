@@ -642,6 +642,58 @@
                         "additionalProperties": false
                       }
                     },
+                    "managedConnectors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "monid"
+                            ]
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "included",
+                              "exhausted"
+                            ]
+                          },
+                          "includedUsd": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "spentUsd": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "heldUsd": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "resetsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "status",
+                          "includedUsd",
+                          "spentUsd",
+                          "heldUsd",
+                          "resetsAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "default": []
+                    },
                     "devices": {
                       "type": "array",
                       "items": {
@@ -1023,6 +1075,15 @@
                           "pattern": "^[a-f0-9]{24}$"
                         }
                       },
+                      "managedConnectorIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "monid"
+                          ]
+                        }
+                      },
                       "teamIdentity": {
                         "type": "array",
                         "items": {
@@ -1307,6 +1368,15 @@
                           "items": {
                             "type": "string",
                             "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "managedConnectorIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "monid"
+                            ]
                           }
                         },
                         "teamIdentity": {
@@ -1976,6 +2046,58 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "managedConnectors": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "enum": [
+                                  "monid"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "included",
+                                  "exhausted"
+                                ]
+                              },
+                              "includedUsd": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "spentUsd": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "heldUsd": {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              "resetsAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "status",
+                              "includedUsd",
+                              "spentUsd",
+                              "heldUsd",
+                              "resetsAt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "default": []
                         },
                         "devices": {
                           "type": "array",

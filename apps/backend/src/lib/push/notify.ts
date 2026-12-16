@@ -174,7 +174,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         teamId: run.trace?.teamId ?? conversation?.teamId,
         userId: run.trace?.userId ?? run.userId,
       },
-      new Date(run.createdAt),
+      new Date(run.turnStartedAt ?? run.createdAt),
     )
   }
 
