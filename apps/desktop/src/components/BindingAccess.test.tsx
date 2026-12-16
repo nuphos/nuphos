@@ -26,6 +26,25 @@ mock.module('../api', () => ({
 mock.module('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: me }) }))
 mock.module('../hooks/useTeamRole', () => ({ useTeamRole: () => role }))
 mock.module('./ui/toast', () => ({ toast: { apiError: () => {} } }))
+// The real dialog portals out of the container; this keeps it inline.
+mock.module('./ConfirmDialog', () => ({
+  ConfirmDialog: (props: {
+    open: boolean
+    title: string
+    description: string
+    confirmLabel: string
+    onConfirm: () => Promise<void>
+  }) =>
+    props.open
+      ? createElement(
+          'div',
+          { role: 'alertdialog' },
+          createElement('h3', null, props.title),
+          createElement('p', null, props.description),
+          createElement('button', { onClick: () => void props.onConfirm() }, props.confirmLabel),
+        )
+      : null,
+}))
 
 const { BindingAccessSection } = await import('./BindingAccess')
 
@@ -69,76 +88,96 @@ async function withSection(check: (container: HTMLElement) => Promise<void> | vo
   }
 }
 
-function saveButton(container: HTMLElement) {
-  return [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'Save access',
-  )
+function buttons(container: HTMLElement) {
+  return [...container.querySelectorAll('button')].map((button) => button.textContent)
+}
+
+function click(container: HTMLElement, label: string, scope = 'section') {
+  const button = [...container.querySelectorAll(`${scope} button`)].find(
+    (item) => item.textContent === label,
+  ) as HTMLButtonElement | undefined
+
+  assert.ok(button, `No ${label} button in ${buttons(container).join(', ')}`)
+
+  return act(async () => button.click())
 }
 
 const RETIRED =
-  'Sharing with specific people is no longer available. Choose Private or Everyone in the team.'
+  'Sharing with chosen members is no longer available. Share it with the team or make it personal.'
 
-for (const [name, list, hint, absent] of [
+for (const [name, list, status, hint] of [
+  ['personal', ['owner'], 'Personal', 'Only its owner can share it with the team.'],
+  ['shared', ['*'], 'Shared', 'Only team administrators can make it personal again.'],
   [
-    'private',
-    ['owner'],
-    'Only its owner can change who may use it.',
-    'Once it is shared, only team administrators can change who may use it.',
-  ],
-  [
-    'shared with everyone',
-    ['*'],
-    'Once it is shared, only team administrators can change who may use it.',
-    'Only its owner can change who may use it.',
-  ],
-  [
-    'shared with specific members',
+    'shared with chosen members',
     ['owner', 'viewer'],
-    'Once it is shared, only team administrators can change who may use it.',
-    'Only its owner can change who may use it.',
+    'Shared with chosen members',
+    'Only team administrators can make it personal again.',
   ],
 ] as const) {
-  test(`a non-owner member sees the correct hint for a binding ${name}`, async () => {
+  test(`a non-owner member sees a ${name} binding read-only`, async () => {
     allowList = [...list]
     me = 'viewer'
     role = 'MEMBER'
     await withSection((container) => {
-      assert.ok(
-        container.textContent.includes(hint),
-        `Expected ${hint}; received ${container.textContent}`,
-      )
-      assert.ok(!container.textContent.includes(absent))
-      assert.ok(!container.textContent.includes(RETIRED))
-      assert.equal(
-        container.querySelector('[aria-disabled]')?.getAttribute('aria-disabled'),
-        'true',
-      )
-      assert.equal(saveButton(container)?.disabled, true)
+      assert.ok(container.textContent.includes(status), container.textContent)
+      assert.ok(container.textContent.includes(hint), container.textContent)
+      assert.deepEqual(buttons(container), [])
     })
   })
 }
 
-test('an admin must replace a list of chosen members with private or the team', async () => {
+test('the owner of a shared binding cannot make it personal again', async () => {
+  allowList = ['*']
+  me = 'owner'
+  role = 'MEMBER'
+  await withSection((container) => {
+    assert.ok(
+      container.textContent.includes('Only team administrators can make it personal again.'),
+    )
+    assert.deepEqual(buttons(container), [])
+  })
+})
+
+test('an admin can share or make personal a list of chosen members', async () => {
   allowList = ['owner', 'viewer']
   me = 'admin'
   role = 'ADMINISTRATOR'
   await withSection((container) => {
     assert.ok(container.textContent.includes(RETIRED), container.textContent)
-    assert.equal(saveButton(container)?.disabled, true)
+    assert.deepEqual(buttons(container), ['Share with team', 'Make personal'])
   })
 })
 
-test('the owner saving a private binding keeps it to themselves', async () => {
+test('the owner shares a personal binding with the team after confirming', async () => {
   allowList = ['owner']
   me = 'owner'
   role = 'MEMBER'
   saved.length = 0
   await withSection(async (container) => {
-    assert.ok(!container.textContent.includes(RETIRED))
-    const save = saveButton(container)
+    assert.deepEqual(buttons(container), ['Share with team'])
+    await click(container, 'Share with team')
+    assert.deepEqual(saved, [])
+    assert.ok(container.textContent.includes('Share with team?'), container.textContent)
+    await click(container, 'Share with team', '[role="alertdialog"]')
+    assert.deepEqual(saved, [{ memberAllowList: ['*'] }])
+    assert.ok(container.textContent.includes('Shared'), container.textContent)
+    assert.equal(container.querySelector('[role="alertdialog"]'), null)
+  })
+})
 
-    assert.equal(save?.disabled, false)
-    await act(async () => save?.click())
+test('an admin makes a shared binding personal to its owner after confirming', async () => {
+  allowList = ['*']
+  me = 'admin'
+  role = 'ADMINISTRATOR'
+  saved.length = 0
+  await withSection(async (container) => {
+    await click(container, 'Make personal')
+    assert.ok(
+      container.textContent.includes('Only Alex will be able to use this'),
+      container.textContent,
+    )
+    await click(container, 'Make personal', '[role="alertdialog"]')
     assert.deepEqual(saved, [{ memberAllowList: ['owner'] }])
   })
 })
