@@ -10,6 +10,7 @@ import {
   createBinderOnlyAccess,
   createDefaultAccess,
   isPrivateAccess,
+  memberListAccessView,
   visibleBindings,
 } from './access'
 
@@ -159,5 +160,13 @@ describe('canDisconnectBinding', () => {
     expect(canDisconnectBinding(access(['*'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(true)
     expect(canDisconnectBinding(access(['*'], 'u1'), 'u1', 'EDITOR')).toBe(false)
     expect(canDisconnectBinding(access([]), 'admin', 'ADMINISTRATOR')).toBe(true)
+  })
+})
+
+describe('memberListAccessView', () => {
+  test("keeps a database connection's chosen members as stored", () => {
+    expect(memberListAccessView(access(['u1', 'u2'], 'u1')).memberAllowList).toEqual(['u1', 'u2'])
+    expect(memberListAccessView(access(['u1', 'u2'])).memberAllowList).toEqual(['u1', 'u2'])
+    expect(memberListAccessView(access(['*'])).memberAllowList).toEqual(['*'])
   })
 })

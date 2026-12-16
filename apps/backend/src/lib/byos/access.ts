@@ -70,6 +70,19 @@ export function accessView(access: BindingAccess | undefined): BindingAccessView
   }
 }
 
+/**
+ * Access exactly as stored. Database connections keep their member lists
+ * (#7212 leaves them alone), so their editor must see and save the real list.
+ */
+export function memberListAccessView(access: BindingAccess | undefined): BindingAccessView {
+  return {
+    memberAllowList: normalizeAllowList(access?.memberAllowList),
+    ownerUserId: access?.ownerUserId ?? null,
+    updatedAt: access?.updatedAt ?? null,
+    updatedBy: access?.updatedBy ?? null,
+  }
+}
+
 export function normalizeAccessInput(
   input: {
     memberAllowList: string[]

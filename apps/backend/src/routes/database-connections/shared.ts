@@ -1,6 +1,6 @@
 import { MongoServerError } from 'mongodb'
 
-import { accessView, normalizeAccessInput } from '@/lib/byos/access'
+import { memberListAccessView, normalizeAccessInput } from '@/lib/byos/access'
 import {
   canAccessDatabaseConnection,
   databaseAgentPolicyAllows,
@@ -105,7 +105,12 @@ export function publicView(connection: DatabaseConnection, userId: string, teamR
     health: connection.health,
     canUse: canUseConnection(connection, userId, teamRole),
     ...(admin
-      ? { access: { ...accessView(connection.access), agentPolicy: connection.access.agentPolicy } }
+      ? {
+          access: {
+            ...memberListAccessView(connection.access),
+            agentPolicy: connection.access.agentPolicy,
+          },
+        }
       : {}),
     changeApprovalPolicy: changeApprovalPolicy(connection),
     createdAt: connection.createdAt,
