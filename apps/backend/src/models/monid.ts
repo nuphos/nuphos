@@ -1,5 +1,23 @@
 import { db } from '@/lib/db'
 
+import type { BindingAccess } from '@/models/common'
+import type { ObjectId } from 'mongodb'
+
+/**
+ * A team's own Monid API key connection, backed by Nuphos Vault.
+ * Only the Vault reference (`vaultOwnerUserId` + `vaultItemName`) is stored
+ * here — the API key itself is encrypted end-to-end in Nuphos Vault and never
+ * sent to or stored by the server.
+ */
+export type MonidIntegrationBinding = {
+  id: ObjectId
+  label: string
+  vaultOwnerUserId: string
+  vaultItemName: string
+  createdAt: Date
+  access?: BindingAccess
+}
+
 /** One team's Monid spend in one UTC calendar month, in micro-USD. */
 export type MonidSpend = {
   /** `<teamId>:<YYYY-MM>` */

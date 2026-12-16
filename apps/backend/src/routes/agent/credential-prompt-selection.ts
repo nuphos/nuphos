@@ -25,6 +25,7 @@ export type AgentCredentialAccessSelection = Pick<
   | 'vantaIntegrationIds'
   | 'secureframeIntegrationIds'
   | 'resendIntegrationIds'
+  | 'monidIntegrationIds'
   | 'trelloIntegrationIds'
   | 'figmaIntegrationIds'
   | 'supabaseIntegrationIds'
@@ -62,12 +63,10 @@ export function selectAgentCredentials(
 ) {
   const access: Partial<AgentCredentialAccessSelection> = rawAccess ?? {}
 
+  const byInt = (i: { integrationId: string }) => i.integrationId
+
   return {
-    trelloIntegrations: pick(
-      options.trelloIntegrations,
-      access.trelloIntegrationIds,
-      (i) => i.integrationId,
-    ),
+    trelloIntegrations: pick(options.trelloIntegrations, access.trelloIntegrationIds, byInt),
     awsRoles: pick(options.awsRoles, access.awsRoleIds, (role) => role.roleId),
     gcpServiceAccounts: pick(
       options.gcpServiceAccounts,
@@ -160,26 +159,11 @@ export function selectAgentCredentials(
       access.secureframeIntegrationIds,
       (integration) => integration.integrationId,
     ),
-    resendIntegrations: pick(
-      options.resendIntegrations,
-      access.resendIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
-    figmaIntegrations: pick(
-      options.figmaIntegrations,
-      access.figmaIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
-    supabaseIntegrations: pick(
-      options.supabaseIntegrations,
-      access.supabaseIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
-    vercelIntegrations: pick(
-      options.vercelIntegrations,
-      access.vercelIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
+    resendIntegrations: pick(options.resendIntegrations, access.resendIntegrationIds, byInt),
+    monidIntegrations: pick(options.monidIntegrations, access.monidIntegrationIds, byInt),
+    figmaIntegrations: pick(options.figmaIntegrations, access.figmaIntegrationIds, byInt),
+    supabaseIntegrations: pick(options.supabaseIntegrations, access.supabaseIntegrationIds, byInt),
+    vercelIntegrations: pick(options.vercelIntegrations, access.vercelIntegrationIds, byInt),
     canvaIntegrations: pick(
       options.canvaIntegrations,
       access.canvaIntegrationIds,

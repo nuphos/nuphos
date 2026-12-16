@@ -32,6 +32,7 @@ import { publicView as instaboxAccountView } from '@/routes/instabox-accounts'
 import { publicView as jiraSiteView } from '@/routes/jira-sites'
 import { publicView as linearWorkspaceView } from '@/routes/linear-workspaces'
 import { publicView as linodeAccountView } from '@/routes/linode-accounts'
+import { publicView as monidIntegrationView } from '@/routes/monid-integrations'
 import { publicView as notionIntegrationView } from '@/routes/notion-integrations'
 import { publicView as onpremClusterView } from '@/routes/onprem-clusters/shared'
 import { publicView as plaudAccountView } from '@/routes/plaud-accounts'
@@ -142,6 +143,7 @@ teamConnectorsRoutes.get('/', async (c) => {
     vercel: connectorViews('vercel', doc?.vercelIntegrations, vercelIntegrationView),
     canva: connectorViews('canva', doc?.canvaIntegrations, canvaIntegrationView),
     resend: connectorViews('resend', doc?.resendIntegrations, resendIntegrationView),
+    monid: connectorViews('monid', doc?.monidIntegrations, monidIntegrationView),
     trello: connectorViews('trello', doc?.trelloIntegrations, trelloIntegrationView),
     posthog: connectorViews('posthog', doc?.posthogIntegrations, posthogPublicView),
     plaud: connectorViews('plaud', doc?.plaudAccounts, plaudAccountView),

@@ -45,6 +45,7 @@ export function allCredentialAccessFromOptions(
     vercelIntegrationIds: (options.vercelIntegrations ?? []).map((entry) => entry.integrationId),
     canvaIntegrationIds: (options.canvaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
+    monidIntegrationIds: (options.monidIntegrations ?? []).map((entry) => entry.integrationId),
     // Offline and long-gone registrations are listed too; a default takes only usable ones.
     deviceIds: options.devices
       .filter((device) => device.available)
@@ -196,6 +197,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.vantaIntegrations.length +
       options.secureframeIntegrations.length +
       options.resendIntegrations.length +
+      (options.monidIntegrations?.length ?? 0) +
       (options.trelloIntegrations?.length ?? 0) +
       (options.figmaIntegrations?.length ?? 0) +
       (options.supabaseIntegrations?.length ?? 0) +
@@ -244,6 +246,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.vantaIntegrationIds?.length ?? 0) +
       (access.secureframeIntegrationIds?.length ?? 0) +
       (access.resendIntegrationIds?.length ?? 0) +
+      (access.monidIntegrationIds?.length ?? 0) +
       (access.trelloIntegrationIds?.length ?? 0) +
       (access.figmaIntegrationIds?.length ?? 0) +
       (access.supabaseIntegrationIds?.length ?? 0) +
@@ -270,6 +273,7 @@ export function credentialAccessResponse(access: AgentCredentialAccess) {
     onpremClusterIds: access.onpremClusterIds ?? [],
     linearWorkspaceIds: access.linearWorkspaceIds ?? [],
     resendIntegrationIds: access.resendIntegrationIds ?? [],
+    monidIntegrationIds: access.monidIntegrationIds ?? [],
     trelloIntegrationIds: access.trelloIntegrationIds ?? [],
     posthogIntegrationIds: access.posthogIntegrationIds ?? [],
     figmaIntegrationIds: access.figmaIntegrationIds ?? [],
