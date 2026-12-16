@@ -6,20 +6,6 @@
     <string name="team_role_summary_administrator">可执行编辑者的所有操作，并管理成员、集成和团队设置。</string>
     <string name="team_role_summary_editor">可编辑团队共享的内容并使用团队凭据，但不能连接集成或管理成员。</string>
     <string name="team_role_summary_viewer">可以查看团队的内容、与 Bot 对话，并对数据库执行只读查询，但不能编辑共享内容，也不能使用云、Kubernetes 或 Git 凭据。</string>
-    <string name="team_role_can">可以</string>
-    <string name="team_role_cannot">不可以</string>
-    <string name="team_capability_view_team">查看团队的成员、看板、仪表盘和已连接的账号</string>
-    <string name="team_capability_chat">与 Bot 对话并在任务中工作</string>
-    <string name="team_capability_query_databases">对团队的数据库执行只读查询</string>
-    <string name="team_capability_use_credentials">使用团队的云、Kubernetes 和 Git 凭据</string>
-    <string name="team_capability_edit_shared_work">创建和编辑看板、设计、架构图和团队仪表盘</string>
-    <string name="team_capability_change_databases">起草、批准和执行数据库变更</string>
-    <string name="team_capability_change_monitors">添加、更改和暂停可用性监控</string>
-    <string name="team_capability_write_team_knowledge">编写团队的技能、指令和记忆</string>
-    <string name="team_capability_create_triggers">创建按计划或事件启动工作的触发器</string>
-    <string name="team_capability_rename_team">重命名团队并更换图片</string>
-    <string name="team_capability_connect_integrations">连接或移除云账号、集群、数据库和其他集成</string>
-    <string name="team_capability_manage_members">邀请他人、更改角色和移除成员</string>
-    <string name="team_capability_manage_team_settings">管理 Webhook、MCP servers、运行环境和允许的电子邮件域名</string>
+    <string name="team_role_learn_more">了解更多</string>
     <string name="team_role_change_confirm">将 %1$s 更改为%2$s？%3$s</string>
 </resources>

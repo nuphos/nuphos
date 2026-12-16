@@ -6,20 +6,6 @@
     <string name="team_role_summary_administrator">編集者ができることすべてに加え、メンバー、連携、チーム設定を管理できます。</string>
     <string name="team_role_summary_editor">チームの共有コンテンツを編集し、認証情報を使用できますが、連携の接続やメンバーの管理はできません。</string>
     <string name="team_role_summary_viewer">チームのコンテンツを閲覧し、ボットとチャットし、データベースに読み取り専用のクエリを実行できますが、共有コンテンツの編集やクラウド、Kubernetes、Git の認証情報の使用はできません。</string>
-    <string name="team_role_can">できること</string>
-    <string name="team_role_cannot">できないこと</string>
-    <string name="team_capability_view_team">チームのメンバー、ボード、ダッシュボード、接続済みアカウントを閲覧</string>
-    <string name="team_capability_chat">ボットとチャットし、タスクで作業</string>
-    <string name="team_capability_query_databases">チームのデータベースに読み取り専用のクエリを実行</string>
-    <string name="team_capability_use_credentials">チームのクラウド、Kubernetes、Git の認証情報を使用</string>
-    <string name="team_capability_edit_shared_work">ボード、デザイン、アーキテクチャ図、チームダッシュボードを作成・編集</string>
-    <string name="team_capability_change_databases">データベースの変更を作成、承認、実行</string>
-    <string name="team_capability_change_monitors">稼働監視モニターを追加、変更、一時停止</string>
-    <string name="team_capability_write_team_knowledge">チームのスキル、指示、メモリを書き込み</string>
-    <string name="team_capability_create_triggers">スケジュールやイベントで作業を開始するトリガーを作成</string>
-    <string name="team_capability_rename_team">チーム名と画像を変更</string>
-    <string name="team_capability_connect_integrations">クラウドアカウント、クラスター、データベースなどの連携を接続・削除</string>
-    <string name="team_capability_manage_members">ユーザーの招待、ロールの変更、メンバーの削除</string>
-    <string name="team_capability_manage_team_settings">Webhook、MCP サーバー、ランタイム、許可するメールドメインを管理</string>
+    <string name="team_role_learn_more">詳しく見る</string>
     <string name="team_role_change_confirm">%1$s を%2$sに変更しますか？%3$s</string>
 </resources>
