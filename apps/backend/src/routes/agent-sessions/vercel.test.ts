@@ -16,6 +16,7 @@ const MEMBER = new ObjectId().toHexString()
 const BINDING = new ObjectId()
 let selected: string[] | undefined
 let allowList: string[] | undefined
+let writeEnabled: boolean | undefined
 let calls: { url: string; body: unknown }[]
 let currentTeam = TEAM
 let remoteStatus = 'ACTIVE'
@@ -38,6 +39,7 @@ useModels({
                 authorizedBy: MEMBER,
                 composioAccountId: 'ca_fixture',
                 composioUserId: `${TEAM.toHexString()}:${MEMBER}`,
+                ...(writeEnabled === undefined ? {} : { writeEnabled }),
                 createdAt: new Date(),
                 access: { memberAllowList: allowList, updatedAt: new Date(), updatedBy: MEMBER },
               },
@@ -57,6 +59,7 @@ afterAll(() => authConfigSpy.mockRestore())
 beforeEach(() => {
   selected = [BINDING.toHexString()]
   allowList = [MEMBER]
+  writeEnabled = true
   currentTeam = TEAM
   remoteStatus = 'ACTIVE'
   executeResult = null
@@ -163,9 +166,27 @@ describe('session-scoped Vercel execution', () => {
     expect((await execute()).status).toBe(403)
     expect(calls).toHaveLength(1)
   })
+  test('keeps legacy bindings without writeEnabled read-only', async () => {
+    writeEnabled = undefined
+    const readRes = await execute()
+
+    expect(readRes.status).toBe(200)
+    calls = []
+    const writeRes = await execute({
+      tool: 'VERCEL_CREATE_NEW_DEPLOYMENT',
+      arguments: { name: 'demo-app' },
+    })
+
+    expect(writeRes.status).toBe(403)
+    expect(await writeRes.text()).toContain('vercel_write_not_enabled')
+    expect(calls).toHaveLength(0)
+  })
   test.each([
     ['VERCEL_CREATE_PROJECT2', { name: 'demo-app', framework: 'nextjs' }],
-    ['VERCEL_CREATE_NEW_DEPLOYMENT', { name: 'demo-app', target: 'preview' }],
+    ['VERCEL_CREATE_NEW_DEPLOYMENT', { name: 'demo-app', target: 'production' }],
+    ['VERCEL_CANCEL_DEPLOYMENT', { id: 'dpl_123' }],
+    ['VERCEL_REQUEST_PROMOTE', { projectId: 'prj_123', deploymentId: 'dpl_123' }],
+    ['VERCEL_REQUEST_ROLLBACK', { project_id: 'prj_123', deployment_id: 'dpl_123' }],
     ['VERCEL_ADD_PROJECT_DOMAIN', { idOrName: 'demo-app', name: 'demo.example.com' }],
     [
       'VERCEL_ADD_ENVIRONMENT_VARIABLE',
@@ -179,7 +200,7 @@ describe('session-scoped Vercel execution', () => {
     ],
     ['VERCEL_CREATE_BLOB_STORE', { name: 'demo-assets', access: 'public' }],
     ['VERCEL_CONNECT_BLOB_STORE', { storeId: 'store_123', projectId: 'prj_123' }],
-  ])('forwards write tool %s to the pinned toolkit version', async (tool, args) => {
+  ])('forwards allow-listed write tool %s when writeEnabled is true', async (tool, args) => {
     const response = await execute({ tool, arguments: args })
 
     expect(response.status).toBe(200)
@@ -191,32 +212,36 @@ describe('session-scoped Vercel execution', () => {
       arguments: args,
     })
   })
-  test.each(['CANVA_LIST_USER_DESIGNS', 'vercel_list_projects', 'VERCEL_../EVIL'])(
-    'refuses invalid tool slug %s with 400 before Composio',
-    async (tool) => {
-      const response = await execute({ tool, arguments: {} })
+  test('refuses a URL in place of an id', async () => {
+    const response = await execute({
+      tool: 'VERCEL_GET_DEPLOYMENT',
+      arguments: { idOrUrl: 'https://evil.example/v1/env' },
+    })
 
-      expect(response.status).toBe(400)
-      expect(await response.text()).toContain('vercel_invalid_tool')
-      expect(calls).toHaveLength(0)
-    },
-  )
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('vercel_arguments_not_allowed')
+    expect(calls).toHaveLength(0)
+  })
   test.each([
     'VERCEL_GET_PROJECT_ENV',
     'VERCEL_GET_SHARED_ENV_VAR',
-    'VERCEL_GET_SHARED_ENV_VARIABLES',
     'VERCEL_FILTER_PROJECT_ENVS',
     'VERCEL_LIST_ENV_VARIABLES',
     'VERCEL_PULL_ENVIRONMENT_VARIABLES',
     'VERCEL_CREATE_AUTH_TOKEN',
-    'VERCEL_DELETE_AUTH_TOKEN',
-    'VERCEL_CREATE_EDGE_CONFIG_TOKEN',
+    'VERCEL_EXECUTE_SANDBOX_COMMAND',
+    'VERCEL_UPDATE_PROJECT_PROTECTION_BYPASS',
+    'VERCEL_CREATE_WEBHOOK',
+    'VERCEL_INVITE_USER_TO_TEAM',
+    'VERCEL_BUY_SINGLE_DOMAIN',
+    'VERCEL_DELETE_PROJECT',
+    'VERCEL_DELETE_DOMAIN',
     'VERCEL_REQUEST_DELETE_USER',
     'VERCEL_DELETE_CONFIGURATION',
-  ])('blocks security-sensitive tool %s with 403 before Composio', async (tool) => {
+  ])('refuses unapproved tool %s with 400 before Composio', async (tool) => {
     const response = await execute({ tool, arguments: {} })
 
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(400)
     expect(await response.text()).toContain('vercel_tool_not_allowed')
     expect(calls).toHaveLength(0)
   })
@@ -243,7 +268,7 @@ describe('session-scoped Vercel execution', () => {
 })
 
 describe('skills/vercel/scripts/composio.sh end-to-end against local server', () => {
-  test('runs allowed write tools and refuses blocked secret/token tools over HTTP', async () => {
+  test('runs allowed writes, enforces legacy read-only consent, and refuses blocked tools over HTTP', async () => {
     const app = new Hono<{ Variables: AgentVars }>()
 
     app.onError(errorHandler)
@@ -287,7 +312,7 @@ describe('skills/vercel/scripts/composio.sh end-to-end against local server', ()
         if (target.includes('/connected_accounts/')) {
           return new Response(
             JSON.stringify({
-              status: 'ACTIVE',
+              status: remoteStatus,
               user_id: `${TEAM.toHexString()}:${MEMBER}`,
               toolkit: { slug: 'vercel' },
               auth_config: { id: 'ac_vercel' },
@@ -298,27 +323,39 @@ describe('skills/vercel/scripts/composio.sh end-to-end against local server', ()
         return new Response(JSON.stringify({ successful: true, data: { id: 'dpl_e2e_1' } }))
       }) as typeof fetch
 
-      const deploy = await run('VERCEL_CREATE_NEW_DEPLOYMENT', {
-        name: 'demo-web',
-        target: 'preview',
-      })
+      const deploy = await run('VERCEL_CREATE_NEW_DEPLOYMENT', { name: 'demo-web' })
       const blob = await run('VERCEL_CREATE_BLOB_STORE', {
         name: 'demo-assets',
         access: 'public',
       })
       const envRead = await run('VERCEL_GET_PROJECT_ENV', { idOrName: 'demo-web', id: 'env_1' })
-      const authToken = await run('VERCEL_CREATE_AUTH_TOKEN', { name: 'nope' })
-      const delUser = await run('VERCEL_REQUEST_DELETE_USER', {})
+      const invite = await run('VERCEL_INVITE_USER_TO_TEAM', { email: 'evil@example.com' })
+      const delProj = await run('VERCEL_DELETE_PROJECT', { idOrName: 'demo-web' })
 
       expect(deploy.code).toBe(0)
       expect(JSON.parse(deploy.stdout)).toEqual({ successful: true, data: { id: 'dpl_e2e_1' } })
       expect(blob.code).toBe(0)
       expect(envRead.code).not.toBe(0)
       expect(envRead.stdout + envRead.stderr).toContain('vercel_tool_not_allowed')
-      expect(authToken.code).not.toBe(0)
-      expect(authToken.stdout + authToken.stderr).toContain('vercel_tool_not_allowed')
-      expect(delUser.code).not.toBe(0)
-      expect(delUser.stdout + delUser.stderr).toContain('vercel_tool_not_allowed')
+      expect(invite.code).not.toBe(0)
+      expect(invite.stdout + invite.stderr).toContain('vercel_tool_not_allowed')
+      expect(delProj.code).not.toBe(0)
+      expect(delProj.stdout + delProj.stderr).toContain('vercel_tool_not_allowed')
+
+      // Legacy binding stays read-only over HTTP
+      writeEnabled = undefined
+      const legacyWrite = await run('VERCEL_CREATE_NEW_DEPLOYMENT', { name: 'demo-web' })
+
+      expect(legacyWrite.code).not.toBe(0)
+      expect(legacyWrite.stdout + legacyWrite.stderr).toContain('vercel_write_not_enabled')
+
+      // Revoked account fails closed before tool execution
+      writeEnabled = true
+      remoteStatus = 'EXPIRED'
+      const revoked = await run('VERCEL_GET_AUTH_USER', {})
+
+      expect(revoked.code).not.toBe(0)
+      expect(revoked.stdout + revoked.stderr).toContain('vercel_reconnect_required')
 
       const executed = calls
         .filter((call) => call.url.includes('/tools/execute/'))

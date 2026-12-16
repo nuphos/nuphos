@@ -153,7 +153,12 @@ export type AgentCredentialOptions = {
   trelloIntegrations?: { integrationId: string; label: string; username: string }[]
   figmaIntegrations?: { integrationId: string; label: string; handle: string }[]
   supabaseIntegrations?: { integrationId: string; label: string; handle: string }[]
-  vercelIntegrations?: { integrationId: string; label: string; handle: string }[]
+  vercelIntegrations?: {
+    integrationId: string
+    label: string
+    handle: string
+    writeEnabled?: boolean
+  }[]
   canvaIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string

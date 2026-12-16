@@ -81,6 +81,15 @@ describe('Vercel bindings', () => {
 
     expect(JSON.stringify(view)).not.toContain('ca_private')
     expect(JSON.stringify(view)).not.toContain('private-user')
+    expect(view.writeEnabled).toBe(false)
+  })
+
+  test('newly persisted bindings record writeEnabled: true', async () => {
+    await persistVercelBinding(TEAM, draft, createBinderOnlyAccess(MEMBER))
+    const latest = s.stored.at(-1)
+
+    expect(latest?.writeEnabled).toBe(true)
+    expect(latest ? publicView(latest).writeEnabled : false).toBe(true)
   })
 })
 

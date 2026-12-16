@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import { config } from '@/config'
 import { composioAuthConfigId, composioRequest } from '@/lib/composio'
 import { AppError } from '@/lib/errors'
@@ -7,31 +9,403 @@ import type { VercelIntegrationBinding } from '@/models'
 import type { ObjectId } from 'mongodb'
 
 // Composio Vercel toolkit (docs.composio.dev/toolkits/vercel), pinned so a new
-// toolkit release cannot introduce a secret-reading or grant-mutating tool
-// under a different name.
+// toolkit release cannot change what an allowed tool does.
 const VERSION = '20261118_00'
 
-const TOOL_SLUG = /^VERCEL_[A-Z0-9_]{1,100}$/u
+const id = z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/u)
+// A deployment id (dpl_…) or its *.vercel.app host name.
+const idOrUrl = z.string().regex(/^[A-Za-z0-9_.-]{1,253}$/u)
+const domainName = z.string().regex(/^[A-Za-z0-9.-]{1,253}$/u)
+const ms = z.number().int().nonnegative()
+const limit = z.number().int().min(1).max(100)
+const scope = { teamId: id.optional(), slug: id.optional() }
+const snakeScope = { team_id: id.optional(), slug: id.optional() }
+const envTarget = z.enum(['production', 'preview', 'development'])
+const envType = z.enum(['plain', 'encrypted', 'sensitive'])
+const redirectCode = z.union([z.literal(301), z.literal(302), z.literal(307), z.literal(308)])
+const dnsRecordType = z.enum([
+  'A',
+  'AAAA',
+  'ALIAS',
+  'CAA',
+  'CNAME',
+  'HTTPS',
+  'MX',
+  'SRV',
+  'TXT',
+  'NS',
+])
+const shortText = z.string().max(256)
+const commandText = z.string().max(1024)
+const blobRegion = z.enum([
+  'arn1',
+  'bom1',
+  'cdg1',
+  'cle1',
+  'cpt1',
+  'dub1',
+  'dxb1',
+  'fra1',
+  'gru1',
+  'hkg1',
+  'hnd1',
+  'iad1',
+  'icn1',
+  'kix1',
+  'lhr1',
+  'pdx1',
+  'sfo1',
+  'sin1',
+  'syd1',
+  'yul1',
+])
 
-// Tools that stay blocked on the backend even with a write-capable grant:
-// - OAUTH / TOKEN / SECRET: manage auth or Edge Config tokens instead of project resources.
-// - Env-var reads/pulls: environment variable values are secrets and must not be exfiltrated.
-//   (Writes like VERCEL_ADD_ENVIRONMENT_VARIABLE and custom environment metadata tools like
-//   VERCEL_GET_CUSTOM_ENVIRONMENT remain available.)
-// - DELETE_USER / DELETE_CONFIGURATION: delete the Vercel account or integration configuration.
-const BLOCKED_GRANT_OR_ACCOUNT = /OAUTH|TOKEN|SECRET|DELETE_USER|DELETE_CONFIGURATION/u
-const ENV_READ_VERB = /^VERCEL_(?:GET|LIST|FILTER|PULL|READ)_/u
-const ENV_VAR_SUFFIX = /_(?:ENVS?|ENV_VARS?|ENV_VARIABLES?|ENVIRONMENT_VARIABLES?)\d*$/u
+const deploymentFile = z
+  .object({
+    file: z.string().min(1).max(512),
+    data: z.string().max(2_000_000).optional(),
+    sha: z
+      .string()
+      .regex(/^[a-f0-9]{40}$/u)
+      .optional(),
+    size: z.number().int().nonnegative().optional(),
+    encoding: z.enum(['utf-8', 'base64']).optional(),
+  })
+  .strict()
 
-function isBlockedVercelTool(tool: string): boolean {
-  return (
-    BLOCKED_GRANT_OR_ACCOUNT.test(tool) || (ENV_READ_VERB.test(tool) && ENV_VAR_SUFFIX.test(tool))
-  )
+const gitSource = z
+  .object({
+    type: z.enum(['github', 'gitlab', 'bitbucket']),
+    repoId: z.union([z.string().min(1).max(128), z.number().int().positive()]).optional(),
+    projectId: z.union([z.string().min(1).max(128), z.number().int().positive()]).optional(),
+    repoUuid: z.string().min(1).max(128).optional(),
+    workspaceUuid: z.string().min(1).max(128).optional(),
+    ref: z.string().min(1).max(250).optional(),
+    sha: z
+      .string()
+      .regex(/^[a-f0-9]{7,40}$/u)
+      .optional(),
+  })
+  .strict()
+
+const projectSettings = z
+  .object({
+    buildCommand: commandText.nullable().optional(),
+    devCommand: commandText.nullable().optional(),
+    framework: z.string().max(64).nullable().optional(),
+    installCommand: commandText.nullable().optional(),
+    outputDirectory: shortText.nullable().optional(),
+    rootDirectory: shortText.nullable().optional(),
+    nodeVersion: z.string().max(16).optional(),
+  })
+  .strict()
+
+const createProjectEnv = z
+  .object({
+    key: z.string().min(1).max(256),
+    value: z.string().max(65_536),
+    type: envType.optional(),
+    target: z.union([envTarget, z.array(envTarget).min(1).max(3)]).optional(),
+    gitBranch: z.string().max(250).optional(),
+  })
+  .strict()
+
+// Curated read-only allow-list: safe on both legacy read-only bindings and
+// newly authorized read/write bindings. Env-var read/pull tools, token tools,
+// Edge Config data reads, log drains, and artifact downloads are excluded.
+const READ_TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
+  VERCEL_GET_AUTH_USER: z.object({}).strict(),
+  VERCEL_LIST_TEAMS: z
+    .object({ limit: limit.optional(), since: ms.optional(), until: ms.optional() })
+    .strict(),
+  VERCEL_LIST_PROJECTS: z
+    .object({
+      teamId: id.optional(),
+      search: z.string().max(100).optional(),
+      limit: limit.optional(),
+      since: ms.optional(),
+      until: ms.optional(),
+    })
+    .strict(),
+  VERCEL_GET_PROJECT: z.object({ projectIdOrName: id, teamId: id.optional() }).strict(),
+  VERCEL_GET_DEPLOYMENTS: z
+    .object({
+      ...scope,
+      projectId: id.optional(),
+      app: z.string().max(100).optional(),
+      sha: z
+        .string()
+        .regex(/^[a-f0-9]{7,40}$/u)
+        .optional(),
+      branch: z.string().max(250).optional(),
+      state: z.string().max(100).optional(),
+      target: z.string().max(100).optional(),
+      limit: limit.optional(),
+      since: ms.optional(),
+      until: ms.optional(),
+    })
+    .strict(),
+  VERCEL_GET_DEPLOYMENT: z.object({ ...scope, idOrUrl }).strict(),
+  VERCEL_GET_DEPLOYMENT_EVENTS2: z
+    .object({
+      ...scope,
+      idOrUrl,
+      direction: z.enum(['forward', 'backward']).optional(),
+      limit: z.number().int().min(-1).max(1000).optional(),
+      since: ms.optional(),
+      until: ms.optional(),
+      builds: z.union([z.literal(0), z.literal(1)]).optional(),
+      statusCode: z.string().max(16).optional(),
+    })
+    .strict(),
+  VERCEL_GET_RUNTIME_LOGS: z.object({ ...scope, projectId: id, deploymentId: id }).strict(),
+  VERCEL_LIST_DOMAINS: z
+    .object({ ...scope, limit: limit.optional(), since: ms.optional(), until: ms.optional() })
+    .strict(),
+  VERCEL_GET_PROJECT_DOMAINS: z
+    .object({
+      ...scope,
+      idOrName: id,
+      production: z.boolean().optional(),
+      verified: z.boolean().optional(),
+      limit: limit.optional(),
+    })
+    .strict(),
+  VERCEL_GET_DOMAIN_CONFIG: z
+    .object({
+      ...scope,
+      domain: domainName,
+      strict: z.enum(['true', 'false']).optional(),
+      projectIdOrName: id.optional(),
+    })
+    .strict(),
+  VERCEL_LIST_DNS_RECORDS: z
+    .object({
+      ...scope,
+      domain: domainName,
+      limit: z
+        .string()
+        .regex(/^\d{1,3}$/u)
+        .optional(),
+      since: z
+        .string()
+        .regex(/^\d{1,16}$/u)
+        .optional(),
+      until: z
+        .string()
+        .regex(/^\d{1,16}$/u)
+        .optional(),
+    })
+    .strict(),
+  VERCEL_GET_STORAGE_STORE: z
+    .object({
+      id,
+      'skip-metadata': z.boolean().optional(),
+      'include-guides': z.boolean().optional(),
+    })
+    .strict(),
 }
 
-/** Whether a Composio Vercel tool slug is valid and permitted by the server security policy. */
-export function isVercelToolAllowed(tool: string): boolean {
-  return TOOL_SLUG.test(tool) && !isBlockedVercelTool(tool)
+// Curated write allow-list: requires a binding authorized with `writeEnabled: true`.
+// Fails closed by construction — excludes:
+// - secret-reading / token / OAuth / protection-bypass / webhook / drain tools
+// - sandbox command execution / session shell tools
+// - team/project membership, access group, repository permission, and transfer tools
+// - domain purchase/transfer, billing, and irreversible project/domain/store/user deletions
+const WRITE_TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
+  VERCEL_CREATE_PROJECT2: z
+    .object({
+      ...scope,
+      name: z.string().min(1).max(100),
+      framework: z.string().max(64).optional(),
+      buildCommand: commandText.optional(),
+      devCommand: commandText.optional(),
+      installCommand: commandText.optional(),
+      outputDirectory: shortText.optional(),
+      rootDirectory: shortText.optional(),
+      publicSource: z.boolean().optional(),
+      serverlessFunctionRegion: z.string().max(32).optional(),
+      gitRepository: z
+        .object({
+          type: z.enum(['github', 'gitlab', 'bitbucket']),
+          repo: z.string().min(1).max(200),
+        })
+        .strict()
+        .optional(),
+      environmentVariables: z.array(createProjectEnv).max(50).optional(),
+    })
+    .strict(),
+  VERCEL_UPDATE_PROJECT2: z
+    .object({
+      ...scope,
+      idOrName: id,
+      name: z.string().min(1).max(100).optional(),
+      framework: z.string().max(64).optional(),
+      nodeVersion: z.string().max(16).optional(),
+      buildCommand: commandText.optional(),
+      devCommand: commandText.optional(),
+      installCommand: commandText.optional(),
+      outputDirectory: shortText.optional(),
+      rootDirectory: shortText.optional(),
+      publicSource: z.boolean().optional(),
+      serverlessFunctionRegion: z.string().max(32).optional(),
+      autoAssignCustomDomains: z.boolean().optional(),
+      previewDeploymentsDisabled: z.boolean().optional(),
+    })
+    .strict(),
+  VERCEL_CREATE_NEW_DEPLOYMENT: z
+    .object({
+      ...scope,
+      name: z.string().min(1).max(100),
+      project: id.optional(),
+      deploymentId: id.optional(),
+      target: z.enum(['production', 'staging']).optional(),
+      forceNew: z.enum(['0', '1']).optional(),
+      skipAutoDetectionConfirmation: z.enum(['0', '1']).optional(),
+      files: z.array(deploymentFile).max(200).optional(),
+      gitSource: gitSource.optional(),
+      meta: z.record(z.string().max(64), z.string().max(512)).optional(),
+      projectSettings: projectSettings.optional(),
+    })
+    .strict(),
+  VERCEL_CANCEL_DEPLOYMENT: z.object({ ...snakeScope, id }).strict(),
+  VERCEL_REQUEST_PROMOTE: z.object({ ...scope, projectId: id, deploymentId: id }).strict(),
+  VERCEL_REQUEST_ROLLBACK: z
+    .object({
+      ...snakeScope,
+      project_id: id,
+      deployment_id: id,
+      description: z.string().max(500).optional(),
+    })
+    .strict(),
+  VERCEL_ADD_PROJECT_DOMAIN: z
+    .object({
+      ...scope,
+      idOrName: id,
+      name: domainName,
+      redirect: domainName.optional(),
+      redirectStatusCode: redirectCode.optional(),
+      gitBranch: z.string().max(250).optional(),
+      customEnvironmentId: id.optional(),
+    })
+    .strict(),
+  VERCEL_VERIFY_PROJECT_DOMAIN: z.object({ ...scope, idOrName: id, domain: domainName }).strict(),
+  VERCEL_UPDATE_PROJECT_DOMAIN: z
+    .object({
+      ...scope,
+      idOrName: id,
+      domain: domainName,
+      redirect: domainName.optional(),
+      redirectStatusCode: redirectCode.optional(),
+      gitBranch: z.string().max(250).optional(),
+    })
+    .strict(),
+  VERCEL_REMOVE_PROJECT_DOMAIN: z
+    .object({
+      ...scope,
+      idOrName: id,
+      domain: domainName,
+      removeRedirects: z.boolean().optional(),
+    })
+    .strict(),
+  VERCEL_CREATE_DNS_RECORD: z
+    .object({
+      ...scope,
+      domain: domainName,
+      name: z.string().max(253),
+      type: dnsRecordType,
+      value: z.string().max(1024).optional(),
+      ttl: z.number().int().min(60).max(2_147_483_647).optional(),
+      mxPriority: z.number().int().min(0).max(65_535).optional(),
+      comment: z.string().max(500).optional(),
+    })
+    .strict(),
+  VERCEL_UPDATE_DNS_RECORD: z
+    .object({
+      ...scope,
+      recordId: id,
+      name: z.string().max(253).optional(),
+      type: dnsRecordType.optional(),
+      value: z.string().max(1024).optional(),
+      ttl: z.number().int().min(60).max(2_147_483_647).optional(),
+      mxPriority: z.number().int().min(0).max(65_535).optional(),
+      comment: z.string().max(500).optional(),
+    })
+    .strict(),
+  VERCEL_DELETE_DNS_RECORD: z.object({ ...scope, domain: domainName, recordId: id }).strict(),
+  VERCEL_ADD_ENVIRONMENT_VARIABLE: z
+    .object({
+      ...scope,
+      idOrName: id,
+      key: z.string().min(1).max(256),
+      value: z.string().max(65_536),
+      type: envType,
+      target: z.array(envTarget).min(1).max(3),
+      upsert: z.boolean().optional(),
+      comment: z.string().max(500).optional(),
+      gitBranch: z.string().max(250).optional(),
+      customEnvironmentIds: z.array(id).max(20).optional(),
+    })
+    .strict(),
+  VERCEL_EDIT_PROJECT_ENV: z
+    .object({
+      ...scope,
+      idOrName: id,
+      id,
+      key: z.string().min(1).max(256).optional(),
+      value: z.string().max(65_536).optional(),
+      type: envType.optional(),
+      target: z.array(envTarget).min(1).max(3).optional(),
+      comment: z.string().max(500).optional(),
+      gitBranch: z.string().max(250).optional(),
+      customEnvironmentIds: z.array(id).max(20).optional(),
+    })
+    .strict(),
+  VERCEL_DELETE_PROJECT_ENV: z
+    .object({
+      ...scope,
+      idOrName: id,
+      id,
+      customEnvironmentId: id.optional(),
+    })
+    .strict(),
+  VERCEL_CREATE_BLOB_STORE: z
+    .object({
+      name: z.string().min(1).max(70),
+      access: z.enum(['public', 'private']).optional(),
+      region: blobRegion.optional(),
+      projectId: id.optional(),
+    })
+    .strict(),
+  VERCEL_CONNECT_BLOB_STORE: z
+    .object({
+      storeId: id,
+      projectId: id,
+      envVarPrefix: z
+        .string()
+        .regex(/^[A-Z0-9_]{1,64}$/u)
+        .optional(),
+      envVarEnvironments: z.array(envTarget).min(1).max(3).optional(),
+    })
+    .strict(),
+}
+
+const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
+  ...READ_TOOL_SCHEMAS,
+  ...WRITE_TOOL_SCHEMAS,
+}
+
+export const VERCEL_READ_TOOLS = new Set(Object.keys(READ_TOOL_SCHEMAS))
+export const VERCEL_WRITE_TOOLS = new Set(Object.keys(WRITE_TOOL_SCHEMAS))
+export const VERCEL_TOOLS = new Set(Object.keys(TOOL_SCHEMAS))
+
+export function vercelToolArguments(tool: string, args: Record<string, unknown>) {
+  const parsed = TOOL_SCHEMAS[tool]?.safeParse(args)
+
+  if (!parsed?.success)
+    throw new AppError(400, 'vercel_arguments_not_allowed', 'Unsupported Vercel tool arguments')
+
+  return parsed.data
 }
 
 function vercelAuthConfig(): Promise<string> {
@@ -122,14 +496,17 @@ export async function executeVercelTool(
   userId: string,
   tool: string,
   args: Record<string, unknown>,
+  options?: { writeEnabled?: boolean },
 ) {
-  if (!TOOL_SLUG.test(tool)) throw new AppError(400, 'vercel_invalid_tool', 'Invalid Vercel tool')
-  if (isBlockedVercelTool(tool))
+  if (!VERCEL_TOOLS.has(tool))
+    throw new AppError(400, 'vercel_tool_not_allowed', 'Unsupported Vercel tool')
+  if (VERCEL_WRITE_TOOLS.has(tool) && !options?.writeEnabled)
     throw new AppError(
       403,
-      'vercel_tool_not_allowed',
-      'This Vercel tool is not available to agents because it reads secrets or manages tokens, the account, or integration configurations',
+      'vercel_write_not_enabled',
+      'This Vercel connection is read-only. Reconnect Vercel to authorize write access.',
     )
+  const toolArguments = vercelToolArguments(tool, args)
 
   await verifyVercelConnection(accountId, userId)
   const result = await composioRequest<{
@@ -140,7 +517,7 @@ export async function executeVercelTool(
   }>('POST', `/tools/execute/${tool}`, {
     connected_account_id: accountId,
     user_id: userId,
-    arguments: args,
+    arguments: toolArguments,
     version: VERSION,
   })
 

@@ -54,20 +54,28 @@ describe('Grafana and SonarQube lines', () => {
 })
 
 describe('appendVercelIntegrationLines', () => {
-  test('describes read and write Vercel capabilities without stale read-only copy', () => {
+  test('reports per-binding write access without stale Figma copy', () => {
     const lines: string[] = []
 
     appendVercelIntegrationLines(
       lines,
-      [{ integrationId: '0123456789abcdef01234569', label: 'Team Vercel', handle: 'acme' }],
+      [
+        {
+          integrationId: '0123456789abcdef01234569',
+          label: 'New Vercel',
+          handle: 'acme',
+          writeEnabled: true,
+        },
+        { integrationId: '0123456789abcdef0123456a', label: 'Legacy Vercel', handle: 'legacy' },
+      ],
       'team-1',
     )
 
     const text = lines.join('\n')
 
-    expect(text).toContain('Vercel integrations (read and write, via Composio):')
+    expect(text).toContain('access=read and write;')
+    expect(text).toContain('access=read-only (reconnect for writes);')
     expect(text).toContain('skills/vercel/scripts/composio.sh team-1 0123456789abcdef01234569 TOOL')
-    expect(text).not.toContain('read-only')
     expect(text).not.toContain('rendered images')
   })
 })
