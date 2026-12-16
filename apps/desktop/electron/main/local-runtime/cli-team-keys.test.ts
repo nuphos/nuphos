@@ -32,4 +32,8 @@ test('the host opens a team with the keys the CLI reads, and refuses in its word
     )('t1'),
     { message: 'This computer does not hold the team key: ask an administrator to approve it' },
   )
+  // The refusal reaches the backend, so a key the CLI printed is never quoted in it.
+  await assert.rejects(fake('garbled', `echo '${key.toString('base64')}'`)('t1'), {
+    message: 'The Nuphos CLI could not read the team key',
+  })
 })

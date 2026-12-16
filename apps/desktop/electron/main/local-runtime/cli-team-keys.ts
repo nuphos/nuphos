@@ -18,7 +18,7 @@ export const cliTeamKeys =
         ['vault', 'team', 'keys', '--team', teamId],
         { encoding: 'utf8', timeout: 10_000 },
       )
-      const keys = JSON.parse(stdout) as { version: number; key: string }[]
+      const keys = parsed(stdout)
 
       return new Map(keys.map(({ version, key }) => [version, Buffer.from(key, 'base64')]))
     } catch (error) {
@@ -27,3 +27,12 @@ export const cliTeamKeys =
       throw stderr ? new Error(stderr.replace(/^nuphos: /u, '')) : error
     }
   }
+
+/** The CLI's output. Not its parse error, which would quote it: the team key. */
+function parsed(stdout: string): { version: number; key: string }[] {
+  try {
+    return JSON.parse(stdout) as { version: number; key: string }[]
+  } catch {
+    throw new Error('The Nuphos CLI could not read the team key')
+  }
+}
