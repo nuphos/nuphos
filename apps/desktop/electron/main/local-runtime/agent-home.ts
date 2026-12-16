@@ -199,8 +199,6 @@ export function prepareAgentHome(
   userDir: string,
   workspace: string,
   env: NodeJS.ProcessEnv = process.env,
-  /** False on a Box, whose agents sign in apart from the machine's own users. */
-  shareLogin = true,
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
   if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
@@ -208,8 +206,7 @@ export function prepareAgentHome(
 
   if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)
   if (home && provider === 'antigravity') linkKeychains(home, env)
-  if (home && shareLogin && OWNER_LOGIN_PROVIDERS.includes(provider))
-    linkOwnerLogin(provider, home, env)
+  if (home && OWNER_LOGIN_PROVIDERS.includes(provider)) linkOwnerLogin(provider, home, env)
 
   return home
 }

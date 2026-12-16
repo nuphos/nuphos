@@ -442,17 +442,10 @@ test("an agent's key closes when it stops, exits or fails to start, and only its
   assert.equal(await nuphosVaultToken(failed.env), null)
 })
 
-test('a Box starts Antigravity with its token file, so resetting the Box signs it out', async () => {
+test('`nuphos agent` starts Antigravity with its token file, so a reset signs it out', async () => {
   const computer = { apiUrl: 'http://127.0.0.1:1', userId: 'u', deviceId: 'd', credential: 'c' }
 
-  assert.equal(
-    (await agentHostDeps({ ...computer, box: true }).userEnv()).AGY_CLI_FORCE_FILE_TOKEN_STORAGE,
-    '1',
-  )
-  // A person's computer keeps the sign-in its own CLI chose.
-  assert.equal(
-    (await agentHostDeps(computer).userEnv()).AGY_CLI_FORCE_FILE_TOKEN_STORAGE,
-    process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE,
-  )
+  for (const joined of [computer, null])
+    assert.equal((await agentHostDeps(joined).userEnv()).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
   assert.equal((await agentHostDeps(null).userEnv()).HOME, process.env.HOME)
 })

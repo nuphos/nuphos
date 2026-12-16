@@ -367,7 +367,7 @@ function ownerLogins(t: { after: (fn: () => void) => void }, files: readonly str
 }
 
 for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
-  test(`the computer’s own ${provider} starts signed in with the terminal’s login, and an added or Box one does not`, (t) => {
+  test(`the computer’s own ${provider} starts signed in with the terminal’s login, and an added one does not`, (t) => {
     const f = ownerLogins(t, files)
     const home = prepareAgentHome(provider as 'grok', path.join(f.dir, 'own'), f.dir, f.env)
 
@@ -376,13 +376,9 @@ for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
       assert.equal(readFileSync(path.join(home, file), 'utf8'), '{"token":"terminal"}')
       assert.equal(readlinkSync(path.join(home, file)), path.join(f.owner, file))
     }
-    const box = prepareAgentHome(provider as 'grok', path.join(f.dir, 'box'), f.dir, f.env, false)
     const added = prepareIsolatedAgentHome(provider as 'grok', path.join(f.dir, 'added'), f.dir)
 
-    for (const file of files) {
-      assert.equal(existsSync(path.join(box ?? '', file)), false)
-      assert.equal(existsSync(path.join(added ?? '', file)), false)
-    }
+    for (const file of files) assert.equal(existsSync(path.join(added ?? '', file)), false)
   })
 }
 

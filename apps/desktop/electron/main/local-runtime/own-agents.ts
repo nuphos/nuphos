@@ -62,23 +62,10 @@ export function writeOwnAgents(dir: string, agents: Iterable<LocalAgentProvider>
 export const usedAgent = (dir: string, provider: LocalAgentProvider) =>
   existsSync(path.join(dir, `openab-home-${provider}`, '.openab', 'thread_map.json'))
 
-/** OpenCode runs signed out on its free models, so on a person's computer only a config Nuphos
- *  wrote, a custom provider's, says someone set it up. A Box's was installed for it. */
+/** OpenCode runs signed out on its free models, so only a config Nuphos wrote, a custom
+ *  provider's, says someone set it up. */
 const configuredOpenCode = (dir: string) =>
   existsSync(path.join(dir, agentHomeName('opencode'), '.config', 'opencode', 'opencode.json'))
-
-/**
- * A Box's whole computer is Nuphos's, so its Codex login, which the agent's home links to, is
- * Nuphos's to delete. On a person's computer it is their own CLI login: never touched.
- */
-function deleteOwnerLogin(
-  deps: LocalRuntimeControllerDeps,
-  provider: LocalAgentProvider,
-  env: NodeJS.ProcessEnv,
-) {
-  if (deps.ownsMachine && provider === 'codex')
-    rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
-}
 
 function ownProvider(provider: unknown): LocalAgentProvider {
   if (!LOCAL_AGENT_PROVIDERS.includes(provider as LocalAgentProvider))
@@ -111,9 +98,8 @@ export class OwnAgents {
   readonly has = (provider: LocalAgentProvider) => this.listed.has(provider)
 
   /**
-   * Reads the list. The first start that keeps one adopts the agents signed in on this computer.
-   * On a person's computer it also adopts those already used, and OpenCode, which needs no
-   * sign-in, only when used or set up.
+   * Reads the list. The first start that keeps one adopts the agents signed in or already used
+   * on this computer, and OpenCode, which needs no sign-in, only when used or set up.
    */
   async load(userId: string | null): Promise<void> {
     this.userId = userId
@@ -127,11 +113,8 @@ export class OwnAgents {
       const env = await this.deps.userEnv()
       const adopted = await Promise.all(
         LOCAL_AGENT_PROVIDERS.map(async (provider) => {
-          // A Box's removal before the list left the sessions behind: there only a sign-in counts.
-          if (!this.deps.ownsMachine) {
-            if (usedAgent(dir, provider)) return true
-            if (provider === 'opencode') return configuredOpenCode(dir)
-          }
+          if (usedAgent(dir, provider)) return true
+          if (provider === 'opencode') return configuredOpenCode(dir)
           const cli = await this.deps.probeCli(
             provider,
             env,
@@ -168,7 +151,6 @@ export class OwnAgents {
   /** Unlists the agent for good and deletes its home and sessions, never the computer's own login. */
   private async remove(provider: LocalAgentProvider, userId: string) {
     const dir = userDir(this.deps.dataDir(), userId)
-    const env = await this.deps.userEnv()
 
     this.listed.delete(provider)
     this.save(userId)
@@ -178,13 +160,15 @@ export class OwnAgents {
       await rm(path.join(dir, `openab-home-${provider}`), { recursive: true, force: true })
       if (provider === 'claude-code') writeVaultRef(dir, null)
       if (isAgent(provider)) await this.deps.providerKeys?.delete(providerAccount(dir, provider))
-      deleteOwnerLogin(this.deps, provider, env)
     })
     // Read the computer's own CLI again, so the app can offer its sign-in.
     await this.host.refresh(false, [provider])
   }
 
-  /** Signs the agent out but keeps it: its settings, sessions and workspace stay. */
+  /**
+   * Signs the agent out but keeps it: its settings, sessions and workspace stay. Only the backend
+   * asks, for a sign-in Nuphos wrote, so Codex's login, which the home links to, goes too.
+   */
   private async reset(provider: LocalAgentProvider, userId: string) {
     const env = await this.deps.userEnv()
     const home =
@@ -192,7 +176,7 @@ export class OwnAgents {
       userDir(this.deps.dataDir(), userId, agentHomeName(provider))
     const left = await this.host.whileStopped(provider, () => {
       deleteAgentCredentials(provider, home)
-      deleteOwnerLogin(this.deps, provider, env)
+      if (provider === 'codex') rmSync(path.join(codexOwnerHome(env), 'auth.json'), { force: true })
 
       return credentialsLeft(provider, home, this.deps)
     })

@@ -44,7 +44,7 @@ import {
   watchDesktops,
   withDesktopRequests,
 } from './desktop-pool.ts'
-import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
+import { deviceCredentialFor, exitRevoked, tunnelUrlFor } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
@@ -144,7 +144,6 @@ if (!bundle()) {
 
 const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   bundle,
-  ownsMachine: ownsMachine(deviceCredential),
   dataDir: () => dataDir,
   nodeExecPath: process.execPath,
   backendUrl: apiUrl(),
@@ -154,7 +153,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   readCliCache: (userId) => readCliCache(dataDir, userId),
   writeCliCache: (userId, cli) => writeCliCache(dataDir, userId, cli),
   onChange: report,
-  prepareAgentHome: (p, u, w, e) => prepareAgentHome(p, u, w, e, !ownsMachine(deviceCredential)),
+  prepareAgentHome,
   registerDevice: async () => {
     if (deviceCredential) return
     await callJson('PUT', '/agent/devices', {
@@ -165,7 +164,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       allowLocalExec: true,
     })
   },
-  createProcess: () => new OpenabProcess({ ownsMachine: ownsMachine(deviceCredential) }),
+  createProcess: () => new OpenabProcess(),
   probeModels: bundledModelProbe(bundle),
   createTunnel: withE2eStagedUpdate(stop, (runtime, runtimeStatus, onChange, runtimeInstances) => {
     const [agentStatus, agentInstances] = agentUpdates.wrap(runtimeStatus, runtimeInstances)
@@ -227,10 +226,7 @@ const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 // Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
 const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
-const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, {
-  ownsMachine: ownsMachine(deviceCredential),
-  log,
-})
+const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, { log })
 
 /** The tunnel's desktops, whose holders ride along with the agents' status. */
 function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances) {

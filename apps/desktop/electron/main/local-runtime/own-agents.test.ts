@@ -8,7 +8,6 @@ import { prepareAgentHome } from './agent-home.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { withCustomAgentStatus } from './custom-agent.ts'
 import { localProviders } from './custom-provider-local.ts'
-import { ownsMachine } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 
 import type { LocalRuntimeControllerDeps } from './controller-types.ts'
@@ -17,9 +16,8 @@ import type { KeyStore } from './custom-provider.ts'
 // A computer whose own agents are signed in: Claude in its own home, Codex through the
 // link to the computer user's ~/.codex/auth.json. OpenCode is installed and, as OpenCode
 // does with no provider, reports itself signed in.
-function box(
+function computer(
   t: { after: (fn: () => void) => void },
-  ownsMachine: boolean,
   wrap = (deps: LocalRuntimeControllerDeps) => deps,
 ) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'nuphos-own-agents-'))
@@ -39,7 +37,6 @@ function box(
   writeFileSync(claudeLogin, '{}')
   const adapter = { entry: '/mock/adapter', bridge: '/mock/bridge', version: '1' }
   const deps: LocalRuntimeControllerDeps = {
-    ownsMachine,
     bundle: () => ({
       root: '/mock',
       openab: '/mock/openab',
@@ -130,40 +127,8 @@ function box(
   }
 }
 
-test('a Box removes its own agents for good, also across a restart', async (t) => {
-  const joined = {
-    apiUrl: 'https://x',
-    userId: 'alice',
-    deviceId: 'b',
-    credential: 'c',
-    box: true as const,
-  }
-  const { start, signedIn, listed, reported, owner } = box(t, ownsMachine(joined))
-  const controller = await start()
-
-  assert.deepEqual(signedIn(controller), { 'claude-code': true, codex: true })
-  assert.deepEqual(reported(controller), ['claude-code', 'codex', 'opencode'])
-  assert.deepEqual(controller.status().agentInventory, ['claude-code', 'codex', 'opencode'])
-  for (const provider of ['claude-code', 'codex', 'opencode'])
-    assert.deepEqual(await controller.instanceRequest({ method: 'remove', provider }), {})
-  assert.deepEqual(listed(controller), [])
-  assert.deepEqual(reported(controller), [])
-  assert.deepEqual(signedIn(controller), { 'claude-code': false, codex: false })
-  // A Box's Codex login, which the home linked to, is Nuphos's: it goes too.
-  assert.equal(existsSync(path.join(owner, 'auth.json')), false)
-  await controller.shutdown()
-  assert.deepEqual(listed(await start()), [])
-})
-
-test('a person’s computer removes its own agents for good and keeps its CLI logins', async (t) => {
-  // Joined with a token of its own, it holds a credential, but the backend never said Box.
-  const joined = {
-    apiUrl: 'https://example.test',
-    userId: 'alice',
-    deviceId: 'mac',
-    credential: 'nbx_x',
-  }
-  const { start, signedIn, listed, reported, owner } = box(t, ownsMachine(joined))
+test('a computer removes its own agents for good and keeps its CLI logins', async (t) => {
+  const { start, signedIn, listed, reported, owner } = computer(t)
   const controller = await start()
 
   assert.deepEqual(listed(controller), ['claude-code', 'codex'])
@@ -196,7 +161,7 @@ test('a person’s computer removes its own agents for good and keeps its CLI lo
 })
 
 test('the first start lists the agents signed in here or used before, and OpenCode only if used or set up', async (t) => {
-  const { start, listed, root } = box(t, false)
+  const { start, listed, root } = computer(t)
   const used = (provider: string) => {
     const map = path.join(root, 'users', 'alice', `openab-home-${provider}`, '.openab')
 
@@ -217,7 +182,7 @@ test('the first start lists the agents signed in here or used before, and OpenCo
 })
 
 test('an OpenCode used before the upgrade stays listed', async (t) => {
-  const { start, listed, root } = box(t, false)
+  const { start, listed, root } = computer(t)
   const map = path.join(root, 'users', 'alice', 'openab-home-opencode', '.openab')
 
   mkdirSync(map, { recursive: true })
@@ -225,30 +190,8 @@ test('an OpenCode used before the upgrade stays listed', async (t) => {
   assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
 })
 
-test('a Box lists its OpenCode, also without a gifted model', async (t) => {
-  const { start, listed } = box(t, true)
-
-  // A deployment without an OpenRouter key writes no config (box-openrouter.ts).
-  assert.deepEqual(listed(await start()), ['claude-code', 'codex', 'opencode'])
-})
-
-test('a Box does not list again the agents it removed before the upgrade', async (t) => {
-  const { start, listed, root, owner, claudeLogin } = box(t, true)
-
-  // The old removal deleted the logins but left the sessions behind.
-  rmSync(path.join(owner, 'auth.json'))
-  rmSync(claudeLogin)
-  for (const provider of ['claude-code', 'codex']) {
-    const map = path.join(root, 'users', 'alice', `openab-home-${provider}`, '.openab')
-
-    mkdirSync(map, { recursive: true })
-    writeFileSync(path.join(map, 'thread_map.json'), '{}')
-  }
-  assert.deepEqual(listed(await start()), ['opencode'])
-})
-
-test('a person’s computer lists the OpenCode Nuphos set up for it', async (t) => {
-  const { start, listed, root } = box(t, false)
+test('a computer lists the OpenCode Nuphos set up for it', async (t) => {
+  const { start, listed, root } = computer(t)
   // Where a custom provider's config goes (custom-provider-opencode.ts).
   const config = path.join(root, 'users', 'alice', 'opencode-home', '.config', 'opencode')
 
@@ -258,7 +201,7 @@ test('a person’s computer lists the OpenCode Nuphos set up for it', async (t) 
 })
 
 test('a kept list is the one the host goes by', async (t) => {
-  const { start, listed, root } = box(t, true)
+  const { start, listed, root } = computer(t)
 
   mkdirSync(path.join(root, 'users', 'alice'), { recursive: true })
   writeFileSync(path.join(root, 'users', 'alice', 'agents.json'), '{"agents":["opencode"]}')
@@ -266,7 +209,7 @@ test('a kept list is the one the host goes by', async (t) => {
 })
 
 test('a finished sign-in of an agent is checked at once, not at the next poll', async (t) => {
-  const { start, signedIn, owner } = box(t, false)
+  const { start, signedIn, owner } = computer(t)
 
   rmSync(path.join(owner, 'auth.json'))
   const controller = await start()
@@ -283,7 +226,7 @@ test('a finished sign-in of an agent is checked at once, not at the next poll', 
 })
 
 test('removing names a known provider', async (t) => {
-  const { start } = box(t, true)
+  const { start } = computer(t)
   const controller = await start()
 
   await assert.rejects(
@@ -293,7 +236,7 @@ test('removing names a known provider', async (t) => {
 })
 
 test('removing an agent deletes its home, token file included, and its sessions', async (t) => {
-  const { start, listed, root } = box(t, false)
+  const { start, listed, root } = computer(t)
   const user = path.join(root, 'users', 'alice')
   const token = path.join(
     user,
@@ -318,8 +261,8 @@ test('removing an agent deletes its home, token file included, and its sessions'
   assert.equal(listed(controller).includes('antigravity'), false)
 })
 
-test('a Box resets an agent: it is stopped and its logins go, its sessions stay', async (t) => {
-  const { start, signedIn, owner, claudeHome, stops } = box(t, true)
+test('a reset stops the agent and deletes its logins, the Codex one it links to too, but keeps its sessions', async (t) => {
+  const { start, signedIn, owner, claudeHome, stops } = computer(t)
   const session = path.join(claudeHome, 'projects', 'work', 'session.jsonl')
   const controller = await start()
 
@@ -346,14 +289,6 @@ test('a Box resets an agent: it is stopped and its logins go, its sessions stay'
   )
 })
 
-test('a person’s computer resets its own Codex without touching the computer’s login', async (t) => {
-  const { start, owner } = box(t, false)
-  const controller = await start()
-
-  assert.deepEqual(await controller.instanceRequest({ method: 'reset', provider: 'codex' }), {})
-  assert.equal(existsSync(path.join(owner, 'auth.json')), true)
-})
-
 /** A promise and the function that settles it. */
 function gate() {
   let open = () => {}
@@ -367,7 +302,7 @@ function gate() {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
 
 test('an agent shut down during its reset stays stopped', async (t) => {
-  const { start, startedSignedIn, hold } = box(t, true)
+  const { start, startedSignedIn, hold } = computer(t)
   const controller = await start()
   const stop = gate()
 
@@ -386,7 +321,7 @@ test('an agent shut down during its reset stays stopped', async (t) => {
 })
 
 test('a refresh during a reset starts the agent only once its login is gone', async (t) => {
-  const { start, signedIn, startedSignedIn, hold } = box(t, true)
+  const { start, signedIn, startedSignedIn, hold } = computer(t)
   const controller = await start()
   const stop = gate()
 
@@ -407,7 +342,7 @@ test('a refresh during a reset starts the agent only once its login is gone', as
 })
 
 test('a reset waits for a running model read, which can save the login again', async (t) => {
-  const { hold, start, claudeLogin } = box(t, true)
+  const { hold, start, claudeLogin } = computer(t)
   const probe = gate()
 
   hold.probe = probe.until
@@ -422,7 +357,7 @@ test('a reset waits for a running model read, which can save the login again', a
 })
 
 test('a reset fails while a key from the computer keeps the agent signed in', async (t) => {
-  const { start, claudeLogin } = box(t, true, (deps) =>
+  const { start, claudeLogin } = computer(t, (deps) =>
     withHostProvider({ ANTHROPIC_API_KEY: 'k' }, deps, () => {}),
   )
   const controller = await start()
@@ -436,7 +371,7 @@ test('a reset fails while a key from the computer keeps the agent signed in', as
 })
 
 test('a saved custom ACP is listed, and removing it removes its runtime', async (t) => {
-  const { start, listed, reported, root } = box(t, false, (deps) => ({
+  const { start, listed, reported, root } = computer(t, (deps) => ({
     ...deps,
     probeCli: withCustomAgentStatus(deps.probeCli),
   }))
