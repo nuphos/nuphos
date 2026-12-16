@@ -827,7 +827,7 @@ instances need manual verification on each supported desktop platform. The
 account-free test suite covers the CLI protocol and lifecycle, not those provider
 services.
 
-Use CLI 1.5.26 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes and lazy MCP tool loading.
+Use CLI 1.5.26 or newer on desktop hosts to include the upstream ACP lifecycle fixes and lazy MCP tool loading.
 
 Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
 its sign-in as a file in its own home, so one computer can run several independently
