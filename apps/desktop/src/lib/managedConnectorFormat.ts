@@ -105,13 +105,13 @@ export function managedCatalogProps(
   connectors: readonly ManagedConnectorView[],
   key: string,
   onOpen: () => void,
-  installed: readonly { account: string; managed?: boolean }[] = [],
+  installed: readonly { key: string; account: string }[] = [],
 ) {
   const found = findManagedConnector(connectors, key)
 
   if (!found) return null
   const summary = managedCatalogSummary(found)
-  const own = installed.filter((row) => !row.managed)
+  const own = installed.filter((row) => !row.key.startsWith('managed:'))
 
   if (own.length > 0) {
     const ownText =

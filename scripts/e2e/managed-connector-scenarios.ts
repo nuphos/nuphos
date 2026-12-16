@@ -223,12 +223,14 @@ export const managedConnectorScenarios: Scenario[] = [
 
         await bindDialog.waitFor()
         const enrollBtn = bindDialog.getByRole('button', { name: 'Add this computer to Vault' })
+        const labelInput = bindDialog.getByPlaceholder('e.g. Acme Monid')
 
-        if (await enrollBtn.isVisible().catch(() => false)) {
+        await enrollBtn.or(labelInput).waitFor()
+        if (await enrollBtn.isVisible()) {
           await enrollBtn.click()
         }
-        await bindDialog.getByPlaceholder('e.g. Acme Monid').waitFor()
-        await bindDialog.getByPlaceholder('e.g. Acme Monid').fill('Acme Monid')
+        await labelInput.waitFor()
+        await labelInput.fill('Acme Monid')
         await bindDialog.getByPlaceholder('Paste your Monid API key').fill(fakeKey)
         await bindDialog.getByRole('button', { name: 'Connect', exact: true }).click()
         await bindDialog.waitFor({ state: 'detached' })
@@ -270,11 +272,12 @@ export const managedConnectorScenarios: Scenario[] = [
         await page.getByRole('option', { name: /Monid/ }).click()
         await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
         await page
-          .getByRole('dialog')
+          .getByRole('alertdialog')
           .getByRole('button', { name: 'Disconnect', exact: true })
           .click()
         await page.getByText('No personal or team Monid API key connected yet.').waitFor()
         await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'detached' })
       } finally {
         inDatabase(
           stack,

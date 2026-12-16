@@ -114,9 +114,23 @@ test('managed connector credential picker section formats included and exhausted
 
 test('managedCatalogProps surfaces own Vault Monid keys cleanly across managed states', () => {
   const noop = () => undefined
-  const managedRow = { account: 'Monid', managed: true }
-  const ownOne = [{ account: 'Acme Monid' }]
-  const ownTwo = [{ account: 'Acme Monid' }, { account: 'Research Monid' }]
+  const managedRow = { key: 'managed:monid', account: 'Monid' }
+  const ownOne = [{ key: 'monid:1', account: 'Acme Monid' }]
+  const ownTwo = [
+    { key: 'monid:1', account: 'Acme Monid' },
+    { key: 'monid:2', account: 'Research Monid' },
+  ]
+
+  const managedOnly = managedCatalogProps(
+    [{ id: 'monid', name: 'Monid', status: 'included', usage: USAGE }],
+    'monid',
+    noop,
+    [managedRow],
+  )
+
+  assert.equal(managedOnly?.badge, 'Included')
+  assert.equal(managedOnly?.connectedSummary?.attention, false)
+  assert.equal(managedOnly?.connectedSummary?.text, 'No API key needed · $0.42 of $5.00 used')
 
   const withIncluded = managedCatalogProps(
     [{ id: 'monid', name: 'Monid', status: 'included', usage: USAGE }],
