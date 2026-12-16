@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Check, ChevronRight, Link2Off } from 'lucide-react'
+import { Bot, Check, ChevronRight, Link2Off } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../i18n'
@@ -52,12 +52,14 @@ export function EntityRow({
       <div className={clsx(ROW, 'cursor-default text-tertiary')}>
         {divided && hairline}
         <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-dashed border-line-control">
-          <Link2Off size={14} aria-hidden />
+          {entity.name ? <Bot size={14} aria-hidden /> : <Link2Off size={14} aria-hidden />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] leading-5">{t('Item unavailable')}</span>
+          <span className="block truncate text-[13.5px] leading-5">
+            {entity.name ?? t('Item unavailable')}
+          </span>
           <span className="block truncate text-[12px] leading-4">
-            {t('Removed or not shared with you')}
+            {entity.name ? t('Bot') : t('Removed or not shared with you')}
           </span>
         </span>
       </div>
@@ -189,8 +191,8 @@ export function EntityChip({
           'cursor-default border border-dashed border-line-control text-tertiary',
         )}
       >
-        <Link2Off size={12} aria-hidden />
-        {t('Unavailable')}
+        {entity.name ? <Bot size={12} aria-hidden /> : <Link2Off size={12} aria-hidden />}
+        {entity.name ?? t('Unavailable')}
       </span>
     )
   if (!entity)

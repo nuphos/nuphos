@@ -3,7 +3,7 @@
 // whoever manages the computer turned it off, at a check that finds no task running. Unlike the
 // Desktop it does not wait for idle minutes: a computer several agents use is free between turns
 // but never for long (#4210).
-// `nuphos update` installs the release and restarts the service the host runs under.
+// `nuphos update` installs it and restarts the service the host runs under, also for Update.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
@@ -15,6 +15,7 @@ import { DEFAULT_AUTO_INSTALL, parseAutoInstall, shouldAutoInstall } from '../au
 
 import { RuntimeTaskActivity } from './sleep-prevention.ts'
 
+import type { AppUpdateStatus } from './app-update-request.ts'
 import type { AutoInstallPreferences } from '../auto-update.ts'
 
 export const CLI_UPDATE_CHECK_MS = 15 * 60_000
@@ -147,6 +148,34 @@ export function startCliAutoUpdate(
   }
 }
 
+/** Gives the backend's `update` request to `update`, and every other request to `handle`. */
+export function withAppUpdate(
+  handle: ((request: unknown) => Promise<unknown>) | undefined,
+  update: {
+    ready: () => { failedBefore: boolean } | null
+    install: () => void
+    /** Lets the answer reach the backend before the app quits. */
+    defer?: (run: () => void) => void
+  },
+): (request: unknown) => Promise<unknown> {
+  return (request) => {
+    if ((request as { method?: unknown } | null)?.method !== 'update')
+      return handle?.(request) ?? Promise.reject(new Error('Instance management unavailable'))
+    const ready = update.ready()
+
+    if (!ready) return Promise.reject(new Error('No update is downloaded on this computer yet.'))
+    if (ready.failedBefore)
+      return Promise.reject(
+        new Error('The last update did not install on this computer. Install it there.'),
+      )
+    const defer = update.defer ?? ((run) => setTimeout(run, 1_000))
+
+    defer(update.install)
+
+    return Promise.resolve({})
+  }
+}
+
 /**
  * The switch, changed from the computer's card (`method: 'autoInstall'`); every other request goes
  * to `handle`. `write` keeps it where this computer reads it.
@@ -185,39 +214,87 @@ export function writeCliAutoInstall(home: string, value: unknown): AutoInstallPr
 
 /**
  * What the CLI host adds for it: the task activity its tunnel reports to, and the status and
- * requests the computer's card reads and changes the switch through. Checks start at once.
+ * requests the computer's card reads and acts through: the switch, and Update, which installs
+ * the newest release the last check read at once (`method: 'update'`), as the Desktop restarts
+ * into its own (app-update-request.ts). Checks start at once.
  */
-export function cliAutoUpdate(apiUrl: () => string, changed: () => void, env = process.env) {
+export function cliAutoUpdate(
+  apiUrl: () => string,
+  changed: () => void,
+  env = process.env,
+  run = { latest: () => latestCliRelease(apiUrl()), update: runCliUpdate },
+) {
   const home = env.NUPHOS_AGENT_HOME
   const version = env.NUPHOS_CLI_VERSION
   // Set only when the host runs as the service, whose restart brings the update up (agent.rs).
   const exe = env.NUPHOS_CLI_EXE
+  const self = home && version && exe ? { home, version, exe } : undefined
   const activity = new RuntimeTaskActivity()
+  let latest: string | null = null
+  const read = async () => {
+    const before = latest
 
-  if (home && version && exe)
+    latest = await run.latest()
+    if (latest !== before) changed()
+
+    return latest
+  }
+  /** The newer release Update would install, if any. */
+  const staged = () => (self && latest && newerRelease(latest, self.version) ? latest : null)
+
+  if (self) {
+    void read().catch(() => null)
     startCliAutoUpdate(
       {
-        version,
-        home,
-        latest: () => latestCliRelease(apiUrl()),
+        version: self.version,
+        home: self.home,
+        latest: read,
         busy: () => activity.refresh(),
-        update: () => runCliUpdate(exe),
+        update: () => run.update(self.exe),
       },
       checkInterval(env),
     )
+  }
 
   return {
     activity,
-    // Only a host that updates itself shows the switch: a foreground one never would (#4792).
+    // Only a self-updating host has the switch and takes Update: a foreground one never would (#4792).
     wrap: <S extends object>(
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
-    ): [() => S & { autoInstall?: boolean }, typeof instances] =>
-      home && version && exe
-        ? [
-            () => ({ ...status(), autoInstall: readCliAutoInstall(home).enabled }),
-            withAutoInstallRequest(instances, (value) => writeCliAutoInstall(home, value), changed),
-          ]
-        : [status, instances],
+    ): [() => S & { autoInstall?: boolean; app?: AppUpdateStatus }, typeof instances] => {
+      if (!self) return [status, instances]
+      const { tried } = autoInstallFiles(self.home)
+
+      return [
+        () => {
+          const release = staged()
+
+          return {
+            ...status(),
+            autoInstall: readCliAutoInstall(self.home).enabled,
+            app: {
+              version: self.version,
+              ...(release && { update: { version: release, ready: true } }),
+            },
+          }
+        },
+        withAutoInstallRequest(
+          withAppUpdate(instances, {
+            ready: () => (staged() ? { failedBefore: readTried(tried) === staged() } : null),
+            install: () => {
+              const release = staged()
+
+              // Noted as the timer notes its own, so a release that comes back old is not retried.
+              void run.update(self.exe).then((started) => {
+                if (started && release) writeFileSync(tried, release)
+              })
+            },
+          }),
+          (value) => writeCliAutoInstall(self.home, value),
+          changed,
+        ),
+      ]
+    },
   }
 }

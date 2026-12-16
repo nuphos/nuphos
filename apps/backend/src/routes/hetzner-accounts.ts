@@ -83,7 +83,7 @@ hetznerAccountsRoutes.post(
       label,
       encryptedToken,
       createdAt: now,
-      access: await newBindingAccess(c, { now: now, highPrivilege: true }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await appendEnvironmentBinding(

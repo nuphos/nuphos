@@ -262,7 +262,7 @@ computer.
 
 | Command | What it does |
 | --- | --- |
-| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a Box in to its provider. `NAME` alone is refused |
+| `nuphos agents [NAME]` | List runtimes. With `NAME`, `--session <id>` moves a Task to it, `--default` makes it the runtime for new Tasks you start from this CLI, and `--login` signs the runtime `NAME` on a computer from Nuphos in to its provider. `NAME` alone is refused |
 | `nuphos bots [NAME]` | List your Bots in the team. `--create` creates a Bot named `NAME`, which runs with Full Access when you are signed in as yourself, and without it when signed in with an agent token; `--avatar` picks its face and `--agent <runtime id or label>` its runtime. `NAME --token` prints a [Bot token](#bot-tokens) |
 | `nuphos agent` | [Run this computer as a runtime](#run-this-computer-as-a-runtime) |
 | `nuphos agent-profile` | Change an agent token's name (`--name`) or avatar (`--avatar`) |
@@ -278,6 +278,9 @@ computer.
 | `nuphos vault set <name>` | Save an item. The value is read from stdin. A new item can be read only on this machine. A new value for an existing item keeps who can read it |
 | `nuphos vault get <name>` | Print an item's value. `--computer` reads it with the computer's own sign-in, on a computer added to Vault from the desktop app |
 | `nuphos vault list` / `rm <name>` | List item names, or delete an item |
+| `nuphos vault team status` | In an end-to-end encrypted team: whether this machine holds the team key, whether the key is backed up, and who holds it |
+| `nuphos vault team join` | Ask for the team key on this machine, which must be in your Vault. It prints the fingerprint an administrator checks |
+| `nuphos vault team approve <id>` | As an administrator, give a waiting phone or computer the team key, after you check its fingerprint |
 
 **Account and setup**
 

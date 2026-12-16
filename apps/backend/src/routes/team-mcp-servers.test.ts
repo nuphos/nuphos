@@ -81,6 +81,7 @@ function collection(name: string) {
 useDb({ db: () => ({ collection }) })
 
 let role: NuphosTeamRole = 'ADMINISTRATOR'
+let fromConversation = false
 
 useIdentity({
   getTeamMembership: () => ({ role, team: {} }),
@@ -92,6 +93,8 @@ app.use('*', async (c, next) => {
   c.set('teamId' as never, 'team-1')
   c.set('userId' as never, 'admin-1')
   c.set('teamRole' as never, role)
+  if (fromConversation)
+    c.set('conversationAgent' as never, { userId: 'admin-1', sessionId: 'conv-1' } as never)
   await next()
 })
 app.route('/mcp-servers', teamMcpServersRoutes)
@@ -130,6 +133,7 @@ beforeEach(() => {
   tables.clear()
   createdIndexes.length = 0
   role = 'ADMINISTRATOR'
+  fromConversation = false
   config.byos.outbound.allowPrivateHosts = false
 })
 
@@ -203,6 +207,21 @@ describe('team MCP server routes', () => {
     expect((await call('DELETE', `/${created.id}`)).status).toBe(404)
     expect((await call('GET', '')).status).toBe(200)
     expect(await bodyOf(await call('GET', ''))).toBe('{"mcpServers":[]}')
+  })
+
+  test('an agent conversation lists a URL without the user info or query a token may hide in', async () => {
+    // Writes refuse such a URL now; a row stored before that rule may still have one.
+    const url = 'https://user:pw@mcp.example.com/mcp?token=abc#frag'
+
+    expect((await call('POST', '', { name: 'Tokened', url })).status).toBe(400)
+    await create({ name: 'Tokened', url: 'https://mcp.example.com/mcp' })
+    stored().url = url
+    const listed = async () =>
+      ((await (await call('GET', '')).json()) as { mcpServers: { url: string }[] }).mcpServers
+
+    expect((await listed())[0]!.url).toBe(url)
+    fromConversation = true
+    expect((await listed())[0]!.url).toBe('https://mcp.example.com/mcp')
   })
 
   test('a header omitted from an update must already be stored', async () => {

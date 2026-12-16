@@ -55,7 +55,7 @@ async function load(locale: Locale): Promise<void> {
   }
   // A newer choice arrived while this one loaded.
   if (wanted !== locale) return
-  setMessages(messages)
+  setMessages(messages, locale)
   for (const listener of listeners) listener()
 }
 

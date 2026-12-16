@@ -46,7 +46,34 @@ import Foundation
         do { try broken.save(user: alice, token: "synthetic", origin: "https://api.nuphos.ai"); preconditionFailure("must refuse overwrite") } catch {}
         let locked = SavedAccounts(read: { throw URLError(.noPermissionsToReadFile) }, write: { _ in preconditionFailure("locked data must not be overwritten") })
         precondition(locked.error != nil)
-        do { try locked.save(user: alice, token: "synthetic", origin: "https://api.nuphos.ai"); preconditionFailure("must refuse overwrite") } catch {}
+        do { try locked.save(user: alice, token: "synthetic", origin: "https://api.nuphos.ai"); preconditionFailure("must refuse overwrite") }
+        catch { precondition(error.localizedDescription == locked.error, "the refusal must say why, not a decoding error") }
+        do { try locked.reload(); preconditionFailure("a registry still locked must not read as empty") } catch {}
+        precondition(locked.error != nil)
+
+        // A read before the first unlock fails; one after it must not stay refused (#7035).
+        let unlockedID = restored.accounts[0].id
+        var unlocked = false
+        let early = SavedAccounts(read: { if !unlocked { throw URLError(.noPermissionsToReadFile) }; return disk }, write: { value in
+            precondition(unlocked, "a locked registry must not be overwritten")
+            disk = value
+        })
+        precondition(early.error != nil && early.accounts.isEmpty)
+        unlocked = true
+        try early.reload()
+        precondition(early.error == nil)
+        precondition(early.accounts.map(\.id) == [unlockedID], "the read after the unlock restores the saved accounts")
+        try early.select(unlockedID)
+        precondition(early.active?.id == unlockedID)
+
+        // Saving reads the registry first, so a sign-in keeps the accounts already saved.
+        unlocked = false
+        let signingIn = SavedAccounts(read: { if !unlocked { throw URLError(.noPermissionsToReadFile) }; return disk }, write: { disk = $0 })
+        unlocked = true
+        try signingIn.save(user: bob, token: "bob-again", origin: "https://api.nuphos.ai")
+        precondition(signingIn.error == nil)
+        precondition(signingIn.accounts.count == 2, "a sign-in after the unlock must keep the saved accounts")
+        precondition(signingIn.active?.token == "bob-again")
         print("Saved account registry tests passed")
     }
 }

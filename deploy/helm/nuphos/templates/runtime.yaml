@@ -18,6 +18,11 @@ spec:
       labels:
         {{- include "nuphos.labels" . | nindent 8 }}
         {{- include "nuphos.selectorLabels" (list . "runtime") | nindent 8 }}
+      {{- with .Values.secrets.runtimeJoinToken }}
+      annotations:
+        # The token is read at start, so setting it restarts the runtime to join.
+        nuphos.ai/join-token: {{ sha256sum . | trunc 16 }}
+      {{- end }}
     spec:
       # The agent executes code here, so it gets no Kubernetes API credentials.
       automountServiceAccountToken: false

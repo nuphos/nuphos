@@ -1,4 +1,7 @@
+import { AppError } from '@/lib/errors'
 import { pruneAvatars } from '@/lib/identity/avatar-upload'
+import { isEnvelope } from '@/lib/identity/encryption'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { isBotChat } from './archive'
 import { pushTimelineEvent } from './participants'
@@ -21,15 +24,16 @@ const botChanged = (...change: Parameters<typeof botChange>) =>
 
 // Refuses to blank a title. The conversation already carries a usable one from
 // insert (`fallbackTitle`); overwriting it with '' leaves every reader falling
-// back to the raw first message.
+// back to the raw first message. An end-to-end encrypted team keeps no plaintext one.
 export async function updateConversationTitle(
   sessionId: string,
   userId: string,
+  teamId: string | undefined,
   title: string,
 ): Promise<boolean> {
   const next = title.trim()
 
-  if (!next) return false
+  if (!next || (!isEnvelope(next) && !(await teamCapabilities(teamId)).serverTitles)) return false
   const result = await agentConversations().updateOne(
     { sessionId, userId, titleManuallySet: { $ne: true } },
     { $set: { title: next } },
@@ -48,6 +52,12 @@ export async function renameConversation(
   const next = title.trim()
 
   if (!next || next.length > 120) return false
+  if (!isEnvelope(next) && !(await teamCapabilities(teamId)).serverTitles)
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      "Titles in an end-to-end encrypted team are encrypted on members' devices",
+    )
   const chat = await agentConversations().findOne(withTeamScope({ sessionId, userId }, teamId))
   // A Bot's chat is called by its Bot, so renaming the chat renames the Bot.
   const target = (chat && isBotChat(chat) && chat.agentSessionIds?.[0]) || sessionId

@@ -3,6 +3,7 @@
 import { logError } from '@/lib/observability'
 
 import { botPresence, botRuntimes } from './bot-presence'
+import { explainPresence, presenceLocale } from './bot-presence-message'
 import { agentConversations } from './db/shared'
 import { isActiveTeamMember } from './devices/store'
 import { usageHeld } from './pending-message-types'
@@ -10,26 +11,31 @@ import { listPendingUserMessages } from './pending-queue'
 import { getLocalActiveAgentRun } from './run-admission'
 import { getActiveAgentRunsForSessions } from './run-store'
 
-import type { BotPresence } from './bot-presence'
+import type { ExplainedBotPresence } from './bot-presence-message'
 import type { AgentConversation } from './db/shared'
 
 type Listed = { sessionId: string; ownerId: string }
+
+/** Who reads the presence: its text is in their language, and only an owner gets a fix. */
+export type PresenceViewer = { id: string; acceptLanguage?: string }
 
 /** The agents as they are when their presence cannot be read: the chat still lists them. */
 export async function withPresence<T extends Listed>(
   teamId: string | undefined,
   agents: T[],
-): Promise<(T & { presence?: BotPresence })[]> {
+  viewer: PresenceViewer,
+): Promise<(T & { presence?: ExplainedBotPresence })[]> {
   if (!teamId || agents.length === 0) return agents
 
-  return presences(teamId, agents).catch((error: unknown) => {
+  return presences(teamId, agents, viewer).catch((error: unknown) => {
     logError('agent.channel.presence_failed', error, { team_id: teamId })
 
     return agents
   })
 }
 
-async function presences<T extends Listed>(teamId: string, agents: T[]) {
+async function presences<T extends Listed>(teamId: string, agents: T[], viewer: PresenceViewer) {
+  const locale = presenceLocale(viewer.acceptLanguage)
   const owners = [...new Set(agents.map((agent) => agent.ownerId))]
   const [rows, runs, members, holds] = await Promise.all([
     agentConversations()
@@ -57,12 +63,15 @@ async function presences<T extends Listed>(teamId: string, agents: T[]) {
 
   return agents.map((agent, i) => ({
     ...agent,
-    presence: botPresence({
-      ownerRemoved: removed.has(agent.ownerId),
-      runtime: runtimes[i] ?? null,
-      // A run on this replica, else one the shared store knows, as the conversation list reads it.
-      busy: Boolean(getLocalActiveAgentRun(agent.ownerId, agent.sessionId) ?? runs[i]),
-      usageHold: holds[i],
-    }),
+    presence: explainPresence(
+      botPresence({
+        ownerRemoved: removed.has(agent.ownerId),
+        runtime: runtimes[i] ?? null,
+        // A run on this replica, else one the shared store knows, as the conversation list reads it.
+        busy: Boolean(getLocalActiveAgentRun(agent.ownerId, agent.sessionId) ?? runs[i]),
+        usageHold: holds[i],
+      }),
+      { owner: agent.ownerId === viewer.id, locale },
+    ),
   }))
 }

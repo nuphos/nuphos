@@ -69,7 +69,7 @@ class QuestionDesktopFlowDeviceTest {
         val take = compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
         compose.waitUntil(5_000) { take.isDisplayed() }
         val request = relay.requests.first()
-        assertEquals("GET /teams/team/browser-tabs/dock-chat/page/view?w=${viewport.width}&h=${viewport.height} HTTP/1.1", request)
+        assertEquals("GET /teams/team/browser-tabs/dock-chat/page/view?w=${viewport.width}&h=${viewport.height}&binary=1 HTTP/1.1", request)
         val frame = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_frame))
         compose.waitUntil(5_000) { frame.isDisplayed() }
         val picture = compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_desktop_picture))
@@ -312,7 +312,7 @@ class QuestionDesktopFlowDeviceTest {
         val take=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_take_over))
         compose.waitUntil(5000) { runCatching { take.assertIsEnabled();true }.getOrDefault(false) }
         assertEquals(1,relay.requests.size)
-        assertTrue(relay.requests.first().startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2 "))
+        assertTrue(relay.requests.first().startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2&binary=1 "))
         val picture=compose.activity.getString(R.string.shell_desktop_picture)
         compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
         fun pointer(text:String)=runCatching { Base64.getDecoder().decode(text) }.getOrNull()?.let { it.size==6 && it[0].toInt()==5 }==true
@@ -321,7 +321,7 @@ class QuestionDesktopFlowDeviceTest {
         val handback=compose.onNodeWithText(compose.activity.getString(R.string.shell_desktop_hand_back))
         compose.waitUntil(5000) { runCatching { handback.assertExists();true }.getOrDefault(false) }
         compose.waitUntil(3000) { relay.messages.any { it.contains("human") } }
-        assertTrue(relay.requests.all { it.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2 ") })
+        assertTrue(relay.requests.all { it.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2&binary=1 ") })
         compose.onNodeWithContentDescription(picture).performTouchInput { click(center) }
         compose.waitUntil(3000) { relay.messages.any(::pointer) }
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.shell_close)).performClick()
@@ -356,7 +356,7 @@ class QuestionDesktopFlowDeviceTest {
         compose.onNodeWithText("Studio MacBook").assertIsDisplayed()
         compose.waitUntil(5000) { relay.requests.isNotEmpty() }
         val first = relay.requests.first()
-        assertTrue(first, first.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2 "))
+        assertTrue(first, first.startsWith("GET /teams/team/runtime-desktop/chat/0?device=mac-2&binary=1 "))
     }
 
     @Test fun conversationDesktopMovesBesideChatWithoutReconnecting() = withDesktopFixture { relay, auth, store ->
@@ -500,13 +500,15 @@ private class QuestionRelay(private val name: String, private val browserFrame: 
                     RfbProtocol.be16(width) + RfbProtocol.be16(height) + ByteArray(16) + RfbProtocol.be32(name.toByteArray().size) + name.toByteArray() +
                     byteArrayOf(0, 0, 0, 1) + RfbProtocol.be16(0) + RfbProtocol.be16(0) +
                     RfbProtocol.be16(width) + RfbProtocol.be16(height) + RfbProtocol.be32(0) + pixels
-                val text = Base64.getEncoder().encode(data)
+                // Like the backend: a viewer that asks for binary gets the bytes as they are.
+                val binary = uri.getQueryParameter("binary") == "1"
+                val frame = if (binary) data else Base64.getEncoder().encode(data)
                 val length = when {
-                    text.size < 126 -> byteArrayOf(text.size.toByte())
-                    text.size <= 65535 -> byteArrayOf(126) + RfbProtocol.be16(text.size)
-                    else -> byteArrayOf(127) + ByteArray(4) + RfbProtocol.be32(text.size)
+                    frame.size < 126 -> byteArrayOf(frame.size.toByte())
+                    frame.size <= 65535 -> byteArrayOf(126) + RfbProtocol.be16(frame.size)
+                    else -> byteArrayOf(127) + ByteArray(4) + RfbProtocol.be32(frame.size)
                 }
-                output.write(byteArrayOf(0x81.toByte()) + length + text); output.flush()
+                output.write(byteArrayOf((if (binary) 0x82 else 0x81).toByte()) + length + frame); output.flush()
                 fun byte(): Int = input.read().also { if (it < 0) throw java.io.EOFException() }
                 while (true) {
                     val opcode = byte() and 15; val header = byte(); var length = header and 127

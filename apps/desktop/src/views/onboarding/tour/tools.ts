@@ -18,6 +18,9 @@ export const TOOL_GROUPS = [
       { key: 'gmail', title: 'Gmail', logo: 'gmail' },
       { key: 'google-drive', title: 'Google Drive', logo: 'google-drive' },
       { key: 'google-calendar', title: 'Google Calendar', logo: 'google-calendar' },
+      { key: 'google-sheets', title: 'Google Sheets', logo: 'google-sheets' },
+      { key: 'google-docs', title: 'Google Docs', logo: 'google-docs' },
+      { key: 'google-slides', title: 'Google Slides', logo: 'google-slides' },
     ],
   },
   {

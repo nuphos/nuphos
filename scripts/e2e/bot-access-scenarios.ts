@@ -1,6 +1,6 @@
 // What a Bot may use, set in its details. Runs in the Bot chat the scenarios before opened.
 import { agentLog } from './agent-log.ts'
-import { botNamed, updateBot } from './bot-access-db.ts'
+import { botNamed, linkResource, updateBot } from './bot-access-db.ts'
 import { access, details, narrowDetails, shoot } from './bot-details-narrow.ts'
 import { until } from './processes.ts'
 import { openBotTask, send, setBotDetails } from './ui.ts'
@@ -154,15 +154,13 @@ export const botAccessScenarios: Scenario[] = [
       await narrowDetails(page)
 
       // A Task's sidebar lists its pull requests and issues under Changes; Bot details don't.
-      updateBot(stack, made.sessionId, {
-        $set: { linkedResources: [{ ...ISSUE, linkedAt: new Date().toISOString() }] },
-      })
+      linkResource(stack, made.sessionId, { ...ISSUE, linkedAt: new Date().toISOString() })
       await page.reload()
       await access(page).waitFor()
       if ((await details(page).getByRole('region', { name: 'Changes', exact: true }).count()) > 0)
         throw new Error('Bot details show Changes')
       await shoot(page, 'no-changes')
-      updateBot(stack, made.sessionId, { $unset: { linkedResources: '' } })
+      linkResource(stack, made.sessionId, null)
 
       // The Bot's own page is a Task: its composer keeps every control.
       await openBotTask(page)

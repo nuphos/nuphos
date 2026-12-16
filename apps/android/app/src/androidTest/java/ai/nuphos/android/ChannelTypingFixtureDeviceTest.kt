@@ -125,6 +125,10 @@ class ChannelTypingFixtureDeviceTest {
             store = AgentStore(token, context)
             store.acceptMemberships(listOf(team), team.id)
         }
+        // #6702: the store's first listing ends on the main thread by rewriting the agents' turns. A turn a
+        // test loads from this thread at that moment is overwritten, and the line then says "Thinking…" with
+        // the run's time still beside it. Tests load once that listing is in, as a chat opened after it does.
+        compose.waitUntil(5_000) { store.phase == AgentStore.Phase.Loaded }
     }
 
     @After fun after() {

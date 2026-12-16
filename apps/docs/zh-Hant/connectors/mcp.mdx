@@ -1,0 +1,161 @@
+---
+title: "MCP"
+description: "從 Claude Code、Codex 或其他 MCP 用戶端把工作交給你的 Nuphos 團隊，並為你的 Bot 加入自己的 MCP server。"
+---
+
+**MCP**（Model Context Protocol）是讓 AI 工具呼叫其他工具的標準方式。Nuphos 以兩個方向使用它：
+
+- **從你的 AI 工具使用 Nuphos。** 把 Nuphos MCP server 加入 Claude Code、Codex 或其他 MCP 用戶端。之後你的工具就能在團隊中啟動[任務](/zh-Hant/concepts#任務)、追蹤進度並讀取結果。
+- **為你的 Bot 提供自己的 MCP server。** 管理員加入團隊自行執行的 MCP server 後，你的 Bot 與任務就能呼叫它的工具。
+
+## 從 Claude Code 使用 Nuphos
+
+<Steps>
+  <Step title="加入 server">
+    在終端機中執行：
+
+    ```bash
+    claude mcp add --transport http nuphos https://api.nuphos.ai/mcp
+    ```
+  </Step>
+  <Step title="登入">
+    開啟 Claude Code 並執行 `/mcp`。選擇 **nuphos**，再選擇 **Authenticate**。瀏覽器會開啟一個 Nuphos 頁面。
+  </Step>
+  <Step title="核准">
+    按一下 **Authorize**。如果你還沒登入 Nuphos，請先用你的電子郵件與 Nuphos 寄給你的驗證碼登入。如果你的帳號啟用了雙重驗證，也請輸入驗證器 App 中的驗證碼或一組復原碼。
+  </Step>
+</Steps>
+
+當 `/mcp` 把 **nuphos** 列為已連接時，就表示成功了。之後 Claude Code 會保持登入，直到你的帳號在所有裝置上登出為止，例如你重設密碼時。屆時請執行 `/mcp` 並重新驗證。
+
+現在來試試看。向 Claude Code 提出類似 *「問問 Nuphos 為什麼 staging 部署失敗。」* 的要求。它會在你的團隊中啟動一個任務、等待答案並顯示給你。這個任務也會出現在 Nuphos 側邊欄中，讓你和隊友可以開啟並跟進。
+
+## 從 Codex 使用 Nuphos
+
+<Steps>
+  <Step title="加入 server">
+    在 `~/.codex/config.toml` 中加入以下幾行：
+
+    ```toml
+    [mcp_servers.nuphos]
+    url = "https://api.nuphos.ai/mcp"
+    ```
+  </Step>
+  <Step title="登入">
+    在終端機中執行下列指令，然後在開啟的瀏覽器頁面中按一下 **Authorize**：
+
+    ```bash
+    codex mcp login nuphos
+    ```
+  </Step>
+</Steps>
+
+當 Codex 列出 `nuphos_` 工具時，就表示成功了。
+
+## 從其他 MCP 用戶端使用 Nuphos
+
+任何支援透過 HTTP 使用 MCP 並以 OAuth 登入的用戶端，用法都一樣。把它指向：
+
+```
+https://api.nuphos.ai/mcp
+```
+
+如果你的用戶端無法以 OAuth 登入，請改為在標頭中傳送 Nuphos 權杖：
+
+```
+Authorization: Bearer <your Nuphos token>
+```
+
+請把權杖保存在用戶端的設定中，絕不要放在提示詞或程式碼庫裡。如何建立權杖，請參閱[Agent 權杖](/zh-Hant/developers/cli#agent-權杖)。
+
+## 你的 AI 工具能做什麼
+
+你的 AI 工具透過 Nuphos 所做的一切，都是以你的身分進行：
+
+- 它只看得到你所屬的團隊，以及你能開啟的任務。
+- 它只會使用你獲准使用的[連接器](/zh-Hant/connectors/overview)，無法存取任何你在應用程式中存取不到的內容。
+- 新任務可以使用你所有的連接器，但[Resend](/zh-Hant/connectors/resend) 除外；它會寄送電子郵件，在你開啟之前都是關閉的。
+- 破壞性或高風險的雲端變更仍會等待你的[核准](/zh-Hant/use/approvals)，而且任務的[權限模式](/zh-Hant/security/auto-mode)會套用到每個指令，與在應用程式中相同。
+
+屬於 Bot 的權杖則會改以該 Bot 的身分運作，而且只限於該 Bot 所在的團隊。
+
+<Accordion title="工具參考">
+
+你的 AI 工具會自行挑選這些工具，你不需要自己呼叫。在這些工具中，`session_id` 是任務的 ID。
+
+| 工具 | 用途 |
+| --- | --- |
+| `nuphos_list_teams` | 列出你的團隊與它們的 `team_id`。請先呼叫這個工具。 |
+| `nuphos_list_runtimes` | 列出你在某個團隊中可以用來啟動任務的[執行環境](/zh-Hant/runtimes/overview)，以及每個執行環境目前是否可用。 |
+| `nuphos_ask` | 傳送提示詞，需要 `team_id`。傳入 `runtime_id` 可啟動新任務，並可選擇搭配 `model` 與 `effort`；或傳入 `session_id` 以繼續既有任務。除非你傳入 `wait: false`，否則會等待答案。新任務也可以接受 `full_access`、在你的某個 Bot 底下啟動它的 `parent_session_id`，以及把事件傳送到團隊 webhook 的 `webhook_id`。傳入 `request_id` 可回答 `nuphos_check` 中的問題或核准工具呼叫。 |
+| `nuphos_check` | 顯示任務目前的狀態：`running`、`waiting_for_input`、附帶答案的 `completed` 或 `failed`，以及任何等待你處理的問題或核准。`from_index` 會傳回部分歷史紀錄。 |
+| `nuphos_events` | 串流目前執行中的回合：在某個 `cursor` 之後的文字、推理與工具呼叫。 |
+| `nuphos_files` | 列出任務發布的檔案，例如螢幕截圖、錄影與日誌，並附上短期有效的下載連結。 |
+| `nuphos_stop` | 停止目前執行中的回合，效果與停止按鈕相同。 |
+| `nuphos_list_queue` | 列出任務中等待執行的訊息。 |
+| `nuphos_remove_queued` | 收回一則你自己還在等待中的訊息。 |
+| `nuphos_list_sessions` | 依標題中的關鍵字，或依是否等待輸入，找出團隊中的任務。 |
+| `nuphos_find_pr_sessions` | 找出連結到某個 GitHub pull request 的任務。 |
+| `nuphos_update_session` | 變更任務的模型、推理強度或完整存取。 |
+| `nuphos_archive_session` | 封存你的某個任務，或以 `archived: false` 還原它。 |
+| `nuphos_list_credentials` | 列出你在某個團隊中可以使用的連接器，以及任務已開啟了哪些。 |
+| `nuphos_update_credentials` | 取代任務可以使用的連接器組合。 |
+| `nuphos_capabilities` | 顯示團隊的執行環境與 Nuphos 能做什麼。 |
+| `nuphos_webhooks` | 列出、建立、變更、刪除或測試團隊 webhook。僅限管理員。 |
+
+若要追蹤一個長時間的任務，而不必卡在單一請求上等待：
+
+1. 呼叫 `nuphos_list_runtimes`，挑一個可用的執行環境。
+2. 以它的 `runtime_id` 與 `wait: false` 呼叫 `nuphos_ask`。它會傳回 `session_id`。
+3. 以該 `session_id` 呼叫 `nuphos_events`，並把每次呼叫傳回的 `cursor` 傳回去。
+4. 若要改變方向，就對同一個任務再傳送一次 `nuphos_ask`，或用 `nuphos_stop` 結束這個回合。
+5. 當 `nuphos_events` 回報 `running: false` 或 `turn_ended: true` 時，用 `nuphos_check` 讀取答案。
+
+如果你的用戶端逾時，任務仍會繼續執行。以相同的 `session_id` 呼叫 `nuphos_check` 即可取得結果。
+
+`nuphos_update_credentials` 會取代你傳送的雲端與服務清單。空的或缺少的清單會移除該類別。GitHub、個人帳號與團隊身分在你省略時會保留目前的值，傳入 `[]` 則會清除它們。變更會從下一次 `nuphos_ask` 開始生效。
+
+</Accordion>
+
+## 為你的 Bot 加入自己的 MCP server
+
+如果你的團隊自行執行 MCP server，管理員可以加入它，讓 Bot 與任務呼叫它的工具。
+
+<Steps>
+  <Step title="開啟 MCP server 對話框">
+    按一下側邊欄底部的 **連接器**，搜尋 **自訂 MCP server**（位於 **自訂** 底下），然後按一下它。
+  </Step>
+  <Step title="填寫詳細資料">
+    輸入 **名稱** 與 server 的 **URL**。如果 server 需要金鑰，請在 **標頭** 底下按一下 **新增標頭**，然後輸入標頭名稱與值（例如 `Authorization` / `Bearer …`）。
+  </Step>
+  <Step title="儲存">
+    按一下 **儲存**。
+  </Step>
+</Steps>
+
+當你看到 **已儲存 MCP server** 時，就表示成功了。已儲存的標頭值會保持隱藏。編輯 server 時把它留白，即可保留原本的值。
+
+只有管理員可以為任務提供自訂 MCP server。若管理員的任務在 **憑證** 選擇器中選取了 **全部**，就能立即使用新的 MCP server。否則，請在任務需要時，於聊天的 **憑證** 選擇器中選取它。
+
+自訂 MCP server 只支援搭配靜態標頭的遠端 Streamable HTTP（不支援 stdio 或 OAuth）。舊版 HTTP+SSE 端點（通常以 `/sse` 結尾）無法使用：請改用 server 的 Streamable HTTP 端點，通常以 `/mcp` 結尾。公開 URL 必須使用 `https://` 且不能帶查詢字串；server 名稱必須以字母或數字開頭，且只能包含字母、數字、連字號與底線（最多 64 個字元）。
+
+## 自行架設 Nuphos
+
+如果你自行架設 Nuphos，請在上述每個步驟中，把 `https://api.nuphos.ai` 換成你後端的公開 URL。
+
+## 後續步驟
+
+<CardGroup cols={2}>
+  <Card title="連接器" icon="plug" href="/zh-Hant/connectors/overview">
+    連接任務要使用的工具。
+  </Card>
+  <Card title="CLI" icon="terminal" href="/zh-Hant/developers/cli">
+    建立權杖，並從終端機執行 Nuphos。
+  </Card>
+  <Card title="核准" icon="shield-check" href="/zh-Hant/use/approvals">
+    了解哪些變更會等待你處理。
+  </Card>
+  <Card title="執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    選擇由什麼來執行你的任務。
+  </Card>
+</CardGroup>

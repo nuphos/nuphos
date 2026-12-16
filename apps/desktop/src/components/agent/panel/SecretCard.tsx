@@ -18,9 +18,9 @@ import type { SecretField } from './secretCardModel'
  * A secret the agent asked for: the value goes straight to a file on its
  * runtime, and only the file's path is sent as the reply. With `fields` it
  * asks for a website form's details together, one file each, and names the
- * site they are entered on. Dismiss declines it instead: the agent is told no
- * value is coming, and nothing is sent. Once saved, dismissed or closed, the
- * card is one line.
+ * site they are entered on. A connector's value is sealed, and only its handle
+ * is sent. Dismiss declines it instead: the agent is told no value is coming,
+ * and nothing is sent. Once saved, dismissed or closed, the card is one line.
  */
 export function SecretCard({
   toolCallId,
@@ -29,6 +29,7 @@ export function SecretCard({
   reason,
   fields,
   site,
+  forConnector,
   state,
 }: {
   toolCallId: string
@@ -38,6 +39,8 @@ export function SecretCard({
   /** The details asked for together, and the site they are entered on. */
   fields?: SecretField[]
   site?: string
+  /** The value is sealed for manage_connector, not written to a file. */
+  forConnector?: true
   /** Whether the value can be sent now, and if not, why. */
   state: CardAnswerState
 }) {
@@ -92,10 +95,31 @@ export function SecretCard({
       </div>
     )
   if (saved || state === 'closed')
-    return <SecretDone toolCallId={toolCallId} name={fields && site ? site : name} saved={saved} />
+    return (
+      <SecretDone
+        toolCallId={toolCallId}
+        name={fields && site ? site : name}
+        saved={saved}
+        forConnector={forConnector}
+      />
+    )
   // A runtime too old for an inline value refuses it by design: the card names
   // the update instead of a retry that would fail the same way.
   const outdated = phase === 'outdated'
+  // Where the value goes: one file, a seal for the connector, or files entered on a site.
+  let destination = t(
+    'The value is written to a file on the runtime and never appears in this conversation.',
+  )
+
+  if (forConnector)
+    destination = t(
+      'The value is sealed for the connector and never reaches the runtime or this conversation.',
+    )
+  if (fields && site)
+    destination = t(
+      'The values are written to files on the runtime and entered on {site} without passing through this conversation.',
+      { site },
+    )
 
   return (
     <div
@@ -196,7 +220,9 @@ export function SecretCard({
         )}
         {phase === 'error' && (
           <div className="mt-1.5 text-[12px] text-status-danger">
-            {t('Could not save it on the runtime. Try again.')}
+            {forConnector
+              ? t('Could not seal it for the connector. Try again.')
+              : t('Could not save it on the runtime. Try again.')}
           </div>
         )}
         {!outdated && <SecretBlocked state={ctx?.saveSecret ? state : 'notOwner'} />}
@@ -226,18 +252,7 @@ export function SecretCard({
             />
           </div>
         )}
-        {!outdated && (
-          <div className="mt-1.5 text-[11.5px] text-tertiary">
-            {fields && site
-              ? t(
-                  'The values are written to files on the runtime and entered on {site} without passing through this conversation.',
-                  { site },
-                )
-              : t(
-                  'The value is written to a file on the runtime and never appears in this conversation.',
-                )}
-          </div>
-        )}
+        {!outdated && <div className="mt-1.5 text-[11.5px] text-tertiary">{destination}</div>}
       </div>
     </div>
   )
@@ -248,18 +263,22 @@ function SecretDone({
   toolCallId,
   name,
   saved,
+  forConnector,
 }: {
   toolCallId: string
   name: string
   saved: boolean
+  forConnector?: true
 }) {
+  let line = t('This request is closed. Ask for the secret again in the chat.')
+
+  if (saved) line = forConnector ? t('Sealed for the connector.') : t('Saved on the runtime.')
+
   return (
     <div data-tool-call-id={toolCallId} className="text-[12px] text-tertiary">
       <Lock className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />
       <span className="mr-1.5 font-mono">{name}</span>
-      {saved
-        ? t('Saved on the runtime.')
-        : t('This request is closed. Ask for the secret again in the chat.')}
+      {line}
     </div>
   )
 }

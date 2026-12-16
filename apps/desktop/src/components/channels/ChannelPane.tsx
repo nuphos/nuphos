@@ -97,7 +97,7 @@ export function ChannelPane({
     () => (restore ? setRestore(null) : consumeChannelSeed(channelId)),
     Boolean(detail && !detail.readOnly),
   )
-  const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned, detail)
+  const { canOpenTask, earlier } = useBotTaskEntry(teamId, bot, botOwned)
 
   useBotDesktops(teamId, channelId, bot, botState, botOwned)
   const stored = detail?.messages ?? []

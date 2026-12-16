@@ -5,6 +5,7 @@
 
 import { config } from '@/config'
 import { logError } from '@/lib/observability'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { getMemoryProvider, providerAvailability } from './index'
 
@@ -37,7 +38,7 @@ export type TurnResolution =
   | {
       kind: 'disabled'
       providerId: string | null
-      reason: 'unregistered' | 'unavailable' | 'consent_revoked'
+      reason: 'unregistered' | 'unavailable' | 'consent_revoked' | 'encrypted'
     }
 
 /** Called exactly once, at AgentConversation insert — the stamp records the
@@ -96,6 +97,9 @@ export async function resolveTurnProvider(
   const resolution = resolveForTurn(conversation, team)
 
   if (resolution.kind !== 'active') return resolution
+  // An end-to-end encrypted team's conversations are not the server's to remember (#7147).
+  if (!(await teamCapabilities(team.teamId)).cloudSearch)
+    return { kind: 'disabled', providerId: resolution.providerId, reason: 'encrypted' }
 
   return gateResolutionOnAvailability(resolution, team)
 }

@@ -137,10 +137,11 @@ test('the invite sends the role the inviter picked', async () => {
   assert.deepEqual(invitedAs, ['VIEWER'])
 })
 
-test('the Invite window offers Editor, Viewer and Administrator, with what the chosen role can and can’t do', async () => {
+test('the Invite window offers Editor, Viewer and Administrator, each in one sentence, and links to the roles docs', async () => {
   const { renderToStaticMarkup } = await import('react-dom/server')
   const { createElement } = await import('react')
   const { InviteMemberModal } = await import('./InviteMemberModal')
+  const { roleSummary } = await import('./memberRows')
 
   mock.module('../../components/Modal', () => ({
     Modal: ({ children }: { children: unknown }) => children,
@@ -158,16 +159,12 @@ test('the Invite window offers Editor, Viewer and Administrator, with what the c
     }),
   )
 
-  // The chosen Viewer role, with a line from each side of the capability table.
-  for (const text of [
-    'Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
-    '>Can<',
-    'Chat with Bots and work in tasks',
-    '>Can’t<',
-    'Use the team’s cloud, Kubernetes and Git credentials',
-    'Invite people, change roles and remove members',
-  ])
-    assert.ok(html.includes(text), `missing: ${text}`)
+  // One sentence per role, and a link to the full list instead of a table.
+  for (const role of ['EDITOR', 'VIEWER', 'ADMINISTRATOR'] as const)
+    assert.ok(html.includes(roleSummary(role)), `missing: ${role}`)
+  assert.match(html, />Learn more</)
+  assert.doesNotMatch(html, />Can</)
+  assert.doesNotMatch(html, />Can’t</)
   for (const label of ['Editor', 'Viewer', 'Administrator'])
     assert.match(html, new RegExp(`>${label}<`))
   assert.match(html, /checked="" value="VIEWER"/)

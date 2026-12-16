@@ -1,0 +1,76 @@
+---
+title: "阿里雲"
+description: "以 RAM OIDC 聯合連接阿里雲帳號，不需要儲存 AccessKey。"
+---
+
+Nuphos 透過 **OIDC Web 身分聯合**連上阿里雲。你建立一個信任 Nuphos 簽發者的 RAM 身分提供者，以及一個信任該提供者的角色；Nuphos 會為每個團隊簽發短效權杖，並呼叫 `sts:AssumeRoleWithOIDC`。
+
+**不會儲存任何 AccessKeyId/AccessKeySecret。** Nuphos 只保留角色 ARN 與 OIDC 提供者 ARN，兩者都是交換時必需的。
+
+<Note>
+  連接時請選擇你的分區：**中國**（`ram.console.aliyun.com`）或**國際版**（`ram.console.alibabacloud.com`）。
+</Note>
+
+## 連接
+
+**連接器 → 連接 → Alibaba Cloud** 中的精靈會顯示你的團隊專屬的簽發者、client id 與 subject。請從那裡複製。
+
+### 1. 新增身分提供者
+
+在 RAM 主控台中，使用精靈提供的簽發者 URL 與 client id 建立一個 **OIDC** 身分提供者。阿里雲會自行抓取簽發者的 JWKS，所以不需要貼上金鑰。複製提供者的 **ARN**。
+
+### 2. 建立角色
+
+建立一個信任實體為 **IdP → OIDC** 的角色，並選擇你剛才新增的提供者。主控台會替你產生信任政策；請加上一個條件，要求 **`oidc:sub`** 等於精靈顯示的 subject。這個條件會把角色鎖定在你的團隊，讓其他 Nuphos 團隊無法擔任它。附加涵蓋你要完成之工作的政策（視需要涵蓋 ACK、ECS、SWAS），並複製角色的 **ARN**。
+
+完成後的信任政策應該如下所示。`<account-id>` 與 `<provider-name>` 來自你在步驟 1 複製的提供者 ARN；`<issuer>`、`<client-id>` 與 `<subject>` 是精靈顯示的三個值，請逐字複製，不要手動輸入：
+
+```json
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": ["acs:ram::<account-id>:oidc-provider/<provider-name>"]
+      },
+      "Action": "sts:AssumeRole",
+      "Condition": {
+        "StringEquals": {
+          "oidc:iss": "<issuer>",
+          "oidc:aud": "<client-id>",
+          "oidc:sub": "<subject>"
+        }
+      }
+    }
+  ]
+}
+```
+
+<Warning>
+  請完全保留主控台產生的 `"Action": "sts:AssumeRole"`。在阿里雲 RAM 中，`sts:AssumeRole` 是信任政策唯一能授予 OIDC 提供者的動作；`AssumeRoleWithOIDC` 是 Nuphos 呼叫的 **STS API** 名稱，不是信任政策的動作。把動作改成 `sts:AssumeRoleWithOIDC` 會讓 STS 拒絕交換，綁定也會失敗。同樣地，請不要移除 `oidc:sub` 條件；少了它，任何 Nuphos 團隊都能擔任這個角色。
+</Warning>
+
+### 3. 綁定角色
+
+在 Nuphos 中輸入這兩個 ARN。
+
+## 在 Nuphos App 中
+
+- **ECS 執行個體**與 **SWAS 執行個體**：這個帳號的運算資源。
+- **叢集**：ACK 叢集會和 EKS、GKE 等其他叢集一起出現在共用的 [叢集瀏覽器](/zh-Hant/infrastructure/clusters)中。
+
+## 代理能為你做什麼
+
+代理會在你附加給角色的政策範圍內操作這個帳號，將它與你其他 [已連接的帳號](/zh-Hant/connectors/overview)交叉比對，並在進行高風險變更之前請求你的 [核准](/zh-Hant/use/approvals)。
+
+## 權限與授權
+
+由團隊管理員連接這個綁定。私人連線只有擁有者能使用、變更或移除；其他連線也可以由管理員使用、變更與移除。請見[成員清單](/zh-Hant/security/access-control)。請先在對話中選取這個連線，再要求代理使用它。無論提示或權限模式為何，雲端服務商的權限始終是最外層的上限。
+
+具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)處理。請見[核准](/zh-Hant/use/approvals)。
+
+
+## 確認叢集存取
+
+ACK API 存取權與叢集的 Kubernetes RBAC 權限是分開的。先讀取預期的帳號與叢集中繼資料，再在該叢集中確認一次有範圍限制的命名空間或工作負載讀取。帳號層級的列表成功，並不代表 Pod 日誌、exec 或寫入已獲授權。遇到拒絕時，請先判斷阻擋它的是雲端 IAM、網路連通性還是叢集內的 RBAC，再請管理員做有範圍限制的變更。絕對不要用盲目授予 cluster-admin 的方式解決讀取失敗。

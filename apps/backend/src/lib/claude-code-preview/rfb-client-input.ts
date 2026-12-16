@@ -16,8 +16,9 @@ const MAX_PENDING = 256 * 1024
 const NONE = 1
 const VNC_AUTH = 2
 const ARD = 30
+
 /** The server's version, its security types (at most 255) and ARD's generator and key length. */
-const SERVER_HANDSHAKE = 12 + 1 + 255 + 4
+export const SERVER_HANDSHAKE = 12 + 1 + 255 + 4
 
 /** ARD's key length from the start of the server's stream, once it has arrived. */
 function ardKeyLength(server: Buffer): number | undefined {

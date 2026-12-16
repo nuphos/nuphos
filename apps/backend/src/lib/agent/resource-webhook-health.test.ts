@@ -29,21 +29,22 @@ const linkedBy = (_id: ObjectId, userId: string) => ({
   linkedResources: [{ id: 'r', key, provider: 'github', integrationId: '12', state: 'merged' }],
 })
 
+const parents = [linkedBy(kept, 'kept-owner'), linkedBy(new ObjectId(), 'removed-owner')]
+
 useAgentDb({
   resourceLinks: () => ({
-    find: () => [],
-    findOne: async () => null,
-    updateMany: async () => ({ modifiedCount: 0 }),
-  }),
-
-  agentConversations: () => ({
     // Whether any tag links a PR of the repository, for a status's commit.
-    findOne: async () => (linked ? { _id: kept } : null),
+    findOne: async () => (linked ? { conversationId: kept } : null),
     find: () => ({
       async *[Symbol.asyncIterator]() {
         if (!linked) return
-        yield linkedBy(kept, 'kept-owner')
-        yield linkedBy(new ObjectId(), 'removed-owner')
+        for (const parent of parents)
+          yield {
+            conversationId: parent._id,
+            sessionId: parent.sessionId,
+            teamId: parent.teamId,
+            resource: parent.linkedResources[0],
+          }
       },
     }),
     updateMany: async (...args: unknown[]) => {
@@ -51,6 +52,10 @@ useAgentDb({
 
       return { modifiedCount: 1 }
     },
+  }),
+  agentConversations: () => ({
+    findOne: async (filter: { _id: ObjectId }) =>
+      parents.find((parent) => parent._id.equals(filter._id)) ?? null,
   }),
 })
 useIdentity({ getTeamMembership: async () => ({ role: 'MEMBER' }) })
@@ -106,9 +111,8 @@ const suite = (conclusion: string) => ({
 })
 const review = (state: string) => ({ user: { login: 'reviewer' }, state })
 const healthUpdate = (health: string | null) => [
-  { _id: { $in: [kept] }, 'linkedResources.key': 'github/12/34/56' },
-  { $set: { 'linkedResources.$[resource].health': health } },
-  { arrayFilters: [{ 'resource.key': 'github/12/34/56' }] },
+  { conversationId: { $in: [kept] }, 'resource.key': 'github/12/34/56' },
+  { $set: { 'resource.health': health } },
 ]
 
 test('a failed CI run turns a linked PR tag red, only where its integration is still usable', async () => {
@@ -146,15 +150,10 @@ test('a merge stores the state and drops any stale health', async () => {
   )
   expect(updates).toEqual([
     [
-      { _id: { $in: [kept] }, 'linkedResources.key': 'github/12/34/56' },
+      { conversationId: { $in: [kept] }, 'resource.key': 'github/12/34/56' },
       {
-        $set: {
-          'linkedResources.$[resource].state': 'merged',
-          'linkedResources.$[resource].draft': false,
-          'linkedResources.$[resource].health': null,
-        },
+        $set: { 'resource.state': 'merged', 'resource.draft': false, 'resource.health': null },
       },
-      { arrayFilters: [{ 'resource.key': 'github/12/34/56' }] },
     ],
   ])
 })

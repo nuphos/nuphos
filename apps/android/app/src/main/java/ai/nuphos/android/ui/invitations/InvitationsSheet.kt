@@ -30,16 +30,10 @@ import ai.nuphos.android.data.Instants
 import ai.nuphos.android.model.Team
 import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.session.InvitationsStore
+import ai.nuphos.android.ui.members.RoleSummary
+import ai.nuphos.android.ui.members.teamRoleName
 import ai.nuphos.android.ui.profile.TeamAvatar
 import ai.nuphos.android.ui.theme.NuphosRadius
-
-/** The role an invitation gives, in words. */
-@Composable
-internal fun roleLabel(role: String?): String = stringResource(when (role) {
-    "ADMINISTRATOR" -> R.string.team_role_admin
-    "VIEWER" -> R.string.team_role_viewer
-    else -> R.string.team_role_editor
-})
 
 private fun teamOf(invitation: TeamInvitation) =
     Team(id = invitation.teamId, name = invitation.teamName, avatarUrl = invitation.team?.avatarUrl)
@@ -47,7 +41,7 @@ private fun teamOf(invitation: TeamInvitation) =
 /** "Editor · 2 days ago"; the age is left out when the backend sent no usable time. */
 @Composable
 private fun invitationSubtitle(invitation: TeamInvitation): String {
-    val role = roleLabel(invitation.role)
+    val role = teamRoleName(invitation.role)
     val invitedAt = Instants.parse(invitation.invitedAt) ?: return role
     val now = System.currentTimeMillis()
     val age = DateUtils.getRelativeTimeSpanString(minOf(invitedAt.toEpochMilli(), now), now, DateUtils.MINUTE_IN_MILLIS)
@@ -139,6 +133,8 @@ private fun InvitationCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            // A role newer than the app gets no summary rather than another role's, as on iOS.
+            RoleSummary(invitation.role, Modifier.testTag("invitation-role:${invitation.id}"))
             if (error != null) {
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.testTag("invitation-error:${invitation.id}"))

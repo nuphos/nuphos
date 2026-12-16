@@ -75,6 +75,9 @@ export async function until(label: string, check: () => Promise<unknown>, timeou
   throw new Error(`Timed out waiting for ${label}${last}; logs are in ${artifacts}`)
 }
 
+/** A backend's env without Redis, even when apps/backend/.env turns it on. */
+export const NO_REDIS = { ATLAS_REDIS_URL: '', ATLAS_REDIS_SENTINELS: '' }
+
 type SpawnOptions = { cwd?: string; env?: Record<string, string> }
 
 /** Little of this computer's environment is inherited, so none of its credentials reach the stack. */

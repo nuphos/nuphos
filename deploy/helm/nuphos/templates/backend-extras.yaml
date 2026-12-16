@@ -1,0 +1,33 @@
+{{- $name := printf "%s-backend" (include "nuphos.fullname" .) }}
+{{- with .Values.backend.serviceAccount }}
+{{- if .create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "nuphos.backendServiceAccount" $ }}
+  labels:
+    {{- include "nuphos.labels" $ | nindent 4 }}
+  {{- with .annotations }}
+  # e.g. a cloud workload identity binding.
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: {{ .automountToken }}
+---
+{{- end }}
+{{- end }}
+{{- with .Values.backend.podDisruptionBudget }}
+{{- if .enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "nuphos.labels" $ | nindent 4 }}
+spec:
+  maxUnavailable: {{ .maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "nuphos.selectorLabels" (list $ "backend") | nindent 6 }}
+{{- end }}
+{{- end }}

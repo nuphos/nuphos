@@ -1,0 +1,111 @@
+---
+title: "Gmail、Google Drive、Calendar、Sheets、Docs 和 Slides"
+description: "通过 Composio 或你团队自己的 Google OAuth 客户端，连接你自己的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides。"
+---
+
+Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 属于[个人账号](/zh-Hans/connectors/overview#连接个人账号)：每位成员在**连接器**中连接自己的账号，并且只有该成员的 Bot 和任务可以使用。团队中的其他人都无法使用。
+
+成员可以通过以下两种方式之一连接：
+
+- **通过 Composio。** 当你的 Nuphos 已配置 Composio 时，成员无需管理员做任何配置就能连接。此时**设置 → 通用 → Google OAuth 客户端**会显示**可选**，并说明成员可以通过 Composio 连接。
+- **通过你团队自己拥有的 Google OAuth 客户端。** 由管理员在你自己的 Google Cloud 项目中创建一次，并保存到 Nuphos。之后成员就会改为通过它连接，而不是通过 Composio。
+
+没有 Composio 的 Nuphos（例如没有 Composio API 密钥的自托管环境）需要使用你团队自己的客户端。在管理员保存客户端之前，Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 的**连接**按钮都会被禁用。
+
+<Tip>
+  如果你的公司使用 Google Workspace，请在你的 Workspace 组织所拥有的项目中创建客户端，并选择 **Internal** 用户类型。Internal 应用无需经过 Google 验证，也没有用户数量上限。只有你组织内的账号可以连接。
+</Tip>
+
+## 配置 OAuth 客户端
+
+如果成员通过 Composio 连接，并且你不需要自己的客户端，可以跳过这一节。
+
+<Steps>
+  <Step title="创建或选择项目">
+    在 [Google Cloud console](https://console.cloud.google.com/) 中，在你的 Workspace 组织下为 Nuphos 创建一个项目（或复用现有项目）。
+  </Step>
+  <Step title="配置同意屏幕">
+    打开 **Google Auth Platform → Branding**，填写应用名称和支持邮箱。在 **Audience** 下选择 **Internal**；如果你的成员使用个人 Gmail 账号，则选择 **External**（请见[外部应用](#外部应用)）。
+  </Step>
+  <Step title="启用 API">
+    在 **APIs & Services → Library** 中，启用 **Gmail API**、**Google Drive API**、**People API**、**Google Calendar API**、**Google Sheets API**、**Google Docs API** 和 **Google Slides API**。
+  </Step>
+  <Step title="添加范围">
+    在 **Google Auth Platform → Data Access** 下添加这些范围：
+
+    - `https://www.googleapis.com/auth/gmail.modify`
+    - `https://www.googleapis.com/auth/gmail.settings.basic`
+    - `https://www.googleapis.com/auth/contacts.readonly`
+    - `https://www.googleapis.com/auth/drive`
+    - `https://www.googleapis.com/auth/calendar.events`
+    - `https://www.googleapis.com/auth/spreadsheets`
+    - `https://www.googleapis.com/auth/documents`
+    - `https://www.googleapis.com/auth/presentations`
+  </Step>
+  <Step title="创建 Web 客户端">
+    在 **Google Auth Platform → Clients** 下，创建类型为 **Web application** 的客户端，并配置以下 **Authorized redirect URIs**：
+
+    - `https://api.nuphos.ai/personal-credentials/gmail/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-drive/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-calendar/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-sheets/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-docs/callback`
+    - `https://api.nuphos.ai/personal-credentials/google-slides/callback`
+
+    如果你自托管 Nuphos，请把 `https://api.nuphos.ai` 替换为你后端的公开网址（`NUPHOS_PUBLIC_BACKEND_URL`）。
+  </Step>
+  <Step title="保存到 Nuphos">
+    复制 **Client ID** 和 **Client secret**。在 Nuphos 中打开**设置 → 通用 → Google OAuth 客户端**，粘贴这两个值，然后点击**保存**。只有管理员可以更改这项设置。
+  </Step>
+</Steps>
+
+一个客户端即可覆盖 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides。密钥会加密保存，之后不会再显示。若要轮换密钥，请为同一个客户端保存新的密钥；成员会保持连接。移除客户端或保存不同的客户端 ID，会断开每位成员的 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 连接，包括通过 Composio 建立的连接。监听 Composio 连接的[触发器](/zh-Hans/agent/triggers)会暂停。通过某个客户端获得的授权，只能配合签发它的客户端使用。如果你的团队原本没有客户端，添加客户端时会保留现有的 Composio 连接；成员下次重新连接时就会改用你的客户端。
+
+如果你属于多个 Nuphos 团队，需要在每个团队中分别连接。
+
+## 外部应用
+
+如果你没有使用 Google Workspace，或想让组织外的账号也能连接，请选择 **External** 用户类型。Gmail 和 Drive 的范围属于*受限*范围，因此 External 应用的工作方式有所不同：
+
+- **测试模式。** 当应用的发布状态为 **Testing** 时，只有你在 **Audience → Test users** 下添加的账号（最多 100 个）可以连接。他们会看到“unverified app”警告，而且 Google 会在 **7 天**后让他们的授权过期，因此成员每周都必须重新连接。
+- **正式发布。** 若要发布应用，Google 要求受限范围必须通过 [OAuth app verification](https://support.google.com/cloud/answer/13463073)，其中包括每年一次的安全评估。在获得批准之前，请保持测试模式。
+
+## 连接你的账号
+
+每位成员打开**连接器**，点击 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 或 Google Slides 旁的**连接**，然后在浏览器中批准请求。通过你团队自己的客户端时，请求会申请以下范围：
+
+- **Gmail** 申请 `gmail.modify` 来读取、添加标签、起草和发送邮件，申请 `gmail.settings.basic` 来管理过滤器，并申请 `contacts.readonly` 来查找收件对象。
+- **Google Drive** 申请 `drive`：查找、读取和保存文件。
+- **Google Calendar** 申请 `calendar.events`：读取、创建和更改日程。它无法共享日历，也无法更改谁可以查看日历。
+- **Google Sheets** 申请 `spreadsheets`：创建、读取和编辑电子表格。
+- **Google Docs** 申请 `documents`：创建、读取和编辑文档。
+- **Google Slides** 申请 `presentations`：创建、读取和编辑演示文稿。
+
+如果团队是在加入 Google Calendar 之前配置客户端的，成员连接 Google Calendar 前，需要先启用 **Google Calendar API**，并在客户端中添加 `calendar.events` 和 `google-calendar` 重定向 URI。
+
+如果团队是在加入 Google Sheets、Google Docs 和 Google Slides 之前配置客户端的，成员想连接哪一项，就要针对该项做同样的事：启用 **Google Sheets API**、**Google Docs API** 或 **Google Slides API**，并在客户端中添加 `spreadsheets`、`documents` 或 `presentations` 范围，以及对应的 `google-sheets`、`google-docs` 或 `google-slides` 重定向 URI。否则**连接**按钮会因重定向 URI 不匹配或缺少范围而失败。
+
+在加入过滤器和联系人功能之前建立的 Gmail 连接仍可继续使用。若要让任务管理过滤器并查找联系人，管理员必须先按照上方的配置步骤，在你的 Google Cloud 项目中启用 **People API**，并在客户端中添加 `gmail.settings.basic` 和 `contacts.readonly`。然后每位成员重新连接 Gmail 一次。在客户端添加这些范围之前重新连接不会有任何改变；重新连接不是通过你团队自己的客户端建立的 Gmail 连接也一样，因为 Google 不允许在那种连接上使用过滤器。
+
+任务在发送邮件、共享文件或把任何内容移到回收站之前，都会先询问。断开连接会将授权从 Nuphos 中移除。使用你团队自己的客户端时，一旦 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 都不再连接，Google 就会撤销该授权。
+
+<Note>
+  在每个 Nuphos 团队中，**Gmail**、**Google Drive** 和 **Google Calendar** 各自可以连接一个账号。若要在同一个团队中改用其他 Google 账号，请在**连接器 → 管理连接 → 我的连接**下点击**断开连接**，再连接另一个账号。如果你属于多个 Nuphos 团队，可以在每个团队中分别连接。如果工具支持同时连接多个个人账号，请见[同一工具的多个账号](/zh-Hans/connectors/overview#同一工具的多个账号)。
+</Note>
+
+## 其他个人连接
+
+GitHub、Linear、Outlook、Outlook Calendar、OneDrive 和 Microsoft Teams 也可以在**连接器**中以你自己的账号连接。它们使用各自的登录方式，而不是这个 Google OAuth 客户端。共享聊天并不会让其他成员访问你的 Gmail 或 Drive 账号。在让任务发送或共享私密资料之前，请先检查收件人，以及文件共享给了谁。
+
+关于验证要求，请参考 Google 最新的 [OAuth verification guidance](https://support.google.com/cloud/answer/13463073)；相关要求可能取决于受众、范围和应用的部署方式。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="连接器" icon="plug" href="/zh-Hans/connectors/overview">
+    团队连接器与个人账号。
+  </Card>
+  <Card title="触发器" icon="bolt" href="/zh-Hans/agent/triggers">
+    收到新邮件或有日程到来时启动任务。
+  </Card>
+</CardGroup>

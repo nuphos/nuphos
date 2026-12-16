@@ -87,6 +87,8 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
   { method: '*', path: /^\/agent-triggers(?:\/|$)/u },
   { method: '*', path: /^\/agent-reminders(?:\/|$)/u },
   { method: '*', path: /^\/knowledge(?:\/|$)/u },
+  // Monid with the deployment's key; the route allows only its own subset.
+  { method: '*', path: /^\/monid\//u },
   { method: '*', path: /^\/instructions(?:\/|$)/u },
   // Reads, plus the two writes an agent has in the team's Discord server.
   { method: 'GET', path: /^\/discord(?:\/|$)/u },

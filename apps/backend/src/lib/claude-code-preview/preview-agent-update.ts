@@ -1,5 +1,7 @@
 import { DISPATCH_TOOL } from './preview-tools/antigravity-dispatcher'
 
+import type { TurnTiming } from './turn-timing'
+
 export type PreviewTextMetadata = {
   messageId?: string
   phase?: 'commentary' | 'final_answer'
@@ -44,6 +46,12 @@ export type PreviewAgentUpdate =
   // a non-schema `turn_usage` session update carrying ACP `PromptResponse.usage`
   // and the agent's `_meta.quota`; the recorder reads them, so both stay `unknown` here.
   | { kind: 'turn-usage'; usage: unknown; quota?: unknown; stopReason?: string }
+  // Where a turn's time went, as the Nuphos ACP shim measured it around its agent
+  // (`_meta["ai.nuphos/turnTiming"]` on a session_info_update). Logged, never shown.
+  | { kind: 'turn-timing'; timing: TurnTiming }
+
+/** What a prompt's sink sees: turn timing is logged on the way and stops there. */
+export type ShownAgentUpdate = Exclude<PreviewAgentUpdate, { kind: 'turn-timing' }>
 
 // ACP ToolCallContent: [{ type: 'content', content: { type: 'text', text } }, …]
 export function extractToolContentText(content: unknown): string {

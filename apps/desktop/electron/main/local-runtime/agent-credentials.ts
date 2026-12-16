@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { locateAgentCli, run } from './agent-cli.ts'
@@ -9,6 +9,7 @@ import {
   openCodeLogout,
 } from './agent-cli-opencode.ts'
 import { agentCliEnv } from './config.ts'
+import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -23,6 +24,8 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   antigravity: ['.gemini/antigravity-cli/antigravity-oauth-token'],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
+  // The token file beside MiniMax's LOGIN_FILE state.
+  minimax: ['.minimax/auth/prod/en/mcode-public/auth.json'],
 }
 
 /** What opencode-login.mjs saves in OpenCode's config for Bedrock; its region stays. */
@@ -79,6 +82,9 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
   const homes = [home, ...homesIn(sessions)]
 
   for (const at of homes) for (const file of files) rmSync(path.join(at, file), { force: true })
+  // The terminal's own login stays; this home just stops linking it, or the next refresh would.
+  if (OWNER_LOGIN_PROVIDERS.includes(provider) && existsSync(home))
+    writeFileSync(path.join(home, OWNER_LOGIN_OFF), '')
   if (provider === 'claude-code')
     dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
   if (provider === 'opencode') {

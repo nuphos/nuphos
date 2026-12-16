@@ -20,6 +20,7 @@ import { isUnnamedTask } from '@/lib/agent/title-fallback'
 import { turnPending } from '@/lib/agent/todos'
 import { generateContextPrompt, parseUrlContext } from '@/lib/agent/url-context'
 import { loadInstructionsBlock } from '@/lib/instructions/prompt'
+import { teamCapabilities } from '@/lib/team-encryption'
 import {
   buildDiagramMessage,
   buildKubeContextMessage,
@@ -27,8 +28,15 @@ import {
   buildTurnRulesMessage,
 } from '@/routes/agent/chat-system-messages'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
-import { renderAgentCredentialPrompt } from '@/routes/agent/credential-prompt'
+import {
+  renderAgentCredentialPrompt,
+  renderCloudGuidancePrompt,
+} from '@/routes/agent/credential-prompt'
 import { safePromptField } from '@/routes/agent/credential-prompt-sections'
+import {
+  hasCloudIamCredentials,
+  selectAgentCredentials,
+} from '@/routes/agent/credential-prompt-selection'
 import { renderPermissionWallPrompt } from '@/routes/agent/permission-wall'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -67,8 +75,6 @@ const runtimeNote = (where: string) =>
     '- `nuphos-credentials`: use `list_credentials` to refresh the live selection. Use `get_credential` only when a provider skill has no setup script; never put a returned secret on a command line. Selection is per conversation: a credential under `notSelected` is bound to the team but not enabled here. When a task needs one that is not selected or not connected, call `request_user_decision` with category `integration` and its provider in `providers` (for the member\'s own credential, provider `personal`, its (provider, id) pair in `credentials` instead, e.g. `{provider: "personal", id: "github"}`), rather than reporting it missing; in the Desktop app the user connects or selects it from a card below your message. Once it is selected, by the user or by a parent agent, the question is answered and a new message tells you to continue. Never ask in a free-text question to tick a credential in the picker.',
     '- `nuphos-tools`: host-control operations such as decisions, local Desktop actions, team-skill authoring, memory, charts, and channel replies. Nuphos Dashboards, architecture diagrams, triggers, one-shot schedules, databases, knowledge, and instructions use their native skills and canonical Nuphos REST APIs.',
     '- When progress needs an answer only the user can provide, call `nuphos-tools.request_user_decision` with the question as one short line, its context in `body`, and optional choices. You need not end the turn: continue with work that does not depend on the answer, which arrives as a new message. This registers a question in the Needs your input panel, where the user can reply to each agent separately. A question written only in chat, a channel post or a thread reply is not registered there, so ask every choice, approval or missing piece of information with this tool, wherever you are talking, and say at most one short sentence pointing to the card. Use the same tool for every agent provider; do not ask for routine choices you can resolve yourself.',
-    '',
-    'Kubernetes: `~/.kube/config` starts empty. Before the first kubectl/helm/flux/argocd call, call `get_kubeconfig` (in `nuphos-tools`) and write the returned YAML to `~/.kube/config` with mode 0600. It holds one context per cluster the selected credentials reach — EKS, GKE, on-prem, and the other providers — and no current-context, so pass `--context <name>` (helm: `--kube-context`) on every call. Call it again and rewrite the file when kubectl reports an authentication error, a connection timeout, connection refused or no such host (the cluster’s API endpoint may have moved), or when a cluster the user just connected is missing. Re-fetch once; if the same error persists, report it instead of fetching again. Do not use `gcloud container clusters get-credentials`, other provider kubeconfig commands, or the kubectl skill’s `sync-clusters.sh`.',
   ].join('\n')
 
 /**
@@ -124,8 +130,8 @@ const DASHBOARDS_RUNTIME_NOTE =
 const BACKGROUND_MONITOR_NOTE = [
   '## Background monitoring',
   '',
-  'Nothing you leave running inside this process survives it. The runtime process is replaced routinely — a rollout, a pod restart, an idle reap — and every background task, watcher, monitor and open shell goes with it. Nobody re-arms them and no wakeup arrives, so a turn that ends "I am watching this in the background" ends with nothing watching.',
-  'A terminal tool returning a running process/session ID or an external API accepting work (for example AWS returning CREATING) does not register a durable monitor or future wakeup. Do not use shell &, nohup, or disown as a substitute for runtime-managed work.',
+  'Nothing you leave running inside this process survives it. The runtime process is replaced routinely — on an update, restart, or idle timeout — and every background task, watcher, monitor, and open shell goes with it. Nobody re-arms them and no wakeup arrives, so a turn that ends "I am watching this in the background" ends with nothing watching.',
+  'A terminal tool returning a running process/session ID or an external API accepting async work (for example, returning a pending or queued status) does not register a durable monitor or future wakeup. Do not use shell &, nohup, or disown as a substitute for runtime-managed work.',
 ].join('\n')
 
 async function urlContextSection(currentUrl: string | null | undefined): Promise<string | null> {
@@ -143,7 +149,9 @@ const TASK_NAME_NOTE =
   '## Naming this task\nThis task is still named after its first message, cut short. Once you understand what it is about, call rename_conversation once with only_if_unnamed: true and a short title: a few words, in the language of the user’s messages, that say what the task is about. Do not rename it again unless asked.'
 
 /** The naming note while a task still has its first message for a name. */
-async function taskNameSection(sessionId: string): Promise<string | null> {
+async function taskNameSection(sessionId: string, teamId: string): Promise<string | null> {
+  // An end-to-end encrypted team's agents have no rename_conversation: titles are sealed on devices.
+  if (!(await teamCapabilities(teamId)).serverTitles) return null
   const conversation = await getConversationBySessionId(sessionId)
 
   // A Task's first turn can run before its record exists: it is named after that first
@@ -175,10 +183,10 @@ async function channelsSection(sessionId: string): Promise<string | null> {
     .join(' ')
 }
 
-/** Build credential context and permission recovery guidance together. */
+/** Build credential context and conditional cloud guidance together. */
 async function credentialAndPermissionWallSections(
   args: PreviewPromptArgs,
-): Promise<{ credentials: string; permissionWall: string }> {
+): Promise<{ credentials: string; cloudGuidance: string; permissionWall: string }> {
   // Parsed before any request is issued: throwing mid-array would leave the
   // earlier promises unawaited.
   const [access, options] = await Promise.all([
@@ -194,10 +202,12 @@ async function credentialAndPermissionWallSections(
     ),
     getAgentCredentialOptions(args.teamId, args.userId),
   ])
+  const selected = selectAgentCredentials(access, options)
 
   return {
     credentials: renderAgentCredentialPrompt(access, options, args.teamId),
-    permissionWall: renderPermissionWallPrompt(),
+    cloudGuidance: renderCloudGuidancePrompt(selected),
+    permissionWall: hasCloudIamCredentials(selected) ? renderPermissionWallPrompt() : '',
   }
 }
 
@@ -248,11 +258,12 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     getSystemPrompt(args.locale),
     credentialAndPermissionWallSections(args).catch(() => ({
       credentials: '',
+      cloudGuidance: '',
       permissionWall: '',
     })),
     loadInstructionsBlock(args.teamId, args.userId, args.sessionId),
     runtimeWhere(args.runtimeId).catch(() => 'inside the team sandbox'),
-    taskNameSection(args.sessionId).catch(() => null),
+    taskNameSection(args.sessionId, args.teamId).catch(() => null),
     channelsSection(args.sessionId).catch(() => null),
   ])
 
@@ -270,6 +281,7 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     args.provider === 'codex' ? CODEX_WORKSPACE_NOTE : null,
     cloudAccess.credentials,
     CREDENTIAL_HANDLING_NOTE,
+    cloudAccess.cloudGuidance,
     nativeText(cloudAccess.permissionWall),
     TOOL_MEMORY_BUDGET_NOTE,
     MEMORY_SCOPE_NOTE,

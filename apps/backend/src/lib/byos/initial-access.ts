@@ -2,7 +2,6 @@ import { z } from 'zod'
 
 import { AppError } from '@/lib/errors'
 
-import type { NuphosTeam } from '@/lib/identity/types'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
 import type { BindingAccess } from '@/models'
 import type { Context } from 'hono'
@@ -17,14 +16,11 @@ export type BindingShare = z.infer<typeof bindingShareSchema>
 
 /**
  * The member list a new binding starts with. It is private to the member who
- * connected it unless sharing is explicitly selected. Legacy team-wide
- * defaults never publish a new connection.
+ * connected it unless sharing is explicitly selected.
  */
 export function initialBindingAccess(input: {
   userId: string
-  team: Pick<NuphosTeam, 'bindingShareDefault'> | undefined
   share?: BindingShare
-  highPrivilege?: boolean
   now?: Date
 }): BindingAccess {
   const mode = input.share?.mode ?? 'private'
@@ -53,11 +49,10 @@ export async function requestedBindingShare(
 /** The access for a binding this request connects, from the body's optional `share`. */
 export async function newBindingAccess(
   c: Context<{ Variables: TeamAuthVariables }>,
-  options: { highPrivilege?: boolean; now?: Date } = {},
+  options: { now?: Date } = {},
 ): Promise<BindingAccess> {
   return initialBindingAccess({
     userId: c.get('userId'),
-    team: c.get('team'),
     ...(await requestedBindingShare(c)),
     ...options,
   })

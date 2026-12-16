@@ -186,7 +186,9 @@ test('#5562: running low: a warning and a secondary Connect a model that signs O
   assert.ok(
     view
       .text()
-      .includes('Running low. Connect a model of your own to keep the Box’s OpenCode answering.'),
+      .includes(
+        'Running low. Connect a model of your own to keep the computer’s OpenCode answering.',
+      ),
   )
   assert.ok(view.text().includes('Opens OpenCode’s sign-in on Pied Piper Box.'))
   assert.equal(view.bar()?.getAttribute('aria-valuenow'), '18')

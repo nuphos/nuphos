@@ -11,3 +11,12 @@ test("todos are the agent's notebook, with no rule for what counts as a request"
   expect(rules).not.toContain('make sure it is in todos.')
   expect(rules).not.toContain('tidy it as a turn ends')
 })
+
+test('turn rules use team-wide approval and neutral Chinese script guidance', () => {
+  const rules = buildTurnRulesMessage()
+
+  expect(rules).toContain('## Approval before risky changes')
+  expect(rules).toContain('call `request_user_decision` with category `approval`')
+  expect(rules).not.toContain('## Approval before risky cloud changes')
+  expect(rules).not.toContain('Chinese DevOps training text')
+})

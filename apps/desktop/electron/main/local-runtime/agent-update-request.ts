@@ -1,9 +1,9 @@
-// A Box's administrator updating one agent CLI on it, through the backend: `method: 'agentUpdate'`
-// installs that CLI's newest release where npm installed it and restarts only that agent and the
-// ones added beside it, so only their Tasks stop. Not `method: 'update'`, which restarts this
-// computer into a new Nuphos (app-update-request.ts). The status says the host takes it
-// (`agentUpdate`), which CLI is updating, and why the last update failed. Only a Box offers it:
-// Nuphos installed its CLIs, and elsewhere they are the owner's own to update.
+// Whoever manages this computer updating one agent CLI on it, through the backend: `method:
+// 'agentUpdate'` installs that CLI's newest release where npm installed it and restarts only that
+// agent and the ones added beside it, so only their Tasks stop. Not `method: 'update'`, which
+// restarts this computer into a new Nuphos (app-update-request.ts). The status says the host takes
+// it (`agentUpdate`), which CLI is updating, and why the last update failed. A CLI npm did not
+// install is left to whatever installed it.
 //
 // Runtime imports stay free of Electron so this loads under plain `node --test`.
 
@@ -16,7 +16,7 @@ import { LOCAL_AGENT_NAMES } from './providers.ts'
 
 const UPDATE_TIMEOUT_MS = 10 * 60_000
 
-/** The CLIs an update can name and the npm package each is, as a Box installs them. Grok updates itself. */
+/** The CLIs an update can name and the npm package each is. Grok updates itself. */
 export const UPDATABLE_AGENTS = {
   'claude-code': '@anthropic-ai/claude-code',
   codex: '@openai/codex',
@@ -40,8 +40,8 @@ export function npmPrefix(file: string, pkg: string): string | null {
 }
 
 /**
- * Installs the newest `pkg` into `prefix`, holding the install lock a Box's own install and update
- * hold (box-instabox-client.ts), so the two never install side by side. Both reach the shell as
+ * Installs the newest `pkg` into `prefix`, holding the install lock a computer's own install and
+ * update hold (box-instabox-client.ts), so the two never install side by side. Both reach the shell as
  * arguments, never as script text.
  */
 export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): Promise<void> {
@@ -69,8 +69,6 @@ export function npmUpdate(prefix: string, pkg: string, env: NodeJS.ProcessEnv): 
 }
 
 export type AgentUpdateDeps = {
-  /** Whether this computer is a Box; anywhere else the status and requests pass through untouched. */
-  ownsMachine?: boolean
   /** The real path of the CLI the agent runs now, or null when there is none. */
   locate: (provider: UpdatableAgent) => Promise<string | null>
   install: (prefix: string, pkg: string) => Promise<void>
@@ -108,57 +106,48 @@ export function agentUpdate(deps: AgentUpdateDeps) {
     wrap: <S extends object>(
       status: () => S,
       instances?: (request: unknown) => Promise<unknown>,
-    ): [() => S & { agentUpdate?: AgentUpdateStatus }, typeof instances] =>
-      deps.ownsMachine
-        ? [
-            () => ({ ...status(), agentUpdate: { ...state } }),
-            (request) => {
-              const { method, provider } = (request ?? {}) as {
-                method?: unknown
-                provider?: unknown
-              }
+    ): [() => S & { agentUpdate: AgentUpdateStatus }, (request: unknown) => Promise<unknown>] => [
+      () => ({ ...status(), agentUpdate: { ...state } }),
+      (request) => {
+        const { method, provider } = (request ?? {}) as { method?: unknown; provider?: unknown }
 
-              if (method !== 'agentUpdate')
-                return (
-                  instances?.(request) ??
-                  Promise.reject(new Error('Instance management unavailable'))
-                )
-              if (typeof provider !== 'string' || !Object.hasOwn(UPDATABLE_AGENTS, provider))
-                return Promise.reject(new Error('That agent does not update this way.'))
-              if (state.updating)
-                return Promise.reject(
-                  new Error(
-                    `${LOCAL_AGENT_NAMES[state.updating]} is updating. Try again when it is done.`,
-                  ),
-                )
-              state.updating = provider as UpdatableAgent
-              delete state.error
-              deps.changed()
-              void run(state.updating)
+        if (method !== 'agentUpdate')
+          return (
+            instances?.(request) ?? Promise.reject(new Error('Instance management unavailable'))
+          )
+        if (typeof provider !== 'string' || !Object.hasOwn(UPDATABLE_AGENTS, provider))
+          return Promise.reject(new Error('That agent does not update this way.'))
+        if (state.updating)
+          return Promise.reject(
+            new Error(
+              `${LOCAL_AGENT_NAMES[state.updating]} is updating. Try again when it is done.`,
+            ),
+          )
+        state.updating = provider as UpdatableAgent
+        delete state.error
+        deps.changed()
+        void run(state.updating)
 
-              return Promise.resolve({})
-            },
-          ]
-        : [status, instances],
+        return Promise.resolve({})
+      },
+    ],
   }
 }
 
 /** Updates where the agent finds its CLI, in the agent's own environment. */
 export function npmAgentUpdate(
-  ownsMachine: boolean | undefined,
   userEnv: () => Promise<NodeJS.ProcessEnv>,
-  agents: { refresh: (restart: boolean, providers: UpdatableAgent[]) => Promise<unknown> },
+  agents: () => { refresh: (restart: boolean, providers: UpdatableAgent[]) => Promise<unknown> },
   changed: () => void,
 ) {
   return agentUpdate({
-    ownsMachine,
     locate: async (provider) => {
       const file = findAgentCli(provider, await userEnv())
 
       return file && realpathSync(file)
     },
     install: async (prefix, pkg) => npmUpdate(prefix, pkg, await userEnv()),
-    restart: (provider) => agents.refresh(true, [provider]),
+    restart: (provider) => agents().refresh(true, [provider]),
     changed,
   })
 }

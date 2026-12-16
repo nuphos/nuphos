@@ -184,7 +184,7 @@ private struct WelcomePrimaryButtonStyle: ButtonStyle {
 
 /// An endless straight table from the website's shared-work art: the Bots
 /// slide past slowly while the sea behind them drifts at a slower pace.
-private struct OnboardingLongTable: View {
+struct OnboardingLongTable: View {
     let mist: Color
 
     private struct Seat {

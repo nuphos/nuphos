@@ -1,0 +1,52 @@
+---
+title: "Kubernetes 集群"
+description: "浏览并操作你的托管和自建 Kubernetes 集群：工作负载、网络、配置、存储和 RBAC。"
+---
+
+连接[云账号](/zh-Hans/connectors/overview)后，Nuphos 会发现其中的 Kubernetes 集群，让你直接浏览和操作，或把工作交给[代理](/zh-Hans/use/tasks)。
+
+| 服务商 | 服务 |
+| --- | --- |
+| AWS | **EKS** |
+| GCP | **GKE** |
+| Azure | **AKS** |
+| 腾讯云 | **TKE** |
+| 阿里云 | **ACK** |
+| 火山引擎 | **VKE** |
+| Linode | **LKE** |
+| 华为云 | **CCE** |
+| 你自己的数据中心 | **自建集群**，通过 Nuphos 中继连接 |
+
+它们都会出现在同一个浏览器中，页面也都相同；服务商只决定凭据的获取方式。
+
+### 自建集群
+
+如果集群的 API 服务器没有 Nuphos 可路由到的地址，就会通过**中继**连接：你在集群内安装一个小型代理程序，由它主动向外连接到 Nuphos，无需开放任何入站连接。注册流程刻意以隧道为先：你会先安装隧道并看到它连上，**之后**才交出任何凭据。
+
+## 连接到集群
+
+从账号中打开集群，Nuphos 就会为你配置访问权限，无需手动处理 `kubeconfig`。云访问权限取决于连接的身份；集群令牌和 kubeconfig 则有各自的有效期和 RBAC 权限。云 IAM 授权不一定等于集群内的授权。请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。
+
+## 可以浏览的内容
+
+- **工作负载**：Deployments、Pods、ReplicaSets、StatefulSets、DaemonSets、Jobs、CronJobs 和 Helm Releases。
+- **网络**：Services、Ingresses、Endpoint Slices、Network Policies。
+- **配置与存储**：ConfigMaps、Secrets、Storage Classes、Persistent Volumes 和 Claims。
+- **访问控制**：Roles、Role Bindings、Cluster Roles、Cluster Role Bindings、Service Accounts。
+- **自定义资源**：CRD 及其实例。
+
+你还可以查看集群的**事件**、健康状况**概览**，以及每个**节点**的状态和使用率。
+
+## 在集群内工作
+
+- **Pod exec**：在 Pod 内打开交互式终端进行调试。
+- **日志**：流式查看并搜索容器日志。
+- **批量操作**：一次选择多个资源并对它们执行操作。
+
+<Tip>
+  建议直接问代理：“为什么 <code>checkout</code> Deployment 一直崩溃重启？”它会读取整个集群的事件、日志和配置，带你找到原因。
+</Tip>
+
+## 连接私有或自行管理的集群
+
+中继向导、集群凭据和 RBAC 检查，请按照[自建 Kubernetes](/zh-Hans/connectors/onprem-kubernetes)操作。这也适用于在云虚拟机上自行管理的集群。更改工作负载之前，请先验证你对目标命名空间有读取权限。停止访问时，请审慎移除中继和不再需要的 RBAC。

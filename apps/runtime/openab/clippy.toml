@@ -1,0 +1,10 @@
+# Clients must come from each crate's `http_client` module, which pins the
+# bundled webpki roots (see its module docs).
+disallowed-methods = [
+    { path = "reqwest::Client::new", reason = "use crate::http_client::client()" },
+    { path = "reqwest::Client::builder", reason = "use crate::http_client::client_builder()" },
+    { path = "reqwest::ClientBuilder::new", reason = "use crate::http_client::client_builder()" },
+    { path = "reqwest::blocking::Client::new", reason = "use crate::http_client::blocking_client_builder()" },
+    { path = "reqwest::blocking::Client::builder", reason = "use crate::http_client::blocking_client_builder()" },
+    { path = "reqwest::blocking::ClientBuilder::new", reason = "use crate::http_client::blocking_client_builder()" },
+]

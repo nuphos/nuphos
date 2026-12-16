@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { artifacts, freePorts, logPath, spawn, stopAll, until } from './processes.ts'
+import { artifacts, freePorts, logPath, NO_REDIS, spawn, stopAll, until } from './processes.ts'
 
 const backendDir = resolve(import.meta.dirname, '../../apps/backend')
 const [mongoPort, backendPort] = await freePorts(2)
@@ -107,7 +107,7 @@ try {
         MONGODB_URI: mongoUri,
         MONGODB_DB: 'computer_push_e2e',
         NUPHOS_JWT_SECRET: 'local-e2e-jwt-secret-not-a-production-credential',
-        ATLAS_REDIS_ENABLED: 'false',
+        ...NO_REDIS,
         NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
         NUPHOS_LOCAL_STACK: 'true',
         E2E_PUSH_CAPTURE: capture,
