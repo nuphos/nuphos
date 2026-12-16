@@ -162,7 +162,7 @@ export function RuntimeFilesView({
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             )}
-            {fileName && !loading && !error && !overLimit && (
+            {(preview || media) && !loading && !error && (
               <Button
                 variant="ghost"
                 size="icon-sm"
