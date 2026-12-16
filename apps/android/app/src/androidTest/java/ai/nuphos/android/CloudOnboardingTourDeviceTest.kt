@@ -1,7 +1,9 @@
 package ai.nuphos.android
 
+import android.content.Context
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
+import androidx.compose.runtime.key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,7 +12,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,9 +29,11 @@ import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.ui.onboarding.CloudOnboardingTour
 import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
+import ai.nuphos.android.ui.onboarding.NotificationsPage
 import ai.nuphos.android.ui.theme.NuphosTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -161,6 +167,32 @@ class CloudOnboardingTourDeviceTest {
         waitForTag("onboarding.page.4")
         compose.onNodeWithText(app.getString(R.string.onboarding_claim_title_offer)).assertIsDisplayed()
         compose.runOnIdle { assertEquals(0, finished) }
+    }
+
+    @Test fun laterMovesOnAndLeavesTheSystemPromptForHome() {
+        // As iOS: Later only moves on. Home still shows the system prompt, and the page still offers
+        // Turn On, not the refused state. Notifications are not allowed here (the suite allows them).
+        compose.runOnIdle { compose.activity.getPreferences(Context.MODE_PRIVATE).edit().remove("notification_permission_asked").commit() }
+        var nexts = 0
+        fun showPage(round: Int) = compose.runOnIdle {
+            compose.activity.setContent {
+                NuphosTheme { key(round) { NotificationsPage(animate = false, next = { nexts++ }, allowed = { false }) } }
+            }
+        }
+        val turnOn = app.getString(R.string.onboarding_notifications_turn_on)
+        showPage(1)
+        waitForTag("onboarding.later")
+        compose.onNodeWithTag("onboarding.next").assertWhollyOnScreen().assert(hasText(turnOn))
+        compose.onNodeWithTag("onboarding.later").assertWhollyOnScreen().performClick()
+        compose.runOnIdle {
+            assertEquals(1, nexts)
+            assertFalse("Later must not use up the system prompt", compose.activity.notificationPermissionAsked)
+        }
+        // Shown again, as after Back: still never asked.
+        showPage(2)
+        waitForTag("onboarding.later")
+        compose.onNodeWithTag("onboarding.next").assert(hasText(turnOn))
+        compose.onAllNodesWithText(app.getString(R.string.onboarding_notifications_off)).assertCountEquals(0)
     }
 
     private fun waitForButton(text: String, timeout: Long = 30_000) {

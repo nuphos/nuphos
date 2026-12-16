@@ -13,6 +13,7 @@ import {
 } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
 import { logEvent } from '@/lib/observability'
+import { assertBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
 
 import {
@@ -49,6 +50,8 @@ async function startOAuth(
     throw new AppError(503, 'discord_not_configured', 'Discord OAuth is not configured')
   }
   const teamId = c.get('teamId')
+
+  await assertBridgesAllowed(teamId)
   const requesterUserId = c.get('userId')
   const existing = await discordInstallations().findOne({ teamId })
 

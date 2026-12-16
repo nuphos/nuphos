@@ -68,23 +68,9 @@
     <string name="chats_presence_sign_in">Perlu masuk</string>
     <string name="chats_presence_usage">Kuota habis</string>
     <string name="chats_presence_unavailable">Tidak tersedia</string>
+    <string name="chats_presence_cannot_reply">Bot ini tidak dapat membalas saat ini.</string>
+    <string name="chats_presence_usage_in">Bot ini dapat membalas lagi dalam %1$s.</string>
     <string name="chats_presence_note">%1$s %2$s</string>
-    <string name="chats_presence_why_computer">Komputer tempat Bot ini berjalan sedang tidur atau terputus.</string>
-    <string name="chats_presence_why_sign_in">Bot ini sudah keluar di komputernya.</string>
-    <string name="chats_presence_why_usage">Kuota Bot ini habis.</string>
-    <string name="chats_presence_why_deleted">Runtime Bot ini telah dihapus.</string>
-    <string name="chats_presence_why_disabled">Runtime Bot ini telah dinonaktifkan.</string>
-    <string name="chats_presence_why_owner_left">Pemilik Bot ini telah keluar dari tim.</string>
-    <string name="chats_presence_next_new_owner">Bot ini memerlukan pemilik baru sebelum bisa membalas.</string>
-    <string name="chats_presence_next_usage_in">Bot ini dapat membalas lagi dalam %1$s.</string>
-    <string name="chats_presence_next_usage">Bot ini dapat membalas lagi setelah kuotanya diatur ulang.</string>
-    <string name="chats_presence_next_wake">Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke runtime lain.</string>
-    <string name="chats_presence_next_sign_in">Masuk lagi di komputernya, atau ganti Bot ini ke runtime lain.</string>
-    <string name="chats_presence_next_switch">Ganti Bot ini ke runtime lain.</string>
-    <string name="chats_presence_next_ask_owner">Minta pemilik Bot untuk memperbaikinya.</string>
-    <string name="chats_presence_next_ask_reconnect">Minta %1$s untuk menghubungkan ulang Bot ini.</string>
-    <string name="chats_presence_next_ask_sign_in">Minta %1$s untuk memasukkan Bot ini lagi.</string>
-    <string name="chats_presence_next_ask_switch">Minta %1$s untuk mengganti Bot ini ke runtime lain.</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">Anggota</string>
     <string name="chats_members_people">Orang</string>
@@ -125,5 +111,8 @@
     <string name="chat_integration_owner_hint">Pemilik tugas dapat memilih kredensial untuk tugas ini.</string>
     <string name="chat_integration_connect_hint_admin">Akun belum terhubung? Tambahkan di Konektor, lalu kembali ke sini dan pilih.</string>
     <string name="chat_integration_connect_hint_member">Akun belum terhubung? Minta administrator tim menambahkannya di Konektor, lalu kembali ke sini dan pilih.</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">%1$d pesan baru</item>
+    </plurals>
     <string name="chats_working_open">Buka tugas</string>
 </resources>

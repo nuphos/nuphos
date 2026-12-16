@@ -77,6 +77,8 @@ internal fun PushedPage(
     root: Boolean = false,
     titleTag: String = "account-page-title",
     backTag: String = "account-page-back",
+    /** The root page's X, for a sheet other than Account. */
+    closeLabel: String = stringResource(R.string.profile_close_account),
     actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -88,7 +90,7 @@ internal fun PushedPage(
                 IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart).testTag(backTag)) {
                     if (root) Icon(
                         painterResource(R.drawable.dock_lucide_x),
-                        stringResource(R.string.profile_close_account),
+                        closeLabel,
                         Modifier.size(16.dp),
                     )
                     else Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.chats_back))

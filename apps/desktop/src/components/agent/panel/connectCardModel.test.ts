@@ -279,6 +279,42 @@ test("parseSecretRequest reads a form's fields and site, and falls back to the o
   assert.equal(parseSecretRequest({ ...input, secretName: undefined }), null)
 })
 
+test('parseSecretRequest marks a value sealed for a connector, as the backend reads it', () => {
+  const input = {
+    category: 'credential',
+    question: 'Connecting the MCP server needs its API key.',
+    secretName: 'MCP_API_KEY',
+    forConnector: true,
+  }
+
+  assert.deepEqual(parseSecretRequest(input), {
+    name: 'MCP_API_KEY',
+    reason: input.question,
+    forConnector: true,
+  })
+  // Only `true` seals it, and a form's fields never are.
+  assert.equal(parseSecretRequest({ ...input, forConnector: 'true' })?.forConnector, undefined)
+  assert.equal(
+    parseSecretRequest({
+      ...input,
+      fields: [{ name: 'ID', label: 'ID' }],
+      site: 'www.clinic.example',
+    })?.forConnector,
+    undefined,
+  )
+  // The card drawn from the open request keeps it.
+  const question = requestQuestion({
+    id: 'req-2',
+    category: 'credential',
+    question: input.question,
+    secretName: 'MCP_API_KEY',
+    forConnector: true,
+  })
+
+  assert.equal(question.forConnector, true)
+  assert.equal(parseSecretRequest(questionPart(question).input)?.forConnector, true)
+})
+
 test('a card with several fields replies as a saved secret, one file per field', () => {
   const reply = secretFieldsSavedReply('CLINIC_LOOKUP', [
     { name: 'NATIONAL_ID', path: '/runtime/nuphos-secret-a/0/NATIONAL_ID' },

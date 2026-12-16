@@ -440,6 +440,20 @@ jobs:
       # previous one is still in review withdraws that submission and reuses its
       # version record. A new record starts from the live version's metadata.
       # What's New and the screenshots always come from the repository.
+      - name: Check out the App Store listing from the dispatching commit
+        if: inputs.review && !inputs.runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: listing
+          sparse-checkout: apps/ios/app-store
+          persist-credentials: false
+
+      # The binary is built from the tag. The store listing (screenshots and
+      # their published.txt) is not part of the binary and is published by
+      # its own pull requests, so it is read from the commit this workflow was
+      # dispatched on (main) instead. The tag's copy of the listing is older
+      # than the screenshots published after it.
       - name: Submit the version for App Store review
         if: steps.beta.outputs.build_id != '' && inputs.review && !inputs.runtime
         working-directory: apps/ios
@@ -453,6 +467,8 @@ jobs:
           # Adding the version to the review submission can take longer than
           # asc's default request timeout, which left an unsubmitted draft.
           ASC_TIMEOUT: 120s
+          # The store listing is read from the dispatching main commit, see above.
+          LISTING: ${{ github.workspace }}/listing/apps/ios/app-store
         run: |
           set -euo pipefail
           echo "asc $(asc --version)" >> "$GITHUB_STEP_SUMMARY"
@@ -466,8 +482,8 @@ jobs:
             mkdir -p "$SHOTS/$TYPE"
             curl -fsSL --retry 3 -o "$SHOTS/$TYPE/$(basename "$URL")" "$URL"
             echo "$SHA  $SHOTS/$TYPE/$(basename "$URL")" | shasum -a 256 -c - >/dev/null
-          done < app-store/published.txt
-          TYPES="$(awk '!seen[$1]++ { print $1 }' app-store/published.txt)"
+          done < "$LISTING/published.txt"
+          TYPES="$(awk '!seen[$1]++ { print $1 }' "$LISTING/published.txt")"
           for TYPE in $TYPES; do
             asc screenshots validate --path "$SHOTS/$TYPE" --device-type "$TYPE" >/dev/null
           done
@@ -475,14 +491,23 @@ jobs:
           # A version cannot be edited while a submission holds it. Only
           # submissions that carry an App Store version are withdrawn; in-app
           # events and custom product pages in review are left alone.
-          # A READY_FOR_REVIEW submission is an unsubmitted draft: asc refuses to
-          # cancel it, and the submit below reuses it, so it is left alone.
+          # Unsubmitted READY_FOR_REVIEW drafts count toward the limit of five
+          # open review submissions and App Store Connect cannot cancel them,
+          # so each is logged, emptied, and the first is reused for the submit.
           PENDING='WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES'
           submissions() {
             asc review submissions-list --app "$APP_ID" --platform IOS --state "$1" \
               --include appStoreVersionForReview --output json \
               | jq -r '(.data // .)[] | select(.relationships.appStoreVersionForReview.data != null) | .id'
           }
+          DRAFTS="$(asc review submissions-list --app "$APP_ID" --platform IOS --state READY_FOR_REVIEW --output json | jq -r '(.data // .)[].id')"
+          for DRAFT in $DRAFTS; do
+            asc review submissions-get --id "$DRAFT" --include appStoreVersionForReview,items --output json \
+              | jq -c '{id: (.data // .).id, version: (.data // .).relationships.appStoreVersionForReview.data.id, items: [(.included // [])[].id]}' >> "$GITHUB_STEP_SUMMARY" || true
+            for ITEM in $(asc review items-list --submission "$DRAFT" --output json | jq -r '(.data // .)[].id'); do
+              asc review items-remove --id "$ITEM" --confirm >/dev/null || echo "::warning::Could not remove item $ITEM from draft $DRAFT."
+            done
+          done
           OPEN="$(submissions "$PENDING")"
           for SUBMISSION in $OPEN; do
             asc review submissions-update --id "$SUBMISSION" --canceled=true --confirm >/dev/null
@@ -531,7 +556,7 @@ jobs:
           # That checksum can be empty for a moment after an upload.
           while read -r TYPE SHA URL; do
             echo "APP_$TYPE $(basename "$URL") $(md5 -q "$SHOTS/$TYPE/$(basename "$URL")")"
-          done < app-store/published.txt | sort -s -k1,1 > "$RUNNER_TEMP/expected.txt"
+          done < "$LISTING/published.txt" | sort -s -k1,1 > "$RUNNER_TEMP/expected.txt"
           for _ in $(seq 1 12); do
             asc screenshots list --app "$APP_ID" --version-id "$VERSION_ID" --locale en-US --output json \
               | jq -r '.sets | sort_by(.set.attributes.screenshotDisplayType)[]
@@ -542,7 +567,7 @@ jobs:
             sleep 10
           done
           if ! diff -u "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/actual.txt"; then
-            echo '::error::The screenshots on the version do not match app-store/published.txt; nothing was submitted.'
+            echo '::error::The screenshots on the version do not match the published list; nothing was submitted.'
             exit 1
           fi
 
@@ -574,6 +599,13 @@ jobs:
             echo '::error::The screenshots are still processing after ten minutes; nothing was submitted.'
             exit 1
           fi
+
+          # asc reuses a draft only when the version is its sole item.
+          for DRAFT in $DRAFTS; do
+            asc review items-add --submission "$DRAFT" --item-type appStoreVersions --item-id "$VERSION_ID" --if-exists skip >/dev/null \
+              && { echo "Reusing review draft $DRAFT for version $VERSION." >> "$GITHUB_STEP_SUMMARY"; break; } \
+              || echo "::warning::Could not add version $VERSION_ID to draft $DRAFT."
+          done
 
           # Each rejected submit can leave a draft submission behind, so the
           # attempts are few.

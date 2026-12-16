@@ -186,7 +186,7 @@ impl GoogleChatJwtVerifier {
     pub fn new(audience: String) -> Self {
         Self {
             audience,
-            client: reqwest::Client::new(),
+            client: crate::http_client::client(),
             jwks_cache: RwLock::new(None),
         }
     }
@@ -311,7 +311,7 @@ impl GoogleChatAdapter {
             token_cache,
             access_token,
             jwt_verifier,
-            client: reqwest::Client::new(),
+            client: crate::http_client::client(),
             api_base: GOOGLE_CHAT_API_BASE.into(),
         }
     }
@@ -2516,7 +2516,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let result = download_googlechat_image(
             &client,
             "fake-token",
@@ -2535,7 +2535,7 @@ mod tests {
 
     #[tokio::test]
     async fn download_googlechat_file_rejects_non_text_extension() {
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let result = download_googlechat_file(
             &client,
             "fake-token",
@@ -2565,7 +2565,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let result = download_googlechat_file(
             &client,
             "fake-token",
@@ -2594,7 +2594,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let result = download_googlechat_audio(
             &client,
             "fake-token",
@@ -2627,7 +2627,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let result = download_googlechat_image(
             &client,
             "fake-token",

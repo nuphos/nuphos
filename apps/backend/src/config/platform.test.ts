@@ -22,8 +22,9 @@ function redisWith(env: Partial<Record<(typeof keys)[number], string>>) {
 }
 
 describe('Redis settings', () => {
-  test('are off without a URL or the switch', () => {
+  test('are off without a URL or Sentinels', () => {
     expect(redisWith({}).enabled).toBe(false)
+    expect(redisWith({ ATLAS_REDIS_URL: '', ATLAS_REDIS_SENTINELS: ' , ' }).enabled).toBe(false)
   })
 
   test('a URL alone turns Redis on', () => {
@@ -33,20 +34,19 @@ describe('Redis settings', () => {
     expect(redis.url).toBe('redis://valkey:6379')
   })
 
-  test('ATLAS_REDIS_ENABLED decides when set', () => {
+  test('Sentinels alone turn Redis on', () => {
+    expect(redisWith({ ATLAS_REDIS_SENTINELS: 'sentinel:26379' }).enabled).toBe(true)
+  })
+
+  test('the removed ATLAS_REDIS_ENABLED switch is ignored', () => {
     expect(
       redisWith({ ATLAS_REDIS_URL: 'redis://valkey', ATLAS_REDIS_ENABLED: 'false' }).enabled,
-    ).toBe(false)
-    expect(
-      redisWith({ ATLAS_REDIS_ENABLED: 'true', ATLAS_REDIS_SENTINELS: 'sentinel:26379' }).enabled,
     ).toBe(true)
+    expect(redisWith({ ATLAS_REDIS_ENABLED: 'true' }).enabled).toBe(false)
   })
 
   test('the Sentinel settings are unchanged without a URL', () => {
-    const redis = redisWith({
-      ATLAS_REDIS_ENABLED: 'true',
-      ATLAS_REDIS_SENTINELS: 'a:26379,b:26379',
-    })
+    const redis = redisWith({ ATLAS_REDIS_SENTINELS: 'a:26379,b:26379' })
 
     expect(redis.url).toBeUndefined()
     expect(redis.sentinels).toEqual(['a:26379', 'b:26379'])

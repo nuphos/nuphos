@@ -1,0 +1,111 @@
+---
+title: "架設你自己的 Nuphos 伺服器"
+description: "用 Docker Compose、Kubernetes（Helm）或 Railway 自行架設整套 Nuphos 服務，並讓各個 App 連到它。"
+---
+
+這一頁幫助你在自己掌控的基礎設施上執行整套 Nuphos 服務，而不使用 nuphos.ai。Nuphos 是開源專案，所以你的團隊可以架設自己的伺服器：也就是各個 App 登入時所連線的資料庫、檔案儲存空間與後端。
+
+<Note>
+  **只是想讓 Agent 在你自己的機器上執行？** 這種情況不需要自己的 Nuphos 伺服器。繼續使用 nuphos.ai，並透過[`nuphos agent`](/zh-Hant/developers/cli#將這台電腦作為執行環境)把你的伺服器新增為一台[電腦](/zh-Hant/concepts)即可。請見[執行環境與電腦](/zh-Hant/runtimes/overview)。
+</Note>
+
+## 你要執行的元件
+
+一台 Nuphos 伺服器包含四個部分：
+
+- **MongoDB**，儲存你的團隊、任務與設定
+- **相容 S3 的儲存空間**，用來存放檔案（指南中使用 RustFS）
+- **後端**，桌面版、行動版與 CLI App 都會和它通訊
+- **執行環境**，以一台電腦的身分加入你的團隊並執行 Agent。這部分可選擇是否使用，也可以在任何其他機器上執行。
+
+部署指南和程式碼放在一起，位於[nuphos/nuphos](https://github.com/nuphos/nuphos)，並在那裡持續更新。請選擇一種：
+
+| 方式 | 適用情境 | 需要準備 | 指南 |
+| --- | --- | --- | --- |
+| **Docker Compose** | 在一台機器上試用 Nuphos | Docker 與 Compose v2.24 或更新版本 | [`deploy/compose`](https://github.com/nuphos/nuphos/blob/main/deploy/compose/README.md) |
+| **Kubernetes（Helm）** | 在你已經在維運的叢集上執行 | Kubernetes 1.27 或更新版本、一個 Ingress controller，以及兩個具備 TLS 的 DNS 名稱 | [使用 Helm 部署到 Kubernetes](/zh-Hant/developers/helm) |
+| **Railway** | 不必自備伺服器的託管部署 | 一個 Railway 帳號與兩個自訂網域 | [`deploy/railway`](https://github.com/nuphos/nuphos/blob/main/deploy/railway/README.md) |
+
+Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，並把機密資料存放在本機的 `.env` 檔案中，所以不要把它公開到網際網路上。
+
+## 設定你的伺服器
+
+<Steps>
+  <Step title="依照指南部署">
+    依照你選擇的指南操作。當後端的 `/health/ready` 位址回傳 200，就代表成功了。
+  </Step>
+  <Step title="建立第一位使用者與團隊">
+    在後端容器中執行 `nuphos-admin bootstrap`。以 Docker Compose 為例：
+
+    ```bash
+    docker compose exec backend nuphos-admin bootstrap --email you@example.com --team Ops
+    ```
+
+    它會印出團隊 ID，以及一組 10 分鐘內有效的登入代碼。再執行一次時，會沿用同一位使用者與同一個團隊。
+
+  </Step>
+  <Step title="讓 App 連到你的伺服器">
+    在桌面版 App 的登入畫面上，選擇**自架？設定 API 端點**，並輸入你後端的位址。接著選擇**使用電子郵件繼續**，輸入上一步的電子郵件地址與代碼。
+  </Step>
+  <Step title="加入執行環境">
+    在後端容器中，為你的團隊印出一組只能使用一次的加入權杖：
+
+    ```bash
+    nuphos-admin join-token --team <team-id> --label my-runtime
+    ```
+
+    把它交給你所用指南中的執行環境，或交給任何一台以 `NUPHOS_API_URL=<backend-url> nuphos agent --join -` 執行的伺服器。接著在**設定 → 電腦**中該執行環境的卡片上，讓它登入你自己的 Claude 帳號。
+
+  </Step>
+</Steps>
+
+當執行環境在**設定 → 電腦**中顯示為**線上**，而且你可以在上面開始一個任務，就代表成功了。
+
+## 登入選項
+
+- **電子郵件驗證碼**需要電子郵件服務供應商。請設定 Resend API 金鑰，以及一個位於已在 Resend 驗證之網域上的寄件者。沒有設定時，系統永遠不會寄出電子郵件：請在每個人選擇**使用電子郵件繼續**之前，為他們執行 `nuphos-admin sign-in-code --email <email>`。
+- **使用 Google 繼續**需要在你的後端上設定 Google OAuth 用戶端。[Helm 指南](/zh-Hant/developers/helm#登入與電子郵件)列出了相關設定。
+- 透過 OpenID Connect 供應商（例如 Logto）的**單一登入**，設定方式請見[Helm 指南](/zh-Hant/developers/helm#登入與電子郵件)。桌面版與 iOS 會顯示這個按鈕，Android 目前尚未提供。
+
+## 連接各個 App
+
+- **桌面版與 iOS：** 在登入畫面上選擇**自架？設定 API 端點**。
+- **Android：** 在歡迎畫面上選擇**伺服器設定**，並輸入你後端的 HTTPS 位址。自架環境下的 Android App 不會收到推播通知，只有本機通知。
+- **CLI：** 把 `NUPHOS_API_URL` 設為你後端的位址。請見[CLI](/zh-Hant/developers/cli#環境變數)。
+
+## 即時語音通話
+
+只要你的後端設定了 Gemini API 金鑰，桌面版就能和對話中的 Agent 進行即時語音通話。你的後端會用這把金鑰簽發短效的 Gemini Live API 權杖，通話音訊從桌面版直接傳到 Google，並由 Google 向這把金鑰所屬的專案計費。你可以限制每個團隊每月可通話的分鐘數。這個上限以最多五分鐘為一個區塊來計算分鐘數，詳見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。各份指南都列出了相關設定。
+
+## 雲端帳號
+
+AWS、GCP 與其他雲端供應商必須信任*你自己*後端的身分，而不是 nuphos.ai 的身分。請設定你後端的簽發者，並使用其綁定對話框中顯示的值。OAuth 回呼與你的公開後端位址必須和你的部署相符。請見[IAM 信任模型](/zh-Hant/security/iam-trust)。
+
+## 維運與升級
+
+- 升級前，記下後端、桌面版 App、CLI 與執行環境的版本。對照版本說明與你的指南，找出相符的映像檔標籤與設定。
+- 把 MongoDB 資料、檔案儲存空間與執行環境的檔案放在指南所說明的磁碟區或服務中。重新部署時請保留執行環境的家目錄磁碟區：它保存了執行環境的登入狀態與檔案。
+- 升級前備份你的資料與設定。重新啟動不等於備份，而且退回舊版映像檔不一定能復原資料庫的變更。
+- 升級後，從一個用戶端登入並執行一個簡短的任務來確認一切正常。
+- 除非你設定了 `NUPHOS_TELEMETRY_KEY`，否則不會向 Nuphos 回報健康狀態。Docker Compose 指南確切列出了會傳送哪些內容。
+
+## 目前還做不到的事
+
+- 自架伺服器無法向 Nuphos 租用電腦。請改在你自己的機器上執行這些執行環境。
+- Docker Compose 與 Railway 指南的部署不含 Redis，所以排程的觸發條件不會在那裡執行。Helm chart 預設會執行 Valkey，或使用你提供的 Redis。請見[Helm 指南](/zh-Hant/developers/helm#多個後端副本)。
+- 後端自身的模型呼叫（例如任務標題與起始建議）需要模型憑證，而這些指南並未設定。在執行環境上聊天則不需要這些憑證。
+- 不包含 nuphos.ai 的託管備份與維運工具。
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="命令列（CLI）" icon="terminal" href="/zh-Hant/developers/cli">
+    登入，並用 `nuphos agent` 把伺服器作為一台電腦執行。
+  </Card>
+  <Card title="執行環境與電腦" icon="microchip" href="/zh-Hant/runtimes/overview">
+    新增執行環境，並與團隊共享電腦。
+  </Card>
+  <Card title="IAM 信任模型" icon="shield" href="/zh-Hant/security/iam-trust">
+    把雲端帳號連接到你自己的伺服器。
+  </Card>
+</CardGroup>

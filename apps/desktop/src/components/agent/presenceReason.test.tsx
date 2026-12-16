@@ -2,76 +2,57 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { memberPresenceNote, presenceNextStep, presenceReason } from './presenceReason'
+import { memberPresenceNote, presenceMessage } from './presenceReason'
 
 import type { OfflinePresence } from './presenceReason'
 
-const offline = (reason: OfflinePresence['reason'], resetsAt?: string): OfflinePresence => ({
+const offline = (reason: OfflinePresence['reason'], message?: string): OfflinePresence => ({
   state: 'offline',
   reason,
-  ...(resetsAt ? { resetsAt } : {}),
+  ...(message ? { message } : {}),
 })
 
-test('every offline reason has its own plain words and a next step', () => {
-  const reasons = [
-    'owner_removed',
-    'runtime_deleted',
-    'runtime_disabled',
-    'computer_offline',
-    'sign_in_required',
-    'usage_limit',
-  ] as const
-  const said = new Set(reasons.map((reason) => presenceReason(offline(reason))))
-
-  assert.equal(said.size, reasons.length)
-  for (const reason of reasons) {
-    assert.ok(presenceNextStep(offline(reason), { owner: true }))
-    assert.ok(presenceNextStep(offline(reason), { owner: false }))
-  }
-})
-
-test('the owner is told the fix, anyone else whom to ask', () => {
-  const out = offline('runtime_disabled')
-
-  assert.equal(presenceNextStep(out, { owner: true }), 'Switch this Bot to another runtime.')
+test('an offline Bot reads as the backend words it, as is', () => {
   assert.equal(
-    presenceNextStep(out, { owner: false, ownerName: 'Olga' }),
-    'Ask Olga to switch this Bot to another runtime.',
-  )
-  assert.equal(presenceNextStep(out, { owner: false }), 'Ask the Bot’s owner to fix this.')
-  assert.equal(
-    presenceNextStep(offline('owner_removed'), { owner: false, ownerName: 'Olga' }),
-    'It needs a new owner before it can reply.',
+    presenceMessage(offline('computer_offline', 'このコンピューターはオフラインです。')),
+    'このコンピューターはオフラインです。',
   )
 })
 
-test('out of usage says when it resets', () => {
-  const soon = new Date(Date.now() + 90 * 60_000).toISOString()
+test('an older backend that sends no sentence still gets one', () => {
+  assert.equal(presenceMessage(offline('runtime_disabled')), 'This Bot can’t reply right now.')
+})
 
-  assert.match(
-    presenceNextStep(offline('usage_limit', soon), { owner: false }),
-    /^It can reply again in 1h 30m\.$/,
+const outOfUsage = (resetsAt: string): OfflinePresence => ({
+  ...offline('usage_limit', 'This Bot ran out of usage.'),
+  resetsAt,
+})
+
+test('a Bot out of usage also says when it can reply again, while that is still ahead', () => {
+  const now = new Date('2026-12-15T10:00:00.000Z')
+
+  assert.equal(
+    presenceMessage(outOfUsage('2026-12-15T13:20:00.000Z'), now),
+    'This Bot ran out of usage. It can reply again in 3h 20m.',
   )
   assert.equal(
-    presenceNextStep(offline('usage_limit'), { owner: false }),
-    'It can reply again once its usage resets.',
+    presenceMessage(outOfUsage('2026-12-15T09:00:00.000Z'), now),
+    'This Bot ran out of usage.',
   )
 })
 
 test('only member Bots that cannot reply get a note in the member list', () => {
-  const note = memberPresenceNote(
-    [
-      { sessionId: 'a', title: 'Atlas', ownerId: 'me', presence: { state: 'busy' } },
-      { sessionId: 's', title: 'Scribe', ownerId: 'o', presence: offline('sign_in_required') },
-    ],
-    'me',
-    [{ id: 'o', name: 'Olga' }],
-  )
+  const note = memberPresenceNote([
+    { sessionId: 'a', title: 'Atlas', ownerId: 'me', presence: { state: 'busy' } },
+    {
+      sessionId: 's',
+      title: 'Scribe',
+      ownerId: 'o',
+      presence: offline('sign_in_required', 'This Bot is signed out on its computer.'),
+    },
+  ])
 
   assert.equal(note({ id: 'a' }), undefined)
   assert.equal(note({ id: 'person' }), undefined)
-  assert.equal(
-    note({ id: 's' }),
-    'This Bot is signed out on its computer. Ask Olga to sign this Bot in again.',
-  )
+  assert.equal(note({ id: 's' }), 'This Bot is signed out on its computer.')
 })

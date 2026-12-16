@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { db } from '@/lib/db'
-import { isShuttingDown } from '@/lib/lifecycle'
+import { isShuttingDown, resourceLinksMoved } from '@/lib/lifecycle'
 import { pingRedis, redisClientEnded, redisEnabled } from '@/lib/redis'
 
 export const health = new Hono()
@@ -47,6 +47,9 @@ health.get('/redis', async (c) => {
 health.get('/ready', async (c) => {
   if (isShuttingDown()) {
     return c.json({ status: 'shutting_down' }, 503)
+  }
+  if (!resourceLinksMoved()) {
+    return c.json({ status: 'migrating' }, 503)
   }
   try {
     await db().command({ ping: 1 })

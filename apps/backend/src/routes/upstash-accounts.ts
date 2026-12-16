@@ -95,7 +95,7 @@ upstashAccountsRoutes.post(
       // Upstash Management key has no scopes and reaches every database's data,
       // so a new binding must not silently expose the whole account to the team.
       // Team admins are granted at the gate, not stored here.
-      access: await newBindingAccess(c, { now: now, highPrivilege: true }),
+      access: await newBindingAccess(c, { now }),
     }
 
     // Dedup atomically rather than read-then-write: `email` is excluded in the

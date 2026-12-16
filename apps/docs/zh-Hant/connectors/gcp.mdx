@@ -1,0 +1,143 @@
+---
+title: "GCP"
+description: "透過引導式設定連接團隊自己的 Google Cloud 專案，讓 Bot 與任務以短期存取權在其中工作。"
+---
+
+這一頁協助你連接團隊已經擁有的 Google Cloud 專案，讓你的 Bot 與任務可以檢視並處理 GKE 叢集、Compute Engine VM、Cloud Run 服務與防火牆規則等資源。
+
+Nuphos 絕不儲存服務帳號金鑰。你會在專案中建立一個**服務帳號**（供軟體而非人員使用的 Google Cloud 身分），並讓你的 Nuphos 團隊**代表**它行事。每當 Bot 或任務需要使用 Google Cloud，Nuphos 會取得一個大約持續一小時的權杖。服務帳號的角色就是硬性上限：無論要求 Bot 做什麼，都不會超出這些權限。
+
+## 開始之前
+
+- **你需要在 Nuphos 團隊中擁有管理員角色。** 連接 GCP 會讓 Bot 與任務在真實的雲端專案中執行操作，所以只有**管理員**可以新增或移除。也只有管理員可以儲存或移除這個連線。請見[團隊與角色](/zh-Hant/team/members-and-roles)。
+- **你需要在專案中擁有權限**，才能啟用 API、建立服務帳號並變更 IAM。
+- **先選好專案。** 一個連線只涵蓋一個專案。請分開連接 staging 與 production，以便分享給不同的人。
+
+## 引導式設定（建議）
+
+如果你的電腦上已安裝 Google Cloud CLI（`gcloud`），並已登入你要連接的專案，Nuphos 可以在新任務中替你完成設定。
+
+<Steps>
+  <Step title="開啟 Google Cloud / Firebase 連接器">
+    開啟**連接器**，找到 **Google Cloud / Firebase**，然後開始新的連線。Nuphos 會在這台電腦上尋找 Google Cloud CLI。
+  </Step>
+  <Step title="開始引導式設定">
+    Nuphos 找到 CLI 後，你會看到**接下來交給 Nuphos 處理。**以及三個步驟：**檢查你的帳號**、**設定連線**與**驗證並連接**。按一下**在任務中設定**，這台電腦上就會開啟一個新任務。
+
+    {/* shot: gcp-guided-setup */}
+  </Step>
+  <Step title="確認專案與存取權">
+    任務會先檢查你的 CLI 使用的是哪個 Google 帳號與專案，請確認是你要的專案。接著，在變更任何 IAM 設定之前，它會詢問 Bot 應該被允許做哪些事。
+  </Step>
+  <Step title="等待完成">
+    任務會建立服務帳號、授予存取權，然後替你儲存並測試連線。你不需要把任何內容貼到 Nuphos。
+  </Step>
+</Steps>
+
+當專案出現在你的連線中，而且它的叢集與 VM 開始出現在 Nuphos 裡，就表示設定成功。
+
+破壞性或高風險的雲端變更會等待你的核准，個別操作則遵循 [自動模式與完整存取](/zh-Hant/security/auto-mode)。請見[核准](/zh-Hant/use/approvals)。
+
+如果 Nuphos 找不到 CLI，或你按一下**改為手動設定**，就會看到下方的主控台逐步指南。
+
+## 手動設定
+
+對話框會帶你在 Google Cloud 主控台完成六個步驟。以下在適用處附上對應的 `gcloud` 指令；請把 `PROJECT_ID` 換成你的專案 ID。
+
+<Steps>
+  <Step title="啟用 API">
+    開啟 Cloud Resource Manager API 與 IAM API：
+
+    ```bash
+    gcloud services enable \
+      cloudresourcemanager.googleapis.com \
+      iam.googleapis.com \
+      --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="建立服務帳號">
+    將它命名為 `nuphos-connector`：
+
+    ```bash
+    gcloud iam service-accounts create nuphos-connector --project=PROJECT_ID
+    ```
+  </Step>
+  <Step title="授予專案存取權">
+    對話框建議使用 **Infrastructure Admin**（`roles/iam.infrastructureAdmin`）：
+
+    ```bash
+    gcloud projects add-iam-policy-binding PROJECT_ID \
+      --member="serviceAccount:nuphos-connector@PROJECT_ID.iam.gserviceaccount.com" \
+      --role="roles/iam.infrastructureAdmin"
+    ```
+
+    這個角色能變更很多東西。如果你只想讓 Bot 查看資源，請改為授予你使用的服務的唯讀角色。
+  </Step>
+  <Step title="具備存取權的主體">
+    主控台的建立精靈最後有一個主體子步驟。兩個欄位都保持空白，然後按一下**Done**。Nuphos 需要的授權會在下一步直接設定在服務帳號上。
+  </Step>
+  <Step title="讓 Nuphos 模擬服務帳號">
+    在服務帳號上授予你的 Nuphos 團隊 **Service Account Token Creator** 角色。這是唯一一處要貼上 Nuphos 的身分而不是你自己的身分。請從對話框複製主體，它是你團隊專屬的：
+
+    ```bash
+    gcloud iam service-accounts add-iam-policy-binding \
+      nuphos-connector@PROJECT_ID.iam.gserviceaccount.com \
+      --member="PRINCIPAL_FROM_THE_DIALOG" \
+      --role="roles/iam.serviceAccountTokenCreator" \
+      --project=PROJECT_ID
+    ```
+
+    在主控台中請留意**角色**欄位：它預設會開在 **Service Account Admin**，那是另一個角色。
+  </Step>
+  <Step title="輸入詳細資料">
+    輸入**服務帳號電子郵件**（`nuphos-connector@PROJECT_ID.iam.gserviceaccount.com`）與**專案 ID**，然後按一下**綁定**。
+  </Step>
+</Steps>
+
+當對話框關閉、專案出現在你的連線中，就表示設定成功。Nuphos 會在儲存前先測試它能否代表服務帳號行事。這項測試並不能證明該帳號具備之後任務需要的所有權限。
+
+## 誰可以使用這個連線
+
+在對話框中，**誰可以使用**決定哪些隊友可以為自己的 Bot 與任務選取這個專案。新連線預設只有你能使用。一旦分享出去，就只有管理員可以管理它。請見 [誰可以使用連線](/zh-Hant/security/access-control)。
+
+雲端帳號還有兩條額外規則：
+
+- 只有**管理員**與**編輯者**可以使用雲端帳號。檢視者即使列在名單上也無法使用。
+- 在共用聊天中，傳送訊息的人與聊天擁有者都必須獲准使用這個專案。
+
+## 常見權限錯誤
+
+| 你看到的狀況 | 代表什麼 | 怎麼處理 |
+| --- | --- | --- |
+| 按一下**綁定**時出現 `gcp_service_account_not_impersonable` | Nuphos 還無法代表服務帳號行事。 | 確認 Token Creator 授權使用的是對話框中的完整主體。新授權最多可能需要一分鐘才會生效，請再試一次。 |
+| 「One or more users named in the policy do not belong to a permitted customer」 | 組織政策（網域限定共用）擋下了這項授權。主體本身沒有錯。 | 請組織政策管理員在這個專案上允許這一個主體。 |
+| 你無法開始新的 GCP 連線 | 你不是管理員。 | 請管理員連接這個專案。 |
+| 任務執行時出現 `PERMISSION_DENIED` 或 `gcp_service_account_permission_denied` | 服務帳號的角色不允許該操作。 | 請負責管理這個專案的人，加上範圍最小的缺少角色。 |
+| `gcp_api_disabled` | 任務需要的某個 Google Cloud API 在專案中處於關閉狀態。 | 用錯誤訊息中顯示的指令啟用它，然後再試一次。 |
+
+詳情請見[權限錯誤](/zh-Hant/troubleshooting/permission-errors#雲端權限錯誤)。
+
+## 存取權如何運作
+
+| | |
+| --- | --- |
+| **Nuphos 如何取得存取權** | 你團隊的身分透過工作負載身分聯合，代表 `nuphos-connector` 行事 |
+| **如何擋住其他團隊** | Token Creator 授權指定的是你團隊專屬的主體 |
+| **存取權持續多久** | 大約一小時，需要時才重新建立 |
+| **Nuphos 儲存什麼** | 只有服務帳號電子郵件與專案 ID，絕不儲存金鑰 |
+
+完整的安全設計請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。
+
+## 後續步驟
+
+<CardGroup cols={2}>
+  <Card title="Kubernetes 叢集" icon="dharmachakra" href="/zh-Hant/infrastructure/clusters">
+    瀏覽 Nuphos 在你專案中找到的 GKE 叢集。
+  </Card>
+  <Card title="誰可以使用連線" icon="users" href="/zh-Hant/security/access-control">
+    把專案分享給適合的隊友。
+  </Card>
+  <Card title="AWS" icon="aws" href="/zh-Hant/connectors/aws">
+    用相同方式連接 AWS 帳號。
+  </Card>
+</CardGroup>

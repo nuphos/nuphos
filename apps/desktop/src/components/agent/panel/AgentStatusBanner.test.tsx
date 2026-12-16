@@ -121,8 +121,7 @@ test('a member Bot that cannot reply says why and what next, and offers its fix'
   dom.document.body.append(container)
   const root = createRoot(container as unknown as HTMLElement)
   let fixed = 0
-  const text =
-    'Scribe: This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime.'
+  const text = 'Scribe: This Bot is signed out on its computer.'
   const control: RuntimeControl = {
     value: null,
     statusOnly: true,

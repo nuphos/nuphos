@@ -57,7 +57,6 @@ export type TurnSession = Pick<
   | 'kind'
   | 'avatar'
   | '_id'
-  | 'resourceLinkRevision'
   | 'linkedResources'
 >
 
@@ -89,11 +88,6 @@ export async function readTeamTurns(
           agentRuntime: 1,
           parentSessionId: 1,
           createdAt: 1,
-          resourceLinkRevision: 1,
-          'linkedResources.key': 1,
-          'linkedResources.provider': 1,
-          'linkedResources.linkedAt': 1,
-          'linkedResources.mergedAt': 1,
         },
         sort: { lastActiveAt: -1 },
         limit: MAX_SESSIONS,

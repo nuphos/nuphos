@@ -68,23 +68,9 @@
     <string name="chats_presence_sign_in">需要登入</string>
     <string name="chats_presence_usage">用量已用完</string>
     <string name="chats_presence_unavailable">無法使用</string>
+    <string name="chats_presence_cannot_reply">這個 Bot 目前無法回覆。</string>
+    <string name="chats_presence_usage_in">它會在 %1$s 後恢復回覆。</string>
     <string name="chats_presence_note">%1$s%2$s</string>
-    <string name="chats_presence_why_computer">這個 Bot 所在的電腦已休眠或中斷連線。</string>
-    <string name="chats_presence_why_sign_in">這個 Bot 在它的電腦上已登出。</string>
-    <string name="chats_presence_why_usage">這個 Bot 的用量已用完。</string>
-    <string name="chats_presence_why_deleted">這個 Bot 的執行環境已被刪除。</string>
-    <string name="chats_presence_why_disabled">這個 Bot 的執行環境已被停用。</string>
-    <string name="chats_presence_why_owner_left">這個 Bot 的擁有者已離開團隊。</string>
-    <string name="chats_presence_next_new_owner">它需要新的擁有者才能回覆。</string>
-    <string name="chats_presence_next_usage_in">它會在 %1$s 後恢復回覆。</string>
-    <string name="chats_presence_next_usage">它的用量重設後就能再回覆。</string>
-    <string name="chats_presence_next_wake">喚醒或重新連線這台電腦，或在更新後重新開啟 Nuphos。也可以把這個 Bot 切換到其他執行環境。</string>
-    <string name="chats_presence_next_sign_in">在它的電腦上重新登入，或把這個 Bot 切換到其他執行環境。</string>
-    <string name="chats_presence_next_switch">把這個 Bot 切換到其他執行環境。</string>
-    <string name="chats_presence_next_ask_owner">請 Bot 的擁有者處理。</string>
-    <string name="chats_presence_next_ask_reconnect">請 %1$s 重新連線這個 Bot。</string>
-    <string name="chats_presence_next_ask_sign_in">請 %1$s 讓這個 Bot 重新登入。</string>
-    <string name="chats_presence_next_ask_switch">請 %1$s 把這個 Bot 切換到其他執行環境。</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">成員</string>
     <string name="chats_members_people">人員</string>
@@ -125,5 +111,8 @@
     <string name="chat_integration_owner_hint">任務擁有者可以為此任務選擇憑證。</string>
     <string name="chat_integration_connect_hint_admin">帳號還沒連接？請先在連接器中新增，再回到這裡選擇。</string>
     <string name="chat_integration_connect_hint_member">帳號還沒連接？請團隊管理員在連接器中新增，再回到這裡選擇。</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">%1$d 則新訊息</item>
+    </plurals>
     <string name="chats_working_open">開啟任務</string>
 </resources>

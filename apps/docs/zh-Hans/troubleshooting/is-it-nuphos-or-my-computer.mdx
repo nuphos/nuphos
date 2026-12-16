@@ -1,0 +1,89 @@
+---
+title: "是 Nuphos 的问题，还是我的电脑？"
+description: "分清问题出在某一台电脑或某个 Bot 上，还是 Nuphos 整体的问题，并了解两种情况下该怎么做。"
+---
+
+本页帮助你判断问题出在某一台电脑上，还是出在 Nuphos 本身，让你知道该由谁来解决。
+
+每个 **Bot**（归属于一个人的 AI 队友）都运行在某台**电脑**上的某个**运行环境**（实际干活的 AI 工具）里。这台电脑可以是笔记本电脑、服务器，或向 Nuphos 租用的电脑。大多数问题出在某一台电脑上，而不是 Nuphos。这些术语请参见[术语表](/zh-Hans/concepts)。
+
+## 快速检查
+
+| 你看到的情况 | 最可能的原因 |
+|---|---|
+| 一个 Bot 显示**离线**，其他的都正常 | 那个 Bot 所在的电脑已关机、已休眠或已断网 |
+| 某位同事的所有 Bot 都显示**离线** | 那位同事的电脑已关机或已休眠 |
+| 只有你自己的 Bot 卡住了 | 你的电脑、它的网络，或者电脑上的 Nuphos 已被关闭 |
+| 某个 Bot 显示**需要登录**或**用量已用完** | 是那个运行环境的问题，不是 Nuphos |
+| 你的电脑显示**正在重新连接…** | 你的电脑断开了连接，或 Nuphos 正在重启以更新 |
+| 许多不同电脑上的 Bot 同时失败，你和同事都一样 | 可能是 Nuphos 的问题 |
+
+{/* shot: composer-reconnecting — The message under the chat box that says the runtime is reconnecting */}
+
+## 先检查你自己的电脑
+
+<Steps>
+  <Step title="检查网络">
+    打开任意网站。如果什么都打不开，请先修复你的网络连接。
+  </Step>
+  <Step title="检查 Nuphos 是否已打开并处于唤醒状态">
+    电脑上必须运行着 Nuphos，而且电脑不能处于休眠状态。请打开盖子或唤醒它。
+  </Step>
+  <Step title="查看电脑的状态">
+    打开**设置** → **电脑**，找到这台电脑。如果显示**正在重新连接…**，请等一分钟。Nuphos 会自动重新连接。
+  </Step>
+  <Step title="试试另一台电脑或另一个运行环境">
+    给运行在别处的 Bot 发一条消息，例如运行在 Nuphos 提供的电脑上的 Bot。如果它能回答，说明 Nuphos 是正常的，问题出在第一台电脑上。
+  </Step>
+  <Step title="问问同事">
+    问问同事他们的 Bot 是否能回答。如果他们的正常，问题就出在你这一边。
+  </Step>
+</Steps>
+
+当你修好出问题的那一步，Bot 再次回答时，就说明问题出在你的电脑上。
+
+如果是别人的 Bot，请参见[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline)。只有它的所有者才能修复他们的电脑。
+
+## 更新看起来可能像服务中断
+
+Nuphos 会为更新而重启。重启期间，那台电脑上的 Bot 会在短时间内无法回答，你可能会看到**正在重新连接…**。
+
+**Nuphos 应用：**
+
+- 在 Nuphos Cloud 上，如果在**设置** → **更新**中打开了**自动安装更新**，只有在没有任务在运行、且电脑已空闲 10 分钟时，它才会重启以安装已就绪的更新。你可以在那里关闭这个开关。
+- 使用自托管后端时，应用只有在你打开**设置** → **更新**并选择**检查更新**时才会检查更新。
+- 要立即安装已就绪的更新，请打开**帮助**并选择**重启以更新到*版本***，或打开**设置** → **更新**并选择**重启**。
+
+{/* shot: desktop-restart-to-update — The Help menu with Restart to update to a new version */}
+
+**`nuphos` 命令行工具：**
+
+- 它会在两次对话轮次之间自动更新。
+- 要立即更新，请运行 `nuphos update`。如果某台电脑版本太旧，Nuphos 会提示“在它上面运行“nuphos update”。”
+
+## 真的是 Nuphos 的问题时
+
+如果上面的每项检查都通过了，但许多电脑上的 Bot 仍然失败，那么问题可能出在 Nuphos。
+
+如果你使用的是**自托管**的 Nuphos 后端，请先联系运行你服务器的人（查看后端日志和版本）。Nuphos 团队无法看到自托管的实例。
+
+在 **Nuphos Cloud** 上，目前还没有公开的状态页面。你可以通过以下方式之一报告服务中断：
+
+- 在 [github.com/nuphos/nuphos/issues](https://github.com/nuphos/nuphos/issues) 提交 issue。
+- 发送邮件到 [hello@nuphos.com](mailto:hello@nuphos.com)。
+
+请说明你看到了什么、从什么时候开始，以及你试过哪些检查。不要包含密码、密钥或其他机密信息。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="用量上限与备用" icon="gauge" href="/zh-Hans/runtimes/usage-and-fallback">
+    在运行环境用量耗尽时，让 Bot 保持工作。
+  </Card>
+  <Card title="运行环境与电脑" icon="server" href="/zh-Hans/runtimes/overview">
+    了解 Bot 在哪里运行，以及如何添加电脑。
+  </Card>
+  <Card title="桌面应用" icon="desktop" href="/zh-Hans/use/desktop-tour">
+    熟悉 Nuphos 应用。
+  </Card>
+</CardGroup>

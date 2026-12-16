@@ -68,23 +68,9 @@
     <string name="chats_presence_sign_in">ต้องลงชื่อเข้าใช้</string>
     <string name="chats_presence_usage">ใช้งานครบโควตา</string>
     <string name="chats_presence_unavailable">ไม่พร้อมใช้งาน</string>
+    <string name="chats_presence_cannot_reply">Bot นี้ตอบกลับไม่ได้ในขณะนี้</string>
+    <string name="chats_presence_usage_in">จะตอบได้อีกครั้งในอีก %1$s</string>
     <string name="chats_presence_note">%1$s %2$s</string>
-    <string name="chats_presence_why_computer">คอมพิวเตอร์ที่ Bot นี้ทำงานอยู่กำลังพักเครื่องหรือขาดการเชื่อมต่อ</string>
-    <string name="chats_presence_why_sign_in">Bot นี้ออกจากระบบบนคอมพิวเตอร์ของตัวเองแล้ว</string>
-    <string name="chats_presence_why_usage">Bot นี้ใช้งานครบโควตาแล้ว</string>
-    <string name="chats_presence_why_deleted">รันไทม์ของ Bot นี้ถูกลบแล้ว</string>
-    <string name="chats_presence_why_disabled">รันไทม์ของ Bot นี้ถูกปิดใช้งานแล้ว</string>
-    <string name="chats_presence_why_owner_left">เจ้าของ Bot นี้ออกจากทีมแล้ว</string>
-    <string name="chats_presence_next_new_owner">ต้องมีเจ้าของใหม่ก่อน Bot นี้จึงจะตอบได้</string>
-    <string name="chats_presence_next_usage_in">จะตอบได้อีกครั้งในอีก %1$s</string>
-    <string name="chats_presence_next_usage">จะตอบได้อีกครั้งเมื่อโควตารีเซ็ต</string>
-    <string name="chats_presence_next_wake">ปลุกหรือเชื่อมต่อคอมพิวเตอร์ใหม่ หรือเปิด Nuphos อีกครั้งหลังอัปเดต คุณยังสลับ Bot นี้ไปใช้รันไทม์อื่นได้</string>
-    <string name="chats_presence_next_sign_in">ลงชื่อเข้าใช้อีกครั้งบนคอมพิวเตอร์ของมัน หรือสลับ Bot นี้ไปใช้รันไทม์อื่น</string>
-    <string name="chats_presence_next_switch">สลับ Bot นี้ไปใช้รันไทม์อื่น</string>
-    <string name="chats_presence_next_ask_owner">ขอให้เจ้าของ Bot แก้ไข</string>
-    <string name="chats_presence_next_ask_reconnect">ขอให้ %1$s เชื่อมต่อ Bot นี้ใหม่</string>
-    <string name="chats_presence_next_ask_sign_in">ขอให้ %1$s ลงชื่อเข้าใช้ Bot นี้อีกครั้ง</string>
-    <string name="chats_presence_next_ask_switch">ขอให้ %1$s สลับ Bot นี้ไปใช้รันไทม์อื่น</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">สมาชิก</string>
     <string name="chats_members_people">ผู้คน</string>
@@ -125,5 +111,8 @@
     <string name="chat_integration_owner_hint">เจ้าของงานเลือกข้อมูลรับรองสำหรับงานนี้ได้</string>
     <string name="chat_integration_connect_hint_admin">ยังไม่ได้เชื่อมต่อบัญชีใช่ไหม เพิ่มได้ในตัวเชื่อมต่อ แล้วกลับมาเลือกที่นี่</string>
     <string name="chat_integration_connect_hint_member">ยังไม่ได้เชื่อมต่อบัญชีใช่ไหม ขอให้ผู้ดูแลทีมเพิ่มในตัวเชื่อมต่อ แล้วกลับมาเลือกที่นี่</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">ข้อความใหม่ %1$d ข้อความ</item>
+    </plurals>
     <string name="chats_working_open">เปิดงาน</string>
 </resources>

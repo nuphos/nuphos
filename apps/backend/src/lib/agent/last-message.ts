@@ -1,3 +1,4 @@
+import { ENVELOPES } from '@/lib/identity/encryption'
 import { plainText } from '@/lib/push/turn-outcome'
 
 import { agentMessages } from './db/shared'
@@ -12,13 +13,17 @@ import type { AgentConversation } from './db/shared'
  * empty when the message only carries files.
  * `from` names who sent it in a group chat, unless it was the viewer;
  * `mine` says the viewer sent it.
+ * In an end-to-end encrypted team `text` is the sealed message's leading whole
+ * envelopes, for the client to open and cut.
  */
 export type LastMessage = { text: string; from?: string; mine?: true }
 
 const PREVIEW_CHARS = 300
+// Enough whole envelopes to open a preview's worth of text from.
+const SEALED_PREVIEW_CHARS = 4096
 const FILE_PARTS = new Set(['file', 'transfer-upload', 'transfer-download'])
 
-type Part = { type?: unknown; text?: unknown }
+type Part = { type?: unknown; text?: unknown; sealed?: boolean }
 
 export async function lastMessage(
   conversation: Pick<AgentConversation, 'sessionId' | 'userId' | 'teamId'> & { kind?: string },
@@ -48,8 +53,25 @@ export async function lastMessage(
             },
           },
           in: {
-            type: '$$this.type',
-            text: { $substrCP: [{ $ifNull: ['$$this.text', ''] }, 0, PREVIEW_CHARS] },
+            $let: {
+              vars: { text: { $ifNull: ['$$this.text', ''] } },
+              in: {
+                $let: {
+                  vars: { sealed: { $regexMatch: { input: '$$text', regex: ENVELOPES } } },
+                  in: {
+                    type: '$$this.type',
+                    sealed: '$$sealed',
+                    text: {
+                      $substrCP: [
+                        '$$text',
+                        0,
+                        { $cond: ['$$sealed', SEALED_PREVIEW_CHARS, PREVIEW_CHARS] },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -59,14 +81,12 @@ export async function lastMessage(
   if (!message) return undefined
   const parts = message.parts ?? []
   // An agent's reply ends with its answer, so the last text says the most.
-  const text = parts
-    .flatMap((part) =>
-      part.type === 'text' && typeof part.text === 'string' && part.text.trim() ? [part.text] : [],
-    )
-    .at(-1)
+  const last = parts.findLast(
+    (part) => part.type === 'text' && typeof part.text === 'string' && part.text.trim(),
+  )
   const files = parts.some((part) => FILE_PARTS.has(part.type as string))
 
-  if (!text && !files) return undefined
+  if (!last && !files) return undefined
   const metadata = parseMessageMetadata(message.metadata)
   const mine = metadata?.sender.id === viewerId
   // Only a group chat's row names its sender, so only it looks the name up.
@@ -77,10 +97,21 @@ export async function lastMessage(
   const from = sender && shortName(sender.type, sender.displayName)
 
   return {
-    text: plainText(text?.slice(0, PREVIEW_CHARS) ?? ''),
+    text: previewText(last),
     ...(from ? { from } : {}),
     ...(mine ? { mine: true as const } : {}),
   }
+}
+
+/** Plain text, or a sealed text's leading whole envelopes for the client to open and cut. */
+function previewText(part: Part | undefined): string {
+  const text = typeof part?.text === 'string' ? part.text : ''
+
+  if (!part?.sealed) return plainText(text.slice(0, PREVIEW_CHARS))
+  const envelopes = text.split(/(?=e2e1\.)/u)
+
+  // The projection may have cut the last one, even inside its prefix.
+  return (text.length < SEALED_PREVIEW_CHARS ? envelopes : envelopes.slice(0, -1)).join('')
 }
 
 /** A person by their first name, as iMessage does; an agent's title is its only name. */

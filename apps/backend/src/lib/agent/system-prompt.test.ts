@@ -79,4 +79,14 @@ describe('vendored prompt files', () => {
     expect(prompt).toContain('`render_artifact`')
     expect(prompt).not.toContain('Coding agents are single-player')
   })
+
+  it('keeps base prompt positioning neutral and leaves cloud/K8s guidance to conditional injection', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('# Never self-limit')
+    expect(prompt).not.toContain('# Nuphos ≠ Zeabur')
+    expect(prompt).not.toContain('Kubernetes access has its own setup')
+    expect(prompt).not.toContain('git, gh, aws, gcloud, kubectl, helm')
+    expect(prompt).not.toContain("team's workspace")
+  })
 })

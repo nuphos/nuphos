@@ -53,7 +53,7 @@ final class RentComputerUITests: XCTestCase {
                  "local": ["ownerUserId": "preview", "deviceId": "box-1", "deviceLabel": "Computer 1",
                            "agentLabel": name, "online": true, "signedIn": false]]
             }]]
-            responses["POST /agent/devices/boxes"] = ["status": 200, "body": ["deviceId": "box-1"]]
+            responses["POST /agent/devices"] = ["status": 200, "body": ["deviceId": "box-1"]]
             try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
         }
         try serve([])

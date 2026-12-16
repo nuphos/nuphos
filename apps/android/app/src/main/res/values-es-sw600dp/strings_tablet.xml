@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_channel">Entorno de esta tableta</string>
+    <string name="phone_runtime_notification_title">Nuphos se está ejecutando en esta tableta</string>
+    <string name="phone_runtime_this_phone">Esta tableta</string>
+    <string name="phone_runtime_unavailable_body">Esta versión de Nuphos no incluye el runtime de la tableta.</string>
+    <string name="phone_runtime_failed_body">El entorno de ejecución de la tableta se detuvo justo después de iniciarse. Vuelve a intentarlo e infórmalo si sigue ocurriendo.</string>
+    <string name="phone_runtime_use">Usar esta tableta</string>
+    <string name="phone_runtime_use_body">Ejecuta agentes en esta tableta. Se une a tus computadoras hasta que la detengas.</string>
+    <string name="vault_set_up">Configurar esta tableta</string>
+    <string name="vault_set_up_body">Añade esta tableta a tu caja fuerte. Su clave se guarda en el hardware seguro de la tableta y se necesita tu huella, tu rostro o el bloqueo de pantalla para usarla.</string>
+    <string name="vault_needs_lock">Configura un bloqueo de pantalla en esta tableta para usar la caja fuerte.</string>
+    <string name="vault_this_device">%1$s (esta tableta)</string>
+    <string name="vault_waiting_note">Aprueba esta tableta desde un dispositivo que ya esté en tu caja fuerte.</string>
+    <string name="vault_key_lost">La clave de esta tableta ya no se puede usar. Quita esta tableta y vuelve a configurarla.</string>
+    <string name="vault_backend_old">Tu servidor de Nuphos aún no admite añadir elementos desde esta tableta. Actualízalo o inténtalo de nuevo más tarde.</string>
+    <string name="onboarding_computer_detail">Un ordenador gratis nuestro, o tu propio Mac o PC. En ambos casos siguen trabajando cuando la tableta está bloqueada, y puedes abrir el Dock cuando quieras para ver qué hacen.</string>
+    <string name="onboarding_claim_instabox_body">InstaBox pone en marcha ordenadores. Tu ordenador de Nuphos es uno de ellos, así que tus Bots guardan archivos y herramientas en un solo lugar y siguen trabajando cuando la tableta está bloqueada.</string>
+</resources>
