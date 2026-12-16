@@ -22,7 +22,7 @@ export default {
   name: 'a Bot without a 1:1 chat stays in Bots after being added to a group chat (#7359)',
   run: async (page, stack) => {
     const bot = await callApi<{ sessionId: string }>(stack, 'POST', '/agent/bots', {
-      title: 'E2E Group Bot',
+      title: 'E2E Group Helper',
       avatar: '07-ada',
     })
 
@@ -32,12 +32,15 @@ export default {
 
     try {
       await page.getByRole('tab', { name: /^Bots/ }).click()
-      const botRow = page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Group Bot' }).first()
+      const botRow = page
+        .locator('[data-sidebar-row]')
+        .filter({ hasText: 'E2E Group Helper' })
+        .first()
 
       await botRow.waitFor({ timeout: 15_000 })
 
       const created = await callApi<{ sessionId: string }>(stack, 'POST', '/agent/channels', {
-        title: 'E2E Bot Group 7359',
+        title: 'E2E Group 7359',
         group: true,
       })
 
@@ -51,7 +54,7 @@ export default {
 
       const groupRow = page
         .locator('[data-sidebar-row]')
-        .filter({ hasText: 'E2E Bot Group 7359' })
+        .filter({ hasText: 'E2E Group 7359' })
         .first()
 
       await groupRow.waitFor({ timeout: 15_000 })
@@ -61,7 +64,9 @@ export default {
 
       // Clicking the Bot's row opens its 1:1 chat on demand.
       await botRow.click()
-      await page.locator('[aria-placeholder="Message E2E Group Bot"]').waitFor({ timeout: 15_000 })
+      await page
+        .locator('[aria-placeholder="Message E2E Group Helper"]')
+        .waitFor({ timeout: 15_000 })
     } finally {
       if (groupId)
         await callApi(stack, 'PATCH', `/agent/conversations/${groupId}/archive`, { archived: true })
