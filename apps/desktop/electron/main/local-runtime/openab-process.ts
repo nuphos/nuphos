@@ -210,12 +210,13 @@ export class OpenabProcess {
       mkdirSync(dir, { recursive: true, mode: 0o700 })
     writeFileSync(configPath, openabConfigToml(launch), { mode: 0o600 })
     writeZshenv(launch)
-    const log = createWriteStream(path.join(options.logDir, 'openab.log'), { flags: 'a' })
-
-    log.write(`\n=== ${new Date().toISOString()} openab on 127.0.0.1:${String(port)} ===\n`)
     const capped = process.platform === 'linux' && (await capAgentMemory())
 
     if (capped) await stopAgentScope(configPath)
+    // No await from here until its error handler: a log that fails would exit the host.
+    const log = createWriteStream(path.join(options.logDir, 'openab.log'), { flags: 'a' })
+
+    log.write(`\n=== ${new Date().toISOString()} openab on 127.0.0.1:${String(port)} ===\n`)
     const [command, args] = openabCommand(options.bundle.openab, configPath, capped)
     const child = spawn(command, args, {
       env: { ...openabEnv(launch), ...(capped ? systemdUserEnv() : {}) },
