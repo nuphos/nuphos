@@ -18,7 +18,10 @@ import { encryptDatabaseCredential } from '@/lib/database-credentials'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { databaseChangeRequests } from '@/models'
-import { changeApprovalPolicy } from '@/routes/database-connections/shared'
+import {
+  changeApprovalPolicy,
+  requireConversationDatabasePolicy,
+} from '@/routes/database-connections/shared'
 import {
   changeRequestView,
   expireDatabaseChanges,
@@ -46,6 +49,7 @@ databaseConnectionChangeCrudRoutes.get(
       c.get('teamRole'),
     )
 
+    requireConversationDatabasePolicy(c, connection, 'change-draft')
     await expireDatabaseChanges(connection)
     const { status, limit } = c.req.valid('query')
     const [planRows, legacyRows] = await Promise.all([
@@ -100,6 +104,8 @@ databaseConnectionChangeCrudRoutes.post(
       c.get('userId'),
       c.get('teamRole'),
     )
+
+    requireConversationDatabasePolicy(c, connection, 'change-draft')
     const input = c.req.valid('json')
     const statement = input.statement as MongoDatabaseChangeStatement
 
@@ -168,6 +174,7 @@ databaseConnectionChangeCrudRoutes.get('/changes/:changeId', async (c) => {
     c.get('teamRole'),
   )
 
+  requireConversationDatabasePolicy(c, connection, 'change-draft')
   if (isPlanChangeId(c.req.param('changeId'))) {
     const { plan, action } = await findMongoPlanChange(connection, c.req.param('changeId'))
 

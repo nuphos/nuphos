@@ -46,7 +46,7 @@ type ConversationDatabaseContext = {
 export function conversationDatabaseAllowed(
   c: unknown,
   connection: DatabaseConnection,
-  operation: 'metadata' | 'query',
+  operation: 'metadata' | 'query' | 'change-draft',
 ): boolean {
   const agent = (c as ConversationDatabaseContext).get('conversationAgent')
 
@@ -54,24 +54,28 @@ export function conversationDatabaseAllowed(
 
   return (
     connection.engine === 'mongodb' &&
-    databaseAgentPolicyAllows(connection.access.agentPolicy, operation)
+    databaseAgentPolicyAllows(
+      connection.access.agentPolicy,
+      operation === 'change-draft' ? 'query' : operation,
+    )
   )
 }
 
 export function requireConversationDatabasePolicy(
   c: unknown,
   connection: DatabaseConnection,
-  operation: 'metadata' | 'query',
+  operation: 'metadata' | 'query' | 'change-draft',
 ): void {
   if (conversationDatabaseAllowed(c, connection, operation)) return
 
-  throw new AppError(
-    403,
-    'database_agent_policy_denied',
-    operation === 'query'
-      ? 'Agent read-only queries are disabled for this database connection.'
-      : 'Agent discovery is disabled for this database connection.',
-  )
+  const message =
+    operation === 'change-draft'
+      ? 'Agent database change drafts require the read-only agent policy on this connection.'
+      : operation === 'query'
+        ? 'Agent read-only queries are disabled for this database connection.'
+        : 'Agent discovery is disabled for this database connection.'
+
+  throw new AppError(403, 'database_agent_policy_denied', message)
 }
 
 export function conversationDatabaseSessionId(c: unknown): string | null {

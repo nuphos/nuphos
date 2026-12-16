@@ -106,6 +106,14 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
     method: 'POST',
     path: /^\/database-connections\/[^/]+\/query\/mongodb$/u,
   },
+  {
+    method: 'GET',
+    path: /^\/database-connections\/[^/]+\/changes(?:\/[^/]+)?$/u,
+  },
+  {
+    method: 'POST',
+    path: /^\/database-connections\/[^/]+\/changes$/u,
+  },
 ]
 
 // Connector discovery and read/proxy surfaces stay on their canonical

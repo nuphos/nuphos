@@ -220,13 +220,25 @@ describe('conversation team API capabilities', () => {
     )
   })
 
-  test('keeps the conversation database surface read-only and bounded', () => {
+  test('allows bounded database reads and draft change creation while blocking review and execution', () => {
     expect(conversationCanonicalTeamApiPathAllowed('GET', '/database-connections')).toBe(true)
     expect(
       conversationCanonicalTeamApiPathAllowed(
         'POST',
         '/database-connections/connection-1/query/mongodb',
       ),
+    ).toBe(true)
+    expect(
+      conversationCanonicalTeamApiPathAllowed('GET', '/database-connections/connection-1/changes'),
+    ).toBe(true)
+    expect(
+      conversationCanonicalTeamApiPathAllowed(
+        'GET',
+        '/database-connections/connection-1/changes/change-1',
+      ),
+    ).toBe(true)
+    expect(
+      conversationCanonicalTeamApiPathAllowed('POST', '/database-connections/connection-1/changes'),
     ).toBe(true)
     expect(conversationCanonicalTeamApiPathAllowed('POST', '/database-connections')).toBe(false)
     expect(
@@ -241,9 +253,17 @@ describe('conversation team API capabilities', () => {
         '/database-connections/connection-1/query/audit',
       ),
     ).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed('POST', '/database-connections/connection-1/changes'),
-    ).toBe(false)
+    for (const [method, path] of [
+      ['PATCH', '/database-connections/connection-1/changes/change-1'],
+      ['DELETE', '/database-connections/connection-1/changes/change-1'],
+      ['POST', '/database-connections/connection-1/changes/change-1/submit'],
+      ['POST', '/database-connections/connection-1/changes/change-1/approve'],
+      ['POST', '/database-connections/connection-1/changes/change-1/reject'],
+      ['POST', '/database-connections/connection-1/changes/change-1/cancel'],
+      ['POST', '/database-connections/connection-1/changes/change-1/execute'],
+    ] as const) {
+      expect(conversationCanonicalTeamApiPathAllowed(method, path)).toBe(false)
+    }
   })
 })
 
