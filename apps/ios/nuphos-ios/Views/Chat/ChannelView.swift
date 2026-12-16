@@ -146,8 +146,35 @@ struct ChannelView: View {
 
     private var rows: [ChatRow] {
         ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list, cards: cards)
+                          questions: channel.questions.list, cards: cards, fallback: fallbackBot)
             .map { ChatRow.channel(id: $0.id, item: $0.item) }
+    }
+
+    /// Compact fallback indicator when this 1:1 Bot's main Task or a sub-Task runs
+    /// and the chat renders no other in-progress indicator.
+    private var fallbackBot: ChannelAgent? {
+        guard channel.loaded, channel.loadError == nil, let botId = channel.botId else { return nil }
+        let team = channel.teamId
+        let botRow = store.botsById[botId] ?? store.historyById[botId]
+        let botObs = store.observations.value(team: team, session: botId)
+        let descendants = BotChatFallback.descendants(of: botId, in: store.conversations)
+        let show = BotChatFallback.shouldShow(
+            botId: botId,
+            channelId: channel.channelId,
+            botRow: botRow,
+            botObservation: botObs,
+            botPresenceState: botPresenceState,
+            descendants: descendants,
+            observationOf: { store.observations.value(team: $0.teamId ?? team, session: $0.sessionId) },
+            indicatorOf: { store.indicator(for: $0, team: $0.teamId ?? team) },
+            hasLiveTyping: !typing.isEmpty || !inTurn.isEmpty,
+            hasBottomRunningTaskCard: BotChatFallback.hasBottomRunningTaskCard(posts: channel.posts, entities: channel.entities),
+            isWaking: channel.wakingPostId != nil || channel.wakeFailed
+        )
+        guard show else { return nil }
+        if let listed = channel.agents.first(where: { $0.sessionId == botId }) { return listed }
+        return ChannelAgent(sessionId: botId, title: botRow?.displayTitle ?? channel.title, ownerId: "",
+                            provider: botRow?.agentRuntime, avatar: botRow?.avatar, avatarBackground: botRow?.avatarBackground)
     }
 
     /// What the Bot made in its own conversation, which its posts here never carry (#5272).
@@ -639,8 +666,8 @@ struct ChannelView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("channel.decisionRecord")
-            case .typing(let agents):
-                TypingRow(agents: agents, teamId: channel.teamId)
+            case .typing(let agents, let fallback):
+                TypingRow(agents: agents, teamId: channel.teamId, fallback: fallback)
             case .card(let card):
                 ToolCardView(card: card) { openCard = card }
             case .question(let question):
@@ -969,6 +996,7 @@ private struct PausedLine: View {
 private struct TypingRow: View {
     let agents: [ChannelAgent]
     let teamId: String
+    var fallback = false
     @Environment(AgentStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
@@ -1000,7 +1028,7 @@ private struct TypingRow: View {
     }
 
     var body: some View {
-        let words = words
+        let words = fallback ? "" : words
         let line = words.isEmpty ? String(localized: "Thinking…") : words
         HStack(spacing: 10) {
             ChatIcon(faces: agents.map(face), title: agents.first?.title ?? "", size: 28)
