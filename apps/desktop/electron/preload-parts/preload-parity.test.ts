@@ -32,22 +32,20 @@ function collectExposedMethods(filePath: string, visited: Set<string>, out: Set<
   const src = readFileSync(resolved, 'utf8')
   const imports = new Map<string, string>()
 
-  for (const match of src.matchAll(
-    /import\s+\{\s*([a-zA-Z0-9_]+)\s*\}\s+from\s+'(\.[^']+)'/g,
-  )) {
+  for (const match of src.matchAll(/import\s+\{\s*(\w+)\s*\}\s+from\s+'(\.[^']+)'/g)) {
     const rel = match[2].endsWith('.ts') ? match[2] : `${match[2]}.ts`
 
     imports.set(match[1], resolve(dirname(resolved), rel))
   }
 
-  for (const spread of src.matchAll(/^ {2}\.\.\.([a-zA-Z0-9_]+)/gm)) {
+  for (const spread of src.matchAll(/^ {2}\.\.\.(\w+)/gm)) {
     const target = imports.get(spread[1])
 
     assert.ok(target, `Spread symbol ${spread[1]} in ${resolved} is not imported`)
     collectExposedMethods(target, visited, out)
   }
 
-  for (const prop of src.matchAll(/^ {2}([a-zA-Z0-9_]+)\s*(?::|\()/gm)) {
+  for (const prop of src.matchAll(/^ {2}(\w+)\s*[:(]/gm)) {
     out.add(prop[1])
   }
 }
@@ -64,7 +62,7 @@ test('every window.api.<method> referenced in src/ is wired into electron/preloa
   for (const file of collectTsFiles(srcDir)) {
     const content = readFileSync(file, 'utf8')
 
-    for (const match of content.matchAll(/window\.api\.([a-zA-Z0-9_]+)/g)) {
+    for (const match of content.matchAll(/window\.api\.(\w+)/g)) {
       referenced.add(match[1])
     }
   }
