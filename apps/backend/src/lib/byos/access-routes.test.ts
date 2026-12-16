@@ -90,13 +90,13 @@ describe('registerBindingAccessRoutes', () => {
     expect((await app('ADMINISTRATOR').request('/access')).status).toBe(403)
   })
 
-  test('shows everyone an emptied list with no owner, which no one can switch', async () => {
+  test('shows an emptied list with no owner as shared, which no one can switch', async () => {
     memberAllowList = []
     ownerUserId = undefined
     const response = await app('ADMINISTRATOR').request('/access')
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ memberAllowList: [], ownerUserId: null })
+    expect(await response.json()).toMatchObject({ memberAllowList: ['*'], ownerUserId: null })
     expect((await put('ADMINISTRATOR', ['*'])).status).toBe(403)
     expect(updates).toHaveLength(0)
   })

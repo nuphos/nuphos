@@ -99,7 +99,7 @@ describe('accessView', () => {
     expect(accessView(access(['u2'], 'u1')).memberAllowList).toEqual(['*'])
     expect(accessView(access(['u1']))).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
     expect(accessView(access([], 'u1'))).toMatchObject({ memberAllowList: [], ownerUserId: 'u1' })
-    expect(accessView(access([]))).toMatchObject({ memberAllowList: [], ownerUserId: null })
+    expect(accessView(access([]))).toMatchObject({ memberAllowList: ['*'], ownerUserId: null })
   })
 })
 

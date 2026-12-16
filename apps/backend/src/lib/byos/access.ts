@@ -59,11 +59,15 @@ export function createBinderOnlyAccess(userId: string, now = new Date()): Bindin
  * A binding as one of its two types: its owner's personal one, or shared with
  * the team. An older list reads as what retire-binding-member-lists turns it
  * into: shared when it names anyone besides its owner, or several members
- * without one, and otherwise its one member's own.
+ * without one, and otherwise its one member's own. An emptied list with no
+ * owner is no one's, so it reads as shared, though no one can use it.
  */
 export function accessView(access: BindingAccess | undefined): BindingAccessView {
   return {
-    memberAllowList: isPrivateAccess(access) ? normalizeAllowList(access?.memberAllowList) : ['*'],
+    memberAllowList:
+      isPrivateAccess(access) && bindingOwner(access)
+        ? normalizeAllowList(access?.memberAllowList)
+        : ['*'],
     ownerUserId: bindingOwner(access) ?? null,
     updatedAt: access?.updatedAt ?? null,
     updatedBy: access?.updatedBy ?? null,
