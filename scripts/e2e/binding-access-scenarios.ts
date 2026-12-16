@@ -262,8 +262,8 @@ export async function bindingListFlow(stack: Flow, log: (line: string) => void =
     const token = async (as: Client) => (await as('GET', `${path}/token`)).status
     const ownerId = ((await owner('GET', `${path}/access`)).body as { memberAllowList: string[] })
       .memberAllowList[0]!
-
     const refused = await save(member, ['*'])
+
     log(`other admin shares the private binding: ${String(refused)}`)
     must(refused === 403, 'another admin to be refused changing a private list')
 
