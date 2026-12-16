@@ -5,7 +5,7 @@ import type {
   LocalRuntimeStatus,
 } from './protocol'
 
-export type ReportedHostAgent = LocalAgentStatus &
+type ReportedHostAgent = LocalAgentStatus &
   Partial<AgentInstance> & {
     provider: LocalAgentProvider
   }
