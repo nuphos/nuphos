@@ -90,6 +90,7 @@ nuphos vault devices | approve ID | remove-device ID
 echo -n "..." | nuphos vault set NAME        # save an item; the value comes from stdin
 nuphos vault get NAME | list | rm NAME
 nuphos vault get NAME --computer [--user ID]  # on a computer added from Desktop's "Add to Vault", once approved
+nuphos vault team status | join | approve ID  # the team key of an end-to-end encrypted team on this device
 nuphos login | logout
 nuphos login --device                        # sign in with a code approved on another device
 nuphos login --token -                       # an agent token from nuphos.ai/settings/tokens, on stdin
