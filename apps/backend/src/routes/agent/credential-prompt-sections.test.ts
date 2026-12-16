@@ -4,6 +4,7 @@ import { appendUptimeKumaInstanceLines } from './credential-prompt-sections'
 import {
   appendGrafanaInstanceLines,
   appendSonarqubeIntegrationLines,
+  appendVercelIntegrationLines,
 } from './credential-prompt-sections-devtools'
 
 describe('appendUptimeKumaInstanceLines', () => {
@@ -49,5 +50,24 @@ describe('Grafana and SonarQube lines', () => {
     expect(text).toContain('grafanaUrl=https://metrics.example.com/base;')
     expect(text).toMatch(/baseUrl=https:\/\/metrics\.example\.com\/base$/m)
     expect(text).not.toMatch(/pass@|token=t|#k/)
+  })
+})
+
+describe('appendVercelIntegrationLines', () => {
+  test('describes read and write Vercel capabilities without stale read-only copy', () => {
+    const lines: string[] = []
+
+    appendVercelIntegrationLines(
+      lines,
+      [{ integrationId: '0123456789abcdef01234569', label: 'Team Vercel', handle: 'acme' }],
+      'team-1',
+    )
+
+    const text = lines.join('\n')
+
+    expect(text).toContain('Vercel integrations (read and write, via Composio):')
+    expect(text).toContain('skills/vercel/scripts/composio.sh team-1 0123456789abcdef01234569 TOOL')
+    expect(text).not.toContain('read-only')
+    expect(text).not.toContain('rendered images')
   })
 })

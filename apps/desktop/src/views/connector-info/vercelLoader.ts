@@ -11,7 +11,7 @@ export async function loadVercelInfo(teamId: string, connectorId: string) {
     fields: [
       { label: t('Account'), value: item.handle },
       ...(item.email ? [{ label: t('Email'), value: item.email }] : []),
-      { label: t('Access'), value: t('Read-only') },
+      { label: t('Access'), value: t('Can change things') },
       ...(item.createdAt
         ? [{ label: t('Connected'), value: new Date(item.createdAt).toLocaleString() }]
         : []),

@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import { config } from '@/config'
 import { composioAuthConfigId, composioRequest } from '@/lib/composio'
 import { AppError } from '@/lib/errors'
@@ -9,88 +7,24 @@ import type { VercelIntegrationBinding } from '@/models'
 import type { ObjectId } from 'mongodb'
 
 // Composio Vercel toolkit (docs.composio.dev/toolkits/vercel), pinned so a new
-// toolkit release cannot change what an allowed tool does.
+// toolkit release cannot introduce a secret-reading or grant-mutating tool
+// under a different name.
 const VERSION = '20261118_00'
 
-const id = z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/u)
-// A deployment id (dpl_…) or its *.vercel.app host name.
-const idOrUrl = z.string().regex(/^[A-Za-z0-9_.-]{1,253}$/u)
-const ms = z.number().int().nonnegative()
-const limit = z.number().int().min(1).max(100)
-const scope = { teamId: id.optional(), slug: id.optional() }
+const TOOL_SLUG = /^VERCEL_[A-Z0-9_]{1,100}$/u
 
-// Read-only by construction: only these tools are forwarded. Every write tool
-// (deploys, promotions, env vars, domains, DNS, firewall) is refused, and so are
-// environment variable reads, whose values are secrets.
-const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
-  VERCEL_GET_AUTH_USER: z.object({}).strict(),
-  VERCEL_LIST_TEAMS: z
-    .object({ limit: limit.optional(), since: ms.optional(), until: ms.optional() })
-    .strict(),
-  VERCEL_LIST_PROJECTS: z
-    .object({
-      teamId: id.optional(),
-      search: z.string().max(100).optional(),
-      limit: limit.optional(),
-      since: ms.optional(),
-      until: ms.optional(),
-    })
-    .strict(),
-  VERCEL_GET_PROJECT: z.object({ projectIdOrName: id, teamId: id.optional() }).strict(),
-  VERCEL_GET_DEPLOYMENTS: z
-    .object({
-      ...scope,
-      projectId: id.optional(),
-      app: z.string().max(100).optional(),
-      sha: z
-        .string()
-        .regex(/^[a-f0-9]{7,40}$/u)
-        .optional(),
-      branch: z.string().max(250).optional(),
-      state: z.string().max(100).optional(),
-      target: z.string().max(100).optional(),
-      limit: limit.optional(),
-      since: ms.optional(),
-      until: ms.optional(),
-    })
-    .strict(),
-  VERCEL_GET_DEPLOYMENT: z.object({ ...scope, idOrUrl }).strict(),
-  VERCEL_GET_DEPLOYMENT_EVENTS2: z
-    .object({
-      ...scope,
-      idOrUrl,
-      direction: z.enum(['forward', 'backward']).optional(),
-      limit: z.number().int().min(-1).max(1000).optional(),
-      since: ms.optional(),
-      until: ms.optional(),
-      builds: z.union([z.literal(0), z.literal(1)]).optional(),
-      statusCode: z.string().max(16).optional(),
-    })
-    .strict(),
-  VERCEL_GET_RUNTIME_LOGS: z.object({ ...scope, projectId: id, deploymentId: id }).strict(),
-  VERCEL_LIST_DOMAINS: z
-    .object({ ...scope, limit: limit.optional(), since: ms.optional(), until: ms.optional() })
-    .strict(),
-  VERCEL_GET_PROJECT_DOMAINS: z
-    .object({
-      ...scope,
-      idOrName: id,
-      production: z.boolean().optional(),
-      verified: z.boolean().optional(),
-      limit: limit.optional(),
-    })
-    .strict(),
-}
+// Tools that stay blocked on the backend even with a write-capable grant:
+// - OAUTH / TOKEN / SECRET: manage auth or Edge Config tokens instead of project resources.
+// - Env-var reads/pulls: environment variable values are secrets and must not be exfiltrated.
+//   (Writes like VERCEL_ADD_ENVIRONMENT_VARIABLE and custom environment metadata tools like
+//   VERCEL_GET_CUSTOM_ENVIRONMENT remain available.)
+// - DELETE_USER / DELETE_CONFIGURATION: delete the Vercel account or integration configuration.
+const BLOCKED_TOOL_SLUG =
+  /OAUTH|TOKEN|SECRET|DELETE_USER|DELETE_CONFIGURATION|(?:GET|LIST|FILTER|PULL|READ)_(?:[A-Z0-9_]*_)?(?:ENV(?:S|_VARS?|_VARIABLES?)?|ENVIRONMENT_VARIABLES?)(?:$|\d)/u
 
-export const VERCEL_TOOLS = new Set(Object.keys(TOOL_SCHEMAS))
-
-export function vercelToolArguments(tool: string, args: Record<string, unknown>) {
-  const parsed = TOOL_SCHEMAS[tool]?.safeParse(args)
-
-  if (!parsed?.success)
-    throw new AppError(400, 'vercel_arguments_not_allowed', 'Unsupported Vercel tool arguments')
-
-  return parsed.data
+/** Whether a Composio Vercel tool slug is valid and permitted by the server security policy. */
+export function isVercelToolAllowed(tool: string): boolean {
+  return TOOL_SLUG.test(tool) && !BLOCKED_TOOL_SLUG.test(tool)
 }
 
 function vercelAuthConfig(): Promise<string> {
@@ -182,9 +116,13 @@ export async function executeVercelTool(
   tool: string,
   args: Record<string, unknown>,
 ) {
-  if (!VERCEL_TOOLS.has(tool))
-    throw new AppError(400, 'vercel_tool_not_allowed', 'Unsupported Vercel tool')
-  const toolArguments = vercelToolArguments(tool, args)
+  if (!TOOL_SLUG.test(tool)) throw new AppError(400, 'vercel_invalid_tool', 'Invalid Vercel tool')
+  if (BLOCKED_TOOL_SLUG.test(tool))
+    throw new AppError(
+      403,
+      'vercel_tool_not_allowed',
+      'This Vercel tool is not available to agents because it reads secrets or manages tokens, the account, or integration configurations',
+    )
 
   await verifyVercelConnection(accountId, userId)
   const result = await composioRequest<{
@@ -195,7 +133,7 @@ export async function executeVercelTool(
   }>('POST', `/tools/execute/${tool}`, {
     connected_account_id: accountId,
     user_id: userId,
-    arguments: toolArguments,
+    arguments: args,
     version: VERSION,
   })
 
@@ -212,7 +150,7 @@ export async function executeVercelTool(
       502,
       'vercel_tool_failed',
       // The upstream error text can echo request URLs, so only Composio's log id goes out.
-      `Vercel denied or could not complete this read (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
+      `Vercel denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
     )
 
   return { successful: true, data: result.data }

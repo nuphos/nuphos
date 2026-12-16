@@ -3,8 +3,10 @@
 Vercel connections use Vercel OAuth, with the grant held by Composio. Nuphos stores the
 connected-account identifier, the Vercel user id and handle, and the authorizing
 member. It never stores or hands out the token, and the Composio API key stays
-on the backend. The connection is read-only: agents read projects, deployments,
-build and runtime logs, and domains.
+on the backend. Agents can inspect and manage projects, deployments, logs,
+domains, environment variables (write-only), WAF rules, and Blob stores within
+the scopes granted to the Vercel OAuth app, while secret-reading and grant-level
+tools stay blocked on the backend.
 
 ## Server configuration
 
@@ -13,8 +15,9 @@ every Composio connector, Vercel included; there is no separate Vercel switch.
 Composio has no managed Vercel OAuth app, so the deployment brings its own:
 
 1. Create a Vercel integration in the Integrations Console with the Redirect URL
-   `https://backend.composio.dev/api/v1/auth-apps/add` and Read access for the
-   user, team, project, deployment and domain scopes.
+   `https://backend.composio.dev/api/v1/auth-apps/add` and the Read (or Read &
+   Write) scopes you want agents to use for projects, deployments, domains,
+   environment variables, storage and team metadata.
 2. In the Composio project, create a Vercel auth config with the OAuth2 scheme
    and your own developer credentials: the integration's client ID, client
    secret and URL slug.
@@ -35,13 +38,14 @@ uses. A pending authorization expires after 10 minutes.
 
 A team administrator chooses **Vercel** under **Cloud** in Add connector,
 clicks **Authorize Vercel** and approves the integration on Vercel, choosing the
-personal account or team it may read. Composio stores the grant, never Nuphos.
+personal account or team it may access. Composio stores the grant, never Nuphos.
 Each authorization adds its own binding, labeled with the Vercel username and
 the connect date, because one Vercel user can install the integration into
 several scopes and Nuphos cannot read which one a grant belongs to. After
-connecting again to replace a revoked grant, remove the old binding; it keeps
-failing, with `403 vercel_reconnect_required` when Vercel rejects its token, or
-with `503 vercel_tool_failed` once the integration was uninstalled on Vercel.
+connecting again to replace a revoked or read-only grant, remove the old
+binding; it keeps failing, with `403 vercel_reconnect_required` when Vercel
+rejects its token, or with `503 vercel_tool_failed` once the integration was
+uninstalled on Vercel.
 
 The binding starts with an allow-list containing only the authorizing member.
 Administrators can change the list in the connector's access editor. An allowed
@@ -55,25 +59,39 @@ access list and the conversation's selection, resolves the saved connected
 account itself (the caller cannot supply an identity), and checks ACTIVE status,
 user, toolkit and auth config before running a tool pinned to `20261118_00`.
 
-Only these tools are forwarded, with strict argument schemas:
+### Security policy
 
-| Tool                            | Purpose                            |
-| ------------------------------- | ---------------------------------- |
-| `VERCEL_GET_AUTH_USER`          | The connected Vercel account       |
-| `VERCEL_LIST_TEAMS`             | Teams                              |
-| `VERCEL_LIST_PROJECTS`          | Projects                           |
-| `VERCEL_GET_PROJECT`            | One project                        |
-| `VERCEL_GET_DEPLOYMENTS`        | Deployments                        |
-| `VERCEL_GET_DEPLOYMENT`         | One deployment                     |
-| `VERCEL_GET_DEPLOYMENT_EVENTS2` | Build output and deployment events |
-| `VERCEL_GET_RUNTIME_LOGS`       | Runtime logs                       |
-| `VERCEL_LIST_DOMAINS`           | Domains                            |
-| `VERCEL_GET_PROJECT_DOMAINS`    | A project's domains                |
+Any valid `VERCEL_*` tool in the pinned toolkit (`20261118_00`) is forwarded,
+with Vercel enforcing the OAuth grant's scopes, except for three server-blocked
+categories that return `403 vercel_tool_not_allowed` before any Composio call:
 
-Every other Vercel tool is refused with `vercel_tool_not_allowed`, including
-deploys, promotions, domain and DNS changes, and environment variable reads,
-whose values are secrets. Unknown arguments are rejected with
-`vercel_arguments_not_allowed`.
+- **Environment variable reads/pulls** (`VERCEL_GET_PROJECT_ENV`,
+  `VERCEL_GET_SHARED_ENV_VAR`, `VERCEL_GET_SHARED_ENV_VARIABLES`,
+  `VERCEL_FILTER_PROJECT_ENVS`, `VERCEL_LIST_ENV_VARIABLES`,
+  `VERCEL_PULL_ENVIRONMENT_VARIABLES`) — prevents secret exfiltration while
+  still allowing write tools (`VERCEL_ADD_ENVIRONMENT_VARIABLE`,
+  `VERCEL_EDIT_PROJECT_ENV`, `VERCEL_DELETE_PROJECT_ENV`) and custom
+  environment metadata (`VERCEL_GET_CUSTOM_ENVIRONMENT`).
+- **Token / OAuth / secret tools** (any tool matching `OAUTH`, `TOKEN`, or
+  `SECRET`, such as `VERCEL_CREATE_AUTH_TOKEN`, `VERCEL_DELETE_AUTH_TOKEN`,
+  `VERCEL_CREATE_EDGE_CONFIG_TOKEN`) — prevents minting or exposing bearer
+  tokens outside Nuphos.
+- **Account and integration deletion** (`VERCEL_REQUEST_DELETE_USER`,
+  `VERCEL_DELETE_CONFIGURATION`).
+
+Invalid tool slugs outside `^VERCEL_[A-Z0-9_]{1,100}$` are rejected with
+`400 vercel_invalid_tool`.
+
+### Vercel Blob storage
+
+Composio's Vercel toolkit includes Blob store lifecycle tools
+(`VERCEL_CREATE_BLOB_STORE`, `VERCEL_CONNECT_BLOB_STORE`,
+`VERCEL_GET_STORAGE_STORE`, `VERCEL_DELETE_STORAGE_STORES_BLOB_BY_ID`), which
+can create stores and wire `BLOB_READ_WRITE_TOKEN` into a project's
+environments. Data-plane Blob object uploads (`blob.vercel-storage.com`) use
+that store-scoped token rather than the Vercel OAuth API and are not part of
+the Composio toolkit; keep a store-scoped token in Nuphos Vault if direct
+script/CLI uploads are needed.
 
 ## Disconnect and failures
 

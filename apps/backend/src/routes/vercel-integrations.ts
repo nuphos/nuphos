@@ -31,7 +31,7 @@ export const vercelIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables 
 
 // Vercel connects through Composio with the deployment's own Vercel OAuth app
 // (Composio has no managed one): Composio holds the grant and the agent reaches
-// Vercel only through the read-only tool proxy in routes/agent-sessions/vercel.ts.
+// Vercel only through the guarded tool proxy in routes/agent-sessions/vercel.ts.
 // No token is ever handed out.
 
 export function publicView(binding: VercelIntegrationBinding) {

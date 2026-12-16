@@ -12,7 +12,8 @@ import type { AgentVars } from '@/routes/agent-sessions/shared'
 
 type AgentVercelVars = AgentVars & VercelIntegrationVariables
 
-// The only way an agent reaches Vercel: a read-only tool allow-list executed
+// The only way an agent reaches Vercel: Composio Vercel tools (excluding
+// secret-reading, token, and account/integration deletion tools) executed
 // through Composio, after the binding ACL and the session's selection
 // (vercelIntegrationIds defaults to []). No token leaves the backend.
 export const vercelScoped = new Hono<{ Variables: AgentVercelVars }>()
