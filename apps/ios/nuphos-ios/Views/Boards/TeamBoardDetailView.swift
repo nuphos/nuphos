@@ -222,7 +222,7 @@ private struct TeamBoardWebView: UIViewRepresentable {
         weak var target: Coordinator?
         init(_ target: Coordinator) { self.target = target }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            target?.receive(message.body)
+            target?.receive(message)
         }
     }
 
@@ -265,9 +265,10 @@ private struct TeamBoardWebView: UIViewRepresentable {
             pendingPayloads.removeAll()
         }
 
-        func receive(_ body: Any) {
+        func receive(_ message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame else { return }
             let activeNonce = nonce
-            guard let request = TeamBoardSandbox.parseRequest(body, expectedNonce: activeNonce) else { return }
+            guard let request = TeamBoardSandbox.parseRequest(message.body, expectedNonce: activeNonce) else { return }
             let taskId = UUID()
             let task = Task { [weak self] in
                 guard let self else { return }
