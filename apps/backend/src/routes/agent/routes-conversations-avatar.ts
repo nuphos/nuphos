@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
 import { botInstructions } from '@/lib/agent/bot-instructions'
 import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
+import { BOT_PERSONAS, botPersonaState, rewriteBotPersona } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { startConversationTurn } from '@/lib/agent/conversation-turn'
@@ -92,6 +93,34 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
   return c.json({ instructions })
 })
 
+const personaBody = z
+  .object({
+    instructions: botInstructions,
+    persona: z.enum(BOT_PERSONAS).optional(),
+    teamId: z.string().optional(),
+  })
+  .strict()
+
+// Bot details asks which personality a Bot's instructions carry and, given `persona`, for
+// the instructions with only that section switched. It saves nothing: the owner's Save does.
+agent.post('/bot-persona', async (c) => {
+  const body = personaBody.safeParse(await c.req.json().catch(() => ({})))
+
+  if (!body.success)
+    throw new AppError(400, 'invalid_request', 'Instructions must be at most 8000 characters')
+  await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
+  const { instructions, persona } = body.data
+
+  if (!persona) return c.json({ current: botPersonaState(instructions) })
+
+  const rewritten = rewriteBotPersona(instructions, persona)
+
+  if (!botInstructions.safeParse(rewritten).success)
+    throw new AppError(400, 'invalid_request', 'The instructions are too long for this personality')
+
+  return c.json({ current: persona, instructions: rewritten })
+})
+
 const visibilityBody = z.object({ public: z.boolean(), teamId: z.string().optional() }).strict()
 
 // The owner makes a Bot public, so any teammate may find it and bring it into a chat, or private.
@@ -138,6 +167,7 @@ const createBotBody = z
   .object({
     teamId: z.string().optional(),
     onboarding: z.boolean().optional(),
+    persona: z.enum(BOT_PERSONAS).optional(),
     starter: z.literal('coordinate').optional(),
     locale: z.string().min(2).max(35).optional(),
     title: z.string().trim().min(1).max(120).optional(),
@@ -170,6 +200,7 @@ agent.post('/bots', async (c) => {
     await createBot(c.get('userId'), teamId, fullAccess, {
       source: { via: 'new_bot' },
       onboarding: body.data.onboarding,
+      persona: body.data.persona,
       starter: body.data.starter,
       locale: body.data.locale,
       title: body.data.title,

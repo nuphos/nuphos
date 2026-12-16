@@ -77,8 +77,6 @@ export type AgentTrigger = {
   sourceContext?: TriggerSourceContext
   /** Auto-disable after this time (hourly expiry sweep). */
   expiresAt?: Date
-  /** A cron Trigger that switches itself off as its first fire starts, so it runs once. */
-  fireOnce?: boolean
   /** Idempotency key for automation callers: create with the same key returns the existing trigger. */
   dedupeKey?: string
   /**

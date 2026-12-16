@@ -20,7 +20,7 @@ import { AGENT_TRIGGER_QUEUE, buildBullMQConnection } from './trigger-scheduler-
 // below to files we never touch. Runtime-only cycle with trigger-service/read
 // (it schedules through us, we sweep through it) — both sides defer usage to
 // call time, so module eval is safe.
-import { claimFireOnceTrigger, expireTriggers } from './trigger-service/read'
+import { expireTriggers } from './trigger-service/read'
 
 export { buildBullMQConnection } from './trigger-scheduler-setup'
 
@@ -104,8 +104,6 @@ export async function initTriggerScheduler(): Promise<boolean> {
         // fire that races it must not execute an already-expired trigger.
         if (trigger.expiresAt && trigger.expiresAt.getTime() <= Date.now()) return
         if (trigger.triggerType !== 'cron') return
-        // A one-time Trigger is switched off before it runs; a redelivered job finds it off.
-        if (trigger.fireOnce && !(await claimFireOnceTrigger(trigger))) return
         // Recorded before the turn so a long or failing turn still counts as fired.
         // A missed run is over only once a turn has run (recordTriggerRan).
         await agentTriggers().updateOne({ _id: trigger._id }, { $set: { lastFiredAt: new Date() } })

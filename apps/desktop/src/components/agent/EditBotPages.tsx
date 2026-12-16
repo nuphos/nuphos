@@ -9,11 +9,13 @@ import { inputClasses } from '../../views/settings/styles'
 import { AgentAvatarGrid } from './AgentAvatarGrid'
 import { AvatarBackgroundPicker } from './AvatarBackgroundPicker'
 import { BotAvatarImage } from './BotAvatarImage'
+import { BotPersonaField } from './BotPersonaField'
 import { RuntimeSelector } from './panel/RuntimeSelector'
 import { PublicBotField } from './PublicBotField'
 import { TriggerRow } from './summary/TriggerRow'
 import { useTriggers } from './summary/useTriggers'
 
+import type { BotPersona, BotPersonaValue } from './BotPersonaField'
 import type { RuntimeControl } from './panel/RuntimeSelector'
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotAvatarFile } from '../../lib/botAvatars'
@@ -42,6 +44,7 @@ export function GeneralPage({
   isPublic,
   onPublicChange,
   runtime,
+  persona,
 }: {
   name: string
   onNameChange: (name: string) => void
@@ -55,6 +58,12 @@ export function GeneralPage({
   onPublicChange?: (isPublic: boolean) => void
   /** The owner's control of where the Bot runs; its pick moves the Bot at once, not with Save. */
   runtime?: RuntimeControl
+  /** The Bot's personality, read from its instructions; picking one rewrites them, Save keeps it. */
+  persona?: {
+    value: BotPersonaValue | null
+    onChange: (persona: BotPersona) => void
+    busy?: boolean
+  }
 }) {
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const shown = preview ?? avatar
@@ -101,6 +110,14 @@ export function GeneralPage({
         <Group label={t('Background')}>
           <AvatarBackgroundPicker value={background} onChange={onBackgroundChange} start />
         </Group>
+      )}
+      {persona && (
+        <BotPersonaField
+          value={persona.value}
+          onChange={persona.onChange}
+          disabled={persona.busy}
+          note={t('Saved with the rest, as its personality section in Advanced.')}
+        />
       )}
       {runtime?.onSelect && (
         <Group

@@ -52,15 +52,17 @@ If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a
 
 ## Your Bot’s personality
 
-A Bot you create with **New Bot** starts with a default personality: quick, dry, and a bit cheeky, with the facts kept right. About four hours after you create it, the Bot posts in its chat and asks, in a card in your **Inbox**, whether the tone suits you.
+A Bot talks in the personality you pick. Choose one in **Personality** when you create the Bot, and change it any time in **Edit Bot**. A new Bot starts on **Gentle**.
 
-- **Keep it** leaves the personality as it is.
-- **Make it gentler** or **Make it wilder** rewrites the personality section of the Bot’s instructions to match.
-- **Something else** or a typed answer lets you describe the voice you want in your own words.
+- **Gentle**: warm, plain and polite. It never teases.
+- **Professional**: courteous and exact, like an executive assistant.
+- **Concise**: the shortest reply that is still complete.
+- **Coach**: encouraging, and keeps you moving on the next step.
+- **Cheeky**: playful and teasing, with the facts kept right.
 
-The Bot asks only once. You can change its voice at any time by telling it in its chat, for example “be calmer” or “drop the sarcasm”. If you already changed the voice before the check-in, the Bot skips the question.
+To change it later, open the Bot’s details, select **Edit Bot**, and pick a style in **Personality** on the **General** page. The personality section of the Bot’s instructions is rewritten at once, which you can see in **Advanced**. Select **Save** and the Bot follows it from its next turn. The rest of the instructions stay as they are.
 
-The check-in is a one-time **Personality check-in** Trigger created in your name. It shows in your Triggers list and turns itself off after it runs. If you host Nuphos yourself, cron Triggers need Redis, so without it the check-in never runs and the Bot keeps its default voice.
+If you edit the personality section by hand in **Advanced**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
 
 ## Pick a runtime and a model
 

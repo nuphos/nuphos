@@ -11,6 +11,7 @@ import { botStarterInstructions } from './bot-starters'
 import { logError } from '@/lib/observability'
 
 import type { BotAvatar, BotAvatarBackground } from './bot-avatars'
+import type { BotPersona } from './bot-persona'
 import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { BotChangeSource } from './db/timeline-events'
 
@@ -18,6 +19,8 @@ export type NewBot = {
   /** What is making it, for the record kept with its face. */
   source: BotChangeSource
   onboarding?: boolean
+  /** The voice it starts with; left out, the cheeky one every earlier client got. */
+  persona?: BotPersona
   starter?: 'coordinate'
   locale?: string
   title?: string
@@ -85,8 +88,8 @@ export async function createBot(
       ? {
           instructions: [
             botStarterInstructions(bot.starter),
-            // A Bot its owner just made speaks in the default personality (#7038).
-            ...(bot.onboarding ? [botPersonaInstructions()] : []),
+            // A Bot its owner just made speaks in the voice they picked (#7038).
+            ...(bot.onboarding ? [botPersonaInstructions(bot.persona)] : []),
           ].join('\n\n'),
         }
       : {}),

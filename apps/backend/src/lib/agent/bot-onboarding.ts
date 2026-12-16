@@ -1,7 +1,6 @@
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 
-import { scheduleBotPersonaCheckIn } from './bot-persona'
 import { noteReplyFailed } from './reply-failed'
 import { startConversationTurn } from './conversation-turn'
 import { getConversationBySessionId } from './db'
@@ -93,9 +92,6 @@ export async function startBotOnboarding(
         logError('agent.bot_onboarding.notice_failed', noticeError)
       })
     })
-
-    // Once, with the introduction: the claim above is what keeps a retry from asking again.
-    await scheduleBotPersonaCheckIn(userId, teamId, botId, channelId)
 
     return { started: true }
   } catch (error) {
