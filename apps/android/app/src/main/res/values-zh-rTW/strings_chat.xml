@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">%1$s 於收件匣回答</string>
     <string name="chat_action_failed_retry">操作失敗，請再試一次。</string>
     <string name="chat_task_actions">任務操作</string>
-    <string name="chat_share">新增成員</string>
     <string name="chat_menu_desktop">桌面</string>
     <string name="chat_menu_work_tools">工作工具</string>
     <string name="chat_menu_unwatch">取消關注</string>
@@ -102,7 +101,7 @@
     <string name="chat_share_remove">移除</string>
     <string name="chat_share_owner_only">只有擁有者可以變更存取權。</string>
     <string name="chat_share_added">已新增 %1$s</string>
-    <string name="chat_share_undo_invite">撤銷加入</string>
+    <string name="chat_share_undo_invite">復原</string>
     <string name="chat_share_add_people">新增成員</string>
     <string name="chat_share_search_teammates">搜尋隊友</string>
     <string name="chat_share_no_teammates">沒有可新增的隊友</string>

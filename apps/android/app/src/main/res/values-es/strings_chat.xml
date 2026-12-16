@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">Respondido %1$s desde la Bandeja de entrada</string>
     <string name="chat_action_failed_retry">La acción falló. Inténtalo de nuevo.</string>
     <string name="chat_task_actions">Acciones de la tarea</string>
-    <string name="chat_share">Añadir personas</string>
     <string name="chat_menu_desktop">Escritorio</string>
     <string name="chat_menu_work_tools">Herramientas de trabajo</string>
     <string name="chat_menu_unwatch">Dejar de seguir</string>
