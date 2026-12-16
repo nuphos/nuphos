@@ -18,6 +18,8 @@ export const appConfigApi = {
   appRelaunch: () => ipcRenderer.invoke('app:relaunch'),
   pointState: () => ipcRenderer.invoke('point:state'),
   pointSetEnabled: (enabled: boolean) => ipcRenderer.invoke('point:setEnabled', enabled),
+  pointSetShortcut: (shortcut: string) => ipcRenderer.invoke('point:setShortcut', shortcut),
+  pointAskMicrophone: () => ipcRenderer.invoke('point:askMicrophone'),
   pointHudAsk: () => ipcRenderer.invoke('point:hudAsk'),
   onPointHud: (listener: (event: PointHudEvent) => void): (() => void) => {
     const handler = (_event: unknown, event: PointHudEvent) => listener(event)

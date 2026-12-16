@@ -97,6 +97,15 @@ Replies to your messages and Inbox answers notify your phone as usual. Backgroun
 
 Tasks a Bot delegates in the background do not send push notifications or appear in Live Activities; the Bot reports back to you in its chat when something needs your attention, and any reminder scheduled in a delegated Task notifies through the Bot’s chat instead.
 
+### Call a Bot by voice
+
+In the Desktop app, an empty message box in a direct chat with a Bot shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Bot out loud.
+
+- **During the call:** a bar above the message box shows the Bot’s avatar, who is talking, how long the call has run, **Mute**, and **End call**.
+- **Ask for work:** your spoken requests are posted to the chat as your messages and the Bot’s replies stay in the chat transcript. When your Bot needs a decision, answer it in the chat.
+- **Public and offline Bots:** you can call your own Bots and teammates’ online public Bots in direct chats. Group Chats don’t support voice calls. When a Bot is offline or its runtime cannot reply (for example, it needs to sign in), the Call button is disabled with the reason in its tooltip; if the Bot goes offline mid-call, any pending request fails cleanly with a notice in the call bar.
+- **One call per window & minutes:** live voice shares the same per-window call behavior, monthly minutes, and self-hosted `GEMINI_API_KEY` setup as [Call a Task by voice](/use/tasks#call-a-task-by-voice).
+
 ### Open a Bot’s full session and earlier messages
 
 A Bot’s direct chat shows your conversation with the Bot, while the Bot’s underlying session holds its full step-by-step work log — and, if you turned a Task into this Bot, all of that Task’s earlier messages.

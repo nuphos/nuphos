@@ -180,6 +180,31 @@ export async function postAsAgent(
 }
 
 /**
+ * Whether `agent` can answer in `channel`: active, in the same team, not a channel
+ * itself, its owner is still on the team, and still public when brought in as a guest.
+ */
+export async function canAnswerIn(
+  channel: Pick<AgentConversation, 'teamId' | 'userId' | 'participantIds' | 'guestAgentIds'>,
+  agent: AgentConversation | null | undefined,
+): Promise<boolean> {
+  // An archived agent stays archived: a channel post does not wake it back.
+  if (
+    !channel.teamId ||
+    !agent?.teamId ||
+    agent.teamId !== channel.teamId ||
+    isChannel(agent) ||
+    agent.archivedAt
+  )
+    return false
+  // An agent runs as its owner, so it goes quiet once its owner leaves the team.
+  if (!(await getTeamMembership(agent.userId, channel.teamId))) return false
+  // Brought in by a teammate, without its owner, it answers only while public (#5683).
+  if (!agent.public && guestOf(channel, agent.sessionId, agent.userId)) return false
+
+  return true
+}
+
+/**
  * Tells an agent its channel has news. A person's post reaches a running turn
  * at once, steered in like a follow-up typed in the conversation, or as soon as
  * a starting turn can take it; otherwise an idle agent starts a turn now and a
@@ -194,15 +219,9 @@ export async function notifyAgent(
 ) {
   const agent = await getConversationBySessionId(sessionId)
 
-  // An archived agent stays archived: a channel post does not wake it back.
-  if (!agent?.teamId || agent.teamId !== channel.teamId || isChannel(agent) || agent.archivedAt)
-    return
-  // An agent runs as its owner, so it goes quiet once its owner leaves the team.
-  if (!(await getTeamMembership(agent.userId, channel.teamId))) return
+  if (!agent || !(await canAnswerIn(channel, agent))) return
   // Its last turn here failed as too long for its model, as every one would until it is moved.
   if (lastTurnTooLong(channel, sessionId)) return
-  // Brought in by a teammate, without its owner, it answers only while public (#5683).
-  if (!agent.public && guestOf(channel, agent.sessionId, agent.userId)) return
   // The title is a member's words, so it travels only in the metadata.
   const metadata = channelNoticeSender(channel.teamId, channel, wakeName(channel))
 

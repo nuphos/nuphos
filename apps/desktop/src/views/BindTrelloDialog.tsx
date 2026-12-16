@@ -69,7 +69,7 @@ export function BindTrelloDialog({ open, teamId, onClose, onBound }: Props) {
       onClose={close}
       title={t('Connect {name}', { name: 'Trello' })}
       description={t(
-        'Connect Trello through Composio to read boards and lists and create, update, move or comment on cards. Access starts with the authorizing member only.',
+        'Connect Trello through Composio to manage boards, lists, cards, labels, checklists, card members and link attachments. Access starts with the authorizing member only.',
       )}
       width={460}
     >

@@ -30,3 +30,7 @@ export function cardPosition(point: Point, card: Size, display: Size): Point {
 export function windowName(window: { app: string; title: string }) {
   return window.title ? `${window.app} — ${window.title}` : window.app
 }
+
+/** An Electron accelerator ('Control+Alt+Space') as a Kbd combo ('ctrl+alt+Space'). */
+export const shortcutCombo = (accelerator: string) =>
+  accelerator.replace('Control', 'ctrl').replace('Command', 'mod')

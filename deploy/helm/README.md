@@ -111,13 +111,29 @@ signs in to the existing account with that email, so the user `nuphos-admin
 bootstrap` created can switch to SSO. Desktop and iOS show the button; Android
 does not offer OIDC yet.
 
+## Voice (optional)
+
+Both voice features are off until their key is set:
+
+```yaml
+voice:
+  geminiApiKey: <key>   # live voice calls in Desktop; Google bills the key's project
+  monthlyMinutes: 600   # optional: call minutes per team per month; empty is unlimited
+  openaiApiKey: <key>   # voice input in the mobile apps; OpenAI bills the key's account
+```
+
+With `secrets.existingSecret`, put `GEMINI_API_KEY` and `OPENAI_API_KEY` in that
+Secret instead. A call lasts at most 30 minutes and uses `gemini-4-live`; add
+`VOICE_CALL_MAX_MINUTES` or `GEMINI_LIVE_MODEL` to `backend.extraEnv` to change
+either.
+
 ## Secrets
 
 The chart generates the JWT secret, Mongo password and storage secret key
 on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GEMINI_API_KEY`. Keep the Mongo and Redis
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GEMINI_API_KEY` and `OPENAI_API_KEY`. Keep the Mongo and Redis
 passwords alphanumeric: they are placed in connection URIs as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment
