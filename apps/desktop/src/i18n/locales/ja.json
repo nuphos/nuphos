@@ -1016,7 +1016,7 @@
   "Connect Nuphos to your code, data, cloud, and everyday tools.": "Nuphos をコード、データ、クラウド、日常のツールに接続しましょう。",
   "Connect Slack in Settings to enable channel notifications.": "チャンネル通知を有効にするには、設定で Slack を接続してください。",
   "Connect Slack in Settings to enable private notifications.": "プライベート通知を有効にするには、設定で Slack を接続してください。",
-  "Connect Supabase through Composio to read projects, table schemas, logs and advisors, and run read-only SQL. The connection is read-only. Access starts with the authorizing member only.": "Composio 経由で Supabase に接続し、プロジェクト、テーブルスキーマ、ログ、アドバイザーを読み取り、読み取り専用の SQL を実行します。この接続は読み取り専用です。最初は承認したメンバーのみがアクセスできます。",
+  "Connect Supabase through Composio to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings. API keys, signing keys and project deletions stay blocked. Access starts with the authorizing member only.": "Composio 経由で Supabase に接続し、プロジェクト、SQL マイグレーション、Edge Functions、Storage、機密以外の設定の読み取りと更新を行います。API キー、署名キー、プロジェクト削除は引き続きブロックされます。最初は承認したメンバーのみがアクセスできます。",
   "Connect Trello through Composio to read boards and lists and create, update, move or comment on cards. Access starts with the authorizing member only.": "Composio 経由で Trello に接続し、ボードとリストの閲覧、カードの作成・更新・移動、コメントの投稿ができます。初期状態では承認したメンバーのみアクセスできます。",
   "Connect Vercel through Composio with Vercel OAuth to read projects, deployments, logs and domains. The connection is read-only. Access starts with the authorizing member only.": "Composio 経由で Vercel OAuth を使って Vercel に接続し、プロジェクト、デプロイ、ログ、ドメインを読み取ります。この接続は読み取り専用です。最初は承認したメンバーのみがアクセスできます。",
   "Connect a Kubernetes cluster": "Kubernetes クラスターを接続",

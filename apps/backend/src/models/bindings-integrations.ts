@@ -202,8 +202,7 @@ export type ResendIntegrationBinding = {
   access?: BindingAccess
 }
 
-// A connector reached through Composio (Figma, Supabase, Vercel, Canva). Composio holds the grant; the
-// binding keeps the connected account and the provider identity read on the callback.
+// Composio-backed connector (Figma, Supabase, Vercel, Canva); Composio holds the OAuth grant.
 type ComposioIntegrationBinding = {
   id: ObjectId
   label: string
@@ -217,12 +216,14 @@ type ComposioIntegrationBinding = {
 }
 
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
-export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
+export type SupabaseIntegrationBinding = ComposioIntegrationBinding & {
+  supabaseOrgId: string
+  writeEnabled?: boolean
+}
 export type { ComposioIntegrationBinding as VercelIntegrationBinding }
 export type { ComposioIntegrationBinding as CanvaIntegrationBinding }
 
-// A team's own instabox account, for Boxes billed to it instead of the deployment's
-// account. The API key is static (no expiry or refresh), so only it is stored.
+// Team-owned instabox account with a static API key.
 export type InstaboxAccountBinding = {
   id: ObjectId
   label: string
@@ -258,8 +259,7 @@ export type PosthogIntegrationBinding = {
   scopedTeams: number[]
   // Absent on bindings from before the permission matrix.
   requestedScopes?: string[]
-  // Space-separated scopes PostHog granted; may be narrower than requested.
-  // Absent, like the tokens, on bindings from the pasted-key era.
+  // Space-separated scopes PostHog granted (absent on pasted-key bindings).
   scope?: string
   encryptedAccessToken?: EncryptedEnvelope
   encryptedRefreshToken: EncryptedEnvelope | null
