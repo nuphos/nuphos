@@ -13,6 +13,13 @@ enum DeviceWordingTests {
         "This Nuphos server is too old to share new Vault items from iPhone. Try again after it updates.",
         "%@ isn't on iPhone yet. It's open on your Mac.",
     ]
+    /// These say "phone", not "iPhone", on an iPhone.
+    static let phoneKeys = [
+        "A free computer from us, or your own Mac or PC. Either way they keep working when your phone is locked, and you can open the Dock anytime to see what they’re doing.",
+        "InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.",
+        "Paste from phone",
+        "Copy to phone",
+    ]
     static let languages = ["en", "es", "fr", "id", "ja", "ko", "th", "zh-Hans", "zh-Hant"]
 
     static var expected: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
@@ -41,6 +48,11 @@ enum DeviceWordingTests {
             let text = bundle.localizedString(forKey: key, value: nil, table: "Localizable")
             #expect(text != key || language == "en", "\(language): \(key) is untranslated")
             #expect(text.contains(expected) && !text.contains(unexpected), "\(language): \(text)")
+        }
+        for key in phoneKeys {
+            let text = bundle.localizedString(forKey: key, value: nil, table: "Localizable")
+            #expect((text == key) == (language == "en" && expected == "iPhone"), "\(language): \(text)")
+            #expect(text.contains("iPad") == (expected == "iPad"), "\(language): \(text)")
         }
     }
 }

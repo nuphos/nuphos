@@ -23,8 +23,13 @@ export const teamApi = {
     window.api.atlasReadRuntimeFile(teamId, runtimeId, sessionId, path),
   atlasReadLinkedFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
     window.api.atlasReadLinkedFile(teamId, runtimeId, sessionId, path),
-  atlasTransferLinkedFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
-    window.api.atlasTransferLinkedFile(teamId, runtimeId, sessionId, path),
+  atlasTransferLinkedFile: (
+    teamId: string,
+    runtimeId: string,
+    sessionId: string,
+    path: string,
+    maxBytes?: number,
+  ) => window.api.atlasTransferLinkedFile(teamId, runtimeId, sessionId, path, maxBytes),
   atlasOpenHtmlFile: (
     local: boolean,
     teamId: string,
@@ -32,8 +37,13 @@ export const teamApi = {
     sessionId: string,
     path: string,
   ) => window.api.atlasOpenHtmlFile(local, teamId, runtimeId, sessionId, path),
-  atlasTransferRuntimeFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
-    window.api.atlasTransferRuntimeFile(teamId, runtimeId, sessionId, path),
+  atlasTransferRuntimeFile: (
+    teamId: string,
+    runtimeId: string,
+    sessionId: string,
+    path: string,
+    maxBytes?: number,
+  ) => window.api.atlasTransferRuntimeFile(teamId, runtimeId, sessionId, path, maxBytes),
   atlasListRuntimeFiles: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
     window.api.atlasListRuntimeFiles(teamId, runtimeId, sessionId, path),
   atlasStartRuntimeLogin: (teamId: string, runtimeId: string) =>

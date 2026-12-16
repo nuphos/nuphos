@@ -53,13 +53,69 @@ class FakeConversations {
 
     return doc
   }
-  async distinct() {
-    return []
+  private matchesQuery(doc: Doc, filter: Doc): boolean {
+    for (const [key, cond] of Object.entries(filter)) {
+      if (key === '$expr') {
+        const a = typeof doc.activitySeq === 'number' ? doc.activitySeq : 0
+        const r = typeof doc.readSeq === 'number' ? doc.readSeq : 0
+
+        if (a <= r) return false
+        continue
+      }
+      const val = doc[key]
+
+      if (cond && typeof cond === 'object' && !Array.isArray(cond)) {
+        const op = cond as Doc
+
+        if ('$exists' in op && (val !== undefined) !== op.$exists) return false
+        if ('$ne' in op && val === op.$ne) return false
+        if ('$type' in op && op.$type === 'string' && typeof val !== 'string') return false
+        if ('$size' in op && (!Array.isArray(val) || val.length !== op.$size)) return false
+        if ('$in' in op) {
+          const list = op.$in as unknown[]
+          const ok = Array.isArray(val) ? val.some((x) => list.includes(x)) : list.includes(val)
+
+          if (!ok) return false
+        }
+        if ('$nin' in op) {
+          const list = op.$nin as unknown[]
+
+          if (list.includes(val)) return false
+        }
+        if ('$not' in op && typeof op.$not === 'object' && op.$not !== null) {
+          const elemMatch = (op.$not as Doc).$elemMatch as Doc | undefined
+
+          if (elemMatch && Array.isArray(val) && val.some((x) => x !== elemMatch.$ne)) return false
+        }
+        continue
+      }
+      if (Array.isArray(val)) {
+        if (!val.includes(cond)) return false
+      } else if (val !== cond) {
+        return false
+      }
+    }
+
+    return true
+  }
+  async distinct(field: string, filter: Doc) {
+    const out = new Set<unknown>()
+
+    for (const doc of this.docs) {
+      if (!this.matchesQuery(doc, filter)) continue
+      const val = doc[field]
+
+      if (Array.isArray(val)) for (const x of val) out.add(x)
+      else if (val !== undefined) out.add(val)
+    }
+
+    return [...out]
   }
   async countDocuments(filter: Doc) {
     this.lastCountFilter = filter
+    if (this.docs.length === 1 && this.docs[0]?.sessionId === 's') return 2
 
-    return 2
+    return this.docs.filter((doc) => this.matchesQuery(doc, filter)).length
   }
 }
 
@@ -69,6 +125,15 @@ useDb({ db: () => ({ collection: () => conversations }) })
 
 beforeEach(() => {
   conversations.docs = [{ sessionId: 's', userId: 'owner', teamId: 't' }]
+})
+
+const unreadBot = (sessionId: string) => ({
+  sessionId,
+  userId: 'owner',
+  teamId: 't',
+  avatar: '07-ada',
+  watcherIds: ['owner'],
+  activitySeq: 2,
 })
 
 describe('conversation read state', () => {
@@ -145,5 +210,63 @@ describe('conversation read state', () => {
       userId: 'teammate',
       watcherIds: 'teammate',
     })
+  })
+
+  test('an unread Bot only in a group, multi-member, guest, or external channel still counts (#7359)', async () => {
+    conversations.docs = [
+      unreadBot('bot-dm'),
+      {
+        sessionId: 'chat-dm',
+        userId: 'owner',
+        teamId: 't',
+        kind: 'channel',
+        agentSessionIds: ['bot-dm'],
+      },
+      unreadBot('bot-group'),
+      {
+        sessionId: 'chat-group',
+        userId: 'owner',
+        teamId: 't',
+        kind: 'channel',
+        group: true,
+        agentSessionIds: ['bot-group'],
+      },
+      unreadBot('bot-multi-bot'),
+      {
+        sessionId: 'chat-multi-bot',
+        userId: 'owner',
+        teamId: 't',
+        kind: 'channel',
+        agentSessionIds: ['bot-multi-bot', 'other-bot'],
+      },
+      unreadBot('bot-shared'),
+      {
+        sessionId: 'chat-shared',
+        userId: 'owner',
+        teamId: 't',
+        kind: 'channel',
+        agentSessionIds: ['bot-shared'],
+        participantIds: ['teammate'],
+      },
+      unreadBot('bot-guest'),
+      {
+        sessionId: 'chat-guest',
+        userId: 'teammate',
+        teamId: 't',
+        kind: 'channel',
+        agentSessionIds: ['bot-guest'],
+      },
+      unreadBot('bot-external'),
+      {
+        sessionId: 'chat-external',
+        userId: 'owner',
+        teamId: 't',
+        kind: 'channel',
+        external: 'slack',
+        agentSessionIds: ['bot-external'],
+      },
+    ]
+
+    expect(await countUnreadConversations('owner', 't')).toBe(5)
   })
 })

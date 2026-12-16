@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">%1$s 받은 편지함에서 답변</string>
     <string name="chat_action_failed_retry">동작을 수행하지 못했습니다. 다시 시도하세요.</string>
     <string name="chat_task_actions">작업 동작</string>
-    <string name="chat_share">공유</string>
     <string name="chat_menu_desktop">데스크톱</string>
     <string name="chat_menu_work_tools">작업 도구</string>
     <string name="chat_menu_unwatch">구독 취소</string>
@@ -102,8 +101,8 @@
     <string name="chat_share_remove">제거</string>
     <string name="chat_share_owner_only">소유자만 액세스 권한을 변경할 수 있습니다.</string>
     <string name="chat_share_added">%1$s 님을 추가함</string>
-    <string name="chat_share_undo_invite">초대 취소</string>
-    <string name="chat_share_add_people">사용자 추가</string>
+    <string name="chat_share_undo_invite">실행 취소</string>
+    <string name="chat_share_add_people">사람 추가</string>
     <string name="chat_share_search_teammates">팀원 검색</string>
     <string name="chat_share_no_teammates">추가할 팀원이 없습니다</string>
     <string name="chat_share_computer_title">이 컴퓨터 사용 권한도 줄까요?</string>
@@ -180,7 +179,7 @@
     <string name="tool_card_open">열기</string>
     <string name="tool_card_document">문서</string>
     <string name="tool_card_code">코드</string>
-    <string name="chat_share_access_invited">초대된 사용자만</string>
+    <string name="chat_share_access_invited">추가된 사용자만</string>
     <string name="chat_share_access_view">팀 보기 가능</string>
     <string name="chat_share_access_reply">팀 보기 및 답장 가능</string>
     <string name="chat_share_can_reply">답장 가능</string>

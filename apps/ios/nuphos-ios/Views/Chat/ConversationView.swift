@@ -61,7 +61,7 @@ struct ConversationView: View {
                 }
             }
             if session.loaded && session.shareable {
-                Button { showShare = true } label: { Label("Share", image: "lucide-user-plus") }
+                Button { showShare = true } label: { Label("Add people", image: "lucide-user-plus") }
             }
             // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
             if !session.isNew, let link = SessionLink.url(teamId: session.teamId, sessionId: session.sessionId) {

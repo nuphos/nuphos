@@ -134,3 +134,49 @@ test('local upload failures do not silently switch to a different runtime copy',
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('maxBytes stops oversized local uploads and forwards to the runtime path', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'linked-max-'))
+  const target = join(root, 'big.txt')
+
+  try {
+    await writeFile(target, 'x'.repeat(32))
+    await assert.rejects(
+      transferLinkedFile(['team', 'runtime', 'session', target, 16], null, {
+        uploadFiles: async () => {
+          throw new Error('must not upload')
+        },
+        resolveDownloads: async () => group,
+        transferRuntimeFile: async () => {
+          throw new Error('must not read the runtime')
+        },
+      }),
+      /file_too_large/,
+    )
+    let forwarded: unknown[] | undefined
+    const remote = await transferLinkedFile(
+      ['team', 'runtime', 'session', join(root, 'missing.txt'), 16],
+      null,
+      {
+        uploadFiles: async () => group,
+        resolveDownloads: async () => group,
+        transferRuntimeFile: async (...actual) => {
+          forwarded = actual
+
+          return {
+            groupId: 'g',
+            fileId: 'f',
+            fileName: 'missing.txt',
+            size: 10,
+            url: 'https://store/remote',
+          }
+        },
+      },
+    )
+
+    assert.equal(remote.origin, 'agent')
+    assert.deepEqual(forwarded, ['team', 'runtime', 'session', join(root, 'missing.txt'), 16])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
