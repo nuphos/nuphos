@@ -1,4 +1,5 @@
 import { t } from '../../../i18n/index.ts'
+import { mcpOAuthStatusLabel } from '../../../views/connector-info/mcpServerStatus.ts'
 
 import type { CredentialSection } from './credentialSections'
 import type { AgentCredentialOptions } from '../../../api'
@@ -241,11 +242,21 @@ export function buildMcpServerCredentialSections(
       id: 'mcp',
       provider: 'mcp' as const,
       title: t('MCP servers'),
-      items: servers.map((server) => ({
-        id: server.id,
-        label: server.name,
-        sublabel: server.url ?? '',
-      })),
+      items: servers.map((server) => {
+        const host = server.url ? server.url.replace(/^https?:\/\//, '') : ''
+        const sublabel =
+          server.authType === 'oauth'
+            ? host
+              ? `${mcpOAuthStatusLabel(server.oauthStatus)} · ${host}`
+              : mcpOAuthStatusLabel(server.oauthStatus)
+            : (server.url ?? '')
+
+        return {
+          id: server.id,
+          label: server.name,
+          sublabel,
+        }
+      }),
     },
   ]
 }

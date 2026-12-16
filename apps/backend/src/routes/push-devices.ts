@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 
 import { getReadableConversation } from '@/lib/agent/db'
-import { isBot } from '@/lib/agent/db/access'
+import { hasBotAncestor, isBot } from '@/lib/agent/db/read-state'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { readRuntimeStates } from '@/lib/claude-code-preview/runtime-state-store'
 import { AppError } from '@/lib/errors'
@@ -181,7 +181,11 @@ async function readConversation(userId: string, teamId: string, sessionId: strin
   const openabSessionId = liveAttachment(conversation)?.openabSessionId
   const [runtimeState] = await readRuntimeStates(teamId, [openabSessionId])
 
-  return { title: conversation.title, runtimeState, bot: isBot(conversation) }
+  return {
+    title: conversation.title,
+    runtimeState,
+    bot: isBot(conversation) || (await hasBotAncestor(sessionId, conversation)),
+  }
 }
 
 export function createComputerSubscriptionRoutes(

@@ -110,6 +110,8 @@ export type AgentCredentialOptions = {
     id: string
     name: string
     url?: string
+    authType?: 'headers' | 'oauth'
+    oauthStatus?: 'not_signed_in' | 'connected' | 'expired'
   }[]
   betterStackIntegrations: {
     integrationId: string

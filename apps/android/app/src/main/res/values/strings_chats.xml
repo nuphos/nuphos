@@ -121,4 +121,6 @@
         <item quantity="other">%1$d new posts</item>
     </plurals>
     <string name="chats_working_open">Open Task</string>
+    <string name="chats_link_running_for">Running · %1$s</string>
+    <string name="chats_link_no_access">No access</string>
 </resources>

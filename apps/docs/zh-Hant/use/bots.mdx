@@ -14,11 +14,16 @@ description: "建立 Bot、選擇它執行的位置與使用的模型、與它�
     在側邊欄中，選取 **Bot** 旁的 **+**，再選取 **新 Bot**。如果你還沒有任何 Bot，請選取 **從第一個 Bot 開始**。
   </Step>
   <Step title="為它取名字並選擇臉孔">
-    在 **名稱** 輸入名稱。你也可以選擇臉孔與背景。
+    在 **名稱** 輸入名稱。需要的話可選擇頭像來挑選臉孔與背景。
   </Step>
   <Step title="選擇選項">
-    如果你希望 Bot 拆解工作、分派任務並追蹤結果，請開啟 **幫我安排與追蹤工作**。
-    **公開** 先保持關閉，之後隨時可以更改。
+    **公開** 先保持關閉，之後隨時可以更改。如果你希望 Bot 拆解工作、分派任務並追蹤結果，
+    請在它的聊天中告訴它。
+  </Step>
+  <Step title="選擇執行位置">
+    **公開** 下方的 **執行環境** 顯示這個 Bot 會在哪裡執行。預設是你最近一次選擇的執行環境；
+    若要讓它在另一台電腦或另一個 AI 工具上執行，請改選其他執行環境。之後也可以更改，
+    請見[選擇執行環境與模型](#選擇執行環境與模型)。
   </Step>
   <Step title="建立">
     選取 **建立**。
@@ -27,18 +32,18 @@ description: "建立 Bot、選擇它執行的位置與使用的模型、與它�
 
 Bot 出現在 **Bot** 底下，且它的聊天開啟時，就代表成功了。
 
-<Frame caption="建立新的 Bot：設定名稱、角色，以及是否對全團隊公開。">
-  <img className="block dark:hidden" src="/zh-Hant/images/shots/bot-create-light.avif" alt="新 Bot 對話框，已輸入 Research helper，並顯示「幫我安排與追蹤工作」與「公開」選項、角色與背景選擇器，以及「建立」按鈕" />
-  <img className="hidden dark:block" src="/zh-Hant/images/shots/bot-create-dark.avif" alt="新 Bot 對話框，已輸入 Research helper，並顯示「幫我安排與追蹤工作」與「公開」選項、角色與背景選擇器，以及「建立」按鈕" />
+<Frame caption="建立新的 Bot：設定名稱、頭像、執行位置，以及是否對全團隊公開。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/bot-create-light.avif" alt="新 Bot 對話框，已輸入 Research helper，並顯示帶有編輯標記的頭像、「公開」選項、「執行環境」欄位，以及「建立」按鈕" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/bot-create-dark.avif" alt="新 Bot 對話框，已輸入 Research helper，並顯示帶有編輯標記的頭像、「公開」選項、「執行環境」欄位，以及「建立」按鈕" />
 </Frame>
 
 <Tip>
-  在 **新 Bot** 對話框中，你也可以用 **從範本開始…** 從現成的 Bot 開始，或用
-  **從 Grok Bot 匯入…** 把你的 Bot 搬過來。你也可以隨時把現有的任務變成 Bot，
+  **Bot** 旁的 **+** 選單中還有 **從範本開始…**，可從現成的 Bot 開始，以及
+  **從 Grok Bot 匯入…**，可把你的 Bot 搬過來。你也可以隨時把現有的任務變成 Bot，
   請見[把任務變成 Bot](/zh-Hant/use/tasks#把任務變成-bot)。
 </Tip>
 
-如果你還沒連接**執行環境**，對話框會先請你 **連接 runtime**。執行環境是在電腦上實際做事的 AI 程式設計代理，例如 Claude Code 或 Codex。請見[執行環境](/zh-Hant/runtimes/overview)。
+如果你還沒連接**執行環境**，選取 **建立** 時會先請你 **連接 runtime**。執行環境是在電腦上實際做事的 AI 程式設計代理，例如 Claude Code 或 Codex。請見[執行環境](/zh-Hant/runtimes/overview)。
 
 ## 選擇執行環境與模型
 
@@ -77,6 +82,12 @@ Bot 出現在 **Bot** 底下，且它的聊天開啟時，就代表成功了。
 </Frame>
 
 當 Bot 需要你做決定時，問題會在你的[收件匣](/zh-Hant/use/inbox)等你。
+
+### 通知
+
+Bot 回覆你的訊息與收件匣作答時會照常推播到手機。由觸發器、委派任務回報、排程工作或已連結資源在背景喚醒的回合，正常結束時不會發送完成推播；若發生錯誤、需要核准、提出計畫、在聊天室發言，或開出尚未在聊天室通知你的問題卡，仍會推播提醒。
+
+Bot 在背景委派的子任務不會發送推播通知，也不會出現在即時動態（Live Activity）；有需要你處理的事項時，Bot 會在聊天室向你回報，排程於子任務中的提醒也會改透過 Bot 的聊天室通知你。
 
 ### 開啟 Bot 的完整工作階段與較早的訊息
 

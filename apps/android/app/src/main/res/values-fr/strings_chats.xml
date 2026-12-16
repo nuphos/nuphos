@@ -121,4 +121,6 @@
         <item quantity="other">%1$d nouveaux messages</item>
     </plurals>
     <string name="chats_working_open">Ouvrir la tâche</string>
+    <string name="chats_link_running_for">En cours · %1$s</string>
+    <string name="chats_link_no_access">Pas d\'accès</string>
 </resources>

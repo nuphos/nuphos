@@ -45,8 +45,8 @@ export function runtimeFailed(error: unknown): boolean {
 
 /**
  * Where a turn sent by `actorId` may run, among the agents they may use. Only the owner
- * runs on their own computers; anyone may run on a Box or a team agent. A teammate's shared
- * computer is never chosen without a person choosing it.
+ * runs on their own computers; anyone may run on a team agent or a computer Nuphos made for the
+ * team. A teammate's shared computer is never chosen without a person choosing it.
  */
 function usableBy(instance: RuntimeInstance, conversation: Conversation, actorId: string) {
   if (instance.kind !== 'local') return true
@@ -264,7 +264,7 @@ function continueOn(conversation: Conversation, moved: AgentConversation): void 
     moved,
     'The agent this conversation ran on stopped before finishing, so it moved to you. Check what was already done, then continue the task from where it stopped.',
     'agent.resource',
-    systemSender('nuphos', 'Nuphos'),
+    systemSender('nuphos:fallback', 'Nuphos'),
   )
     .then(({ run }) => run)
     .catch((error: unknown) => {

@@ -105,6 +105,14 @@ export type AgentRun = {
   channelIds?: string[]
   /** Every message the turn started with was a channel's wake-up notice. */
   channelWoken?: boolean
+  /** Every message the turn started with was a Trigger fire. */
+  triggerWoken?: boolean
+  /** When the turn began, kept on a run that took over after an approval. */
+  turnStartedAt?: number
+  /** No message the turn started with came from a person or a human answer. */
+  internalWoken?: boolean
+  /** A person steered into the turn: its end is never a quiet internal one. */
+  humanJoined?: boolean
   frames: string[]
   /** The last runtime snapshot this run carried, to drop an unchanged repeat. */
   lastRuntimeSnapshot?: string

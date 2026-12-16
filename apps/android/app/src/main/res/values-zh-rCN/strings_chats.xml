@@ -115,4 +115,6 @@
         <item quantity="other">%1$d 条新消息</item>
     </plurals>
     <string name="chats_working_open">打开任务</string>
+    <string name="chats_link_running_for">运行中 · %1$s</string>
+    <string name="chats_link_no_access">无权访问</string>
 </resources>

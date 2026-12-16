@@ -467,6 +467,9 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `backend.serviceAccount` | 無 | 建立或指定一個 service account，例如用於雲端 workload identity |
 | `backend.extraVolumes`、`backend.extraVolumeMounts` | `[]` | 額外的檔案，例如資料庫的 CA bundle |
 | `backend.resources` | 250m CPU、512Mi 記憶體 | Pod 大小。`nodeSelector`、`tolerations` 與 `affinity` 決定 pod 的配置位置。 |
+| `voice.geminiApiKey` | 無 | 即時語音通話使用的 Gemini API 金鑰。沒有它時，即時語音通話會關閉。使用 `secrets.existingSecret` 時，請改把 `GEMINI_API_KEY` 放在那裡。 |
+| `voice.monthlyMinutes` | 無，不設上限 | 每個團隊每月可使用的語音分鐘數。請見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。 |
+| `voice.openaiApiKey` | 無 | 行動版 App 語音輸入使用的 OpenAI API 金鑰。沒有它時，語音輸入會關閉。使用 `secrets.existingSecret` 時，請改把 `OPENAI_API_KEY` 放在那裡。 |
 
 ### 資料服務
 

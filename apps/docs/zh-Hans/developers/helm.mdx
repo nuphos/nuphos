@@ -467,6 +467,9 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `backend.serviceAccount` | 无 | 创建或指定一个 service account，例如用于云 workload identity |
 | `backend.extraVolumes`、`backend.extraVolumeMounts` | `[]` | 额外的文件，例如数据库的 CA bundle |
 | `backend.resources` | 250m CPU、512Mi 内存 | Pod 大小。`nodeSelector`、`tolerations` 和 `affinity` 决定 pod 的调度位置。 |
+| `voice.geminiApiKey` | 无 | 实时语音通话使用的 Gemini API 密钥。没有它时，实时语音通话会关闭。使用 `secrets.existingSecret` 时，请改为把 `GEMINI_API_KEY` 放在那里。 |
+| `voice.monthlyMinutes` | 无，不设上限 | 每个团队每月可使用的语音分钟数。请见[语音分钟数](/zh-Hans/billing#语音分钟数)。 |
+| `voice.openaiApiKey` | 无 | 移动版 App 语音输入使用的 OpenAI API 密钥。没有它时，语音输入会关闭。使用 `secrets.existingSecret` 时，请改为把 `OPENAI_API_KEY` 放在那里。 |
 
 ### 数据服务
 

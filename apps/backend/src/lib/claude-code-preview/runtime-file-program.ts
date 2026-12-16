@@ -37,6 +37,7 @@ try {
     const relative = path.relative(dir, candidate);
     return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative) ? relative : null;
   };
+  const os = await import('node:os');
   // The conversation owner's own CLI home (apps/runtime/image/session-home.mjs),
   // where tools that write under ~ leave their output. Its dot-entries hold the
   // session's logins, so they stay out of reach.
@@ -45,7 +46,7 @@ try {
     if (input.sessionHomeEpoch !== undefined && (!Number.isSafeInteger(input.sessionHomeEpoch) || input.sessionHomeEpoch < 0)) throw Error('invalid_path');
     const hash = (await import('node:crypto')).createHash('sha256').update(input.sessionId).digest('hex');
     const id = input.sessionHomeEpoch ? hash + '.g-' + input.sessionHomeEpoch : hash;
-    const home = path.join((await import('node:os')).homedir(), '.nuphos', 'session-homes', id);
+    const home = path.join(os.homedir(), '.nuphos', 'session-homes', id);
     // Like the workspace, a home that is a link is refused rather than followed.
     const stat = await fs.lstat(home).catch(() => null);
     if (stat?.isDirectory()) homes.push(home, await fs.realpath(home));
@@ -53,6 +54,28 @@ try {
   const inHome = candidate => homes.some(dir => {
     const relative = within(dir, candidate);
     return relative !== null && !relative.split(path.sep).some(part => part.startsWith('.'));
+  });
+  // Antigravity writes artifacts under <userDir>/antigravity-home/.gemini/antigravity-cli/brain/<conv-id>/.
+  // Allow read-only preview of non-dot files inside brain/<conv-id>/; host ~/.gemini, OAuth tokens,
+  // DBs and .system_generated logs sit outside or under dot-entries and stay refused.
+  const walkDir = async (base, segments) => {
+    let cur = base;
+    for (const seg of segments) {
+      cur = path.join(cur, seg);
+      const stat = await fs.lstat(cur).catch(() => null);
+      if (!stat?.isDirectory() || stat.isSymbolicLink()) return [];
+    }
+    const real = await fs.realpath(cur).catch(() => null);
+    return real && real !== cur ? [cur, real] : [cur];
+  };
+  const brainRoots = path.basename(workspace) === 'workspace'
+    ? await walkDir(path.dirname(workspace), ['antigravity-home', '.gemini', 'antigravity-cli', 'brain'])
+    : [];
+  const inBrain = candidate => input.action !== 'list' && input.action !== 'import' && brainRoots.some(dir => {
+    const relative = within(dir, candidate);
+    if (!relative) return false;
+    const parts = relative.split(path.sep);
+    return parts.length >= 2 && !parts.some(part => part.startsWith('.'));
   });
   // A value the secure input card saved: a cloud runtime keeps those under /tmp
   // (attachment-job.mjs), outside the workspace. Only a read that asks for one reaches
@@ -64,7 +87,7 @@ try {
   const reserved = candidate => candidate.split(path.sep).some(part => /^nuphos-secret-/i.test(part));
   const inside = candidate => input.secret === true
     ? savedSecret(candidate) || (input.action === 'read' && localSecret(candidate))
-    : !reserved(candidate) && (within(root, candidate) !== null || inHome(candidate));
+    : !reserved(candidate) && (within(root, candidate) !== null || inHome(candidate) || inBrain(candidate));
   // Trust only the configured workspace and system temp directory as base aliases.
   if (input.secret === true) {
     const workspaceRelative = within(workspace, requested);

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_channel">รันไทม์ของแท็บเล็ตเครื่องนี้</string>
+    <string name="phone_runtime_notification_title">Nuphos กำลังทำงานบนแท็บเล็ตเครื่องนี้</string>
+    <string name="phone_runtime_this_phone">แท็บเล็ตเครื่องนี้</string>
+    <string name="phone_runtime_unavailable_body">Nuphos รุ่นนี้ไม่มีรันไทม์ของแท็บเล็ต</string>
+    <string name="phone_runtime_failed_body">รันไทม์ของแท็บเล็ตหยุดทันทีหลังจากเริ่ม ลองอีกครั้ง และรายงานหากยังเกิดขึ้นอีก</string>
+    <string name="phone_runtime_use">ใช้แท็บเล็ตเครื่องนี้</string>
+    <string name="phone_runtime_use_body">เรียกใช้เอเจนต์บนแท็บเล็ตเครื่องนี้ แท็บเล็ตจะอยู่ในรายการคอมพิวเตอร์ของคุณจนกว่าคุณจะหยุด</string>
+    <string name="vault_set_up">ตั้งค่าแท็บเล็ตเครื่องนี้</string>
+    <string name="vault_set_up_body">เพิ่มแท็บเล็ตเครื่องนี้ในห้องนิรภัยของคุณ คีย์จะถูกเก็บในฮาร์ดแวร์ที่ปลอดภัยของแท็บเล็ต และต้องใช้ลายนิ้วมือ ใบหน้า หรือการล็อกหน้าจอเพื่อใช้งาน</string>
+    <string name="vault_needs_lock">ตั้งค่าการล็อกหน้าจอบนแท็บเล็ตเครื่องนี้เพื่อใช้ห้องนิรภัย</string>
+    <string name="vault_this_device">%1$s (แท็บเล็ตเครื่องนี้)</string>
+    <string name="vault_waiting_note">อนุมัติแท็บเล็ตเครื่องนี้จากอุปกรณ์ที่อยู่ในห้องนิรภัยอยู่แล้ว</string>
+    <string name="vault_key_lost">คีย์บนแท็บเล็ตเครื่องนี้ใช้งานไม่ได้อีกต่อไป โปรดลบแท็บเล็ตเครื่องนี้แล้วตั้งค่าใหม่</string>
+    <string name="vault_backend_old">เซิร์ฟเวอร์ Nuphos ของคุณยังไม่รองรับการเพิ่มรายการจากแท็บเล็ตเครื่องนี้ โปรดอัปเดตเซิร์ฟเวอร์หรือลองอีกครั้งภายหลัง</string>
+    <string name="onboarding_computer_detail">คอมพิวเตอร์ฟรีจากเรา หรือ Mac หรือ PC ของคุณ ไม่ว่าแบบไหน งานก็ไปต่อแม้แท็บเล็ตจะล็อก และเปิด Dock ได้ทุกเมื่อเพื่อดูว่ากำลังทำอะไร</string>
+    <string name="onboarding_claim_instabox_body">InstaBox เปิดคอมพิวเตอร์ให้ใช้งาน คอมพิวเตอร์ Nuphos ของคุณก็เป็นหนึ่งในนั้น บอทจึงเก็บไฟล์และเครื่องมือไว้ที่เดียว และทำงานต่อแม้แท็บเล็ตจะล็อก</string>
+</resources>

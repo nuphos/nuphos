@@ -20,13 +20,6 @@ export const CREDENTIAL_HANDLING_NOTE = [
   'Changing runtime-global settings is possible, but strongly discouraged unless the user understands the effect on other sessions and explicitly requests that scope. This includes bypassing the session paths, editing shared shell startup files, using a system credential store, or changing shared tools. Explain the affected scope before doing so. Session directories prevent accidental cross-session changes; they are not an OS security boundary. A separate `local_exec` host tool and remote SSH commands act on their target machine, not inside this session home.',
 ].join('\n')
 
-export const MEMORY_SCOPE_NOTE = [
-  '## Memory scope',
-  '',
-  'When calling `save_memory`, always pass `scope` explicitly. In a team conversation, shared project state or changes, team decisions, and reusable findings belong to `scope: "team"`. Use `scope: "personal"` only for preferences or context specific to the current user. Never let omission silently turn shared team knowledge into personal memory.',
-  'For team facts, changes, or decisions, provide a self-contained `text`, `title`, and retrieval `keywords`; for a reusable team procedure, provide the required `gene` Playbook. Save only concrete, verified evidence from completed work.',
-].join('\n')
-
 export const CODEX_WORKSPACE_NOTE = [
   '## Workspace',
   '',

@@ -69,10 +69,11 @@ export function registerRuntimeFileRoutes(teamScoped: Hono<{ Variables: TeamAuth
       z.object({
         sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
         path: z.string().min(1).max(4096),
+        maxBytes: z.number().int().positive().optional(),
       }),
     ),
     async (c) => {
-      const { sessionId, path } = c.req.valid('json')
+      const { sessionId, path, maxBytes } = c.req.valid('json')
 
       return c.json(
         await shareRuntimeFile(
@@ -81,6 +82,7 @@ export function registerRuntimeFileRoutes(teamScoped: Hono<{ Variables: TeamAuth
           c.req.param('runtimeId'),
           sessionId,
           path,
+          maxBytes,
         ),
         201,
       )

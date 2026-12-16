@@ -139,6 +139,17 @@ export function trackWindow(win: BrowserWindow, restored: SavedWindow | null) {
   scheduleSave()
 }
 
+/** The team and task the window's focused pane last showed; read-only tasks don't take questions. */
+export function windowTask(win: BrowserWindow | null) {
+  const surface = win ? tracked.get(win)?.surface : undefined
+  const pane = surface?.panes[surface.activeId]
+
+  return {
+    teamId: pane?.teamId ?? null,
+    sessionId: pane && !pane.readOnly ? pane.sessionId : null,
+  }
+}
+
 export function initWindowSessionChannels() {
   ipcMain.handle('window-session:take-surface', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)

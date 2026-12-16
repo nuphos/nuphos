@@ -52,9 +52,16 @@ export type PersonalCredential = {
   status?: 'connected' | 'reconnect_required'
 }
 
+export const CUSTOM_MCP_DEEP_LINK_PROVIDER = 'custom-mcp' as const
+
+export type PersonalCredentialDeepLinkProvider =
+  PersonalCredentialProvider | typeof CUSTOM_MCP_DEEP_LINK_PROVIDER
+
 /** Outcome of a nuphos://personal-credential deep link, claimed by the main process. */
 export type PersonalCredentialDeepLinkPayload = {
-  provider: PersonalCredentialProvider
+  provider: PersonalCredentialDeepLinkProvider
   login?: string
+  serverId?: string
+  teamId?: string
   error?: string
 }

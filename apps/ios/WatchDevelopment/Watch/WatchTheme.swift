@@ -33,7 +33,7 @@ struct ConversationTitle: View {
     var body: some View {
         HStack(spacing: 3) {
             if isGroup {
-                Image(systemName: "person.3.fill").font(.system(size: 11)).accessibilityLabel("群組")
+                Image(systemName: "person.3.fill").font(.system(size: 11)).accessibilityLabel("Group")
             }
             Text(verbatim: name ?? "Nuphos")
         }
