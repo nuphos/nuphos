@@ -567,11 +567,6 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
       title: 'mcp__nuphos-tools__message_react',
       rawInput: { channelId: 'woke-1', messageId: 'm-1', emoji: '👀', action: 'add' },
     },
-    // Antigravity reading the schema of a tool it loads lazily, before calling it.
-    {
-      title: 'File ../.gemini/antigravity-cli/mcp/nuphos-tools/channel_post.json',
-      rawInput: { Path: '/home/agent/.gemini/antigravity-cli/mcp/nuphos-tools/channel_post.json' },
-    },
   ])('runs $title without asking', async (call) => {
     const { outcome, frames } = ask({ toolCallId: 'read-1', ...call })
 
@@ -615,11 +610,6 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         Arguments: { channelId: 'woke-1' },
       },
     },
-    // A path that only passes through that directory is an ordinary file read.
-    {
-      title: 'File ../.gemini/antigravity-cli/mcp/../credentials.json',
-      rawInput: { Path: '/home/agent/.gemini/antigravity-cli/mcp/../credentials.json' },
-    },
     // Nor is a call whose title names another tool than the one it wraps.
     {
       title: 'MCP Tool memory_get',
@@ -639,6 +629,19 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
 
     expect(String(failed?.contentText)).toContain('Full Access')
     expect(String(failed?.contentText)).not.toContain(PERMISSION_TIMED_OUT_TEXT)
+  })
+
+  test("names an Antigravity call by the tool it runs when it can't run", async () => {
+    const { outcome, tools } = ask({
+      toolCallId: 'act-1',
+      title: 'MCP Tool todos',
+      rawInput: { ServerName: 'nuphos-tools', ToolName: 'todos', Arguments: { action: 'add' } },
+    })
+
+    await outcome
+    expect(String(tools.find((update) => update.status === 'failed')?.contentText)).toStartWith(
+      'Not run: nuphos-tools: todos needs approval',
+    )
   })
 
   test('falls back to a cancel when the agent offers no reject option', async () => {

@@ -138,7 +138,7 @@ async function refusal(
   if (await fullAccess(ctx, deps)) return undefined
   // Nobody is there to answer an automatic turn's card, except in the owner's own Bot chat.
   if (ctx.turnOrigin === 'trigger' && !(await deps.ownerBotChat(ctx)))
-    return unattendedDeniedText(`mcp__nuphos-tools__${name}`)
+    return unattendedDeniedText({ title: `mcp__nuphos-tools__${name}` })
   const card = approvalCard(ctx, deps)
 
   await card.publish({ type: 'tool-input-available', toolName: name, input: args })

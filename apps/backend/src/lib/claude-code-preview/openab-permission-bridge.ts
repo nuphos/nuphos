@@ -9,7 +9,6 @@ import {
   supersedePendingAgentPermissions,
 } from './decision-waiter'
 import { askableInOwnerBotChat } from './owner-bot-chat'
-import { readsLazyToolSchema } from './preview-agent-update'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
@@ -172,8 +171,6 @@ export async function handleOpenAbPermissionRequest(
   }
 
   if (bypass) return allow('bypass', 'Full Access is enabled for this conversation.')
-  if (readsLazyToolSchema(request.toolCall))
-    return allow('tool-schema', "Reading a tool's schema the agent was already given.")
   if (
     unattended.headless &&
     allowedUnattended(request.toolCall, unattended.wokenChannelIds, args.knownTool)
@@ -204,7 +201,7 @@ export async function handleOpenAbPermissionRequest(
   // Nobody is there to answer, so asking would only time out; a reject lets the turn reply.
   // The owner's own Bot chat, and a sub-Task's sidebar, still ask.
   if (unattended.failFast && !(await askableInOwnerBotChat(args, deps.inOwnerBotChat)))
-    return settleDenied(unattendedDeniedText(request.toolCall.title), 'reject')
+    return settleDenied(unattendedDeniedText(request.toolCall), 'reject')
 
   const wait = await deps.registerWait({
     userId: args.userId,

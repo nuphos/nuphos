@@ -33,7 +33,11 @@ export function allowedUnattended(
   )
 }
 
-export function unattendedDeniedText(title: string): string {
+/** Names an MCP call as the tool it runs: Antigravity titles every one `MCP Tool <tool>`. */
+export function unattendedDeniedText(call: { title: string; rawInput?: unknown }): string {
+  const update = parseToolUpdate('', { ...call })
+  const title = update.kind === 'tool' ? (update.mcpToolId ?? call.title) : call.title
+
   return (
     `Not run: ${prettifyToolTitle(title)} needs approval, and nobody was here to give it in this ` +
     'automatic turn. To let it run on its own, switch this Bot to Full Access, or approve it ' +
