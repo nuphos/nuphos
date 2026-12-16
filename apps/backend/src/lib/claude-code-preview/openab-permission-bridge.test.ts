@@ -567,6 +567,11 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
       title: 'mcp__nuphos-tools__message_react',
       rawInput: { channelId: 'woke-1', messageId: 'm-1', emoji: '👀', action: 'add' },
     },
+    // Antigravity reading the schema of a tool it loads lazily, before calling it.
+    {
+      title: 'File ../.gemini/antigravity-cli/mcp/nuphos-tools/channel_post.json',
+      rawInput: { Path: '/home/agent/.gemini/antigravity-cli/mcp/nuphos-tools/channel_post.json' },
+    },
   ])('runs $title without asking', async (call) => {
     const { outcome, frames } = ask({ toolCallId: 'read-1', ...call })
 
@@ -609,6 +614,11 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         ToolName: 'channel_read',
         Arguments: { channelId: 'woke-1' },
       },
+    },
+    // A path that only passes through that directory is an ordinary file read.
+    {
+      title: 'File ../.gemini/antigravity-cli/mcp/../credentials.json',
+      rawInput: { Path: '/home/agent/.gemini/antigravity-cli/mcp/../credentials.json' },
     },
     // Nor is a call whose title names another tool than the one it wraps.
     {

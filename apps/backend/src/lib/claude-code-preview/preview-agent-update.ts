@@ -134,6 +134,18 @@ export function nuphosToolName(mcpToolId: string | undefined): string | null {
     : null
 }
 
+// Antigravity loads MCP tools lazily: it writes each tool's schema to
+// `antigravity-cli/mcp/<server>/<tool>.json` in its own directory and, in some
+// releases, asks before reading one. The file holds only what the server declared,
+// and refusing the read ends the turn before the tool is ever called.
+const LAZY_TOOL_SCHEMA = /\/antigravity-cli\/mcp\/[\w.-]+\/[\w-]+\.(json|md)$/u
+
+export function readsLazyToolSchema(toolCall: { rawInput?: unknown }): boolean {
+  const path = (toolCall.rawInput as { Path?: unknown } | undefined)?.Path
+
+  return typeof path === 'string' && !path.includes('/../') && LAZY_TOOL_SCHEMA.test(path)
+}
+
 // codex-acp sends an MCP call as `mcp.<server>.<tool>` with its arguments
 // wrapped in `{ server, tool, arguments }`, and completes it with the wrapped
 // input again but no title. Antigravity loads MCP tools lazily and sends a call as

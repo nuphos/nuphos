@@ -9,6 +9,7 @@ import {
   supersedePendingAgentPermissions,
 } from './decision-waiter'
 import { askableInOwnerBotChat } from './owner-bot-chat'
+import { readsLazyToolSchema } from './preview-agent-update'
 import { allowedUnattended, unattendedDeniedText, unattendedTurn } from './unattended-permission'
 
 import { previewToolCall } from './decision-waiter'
@@ -171,6 +172,8 @@ export async function handleOpenAbPermissionRequest(
   }
 
   if (bypass) return allow('bypass', 'Full Access is enabled for this conversation.')
+  if (readsLazyToolSchema(request.toolCall))
+    return allow('tool-schema', "Reading a tool's schema the agent was already given.")
   if (
     unattended.headless &&
     allowedUnattended(request.toolCall, unattended.wokenChannelIds, args.knownTool)
