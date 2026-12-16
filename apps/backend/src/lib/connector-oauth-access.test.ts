@@ -20,7 +20,7 @@ beforeEach(() => {
   staged = []
 })
 
-async function accessFor(input: { share?: { mode: 'team'; memberIds: [] }; provider?: string }) {
+async function accessFor(input: { share?: { mode: 'team' }; provider?: string }) {
   let access: BindingAccess | undefined
 
   await finishConnectorOAuth({
@@ -48,7 +48,7 @@ test('an OAuth-connected binding starts private to the member who connected it',
 test('it stays private unless sharing is chosen when starting the flow', async () => {
   expect((await accessFor({}))?.memberAllowList).toEqual(['u1'])
   expect((await accessFor({ provider: 'cloudflare' }))?.memberAllowList).toEqual(['u1'])
-  expect((await accessFor({ share: { mode: 'team', memberIds: [] } }))?.memberAllowList).toEqual([
+  expect((await accessFor({ share: { mode: 'team' } }))?.memberAllowList).toEqual([
     '*',
   ])
 })
