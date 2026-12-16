@@ -9,6 +9,7 @@ description: 透過個人 OAuth 2.1、逐對話明確啟用與僅限擁有者本
 
 - **全環境預設關閉：** Robinhood 連接器在所有部署方式（Helm、Docker Compose、Railway 與本地開發）中皆預設關閉。必須明確設定後端 `NUPHOS_ROBINHOOD_MCP_ENABLED=true` 與桌面端 `VITE_ROBINHOOD_MCP_ENABLED=true` 才會啟用。
 - **即時總開關（Kill Switch）：** 關閉 `NUPHOS_ROBINHOOD_MCP_ENABLED` 會立即停用 OAuth 啟動、從憑證選項隱藏、停止掛載至對話，並讓 `/personal-mcp/robinhood` 直接回傳 `404`——即使先前已授權的帳戶也會立刻停止代理。
+- **啟用前提（#7356）：** 在 #7356 落地前請勿啟用（Do not enable until #7356 ships）；在此之前，委託單僅受技能提示詞與 Robinhood 的 Trade approvals 保護。
 - **本地開發（`localhost`）：** 在叢集外啟用時，後端允許 `http://localhost:<port>/personal-credentials/robinhood/callback`；叢集內部署必須使用 HTTPS 的 `NUPHOS_PUBLIC_BACKEND_URL` 並先完成 Robinhood 回呼網域白名單核准。
 
 ## 隔離與權限邊界
@@ -21,4 +22,4 @@ description: 透過個人 OAuth 2.1、逐對話明確啟用與僅限擁有者本
 ## 交易安全
 
 - **開啟 Robinhood App 內 Trade approvals：** Robinhood 的 **Trade approvals** 預設為關閉。請在 Robinhood 手機 App 中開啟，讓每筆委託都在 Robinhood 端再次經你確認——這是獨立的強制把關層。
-- **技能引導的逐筆委託核准卡片：** 內建 `robinhood` skill 會指引模型直接執行唯讀查詢，並在下單、改單或撤單前先彈出固定格式核准卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 與 `Account`）。請注意此卡片屬於 skill／提示詞引導，並非後端密碼學閘門；後端參數綁定下單閘門列為後續強化，落地前功能開關預設維持關閉。
+- **技能引導的逐筆委託核准卡片：** 內建 `robinhood` skill 會指引模型直接執行唯讀查詢，並在下單、改單或撤單前先彈出固定格式核准卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 與 `Account`）。請注意此卡片屬於 skill／提示詞引導，並非後端密碼學閘門；後端參數綁定下單閘門由 #7356 追蹤，在 #7356 落地前功能開關預設維持關閉。

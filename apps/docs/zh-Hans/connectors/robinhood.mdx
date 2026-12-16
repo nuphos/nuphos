@@ -9,6 +9,7 @@ description: 通过个人 OAuth 2.1、按对话显式开启与仅限拥有者交
 
 - **全环境默认关闭：** Robinhood 连接器在所有部署方式（Helm、Docker Compose、Railway 与本地开发）中均默认关闭。需显式设置后端 `NUPHOS_ROBINHOOD_MCP_ENABLED=true` 与桌面端 `VITE_ROBINHOOD_MCP_ENABLED=true` 后才启用。
 - **即时总开关（Kill Switch）：** 关闭 `NUPHOS_ROBINHOOD_MCP_ENABLED` 会立即停用 OAuth 发起、从凭据选项隐藏、停止挂载到会话，并在 `/personal-mcp/robinhood` 返回 `404`——即便用户先前已建立授权也会立即阻断。
+- **启用前提（#7356）：** 在 #7356 落地前请勿启用（Do not enable until #7356 ships）；在此之前，订单仅受技能提示词与 Robinhood 的 Trade approvals 保护。
 - **本地开发（`localhost`）：** 在集群外启用时，后端允许 `http://localhost:<port>/personal-credentials/robinhood/callback`；集群内部署必须使用 HTTPS 的 `NUPHOS_PUBLIC_BACKEND_URL` 并先通过 Robinhood 回调域名审批。
 
 ## 隔离与权限边界
@@ -21,4 +22,4 @@ description: 通过个人 OAuth 2.1、按对话显式开启与仅限拥有者交
 ## 交易安全
 
 - **开启 Robinhood 应用内 Trade approvals：** Robinhood 的 **Trade approvals** 默认关闭。请在 Robinhood 手机应用中开启，让每笔订单都在 Robinhood 端再次经你确认——这是独立的强制确认层。
-- **技能引导的逐笔订单确认卡片：** 内置 `robinhood` 技能会指引模型直接执行只读查询，并在下单、改单或撤单前先弹出固定格式审批卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 与 `Account`）。请注意此卡片属于技能/提示词层引导而非服务端密码学闸门；服务端参数绑定下单闸门列为后续工作，在落地前功能开关默认保持关闭。
+- **技能引导的逐笔订单确认卡片：** 内置 `robinhood` 技能会指引模型直接执行只读查询，并在下单、改单或撤单前先弹出固定格式审批卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 与 `Account`）。请注意此卡片属于技能/提示词层引导而非服务端密码学闸门；服务端参数绑定下单闸门由 #7356 跟踪，在 #7356 落地前功能开关默认保持关闭。
