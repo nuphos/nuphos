@@ -3,7 +3,9 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
+import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
+import { useIdentity } from '@/lib/test/doubles/identity'
 import { useTeamScope } from '@/lib/test/doubles/team-scope'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -81,9 +83,20 @@ useDb({
 })
 
 let sendable = true
+let targetConversation: Record<string, unknown> = {}
+const bots = new Map<string, Record<string, unknown>>()
+const teamMembers = new Set<string>(['user-1', 'user-2'])
 
 useTeamScope({
-  assertConversationSendable: () => Promise.resolve(sendable ? ({} as never) : null),
+  assertConversationSendable: () =>
+    Promise.resolve(sendable ? (targetConversation as never) : null),
+})
+useAgentDb({
+  getConversationBySessionId: (id) => Promise.resolve((bots.get(id) ?? null) as never),
+})
+useIdentity({
+  getTeamMembership: (uid, tid) =>
+    Promise.resolve(tid === TEAM_ID && teamMembers.has(uid) ? ({ role: 'MEMBER' } as never) : null),
 })
 
 const { voiceCallsRoutes, voiceUsageRoutes } = await import('@/routes/voice-calls')
@@ -124,6 +137,11 @@ beforeEach(() => {
   racingMs = 0
   reads = 0
   sendable = true
+  targetConversation = {}
+  bots.clear()
+  teamMembers.clear()
+  teamMembers.add('user-1')
+  teamMembers.add('user-2')
   userId = 'user-1'
   minted = []
   mintFails = false
@@ -241,6 +259,89 @@ describe('POST /teams/:teamId/voice-calls', () => {
     expect((await post('/voice-calls', {})).status).toBe(400)
     sendable = false
     expect((await start()).status).toBe(404)
+    expect(minted).toHaveLength(0)
+  })
+
+  const botDoc = (over: Record<string, unknown> = {}) => ({
+    sessionId: 'bot-1',
+    teamId: TEAM_ID,
+    userId: 'user-1',
+    avatar: '01',
+    ...over,
+  })
+
+  const botChatDoc = (over: Record<string, unknown> = {}) => ({
+    sessionId: 'chat-1',
+    kind: 'channel',
+    userId: 'user-1',
+    teamId: TEAM_ID,
+    agentSessionIds: ['bot-1'],
+    ...over,
+  })
+
+  test('allows 1:1 Bot chats for own Bots and teammates’ public Bots', async () => {
+    targetConversation = botChatDoc()
+    bots.set('bot-1', botDoc())
+    expect((await start()).status).toBe(201)
+
+    targetConversation = botChatDoc({
+      sessionId: 'chat-2',
+      agentSessionIds: ['bot-2'],
+      guestAgentIds: ['bot-2'],
+    })
+    bots.set('bot-2', botDoc({ sessionId: 'bot-2', userId: 'user-2', public: true }))
+    expect((await start()).status).toBe(201)
+    expect(minted).toHaveLength(2)
+  })
+
+  test('rejects group chats before minting a token', async () => {
+    for (const group of [
+      botChatDoc({ group: true }),
+      botChatDoc({ agentSessionIds: ['bot-1', 'bot-2'] }),
+      botChatDoc({ participantIds: ['user-2'] }),
+    ]) {
+      targetConversation = group
+      const res = await start()
+
+      expect(res.status).toBe(409)
+      expect(await code(res)).toBe('voice_call_unsupported')
+    }
+    expect(minted).toHaveLength(0)
+  })
+
+  test('rejects missing, cross-team, channel-typed, archived, removed-owner, and private guest Bots', async () => {
+    targetConversation = botChatDoc()
+    // Missing Bot
+    expect((await start()).status).toBe(403)
+
+    // Cross-team Bot
+    bots.set('bot-1', botDoc({ teamId: '64b5f1c2e4b0a1d2c3e4f599' }))
+    expect((await start()).status).toBe(403)
+
+    // Channel-typed agentSessionIds[0]
+    bots.set('bot-1', botDoc({ kind: 'channel' }))
+    expect((await start()).status).toBe(403)
+
+    // Archived Bot
+    bots.set('bot-1', botDoc({ archivedAt: new Date() }))
+    expect((await start()).status).toBe(403)
+
+    // Private guest Bot
+    targetConversation = botChatDoc({
+      sessionId: 'chat-2',
+      agentSessionIds: ['bot-2'],
+      guestAgentIds: ['bot-2'],
+    })
+    bots.set('bot-2', botDoc({ sessionId: 'bot-2', userId: 'user-2', public: false }))
+    const priv = await start()
+
+    expect(priv.status).toBe(403)
+    expect(await code(priv)).toBe('bot_unavailable')
+
+    // Removed Bot owner
+    bots.set('bot-2', botDoc({ sessionId: 'bot-2', userId: 'user-2', public: true }))
+    teamMembers.delete('user-2')
+    expect((await start()).status).toBe(403)
     expect(minted).toHaveLength(0)
   })
 

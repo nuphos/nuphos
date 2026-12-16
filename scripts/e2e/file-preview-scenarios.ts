@@ -1,9 +1,13 @@
-// #6043: preview up to 750 KiB and offer download above. #7244: Antigravity brain artifacts.
+// #7256: Files previews text up to 5 MiB (local & runtime transfer), preserves Download,
+// and rejects >5 MiB before upload. #7244: Antigravity brain artifacts.
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import { backendLines, backendLog } from './backend-log.ts'
 import { joinTeam } from './dashboard-scenarios.ts'
+import { artifacts } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
 import type { Stack } from './stack.ts'
@@ -62,7 +66,9 @@ function assertArtifactRead(label: string, result: Awaited<ReturnType<typeof fet
 
 export const filePreviewScenarios: Scenario[] = [
   {
-    name: 'Files previews a 600 KiB text file and offers a download for one over 750 KiB',
+    name: 'Files previews 1 MiB text and offers Download for binaries locally and via runtime transfer',
+    expected:
+      /"(?:provider_error_code|error_code)":"file_too_large"|\/files\/(?:content|transfer).*"status":413/,
     run: async (page) => {
       await newTask(page)
       await send(page, 'Open them E2E_FILE_PREVIEW E2E_DELIVERY:file-preview')
@@ -72,9 +78,99 @@ export const filePreviewScenarios: Scenario[] = [
       await page.getByText('fits-first-line').first().waitFor()
       await page.getByRole('button', { name: 'Close tab Files' }).click()
 
-      await page.getByRole('link', { name: 'over.txt' }).last().click()
-      await page.getByText('Files over 750 KiB can be downloaded instead.').waitFor()
+      await page.getByRole('link', { name: 'archive.bin' }).last().click()
+      await page.getByText('This file could not be previewed.').waitFor()
+      await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
       await page.getByRole('button', { name: 'Close tab Files' }).click()
+
+      await page.getByRole('link', { name: 'over.txt' }).last().click()
+      await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
+      await page.getByRole('button', { name: 'Close tab Files' }).click()
+
+      await page.getByRole('link', { name: 'linked-brief.docx' }).last().click()
+      await page
+        .getByRole('heading', { name: 'Northstar Q4 Operations Brief', exact: true })
+        .waitFor()
+      await page.getByRole('button', { name: 'Close tab Files' }).click()
+
+      // Browse the runtime workspace so path !== linkedPath (never readThisComputerFile).
+      const from = backendLines()
+      const prevTheme = await page.evaluate(() => document.documentElement.className)
+
+      await page.evaluate(() => {
+        document.documentElement.classList.remove('dark')
+        document.documentElement.classList.add('light')
+      })
+      try {
+        await page.getByRole('link', { name: 'workspace-anchor.txt' }).last().click()
+        await page.getByText('anchor', { exact: true }).waitFor()
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-fits.txt', exact: true }).click()
+        await page.getByText('remote-fits-first-line').first().waitFor()
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: `${artifacts}/files-remote-text-1mb.png` })
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-archive.bin', exact: true }).click()
+        await page.getByText('This file could not be previewed.').waitFor()
+        await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: `${artifacts}/files-remote-binary-unavailable.png` })
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-over.txt', exact: true }).click()
+        await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
+        await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-small.docx', exact: true }).click()
+        await page.getByRole('heading', { name: 'Northstar Quick Notes', exact: true }).waitFor()
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-large.docx', exact: true }).click()
+        await page
+          .getByRole('heading', { name: 'Northstar Q4 Operations Brief', exact: true })
+          .waitFor()
+        await page.locator('img[alt="Fictional regional throughput bar chart"]').waitFor()
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: `${artifacts}/files-docx-light.png` })
+
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('light')
+          document.documentElement.classList.add('dark')
+        })
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: `${artifacts}/files-docx-dark.png` })
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-huge.docx', exact: true }).click()
+        await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
+        await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
+        await page.getByRole('button', { name: 'Close tab Files' }).click()
+      } finally {
+        await page.evaluate((theme) => {
+          document.documentElement.className = theme
+        }, prevTheme)
+      }
+
+      const lines = backendLog(from)
+      const content413 = lines.filter((line) => /\/files\/content.*"status":413/.test(line))
+      const transfer201 = lines.filter((line) => /\/files\/transfer.*"status":201/.test(line))
+      const transfer413 = lines.filter((line) => /\/files\/transfer.*"status":413/.test(line))
+
+      assert.ok(
+        content413.length >= 5,
+        `expected >=5 /files/content 413, got ${String(content413.length)}`,
+      )
+      assert.ok(
+        transfer201.length >= 3,
+        `expected >=3 /files/transfer 201, got ${String(transfer201.length)}`,
+      )
+      assert.ok(
+        transfer413.length >= 2,
+        `expected >=2 /files/transfer 413, got ${String(transfer413.length)}`,
+      )
     },
   },
   {

@@ -60,6 +60,16 @@ export function RuntimeFilesView({
     openInBrowser,
   } = useRuntimeFiles(teamId, conversationId, isActive, refreshKey, filePath)
   const [downloading, setDownloading] = useState(false)
+  const startDownload = () => {
+    setDownloading(true)
+    void download().finally(() => setDownloading(false))
+  }
+  const downloadAction = {
+    label: downloading ? t('Downloading…') : t('Download'),
+    icon: Download,
+    disabled: downloading,
+    onClick: startDownload,
+  }
   const [opening, setOpening] = useState(false)
   const [docView, setDocView] = useState<ArtifactViewMode>('preview')
   const docKind = fileName && preview && 'text' in preview ? filePreviewKind(fileName) : null
@@ -86,14 +96,7 @@ export function RuntimeFilesView({
               expand
               segments={
                 fileName
-                  ? [
-                      ...breadcrumbs,
-                      {
-                        label: fileName,
-                        icon: <File className="h-3.5 w-3.5" />,
-                        onClick: undefined,
-                      },
-                    ]
+                  ? [...breadcrumbs, { label: fileName, icon: <File className="h-3.5 w-3.5" /> }]
                   : breadcrumbs
               }
             />
@@ -152,17 +155,14 @@ export function RuntimeFilesView({
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
             )}
-            {media && (
+            {(preview || media) && !loading && !error && (
               <Button
                 variant="ghost"
                 size="icon-sm"
                 aria-label={t('Download file')}
                 title={t('Download')}
                 disabled={downloading}
-                onClick={() => {
-                  setDownloading(true)
-                  void download().finally(() => setDownloading(false))
-                }}
+                onClick={startDownload}
               >
                 <Download className="h-3.5 w-3.5" />
               </Button>
@@ -217,6 +217,8 @@ export function RuntimeFilesView({
               fileName={fileName}
               teamId={teamId}
               view={docView}
+              downloading={downloading}
+              onDownload={startDownload}
             />
           ) : media ? (
             <RuntimeMediaPreview media={media} fileName={fileName} />
@@ -230,22 +232,15 @@ export function RuntimeFilesView({
             <EmptyState
               icon={FileQuestion}
               title={t('Too large to preview')}
-              description={t('Files over 750 KiB can be downloaded instead.')}
-              primaryAction={{
-                label: downloading ? t('Downloading…') : t('Download'),
-                icon: Download,
-                disabled: downloading,
-                onClick: () => {
-                  setDownloading(true)
-                  void download().finally(() => setDownloading(false))
-                },
-              }}
+              description={t('Files over 5 MB can be downloaded instead.')}
+              primaryAction={downloadAction}
             />
           ) : (
             <EmptyState
               icon={FileQuestion}
               title={t('Preview unavailable')}
               description={t('This file could not be previewed.')}
+              primaryAction={downloadAction}
             />
           )}
         </div>

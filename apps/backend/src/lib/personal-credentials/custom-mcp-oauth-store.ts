@@ -68,7 +68,7 @@ export async function customMcpOAuthStatuses(
 
   for (const doc of docs) {
     if (!doc.customMcpServerId) continue
-    if (doc.customMcpServerUrl && doc.customMcpServerUrl !== urlById.get(doc.customMcpServerId)) {
+    if (doc.customMcpServerUrl !== urlById.get(doc.customMcpServerId)) {
       continue
     }
     statuses.set(doc.customMcpServerId, doc.reconnectRequiredAt ? 'expired' : 'connected')
