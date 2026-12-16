@@ -373,7 +373,7 @@ class ChannelTypingFixtureDeviceTest {
         assertEquals(listed, listings.get())
     }
 
-    @Test fun fallbackHandlingItShowsCompactLineWithoutCapsule() {
+    @Test fun fallbackThinkingShowsCompactLineWithoutCapsule() {
         val agent = ChannelAgent("agent-ops", "Release ops", avatar = "02-leonardo")
         val agents = mutableStateOf(listOf(agent))
         val opened = AtomicInteger()
@@ -392,8 +392,8 @@ class ChannelTypingFixtureDeviceTest {
         compose.onNode(hasTestTag("channel-work-line"))
             .assertExists()
             .assertHasNoClickAction()
-            .assertContentDescriptionEquals("Release ops is handling it")
-            .assert(hasText("Handling it"))
+            .assertContentDescriptionEquals("Release ops is thinking")
+            .assert(hasText("Thinking…"))
         compose.onNode(hasTestTag("channel-work-elapsed")).assertDoesNotExist()
         capture("channel-work-line-fallback")
         inst.runOnMainSync { agents.value = emptyList() }

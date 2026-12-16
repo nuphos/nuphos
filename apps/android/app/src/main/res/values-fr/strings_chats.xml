@@ -30,8 +30,6 @@
     <string name="chats_more_actions">Plus d’actions</string>
     <string name="chats_is_typing">%1$s écrit</string>
     <string name="chats_is_thinking">%1$s réfléchit</string>
-    <string name="chats_handling_it">En cours</string>
-    <string name="chats_is_handling_it">%1$s s’en occupe</string>
     <string name="chats_working_two">%1$s et %2$s travaillent…</string>
     <plurals name="chats_working_others">
         <item quantity="one">%1$s, %2$s et %3$d autre travaillent…</item>

@@ -1372,7 +1372,7 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
     val thisTurn = if (open && closed) turn + 1 else turn
     val previous = if (held.first == crew && !(open && closed)) held.second else ""
     val words = when {
-        fallback -> stringResource(R.string.chats_handling_it)
+        fallback -> ""
         names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
         names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
         else -> RuntimeObservation.heldWords(previous,
@@ -1384,11 +1384,7 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
         if (turn != thisTurn) turn = thisTurn
     }
     // Named for who is at work rather than for the step, which changes every few seconds.
-    val label = when {
-        fallback && names.size == 1 -> stringResource(R.string.chats_is_handling_it, names[0])
-        names.size == 1 -> stringResource(R.string.chats_is_thinking, names[0])
-        else -> words
-    }
+    val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
     val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
     val alone = agents.singleOrNull()
     val elapsed = if (fallback) null else workElapsed(alone?.let { store.runStartedAt(it.sessionId) }, live = open)
@@ -1405,7 +1401,8 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
         // 28 as iOS (ChannelView.swift:848-849).
         ChatIcon(faces, names.firstOrNull().orEmpty(), 28.dp)
         // Until the agent says what it is at, the line says it is thinking.
-        val text = if (fallback) words else heldAtLeast(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, WORK_STEP_HOLD_MS, thisTurn)
+        val thinking = stringResource(R.string.convtext_phase_thinking)
+        val text = if (fallback) thinking else heldAtLeast(words.ifEmpty { thinking }, WORK_STEP_HOLD_MS, thisTurn)
         ActivityText(text, live = true, modifier = Modifier.weight(1f), maxLines = 1, period = WORK_SHIMMER_MS)
         if (elapsed != null) Text(elapsed, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("channel-work-elapsed"))

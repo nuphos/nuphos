@@ -28,8 +28,6 @@
     <string name="chats_more_actions">더 보기</string>
     <string name="chats_is_typing">%1$s 입력 중</string>
     <string name="chats_is_thinking">%1$s이(가) 생각하는 중</string>
-    <string name="chats_handling_it">처리 중</string>
-    <string name="chats_is_handling_it">%1$s 처리 중</string>
     <string name="chats_working_two">%1$s 및 %2$s 작업 중…</string>
     <plurals name="chats_working_others">
         <item quantity="other">%1$s, %2$s 외 %3$d명 작업 중…</item>
