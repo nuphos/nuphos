@@ -245,7 +245,7 @@ export function channelToolModule(): PreviewToolModule {
         const { channelId: id, text, files = [], replyTo, refs = [], decision } = parsed.data
 
         return answer(
-          speakerIn(ctx, id).then(async ({ channel, self, speaker }) => {
+          speakerIn(ctx, id, text).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
             // Before the post, so it carries the card; the post goes out even if the card fails.

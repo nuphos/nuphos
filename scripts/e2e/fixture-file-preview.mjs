@@ -1,10 +1,34 @@
-// E2E_FILE_PREVIEW: the reply links two files on this computer, one inside the Files
-// preview limit and one a byte over it (#6043).
+// E2E_FILE_PREVIEW (#6043) and E2E_ANTIGRAVITY_ARTIFACT (#7244).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+
+const ARTIFACT_PATH_RECORD = join(tmpdir(), 'nuphos-e2e-antigravity-artifact.txt')
+
+function sendChunk(send, sessionId, text) {
+  send({
+    method: 'session/update',
+    params: {
+      sessionId,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+    },
+  })
+}
 
 export function filePreview({ send, sessionId, text }) {
+  if (text.includes('E2E_ANTIGRAVITY_ARTIFACT')) {
+    const workspace = process.env.NUPHOS_RUNTIME_WORKSPACE || process.cwd()
+    const agyCli = join(dirname(workspace), 'antigravity-home', '.gemini', 'antigravity-cli')
+    const brainDir = join(agyCli, 'brain', 'e2e-agy-conv-1')
+    const artifact = join(brainDir, 'artifact-report.md')
+
+    mkdirSync(join(brainDir, '.system_generated'), { recursive: true })
+    writeFileSync(artifact, '# Antigravity artifact\n\nArtifact body from source task.\n')
+    writeFileSync(join(brainDir, '.system_generated', 'internal.txt'), 'internal-only\n')
+    writeFileSync(join(agyCli, 'antigravity-oauth-token'), 'synthetic-token\n')
+    writeFileSync(ARTIFACT_PATH_RECORD, artifact)
+    sendChunk(send, sessionId, `[artifact-report.md](file://${artifact}) `)
+  }
   if (!text.includes('E2E_FILE_PREVIEW')) return
   const dir = join(tmpdir(), 'nuphos-e2e-file-preview')
   const fits = join(dir, 'fits.txt')
@@ -13,14 +37,5 @@ export function filePreview({ send, sessionId, text }) {
   mkdirSync(dir, { recursive: true })
   writeFileSync(fits, `fits-first-line\n${'x'.repeat(600 * 1024)}\n`)
   writeFileSync(over, 'x'.repeat(750 * 1024 + 1))
-  send({
-    method: 'session/update',
-    params: {
-      sessionId,
-      update: {
-        sessionUpdate: 'agent_message_chunk',
-        content: { type: 'text', text: `[fits.txt](${fits}) [over.txt](${over}) ` },
-      },
-    },
-  })
+  sendChunk(send, sessionId, `[fits.txt](${fits}) [over.txt](${over}) `)
 }

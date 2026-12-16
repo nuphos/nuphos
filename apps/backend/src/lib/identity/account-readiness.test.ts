@@ -152,9 +152,10 @@ useEmailOtp({
   },
 })
 
-// Password sign-in now consumes an IP quota through the same primitive as
-// email-otp. Redis is absent in tests, so it returns 'unavailable' — fail-open,
-// exactly as production does. The per-email lockout below still applies.
+// Password sign-in consumes an IP quota through the same primitive as email-otp.
+// Redis is absent in tests, so the stub below answers 'unavailable', which the
+// password route turns into the in-process window (see password.test.ts). The
+// per-email lockout below still applies.
 //
 // The per-test installer below carries the recorder: it records every
 // consumeQuota call and answers 'unavailable' by default, swapping in a
@@ -165,8 +166,8 @@ const calls: QuotaWindow[] = []
 // Per-test installer for the IP-quota test. Captured at suite scope so the
 // stub can be swapped inside a test body without re-registering
 // beforeEach/afterAll, which the double registry does for every install call.
-// The recording base answers 'unavailable' (fail-open) for every other test;
-// the IP-quota test swaps in 'limited' via setRateLimit({...}).
+// The recording base answers 'unavailable' for every other test; the IP-quota
+// test swaps in 'limited' via setRateLimit({...}).
 const setRateLimit = useDownloadHandoffRateLimit({
   consumeQuota: (window: QuotaWindow) => {
     calls.push(window)
@@ -620,9 +621,9 @@ test('password sign-in is bounded per IP, not per email', async () => {
   expect(calls[0]!.windowSeconds).toBe(15 * 60)
   expect(docs('password_login_attempts')).toHaveLength(0)
 
-  // A different IP is not limited by this quota: Redis returns fail-open and
-  // the IP cap does not gate the request, so the real failure is the wrong
-  // password, not a 429. Drop back to the recording file-level base.
+  // A different IP is not limited by this window: it has one of its own, empty,
+  // so the real failure is the wrong password, not a 429. Drop back to the
+  // recording file-level base.
   calls.length = 0
   setRateLimit()
   await expect(
