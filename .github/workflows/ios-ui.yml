@@ -69,8 +69,9 @@ jobs:
     if: needs.scope.outputs.run == 'true'
     runs-on: xcode-27
     # The full suite took 170 minutes on main and ran past 200 on a slower runner (#6546).
-    # A hosted job stops at 360.
-    timeout-minutes: ${{ github.event_name == 'pull_request_review' && 45 || 300 }}
+    # A hosted job stops at 360. A pull request's smoke set took 45 minutes with the build, so it
+    # has room for the tests it changes.
+    timeout-minutes: ${{ github.event_name == 'pull_request_review' && 90 || 300 }}
     permissions:
       contents: read
       # To download main's latest nightly results on a pull request.
