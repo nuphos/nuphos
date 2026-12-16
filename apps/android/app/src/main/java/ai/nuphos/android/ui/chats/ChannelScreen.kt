@@ -1372,6 +1372,7 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
     val thisTurn = if (open && closed) turn + 1 else turn
     val previous = if (held.first == crew && !(open && closed)) held.second else ""
     val words = when {
+        // Guard so fallback never inherits prior live-turn step text; rendered text uses "Thinking…".
         fallback -> ""
         names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
         names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
