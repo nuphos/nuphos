@@ -3,4 +3,5 @@
     <string name="markdown_copy_code">Copy code</string>
     <string name="markdown_code_copied">Copied</string>
     <string name="markdown_image_alt">Image</string>
+    <string name="markdown_view_fullscreen">View fullscreen</string>
 </resources>

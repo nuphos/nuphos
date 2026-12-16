@@ -67,7 +67,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
             // Work tools holds the Desktop and the browser tabs, as the iOS dock does.
             TaskMenu.Item.WorkTools -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_work_tools)) },
                 leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null) }, onClick = { open = false; dock = true })
-            TaskMenu.Item.Share -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share)) },
+            TaskMenu.Item.Share -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_add_people)) },
                 leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, onClick = { open = false; share = true })
             // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
             TaskMenu.Item.CopyLink -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_copy_link)) },

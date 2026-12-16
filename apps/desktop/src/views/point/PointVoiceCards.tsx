@@ -7,18 +7,22 @@ import { Button } from '../../components/ui/button'
 import { INLINE_LINK } from '../../components/ui/inline-link'
 import { t } from '../../i18n'
 
-import { CloseButton, Hint, Hints, QuestionField, ReturnMark, ROUND, SHORTCUT } from './pointParts'
+import { CloseButton, Hint, Hints, QuestionField, ReturnMark, ROUND } from './pointParts'
+import { shortcutCombo } from './pointPlacement'
 import { POINT_MAX_MS } from './usePointRecorder'
 
 // The cards of a spoken question: listening, transcribing, and typing it when voice can't.
 
 export function RecordingCard({
+  shortcut,
   target,
   levels,
   elapsedMs,
   onCancel,
   onStop,
 }: {
+  /** The shortcut that started it, which also stops it. */
+  shortcut: string
   target: string | null
   levels: number[]
   elapsedMs: number
@@ -62,7 +66,7 @@ export function RecordingCard({
         </button>
       </div>
       <Hints>
-        <Hint combo={SHORTCUT}>{t('or Return to stop')}</Hint>
+        <Hint combo={shortcutCombo(shortcut)}>{t('or Return to stop')}</Hint>
         <Hint combo="esc">{t('cancel')}</Hint>
       </Hints>
     </div>

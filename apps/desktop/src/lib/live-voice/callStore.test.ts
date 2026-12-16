@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
-import { beforeEach, mock, test } from 'node:test'
+import { afterEach, beforeEach, mock, test } from 'node:test'
 
+import type { CallBot } from './callStore.ts'
 import type { LiveCallEnd, LiveCallState } from './liveCall.ts'
 
-type Options = { sessionId: string; onState(state: LiveCallState, end?: LiveCallEnd): void }
+type Options = {
+  sessionId: string
+  bot?: CallBot
+  onState(state: LiveCallState, end?: LiveCallEnd): void
+}
 
 /** One startLiveVoice: the test opens the microphone, or refuses it, when it likes. */
 type Started = {
@@ -49,6 +54,9 @@ mock.module('./startLiveVoice.ts', {
 mock.module('../query/client.ts', {
   namedExports: { queryClient: { invalidateQueries: () => Promise.resolve() } },
 })
+mock.module('../../components/channels/useChannel.ts', {
+  namedExports: { refreshChannel: () => Promise.resolve() },
+})
 mock.module('react', {
   namedExports: {
     useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
@@ -75,6 +83,11 @@ beforeEach(() => {
   hangUpCall()
   dismissCall()
   started.length = 0
+})
+
+afterEach(() => {
+  hangUpCall()
+  dismissCall()
 })
 
 test('a call replaced while open hangs up, and its late news changes nothing', async (t) => {
@@ -149,4 +162,18 @@ test('only a microphone refusal reads as one', async () => {
   void call('b')
   await started[1].refuse(new Error('AudioWorklet failed to load'))
   assert.equal(useLiveCall()?.end?.reason, 'failed')
+})
+
+test('preserves Bot call metadata on the snapshot and forwards it to startLiveVoice', async () => {
+  const bot: CallBot = {
+    botId: 'bot-1',
+    questionsSessionId: 'bot-1',
+    face: { id: 'bot-1', name: 'Ops helper', agent: { avatar: '03', provider: 'claude' } },
+  }
+
+  void startCall({ teamId: 't', sessionId: 'chat-1', name: 'Ops helper', bot })
+  assert.deepEqual(useLiveCall()?.bot, bot)
+  assert.deepEqual(started[0]?.options.bot, bot)
+  await started[0].open()
+  hangUpCall()
 })

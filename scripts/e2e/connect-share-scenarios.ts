@@ -78,9 +78,10 @@ export async function connectShareFlow(stack: Flow, log: (line: string) => void 
     const team = await connect('the team', { mode: 'team' })
 
     must(same(team, ['*']) && team.usable, 'the team to let every member use it')
+    // Desktop releases before #7212 can still send the retired members choice.
     const chosen = await connect('chosen members', { mode: 'members', memberIds: [memberId] })
 
-    must(same(chosen, [ownerId, memberId]) && chosen.usable, 'chosen members to be able to use it')
+    must(same(chosen, [ownerId]) && !chosen.usable, 'chosen members to connect as private')
     must(same(await connect('no choice'), [ownerId]), 'no choice to stay private')
   } finally {
     sonarqube.close()
