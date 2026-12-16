@@ -605,6 +605,7 @@ jobs:
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
     # only against a real Redis (TEST_REDIS_URL below). Images come from Google's Docker Hub
     # mirror (mirror.gcr.io), which needs no login: the runner's own pulls from Docker Hub fail.
+    # Pulls from it retry, since it answers bursts with a per-minute quota error.
     services:
       redis:
         image: mirror.gcr.io/library/redis:7.2-alpine@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0
@@ -709,6 +710,7 @@ jobs:
           # The unit tests never reach it: test-preload points them at an unreachable host.
           - name: Start MongoDB
             run: |
+              for i in 1 2 3 4 5; do docker pull mirror.gcr.io/library/mongo:8.0.32 && break; sleep $((i * 15)); done
               docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
                 mirror.gcr.io/library/mongo:8.0.32 --replSet rs0 --bind_ip_all
               timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
@@ -733,6 +735,9 @@ jobs:
       - name: Check API schema is up-to-date
         working-directory: apps/backend
         run: bun run check:api
+      # setup-buildx pulls its builder image once, without retrying (see the Backend job's note).
+      - name: Pull the BuildKit image
+        run: for i in 1 2 3 4 5; do docker pull mirror.gcr.io/moby/buildkit:buildx-stable-1 && break; sleep $((i * 15)); done
       # The gha cache needs a buildx builder; the default docker driver cannot read it.
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
         with:
@@ -846,7 +851,7 @@ jobs:
         if: steps.plan.outputs.run == 'true'
         run: |
           for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 library/redis:7.4-alpine; do
-            docker pull "mirror.gcr.io/$image"
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
             docker tag "mirror.gcr.io/$image" "${image#library/}"
           done
       - name: Run isolated real-disk Desktop evidence
@@ -1510,7 +1515,7 @@ jobs:
       - name: Pull the Docker Hub images
         run: |
           for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 oven/bun:1.4.3-alpine; do
-            docker pull "mirror.gcr.io/$image"
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
             docker tag "mirror.gcr.io/$image" "${image#library/}"
           done
       - parallel:
@@ -1565,7 +1570,7 @@ jobs:
           echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
           for image in library/mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0; do
-            docker pull "mirror.gcr.io/$image"
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
             docker tag "mirror.gcr.io/$image" "${image#library/}"
           done
           kind create cluster --wait 120s \
@@ -1724,6 +1729,9 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # setup-buildx pulls its builder image once, without retrying (see the Backend job's note).
+      - name: Pull the BuildKit image
+        run: for i in 1 2 3 4 5; do docker pull mirror.gcr.io/moby/buildkit:buildx-stable-1 && break; sleep $((i * 15)); done
       - name: Set up Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
         with:
