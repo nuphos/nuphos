@@ -35,7 +35,6 @@ export const WorkspaceTabPane = memo(
     mounted,
     accounts,
     firstRunDevForced,
-    databaseConnections,
     githubInstallations,
     gitlabBindings,
     grafanaInstances,
@@ -187,7 +186,6 @@ export const WorkspaceTabPane = memo(
                             {...clusterPickers}
                             scope={tab.scope}
                             active={tab.active}
-                            databaseConnections={databaseConnections}
                             currentUserId={user.id}
                             filter={tab.filter}
                             browserUrl={tab.browserUrl}

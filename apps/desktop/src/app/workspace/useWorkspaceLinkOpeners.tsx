@@ -63,7 +63,6 @@ type Args = WorkspaceProps &
 export function useWorkspaceLinkOpeners(a: Args) {
   const {
     accountsByTeam,
-    databaseConnectionsByTeam,
     workspaceStore,
     workspaceActions,
     updateTab,
@@ -235,14 +234,9 @@ export function useWorkspaceLinkOpeners(a: Args) {
 
       if (!navigation) return null
 
-      return scopeChip(
-        navigation.scope,
-        accounts,
-        databaseConnectionsByTeam[navigation.scope.teamId] ?? [],
-        null,
-      )
+      return scopeChip(navigation.scope, accounts, null)
     },
-    [accounts, databaseConnectionsByTeam],
+    [accounts],
   )
 
   // Favorites captured from a tab (href entries) get the same shortcut
