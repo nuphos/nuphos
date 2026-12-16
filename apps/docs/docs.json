@@ -121,7 +121,10 @@
               },
               {
                 "group": "Migrate",
-                "pages": ["migrate/conductor", "migrate/conductor-cloud"]
+                "pages": [
+                  "migrate/conductor",
+                  "migrate/conductor-cloud"
+                ]
               },
               {
                 "group": "Security & Access",
@@ -150,7 +153,10 @@
             "groups": [
               {
                 "group": "Connectors",
-                "pages": ["connectors/overview", "connectors/from-a-task"]
+                "pages": [
+                  "connectors/overview",
+                  "connectors/from-a-task"
+                ]
               },
               {
                 "group": "Cloud Providers",
@@ -183,15 +189,23 @@
               },
               {
                 "group": "Personal accounts",
-                "pages": ["connectors/google-workspace"]
+                "pages": [
+                  "connectors/google-workspace"
+                ]
               },
               {
                 "group": "Compliance",
-                "pages": ["connectors/vanta", "connectors/secureframe"]
+                "pages": [
+                  "connectors/vanta",
+                  "connectors/secureframe"
+                ]
               },
               {
                 "group": "Source Control",
-                "pages": ["connectors/github", "connectors/gitlab"]
+                "pages": [
+                  "connectors/github",
+                  "connectors/gitlab"
+                ]
               },
               {
                 "group": "Observability",
@@ -217,7 +231,10 @@
               },
               {
                 "group": "Design",
-                "pages": ["connectors/canva", "connectors/figma"]
+                "pages": [
+                  "connectors/canva",
+                  "connectors/figma"
+                ]
               },
               {
                 "group": "Messaging",
@@ -230,7 +247,9 @@
               },
               {
                 "group": "Developer Tools",
-                "pages": ["connectors/mcp"]
+                "pages": [
+                  "connectors/mcp"
+                ]
               }
             ]
           },
@@ -239,7 +258,11 @@
             "groups": [
               {
                 "group": "Developers",
-                "pages": ["developers/cli", "developers/self-host", "developers/helm"]
+                "pages": [
+                  "developers/cli",
+                  "developers/self-host",
+                  "developers/helm"
+                ]
               }
             ]
           }
@@ -335,7 +358,10 @@
               },
               {
                 "group": "遷移",
-                "pages": ["zh-Hant/migrate/conductor", "zh-Hant/migrate/conductor-cloud"]
+                "pages": [
+                  "zh-Hant/migrate/conductor",
+                  "zh-Hant/migrate/conductor-cloud"
+                ]
               },
               {
                 "group": "安全性與存取",
@@ -364,7 +390,10 @@
             "groups": [
               {
                 "group": "連接器",
-                "pages": ["zh-Hant/connectors/overview", "zh-Hant/connectors/from-a-task"]
+                "pages": [
+                  "zh-Hant/connectors/overview",
+                  "zh-Hant/connectors/from-a-task"
+                ]
               },
               {
                 "group": "雲端供應商",
@@ -397,15 +426,23 @@
               },
               {
                 "group": "個人帳號",
-                "pages": ["zh-Hant/connectors/google-workspace"]
+                "pages": [
+                  "zh-Hant/connectors/google-workspace"
+                ]
               },
               {
                 "group": "合規",
-                "pages": ["zh-Hant/connectors/vanta", "zh-Hant/connectors/secureframe"]
+                "pages": [
+                  "zh-Hant/connectors/vanta",
+                  "zh-Hant/connectors/secureframe"
+                ]
               },
               {
                 "group": "原始碼管理",
-                "pages": ["zh-Hant/connectors/github", "zh-Hant/connectors/gitlab"]
+                "pages": [
+                  "zh-Hant/connectors/github",
+                  "zh-Hant/connectors/gitlab"
+                ]
               },
               {
                 "group": "可觀測性",
@@ -431,7 +468,10 @@
               },
               {
                 "group": "設計",
-                "pages": ["zh-Hant/connectors/canva", "zh-Hant/connectors/figma"]
+                "pages": [
+                  "zh-Hant/connectors/canva",
+                  "zh-Hant/connectors/figma"
+                ]
               },
               {
                 "group": "訊息工具",
@@ -444,7 +484,9 @@
               },
               {
                 "group": "開發者工具",
-                "pages": ["zh-Hant/connectors/mcp"]
+                "pages": [
+                  "zh-Hant/connectors/mcp"
+                ]
               }
             ]
           },
@@ -553,7 +595,10 @@
               },
               {
                 "group": "迁移",
-                "pages": ["zh-Hans/migrate/conductor", "zh-Hans/migrate/conductor-cloud"]
+                "pages": [
+                  "zh-Hans/migrate/conductor",
+                  "zh-Hans/migrate/conductor-cloud"
+                ]
               },
               {
                 "group": "安全与访问",
@@ -582,7 +627,10 @@
             "groups": [
               {
                 "group": "连接器",
-                "pages": ["zh-Hans/connectors/overview", "zh-Hans/connectors/from-a-task"]
+                "pages": [
+                  "zh-Hans/connectors/overview",
+                  "zh-Hans/connectors/from-a-task"
+                ]
               },
               {
                 "group": "云服务商",
@@ -615,15 +663,23 @@
               },
               {
                 "group": "个人账号",
-                "pages": ["zh-Hans/connectors/google-workspace"]
+                "pages": [
+                  "zh-Hans/connectors/google-workspace"
+                ]
               },
               {
                 "group": "合规",
-                "pages": ["zh-Hans/connectors/vanta", "zh-Hans/connectors/secureframe"]
+                "pages": [
+                  "zh-Hans/connectors/vanta",
+                  "zh-Hans/connectors/secureframe"
+                ]
               },
               {
                 "group": "源代码管理",
-                "pages": ["zh-Hans/connectors/github", "zh-Hans/connectors/gitlab"]
+                "pages": [
+                  "zh-Hans/connectors/github",
+                  "zh-Hans/connectors/gitlab"
+                ]
               },
               {
                 "group": "可观测性",
@@ -649,7 +705,10 @@
               },
               {
                 "group": "设计",
-                "pages": ["zh-Hans/connectors/canva", "zh-Hans/connectors/figma"]
+                "pages": [
+                  "zh-Hans/connectors/canva",
+                  "zh-Hans/connectors/figma"
+                ]
               },
               {
                 "group": "消息工具",
@@ -662,7 +721,9 @@
               },
               {
                 "group": "开发者工具",
-                "pages": ["zh-Hans/connectors/mcp"]
+                "pages": [
+                  "zh-Hans/connectors/mcp"
+                ]
               }
             ]
           },
@@ -751,6 +812,18 @@
     {
       "source": "/self-host",
       "destination": "/developers/self-host"
+    },
+    {
+      "source": "/connectors/mongodb",
+      "destination": "/connectors/overview"
+    },
+    {
+      "source": "/zh-Hant/connectors/mongodb",
+      "destination": "/zh-Hant/connectors/overview"
+    },
+    {
+      "source": "/zh-Hans/connectors/mongodb",
+      "destination": "/zh-Hans/connectors/overview"
     }
   ]
 }
