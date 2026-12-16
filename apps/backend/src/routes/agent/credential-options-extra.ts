@@ -2,7 +2,8 @@ import { listAccessibleDevices } from '@/lib/agent/devices/box-access'
 import { isDevicePresent } from '@/lib/agent/devices/presence'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { getTeamMembership } from '@/lib/identity'
-import { teamMcpServers } from '@/lib/mcp/team-servers'
+import { mcpServerAuthType, teamMcpServers } from '@/lib/mcp/team-servers'
+import { customMcpOAuthStatuses } from '@/lib/personal-credentials/custom-mcp-oauth-store'
 
 import type { AgentCredentialOptions } from './types'
 
@@ -38,15 +39,32 @@ export async function resolveMcpServerOptions(
   if (!teamId) return []
   const membership = await getTeamMembership(userId, teamId)
 
-  if (membership?.role !== 'ADMINISTRATOR') return []
-  const servers = await teamMcpServers()
-    .find({ teamId }, { projection: { _id: 1, name: 1, url: 1 } })
-    .sort({ createdAt: 1 })
-    .toArray()
+  if (!membership) return []
+  const isAdmin = membership.role === 'ADMINISTRATOR'
+  const servers = (
+    await teamMcpServers()
+      .find(isAdmin ? { teamId } : { teamId, authType: 'oauth' }, {
+        projection: { _id: 1, name: 1, url: 1, authType: 1 },
+      })
+      .sort({ createdAt: 1 })
+      .toArray()
+  ).filter((server) => isAdmin || mcpServerAuthType(server) === 'oauth')
+  const oauthServers = servers
+    .filter((server) => mcpServerAuthType(server) === 'oauth')
+    .map((server) => ({ id: server._id.toHexString(), url: server.url }))
+  const statuses = await customMcpOAuthStatuses(userId, teamId, oauthServers)
 
-  return servers.map((server) => ({
-    id: server._id.toHexString(),
-    name: server.name,
-    url: server.url,
-  }))
+  return servers.map((server) => {
+    const id = server._id.toHexString()
+    const isOAuth = mcpServerAuthType(server) === 'oauth'
+
+    return {
+      id,
+      name: server.name,
+      url: server.url,
+      ...(isOAuth
+        ? { authType: 'oauth' as const, oauthStatus: statuses.get(id) ?? 'not_signed_in' }
+        : {}),
+    }
+  })
 }
