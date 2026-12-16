@@ -239,6 +239,8 @@ export const agentCredentialOptionsSchema = z.object({
         id: objectIdStringSchema,
         name: z.string().min(1),
         url: z.string().url().optional(),
+        authType: z.enum(['headers', 'oauth']).optional(),
+        oauthStatus: z.enum(['not_signed_in', 'connected', 'expired']).optional(),
       }),
     )
     .default([]),

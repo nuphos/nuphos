@@ -38,6 +38,7 @@ import { reportFrontendError } from './lib/frontendErrorReporter.ts'
 import { instrumentApi } from './lib/instrumentApi.ts'
 import { withStepUp } from './lib/stepUp.ts'
 
+import type { WindowPointHudApi } from './api/app-types.ts'
 import type { WindowAgentApi } from './api/window-agent.ts'
 import type { WindowAppApi } from './api/window-app.ts'
 import type { WindowAwsApi } from './api/window-aws.ts'
@@ -88,6 +89,7 @@ declare global {
   interface Window {
     api: WindowK8sApi &
       WindowAppApi &
+      WindowPointHudApi &
       WindowTeamApi &
       WindowTeamBoardsApi &
       WindowCloudflareApi &

@@ -27,7 +27,7 @@ import { openExternal } from './open-external'
 import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { readLoginItem, writeLoginItem } from './login-item'
 import { writePersistedThemeSource } from './theme'
-import { pointState, setPointEnabled } from './point-and-ask'
+import { pointHudChannels, pointState, setPointEnabled } from './point-and-ask'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
 import { openNotificationSettings, requestNotifications } from './notification-permission'
@@ -56,6 +56,7 @@ export const appChannels = {
   'app:relaunch': () => relaunchApp(),
   'point:state': () => pointState(),
   'point:setEnabled': (_e: unknown, enabled: unknown) => setPointEnabled(enabled === true),
+  ...pointHudChannels,
   'atlas:listPersonalCredentials': () => atlas.listPersonalCredentials(),
   'atlas:startPersonalCredential': (
     _e: unknown,

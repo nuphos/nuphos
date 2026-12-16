@@ -6,6 +6,9 @@ export type AgentChatDeepLinkPayload = {
   cwd?: string
   source?: string
   teamId?: string
+  /** Point and Ask only, never read from a link: send at once, into this task when set. */
+  send?: boolean
+  sessionId?: string
 }
 
 const PROTOCOL = 'nuphos:'

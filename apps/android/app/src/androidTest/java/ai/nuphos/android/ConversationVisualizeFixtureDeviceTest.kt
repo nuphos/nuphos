@@ -67,7 +67,7 @@ class ConversationVisualizeFixtureDeviceTest {
     @Volatile private var answered = false
 
     private val prompt = "Break this down by region"
-    private val page = """<button style="display:block;width:100%;height:120px" onclick="nuphos.sendPrompt('$prompt')">Go</button>"""
+    private val page = """<button style="display:block;width:100%;height:240px" onclick="nuphos.sendPrompt('$prompt')">Go</button>"""
     private val reply = "Here is the chart.\n\n```nuphos-visualize\n$page\n```\n\nDone."
 
     private fun detail(): String {
@@ -200,9 +200,9 @@ class ConversationVisualizeFixtureDeviceTest {
         } finally { instrumentation.removeMonitor(monitor) }
 
         compose.waitUntil(15_000) { runCatching { compose.onAllNodesWithTag("visualize-block").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
-        // The page sizes itself to its 120 px button before it is tapped.
+        // The block starts at 160 dp and grows past it only once the page has loaded and sized itself to its button.
         compose.waitUntil(15_000) {
-            compose.onNodeWithTag("visualize-block").fetchSemanticsNode().size.height > 100
+            compose.onNodeWithTag("visualize-block").fetchSemanticsNode().size.height > 160 * app.resources.displayMetrics.density
         }
         assertTrue(compose.onAllNodesWithText(prompt, substring = true).fetchSemanticsNodes().isEmpty())
         snapshot("visualize-before-tap")

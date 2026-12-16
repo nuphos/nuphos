@@ -4877,6 +4877,58 @@
     "Apple Watch" : {
       "shouldTranslate" : false
     },
+    "Apple Watch isn’t available on this device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch no está disponible en este dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Apple Watch n’est pas disponible sur cet appareil"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch tidak tersedia di perangkat ini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデバイスではApple Watchを利用できません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 기기에서는 Apple Watch를 사용할 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อุปกรณ์นี้ไม่รองรับ Apple Watch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备不支持 Apple Watch"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此裝置不支援 Apple Watch"
+          }
+        }
+      }
+    },
     "AWS, Grafana, databases, and 20+ more connect from Nuphos on your computer." : {
       "localizations" : {
         "es" : {
@@ -10692,6 +10744,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查你的電腦權限…"
+          }
+        }
+      }
+    },
+    "Checking Apple Watch…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando Apple Watch…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de l’Apple Watch…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memeriksa Apple Watch…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchを確認中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch 확인 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังตรวจสอบ Apple Watch…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查 Apple Watch…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查 Apple Watch…"
           }
         }
       }
@@ -19970,110 +20074,6 @@
         }
       }
     },
-    "Current chat" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chat actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discussion actuelle"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obrolan saat ini"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のチャット"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 채팅"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "แชทปัจจุบัน"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前对话"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前對話"
-          }
-        }
-      }
-    },
-    "Current group" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grupo actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Groupe actuel"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grup saat ini"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のグループ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 그룹"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "กลุ่มปัจจุบัน"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前群组"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前群組"
-          }
-        }
-      }
-    },
     "Current plan" : {
       "localizations" : {
         "es" : {
@@ -24530,6 +24530,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google Sheets 已連接。請向我索取一份試算表的連結，再讀取它的標題和前幾列，不做任何修改。"
+          }
+        }
+      }
+    },
+    "Group chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats de grupo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discussions de groupe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrolan grup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループチャット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그룹 채팅"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชตกลุ่ม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群聊"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組聊天"
           }
         }
       }
@@ -31066,6 +31118,58 @@
         }
       }
     },
+    "No Apple Watch paired" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún Apple Watch emparejado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune Apple Watch jumelée"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada Apple Watch yang dipasangkan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリング済みのApple Watchがありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페어링된 Apple Watch가 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้จับคู่ Apple Watch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未配对 Apple Watch"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未配對 Apple Watch"
+          }
+        }
+      }
+    },
     "No Bots" : {
       "localizations" : {
         "es" : {
@@ -32836,6 +32940,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nuphos 會在傳送至執行環境的過程中加密，並由執行環境保存；Nuphos 不會保留副本。"
+          }
+        }
+      }
+    },
+    "Nuphos isn’t on your watch yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos aún no está en tu reloj"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos n’est pas encore sur votre montre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos belum ada di jam Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphosはまだ Apple Watch にありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos가 아직 워치에 설치되지 않았습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ยังไม่ได้อยู่บนนาฬิกาของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表上还没有 Nuphos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手錶上還沒有 Nuphos"
           }
         }
       }
@@ -35207,6 +35363,58 @@
         }
       }
     },
+    "Open the Watch app on your iPhone. Under My Watch, scroll to Available Apps and tap Install next to Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la app Watch en tu iPhone. En Mi reloj, ve a Apps disponibles y toca Instalar junto a Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez l’app Watch sur votre iPhone. Dans Ma montre, faites défiler jusqu’à Apps disponibles et touchez Installer à côté de Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka app Watch di iPhone Anda. Di Jam Saya, gulir ke App Tersedia lalu ketuk Pasang di samping Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneでWatchアプリを開きます。「マイウォッチ」の「利用可能なApp」までスクロールし、Nuphosの横の「インストール」をタップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone에서 Watch 앱을 엽니다. 나의 시계에서 사용 가능한 앱까지 스크롤한 다음 Nuphos 옆의 설치를 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแอป Watch บน iPhone ของคุณ ใน นาฬิกาของฉัน เลื่อนไปที่แอปที่ใช้ได้ แล้วแตะ ติดตั้ง ที่อยู่ข้าง Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone 上打开“Watch”App。在“我的手表”中滚动到“可用的 App”，然后轻点 Nuphos 旁的“安装”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone 上打開「Watch」App。在「我的手錶」中捲動到「可用的 App」，然後輕點 Nuphos 旁的「安裝」。"
+          }
+        }
+      }
+    },
     "Open your workspace" : {
       "localizations" : {
         "es" : {
@@ -35988,54 +36196,54 @@
         }
       }
     },
-    "Pair your Apple Watch. If Nuphos doesn’t install automatically, open the Watch app on your iPhone. Under My Watch, find Nuphos in Available Apps and tap Install." : {
+    "Pair your Apple Watch with this iPhone in the Watch app first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enlaza tu Apple Watch. Si Nuphos no se instala automáticamente, abre la app Watch en el iPhone. En Mi reloj, busca Nuphos en Apps disponibles y toca Instalar."
+            "value" : "Primero empareja tu Apple Watch con este iPhone en la app Watch."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jumelez votre Apple Watch. Si Nuphos ne s’installe pas automatiquement, ouvrez l’app Watch sur votre iPhone. Dans Ma montre, trouvez Nuphos sous Apps disponibles et touchez Installer."
+            "value" : "Jumelez d’abord votre Apple Watch avec cet iPhone dans l’app Watch."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pasangkan Apple Watch. Jika Nuphos tidak terpasang secara otomatis, buka app Watch di iPhone. Di Jam Saya, cari Nuphos di bagian App yang Tersedia, lalu ketuk Instal."
+            "value" : "Pasangkan dulu Apple Watch Anda dengan iPhone ini di app Watch."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Watchをペアリングしてください。Nuphosが自動でインストールされない場合は、iPhoneでWatchアプリを開き、「マイウォッチ」の「利用可能なアプリ」でNuphosを探して「インストール」をタップします。"
+            "value" : "まずWatchアプリで、このiPhoneとApple Watchをペアリングしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Watch를 페어링하세요. Nuphos가 자동으로 설치되지 않으면 iPhone에서 Watch 앱을 여세요. ‘나의 시계’의 ‘사용 가능한 앱’에서 Nuphos를 찾아 ‘설치’를 탭하세요."
+            "value" : "먼저 Watch 앱에서 이 iPhone과 Apple Watch를 페어링하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "จับคู่ Apple Watch หาก Nuphos ไม่ได้ติดตั้งโดยอัตโนมัติ ให้เปิดแอป Watch บน iPhone ไปที่ “นาฬิกาของฉัน” ค้นหา Nuphos ใน “แอปที่มีให้ใช้” แล้วแตะ “ติดตั้ง”"
+            "value" : "จับคู่ Apple Watch กับ iPhone เครื่องนี้ในแอป Watch ก่อน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先配对 Apple Watch。如果未自动安装 Nuphos，请在 iPhone 上打开 Watch App，进入“我的手表”，在“可用 App”中找到 Nuphos，轻点“安装”。"
+            "value" : "请先在“Watch”App 中将 Apple Watch 与此 iPhone 配对。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先配對 Apple Watch。若未自動安裝，請在 iPhone 的 Watch App 打開「我的手錶」，在「可用的 App」找到 Nuphos，點「安裝」。"
+            "value" : "請先在「Watch」App 中將 Apple Watch 與此 iPhone 配對。"
           }
         }
       }
@@ -38643,6 +38851,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "佇列中的訊息 · 在前一輪結束後執行"
+          }
+        }
+      }
+    },
+    "Raise your wrist and open Nuphos on your watch." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Levanta la muñeca y abre Nuphos en tu reloj."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Levez le poignet et ouvrez Nuphos sur votre montre."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angkat pergelangan tangan Anda dan buka Nuphos di jam."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手首を上げて、Apple WatchでNuphosを開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "손목을 들어 워치에서 Nuphos를 여세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยกข้อมือขึ้นแล้วเปิด Nuphos บนนาฬิกาของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请抬起手腕，并在手表上打开 Nuphos。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請抬起手腕，並在手錶上打開 Nuphos。"
           }
         }
       }
@@ -45687,6 +45947,58 @@
         }
       }
     },
+    "Show on watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en el reloj"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher sur la montre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan di jam"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchに表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "워치에 표시"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แสดงบนนาฬิกา"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手表上显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手錶上顯示"
+          }
+        }
+      }
+    },
     "Show sub-tasks" : {
       "localizations" : {
         "es" : {
@@ -49339,54 +49651,54 @@
         }
       }
     },
-    "Switch between Bots and group chats on the last page of the watch menu. Messages load when you open a chat. Leaving clears your draft." : {
+    "Swipe left or right on the watch menu to switch between Bots and group chats. Messages load when you open a chat. Leaving clears your draft." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambia entre Bots y chats de grupo en la última página del menú del reloj. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
+            "value" : "Desliza a izquierda o derecha en el menú del reloj para cambiar entre Bots y chats de grupo. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passez des Bots aux discussions de groupe et inversement depuis la dernière page du menu de la montre. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
+            "value" : "Faites glisser le menu de la montre vers la gauche ou la droite pour passer des Bots aux discussions de groupe. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beralih antara Bot dan obrolan grup di halaman terakhir menu jam. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
+            "value" : "Geser ke kiri atau kanan di menu jam untuk beralih antara Bot dan obrolan grup. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Watchのメニューの最終ページで、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
+            "value" : "Apple Watchのメニューを左右にスワイプして、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시계 메뉴의 마지막 페이지에서 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
+            "value" : "시계 메뉴에서 좌우로 살짝 밀어 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "สลับระหว่างบอทกับแชทกลุ่มได้ที่หน้าสุดท้ายของเมนูบนนาฬิกา ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
+            "value" : "ปัดซ้ายหรือขวาบนเมนูของนาฬิกาเพื่อสลับระหว่างบอทกับแชทกลุ่ม ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在手表菜单的最后一页切换 Bot 和群组聊天。打开对话时才会加载消息，离开时会清除草稿。"
+            "value" : "在手表菜单上左右轻扫，即可在 Bot 和群组聊天之间切换。打开对话时才会加载消息，离开时会清除草稿。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在手錶選單末頁切換 Bot 和群組聊天。點進對話才會讀取文字，離開時會清除草稿。"
+            "value" : "在手錶選單上左右滑動，即可在 Bot 和群組聊天之間切換。點進對話才會讀取文字，離開時會清除草稿。"
           }
         }
       }
@@ -52426,6 +52738,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些值會寫入任務執行環境中的檔案，並填入 %@，填入過程不經過此任務。"
+          }
+        }
+      }
+    },
+    "The watch shows only ticked pages, in this order. Pages that are off are not sent to the watch, and what it kept of them is cleared. At least one stays on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj solo muestra las páginas marcadas, en este orden. Las páginas desactivadas no se envían al reloj y se borra lo que conservaba de ellas. Al menos una permanece activada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La montre n’affiche que les pages cochées, dans cet ordre. Les pages désactivées ne sont pas envoyées à la montre et ce qu’elle en gardait est effacé. Au moins une reste activée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jam hanya menampilkan halaman yang dicentang, dalam urutan ini. Halaman yang dimatikan tidak dikirim ke jam, dan data yang tersimpan di jam dihapus. Setidaknya satu tetap aktif."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchにはチェックしたページだけがこの順に表示されます。オフにしたページはWatchに送信されず、Watchに残っていたデータも消去されます。少なくとも1つはオンのままです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "워치에는 선택한 페이지만 이 순서로 표시됩니다. 꺼 둔 페이지는 워치로 전송되지 않으며 워치에 남아 있던 내용도 지워집니다. 최소 하나는 켜져 있어야 합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นาฬิกาจะแสดงเฉพาะหน้าที่เลือก ตามลำดับนี้ หน้าที่ปิดไว้จะไม่ถูกส่งไปยังนาฬิกา และข้อมูลที่นาฬิกาเก็บไว้จะถูกล้าง ต้องเปิดไว้อย่างน้อยหนึ่งหน้า"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表只显示已勾选的页面，顺序固定如此。关闭的页面不会发送到手表，手表上留存的内容也会清除。至少保留一项开启。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手錶只顯示已勾選的頁面，順序固定如此。關閉的頁面不會傳送到手錶，手錶上留存的內容也會清除。至少保留一項開啟。"
           }
         }
       }
@@ -57315,6 +57679,58 @@
         }
       }
     },
+    "Use an iPhone paired with an Apple Watch to sync with it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un iPhone emparejado con un Apple Watch para sincronizar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez un iPhone jumelé à une Apple Watch pour synchroniser."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan iPhone yang dipasangkan dengan Apple Watch untuk menyinkronkan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期するには、Apple WatchとペアリングしたiPhoneを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화하려면 Apple Watch와 페어링된 iPhone을 사용하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ iPhone ที่จับคู่กับ Apple Watch เพื่อซิงค์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用已与 Apple Watch 配对的 iPhone 进行同步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請使用已與 Apple Watch 配對的 iPhone 進行同步。"
+          }
+        }
+      }
+    },
     "Use HTTPS and sign in to the current server again before enabling sync." : {
       "localizations" : {
         "es" : {
@@ -59797,106 +60213,106 @@
         }
       }
     },
-    "Watch app installed" : {
+    "Watch not reachable" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App del reloj instalada"
+            "value" : "No se puede conectar con el reloj"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App installée sur la montre"
+            "value" : "Montre injoignable"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App jam terpasang"
+            "value" : "Jam tidak terjangkau"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watchアプリはインストール済みです"
+            "value" : "Apple Watchに接続できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시계 앱 설치됨"
+            "value" : "워치에 연결할 수 없습니다"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ติดตั้งแอปบนนาฬิกาแล้ว"
+            "value" : "เชื่อมต่อนาฬิกาไม่ได้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已安装手表版"
+            "value" : "无法连接手表"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已安裝手錶版"
+            "value" : "無法連線到手錶"
           }
         }
       }
     },
-    "Watch app not connected" : {
+    "Watch connected" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app del reloj no está conectada"
+            "value" : "Reloj conectado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App de la montre non connectée"
+            "value" : "Montre connectée"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App jam belum terhubung"
+            "value" : "Jam terhubung"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watchアプリに接続されていません"
+            "value" : "Apple Watchに接続済み"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시계 앱이 연결되지 않음"
+            "value" : "워치 연결됨"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ยังไม่ได้เชื่อมต่อกับแอปบนนาฬิกา"
+            "value" : "เชื่อมต่อนาฬิกาแล้ว"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未连接手表版"
+            "value" : "手表已连接"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未連上手錶版"
+            "value" : "手錶已連線"
           }
         }
       }
@@ -66015,13 +66431,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享给"
+            "value" : "分享给"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享給"
+            "value" : "分享給"
           }
         }
       }
@@ -66067,13 +66483,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享给 %@"
+            "value" : "分享给 %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享給 %@"
+            "value" : "分享給 %@"
           }
         }
       }
@@ -67012,6 +67428,514 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google Slides 已連接。請向我索取一份簡報的連結，再讀取它的標題和各張投影片的標題，不做任何修改。"
+          }
+        }
+      }
+    },
+    "%lld files are attached separately. The watch can't open them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file is attached separately. The watch can't open it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files are attached separately. The watch can't open them."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld archivo adjunto aparte. El reloj no puede abrirlo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld archivos adjuntos aparte. El reloj no puede abrirlos."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fichier est joint séparément. La montre ne peut pas l'ouvrir."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fichiers sont joints séparément. La montre ne peut pas les ouvrir."
+                }
+              }
+            }
+          }
+        },
+        "id" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file dilampirkan terpisah. Jam tidak dapat membukanya."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "別途添付ファイルが %lld 件あります。ウォッチでは開けません。"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "별도 첨부 파일 %lld개가 있습니다. 워치에서는 열 수 없습니다."
+                }
+              }
+            }
+          }
+        },
+        "th" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "มีไฟล์แนบแยกต่างหาก %lld ไฟล์ นาฬิกาเปิดไม่ได้"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "另有 %lld 个附件，手表无法打开。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "另有 %lld 個附件，手錶無法開啟。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Cost: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coste: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coût : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biaya: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "費用：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비용: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค่าใช้จ่าย: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "费用：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "費用：%@"
+          }
+        }
+      }
+    },
+    "Do this on the computer \"%@\", then tap the button below." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazlo en el ordenador «%@» y luego toca el botón de abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites-le sur l’ordinateur « %@ », puis touchez le bouton ci-dessous."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lakukan di komputer \"%@\", lalu ketuk tombol di bawah."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピューター「%@」で操作してから、下のボタンをタップしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터 \"%@\"에서 진행한 뒤 아래 버튼을 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำบนคอมพิวเตอร์ \"%@\" แล้วแตะปุ่มด้านล่าง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在电脑“%@”上完成，再点下方按钮。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在電腦「%@」上完成，再點下方按鈕。"
+          }
+        }
+      }
+    },
+    "Member" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miembro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anggota"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メンバー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멤버"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成員"
+          }
+        }
+      }
+    },
+    "Plan step separator" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        }
+      }
+    },
+    "Plan: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rencana: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラン：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계획: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แผน: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计划：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計畫：%@"
+          }
+        }
+      }
+    },
+    "Steps %lld: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos %1$lld: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étapes %1$lld : %2$@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langkah %1$lld: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステップ %1$lld：%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단계 %1$lld: %2$@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขั้นตอน %1$lld: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步骤 %1$lld：%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步驟 %1$lld：%2$@"
+          }
+        }
+      }
+    },
+    "Worst case: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peor caso: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pire cas : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasus terburuk: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最悪の場合：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최악의 경우: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรณีเลวร้ายที่สุด: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最坏情况：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最壞情況：%@"
           }
         }
       }

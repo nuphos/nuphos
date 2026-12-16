@@ -169,6 +169,7 @@ export async function previewSessionAccess(
       : await selectedConversationMcpServers({
           conversationId,
           teamId,
+          actorUserId: userId,
           agentRuntime: options?.agentRuntime,
           proxy: {
             baseUrl: `${mount}/mcp-servers`,
