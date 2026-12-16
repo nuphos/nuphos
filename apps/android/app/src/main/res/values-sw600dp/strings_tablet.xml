@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_channel">This tablet\'s runtime</string>
+    <string name="phone_runtime_notification_title">Nuphos is running on this tablet</string>
+    <string name="phone_runtime_this_phone">This tablet</string>
+    <string name="phone_runtime_unavailable_body">This build of Nuphos does not include the tablet runtime.</string>
+    <string name="phone_runtime_failed_body">The tablet runtime stopped right after it started. Try again, and report it if this keeps happening.</string>
+    <string name="phone_runtime_use">Use this tablet</string>
+    <string name="phone_runtime_use_body">Run agents on this tablet. It joins your computers until you stop it.</string>
+    <string name="vault_set_up">Set up this tablet</string>
+    <string name="vault_set_up_body">Add this tablet to your vault. Its key is kept in the tablet’s secure hardware and needs your fingerprint, face or screen lock to use.</string>
+    <string name="vault_needs_lock">Set a screen lock on this tablet to use the vault.</string>
+    <string name="vault_this_device">%1$s (this tablet)</string>
+    <string name="vault_waiting_note">Approve this tablet from a device already in your vault.</string>
+    <string name="vault_key_lost">Your key on this tablet is no longer usable. Remove this tablet and set it up again.</string>
+    <string name="vault_backend_old">Your Nuphos server doesn’t support adding items from this tablet yet. Update it or try again later.</string>
+    <string name="onboarding_computer_detail">A free computer from us, or your own Mac or PC. Either way they keep working when your tablet is locked, and you can open the Dock anytime to see what they’re doing.</string>
+    <string name="onboarding_claim_instabox_body">InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your tablet is locked.</string>
+</resources>

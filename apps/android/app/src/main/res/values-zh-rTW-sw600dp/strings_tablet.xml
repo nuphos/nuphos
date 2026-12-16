@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_notification_title">Nuphos 正在這台平板上執行</string>
+    <string name="phone_runtime_this_phone">這台平板</string>
+    <string name="phone_runtime_unavailable_body">這個版本的 Nuphos 不含平板執行環境。</string>
+    <string name="phone_runtime_failed_body">平板執行環境一啟動就結束了。請再試一次，如果一直發生請回報。</string>
+    <string name="phone_runtime_use">使用這台平板</string>
+    <string name="phone_runtime_use_body">在這台平板上執行 Agent。在你停止之前，它會和你的電腦列在一起。</string>
+    <string name="phone_dl_unsupported">這台平板無法使用此執行環境。</string>
+    <string name="vault_set_up">設定這台平板</string>
+    <string name="vault_set_up_body">將這台平板加入你的保險庫。金鑰存放在平板的安全硬體中，使用時需要指紋、臉部或螢幕鎖。</string>
+    <string name="vault_needs_lock">請先為這台平板設定螢幕鎖，才能使用保險庫。</string>
+    <string name="vault_this_device">%1$s（這台平板）</string>
+    <string name="vault_waiting_note">請從已在保險庫中的裝置核准這台平板。</string>
+    <string name="vault_key_lost">這台平板上的金鑰已無法使用。請移除這台平板後重新設定。</string>
+    <string name="vault_backend_old">你的 Nuphos 伺服器還不支援從平板新增項目。請更新伺服器，或稍後再試。</string>
+    <string name="onboarding_computer_detail">用我們提供的免費電腦，或你自己的 Mac 或 PC。平板上鎖後它們也會繼續工作，你可以隨時打開 Dock 看看它們在做什麼。</string>
+    <string name="onboarding_claim_instabox_body">InstaBox 負責運行這些電腦。你的 Nuphos 電腦就是其中一台，所以 Bot 把檔案和工具放在同一個地方，平板上鎖後也會繼續工作。</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_channel">このタブレットのランタイム</string>
+    <string name="phone_runtime_notification_title">Nuphos がこのタブレットで実行中です</string>
+    <string name="phone_runtime_this_phone">このタブレット</string>
+    <string name="phone_runtime_unavailable_body">このビルドの Nuphos にはタブレットのランタイムが含まれていません。</string>
+    <string name="phone_runtime_failed_body">タブレットのランタイムが起動直後に終了しました。もう一度お試しください。繰り返し起きる場合は報告してください。</string>
+    <string name="phone_runtime_use">このタブレットを使う</string>
+    <string name="phone_runtime_use_body">このタブレットでエージェントを実行します。停止するまでコンピュータの一覧に加わります。</string>
+    <string name="vault_set_up">このタブレットを設定</string>
+    <string name="vault_set_up_body">このタブレットを Vault に追加します。鍵はタブレットのセキュアなハードウェアに保管され、使うには指紋、顔、または画面ロックが必要です。</string>
+    <string name="vault_needs_lock">Vault を使うには、このタブレットに画面ロックを設定してください。</string>
+    <string name="vault_this_device">%1$s（このタブレット）</string>
+    <string name="vault_waiting_note">すでに Vault にあるデバイスから、このタブレットを承認してください。</string>
+    <string name="vault_key_lost">このタブレットの鍵は使えなくなりました。このタブレットを削除して、もう一度設定してください。</string>
+    <string name="vault_backend_old">お使いの Nuphos サーバーはまだこのタブレットからの項目追加に対応していません。サーバーを更新するか、しばらくしてからもう一度お試しください。</string>
+    <string name="onboarding_computer_detail">こちらが用意する無料のコンピュータか、お使いの Mac または PC。どちらでも、タブレットがロックされていても作業は続き、Dock を開けばいつでも様子を見られます。</string>
+    <string name="onboarding_claim_instabox_body">InstaBox はコンピュータを動かします。Nuphos のコンピュータもその一つなので、ボットはファイルとツールを一か所に置き、タブレットがロックされても作業を続けます。</string>
+</resources>
