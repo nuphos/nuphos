@@ -227,3 +227,20 @@ export function emptyDocxBytes() {
 export function encryptedDocxBytes() {
   return new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x00, 0x00, 0x00])
 }
+
+const SMALL_DOCUMENT_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Northstar Quick Notes</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Compact fictional memo rendered inline under the 750 KiB cap.</w:t></w:r></w:p>
+  </w:body>
+</w:document>`
+
+/** Returns a compact (<750 KiB) valid fictional .docx for inline Files-panel preview checks. */
+export function smallDocxBytes() {
+  return zipSync({
+    '[Content_Types].xml': strToU8(CONTENT_TYPES),
+    'word/document.xml': strToU8(SMALL_DOCUMENT_XML),
+    'word/styles.xml': strToU8(STYLES),
+  })
+}

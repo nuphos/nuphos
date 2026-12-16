@@ -79,13 +79,34 @@ export const docxPreviewScenarios: Scenario[] = [
         await page.evaluate(() => (window as unknown as { docxExecuted?: boolean }).docxExecuted),
         undefined,
       )
-      await page.evaluate(() => {
-        localStorage.setItem('theme', 'light')
-        document.documentElement.classList.remove('dark')
-        document.documentElement.classList.add('light')
-      })
-      await page.waitForTimeout(400)
-      await page.screenshot({ path: `${artifacts}/docx-preview-light.png` })
+      const prevTheme = await page.evaluate(() => ({
+        cls: document.documentElement.className,
+        stored: localStorage.getItem('theme'),
+      }))
+
+      try {
+        await page.evaluate(() => {
+          localStorage.setItem('theme', 'light')
+          document.documentElement.classList.remove('dark')
+          document.documentElement.classList.add('light')
+        })
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: `${artifacts}/docx-dock-light.png` })
+
+        await page.evaluate(() => {
+          localStorage.setItem('theme', 'dark')
+          document.documentElement.classList.remove('light')
+          document.documentElement.classList.add('dark')
+        })
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: `${artifacts}/docx-dock-dark.png` })
+      } finally {
+        await page.evaluate(({ cls, stored }) => {
+          document.documentElement.className = cls
+          if (stored === null) localStorage.removeItem('theme')
+          else localStorage.setItem('theme', stored)
+        }, prevTheme)
+      }
       console.log('PASS: real >750 KiB DOCX transfer PUT/finalize/GET, Electron dock preview')
     },
   },

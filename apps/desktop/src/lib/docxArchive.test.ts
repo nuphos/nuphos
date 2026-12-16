@@ -71,3 +71,32 @@ test('unpackDocx enforces entry count, expansion bounds, and requires word/docum
     (err: unknown) => err instanceof DocxError && err.code === 'invalid',
   )
 })
+
+test('unpackDocx never expands past a forged understated originalSize in the ZIP header', () => {
+  const realPayload = new Uint8Array(2 * 1024 * 1024 + 4096).fill(0x20)
+  const zip = zipSync({ 'word/document.xml': realPayload }, { level: 9 })
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength)
+
+  // Patch uncompressedSize in both the local file header (offset 22) and central directory.
+  assert.equal(view.getUint32(0, true), 0x04034b50)
+  view.setUint32(22, 16, true)
+  let cd = -1
+
+  for (let i = 0; i <= zip.length - 4; i++) {
+    if (view.getUint32(i, true) === 0x02014b50) {
+      cd = i
+      break
+    }
+  }
+  assert.ok(cd > 0, 'central directory header not found')
+  view.setUint32(cd + 24, 16, true)
+
+  // fflate allocates strictly to the declared originalSize; unpacking must either fail or stay <= 16 B.
+  try {
+    const parts = unpackDocx(zip)
+
+    assert.ok(parts.xml['word/document.xml'].length <= 16)
+  } catch (err) {
+    assert.ok(err instanceof DocxError && err.code === 'invalid')
+  }
+})
