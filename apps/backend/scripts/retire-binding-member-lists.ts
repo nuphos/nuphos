@@ -93,14 +93,23 @@ async function* storedBindings(): AsyncGenerator<Found> {
   }
 }
 
-/** Writes the new access while the binding still has the list it was read with. */
+/**
+ * Writes the new access only while the binding's access is the one that was read: an
+ * access edit in between replaces the list, bumps `updatedAt` and drops the snapshot.
+ */
 async function writeAccess(found: Found, next: BindingAccess): Promise<boolean> {
+  const read = found.access
   const result = await teamByosBindings().updateOne(
     { _id: found.teamId },
     { $set: { [`${found.collection}.$[binding].access`]: next } },
     {
       arrayFilters: [
-        { 'binding.id': found.id, 'binding.access.memberAllowList': found.access.memberAllowList },
+        {
+          'binding.id': found.id,
+          'binding.access.memberAllowList': read.memberAllowList,
+          'binding.access.updatedAt': read.updatedAt ?? null,
+          'binding.access.retiredMemberList': read.retiredMemberList ?? { $exists: false },
+        },
       ],
     },
   )
