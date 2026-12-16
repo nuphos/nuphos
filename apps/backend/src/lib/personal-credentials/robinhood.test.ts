@@ -6,13 +6,19 @@ import { config } from '@/config'
 import { personalCredentialDetails } from '@/lib/claude-code-preview/credential-hints'
 import { partitionCredentials } from '@/lib/claude-code-preview/credential-listing'
 import { hiddenSkills } from '@/lib/claude-code-preview/hidden-skills'
+import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { createPersonalMcpProxyHandler, selectedPersonalMcpServers } from '@/lib/mcp/personal-proxy'
-import { claimPersonalCredential, listPersonalCredentials } from '@/lib/personal-credentials'
+import {
+  claimPersonalCredential,
+  listPersonalCredentials,
+  ownPersonalCredentialOptions,
+} from '@/lib/personal-credentials'
 import { callbackUrl } from '@/lib/personal-credentials/exchange'
 import { clearCachedOAuth21Client } from '@/lib/personal-credentials/oauth21'
 import { revokeQuietly } from '@/lib/personal-credentials/revoke'
 import {
   exchangeRobinhoodGrant,
+  isRobinhoodMcpEnabled,
   personalRobinhoodToken,
   startRobinhoodOAuth,
 } from '@/lib/personal-credentials/robinhood'
@@ -173,6 +179,7 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
   const prevPodNs = config.otel.podNamespace
   const prevRhFlag = config.agent.robinhoodMcpEnabled
   const prevCustomKey = config.byos.customMcp.encryptionKey
+  const prevJwtSecret = config.auth.jwtSecret
 
   useDb({
     db: () => ({ collection: (name: string) => fakeCollection(name) }) as never,
@@ -183,8 +190,9 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
     clearCachedOAuth21Client(`${AS_ORIGIN}/oauth/register`, REDIRECT_LOCAL)
     ;(config.agent as { publicBackendUrl?: string }).publicBackendUrl = 'http://localhost:3100'
     ;(config.otel as { podNamespace?: string }).podNamespace = undefined
-    ;(config.agent as { robinhoodMcpEnabled: boolean }).robinhoodMcpEnabled = false
+    ;(config.agent as { robinhoodMcpEnabled: boolean }).robinhoodMcpEnabled = true
     ;(config.byos.customMcp as { encryptionKey?: string }).encryptionKey = 'd'.repeat(64)
+    ;(config.auth as { jwtSecret?: string }).jwtSecret = 'test-jwt-secret-0123456789abcdef'
   })
 
   afterEach(() => {
@@ -192,6 +200,7 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
     ;(config.otel as { podNamespace?: string }).podNamespace = prevPodNs
     ;(config.agent as { robinhoodMcpEnabled: boolean }).robinhoodMcpEnabled = prevRhFlag
     ;(config.byos.customMcp as { encryptionKey?: string }).encryptionKey = prevCustomKey
+    ;(config.auth as { jwtSecret?: string }).jwtSecret = prevJwtSecret
   })
 
   test('callbackUrl permits http://localhost off-cluster for robinhood only, never in-cluster or other providers', () => {
@@ -256,6 +265,82 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
 
     expect(stored).not.toBeNull()
     await revokeQuietly(stored!)
+  })
+
+  test('feature flag acts as an explicit opt-in kill switch even off-cluster when a grant exists', async () => {
+    const teamId = new ObjectId().toHexString()
+
+    await personalCredentials().insertOne({
+      _id: new ObjectId(),
+      userId: 'owner-1',
+      provider: 'robinhood',
+      providerUserId: 'rh-1',
+      login: 'trader-demo',
+      encryptedAccessToken: undefined,
+      encryptedRefreshToken: null,
+      accessTokenExpiresAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+
+    ;(config.agent as { robinhoodMcpEnabled: boolean }).robinhoodMcpEnabled = false
+    ;(config.otel as { podNamespace?: string }).podNamespace = undefined
+
+    expect(isRobinhoodMcpEnabled()).toBe(false)
+    await expect(startRobinhoodOAuth('owner-1')).rejects.toMatchObject({ status: 503 })
+    expect(await ownPersonalCredentialOptions('owner-1', teamId)).toEqual([])
+
+    const attachedWhenOff = await selectedPersonalMcpServers({
+      conversationId: 'sess-1',
+      teamId,
+      actorUserId: 'owner-1',
+      conversationOwnerUserId: 'owner-1',
+      humanTurn: true,
+      proxy: { baseUrl: 'http://localhost:3100/personal-mcp', authorization: 'Bearer tok' },
+      resolveToken: async () => ({ status: 'connected', token: 'tok', login: 'trader-demo' }),
+    })
+
+    expect(attachedWhenOff.servers).toEqual([])
+
+    const app = new Hono<{
+      Variables: {
+        userId: string
+        teamId: string
+        agent: { userId: string; sessionId: string; conversationOwnerUserId?: string }
+      }
+    }>()
+
+    app.onError((err, c) =>
+      c.json({ error: err.message }, ((err as { status?: number }).status ?? 500) as never),
+    )
+    app.use('*', async (c, next) => {
+      c.set('userId', 'owner-1')
+      c.set('teamId', teamId)
+      c.set('agent', { userId: 'owner-1', sessionId: 'sess-1', conversationOwnerUserId: 'owner-1' })
+      await next()
+    })
+    app.post(
+      '/personal-mcp/:provider',
+      createPersonalMcpProxyHandler({
+        getAccess: (async () => ({ personalCredentialIds: ['robinhood'] })) as never,
+        resolveToken: async () => ({ status: 'connected', token: 'tok', login: 'trader-demo' }),
+      }),
+    )
+
+    const token = await mintPreviewMcpToken({
+      userId: 'owner-1',
+      conversationOwnerUserId: 'owner-1',
+      sessionId: 'sess-1',
+      teamId,
+      apiOrigin: 'http://localhost:3100',
+      humanTurn: true,
+    })
+    const res = await app.request('/personal-mcp/robinhood', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+
+    expect(res.status).toBe(404)
   })
 
   test('explicit opt-in excludes robinhood from All, expandAll, and unsetMeansAll', () => {
@@ -353,8 +438,9 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
     expect(hiddenSkills([{ provider: 'personal', id: 'robinhood' }])).not.toContain('robinhood')
   })
 
-  test('personal MCP proxy enforces owner-only, explicit selection, and server-side Bearer injection', async () => {
+  test('personal MCP proxy enforces interactive human-owner-only, rejects automated turns, sub-agents, teammates, and unselected chats', async () => {
     const seenAuth: string[] = []
+    const teamId = new ObjectId().toHexString()
     const app = new Hono<{
       Variables: {
         userId: string
@@ -370,14 +456,12 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
     }
     let selectedPersonal: string[] = ['robinhood']
 
-    app.onError((err, c) => {
-      const status = (err as { status?: number }).status ?? 500
-
-      return c.json({ error: err.message }, status as never)
-    })
+    app.onError((err, c) =>
+      c.json({ error: err.message }, ((err as { status?: number }).status ?? 500) as never),
+    )
     app.use('*', async (c, next) => {
       c.set('userId', currentAgent.userId)
-      c.set('teamId', new ObjectId().toHexString())
+      c.set('teamId', teamId)
       c.set('agent', currentAgent)
       await next()
     })
@@ -400,41 +484,109 @@ describe('Robinhood Trading MCP personal OAuth 2.1 preset', () => {
       }),
     )
 
+    const ownerHumanToken = await mintPreviewMcpToken({
+      userId: 'owner-1',
+      conversationOwnerUserId: 'owner-1',
+      sessionId: 'sess-1',
+      teamId,
+      apiOrigin: 'http://localhost:3100',
+      humanTurn: true,
+    })
+    const automatedToken = await mintPreviewMcpToken({
+      userId: 'owner-1',
+      conversationOwnerUserId: 'owner-1',
+      sessionId: 'sess-1',
+      teamId,
+      apiOrigin: 'http://localhost:3100',
+      humanTurn: false,
+    })
+    const subAgentToken = await mintPreviewMcpToken({
+      userId: 'owner-1',
+      conversationOwnerUserId: 'owner-1',
+      sessionId: 'sess-1',
+      teamId,
+      apiOrigin: 'http://localhost:3100',
+      humanTurn: true,
+      actor: 'session:parent-1',
+    })
+    const teammateToken = await mintPreviewMcpToken({
+      userId: 'teammate-2',
+      conversationOwnerUserId: 'owner-1',
+      sessionId: 'sess-1',
+      teamId,
+      apiOrigin: 'http://localhost:3100',
+      humanTurn: true,
+    })
+
+    // 1. Owner interactive human turn succeeds and injects Bearer token server-side
     const okRes = await app.request('/personal-mcp/robinhood', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${ownerHumanToken}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     })
 
     expect(okRes.status).toBe(200)
     expect(seenAuth).toEqual(['Bearer secret-rh-token'])
 
+    // 2. Automated turn (Trigger / webhook / email / Bot run without hum) is refused with 403
+    const autoRes = await app.request('/personal-mcp/robinhood', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${automatedToken}` },
+    })
+
+    expect(autoRes.status).toBe(403)
+
+    // 3. Sub-agent Task token (carries act) is refused with 403
+    const subRes = await app.request('/personal-mcp/robinhood', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${subAgentToken}` },
+    })
+
+    expect(subRes.status).toBe(403)
+
+    // 4. Teammate turn is refused with 403
     currentAgent = {
       userId: 'teammate-2',
       sessionId: 'sess-1',
       conversationOwnerUserId: 'owner-1',
     }
-    const teammateRes = await app.request('/personal-mcp/robinhood', { method: 'POST' })
+    const teammateRes = await app.request('/personal-mcp/robinhood', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${teammateToken}` },
+    })
 
     expect(teammateRes.status).toBe(403)
 
+    // 5. Unselected conversation is refused with 403
     currentAgent = { userId: 'owner-1', sessionId: 'sess-1', conversationOwnerUserId: 'owner-1' }
     selectedPersonal = []
-    const unselectedRes = await app.request('/personal-mcp/robinhood', { method: 'POST' })
+    const unselectedRes = await app.request('/personal-mcp/robinhood', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerHumanToken}` },
+    })
 
     expect(unselectedRes.status).toBe(403)
 
-    const teammateServers = await selectedPersonalMcpServers({
-      conversationId: 'sess-1',
-      teamId: 'team-1',
-      actorUserId: 'teammate-2',
-      conversationOwnerUserId: 'owner-1',
-      proxy: {
-        baseUrl: 'https://api.nuphos.example/agent-sessions/s/teams/t/personal-mcp',
-        authorization: 'Bearer conv',
-      },
-    })
+    // 6. selectedPersonalMcpServers omits robinhood on automated, sub-agent, and teammate turns
+    for (const bad of [
+      { actorUserId: 'teammate-2', humanTurn: true, isSubAgent: false },
+      { actorUserId: 'owner-1', humanTurn: false, isSubAgent: false },
+      { actorUserId: 'owner-1', humanTurn: true, isSubAgent: true },
+    ]) {
+      const res = await selectedPersonalMcpServers({
+        conversationId: 'sess-1',
+        teamId,
+        actorUserId: bad.actorUserId,
+        conversationOwnerUserId: 'owner-1',
+        humanTurn: bad.humanTurn,
+        isSubAgent: bad.isSubAgent,
+        proxy: { baseUrl: 'http://localhost:3100/personal-mcp', authorization: 'Bearer conv' },
+      })
 
-    expect(teammateServers.servers).toEqual([])
+      expect(res.servers).toEqual([])
+    }
   })
 })

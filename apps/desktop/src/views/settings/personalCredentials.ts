@@ -135,13 +135,13 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
 ]
 
 /**
- * Hide Robinhood on hosted production builds until Robinhood approves the callback domain;
- * enabled in local dev builds or when VITE_ROBINHOOD_MCP_ENABLED=true.
+ * Explicit opt-in gate for the Robinhood personal connector (off by default everywhere,
+ * including local dev builds, until VITE_ROBINHOOD_MCP_ENABLED=true is set).
  */
 export function isRobinhoodConnectorEnabled(
-  env: { DEV?: boolean; VITE_ROBINHOOD_MCP_ENABLED?: string } = import.meta.env,
+  env: Record<string, unknown> = import.meta.env,
 ): boolean {
-  return env.VITE_ROBINHOOD_MCP_ENABLED === 'true' || Boolean(env.DEV)
+  return env.VITE_ROBINHOOD_MCP_ENABLED === 'true'
 }
 
 /** Global handler for the claimed nuphos://personal-credential deep link. */

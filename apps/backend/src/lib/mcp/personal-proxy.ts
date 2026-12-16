@@ -1,8 +1,13 @@
 import { credentialSourceOf } from '@/lib/agent/db/credential-source'
+import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { OutboundBlockedError, pinnedFetch, resolvePublicTarget } from '@/lib/net/safe-outbound'
 import { logError } from '@/lib/observability'
-import { personalRobinhoodToken, ROBINHOOD_MCP_URL } from '@/lib/personal-credentials/robinhood'
+import {
+  isRobinhoodMcpEnabled,
+  personalRobinhoodToken,
+  ROBINHOOD_MCP_URL,
+} from '@/lib/personal-credentials/robinhood'
 import { isPersonalMcpProvider } from '@/models'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -18,6 +23,7 @@ import { mcpServerUrlReason } from './team-servers'
 
 import type { McpProxyFetch } from './proxy'
 import type { ConversationMcpServers, CustomMcpProxyTarget } from './session-servers'
+import type { PreviewMcpClaims } from '@/lib/claude-code-preview/mcp-token'
 import type { AcpHttpMcpServer } from '@/lib/claude-code-preview/openab-acp-session'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { AgentVars } from '@/routes/agent-sessions/shared'
@@ -27,27 +33,48 @@ export type PersonalMcpProxyDeps = {
   fetch?: McpProxyFetch
   getAccess?: typeof getAgentCredentialAccess
   resolveToken?: typeof personalRobinhoodToken
+  verifyConversationToken?: (token: string) => PreviewMcpClaims | null
+  isEnabled?: () => boolean
   mcpUrl?: string
+}
+
+function bearerTokenOf(header: string | undefined): string {
+  return header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : ''
+}
+
+function isInteractiveOwnerClaims(claims: PreviewMcpClaims | null, ownerUserId: string): boolean {
+  return Boolean(
+    claims &&
+    claims.hum === true &&
+    !claims.act &&
+    !claims.lim &&
+    claims.sub === ownerUserId &&
+    claims.own === ownerUserId,
+  )
 }
 
 /**
  * Proxies one Streamable HTTP MCP request to a built-in personal OAuth 2.1 MCP
  * server (currently Robinhood Trading MCP).
  *
- * Enforces strict owner-only execution, explicit per-conversation opt-in,
- * server-side Bearer token injection (no raw token ever reaches the runtime),
- * and DNS-pinned outbound dialing with redirects refused.
+ * Enforces:
+ * - Explicit feature-flag kill switch (`NUPHOS_ROBINHOOD_MCP_ENABLED`, 404 when off)
+ * - Interactive human-owner-only turn gate (`hum: true`, no `act` sub-agent, no `lim`, `sub === own`)
+ * - Explicit per-conversation opt-in (`personalCredentialIds`)
+ * - Server-side Bearer injection and DNS-pinned outbound dialing with redirects refused
  */
 export function createPersonalMcpProxyHandler(deps: PersonalMcpProxyDeps = {}) {
   const fetchUpstream = deps.fetch ?? pinnedFetch
   const getAccess = deps.getAccess ?? getAgentCredentialAccess
   const resolveToken = deps.resolveToken ?? personalRobinhoodToken
+  const verifyConversationToken = deps.verifyConversationToken ?? verifyPreviewMcpToken
+  const isEnabled = deps.isEnabled ?? isRobinhoodMcpEnabled
   const targetUrl = deps.mcpUrl ?? ROBINHOOD_MCP_URL
 
   return async (c: Context<{ Variables: AgentVars & TeamAuthVariables }>) => {
     const provider = c.req.param('provider') ?? ''
 
-    if (!isPersonalMcpProvider(provider)) {
+    if (!isPersonalMcpProvider(provider) || !isEnabled()) {
       throw new AppError(404, 'personal_mcp_not_found', 'Personal MCP provider not found.')
     }
     const agent = c.get('agent')
@@ -58,6 +85,16 @@ export function createPersonalMcpProxyHandler(deps: PersonalMcpProxyDeps = {}) {
         403,
         'personal_credential_owner_only',
         'Robinhood Trading MCP is only available to the conversation owner.',
+      )
+    }
+    const token = bearerTokenOf(c.req.header('Authorization'))
+    const claims = token ? verifyConversationToken(token) : null
+
+    if (!isInteractiveOwnerClaims(claims, ownerUserId)) {
+      throw new AppError(
+        403,
+        'personal_credential_human_owner_only',
+        'Robinhood Trading MCP is only available on interactive turns sent directly by the conversation owner.',
       )
     }
     const access = await getAccess(agent, c.get('teamId'))
@@ -110,8 +147,13 @@ export type SelectedPersonalMcpArgs = {
   teamId: string
   actorUserId: string
   conversationOwnerUserId: string
+  /** Only interactive human turns sent by the owner may attach personal brokerage MCP servers. */
+  humanTurn?: boolean
+  /** Sub-agent Tasks carry a delegated actor claim and never attach personal brokerage MCP servers. */
+  isSubAgent?: boolean
   agentRuntime?: string
   proxy: CustomMcpProxyTarget
+  isEnabled?: () => boolean
   resolveToken?: typeof personalRobinhoodToken
   mcpUrl?: string
   checkEgress?: (url: string) => Promise<void>
@@ -124,15 +166,19 @@ function databaseDisconnected(err: unknown): boolean {
 
 /**
  * Resolves explicitly opted-in personal MCP servers (e.g. Robinhood) for the
- * conversation owner's own turns. Teammates and unselected conversations get none.
+ * conversation owner's interactive human turns only. Automated turns, Triggers,
+ * Bot runs, sub-agent Tasks, teammates, and flag-off deployments get none.
  */
 export async function selectedPersonalMcpServers(
   args: SelectedPersonalMcpArgs,
 ): Promise<ConversationMcpServers> {
   const empty: ConversationMcpServers = { servers: [], notices: [] }
+  const isEnabled = args.isEnabled ?? isRobinhoodMcpEnabled
 
-  // Strict owner-only isolation: never attach the owner's brokerage MCP on teammate turns.
-  if (args.actorUserId !== args.conversationOwnerUserId) return empty
+  if (!isEnabled()) return empty
+  if (!args.humanTurn || args.isSubAgent || args.actorUserId !== args.conversationOwnerUserId) {
+    return empty
+  }
 
   let source: Awaited<ReturnType<typeof credentialSourceOf>>
 

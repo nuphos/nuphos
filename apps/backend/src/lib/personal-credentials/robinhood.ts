@@ -44,11 +44,11 @@ export type RobinhoodOAuthDeps = {
 }
 
 /**
- * Enabled automatically off-cluster for local localhost development, and behind
- * NUPHOS_ROBINHOOD_MCP_ENABLED on hosted deployments until domain allowlist lands.
+ * Explicit opt-in kill switch (off by default everywhere, including self-hosted Compose/Railway
+ * and local dev). Checked by OAuth start, credential listing, session attach, and the proxy.
  */
 export function isRobinhoodMcpEnabled(): boolean {
-  return config.agent.robinhoodMcpEnabled || !config.otel.podNamespace
+  return config.agent.robinhoodMcpEnabled
 }
 
 function hasRobinhoodSealerKey(): boolean {
@@ -167,7 +167,7 @@ export async function exchangeRobinhoodGrant(
   iss?: string,
   deps: RobinhoodOAuthDeps = {},
 ): Promise<NonNullable<PersonalCredentialPendingOAuth['staged']>> {
-  if (!pending.oauthPending || !pending.encryptedCodeVerifier) {
+  if (!isRobinhoodMcpEnabled() || !pending.oauthPending || !pending.encryptedCodeVerifier) {
     throw notConfigured('robinhood')
   }
   if (
@@ -219,6 +219,7 @@ export async function exchangeRobinhoodGrant(
 
 /** Resolves the owner's live Robinhood OAuth 2.1 access token with single-flight refresh. */
 export async function personalRobinhoodToken(userId: string): Promise<RobinhoodTokenResult> {
+  if (!isRobinhoodMcpEnabled()) return { status: 'not_connected' }
   const doc = await personalCredentials().findOne({ userId, provider: 'robinhood' })
 
   if (!doc) return { status: 'not_connected' }

@@ -186,6 +186,8 @@ export async function previewSessionAccess(
             teamId,
             actorUserId: userId,
             conversationOwnerUserId,
+            humanTurn: options?.humanTurn,
+            isSubAgent: Boolean(options?.parentSessionId),
             agentRuntime: options?.agentRuntime,
             proxy: {
               baseUrl: `${mount}/personal-mcp`,

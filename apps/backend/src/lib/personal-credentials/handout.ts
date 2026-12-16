@@ -3,6 +3,7 @@
 // when they return null. Gmail and Google Drive have no team token: their
 // handout returns personalGoogleToken or nothing. Refreshes rotate the stored
 // grant in place.
+import { config } from '@/config'
 import { credentialSource, getConversationBySessionId } from '@/lib/agent/db'
 import { getDefaultClientCredentials } from '@/lib/byos/linear'
 import { refreshTokens } from '@/lib/byos/linear-oauth'
@@ -208,7 +209,9 @@ export async function ownPersonalCredentialOptions(userId: string, teamId: strin
   return docs
     .filter(
       (doc): doc is typeof doc & { provider: PersonalCredentialProvider } =>
-        doc.provider !== CUSTOM_MCP_PROVIDER && (!doc.teamId || doc.teamId === teamId),
+        doc.provider !== CUSTOM_MCP_PROVIDER &&
+        (doc.provider !== 'robinhood' || config.agent.robinhoodMcpEnabled) &&
+        (!doc.teamId || doc.teamId === teamId),
     )
     .map((doc) => ({
       id: doc._id.toHexString(),
