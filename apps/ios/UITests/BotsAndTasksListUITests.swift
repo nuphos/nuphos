@@ -199,22 +199,8 @@ final class BotsAndTasksListUITests: XCTestCase {
         XCTAssertEqual(ops.frame.minX, 84, accuracy: 2, "A Task's title does not start after the gutter and avatar")
         XCTAssertEqual(rollout.frame.minX - ops.frame.minX, 32, accuracy: 2, "A thread is not indented one level")
         XCTAssertEqual(rollout.frame.minY - ops.frame.minY, 66.67, accuracy: 3, "Task rows do not keep their pitch")
-    }
-
-    func testTasksLeaveOutBotsAndWhatTheyDispatched() throws {
-        launch(page: "agent")
-        let staging = app.staticTexts["Check the staging cluster"].firstMatch
-        XCTAssertTrue(staging.waitForExistence(timeout: 10), "Tasks did not load")
-        for gone in ["Release Lead", "Docs Bot", "Helper Bot", "Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
-            XCTAssertFalse(app.staticTexts[gone].exists, "\(gone) is listed in Tasks")
-        }
-        // Rows that need the viewer first, then each family by its newest activity: the rollout lifts Release ops.
-        let ops = app.staticTexts["Release ops"].firstMatch
-        let review = app.staticTexts["Review the migration"].firstMatch
-        XCTAssertLessThan(staging.frame.minY, ops.frame.minY)
-        XCTAssertLessThan(ops.frame.minY, review.frame.minY)
+        // Which rows Tasks lists, and in what order, is HomeListIndexTests'; the waiting one's mark is drawn here.
         XCTAssertTrue(app.descendants(matching: .any)["Needs your input"].exists, "The waiting Task has no mark")
-        shot("3-tasks")
     }
 
     /// Someone else in a teammate's Task archives it for themselves from its row (#3686): by a swipe…

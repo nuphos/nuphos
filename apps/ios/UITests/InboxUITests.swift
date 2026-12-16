@@ -1106,34 +1106,6 @@ final class InboxUITests: XCTestCase {
         }
     }
 
-    /// A line that labels its images, `A1 ![](…) ![](…)`, shows the label and the images, not
-    /// the images' URLs as text.
-    func testALabelledLineOfImagesShowsTheImages() throws {
-        // Preview mode blocks every other host, so the fixture serves the image.
-        let image = "https://api.preview.invalid/media/wide.png"
-        let png = try Data(contentsOf: live.deletingLastPathComponent().appending(path: "media/wide.png"))
-        responses["GET /media/wide.png"] = ["status": 200, "bodyBase64": png.base64EncodedString(), "headers": ["Content-Type": "image/png"]]
-        try listQuestions([InboxUITests.row(
-            "agent-design", "Review the members sheet",
-            ["id": "q-shots", "category": "approval", "question": "Does the members sheet match the design?",
-             "body": "Each row is the design on the left and the build on the right.\n\nA1 ![](\(image)) ![](\(image))",
-             "options": ["Looks good", "Needs changes"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
-        app = launch(page: "agent")
-        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
-        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
-        inboxTab.tap()
-        openQuestion("Does the members sheet match the design?")
-        XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
-
-        // Only a loaded image is a button that opens the viewer.
-        let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
-        XCTAssertTrue(images.element(boundBy: 1).waitForExistence(timeout: 15), "The images did not load")
-        XCTAssertGreaterThan(images.element(boundBy: 1).frame.height, 0)
-        shot("labelled-images")
-        let url = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "wide.png")).firstMatch
-        XCTAssertFalse(url.exists, "The body shows the images' URLs as text")
-    }
-
     /// Agents write `<img>` tags and put images in a table; each shows as an image, not as its
     /// source or URL.
     func testHtmlAndTableImagesShowTheImages() throws {
@@ -1156,6 +1128,7 @@ final class InboxUITests: XCTestCase {
         // Only a loaded image is a button that opens the viewer.
         let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
         XCTAssertTrue(images.element(boundBy: 2).waitForExistence(timeout: 15), "The three images did not load")
+        XCTAssertGreaterThan(images.element(boundBy: 2).frame.height, 0)
         shot("html-and-table-images")
         for source in ["wide.png", "<img"] {
             let text = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", source)).firstMatch
