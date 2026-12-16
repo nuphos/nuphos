@@ -125,3 +125,54 @@ describe('cloud instance reads on the /teams mount', () => {
     }
   })
 })
+
+describe('managed connector routes (/monid/*) on the /teams mount', () => {
+  test('allows absent managedConnectorIds, rejects explicit empty list, and fails closed for limited tokens', async () => {
+    const monidPaths = ['/teams/team-1/monid/usage', '/teams/team-1/monid/proxy/v1/run']
+
+    // (a) Absent managedConnectorIds keeps team-wide reach for existing conversations.
+    install({ getAgentCredentialAccess: async () => ({ managedConnectorIds: undefined }) })
+    for (const path of monidPaths) {
+      expect(await get(path, false)).toBe('200 reached')
+    }
+
+    // (b) Explicitly deselected managedConnectorIds: [] returns 403 conversation_api_forbidden.
+    install({ getAgentCredentialAccess: async () => ({ managedConnectorIds: [] }) })
+    for (const path of monidPaths) {
+      const reply = await get(path, false)
+
+      expect(reply).toMatch(/^403 /u)
+      expect(reply).toContain('conversation_api_forbidden')
+    }
+
+    // (c) A credential-limited token without monid in its limit fails closed through limitCredentialAccess.
+    install({
+      getAgentCredentialAccess: async (agent) => {
+        const base = { managedConnectorIds: undefined as string[] | undefined }
+
+        return agent.credentialLimit ? limitCredentialAccess(base, agent.credentialLimit) : base
+      },
+    })
+    for (const path of monidPaths) {
+      const reply = await get(path, true)
+
+      expect(reply).toMatch(/^403 /u)
+      expect(reply).toContain('conversation_api_forbidden')
+    }
+
+    // A limited token whose limit explicitly names monid is allowed.
+    const monidLimitedToken = await mintPreviewMcpToken({
+      userId: '64b000000000000000000001',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+      credentialLimit: { managedConnectorIds: ['monid'] },
+      resources: ['credential:monid/monid'],
+    })
+    const allowedRes = await app.request('/teams/team-1/monid/usage', {
+      headers: { Authorization: `Bearer ${monidLimitedToken}` },
+    })
+
+    expect(allowedRes.status).toBe(200)
+  })
+})
