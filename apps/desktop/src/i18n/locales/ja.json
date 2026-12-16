@@ -111,6 +111,7 @@
   "A SonarQube user token is required.": "SonarQube ユーザートークンが必要です。",
   "A Task running on it stops where it is, and its other Tasks wait until it reconnects. Send a message to continue a stopped Task.": "実行中のタスクはその時点で止まり、ほかのタスクは再接続されるまで待ちます。止まったタスクはメッセージを送ると続けられます。",
   "A VPN or corporate network is required to reach the endpoint, and it isn't connected.": "エンドポイントに到達するには VPN または社内ネットワークが必要ですが、接続されていません。",
+  "A Vault item with this name already exists. Choose a different name or switch to Existing Vault item.": "この名前の Vault 項目はすでに存在します。別の名前を選ぶか、既存の Vault 項目に切り替えてください。",
   "A branch rule is still unmet, such as an unresolved conversation or a required status. See GitHub for details.": "ブランチルールがまだ満たされていません (未解決の会話や必須ステータスなど)。詳細は GitHub を確認してください。",
   "A browser on {system}": "{system} 上のブラウザ",
   "A computer on your instabox account is billed by instabox, outside your plan.": "instabox アカウント上のコンピューターは instabox が課金し、プランには含まれません。",

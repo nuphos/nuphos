@@ -111,6 +111,7 @@
   "A SonarQube user token is required.": "Un jeton utilisateur SonarQube est requis.",
   "A Task running on it stops where it is, and its other Tasks wait until it reconnects. Send a message to continue a stopped Task.": "Une Tâche en cours dessus s’arrête là où elle en est, et ses autres Tâches attendent sa reconnexion. Envoyez un message pour reprendre une Tâche arrêtée.",
   "A VPN or corporate network is required to reach the endpoint, and it isn't connected.": "Un VPN ou un réseau d’entreprise est requis pour joindre l’endpoint, et il n’est pas connecté.",
+  "A Vault item with this name already exists. Choose a different name or switch to Existing Vault item.": "Un élément Vault portant ce nom existe déjà. Choisissez un autre nom ou passez à Élément Vault existant.",
   "A branch rule is still unmet, such as an unresolved conversation or a required status. See GitHub for details.": "Une règle de branche n’est pas encore respectée, par exemple une conversation non résolue ou un statut requis. Consultez GitHub pour plus de détails.",
   "A browser on {system}": "Un navigateur sur {system}",
   "A computer on your instabox account is billed by instabox, outside your plan.": "Un ordinateur sur votre compte instabox est facturé par instabox, en dehors de votre forfait.",

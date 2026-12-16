@@ -1,8 +1,5 @@
-import * as atlas from '../atlas'
 import * as team from '../vault/team'
 import * as vault from '../vault/vault'
-
-import type { BindingShare } from '../atlas'
 
 export const vaultChannels = {
   'vault:status': () => vault.status(),
@@ -42,15 +39,4 @@ export const vaultChannels = {
   'vault:teamSetRecovery': (_e: unknown, teamId: string) => team.teamSetRecovery(teamId),
   'vault:teamVerifyRecovery': (_e: unknown, teamId: string, code: string) =>
     team.teamVerifyRecovery(teamId, code),
-  'atlas:listMonidIntegrations': (_e: unknown, teamId: string) =>
-    atlas.listMonidIntegrations(teamId),
-  'atlas:bindMonidIntegration': (
-    _e: unknown,
-    teamId: string,
-    label: string,
-    vaultItemName: string,
-    share?: BindingShare,
-  ) => atlas.bindMonidIntegration(teamId, label, vaultItemName, share),
-  'atlas:unbindMonidIntegration': (_e: unknown, teamId: string, integrationId: string) =>
-    atlas.unbindMonidIntegration(teamId, integrationId),
 }

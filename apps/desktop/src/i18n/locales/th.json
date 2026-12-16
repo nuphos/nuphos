@@ -111,6 +111,7 @@
   "A SonarQube user token is required.": "ต้องระบุโทเค็นผู้ใช้ SonarQube",
   "A Task running on it stops where it is, and its other Tasks wait until it reconnects. Send a message to continue a stopped Task.": "งานที่กำลังทำงานอยู่จะหยุดตรงนั้น และงานอื่นจะรอจนกว่าจะเชื่อมต่อใหม่ ส่งข้อความเพื่อให้งานที่หยุดไปทำต่อ",
   "A VPN or corporate network is required to reach the endpoint, and it isn't connected.": "ต้องใช้ VPN หรือเครือข่ายองค์กรเพื่อเข้าถึงเอนด์พอยต์ แต่ยังไม่ได้เชื่อมต่อ",
+  "A Vault item with this name already exists. Choose a different name or switch to Existing Vault item.": "มีรายการ Vault ชื่อนี้อยู่แล้ว เลือกชื่ออื่นหรือสลับไปที่รายการ Vault ที่มีอยู่",
   "A branch rule is still unmet, such as an unresolved conversation or a required status. See GitHub for details.": "ยังมีกฎของ branch ที่ไม่ผ่าน เช่น การสนทนาที่ยังไม่ได้แก้ไขหรือสถานะที่จำเป็น ดูรายละเอียดบน GitHub",
   "A browser on {system}": "เบราว์เซอร์บน {system}",
   "A computer on your instabox account is billed by instabox, outside your plan.": "คอมพิวเตอร์ในบัญชี instabox ของคุณจะถูกเรียกเก็บเงินโดย instabox นอกแผนของคุณ",

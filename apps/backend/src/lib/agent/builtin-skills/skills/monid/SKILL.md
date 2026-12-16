@@ -18,9 +18,13 @@ section):
    the included budget**:
    - Call `vault_get { device, owner, item }` on a selected enrolled computer to
      decrypt the key into a local file (`KEY_FILE`). Never print the key.
-   - Run `monid-api.sh` on that computer with `MONID_KEY_FILE="$KEY_FILE"` so
-     requests go directly to `https://api.monid.ai/v1/...` (not `/usage`, which
-     is only for the managed budget).
+   - Run `monid-api.sh` with `MONID_KEY_FILE="$KEY_FILE"` so requests go directly
+     to `https://api.monid.ai/v1/...` (not `/usage`, which is only for the
+     managed budget). Because `monid-api.sh` lives in the agent runtime's skills
+     directory, use it when the agent is running on that enrolled computer; if
+     `vault_get` wrote `KEY_FILE` on a different `local_exec` computer, call
+     `https://api.monid.ai/v1/...` directly on that computer with `curl` using a
+     `0600` temp header file (`curl -H @file`, never putting the key in argv).
    - Your own key is not restricted to the managed monthly cap or read-only
      filter; still ask for confirmation before running any endpoint that creates,
      modifies, or sends external data.

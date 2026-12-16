@@ -1,5 +1,3 @@
-import type { BindingShare } from '../lib/bindingShare'
-import type { MonidIntegration } from '../types'
 import type {
   TeamKeyBackup,
   TeamKeyStatus,
@@ -42,12 +40,4 @@ export type WindowVaultApi = {
   /** A new recovery code, returned once to show. */
   vaultTeamSetRecovery(teamId: string): Promise<string>
   vaultTeamVerifyRecovery(teamId: string, code: string): Promise<TeamKeyBackup>
-  atlasListMonidIntegrations(teamId: string): Promise<MonidIntegration[]>
-  atlasBindMonidIntegration(
-    teamId: string,
-    label: string,
-    vaultItemName: string,
-    share?: BindingShare,
-  ): Promise<MonidIntegration>
-  atlasUnbindMonidIntegration(teamId: string, integrationId: string): Promise<void>
 }

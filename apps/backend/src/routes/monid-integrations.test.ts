@@ -8,12 +8,14 @@ import { errorHandler } from '@/lib/errors'
 import { options as baseOptions } from '@/lib/test/credential-options-fixture'
 import { useDb } from '@/lib/test/doubles/db'
 import { useModels } from '@/lib/test/doubles/models'
+import { allCredentialAccessFromOptions } from '@/routes/agent/credential-access'
 import { renderAgentCredentialPrompt } from '@/routes/agent/credential-prompt'
 import { selectionScopedConnectorBinding } from '@/routes/teams/conversation-connector-scope'
 
 import { monidIntegrationsRoutes } from './monid-integrations'
 
 import type * as dbActual from '@/lib/db'
+import type { InputRequest } from '@/lib/agent/db/pending-decision'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { MonidIntegrationBinding } from '@/models'
 
@@ -100,7 +102,9 @@ describe('monid-integrations routes (Vault-backed)', () => {
     })
 
     expect(missing.status).toBe(400)
-    expect((await missing.json()).error.code).toBe('vault_item_not_found')
+    const missingBody = (await missing.json()) as { error: { code: string } }
+
+    expect(missingBody.error.code).toBe('vault_item_not_found')
 
     const created = await app.request('/', {
       method: 'POST',
@@ -140,7 +144,9 @@ describe('monid-integrations routes (Vault-backed)', () => {
 
     // Another admin cannot see or read or delete the owner's private binding.
     const otherAdmin = buildApp(OTHER_ADMIN, 'ADMINISTRATOR')
-    const listOther = await (await otherAdmin.request('/')).json()
+    const listOther = (await (await otherAdmin.request('/')).json()) as {
+      integrations: unknown[]
+    }
 
     expect(listOther.integrations).toEqual([])
     expect((await otherAdmin.request(`/${id}`)).status).toBe(403)
@@ -203,8 +209,9 @@ describe('Vault-backed Monid in credentials, prompt, scope, and asks', () => {
       expect.objectContaining({ id: 'monid' }),
     ])
 
+    const baseAccess = allCredentialAccessFromOptions(options, OWNER_ID)
     const prompt = renderAgentCredentialPrompt(
-      { managedConnectorIds: ['monid'], monidIntegrationIds: [integrationId] },
+      { ...baseAccess, managedConnectorIds: ['monid'], monidIntegrationIds: [integrationId] },
       options,
       TEAM_ID.toHexString(),
     )
@@ -214,9 +221,16 @@ describe('Vault-backed Monid in credentials, prompt, scope, and asks', () => {
     expect(prompt).toContain('Managed connectors (included with your team plan')
 
     // Selecting either own Vault Monid or managed Monid answers a monid integration ask.
-    expect(
-      selectedProviders({ providers: ['monid'] }, { monidIntegrationIds: [integrationId] }),
-    ).toEqual(['monid'])
+    const monidAsk: InputRequest = {
+      id: 'req-monid-1',
+      category: 'integration',
+      question: 'Connect Monid to search data endpoints',
+      providers: ['monid'],
+      askedAt: new Date('2027-01-01T00:00:00.000Z'),
+      status: 'open',
+    }
+
+    expect(selectedProviders(monidAsk, { monidIntegrationIds: [integrationId] })).toEqual(['monid'])
 
     // Conversation connector scope keeps /monid/* distinct from /monid-integrations/:id.
     expect(selectionScopedConnectorBinding('/monid/proxy/v1/run')).toEqual({

@@ -111,6 +111,7 @@
   "A SonarQube user token is required.": "必须提供 SonarQube 用户令牌。",
   "A Task running on it stops where it is, and its other Tasks wait until it reconnects. Send a message to continue a stopped Task.": "正在运行的任务会在当前位置停止，其他任务会等到它重新连接。发送一条消息即可让停止的任务继续。",
   "A VPN or corporate network is required to reach the endpoint, and it isn't connected.": "访问该端点需要 VPN 或公司网络，但当前未连接。",
+  "A Vault item with this name already exists. Choose a different name or switch to Existing Vault item.": "已存在同名的保险库项目。请更换名称，或切换到「已有保险库项目」。",
   "A branch rule is still unmet, such as an unresolved conversation or a required status. See GitHub for details.": "某条分支规则仍未满足，例如存在未解决的对话或必需的状态检查。详情请见 GitHub。",
   "A browser on {system}": "{system} 上的浏览器",
   "A computer on your instabox account is billed by instabox, outside your plan.": "放在你 instabox 账号上的电脑由 instabox 计费，不计入你的套餐。",

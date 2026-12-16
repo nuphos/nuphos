@@ -111,6 +111,7 @@
   "A SonarQube user token is required.": "Token pengguna SonarQube wajib diisi.",
   "A Task running on it stops where it is, and its other Tasks wait until it reconnects. Send a message to continue a stopped Task.": "Tugas yang sedang berjalan di sana berhenti di tempatnya, dan tugas lainnya menunggu sampai komputer tersambung lagi. Kirim pesan untuk melanjutkan tugas yang berhenti.",
   "A VPN or corporate network is required to reach the endpoint, and it isn't connected.": "Endpoint hanya dapat dijangkau melalui VPN atau jaringan perusahaan, dan saat ini tidak terhubung.",
+  "A Vault item with this name already exists. Choose a different name or switch to Existing Vault item.": "Item Vault dengan nama ini sudah ada. Pilih nama lain atau beralih ke Item Vault yang ada.",
   "A branch rule is still unmet, such as an unresolved conversation or a required status. See GitHub for details.": "Aturan branch masih belum terpenuhi, misalnya percakapan yang belum diselesaikan atau status yang diwajibkan. Lihat GitHub untuk detailnya.",
   "A browser on {system}": "Browser di {system}",
   "A computer on your instabox account is billed by instabox, outside your plan.": "Komputer di akun instabox Anda ditagih oleh instabox, di luar paket Anda.",
