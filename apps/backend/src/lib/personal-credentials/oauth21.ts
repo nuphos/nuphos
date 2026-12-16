@@ -63,7 +63,7 @@ export async function registerOAuth21Client(
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         client_name: 'Nuphos',
-        client_uri: 'https://nuphos.ai',
+        ...(redirectUri.startsWith('https://') ? { client_uri: new URL(redirectUri).origin } : {}),
         redirect_uris: [redirectUri],
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],

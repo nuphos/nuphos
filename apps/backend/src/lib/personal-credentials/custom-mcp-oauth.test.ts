@@ -3,7 +3,6 @@ import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
 import { encryptCustomMcpSecret } from '@/lib/byos/secrets'
-import { mcpServersChanged } from '@/lib/claude-code-preview/session-context'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { CUSTOM_MCP_PROVIDER } from '@/models'
@@ -198,7 +197,12 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     expect(authUrl.searchParams.get('code_challenge_method')).toBe('S256')
     expect(authUrl.searchParams.get('scope')).toBe('read')
 
-    const staged = await stageCustomMcpOAuth(started.state, 'upstream-code', upstream.fetch)
+    const staged = await stageCustomMcpOAuth(
+      started.state,
+      'upstream-code',
+      'https://mcp.example.com',
+      upstream.fetch,
+    )
 
     expect(staged.serverId).toBe(serverId.toHexString())
     expect(upstream.tokenPosts[0]).toContain('code=upstream-code')
@@ -216,23 +220,58 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     expect(claimed.serverId).toBe(serverId.toHexString())
 
     // Alice gets her decrypted token; Bob has no access to Alice's grant.
-    expect(await personalCustomMcpToken('alice', 'team-1', serverId.toHexString())).toEqual({
+    expect(
+      await personalCustomMcpToken(
+        'alice',
+        'team-1',
+        serverId.toHexString(),
+        'https://mcp.example.com/mcp',
+      ),
+    ).toEqual({
       status: 'connected',
       token: 'access-tok-1',
     })
-    expect(await personalCustomMcpToken('bob', 'team-1', serverId.toHexString())).toEqual({
+    expect(
+      await personalCustomMcpToken(
+        'bob',
+        'team-1',
+        serverId.toHexString(),
+        'https://mcp.example.com/mcp',
+      ),
+    ).toEqual({
       status: 'not_signed_in',
     })
 
-    const aliceStatuses = await customMcpOAuthStatuses('alice', 'team-1', [serverId.toHexString()])
-    const bobStatuses = await customMcpOAuthStatuses('bob', 'team-1', [serverId.toHexString()])
+    const aliceStatuses = await customMcpOAuthStatuses('alice', 'team-1', [
+      { id: serverId.toHexString(), url: 'https://mcp.example.com/mcp' },
+    ])
+    const bobStatuses = await customMcpOAuthStatuses('bob', 'team-1', [
+      { id: serverId.toHexString(), url: 'https://mcp.example.com/mcp' },
+    ])
 
     expect(aliceStatuses.get(serverId.toHexString())).toBe('connected')
     expect(bobStatuses.get(serverId.toHexString())).toBeUndefined()
 
     // Disconnect removes only Alice's grant.
     await disconnectCustomMcpOAuth('alice', 'team-1', serverId.toHexString())
-    expect(await personalCustomMcpToken('alice', 'team-1', serverId.toHexString())).toEqual({
+    expect(
+      await personalCustomMcpToken(
+        'alice',
+        'team-1',
+        serverId.toHexString(),
+        'https://other.example.com/mcp',
+      ),
+    ).toEqual({
+      status: 'not_signed_in',
+    })
+    expect(
+      await personalCustomMcpToken(
+        'alice',
+        'team-1',
+        serverId.toHexString(),
+        'https://mcp.example.com/mcp',
+      ),
+    ).toEqual({
       status: 'not_signed_in',
     })
   })
@@ -265,9 +304,9 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
 
     // Admin changes URL mid-flight -> callback refuses to exchange.
     table('team_mcp_servers')[0]!.url = 'https://other.example.com/mcp'
-    await expect(stageCustomMcpOAuth(started.state, 'code-1', upstream.fetch)).rejects.toThrow(
-      'URL changed',
-    )
+    await expect(
+      stageCustomMcpOAuth(started.state, 'code-1', undefined, upstream.fetch),
+    ).rejects.toThrow('URL changed')
     expect(upstream.tokenPosts).toHaveLength(0)
   })
 
@@ -294,38 +333,5 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     await revokeAllGrantsForCustomMcpServer('team-1', serverId)
     expect(table('personal_credentials')).toHaveLength(1)
     expect(table('personal_credentials')[0]?.provider).toBe('github')
-  })
-})
-
-describe('mcpServersChanged', () => {
-  test('detects added/removed servers and refreshed Authorization bearer tokens', () => {
-    const a = [
-      {
-        name: 'mcp1',
-        type: 'http' as const,
-        url: 'https://a.example/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer tok-1' }],
-      },
-    ]
-    const same = [
-      {
-        name: 'mcp1',
-        type: 'http' as const,
-        url: 'https://a.example/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer tok-1' }],
-      },
-    ]
-    const rotated = [
-      {
-        name: 'mcp1',
-        type: 'http' as const,
-        url: 'https://a.example/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer tok-2' }],
-      },
-    ]
-
-    expect(mcpServersChanged(a, same)).toBe(false)
-    expect(mcpServersChanged(a, rotated)).toBe(true)
-    expect(mcpServersChanged(a, [])).toBe(true)
   })
 })

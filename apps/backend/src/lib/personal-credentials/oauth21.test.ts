@@ -135,6 +135,39 @@ describe('oauth21 discovery & SSRF hardening', () => {
     ).rejects.toThrow('private IP')
   })
 
+  test('rejects RFC 9728 resource mismatch and RFC 8414 issuer mismatch', async () => {
+    const badResourceFetch: OAuth21Fetch = async (url) => {
+      if (url.includes('oauth-protected-resource')) {
+        return jsonResponse({
+          resource: 'https://other.example.com/mcp',
+          authorization_servers: ['https://auth.example.com'],
+        })
+      }
+
+      return new Response('not found', { status: 404 })
+    }
+
+    await expect(
+      discoverOAuth21Metadata('https://mcp.example.com/mcp', badResourceFetch),
+    ).rejects.toThrow('Protected resource metadata')
+
+    const badIssuerFetch: OAuth21Fetch = async (url) => {
+      if (url === 'https://mcp.example.com/.well-known/oauth-authorization-server') {
+        return jsonResponse({
+          issuer: 'https://evil-issuer.example.com',
+          authorization_endpoint: 'https://mcp.example.com/authorize',
+          token_endpoint: 'https://mcp.example.com/token',
+        })
+      }
+
+      return new Response('not found', { status: 404 })
+    }
+
+    await expect(
+      discoverOAuth21Metadata('https://mcp.example.com/mcp', badIssuerFetch),
+    ).rejects.toThrow('issuer does not match')
+  })
+
   test('refuses servers that advertise PKCE methods without S256', async () => {
     const fakeFetch: OAuth21Fetch = async (url) => {
       if (url.endsWith('/.well-known/oauth-authorization-server')) {
@@ -163,6 +196,7 @@ describe('oauth21 DCR, PKCE, token exchange, refresh & revocation', () => {
 
       expect(sent.token_endpoint_auth_method).toBe('none')
       expect(sent.redirect_uris).toEqual(['https://api.example.com/callback'])
+      expect(sent.client_uri).toBe('https://api.example.com')
 
       return jsonResponse({ client_id: `dcr-client-${String(calls)}` })
     }

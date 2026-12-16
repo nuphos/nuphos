@@ -49,10 +49,10 @@ export async function resolveMcpServerOptions(
       .sort({ createdAt: 1 })
       .toArray()
   ).filter((server) => isAdmin || mcpServerAuthType(server) === 'oauth')
-  const oauthIds = servers
+  const oauthServers = servers
     .filter((server) => mcpServerAuthType(server) === 'oauth')
-    .map((server) => server._id.toHexString())
-  const statuses = await customMcpOAuthStatuses(userId, teamId, oauthIds)
+    .map((server) => ({ id: server._id.toHexString(), url: server.url }))
+  const statuses = await customMcpOAuthStatuses(userId, teamId, oauthServers)
 
   return servers.map((server) => {
     const id = server._id.toHexString()

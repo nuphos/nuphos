@@ -18,8 +18,9 @@ export type StoredPersonalCredentialProvider =
 
 /** Discovered/registered OAuth 2.1 metadata stored alongside a personal MCP grant for refresh and revoke. */
 export type PersonalOAuth21Metadata = {
+  issuer?: string
+  /** DCR-registered client ID (manual client ID / secret live on the server document). */
   clientId: string
-  encryptedClientSecret?: EncryptedSecret
   tokenEndpoint: string
   revocationEndpoint?: string
   registrationEndpoint?: string
@@ -44,8 +45,9 @@ export type PersonalCredential = {
   workspaceName?: string
   /** Team-scoped grants (Google, Microsoft, or custom-mcp): the team this grant belongs to. */
   teamId?: string
-  /** Custom OAuth 2.1 MCP grant: the `team_mcp_servers` document ID. */
+  /** Custom OAuth 2.1 MCP grant: the `team_mcp_servers` document ID and URL it was issued for. */
   customMcpServerId?: string
+  customMcpServerUrl?: string
   /** OAuth 2.1 metadata used to refresh or revoke a personal MCP grant. */
   oauth?: PersonalOAuth21Metadata
   /**

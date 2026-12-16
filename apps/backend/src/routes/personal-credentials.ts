@@ -111,7 +111,7 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
   try {
     const staged =
       provider === CUSTOM_MCP_PROVIDER
-        ? await stageCustomMcpOAuth(state, code)
+        ? await stageCustomMcpOAuth(state, code, c.req.query('iss'))
         : await stagePersonalCredentialOAuth(provider, state, code)
 
     return back({ provider, ...staged })

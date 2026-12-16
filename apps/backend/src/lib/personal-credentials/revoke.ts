@@ -1,7 +1,6 @@
 import { ObjectId } from 'mongodb'
 
 import { pauseComposioTriggersForAccount } from '@/lib/agent/trigger-service/composio'
-import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 import { CUSTOM_MCP_PROVIDER, personalCredentials } from '@/models'
@@ -10,6 +9,7 @@ import { deleteComposioAccount } from './composio'
 import { revokeGithubToken } from './github'
 import { GOOGLE_PROVIDERS, isGoogleProvider, revokeGoogleToken } from './google'
 import { revokeOAuth21Token } from './oauth21'
+import { resolveOAuth21ClientCredentials } from './oauth21-client-resolve'
 import { open } from './seal'
 import { isTeamScoped } from './team-scoped'
 
@@ -35,14 +35,14 @@ async function revokeAtProvider(doc: PersonalCredential): Promise<void> {
 
   if (doc.oauth) {
     if (!doc.oauth.revocationEndpoint) return
-    const clientSecret = doc.oauth.encryptedClientSecret
-      ? decryptCustomMcpSecret(doc.oauth.encryptedClientSecret)
-      : undefined
+    const client = await resolveOAuth21ClientCredentials(doc)
+
+    if (!client) return
 
     return revokeOAuth21Token({
       revocationEndpoint: doc.oauth.revocationEndpoint,
-      clientId: doc.oauth.clientId,
-      clientSecret,
+      clientId: client.clientId,
+      clientSecret: client.clientSecret,
       authMethod: doc.oauth.tokenEndpointAuthMethod,
       token,
     })

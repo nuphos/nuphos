@@ -6,7 +6,6 @@
 import { credentialSource, getConversationBySessionId } from '@/lib/agent/db'
 import { getDefaultClientCredentials } from '@/lib/byos/linear'
 import { refreshTokens } from '@/lib/byos/linear-oauth'
-import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
 import {
   personalCredentialSubject,
   verifyPreviewMcpToken,
@@ -18,6 +17,7 @@ import { accountRequired, chooseCredential } from './choose'
 import { githubUserInstallationIds, refreshGithubToken } from './github'
 import { isGoogleProvider, refreshGoogleToken, teamGoogleClient } from './google'
 import { refreshOAuth21Token } from './oauth21'
+import { resolveOAuth21ClientCredentials } from './oauth21-client-resolve'
 import { open, seal } from './seal'
 
 import type { ProviderTokens } from './github'
@@ -50,14 +50,13 @@ async function refresh(doc: PersonalCredential): Promise<PersonalToken | null> {
 
   try {
     if (doc.oauth) {
-      const clientSecret = doc.oauth.encryptedClientSecret
-        ? decryptCustomMcpSecret(doc.oauth.encryptedClientSecret)
-        : undefined
+      const client = await resolveOAuth21ClientCredentials(doc)
 
+      if (!client) return null
       tokens = await refreshOAuth21Token({
         tokenEndpoint: doc.oauth.tokenEndpoint,
-        clientId: doc.oauth.clientId,
-        clientSecret,
+        clientId: client.clientId,
+        clientSecret: client.clientSecret,
         authMethod: doc.oauth.tokenEndpointAuthMethod,
         refreshToken,
         resource: doc.oauth.resource,
@@ -255,7 +254,7 @@ export async function teamCredentialFor(
   return chooseCredential(docs, connectionId)
 }
 
-/** The token of an already resolved Google account. */
+/** Returns the current (or freshly refreshed) access token for a stored PersonalCredential. */
 export const personalTokenOf = currentToken
 
 /** The token of an already resolved Google account. */

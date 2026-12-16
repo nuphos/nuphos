@@ -197,7 +197,7 @@ export async function assembleConversationMcpServers(
       notices.push(resolved.notice)
       continue
     }
-    const { headers, isOAuth } = resolved
+    const { headers } = resolved
 
     try {
       await checkEgress(server.url)
@@ -214,7 +214,7 @@ export async function assembleConversationMcpServers(
       }
       used = room.used
     }
-    if (args.proxy && !isOAuth) {
+    if (args.proxy) {
       const base = args.proxy.baseUrl.endsWith('/')
         ? args.proxy.baseUrl.slice(0, -1)
         : args.proxy.baseUrl
@@ -242,7 +242,7 @@ export async function selectedConversationMcpServers(args: {
   conversationId: string
   teamId: string
   /** Active turn actor; personal OAuth MCP grants are resolved only for this user. */
-  actorUserId?: string
+  actorUserId: string
   agentRuntime?: string
   proxy?: CustomMcpProxyTarget
 }): Promise<ConversationMcpServers> {
@@ -272,14 +272,13 @@ export async function selectedConversationMcpServers(args: {
       : await teamMcpServers()
           .find({ teamId: args.teamId, _id: { $in: ids } })
           .toArray()
-  const tokenOwner = args.actorUserId ?? source.userId
   const built = await assembleConversationMcpServers({
     selectedIds,
     servers: found,
     agentRuntime: args.agentRuntime ?? source.agentRuntime,
     proxy: args.proxy,
     resolveOAuthToken: (server) =>
-      personalCustomMcpToken(tokenOwner, args.teamId, server._id.toHexString()),
+      personalCustomMcpToken(args.actorUserId, args.teamId, server._id.toHexString(), server.url),
   })
 
   logEvent('info', 'agent.mcp.custom_servers', {

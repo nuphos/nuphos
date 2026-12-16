@@ -333,11 +333,13 @@ describe('selectedConversationMcpServers', () => {
     const direct = await selectedConversationMcpServers({
       conversationId: 'conv-1',
       teamId: 'team-1',
+      actorUserId: 'u1',
       agentRuntime: 'codex',
     })
     const task = await selectedConversationMcpServers({
       conversationId: 'task-1',
       teamId: 'team-1',
+      actorUserId: 'u1',
       agentRuntime: 'codex',
     })
 
@@ -683,8 +685,8 @@ describe('listRemoteMcpDeclaration', () => {
   })
 })
 
-describe('assembleConversationMcpServers (OAuth 2.1 direct connect)', () => {
-  test('connects OAuth custom MCP directly with personal Bearer token even when proxy is set, without logging token value', async () => {
+describe('assembleConversationMcpServers (OAuth 2.1 via team proxy)', () => {
+  test('routes OAuth custom MCP through the team proxy so the personal Bearer token never reaches the runtime', async () => {
     const id = new ObjectId()
     const logged: Record<string, unknown>[] = []
     const oauthServer: TeamMcpServer = {
@@ -713,14 +715,15 @@ describe('assembleConversationMcpServers (OAuth 2.1 direct connect)', () => {
       {
         name: 'PersonalOAuthMcp',
         type: 'http',
-        url: 'https://oauth-mcp.example.com/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer user-personal-oauth-secret' }],
+        url: `https://backend.test/mcp-servers/${id.toHexString()}`,
+        headers: [{ name: 'Authorization', value: 'Bearer conv-tok' }],
       },
     ])
+    expect(JSON.stringify(built.servers)).not.toContain('user-personal-oauth-secret')
     expect(JSON.stringify(logged)).not.toContain('user-personal-oauth-secret')
   })
 
-  test('omits OAuth server with actionable notice when actor is not signed in or sign-in expired', async () => {
+  test('omits OAuth server with distinct notices for unsigned, expired, and transient refresh failure', async () => {
     const id = new ObjectId()
     const oauthServer: TeamMcpServer = {
       _id: id,
@@ -753,6 +756,16 @@ describe('assembleConversationMcpServers (OAuth 2.1 direct connect)', () => {
 
     expect(expired.servers).toEqual([])
     expect(expired.notices[0]).toContain('sign-in expired')
+
+    const unavailable = await assembleConversationMcpServers({
+      selectedIds: [id.toHexString()],
+      servers: [oauthServer],
+      checkEgress: async () => undefined,
+      resolveOAuthToken: async () => ({ status: 'unavailable' }),
+    })
+
+    expect(unavailable.servers).toEqual([])
+    expect(unavailable.notices[0]).toContain('could not be refreshed right now')
   })
 })
 

@@ -33,11 +33,20 @@ export {
   personalCustomMcpToken,
   revokeAllGrantsForCustomMcpServer,
   type CustomMcpOAuthStatus,
+  type CustomMcpOAuthTokenResult,
 } from './custom-mcp-oauth-store'
 
 const PENDING_TTL_MS = 10 * 60 * 1000
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex')
+
+const trimSlash = (value: string): string => {
+  let end = value.length
+
+  while (end > 0 && value[end - 1] === '/') end -= 1
+
+  return value.slice(0, end)
+}
 
 export function customMcpOAuthCallbackUrl(): string | null {
   const base = publicBackendUrl()
@@ -99,10 +108,8 @@ export async function startCustomMcpOAuth(
   const pkce = generatePkce()
   const state = randomBytes(24).toString('base64url')
   const oauthPending: PersonalOAuth21Metadata & { redirectUri: string } = {
+    issuer: meta.issuer,
     clientId,
-    ...(server.oauth?.encryptedClientSecret
-      ? { encryptedClientSecret: server.oauth.encryptedClientSecret }
-      : {}),
     tokenEndpoint: meta.tokenEndpoint,
     ...(meta.revocationEndpoint ? { revocationEndpoint: meta.revocationEndpoint } : {}),
     ...(meta.registrationEndpoint ? { registrationEndpoint: meta.registrationEndpoint } : {}),
@@ -142,6 +149,7 @@ export async function startCustomMcpOAuth(
 export async function stageCustomMcpOAuth(
   state: string,
   code: string,
+  callbackIssuer?: string,
   fetchFn: OAuth21Fetch = pinnedFetch,
 ): Promise<{ state: string; code: string; serverId: string }> {
   const pending = await personalCredentialPendingOAuth().findOneAndDelete({
@@ -159,6 +167,13 @@ export async function stageCustomMcpOAuth(
   ) {
     throw new AppError(400, 'invalid_state', 'This sign-in request expired or was already used.')
   }
+  if (
+    callbackIssuer &&
+    pending.oauthPending.issuer &&
+    trimSlash(callbackIssuer) !== trimSlash(pending.oauthPending.issuer)
+  ) {
+    throw new AppError(400, 'oauth_issuer_mismatch', 'Authorization callback issuer did not match.')
+  }
   const membership = await getTeamMembership(pending.userId, pending.teamId)
 
   if (!membership) {
@@ -170,8 +185,8 @@ export async function stageCustomMcpOAuth(
     throw new AppError(409, 'mcp_server_url_changed', 'The MCP server URL changed. Sign in again.')
   }
   const { redirectUri, ...oauthMeta } = pending.oauthPending
-  const clientSecret = oauthMeta.encryptedClientSecret
-    ? decryptCustomMcpSecret(oauthMeta.encryptedClientSecret)
+  const clientSecret = server.oauth?.encryptedClientSecret
+    ? decryptCustomMcpSecret(server.oauth.encryptedClientSecret)
     : undefined
   let tokens
 
@@ -179,7 +194,7 @@ export async function stageCustomMcpOAuth(
     tokens = await exchangeOAuth21Code(
       {
         tokenEndpoint: oauthMeta.tokenEndpoint,
-        clientId: oauthMeta.clientId,
+        clientId: server.oauth?.clientId ?? oauthMeta.clientId,
         clientSecret,
         authMethod: oauthMeta.tokenEndpointAuthMethod,
         redirectUri,
@@ -203,12 +218,14 @@ export async function stageCustomMcpOAuth(
     provider: CUSTOM_MCP_PROVIDER,
     teamId: pending.teamId,
     customMcpServerId: pending.customMcpServerId,
+    customMcpServerUrl: server.url,
     codeHash: sha256(claimCode),
     staged: {
       providerUserId: `${pending.teamId}:${pending.customMcpServerId}`,
       login: server.name,
       teamId: pending.teamId,
       customMcpServerId: pending.customMcpServerId,
+      customMcpServerUrl: server.url,
       oauth: oauthMeta,
       encryptedAccessToken: seal(CUSTOM_MCP_PROVIDER, tokens.accessToken),
       encryptedRefreshToken: tokens.refreshToken
@@ -246,6 +263,11 @@ export async function claimCustomMcpOAuth(
   if (!ready?.staged?.customMcpServerId || !ready.staged.teamId) {
     throw new AppError(404, 'oauth_not_ready', 'No approved sign-in is waiting for this request.')
   }
+  const server = await loadOAuthServer(ready.staged.teamId, ready.staged.customMcpServerId)
+
+  if (ready.staged.customMcpServerUrl && server.url !== ready.staged.customMcpServerUrl) {
+    throw new AppError(409, 'mcp_server_url_changed', 'The MCP server URL changed. Sign in again.')
+  }
   const now = new Date()
   const newId = new ObjectId()
   const previous = await personalCredentials().findOneAndUpdate(
@@ -256,7 +278,7 @@ export async function claimCustomMcpOAuth(
       customMcpServerId: ready.staged.customMcpServerId,
     },
     {
-      $set: { ...ready.staged, updatedAt: now },
+      $set: { ...ready.staged, customMcpServerUrl: server.url, updatedAt: now },
       $unset: { reconnectRequiredAt: '' },
       $setOnInsert: { _id: newId, createdAt: now },
     },

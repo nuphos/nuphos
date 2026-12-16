@@ -103,7 +103,11 @@ function buildServerPatch(
 
   return {
     nextAuthType,
-    shouldRevokeGrants: prevAuthType === 'oauth' && (switchedToHeaders || urlChanged),
+    shouldRevokeGrants:
+      prevAuthType === 'oauth' &&
+      (switchedToHeaders ||
+        urlChanged ||
+        (nextOAuth?.clientId ?? undefined) !== (server.oauth?.clientId ?? undefined)),
     update: {
       $set: {
         ...rest,
@@ -127,10 +131,10 @@ teamMcpServersRoutes.get('/', async (c) => {
       .sort({ createdAt: 1 })
       .toArray()
   ).filter((server) => isAdmin || mcpServerAuthType(server) === 'oauth')
-  const oauthIds = servers
+  const oauthServers = servers
     .filter((server) => mcpServerAuthType(server) === 'oauth')
-    .map((server) => server._id.toHexString())
-  const statuses = await customMcpOAuthStatuses(c.get('userId'), teamId, oauthIds)
+    .map((server) => ({ id: server._id.toHexString(), url: server.url }))
+  const statuses = await customMcpOAuthStatuses(c.get('userId'), teamId, oauthServers)
 
   return c.json({
     mcpServers: servers.map((server) => ({
@@ -222,7 +226,9 @@ teamMcpServersRoutes.patch(
     const finalServer = updated ?? server
     const statuses =
       patch.nextAuthType === 'oauth'
-        ? await customMcpOAuthStatuses(c.get('userId'), server.teamId, [server._id.toHexString()])
+        ? await customMcpOAuthStatuses(c.get('userId'), server.teamId, [
+            { id: server._id.toHexString(), url: finalServer.url },
+          ])
         : new Map<string, CustomMcpOAuthStatus>()
 
     return c.json({

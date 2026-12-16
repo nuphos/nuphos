@@ -69,8 +69,24 @@ type ProtectedResourceMetadata = {
   scopes_supported?: unknown
 }
 
+function resourceMatchesMcpUrl(resourceRaw: string, mcpUrl: URL): boolean {
+  let resource: URL
+
+  try {
+    resource = assertSafeOAuthUrl(resourceRaw, 'Protected resource identifier')
+  } catch {
+    return false
+  }
+  if (resource.origin !== mcpUrl.origin) return false
+  const resPath = trimTrailingSlash(resource.pathname)
+  const mcpPath = trimTrailingSlash(mcpUrl.pathname)
+
+  return resPath === '' || mcpPath === resPath || mcpPath.startsWith(`${resPath}/`)
+}
+
 function parseProtectedResourceMeta(
   meta: ProtectedResourceMetadata | null,
+  mcpUrl: URL,
 ): { issuer?: string; resource?: string; scopesSupported?: string[] } | null {
   if (!meta || typeof meta !== 'object') return null
   const servers = Array.isArray(meta.authorization_servers)
@@ -80,6 +96,13 @@ function parseProtectedResourceMeta(
 
   if (!issuer) return null
   assertSafeOAuthUrl(issuer, 'Authorization server issuer')
+  if (typeof meta.resource === 'string' && !resourceMatchesMcpUrl(meta.resource, mcpUrl)) {
+    throw new AppError(
+      400,
+      'oauth_resource_mismatch',
+      'Protected resource metadata does not match this MCP server URL.',
+    )
+  }
 
   return {
     issuer,
@@ -104,6 +127,7 @@ async function discoverProtectedResource(
   for (const candidate of candidates) {
     const parsed = parseProtectedResourceMeta(
       await tryFetchJson<ProtectedResourceMetadata>(candidate, fetchFn),
+      mcpUrl,
     )
 
     if (parsed) return parsed
@@ -123,6 +147,7 @@ async function discoverProtectedResource(
     if (headerUrl) {
       const parsed = parseProtectedResourceMeta(
         await tryFetchJson<ProtectedResourceMetadata>(headerUrl, fetchFn),
+        mcpUrl,
       )
 
       if (parsed) return parsed
@@ -188,6 +213,16 @@ function validateAuthServerMeta(
   }
   if (typeof raw.revocation_endpoint === 'string') {
     assertSafeOAuthUrl(raw.revocation_endpoint, 'Revocation endpoint')
+  }
+  if (
+    typeof raw.issuer === 'string' &&
+    trimTrailingSlash(raw.issuer) !== trimTrailingSlash(issuerUrl.toString())
+  ) {
+    throw new AppError(
+      502,
+      'oauth_issuer_mismatch',
+      'Authorization server metadata issuer does not match the expected issuer URL.',
+    )
   }
   if (
     Array.isArray(raw.code_challenge_methods_supported) &&

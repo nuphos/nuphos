@@ -2,7 +2,6 @@
 // the next prompt, rather than reusing what the runtime already holds.
 import { storedPick } from './session-config-options'
 
-import type { AcpHttpMcpServer } from './openab-acp-client'
 import type { TeamSession } from './team-openab-runtime'
 import type { AgentConversation } from '@/lib/agent/db'
 
@@ -11,14 +10,10 @@ import type { AgentConversation } from '@/lib/agent/db'
 export const SESSION_CONTEXT_REFRESH_MS = 12 * 60 * 60 * 1000
 
 export function sessionContextStale(
-  session: Pick<TeamSession, 'contextDeliveredAt' | 'mcpServers'>,
+  session: Pick<TeamSession, 'contextDeliveredAt'>,
   now: number,
-  nextMcpServers?: readonly AcpHttpMcpServer[],
 ): boolean {
-  return (
-    now - (session.contextDeliveredAt ?? 0) >= SESSION_CONTEXT_REFRESH_MS ||
-    (nextMcpServers !== undefined && mcpServersChanged(session.mcpServers, nextMcpServers))
-  )
+  return now - (session.contextDeliveredAt ?? 0) >= SESSION_CONTEXT_REFRESH_MS
 }
 
 // The principal is the actor and which HOME they run in: the same member's own
@@ -54,27 +49,4 @@ export function turnDefaults(
   attachment: Parameters<typeof storedPick>[0] | null,
 ) {
   return attachment ? storedPick(attachment) : session.runtime?.defaults
-}
-
-/** Whether the turn's resolved MCP servers or Authorization headers changed (e.g. OAuth refresh). */
-export function mcpServersChanged(
-  prev: readonly AcpHttpMcpServer[] | undefined,
-  next: readonly AcpHttpMcpServer[] | undefined,
-): boolean {
-  const a = prev ?? []
-  const b = next ?? []
-
-  if (a.length !== b.length) return true
-
-  return a.some((left, i) => {
-    const right = b[i]
-
-    if (!right || left.name !== right.name || left.url !== right.url) return true
-    if (left.headers.length !== right.headers.length) return true
-
-    return left.headers.some(
-      (header, j) =>
-        header.name !== right.headers[j]?.name || header.value !== right.headers[j]?.value,
-    )
-  })
 }
