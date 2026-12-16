@@ -102,10 +102,12 @@ internal val DarkScheme = darkColorScheme(
 /**
  * Single Android app theme aligned with `packages/design-tokens` and iOS `Theme`.
  *
- * New screens should style directly with [MaterialTheme.colorScheme], [MaterialTheme.shapes], and
- * [MaterialTheme.typography] so they automatically inherit the warm palette, corner radii, and
- * typography scale. [dynamicColor] (Material You wallpaper colors) remains opt-in so Android
- * stays visually consistent with iOS and Desktop by default.
+ * New UI is drawn by hand on Compose foundation from the shared components in `ui/components`,
+ * not from Material components (see "Android UI" in the repository README). Until this theme
+ * exposes its own tokens, read the Nuphos palette, corner radii, and type scale it installs in
+ * [MaterialTheme.colorScheme], [MaterialTheme.shapes], and [MaterialTheme.typography].
+ * [dynamicColor] (Material You wallpaper colors) remains opt-in so Android stays visually
+ * consistent with iOS and Desktop by default.
  */
 @Composable
 fun NuphosTheme(
