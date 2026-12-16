@@ -7,7 +7,6 @@ import { act, createElement } from 'react'
 let allowList = ['owner']
 let ownerUserId: string | undefined = 'owner'
 let me = 'viewer'
-let role = 'MEMBER'
 const saved: unknown[] = []
 
 mock.module('../api', () => ({
@@ -21,7 +20,6 @@ mock.module('../api', () => ({
   },
 }))
 mock.module('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: me }) }))
-mock.module('../hooks/useTeamRole', () => ({ useTeamRole: () => role }))
 mock.module('./ui/toast', () => ({ toast: { apiError: () => {} } }))
 // The real dialog portals out of the container; this keeps it inline.
 mock.module('./ConfirmDialog', () => ({
@@ -99,62 +97,47 @@ function click(container: HTMLElement, label: string, scope = 'section') {
   return act(async () => button.click())
 }
 
-const LEGACY =
-  'Only some members can use this role. Share it with the team so every member except Viewers can use it.'
-const OWNER_ONLY = 'Only the member who connected it can switch it to a personal connector.'
+const SHARED_LINE =
+  'Everyone in the team except Viewers can use this role, including from their Bots and tasks.'
 
-for (const [who, userId, teamRole] of [
-  ['another member', 'viewer', 'MEMBER'],
-  ['an admin', 'admin', 'ADMINISTRATOR'],
+for (const [who, userId] of [
+  ['another member', 'viewer'],
+  ['an admin', 'admin'],
 ] as const) {
   test(`${who} sees nothing of someone else's personal connector`, async () => {
     allowList = ['owner']
     me = userId
-    role = teamRole
     await withSection((container) => {
       assert.equal(container.textContent, '')
     })
   })
+
+  test(`${who} sees only the shared line of someone else's shared connector`, async () => {
+    allowList = ['*']
+    me = userId
+    await withSection((container) => {
+      assert.equal(container.textContent, `Connector typeShared connector${SHARED_LINE}`)
+      assert.deepEqual(buttons(container), [])
+    })
+  })
 }
 
-test('an admin sees a shared connector without switching it to personal', async () => {
-  allowList = ['*']
-  me = 'admin'
-  role = 'ADMINISTRATOR'
+test('an older list of chosen members reads as a shared connector', async () => {
+  allowList = ['owner', 'viewer']
+  me = 'viewer'
   await withSection((container) => {
-    assert.ok(container.textContent.includes('Shared connector'), container.textContent)
-    assert.ok(container.textContent.includes(OWNER_ONLY), container.textContent)
+    assert.ok(container.textContent.includes(SHARED_LINE), container.textContent)
     assert.deepEqual(buttons(container), [])
   })
-})
-
-test('an admin can switch a list of chosen members to a shared connector', async () => {
-  allowList = ['owner', 'viewer']
-  me = 'admin'
-  role = 'ADMINISTRATOR'
-  await withSection((container) => {
-    assert.ok(container.textContent.includes(LEGACY), container.textContent)
-    assert.deepEqual(buttons(container), ['Switch to shared connector'])
-  })
-})
-
-test('the owner can switch a list of chosen members to either type', async () => {
-  allowList = ['owner', 'viewer']
   me = 'owner'
-  role = 'MEMBER'
   await withSection((container) => {
-    assert.ok(container.textContent.includes(LEGACY), container.textContent)
-    assert.deepEqual(buttons(container), [
-      'Switch to shared connector',
-      'Switch to personal connector',
-    ])
+    assert.deepEqual(buttons(container), ['Switch to personal connector'])
   })
 })
 
 test('the owner switches a personal connector to shared after confirming', async () => {
   allowList = ['owner']
   me = 'owner'
-  role = 'MEMBER'
   saved.length = 0
   await withSection(async (container) => {
     assert.ok(container.textContent.includes('Only you can use this role'))
@@ -172,10 +155,8 @@ test('the owner switches a personal connector to shared after confirming', async
 test('the owner switches their shared connector back to personal after confirming', async () => {
   allowList = ['*']
   me = 'owner'
-  role = 'MEMBER'
   saved.length = 0
   await withSection(async (container) => {
-    assert.ok(!container.textContent.includes(OWNER_ONLY), container.textContent)
     await click(container, 'Switch to personal connector')
     assert.ok(
       container.textContent.includes('Only you will be able to use this role'),
@@ -187,54 +168,13 @@ test('the owner switches their shared connector back to personal after confirmin
   })
 })
 
-test('an admin sees an unowned emptied list as not in use, and can switch it either way', async () => {
+test("an emptied list with no owner is no one's, so not even an admin sees it", async () => {
   allowList = []
   ownerUserId = undefined
   me = 'admin'
-  role = 'ADMINISTRATOR'
   try {
     await withSection((container) => {
-      assert.ok(container.textContent.includes('Not in use'), container.textContent)
-      assert.ok(container.textContent.includes('No one can use this role'), container.textContent)
-      assert.ok(!container.textContent.includes('Only you can use'), container.textContent)
-      assert.deepEqual(buttons(container), [
-        'Switch to shared connector',
-        'Switch to personal connector',
-      ])
-    })
-  } finally {
-    ownerUserId = 'owner'
-  }
-})
-
-test('switching a connector not in use says no one loses access', async () => {
-  allowList = []
-  ownerUserId = undefined
-  me = 'admin'
-  role = 'ADMINISTRATOR'
-  saved.length = 0
-  try {
-    await withSection(async (container) => {
-      await click(container, 'Switch to personal connector')
-      const dialog = container.querySelector('[role="alertdialog"]')?.textContent ?? ''
-
-      assert.ok(
-        dialog.includes(
-          'Only you will be able to use this role, including from your Bots and tasks.',
-        ),
-        dialog,
-      )
-      assert.ok(!dialog.includes('lose access'), dialog)
-      await click(container, 'Switch to personal connector', '[role="alertdialog"]')
-      assert.deepEqual(saved, [{ memberAllowList: ['admin'] }])
-    })
-    allowList = []
-    await withSection(async (container) => {
-      await click(container, 'Switch to shared connector')
-      const dialog = container.querySelector('[role="alertdialog"]')?.textContent ?? ''
-
-      assert.ok(dialog.includes('You can switch it to a personal connector later.'), dialog)
-      assert.ok(!dialog.includes('switch it back'), dialog)
+      assert.equal(container.textContent, '')
     })
   } finally {
     ownerUserId = 'owner'

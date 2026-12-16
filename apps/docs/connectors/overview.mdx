@@ -55,7 +55,7 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove any shared connector. Only the member who connected a connector can switch it between personal and shared (an Admin can also switch one limited to chosen members to a shared connector). |
+| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove any shared connector. Only the member who connected a connector can switch it between personal and shared. |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
 | **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are personal to them (except GitHub and GitLab), and use their own personal accounts. |
 
@@ -82,19 +82,16 @@ See [Let a Task manage connectors](/connectors/from-a-task).
 
 Every connector has one of two types:
 
-- A **personal connector** can be used only by the member who connected it,
-  including from their Bots and Tasks, and only that member can switch it to
-  a shared connector.
+- A **personal connector** can be used and seen only by the member who
+  connected it, including from their Bots and Tasks, and only that member can
+  switch it to a shared connector. Other members, Admins included, don't see
+  it in **Connectors**.
 - A **shared connector** can be used by every team member except Viewers.
   Only the member who connected it can switch it back to a personal
   connector. An Admin can still remove it.
 
-A connector can no longer be limited to chosen members. One that was shows as
-a **Shared connector** with a note that only some members can use it, until
-the member who connected it or an Admin switches it to a shared connector.
-One whose member list was emptied, so no one can use it, shows as **Not in
-use** until the member who connected it switches it to a shared or personal
-connector. An Admin can do the same for one with no recorded owner.
+A connector can no longer be limited to chosen members. One that was now
+shows as a **Shared connector**.
 
 ## Connect a personal account
 

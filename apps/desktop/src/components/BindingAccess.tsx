@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 
 import { parseAtlasError } from '../api/errors'
 import { useCurrentUser } from '../hooks/useCurrentUser'
-import { useTeamRole } from '../hooks/useTeamRole'
 import { t } from '../i18n'
 import { normalizeAllowList } from '../lib/bindingAccess'
 import { bindingConversions, bindingShareStatus } from '../lib/bindingShare'
@@ -21,8 +20,6 @@ export type { BindingAccessProvider } from './binding-access-providers'
 const STATUS_LABELS = {
   private: () => t('Personal connector'),
   team: () => t('Shared connector'),
-  members: () => t('Shared connector'),
-  none: () => t('Not in use'),
 }
 
 const SWITCH_LABELS = {
@@ -38,16 +35,6 @@ const STATUS_DESCRIPTIONS = {
       'Everyone in the team except Viewers can use this {resource}, including from their Bots and tasks.',
       { resource },
     ),
-  members: (resource: string) =>
-    t(
-      'Only some members can use this {resource}. Share it with the team so every member except Viewers can use it.',
-      { resource },
-    ),
-  none: (resource: string) =>
-    t(
-      'No one can use this {resource} right now. Switch it to a shared connector, or to a personal connector that only you can use.',
-      { resource },
-    ),
 }
 
 const CONFIRM_DESCRIPTIONS = {
@@ -61,19 +48,6 @@ const CONFIRM_DESCRIPTIONS = {
       'Only you will be able to use this {resource}. Other members, and their Bots and tasks, will lose access to it.',
       { resource },
     ),
-}
-
-// From Not in use no one loses access, and it was never personal to switch back to.
-const CONFIRM_FROM_UNUSED = {
-  team: (resource: string) =>
-    t(
-      'Everyone in the team except Viewers will be able to use this {resource}, including from their Bots and tasks. You can switch it to a personal connector later.',
-      { resource },
-    ),
-  private: (resource: string) =>
-    t('Only you will be able to use this {resource}, including from your Bots and tasks.', {
-      resource,
-    }),
 }
 
 export function BindingAccessSection({
@@ -100,10 +74,9 @@ export function BindingAccessSection({
   const [saving, setSaving] = useState(false)
   // The type switch waiting for confirmation, if any.
   const [confirming, setConfirming] = useState<BindingConversion | null>(null)
-  // Hidden for members who may neither see nor change who can use it.
+  // Hidden from everyone but its owner while it is a member's personal connector.
   const [hidden, setHidden] = useState(false)
   const me = useCurrentUser()?.id
-  const isAdmin = useTeamRole(teamId) === 'ADMINISTRATOR'
   const reqRef = useRef(0)
 
   // A new binding starts from a loading, not-saving slate; adjusting during
@@ -149,9 +122,7 @@ export function BindingAccessSection({
 
   const loadedList = normalizeAllowList(loadedAccess?.memberAllowList ?? [])
   const status = bindingShareStatus(loadedList, loadedAccess?.ownerUserId)
-  const actions = loadedAccess
-    ? bindingConversions(loadedList, loadedAccess.ownerUserId, me, isAdmin)
-    : []
+  const actions = loadedAccess ? bindingConversions(loadedList, loadedAccess.ownerUserId, me) : []
 
   async function convert(to: BindingConversion) {
     const req = reqRef.current
@@ -177,9 +148,7 @@ export function BindingAccessSection({
   }
 
   // Someone else's personal connector is theirs alone; there is nothing to show.
-  const unchangeable = (status === 'private' || status === 'none') && actions.length === 0
-
-  if (hidden || (loadedAccess && unchangeable)) return null
+  if (hidden || (loadedAccess && status === 'private' && actions.length === 0)) return null
   const resource = config.resourceLabel
 
   return (
@@ -195,11 +164,6 @@ export function BindingAccessSection({
           <p className="mt-0.5 text-[12px] text-secondary">
             {STATUS_DESCRIPTIONS[status](resource)}
           </p>
-          {status === 'team' && actions.length === 0 && (
-            <p className="mt-2 text-[12px] text-tertiary">
-              {t('Only the member who connected it can switch it to a personal connector.')}
-            </p>
-          )}
           {actions.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {actions.map((to) => (
@@ -225,9 +189,7 @@ export function BindingAccessSection({
             ? t('Switch to personal connector?')
             : t('Switch to shared connector?')
         }
-        description={(status === 'none' ? CONFIRM_FROM_UNUSED : CONFIRM_DESCRIPTIONS)[
-          confirming ?? 'team'
-        ](resource)}
+        description={CONFIRM_DESCRIPTIONS[confirming ?? 'team'](resource)}
         confirmLabel={SWITCH_LABELS[confirming ?? 'team']()}
         destructive={confirming === 'private'}
         onConfirm={async () => {
