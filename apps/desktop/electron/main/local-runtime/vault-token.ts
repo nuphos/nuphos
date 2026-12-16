@@ -252,7 +252,7 @@ export async function claudeTokens(vault: ComputerVault) {
 /** `nuphos agent`'s deps for its agents: its own environment, and what is shared with it. */
 export function agentHostDeps(computer: DeviceCredential | null) {
   const cli = process.env.NUPHOS_CLI_EXE ?? 'nuphos'
-  const env = { ...process.env, ...FILE_LOGIN_ENV }
+  const env: NodeJS.ProcessEnv = { ...process.env, ...FILE_LOGIN_ENV }
 
   return {
     userEnv: () => Promise.resolve(env),
