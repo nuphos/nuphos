@@ -911,7 +911,7 @@
   "POST /teams/:teamId/dashboards/:dashboardId/panels": "member",
   "POST /teams/:teamId/dashboards/:dashboardId/panels/:panelId/execute": "member",
   "POST /teams/:teamId/dashboards/:dashboardId/refresh": "member",
-  "POST /teams/:teamId/database-connections": "admin",
+  "POST /teams/:teamId/database-connections": "member",
   "POST /teams/:teamId/database-connections/*": "member",
   "POST /teams/:teamId/designs": "editor",
   "POST /teams/:teamId/designs/:designId/ops": "editor",
