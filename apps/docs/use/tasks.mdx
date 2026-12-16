@@ -161,8 +161,53 @@ Your earlier messages aren’t copied into the new direct chat — and they aren
 ## Come back later
 
 - Nuphos saves every Task. Use search to find earlier ones.
-- Select **Archive** to tidy up finished Tasks. Find them later under **Archived** in the sidebar, or in **Settings** → **Archived**.
 - A Task on a cloud computer keeps working after you close your laptop. A Task on your own computer needs that computer on and Nuphos running.
+
+### Archive a finished Task
+
+You can’t delete a Task or a Bot, even after you archive it. Archive it instead to tidy up your lists. In the sidebar, right-click the Task and select **Archive Task**, or open the Task’s **⋯** (**More actions**) menu and select **Archive Task**. For a Bot, select **Archive Bot**.
+
+When you archive a Task:
+
+- **The work stops.** If the agent is still working, it stops, and Nuphos ends the agent’s access for this Task.
+- **Its Triggers are removed.** Every [Trigger](/agent/triggers) that runs this Task is removed, including ones that are turned off.
+- **Its sub-tasks are archived with it.** Questions in your [Inbox](/use/inbox) that are only about these Tasks are removed.
+- **Its folder on the computer is cleaned up.** Each Task has its own folder on its computer, where the agent keeps its settings and the files it saves there. Nuphos removes that folder soon after you archive the Task, or once the computer is back online. A folder you picked for the Task, and work you pushed to git, aren’t touched.
+- **The chat stays.** Every message and file card stays in Nuphos, so you can read it all again after you unarchive the Task.
+
+Archiving a Bot also archives your direct chats with it. Unarchive either one to bring both back.
+
+### Tasks left idle for a week
+
+Nuphos archives a Task on its own when nobody has used it for a week. Its Triggers and its folder on the computer are cleaned up the same way. After you unarchive a Task, it gets another full week before Nuphos archives it again.
+
+Bots aren’t archived for being idle, unless nobody ever sent them a message.
+
+### Unarchive a Task or Bot
+
+<Steps>
+  <Step title="Open Archived">
+    Select **Archived** in the sidebar, or open **Settings** → **Archived**.
+    It lists the Bots and Tasks you archived, and those left idle for a week.
+  </Step>
+  <Step title="Unarchive it">
+    Select **Unarchive Task** next to the Task, or **Unarchive Bot** next to
+    the Bot.
+  </Step>
+</Steps>
+
+You’ll know it worked when the Task is back in your sidebar with its whole chat.
+
+Unarchiving a Task also brings back the sub-tasks archived with it, and the Tasks above it. Some things don’t come back:
+
+- **Removed Triggers.** Set them up again if you still need them.
+- **The Task’s folder on the computer.** The agent starts with a fresh folder, so ask it to check its files before it carries on.
+
+### Archive a shared Task
+
+When you archive a shared Task that a teammate owns, it only leaves your own lists. It keeps running, stays in everyone else’s lists, and keeps its Triggers and its folder on the computer. To see it in your lists again, unarchive it from **Archived**. It also comes back on its own when you send a message in it or someone mentions you there.
+
+When the owner archives a shared Task, it’s archived for everyone, as described above.
 
 ## Other ways to start work
 
