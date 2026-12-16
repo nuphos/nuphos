@@ -68,9 +68,11 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
     const team = teamOf(c)
     const userId = team.get('userId')
     const teamRole = team.get('teamRole')
-    const existingOwner = current?.ownerUserId ?? bindingOwner(current)
+    const existingOwner = bindingOwner(current)
 
-    if (!canEditAccess(current, userId, teamRole) && existingOwner !== userId) {
+    // Refused before the request is read, so a member who may not change it
+    // learns nothing more about it.
+    if (!canEditAccess(current, userId, teamRole, 'team')) {
       throw new AppError(
         403,
         'binding_private',

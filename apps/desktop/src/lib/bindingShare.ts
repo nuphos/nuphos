@@ -26,7 +26,7 @@ export function bindingConversions(
   const owner = bindingOwner(memberAllowList, ownerUserId)
   const status = bindingShareStatus(memberAllowList, ownerUserId)
   const isOwner = Boolean(userId) && owner === userId
-  const canShare = status !== 'team' && (isOwner || (isAdmin && (status !== 'private' || !owner)))
+  const canShare = status !== 'team' && (isOwner || (isAdmin && (status === 'members' || !owner)))
   const canMakePersonal = status !== 'private' && (isOwner || (isAdmin && !owner))
 
   return [...(canShare ? ['team' as const] : []), ...(canMakePersonal ? ['private' as const] : [])]
@@ -43,17 +43,19 @@ export function shareFromAllowList(list: string[]): BindingShare {
 }
 
 /** Who a binding is shared with, as the access editor names it. */
-export type BindingShareStatus = 'private' | 'team' | 'members'
+export type BindingShareStatus = 'private' | 'team' | 'members' | 'none'
 
 /**
  * Mirrors the backend's private test: a list of only the owner is private,
- * and without a recorded owner so is a list of at most one member.
+ * and without a recorded owner so is a list of one member. An older emptied
+ * list is no one's to use, its owner's included.
  */
 export function bindingShareStatus(
   memberAllowList: string[],
   ownerUserId: string | null | undefined,
 ): BindingShareStatus {
   if (memberAllowList.includes('*')) return 'team'
+  if (memberAllowList.length === 0) return 'none'
   const isPrivate = ownerUserId
     ? memberAllowList.every((id) => id === ownerUserId)
     : memberAllowList.length <= 1

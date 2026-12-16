@@ -5,13 +5,14 @@ import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
 let allowList = ['owner']
+let ownerUserId: string | undefined = 'owner'
 let me = 'viewer'
 let role = 'MEMBER'
 const saved: unknown[] = []
 
 mock.module('../api', () => ({
   api: {
-    atlasGetAwsAccountAccess: async () => ({ ownerUserId: 'owner', memberAllowList: allowList }),
+    atlasGetAwsAccountAccess: async () => ({ ownerUserId, memberAllowList: allowList }),
     atlasUpdateAwsAccountAccess: async (_team: string, _id: string, input: unknown) => {
       saved.push(input)
 
@@ -99,7 +100,7 @@ function click(container: HTMLElement, label: string, scope = 'section') {
 }
 
 const LEGACY =
-  'Only some members can use this role. Switch it to a shared connector so everyone in the team can use it.'
+  'Only some members can use this role. Share it with the team so every member except Viewers can use it.'
 const OWNER_ONLY = 'Only the member who connected it can switch it to a personal connector.'
 
 for (const [who, userId, teamRole] of [
@@ -184,4 +185,24 @@ test('the owner switches their shared connector back to personal after confirmin
     assert.deepEqual(saved, [{ memberAllowList: ['owner'] }])
     assert.ok(container.textContent.includes('Personal connector'), container.textContent)
   })
+})
+
+test('an admin sees an unowned emptied list as not in use, and can switch it either way', async () => {
+  allowList = []
+  ownerUserId = undefined
+  me = 'admin'
+  role = 'ADMINISTRATOR'
+  try {
+    await withSection((container) => {
+      assert.ok(container.textContent.includes('Not in use'), container.textContent)
+      assert.ok(container.textContent.includes('No one can use this role'), container.textContent)
+      assert.ok(!container.textContent.includes('Only you can use'), container.textContent)
+      assert.deepEqual(buttons(container), [
+        'Switch to shared connector',
+        'Switch to personal connector',
+      ])
+    })
+  } finally {
+    ownerUserId = 'owner'
+  }
 })

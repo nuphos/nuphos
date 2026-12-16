@@ -22,6 +22,7 @@ const STATUS_LABELS = {
   private: () => t('Personal connector'),
   team: () => t('Shared connector'),
   members: () => t('Shared connector'),
+  none: () => t('Not in use'),
 }
 
 const SWITCH_LABELS = {
@@ -39,7 +40,12 @@ const STATUS_DESCRIPTIONS = {
     ),
   members: (resource: string) =>
     t(
-      'Only some members can use this {resource}. Switch it to a shared connector so everyone in the team can use it.',
+      'Only some members can use this {resource}. Share it with the team so every member except Viewers can use it.',
+      { resource },
+    ),
+  none: (resource: string) =>
+    t(
+      'No one can use this {resource} right now. Switch it to a shared connector, or to a personal connector that only you can use.',
       { resource },
     ),
 }
@@ -138,8 +144,9 @@ export function BindingAccessSection({
     const req = reqRef.current
 
     // Whoever makes it personal owns it; the backend allows no one else.
-    if (to === 'private' && !me) return
-    const memberAllowList = to === 'private' && me ? [me] : ['*']
+    const memberAllowList = to === 'team' ? ['*'] : me && [me]
+
+    if (!memberAllowList) return
 
     setSaving(true)
     try {
@@ -157,7 +164,9 @@ export function BindingAccessSection({
   }
 
   // Someone else's personal connector is theirs alone; there is nothing to show.
-  if (hidden || (loadedAccess && status === 'private' && actions.length === 0)) return null
+  const unchangeable = (status === 'private' || status === 'none') && actions.length === 0
+
+  if (hidden || (loadedAccess && unchangeable)) return null
   const resource = config.resourceLabel
 
   return (
