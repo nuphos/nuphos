@@ -1,4 +1,5 @@
 import { pruneSelectionToAvailable } from '../../../lib/credentialSelection.ts'
+import { isExplicitOptInPersonal } from '../../../types/personal-credentials.ts'
 
 import { EMPTY_CREDENTIAL_ACCESS, EMPTY_CREDENTIAL_OPTIONS } from './constants.ts'
 import { usableDeviceIds } from './credentialSections.ts'
@@ -222,7 +223,9 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     deviceIds: (options.devices ?? []).map((device) => device.deviceId),
     // Static-header servers are admin-only; OAuth servers are visible to all members.
     mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
-    personalCredentialIds: (options.personalCredentials ?? []).map((own) => own.provider),
+    personalCredentialIds: (options.personalCredentials ?? [])
+      .filter((own) => !isExplicitOptInPersonal(own.provider))
+      .map((own) => own.provider),
   }
 }
 

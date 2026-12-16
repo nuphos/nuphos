@@ -212,6 +212,7 @@
                   "connectors/upstash",
                   "connectors/notion",
                   "connectors/plaud",
+                  "connectors/robinhood",
                   "connectors/resend",
                   "connectors/supabase"
                 ]
@@ -426,6 +427,7 @@
                   "zh-Hant/connectors/upstash",
                   "zh-Hant/connectors/notion",
                   "zh-Hant/connectors/plaud",
+                  "zh-Hant/connectors/robinhood",
                   "zh-Hant/connectors/resend",
                   "zh-Hant/connectors/supabase"
                 ]
@@ -644,6 +646,7 @@
                   "zh-Hans/connectors/upstash",
                   "zh-Hans/connectors/notion",
                   "zh-Hans/connectors/plaud",
+                  "zh-Hans/connectors/robinhood",
                   "zh-Hans/connectors/resend",
                   "zh-Hans/connectors/supabase"
                 ]

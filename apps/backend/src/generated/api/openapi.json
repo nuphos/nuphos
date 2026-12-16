@@ -1150,7 +1150,8 @@
                             "outlook",
                             "outlook-calendar",
                             "onedrive",
-                            "microsoft-teams"
+                            "microsoft-teams",
+                            "robinhood"
                           ]
                         }
                       },
@@ -1451,7 +1452,8 @@
                               "outlook",
                               "outlook-calendar",
                               "onedrive",
-                              "microsoft-teams"
+                              "microsoft-teams",
+                              "robinhood"
                             ]
                           }
                         },
