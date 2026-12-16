@@ -123,7 +123,9 @@ export const managedConnectorScenarios: Scenario[] = [
         await page.getByText('Read-only · no API key needed', { exact: true }).waitFor()
         assert.equal(await page.getByRole('button', { name: 'Disconnect', exact: true }).count(), 0)
         await page.keyboard.press('Escape')
-        await page.getByRole('dialog').waitFor({ state: 'detached' })
+        await page
+          .getByRole('dialog', { name: 'Monid', exact: true })
+          .waitFor({ state: 'detached' })
 
         // 2. Start a conversation and verify real server-side enforcement when toggling Monid in picker.
         const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
@@ -260,7 +262,9 @@ export const managedConnectorScenarios: Scenario[] = [
 
         // Close Connectors and verify Vault-backed Monid appears in the conversation Credentials picker.
         await page.keyboard.press('Escape')
-        await page.getByRole('dialog').waitFor({ state: 'detached' })
+        await page
+          .getByRole('dialog', { name: 'Monid', exact: true })
+          .waitFor({ state: 'detached' })
         await page.getByRole('button', { name: 'Credentials', exact: true }).last().click()
         await showCredentialRows(page)
         await page.getByRole('menuitemcheckbox', { name: /Acme Monid · Vault/ }).waitFor()
@@ -277,7 +281,9 @@ export const managedConnectorScenarios: Scenario[] = [
           .click()
         await page.getByText('No personal or team Monid API key connected yet.').waitFor()
         await page.keyboard.press('Escape')
-        await page.getByRole('dialog').waitFor({ state: 'detached' })
+        await page
+          .getByRole('dialog', { name: 'Monid', exact: true })
+          .waitFor({ state: 'detached' })
       } finally {
         inDatabase(
           stack,
