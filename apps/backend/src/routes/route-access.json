@@ -1100,6 +1100,7 @@
   "GET /vault/devices": "user",
   "GET /vault/computer/items": "user",
   "GET /vault/computer/items/:name": "user",
+  "GET /vault/computer/team-key": "user",
   "GET /vault/computers/:deviceId/items": "user",
   "GET /vault/computers/:deviceId/items/:name": "user",
   "GET /vault/items": "user",
