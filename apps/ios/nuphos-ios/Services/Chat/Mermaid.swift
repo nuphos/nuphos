@@ -44,7 +44,7 @@ enum Mermaid {
             return "\"\""
         }
         return String(array.dropFirst().dropLast())
-            .replacingOccurrences(of: "</", with: "<\\/")
+            .replacingOccurrences(of: "<", with: "\\u003c")
             .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
             .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
     }

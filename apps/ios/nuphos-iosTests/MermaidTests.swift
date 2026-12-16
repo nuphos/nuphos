@@ -31,7 +31,13 @@ enum MermaidTests {
     private static func escapesScriptClosersInJsonLiteral() {
         let encoded = Mermaid.jsonString("A[\"</script><script>alert(1)</script>\"]")
         #expect(!encoded.contains("</script>"))
-        #expect(encoded.contains("<\\/script>"))
+        #expect(!encoded.contains("<"))
+        #expect(encoded.contains("\\u003c/script>"))
+
+        let doubleEscaped = Mermaid.jsonString("graph TD\nA[\"<!-- <script> demo\"] ==> B")
+        #expect(!doubleEscaped.contains("<!--"))
+        #expect(!doubleEscaped.contains("<script"))
+        #expect(doubleEscaped.contains("\\u003c!-- \\u003cscript>"))
     }
 
     private static func putsCspFirstWithNoNetwork() {

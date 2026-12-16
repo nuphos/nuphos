@@ -152,10 +152,7 @@ private struct MermaidFullscreenView: View {
                 dark: dark,
                 fullscreen: true,
                 onReady: nil,
-                onFail: {
-                    onFail()
-                    dismiss()
-                }
+                onFail: onFail
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("mermaid-fullscreen-webview")
