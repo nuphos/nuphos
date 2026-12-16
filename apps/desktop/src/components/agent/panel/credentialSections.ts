@@ -6,9 +6,7 @@ export type CredentialSelectorControl = {
   options: AgentCredentialOptions
   value: AgentCredentialSelection
   saving: boolean
-  /** Options bound to the team since this conversation's selection was last saved. */
   unseen?: AgentCredentialSelection
-  /** Called when the menu opens, to refresh available credential options. */
   onOpen: () => void
   onChange: (value: AgentCredentialSelection) => void
 }
@@ -36,6 +34,7 @@ export type CredentialSection = {
     | 'posthog'
     | 'plaud'
     | 'instabox'
+    | 'monid'
     | 'tailscale'
     | 'zeabur'
     | 'vanta'

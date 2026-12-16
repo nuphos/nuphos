@@ -13,6 +13,7 @@ import { ConnectorInfoSkeleton } from './connector-info/ConnectorInfoSkeleton'
 import { ConnectorManagementSection } from './connector-info/ConnectorManagementSection'
 import { DisconnectConnectorDialog } from './connector-info/DisconnectConnectorDialog'
 import { loadConnectorInfos } from './connector-info/loadConnectorInfo'
+import { ManagedConnectorInfoView } from './connector-info/ManagedConnectorDetail'
 import { hasConnectorManagement } from './connector-info/managementProviders'
 import { McpServerEditorDialog } from './connector-info/McpServerEditorDialog'
 import { useEscapeToExit } from './connector-info/useEscapeToExit'
@@ -110,6 +111,7 @@ export function ConnectorInfoView({
     () => setState('loading'),
   )
   useEffect(() => {
+    if (provider === 'monid') return
     let cancelled = false
 
     loadConnectorInfos(teamId, provider)
@@ -160,75 +162,85 @@ export function ConnectorInfoView({
       data-connector-detail
       className="connector-quiet-focus flex-1 min-h-0 overflow-y-auto scrollbar-thin selectable"
     >
-      {state !== 'ready' && (
+      {provider === 'monid' ? (
+        <ManagedConnectorInfoView
+          teamId={teamId}
+          refreshKey={refreshKey + reloadKey}
+          onAddCustomMcp={() => bindFlowRef.current?.openIntegration('mcp')}
+        />
+      ) : (
         <>
-          {state === 'loading' && <ConnectorInfoSkeleton />}
-          {state === 'missing' && (
-            <div className="w-full px-8 pb-8 pt-2">
-              <div className="text-[12.5px] text-tertiary">
-                {t('No connections were found for this connector.')}
-              </div>
-            </div>
+          {state !== 'ready' && (
+            <>
+              {state === 'loading' && <ConnectorInfoSkeleton />}
+              {state === 'missing' && (
+                <div className="w-full px-8 pb-8 pt-2">
+                  <div className="text-[12.5px] text-tertiary">
+                    {t('No connections were found for this connector.')}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+          {state === 'ready' && connections.length > 0 && (
+            <ConnectorInfoPage
+              provider={provider}
+              providerLabel={providerLabel}
+              connections={connections.map((connection) => ({
+                ...connection,
+                inAppActions: [
+                  ...withManageAccess(
+                    inAppActionsForConnection(connection.id),
+                    provider === 'onprem-k8s' ? onpremCluster?.(connection.id) : undefined,
+                    setManageAccess,
+                  ),
+                  ...(provider === 'instabox'
+                    ? [
+                        {
+                          label: t('Replace key'),
+                          onOpen: () =>
+                            setReplaceKey({ id: connection.id, name: connection.info.name }),
+                        },
+                      ]
+                    : []),
+                  ...(provider === 'mcp'
+                    ? [{ label: t('Edit'), onOpen: () => setMcpEditor(mcpServer(connection.id)) }]
+                    : []),
+                ],
+                canDisconnect: Boolean(disconnectAction(connection.id)),
+                attention: attentionForConnection?.(connection.id),
+                details:
+                  connection.id === selectedId && hasConnectorManagement(provider) ? (
+                    <ConnectorManagementSection
+                      teamId={teamId}
+                      currentUserId={currentUserId}
+                      provider={provider}
+                      connectorId={connection.id}
+                      info={connection.info}
+                      refreshKey={refreshKey + reloadKey}
+                      onOpenAgentChat={onOpenAgentChat}
+                      onChanged={onBindingsChanged}
+                    />
+                  ) : undefined,
+              }))}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              addAction={
+                addAction
+                  ? {
+                      label: addAction.mode === 'install' ? t('Add connection') : addAction.label,
+                      onClick: () => bindFlowRef.current?.openIntegration(provider, addAction.mode),
+                    }
+                  : undefined
+              }
+              onDisconnect={(id, name) => {
+                const action = disconnectAction(id)
+
+                if (action) setDisconnectTarget({ id, name, action })
+              }}
+            />
           )}
         </>
-      )}
-      {state === 'ready' && connections.length > 0 && (
-        <ConnectorInfoPage
-          provider={provider}
-          providerLabel={providerLabel}
-          connections={connections.map((connection) => ({
-            ...connection,
-            inAppActions: [
-              ...withManageAccess(
-                inAppActionsForConnection(connection.id),
-                provider === 'onprem-k8s' ? onpremCluster?.(connection.id) : undefined,
-                setManageAccess,
-              ),
-              ...(provider === 'instabox'
-                ? [
-                    {
-                      label: t('Replace key'),
-                      onOpen: () =>
-                        setReplaceKey({ id: connection.id, name: connection.info.name }),
-                    },
-                  ]
-                : []),
-              ...(provider === 'mcp'
-                ? [{ label: t('Edit'), onOpen: () => setMcpEditor(mcpServer(connection.id)) }]
-                : []),
-            ],
-            canDisconnect: Boolean(disconnectAction(connection.id)),
-            attention: attentionForConnection?.(connection.id),
-            details:
-              connection.id === selectedId && hasConnectorManagement(provider) ? (
-                <ConnectorManagementSection
-                  teamId={teamId}
-                  currentUserId={currentUserId}
-                  provider={provider}
-                  connectorId={connection.id}
-                  info={connection.info}
-                  refreshKey={refreshKey + reloadKey}
-                  onOpenAgentChat={onOpenAgentChat}
-                  onChanged={onBindingsChanged}
-                />
-              ) : undefined,
-          }))}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          addAction={
-            addAction
-              ? {
-                  label: addAction.mode === 'install' ? t('Add connection') : addAction.label,
-                  onClick: () => bindFlowRef.current?.openIntegration(provider, addAction.mode),
-                }
-              : undefined
-          }
-          onDisconnect={(id, name) => {
-            const action = disconnectAction(id)
-
-            if (action) setDisconnectTarget({ id, name, action })
-          }}
-        />
       )}
       <TeamHomeBindFlow
         ref={bindFlowRef}

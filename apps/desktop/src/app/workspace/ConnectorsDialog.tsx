@@ -240,6 +240,7 @@ function ConnectorsList({
       resendIntegrations={accounts?.resend ?? []}
       trelloIntegrations={accounts?.trello ?? []}
       instaboxAccounts={accounts?.instabox ?? []}
+      managedConnectors={accounts?.managedConnectors ?? []}
       tencentAccounts={accounts?.tencent ?? []}
       aliyunAccounts={accounts?.aliyun ?? []}
       volcengineAccounts={accounts?.volcengine ?? []}

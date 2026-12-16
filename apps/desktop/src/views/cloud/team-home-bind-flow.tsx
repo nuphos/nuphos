@@ -92,11 +92,8 @@ export const TeamHomeBindFlow = forwardRef<
     if (!slackBindRequested) return
     onSlackBindHandled?.()
   }, [slackBindRequested, onSlackBindHandled])
-  // Linear/Jira/Asana/Slack arrive with the aggregated connectors bundle,
-  // Linear/Jira/Trello/Slack arrive with the aggregated connectors bundle,
-  // threaded from App like every other provider — no local fetches here.
-  // The "Add integration" marketplace modal. Prefer the URL-driven prop when the
-  // parent supplies it; otherwise keep purely local state.
+  // Connector lists arrive with the aggregated bundle from App.
+  // Prefer the URL-driven modal state when supplied.
   const [localAddOpen, setLocalAddOpen] = useState(false)
   const addOpen = addIntegrationOpen ?? localAddOpen
   const setAddOpen = (open: boolean) => {
@@ -151,6 +148,9 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'plaud':
         setBindPlaudOpen(true)
+        break
+      case 'monid':
+        onFocusConnector?.({ provider: 'monid', connectorId: 'monid', name: 'Monid' })
         break
       case 'grafana':
         setBindGrafanaOpen(true)

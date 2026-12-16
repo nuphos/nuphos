@@ -33,6 +33,7 @@ export const CONNECT_SELECTION_KEY = {
   trello: 'trelloIntegrationIds',
   cloudflare: 'cloudflareAccountIds',
   instabox: 'instaboxAccountIds',
+  monid: 'managedConnectorIds',
   betterstack: 'betterStackIntegrationIds',
   'uptime-kuma': 'uptimeKumaInstanceIds',
   tailscale: 'tailscaleClientIds',

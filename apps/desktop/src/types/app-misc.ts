@@ -103,6 +103,25 @@ export type FileTransferGroup = {
 // Aggregated connector inventory returned by GET /teams/:id/connectors — every
 // binding the Connectors page shows, in one round trip. Field shapes match the
 // corresponding per-provider list endpoints exactly.
+export type ManagedConnectorId = 'monid'
+
+export type ManagedConnectorStatus = 'included' | 'exhausted' | 'not_included' | 'not_configured'
+
+export type ManagedConnectorUsage = {
+  period: string
+  includedUsd: number
+  spentUsd: number
+  heldUsd: number
+  resetsAt: string
+}
+
+export type ManagedConnectorView = {
+  id: ManagedConnectorId
+  name: string
+  status: ManagedConnectorStatus
+  usage?: ManagedConnectorUsage
+}
+
 export type TeamConnectorsBundle = {
   sharing?: Record<string, { owned: boolean; shared: boolean }>
   // Optional: an older/mismatched backend may omit it, in which case the
@@ -152,6 +171,7 @@ export type TeamConnectorsBundle = {
     linkedChannels?: SlackLinkedChannelsSummary
   }
   lark: { installation: LarkInstallation | null }
+  managedConnectors?: ManagedConnectorView[]
 }
 
 export type SlackLinkedChannelsSummary = {

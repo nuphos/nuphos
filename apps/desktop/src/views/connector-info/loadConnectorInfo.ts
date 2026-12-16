@@ -106,7 +106,6 @@ const opsLoaders: ConnectorInfoLoaders = {
           ? [{ label: t('Connected'), value: new Date(item.createdAt).toLocaleString() }]
           : []),
       ],
-      // An organization's installation page is where its repository access changes.
       externalUrl: githubInstallationSettingsUrl(item) ?? `https://github.com/${item.accountLogin}`,
       externalLabel: githubInstallationSettingsUrl(item)
         ? t('Repository access')
@@ -204,6 +203,8 @@ async function listConnectorIds(
   if (provider === 'instabox') return (await api.instaboxAccounts(teamId)).map((item) => item.id)
   if (provider === 'posthog')
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)
+  if (provider === 'monid') return []
+
   switch (provider) {
     case 'aws':
       return unique((await api.atlasListAwsAccounts(teamId)).map((item) => item.accountId))
@@ -265,8 +266,7 @@ async function listConnectorIds(
       return (await api.atlasListGitlabBindings(teamId)).map((item) => item.id)
     case 'grafana':
       return (await api.atlasListGrafanaInstances(teamId)).map((item) => item.id)
-    // These providers have one team-scoped installation rather than an ID
-    // collection. Their loaders decide whether an installation is available.
+    // Single team-scoped installations.
     case 'discord':
     case 'slack':
     case 'lark':
