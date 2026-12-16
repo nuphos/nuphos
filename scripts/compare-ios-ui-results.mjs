@@ -53,14 +53,11 @@ export function compare(branch, main, added = new Set(), defined) {
     else if (before === undefined && !added.has(testName(test))) notOnMain.push(test)
     else newFailures.push(test)
   }
-  // Fewer tests than main means the run stopped partway, as when the app crashes: a test that
-  // passed on main and never ran here counts as failing. A renamed test keeps the count, and a test
-  // added to main after this checkout's merge ref is not in it.
-  if (branch.size < main.size) {
-    for (const [test, before] of main)
-      if (before === 'Passed' && !branch.has(test) && (!defined || defined.has(testName(test))))
-        newFailures.push(`${test} (did not run)`)
-  }
+  // A test that passed on main and never ran here counts as failing, as when the app crashes. A
+  // renamed test, or one added to main after this checkout's merge ref, is not in `defined`.
+  for (const [test, before] of main)
+    if (before === 'Passed' && !branch.has(test) && (!defined || defined.has(testName(test))))
+      newFailures.push(`${test} (did not run)`)
 
   return {
     newFailures: newFailures.sort(),

@@ -94,6 +94,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
+          set -o pipefail
           tests=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files" --jq '.[].filename' | node scripts/ios-ui-pr-tests.mjs)
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "Ran ${tests//nuphos-iosUITests\//}" >> "$GITHUB_STEP_SUMMARY"
