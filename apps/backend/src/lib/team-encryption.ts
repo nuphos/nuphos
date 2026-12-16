@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
-import { capabilities } from '@/lib/identity/encryption'
+import { capabilities, isEnvelope } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
@@ -56,17 +56,32 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   return capabilities(team?.encryption?.state)
 }
 
-export type EncryptedTurn = { teamId: string; conversationId: string }
+export type EncryptedTurn = { teamId: string; conversationId: string; parentId?: string }
 
 /**
  * How an end-to-end encrypted team's turn names its team and conversation (nuphos/nuphos#7150):
  * the computer opens the turn and seals the reply for exactly that place, and refuses otherwise.
+ * A Task's turn also names its parent, where the computer seals what it reports (#7259).
  */
 export async function encryptedTurn({
   teamId,
   conversationId,
 }: EncryptedTurn): Promise<EncryptedTurn | undefined> {
-  return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
+  if ((await teamCapabilities(teamId)).plaintextTurns) return undefined
+  const { getConversationBySessionId } = await import('@/lib/agent/db')
+  const parentId = (await getConversationBySessionId(conversationId))?.parentSessionId
+
+  return { teamId, conversationId, ...(parentId ? { parentId } : {}) }
+}
+
+/**
+ * In an end-to-end encrypted team an agent's messaging tools take only text its computer sealed
+ * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it.
+ */
+export async function plaintextRefused(teamId: string, text: string): Promise<string | undefined> {
+  if (isEnvelope(text) || (await teamCapabilities(teamId)).plaintextTurns) return undefined
+
+  return 'This team is end-to-end encrypted, and this computer sent the text unsealed. Update the Nuphos app on this computer.'
 }
 
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
