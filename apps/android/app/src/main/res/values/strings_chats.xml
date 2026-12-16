@@ -29,6 +29,8 @@
     <string name="chats_more_actions">More actions</string>
     <string name="chats_is_typing">%1$s is typing</string>
     <string name="chats_is_thinking">%1$s is thinking</string>
+    <string name="chats_handling_it">Handling it</string>
+    <string name="chats_is_handling_it">%1$s is handling it</string>
     <string name="chats_working_two">%1$s and %2$s are working…</string>
     <plurals name="chats_working_others">
         <item quantity="one">%1$s, %2$s and %3$d other are working…</item>

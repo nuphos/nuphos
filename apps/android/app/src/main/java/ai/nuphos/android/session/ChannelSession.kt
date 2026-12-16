@@ -443,6 +443,12 @@ class ChannelSession(
 
     /** A pushed change waits to be read: more changes before that read need no read of their own. */
     private val changePending = AtomicBoolean(false)
+    /**
+     * Invoked when the team's change stream reports a change to another conversation
+     * (such as a Bot's sub-Task starting or finishing), so the store can refresh promptly.
+     */
+    @Volatile
+    var onOtherConversationChange: ((String) -> Unit)? = null
 
     /**
      * Until cancelled, while the chat is on screen. The server pushes which conversations changed
@@ -477,7 +483,11 @@ class ChannelSession(
             val started = System.nanoTime()
             val pushes = try {
                 transport.changes(opened = { wakes.trySend(Wake.UP) }) { sessionId ->
-                    if (sessionId == channelId && changePending.compareAndSet(false, true)) wakes.trySend(Wake.CHANGED)
+                    if (sessionId == channelId) {
+                        if (changePending.compareAndSet(false, true)) wakes.trySend(Wake.CHANGED)
+                    } else {
+                        onOtherConversationChange?.invoke(sessionId)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

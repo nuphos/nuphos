@@ -28,6 +28,8 @@
     <string name="chats_more_actions">更多操作</string>
     <string name="chats_is_typing">%1$s 正在输入</string>
     <string name="chats_is_thinking">%1$s 正在思考</string>
+    <string name="chats_handling_it">处理中</string>
+    <string name="chats_is_handling_it">%1$s 正在处理中</string>
     <string name="chats_working_two">%1$s 和 %2$s 正在处理…</string>
     <plurals name="chats_working_others">
         <item quantity="other">%1$s、%2$s 和另外 %3$d 人正在处理…</item>

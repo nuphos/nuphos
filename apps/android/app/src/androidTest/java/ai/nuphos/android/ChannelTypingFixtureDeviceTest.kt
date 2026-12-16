@@ -372,4 +372,32 @@ class ChannelTypingFixtureDeviceTest {
         compose.waitUntil(8_000) { checks.get() > stopped }
         assertEquals(listed, listings.get())
     }
+
+    @Test fun fallbackHandlingItShowsCompactLineWithoutCapsule() {
+        val agent = ChannelAgent("agent-ops", "Release ops", avatar = "02-leonardo")
+        val agents = mutableStateOf(listOf(agent))
+        val opened = AtomicInteger()
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store) {
+                    Surface(Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            TypingSlot(agents.value, workOf = { { opened.incrementAndGet(); Unit } }, fallback = true)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("channel-work-line"))
+            .assertExists()
+            .assertHasNoClickAction()
+            .assertContentDescriptionEquals("Release ops is handling it")
+            .assert(hasText("Handling it"))
+        compose.onNode(hasTestTag("channel-work-elapsed")).assertDoesNotExist()
+        capture("channel-work-line-fallback")
+        inst.runOnMainSync { agents.value = emptyList() }
+        compose.waitForIdle()
+        compose.onNode(hasTestTag("channel-work-line")).assertDoesNotExist()
+    }
 }
