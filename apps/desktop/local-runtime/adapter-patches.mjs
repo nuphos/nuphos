@@ -19,18 +19,15 @@ function replaceOnce(source, anchor, replacement) {
  * skills sync at fixed Linux paths; on a desktop both live beside the adapter,
  * and the bridge runs on Electron's own Node.
  */
-/** The MCP bridge beside the adapter, run on Electron's own Node. */
+/**
+ * The MCP bridge beside the adapter. It runs on Electron's own Node because the
+ * bridge config passes ELECTRON_RUN_AS_NODE on from the adapter's env.
+ */
 export function patchDesktopBridge(source) {
-  const patched = replaceOnce(
+  return replaceOnce(
     source,
     "args: ['/opt/nuphos-runtime/mcp-http-bridge.mjs', server.url],",
     "args: [env.NUPHOS_MCP_BRIDGE ?? '/opt/nuphos-runtime/mcp-http-bridge.mjs', server.url],",
-  )
-
-  return replaceOnce(
-    patched,
-    "env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: dir }],",
-    "env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: dir }, { name: 'ELECTRON_RUN_AS_NODE', value: '1' }],",
   )
 }
 

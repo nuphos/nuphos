@@ -417,6 +417,43 @@ export function instructionsBlock(text) {
   return { type: 'text', text: `<nuphos-instructions>\n${text}\n</nuphos-instructions>` }
 }
 
+/**
+ * Why the session's bridged `nuphos-tools` server cannot list its tools, or undefined when it
+ * can (or the session has none). An agent quietly drops an MCP server that fails, so the session
+ * would open without the Nuphos tools and no one would learn why.
+ */
+export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
+  const server = servers.find((s) => s?.name === 'nuphos-tools' && s.command)
+  if (!server) return Promise.resolve(undefined)
+  return new Promise((resolve) => {
+    const child = spawn(server.command, server.args ?? [], {
+      env: Object.fromEntries((server.env ?? []).map(({ name, value }) => [name, value])),
+      windowsHide: true,
+    })
+    let stderr = ''
+    const done = (problem) => {
+      clearTimeout(timer)
+      child.kill()
+      resolve(problem)
+    }
+    const timer = setTimeout(() => done(`no answer in ${timeoutMs / 1000}s`), timeoutMs)
+    child.on('error', (error) => done(error.message))
+    child.on('close', (code) => {
+      const error = stderr.split('\n').find((line) => /Error\b/u.test(line))?.trim()
+      done(`the MCP bridge exited (${code})${error ? `: ${error}` : ''}`)
+    })
+    child.stderr.on('data', (chunk) => (stderr = `${stderr}${chunk}`.slice(0, 4000)))
+    createInterface({ input: child.stdout }).once('line', (line) => {
+      let reply
+      try {
+        reply = JSON.parse(line)
+      } catch {}
+      done(reply?.result ? undefined : (reply?.error?.message ?? 'no tool list'))
+    })
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
+  })
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -1037,6 +1074,16 @@ export function runShim({
       _meta: meta,
       mcpServers: nuphosBridgeMcpServers(message.params?.mcpServers ?? [], runtimeEnv),
     }
+    const problem = await nuphosToolsProblem(params.mcpServers)
+    if (problem)
+      return write({
+        jsonrpc: '2.0',
+        id: message.id,
+        error: {
+          code: -32603,
+          message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
+        },
+      })
     spec.mcpServers?.(agentEnvironment, params.mcpServers)
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {

@@ -1,7 +1,7 @@
 // Stdio MCP server that forwards each JSON-RPC message to one Nuphos MCP
 // endpoint (Streamable HTTP, JSON-response mode) and authorizes every request
 // with the conversation token OpenAB keeps current in OPENAB_CREDENTIALS_DIR.
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
 import { join } from 'node:path'
@@ -119,7 +119,17 @@ export async function tracedRelay(line, { post = postJson, write, log, ...option
   log({ event: 'end', ids, method, status, bytes, ms: Date.now() - started, outcome })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Node resolves symlinks in the module's own path but not in argv[1], so compare real paths:
+// a bridge started through a symlink (Android's /data/user/0, a linked app folder) must not exit.
+function isMain() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) {
   const url = new URL(process.argv[2])
   const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
   const log = (entry) => process.stderr.write(`mcp-http-bridge: ${JSON.stringify(entry)}\n`)

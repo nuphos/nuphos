@@ -297,6 +297,34 @@ test(
   },
 )
 
+test(
+  'an Antigravity CLI too old for the Nuphos tools asks for an update instead of starting',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-agy-version-'))
+    const file = path.join(dir, 'agy')
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const probe = (version: string) => {
+      writeFileSync(
+        file,
+        `#!/bin/sh\nif [ "$1" = "--version" ]; then echo ${version}; else echo Gemini; fi\n`,
+        { mode: 0o700 },
+      )
+
+      return probeAgentCli('antigravity', { HOME: dir, PATH: dir }, path.join(dir, 'home'))
+    }
+
+    assert.deepEqual(await probe('1.4.9'), {
+      installed: false,
+      error:
+        'Antigravity 1.4.9 is too old to run here. Update Antigravity to 1.5.0 or newer, then try again.',
+    })
+    assert.equal((await probe('1.5.0')).installed, true)
+    assert.equal((await probe('1.6.2')).installed, true)
+  },
+)
+
 test('a Codex API key login says so without the part of the key Codex prints', () => {
   assert.deepEqual(parseCodexLoginStatus('Logged in using an API key - sk-proj-***67890\n'), {
     loggedIn: true,
