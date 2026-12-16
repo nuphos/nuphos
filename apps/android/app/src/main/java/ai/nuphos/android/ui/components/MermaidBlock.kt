@@ -102,7 +102,7 @@ internal object Mermaid {
 
     /** Encodes [value] as a JS string literal that cannot break out of a `<script>` tag. */
     fun jsonString(value: String): String = JsonPrimitive(value).toString()
-        .replace("</", "<\\/")
+        .replace("<", "\\u003c")
         .replace("\u2028", "\\u2028")
         .replace("\u2029", "\\u2029")
 

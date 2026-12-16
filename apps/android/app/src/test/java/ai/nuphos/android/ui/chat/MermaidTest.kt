@@ -24,7 +24,15 @@ class MermaidTest {
     @Test fun escapesScriptClosersInJsonLiteral() {
         val encoded = Mermaid.jsonString("A[\"</script><script>alert(1)</script>\"]")
         assertFalse(encoded.contains("</script>"))
-        assertTrue(encoded.contains("<\\/script>"))
+        assertFalse(encoded.contains("<"))
+        assertTrue(encoded.contains("\\u003c/script>"))
+    }
+
+    @Test fun escapesHtmlCommentScriptOpenInJsonLiteral() {
+        val encoded = Mermaid.jsonString("graph TD\nA[\"<!-- <script> demo\"] ==> B")
+        assertFalse(encoded.contains("<!--"))
+        assertFalse(encoded.contains("<script"))
+        assertTrue(encoded.contains("\\u003c!-- \\u003cscript>"))
     }
 
     @Test fun documentPutsStrictOfflineCspBeforeScript() {

@@ -82,10 +82,13 @@ class MermaidFixtureDeviceTest {
             compose.onAllNodesWithTag("mermaid-fullscreen-dialog").fetchSemanticsNodes().isEmpty()
         }
 
-        // Switch to Dark mode and capture both inline and fullscreen screenshots.
+        // Switch to Dark mode and confirm the inline card and fallback stay intact.
         dark.value = true
-        compose.waitForIdle()
-        Thread.sleep(400)
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("mermaid-block").fetchSemanticsNodes().size == 1 &&
+                compose.onAllNodesWithTag("mermaid-loading").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithTag("markdown-code-block").fetchSemanticsNodes().size == 1
+        }
         capture("mermaid-inline-dark")
 
         compose.onNodeWithTag("mermaid-expand").performClick()
