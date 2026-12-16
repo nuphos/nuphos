@@ -634,12 +634,14 @@ private fun Modifier.trimBottom(amount: Dp) = layout { measurable, constraints -
 
 @Composable
 private fun NuphosCodeBlock(code: String, language: String?, style: TextStyle, codeShade: Color, textColor: Color) {
-    if (Visualize.runs(language, code) && !LocalMarkdownStreaming.current) {
-        DisableSelection {
+    when {
+        Visualize.runs(language, code) && !LocalMarkdownStreaming.current -> DisableSelection {
             VisualizeBlock(code) { CodeBlockBody(code, language, style, codeShade, textColor) }
         }
-    } else {
-        CodeBlockBody(code, language, style, codeShade, textColor)
+        Mermaid.runs(language, code) && !LocalMarkdownStreaming.current -> DisableSelection {
+            MermaidBlock(code, codeShade) { CodeBlockBody(code, language, style, codeShade, textColor) }
+        }
+        else -> CodeBlockBody(code, language, style, codeShade, textColor)
     }
 }
 
