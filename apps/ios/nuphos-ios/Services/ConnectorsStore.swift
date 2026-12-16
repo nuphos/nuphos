@@ -14,7 +14,8 @@ final class ConnectorsStore {
     private(set) var inventory: ConnectorInventory?
     private(set) var phase: Phase = .idle
     /// The connector a connect flow is currently running for: a team connector's key, or
-    /// `personalKey(_:)` for the member's own account, so GitHub's two rows spin apart.
+    /// `personalKey(_:account:)` for the member's own account, so GitHub's two rows spin apart and
+    /// so do two accounts' Reconnect.
     private(set) var connecting: String?
     /// Last connect failure, surfaced as an alert. Cancellation is not an error.
     var connectError: String?
@@ -40,7 +41,10 @@ final class ConnectorsStore {
     /// The team `googleClient` belongs to.
     private var googleClientTeamId: String?
 
-    static func personalKey(_ provider: String) -> String { "personal:\(provider)" }
+    /// A new account is keyed by its provider; reconnecting one, by that account too.
+    static func personalKey(_ provider: String, account: String? = nil) -> String {
+        account.map { "personal:\(provider):\($0)" } ?? "personal:\(provider)"
+    }
 
     init(token: String) {
         self.token = token
@@ -157,11 +161,12 @@ final class ConnectorsStore {
     /// Signs in to the member's own account for `provider` (e.g. "gmail"), as the desktop's
     /// Connectors page does: the backend stages the grant and redirects to
     /// `nuphos://personal-credential?provider&state&code`, and claiming it saves the credential.
-    /// Returns true when it was saved; a cancelled sign-in returns false quietly.
+    /// Returns true when it was saved; a cancelled sign-in returns false quietly. `reconnecting` is
+    /// the account whose Reconnect started it, so only that account's button spins.
     @discardableResult
-    func connectPersonal(provider: String, teamId: String) async -> Bool {
+    func connectPersonal(provider: String, teamId: String, reconnecting account: String? = nil) async -> Bool {
         guard connecting == nil else { return false }
-        connecting = Self.personalKey(provider)
+        connecting = Self.personalKey(provider, account: account)
         defer { connecting = nil }
 
         do {

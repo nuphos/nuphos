@@ -25,6 +25,12 @@ enum PersonalConnector {
                  summary: "Find, read and save your own files.", category: .document),
         Provider(key: "google-calendar", title: "Google Calendar", logo: "logo-google-calendar",
                  summary: "Check your schedule and set up events.", category: .projectManagement),
+        Provider(key: "google-sheets", title: "Google Sheets", logo: "logo-google-sheets",
+                 summary: "Read and edit your spreadsheets.", category: .document),
+        Provider(key: "google-docs", title: "Google Docs", logo: "logo-google-docs",
+                 summary: "Read and edit your documents.", category: .document),
+        Provider(key: "google-slides", title: "Google Slides", logo: "logo-google-slides",
+                 summary: "Read and edit your presentations.", category: .document),
         Provider(key: "outlook", title: "Outlook", logo: "logo-outlook",
                  summary: "Read, draft and send your Outlook mail.", category: .email),
         Provider(key: "outlook-calendar", title: "Outlook Calendar", logo: "logo-outlook",
@@ -35,7 +41,9 @@ enum PersonalConnector {
                  summary: "Read and post your chats and channel messages. Work or school account.", category: .messaging),
     ]
 
-    static let google: Set<String> = ["gmail", "google-drive", "google-calendar"]
+    static let google: Set<String> = [
+        "gmail", "google-drive", "google-calendar", "google-sheets", "google-docs", "google-slides",
+    ]
     static let microsoft: Set<String> = ["outlook", "outlook-calendar", "onedrive", "microsoft-teams"]
     /// Only these keep several accounts side by side; a Google or Microsoft grant is one per team.
     static let multiAccount: Set<String> = ["github", "linear"]

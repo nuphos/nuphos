@@ -55,7 +55,7 @@ struct ConnectorCatalogTests {
     @Test static func placesEveryOwnAccountInACatalogCategory() {
         #expect(PersonalConnector.providers.map(\.category) == [
             .sourceControl, .projectManagement, .email, .document, .projectManagement,
-            .email, .projectManagement, .document, .messaging,
+            .document, .document, .document, .email, .projectManagement, .document, .messaging,
         ])
     }
 }

@@ -151,8 +151,9 @@ extension ConnectorsStore {
 
     /// Signs in as onboarding and question cards do, then refreshes both the accounts and the
     /// credential options a Bot's picker reads, so the new account is offered there at once.
-    func signIn(_ provider: PersonalConnector.Provider, teamId: String, refreshing store: AgentStore) async {
-        guard await connectPersonal(provider: provider.key, teamId: teamId) else { return }
+    func signIn(_ provider: PersonalConnector.Provider, teamId: String, reconnecting account: String? = nil,
+                refreshing store: AgentStore) async {
+        guard await connectPersonal(provider: provider.key, teamId: teamId, reconnecting: account) else { return }
         await loadPersonal(teamId: teamId)
         await store.loadCredentialOptions(force: true)
     }

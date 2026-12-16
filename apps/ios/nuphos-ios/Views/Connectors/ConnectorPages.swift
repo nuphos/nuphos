@@ -124,7 +124,10 @@ struct PersonalConnectorPage: View {
 
     private var provider: PersonalConnector.Provider? { PersonalConnector.provider(key) }
     private var busy: Bool { connectors.connecting != nil || connectors.disconnecting != nil }
-    private var signingIn: Bool { connectors.connecting == ConnectorsStore.personalKey(key) }
+    /// Whether the sign-in for a new account, or `account`'s Reconnect, is running.
+    private func signingIn(_ account: PersonalCredential? = nil) -> Bool {
+        connectors.connecting == ConnectorsStore.personalKey(key, account: account?.id)
+    }
 
     var body: some View {
         content
@@ -170,10 +173,12 @@ struct PersonalConnectorPage: View {
                     Section {
                         AccountSummary(account: account)
                         if account.reconnectRequired {
-                            Button { signIn(provider) } label: { busyLabel("Reconnect", running: signingIn) }
-                                .foregroundStyle(Theme.attention)
-                                .accessibilityLabel(Text("Reconnect \(account.login)"))
-                                .disabled(busy)
+                            Button { signIn(provider, reconnecting: account) } label: {
+                                busyLabel("Reconnect", running: signingIn(account))
+                            }
+                            .foregroundStyle(Theme.attention)
+                            .accessibilityLabel(Text("Reconnect \(account.login)"))
+                            .disabled(busy)
                         }
                         Button(role: .destructive) { confirming = account } label: {
                             busyLabel("Disconnect", running: connectors.disconnecting == account.id)
@@ -188,7 +193,7 @@ struct PersonalConnectorPage: View {
                 if accounts.isEmpty || PersonalConnector.multiAccount.contains(key) {
                     Section {
                         Button { signIn(provider) } label: {
-                            busyLabel(accounts.isEmpty ? "Connect" : "Connect another account", running: signingIn)
+                            busyLabel(accounts.isEmpty ? "Connect" : "Connect another account", running: signingIn())
                         }
                         .disabled(busy || (accounts.isEmpty && needsTeamClient))
                     } footer: {
@@ -223,8 +228,8 @@ struct PersonalConnectorPage: View {
         }
     }
 
-    private func signIn(_ provider: PersonalConnector.Provider) {
-        Task { await connectors.signIn(provider, teamId: teamId, refreshing: store) }
+    private func signIn(_ provider: PersonalConnector.Provider, reconnecting account: PersonalCredential? = nil) {
+        Task { await connectors.signIn(provider, teamId: teamId, reconnecting: account?.id, refreshing: store) }
     }
 }
 

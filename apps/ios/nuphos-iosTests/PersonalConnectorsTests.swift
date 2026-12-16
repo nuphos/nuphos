@@ -10,12 +10,25 @@ struct PersonalConnectorsTests {
     @Test static func listsTheDesktopProvidersInOrder() {
         #expect(PersonalConnector.providers.map(\.key) == [
             "github", "linear", "gmail", "google-drive", "google-calendar",
+            "google-sheets", "google-docs", "google-slides",
             "outlook", "outlook-calendar", "onedrive", "microsoft-teams",
         ])
         #expect(PersonalConnector.providers.map(\.title) == [
             "GitHub", "Linear", "Gmail", "Google Drive", "Google Calendar",
+            "Google Sheets", "Google Docs", "Google Slides",
             "Outlook", "Outlook Calendar", "OneDrive", "Microsoft Teams",
         ])
+    }
+
+    /// The lists kept by hand stay in step: every personal tool onboarding offers can be managed
+    /// here, and every Google provider shares the team's Google grant.
+    @Test static func coversOnboardingsPersonalToolsAndEveryGoogleProvider() {
+        let keys = Set(PersonalConnector.providers.map(\.key))
+        let onboarding = Set(OnboardingConnectors.tools.filter { $0.kind == .personal }.map(\.key))
+        #expect(onboarding.isSubset(of: keys), "missing \(onboarding.subtracting(keys).sorted())")
+        let google = Set(keys.filter { $0 == "gmail" || $0.hasPrefix("google-") })
+        #expect(google == PersonalConnector.google)
+        #expect(PersonalConnector.google.isSubset(of: keys) && PersonalConnector.microsoft.isSubset(of: keys))
     }
 
     @Test static func keepsATeamScopedAccountToItsOwnTeam() throws {
@@ -50,6 +63,7 @@ struct PersonalConnectorsTests {
         let own = TeamGoogleClient(clientId: "client.apps.example")
         #expect(PersonalConnector.needsTeamGoogleClient("gmail", client: missing))
         #expect(PersonalConnector.needsTeamGoogleClient("google-calendar", client: missing))
+        #expect(PersonalConnector.needsTeamGoogleClient("google-sheets", client: missing))
         #expect(!PersonalConnector.needsTeamGoogleClient("gmail", client: composio))
         #expect(!PersonalConnector.needsTeamGoogleClient("gmail", client: own))
         #expect(!PersonalConnector.needsTeamGoogleClient("gmail", client: nil))
@@ -99,6 +113,41 @@ struct PersonalConnectorsTests {
         #expect(store.googleClient == TeamGoogleClient(clientId: nil))
     }
 
+    /// The backend for `spinsOnlyTheAccountBeingReconnected`: holds the sign-in's start, then refuses it.
+    private final class SlowStart: URLProtocol, @unchecked Sendable {
+        nonisolated(unsafe) static var asked = false
+        override class func canInit(with request: URLRequest) -> Bool {
+            request.url?.path.hasSuffix("/personal-credentials/github/start") == true
+        }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url else { return }
+            Self.asked = true
+            Thread.sleep(forTimeInterval: 0.5)
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 500, httpVersion: "HTTP/1.1",
+                                                                   headerFields: ["Content-Type": "application/json"])!,
+                                cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"error":"unavailable"}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    @Test @MainActor static func spinsOnlyTheAccountBeingReconnected() async throws {
+        URLProtocol.registerClass(SlowStart.self)
+        defer { URLProtocol.unregisterClass(SlowStart.self) }
+        let store = ConnectorsStore(token: "test")
+        let reconnect = Task { await store.connectPersonal(provider: "github", teamId: "team-a", reconnecting: "c2") }
+        for _ in 0..<200 where !SlowStart.asked { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(SlowStart.asked)
+        // ada-work's Reconnect is running: neither ada's Reconnect nor Connect another account spins.
+        #expect(store.connecting == ConnectorsStore.personalKey("github", account: "c2"))
+        #expect(store.connecting != ConnectorsStore.personalKey("github", account: "c1"))
+        #expect(store.connecting != ConnectorsStore.personalKey("github"))
+        #expect(await reconnect.value == false)
+        #expect(store.connecting == nil)
+    }
+
     @Test static func onlyGitHubAndLinearKeepSeveralAccounts() {
         let multi = PersonalConnector.providers.map(\.key).filter(PersonalConnector.multiAccount.contains)
         #expect(multi == ["github", "linear"])
@@ -109,6 +158,7 @@ struct PersonalConnectorsTests {
         #expect(PersonalConnector.disconnectCopy("linear") == .account)
         #expect(PersonalConnector.disconnectCopy("gmail") == .google)
         #expect(PersonalConnector.disconnectCopy("google-drive") == .google)
+        #expect(PersonalConnector.disconnectCopy("google-slides") == .google)
         #expect(PersonalConnector.disconnectCopy("outlook") == .neutral)
         #expect(PersonalConnector.disconnectCopy("microsoft-teams") == .neutral)
     }
