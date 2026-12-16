@@ -121,8 +121,11 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 }
 
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
+  const hostHome = envValue(launch.env, 'HOME')
+
   return {
     ...agentCliEnv(launch),
+    ...(hostHome ? { HOME: hostHome } : {}),
     ...codexModeEnv(launch.provider),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
