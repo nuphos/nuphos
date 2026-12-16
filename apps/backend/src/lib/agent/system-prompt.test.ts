@@ -89,4 +89,13 @@ describe('vendored prompt files', () => {
     expect(prompt).not.toContain('git, gh, aws, gcloud, kubectl, helm')
     expect(prompt).not.toContain("team's workspace")
   })
+
+  // A Bot that does not know it can reach a teammate's Bot pretends it did (#7312).
+  it('tells the agent it can reach a teammate or their Bot', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('`team_directory`')
+    expect(prompt).toContain('`channel_create`')
+    expect(prompt).toContain('Never say a message was delivered unless a tool call sent it')
+  })
 })

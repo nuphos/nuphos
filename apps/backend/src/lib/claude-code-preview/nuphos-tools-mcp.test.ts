@@ -36,6 +36,11 @@ describe('nuphos-tools surface', () => {
     expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('use `personal` only for user-specific')
   })
 
+  test('tells Claude how to reach a teammate or their Bot', () => {
+    expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('find them with team_directory')
+    expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('open a chat with channel_create')
+  })
+
   test('routes sub-agent requests to create_thread', () => {
     expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('use create_thread, not your')
     expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('list_recent_conversations children:true')
