@@ -123,9 +123,9 @@ export async function approveAppForComputerUse(
   return card.ask()
 }
 
-// Claude Code and Codex ask before each `nuphos-tools` call, and Antigravity before each
-// call through its dispatcher, so the permission bridge decides those. Any other runtime
-// runs a call as soon as its agent makes it.
+// Claude Code, Codex and Antigravity ask before each `nuphos-tools` call, so the
+// permission bridge decides those. Any other runtime runs a call as soon as its agent
+// makes it.
 const RUNTIMES_THAT_ASK = new Set<OpenAbProvider>(['claude-code', 'codex', 'antigravity'])
 
 /** Why this call may not run, or undefined once it may: the bridge's rules, decided here. */

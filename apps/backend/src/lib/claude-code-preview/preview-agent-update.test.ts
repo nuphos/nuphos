@@ -115,42 +115,25 @@ describe('prettifyToolTitle', () => {
   })
 
   // Everything keyed on a tool's name — the unattended rules, the desktop's cards, the
-  // step title — would otherwise see every Antigravity call as the dispatcher (#5108).
-  test.each(['Run mcp_nuphos-tools_nuphos_tool', 'mcp__nuphos-tools__nuphos_tool'])(
-    'a dispatched call titled %s reads as a call to the tool it ran',
-    (title) => {
-      const update = parseToolUpdate('tc-9', {
-        title,
-        status: 'pending',
-        rawInput: {
-          tool: 'render_artifact',
-          arguments: { label: 'Showing the report', html: '<p/>' },
-        },
-      })
+  // step title — needs Antigravity's lazy MCP call read as the tool it ran.
+  test('an Antigravity MCP call reads as a call to the tool it ran', () => {
+    const update = parseToolUpdate('tc-9', {
+      title: 'MCP Tool render_artifact',
+      kind: 'execute',
+      status: 'pending',
+      rawInput: {
+        ServerName: 'nuphos-tools',
+        ToolName: 'render_artifact',
+        Arguments: { label: 'Showing the report', html: '<p/>' },
+      },
+    })
 
-      expect(update).toMatchObject({
-        mcpToolId: 'mcp__nuphos-tools__render_artifact',
-        rawInput: { label: 'Showing the report', html: '<p/>' },
-        title: 'Showing the report',
-      })
-    },
-  )
-
-  test.each(['Run mcp_nuphos-tools_nuphos_tool', 'mcp__nuphos-tools__nuphos_tool'])(
-    "reading a schema titled %s runs nothing, so it stays the dispatcher's own call",
-    (title) => {
-      const update = parseToolUpdate('tc-10', {
-        title,
-        status: 'pending',
-        rawInput: { tool: 'channel_post' },
-      })
-
-      expect(update).toMatchObject({
-        mcpToolId: 'mcp__nuphos-tools__nuphos_tool',
-        rawInput: { tool: 'channel_post' },
-      })
-    },
-  )
+    expect(update).toMatchObject({
+      mcpToolId: 'mcp__nuphos-tools__render_artifact',
+      rawInput: { label: 'Showing the report', html: '<p/>' },
+      title: 'Showing the report',
+    })
+  })
 
   test('a normal tool update parses exactly as before', () => {
     const update = parseToolUpdate('tc-8', {
