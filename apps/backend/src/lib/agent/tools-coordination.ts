@@ -105,7 +105,7 @@ export function createCoordinationTools(userId: string, sessionId: string, teamI
           'Reports and notifications are deduplicated by report_id; retry the same id and payload after a delivery error.',
         inputSchema: z.object(reportShape),
         execute: async ({ report_id, status, summary, data }) => {
-          const refused = await plaintextRefused(teamId, summary)
+          const refused = await plaintextRefused(teamId, summary, data)
 
           if (refused) throw new Error(refused)
           const { reportTask } = await import('./task-reports')

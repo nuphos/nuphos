@@ -35,6 +35,11 @@ afterAll(() => {
 })
 
 const ctx = { userId: 'owner', teamId: TEAM, sessionId: 'source', locale: 'en' }
+const report = async (summary: string, data?: Record<string, unknown>) =>
+  createCoordinationTools('owner', 'source', TEAM).report_task.execute?.(
+    { label: 'x', report_id: 'r', status: 'ready', summary, data },
+    { toolCallId: 't', messages: [] },
+  )
 const calls: Record<string, (text: string) => Promise<unknown>> = {
   send_message_to_thread: async (prompt) =>
     threadToolModule({ publish: async () => {} })
@@ -44,14 +49,11 @@ const calls: Record<string, (text: string) => Promise<unknown>> = {
     channelToolModule()
       .handlers(ctx as PreviewToolContext)
       .channel_post?.({ label: 'x', channelId: ID, text }),
-  report_task: async (summary) =>
-    createCoordinationTools('owner', 'source', TEAM).report_task.execute?.(
-      { label: 'x', report_id: 'r', status: 'ready', summary },
-      { toolCallId: 't', messages: [] },
-    ),
+  report_task: async (summary) => report(summary),
 }
-const outcome = (name: string, text: string) =>
-  calls[name]!(text).then(JSON.stringify, (error: Error) => error.message)
+const settled = async (call: Promise<unknown>) =>
+  call.then(JSON.stringify, (error: Error) => error.message)
+const outcome = async (name: string, text: string) => settled(calls[name]!(text))
 
 test.each(Object.keys(calls))('%s refuses plaintext in an encrypted team only', async (name) => {
   for (const encrypted of ['enabling', 'on'] as const) {
@@ -61,4 +63,11 @@ test.each(Object.keys(calls))('%s refuses plaintext in an encrypted team only', 
   }
   state = 'off'
   expect(await outcome(name, 'the result')).toContain('went on')
+})
+
+test('report_task takes no data in an encrypted team, as nothing seals it', async () => {
+  state = 'on'
+  expect(await settled(report(SEALED, { result: 'the result' }))).toContain('end-to-end encrypted')
+  state = 'off'
+  expect(await settled(report('the result', { result: 'the result' }))).toContain('went on')
 })

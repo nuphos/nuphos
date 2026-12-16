@@ -56,32 +56,33 @@ export async function teamCapabilities(teamId?: string | null): Promise<TeamCapa
   return capabilities(team?.encryption?.state)
 }
 
-export type EncryptedTurn = { teamId: string; conversationId: string; parentId?: string }
+export type EncryptedTurn = { teamId: string; conversationId: string }
 
 /**
  * How an end-to-end encrypted team's turn names its team and conversation (nuphos/nuphos#7150):
  * the computer opens the turn and seals the reply for exactly that place, and refuses otherwise.
- * A Task's turn also names its parent, where the computer seals what it reports (#7259).
  */
 export async function encryptedTurn({
   teamId,
   conversationId,
 }: EncryptedTurn): Promise<EncryptedTurn | undefined> {
-  if ((await teamCapabilities(teamId)).plaintextTurns) return undefined
-  const { getConversationBySessionId } = await import('@/lib/agent/db')
-  const parentId = (await getConversationBySessionId(conversationId))?.parentSessionId
-
-  return { teamId, conversationId, ...(parentId ? { parentId } : {}) }
+  return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
 }
 
 /**
- * In an end-to-end encrypted team an agent's messaging tools take only text its computer sealed
- * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it.
+ * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed
+ * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it. A
+ * value left out is fine; anything else given must be an envelope.
  */
-export async function plaintextRefused(teamId: string, text: string): Promise<string | undefined> {
-  if (isEnvelope(text) || (await teamCapabilities(teamId)).plaintextTurns) return undefined
+export async function plaintextRefused(
+  teamId: string,
+  ...values: unknown[]
+): Promise<string | undefined> {
+  const sealed = values.every((value) => value === undefined || isEnvelope(value))
 
-  return 'This team is end-to-end encrypted, and this computer sent the text unsealed. Update the Nuphos app on this computer.'
+  if (sealed || (await teamCapabilities(teamId)).plaintextTurns) return undefined
+
+  return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
 
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
