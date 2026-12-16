@@ -12,15 +12,12 @@ import { startStack } from './stack.ts'
 
 import type { Stack } from './stack.ts'
 
+type Alert = { title?: string; body?: string }
 type Push = {
   at: number
   request: {
     collapseId?: string
-    payload: {
-      sessionId?: string
-      botId?: string
-      aps?: { alert?: { title?: string; body?: string } }
-    }
+    payload: { sessionId?: string; botId?: string; aps?: { alert?: Alert } }
   }
 }
 
@@ -38,27 +35,27 @@ const alerts = (): Push[] =>
     )
 const forSession = (id: string) => alerts().filter((e) => e.request.payload.sessionId === id)
 
-function client(apiUrl: string, token: string, teamId: string) {
+function client(apiUrl: string, token: string) {
   return async <T = unknown>(method: string, path: string, body?: object): Promise<T> => {
     const res = await fetch(apiUrl + path, {
       method,
       headers: {
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
         'content-type': 'application/json',
+        ...(token && { authorization: `Bearer ${token}` }),
       },
-      ...(body ? { body: JSON.stringify({ teamId, ...body }) } : {}),
+      ...(body ? { body: JSON.stringify(body) } : {}),
     })
     const text = await res.text()
 
     assert(res.ok, `${method} ${path}: ${String(res.status)} ${text}`)
 
-    return (text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : text) as T
+    return (text[0] === '{' ? JSON.parse(text) : text) as T
   }
 }
 
 async function joinTeammate(stack: Stack, ownerApi: ReturnType<typeof client>) {
   const email = `e2e-teammate-${String(Date.now())}@example.com`
-  const anon = client(stack.apiUrl, '', stack.teamId)
+  const anon = client(stack.apiUrl, '')
 
   await anon('POST', '/auth/email/request-code', { email })
   await until('teammate sign-in code', async () => Boolean(stack.signInCode(email)))
@@ -66,7 +63,7 @@ async function joinTeammate(stack: Stack, ownerApi: ReturnType<typeof client>) {
     email,
     code: stack.signInCode(email),
   })
-  const teammateApi = client(stack.apiUrl, token, stack.teamId)
+  const teammateApi = client(stack.apiUrl, token)
   const { invitation } = await ownerApi<{ invitation: { id: string } }>(
     'POST',
     `/teams/${stack.teamId}/invitations`,
@@ -78,19 +75,6 @@ async function joinTeammate(stack: Stack, ownerApi: ReturnType<typeof client>) {
   return { id: (await teammateApi<{ id: string }>('GET', '/auth/me')).id, api: teammateApi }
 }
 
-const chat = (as: ReturnType<typeof client>, id: string, text: string, mentions?: string[]) =>
-  as('POST', '/agent/chat', {
-    id,
-    messages: [
-      {
-        id: randomUUID(),
-        role: 'user',
-        parts: [{ type: 'text', text }],
-        ...(mentions ? { metadata: { mentions } } : {}),
-      },
-    ],
-  })
-
 try {
   const stack = await startStack({
     backendStub: {
@@ -98,36 +82,51 @@ try {
       env: { E2E_PUSH_CAPTURE: capture },
     },
   })
-  const api = client(stack.apiUrl, stack.token, stack.teamId)
+  const api = client(stack.apiUrl, stack.token)
   const ownerId = (await api<{ id: string }>('GET', '/auth/me')).id
   const { MongoClient, ObjectId } = (await import(
     resolve(import.meta.dirname, '../../apps/backend/node_modules/mongodb')
   )) as typeof import('mongodb')
   const mongo = await new MongoClient(stack.mongoUri).connect()
   const db = mongo.db('nuphos_e2e')
-  const conversations = db.collection('agent_conversations')
+  const conv = db.collection('agent_conversations')
   const finish = (label: string, marker: string) =>
     until(label, async () =>
       agentLog(stack).some((e) => e.event === 'finish' && e.marker === marker),
     )
+  const teamId = stack.teamId
   const bot = (title: string, avatar: string) =>
-    api<{ sessionId: string }>('POST', '/agent/bots', { title, avatar })
-
+    api<{ sessionId: string }>('POST', '/agent/bots', { teamId, title, avatar })
+  const chat = (as: ReturnType<typeof client>, id: string, text: string, mentions?: string[]) =>
+    as('POST', '/agent/chat', {
+      teamId,
+      id,
+      messages: [
+        {
+          id: randomUUID(),
+          role: 'user',
+          parts: [{ type: 'text', text }],
+          ...(mentions ? { metadata: { mentions } } : {}),
+        },
+      ],
+    })
   // Setup before registering a push device so setup turns spend no rate-limit or cooldown window.
   const directBot = await bot('E2E Direct Bot', '02-leonardo')
-  const decisionBot = await bot('E2E Decision Bot', '03-raphael')
-  const parentBot = await bot('E2E Parent Bot', '04-donatello')
-  const botChat = await api<{ sessionId: string }>('POST', '/agent/channels', {})
+  const decisionBot = await bot('E2E Decision Bot', '03-mona-lisa')
+  const parentBot = await bot('E2E Parent Bot', '04-venus')
+  const botChat = await api<{ sessionId: string }>('POST', '/agent/channels', {
+    teamId,
+  })
 
   await api('POST', `/agent/conversations/${botChat.sessionId}/agents`, {
+    teamId,
     sessionId: parentBot.sessionId,
   })
 
   const ask = JSON.stringify({
     label: 'Ask',
     category: 'preference',
-    question: 'Approve the E2E reply?',
-    body: 'Choose one.',
+    question: 'Approve?',
     options: ['Approve E2E_DELIVERY:bot-decision-answered', 'Skip'],
   })
 
@@ -139,7 +138,7 @@ try {
   let requestId = ''
 
   await until('the decision card to open', async () => {
-    const doc = await conversations.findOne({ sessionId: decisionBot.sessionId })
+    const doc = await conv.findOne({ sessionId: decisionBot.sessionId })
 
     requestId =
       (doc?.inputRequests as { id: string; status: string }[] | undefined)?.find(
@@ -156,13 +155,14 @@ try {
   await chat(api, nudgeTaskId, 'Seed E2E_DELIVERY:nudge-seed')
   await finish('nudgeTask seed turn', 'E2E_DELIVERY:nudge-seed')
   await api('POST', `/agent/conversations/${nudgeTaskId}/participants`, {
+    teamId,
     userIds: [teammate.id],
     grantComputerUse: true,
   })
   await api('PUT', `/agent/conversations/${nudgeTaskId}/parent`, {
+    teamId,
     parentSessionId: parentBot.sessionId,
   })
-
   // Register the owner's push device now: every check below starts with a clean push state.
   await api('PUT', '/push/devices', {
     token: 'ab'.repeat(32),
@@ -170,13 +170,11 @@ try {
     platform: 'ios',
     environment: 'sandbox',
   })
-
-  // 1. Direct owner message to a Bot session -> push.
+  // 1. Direct owner message -> push.
   await chat(api, directBot.sessionId, 'Hello directly E2E_DELIVERY:bot-direct')
   await finish('directBot turn', 'E2E_DELIVERY:bot-direct')
   await until('directBot push', async () => forSession(directBot.sessionId).length > 0)
-
-  // 2. Owner Inbox decision answer on a Bot session -> push.
+  // 2. Inbox decision answer -> push.
   await api(
     'POST',
     `/agent/conversations/${decisionBot.sessionId}/decisions/${requestId}/answer?teamId=${stack.teamId}`,
@@ -187,21 +185,21 @@ try {
   )
   await finish('decisionBot answer turn', 'E2E_DELIVERY:bot-decision-answered')
   await until('decisionBot push', async () => forSession(decisionBot.sessionId).length > 0)
-
-  // 3. Bot woken by a sub-task report -> silent (and the delegated sub-task stays silent).
+  // 3. Bot woken by sub-task report -> silent.
   await api('POST', `/agent/conversations/${botChat.sessionId}/channel-messages`, {
+    teamId,
     text: 'Hand off E2E_REPORT_BACK E2E_DELIVERY:bot-handoff',
   })
   await finish('parentBot handoff turn', 'E2E_DELIVERY:bot-handoff')
   await until('botChat reply push', async () => forSession(botChat.sessionId).length > 0)
   const botChatReplyAt = forSession(botChat.sessionId)[0]!.at
   const parentAcpId = agentLog(stack).find(
-    (e) => e.event === 'finish' && e.marker === 'E2E_DELIVERY:bot-handoff',
+    (e) => e.marker === 'E2E_DELIVERY:bot-handoff',
   )!.sessionId
   let subTaskId = ''
 
   await until('delegated sub-task to report back', async () => {
-    const child = await conversations.findOne({
+    const child = await conv.findOne({
       parentSessionId: parentBot.sessionId,
       sessionId: { $ne: nudgeTaskId },
     })
@@ -222,8 +220,7 @@ try {
       2,
   )
   await Bun.sleep(3_000)
-
-  // 4. Nudge from a Task under a Bot (@mention by teammate) -> silent.
+  // 4. Sub-task @mention nudge -> silent.
   await chat(
     teammate.api,
     nudgeTaskId,
@@ -233,15 +230,14 @@ try {
   await until('nudgeTask mention recorded', async () =>
     Boolean(
       (
-        (await conversations.findOne({ sessionId: nudgeTaskId }))?.mentions as
+        (await conv.findOne({ sessionId: nudgeTaskId }))?.mentions as
           Record<string, unknown> | undefined
       )?.[ownerId],
     ),
   )
   await finish('nudgeTask turn', 'E2E_DELIVERY:subtask-nudge')
   await Bun.sleep(3_000)
-
-  // 5. Reminder on a Task under a Bot -> push routed to the Bot's 1:1 chat.
+  // 5. Sub-task reminder -> Bot 1:1 chat push.
   const reminderText = 'Stand up for E2E Bot sub-task'
   const { id: reminderId } = await api<{ id: string }>('POST', '/agent/reminders', {
     sessionId: subTaskId,
@@ -266,12 +262,13 @@ try {
     forSession(botChat.sessionId).some((e) => e.request.payload.aps?.alert?.title === 'Reminder'),
   )
 
-  const parentDoc = await conversations.findOne({ sessionId: parentBot.sessionId })
+  const watchers = (await conv.findOne({ sessionId: parentBot.sessionId }))?.watcherIds as
+    string[] | undefined
   const reminderPushes = forSession(botChat.sessionId).filter(
     (e) => e.request.payload.aps?.alert?.title === 'Reminder',
   )
   const evidence = {
-    parentWatchedByOwner: ((parentDoc?.watcherIds as string[] | undefined) ?? []).includes(ownerId),
+    parentWatchedByOwner: Boolean(watchers?.includes(ownerId)),
     directBotIds: forSession(directBot.sessionId).map((e) => e.request.payload.botId),
     decisionBotIds: forSession(decisionBot.sessionId).map((e) => e.request.payload.botId),
     parentBotReportWakePushes: forSession(parentBot.sessionId).length,
