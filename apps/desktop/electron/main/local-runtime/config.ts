@@ -210,7 +210,8 @@ export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 /**
  * The jobs this runtime offers: the bundled attachment, session-home (v2 takes a home
  * generation) and dashboard `panel` programs. openab gives a job its own HOME, so Electron's
- * run-as-Node switch and the user's HOME, where session homes are, ride in through `env`. The jobs go as a JSON object of argv arrays, so a path may hold a space.
+ * run-as-Node switch and the user's HOME, where session homes are, ride in through `env`.
+ * The jobs go as a JSON object of argv arrays, so a path may hold a space.
  */
 function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
   const program = (file: string) => path.join(launch.bundle.root, file)

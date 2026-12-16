@@ -44,7 +44,7 @@ import {
   watchDesktops,
   withDesktopRequests,
 } from './desktop-pool.ts'
-import { deviceCredentialFor, exitRevoked, tunnelUrlFor } from './device-credential.ts'
+import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
@@ -144,6 +144,7 @@ if (!bundle()) {
 
 const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   bundle,
+  ownsMachine: ownsMachine(deviceCredential),
   dataDir: () => dataDir,
   nodeExecPath: process.execPath,
   backendUrl: apiUrl(),
@@ -153,7 +154,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
   readCliCache: (userId) => readCliCache(dataDir, userId),
   writeCliCache: (userId, cli) => writeCliCache(dataDir, userId, cli),
   onChange: report,
-  prepareAgentHome,
+  prepareAgentHome: (p, u, w, e) => prepareAgentHome(p, u, w, e, !ownsMachine(deviceCredential)),
   registerDevice: async () => {
     if (deviceCredential) return
     await callJson('PUT', '/agent/devices', {
