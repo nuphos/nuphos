@@ -21,7 +21,8 @@ import { PersonalConnectors } from './personal-connectors'
 import { InstalledList } from './team-home-installed'
 
 import type { IntegrationPlatformRow } from './team-home-bind'
-import type { GithubInstallation, ManagedConnectorView, PersonalCredentialProvider } from '../../types'
+import type { PersonalCredentialProvider, GithubInstallation } from '../../types'
+import type { ManagedConnectorView } from '../../types'
 import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
 
 function summarizeConnection(
