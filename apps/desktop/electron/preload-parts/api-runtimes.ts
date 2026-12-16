@@ -8,8 +8,13 @@ export const runtimeApi = {
     ipcRenderer.invoke('atlas:readRuntimeFile', teamId, runtimeId, sessionId, path),
   atlasReadLinkedFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
     ipcRenderer.invoke('atlas:readLinkedFile', teamId, runtimeId, sessionId, path),
-  atlasTransferLinkedFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
-    ipcRenderer.invoke('atlas:transferLinkedFile', teamId, runtimeId, sessionId, path),
+  atlasTransferLinkedFile: (
+    teamId: string,
+    runtimeId: string,
+    sessionId: string,
+    path: string,
+    maxBytes?: number,
+  ) => ipcRenderer.invoke('atlas:transferLinkedFile', teamId, runtimeId, sessionId, path, maxBytes),
   atlasOpenHtmlFile: (
     local: boolean,
     teamId: string,
@@ -17,8 +22,14 @@ export const runtimeApi = {
     sessionId: string,
     path: string,
   ) => ipcRenderer.invoke('atlas:openHtmlFile', local, teamId, runtimeId, sessionId, path),
-  atlasTransferRuntimeFile: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
-    ipcRenderer.invoke('atlas:transferRuntimeFile', teamId, runtimeId, sessionId, path),
+  atlasTransferRuntimeFile: (
+    teamId: string,
+    runtimeId: string,
+    sessionId: string,
+    path: string,
+    maxBytes?: number,
+  ) =>
+    ipcRenderer.invoke('atlas:transferRuntimeFile', teamId, runtimeId, sessionId, path, maxBytes),
   atlasListRuntimeFiles: (teamId: string, runtimeId: string, sessionId: string, path: string) =>
     ipcRenderer.invoke('atlas:listRuntimeFiles', teamId, runtimeId, sessionId, path),
   atlasStartRuntimeLogin: (teamId: string, runtimeId: string) =>

@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">Respondido %1$s desde la Bandeja de entrada</string>
     <string name="chat_action_failed_retry">La acción falló. Inténtalo de nuevo.</string>
     <string name="chat_task_actions">Acciones de la tarea</string>
-    <string name="chat_share">Compartir</string>
     <string name="chat_menu_desktop">Escritorio</string>
     <string name="chat_menu_work_tools">Herramientas de trabajo</string>
     <string name="chat_menu_unwatch">Dejar de seguir</string>
@@ -102,7 +101,7 @@
     <string name="chat_share_remove">Quitar</string>
     <string name="chat_share_owner_only">Solo el propietario puede cambiar quién tiene acceso.</string>
     <string name="chat_share_added">Se añadió a %1$s</string>
-    <string name="chat_share_undo_invite">Deshacer invitación</string>
+    <string name="chat_share_undo_invite">Deshacer</string>
     <string name="chat_share_add_people">Añadir personas</string>
     <string name="chat_share_search_teammates">Buscar compañeros</string>
     <string name="chat_share_no_teammates">No hay compañeros para añadir</string>
@@ -184,7 +183,7 @@
     <string name="tool_card_open">Abrir</string>
     <string name="tool_card_document">Documento</string>
     <string name="tool_card_code">Código</string>
-    <string name="chat_share_access_invited">Solo las personas invitadas</string>
+    <string name="chat_share_access_invited">Solo las personas añadidas</string>
     <string name="chat_share_access_view">El equipo puede ver</string>
     <string name="chat_share_access_reply">El equipo puede ver y responder</string>
     <string name="chat_share_can_reply">Puede responder</string>

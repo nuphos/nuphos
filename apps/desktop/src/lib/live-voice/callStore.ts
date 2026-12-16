@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react'
 
 import { appendLevel } from '../../components/agent/panel/voiceDictation.ts'
+import { refreshChannel } from '../../components/channels/useChannel.ts'
 import { queryClient } from '../query/client.ts'
 import { queryKeys } from '../query/keys.ts'
 
 import { startLiveVoice } from './startLiveVoice.ts'
 
+import type { ChannelFace } from '../../api/agent-types.ts'
 import type { CallRequest, LiveVoice } from './startLiveVoice.ts'
 import type { LiveCallEnd } from './liveCall.ts'
 
@@ -34,11 +36,22 @@ export type CallEnd = {
   chargedSeconds?: number
 }
 
+/** Set when the call is in a 1:1 Bot chat; absent for a Task call. */
+export type CallBot = {
+  botId: string
+  /** The Bot session whose open questions appear in this chat (owner's 1:1 chat only). */
+  questionsSessionId?: string
+  /** The Bot's face for the call bar. */
+  face?: ChannelFace
+}
+
 export type CallSnapshot = {
   teamId: string
   sessionId: string
   /** Whom the call is with: the conversation's name. */
   name: string
+  /** Present for a 1:1 Bot chat; absent for a Task. */
+  bot?: CallBot
   phase: 'connecting' | 'live' | 'reconnecting' | 'ended'
   /** When the call first went live; its timer counts from here. */
   liveAt?: number
@@ -99,10 +112,12 @@ export async function startCall({
   teamId,
   sessionId,
   name,
+  bot,
 }: {
   teamId: string
   sessionId: string
   name: string
+  bot?: CallBot
 }) {
   hangUpCall()
   clearTimeout(timer)
@@ -115,6 +130,7 @@ export async function startCall({
     teamId,
     sessionId,
     name,
+    ...(bot ? { bot } : {}),
     phase: 'connecting',
     muted: false,
     speaking: false,
@@ -126,6 +142,7 @@ export async function startCall({
     call.voice = await startLiveVoice({
       teamId,
       sessionId,
+      ...(bot ? { bot, onPost: () => void refreshChannel(queryClient, teamId, sessionId) } : {}),
       onState(state, end) {
         // A replaced call's late news would clear the next call's timers.
         if (current !== call) return

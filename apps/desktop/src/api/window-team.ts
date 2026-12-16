@@ -101,6 +101,7 @@ export type WindowTeamApi = {
     runtimeId: string,
     sessionId: string,
     path: string,
+    maxBytes?: number,
   ): Promise<{
     groupId: string
     fileId: string
@@ -114,6 +115,7 @@ export type WindowTeamApi = {
     runtimeId: string,
     sessionId: string,
     path: string,
+    maxBytes?: number,
   ): Promise<{ groupId: string; fileId: string; fileName: string; size: number; url: string }>
   atlasListRuntimeFiles(
     teamId: string,
