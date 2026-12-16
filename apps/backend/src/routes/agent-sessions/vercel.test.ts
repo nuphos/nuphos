@@ -329,7 +329,7 @@ describe('skills/vercel/scripts/composio.sh end-to-end against local server', ()
         'https://backend.composio.dev/api/v3.1/tools/execute/VERCEL_CREATE_BLOB_STORE',
       ])
     } finally {
-      server.stop(true)
+      await server.stop(true)
     }
   })
 })

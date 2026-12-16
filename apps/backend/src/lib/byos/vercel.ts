@@ -19,12 +19,19 @@ const TOOL_SLUG = /^VERCEL_[A-Z0-9_]{1,100}$/u
 //   (Writes like VERCEL_ADD_ENVIRONMENT_VARIABLE and custom environment metadata tools like
 //   VERCEL_GET_CUSTOM_ENVIRONMENT remain available.)
 // - DELETE_USER / DELETE_CONFIGURATION: delete the Vercel account or integration configuration.
-const BLOCKED_TOOL_SLUG =
-  /OAUTH|TOKEN|SECRET|DELETE_USER|DELETE_CONFIGURATION|(?:GET|LIST|FILTER|PULL|READ)_(?:[A-Z0-9_]*_)?(?:ENV(?:S|_VARS?|_VARIABLES?)?|ENVIRONMENT_VARIABLES?)(?:$|\d)/u
+const BLOCKED_GRANT_OR_ACCOUNT = /OAUTH|TOKEN|SECRET|DELETE_USER|DELETE_CONFIGURATION/u
+const ENV_READ_VERB = /^VERCEL_(?:GET|LIST|FILTER|PULL|READ)_/u
+const ENV_VAR_SUFFIX = /_(?:ENVS?|ENV_VARS?|ENV_VARIABLES?|ENVIRONMENT_VARIABLES?)\d*$/u
+
+function isBlockedVercelTool(tool: string): boolean {
+  return (
+    BLOCKED_GRANT_OR_ACCOUNT.test(tool) || (ENV_READ_VERB.test(tool) && ENV_VAR_SUFFIX.test(tool))
+  )
+}
 
 /** Whether a Composio Vercel tool slug is valid and permitted by the server security policy. */
 export function isVercelToolAllowed(tool: string): boolean {
-  return TOOL_SLUG.test(tool) && !BLOCKED_TOOL_SLUG.test(tool)
+  return TOOL_SLUG.test(tool) && !isBlockedVercelTool(tool)
 }
 
 function vercelAuthConfig(): Promise<string> {
@@ -117,7 +124,7 @@ export async function executeVercelTool(
   args: Record<string, unknown>,
 ) {
   if (!TOOL_SLUG.test(tool)) throw new AppError(400, 'vercel_invalid_tool', 'Invalid Vercel tool')
-  if (BLOCKED_TOOL_SLUG.test(tool))
+  if (isBlockedVercelTool(tool))
     throw new AppError(
       403,
       'vercel_tool_not_allowed',

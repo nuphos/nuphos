@@ -1,6 +1,6 @@
 ---
 name: vercel
-description: "Inspect and manage Vercel projects, deployments, build and runtime logs, domains, environment variables, and Blob stores."
+description: "Inspect and manage Vercel projects, deployments, logs, domains, env vars, and storage."
 ---
 
 # Vercel
