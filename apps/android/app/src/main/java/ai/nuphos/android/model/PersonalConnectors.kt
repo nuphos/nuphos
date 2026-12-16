@@ -18,13 +18,16 @@ object PersonalConnectors {
         Entry("gmail", "Gmail", R.string.connectors_personal_summary_gmail, "Email"),
         Entry("google-drive", "Google Drive", R.string.connectors_personal_summary_google_drive, "Document"),
         Entry("google-calendar", "Google Calendar", R.string.connectors_personal_summary_google_calendar, "Project management"),
+        Entry("google-sheets", "Google Sheets", R.string.connectors_personal_summary_google_sheets, "Document"),
+        Entry("google-docs", "Google Docs", R.string.connectors_personal_summary_google_docs, "Document"),
+        Entry("google-slides", "Google Slides", R.string.connectors_personal_summary_google_slides, "Document"),
         Entry("outlook", "Outlook", R.string.connectors_personal_summary_outlook, "Email"),
         Entry("outlook-calendar", "Outlook Calendar", R.string.connectors_personal_summary_outlook_calendar, "Project management"),
         Entry("onedrive", "OneDrive", R.string.connectors_personal_summary_onedrive, "Document"),
         Entry("microsoft-teams", "Microsoft Teams", R.string.connectors_personal_summary_microsoft_teams, "Messaging"),
     )
 
-    private val google = setOf("gmail", "google-drive", "google-calendar")
+    private val google = setOf("gmail", "google-drive", "google-calendar", "google-sheets", "google-docs", "google-slides")
     private val microsoft = setOf("outlook", "outlook-calendar", "onedrive", "microsoft-teams")
 
     /** Only these keep several accounts side by side; a Google or Microsoft grant is one per team. */
