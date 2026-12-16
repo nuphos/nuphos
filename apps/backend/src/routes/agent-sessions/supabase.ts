@@ -12,7 +12,7 @@ import type { AgentVars } from '@/routes/agent-sessions/shared'
 
 type AgentSupabaseVars = AgentVars & SupabaseIntegrationVariables
 
-// The only way an agent reaches Supabase: a read-only tool allow-list executed
+// The only way an agent reaches Supabase: a curated tool allow-list executed
 // through Composio, after the binding ACL and the session's selection
 // (supabaseIntegrationIds defaults to []). No token leaves the backend.
 export const supabaseScoped = new Hono<{ Variables: AgentSupabaseVars }>()
@@ -54,6 +54,7 @@ supabaseScoped.post(
         binding.composioUserId,
         body.tool,
         body.arguments,
+        { writeEnabled: Boolean(binding.writeEnabled) },
       ),
     )
   },

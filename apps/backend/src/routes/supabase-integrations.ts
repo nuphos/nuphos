@@ -30,7 +30,7 @@ import type { BindingAccess, SupabaseIntegrationBinding } from '@/models'
 export const supabaseIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 // Supabase connects through a Composio-managed OAuth app, like Trello: Composio
-// holds the grant and the agent reaches Supabase only through the read-only tool
+// holds the grant and the agent reaches Supabase only through the tool allow-list
 // proxy in routes/agent-sessions/supabase.ts. No token is ever handed out.
 
 export function publicView(binding: SupabaseIntegrationBinding) {
@@ -40,6 +40,7 @@ export function publicView(binding: SupabaseIntegrationBinding) {
     handle: binding.handle,
     email: binding.email,
     authorizedBy: binding.authorizedBy,
+    writeEnabled: Boolean(binding.writeEnabled),
     createdAt: binding.createdAt,
   }
 }
@@ -156,6 +157,7 @@ export async function persistSupabaseBinding(
     label: existing?.label ?? draft.handle,
     createdAt: existing?.createdAt ?? new Date(),
     access: existing?.access ?? access,
+    writeEnabled: true,
   }
 
   if (existing) {

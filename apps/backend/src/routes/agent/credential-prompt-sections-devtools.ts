@@ -164,10 +164,15 @@ export function appendSupabaseIntegrationLines(
   teamId: string,
 ) {
   if (supabaseIntegrations.length === 0) return
-  lines.push('', 'Supabase integrations (read-only, via Composio):')
+  lines.push('', 'Supabase integrations (via Composio):')
   for (const integration of supabaseIntegrations) {
+    const access = integration.writeEnabled ? 'read and write' : 'read-only (reconnect for writes)'
+    const capability = integration.writeEnabled
+      ? 'use the supabase skill to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings; confirm destructive SQL or deletions with the user first'
+      : 'use the supabase skill for read-only inspection (tables, read-only SQL, logs, functions, migrations and advisors); reconnect Supabase to enable writes'
+
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/supabase/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the supabase skill to read files, nodes, rendered images and comments. Never print credentials.`,
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; access=${access}; executeCommand="bash skills/supabase/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; ${capability}. Never print credentials.`,
     )
   }
 }
