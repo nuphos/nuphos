@@ -32,7 +32,7 @@ enum MermaidTests {
         let encoded = Mermaid.jsonString("A[\"</script><script>alert(1)</script>\"]")
         #expect(!encoded.contains("</script>"))
         #expect(!encoded.contains("<"))
-        #expect(encoded.contains("\\u003c/script>"))
+        #expect(encoded.contains("\\u003c\\/script>"))
 
         let doubleEscaped = Mermaid.jsonString("graph TD\nA[\"<!-- <script> demo\"] ==> B")
         #expect(!doubleEscaped.contains("<!--"))
