@@ -132,3 +132,19 @@ test('sealed text is never held, so it stays ahead of the tool call that follows
   live.deliver({ kind: 'text', text: ` ${token.slice(0, cut)}` })
   expect(emitted()).toBe(`${sealed.join('')}|status| `)
 })
+
+test('a token glued to sealed text is held wherever its beginning is split', () => {
+  // The envelope ends in `-`, so a token right after it still starts at a word boundary.
+  const envelope = `e2e1.1.${'A'.repeat(59)}-`
+
+  for (const glued of [token, 'nuphos-runtime-skills-v1.c2tpbGxz']) {
+    for (let at = 2; at <= glued.indexOf('.'); at++) {
+      const { live, emitted } = collect()
+
+      live.deliver({ kind: 'text', text: envelope + glued.slice(0, at) })
+      live.deliver({ kind: 'text', text: `${glued.slice(at)} done` })
+      live.flush()
+      expect(emitted()).toBe(`${envelope}[redacted] done`)
+    }
+  }
+})
