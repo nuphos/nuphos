@@ -2,6 +2,7 @@ import { canUseAllowList } from '@/lib/byos/access'
 import { extractAwsAccountId } from '@/lib/byos/account'
 import { cachedAwsAccountAlias } from '@/lib/byos/aws'
 import { publicZeaburProviders } from '@/lib/byos/zeabur-provider-view'
+import { resolveManagedConnectorOptions } from '@/lib/managed-connectors'
 import { parseObjectId } from '@/lib/objectid'
 import { ownPersonalCredentialOptions } from '@/lib/personal-credentials/handout'
 import { teamByosBindings } from '@/models'
@@ -45,6 +46,7 @@ export async function getAgentCredentialOptions(
       secureframeIntegrations: [],
       resendIntegrations: [],
       personalCredentials: [],
+      managedConnectors: [],
       devices: [],
       mcpServers: [],
       ...emptyConnectorCredentialOptions(),
@@ -239,10 +241,11 @@ export async function getAgentCredentialOptions(
       label: binding.label,
       permission: binding.permission,
     }))
-  const [devices, personalCredentials, mcpServers] = await Promise.all([
+  const [devices, personalCredentials, mcpServers, managedConnectors] = await Promise.all([
     resolveDeviceOptions(userId, teamId),
     ownPersonalCredentialOptions(userId, teamId),
     resolveMcpServerOptions(teamId, userId),
+    resolveManagedConnectorOptions(teamId),
   ])
 
   return {
@@ -268,6 +271,7 @@ export async function getAgentCredentialOptions(
     secureframeIntegrations,
     resendIntegrations,
     personalCredentials,
+    managedConnectors,
     devices,
     mcpServers,
     ...connectorCredentialOptions(doc, userId),
