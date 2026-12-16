@@ -26,8 +26,6 @@ struct ConversationTriggers: View {
     let token: String
     /// Starts a message asking the agent to change a Trigger; without one, the details say to ask in the conversation.
     var onEdit: ((String) -> Void)? = nil
-    /// The Trigger whose details open over the list once it loads: one a post named (#6602).
-    var opening: String? = nil
     @State private var opened: String?
     @State private var triggers: [ConversationTrigger] = []
     @State private var loading = true
@@ -35,6 +33,15 @@ struct ConversationTriggers: View {
     @State private var failure: String?
     @State private var revision = 0
     @Environment(\.dismiss) private var dismiss
+
+    /// `opening` is the Trigger whose details show over the list from the start: one a post named (#6602).
+    init(teamId: String, sessionId: String, token: String, onEdit: ((String) -> Void)? = nil, opening: String? = nil) {
+        self.teamId = teamId
+        self.sessionId = sessionId
+        self.token = token
+        self.onEdit = onEdit
+        _opened = State(initialValue: opening)
+    }
 
     var body: some View {
         NavigationStack {
@@ -75,7 +82,6 @@ struct ConversationTriggers: View {
             .refreshable { await reload() }
             .task {
                 await reload()
-                opened = opening
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(30)) } catch { return }
                     await reload()
