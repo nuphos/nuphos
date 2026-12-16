@@ -118,6 +118,8 @@ services:
       # Live voice calls in Desktop, off when unset (see README).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       VOICE_CALL_MONTHLY_MINUTES: ${VOICE_CALL_MONTHLY_MINUTES:-}
+      # Voice input in the mobile apps, off when unset (see README).
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # Which hop of X-Forwarded-For is the client, counting from the right, so
       # it is what the per-IP rate limits key on. `socket` reads the TCP peer and
       # ignores forwarding headers, which is right until you put a proxy in front

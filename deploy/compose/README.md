@@ -198,6 +198,17 @@ to 30 minutes (`VOICE_CALL_MAX_MINUTES`) and uses the model `gemini-4-live`
 (`GEMINI_LIVE_MODEL`). To change either, add it to the `backend` service's
 `environment` in `docker-compose.yml`.
 
+## Voice input (optional)
+
+The iOS and Android apps can turn a recording into text. The backend sends the
+recording to OpenAI's transcription API with your OpenAI API key, and OpenAI
+bills the key's account. Voice input is off until a key is set:
+
+```sh
+echo 'OPENAI_API_KEY=<key>' >> .env
+docker compose up -d backend
+```
+
 ## Health telemetry (optional, off by default)
 
 An instance can send Nuphos a small health report every 5 minutes, so we learn
