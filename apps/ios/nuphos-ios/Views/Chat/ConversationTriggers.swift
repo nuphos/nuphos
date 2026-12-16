@@ -73,13 +73,14 @@ struct ConversationTriggers: View {
             .navigationTitle("Triggers")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .refreshable { await reload() }
-            .task {
+        }
+        // On the stack, not the list: the list's own task restarts each time Back reveals it, which opened the details again.
+        .task {
+            await reload()
+            opened = opening
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
                 await reload()
-                opened = opening
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    await reload()
-                }
             }
         }
     }
