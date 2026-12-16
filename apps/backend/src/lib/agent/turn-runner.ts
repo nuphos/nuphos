@@ -138,12 +138,18 @@ export function resetTurnRunner(): void {
   overrides = undefined
 }
 
-const HUMAN_WAKE_SENDERS = new Set(['nuphos:decision', 'nuphos:browser', 'nuphos:credentials'])
+const HUMAN_WAKE_SENDERS = new Set([
+  'nuphos:decision',
+  'nuphos:browser',
+  'nuphos:credentials',
+  'nuphos:fallback',
+])
 
 /**
  * Whether a queued turn message came from a person (a direct user prompt, an Inbox
- * decision answer, a browser hand-back, or a credential selection) rather than an
- * internal background wake (sub-task report, Trigger, scheduled work, resource webhook).
+ * decision answer, a browser hand-back, a credential selection, or a runtime-fallback
+ * continuation of the owner's interrupted turn) rather than an internal background wake
+ * (sub-task report, Trigger, scheduled work, resource webhook).
  */
 export function isHumanWake(message: {
   answers?: unknown
@@ -154,6 +160,8 @@ export function isHumanWake(message: {
   return (
     Boolean(message.answers) ||
     sender?.type === 'user' ||
-    (sender?.type === 'system' && Boolean(sender.id) && HUMAN_WAKE_SENDERS.has(sender.id!))
+    (sender?.type === 'system' &&
+      typeof sender.id === 'string' &&
+      HUMAN_WAKE_SENDERS.has(sender.id))
   )
 }

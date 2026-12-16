@@ -867,9 +867,10 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
       { metadata: { sender: { type: 'system', id: 'nuphos:decision' } } },
       // failed-turn-retry.ts retrying the owner's own prompt
       { metadata: { sender: { type: 'user', id: 'owner-1' } } },
-      // browser-hand-back.ts & credential-asks.ts
+      // browser-hand-back.ts, credential-asks.ts & runtime-fallback.ts continueOn
       { metadata: { sender: { type: 'system', id: 'nuphos:browser' } } },
       { metadata: { sender: { type: 'system', id: 'nuphos:credentials' } } },
+      { metadata: { sender: { type: 'system', id: 'nuphos:fallback' } } },
     ]
     const internalMessages = [
       // thread-bridge.ts / task-report-delivery.ts / failed-turn-retry.ts of an agent prompt

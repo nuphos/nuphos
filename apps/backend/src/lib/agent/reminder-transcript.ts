@@ -1,5 +1,3 @@
-import { notifyNudge } from '@/lib/push/notify'
-
 import { agentMessages, appendConversationMessages } from './db'
 import { botAncestorId, bumpConversationActivity } from './db/read-state'
 import { ownerBotChat } from './decision-channel-reply'
@@ -7,6 +5,7 @@ import { systemSender } from './message-metadata'
 import { ownConversation } from './reminders'
 
 import type { Reminder } from './reminders'
+import type { notifyNudge } from '@/lib/push/notify'
 import type { ObjectId } from 'mongodb'
 
 export const reminderMessageId = (id: ObjectId | string) => `reminder-${id.toString()}`
@@ -65,7 +64,7 @@ async function reminderPushSessionId(reminder: Reminder): Promise<string> {
 
   if (!botId) return reminder.sessionId
 
-  return (await ownerBotChat(botId, reminder.userId).catch(() => undefined)) ?? botId
+  return (await ownerBotChat(botId, reminder.userId).catch(() => null)) ?? botId
 }
 
 export async function pushOwner(
@@ -73,9 +72,8 @@ export async function pushOwner(
   reminder: Reminder,
   title: string,
   body: string,
-  resolveDestination: (reminder: Reminder) => Promise<string> = reminderPushSessionId,
 ): Promise<void> {
-  const sessionId = await resolveDestination(reminder)
+  const sessionId = await reminderPushSessionId(reminder)
 
   notify([reminder.userId], {
     sessionId,

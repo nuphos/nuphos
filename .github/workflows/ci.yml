@@ -982,6 +982,14 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun scripts/e2e/run-free-box-reissue.ts
+      # Bot internal wakes and Bot sub-tasks stay silent; direct messages, Inbox answers and sub-task reminders still push (#7276).
+      - name: Bot push suppression and sub-task reminder routing
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-bot-push
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun run e2e:bot-push
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -1027,6 +1035,9 @@ jobs:
             ${{ runner.temp }}/e2e-onboarding-tour
             !${{ runner.temp }}/e2e-onboarding-tour/mongo
             !${{ runner.temp }}/e2e-onboarding-tour/sign-in
+            ${{ runner.temp }}/e2e-bot-push
+            !${{ runner.temp }}/e2e-bot-push/mongo
+            !${{ runner.temp }}/e2e-bot-push/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
