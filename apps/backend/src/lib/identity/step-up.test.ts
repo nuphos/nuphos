@@ -34,7 +34,6 @@ const ORDINARY = [
   'DELETE /auth/cli-tokens/:id',
   'POST /auth/mfa/reauth',
   'POST /auth/mfa/totp/setup',
-  'POST /teams/:teamId/database-connections/test',
   'DELETE /teams/:teamId/members/:memberId',
 ]
 

@@ -27,6 +27,7 @@ class FakeUpdater extends EventEmitter {
   published = '0.113.1'
   checkFails = false
   stagingFails = false
+  stagingError = 'Squirrel.Mac could not stage the update'
   /** False for a copy that cannot update itself: unpacked, or not an AppImage on Linux. */
   active = true
   log: string[] = []
@@ -63,7 +64,7 @@ class FakeUpdater extends EventEmitter {
     setImmediate(() => {
       if (this.stagingFails) {
         this.log.push(`squirrel failed ${version}`)
-        squirrel.emit('error', new Error('Squirrel.Mac could not stage the update'))
+        squirrel.emit('error', new Error(this.stagingError))
 
         return
       }
@@ -232,6 +233,23 @@ test('Squirrel.Mac fails to stage: an error, and nothing to restart into', async
   assert.equal(updater.getUpdaterState().kind, 'error')
   assert.equal(fake.log.includes('quit'), false)
   assert.equal(existsSync(restartFile), false)
+})
+
+test('a copy on a read-only volume says so, and stops downloading what cannot install', async () => {
+  await launchWithReadyUpdate()
+  fake.published = '0.113.2'
+  fake.stagingFails = true
+  fake.stagingError =
+    "Cannot update while running on a read-only volume. The application is on a read-only volume. Please move the application and try again. If you're on macOS Sierra or later, you'll need to move the application out of the Downloads directory."
+  updater.checkForUpdates()
+  await settle()
+
+  assert.deepEqual(updater.getUpdaterState(), { kind: 'read-only', movable: false })
+  fake.log = []
+  updater.checkForUpdates()
+  await settle()
+
+  assert.deepEqual(fake.log, ['show read-only'])
 })
 
 test('a poll and a click at once run one check', async () => {

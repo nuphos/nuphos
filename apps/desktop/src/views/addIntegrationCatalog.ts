@@ -45,6 +45,7 @@ export type AddIntegrationKey =
   | 'asana'
   | 'trello'
   | 'plaud'
+  | 'monid'
   | 'notion'
   | 'figma'
   | 'supabase'
@@ -110,6 +111,12 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   trello: { name: 'Trello', description: t('Boards, lists, cards and comments.') },
   asana: { name: 'Asana', description: t('Tasks & projects.') },
   plaud: { name: 'Plaud', description: t('Recordings, transcripts & summaries.') },
+  monid: {
+    name: 'Monid',
+    description: t(
+      'Web search, scraping, and data enrichment endpoints on your team’s included budget.',
+    ),
+  },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
   supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },

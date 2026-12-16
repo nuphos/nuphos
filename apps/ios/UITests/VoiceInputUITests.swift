@@ -206,7 +206,7 @@ final class VoiceInputUITests: XCTestCase {
         var usage: [String: Any] = planSource.map { ["planSource": $0, "limitVcpus": 12, "subscribed": true] } ?? ["subscribed": false]
         usage["billingUrl"] = "https://api.preview.invalid/billing"
         var responses: [String: Any] = [
-            "GET /teams/\(team)/box-usage": ["status": 200, "body": usage],
+            "GET /teams/\(team)/computer-usage": ["status": 200, "body": usage],
             "POST /billing/teams/\(team)/apple/transactions": ["status": billing, "body": ["source": "apple", "vcpus": 12]],
             "GET /teams/\(team)/voice-transcriptions/access": ["status": 402, "body": ["error": ["code": "subscription_required", "message": "Voice input is included with a Nuphos subscription."]]],
             "GET /teams": ["status": 200, "body": ["teams": [["id": team, "name": "Acme Inc.", "isOwner": admin, "role": admin ? "ADMINISTRATOR" : "EDITOR"]]]],

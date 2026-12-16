@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">ถอดความแล้วแก้ไข</string>
     <string name="shell_voice_transcribe_send">ถอดความแล้วส่ง</string>
     <string name="shell_voice_subscription">การป้อนด้วยเสียงรวมอยู่ในการสมัครใช้งาน Nuphos</string>
+    <string name="shell_voice_not_on_server">เซิร์ฟเวอร์นี้ไม่รองรับการป้อนด้วยเสียง</string>
     <string name="shell_voice_prompt_save_failed">บันทึกพรอมต์ไม่ได้</string>
     <string name="shell_voice_prompt">พรอมต์การถอดความ</string>
     <string name="shell_voice_reset_prompt">รีเซ็ตพรอมต์</string>

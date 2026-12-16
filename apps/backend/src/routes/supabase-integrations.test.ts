@@ -64,6 +64,7 @@ describe('Supabase bindings', () => {
     expect(second.binding_id).toBe(first.binding_id)
     expect(s.stored).toHaveLength(1)
     expect(s.stored[0]!.access!.memberAllowList).toEqual(['chosen-member'])
+    expect(s.stored[0]!.writeEnabled).toBe(true)
     expect(s.calls).toContain('/api/v3.1/connected_accounts/ca_fixture')
   })
   test('public metadata does not expose the Composio connection or credentials', () => {
@@ -79,6 +80,7 @@ describe('Supabase bindings', () => {
       composioUserId: 'private-user',
     } as SupabaseIntegrationBinding)
 
+    expect(view.writeEnabled).toBe(false)
     expect(JSON.stringify(view)).not.toContain('ca_private')
     expect(JSON.stringify(view)).not.toContain('private-user')
   })

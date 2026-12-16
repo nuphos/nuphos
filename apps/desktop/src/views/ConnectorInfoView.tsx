@@ -72,7 +72,7 @@ export function ConnectorInfoView({
 }: {
   teamId: string
   currentUserId: string
-  provider: ConnectorInfoProvider
+  provider: Exclude<ConnectorInfoProvider, 'monid'>
   connectorId: string
   refreshKey: number
   /** Reports the connector's display name so the breadcrumb/tab can refine a

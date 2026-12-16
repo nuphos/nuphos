@@ -120,6 +120,13 @@ describe('conversation team API capabilities', () => {
         '/grafana-instances/grafana-1/proxy/api/ds/query',
       ),
     ).toBe(true)
+    expect(
+      conversationCanonicalTeamApiPathAllowed(
+        'POST',
+        '/sonarqube-integrations/sonar-1/proxy/api/issues/do_transition',
+      ),
+    ).toBe(true)
+    expect(conversationCanonicalTeamApiPathAllowed('POST', '/sonarqube-integrations')).toBe(false)
   })
 
   test('allows the read-only cloud instance and cluster lists', () => {
@@ -220,30 +227,15 @@ describe('conversation team API capabilities', () => {
     )
   })
 
-  test('keeps the conversation database surface read-only and bounded', () => {
-    expect(conversationCanonicalTeamApiPathAllowed('GET', '/database-connections')).toBe(true)
+  test('keeps retired database-connections routes off the conversation API', () => {
+    expect(conversationCanonicalTeamApiPathAllowed('GET', '/database-connections')).toBe(false)
     expect(
       conversationCanonicalTeamApiPathAllowed(
         'POST',
         '/database-connections/connection-1/query/mongodb',
       ),
-    ).toBe(true)
+    ).toBe(false)
     expect(conversationCanonicalTeamApiPathAllowed('POST', '/database-connections')).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed(
-        'GET',
-        '/database-connections/connection-1/monitoring',
-      ),
-    ).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed(
-        'GET',
-        '/database-connections/connection-1/query/audit',
-      ),
-    ).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed('POST', '/database-connections/connection-1/changes'),
-    ).toBe(false)
   })
 })
 
@@ -275,14 +267,8 @@ describe('conversation connector selection scope', () => {
     }
   })
 
-  test('leaves collection listing, session-trailer, and unscoped connectors alone', () => {
+  test('leaves collection listing and unscoped connectors alone', () => {
     expect(selectionScopedConnectorBinding('/github-installations')).toBeNull()
-    expect(selectionScopedConnectorBinding('/github-installations/session-trailer')).toBeNull()
-    expect(selectionScopedConnectorBinding('/github-installations/install-url')).toEqual({
-      collection: 'github-installations',
-      bindingId: 'install-url',
-      key: 'githubInstallationIds',
-    })
     expect(selectionScopedConnectorBinding('/grafana-instances/')).toBeNull()
     expect(selectionScopedConnectorBinding('/connectors')).toBeNull()
     expect(selectionScopedConnectorBinding('/aws-accounts/123456789012/credentials')).toBeNull()

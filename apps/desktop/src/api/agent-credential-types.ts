@@ -39,6 +39,7 @@ export type AgentCredentialSelection = {
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
+  managedConnectorIds: string[]
   deviceIds: string[]
   mcpServerIds: string[]
   /** Providers this conversation acts as the team on, despite the member's Personal Credential. */
@@ -222,6 +223,15 @@ export type AgentCredentialOptions = {
   instaboxAccounts: {
     accountId: string
     label: string
+  }[]
+  managedConnectors?: {
+    id: 'monid'
+    label: string
+    status: 'included' | 'exhausted'
+    includedUsd: number
+    spentUsd: number
+    heldUsd: number
+    resetsAt: string
   }[]
   /** The requesting member's own Personal Credentials. */
   personalCredentials: {

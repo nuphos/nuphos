@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 
+import { managedConnectorScenarios } from './managed-connector-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
@@ -190,4 +191,5 @@ export const connectorScenarios: Scenario[] = [
       await page.getByRole('button', { name: 'Back to app' }).click()
     },
   },
+  ...managedConnectorScenarios,
 ]

@@ -212,6 +212,8 @@ data class InputRequest(
     /** A web form's details asked together in that card, and the site they are entered on. */
     val fields: List<FormField>? = null,
     val site: String? = null,
+    /** A secret sealed for a connector: its answer is a handle, not a file. */
+    val forConnector: Boolean? = null,
     /** Any number of [options] may be picked. */
     val multiSelect: Boolean? = null,
     /** Related questions answered together; [question] is their headline. */

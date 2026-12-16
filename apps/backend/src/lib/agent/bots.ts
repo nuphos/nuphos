@@ -6,10 +6,12 @@ import { defaultCredentialAccess } from '@/routes/agent/credential-access'
 import { initializeSessionBypass } from './auto-mode/store'
 import { derivedAvatar } from './bot-avatars'
 import { botChange, upsertConversationShell } from './db'
+import { botPersonaInstructions } from './bot-persona'
 import { botStarterInstructions } from './bot-starters'
 import { logError } from '@/lib/observability'
 
 import type { BotAvatar, BotAvatarBackground } from './bot-avatars'
+import type { BotPersona } from './bot-persona'
 import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { BotChangeSource } from './db/timeline-events'
 
@@ -17,6 +19,8 @@ export type NewBot = {
   /** What is making it, for the record kept with its face. */
   source: BotChangeSource
   onboarding?: boolean
+  /** The voice it starts with; left out, the Bot gets no personality section, as before. */
+  persona?: BotPersona
   starter?: 'coordinate'
   locale?: string
   title?: string
@@ -80,7 +84,15 @@ export async function createBot(
       ...(bot.public ? { public: true } : {}),
       change: botChange({ actorId: userId, ...source }, avatar),
     },
-    ...(bot.onboarding || bot.starter ? { instructions: botStarterInstructions(bot.starter) } : {}),
+    ...(bot.onboarding || bot.starter
+      ? {
+          instructions: [
+            botStarterInstructions(bot.starter),
+            // A Bot its owner just made speaks in the voice they picked (#7038).
+            ...(bot.onboarding && bot.persona ? [botPersonaInstructions(bot.persona)] : []),
+          ].join('\n\n'),
+        }
+      : {}),
     ...(bot.onboarding ? { botOnboarding: 'pending' as const } : {}),
     ...(bot.locale ? { locale: bot.locale } : {}),
     agentRuntime,

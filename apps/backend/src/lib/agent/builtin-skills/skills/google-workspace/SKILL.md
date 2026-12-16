@@ -9,7 +9,7 @@ description: "The sender's own Gmail, Drive, Calendar, Sheets, Docs and Slides: 
 
 Keep CLI credentials and settings inside the current session's `HOME` (`NUPHOS_SESSION_HOME`) and respect the supplied CLI config environment variables. Do not copy another session's or the runtime owner's credentials. Without `NUPHOS_SESSION_HOME`, CLI defaults may use shared runtime configuration; be aware of the affected scope.
 
-Gmail, Drive and Calendar are a member's private data, not team resources. The token is
+Gmail, Drive, Calendar, Sheets, Docs and Slides are a member's private data, not team resources. The token is
 always the session owner's, and only in their own conversations: when a
 teammate sends the message in someone else's session, the handout answers 403
 `personal_credential_owner_only`; tell them to ask from a conversation they own. Read only what the request needs, and never copy mail or file

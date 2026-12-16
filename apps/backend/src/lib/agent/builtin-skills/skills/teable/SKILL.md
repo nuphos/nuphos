@@ -1,6 +1,6 @@
 ---
 name: teable
-description: "Read Teable bases, tables and records (read-only) with a token from the Nuphos Vault."
+description: "Read and update Teable bases, tables and records with a token from the Nuphos Vault."
 ---
 
 # teable
@@ -11,13 +11,17 @@ Keep CLI credentials and settings inside the current session's `HOME` (`NUPHOS_S
 
 Changing runtime-global settings is possible, but strongly discouraged unless the user understands the impact on other sessions and explicitly requests it. Explain the shared scope first; do not unset session isolation variables, write to the runtime owner's home, use a shared OS credential store, or modify shared shell startup files as routine setup. This is configuration isolation, not an OS security boundary.
 
-Use this skill when the user wants you to **read** data in their **Teable** workspace,
-for example to look up a customer record in a CRM base, list a table's fields, or filter records,
-using a Teable personal access token the user keeps in their Nuphos Vault.
+Use this skill when the user wants you to read or update data in their **Teable** workspace
+(for example looking up or editing records in a base, listing fields, or managing tables and
+fields) using a Teable personal access token the user keeps in their Nuphos Vault.
 
-> **Read-only.** Only `GET` requests are documented here. Do not create, update or delete
-> records, fields or tables, even if the token would allow it. The token is created by
-> the user and may be more powerful than this skill uses.
+> **Confirm before destructive or broad writes.** Access is governed by the Vault token's
+> Teable permission preset (`Read only` / `Edit data` / `Build` / `Full access`) and space
+> selection. An explicit, specific user instruction for a single record (such as "set row X
+> status to Done") counts as confirmation for that edit once the target base, table, and record
+> are clear. Before any **bulk edit (multiple records)**, any **delete**, or any **schema
+> change** (fields, tables, or views), summarize the target base/table, exact changes, and
+> affected record IDs/names and count, and wait for explicit confirmation first.
 
 ## Setup
 
@@ -37,9 +41,17 @@ TEABLE_BASE_URL=${TEABLE_BASE_URL:-https://app.teable.ai/api}   # a self-hosted 
 
 # Never put the token on a command line: curl reads the header from a file descriptor.
 tb() {
-  # usage: tb <path> [curl args...]   (GET only)
+  # usage: tb <path> [curl args...]   (GET)
   local path="$1"; shift
   curl -sS --fail-with-body -G "${TEABLE_BASE_URL}${path}" \
+    -H @<(printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")") \
+    -H 'Accept: application/json' "$@"
+}
+
+tb_write() {
+  # usage: tb_write <POST|PATCH|DELETE> <path> [curl args...]
+  local method="$1" path="$2"; shift 2
+  curl -sS --fail-with-body -X "$method" "${TEABLE_BASE_URL}${path}" \
     -H @<(printf 'Authorization: Bearer %s\n' "$(cat "$TOKEN_FILE")") \
     -H 'Accept: application/json' "$@"
 }
@@ -66,10 +78,61 @@ ids, depending on `fieldKeyType`), `filter` (JSON), `search`, `orderBy`, `viewId
 `{ id, fields: { <field>: <value> } }`. Page with `skip` in steps of `take` until fewer than
 `take` records return. Ask for only the fields you need with `projection[]`.
 
-Errors: `401` means the token is invalid or expired; `403` means the token's permission preset
-(Read only / Edit data / Build / Full access) or its space selection does not cover the call.
-Tell the user which call failed and what they can change; do not retry in a loop.
+## Writing data
 
-If a base does not appear, the token's owner has no access to it.
+What succeeds is enforced by the Vault token's permission preset in Teable. Confirm before bulk
+edits, deletes, or schema changes as noted above.
+
+```bash
+# Create records
+tb_write POST /table/<tableId>/record -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+{
+  "fieldKeyType": "name",
+  "records": [
+    { "fields": { "Name": "Acme Corp", "Status": "Active" } }
+  ]
+}
+JSON
+
+# Update a single record (pass null for a field to clear it; omitted fields stay unchanged)
+tb_write PATCH /table/<tableId>/record/<recordId> -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+{
+  "fieldKeyType": "name",
+  "record": { "fields": { "Status": "Archived" } }
+}
+JSON
+
+# Update multiple records
+tb_write PATCH /table/<tableId>/record -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+{
+  "fieldKeyType": "name",
+  "records": [
+    { "id": "<recordId>", "fields": { "Status": "Archived" } }
+  ]
+}
+JSON
+
+# Permanently delete one record (list the target record ID/name and confirm first; report it afterward)
+tb_write DELETE /table/<tableId>/record/<recordId>
+
+# Permanently delete multiple records (list every target record ID/name and confirm first; report them afterward)
+tb_write DELETE /table/<tableId>/record -G --data-urlencode 'recordIds[]=<recordId>'
+```
+
+Record deletions are permanent in the Teable API. Always list the record IDs and primary field
+names you are about to delete, wait for explicit confirmation, and report the deleted record IDs
+afterward.
+
+When the token preset allows schema changes (`Build` or `Full access`), `tb_write` also works for
+table and field endpoints such as `POST /base/<baseId>/table` and `/table/<tableId>/field`. Always
+confirm schema modifications with the user beforehand.
+
+## Errors
+
+- `401`: the token is invalid or expired.
+- `403`: the token's permission preset (`Read only` / `Edit data` / `Build` / `Full access`) or
+  its space selection does not cover the call. Tell the user which call failed and what permission
+  preset is needed; do not retry in a loop.
+- If a base does not appear, the token's owner has no access to it.
 
 Docs: https://help.teable.ai/en/api-doc/token and https://help.teable.ai/en/api-reference

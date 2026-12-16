@@ -99,10 +99,7 @@ export const TeamHomeBindFlow = forwardRef<
   // parent supplies it; otherwise keep purely local state.
   const [localAddOpen, setLocalAddOpen] = useState(false)
   const addOpen = addIntegrationOpen ?? localAddOpen
-  const setAddOpen = (open: boolean) => {
-    if (onAddIntegrationOpenChange) onAddIntegrationOpenChange(open)
-    else setLocalAddOpen(open)
-  }
+  const setAddOpen = onAddIntegrationOpenChange ?? setLocalAddOpen
 
   function handlePickIntegration(key: AddIntegrationKey, mode: BindMode = 'install') {
     setAddOpen(false)
@@ -151,6 +148,9 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'plaud':
         setBindPlaudOpen(true)
+        break
+      case 'monid':
+        onFocusConnector?.({ provider: 'monid', connectorId: 'monid', name: 'Monid' })
         break
       case 'grafana':
         setBindGrafanaOpen(true)

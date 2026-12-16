@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { addedTests, compare, definedTests, results, summary } from './compare-ios-ui-results.mjs'
+import {
+  addedTests,
+  compare,
+  definedTests,
+  results,
+  selected,
+  summary,
+} from './compare-ios-ui-results.mjs'
 
 const run = (cases) => ({
   testNodes: [
@@ -89,6 +96,33 @@ test('a run that stopped partway fails on the tests it never ran', () => {
   assert.deepEqual(compare(branch, main).newFailures, ['A/testTwo() (did not run)'])
 })
 
+test("a run of some suites is compared with main's run of those suites alone", () => {
+  const main = results(
+    run({ 'A/testOne()': 'Passed', 'A/testTwo()': 'Passed', 'B/testOther()': 'Passed' }),
+  )
+  const branch = results(run({ 'A/testOne()': 'Passed' }))
+  const some = selected(main, 'nuphos-iosUITests/A nuphos-iosUITests/C')
+
+  assert.deepEqual([...some.keys()], ['A/testOne()', 'A/testTwo()'])
+  assert.deepEqual(compare(branch, some).newFailures, ['A/testTwo() (did not run)'])
+})
+
+// Tests the pull request adds must not hide as many of main's tests that never ran.
+test('a selected test that never ran fails however many tests the pull request adds', () => {
+  const main = results(
+    run({ 'A/testOne()': 'Passed', 'A/testTwo()': 'Passed', 'A/testThree()': 'Passed' }),
+  )
+  const branch = results(
+    run({ 'A/testOne()': 'Passed', 'N/testNewA()': 'Passed', 'N/testNewB()': 'Passed' }),
+  )
+  const defined = new Set(['testOne', 'testTwo', 'testThree', 'testNewA', 'testNewB'])
+
+  assert.deepEqual(compare(branch, main, new Set(['testNewA', 'testNewB']), defined).newFailures, [
+    'A/testThree() (did not run)',
+    'A/testTwo() (did not run)',
+  ])
+})
+
 test("a checkout behind main is not charged for main's tests it does not define", () => {
   const main = results(run({ 'A/testOne()': 'Passed', 'A/testNewOnMain()': 'Passed' }))
   const branch = results(run({ 'A/testOne()': 'Passed' }))
@@ -103,11 +137,11 @@ test('definedTests reads the test functions a source defines', () => {
   assert.deepEqual(definedTests(source), new Set(['testOne']))
 })
 
-test('a renamed test, with the same count as main, is not missing', () => {
+test('a renamed test is not missing', () => {
   const main = results(run({ 'A/testOld()': 'Passed' }))
   const branch = results(run({ 'A/testNew()': 'Passed' }))
 
-  assert.deepEqual(compare(branch, main), {
+  assert.deepEqual(compare(branch, main, new Set(), new Set(['testNew'])), {
     newFailures: [],
     stillFailing: [],
     fixed: [],
