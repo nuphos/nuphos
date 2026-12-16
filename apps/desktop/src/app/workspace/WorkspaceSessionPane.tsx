@@ -23,6 +23,7 @@ type SessionPaneProps = {
   ws: WorkspaceController
   user: UserInfo
   workspaceExpanded?: boolean
+  onOpenTask?: (sessionId: string) => void
 }
 
 /** The open session: a channel's own view, or the agent's session as before. */
@@ -37,6 +38,7 @@ function TeamSessionPane({
   teamId,
   user,
   workspaceExpanded = false,
+  onOpenTask,
 }: SessionPaneProps & { teamId: string }) {
   const bots = useAgentSessions(teamId)
   const firstBot =
@@ -111,6 +113,7 @@ function TeamSessionPane({
             }
             titlebarLeading={<CornerSidebarToggle />}
             titlebarClassName={cornerPane ? CORNER_TITLEBAR_CLASS : undefined}
+            onOpenTask={onOpenTask}
             onOpenSession={(agentId) => ws.workspaceActions.selectSession(agentId, { teamId })}
             onOpenNuphosLink={ws.stableOpenNuphosLinkFromChat}
             onOpenAgentSettings={() => ws.openSettingsSection('workspace.computers')}

@@ -48,7 +48,7 @@ export const computersEntryScenarios: Scenario[] = [
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
       await page.getByText('Message E2E Bot', { exact: true }).waitFor()
       await openBotTask(page)
-      const task = page.locator('main[data-workspace-focus-surface="session"]:visible')
+      const task = page.locator('.t-bot-task-mode')
 
       await task.getByRole('button', { name: 'Toggle task summary' }).waitFor()
       await manageFromRuntimeMenu(page, task)

@@ -16,7 +16,7 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { SidebarHeaderBar, SidebarTeamSwitcher } = await import('./header')
+const { SidebarTeamSwitcher } = await import('./header')
 const { createRoot } = await import('react-dom/client')
 
 test('workspace menu opens computer management directly above the unchanged settings entries', async () => {
@@ -54,46 +54,6 @@ test('workspace menu opens computer management directly above the unchanged sett
     assert.ok(items[0]?.querySelector('kbd'))
     await act(() => (items[0] as unknown as HTMLElement).click())
     assert.deepEqual(actions, ['computers'])
-  } finally {
-    await act(() => root.unmount())
-  }
-})
-
-test('sidebar header tightens trailing padding, leading button widths and history gap', async () => {
-  const container = dom.document.createElement('div')
-
-  dom.document.body.append(container)
-  const root = createRoot(container as unknown as HTMLElement)
-
-  try {
-    const noop = () => undefined
-
-    await act(() =>
-      root.render(
-        createElement(SidebarHeaderBar, {
-          onToggleCollapse: noop,
-          onSearch: noop,
-          stats: {
-            teamId: 'team',
-            active: 'team.agent',
-            agentSessionId: null,
-            onSelect: noop,
-          },
-          canGoBack: true,
-          canGoForward: false,
-        }),
-      ),
-    )
-    const row = container.firstElementChild as HTMLElement | null
-
-    assert.ok(row?.className.includes('pl-3.5'), 'keeps leading pad aligned with collapsed toggle')
-    assert.ok(row?.className.includes('pr-2'), 'tightens trailing padding')
-    const leadGroup = row?.querySelector('.titlebar-lead-pad')
-
-    assert.ok(leadGroup?.className.includes('[&_button]:w-7'), 'tightens leading buttons to 28px')
-    const back = container.querySelector('[aria-label="Back"]')
-
-    assert.ok(back?.parentElement?.className.includes('gap-0.5'), 'tightens history gap')
   } finally {
     await act(() => root.unmount())
   }

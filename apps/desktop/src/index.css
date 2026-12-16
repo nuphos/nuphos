@@ -2585,6 +2585,27 @@ html.light .workspace-desk {
   }
 }
 
+/* Temporary Bot work enters and leaves over the preserved conversation. */
+.t-bot-task-mode {
+  transform: translateX(100%);
+  transition: transform var(--resize-dur) var(--resize-ease);
+}
+.t-bot-task-mode[data-open='true'] {
+  transform: translateX(0);
+  @starting-style {
+    transform: translateX(100%);
+  }
+}
+/* A full-page blur costs frames, so the Task's skeleton reveal only fades. */
+.t-bot-task-mode .t-skel > * {
+  filter: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-bot-task-mode {
+    transition: none;
+  }
+}
+
 /* Normalize Lucide's default weight without flattening deliberate nondefault strokes. */
 .lucide[stroke-width='2'] {
   stroke-width: 1.8;
