@@ -33,6 +33,7 @@ import { useBotChatQuestions } from './useBotChatQuestions'
 import { useBotComposerControls } from './useBotComposerControls'
 import { useBotDesktops } from './useBotDesktops'
 import { useBotTaskEntry } from './useBotTaskEntry'
+import { useBotChatFallback } from './useBotWork'
 import { useChannel } from './useChannel'
 import { useNamedBot } from './useNamedBot'
 import { useStickToBottom } from './useStickToBottom'
@@ -116,6 +117,7 @@ export function ChannelPane({
   )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
   const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
+  const fallbackBot = useBotChatFallback(teamId, channelId, bot, detail && agents, messages)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
     void postDraft(text, filePaths, mentions, options)
 
@@ -197,7 +199,7 @@ export function ChannelPane({
             the one width every row takes, the composer's own. */}
             <ChatColumn>
               {/* A Bot already writing its first message needs no introduction. */}
-              {detail && messages.length === 0 && !preparingFirstReply && (
+              {detail && messages.length === 0 && !preparingFirstReply && !fallbackBot && (
                 <ChannelEmptyState
                   faces={detail.faces}
                   title={title}
@@ -211,14 +213,10 @@ export function ChannelPane({
               {detail && (
                 <VisualizePromptContext.Provider value={prompt.actions}>
                   <ChannelMessages
-                    messages={messages}
-                    events={detail?.timelineEvents ?? []}
-                    agents={agents}
+                    {...{ messages, agents, teamId, channelId, onOpenNuphosLink, fallbackBot }}
+                    events={detail.timelineEvents ?? []}
                     viewerId={user.id}
-                    teamId={teamId}
                     onOpenBot={openBot}
-                    onOpenNuphosLink={onOpenNuphosLink}
-                    channelId={channelId}
                     extraRows={[...questions.rows, ...approvals, ...cards]}
                     onReply={
                       detail.readOnly

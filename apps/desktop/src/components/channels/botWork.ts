@@ -5,6 +5,7 @@ import { activityOf } from '../sidebar/bot-activity.ts'
 
 import { pendingToolApprovals } from './toolApprovals.ts'
 
+import type { AgentConversation } from '../../api/agent-types.ts'
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
 
@@ -160,4 +161,64 @@ export function workSince(work: BotWork | null, bot: Run | undefined): number | 
   if (work.kind === 'waiting') return earliest(work.kids.map(runStartedAt))
 
   return undefined
+}
+
+/**
+ * Every Task dispatched under `botId` (direct children and deeper sub-Tasks),
+ * excluding Bots and channels.
+ */
+export function botDescendantIds(
+  sessions: readonly Pick<AgentConversation, 'sessionId' | 'parentSessionId' | 'avatar' | 'kind'>[],
+  botId: string,
+): Set<string> {
+  const kids = new Set<string>()
+  let grew = true
+
+  while (grew) {
+    grew = false
+    for (const row of sessions) {
+      if (row.kind === 'channel' || row.avatar || kids.has(row.sessionId)) continue
+      if (row.parentSessionId === botId || (row.parentSessionId && kids.has(row.parentSessionId))) {
+        kids.add(row.sessionId)
+        grew = true
+      }
+    }
+  }
+
+  return kids
+}
+
+/**
+ * Whether a 1:1 Bot chat should show its compact fallback working line
+ * ("Handling it"): true when the Bot's main Task has an active turn or any
+ * sub-Task under it is running, and the chat renders no other live indicator.
+ */
+export function botChatFallbackWorking({
+  bot,
+  kids,
+  botPresenceState,
+  channelId,
+  hasBottomRunningTaskCard,
+}: {
+  bot: Run | undefined
+  kids: Run[]
+  botPresenceState?: string
+  channelId: string
+  hasBottomRunningTaskCard: boolean
+}): boolean {
+  if (hasBottomRunningTaskCard) return false
+  // The chat already shows its live thinking/working line for this channel.
+  if (
+    bot?.runtimeState &&
+    runtimeTypingIn(bot.runtimeState, channelId) &&
+    !bot.runtimeState.requests?.length
+  )
+    return false
+  const mainRunning = bot?.runtimeState
+    ? runtimeTurnActive(bot.runtimeState) && !bot.runtimeState.requests?.length
+    : Boolean(bot?.conversation.activeRun) || botPresenceState === 'busy'
+
+  if (mainRunning) return true
+
+  return kids.some((kid) => subAgentState(kid.conversation, kid.runtimeState) === 'running')
 }
