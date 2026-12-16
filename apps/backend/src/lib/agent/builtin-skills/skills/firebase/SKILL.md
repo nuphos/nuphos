@@ -19,7 +19,10 @@ short-lived `cloud-platform` OAuth access token minted by Nuphos.
   `:setIamPolicy`, or enable Google Cloud APIs automatically as a side effect.
 - **Stay strictly inside the selected project.** Never call global
   `projects.list`, never query an unselected project, and stop on any `403`
-  without switching accounts or retrying in a loop.
+  without switching accounts or retrying in a loop. The bound service account's
+  IAM is the actual boundary; `firebase-api.py` checks URL host and path
+  scoping (not request body or query values), so keeping bodies and queries
+  inside `PROJECT_ID` is a rule for the agent to follow.
 - **Confirm before writes or deletions.** Before any mutating call (`POST`,
   `PATCH`, `PUT`, `DELETE`) — including Hosting releases, Firestore writes or
   deletes, Auth config/user changes, Remote Config publishes/rollbacks, or rules
@@ -91,7 +94,7 @@ python3 skills/firebase/scripts/firebase-api.py TEAM_ID PROJECT_ID SERVICE_ACCOU
   firebaseremoteconfig.googleapis.com /v1/projects/PROJECT_ID/remoteConfig \
   --method PUT --header 'If-Match: ETAG_VALUE' --data-file /path/to/template.json --confirm
 
-# Firebase Rules, Realtime Database Management, Storage, App Check, FCM, Functions
+# Firebase Rules, Realtime Database Management, Storage, App Check, FCM
 python3 skills/firebase/scripts/firebase-api.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID \
   firebaserules.googleapis.com /v1/projects/PROJECT_ID/releases
 python3 skills/firebase/scripts/firebase-api.py TEAM_ID PROJECT_ID SERVICE_ACCOUNT_ID \
@@ -112,7 +115,7 @@ python3 skills/firebase/scripts/firebase-api.py TEAM_ID PROJECT_ID SERVICE_ACCOU
 | Realtime Database | `firebasedatabase.googleapis.com` | Instance management (`firebasedatabase.*`); RTDB data REST requires `firebase.database` + `userinfo.email` scopes not present in `cloud-platform` |
 | Rules | `firebaserules.googleapis.com` | Firestore / Storage rulesets and releases (`firebaserules.*`) |
 | Storage | `firebasestorage.googleapis.com` | Firebase-linked buckets; object operations use the `gcloud` skill |
-| App Check / FCM / Functions | `firebaseappcheck.googleapis.com`, `fcm.googleapis.com`, `cloudfunctions.googleapis.com` | Governed by the service account's granted IAM roles |
+| App Check / FCM | `firebaseappcheck.googleapis.com`, `fcm.googleapis.com` | Governed by the service account's granted IAM roles (use the `gcloud` skill for Cloud Functions) |
 
 Disabled APIs, IAM `403` denials, missing projects, and empty lists are distinct
 outcomes — report the actual error rather than treating a failure as empty.

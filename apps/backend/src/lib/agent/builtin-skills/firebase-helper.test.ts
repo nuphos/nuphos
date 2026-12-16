@@ -149,11 +149,17 @@ with patch.dict(os.environ, env), patch.object(m, 'send_request', fake_send):
     expect(proc.stdout.toString()).toContain(
       'Would PATCH https://firestore.googleapis.com/v1/projects/bound-project/databases/(default)/documents/items/item-1',
     )
+    expect(proc.stdout.toString()).toContain('Body (13 bytes, top-level keys: fields): {"fields":{}}')
   })
 
   test.each([
     ['iam.googleapis.com', '/v1/projects/bound-project/serviceAccounts', 'not in the Firebase API allowlist'],
     ['serviceusage.googleapis.com', '/v1/projects/bound-project/services', 'not in the Firebase API allowlist'],
+    [
+      'cloudfunctions.googleapis.com',
+      '/v2/projects/bound-project/locations/us-central1/functions',
+      'not in the Firebase API allowlist',
+    ],
     ['firebase.googleapis.com', '/v1beta1/projects', 'Path must stay scoped under'],
     ['firebase.googleapis.com', '/v1beta1/projects/other-project', 'Path must stay scoped under'],
     ['firebase.googleapis.com', '/v1beta1/projects/-/sites', 'Path must stay scoped under'],
@@ -191,6 +197,21 @@ with patch.dict(os.environ, env), patch.object(m, 'send_request', fake_send):
 
     expect(reserved.exitCode).toBe(2)
     expect(reserved.stderr.toString()).toContain('managed by the helper')
+
+    const methodOverride = Bun.spawnSync([
+      'python3',
+      apiHelper,
+      'team-1',
+      'bound-project',
+      'sa-1',
+      'firebasehosting.googleapis.com',
+      '/v1beta1/projects/bound-project/sites',
+      '--header',
+      'X-HTTP-Method-Override: DELETE',
+    ])
+
+    expect(methodOverride.exitCode).toBe(2)
+    expect(methodOverride.stderr.toString()).toContain('managed by the helper')
 
     const redacted = Bun.spawnSync(['python3', '-c', `
 import importlib.util, contextlib, io, json, os, sys

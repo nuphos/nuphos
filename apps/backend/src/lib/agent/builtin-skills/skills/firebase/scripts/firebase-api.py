@@ -20,11 +20,12 @@ ALLOWED_HOSTS = frozenset({
     "firebaserules.googleapis.com",
     "firebaseappcheck.googleapis.com",
     "fcm.googleapis.com",
-    "cloudfunctions.googleapis.com",
 })
 
 ALLOWED_METHODS = ("GET", "POST", "PATCH", "PUT", "DELETE")
-RESERVED_HEADERS = frozenset({"authorization", "host", "x-goog-user-project"})
+RESERVED_HEADERS = frozenset(
+    {"authorization", "host", "x-goog-user-project", "x-http-method-override"}
+)
 PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 ENCODED_TRAVERSAL_RE = re.compile(r"%(?:2e|2f|5c)", re.IGNORECASE)
 
@@ -207,6 +208,19 @@ def main(argv=None):
     if args.method != "GET" and not args.confirm:
         print("DRY RUN - nothing was changed.")
         print("Would {} {}".format(args.method, url))
+        if body is not None:
+            text = body.decode("utf-8", errors="replace")
+            try:
+                parsed = json.loads(text)
+                keys = sorted(parsed.keys()) if isinstance(parsed, dict) else []
+                key_note = ", top-level keys: {}".format(", ".join(keys)) if keys else ""
+                preview = json.dumps(parsed, separators=(",", ":"))
+            except json.JSONDecodeError:
+                key_note = ""
+                preview = text
+            if len(preview) > 1024:
+                preview = preview[:1024] + "...(truncated)"
+            print("Body ({} bytes{}): {}".format(len(body), key_note, preview))
         print("Re-run with --confirm after the user confirms this change.")
         return 3
 
