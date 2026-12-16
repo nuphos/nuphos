@@ -18,7 +18,6 @@ import type { BindingShareStatus } from '../lib/bindingShare'
 import type { BindingAccess, TeamMember } from '../types'
 import type { BindingAccessProvider } from './binding-access-providers'
 
-export { AllowListSelect } from './binding-access-allow-list'
 export type { BindingAccessProvider } from './binding-access-providers'
 
 /** What a personal or shared binding can be turned into. */
