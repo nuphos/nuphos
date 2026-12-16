@@ -7,17 +7,7 @@ import type { SonarqubeCredentials, SonarqubeRequestDependencies } from './sonar
 
 const PROXY_TIMEOUT_MS = 30_000
 const MAX_PROXY_BODY_BYTES = 1_048_576
-const ENCODED_TRAVERSAL_RE = /%(?:2e|2f|5c)/iu
-
-function hasControlOrSpace(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i)
-
-    if (code <= 0x20 || code === 0x7f) return true
-  }
-
-  return /\s/u.test(value)
-}
+const DISALLOWED_CHARS_RE = /[%\\;?#]/u
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -33,74 +23,91 @@ const HOP_BY_HOP = new Set([
 ])
 
 const FORWARD_REQUEST_HEADERS = new Set(['accept', 'accept-language', 'content-type'])
+// This proxy sends Accept-Encoding: identity, so stripping content-encoding prevents
+// mismatched headers when the response passes through downstream middleware.
 const STRIP_RESPONSE_HEADERS = new Set(['set-cookie', 'content-encoding'])
 
-// Blocked SonarQube Web API prefixes covering token management, user/group
-// accounts, permission administration, system controls, secrets/integrations,
-// webhooks, plugins, and destructive project deletion.
-const BLOCKED_API_PREFIXES = [
-  'api/user_tokens',
-  'api/users',
-  'api/user_groups',
-  'api/permissions',
-  'api/system',
-  'api/settings',
-  'api/authentication',
-  'api/alm_settings',
-  'api/alm_integrations',
-  'api/webhooks',
-  'api/plugins',
-  'api/marketplace',
-  'api/editions',
-  'api/license',
-  'api/projects/delete',
-  'api/projects/bulk_delete',
-  'api/v2/users-management',
-  'api/v2/authorizations',
-  'api/v2/system',
-  'api/v2/dop-translation',
-  'api/v2/marketplace',
-  'api/v2/entitlements',
-] as const
+export const SONARQUBE_PROXY_READ_PATHS = new Set<string>([
+  'api/components/search',
+  'api/components/show',
+  'api/components/tree',
+  'api/issues/search',
+  'api/issues/changelog',
+  'api/issues/tags',
+  'api/issues/authors',
+  'api/hotspots/search',
+  'api/hotspots/show',
+  'api/rules/search',
+  'api/rules/show',
+  'api/sources/lines',
+  'api/sources/show',
+  'api/sources/raw',
+  'api/measures/component',
+  'api/measures/component_tree',
+  'api/qualitygates/project_status',
+  'api/qualitygates/show',
+  'api/qualitygates/list',
+  'api/project_analyses/search',
+  'api/project_branches/list',
+  'api/project_pull_requests/list',
+  'api/ce/task',
+  'api/ce/activity',
+  'api/ce/component',
+])
 
-export function blockedSonarqubeProxyPathReason(rawPath: string): string | null {
+export const SONARQUBE_PROXY_WRITE_PATHS = new Set<string>([
+  'api/issues/do_transition',
+  'api/issues/assign',
+  'api/issues/add_comment',
+  'api/issues/edit_comment',
+  'api/issues/delete_comment',
+  'api/issues/set_tags',
+  'api/issues/set_severity',
+  'api/issues/set_type',
+  'api/issues/bulk_change',
+  'api/hotspots/change_status',
+  'api/hotspots/assign',
+  'api/hotspots/add_comment',
+  'api/hotspots/edit_comment',
+  'api/hotspots/delete_comment',
+])
+
+function hasControlOrSpace(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+
+    if (code <= 0x20 || code === 0x7f) return true
+  }
+
+  return /\s/u.test(value)
+}
+
+export function blockedSonarqubeProxyPathReason(method: string, rawPath: string): string | null {
+  const normalizedMethod = method.toUpperCase()
+
+  if (normalizedMethod !== 'GET' && normalizedMethod !== 'POST') {
+    return `HTTP method ${normalizedMethod} is not allowed on the SonarQube proxy.`
+  }
+
   const trimmed = rawPath.replace(/^\/+/u, '')
 
-  if (!trimmed) return 'Proxy path must target a SonarQube /api/* endpoint.'
-  if (hasControlOrSpace(trimmed)) return 'Proxy path contains invalid characters.'
-  if (trimmed.includes('?') || trimmed.includes('#') || trimmed.includes('\\')) {
+  if (!trimmed) return 'Proxy path must name an allow-listed SonarQube /api/* endpoint.'
+  if (hasControlOrSpace(trimmed) || DISALLOWED_CHARS_RE.test(trimmed)) {
     return 'Proxy path contains disallowed characters.'
   }
-  if (ENCODED_TRAVERSAL_RE.test(trimmed)) {
-    return 'Proxy path contains disallowed percent-encoded separators.'
+
+  const segments = trimmed.split('/')
+
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return 'Proxy path contains empty or traversal segments.'
   }
 
-  let decoded: string
+  const exactPath = segments.join('/')
+  const allowed =
+    normalizedMethod === 'GET' ? SONARQUBE_PROXY_READ_PATHS : SONARQUBE_PROXY_WRITE_PATHS
 
-  try {
-    decoded = decodeURIComponent(decodeURIComponent(trimmed))
-  } catch {
-    return 'Proxy path contains invalid percent encoding.'
-  }
-
-  for (const candidate of [trimmed, decoded]) {
-    const segments = candidate.split('/')
-
-    if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
-      return 'Proxy path contains empty or traversal segments.'
-    }
-  }
-
-  const normalized = decoded.toLowerCase()
-
-  if (!normalized.startsWith('api/') || normalized.split('/').length < 2) {
-    return 'SonarQube proxy only forwards /api/* endpoints.'
-  }
-
-  for (const prefix of BLOCKED_API_PREFIXES) {
-    if (normalized === prefix || normalized.startsWith(`${prefix}/`)) {
-      return `SonarQube endpoint /${prefix}/* is blocked by the proxy policy.`
-    }
+  if (!allowed.has(exactPath)) {
+    return `SonarQube ${normalizedMethod} /${exactPath} is not in the proxy allow-list.`
   }
 
   return null
@@ -133,7 +140,8 @@ export async function proxySonarqubeRequest(
   },
   dependencies: SonarqubeRequestDependencies = defaultRequestDependencies,
 ): Promise<Response> {
-  const blocked = blockedSonarqubeProxyPathReason(input.upstreamPath)
+  const method = input.method.toUpperCase()
+  const blocked = blockedSonarqubeProxyPathReason(method, input.upstreamPath)
 
   if (blocked) {
     throw new AppError(403, 'sonarqube_proxy_path_blocked', blocked)
@@ -151,7 +159,10 @@ export async function proxySonarqubeRequest(
   const search = input.search ?? ''
   const upstreamUrl = new URL(`${base}/${normalizedPath}${search}`)
 
-  const headers = new Headers({ Accept: 'application/json' })
+  const headers = new Headers({
+    Accept: 'application/json',
+    'Accept-Encoding': 'identity',
+  })
 
   if (input.headers) {
     for (const [k, v] of input.headers) {
@@ -169,7 +180,7 @@ export async function proxySonarqubeRequest(
     const target = await dependencies.resolveTarget(credentials.baseUrl)
     const upstreamRes = await dependencies.request({
       url: upstreamUrl,
-      method: input.method.toUpperCase(),
+      method,
       headers,
       body: input.body && input.body.byteLength > 0 ? input.body : undefined,
       signal: controller.signal,

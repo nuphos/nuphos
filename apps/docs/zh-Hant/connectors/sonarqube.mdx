@@ -9,7 +9,7 @@ description: "透過受控伺服器端代理檢視並分類處理品質關卡、
 
 ## 使用與驗證
 
-選取這個連線，並要求查看某個專案最近一次完成的分析與 Quality Gate。代理可以透過伺服器端代理檢查程式碼問題、發現項目、Security Hotspots 與指標。當綁定的權杖具備相應權限時，編輯者與管理員也能透過 `/proxy/api/*` 分類處理問題與熱點（例如標記誤報、指派、留言或審閱熱點）；檢視者維持唯讀，且代理會封鎖權杖、帳號、權限、設定與系統管理端點。在把某項發現視為對目前程式碼的判斷之前，請先確認分析日期與分支。
+選取這個連線，並要求查看某個專案最近一次完成的分析與 Quality Gate。代理可以透過伺服器端代理檢查程式碼問題、發現項目、Security Hotspots 與指標。當綁定的權杖具備相應權限時，編輯者與管理員也能透過 `/proxy/api/*` 執行明確白名單內的問題分類（`do_transition`、`assign`、`add_comment`、`edit_comment`、`delete_comment`、`set_tags`、`set_severity`、`set_type`、`bulk_change`）與熱點審閱（`change_status`、`assign`、`add_comment`、`edit_comment`、`delete_comment`）操作，其餘路徑一律由代理拒絕。檢視者僅能透過自己的私有連線讀取（無法使用團隊共用連線），且不得執行寫入。在把某項發現視為對目前程式碼的判斷之前，請先確認分析日期與分支。
 
 ## 疑難排解與移除
 

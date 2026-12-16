@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import type { SonarqubeIntegrationVariables } from '@/middleware/auth'
-import type { SonarqubeIntegrationBinding } from '@/models'
-
-import { defaultRequestDependencies } from '@/lib/byos/sonarqube-request'
 import { encryptSonarqubeSecret } from '@/lib/byos/secrets'
+import { defaultRequestDependencies } from '@/lib/byos/sonarqube-request'
 import { AppError, errorHandler } from '@/lib/errors'
 import { registerSonarqubeScopedRoutes } from '@/routes/sonarqube-integrations/scoped'
+
+import type { SonarqubeIntegrationVariables } from '@/middleware/auth'
+import type { SonarqubeIntegrationBinding } from '@/models'
 
 const teamId = new ObjectId()
 const integrationId = new ObjectId()
@@ -114,14 +114,12 @@ describe('SonarQube scoped routes and controlled proxy', () => {
       auth: 'Bearer squ-test-token',
     })
 
-    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
-      const res = await app.request('/proxy/api/issues/do_transition', {
-        method,
-        body: 'issue=AY-1&transition=falsepositive',
-      })
+    const postRes = await app.request('/proxy/api/issues/do_transition', {
+      method: 'POST',
+      body: 'issue=AY-1&transition=falsepositive',
+    })
 
-      expect(res.status, `VIEWER ${method}`).toBe(403)
-    }
+    expect(postRes.status).toBe(403)
     expect(upstreamCalls).toHaveLength(2)
   })
 
@@ -145,50 +143,41 @@ describe('SonarQube scoped routes and controlled proxy', () => {
     expect(upstreamCalls).toHaveLength(4)
   })
 
-  test('blocks /api/user_tokens/* and account/system admin paths even for ADMINISTRATOR', async () => {
+  test('rejects matrix-parameter, encoded, and non-allow-listed paths even for ADMINISTRATOR', async () => {
     currentRole = 'ADMINISTRATOR'
 
-    for (const path of [
-      '/proxy/api/user_tokens/generate?name=test',
-      '/proxy/api/users/create?login=sample',
-      '/proxy/api/user_groups/create?name=admins',
-      '/proxy/api/permissions/add_user?login=sample&permission=admin',
-      '/proxy/api/system/restart',
-      '/proxy/api/settings/set?key=sonar.core.serverBaseURL&value=https://example.invalid',
-      '/proxy/api/webhooks/create?name=hook&url=https://example.invalid',
-      '/proxy/api/projects/delete?project=demo-app',
-      '/proxy/api/issues/%2e%2e/user_tokens/generate',
-    ]) {
-      const res = await app.request(path, { method: 'POST' })
+    for (const [method, path] of [
+      ['POST', '/proxy/api/user_tokens/generate?name=test'],
+      ['GET', '/proxy/api/v2/users-management;x/users'],
+      ['GET', '/proxy/api/settings;a/values'],
+      ['POST', '/proxy/api/projects/update_visibility?project=demo-app&visibility=public'],
+      ['POST', '/proxy/api/emails/send'],
+      ['GET', '/proxy/api/audit_logs/download'],
+      ['POST', '/proxy/api/issues/%2e%2e/user_tokens/generate'],
+      ['GET', '/proxy/api/issues/do_transition'],
+      ['POST', '/proxy/api/issues/search'],
+    ] as const) {
+      const res = await app.request(path, { method })
 
-      expect(res.status, path).toBe(403)
+      expect(res.status, `${method} ${path}`).toBe(403)
       expect(await res.text()).toContain('sonarqube_proxy_path_blocked')
     }
 
     expect(upstreamCalls).toHaveLength(0)
   })
 
-  test('enforces member allow-list on proxy requests', async () => {
+  test('enforces member allow-list and denies team-shared bindings to VIEWER', async () => {
     currentRole = 'EDITOR'
     accessMode = 'denied'
+    expect((await app.request('/proxy/api/issues/search?componentKeys=demo-app')).status).toBe(403)
 
-    const res = await app.request('/proxy/api/issues/search?componentKeys=demo-app')
-
-    expect(res.status).toBe(403)
-    expect(upstreamCalls).toHaveLength(0)
-  })
-
-  test('VIEWER cannot use a team-shared binding on proxy or legacy routes', async () => {
     currentRole = 'VIEWER'
     accessMode = 'team'
-
-    const res = await app.request('/proxy/api/issues/search?componentKeys=demo-app')
-
-    expect(res.status).toBe(403)
+    expect((await app.request('/proxy/api/issues/search?componentKeys=demo-app')).status).toBe(403)
     expect(upstreamCalls).toHaveLength(0)
   })
 
-  test('preserves AppError when path validation fails', async () => {
+  test('preserves AppError status', () => {
     expect(new AppError(403, 'sonarqube_proxy_path_blocked', 'blocked').status).toBe(403)
   })
 })

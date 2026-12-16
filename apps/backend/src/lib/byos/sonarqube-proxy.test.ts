@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { blockedSonarqubeProxyPathReason, proxySonarqubeRequest } from './sonarqube-proxy'
+import {
+  blockedSonarqubeProxyPathReason,
+  proxySonarqubeRequest,
+  SONARQUBE_PROXY_READ_PATHS,
+  SONARQUBE_PROXY_WRITE_PATHS,
+} from './sonarqube-proxy'
 
 import type { SonarqubeCredentials, SonarqubeRequestDependencies } from './sonarqube-request'
 
@@ -10,62 +15,44 @@ const credentials: SonarqubeCredentials = {
 }
 
 describe('blockedSonarqubeProxyPathReason', () => {
-  test.each([
-    'api/issues/search',
-    'api/issues/do_transition',
-    'api/issues/assign',
-    'api/issues/add_comment',
-    'api/issues/set_tags',
-    'api/hotspots/search',
-    'api/hotspots/change_status',
-    'api/hotspots/assign',
-    'api/qualitygates/project_status',
-    'api/measures/component',
-    'api/components/search',
-    'api/rules/show',
-    'api/project_analyses/search',
-    'api/ce/task',
-  ])('allows triage and read endpoint %s', (path) => {
-    expect(blockedSonarqubeProxyPathReason(path)).toBeNull()
+  test.each([...SONARQUBE_PROXY_READ_PATHS])('allows GET on read endpoint %s', (path) => {
+    expect(blockedSonarqubeProxyPathReason('GET', path)).toBeNull()
+    expect(blockedSonarqubeProxyPathReason('POST', path)).not.toBeNull()
+  })
+
+  test.each([...SONARQUBE_PROXY_WRITE_PATHS])('allows POST on triage write endpoint %s', (path) => {
+    expect(blockedSonarqubeProxyPathReason('POST', path)).toBeNull()
+    expect(blockedSonarqubeProxyPathReason('GET', path)).not.toBeNull()
   })
 
   test.each([
-    'api/user_tokens/generate',
-    'api/user_tokens/revoke',
-    'api/user_tokens/search',
-    'api/users/create',
-    'api/users/deactivate',
-    'api/users/update_identity_provider',
-    'api/user_groups/add_user',
-    'api/permissions/add_user',
-    'api/permissions/apply_template',
-    'api/system/restart',
-    'api/system/info',
-    'api/settings/set',
-    'api/settings/values',
-    'api/authentication/login',
-    'api/alm_settings/list_definitions',
-    'api/alm_integrations/set_pat',
-    'api/webhooks/create',
-    'api/plugins/install',
-    'api/marketplace/install',
-    'api/editions/set_license',
-    'api/projects/delete',
-    'api/projects/bulk_delete',
-    'api/v2/users-management/users',
-    'api/v2/authorizations/groups',
-    'api/v2/system/migrations-status',
-    'api/v2/dop-translation/dop-settings',
-    'api/v2/marketplace/plugins',
-    'sessions/login',
-    'web_api/list',
-    'api/issues/../user_tokens/generate',
-    'api/issues/%2e%2e/user_tokens/generate',
-    'api/user_tokens%2fgenerate',
-    'api/issues/search?foo=bar',
-    '',
-  ])('blocks disallowed or administrative endpoint %s', (path) => {
-    expect(blockedSonarqubeProxyPathReason(path)).not.toBeNull()
+    ['GET', 'api/v2/users-management;x/users'],
+    ['GET', 'api/v2;x/users-management/users'],
+    ['GET', 'api/settings;a/values'],
+    ['POST', 'api/issues/do_transition;x=1'],
+    ['GET', 'api/issues/search;jsessionid=1'],
+    ['POST', 'api/user_tokens/generate'],
+    ['POST', 'api/users/create'],
+    ['POST', 'api/projects/update_visibility'],
+    ['POST', 'api/projects/update_key'],
+    ['POST', 'api/project_branches/delete'],
+    ['POST', 'api/qualitygates/destroy'],
+    ['POST', 'api/rules/delete'],
+    ['POST', 'api/emails/send'],
+    ['POST', 'api/ce/submit'],
+    ['GET', 'api/audit_logs/download'],
+    ['GET', 'api/project_badges/token'],
+    ['GET', 'api/v2/clean-code-policy/rules'],
+    ['POST', 'api/issues/../user_tokens/generate'],
+    ['POST', 'api/issues/%2e%2e/user_tokens/generate'],
+    ['GET', 'api/issues/%73earch'],
+    ['GET', 'api/ISSUES/search'],
+    ['GET', 'api/issues/search?foo=bar'],
+    ['DELETE', 'api/issues/delete_comment'],
+    ['PUT', 'api/issues/assign'],
+    ['GET', ''],
+  ] as const)('rejects %s %s outside the exact allow-list', (method, path) => {
+    expect(blockedSonarqubeProxyPathReason(method, path)).not.toBeNull()
   })
 })
 
@@ -125,6 +112,7 @@ describe('proxySonarqubeRequest', () => {
     )
     expect(capturedMethod).toBe('POST')
     expect(capturedHeaders?.get('authorization')).toBe('Bearer squ-synthetic-token')
+    expect(capturedHeaders?.get('accept-encoding')).toBe('identity')
     expect(capturedHeaders?.get('cookie')).toBeNull()
     expect(capturedHeaders?.get('content-type')).toBe('application/x-www-form-urlencoded')
     expect(new TextDecoder().decode(capturedBody as Uint8Array)).toBe(
@@ -135,7 +123,7 @@ describe('proxySonarqubeRequest', () => {
     expect(await res.json()).toEqual({ issue: { key: 'AY-1', resolution: 'FALSE-POSITIVE' } })
   })
 
-  test('rejects blocked paths before resolving DNS or sending upstream requests', async () => {
+  test('rejects non-allow-listed and matrix-param paths before resolving DNS or sending upstream requests', async () => {
     let called = false
     const deps: SonarqubeRequestDependencies = {
       resolveTarget: async () => {
@@ -148,13 +136,16 @@ describe('proxySonarqubeRequest', () => {
       },
     }
 
-    await expect(
-      proxySonarqubeRequest(
-        credentials,
-        { method: 'POST', upstreamPath: 'api/user_tokens/generate' },
-        deps,
-      ),
-    ).rejects.toMatchObject({ status: 403, code: 'sonarqube_proxy_path_blocked' })
+    for (const [method, path] of [
+      ['POST', 'api/user_tokens/generate'],
+      ['GET', 'api/v2/users-management;x/users'],
+      ['POST', 'api/projects/update_visibility'],
+      ['GET', 'api/audit_logs/download'],
+    ] as const) {
+      await expect(
+        proxySonarqubeRequest(credentials, { method, upstreamPath: path }, deps),
+      ).rejects.toMatchObject({ status: 403, code: 'sonarqube_proxy_path_blocked' })
+    }
     expect(called).toBe(false)
   })
 })

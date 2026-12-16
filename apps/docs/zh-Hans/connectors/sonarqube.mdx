@@ -9,7 +9,7 @@ description: "通过受控服务器端代理查看并分类处理质量门禁、
 
 ## 使用与验证
 
-选择这个连接，并要求查看某个项目最近一次完成的分析和 Quality Gate。代理可以通过服务器端代理检查代码问题、发现项、Security Hotspots 和指标。当绑定的令牌具备相应权限时，编辑者和管理员也可以通过 `/proxy/api/*` 分类处理问题和热点（例如标记误报、指派、评论或审阅热点）；查看者保持只读，且代理会拦截令牌、账号、权限、设置和系统管理端点。在把某项发现视为对当前代码的判断之前，请先确认分析日期和分支。
+选择这个连接，并要求查看某个项目最近一次完成的分析和 Quality Gate。代理可以通过服务器端代理检查代码问题、发现项、Security Hotspots 和指标。当绑定的令牌具备相应权限时，编辑者和管理员也可以通过 `/proxy/api/*` 执行明确白名单内的问题分类（`do_transition`、`assign`、`add_comment`、`edit_comment`、`delete_comment`、`set_tags`、`set_severity`、`set_type`、`bulk_change`）与热点审阅（`change_status`、`assign`、`add_comment`、`edit_comment`、`delete_comment`）操作，其余路径一律由代理拒绝。查看者仅能通过自己的私有连接读取（无法使用团队共享连接），且不可执行写入。在把某项发现视为对当前代码的判断之前，请先确认分析日期和分支。
 
 ## 故障排查与移除
 

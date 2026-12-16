@@ -257,12 +257,10 @@ export function registerSonarqubeScopedRoutes(
   }
 
   scoped.get('/proxy/*', requireSonarqubeMemberAccess(), handleProxy)
-  for (const method of ['post', 'put', 'patch', 'delete'] as const) {
-    scoped[method](
-      '/proxy/*',
-      requireTeamRole('ADMINISTRATOR', 'EDITOR'),
-      requireSonarqubeMemberAccess(),
-      handleProxy,
-    )
-  }
+  scoped.post(
+    '/proxy/*',
+    requireTeamRole('ADMINISTRATOR', 'EDITOR'),
+    requireSonarqubeMemberAccess(),
+    handleProxy,
+  )
 }

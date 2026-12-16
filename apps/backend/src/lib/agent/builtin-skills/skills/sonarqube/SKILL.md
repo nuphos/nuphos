@@ -107,13 +107,22 @@ Every allowed SonarQube Web API path under `/api/*` maps onto `proxyBase`:
 ${NUPHOS_BACKEND_URL}/teams/$TEAM/sonarqube-integrations/$SQ/proxy/api/<endpoint>
 ```
 
-- **Role boundary**: `VIEWER` members may make `GET` requests only; `POST`,
-  `PUT`, `PATCH`, and `DELETE` require `EDITOR` or `ADMINISTRATOR` role (and the
-  stored SonarQube token must hold the corresponding project permission).
-- **Server-enforced blocks**: Token, user/group, permission, system, settings,
-  authentication, ALM integration, webhook, plugin, marketplace, edition, and
-  project deletion endpoints (such as `/api/user_tokens/*`, `/api/users/*`,
-  `/api/permissions/*`, `/api/system/*`, `/api/settings/*`) are blocked with `403`.
+- **Role boundary**: `VIEWER` members may only use their own private binding
+  (team-shared bindings are denied to Viewers) and are limited to `GET` reads.
+  `POST` triage writes require `EDITOR` or `ADMINISTRATOR` role and matching
+  project permissions on the stored SonarQube token.
+- **Strict allow-list**: Only exact allow-listed endpoints are forwarded; every
+  other endpoint returns `403` before leaving Nuphos.
+  - Allowed `GET` reads: `api/components/{search,show,tree}`,
+    `api/issues/{search,changelog,tags,authors}`, `api/hotspots/{search,show}`,
+    `api/rules/{search,show}`, `api/sources/{lines,show,raw}`,
+    `api/measures/{component,component_tree}`,
+    `api/qualitygates/{project_status,show,list}`,
+    `api/project_analyses/search`, `api/project_branches/list`,
+    `api/project_pull_requests/list`, `api/ce/{task,activity,component}`.
+  - Allowed `POST` triage writes:
+    `api/issues/{do_transition,assign,add_comment,edit_comment,delete_comment,set_tags,set_severity,set_type,bulk_change}`
+    and `api/hotspots/{change_status,assign,add_comment,edit_comment,delete_comment}`.
 - **Confirm before writing**: Before transitioning, assigning, commenting,
   tagging, or reviewing issues or hotspots, summarize the exact issue/hotspot
   keys and action and get explicit user confirmation first.
