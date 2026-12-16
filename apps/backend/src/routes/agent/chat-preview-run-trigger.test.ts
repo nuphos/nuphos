@@ -52,3 +52,22 @@ test('a person steering in after shutdown recorded the handoff makes the adopted
   expect(pendingTriggerTurn('conv-trigger-handed')).toBeUndefined()
   state.finish()
 })
+
+test('a person steering into a Bot internal turn makes its end notify, across a handoff too', () => {
+  const run = createAgentRun('u1', 'conv-bot-steer', 'st-bot-steer', undefined, {
+    internalWoken: true,
+  })
+
+  registerAgentRun(run)
+  const state = createPreviewRunState({ run, userId: 'u1', sessionId: 'conv-bot-steer' })
+
+  state.personJoined()
+  expect(state.current().internalWoken).toBeUndefined()
+  expect(state.current().humanJoined).toBe(true)
+
+  state.onPause({ kind: 'agent-permission' } as never)
+  state.onResume({ payload: {}, streamId: 'st-bot-steer-approved', resolvedAt: 1 })
+  expect(state.current().internalWoken).toBeUndefined()
+  expect(state.current().humanJoined).toBe(true)
+  state.finish()
+})
