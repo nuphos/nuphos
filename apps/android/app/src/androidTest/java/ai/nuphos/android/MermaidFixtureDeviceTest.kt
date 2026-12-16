@@ -112,6 +112,9 @@ class MermaidFixtureDeviceTest {
 
     private fun capture(name: String) {
         compose.waitForIdle()
+        // Let Chromium WebView composite its first rasterized SVG frame before taking the shot.
+        Thread.sleep(750)
+        compose.waitForIdle()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         @Suppress("DEPRECATION")
         val directory = File(context.externalMediaDirs.first(), "additional_test_output").apply { mkdirs() }
