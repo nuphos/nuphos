@@ -140,7 +140,11 @@ export type WindowGitApi = {
   atlasCancelTrelloOAuth(teamId: string): Promise<void>
   atlasUnbindAsana(teamId: string, bindingId: string): Promise<void>
   atlasListSentryAccounts(teamId: string): Promise<SentryAccount[]>
-  atlasStartSentryOAuth(teamId: string, share?: BindingShare): Promise<SentryBindResult>
+  atlasStartSentryOAuth(
+    teamId: string,
+    share?: BindingShare,
+    scopes?: string[],
+  ): Promise<SentryBindResult>
   atlasCancelSentryOAuth(teamId: string): Promise<void>
   atlasUnbindSentry(teamId: string, bindingId: string): Promise<void>
 }

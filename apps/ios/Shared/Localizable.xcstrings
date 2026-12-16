@@ -1499,6 +1499,58 @@
         }
       }
     },
+    "%@ sealed for the connector." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se selló para el conector."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ scellé pour le connecteur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ disegel untuk konektor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ をコネクタ用に封印しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@을(를) 커넥터용으로 봉인했습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปิดผนึก %@ ไว้สำหรับตัวเชื่อมต่อแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已为连接器加密封存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已為連接器加密封存。"
+          }
+        }
+      }
+    },
     "%@ updated" : {
       "localizations" : {
         "es" : {
@@ -17438,6 +17490,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法儲存表情回應"
+          }
+        }
+      }
+    },
+    "Could not seal it for the connector: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo sellar para el conector: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de le sceller pour le connecteur : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat menyegelnya untuk konektor: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コネクタ用に封印できませんでした：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "커넥터용으로 봉인할 수 없습니다: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปิดผนึกไว้สำหรับตัวเชื่อมต่อไม่ได้: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法为连接器加密封存：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法為連接器加密封存：%@"
           }
         }
       }
@@ -53506,6 +53610,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終端機傳回了無法讀取的內容。"
+          }
+        }
+      }
+    },
+    "The value is sealed for the connector and never reaches the runtime or this conversation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El valor se sella para el conector y nunca llega al entorno de ejecución ni a esta conversación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La valeur est scellée pour le connecteur et n’atteint jamais l’environnement d’exécution ni cette conversation."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nilai ini disegel untuk konektor dan tidak pernah sampai ke runtime atau percakapan ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "値はコネクタ用に封印され、ランタイムにもこの会話にも渡りません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "값은 커넥터용으로 봉인되며 런타임이나 이 대화에 전달되지 않습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค่านี้จะถูกปิดผนึกไว้สำหรับตัวเชื่อมต่อ และจะไม่ไปถึงรันไทม์หรือบทสนทนานี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该值会为连接器加密封存，不会进入运行环境，也不会出现在此对话中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此值會為連接器加密封存，絕不會進入執行環境或出現在此對話中。"
           }
         }
       }

@@ -21,6 +21,8 @@ export type TabBucket = {
 export type WorkspaceState = {
   /** The chat session shown in the main pane; its bucket is the visible dock. */
   sessionId: string | null
+  /** A Bot's Task opened over its chat (BotTaskMode), tracked in surfaceHistory. */
+  botTaskSessionId: string | null
   /** A management page takes the chat's place; its tab lives in the main-page bucket. */
   mainPageOpen: boolean
   /** Runtime-only signal for repeated explicit New chat navigation. */
@@ -44,7 +46,7 @@ export type WorkspaceState = {
 /** What the main pane shows. */
 export type WorkspaceSurface = Pick<
   WorkspaceState,
-  'sessionId' | 'sessionReadOnly' | 'teamScope' | 'mainPageOpen'
+  'sessionId' | 'botTaskSessionId' | 'sessionReadOnly' | 'teamScope' | 'mainPageOpen'
 >
 
 /** One entry of `surfaceHistory`: the surface, the main page's page when it is
@@ -156,9 +158,9 @@ export function teamScopeOf(teamId: string): TeamScope {
 }
 
 export function surfaceOf(state: WorkspaceSurface): WorkspaceSurface {
-  const { sessionId, sessionReadOnly, teamScope, mainPageOpen } = state
+  const { sessionId, botTaskSessionId, sessionReadOnly, teamScope, mainPageOpen } = state
 
-  return { sessionId, sessionReadOnly, teamScope, mainPageOpen }
+  return { sessionId, botTaskSessionId, sessionReadOnly, teamScope, mainPageOpen }
 }
 
 export function createWorkspaceState(
@@ -166,6 +168,7 @@ export function createWorkspaceState(
 ): WorkspaceState {
   const surface: WorkspaceSurface = {
     sessionId: null,
+    botTaskSessionId: null,
     mainPageOpen: false,
     sessionReadOnly: false,
     teamScope: null,

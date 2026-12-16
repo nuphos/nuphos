@@ -96,6 +96,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         /// A web form's details asked together in that card, and the site they are entered on.
         var fields: [FormField]? = nil
         var site: String? = nil
+        /// A secret sealed for a connector: its answer is a handle, not a file.
+        var forConnector: Bool? = nil
         /// Any number of `options` may be picked.
         var multiSelect: Bool? = nil
         /// Related questions answered together; `question` is their headline.
