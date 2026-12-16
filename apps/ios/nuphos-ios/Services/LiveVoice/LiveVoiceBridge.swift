@@ -77,7 +77,7 @@ final class ChannelAskNuphosBridge {
         onPendingChange: @escaping (Int, String?) -> Void = { _, _ in },
         newId: @escaping () -> String = { UUID().uuidString.lowercased() },
         now: @escaping () -> Date = { .now },
-        pollInterval: Duration = .seconds(2)
+        pollInterval: Duration = .seconds(4)
     ) {
         self.link = link
         self.onRespond = onRespond
@@ -109,7 +109,17 @@ final class ChannelAskNuphosBridge {
     }
 
     func cancel(_ ids: [String]) {
-        for id in ids { cancelled.insert(id) }
+        let idSet = Set(ids)
+        for id in idSet { cancelled.insert(id) }
+        let before = runs.count
+        runs.removeAll { idSet.contains($0.call.id) }
+        if runs.isEmpty {
+            pollTask?.cancel()
+            pollTask = nil
+        }
+        if runs.count != before {
+            notifyPending()
+        }
     }
 
     func notifyChanged() {
@@ -304,10 +314,11 @@ final class ChannelAskNuphosBridge {
 
     private func ensurePolling() {
         guard pollTask == nil, !closed, !runs.isEmpty else { return }
+        let interval = pollInterval
         pollTask = Task { [weak self] in
-            while let self, !Task.isCancelled, !self.closed, !self.runs.isEmpty {
-                try? await Task.sleep(for: self.pollInterval)
-                guard !Task.isCancelled, !self.closed, !self.runs.isEmpty else { break }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard let self, !Task.isCancelled, !self.closed, !self.runs.isEmpty else { break }
                 await self.check()
             }
         }

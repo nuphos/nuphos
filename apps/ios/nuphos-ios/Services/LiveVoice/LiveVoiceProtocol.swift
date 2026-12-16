@@ -31,8 +31,6 @@ struct LiveVoiceAPIError: Error, LocalizedError, Equatable, Sendable {
     var isMinutesExhausted: Bool { code == "voice_minutes_exhausted" }
     var isCallTooLong: Bool { code == "voice_call_too_long" }
     var isBotUnavailable: Bool { code == "bot_unavailable" }
-    var isUnsupported: Bool { code == "voice_call_unsupported" }
-    var isUnavailable: Bool { code == "voice_unavailable" }
 }
 
 /// A tool call emitted by the Gemini Live model (specifically `ask_nuphos`).
@@ -53,13 +51,9 @@ struct LiveVoiceFunctionResponse: Equatable, Sendable {
 
 /// Flattened events decoded from one Gemini Live server frame.
 enum LiveVoiceEvent: Equatable, Sendable {
-    enum Speaker: Equatable, Sendable { case caller, model }
-
     case ready
     case audio(Data)
     case interrupted
-    case turnComplete
-    case transcript(speaker: Speaker, text: String)
     case toolCall([LiveVoiceFunctionCall])
     case toolCancel([String])
     case resumable(String)
@@ -134,9 +128,6 @@ enum LiveVoiceProtocol {
         }
 
         if let content = message["serverContent"]?.objectValue {
-            if let text = content["inputTranscription"]?["text"]?.stringValue, !text.isEmpty {
-                events.append(.transcript(speaker: .caller, text: text))
-            }
             if let parts = content["modelTurn"]?["parts"]?.arrayValue {
                 for part in parts {
                     guard let inline = part["inlineData"]?.objectValue,
@@ -148,14 +139,8 @@ enum LiveVoiceProtocol {
                     events.append(.audio(pcm))
                 }
             }
-            if let text = content["outputTranscription"]?["text"]?.stringValue, !text.isEmpty {
-                events.append(.transcript(speaker: .model, text: text))
-            }
             if content["interrupted"]?.boolValue == true {
                 events.append(.interrupted)
-            }
-            if content["turnComplete"]?.boolValue == true {
-                events.append(.turnComplete)
             }
         }
 

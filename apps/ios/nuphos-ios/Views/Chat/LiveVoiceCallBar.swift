@@ -12,15 +12,13 @@ struct LiveVoiceCallBar: View {
             return "Connecting…"
         case .reconnecting:
             return "Reconnecting…"
-        case .listening, .thinking, .speaking:
+        case .listening, .thinking, .speaking, .ended:
             if session.isMuted { return "Muted" }
             switch session.phase {
             case .speaking: return "Speaking"
             case .thinking: return "Thinking…"
             default: return "Listening"
             }
-        case .ended:
-            return "Call ended"
         }
     }
 
@@ -182,6 +180,18 @@ struct LiveVoiceNoticeBar: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 4)
+
+            #if os(iOS) && !NUPHOS_SHARE_EXTENSION
+            if reason == .microphoneDenied, let url = URL(string: UIApplication.openSettingsURLString) {
+                Button("Open Settings") {
+                    UIApplication.shared.open(url)
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.link)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("live-voice.notice.settings")
+            }
+            #endif
 
             Button(action: dismiss) {
                 LucideIcon("x")

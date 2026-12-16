@@ -1108,7 +1108,7 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
                 voiceUsage = nil
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { liveCall?.end(reason: .user) }
+                if phase == .background { liveCall?.end(reason: .user) }
             }
             .onChange(of: channelId) { _, _ in
                 liveCall?.end(reason: .user)

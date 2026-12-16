@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import nuphos_ios
@@ -75,11 +76,8 @@ struct LiveVoiceTests {
         """
         let events = LiveVoiceProtocol.parseEvents(from: payload)
         #expect(events.contains(.ready))
-        #expect(events.contains(.transcript(speaker: .caller, text: "Check deploys")))
         #expect(events.contains(.audio(audioBytes)))
-        #expect(events.contains(.transcript(speaker: .model, text: "Checking now")))
         #expect(events.contains(.interrupted))
-        #expect(events.contains(.turnComplete))
         #expect(events.contains(.toolCall([LiveVoiceFunctionCall(id: "c1", name: "ask_nuphos", args: ["request": .string("Check deploys")])])))
         #expect(events.contains(.toolCancel(["c0"])))
         #expect(events.contains(.resumable("resume-99")))
@@ -122,8 +120,7 @@ struct LiveVoiceTests {
         #expect(parse("voice_minutes_exhausted", status: 402).isMinutesExhausted)
         #expect(parse("voice_call_too_long", status: 409).isCallTooLong)
         #expect(parse("bot_unavailable", status: 403).isBotUnavailable)
-        #expect(parse("voice_call_unsupported", status: 409).isUnsupported)
-        #expect(parse("voice_unavailable", status: 503).isUnavailable)
+
     }
 
     // MARK: - Channel ask_nuphos bridge
@@ -372,6 +369,115 @@ struct LiveVoiceTests {
         try? await Task.sleep(for: .milliseconds(30))
         #expect(session.phase == .ended(.minutes))
     }
+    @Test func bridgeCancelDropsRunImmediately() async {
+        let link = MockChannelLink(botId: "bot-1")
+        link.working = true
+        var responses: [LiveVoiceFunctionResponse] = []
+        var pendingCounts: [Int] = []
+        let bridge = ChannelAskNuphosBridge(
+            link: link,
+            onRespond: { responses.append($0) },
+            onPendingChange: { count, _ in pendingCounts.append(count) },
+            newId: { "msg-cancel" },
+            pollInterval: .seconds(60)
+        )
+
+        bridge.ask([LiveVoiceFunctionCall(id: "c-cancel", name: "ask_nuphos", args: ["request": .string("Wait")])])
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(pendingCounts.last == 1)
+
+        bridge.cancel(["c-cancel"])
+        #expect(pendingCounts.last == 0)
+
+        link.working = false
+        link.posts.append(ChannelPost(id: "b1", senderId: "bot-1", isAgent: true, name: "Bot", text: "Late reply", sentAt: .now))
+        await bridge.check()
+        #expect(responses.isEmpty)
+        bridge.close()
+    }
+
+    @Test func sessionEndsWithNoticeOnAudioRouteInterruption() async {
+        let api = MockVoiceAPI()
+        api.startGrants = [
+            LiveVoiceGrant(
+                callId: "call-route",
+                token: "tok-1",
+                websocketUrl: "wss://live.test/ws",
+                model: "models/gemini-live",
+                expiresAt: "2099-01-01T00:05:00.000Z",
+                remainingSeconds: 600
+            )
+        ]
+        let transport = MockTransport()
+        let audio = MockAudio()
+        let session = LiveVoiceSession(
+            channelId: "chat-1",
+            botName: "Planner",
+            api: api,
+            link: MockChannelLink(botId: "bot-1"),
+            transport: transport,
+            audioFactory: { _ in audio },
+            requestMicPermission: { true }
+        )
+
+        session.start(precheckedSubscribed: true)
+        try? await Task.sleep(for: .milliseconds(40))
+        transport.connections[0].triggerOpen()
+        transport.connections[0].triggerMessage(#"{"setupComplete":{}}"#)
+        #expect(session.phase == .listening)
+
+        audio.triggerInterrupted()
+        try? await Task.sleep(for: .milliseconds(40))
+        if case .ended(.failed(let message)) = session.phase {
+            #expect(!message.isEmpty)
+        } else {
+            Issue.record("Expected .ended(.failed), got \(session.phase)")
+        }
+        #expect(audio.stopped)
+        #expect(transport.connections[0].closed)
+        #expect(api.endCalls.count == 1)
+    }
+    @Test func realCaptureProcessorResamples48kTo16kOffMainThread() async throws {
+        let inputFormat = try #require(AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: 48_000,
+            channels: 1,
+            interleaved: false
+        ))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: 2400))
+        buffer.frameLength = 2400 // 50 ms at 48 kHz -> ~800 samples (1600 bytes) at 16 kHz -> 2 chunks of 640 bytes
+        if let channel = buffer.floatChannelData?[0] {
+            for i in 0..<2400 {
+                channel[i] = sinf(2 * .pi * 440 * Float(i) / 48_000) * 0.5
+            }
+        }
+
+        let box = LockedChunks()
+        let processor = LiveVoiceCaptureProcessor(inputFormat: inputFormat, initialMuted: false) { chunk in
+            box.append(chunk)
+        }
+
+        // Run on a background queue, matching AVAudioEngine's off-main-thread render tap.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                processor.process(buffer)
+                processor.setMuted(true)
+                processor.process(buffer)
+                continuation.resume()
+            }
+        }
+
+        let chunks = box.snapshot()
+        #expect(chunks.count >= 2)
+        #expect(chunks.allSatisfy { $0.count == 640 })
+    }
+}
+
+private nonisolated final class LockedChunks: @unchecked Sendable {
+    private let lock = NSLock()
+    private var chunks: [Data] = []
+    func append(_ data: Data) { lock.lock(); chunks.append(data); lock.unlock() }
+    func snapshot() -> [Data] { lock.lock(); defer { lock.unlock() }; return chunks }
 }
 
 // MARK: - Test doubles
@@ -474,14 +580,20 @@ private final class MockAudio: LiveVoiceAudioController {
     var enqueuedChunks: [Data] = []
     private var onPlaybackChange: (@MainActor (Bool) -> Void)?
 
+    private var onInterrupted: (@MainActor () -> Void)?
+
     func start(
         onAudio: @escaping @Sendable (Data) -> Void,
-        onLevel: @escaping @MainActor (CGFloat) -> Void,
         onPlaybackChange: @escaping @MainActor (Bool) -> Void,
         onInterrupted: @escaping @MainActor () -> Void
     ) throws {
         started = true
         self.onPlaybackChange = onPlaybackChange
+        self.onInterrupted = onInterrupted
+    }
+
+    func triggerInterrupted() {
+        onInterrupted?()
     }
 
     func enqueueOutput(pcm24kInt16: Data) {

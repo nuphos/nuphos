@@ -295,10 +295,7 @@ final class LiveVoiceSession {
     private(set) var phase: Phase = .connecting
     private(set) var isMuted = false
     private(set) var startedAt: Date?
-    private(set) var micLevel: CGFloat = 0
     private(set) var activeRequestText: String?
-    private(set) var remainingSeconds: Int?
-    private(set) var remainingAt: Date?
 
     var isActive: Bool {
         if case .ended = phase { return false }
@@ -355,7 +352,10 @@ final class LiveVoiceSession {
             },
             requestMicPermission: {
                 #if DEBUG
-                if PreviewIsolation.isActive { return true }
+                if PreviewIsolation.isActive,
+                   NuphosAPI.baseURL(for: token).host == PreviewIsolation.apiBase.host {
+                    return true
+                }
                 #endif
                 return await AVAudioApplication.requestRecordPermission()
             }
@@ -393,7 +393,6 @@ final class LiveVoiceSession {
         guard isActive else { return }
         isMuted.toggle()
         audio?.isMuted = isMuted
-        if isMuted { micLevel = 0 }
     }
 
     func notifyChannelChanged() {
@@ -405,7 +404,6 @@ final class LiveVoiceSession {
         phase = .ended(reason)
         socketLive = false
         isPlayingAudio = false
-        micLevel = 0
         activeRequestText = nil
 
         startTask?.cancel()
@@ -458,7 +456,6 @@ final class LiveVoiceSession {
         }
 
         grant = firstGrant
-        updateRemaining(from: firstGrant)
 
         let bridge = ChannelAskNuphosBridge(
             link: link,
@@ -483,17 +480,13 @@ final class LiveVoiceSession {
                         self?.sendAudioChunk(pcm)
                     }
                 },
-                onLevel: { [weak self] level in
-                    guard let self, self.isActive else { return }
-                    self.micLevel = self.isMuted ? 0 : level
-                },
                 onPlaybackChange: { [weak self] playing in
                     guard let self, self.isActive else { return }
                     self.isPlayingAudio = playing
                     self.updateLivePhase()
                 },
                 onInterrupted: { [weak self] in
-                    self?.end(reason: .user)
+                    self?.end(reason: .failed(String(localized: "The call ended because the audio route changed or was interrupted.")))
                 }
             )
         } catch {
@@ -508,7 +501,6 @@ final class LiveVoiceSession {
     private func connect(grant next: LiveVoiceGrant) {
         guard isActive else { return }
         grant = next
-        updateRemaining(from: next)
 
         guard let url = LiveVoiceProtocol.socketURL(for: next) else {
             end(reason: .failed(String(localized: "The voice call couldn't be connected. Try again.")))
@@ -574,10 +566,6 @@ final class LiveVoiceSession {
             audio?.enqueueOutput(pcm24kInt16: pcm)
         case .interrupted:
             audio?.clearOutput()
-        case .turnComplete:
-            break
-        case .transcript:
-            break
         case .toolCall(let calls):
             bridge?.ask(calls)
         case .toolCancel(let ids):
@@ -661,22 +649,6 @@ final class LiveVoiceSession {
         }
     }
 
-    private func updateRemaining(from grant: LiveVoiceGrant) {
-        guard let remaining = grant.remainingSeconds else {
-            remainingSeconds = nil
-            remainingAt = nil
-            return
-        }
-        let leaseSeconds: Int
-        if let expires = LiveVoiceProtocol.parseDate(grant.expiresAt) {
-            leaseSeconds = max(0, Int(expires.timeIntervalSince(now()).rounded(.down)))
-        } else {
-            leaseSeconds = 0
-        }
-        remainingSeconds = remaining + leaseSeconds
-        remainingAt = now()
-    }
-
     private func updateLivePhase() {
         guard isActive, socketLive else { return }
         if isPlayingAudio {
@@ -719,12 +691,10 @@ private final class PreviewLiveVoiceAudio: LiveVoiceAudioController {
 
     func start(
         onAudio: @escaping @Sendable (Data) -> Void,
-        onLevel: @escaping @MainActor (CGFloat) -> Void,
         onPlaybackChange: @escaping @MainActor (Bool) -> Void,
         onInterrupted: @escaping @MainActor () -> Void
     ) throws {
         self.onPlaybackChange = onPlaybackChange
-        onLevel(0.25)
     }
 
     func enqueueOutput(pcm24kInt16: Data) {

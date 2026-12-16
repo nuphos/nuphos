@@ -11,7 +11,6 @@ protocol LiveVoiceAudioController: AnyObject {
 
     func start(
         onAudio: @escaping @Sendable (Data) -> Void,
-        onLevel: @escaping @MainActor (CGFloat) -> Void,
         onPlaybackChange: @escaping @MainActor (Bool) -> Void,
         onInterrupted: @escaping @MainActor () -> Void
     ) throws
@@ -25,6 +24,7 @@ protocol LiveVoiceAudioController: AnyObject {
 /// - Voice processing (AEC) enabled on input when supported
 /// - 16 kHz 16-bit mono PCM capture sent in ~20 ms chunks
 /// - 24 kHz 16-bit mono PCM playback with instant barge-in flush on interruption
+/// - Ends cleanly on audio interruptions, route/configuration changes, and media service resets
 final class LiveVoiceAudioEngine: LiveVoiceAudioController {
     enum Failure: LocalizedError {
         case invalidAudioFormat
@@ -43,14 +43,14 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         interleaved: false
     )!
 
-    private var tapProcessor: AudioCaptureProcessor?
+    private var tapProcessor: LiveVoiceCaptureProcessor?
     private var started = false
     private var tapInstalled = false
     private var pendingPlaybackBuffers = 0
     private var playbackGeneration = 0
     private var onPlaybackChange: (@MainActor (Bool) -> Void)?
     private var onInterrupted: (@MainActor () -> Void)?
-    private var interruptionObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
 
     var isMuted: Bool = false {
         didSet { tapProcessor?.setMuted(isMuted) }
@@ -58,7 +58,6 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
 
     func start(
         onAudio: @escaping @Sendable (Data) -> Void,
-        onLevel: @escaping @MainActor (CGFloat) -> Void,
         onPlaybackChange: @escaping @MainActor (Bool) -> Void,
         onInterrupted: @escaping @MainActor () -> Void
     ) throws {
@@ -80,7 +79,7 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         UIApplication.shared.isIdleTimerDisabled = true
         #endif
 
-        interruptionObserver = NotificationCenter.default.addObserver(
+        observers.append(NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: session,
             queue: .main
@@ -91,7 +90,17 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
             Task { @MainActor [weak self] in
                 self?.onInterrupted?()
             }
-        }
+        })
+
+        observers.append(NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: session,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.onInterrupted?()
+            }
+        })
         #endif
 
         let inputNode = engine.inputNode
@@ -108,11 +117,10 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
             throw Failure.invalidAudioFormat
         }
 
-        let processor = AudioCaptureProcessor(
+        let processor = LiveVoiceCaptureProcessor(
             inputFormat: inputFormat,
             initialMuted: isMuted,
-            onAudio: onAudio,
-            onLevel: onLevel
+            onAudio: onAudio
         )
         tapProcessor = processor
 
@@ -130,6 +138,19 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         }
         playerNode.play()
         started = true
+
+        // Observe route/format changes after engine start so AirPods/HFP switches tear down
+        // cleanly instead of leaving the socket open and charging minutes on a dead engine.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.started else { return }
+                self.onInterrupted?()
+            }
+        })
     }
 
     func enqueueOutput(pcm24kInt16 data: Data) {
@@ -190,6 +211,10 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
             pendingPlaybackBuffers = 0
             onPlaybackChange?(false)
         }
+        for observer in observers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        observers.removeAll()
         if tapInstalled {
             engine.inputNode.removeTap(onBus: 0)
             tapInstalled = false
@@ -197,10 +222,6 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
         tapProcessor = nil
         playerNode.stop()
         engine.stop()
-        if let observer = interruptionObserver {
-            NotificationCenter.default.removeObserver(observer)
-            interruptionObserver = nil
-        }
         #if os(iOS)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #if !NUPHOS_SHARE_EXTENSION
@@ -210,14 +231,14 @@ final class LiveVoiceAudioEngine: LiveVoiceAudioController {
     }
 
     deinit {
-        if let observer = interruptionObserver {
+        for observer in observers {
             NotificationCenter.default.removeObserver(observer)
         }
     }
 }
 
 /// Runs on AVAudioEngine's realtime render thread: resamples input to 16 kHz Int16 mono PCM.
-private nonisolated final class AudioCaptureProcessor: @unchecked Sendable {
+nonisolated final class LiveVoiceCaptureProcessor: @unchecked Sendable {
     /// 20 ms at 16 kHz 16-bit mono = 640 bytes.
     private static let chunkBytes = 640
 
@@ -225,19 +246,16 @@ private nonisolated final class AudioCaptureProcessor: @unchecked Sendable {
     private let targetFormat: AVAudioFormat
     private let converter: AVAudioConverter?
     private let onAudio: @Sendable (Data) -> Void
-    private let onLevel: @MainActor (CGFloat) -> Void
 
     private struct State {
         var muted = false
         var pending = Data()
-        var lastLevelTime: CFTimeInterval = 0
     }
 
     init(
         inputFormat: AVAudioFormat,
         initialMuted: Bool,
-        onAudio: @escaping @Sendable (Data) -> Void,
-        onLevel: @escaping @MainActor (CGFloat) -> Void
+        onAudio: @escaping @Sendable (Data) -> Void
     ) {
         self.targetFormat = AVAudioFormat(
             commonFormat: .pcmFormatInt16,
@@ -247,7 +265,6 @@ private nonisolated final class AudioCaptureProcessor: @unchecked Sendable {
         )!
         self.converter = AVAudioConverter(from: inputFormat, to: targetFormat)
         self.onAudio = onAudio
-        self.onLevel = onLevel
         lock.withLock { $0.muted = initialMuted }
     }
 
@@ -260,12 +277,7 @@ private nonisolated final class AudioCaptureProcessor: @unchecked Sendable {
 
     func process(_ buffer: AVAudioPCMBuffer) {
         guard let converter, buffer.frameLength > 0 else { return }
-
-        let muted = lock.withLock { $0.muted }
-        if muted {
-            emitLevelIfDue(0)
-            return
-        }
+        guard !lock.withLock({ $0.muted }) else { return }
 
         let ratio = targetFormat.sampleRate / buffer.format.sampleRate
         let capacity = max(1, AVAudioFrameCount(ceil(Double(buffer.frameLength) * ratio)) + 16)
@@ -285,18 +297,7 @@ private nonisolated final class AudioCaptureProcessor: @unchecked Sendable {
         guard error == nil, converted.frameLength > 0,
               let samples = converted.int16ChannelData?[0] else { return }
 
-        let count = Int(converted.frameLength)
-        let byteCount = count * MemoryLayout<Int16>.size
-
-        var sumSquares: Double = 0
-        for i in 0..<count {
-            let s = Double(samples[i]) / 32768.0
-            sumSquares += s * s
-        }
-        let rms = sqrt(sumSquares / Double(count))
-        let level = CGFloat(min(1.0, max(0.0, rms * 4.0)))
-        emitLevelIfDue(level)
-
+        let byteCount = Int(converted.frameLength) * MemoryLayout<Int16>.size
         let chunk = Data(bytes: samples, count: byteCount)
         let toSend: [Data] = lock.withLock { state in
             guard !state.muted else { return [] }
@@ -312,17 +313,5 @@ private nonisolated final class AudioCaptureProcessor: @unchecked Sendable {
         for frame in toSend {
             onAudio(frame)
         }
-    }
-
-    private func emitLevelIfDue(_ level: CGFloat) {
-        let now = CFAbsoluteTimeGetCurrent()
-        let shouldEmit = lock.withLock { state -> Bool in
-            guard now - state.lastLevelTime >= 0.08 else { return false }
-            state.lastLevelTime = now
-            return true
-        }
-        guard shouldEmit else { return }
-        let callback = onLevel
-        Task { @MainActor in callback(level) }
     }
 }

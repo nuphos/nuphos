@@ -166,8 +166,64 @@ final class LiveVoiceUITests: XCTestCase {
 
         let notice = app.descendants(matching: .any)["live-voice.notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "Exhausted minutes notice did not appear")
+        snap("live-voice-4-notice")
         app.buttons["live-voice.notice.dismiss"].tap()
         XCTAssertFalse(notice.exists, "Notice did not dismiss")
+    }
+
+
+    func testThinkingStateShowsBotWorking() throws {
+        let requestsLog = FileManager.default.temporaryDirectory
+            .appending(path: "live-voice-thinking-\(UUID().uuidString).jsonl")
+        addTeardownBlock { try? FileManager.default.removeItem(at: requestsLog) }
+
+        let app = try launch(
+            extraResponses: [
+                "GET /teams/\(Self.teamId)/voice-usage": [
+                    "status": 200,
+                    "body": [
+                        "available": true,
+                        "subscribed": true,
+                        "usedSeconds": 120,
+                        "limitSeconds": 3600,
+                        "resetsAt": "2027-01-01T00:00:00.000Z",
+                    ],
+                ],
+                "POST /teams/\(Self.teamId)/voice-calls": [
+                    "status": 201,
+                    "body": [
+                        "callId": "call-thinking-1",
+                        "token": "tok-thinking",
+                        "websocketUrl": "wss://preview.invalid/live?demo=thinking",
+                        "model": "models/gemini-2.5-flash",
+                        "expiresAt": "2099-01-01T00:05:00.000Z",
+                        "remainingSeconds": 3000,
+                    ],
+                ],
+                "POST /teams/\(Self.teamId)/voice-calls/call-thinking-1/end": [
+                    "status": 200,
+                    "body": ["chargedSeconds": 300],
+                ],
+            ],
+            requestsLog: requestsLog.path
+        )
+
+        open(app, chat: "Trip planner")
+        let callButton = app.buttons["live-voice.call"]
+        XCTAssertTrue(callButton.waitForExistence(timeout: 10))
+        callButton.tap()
+
+        let status = app.staticTexts["live-voice.status"]
+        XCTAssertTrue(waitForLabel(status, equals: "Thinking…", timeout: 10),
+                      "Call did not enter Thinking state: \(status.label)")
+        snap("live-voice-5-thinking")
+
+        app.buttons["live-voice.end"].tap()
+        XCTAssertTrue(callButton.waitForExistence(timeout: 10))
+
+        let logged = readRequests(at: requestsLog)
+        let posted = logged.first { ($0["request"] as? String) == "POST /agent/conversations/chat-bot-trip/channel-messages" }
+        XCTAssertNotNil(posted, "ask_nuphos did not post spoken request to channel-messages")
     }
 
     // MARK: - Helpers
