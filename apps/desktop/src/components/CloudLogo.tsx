@@ -31,6 +31,7 @@ const SRC = {
   sentry: '/sentry.svg',
   posthog: '/posthog-dark.svg',
   plaud: '/plaud-dark.svg',
+  monid: '/monid-dark.svg',
   tailscale: '/tailscale-dark.svg',
   grafana: '/grafana.svg',
   github: '/github-dark.svg',
@@ -86,6 +87,7 @@ const THEMED_SRC = {
   trello: { alt: 'Trello', dark: SRC.trello, light: 'https://cdn.simpleicons.org/trello/181717' },
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
+  monid: { alt: 'Monid', dark: SRC.monid, light: '/monid-light.svg' },
   vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
 } as const
 

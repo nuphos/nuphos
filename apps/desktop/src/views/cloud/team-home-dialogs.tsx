@@ -18,7 +18,7 @@ import { useDialogsClosed } from './useDialogsClosed'
 import type { BindMode } from './connector-actions'
 import type { BindProvider } from './team-home-bind'
 
-export type FocusedConnector = { provider: 'posthog'; connectorId: string; name: string }
+export type FocusedConnector = { provider: 'posthog' | 'monid'; connectorId: string; name: string }
 
 export function TeamHomeBindDialogs({
   teamId,

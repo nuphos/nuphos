@@ -54,6 +54,7 @@ export function TeamHomeView({
   sentryAccounts,
   posthogIntegrations,
   plaudAccounts,
+  managedConnectors = [],
   mcpServers = [],
   discordConnection,
   slackInstallation,
@@ -154,6 +155,18 @@ export function TeamHomeView({
       onAction: () =>
         onOpenConnectorInfo({ provider: 'mcp', connectorId: server.id, name: server.name }),
     })),
+    ...managedConnectors
+      .filter((item) => item.status === 'included' || item.status === 'exhausted')
+      .map((item) => ({
+        key: `managed:${item.id}`,
+        provider: item.id,
+        account: item.name,
+        principal: t('Included'),
+        status: item.status === 'exhausted' ? t('Monthly limit reached') : t('Included'),
+        attention: item.status === 'exhausted' ? t('Monthly limit reached') : undefined,
+        onAction: () =>
+          onOpenConnectorInfo({ provider: item.id, connectorId: item.id, name: item.name }),
+      })),
   ]
   const filtered = applyFilter(
     rows,
@@ -171,6 +184,7 @@ export function TeamHomeView({
         teamId={teamId}
         rows={rows}
         visibleRows={filtered}
+        managedConnectors={managedConnectors}
         githubInstallations={githubInstallations}
         loading={loading}
         filter={filter}

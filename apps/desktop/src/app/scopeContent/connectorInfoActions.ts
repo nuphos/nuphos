@@ -194,6 +194,7 @@ export function connectorInfoActions(
     case 'sentry':
     case 'posthog':
     case 'plaud':
+    case 'monid':
     case 'vanta':
     case 'secureframe':
     case 'sonarqube':

@@ -43,6 +43,8 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     // Voice input as on Nuphos Cloud, for a subscription the e2e team lacks; never reached.
     NUPHOS_BILLING_URL: `${apiUrl}/e2e-billing`,
     OPENAI_API_KEY: 'e2e-openai-key-not-a-production-credential',
+    // Managed Monid connector: default monthly budget stays 0 so unrelated scenarios stay unchanged.
+    MONID_API_KEY: 'e2e-monid-key-not-a-production-credential',
   }
 }
 
