@@ -127,9 +127,7 @@ import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.components.containsMarkdownTable
-import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
@@ -227,25 +225,6 @@ fun ChannelScreen(
     // What the Bot dispatched, and the state of conversations its posts link, come from the Tasks list,
     // read again while the chat is on screen; a group chat that links one reads it too.
     val linksConversations = session.posts.any { PostLinks.linksAny(it.text) }
-    val changeRefresh = remember(session) {
-        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    }
-    DisposableEffect(session, botFace?.id) {
-        if (botFace != null) {
-            session.onOtherConversationChange = { changeRefresh.tryEmit(Unit) }
-        }
-        onDispose { session.onOtherConversationChange = null }
-    }
-    LaunchedEffect(store, botFace?.id, lifecycle) {
-        val id = botFace?.id ?: return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            changeRefresh.collectLatest {
-                delay(200)
-                store.reload()
-                store.loadAgentTurns(listOf(id))
-            }
-        }
-    }
     LaunchedEffect(store, botFace?.id, linksConversations, lifecycle) {
         if (botFace == null && !linksConversations) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
