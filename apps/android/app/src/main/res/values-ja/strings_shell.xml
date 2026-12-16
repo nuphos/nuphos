@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">文字起こしして編集</string>
     <string name="shell_voice_transcribe_send">文字起こしして送信</string>
     <string name="shell_voice_subscription">音声入力は Nuphos のサブスクリプションに含まれています。</string>
+    <string name="shell_voice_not_on_server">このサーバーでは音声入力を利用できません。</string>
     <string name="shell_voice_prompt_save_failed">プロンプトを保存できませんでした。</string>
     <string name="shell_voice_prompt">文字起こしのプロンプト</string>
     <string name="shell_voice_reset_prompt">プロンプトをリセット</string>
