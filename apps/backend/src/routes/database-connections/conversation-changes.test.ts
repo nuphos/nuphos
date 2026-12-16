@@ -21,8 +21,7 @@ const excludedId = new ObjectId().toHexString()
 let currentRole: 'ADMINISTRATOR' | 'EDITOR' | 'VIEWER' = 'EDITOR'
 let currentUserId = editorId
 let currentAgent:
-  | { sessionId: string; ownerId: string; credentialLimit?: { kind: string; id: string } }
-  | undefined
+  { sessionId: string; ownerId: string; credentialLimit?: { kind: string; id: string } } | undefined
 let currentPolicy: DatabaseAgentPolicy = 'read-only'
 let currentAllowList: string[] = ['*']
 let currentEngine: DatabaseConnection['engine'] = 'mongodb'
@@ -194,7 +193,7 @@ describe('conversation database change draft boundary', () => {
     const listRes = await app.request(`${basePath()}/changes`)
 
     expect(listRes.status).toBe(200)
-    const listed = (await listRes.json()) as { changes: Array<{ id: string; status: string }> }
+    const listed = (await listRes.json()) as { changes: { id: string; status: string }[] }
 
     expect(listed.changes).toHaveLength(1)
     expect(listed.changes[0]?.id).toBe(created.id)
@@ -295,7 +294,10 @@ describe('conversation database change draft boundary', () => {
   })
 
   test('denies dashboard panel tokens and credential-limited tokens on database change routes', async () => {
-    currentAgent = { sessionId: `dashboard-panel-${new ObjectId().toHexString()}`, ownerId: editorId }
+    currentAgent = {
+      sessionId: `dashboard-panel-${new ObjectId().toHexString()}`,
+      ownerId: editorId,
+    }
     const panelPost = await app.request(`${basePath()}/changes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
