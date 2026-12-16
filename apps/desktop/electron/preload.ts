@@ -19,6 +19,7 @@ import { k8sAppApi } from './preload-parts/api-k8s-app'
 import { localTerminalApi } from './preload-parts/api-local-terminal'
 import { figmaApi } from './preload-parts/api-figma'
 import { mcpServersApi } from './preload-parts/api-mcp-servers'
+import { monitoringApi } from './preload-parts/api-monitoring'
 import { supabaseApi } from './preload-parts/api-supabase'
 import { whatsappApi } from './preload-parts/api-whatsapp'
 import { vercelApi } from './preload-parts/api-vercel'
@@ -48,6 +49,7 @@ const api = {
   ...deviceApi,
   ...awsApi,
   ...cloudOpsApi,
+  ...monitoringApi,
   ...teamOAuthApi,
   ...githubCliApi,
   ...agentApi,
