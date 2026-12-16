@@ -289,13 +289,6 @@ struct ChannelView: View {
             .onAppear {
                 Analytics.shared.screen("channel", teamID: channel.teamId)
                 if draft.isEmpty { draft = ComposerDrafts.text(team: channel.teamId, session: channel.channelId, identity: store.token) }
-                if channel.botId != nil {
-                    store.startPolling()
-                    channel.onOtherConversationChange = { [weak store] _ in store?.refreshOnChange() }
-                }
-            }
-            .onDisappear {
-                channel.onOtherConversationChange = nil
             }
             .onChange(of: inTurn.map(\.id), initial: true) {
                 guard inTurn.map(\.id) != typing.map(\.id) else { return }
