@@ -33043,54 +33043,54 @@
         }
       }
     },
-    "Only people added" : {
+    "Only people invited" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo las personas añadidas"
+            "value" : "Solo las personas invitadas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uniquement les personnes ajoutées"
+            "value" : "Uniquement les personnes invitées"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hanya orang yang ditambahkan"
+            "value" : "Hanya orang yang diundang"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "追加されたユーザーのみ"
+            "value" : "招待されたユーザーのみ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추가된 사용자만"
+            "value" : "초대된 사용자만"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เฉพาะผู้ที่ถูกเพิ่ม"
+            "value" : "เฉพาะผู้ที่ได้รับเชิญ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅限已添加的人"
+            "value" : "仅限受邀者"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "僅限已加入的人"
+            "value" : "僅限受邀者"
           }
         }
       }
