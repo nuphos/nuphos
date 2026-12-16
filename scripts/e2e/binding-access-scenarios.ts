@@ -264,7 +264,6 @@ export async function bindingListFlow(stack: Flow, log: (line: string) => void =
       .memberAllowList[0]!
 
     const refused = await save(member, ['*'])
-
     log(`other admin shares the private binding: ${String(refused)}`)
     must(refused === 403, 'another admin to be refused changing a private list')
 
@@ -296,5 +295,6 @@ export const bindingAccessScenarios: Scenario[] = [
   {
     name: "a private binding's list is changed only by its owner",
     run: async (_page, stack) => bindingListFlow(stack),
+    expected: /"error_code":"binding_members_retired"/,
   },
 ]
