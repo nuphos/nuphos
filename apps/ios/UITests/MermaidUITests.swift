@@ -4,7 +4,16 @@ import XCTest
 /// zoomable fullscreen viewer; an invalid fence silently stays a code block.
 final class MermaidUITests: XCTestCase {
     func testMermaidDiagramRendersInlineAndOpensFullscreen() throws {
-        let app = try launch(dark: false)
+        try verifyFlow(dark: false)
+    }
+
+    func testMermaidDiagramRendersInDarkMode() throws {
+        try verifyFlow(dark: true)
+    }
+
+    private func verifyFlow(dark: Bool) throws {
+        let mode = dark ? "dark" : "light"
+        let app = try launch(dark: dark)
 
         let block = app.descendants(matching: .any)["mermaid-block"].firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: 30), "The Mermaid card never showed")
@@ -14,14 +23,25 @@ final class MermaidUITests: XCTestCase {
         XCTAssertTrue(copy.waitForExistence(timeout: 10), "The Mermaid copy button never showed")
         XCTAssertGreaterThanOrEqual(block.frame.height, 80, "The Mermaid card collapsed below min height")
         XCTAssertLessThanOrEqual(block.frame.height, 440, "The Mermaid card exceeded max height")
-        shot("mermaid-inline-light")
+
+        // The broken fence must fall back to a code block, leaving exactly one diagram card.
+        let fallback = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "B[[[invalid", "B[[[invalid"))
+            .firstMatch
+        XCTAssertTrue(fallback.waitForExistence(timeout: 15), "Invalid Mermaid fence did not fall back to code")
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(identifier: "mermaid-block").count,
+            1,
+            "Invalid Mermaid fence must not stay rendered as a diagram card"
+        )
+        shot("mermaid-inline-\(mode)")
 
         expand.tap()
         let close = app.buttons["mermaid-fullscreen-close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 15), "The fullscreen viewer never opened")
         let fullWeb = app.webViews["mermaid-fullscreen-webview"].firstMatch
         XCTAssertTrue(fullWeb.waitForExistence(timeout: 15), "The fullscreen diagram never loaded")
-        shot("mermaid-fullscreen-light")
+        shot("mermaid-fullscreen-\(mode)")
 
         close.tap()
         XCTAssertTrue(expand.waitForExistence(timeout: 10), "Did not return to conversation after closing")

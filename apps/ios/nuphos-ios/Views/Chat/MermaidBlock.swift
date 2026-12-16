@@ -59,26 +59,18 @@ struct MermaidBlock<Fallback: View>: View {
                 .background(shade)
 
                 Button { fullscreen = true } label: {
-                    ZStack {
-                        MermaidWebView(
-                            source: source,
-                            dark: dark,
-                            fullscreen: false,
-                            height: $height,
-                            ready: $ready,
-                            failed: $failed
-                        )
-                        .frame(maxWidth: .infinity)
-                        .frame(height: height)
-                        .allowsHitTesting(false)
-                        .opacity(ready ? 1 : 0)
-
-                        if !ready {
-                            Color.clear
-                                .frame(maxWidth: .infinity)
-                                .frame(height: Mermaid.placeholderHeight)
-                        }
-                    }
+                    MermaidWebView(
+                        source: source,
+                        dark: dark,
+                        fullscreen: false,
+                        height: $height,
+                        ready: $ready,
+                        failed: $failed
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: height)
+                    .allowsHitTesting(false)
+                    .opacity(ready ? 1 : 0)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("View fullscreen"))
@@ -148,16 +140,26 @@ private struct MermaidFullscreenView: View {
             .padding(.horizontal, 8)
             .padding(.top, 4)
 
-            MermaidWebView(
-                source: source,
-                dark: dark,
-                fullscreen: true,
-                height: $height,
-                ready: $ready,
-                failed: $failed
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier("mermaid-fullscreen-webview")
+            if failed {
+                ScrollView([.horizontal, .vertical]) {
+                    Text(verbatim: source)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                }
+            } else {
+                MermaidWebView(
+                    source: source,
+                    dark: dark,
+                    fullscreen: true,
+                    height: $height,
+                    ready: $ready,
+                    failed: $failed
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityIdentifier("mermaid-fullscreen-webview")
+            }
         }
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .onDisappear { copyTask?.cancel() }
