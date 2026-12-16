@@ -1016,7 +1016,7 @@
   "Connect Nuphos to your code, data, cloud, and everyday tools.": "将 Nuphos 连接到你的代码、数据、云和日常工具。",
   "Connect Slack in Settings to enable channel notifications.": "请在“设置”中连接 Slack 以启用频道通知。",
   "Connect Slack in Settings to enable private notifications.": "请在“设置”中连接 Slack 以启用私信通知。",
-  "Connect Supabase through Composio to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings. API keys, signing keys and project deletions stay blocked. Access starts with the authorizing member only.": "通过 Composio 连接 Supabase，以读取并更新项目、SQL 迁移、Edge Functions、Storage 与非机密设置。API 密钥、签名密钥与删除项目仍会被阻止。初始只有授权的成员可以访问。",
+  "Connect Supabase through Composio to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings. Write-enabled connections run SQL and Edge Functions with project-level privileges. Access starts with the authorizing member only.": "通过 Composio 连接 Supabase，以读取并更新项目、SQL 迁移、Edge Functions、Storage 与非机密设置。已启用写入的连接会以项目级权限运行 SQL 与 Edge Functions。初始只有授权的成员可以访问。",
   "Connect Trello through Composio to read boards and lists and create, update, move or comment on cards. Access starts with the authorizing member only.": "通过 Composio 连接 Trello，读取看板和列表，并创建、更新、移动卡片或发表评论。初始仅限授权成员访问。",
   "Connect Vercel through Composio with Vercel OAuth to read projects, deployments, logs and domains. The connection is read-only. Access starts with the authorizing member only.": "通过 Composio 使用 Vercel OAuth连接 Vercel，以读取项目、部署、日志与域名。此连接为只读，初始只有授权的成员可以访问。",
   "Connect a Kubernetes cluster": "连接 Kubernetes 集群",

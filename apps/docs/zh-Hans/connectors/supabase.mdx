@@ -7,7 +7,7 @@ Supabase **连接器**让你的 Bot 可以查看并管理你的 Supabase 项目�
 
 Supabase 通过 **OAuth** 连接：你在浏览器中登录 Supabase 并批准访问，完全不需要复制或粘贴密钥。Nuphos 永远不会看到你的 Supabase 密码或令牌；OAuth 令牌由 Composio 保管，Composio 是 Nuphos 用来与 Supabase 通信的服务。
 
-新建立的连接可通过精选白名单**读取和更新**项目（SQL 与迁移、Edge Functions、Storage 存储桶与对象，以及非机密项目设置）。API 密钥、签名密钥、机密读取与不可逆的项目或存储桶删除仍会被阻止。在支持写入之前创建的既有连接会保持**只读**，直到管理员重新连接 Supabase。
+新建立的连接可通过精选白名单**读取和更新**项目（SQL 与迁移、Edge Functions、Storage 存储桶与对象，以及非机密项目设置）。已启用写入的连接能以项目级权限运行 SQL 并部署 Edge Functions，因此应视为可读取项目密钥、Vault 机密和数据库数据。在支持写入之前创建的既有连接会保持**只读**，直到管理员重新连接 Supabase。
 
 ## 开始之前
 
@@ -42,7 +42,7 @@ Supabase 通过 **OAuth** 连接：你在浏览器中登录 Supabase 并批准�
 - 应用受追踪的 SQL 迁移并运行写入 SQL（仅限已启用写入的连接）。
 - 查看、创建、部署、更新和删除 Edge Functions，以及设置或删除 Edge Function 机密（仅写入、不可读取）。
 - 列出并管理 Storage 存储桶、Storage 配置和对象。
-- 读取项目日志、PostgREST 配置和 Supabase 建议，以及更新非机密的项目、PostgREST 和 Auth 设置。
+- 读取项目日志和 Supabase 建议，以及更新非机密的项目、PostgREST 和 Auth 设置。
 
 例如：
 
@@ -69,10 +69,11 @@ Supabase 通过 **OAuth** 连接：你在浏览器中登录 Supabase 并批准�
 
 要移除私有连接，你必须同时是它的所有者和管理员；一旦共享，任何管理员都可以移除它。打开 **连接器** 并断开它的连接。这会将它从 Nuphos 删除，但不会吊销你 Supabase 账号设置中 Composio 的 OAuth 应用。请在 Supabase 已连接的应用中查找 **Composio**，一并吊销那里的访问权限。
 
-## 仍受阻止的操作
+## 不提供专用工具的操作
 
-- **API 密钥、签名密钥与机密读取。** 读取或创建项目 API 密钥、JWT 签名密钥、pgsodium 根密钥、Auth 提供商机密，以及列出项目机密值都会被阻止。
-- **不可逆的项目与计费操作。** 创建或删除项目或组织、删除或清空 Storage 存储桶、PITR 恢复、计费插件、更改数据库密码、JIT/登录角色、SSO/OAuth 提供商、网络限制和数据库 Webhook 仍会被阻止。
+- **专用的密钥与机密读取工具。** 读取或创建项目 API 密钥、JWT 签名密钥、pgsodium 根密钥、PostgREST 配置、Auth 提供商机密，以及列出项目机密值的专用工具均受阻止。
+- **专用的项目、计费与角色管理工具。** 创建或删除项目或组织、删除或清空 Storage 存储桶、PITR 恢复、计费插件、更改数据库密码、JIT/登录角色、SSO/OAuth 提供商、网络限制和数据库 Webhook 的专用工具均受阻止。
+- **排除范围说明。** 阻止上述专用工具并不会限制已启用写入的连接所运行的任意 SQL 或部署的 Edge Functions，因此应将已启用写入的连接视为可读取项目密钥、Vault 机密和数据库数据。
 - **用一个连接覆盖多个组织。** 每个组织请添加一个连接。
 - **让编辑者添加 Supabase。** 请管理员添加后再与你共享。
 

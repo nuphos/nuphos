@@ -14,7 +14,8 @@ Supabase.
 
 New connections can **read and update** projects through a curated allow-list (SQL and
 migrations, Edge Functions, Storage buckets and objects, and non-secret project settings).
-API keys, signing keys, secret reads, and irreversible project or bucket deletions stay blocked.
+Write-enabled connections execute SQL and Edge Functions with project-level privileges, so
+treat them as able to read project keys, Vault secrets, and database data.
 Existing connections added before write support remain **read-only** until an Admin reconnects
 Supabase.
 
@@ -62,7 +63,7 @@ Once the connection is on, your Bot can:
 - Apply tracked SQL migrations and run write SQL queries (on write-enabled connections).
 - Inspect, create, deploy, update, and delete Edge Functions, and set or remove Edge Function secrets (write-only).
 - List and manage Storage buckets, Storage configuration, and Storage objects.
-- Read project logs, PostgREST settings, and Supabase advisors, and update non-secret project, PostgREST, and Auth settings.
+- Read project logs and Supabase advisors, and update non-secret project, PostgREST, and Auth settings.
 
 For example:
 
@@ -109,15 +110,18 @@ from Nuphos. It does not revoke Composio's OAuth app in your Supabase account
 settings — look for **Composio** in your Supabase connected apps to revoke
 access there too.
 
-## What stays blocked
+## What stays blocked as dedicated tools
 
-- **API keys, signing keys, and secret reads.** Reading or creating project API keys,
-  JWT signing keys, pgsodium root keys, Auth provider secrets, and listing project secret
-  values are blocked.
-- **Irreversible project and billing actions.** Creating or deleting projects or
-  organizations, deleting or emptying Storage buckets, PITR restore, billing addons,
-  database password rotation, JIT/login roles, SSO/OAuth providers, network restrictions,
-  and database webhooks stay blocked.
+- **Dedicated key and secret-read tools.** Dedicated tools for reading or creating project API keys,
+  JWT signing keys, pgsodium root keys, PostgREST config, Auth provider secrets, and listing
+  project secret values are blocked.
+- **Dedicated project, billing, and role-management tools.** Dedicated tools for creating or
+  deleting projects or organizations, deleting or emptying Storage buckets, PITR restore, billing
+  addons, database password rotation, JIT/login roles, SSO/OAuth providers, network restrictions,
+  and database webhooks are blocked.
+- **Scope of these exclusions.** Blocking dedicated tools does not restrict what arbitrary SQL or
+  deployed Edge Functions can do on a write-enabled connection — treat a write-enabled connection
+  as able to read project keys, Vault secrets, and database data.
 - **Cover several organizations with one connection.** Add one connection per
   organization.
 - **Let an Editor add Supabase.** Ask an Admin to add it and share it

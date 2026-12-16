@@ -57,7 +57,6 @@ export const SUPABASE_READ_TOOL_SCHEMAS: Record<string, z.ZodType<Record<string,
   SUPABASE_GET_MIGRATION: z.object({ ref: supabaseRef, version: migrationVersion }).strict(),
   SUPABASE_LIST_BUCKETS: z.object({ ref: supabaseRef }).strict(),
   SUPABASE_GET_STORAGE_CONFIG: z.object({ ref: supabaseRef }).strict(),
-  SUPABASE_GET_PROJECT_POSTGREST_CONFIG: z.object({ ref: supabaseRef }).strict(),
   SUPABASE_GENERATE_TYPESCRIPT_TYPES: z
     .object({
       ref: supabaseRef,

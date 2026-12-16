@@ -15,7 +15,7 @@ import { sanitizeSupabaseToolData } from './supabase-write-tools'
 const REF = 'abcdefghijklmnopqrst'
 
 describe('Supabase tool allow-list', () => {
-  test('exposes the curated 20 read tools and 16 write tools', () => {
+  test('exposes the curated 19 read tools and 16 write tools', () => {
     expect([...SUPABASE_READ_TOOLS].toSorted((a, b) => a.localeCompare(b))).toEqual([
       'SUPABASE_GENERATE_TYPESCRIPT_TYPES',
       'SUPABASE_GET_FUNCTION',
@@ -24,7 +24,6 @@ describe('Supabase tool allow-list', () => {
       'SUPABASE_GET_PERFORMANCE_ADVISORS',
       'SUPABASE_GET_PROJECT',
       'SUPABASE_GET_PROJECT_LOGS',
-      'SUPABASE_GET_PROJECT_POSTGREST_CONFIG',
       'SUPABASE_GET_SECURITY_ADVISORS',
       'SUPABASE_GET_STORAGE_CONFIG',
       'SUPABASE_GET_TABLE_SCHEMAS',
@@ -111,6 +110,7 @@ describe('Supabase tool allow-list', () => {
     ],
     ['SUPABASE_DELETE_PROJECT', { ref: REF }],
     ['SUPABASE_GET_PROJECT_API_KEYS', { ref: REF }],
+    ['SUPABASE_GET_PROJECT_POSTGREST_CONFIG', { ref: REF }],
     ['SUPABASE_GET_PROJECT_SIGNING_KEYS', { ref: REF }],
     ['SUPABASE_LIST_SECRETS', { ref: REF }],
     ['SUPABASE_UPDATE_DATABASE_PASSWORD', { ref: REF, password: 'x' }],

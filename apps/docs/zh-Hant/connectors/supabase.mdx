@@ -7,7 +7,7 @@ Supabase **連接器**讓你的 Bot 可以檢視與管理你的 Supabase 專案�
 
 Supabase 透過 **OAuth** 連接：你在瀏覽器中登入 Supabase 並核准存取，完全不需要複製或貼上金鑰。Nuphos 永遠不會看到你的 Supabase 密碼或權杖；OAuth 權杖由 Composio 保管，Composio 是 Nuphos 用來與 Supabase 溝通的服務。
 
-新建立的連線可透過精選白名單**讀取與更新**專案（SQL 與遷移、Edge Functions、Storage 儲存貯體與物件、以及非機密專案設定）。API 金鑰、簽章金鑰、機密讀取與不可逆的專案或儲存貯體刪除仍會受到封鎖。在支援寫入前建立的既有連線會維持**唯讀**，直到管理員重新連接 Supabase 為止。
+新建立的連線可透過精選白名單**讀取與更新**專案（SQL 與遷移、Edge Functions、Storage 儲存貯體與物件，以及非機密專案設定）。已啟用寫入的連線能以專案層級權限執行 SQL 與部署 Edge Functions，因此應視為可讀取專案金鑰、Vault 機密與資料庫資料。在支援寫入前建立的既有連線會維持**唯讀**，直到管理員重新連接 Supabase 為止。
 
 ## 開始之前
 
@@ -42,7 +42,7 @@ Supabase 透過 **OAuth** 連接：你在瀏覽器中登入 Supabase 並核准�
 - 套用受追蹤的 SQL 遷移並執行寫入 SQL（僅限已啟用寫入的連線）。
 - 檢視、建立、部署、更新與刪除 Edge Functions，以及設定或刪除 Edge Function 機密（僅寫入、不可讀取）。
 - 列出並管理 Storage 儲存貯體、Storage 設定與物件。
-- 讀取專案日誌、PostgREST 設定與 Supabase 建議，以及更新非機密的專案、PostgREST 與 Auth 設定。
+- 讀取專案日誌與 Supabase 建議，以及更新非機密的專案、PostgREST 與 Auth 設定。
 
 例如：
 
@@ -69,10 +69,11 @@ Supabase 透過 **OAuth** 連接：你在瀏覽器中登入 Supabase 並核准�
 
 要移除私人連線，你必須同時是它的擁有者與管理員；一旦共用，任何管理員都可以移除它。開啟 **連接器** 並中斷它的連接。這會將它從 Nuphos 刪除，但不會撤銷你 Supabase 帳號設定中 Composio 的 OAuth 應用程式。請在 Supabase 已連接的應用程式中尋找 **Composio**，一併撤銷那裡的存取權。
 
-## 仍受封鎖的操作
+## 不提供專用工具的操作
 
-- **API 金鑰、簽章金鑰與機密讀取。** 讀取或建立專案 API 金鑰、JWT 簽章金鑰、pgsodium 根金鑰、Auth 供應商機密，以及列出專案機密值都會被封鎖。
-- **不可逆的專案與計費操作。** 建立或刪除專案與組織、刪除或清空 Storage 儲存貯體、PITR 還原、計費加購項目、變更資料庫密碼、JIT／登入角色、SSO／OAuth 供應商、網路限制與資料庫 Webhook 仍會被封鎖。
+- **專用的金鑰與機密讀取工具。** 讀取或建立專案 API 金鑰、JWT 簽章金鑰、pgsodium 根金鑰、PostgREST 設定、Auth 供應商機密，以及列出專案機密值的專用工具均受封鎖。
+- **專用的專案、計費與角色管理工具。** 建立或刪除專案與組織、刪除或清空 Storage 儲存貯體、PITR 還原、計費加購項目、變更資料庫密碼、JIT／登入角色、SSO／OAuth 供應商、網路限制與資料庫 Webhook 的專用工具均受封鎖。
+- **排除範圍說明。** 封鎖上述專用工具並不會限制已啟用寫入之連線所執行的任意 SQL 或部署的 Edge Functions，因此應將已啟用寫入的連線視為可讀取專案金鑰、Vault 機密與資料庫資料。
 - **用一個連線涵蓋多個組織。** 每個組織請新增一個連線。
 - **讓編輯者新增 Supabase。** 請管理員新增後再與你共用。
 

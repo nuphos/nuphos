@@ -213,17 +213,16 @@ type ComposioIntegrationBinding = {
   authorizedBy: string
   createdAt: Date
   access?: BindingAccess
+  writeEnabled?: boolean
 }
 
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
-export type SupabaseIntegrationBinding = ComposioIntegrationBinding & {
-  supabaseOrgId: string
-  writeEnabled?: boolean
-}
+export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
 export type { ComposioIntegrationBinding as VercelIntegrationBinding }
 export type { ComposioIntegrationBinding as CanvaIntegrationBinding }
 
-// Team-owned instabox account with a static API key.
+// A team's own instabox account, for Boxes billed to it instead of the deployment's
+// account. The API key is static (no expiry or refresh), so only it is stored.
 export type InstaboxAccountBinding = {
   id: ObjectId
   label: string
@@ -259,7 +258,8 @@ export type PosthogIntegrationBinding = {
   scopedTeams: number[]
   // Absent on bindings from before the permission matrix.
   requestedScopes?: string[]
-  // Space-separated scopes PostHog granted (absent on pasted-key bindings).
+  // Space-separated scopes PostHog granted; may be narrower than requested.
+  // Absent, like the tokens, on bindings from the pasted-key era.
   scope?: string
   encryptedAccessToken?: EncryptedEnvelope
   encryptedRefreshToken: EncryptedEnvelope | null

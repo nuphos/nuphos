@@ -61,7 +61,7 @@ user, toolkit and auth config before running a tool pinned to `20261211_00`.
 `SUPABASE_GET_FUNCTION`, `SUPABASE_GET_FUNCTION_BODY`,
 `SUPABASE_LIST_MIGRATION_HISTORY`, `SUPABASE_GET_MIGRATION`,
 `SUPABASE_LIST_BUCKETS`, `SUPABASE_GET_STORAGE_CONFIG`,
-`SUPABASE_GET_PROJECT_POSTGREST_CONFIG`, `SUPABASE_GENERATE_TYPESCRIPT_TYPES`,
+`SUPABASE_GENERATE_TYPESCRIPT_TYPES`,
 `SUPABASE_LIST_BRANCHES`, `SUPABASE_GET_SECURITY_ADVISORS`,
 `SUPABASE_GET_PERFORMANCE_ADVISORS`.
 
@@ -76,19 +76,22 @@ only), `SUPABASE_UPDATE_A_FUNCTION`, `SUPABASE_DELETE_FUNCTION`,
 `SUPABASE_UPDATE_PROJECT_POSTGREST_CONFIG`,
 `SUPABASE_UPDATE_PROJECT_AUTH_CONFIG` (non-secret fields only).
 
-Every other Supabase tool fails closed with `400 supabase_tool_not_allowed`,
-including API keys, signing keys, legacy keys, pgsodium keys, secret-read APIs,
-project or organization creation and deletion, bucket deletion or emptying,
-PITR restore, billing addons, database password rotation, JIT/login roles,
-SSO/OAuth providers, network restrictions and database webhooks. Unknown or
-invalid arguments are rejected with `400 supabase_arguments_not_allowed`.
+Every other Supabase tool fails closed as a dedicated tool with
+`400 supabase_tool_not_allowed`, including API keys, signing keys, legacy keys,
+pgsodium keys, secret-read APIs, PostgREST config reads, project or organization
+creation and deletion, bucket deletion or emptying, PITR restore, billing
+addons, database password rotation, JIT/login roles, SSO/OAuth providers,
+network restrictions and database webhooks. Unknown or invalid arguments are
+rejected with `400 supabase_arguments_not_allowed`.
 
 Responses from `SUPABASE_UPDATE_PROJECT_AUTH_CONFIG` are filtered on the backend
 to return only non-secret settings, and `SUPABASE_CREATE_BULK_SECRETS` /
 `SUPABASE_DELETE_SECRETS` return `{ updated: true }` rather than echoing raw
-payloads. Write-enabled bindings can execute arbitrary SQL and deploy Edge
-Functions that run with project runtime secrets, so treat transcripts and logs
-accordingly.
+payloads. Those exclusions apply per dedicated tool: a write-enabled binding can
+still execute arbitrary SQL (including Vault/auth tables and role statements)
+and deploy Edge Functions that receive project runtime keys, so treat a
+write-enabled binding as able to read project keys, Vault secrets and database
+data.
 
 ## Disconnect and failures
 
@@ -98,7 +101,7 @@ app in Supabase's account settings; revoke it there if that is also required.
 
 Missing configuration, declined or expired authorization, inactive accounts,
 access-list denial and missing session selection fail closed. When Composio
-reports an unsuccessful tool result, Nuphos returns `503 supabase_tool_failed`
+reports an unsuccessful tool result, Nuphos returns `502 supabase_tool_failed`
 with a generic message and the Composio log id when available. A tool result
 carrying HTTP 401 instead returns `403 supabase_reconnect_required`. Some
 Composio HTTP 4xx responses can include Composio's error message.
