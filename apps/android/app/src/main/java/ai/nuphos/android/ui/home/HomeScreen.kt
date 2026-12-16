@@ -117,6 +117,7 @@ import ai.nuphos.android.ui.workspace.CreateTeamSheet
 import ai.nuphos.android.ui.workspace.WorkspaceSetupSheet
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.session.AgentStore
+import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.PlansStore
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.ConnectorIntents
@@ -153,6 +154,17 @@ import ai.nuphos.android.R
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 
+/** Reads the teams; an expired sign-in signs out, unless the account or its AI access changed meanwhile. */
+private suspend fun AgentStore.loadTeamsOrSignOut(auth: AuthSession) {
+    val generation = auth.generation
+    val token = auth.token
+    val access = AiAccess.bind(token.orEmpty())
+    loadTeams {
+        if (auth.generation == generation && auth.token == token && access())
+            auth.signOut(NuphosApi.Failure.Unauthorized.message)
+    }
+}
+
 @OptIn(androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun HomeRoute(
@@ -168,15 +180,7 @@ fun HomeRoute(
     // Keep the controller registered for Activity state restoration while memberships load.
     val nav = rememberNavController()
     val newChatComposer = remember(nav) { movableContentOf { NewChatComposer(nav) } }
-    LaunchedEffect(agentStore) {
-        val generation = membershipAuth.generation
-        val token = membershipAuth.token
-        val access = AiAccess.bind(token.orEmpty())
-        agentStore.loadTeams {
-            if (membershipAuth.generation == generation && membershipAuth.token == token && access())
-                membershipAuth.signOut(NuphosApi.Failure.Unauthorized.message)
-        }
-    }
+    LaunchedEffect(agentStore) { agentStore.loadTeamsOrSignOut(membershipAuth) }
     val token = LocalAuthSession.current.token.orEmpty()
     CompositionLocalProvider(
         LocalAgentStore provides agentStore,
@@ -687,6 +691,9 @@ fun HomeScreen(
     val membersPage: (@Composable (onLeft: () -> Unit) -> Unit)? = membersTeam?.let { team ->
         @Composable { onLeft: () -> Unit -> ai.nuphos.android.ui.members.TeamMembersHost(store, team, user, onLeft) }
     }
+    // Closing the members page reads the teams again, as iOS's `onDismiss: { await store.loadTeams() }`, so a rename
+    // or role change reaches the switcher.
+    val reloadTeams: () -> Unit = { store.workScope.launch { store.loadTeamsOrSignOut(auth) } }
     val workspacePicker: @Composable (back: () -> Unit, onMembers: (() -> Unit)?) -> Unit = { back, onMembers ->
         WorkspacePickerContent(
             teams = store.teams,
@@ -757,9 +764,8 @@ fun HomeScreen(
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
     if (showCreateTeam) CreateTeamSheet(setup) { showCreateTeam = false }
     if (showTeamMembers && membersPage != null) {
-        // From the toolbar's switcher: the Account page's Team members page, in its own sheet. Closing it reads the
-        // teams again, as iOS's `onDismiss: { await store.loadTeams() }`, so a rename or role change reaches the switcher.
-        AccountSheet({ showTeamMembers = false; store.workScope.launch { store.loadTeams() } }) { close ->
+        // From the toolbar's switcher: the Account page's Team members page, in its own sheet.
+        AccountSheet({ showTeamMembers = false; reloadTeams() }) { close ->
             PushedPage(stringResource(R.string.members_title), close, root = true,
                 titleTag = "members-title", backTag = "members-close", closeLabel = stringResource(R.string.shell_close)) {
                 membersPage(close)
@@ -775,6 +781,7 @@ fun HomeScreen(
             teamId = store.selectedTeam?.id,
             workspacePicker = workspacePicker,
             membersPage = membersPage,
+            onMembersClosed = reloadTeams,
         )
     }
 }

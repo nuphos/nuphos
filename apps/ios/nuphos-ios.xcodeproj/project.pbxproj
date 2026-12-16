@@ -264,7 +264,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-        000000000000000000000451 = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, "nuphos-ios.entitlements", ); target = A1022A000000000400000000; };
+        000000000000000000000451 = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, "nuphos-ios.entitlements", "mermaid.min.js", ); target = A1022A000000000400000000; };
 
 		000000000000000000000011 /* Exceptions for "nuphos-ios" folder in "nuphos-ios" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;

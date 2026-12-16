@@ -72,6 +72,7 @@ import { readPersistedThemeSource } from './main/theme'
 import { disposePointAndAsk, initPointAndAsk } from './main/point-and-ask'
 import { initAutoUpdaterEvents, startUpdatePolling, stopUpdatePolling } from './main/updater'
 import { initBrowserSessions } from './main/browser-sessions'
+import { offerMoveIfReadOnly } from './main/move-to-applications'
 import { initWindowChannels } from './main/window-channels'
 import { markAppQuitting } from './main/window-session'
 import { focusedAppWindow, restoreWindows, showMainWindow } from './main/windows'
@@ -233,7 +234,8 @@ app
     })
     installApplicationMenu()
     onMainLocaleChange(installApplicationMenu)
-    void initMainLocale()
+    const localeLoaded = initMainLocale()
+
     setDockBadge(0)
     registerAppProtocolHandler()
 
@@ -246,6 +248,8 @@ app
 
     initAutoUpdaterEvents()
     startUpdatePolling()
+    // Asked in the language picked in the app, once its text has loaded.
+    void offerMoveIfReadOnly(localeLoaded)
     startChangelogPolling()
     resumeLocalSetupSync()
   })

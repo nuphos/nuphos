@@ -56,16 +56,17 @@ describe('cancelOpenAgentPlans', () => {
     await plans.insertOne(plan(3, 'completed'))
     await plans.insertOne(plan(4, 'proposed', { actions: [{ type: 'mongodb.change' }] }))
 
-    expect(await cancelOpenAgentPlans()).toBe(2)
+    expect(await cancelOpenAgentPlans()).toBe(3)
     expect((await plans.findOne({ _id: 'plan-1' }))?.status).toBe('cancelled')
     expect((await plans.findOne({ _id: 'plan-2' }))?.status).toBe('cancelled')
     expect((await plans.findOne({ _id: 'plan-3' }))?.status).toBe('completed')
-    expect((await plans.findOne({ _id: 'plan-4' }))?.status).toBe('proposed')
+    expect((await plans.findOne({ _id: 'plan-4' }))?.status).toBe('cancelled')
     expect(resolved).toEqual([
       ['conv-1', '1'],
       ['conv-2', '2'],
+      ['conv-4', '4'],
     ])
-    expect(notes.map((note) => note.sessionId)).toEqual(['conv-1', 'conv-2'])
+    expect(notes.map((note) => note.sessionId)).toEqual(['conv-1', 'conv-2', 'conv-4'])
     expect(notes[0]?.text).toContain('Plan #1 "Plan 1" was cancelled')
   })
 

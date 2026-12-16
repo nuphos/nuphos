@@ -10,7 +10,7 @@ describe('notFoundHandler', () => {
 
     app.notFound(notFoundHandler)
 
-    const res = await app.request('/teams/abc/database-connections')
+    const res = await app.request('/teams/abc/missing-resource')
 
     expect(res.status).toBe(404)
     const body = (await res.json()) as { error: { code: string; message: string } }

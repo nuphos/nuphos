@@ -17,7 +17,12 @@ export function olderThan(version: string, minimum: string): boolean {
 }
 
 /**
- * Older Codex CLIs list models OpenAI no longer serves to ChatGPT sign-ins, so every turn on
- * them fails. 0.155.0 is the first release whose list has none of the models seen rejected.
+ * The oldest CLI each runtime starts on. Older Codex CLIs list models OpenAI no longer serves to
+ * ChatGPT sign-ins, so every turn on them fails; 0.155.0 is the first release whose list has none
+ * of the models seen rejected. Antigravity before 1.5.26 loads no MCP tools lazily and drops the
+ * Nuphos tools that do not fit its declaration budget with no error, so they would silently be gone.
  */
-export const CODEX_MIN_VERSION = '0.155.0'
+export const MIN_VERSIONS: Partial<Record<string, string>> = {
+  codex: '0.155.0',
+  antigravity: '1.5.26',
+}
