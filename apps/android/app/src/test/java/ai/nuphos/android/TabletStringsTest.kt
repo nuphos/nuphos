@@ -1,10 +1,12 @@
 package ai.nuphos.android
 
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 
 /**
  * On a tablet (smallest width 600dp) the app calls the device a tablet, as iOS says "this iPad" on an iPad.
@@ -27,8 +29,10 @@ class TabletStringsTest {
         "values-th" to (Regex("โทรศัพท์") to "แท็บเล็ต"),
     )
 
-    private fun strings(file: File) =
-        Regex("<string name=\"([^\"]+)\">([^<]*)</string>").findAll(file.readText()).associate { it.groupValues[1] to it.groupValues[2] }
+    private fun strings(file: File): Map<String, String> {
+        val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("string")
+        return (0 until nodes.length).map { nodes.item(it) as Element }.associate { it.getAttribute("name") to it.textContent }
+    }
 
     private fun args(text: String) = Regex("%\\d+\\$[sd]").findAll(text).map { it.value }.toList()
 
