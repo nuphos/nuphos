@@ -461,6 +461,38 @@ describe('posting to a channel', () => {
     })
   })
 
+  test('a personal CLI token posts as its user, records cliTokenId, and wakes the channel', async () => {
+    const channelId = await createChannel()
+
+    token = { id: 'personal-tok-1', kind: 'personal', name: 'Laptop' }
+    woke = []
+    const response = await send('POST', `/conversations/${channelId}/channel-messages`, {
+      id: 'm-personal',
+      text: 'hello bot',
+    })
+
+    expect(response.status).toBe(201)
+    expect(appended).toHaveLength(1)
+    expect(appended[0]).toMatchObject({
+      sessionId: channelId,
+      userId: OWNER,
+      teamId: TEAM,
+      messages: [
+        {
+          id: 'm-personal',
+          role: 'user',
+          parts: [{ type: 'text', text: 'hello bot' }],
+          metadata: {
+            sender: { type: 'user', id: OWNER },
+            source: 'nuphos',
+            cliTokenId: 'personal-tok-1',
+          },
+        },
+      ],
+    })
+    expect(woke).toEqual([[channelId, undefined]])
+  })
+
   test('a teammate with reply access joins by speaking', async () => {
     const channelId = await createChannel()
 
