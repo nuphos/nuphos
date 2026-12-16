@@ -6,6 +6,7 @@ import { defaultCredentialAccess } from '@/routes/agent/credential-access'
 import { initializeSessionBypass } from './auto-mode/store'
 import { derivedAvatar } from './bot-avatars'
 import { botChange, upsertConversationShell } from './db'
+import { botPersonaInstructions } from './bot-persona'
 import { botStarterInstructions } from './bot-starters'
 import { logError } from '@/lib/observability'
 
@@ -80,7 +81,15 @@ export async function createBot(
       ...(bot.public ? { public: true } : {}),
       change: botChange({ actorId: userId, ...source }, avatar),
     },
-    ...(bot.onboarding || bot.starter ? { instructions: botStarterInstructions(bot.starter) } : {}),
+    ...(bot.onboarding || bot.starter
+      ? {
+          instructions: [
+            botStarterInstructions(bot.starter),
+            // A Bot its owner just made speaks in the default personality (#7038).
+            ...(bot.onboarding ? [botPersonaInstructions()] : []),
+          ].join('\n\n'),
+        }
+      : {}),
     ...(bot.onboarding ? { botOnboarding: 'pending' as const } : {}),
     ...(bot.locale ? { locale: bot.locale } : {}),
     agentRuntime,

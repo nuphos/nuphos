@@ -127,6 +127,7 @@ export async function createTrigger(
       ...(ctx.source !== 'user' ? { source: ctx.source } : {}),
       ...(ctx.sourceContext ? { sourceContext: ctx.sourceContext } : {}),
       ...(input.expiresAt ? { expiresAt: input.expiresAt } : {}),
+      ...(input.fireOnce ? { fireOnce: true } : {}),
       ...(dedupeKey ? { dedupeKey } : {}),
       ...(minIntervalSeconds !== undefined ? { minIntervalSeconds } : {}),
       ...(payloadFilters.length > 0 ? { payloadFilters } : {}),

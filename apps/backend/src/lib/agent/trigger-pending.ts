@@ -13,19 +13,22 @@ type Deps = {
   live: (triggerId: string, sessionId: string) => Promise<boolean>
 }
 
+export const triggerIsLive = async (triggerId: string, sessionId: string): Promise<boolean> =>
+  Boolean(
+    await agentTriggers().findOne(
+      {
+        _id: new ObjectId(triggerId),
+        targetSessionId: sessionId,
+        // A one-time Trigger is switched off when it fires, before its message is delivered.
+        $or: [{ enabled: true }, { fireOnce: true, lastFiredAt: { $exists: true } }],
+      },
+      { projection: { _id: 1 } },
+    ),
+  )
+
 const deps: Deps = {
   archived: async (sessionId) => Boolean((await getConversationBySessionId(sessionId))?.archivedAt),
-  live: async (triggerId, sessionId) =>
-    Boolean(
-      await agentTriggers().findOne(
-        {
-          _id: new ObjectId(triggerId),
-          targetSessionId: sessionId,
-          enabled: true,
-        },
-        { projection: { _id: 1 } },
-      ),
-    ),
+  live: triggerIsLive,
 }
 
 /** Drop stale Trigger deliveries without affecting human or other resource messages. */

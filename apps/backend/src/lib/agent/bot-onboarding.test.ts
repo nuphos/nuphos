@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from 'bun:test'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
 import { useDb } from '@/lib/test/doubles/db'
+import { useTriggerService } from '@/lib/test/doubles/trigger-service'
 
 import { greetFromTask, startBotOnboarding } from './bot-onboarding'
 
@@ -10,7 +11,15 @@ let bot: Record<string, unknown>
 let chat: Record<string, unknown>
 let calls: string[]
 let reject = false
+let checkIns: { input: Record<string, unknown> }[] = []
 
+useTriggerService({
+  createTrigger: (async (input: Record<string, unknown>) => {
+    checkIns.push({ input })
+
+    return { id: 'trigger' }
+  }) as never,
+})
 useAgentDb({ getConversationBySessionId: async (id) => (id === 'bot' ? bot : chat) })
 useConversationTurn({
   startConversationTurn: async (_data, _bot, text) => {
@@ -47,6 +56,7 @@ beforeEach(() => {
   bot = { sessionId: 'bot', userId: 'u', teamId: 't', avatar: '07-ada', botOnboarding: 'pending' }
   chat = { sessionId: 'chat', userId: 'u', teamId: 't', kind: 'channel', agentSessionIds: ['bot'] }
   calls = []
+  checkIns = []
   reject = false
 })
 test('concurrent requests introduce the Bot once, in its own chat', async () => {
@@ -57,6 +67,9 @@ test('concurrent requests introduce the Bot once, in its own chat', async () => 
 
   expect(results.filter((r) => r.started)).toHaveLength(1)
   expect(calls).toHaveLength(1)
+  // One one-time personality check-in, made with the introduction and never again.
+  expect(checkIns).toHaveLength(1)
+  expect(checkIns[0]?.input).toMatchObject({ fireOnce: true, targetSessionId: 'bot' })
   expect(bot.botOnboarding).toBe('active')
   expect(calls[0]).toContain('channelId chat')
   expect(calls[0]).toContain('channel_post')

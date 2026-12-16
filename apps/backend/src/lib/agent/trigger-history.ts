@@ -16,6 +16,7 @@ export const TRIGGER_CONFIG = [
   'messageTemplate',
   'enabled',
   'expiresAt',
+  'fireOnce',
   'minIntervalSeconds',
   'payloadFilters',
   'composio',
@@ -35,7 +36,14 @@ export type TriggerConfig = Partial<Pick<AgentTrigger, (typeof TRIGGER_CONFIG)[n
  * kept failing.
  */
 export type TriggerChangeVia =
-  'request' | 'bot_import' | 'rollback' | 'expiry' | 'authorization' | 'failed_runs'
+  | 'request'
+  | 'bot_import'
+  | 'bot_persona'
+  | 'rollback'
+  | 'expiry'
+  | 'authorization'
+  | 'failed_runs'
+  | 'fire_once'
 
 export type TriggerChangeBy = {
   /** A user id, or `system`. */

@@ -14,6 +14,7 @@ import { triggerScheduleDescription } from './schedule-description'
 import { findManagedTrigger, parseTriggerId, serializeTrigger } from './shared'
 
 import type { TriggerActor } from '../trigger-access'
+import type { AgentTrigger } from '../trigger-db'
 import type { SerializedTrigger } from './shared'
 
 export async function listTriggers(
@@ -67,6 +68,42 @@ export async function getTrigger(
     // As in the list, so a card shows its switch only to whoever may flip it.
     canManage: canManageTrigger(trigger, typeof actor === 'string' ? actor : actor.userId),
   }
+}
+
+/**
+ * A `fireOnce` Trigger's first fire claims it: the switch-off is the claim, so two
+ * workers cannot both run it. True when this call turned it off, and so may run it.
+ */
+export async function claimFireOnceTrigger(
+  trigger: AgentTrigger,
+  now = new Date(),
+): Promise<boolean> {
+  if (!trigger._id) return false
+  const triggerId = trigger._id.toString()
+  const claimed = await writeTrigger(
+    {
+      before: trigger,
+      after: { ...trigger, enabled: false },
+      by: { actorId: 'system', via: 'fire_once' },
+      reason: 'It ran once',
+    },
+    async (session) =>
+      (
+        await agentTriggers().updateOne(
+          { _id: trigger._id, enabled: true },
+          { $set: { enabled: false, updatedAt: now }, $inc: { configRevision: 1 } },
+          { session },
+        )
+      ).modifiedCount > 0,
+  )
+
+  if (claimed) {
+    await unscheduleCronTrigger(triggerId).catch((err: unknown) => {
+      logError('agent.trigger.fire_once_unschedule_failed', err, { trigger_id: triggerId })
+    })
+  }
+
+  return claimed
 }
 
 /**

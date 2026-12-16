@@ -25,6 +25,8 @@ export type CreateTriggerInput = {
   messageTemplate: string
   /** Auto-disable after this time (hourly expiry sweep). */
   expiresAt?: Date
+  /** Cron only: switches the Trigger off as its first fire starts, so it runs once. */
+  fireOnce?: boolean
   /** Idempotency key: creating again with the same key returns the existing trigger. */
   dedupeKey?: string
   /** Ordinary trigger creation defaults to enabled. */
