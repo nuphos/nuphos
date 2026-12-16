@@ -20,7 +20,14 @@ import ai.nuphos.android.ui.chat.ChatComposer
 import ai.nuphos.android.ui.theme.NuphosTheme
 import ai.nuphos.android.voice.*
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +63,8 @@ class VoiceInputFixtureDeviceTest {
     private val settings = Settings()
     private val transport = Transport()
     private var takeFile: File? = null
+    private var permissionReads = 0
+    private val composerShown = mutableStateOf(true)
     private var sends = 0
     private var submitted = ""
     private var boundDraft: ai.nuphos.android.session.ComposerDrafts.Lease? = null
@@ -77,18 +86,24 @@ class VoiceInputFixtureDeviceTest {
         accessState().value = savedAccess
     }
     private val dark get() = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true"
-    private fun render() {
+    /** The app's own transport; [answer] gives a status and error code for each request, which never leaves the device. */
+    private fun answering(answer: () -> Pair<Int, String>) = NuphosWhisperTransport(OkHttpClient.Builder().addInterceptor { chain ->
+        val (status, code) = answer()
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("Synthetic fixture")
+            .body((if (status == 204) "" else """{"error":{"code":"$code","message":"must not appear"}}""").toResponseBody()).build()
+    }.build(), "https://fixture.invalid")
+    private fun render(whisper: WhisperTransport = transport) {
         compose.setContent {
             val context = LocalContext.current
             FixtureAutofillIsolation()
-            val services = remember { VoiceServices(settings, transport, {
+            val services = remember { VoiceServices(settings, whisper, {
                 object : VoiceTake {
                     override fun start() { takeFile = File.createTempFile("voice-fixture", ".m4a", context.cacheDir).apply { writeText("synthetic audio") } }
                     override fun level() = .6f
                     override fun stop() = requireNotNull(takeFile)
                     override fun cancel() { takeFile?.delete() }
                 }
-            }, microphonePermissionGranted = { true }) }
+            }, microphonePermissionGranted = { permissionReads++; true }) }
             val store = remember { AgentStore("synthetic-no-credentials", context).also {
                 fixtureStore = it
                 state(it, "selectedTeam", Team("fixture-team", "Synthetic workspace"))
@@ -108,7 +123,7 @@ class VoiceInputFixtureDeviceTest {
                     Column(Modifier.systemBarsPadding().padding(12.dp)) {
                         Text("FIXTURE · synthetic audio / synthetic OpenAI · no upload", style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.weight(1f))
-                        ChatComposer(isStreaming = false, draft = boundDraft, canSubmit = admission.value, onSend = { submitted = it.text; sends++; true })
+                        if (composerShown.value) ChatComposer(isStreaming = false, draft = boundDraft, canSubmit = admission.value, onSend = { submitted = it.text; sends++; true })
                     }
                 }
             } }
@@ -166,9 +181,64 @@ class VoiceInputFixtureDeviceTest {
         compose.onNodeWithContentDescription("Transcribe and edit").performClick()
         compose.runOnIdle { transport.reply.completeExceptionally(VoiceFailure(402)) }
         compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextContains("Keep this draft")
-        compose.onNodeWithText("subscription", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(SUBSCRIPTION).assertIsDisplayed()
         assertEquals(0, sends)
         capture("04-subscription-required")
+    }
+    @Test fun teamWithoutSubscriptionHearsWhyBeforeTheMicrophoneIsTouched() =
+        refusedBeforeRecording(402, "subscription_required", SUBSCRIPTION, "09-subscription-before-recording")
+    @Test fun serverWithoutVoiceInputSaysSoBeforeTheMicrophoneIsTouched() =
+        refusedBeforeRecording(503, "voice_unavailable", "Voice input is not available on this server.", "10-server-without-voice")
+    private fun refusedBeforeRecording(status: Int, code: String, explanation: String, screenshot: String) {
+        render(answering { status to code })
+        compose.onNodeWithContentDescription("Ask Nuphos anything").performTextInput("Keep this draft")
+        compose.onNodeWithContentDescription("Voice input").performClick()
+        compose.waitUntil(5_000) { takeFile != null || compose.onAllNodesWithText(explanation).fetchSemanticsNodes().isNotEmpty() }
+        assertNull("The microphone started recording", takeFile)
+        assertEquals("Microphone access was looked up", 0, permissionReads)
+        compose.onNodeWithText(explanation).assertIsDisplayed()
+        capture(screenshot)
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithContentDescription("Ask Nuphos anything").assertTextContains("Keep this draft")
+        assertEquals(0, sends)
+    }
+    @Test fun olderBackendOrLostNetworkStillRecords() {
+        var offline = false
+        render(answering { if (offline) throw IOException("Synthetic network failure") else 404 to "not_found" })
+        repeat(2) {
+            compose.onNodeWithContentDescription("Voice input").performClick()
+            compose.waitUntil(5_000) { takeFile?.exists() == true }
+            compose.onNodeWithContentDescription("Transcribe and edit").assertIsEnabled()
+            compose.onNodeWithContentDescription("Cancel voice input").performClick()
+            compose.waitUntil(5_000) { takeFile?.exists() == false }
+            offline = true
+        }
+    }
+    @Test fun cancelingTheCheckNeverRecords() = abandonedCheck {
+        compose.onNodeWithContentDescription("Cancel voice input").performClick()
+        compose.onNodeWithContentDescription("Voice input").assertIsEnabled()
+    }
+    @Test fun switchingTeamDuringTheCheckNeverRecords() = abandonedCheck {
+        compose.runOnIdle { state(requireNotNull(fixtureStore), "selectedTeam", Team("other-fixture-team", "Other workspace")) }
+    }
+    @Test fun leavingTheChatDuringTheCheckNeverRecords() = abandonedCheck {
+        compose.runOnIdle { composerShown.value = false }
+        // The answer must come after the composer is gone, not only after the state that removes it.
+        compose.onNodeWithContentDescription("Cancel voice input").assertDoesNotExist()
+    }
+    private fun abandonedCheck(abandon: () -> Unit) {
+        val asked = CountDownLatch(1); val answer = CountDownLatch(1)
+        render(answering { asked.countDown(); answer.await(10, TimeUnit.SECONDS); 204 to "" })
+        compose.onNodeWithContentDescription("Voice input").performClick()
+        compose.onNodeWithContentDescription("Transcribe and edit").assertIsNotEnabled()
+        compose.onNodeWithText("Waiting for microphone permission…").assertDoesNotExist()
+        assertTrue("Access was not checked", asked.await(5, TimeUnit.SECONDS))
+        abandon()
+        answer.countDown()
+        Thread.sleep(500)
+        compose.waitForIdle()
+        compose.onNodeWithTag("composer-voice-bar").assertDoesNotExist()
+        assertNull(takeFile); assertEquals(0, permissionReads)
     }
     @Test fun explicitVoiceSendUsesNormalComposerSubmissionOnce() {
         render()
@@ -258,6 +328,7 @@ class VoiceInputFixtureDeviceTest {
         compose.onNodeWithText("Reset prompt").performClick()
         compose.runOnIdle { assertEquals(DEFAULT_WHISPER_PROMPT, settings.prompt) }
     }
+    private companion object { const val SUBSCRIPTION = "Voice input is included with a Nuphos subscription." }
     private fun capture(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
