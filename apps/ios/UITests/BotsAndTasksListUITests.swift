@@ -48,7 +48,7 @@ final class BotsAndTasksListUITests: XCTestCase {
                       message: Self.longPost),
             Self.chat("chat-docs", "", at: "09:52", faces: [Self.face("bot-docs", "Docs Bot", "02-leonardo")]).merging(["readSeq": 1]) { $1 },
             Self.chat("chat-notes", "", at: "09:51", faces: [Self.face("bot-notes", "Notes Bot", "13-shakespeare")]),
-            // Triage Bot is in this group chat, so it has no row of its own.
+            // Triage Bot has no 1:1 chat, so adding it to a group chat keeps its row (#7359).
             Self.chat("chat-group", "", at: "09:48", faces: [["id": "u-ana", "name": "Ana"], Self.face("bot-triage", "Triage Bot", "07-ada")],
                       group: true, agents: ["bot-triage"]).merging(["readSeq": 1]) { $1 },
         ]
@@ -100,7 +100,7 @@ final class BotsAndTasksListUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["Docs Bot is thinking"].exists, "A dispatched turn shows typing dots on a chat that isn't typing")
         XCTAssertTrue(app.staticTexts["On it."].exists, "The Bot's chat row hides its latest message")
         XCTAssertTrue(app.staticTexts["New Group Chat"].exists, "An untitled group chat is not named as one")
-        XCTAssertFalse(app.staticTexts["Triage Bot"].exists, "A Bot in a chat still has a row of its own")
+        XCTAssertTrue(app.staticTexts["Triage Bot"].exists, "A Bot only in a group chat disappeared from Bots")
         XCTAssertTrue(app.staticTexts["Helper Bot"].exists, "A Bot opened by a Task is not listed as a Bot")
         shot("1-bots")
     }
@@ -205,7 +205,7 @@ final class BotsAndTasksListUITests: XCTestCase {
         launch(page: "agent")
         let staging = app.staticTexts["Check the staging cluster"].firstMatch
         XCTAssertTrue(staging.waitForExistence(timeout: 10), "Tasks did not load")
-        for gone in ["Release Lead", "Docs Bot", "Helper Bot", "Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
+        for gone in ["Release Lead", "Docs Bot", "Triage Bot", "Helper Bot", "Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
             XCTAssertFalse(app.staticTexts[gone].exists, "\(gone) is listed in Tasks")
         }
         // Rows that need the viewer first, then each family by its newest activity: the rollout lifts Release ops.
