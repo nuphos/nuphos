@@ -95,7 +95,6 @@ const projectBuildFields = {
   installCommand: commandText.optional(),
   outputDirectory: shortText.optional(),
   rootDirectory: shortText.optional(),
-  publicSource: z.boolean().optional(),
   serverlessFunctionRegion: z.string().max(32).optional(),
 }
 

@@ -21,6 +21,45 @@ export const VERCEL_READ_TOOLS = new Set(Object.keys(VERCEL_READ_TOOL_SCHEMAS))
 export const VERCEL_WRITE_TOOLS = new Set(Object.keys(VERCEL_WRITE_TOOL_SCHEMAS))
 export const VERCEL_TOOLS = new Set(Object.keys(TOOL_SCHEMAS))
 
+const ENV_WRITE_TOOLS = new Set([
+  'VERCEL_ADD_ENVIRONMENT_VARIABLE',
+  'VERCEL_EDIT_PROJECT_ENV',
+  'VERCEL_DELETE_PROJECT_ENV',
+])
+const PROJECT_RESPONSE_TOOLS = new Set([
+  'VERCEL_GET_PROJECT',
+  'VERCEL_LIST_PROJECTS',
+  'VERCEL_CREATE_PROJECT2',
+  'VERCEL_UPDATE_PROJECT2',
+])
+const ENV_SECRET_KEYS = new Set(['value', 'decrypted'])
+const PROJECT_SECRET_KEYS = new Set(['protectionBypass', 'env'])
+
+function omitKeys(value: unknown, blocked: ReadonlySet<string>): unknown {
+  if (Array.isArray(value)) return value.map((item) => omitKeys(item, blocked))
+  if (!value || typeof value !== 'object') return value
+  const cleaned: Record<string, unknown> = {}
+
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (blocked.has(key)) continue
+    cleaned[key] = omitKeys(entry, blocked)
+  }
+
+  return cleaned
+}
+
+/**
+ * Strips sensitive fields that upstream Vercel responses can include:
+ * - `value` and `decrypted` on env-variable write responses
+ * - `protectionBypass` and `env` on project read/write responses
+ */
+export function sanitizeVercelToolData(tool: string, data: unknown): unknown {
+  if (ENV_WRITE_TOOLS.has(tool)) return omitKeys(data, ENV_SECRET_KEYS)
+  if (PROJECT_RESPONSE_TOOLS.has(tool)) return omitKeys(data, PROJECT_SECRET_KEYS)
+
+  return data
+}
+
 export function vercelToolArguments(tool: string, args: Record<string, unknown>) {
   const parsed = TOOL_SCHEMAS[tool]?.safeParse(args)
 
@@ -159,7 +198,7 @@ export async function executeVercelTool(
       `Vercel denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
     )
 
-  return { successful: true, data: result.data }
+  return { successful: true, data: sanitizeVercelToolData(tool, result.data) }
 }
 
 export async function findVercelIntegration(

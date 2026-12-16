@@ -49,7 +49,7 @@ milliseconds since the epoch.
 
 | Tool | Required | Notes |
 | --- | --- | --- |
-| `VERCEL_CREATE_PROJECT2` | `name` | Optional `framework`, `gitRepository`, `rootDirectory`, `buildCommand`, `devCommand`, `installCommand`, `outputDirectory`, `publicSource`, `serverlessFunctionRegion`, `environmentVariables`, `teamId`, `slug` |
+| `VERCEL_CREATE_PROJECT2` | `name` | Optional `framework`, `gitRepository`, `rootDirectory`, `buildCommand`, `devCommand`, `installCommand`, `outputDirectory`, `serverlessFunctionRegion`, `environmentVariables`, `teamId`, `slug` |
 | `VERCEL_UPDATE_PROJECT2` | `idOrName` | Build/framework/directory/nodeVersion settings only (protection/OIDC settings stay excluded) |
 | `VERCEL_CREATE_NEW_DEPLOYMENT` | `name` | `files` (inline utf-8/base64), `gitSource`, or `deploymentId` redeploy; optional `target` (`production`/`staging`), `project`, `projectSettings`, `meta`, `forceNew` |
 | `VERCEL_CANCEL_DEPLOYMENT` | `id` | Uses `team_id` / `slug` |

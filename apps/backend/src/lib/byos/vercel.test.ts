@@ -8,6 +8,7 @@ import {
   VERCEL_TOOLS,
   VERCEL_WRITE_TOOLS,
   vercelTokenRevoked,
+  sanitizeVercelToolData,
   vercelToolArguments,
 } from './vercel'
 
@@ -180,5 +181,65 @@ describe('vercelUser', () => {
   test('rejects a profile without an id', () => {
     expect(() => vercelUser({ username: 'x' })).toThrow()
     expect(() => vercelUser(null)).toThrow()
+  })
+})
+
+describe('deprecated field rejection and response sanitization', () => {
+  test('rejects deprecated publicSource on project create and update', () => {
+    expect(() =>
+      vercelToolArguments('VERCEL_CREATE_PROJECT2', { name: 'demo', publicSource: true }),
+    ).toThrow()
+    expect(() =>
+      vercelToolArguments('VERCEL_UPDATE_PROJECT2', { idOrName: 'prj_123', publicSource: false }),
+    ).toThrow()
+  })
+
+  test('strips value and decrypted from env write responses', () => {
+    for (const tool of [
+      'VERCEL_ADD_ENVIRONMENT_VARIABLE',
+      'VERCEL_EDIT_PROJECT_ENV',
+      'VERCEL_DELETE_PROJECT_ENV',
+    ]) {
+      expect(
+        sanitizeVercelToolData(tool, {
+          id: 'env_1',
+          key: 'API_KEY',
+          target: ['preview'],
+          type: 'encrypted',
+          value: 'fixture-secret',
+          decrypted: true,
+        }),
+      ).toEqual({
+        id: 'env_1',
+        key: 'API_KEY',
+        target: ['preview'],
+        type: 'encrypted',
+      })
+    }
+    expect(
+      sanitizeVercelToolData('VERCEL_ADD_ENVIRONMENT_VARIABLE', {
+        created: [{ id: 'env_2', key: 'TOKEN', value: 'raw', decrypted: false }],
+      }),
+    ).toEqual({
+      created: [{ id: 'env_2', key: 'TOKEN' }],
+    })
+  })
+
+  test('strips protectionBypass and env from project responses', () => {
+    for (const tool of ['VERCEL_GET_PROJECT', 'VERCEL_CREATE_PROJECT2', 'VERCEL_UPDATE_PROJECT2']) {
+      expect(
+        sanitizeVercelToolData(tool, {
+          id: 'prj_123',
+          name: 'demo',
+          protectionBypass: { secretKey: { scope: 'automation-bypass' } },
+          env: [{ key: 'DB_URL', value: 'postgres://fixture' }],
+        }),
+      ).toEqual({ id: 'prj_123', name: 'demo' })
+    }
+    expect(
+      sanitizeVercelToolData('VERCEL_LIST_PROJECTS', {
+        projects: [{ id: 'prj_123', name: 'demo', protectionBypass: { k: {} }, env: [] }],
+      }),
+    ).toEqual({ projects: [{ id: 'prj_123', name: 'demo' }] })
   })
 })
