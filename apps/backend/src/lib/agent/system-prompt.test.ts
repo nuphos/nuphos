@@ -88,6 +88,12 @@ describe('vendored prompt files', () => {
     expect((await getSystemPrompt('en', { memory: false })).prompt).not.toContain('memory_get')
   })
 
+  it('keeps how to save an Instruction when the memory section is left out', async () => {
+    const { prompt } = await getSystemPrompt('en', { memory: false })
+
+    expect(prompt).toContain('save it as a personal Instruction with the `instructions` skill')
+  })
+
   it('keeps base prompt positioning neutral and leaves cloud/K8s guidance to conditional injection', async () => {
     const { prompt } = await getSystemPrompt('en')
 
