@@ -77,6 +77,7 @@ describe('microsoftToolProvider', () => {
     expect(microsoftToolProvider('OUTLOOK_DELETE_CONTACT_PERMANENTLY')).toBeNull()
     expect(microsoftToolProvider('OUTLOOK_CREATE_CALENDAR')).toBeNull()
     expect(microsoftToolProvider('MICROSOFT_TEAMS_TEAMS_CREATE_CHANNEL')).toBeNull()
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_UPDATE_ONLINE_MEETING')).toBeNull()
   })
 
   test('names the Microsoft providers', () => {

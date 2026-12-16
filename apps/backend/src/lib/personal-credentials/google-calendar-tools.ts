@@ -1,7 +1,7 @@
 // Curated Google Calendar tools for Composio-managed personal connections.
-// Includes event management plus read-only calendar discovery, free/busy queries,
-// slot finding, colors and user settings; excludes calendar creation/deletion/clearing
-// and ACL sharing tools.
+// Intentionally reads more than a team-client `calendar.events` grant can
+// (calendar list, free/busy queries, slot finding, colors and user settings);
+// calendar creation/deletion/clearing and ACL sharing tools remain excluded.
 export const GOOGLE_CALENDAR_TOOLS = new Set([
   'GOOGLECALENDAR_BATCH_EVENTS',
   'GOOGLECALENDAR_CALENDAR_LIST_GET',

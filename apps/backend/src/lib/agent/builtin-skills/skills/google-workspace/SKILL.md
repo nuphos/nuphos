@@ -82,6 +82,8 @@ bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLECALENDAR_EVENTS_
 bash skills/google-workspace/scripts/composio.sh <teamId> GOOGLECALENDAR_FREE_BUSY_QUERY '{"timeMin":"2026-01-01T00:00:00Z","timeMax":"2026-01-02T00:00:00Z","items":[{"id":"primary"}]}'
 ```
 
+Calendar discovery, free/busy, slot-finding and settings tools (`GOOGLECALENDAR_LIST_CALENDARS`, `GOOGLECALENDAR_FREE_BUSY_QUERY`, `GOOGLECALENDAR_FIND_FREE_SLOTS`, `GOOGLECALENDAR_SETTINGS_*`) apply to Composio connections only; a team Google OAuth client requests `calendar.events` only.
+
 `GOOGLEDRIVE_DOWNLOAD_FILE` also exports Google Docs and Sheets; `mime_type`
 (`text/plain`, `text/csv`, `text/markdown`, …) picks the format and is ignored
 for regular files. Composio's tool names and arguments do not match the REST
