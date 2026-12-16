@@ -5261,6 +5261,7 @@
   "This disconnects the external runtime. Its files remain on the external machine. Your tasks stay in Nuphos and can be moved to another runtime with their history.": "Ini memutuskan runtime eksternal. File-nya tetap ada di mesin eksternal. Tugas Anda tetap ada di Nuphos dan dapat dipindahkan ke runtime lain beserta riwayatnya.",
   "This file could not be previewed.": "File ini tidak dapat dipratinjau.",
   "This file format cannot be previewed.": "Format file ini tidak dapat dipratinjau.",
+  "This file is password-protected.": "File ini dilindungi kata sandi.",
   "This folder is empty": "Folder ini kosong",
   "This image could not be read. Try a PNG, JPEG or WebP.": "Gambar ini tidak dapat dibaca. Coba PNG, JPEG, atau WebP.",
   "This instance may not have any completed analyses, or the token user may not have Browse permission on its projects.": "Instans ini mungkin belum memiliki analisis yang selesai, atau pengguna token mungkin tidak memiliki izin Browse pada proyeknya.",

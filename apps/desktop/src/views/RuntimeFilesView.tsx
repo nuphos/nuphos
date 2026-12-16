@@ -96,14 +96,7 @@ export function RuntimeFilesView({
               expand
               segments={
                 fileName
-                  ? [
-                      ...breadcrumbs,
-                      {
-                        label: fileName,
-                        icon: <File className="h-3.5 w-3.5" />,
-                        onClick: undefined,
-                      },
-                    ]
+                  ? [...breadcrumbs, { label: fileName, icon: <File className="h-3.5 w-3.5" /> }]
                   : breadcrumbs
               }
             />
@@ -224,6 +217,8 @@ export function RuntimeFilesView({
               fileName={fileName}
               teamId={teamId}
               view={docView}
+              downloading={downloading}
+              onDownload={startDownload}
             />
           ) : media ? (
             <RuntimeMediaPreview media={media} fileName={fileName} />

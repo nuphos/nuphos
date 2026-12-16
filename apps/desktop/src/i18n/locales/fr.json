@@ -5261,6 +5261,7 @@
   "This disconnects the external runtime. Its files remain on the external machine. Your tasks stay in Nuphos and can be moved to another runtime with their history.": "Cela déconnecte l’environnement d’exécution externe. Ses fichiers restent sur la machine externe. Vos tâches restent dans Nuphos et peuvent être déplacées vers un autre environnement d’exécution avec leur historique.",
   "This file could not be previewed.": "Impossible d’afficher l’aperçu de ce fichier.",
   "This file format cannot be previewed.": "L’aperçu n’est pas disponible pour ce format de fichier.",
+  "This file is password-protected.": "Ce fichier est protégé par un mot de passe.",
   "This folder is empty": "Ce dossier est vide",
   "This image could not be read. Try a PNG, JPEG or WebP.": "Impossible de lire cette image. Essayez un PNG, JPEG ou WebP.",
   "This instance may not have any completed analyses, or the token user may not have Browse permission on its projects.": "Cette instance n’a peut-être aucune analyse terminée, ou l’utilisateur du jeton n’a peut-être pas l’autorisation Browse sur ses projets.",
