@@ -127,6 +127,7 @@ try {
     label: 'Ask',
     category: 'preference',
     question: 'Approve?',
+    body: 'Choose one.',
     options: ['Approve E2E_DELIVERY:bot-decision-answered', 'Skip'],
   })
 
