@@ -953,10 +953,7 @@ private struct TypingRow: View {
 
     var body: some View {
         let words = fallback ? "" : words
-        let line = fallback ? String(localized: "Handling it") : (words.isEmpty ? String(localized: "Thinking…") : words)
-        let label = fallback && agents.count == 1
-            ? String(localized: "\(agents[0].title) is handling it")
-            : (agents.count == 1 ? String(localized: "\(agents[0].title) is thinking") : words)
+        let line = words.isEmpty ? String(localized: "Thinking…") : words
         HStack(spacing: 10) {
             ChatIcon(faces: agents.map(face), title: agents.first?.title ?? "", size: 28)
             // Until the agent says what it is at, the line says it is thinking.
@@ -967,7 +964,7 @@ private struct TypingRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // Named for who is at work rather than for the step, which changes every few seconds.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .accessibilityLabel(agents.count == 1 ? String(localized: "\(agents[0].title) is thinking") : words)
         // The step itself stays readable on request, never announced as it changes.
         .accessibilityValue(agents.count == 1 ? line : "")
         .accessibilityIdentifier("channel.workLine")

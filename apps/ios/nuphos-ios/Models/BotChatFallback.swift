@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure rules for a 1:1 Bot chat's compact fallback working line ("Handling it").
+/// Pure rules for a 1:1 Bot chat's fallback working row (reusing the existing "Thinking…" line).
 /// Shown only when the Bot's main Task or a descendant sub-Task is actively running
 /// and the chat renders no other live progress indicator.
 enum BotChatFallback {

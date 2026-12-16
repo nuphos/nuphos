@@ -41,13 +41,13 @@ final class ChannelWorkLineUITests: XCTestCase {
         shot("work-line-two-bots")
     }
 
-    func testFallbackHandlingItShowsWhenSubTaskRuns() throws {
+    func testFallbackThinkingShowsWhenSubTaskRuns() throws {
         let app = try launchWithSubTask(attachRunningTaskCard: false)
         let line = app.otherElements["channel.workLine"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 10))
-        XCTAssertEqual(line.label, "Release notes is handling it")
-        XCTAssertEqual(line.value as? String, "Handling it")
-        shot("ios-fallback-handling-light")
+        XCTAssertEqual(line.label, "Release notes is thinking")
+        XCTAssertEqual(line.value as? String, "Thinking…")
+        shot("ios-fallback-thinking-light")
     }
 
     func testFallbackHiddenWhenIdle() throws {
