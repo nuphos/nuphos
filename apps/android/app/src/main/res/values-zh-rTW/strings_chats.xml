@@ -115,4 +115,6 @@
         <item quantity="other">%1$d 則新訊息</item>
     </plurals>
     <string name="chats_working_open">開啟任務</string>
+    <string name="chats_link_running_for">執行中 · %1$s</string>
+    <string name="chats_link_no_access">無法存取</string>
 </resources>

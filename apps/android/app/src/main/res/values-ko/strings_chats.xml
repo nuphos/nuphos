@@ -115,4 +115,6 @@
         <item quantity="other">새 메시지 %1$d개</item>
     </plurals>
     <string name="chats_working_open">작업 열기</string>
+    <string name="chats_link_running_for">실행 중 · %1$s</string>
+    <string name="chats_link_no_access">접근 권한 없음</string>
 </resources>

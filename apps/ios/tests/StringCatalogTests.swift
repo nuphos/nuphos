@@ -6,7 +6,8 @@ let reviewedLegal: Set = ["zh-Hant", "zh-Hans"]
 let file = URL(filePath: CommandLine.arguments[1])
 let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
 let strings = catalog["strings"] as! [String: [String: Any]]
-if file.lastPathComponent == "Localizable.xcstrings" {
+// The device wording check is for the iPhone catalog; the watch has its own.
+if file.lastPathComponent == "Localizable.xcstrings" && file.path.contains("/Shared/") {
     let deviceKeys = [
         "This iPhone", "Use this iPhone", "Stop using this iPhone",
         "Works only while Nuphos is open on this iPhone.",
