@@ -1,7 +1,6 @@
-// The iOS UI tests a pull request's approval runs, as `-only-testing` identifiers: the smoke suites,
-// which cover signing in, home, opening a chat, the composer and settings, and the suites whose
-// files the pull request adds or changes. Each file holds one suite named after it. The nightly run
-// on main runs them all. Reads the pull request's changed paths on stdin.
+// The iOS UI tests a pull request's approval runs: the smoke suites (sign-in, home, a chat, the
+// composer, settings) and the suites of the test files it adds or changes, each named after its file.
+// Reads the changed paths on stdin and prints `-only-testing` identifiers; nightly runs them all.
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
