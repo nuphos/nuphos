@@ -139,16 +139,14 @@ describe('turn notifier', () => {
       'chat-1': { ...task, kind: 'channel', parentSessionId: 'bot-1' },
     }
     const lookup = async (id: string) => docs[id] ?? null
-    const ended = async (id: string, overrides: Partial<NotifiableRun> = {}) => {
+    const ended = async (id: string) => {
       sent = []
-      await notifier({ conversation: lookup }).runEnded({ ...run(overrides), sessionId: id })
+      await notifier({ conversation: lookup }).runEnded({ ...run(), sessionId: id })
 
       return sent[0]?.payload
     }
 
-    expect(
-      await ended('bot-1', { frames: [frame({ type: 'error', errorText: 'Bot failed' })] }),
-    ).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
+    expect(await ended('bot-1')).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
     expect(await ended('task-1')).toBeUndefined()
     expect(await ended('task-2')).toBeUndefined()
     expect(await ended('task-3')).not.toHaveProperty('botId')
@@ -165,9 +163,7 @@ describe('turn notifier', () => {
       agentRuntime: 'grok',
     }
 
-    await notifier({ conversation: async () => conversation }).runEnded(
-      run({ frames: [frame({ type: 'error', errorText: 'Provider failed' })] }),
-    )
+    await notifier({ conversation: async () => conversation }).runEnded(run())
     expect(sent[0]?.payload.agentIdentity).toEqual({
       isBot: true,
       avatar: '07-ada',
@@ -483,7 +479,7 @@ describe('FCM dispatch', () => {
         },
       })
 
-    await n(bot).runEnded(run({ frames: [frame({ type: 'error', errorText: 'Provider failed' })] }))
+    await n(bot).runEnded(run())
     expect(requests[0]?.agentIdentity).toEqual({ isBot: true, avatar: '07-ada', provider: 'grok' })
     expect(sent[0]?.payload.agentIdentity).toEqual(requests[0]?.agentIdentity)
     requests.length = 0
@@ -850,14 +846,21 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
     title: 'Child Bot',
     parentSessionId: 'bot-1',
   }
+  const withMethod = (method: string, overrides: Partial<NotifiableRun> = {}) =>
+    run({
+      sessionId: 'bot-1',
+      trace: { userId: 'user-1', teamId: 'team-1', method },
+      ...overrides,
+    })
 
-  test('silences normal Bot completion pushes while keeping failures, approvals, plans and unnotified cards', async () => {
+  test('silences internal Bot completions (TRIGGER/RUNTIME) while keeping direct owner replies (POST/QUEUED)', async () => {
     devices = [device('aa')]
     let currentBot: PushConversation = bot
     const n = notifier({ conversation: async () => currentBot })
 
-    // Normal finished turn (e.g. woken by agent.thread, scheduled-work, resource or Trigger) stays silent.
-    await n.runEnded(run({ sessionId: 'bot-1' }))
+    // Internal/headless wakes (agent.thread, Trigger, scheduled-work, agent.resource, runtime wakeup) stay silent.
+    await n.runEnded(withMethod('TRIGGER'))
+    await n.runEnded(withMethod('RUNTIME'))
     expect(sent).toEqual([])
 
     // A decision card already pushed to the 1:1 chat (channelId set) does not double-push on runEnded.
@@ -865,7 +868,7 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
       ...bot,
       inputRequests: [{ status: 'open', askedAt: new Date(1_500), channelId: 'chan-1' }],
     }
-    await n.runEnded(run({ sessionId: 'bot-1', createdAt: 1_000 }))
+    await n.runEnded(withMethod('TRIGGER', { createdAt: 1_000 }))
     expect(sent).toEqual([])
 
     // An older or resolved card does not trigger a completion push either.
@@ -876,25 +879,37 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
         { status: 'resolved', askedAt: new Date(1_500) },
       ],
     }
-    await n.runEnded(run({ sessionId: 'bot-1', createdAt: 1_000 }))
+    await n.runEnded(withMethod('TRIGGER', { createdAt: 1_000 }))
     expect(sent).toEqual([])
 
-    // An unnotified open card opened during this turn (no channelId) still pushes.
+    // An unnotified open card opened during this internal turn (no channelId) still pushes.
     currentBot = {
       ...bot,
       inputRequests: [{ status: 'open', askedAt: new Date(1_500) }],
     }
-    await n.runEnded(run({ sessionId: 'bot-1', createdAt: 1_000 }))
+    await n.runEnded(withMethod('TRIGGER', { createdAt: 1_000 }))
     expect(sent).toHaveLength(1)
     expect(sent[0]?.payload).toMatchObject({ sessionId: 'bot-1', botId: 'bot-1' })
 
-    // Failure, approval and proposed plan still push for a Bot.
-    sent = []
+    // Direct owner messages to a Bot session (POST or QUEUED, e.g. a Bot without a 1:1 chat) still push.
     currentBot = bot
+    for (const method of ['POST', 'QUEUED']) {
+      sent = []
+      now += SESSION_COALESCE_MS * 2
+      await n.runEnded(withMethod(method))
+      expect(sent).toHaveLength(1)
+      expect(sent[0]?.payload).toMatchObject({
+        aps: { alert: { body: 'All done.' } },
+        sessionId: 'bot-1',
+        botId: 'bot-1',
+      })
+    }
+
+    // Failure, approval and proposed plan still push on internal Bot turns.
+    sent = []
     now += SESSION_COALESCE_MS * 2
     await n.runEnded(
-      run({
-        sessionId: 'bot-1',
+      withMethod('TRIGGER', {
         frames: [frame({ type: 'error', errorText: 'Provider failed' })],
       }),
     )
@@ -907,27 +922,35 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
 
     sent = []
     now += SESSION_COALESCE_MS * 2
-    await n.runEnded(run({ sessionId: 'bot-1', awaitingAuthorization: true }))
+    await n.runEnded(withMethod('TRIGGER', { awaitingAuthorization: true }))
     expect(sent).toHaveLength(1)
 
     sent = []
     now += SESSION_COALESCE_MS * 2
     planNumber = 4
-    await n.runEnded(run({ sessionId: 'bot-1' }))
+    await n.runEnded(withMethod('TRIGGER'))
     expect(sent[0]?.payload).toMatchObject({
       aps: { alert: { body: 'Plan #4 is waiting for approval' } },
     })
   })
 
-  test('blocks every push from direct and nested Bot sub-tasks without suppressing nested Bots', async () => {
+  test('blocks deliver and every nudge path from direct and nested Bot sub-tasks without suppressing nested Bots or channels', async () => {
     devices = [device('aa')]
     const docs: Record<string, PushConversation> = {
       'bot-1': bot,
       'task-1': childTask,
       'task-2': grandChildTask,
       'bot-2': nestedBot,
+      'chan-1': { userId: 'owner-1', teamId: 'team-1', kind: 'channel', parentSessionId: 'bot-1' },
     }
     const n = notifier({ conversation: async (id) => docs[id] ?? null })
+    const nudgePaths = [
+      { title: 'Teammate mentioned you', body: '@user check this' }, // mentions.ts noteMentions
+      { title: 'GitHub updates stopped', body: 'PR link removed' }, // resource-turn.ts unlinkGone
+      { title: 'Trigger missed a run', body: 'Nightly check did not run' }, // trigger-missed-runs.ts
+      { title: 'Reminder', body: 'Follow up' }, // reminder-transcript.ts pushOwner
+      { title: 'Sign-in requested', body: 'Sign in agent' }, // sign-in-request.ts
+    ]
 
     for (const id of ['task-1', 'task-2']) {
       await n.runEnded(run({ sessionId: id }))
@@ -935,26 +958,13 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
         run({ sessionId: id, frames: [frame({ type: 'error', errorText: 'Task crashed' })] }),
       )
       await n.approvalRequested(run({ sessionId: id }))
-      await n.nudge('user-1', {
-        sessionId: id,
-        teamId: 'team-1',
-        title: 'Mentioned',
-        body: 'Check this',
-      })
+      for (const nudge of nudgePaths) {
+        await n.nudge('user-1', { sessionId: id, teamId: 'team-1', ...nudge })
+      }
     }
     expect(sent).toEqual([])
 
-    // A nested Bot is its own root (NOT_A_BOT): its failure and nudges still push.
-    await n.runEnded(
-      run({
-        sessionId: 'bot-2',
-        frames: [frame({ type: 'error', errorText: 'Nested bot error' })],
-      }),
-    )
-    expect(sent).toHaveLength(1)
-    expect(sent[0]?.payload).toMatchObject({ sessionId: 'bot-2', botId: 'bot-2' })
-
-    sent = []
+    // Blocked sub-task nudges did not consume rate-limit budget: a Bot, nested Bot, and channel still push.
     await n.nudge('user-1', {
       sessionId: 'bot-2',
       teamId: 'team-1',
@@ -962,5 +972,16 @@ describe('Bot internal turns and Bot sub-tasks (#7276)', () => {
       body: 'Sign in again',
     })
     expect(sent).toHaveLength(1)
+    expect(sent[0]?.payload).toMatchObject({ sessionId: 'bot-2', botId: 'bot-2' })
+
+    sent = []
+    await n.nudge('user-1', {
+      sessionId: 'chan-1',
+      teamId: 'team-1',
+      title: 'Ops Bot',
+      body: 'Posted in chat',
+    })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.payload).toMatchObject({ sessionId: 'chan-1' })
   })
 })

@@ -53,9 +53,6 @@ class FakeConversations {
   find(filter: Doc) {
     return { toArray: async () => this.docs.filter((doc) => matches(doc, filter)) }
   }
-  async findOne(filter: Doc) {
-    return this.docs.find((doc) => matches(doc, filter)) ?? null
-  }
   async updateOne(filter: Doc, update: Update, options?: { upsert?: boolean }) {
     const doc = this.docs.find((d) => matches(d, filter))
 
@@ -155,26 +152,5 @@ describe('setConversationWatched', () => {
 
     expect(watchersOf('root')).toEqual(['teammate', 'u'])
     expect(watchersOf('child')).toEqual([])
-  })
-
-  test('refuses to watch a Bot sub-task, while allowing unwatch and watching a nested Bot (#7276)', async () => {
-    await open('bot-root', { source: 'web' })
-    conversations.docs.find((d) => d.sessionId === 'bot-root')!.avatar = '07-ada'
-    await open('bot-sub', { source: 'agent.thread', parentSessionId: 'bot-root' })
-    await open('bot-grand', { source: 'agent.thread', parentSessionId: 'bot-sub' })
-    await open('nested-bot', { source: 'agent.thread', parentSessionId: 'bot-root' })
-    conversations.docs.find((d) => d.sessionId === 'nested-bot')!.avatar = '02-leonardo'
-
-    expect(await setConversationWatched('bot-sub', 't', 'u', true)).toBe(false)
-    expect(await setConversationWatched('bot-grand', 't', 'u', true)).toBe(false)
-    expect(watchersOf('bot-sub')).toEqual([])
-    expect(watchersOf('bot-grand')).toEqual([])
-
-    // Unwatching a legacy watched sub-task still works, and a nested Bot can still be watched.
-    conversations.docs.find((d) => d.sessionId === 'bot-sub')!.watcherIds = ['u']
-    expect(await setConversationWatched('bot-sub', 't', 'u', false)).toBe(true)
-    expect(watchersOf('bot-sub')).toEqual([])
-    expect(await setConversationWatched('nested-bot', 't', 'u', true)).toBe(true)
-    expect(watchersOf('nested-bot')).toEqual(['u'])
   })
 })
