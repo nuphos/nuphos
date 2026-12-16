@@ -82,9 +82,6 @@ export const deleteTeamStepUpScenario: Scenario = {
     must(off.status === 204, `two-factor authentication off, got ${off.text}`)
     // Back in E2E, where the scenarios after this one expect the app.
     await desktop.openDeepLink(`nuphos://open?path=/teams/${stack.teamId}`)
-    await page
-      .getByRole('button', { name: /^\S*\s*E2E$/ })
-      .first()
-      .waitFor()
+    await until('the app to show E2E', async () => /\bE2E$/.test(await currentTeam(page)))
   },
 }
