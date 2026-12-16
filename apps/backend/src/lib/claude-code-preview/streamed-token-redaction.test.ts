@@ -1,4 +1,9 @@
+import { generateKeyPairSync } from 'node:crypto'
+
 import { expect, test } from 'bun:test'
+
+import { setInternalTokenSignerForTest } from '@/lib/internal-token'
+import { localSigner } from '@/lib/internal-token/signer'
 
 import { mintPreviewMcpToken } from './mcp-token'
 import { redactStreamedUpdates } from './streamed-token-redaction'
@@ -122,13 +127,8 @@ test('a runtime thread going idle releases held text first', () => {
 
 test('sealed text is never held, so it stays ahead of the tool call that follows', () => {
   const { live, emitted } = collect()
-  // Envelopes back to back whose ciphertext happens to spell a token's first letters, even
-  // right after a `-`, where a token glued to it would begin.
-  const sealed = [
-    `e2e1.1.${'A'.repeat(40)}eyJ${'B'.repeat(40)}`,
-    `e2e1.1.${'D'.repeat(40)}-eyJ${'E'.repeat(40)}`,
-    `e2e1.1.${'C'.repeat(60)}ey`,
-  ]
+  // Envelopes back to back whose ciphertext happens to spell a token's first letters.
+  const sealed = [`e2e1.1.${'A'.repeat(40)}eyJ${'B'.repeat(40)}`, `e2e1.1.${'C'.repeat(60)}ey`]
 
   for (const envelope of sealed) live.deliver({ kind: 'text', text: envelope })
   live.deliver({ kind: 'status', status: 'active' })
@@ -151,5 +151,37 @@ test('a token glued to sealed text is held wherever its beginning is split', () 
       live.flush()
       expect(emitted()).toBe(`${envelope}[redacted] done`)
     }
+  }
+})
+
+test('an ES256 token is held wherever its header is split, in plain or sealed text', async () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+
+  // With an internal-token signer, the backend signs ES256 tokens, whose header is not HS256's.
+  await setInternalTokenSignerForTest(
+    localSigner(privateKey.export({ type: 'pkcs8', format: 'pem' })),
+  )
+  try {
+    const es256 = await mintPreviewMcpToken({
+      userId: 'u1',
+      sessionId: 'conv-1',
+      teamId: 't1',
+      apiOrigin: 'https://backend.test',
+    })
+    const header = Buffer.from(es256.slice(0, es256.indexOf('.')), 'base64url').toString()
+
+    expect(JSON.parse(header)).toMatchObject({ alg: 'ES256' })
+    for (const before of ['token: ', `e2e1.1.${'A'.repeat(59)}-`]) {
+      for (let at = 2; at <= es256.indexOf('.'); at++) {
+        const { live, emitted } = collect()
+
+        live.deliver({ kind: 'text', text: before + es256.slice(0, at) })
+        live.deliver({ kind: 'text', text: `${es256.slice(at)} done` })
+        live.flush()
+        expect(emitted()).toBe(`${before}[redacted] done`)
+      }
+    }
+  } finally {
+    await setInternalTokenSignerForTest(null)
   }
 })

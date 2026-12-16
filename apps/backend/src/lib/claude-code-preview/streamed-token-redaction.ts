@@ -7,7 +7,8 @@ import { previewTextMetadata } from './preview-text-metadata'
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
 
-// How every token this backend signs begins.
+// How a token this backend signs begins. Every JWT starts `eyJ`; an ES256 one, signed with
+// an internal-token signer, has another header than this HS256 one.
 const TOKEN_STARTS = [
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.', // b64url of the fixed HS256 JWT header
   'nuphos-runtime-skills-v1.',
@@ -30,8 +31,8 @@ function pendingTokenStart(text: string): number {
     const rest = tail.slice(at)
 
     if (sealed && tail[at - 1] !== '-') continue
-    // A token's fixed beginning, or the run ending partway into one.
-    if (TOKEN_STARTS.some((start) => rest.startsWith(start) || start.startsWith(rest)))
+    // A token's first characters, or the run ending partway into a token's beginning.
+    if (TOKEN_STARTS.some((start) => rest.startsWith(start.slice(0, 3)) || start.startsWith(rest)))
       return run + at
   }
 
