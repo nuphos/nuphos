@@ -5202,6 +5202,7 @@
   "This disconnects the external runtime. Its files remain on the external machine. Your tasks stay in Nuphos and can be moved to another runtime with their history.": "การดำเนินการนี้จะยกเลิกการเชื่อมต่อรันไทม์ภายนอก ไฟล์ยังคงอยู่บนเครื่องภายนอก งานของคุณยังอยู่ใน Nuphos และย้ายไปยังรันไทม์อื่นพร้อมประวัติได้",
   "This file could not be previewed.": "ไม่สามารถแสดงตัวอย่างไฟล์นี้ได้",
   "This file format cannot be previewed.": "ไม่สามารถแสดงตัวอย่างไฟล์รูปแบบนี้ได้",
+  "This file is password-protected.": "ไฟล์นี้ได้รับการป้องกันด้วยรหัสผ่าน",
   "This folder is empty": "โฟลเดอร์นี้ว่างเปล่า",
   "This image could not be read. Try a PNG, JPEG or WebP.": "ไม่สามารถอ่านรูปภาพนี้ ลองใช้ PNG, JPEG หรือ WebP",
   "This instance may not have any completed analyses, or the token user may not have Browse permission on its projects.": "อินสแตนซ์นี้อาจยังไม่มีการวิเคราะห์ที่เสร็จสมบูรณ์ หรือผู้ใช้ของโทเค็นอาจไม่มีสิทธิ์ Browse ในโปรเจกต์",

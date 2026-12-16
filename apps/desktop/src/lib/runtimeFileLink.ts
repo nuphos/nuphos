@@ -54,8 +54,10 @@ export type RuntimeFileContent = { name: string; size: number; data: string }
 
 export function runtimeFilePreview(
   file: RuntimeFileContent,
-): { image: string } | { text: string } | null {
+): { image: string } | { text: string } | { docx: Uint8Array } | null {
   const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
+
+  if (/\.docx$/i.test(file.name.trim())) return { docx: bytes }
   const head = Array.from(bytes.subarray(0, 12))
   let type: string | undefined
 

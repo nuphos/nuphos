@@ -24,6 +24,7 @@ export type SpreadsheetSource = {
   size: number | null
 }
 const spreadsheets = new Map<string, { title: string; source: SpreadsheetSource }>()
+const documents = new Map<string, { title: string; source: SpreadsheetSource }>()
 const listeners = new Set<() => void>()
 
 const HTML_FILE = /\.(html?|xhtml)$/i
@@ -105,4 +106,16 @@ export function putSpreadsheetPreview(id: string, title: string, source: Spreads
 
 export function readSpreadsheetPreview(id: string) {
   return spreadsheets.get(id)
+}
+
+/** Hold only the scoped source for DOCX; bytes are read on demand. */
+export function putDocxPreview(id: string, title: string, source: SpreadsheetSource): void {
+  documents.delete(id)
+  documents.set(id, { title, source })
+  while (documents.size > MAX_PREVIEWS) documents.delete(documents.keys().next().value!)
+  for (const listener of listeners) listener()
+}
+
+export function readDocxPreview(id: string) {
+  return documents.get(id)
 }

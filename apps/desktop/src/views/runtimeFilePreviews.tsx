@@ -3,6 +3,8 @@ import { FilePreviewFrame } from '../components/agent/artifacts/FilePreviewFrame
 import { MessageResponse } from '../components/agent/MessageResponse'
 import { filePreviewKind, filePreviewTitle } from '../lib/filePreviews'
 
+import { DocxBytesPreview } from './DocxDocument'
+
 import type { ArtifactViewMode } from '../components/agent/artifacts/ArtifactToolbar'
 import type { useRuntimeFiles } from '../hooks/useRuntimeFiles'
 import type { runtimeFilePreview } from '../lib/runtimeFileLink'
@@ -20,12 +22,20 @@ export function RuntimeContentPreview({
   fileName,
   teamId,
   view,
+  onDownload,
+  downloading,
 }: {
   preview: Preview
   fileName: string
   teamId: string
   view: ArtifactViewMode
+  onDownload?: () => void
+  downloading?: boolean
 }) {
+  if ('docx' in preview)
+    return (
+      <DocxBytesPreview bytes={preview.docx} onDownload={onDownload} downloading={downloading} />
+    )
   if ('image' in preview) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-state-selected p-6">
@@ -71,8 +81,23 @@ export function RuntimeContentPreview({
   )
 }
 
-/** Video, audio, a PDF or a large image, played from its transfer URL. */
-export function RuntimeMediaPreview({ media, fileName }: { media: Media; fileName: string }) {
+/** Video, audio, a PDF, a large image, or a >750 KiB DOCX read via transfer. */
+export function RuntimeMediaPreview({
+  media,
+  fileName,
+  onDownload,
+  downloading,
+}: {
+  media: Media
+  fileName: string
+  onDownload?: () => void
+  downloading?: boolean
+}) {
+  if (media.kind === 'docx' && media.bytes)
+    return (
+      <DocxBytesPreview bytes={media.bytes} onDownload={onDownload} downloading={downloading} />
+    )
+
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-state-selected p-6">
       <MediaElement media={media} fileName={fileName} />
