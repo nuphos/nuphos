@@ -47,6 +47,7 @@ export function questionPart(question: ReplyQuestion): ToolPart {
       ...(question.files ? { files: question.files } : {}),
       ...(question.secretName ? { secretName: question.secretName } : {}),
       ...(question.fields ? { fields: question.fields, site: question.site } : {}),
+      ...(question.forConnector ? { forConnector: true } : {}),
       ...(question.desktop ? { category: 'computer' } : {}),
     },
     // A computer card's desktop is in its result, as the tool returned it.
