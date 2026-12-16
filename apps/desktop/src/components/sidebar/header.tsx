@@ -117,6 +117,7 @@ export function SidebarUserEntry({
     >
       <MenuTrigger
         aria-label={name}
+        data-testid="avatar-menu"
         title={compact ? name : undefined}
         className={clsx(
           'titlebar-no-drag flex items-center text-main outline-none transition-colors hover:bg-[var(--sidebar-overlay-hover)] focus-visible:bg-[var(--sidebar-overlay-focus)] data-[popup-open]:bg-[var(--sidebar-overlay-active)]',
