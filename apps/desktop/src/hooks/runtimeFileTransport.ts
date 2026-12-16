@@ -102,8 +102,6 @@ export async function transferPreviewBytes(
     maxBytes: PREVIEW_TRANSFER_BYTES_MAX,
   })
 
-  if (!bytes) throw new Error(t('Preview unavailable'))
-
   return {
     bytes,
     transfer,

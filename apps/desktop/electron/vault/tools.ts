@@ -38,12 +38,14 @@ const refused = (id: unknown, message: string) => ({
 function sealed(body: string, turn: Sealing): { body: string } | { refusal: string } {
   const call = parse(body)
 
-  if (Array.isArray(call)) return refused(null, 'Send one call at a time in an encrypted team.')
-  const params = record(call?.params)
+  // The backend reads some bodies JSON.parse does not, such as one with a byte order mark.
+  if (!call || Array.isArray(call))
+    return refused(null, 'Send one JSON-RPC call at a time in an encrypted team.')
+  const params = record(call.params)
   const args = record(params?.arguments)
   const tool = TEXT.get(String(params?.name))
 
-  if (call?.method !== 'tools/call' || !tool || !args) return { body }
+  if (call.method !== 'tools/call' || !tool || !args) return { body }
   const { field, at, unsealed } = tool
   const text = args[field]
   const recordId = at(args, turn)

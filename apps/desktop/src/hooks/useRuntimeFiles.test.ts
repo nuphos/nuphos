@@ -632,3 +632,91 @@ test('unexpected read failures show a safe retry message instead of raw IPC deta
   await settle()
   assert.equal(render(true, 0, '/workspace/report.txt').error, 'This file could not be previewed.')
 })
+
+test('an inline .docx file under 750 KiB returns docx bytes without transferring', async () => {
+  reset()
+  const raw = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00])
+
+  read = async () => ({
+    name: 'brief.docx',
+    data: btoa(String.fromCharCode(...raw)),
+    size: raw.length,
+  })
+  render()
+  await settle()
+  render().openFile('brief.docx')
+  render()
+  await settle()
+  assert.deepEqual(render().preview, { docx: raw })
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read'])
+})
+
+test('a remote .docx between 750 KiB and 5 MiB previews via transfer and reuses it on download', async () => {
+  reset()
+  const raw = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02])
+
+  read = async () => {
+    throw tooLarge()
+  }
+  transfer = async () => ({
+    groupId: 'g-docx',
+    fileId: 'f-docx',
+    fileName: 'brief.docx',
+    size: 1_200_000,
+    url: 'https://store/brief.docx',
+  })
+  readOne = async () => raw
+  render()
+  await settle()
+  render().openFile('brief.docx')
+  render()
+  await settle()
+  assert.deepEqual(render().preview, { docx: raw })
+  assert.deepEqual(transferMaxBytes, [5 * 1024 * 1024])
+  await render().download()
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'read-one', 'download'])
+})
+
+test('a remote .docx over 5 MiB sets tooLarge via preflight without uploading', async () => {
+  reset()
+  read = async () => {
+    throw tooLarge()
+  }
+  transfer = async () => {
+    throw tooLarge()
+  }
+  render()
+  await settle()
+  render().openFile('huge.docx')
+  render()
+  await settle()
+  assert.equal(render().tooLarge, true)
+  assert.equal(render().overLimit, false)
+  assert.equal(render().preview, null)
+  assert.deepEqual(transferMaxBytes, [5 * 1024 * 1024])
+})
+
+test('a null read of a transferred file keeps preview unavailable with download reuse', async () => {
+  reset()
+  read = async () => {
+    throw tooLarge()
+  }
+  transfer = async () => ({
+    groupId: 'g-null',
+    fileId: 'f-null',
+    fileName: 'brief.docx',
+    size: 1_000_000,
+    url: 'https://store/null.docx',
+  })
+  readOne = async () => null
+  render()
+  await settle()
+  render().openFile('brief.docx')
+  render()
+  await settle()
+  assert.equal(render().preview, null)
+  assert.equal(render().error, undefined)
+  assert.equal(render().tooLarge, undefined)
+  await render().download()
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'read-one', 'download'])
+})
