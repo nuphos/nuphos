@@ -41,6 +41,8 @@ struct HomeView: View {
     @State private var connectors: ConnectorsStore?
     /// The selected team's open questions: the Inbox page and its badge.
     @State private var inbox: OpenQuestions?
+    /// The selected team's Boards and folders.
+    @State private var boards: TeamBoardsStore?
     @State private var openChat: AgentPage.OpenChat?
 
     init(user: NuphosUser, firstBotChat: PushTarget? = nil) {
@@ -72,13 +74,14 @@ struct HomeView: View {
     private var columns: Binding<NavigationSplitViewVisibility> {
         NavigationSplitViewVisibility.homeSidebar($visibleColumns, allowsToggle: canToggleSidebar)
     }
-    /// Collapsed, an open chat or question is on top even before a list is on screen to select it.
+    /// Collapsed, an open chat, question or board is on top even before a list is on screen to select it.
     private var compactColumn: Binding<NavigationSplitViewColumn> {
-        Binding(get: { openChat != nil || inbox?.selected != nil ? .detail : .sidebar }) { column in
+        Binding(get: { openChat != nil || inbox?.selected != nil || boards?.selectedId != nil ? .detail : .sidebar }) { column in
             // Back from a Bot's Task also reports the sidebar; it returns to the Bot chat.
             guard column == .sidebar, !showBotTask else { return }
             openChat = nil
             inbox?.selected = nil
+            boards?.selectedId = nil
         }
     }
     private var desktopBeside: ((Bool) -> Void)? {
@@ -245,6 +248,9 @@ struct HomeView: View {
                 } else if page == .inbox, let inbox, let question = inbox.list.first(where: { $0.id == inbox.selected }) {
                     InboxQuestionView(inbox: inbox, question: question)
                         .id(question.id)
+                } else if page == .boards, let boards, let boardId = boards.selectedId {
+                    TeamBoardDetailView(store: boards, boardId: boardId, wide: sizeClass == .regular)
+                        .id("\(boards.teamId):\(boardId)")
                 } else {
                     Theme.canvas.ignoresSafeArea()
                 }
@@ -345,8 +351,16 @@ struct HomeView: View {
             showBotTask = false
             botTask = nil
             inbox?.selected = nil
+            boards?.selectedId = nil
             UIEventLog.pageTransition(from: oldPage.rawValue, to: newPage.rawValue)
             Analytics.shared.screen(newPage.rawValue, teamID: store?.selectedTeam?.id)
+        }
+        .task(id: page == .boards ? store?.selectedTeam?.id : nil) {
+            guard page == .boards, let store, let team = store.selectedTeam?.id else { return }
+            if boards?.teamId != team {
+                boards = TeamBoardsStore(token: store.token, teamId: team)
+            }
+            await boards?.refresh()
         }
         // Polled while the app is active, as the desktop's badge is, so the count stays current on every page.
         .task(id: scenePhase == .active ? store?.selectedTeam?.id : nil) {
@@ -372,6 +386,7 @@ struct HomeView: View {
             // The polling above replaces the Inbox only when there is a team: with none left, the
             // last one's questions would stay on its badge and an open question.
             if inbox?.teamId != teamID { inbox = nil }
+            if boards?.teamId != teamID { boards = nil }
         }
         // The widgets show what the Bots page shows, written whenever it changes (#5803).
         .onChange(of: store?.channelsLoaded == true ? store?.widgetBots : nil, initial: true) { _, bots in if let bots { store?.publishWidgets(bots) } }
@@ -485,7 +500,7 @@ struct HomeView: View {
         #if DEBUG
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "-page"), i + 1 < args.count, let page = HomePage(rawValue: args[i + 1]),
-           page.isHomeList || page == .inbox {
+           page.isHomeList || page == .inbox || page == .boards {
             return page
         }
         #endif
@@ -514,7 +529,7 @@ struct HomeView: View {
                             Label("New Group Chat", image: "lucide-users")
                         }
                     }
-                    if page == .inbox {
+                    if page == .inbox || page == .boards {
                         Button { showNewTask = true } label: {
                             Label("New Task", image: "home-tab-tasks")
                         }
@@ -556,6 +571,9 @@ struct HomeView: View {
                 withCoverHeader(InboxPage(inbox: inbox, wide: sizeClass == .regular))
             }
             .badge(inbox?.waiting.count ?? 0)
+            Tab("Boards", image: "home-tab-boards", value: HomePage.boards) {
+                withCoverHeader(TeamBoardsPage(boards: boards, canEdit: store?.selectedTeam?.canEdit == true, wide: sizeClass == .regular))
+            }
         }
     }
 
