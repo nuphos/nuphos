@@ -92,6 +92,9 @@ export async function transferPreviewBytes(
   const transfer = await (
     path === linkedPath ? api.atlasTransferLinkedFile : api.atlasTransferRuntimeFile
   )(target.teamId, target.runtimeId, target.sessionId, path, PREVIEW_TRANSFER_BYTES_MAX)
+
+  // Older backends ignore maxBytes; bail before reading the body when size is already over the cap.
+  if (transfer.size > PREVIEW_TRANSFER_BYTES_MAX) throw previewTooLargeError()
   const bytes = await api.fileTransferReadOne({
     teamId: target.teamId,
     groupId: transfer.groupId,
@@ -99,10 +102,7 @@ export async function transferPreviewBytes(
     maxBytes: PREVIEW_TRANSFER_BYTES_MAX,
   })
 
-  if (!bytes) {
-    if (transfer.size > PREVIEW_TRANSFER_BYTES_MAX) throw previewTooLargeError()
-    throw new Error(t('Preview unavailable'))
-  }
+  if (!bytes) throw new Error(t('Preview unavailable'))
 
   return {
     bytes,

@@ -481,7 +481,7 @@ test('a remote text file between 750 KiB and 5 MiB previews via transfer and reu
   assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'read-one', 'download'])
 })
 
-test('a remote binary file between 750 KiB and 5 MiB shows preview unavailable without tooLarge', async () => {
+test('a remote binary file between 750 KiB and 5 MiB shows preview unavailable and download reuses its transfer', async () => {
   reset()
   read = async () => {
     throw tooLarge()
@@ -502,9 +502,11 @@ test('a remote binary file between 750 KiB and 5 MiB shows preview unavailable w
   await settle()
   assert.equal(render().preview, null)
   assert.equal(render().tooLarge, undefined)
+  await render().download()
+  assert.deepEqual(calls, ['source', 'list', 'source', 'read', 'transfer', 'read-one', 'download'])
 })
 
-test('an older backend ignoring maxBytes still falls back to tooLarge when readOne caps at 5 MiB', async () => {
+test('an older backend ignoring maxBytes skips readOne and falls back to tooLarge', async () => {
   reset()
   read = async () => {
     throw tooLarge()
@@ -516,7 +518,6 @@ test('an older backend ignoring maxBytes still falls back to tooLarge when readO
     size: 6 * 1024 * 1024,
     url: 'https://store/huge',
   })
-  readOne = async () => null
   render()
   await settle()
   render().openFile('huge.log')
@@ -525,6 +526,7 @@ test('an older backend ignoring maxBytes still falls back to tooLarge when readO
   await settle()
   assert.equal(render().tooLarge, true)
   assert.equal(render().preview, null)
+  assert.ok(!calls.includes('read-one'))
 })
 
 test('media over the transfer store limit says so instead of offering download', async () => {

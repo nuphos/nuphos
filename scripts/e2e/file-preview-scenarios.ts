@@ -15,6 +15,11 @@ export const filePreviewScenarios: Scenario[] = [
       await page.getByText('fits-first-line').first().waitFor()
       await page.getByRole('button', { name: 'Close tab Files' }).click()
 
+      await page.getByRole('link', { name: 'archive.bin' }).last().click()
+      await page.getByText('This file could not be previewed.').waitFor()
+      await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Close tab Files' }).click()
+
       await page.getByRole('link', { name: 'over.txt' }).last().click()
       await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
       await page.getByRole('button', { name: 'Close tab Files' }).click()
