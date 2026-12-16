@@ -11,23 +11,32 @@ import { CATALOG } from '../addIntegrationCatalog'
 
 import { ConnectorInfoHeader } from './ConnectorInfoPage'
 import { McpServerEditorDialog } from './McpServerEditorDialog'
+import { MonidOwnKeysSection } from './MonidOwnKeysSection'
+import { MonidVaultBindDialog } from './MonidVaultBindDialog'
 import { useEscapeToExit } from './useEscapeToExit'
 
-import type { ManagedConnectorView } from '../../types'
+import type { ManagedConnectorView, MonidIntegration } from '../../types'
 
 export function ManagedConnectorInfoView({
   teamId,
+  currentUserId,
   connector,
+  ownIntegrations = [],
   onExit,
   onConnectionsChanged,
+  onOpenSettingsSection,
 }: {
   teamId: string
+  currentUserId: string
   connector?: ManagedConnectorView
+  ownIntegrations?: MonidIntegration[]
   onExit?: () => void
   onConnectionsChanged: () => void
+  onOpenSettingsSection?: (section: string) => void
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [mcpOpen, setMcpOpen] = useState(false)
+  const [vaultBindOpen, setVaultBindOpen] = useState(false)
 
   useEscapeToExit(onExit, rootRef)
   const id = connector?.id ?? 'monid'
@@ -53,10 +62,23 @@ export function ManagedConnectorInfoView({
           description={description}
           badge={badge}
         />
-        {connector && (
-          <ManagedConnectorDetail connector={connector} onAddCustomMcp={() => setMcpOpen(true)} />
-        )}
+        {connector && <ManagedConnectorDetail connector={connector} />}
+        <MonidOwnKeysSection
+          teamId={teamId}
+          integrations={ownIntegrations}
+          onConnectClick={() => setVaultBindOpen(true)}
+          onAddCustomMcp={() => setMcpOpen(true)}
+          onConnectionsChanged={onConnectionsChanged}
+        />
       </div>
+      <MonidVaultBindDialog
+        open={vaultBindOpen}
+        teamId={teamId}
+        userId={currentUserId}
+        onClose={() => setVaultBindOpen(false)}
+        onConnected={onConnectionsChanged}
+        onOpenSettingsSection={onOpenSettingsSection}
+      />
       <McpServerEditorDialog
         teamId={teamId}
         target={mcpOpen ? 'new' : null}
@@ -67,13 +89,7 @@ export function ManagedConnectorInfoView({
   )
 }
 
-function ManagedConnectorDetail({
-  connector,
-  onAddCustomMcp,
-}: {
-  connector: ManagedConnectorView
-  onAddCustomMcp: () => void
-}) {
+function ManagedConnectorDetail({ connector }: { connector: ManagedConnectorView }) {
   const { status, usage } = connector
 
   if ((status === 'included' || status === 'exhausted') && usage) {
@@ -84,7 +100,7 @@ function ManagedConnectorDetail({
     const exhausted = status === 'exhausted'
 
     return (
-      <section className="mt-8 space-y-5">
+      <section className="mt-8 space-y-4">
         <div className="rounded-xl border border-line-control/70 bg-surface p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2 text-[12.5px]">
             <span className="font-medium tabular-nums text-main">
@@ -156,20 +172,11 @@ function ManagedConnectorDetail({
         </div>
 
         {exhausted && (
-          <div className="space-y-1.5 text-[12.5px] leading-relaxed text-secondary">
-            <p>
-              {t('Your included usage is used up. It resets on {date} (UTC).', {
-                date: resetDate,
-              })}
-            </p>
-            <button
-              type="button"
-              onClick={onAddCustomMcp}
-              className="text-left text-main underline underline-offset-2 transition-opacity hover:opacity-80"
-            >
-              {t('Or connect your own Monid API key with a custom MCP server.')}
-            </button>
-          </div>
+          <p className="text-[12.5px] leading-relaxed text-secondary">
+            {t('Your included usage is used up. It resets on {date} (UTC).', {
+              date: resetDate,
+            })}
+          </p>
         )}
       </section>
     )
@@ -177,25 +184,16 @@ function ManagedConnectorDetail({
 
   return (
     <section className="mt-8">
-      <div className="space-y-3 rounded-xl border border-line-control/70 bg-surface p-5 text-[12.5px] leading-relaxed text-secondary">
+      <div className="rounded-xl border border-line-control/70 bg-surface p-5 text-[12.5px] leading-relaxed text-secondary">
         <p>
           {status === 'not_included'
             ? t(
-                "Monid isn't part of your current plan. You can still connect your own Monid API key with a custom MCP server.",
+                "Monid isn't part of your current plan. Connect your own Monid API key below to use Monid in conversations.",
               )
             : t(
-                'Set MONID_API_KEY on your server to enable this connector, or add your own key with a custom MCP server.',
+                'Set MONID_API_KEY on your server for a shared team budget, or connect your own Monid API key below.',
               )}
         </p>
-        <div>
-          <button
-            type="button"
-            onClick={onAddCustomMcp}
-            className="inline-flex h-8 items-center rounded-lg border border-line-control/70 bg-surface px-3 text-[12.5px] font-medium text-main transition-colors hover:bg-state-hover"
-          >
-            {t('Add custom MCP server')}
-          </button>
-        </div>
       </div>
     </section>
   )

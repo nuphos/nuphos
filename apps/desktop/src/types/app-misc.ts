@@ -162,6 +162,7 @@ export type TeamConnectorsBundle = {
   supabase?: SupabaseIntegration[]
   vercel?: VercelIntegration[]
   canva?: CanvaIntegration[]
+  monid?: MonidIntegration[]
   discord?: DiscordConnection
   slack: {
     installation: SlackInstallation | null
@@ -172,6 +173,14 @@ export type TeamConnectorsBundle = {
   }
   lark: { installation: LarkInstallation | null }
   managedConnectors?: ManagedConnectorView[]
+}
+
+export type MonidIntegration = {
+  id: string
+  label: string
+  vaultOwnerUserId: string
+  vaultItemName: string
+  createdAt: string
 }
 
 export type SlackLinkedChannelsSummary = {

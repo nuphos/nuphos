@@ -45,6 +45,7 @@ export async function getAgentCredentialOptions(
       vantaIntegrations: [],
       secureframeIntegrations: [],
       resendIntegrations: [],
+      monidIntegrations: [],
       personalCredentials: [],
       managedConnectors: [],
       devices: [],
@@ -76,6 +77,7 @@ export async function getAgentCredentialOptions(
         vantaIntegrations: 1,
         secureframeIntegrations: 1,
         resendIntegrations: 1,
+        monidIntegrations: 1,
         zeaburProviders: 1,
         ...connectorCredentialOptionsProjection,
       },
@@ -241,6 +243,14 @@ export async function getAgentCredentialOptions(
       label: binding.label,
       permission: binding.permission,
     }))
+  const monidIntegrations = (doc?.monidIntegrations ?? [])
+    .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
+    .map((binding) => ({
+      integrationId: binding.id.toHexString(),
+      label: binding.label,
+      vaultOwnerUserId: binding.vaultOwnerUserId,
+      vaultItemName: binding.vaultItemName,
+    }))
   const [devices, personalCredentials, mcpServers, managedConnectors] = await Promise.all([
     resolveDeviceOptions(userId, teamId),
     ownPersonalCredentialOptions(userId, teamId),
@@ -270,6 +280,7 @@ export async function getAgentCredentialOptions(
     vantaIntegrations,
     secureframeIntegrations,
     resendIntegrations,
+    monidIntegrations,
     personalCredentials,
     managedConnectors,
     devices,

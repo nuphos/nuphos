@@ -15,6 +15,7 @@ import type {
   HuaweiAccount,
   InstaboxAccount,
   ManagedConnectorView,
+  MonidIntegration,
   JiraSite,
   LarkInstallation,
   LinearWorkspace,
@@ -63,6 +64,7 @@ export type TeamHomeViewProps = {
   onpremClusters: OnpremCluster[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
+  monidIntegrations?: MonidIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]
   managedConnectors?: ManagedConnectorView[]
