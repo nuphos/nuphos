@@ -266,6 +266,24 @@ test('the MCP bridge carries how the computer reaches the backend', () => {
   ])
 })
 
+test('the MCP bridge leaves out a proxy Node could not start with', () => {
+  const env = {
+    OPENAB_CREDENTIALS_DIR: '/c',
+    HTTPS_PROXY: 'proxy.example:3128',
+    http_proxy: 'http://user:pass@[bad',
+    HTTP_PROXY: 'https://proxy.example:8443',
+    NO_PROXY: 'localhost',
+  }
+  const [bridged] = nuphosBridgeMcpServers([http('nuphos-tools', 'Bearer spawn')], env, '/node')
+
+  assert.deepEqual(bridged.env, [
+    { name: 'OPENAB_CREDENTIALS_DIR', value: '/c' },
+    { name: 'NODE_USE_ENV_PROXY', value: '1' },
+    { name: 'HTTP_PROXY', value: 'https://proxy.example:8443' },
+    { name: 'NO_PROXY', value: 'localhost' },
+  ])
+})
+
 test('the MCP bridge reaches the backend through the proxy it is given', async (t) => {
   const seen = []
   const proxy = await listen(t, answerMcp(seen))

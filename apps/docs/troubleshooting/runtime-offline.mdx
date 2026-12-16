@@ -204,6 +204,42 @@ You'll know it worked when the **Custom provider** section shows your provider a
   </Accordion>
 </AccordionGroup>
 
+## "The Nuphos tools could not start"
+
+Before a conversation opens, the runtime checks that it can reach Nuphos to list its tools.
+When it can't, the conversation doesn't open and shows **The Nuphos tools could not start**, followed by the reason.
+
+This usually means the computer reaches the internet through a proxy, or through a gateway that inspects TLS with its own certificate.
+The Nuphos tools use the same settings as the rest of the runtime:
+
+- `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for a proxy. Write each proxy with its scheme, such as `http://proxy.example.com:3128`. A value without `http://` or `https://` is ignored.
+- `NODE_EXTRA_CA_CERTS` for the path to your gateway's CA certificate, as a PEM file.
+
+<AccordionGroup>
+  <Accordion title="On your laptop">
+    The Nuphos app reads these from your terminal's shell. Add them to your shell's startup file, such as `~/.zshrc`:
+
+    ```bash
+    export HTTPS_PROXY=http://proxy.example.com:3128
+    export NODE_EXTRA_CA_CERTS=/path/to/gateway-ca.pem
+    ```
+
+    Then quit and reopen the Nuphos app.
+  </Accordion>
+  <Accordion title="On a runtime you run in Docker">
+    Add them to the `nuphos.env` file you start the container with, and make the certificate available inside the container:
+
+    ```bash nuphos.env
+    HTTPS_PROXY=http://proxy.example.com:3128
+    NODE_EXTRA_CA_CERTS=/certs/gateway-ca.pem
+    ```
+
+    Add `-v /path/to/gateway-ca.pem:/certs/gateway-ca.pem:ro` to the `docker run` command, then start the container again.
+  </Accordion>
+</AccordionGroup>
+
+You'll know it worked when a new conversation on that runtime opens and the agent can use the Nuphos tools.
+
 ## Still stuck?
 
 - If a Bot is not answering, read [Runtimes and computers](/runtimes/overview) to see which runtime and computer it uses.

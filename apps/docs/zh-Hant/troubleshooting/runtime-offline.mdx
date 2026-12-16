@@ -204,6 +204,42 @@ Antigravity 已安裝但尚未登入時，會顯示**登入以使用你的訂閱
   </Accordion>
 </AccordionGroup>
 
+## 「The Nuphos tools could not start」
+
+開始對話前，執行環境會先確認能連到 Nuphos 並列出它的工具。
+連不到時，對話不會開始，並顯示 **The Nuphos tools could not start** 與原因。
+
+這通常表示這台電腦透過 proxy 上網，或經過會用自己的憑證檢查 TLS 的閘道。
+Nuphos 工具使用的設定和執行環境的其他部分相同：
+
+- Proxy 用 `HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY`。Proxy 要寫出協定，例如 `http://proxy.example.com:3128`；沒有 `http://` 或 `https://` 的值會被略過。
+- `NODE_EXTRA_CA_CERTS` 填閘道 CA 憑證（PEM 檔）的路徑。
+
+<AccordionGroup>
+  <Accordion title="在你的筆電上">
+    Nuphos App 會從你終端機的 shell 讀取這些設定。把它們加進 shell 的啟動檔，例如 `~/.zshrc`：
+
+    ```bash
+    export HTTPS_PROXY=http://proxy.example.com:3128
+    export NODE_EXTRA_CA_CERTS=/path/to/gateway-ca.pem
+    ```
+
+    然後結束並重新開啟 Nuphos App。
+  </Accordion>
+  <Accordion title="在 Docker 中執行的執行環境">
+    把它們加進啟動容器時用的 `nuphos.env`，並讓容器內讀得到憑證：
+
+    ```bash nuphos.env
+    HTTPS_PROXY=http://proxy.example.com:3128
+    NODE_EXTRA_CA_CERTS=/certs/gateway-ca.pem
+    ```
+
+    在 `docker run` 指令加上 `-v /path/to/gateway-ca.pem:/certs/gateway-ca.pem:ro`，再重新啟動容器。
+  </Accordion>
+</AccordionGroup>
+
+在這個執行環境開新對話，而且 agent 能使用 Nuphos 工具，就代表成功了。
+
 ## 還是無法解決嗎？
 
 - 如果 Bot 沒有回覆，請閱讀[電腦與執行環境](/zh-Hant/runtimes/overview)，了解它使用哪個執行環境與哪台電腦。
