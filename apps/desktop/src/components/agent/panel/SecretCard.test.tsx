@@ -15,6 +15,7 @@ mock.module('../MessageResponse', () => ({
 
 const { SecretCard } = await import('./SecretCard')
 const { ConnectCardContext } = await import('./connectCardContext')
+const { DecisionAnswersContext } = await import('./decisionAnswers')
 
 test('a secret request can be dismissed instead of answered, and never sends a value', async () => {
   const dom = new Window()
@@ -199,6 +200,123 @@ test('while a dismissal is in flight, the value cannot be sent', async () => {
     assert.equal(container.querySelector('input'), null)
     assert.deepEqual(saved, [])
     await act(() => root.unmount())
+  } finally {
+    for (const [key, descriptor] of originals)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+  }
+})
+
+test('a value sealed for a connector says it never reaches the runtime, not that it is written to a file', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const card = (forConnector?: true) =>
+    renderToStaticMarkup(
+      createElement(SecretCard, {
+        toolCallId: 'call-1',
+        name: 'MCP_API_KEY',
+        reason: 'Connecting the MCP server needs its API key.',
+        forConnector,
+        state: 'open',
+      }),
+    )
+
+  assert.match(card(true), /sealed for the connector and never reaches the runtime/)
+  assert.doesNotMatch(card(true), /written to a file/)
+  assert.match(card(), /written to a file on the runtime/)
+})
+
+test('once saved, a value sealed for a connector says it is sealed, not saved on the runtime', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  // Once answered, the card is one line.
+  const done = (forConnector?: true) =>
+    renderToStaticMarkup(
+      createElement(
+        DecisionAnswersContext.Provider,
+        { value: new Map([['call-1', { option: '' }]]) },
+        createElement(SecretCard, {
+          toolCallId: 'call-1',
+          name: 'MCP_API_KEY',
+          reason: 'Connecting the MCP server needs its API key.',
+          forConnector,
+          state: 'open',
+        }),
+      ),
+    )
+
+  assert.match(done(true), /Sealed for the connector\./)
+  assert.doesNotMatch(done(true), /Saved on the runtime/)
+  assert.match(done(), /Saved on the runtime\./)
+})
+
+test('when sealing fails, the card says it could not seal it, not that it could not save it on the runtime', async () => {
+  const dom = new Window()
+  const values = {
+    window: dom,
+    document: dom.document,
+    HTMLElement: dom.HTMLElement,
+    HTMLInputElement: dom.HTMLInputElement,
+    Element: dom.Element,
+    Node: dom.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  const originals = Object.keys(values).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  )
+
+  for (const [key, value] of Object.entries(values))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  const { createRoot } = await import('react-dom/client')
+  // The backend refuses the value, so the card shows its failure line.
+  const ctx: ConnectCardContextValue = {
+    send: () => true,
+    saveSecret: () => Promise.reject(new Error('offline')),
+  }
+  const failure = async (forConnector?: true) => {
+    const container = dom.document.createElement('div')
+
+    dom.document.body.append(container)
+    const root = createRoot(container as unknown as HTMLElement)
+
+    await act(() =>
+      root.render(
+        createElement(
+          ConnectCardContext.Provider,
+          { value: ctx },
+          createElement(SecretCard, {
+            toolCallId: 'call-1',
+            name: 'MCP_API_KEY',
+            reason: 'Connecting the MCP server needs its API key.',
+            forConnector,
+            state: 'open',
+          }),
+        ),
+      ),
+    )
+    await act(async () => {
+      const input = container.querySelector('input') as unknown as HTMLInputElement
+      const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set
+
+      setValue?.call(input, 'secret-value')
+      input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event)
+    })
+    await act(async () =>
+      ([...container.querySelectorAll('button')] as unknown as HTMLButtonElement[])
+        .find((item) => item.textContent === 'Send securely')
+        ?.click(),
+    )
+    const text = container.textContent ?? ''
+
+    await act(() => root.unmount())
+
+    return text
+  }
+
+  try {
+    const sealed = await failure(true)
+
+    assert.match(sealed, /Could not seal it for the connector\. Try again\./)
+    assert.doesNotMatch(sealed, /Could not save it on the runtime/)
+    assert.match(await failure(), /Could not save it on the runtime\. Try again\./)
   } finally {
     for (const [key, descriptor] of originals)
       if (descriptor) Object.defineProperty(globalThis, key, descriptor)
