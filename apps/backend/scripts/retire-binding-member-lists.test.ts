@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   describeChange,
+  MIGRATION_EDITOR,
   namesOthers,
   planMemberList,
   restoredAccess,
@@ -48,7 +49,13 @@ describe('planMemberList', () => {
         ownerUserId: 'u2',
         updatedAt: then,
         updatedBy: 'u1',
-        retiredMemberList: { memberAllowList: ['u2'], ownerUserId: null, retiredAt: now },
+        retiredMemberList: {
+          memberAllowList: ['u2'],
+          ownerUserId: null,
+          updatedAt: then,
+          updatedBy: 'u1',
+          retiredAt: now,
+        },
       },
     })
   })
@@ -57,8 +64,17 @@ describe('planMemberList', () => {
     const plan = planMemberList(access(['u1', 'u2'], 'u1'), now)
 
     expect(plan?.change).toBe('team')
-    expect(plan?.access).toMatchObject({ memberAllowList: ['*'], ownerUserId: 'u1' })
-    expect(plan?.access.retiredMemberList?.memberAllowList).toEqual(['u1', 'u2'])
+    expect(plan?.access).toMatchObject({
+      memberAllowList: ['*'],
+      ownerUserId: 'u1',
+      updatedAt: now,
+      updatedBy: MIGRATION_EDITOR,
+    })
+    expect(plan?.access.retiredMemberList).toMatchObject({
+      memberAllowList: ['u1', 'u2'],
+      updatedAt: then,
+      updatedBy: 'u1',
+    })
     expect(planMemberList(access(['u2'], 'u1'), now)?.change).toBe('team')
     expect(planMemberList(access(['u2', 'u3']), now)?.access.memberAllowList).toEqual(['*'])
   })

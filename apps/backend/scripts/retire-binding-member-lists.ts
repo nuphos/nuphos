@@ -5,6 +5,8 @@
 // besides its owner, or several members without an owner, becomes team, which the
 // maintainers chose over a notice period. A one-member list with no owner records
 // that member as `ownerUserId`, since the simplified checks read only the owner.
+// A change to team also stamps `updatedAt` and `updatedBy` (MIGRATION_EDITOR), so
+// the access view shows when the reach widened; the owner change leaves them.
 //
 // Every change prints the binding's owner and listed members with the access
 // before and after, so the dry run doubles as the list of people to tell. The old
@@ -23,8 +25,13 @@ import type { BindingAccess } from '../src/models'
 export type RetiredMemberList = {
   memberAllowList: string[]
   ownerUserId: string | null
+  updatedAt: Date
+  updatedBy: string
   retiredAt: Date
 }
+
+/** `updatedBy` on access this migration widened to team; it is not a team member. */
+export const MIGRATION_EDITOR = 'retire-binding-member-lists'
 
 export type MigratedAccess = BindingAccess & { retiredMemberList?: RetiredMemberList }
 
@@ -51,11 +58,22 @@ export function planMemberList(
   const retiredMemberList = {
     memberAllowList: list,
     ownerUserId: access.ownerUserId ?? null,
+    updatedAt: access.updatedAt,
+    updatedBy: access.updatedBy,
     retiredAt: now,
   }
 
   if (namesOthers(access)) {
-    return { change: 'team', access: { ...access, memberAllowList: ['*'], retiredMemberList } }
+    return {
+      change: 'team',
+      access: {
+        ...access,
+        memberAllowList: ['*'],
+        updatedAt: now,
+        updatedBy: MIGRATION_EDITOR,
+        retiredMemberList,
+      },
+    }
   }
   if (access.ownerUserId || list.includes('*') || list.length === 0) return null
 
@@ -75,6 +93,8 @@ export function restoredAccess(access: MigratedAccess | undefined): BindingAcces
   return {
     ...rest,
     memberAllowList: retired.memberAllowList,
+    updatedAt: retired.updatedAt,
+    updatedBy: retired.updatedBy,
     ...(retired.ownerUserId ? { ownerUserId: retired.ownerUserId } : {}),
   }
 }
