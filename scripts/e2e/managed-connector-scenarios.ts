@@ -60,6 +60,23 @@ async function showCredentialRows(page: Page) {
   if ((await toggleAll.getAttribute('aria-checked')) === 'true') await toggleAll.click()
 }
 
+async function closeMonidDialog(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Monid', exact: true }).waitFor({ state: 'detached' })
+}
+
+async function fetchSignedInUserId(stack: Stack): Promise<string> {
+  const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
+    headers: { authorization: `Bearer ${stack.token}` },
+  })
+  const meBody = (await meRes.json()) as { user?: { id: string }; id?: string }
+  const userId = meBody.user?.id ?? meBody.id ?? ''
+
+  assert.ok(userId, 'signed-in user id from /auth/me')
+
+  return userId
+}
+
 async function fetchMonidUsage(
   stack: Stack,
   token: string,
@@ -122,19 +139,11 @@ export const managedConnectorScenarios: Scenario[] = [
         await page.getByText('$4.58', { exact: true }).waitFor()
         await page.getByText('Read-only · no API key needed', { exact: true }).waitFor()
         assert.equal(await page.getByRole('button', { name: 'Disconnect', exact: true }).count(), 0)
-        await page.keyboard.press('Escape')
-        await page
-          .getByRole('dialog', { name: 'Monid', exact: true })
-          .waitFor({ state: 'detached' })
+        await closeMonidDialog(page)
 
         // 2. Start a conversation and verify real server-side enforcement when toggling Monid in picker.
-        const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
-          headers: { authorization: `Bearer ${stack.token}` },
-        })
-        const meBody = (await meRes.json()) as { user?: { id: string }; id?: string }
-        const userId = meBody.user?.id ?? meBody.id ?? ''
+        const userId = await fetchSignedInUserId(stack)
 
-        assert.ok(userId, 'signed-in user id from /auth/me')
         await newTask(page)
         await send(page, 'E2E_DELIVERY:monid-picker-enforcement')
         await page.getByText('ACK E2E_DELIVERY:monid-picker-enforcement').waitFor()
@@ -205,14 +214,9 @@ export const managedConnectorScenarios: Scenario[] = [
   {
     name: 'Monid own API key connects via Nuphos Vault, appears in picker, and disconnects cleanly',
     run: async (page, stack) => {
-      const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
-        headers: { authorization: `Bearer ${stack.token}` },
-      })
-      const meBody = (await meRes.json()) as { user?: { id: string }; id?: string }
-      const userId = meBody.user?.id ?? meBody.id ?? ''
+      const userId = await fetchSignedInUserId(stack)
       const fakeKey = 'monid_e2e_synthetic_vault_key_98765'
 
-      assert.ok(userId, 'signed-in user id from /auth/me')
       try {
         await page.getByRole('button', { name: 'Connectors', exact: true }).click()
         const dialog = page.getByRole('dialog', { name: 'Connectors', exact: true })
@@ -261,10 +265,7 @@ export const managedConnectorScenarios: Scenario[] = [
         assert.ok(parsed.vaultDoc?.ciphertext, 'vault_items must hold encrypted ciphertext')
 
         // Close Connectors and verify Vault-backed Monid appears in the conversation Credentials picker.
-        await page.keyboard.press('Escape')
-        await page
-          .getByRole('dialog', { name: 'Monid', exact: true })
-          .waitFor({ state: 'detached' })
+        await closeMonidDialog(page)
         await page.getByRole('button', { name: 'Credentials', exact: true }).last().click()
         await showCredentialRows(page)
         await page.getByRole('menuitemcheckbox', { name: /Acme Monid · Vault/ }).waitFor()
@@ -280,10 +281,7 @@ export const managedConnectorScenarios: Scenario[] = [
           .getByRole('button', { name: 'Disconnect', exact: true })
           .click()
         await page.getByText('No personal or team Monid API key connected yet.').waitFor()
-        await page.keyboard.press('Escape')
-        await page
-          .getByRole('dialog', { name: 'Monid', exact: true })
-          .waitFor({ state: 'detached' })
+        await closeMonidDialog(page)
       } finally {
         inDatabase(
           stack,
