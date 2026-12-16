@@ -61,12 +61,6 @@ const defaultDeps: PendingResetDeps = {
 export type AgentResetResult =
   { state: 'done' } | { state: 'queued'; why: 'offline' | 'unsupported' }
 
-/**
- * Whether a host ever resets this agent: an added one always, a default one only on a Box. On a
- * person's own computer it is their CLI login.
- */
-export const hostResets = (agent: RemovableAgent, box: boolean) => 'instanceId' in agent || box
-
 /** An Antigravity reset a host older than its first sign-in in several accounts refuses. */
 const refusedBy = (agent: RemovableAgent, presence: Parameters<typeof tooOldFor>[0]) =>
   'provider' in agent && agent.provider === 'antigravity' && tooOldFor(presence, 'antigravity')

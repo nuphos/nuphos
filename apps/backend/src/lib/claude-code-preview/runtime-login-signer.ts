@@ -1,9 +1,9 @@
 import { registryKey } from '@/lib/agent/devices/agent-registry'
-import { endAgentSignIn, recordAgentSignIn } from '@/lib/agent/devices/agent-sign-ins'
+import { agentSignIn, endAgentSignIn, recordAgentSignIn } from '@/lib/agent/devices/agent-sign-ins'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { requireAgentSignInAccess } from '@/lib/agent/devices/manage-access'
-import { hostResets, requestAgentReset } from '@/lib/agent/devices/pending-resets'
+import { requestAgentReset } from '@/lib/agent/devices/pending-resets'
 import { agentDevices } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 
@@ -21,9 +21,14 @@ export type SignerDeps = {
   reset?: typeof requestAgentReset
 }
 
-/** Whether a computer is a Box, whose host resets its default agents too. */
-const isBox = async ({ userId, deviceId }: { userId: string; deviceId: string }) =>
-  Boolean((await agentDevices().findOne({ userId, deviceId }, { projection: { box: 1 } }))?.box)
+/** Who signed a computer's default agent in through Nuphos, while that sign-in lasts. */
+const signedInBy = async (ref: LocalAgentRef) => {
+  const { userId, deviceId } = ref
+  const device = await agentDevices().findOne({ userId, deviceId }, { projection: { signIns: 1 } })
+  const signIn = device ? agentSignIn(device, ref) : undefined
+
+  return signIn?.endedAt ? undefined : signIn?.userId
+}
 
 export type UnstartedDeps = {
   status?: (ref: LocalAgentRef) => Promise<LocalRuntimeStatus | undefined>
@@ -60,15 +65,16 @@ export async function unstarted(ref: LocalAgentRef, deps: UnstartedDeps = {}): P
 
 /**
  * Has the computer delete every account its agent holds before someone signs it in, so it
- * ends up holding theirs alone. A host too old to reset signs in over them, as it always has,
- * and so does a person's own computer's default agent, which is their CLI login.
+ * ends up holding theirs alone. A host too old to reset signs in over them, as it always has.
+ * A default agent is reset only for someone else's sign-in through Nuphos: any other login it
+ * holds is the computer's own CLI login, or the signer's own.
  */
 export async function resetBeforeSignIn(
   teamId: string,
   runtimeId: string,
   userId: string,
   reset = requestAgentReset,
-  box = isBox,
+  signer = signedInBy,
   fresh = unstarted,
 ): Promise<void> {
   const ref = parseLocalRuntimeId(runtimeId)
@@ -76,7 +82,7 @@ export async function resetBeforeSignIn(
   if (!ref) return
   const agent = ref.instanceId ? { instanceId: ref.instanceId } : { provider: ref.provider }
 
-  if (!ref.instanceId && !hostResets(agent, await box(ref))) return
+  if (!ref.instanceId && [undefined, userId].includes(await signer(ref))) return
   if (ref.instanceId && (await fresh(ref))) return
   const result = await reset(ref, agent, { actorId: userId, teamId })
 

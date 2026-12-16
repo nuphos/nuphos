@@ -4,7 +4,7 @@ import { recordDeviceAccessChange } from './access-audit'
 import { registryKey } from './agent-registry'
 import { deviceOwner } from './box-access'
 import { LOCAL_AGENT_PROVIDERS } from './local-runtime/protocol'
-import { hostResets, requestAgentReset } from './pending-resets'
+import { requestAgentReset } from './pending-resets'
 import { agentDevices } from './store'
 
 import type { DeviceAccessAuditEntry, DeviceAccessChanger, TeamAccess } from './access-audit'
@@ -88,13 +88,14 @@ async function endSignIns(
 
   for (const { agent, at } of ending) {
     // This record only, and its agent reset only if it was: a sign-in recorded since is not
-    // the one that went out of reach, and resetting would sign it out.
+    // the one that went out of reach, and resetting would sign it out. A record is a sign-in
+    // through Nuphos, so the login it wrote is Nuphos's to delete, on any computer.
     const { matchedCount } = await agentDevices().updateOne(
       { userId, deviceId, signIns: { $elemMatch: { agent, at, endedAt: { $exists: false } } } },
       { $set: { 'signIns.$.endedAt': endedAt } },
     )
 
-    if (matchedCount && hostResets(removable(agent), Boolean(device.box)))
+    if (matchedCount)
       void reset({ userId, deviceId }, removable(agent), by).catch((error: unknown) => {
         logError('backend.device_agent_reset_failed', error, { deviceId, agent })
       })
@@ -196,8 +197,8 @@ export async function endSignInsOnLeave(
 }
 
 /**
- * Forgets who signed a default agent in on a person's own computer, once its owner signed it in
- * there with the agent's own CLI: it runs as them now. False when no such computer of theirs.
+ * Forgets who signed a default agent in on a computer, once its owner signed it in there with the
+ * agent's own CLI: it runs as them now. False when no such computer of theirs.
  */
 export async function forgetOwnSignIn(
   userId: string,
@@ -205,7 +206,7 @@ export async function forgetOwnSignIn(
   provider: 'claude-code' | 'codex',
 ): Promise<boolean> {
   const { matchedCount } = await agentDevices().updateOne(
-    { userId, deviceId, box: { $exists: false } },
+    { userId, deviceId },
     { $pull: { signIns: { agent: provider } } },
   )
 

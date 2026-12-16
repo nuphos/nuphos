@@ -157,16 +157,19 @@ test('anyone losing access ends every sign-in on the computer and resets its age
   }
 })
 
-test('a default agent is reset only on a Box, Antigravity included', async () => {
+test('every computer resets the default agents a sign-in through Nuphos wrote, Antigravity included', async () => {
   const added: AgentSignIn = { agent: 'i1', userId: 'lead', teamId: 'team', at }
   const antigravity: AgentSignIn = { agent: 'antigravity', userId: 'lead', teamId: 'team', at }
   const removed = entry(grant([], ['lead']), grant([], []))
 
-  // A person's computer: its default agents are that person's own CLI logins.
+  // A computer Nuphos did not make: the record says Nuphos wrote that login, not its owner's CLI.
   fresh()
   await endSignInsAfter(device({ box: undefined, signIns: [lead, added] }), removed, reset())
   expect(ended()).toEqual(endedOnly('claude-code', 'i1'))
-  expect(resets).toEqual([onBox({ instanceId: 'i1' }, 'owner')])
+  expect(resets).toEqual([
+    onBox({ provider: 'claude-code' }, 'owner'),
+    onBox({ instanceId: 'i1' }, 'owner'),
+  ])
 
   fresh()
   await endSignInsAfter(device({ signIns: [lead, antigravity] }), removed, reset())

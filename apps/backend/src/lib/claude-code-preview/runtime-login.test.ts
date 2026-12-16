@@ -553,7 +553,7 @@ test("a computer's agent is reset before it signs in; an older host signs in as 
       runtimeId,
       'lead',
       reset,
-      async () => true,
+      async () => 'teammate',
       async () => false,
     )
   const done = resetter()
@@ -584,24 +584,30 @@ test("a computer's agent is reset before it signs in; an older host signs in as 
   expect(done.asked).toHaveLength(2)
 })
 
-test("a person's own computer's default agent signs in without a reset; its added agents reset", async () => {
+test("a default agent resets only for someone else's sign-in through Nuphos; an added one always", async () => {
   const done = resetter()
   const id = '3f8b2a8e-6a55-4b8e-9f0e-0c6f3a1d2b4c'
-  const notABox = async () => false
+  const by = (userId?: string) => async () => userId
 
-  // Its host never resets the person's own CLI login, and would refuse, failing the sign-in.
-  await resetBeforeSignIn('team', 'local_host_mac_opencode', 'lead', done.reset, notABox)
-  await resetBeforeSignIn('team', 'local_host_mac_grok', 'lead', done.reset, notABox)
+  // Its own CLI login, or the signer's own sign-in through Nuphos: nothing of anyone else's.
+  await resetBeforeSignIn('team', 'local_host_mac_opencode', 'lead', done.reset, by())
+  await resetBeforeSignIn('team', 'local_host_mac_grok', 'lead', done.reset, by('lead'))
   expect(done.asked).toEqual([])
+  await resetBeforeSignIn('team', 'local_host_mac_codex', 'lead', done.reset, by('teammate'))
   await resetBeforeSignIn(
     'team',
     `local_host_mac_opencode_${id}`,
     'lead',
     done.reset,
-    notABox,
+    by(),
     async () => false,
   )
   expect(done.asked).toEqual([
+    {
+      device: { userId: 'host', deviceId: 'mac' },
+      agent: { provider: 'codex' },
+      by: { actorId: 'lead', teamId: 'team' },
+    },
     {
       device: { userId: 'host', deviceId: 'mac' },
       agent: { instanceId: id },
@@ -616,11 +622,12 @@ test('an added agent that has not run yet signs in without a reset', async () =>
   const done = resetter()
   const id = '3f8b2a8e-6a55-4b8e-9f0e-0c6f3a1d2b4c'
   const fresh = async () => true
+  const teammate = async () => 'teammate'
 
-  await resetBeforeSignIn('team', `local_host_box_codex_${id}`, 'lead', done.reset, fresh, fresh)
+  await resetBeforeSignIn('team', `local_host_box_codex_${id}`, 'lead', done.reset, teammate, fresh)
   expect(done.asked).toEqual([])
   // A default agent is the computer's own: it resets whatever the host reports.
-  await resetBeforeSignIn('team', 'local_host_box_codex', 'lead', done.reset, fresh, fresh)
+  await resetBeforeSignIn('team', 'local_host_box_codex', 'lead', done.reset, teammate, fresh)
   expect(done.asked).toHaveLength(1)
 })
 
@@ -659,7 +666,7 @@ test('a sign-in does not start while its computer cannot reset the agent', async
       'local_host_box_codex',
       'lead',
       resetter({ state: 'queued', why: 'offline' }).reset,
-      async () => true,
+      async () => 'teammate',
     ),
   ).rejects.toMatchObject({ status: 409, code: 'runtime_offline' })
   const refusal = new AppError(409, 'agent_instance_failed', 'The agent could not be stopped')
@@ -670,7 +677,7 @@ test('a sign-in does not start while its computer cannot reset the agent', async
       'local_host_box_codex',
       'lead',
       resetter(refusal).reset,
-      async () => true,
+      async () => 'teammate',
     ),
   ).rejects.toBe(refusal)
 })

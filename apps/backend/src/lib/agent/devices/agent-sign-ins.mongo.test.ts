@@ -108,9 +108,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('who signed a computer’s agents
     expect((await getAgentDevice(OWNER, deviceId))?.signIns).toEqual([
       { agent: 'codex', ...manager },
     ])
-    // A Box's agents are not its owner's CLI login.
-    await agentDevices().updateOne(ref, { $set: { box: { provider: 'instabox', teamId: TEAM } } })
-    expect(await forgetOwnSignIn(OWNER, deviceId, 'codex')).toBe(false)
     expect(await forgetOwnSignIn('someone-else', deviceId, 'codex')).toBe(false)
+    // A computer Nuphos made too: the owner's CLI sign-in there is theirs.
+    await agentDevices().updateOne(ref, { $set: { box: { provider: 'instabox', teamId: TEAM } } })
+    expect(await forgetOwnSignIn(OWNER, deviceId, 'codex')).toBe(true)
+    expect((await getAgentDevice(OWNER, deviceId))?.signIns).toEqual([])
   })
 })
