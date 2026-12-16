@@ -15,15 +15,17 @@ export type NotifiableRun = {
   activityRecorded?: Promise<unknown>
   trace?: { userId: string; teamId?: string; method?: string }
   channelWoken?: boolean // see AgentRun.channelWoken
+  internalWoken?: boolean // see AgentRun.internalWoken
 }
 
 /**
- * Headless / internal wakes (`trigger-run-execute.ts` -> 'TRIGGER', covering agent.thread,
- * Triggers, scheduled-work, agent.resource and channel wakes; `chat-preview-autonomous-runs.ts`
- * -> 'RUNTIME'). Direct human messages to a Bot session use 'POST' or 'QUEUED' and still push.
+ * Background / internal wakes: either `conversation-turn.ts` saw no human message or human
+ * answer in the batch (`internalWoken`), or the runtime started an autonomous turn (`RUNTIME`).
+ * Owner-initiated turns — direct chat (`POST`/`QUEUED`), Inbox answers, browser hand-back,
+ * credential picks, and owner failed-turn retries — are not internal and still push.
  */
-const isInternalTurn = (run: Pick<NotifiableRun, 'trace'>) =>
-  run.trace?.method === 'TRIGGER' || run.trace?.method === 'RUNTIME'
+const isInternalTurn = (run: Pick<NotifiableRun, 'internalWoken' | 'trace'>) =>
+  run.internalWoken === true || run.trace?.method === 'RUNTIME'
 
 /**
  * A card with `channelId` already pushed via `askInChannel`, so only an unnotified
@@ -45,7 +47,7 @@ function hasUnnotifiedQuestion(
 export function silentEnd(
   outcome: TurnOutcome,
   plan: number | null,
-  run: Pick<NotifiableRun, 'createdAt' | 'channelWoken' | 'trace'>,
+  run: Pick<NotifiableRun, 'createdAt' | 'channelWoken' | 'internalWoken' | 'trace'>,
   conversation: Pick<PushConversation, 'kind' | 'avatar' | 'inputRequests'> | null,
 ): boolean {
   if (outcome.kind !== 'finished' || plan !== null) return false

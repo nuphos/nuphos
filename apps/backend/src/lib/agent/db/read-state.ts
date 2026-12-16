@@ -61,15 +61,15 @@ const BOT_CHAIN_PROJECTION = { parentSessionId: 1, kind: 1, avatar: 1 } as const
 const MAX_BOT_ANCESTOR_DEPTH = 10
 
 /**
- * Whether a conversation is a Task nested below a Bot (directly or deeper).
- * Channels and Bots themselves return false: a Bot is a tree of its own (NOT_A_BOT).
+ * Nearest ancestor Bot's sessionId for a Task nested below a Bot (directly or deeper).
+ * Channels and Bots themselves return null: a Bot is a tree of its own (NOT_A_BOT).
  */
-export async function isUnderBot(
+export async function findBotAncestorId(
   sessionId: string,
   conversation: BotChainNode | null,
   lookup: (sessionId: string) => Promise<BotChainNode | null>,
-): Promise<boolean> {
-  if (!conversation || conversation.kind === 'channel' || isBot(conversation)) return false
+): Promise<string | null> {
+  if (!conversation || conversation.kind === 'channel' || isBot(conversation)) return null
   const seen = new Set([sessionId])
   let parentId = conversation.parentSessionId
 
@@ -81,12 +81,21 @@ export async function isUnderBot(
     seen.add(parentId)
     const parent = await lookup(parentId)
 
-    if (!parent) return false
-    if (isBot(parent)) return true
+    if (!parent) return null
+    if (isBot(parent)) return parentId
     parentId = parent.parentSessionId
   }
 
-  return false
+  return null
+}
+
+/** Whether a conversation is a Task nested below a Bot (directly or deeper). */
+export async function isUnderBot(
+  sessionId: string,
+  conversation: BotChainNode | null,
+  lookup: (sessionId: string) => Promise<BotChainNode | null>,
+): Promise<boolean> {
+  return (await findBotAncestorId(sessionId, conversation, lookup)) !== null
 }
 
 /** Whether a conversation is a Bot itself or a Task nested below one. */
@@ -101,14 +110,22 @@ export async function isBotOrUnderBot(
 const lookupBotChainNode = (sessionId: string) =>
   agentConversations().findOne({ sessionId }, { projection: BOT_CHAIN_PROJECTION })
 
+/** DB-backed lookup of the nearest ancestor Bot for a Task, or null. */
+export async function botAncestorId(
+  sessionId: string,
+  conversation?: BotChainNode | null,
+): Promise<string | null> {
+  const row = conversation === undefined ? await lookupBotChainNode(sessionId) : conversation
+
+  return findBotAncestorId(sessionId, row, lookupBotChainNode)
+}
+
 /** DB-backed check for whether a conversation sits below any Bot. */
 export async function hasBotAncestor(
   sessionId: string,
   conversation?: BotChainNode | null,
 ): Promise<boolean> {
-  const row = conversation === undefined ? await lookupBotChainNode(sessionId) : conversation
-
-  return isUnderBot(sessionId, row, lookupBotChainNode)
+  return (await botAncestorId(sessionId, conversation)) !== null
 }
 
 /**

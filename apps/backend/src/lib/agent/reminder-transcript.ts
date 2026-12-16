@@ -1,7 +1,8 @@
 import { notifyNudge } from '@/lib/push/notify'
 
 import { agentMessages, appendConversationMessages } from './db'
-import { bumpConversationActivity } from './db/read-state'
+import { botAncestorId, bumpConversationActivity } from './db/read-state'
+import { ownerBotChat } from './decision-channel-reply'
 import { systemSender } from './message-metadata'
 import { ownConversation } from './reminders'
 
@@ -55,9 +56,29 @@ export async function writeOnce(
 /** The reminder's own words are only sent to its owner, never to the conversation's other readers' devices. */
 export type Notify = typeof notifyNudge
 
-export function pushOwner(notify: Notify, reminder: Reminder, title: string, body: string): void {
+/**
+ * A reminder scheduled inside a Task under a Bot routes its push to the Bot's 1:1 chat
+ * (or the Bot itself when none exists), since Tasks under a Bot never push directly (#7276).
+ */
+async function reminderPushSessionId(reminder: Reminder): Promise<string> {
+  const botId = await botAncestorId(reminder.sessionId).catch(() => null)
+
+  if (!botId) return reminder.sessionId
+
+  return (await ownerBotChat(botId, reminder.userId).catch(() => undefined)) ?? botId
+}
+
+export async function pushOwner(
+  notify: Notify,
+  reminder: Reminder,
+  title: string,
+  body: string,
+  resolveDestination: (reminder: Reminder) => Promise<string> = reminderPushSessionId,
+): Promise<void> {
+  const sessionId = await resolveDestination(reminder)
+
   notify([reminder.userId], {
-    sessionId: reminder.sessionId,
+    sessionId,
     teamId: reminder.teamId,
     title,
     body,
