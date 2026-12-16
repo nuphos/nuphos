@@ -289,13 +289,18 @@ interaction and structure only. Most existing screens still use Material and
 move over screen by screen (#7372). These rules apply to new UI and to UI a
 change rewrites.
 
-- Style comes only from `NuphosTheme`. Don't rely on the default colors,
-  shapes, type, ripple, elevation or motion of a Material component. Until
-  `NuphosTheme` exposes its own tokens, reading the Nuphos values it installs
-  in `MaterialTheme.colorScheme`, `.typography` and `.shapes` is allowed.
-- Every hand-drawn element is a shared component in `ui/components`. Screens
+- Style comes only from `NuphosTheme` and `ui/theme`. Take values from
+  `NuphosRadius`, `NuphosMotion`, `IosText`, `IosColor` and the `Local*`
+  values `NuphosTheme` provides, and from the Nuphos values it installs in
+  `MaterialTheme.colorScheme`, `.typography` and `.shapes`. Don't rely on
+  the default colors, shapes, type, ripple, elevation or motion of a Material
+  component.
+- Every hand-drawn element is a shared component in `ui/components`
+  (`apps/android/app/src/main/java/ai/nuphos/android/ui/components`). Screens
   compose these components and layout containers, and don't draw their own
-  surfaces, borders or text styles.
+  surfaces, borders or text styles. Some existing components there still
+  build on Material and migrate under #7372 too, so don't copy them as a
+  pattern.
 - When a component doesn't exist yet, build it to match iOS, including
   menus, sheets, dialogs, fields, top bars and navigation bars. Don't start
   from a Material component such as `DropdownMenu`, `ModalBottomSheet`,
