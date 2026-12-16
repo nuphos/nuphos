@@ -15,12 +15,13 @@ Use this skill when the user wants you to read or update data in their **Teable*
 (for example looking up or editing records in a base, listing fields, or managing tables and
 fields) using a Teable personal access token the user keeps in their Nuphos Vault.
 
-> **Confirm before writing or deleting.** Access is governed by the Vault token's Teable
-> permission preset (Read only / Edit data / Build / Full access) and space selection.
-> Before any `POST`, `PATCH`, or `DELETE` call — creating, updating, or deleting records,
-> fields, or tables — summarize the target base/table, exact changes, and affected record
-> count, and wait for explicit user confirmation first (especially for bulk edits,
-> deletions, or schema changes).
+> **Confirm before destructive or broad writes.** Access is governed by the Vault token's
+> Teable permission preset (`Read only` / `Edit data` / `Build` / `Full access`) and space
+> selection. An explicit, specific user instruction for a single record (such as "set row X
+> status to Done") counts as confirmation for that edit once the target base, table, and record
+> are clear. Before any **bulk edit (multiple records)**, any **delete**, or any **schema
+> change** (fields, tables, or views), summarize the target base/table, exact changes, and
+> affected record IDs/names and count, and wait for explicit confirmation first.
 
 ## Setup
 
@@ -77,10 +78,10 @@ ids, depending on `fieldKeyType`), `filter` (JSON), `search`, `orderBy`, `viewId
 `{ id, fields: { <field>: <value> } }`. Page with `skip` in steps of `take` until fewer than
 `take` records return. Ask for only the fields you need with `projection[]`.
 
-## Writing data (confirm with the user first)
+## Writing data
 
-Use `tb_write` only after the user has confirmed the exact mutation. What succeeds is enforced by
-the Vault token's permission preset in Teable.
+What succeeds is enforced by the Vault token's permission preset in Teable. Confirm before bulk
+edits, deletes, or schema changes as noted above.
 
 ```bash
 # Create records
@@ -111,9 +112,16 @@ tb_write PATCH /table/<tableId>/record -H 'Content-Type: application/json' --dat
 }
 JSON
 
-# Delete records (moves records to the table's trash)
+# Permanently delete one record (list the target record ID/name and confirm first; report it afterward)
+tb_write DELETE /table/<tableId>/record/<recordId>
+
+# Permanently delete multiple records (list every target record ID/name and confirm first; report them afterward)
 tb_write DELETE /table/<tableId>/record -G --data-urlencode 'recordIds[]=<recordId>'
 ```
+
+Record deletions are permanent in the Teable API. Always list the record IDs and primary field
+names you are about to delete, wait for explicit confirmation, and report the deleted record IDs
+afterward.
 
 When the token preset allows schema changes (`Build` or `Full access`), `tb_write` also works for
 table and field endpoints such as `POST /base/<baseId>/table` and `/table/<tableId>/field`. Always

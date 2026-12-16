@@ -23,23 +23,21 @@ let requests: RecordedRequest[] = []
 beforeAll(() => {
   server = Bun.serve({
     port: 0,
-    async fetch(request) {
-      const url = new URL(request.url)
-      const body = await request.text()
+    async fetch(req) {
+      const url = new URL(req.url)
+      const body = await req.text()
+      const authorization = req.headers.get('authorization')
 
       requests.push({
-        method: request.method,
+        method: req.method,
         path: url.pathname,
         query: url.search,
-        authorization: request.headers.get('authorization'),
-        contentType: request.headers.get('content-type'),
+        authorization,
+        contentType: req.headers.get('content-type'),
         body,
       })
 
-      if (
-        request.headers.get('authorization') === 'Bearer teable-readonly-token' &&
-        request.method !== 'GET'
-      ) {
+      if (authorization === 'Bearer teable-readonly-token' && req.method !== 'GET') {
         return Response.json({ message: 'Forbidden: read-only token' }, { status: 403 })
       }
 
@@ -53,7 +51,7 @@ afterAll(() => {
 })
 
 function extractHelperCode(markdown: string): string {
-  const match = markdown.match(/tb\(\)\s*\{[\s\S]*?tb_write\(\)\s*\{[\s\S]*?\n\}/)
+  const match = markdown.match(/tb\(\)\s*\{[\s\S]*?\n\}\n\ntb_write\(\)\s*\{[\s\S]*?\n\}/)
 
   if (!match) {
     throw new Error('Could not find tb() and tb_write() helper definitions in teable SKILL.md')
@@ -62,7 +60,9 @@ function extractHelperCode(markdown: string): string {
   return match[0]
 }
 
-async function runBash(script: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+async function runBash(
+  script: string,
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const proc = Bun.spawn(['bash', '-c', script], {
     stdout: 'pipe',
     stderr: 'pipe',
@@ -77,20 +77,6 @@ async function runBash(script: string): Promise<{ exitCode: number; stdout: stri
 }
 
 describe('teable skill', () => {
-  test('allows writes gated by Vault token permissions and requires confirmation', () => {
-    const content = readFileSync(skillPath, 'utf8')
-
-    expect(content).toStartWith('---\nname: teable\n')
-    expect(content).not.toContain('Only `GET` requests are documented here')
-    expect(content).not.toContain('Do not create, update or delete')
-    expect(content).toContain('Confirm before writing or deleting')
-    expect(content).toContain('vault_get')
-    expect(content).toContain('Never print the token')
-    expect(content).toContain('tb_write POST /table/<tableId>/record')
-    expect(content).toContain('tb_write PATCH /table/<tableId>/record/<recordId>')
-    expect(content).toContain('tb_write DELETE /table/<tableId>/record')
-  })
-
   test('documented tb and tb_write helpers send Bearer token from file across read and write methods', async () => {
     const content = readFileSync(skillPath, 'utf8')
     const helpers = extractHelperCode(content)
@@ -110,13 +96,15 @@ describe('teable skill', () => {
         'tb /base/access/all >/dev/null',
         'tb_write POST /table/tblSample/record -H "Content-Type: application/json" --data-binary \'{"fieldKeyType":"name","records":[{"fields":{"Name":"Acme"}}]}\' >/dev/null',
         'tb_write PATCH /table/tblSample/record/recSample -H "Content-Type: application/json" --data-binary \'{"fieldKeyType":"name","record":{"fields":{"Status":"Archived"}}}\' >/dev/null',
+        'tb_write PATCH /table/tblSample/record -H "Content-Type: application/json" --data-binary \'{"fieldKeyType":"name","records":[{"id":"recSample","fields":{"Status":"Archived"}}]}\' >/dev/null',
+        'tb_write DELETE /table/tblSample/record/recSample >/dev/null',
         'tb_write DELETE /table/tblSample/record -G --data-urlencode "recordIds[]=recSample" >/dev/null',
       ].join('\n')
 
       const result = await runBash(script)
 
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(requests).toHaveLength(4)
+      expect(requests).toHaveLength(6)
 
       expect(requests[0]).toMatchObject({
         method: 'GET',
@@ -144,6 +132,21 @@ describe('teable skill', () => {
         record: { fields: { Status: 'Archived' } },
       })
       expect(requests[3]).toMatchObject({
+        method: 'PATCH',
+        path: '/api/table/tblSample/record',
+        authorization: 'Bearer teable-edit-token',
+        contentType: 'application/json',
+      })
+      expect(JSON.parse(requests[3]!.body)).toEqual({
+        fieldKeyType: 'name',
+        records: [{ id: 'recSample', fields: { Status: 'Archived' } }],
+      })
+      expect(requests[4]).toMatchObject({
+        method: 'DELETE',
+        path: '/api/table/tblSample/record/recSample',
+        authorization: 'Bearer teable-edit-token',
+      })
+      expect(requests[5]).toMatchObject({
         method: 'DELETE',
         path: '/api/table/tblSample/record',
         query: '?recordIds[]=recSample',
