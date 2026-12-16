@@ -12,6 +12,8 @@ final class MermaidUITests: XCTestCase {
     }
 
     private func verifyFlow(dark: Bool) throws {
+        XCUIDevice.shared.appearance = dark ? .dark : .light
+        defer { XCUIDevice.shared.appearance = .light }
         let mode = dark ? "dark" : "light"
         let app = try launch(dark: dark)
 
@@ -25,9 +27,7 @@ final class MermaidUITests: XCTestCase {
         XCTAssertLessThanOrEqual(block.frame.height, 440, "The Mermaid card exceeded max height")
 
         // The broken fence must fall back to a code block, leaving exactly one diagram card.
-        let fallback = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "B[[[invalid", "B[[[invalid"))
-            .firstMatch
+        let fallback = app.descendants(matching: .any)["mermaid-fallback"].firstMatch
         XCTAssertTrue(fallback.waitForExistence(timeout: 15), "Invalid Mermaid fence did not fall back to code")
         XCTAssertEqual(
             app.descendants(matching: .any).matching(identifier: "mermaid-block").count,
@@ -68,7 +68,7 @@ final class MermaidUITests: XCTestCase {
             "-preview-home", "-preview-no-push", "-open-links",
             "https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/dock-a",
         ]
-        if dark { app.launchArguments += ["-AppleInterfaceStyle", "Dark"] }
+        app.launchArguments += ["-AppleInterfaceStyle", dark ? "Dark" : "Light"]
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch

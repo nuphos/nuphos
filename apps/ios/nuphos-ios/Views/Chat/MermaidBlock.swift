@@ -19,7 +19,11 @@ struct MermaidBlock<Fallback: View>: View {
 
     var body: some View {
         if failed || Mermaid.bundledScript == nil {
-            fallback()
+            VStack(spacing: 0) {
+                fallback()
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("mermaid-fallback")
         } else {
             let dark = scheme == .dark
             let shade = dark ? Color.white.opacity(0.1) : Color.black.opacity(0.05)
@@ -63,9 +67,11 @@ struct MermaidBlock<Fallback: View>: View {
                         source: source,
                         dark: dark,
                         fullscreen: false,
-                        height: $height,
-                        ready: $ready,
-                        failed: $failed
+                        onReady: { h in
+                            height = h
+                            ready = true
+                        },
+                        onFail: { failed = true }
                     )
                     .frame(maxWidth: .infinity)
                     .frame(height: height)
@@ -83,7 +89,10 @@ struct MermaidBlock<Fallback: View>: View {
             .onDisappear { copyTask?.cancel() }
             #if os(iOS)
             .fullScreenCover(isPresented: $fullscreen) {
-                MermaidFullscreenView(source: source)
+                MermaidFullscreenView(source: source) {
+                    failed = true
+                    fullscreen = false
+                }
             }
             #endif
         }
@@ -103,12 +112,10 @@ struct MermaidBlock<Fallback: View>: View {
 #if os(iOS)
 private struct MermaidFullscreenView: View {
     let source: String
+    let onFail: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var height = Mermaid.maxHeight
-    @State private var ready = false
-    @State private var failed = false
     @State private var copied = false
     @State private var copyTask: Task<Void, Never>?
 
@@ -140,26 +147,18 @@ private struct MermaidFullscreenView: View {
             .padding(.horizontal, 8)
             .padding(.top, 4)
 
-            if failed {
-                ScrollView([.horizontal, .vertical]) {
-                    Text(verbatim: source)
-                        .font(.footnote.monospaced())
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
+            MermaidWebView(
+                source: source,
+                dark: dark,
+                fullscreen: true,
+                onReady: nil,
+                onFail: {
+                    onFail()
+                    dismiss()
                 }
-            } else {
-                MermaidWebView(
-                    source: source,
-                    dark: dark,
-                    fullscreen: true,
-                    height: $height,
-                    ready: $ready,
-                    failed: $failed
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("mermaid-fullscreen-webview")
-            }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("mermaid-fullscreen-webview")
         }
         .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         .onDisappear { copyTask?.cancel() }
@@ -181,9 +180,8 @@ private struct MermaidWebView: UIViewRepresentable {
     let source: String
     let dark: Bool
     let fullscreen: Bool
-    @Binding var height: Double
-    @Binding var ready: Bool
-    @Binding var failed: Bool
+    let onReady: ((Double) -> Void)?
+    let onFail: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -264,12 +262,10 @@ private struct MermaidWebView: UIViewRepresentable {
             guard let msg = body as? [String: Any], let type = msg["t"] as? String else { return }
             switch type {
             case "r":
-                if let h = (msg["h"] as? NSNumber)?.doubleValue {
-                    parent?.height = Mermaid.clampHeight(h)
-                }
-                parent?.ready = true
+                let h = (msg["h"] as? NSNumber).map { Mermaid.clampHeight($0.doubleValue) } ?? Mermaid.placeholderHeight
+                parent?.onReady?(h)
             case "e":
-                parent?.failed = true
+                parent?.onFail()
             default:
                 break
             }
@@ -283,9 +279,9 @@ private struct MermaidWebView: UIViewRepresentable {
             nil
         }
 
-        func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { parent?.failed = true }
-        func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { parent?.failed = true }
-        func webViewWebContentProcessDidTerminate(_ view: WKWebView) { parent?.failed = true }
+        func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { parent?.onFail() }
+        func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { parent?.onFail() }
+        func webViewWebContentProcessDidTerminate(_ view: WKWebView) { parent?.onFail() }
     }
 }
 #endif
