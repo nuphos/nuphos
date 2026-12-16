@@ -206,3 +206,37 @@ test('an admin sees an unowned emptied list as not in use, and can switch it eit
     ownerUserId = 'owner'
   }
 })
+
+test('switching a connector not in use says no one loses access', async () => {
+  allowList = []
+  ownerUserId = undefined
+  me = 'admin'
+  role = 'ADMINISTRATOR'
+  saved.length = 0
+  try {
+    await withSection(async (container) => {
+      await click(container, 'Switch to personal connector')
+      const dialog = container.querySelector('[role="alertdialog"]')?.textContent ?? ''
+
+      assert.ok(
+        dialog.includes(
+          'Only you will be able to use this role, including from your Bots and tasks.',
+        ),
+        dialog,
+      )
+      assert.ok(!dialog.includes('lose access'), dialog)
+      await click(container, 'Switch to personal connector', '[role="alertdialog"]')
+      assert.deepEqual(saved, [{ memberAllowList: ['admin'] }])
+    })
+    allowList = []
+    await withSection(async (container) => {
+      await click(container, 'Switch to shared connector')
+      const dialog = container.querySelector('[role="alertdialog"]')?.textContent ?? ''
+
+      assert.ok(dialog.includes('You can switch it to a personal connector later.'), dialog)
+      assert.ok(!dialog.includes('switch it back'), dialog)
+    })
+  } finally {
+    ownerUserId = 'owner'
+  }
+})

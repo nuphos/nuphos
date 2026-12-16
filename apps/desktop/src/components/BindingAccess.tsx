@@ -63,6 +63,19 @@ const CONFIRM_DESCRIPTIONS = {
     ),
 }
 
+// From Not in use no one loses access, and it was never personal to switch back to.
+const CONFIRM_FROM_UNUSED = {
+  team: (resource: string) =>
+    t(
+      'Everyone in the team except Viewers will be able to use this {resource}, including from their Bots and tasks. You can switch it to a personal connector later.',
+      { resource },
+    ),
+  private: (resource: string) =>
+    t('Only you will be able to use this {resource}, including from your Bots and tasks.', {
+      resource,
+    }),
+}
+
 export function BindingAccessSection({
   teamId,
   provider,
@@ -212,7 +225,9 @@ export function BindingAccessSection({
             ? t('Switch to personal connector?')
             : t('Switch to shared connector?')
         }
-        description={CONFIRM_DESCRIPTIONS[confirming ?? 'team'](resource)}
+        description={(status === 'none' ? CONFIRM_FROM_UNUSED : CONFIRM_DESCRIPTIONS)[
+          confirming ?? 'team'
+        ](resource)}
         confirmLabel={SWITCH_LABELS[confirming ?? 'team']()}
         destructive={confirming === 'private'}
         onConfirm={async () => {
