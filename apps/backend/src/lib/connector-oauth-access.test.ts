@@ -48,9 +48,7 @@ test('an OAuth-connected binding starts private to the member who connected it',
 test('it stays private unless sharing is chosen when starting the flow', async () => {
   expect((await accessFor({}))?.memberAllowList).toEqual(['u1'])
   expect((await accessFor({ provider: 'cloudflare' }))?.memberAllowList).toEqual(['u1'])
-  expect((await accessFor({ share: { mode: 'team' } }))?.memberAllowList).toEqual([
-    '*',
-  ])
+  expect((await accessFor({ share: { mode: 'team' } }))?.memberAllowList).toEqual(['*'])
 })
 
 test('a deferred grant keeps the decided access for the requester to complete', async () => {
