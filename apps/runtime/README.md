@@ -751,7 +751,7 @@ sign-in made from Nuphos is then the runtime's own. Windows needs permission to 
 symlinks (Developer Mode or an administrator); without it the runtime starts signed out.
 Pi is not shared: `pi-session.mjs` copies its `auth.json` into every conversation, so a token
 refresh there would spend the terminal's single-use refresh token. An added runtime
-and every runtime on a Box keep a login of their own. A login the CLI keeps in an OS keyring
+and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
 

@@ -93,6 +93,7 @@
                   "use/bots",
                   "use/inbox",
                   "use/tasks",
+                  "use/boards",
                   "use/approvals",
                   "use/point-and-ask",
                   "use/mobile"
@@ -308,6 +309,7 @@
                   "zh-Hant/use/bots",
                   "zh-Hant/use/inbox",
                   "zh-Hant/use/tasks",
+                  "zh-Hant/use/boards",
                   "zh-Hant/use/approvals",
                   "zh-Hant/use/mobile"
                 ]
@@ -526,6 +528,7 @@
                   "zh-Hans/use/bots",
                   "zh-Hans/use/inbox",
                   "zh-Hans/use/tasks",
+                  "zh-Hans/use/boards",
                   "zh-Hans/use/approvals",
                   "zh-Hans/use/mobile"
                 ]

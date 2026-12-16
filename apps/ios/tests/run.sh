@@ -12,67 +12,14 @@ swiftc nuphos-ios/Models/Connector.swift nuphos-ios/Services/Chat/JSONValue.swif
 "$test_dir/onboarding-connectors-tests" Shared/Localizable.xcstrings
 swiftc -parse-as-library ShareSupport/ShareSendGate.swift tests/ShareSendGateTests.swift -o "$test_dir/share-send-gate-tests"
 "$test_dir/share-send-gate-tests"
-# The role words, row for row and word for word Desktop's (#6839).
-swiftc nuphos-ios/Models/TeamRoleCapabilities.swift tests/TeamRoleCapabilitiesTests.swift -o "$test_dir/team-role-capabilities-tests"
-"$test_dir/team-role-capabilities-tests" ../desktop/src Shared/Localizable.xcstrings
 swiftc tests/StringCatalogTests.swift -o "$test_dir/string-catalog-tests"
 "$test_dir/string-catalog-tests" Shared/Localizable.xcstrings
+"$test_dir/string-catalog-tests" WatchDevelopment/Watch/Localizable.xcstrings
 "$test_dir/string-catalog-tests" nuphos-ios/InfoPlist.xcstrings
 # A chat's real read builds against UIKit: as Mac Catalyst, it runs here without a simulator.
 macos_sdk=$(xcrun --sdk macosx --show-sdk-path)
-chat_sources=(
-  BotAvatars/BotAvatars.swift \
-  nuphos-ios/Services/Chat/ThreadReference.swift \
-  nuphos-ios/Services/ImageAttachment.swift \
-  nuphos-ios/Services/PastedFile.swift \
-  nuphos-ios/Services/Chat/JSONValue.swift \
-  nuphos-ios/Services/Chat/RuntimeObservation.swift \
-  nuphos-ios/Services/Chat/ConversationUnread.swift \
-  nuphos-ios/Services/Chat/ChatModels.swift \
-  nuphos-ios/Services/Chat/MessageReactions.swift \
-  nuphos-ios/Services/NuphosAPIBase.swift \
-  nuphos-ios/Services/Chat/ToolRuns.swift \
-  Shared/SessionLink.swift \
-  nuphos-ios/Models/Channel.swift \
-  nuphos-ios/Models/EntityRef.swift \
-  nuphos-ios/Views/Home/ChatTime.swift \
-  nuphos-ios/Services/Chat/TransferDownloads.swift \
-  nuphos-ios/Services/Chat/MarkdownImages.swift \
-  nuphos-ios/Services/Chat/Visualize.swift \
-  nuphos-ios/Models/AgentConversation.swift \
-  nuphos-ios/Services/ConversationNesting.swift \
-  nuphos-ios/Services/Chat/BotQuestions.swift \
-  nuphos-ios/Models/CredentialCatalog.swift \
-  nuphos-ios/Models/Connector.swift \
-  nuphos-ios/Models/OnboardingConnectors.swift \
-  nuphos-ios/Models/AgentRuntime.swift \
-  nuphos-ios/Models/SelectorBox.swift \
-  nuphos-ios/Models/NuphosUser.swift \
-  nuphos-ios/Models/Team.swift \
-  nuphos-ios/Services/SignInSessions.swift \
-  nuphos-ios/Services/NuphosAPI.swift \
-  nuphos-ios/Services/WorkspaceAPI.swift \
-  nuphos-ios/Services/Chat/OpenQuestions.swift \
-  nuphos-ios/Services/BotFaces.swift \
-  nuphos-ios/Services/Chat/AgentChatAPI.swift \
-  nuphos-ios/Models/SessionAccess.swift \
-  nuphos-ios/Services/LaunchCache.swift \
-  nuphos-ios/Views/Home/ComposerAttachment.swift \
-  nuphos-ios/Views/Chat/VideoFrame.swift \
-  nuphos-ios/Services/Chat/TransferFiles.swift \
-  nuphos-ios/Services/AccountAPI.swift \
-  nuphos-ios/Models/TeamMember.swift \
-  nuphos-ios/Models/TeamRoster.swift \
-  nuphos-ios/Services/NuphosAPI+Members.swift \
-  nuphos-ios/Services/StepUp.swift \
-  nuphos-ios/Views/Home/LucideIcon.swift \
-  Shared/Theme.swift \
-  nuphos-ios/Services/Passkeys.swift \
-  nuphos-ios/Services/Chat/SSEClient.swift \
-  ShareSupport/SubmissionAdmission.swift \
-  ShareSupport/SharedShareSession.swift \
-  nuphos-ios/Services/BotShareSuggestions.swift \
-  nuphos-ios/Services/Chat/ChannelSession.swift)
+source tests/chat-sources.sh
+bash WatchDevelopment/check.sh --inbox-only
 # A Bot the share sheet suggests, and a chat the share extension posts to (#5732).
 for chat_test in BotShareSuggestionTests CancelledLoadTests ChannelOpenTests ChannelPosterTests ChannelPushTests ChannelWakeTests ExpiredFilesTests HeldFilesTests QueueHoldTests StaleLinksTests TeamInvitationTests UploadProgressTests; do
   swiftc -target arm64-apple-ios18.0-macabi -sdk "$macos_sdk" -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \

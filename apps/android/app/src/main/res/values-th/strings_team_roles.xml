@@ -6,20 +6,6 @@
     <string name="team_role_summary_administrator">ทำได้ทุกอย่างที่ผู้แก้ไขทำได้ พร้อมจัดการสมาชิก การเชื่อมต่อ และการตั้งค่าทีม</string>
     <string name="team_role_summary_editor">แก้ไขงานที่ทีมแชร์และใช้ข้อมูลรับรองของทีมได้ แต่เพิ่มการเชื่อมต่อหรือจัดการสมาชิกไม่ได้</string>
     <string name="team_role_summary_viewer">ดูงานของทีม แชตกับบอท และเรียกใช้คิวรีฐานข้อมูลแบบอ่านอย่างเดียวได้ แต่แก้ไขงานที่แชร์หรือใช้ข้อมูลรับรองคลาวด์ Kubernetes หรือ Git ไม่ได้</string>
-    <string name="team_role_can">ทำได้</string>
-    <string name="team_role_cannot">ทำไม่ได้</string>
-    <string name="team_capability_view_team">ดูสมาชิก Boards แดชบอร์ด และบัญชีที่เชื่อมต่อของทีม</string>
-    <string name="team_capability_chat">แชตกับบอทและทำงานในงานต่างๆ</string>
-    <string name="team_capability_query_databases">เรียกใช้คิวรีแบบอ่านอย่างเดียวกับฐานข้อมูลของทีม</string>
-    <string name="team_capability_use_credentials">ใช้ข้อมูลรับรองคลาวด์ Kubernetes และ Git ของทีม</string>
-    <string name="team_capability_edit_shared_work">สร้างและแก้ไข Boards ดีไซน์ แผนภาพสถาปัตยกรรม และแดชบอร์ดของทีม</string>
-    <string name="team_capability_change_databases">ร่าง อนุมัติ และเรียกใช้การเปลี่ยนแปลงฐานข้อมูล</string>
-    <string name="team_capability_change_monitors">เพิ่ม แก้ไข และหยุดการตรวจสอบสถานะออนไลน์ชั่วคราว</string>
-    <string name="team_capability_write_team_knowledge">เขียนทักษะ คำสั่ง และความจำของทีม</string>
-    <string name="team_capability_create_triggers">สร้างทริกเกอร์ที่เริ่มงานตามกำหนดเวลาหรือเหตุการณ์</string>
-    <string name="team_capability_rename_team">เปลี่ยนชื่อและรูปภาพของทีม</string>
-    <string name="team_capability_connect_integrations">เชื่อมต่อหรือนำบัญชีคลาวด์ คลัสเตอร์ ฐานข้อมูล และการเชื่อมต่ออื่นๆ ออก</string>
-    <string name="team_capability_manage_members">เชิญผู้คน เปลี่ยนบทบาท และนำสมาชิกออก</string>
-    <string name="team_capability_manage_team_settings">จัดการ Webhook เซิร์ฟเวอร์ MCP รันไทม์ และโดเมนอีเมลที่อนุญาต</string>
+    <string name="team_role_learn_more">ดูข้อมูลเพิ่มเติม</string>
     <string name="team_role_change_confirm">เปลี่ยน %1$s เป็น%2$sใช่ไหม %3$s</string>
 </resources>

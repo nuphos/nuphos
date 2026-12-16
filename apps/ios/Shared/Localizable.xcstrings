@@ -170,6 +170,110 @@
         }
       }
     },
+    "%@ billed monthly" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ facturados mensualmente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ facturés chaque mois"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ditagih bulanan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎月 %@ を請求"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매월 %@ 청구"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เรียกเก็บ %@ ทุกเดือน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月收费 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月收費 %@"
+          }
+        }
+      }
+    },
+    "%@ has an active plan." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene un plan activo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a un forfait actif."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ memiliki paket aktif."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ には有効なプランがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 사용 중인 요금제가 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ มีแพ็กเกจที่ใช้งานอยู่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已有生效的套餐。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已有生效中的方案。"
+          }
+        }
+      }
+    },
     "%@ Nothing was created; your name and picks are kept, so you can try again." : {
       "localizations" : {
         "es" : {
@@ -218,6 +322,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 沒有建立任何內容；你的名稱和選擇都已保留，可以再試一次。"
+          }
+        }
+      }
+    },
+    "%@ restored. %@ is all set." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ restaurado. %2$@ ya está listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ restauré. %2$@ est prêt."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dipulihkan. %2$@ siap digunakan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ を復元しました。%2$@ の準備が整いました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 요금제를 복원했습니다. %2$@ 팀은 준비되었습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กู้คืน %1$@ แล้ว %2$@ พร้อมใช้งาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复 %1$@。%2$@ 已准备就绪。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回復 %1$@。%2$@ 已準備就緒。"
           }
         }
       }
@@ -1509,6 +1665,58 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "%@ · managed on the web" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · gestionado en la web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · géré sur le web"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · dikelola di web"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Web で管理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 웹에서 관리"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · จัดการบนเว็บ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 在网页版管理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 在網頁版管理"
+          }
+        }
+      }
     },
     "%@ · Preview" : {
       "localizations" : {
@@ -3360,6 +3568,58 @@
         }
       }
     },
+    "3 × 8 vCPU computers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computadoras de 3 × 8 vCPU"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordinateurs 3 × 8 vCPU"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer 3 × 8 vCPU"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 × 8 vCPU のコンピュータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 × 8 vCPU 컴퓨터"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์ 3 × 8 vCPU"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 × 8 vCPU 电脑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 × 8 vCPU 電腦"
+          }
+        }
+      }
+    },
     "3. Connect your computer and add a runtime." : {
       "localizations" : {
         "es" : {
@@ -3408,6 +3668,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3. 連接電腦並新增執行環境。"
+          }
+        }
+      }
+    },
+    "4 vCPU computer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computadora de 4 vCPU"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordinateur 4 vCPU"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer 4 vCPU"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 vCPU のコンピュータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 vCPU 컴퓨터"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์ 4 vCPU"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 vCPU 电脑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 vCPU 電腦"
+          }
+        }
+      }
+    },
+    "8 + 4 vCPU computers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computadoras de 8 + 4 vCPU"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordinateurs 8 + 4 vCPU"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer 8 + 4 vCPU"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8 + 4 vCPU のコンピュータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8 + 4 vCPU 컴퓨터"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์ 8 + 4 vCPU"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8 + 4 vCPU 电脑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "8 + 4 vCPU 電腦"
           }
         }
       }
@@ -4198,58 +4562,6 @@
         }
       }
     },
-    "Add, change and pause uptime monitors" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir, cambiar y pausar monitores de disponibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter, modifier et mettre en pause des moniteurs de disponibilité"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menambah, mengubah, dan menjeda monitor uptime"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "稼働監視モニターを追加、変更、一時停止"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가동 시간 모니터 추가, 변경, 일시 중지"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เพิ่ม แก้ไข และหยุดการตรวจสอบสถานะออนไลน์ชั่วคราว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加、更改和暂停可用性监控"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增、變更和暫停可用性監控"
-          }
-        }
-      }
-    },
     "Active" : {
       "localizations" : {
         "es" : {
@@ -4273,31 +4585,31 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "進行中"
+            "value" : "有効"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "진행 중"
+            "value" : "활성"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "กำลังทำงาน"
+            "value" : "ใช้งานอยู่"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "进行中"
+            "value" : "生效中"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "進行中"
+            "value" : "生效中"
           }
         }
       }
@@ -4458,6 +4770,58 @@
         }
       }
     },
+    "Ask an admin to upgrade" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a un administrador que mejore el plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à un administrateur de changer de forfait"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta admin untuk meningkatkan paket"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者にアップグレードを依頼してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자에게 업그레이드를 요청하세요"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอให้ผู้ดูแลอัปเกรด"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请管理员升级"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請管理員升級"
+          }
+        }
+      }
+    },
     "Ask an administrator" : {
       "localizations" : {
         "es" : {
@@ -4513,210 +4877,54 @@
     "Apple Watch" : {
       "shouldTranslate" : false
     },
-    "Ask %@ to reconnect this Bot." : {
+    "Apple Watch isn’t available on this device" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pide a %@ que vuelva a conectar este Bot."
+            "value" : "Apple Watch no está disponible en este dispositivo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demandez à %@ de reconnecter ce Bot."
+            "value" : "L’Apple Watch n’est pas disponible sur cet appareil"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minta %@ untuk menghubungkan ulang Bot ini."
+            "value" : "Apple Watch tidak tersedia di perangkat ini"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ にこの Bot の再接続を依頼してください。"
+            "value" : "このデバイスではApple Watchを利用できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@님에게 이 Bot을 다시 연결해 달라고 요청하세요."
+            "value" : "이 기기에서는 Apple Watch를 사용할 수 없습니다"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ขอให้ %@ เชื่อมต่อ Bot นี้ใหม่"
+            "value" : "อุปกรณ์นี้ไม่รองรับ Apple Watch"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请 %@ 重新连接这个 Bot。"
+            "value" : "此设备不支持 Apple Watch"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請 %@ 重新連線這個 Bot。"
-          }
-        }
-      }
-    },
-    "Ask %@ to sign this Bot in again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pide a %@ que vuelva a iniciar sesión en este Bot."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez à %@ de reconnecter ce Bot à son compte."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta %@ untuk memasukkan Bot ini lagi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ にこの Bot の再サインインを依頼してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@님에게 이 Bot을 다시 로그인해 달라고 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอให้ %@ ลงชื่อเข้าใช้ Bot นี้อีกครั้ง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请 %@ 让这个 Bot 重新登录。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請 %@ 讓這個 Bot 重新登入。"
-          }
-        }
-      }
-    },
-    "Ask %@ to switch this Bot to another runtime." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pide a %@ que cambie este Bot a otro entorno de ejecución."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez à %@ de passer ce Bot sur un autre environnement d’exécution."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta %@ untuk mengganti Bot ini ke runtime lain."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ にこの Bot を別のランタイムへ切り替えるよう依頼してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@님에게 이 Bot을 다른 런타임으로 전환해 달라고 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอให้ %@ สลับ Bot นี้ไปใช้รันไทม์อื่น"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请 %@ 把这个 Bot 切换到其他运行环境。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請 %@ 把這個 Bot 切換到其他執行環境。"
-          }
-        }
-      }
-    },
-    "Ask the Bot’s owner to fix this." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pide al propietario del Bot que lo solucione."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez au propriétaire du Bot de régler le problème."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minta pemilik Bot untuk memperbaikinya."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot のオーナーに対応を依頼してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot 소유자에게 해결을 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ขอให้เจ้าของ Bot แก้ไข"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请 Bot 的所有者处理。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請 Bot 的擁有者處理。"
+            "value" : "此裝置不支援 Apple Watch"
           }
         }
       }
@@ -8955,6 +9163,58 @@
         }
       }
     },
+    "Learn more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más información"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En savoir plus"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pelajari lebih lanjut"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳しく見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자세히 알아보기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูข้อมูลเพิ่มเติม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "了解更多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "了解更多"
+          }
+        }
+      }
+    },
     "Restarts Nuphos on %@ now to install %@. Every Task running on it stops where it is. Send a message to continue a stopped Task. CLIs are not changed." : {
       "localizations" : {
         "es" : {
@@ -9060,7 +9320,7 @@
       }
     },
     "bot.presence.note" : {
-      "comment" : "A group chat Bot that cannot reply: why, then what to do next (#6838). As on Desktop, Japanese and Chinese join the two sentences without a space.",
+      "comment" : "A Bot out of usage: the backend's sentence, then when it can reply again (#7214). As on Desktop, Japanese and Chinese join the two sentences without a space.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9443,58 +9703,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "行事曆"
-          }
-        }
-      }
-    },
-    "Can" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puede"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Peut"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bisa"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "できること"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "할 수 있는 작업"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ทำได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以"
           }
         }
       }
@@ -9916,58 +10124,6 @@
         }
       }
     },
-    "Can’t" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No puede"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne peut pas"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tidak bisa"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "できないこと"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "할 수 없는 작업"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ทำไม่ได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不可以"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不可以"
-          }
-        }
-      }
-    },
     "Change" : {
       "localizations" : {
         "es" : {
@@ -10332,58 +10488,6 @@
         }
       }
     },
-    "Chat with Bots and work in tasks" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chatear con los Bots y trabajar en tareas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discuter avec les Bots et travailler dans les tâches"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mengobrol dengan Bot dan bekerja di tugas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボットとチャットし、タスクで作業"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "봇과 대화하고 태스크에서 작업"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "แชตกับบอทและทำงานในงานต่างๆ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与 Bot 对话并在任务中工作"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與 Bot 對話並在任務中工作"
-          }
-        }
-      }
-    },
     "Check again" : {
       "localizations" : {
         "es" : {
@@ -10640,6 +10744,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查你的電腦權限…"
+          }
+        }
+      }
+    },
+    "Checking Apple Watch…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando Apple Watch…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de l’Apple Watch…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memeriksa Apple Watch…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchを確認中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch 확인 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังตรวจสอบ Apple Watch…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查 Apple Watch…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查 Apple Watch…"
           }
         }
       }
@@ -13728,6 +13884,58 @@
         }
       }
     },
+    "Computers that run 24/7" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computadoras que funcionan 24/7"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des ordinateurs actifs 24 h/24, 7 j/7"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer yang berjalan 24/7"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 時間稼働するコンピュータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24시간 실행되는 컴퓨터"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์ที่ทำงานตลอด 24/7"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全天候运行的电脑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全天候運行的電腦"
+          }
+        }
+      }
+    },
     "Computers · %lld" : {
       "localizations" : {
         "es" : {
@@ -14660,58 +14868,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先在 Nuphos Desktop 的「連接器」中連接。"
-          }
-        }
-      }
-    },
-    "Connect or remove cloud accounts, clusters, databases and other integrations" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conectar o quitar cuentas de nube, clústeres, bases de datos y otras integraciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecter ou retirer des comptes cloud, clusters, bases de données et autres intégrations"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menghubungkan atau menghapus akun cloud, kluster, database, dan integrasi lain"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クラウドアカウント、クラスター、データベースなどの連携を接続・削除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클라우드 계정, 클러스터, 데이터베이스 및 기타 연동 연결 또는 제거"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เชื่อมต่อหรือนำบัญชีคลาวด์ คลัสเตอร์ ฐานข้อมูล และการเชื่อมต่ออื่นๆ ออก"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接或移除云账号、集群、数据库和其他集成"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連接或移除雲端帳號、叢集、資料庫和其他整合"
           }
         }
       }
@@ -18462,6 +18618,58 @@
         }
       }
     },
+    "Couldn’t confirm the plan. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo confirmar el plan. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de confirmer le forfait. Réessayez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat mengonfirmasi paket. Coba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランを確認できませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요금제를 확인하지 못했습니다. 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยืนยันแพ็กเกจไม่ได้ ลองอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确认方案。请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認方案。請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t create the group chat" : {
       "localizations" : {
         "es" : {
@@ -19294,58 +19502,6 @@
         }
       }
     },
-    "Create and edit Boards, designs, architecture diagrams and team dashboards" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crear y editar Tableros, diseños, diagramas de arquitectura y paneles del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créer et modifier des Boards, des designs, des diagrammes d’architecture et des tableaux de bord d’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Membuat dan mengedit Boards, desain, diagram arsitektur, dan dasbor tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボード、デザイン、アーキテクチャ図、チームダッシュボードを作成・編集"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보드, 디자인, 아키텍처 다이어그램, 팀 대시보드 만들기 및 편집"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สร้างและแก้ไข Boards ดีไซน์ แผนภาพสถาปัตยกรรม และแดชบอร์ดของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建和编辑看板、设计、架构图和团队仪表盘"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立和編輯看板、設計、架構圖和團隊儀表板"
-          }
-        }
-      }
-    },
     "Create computer" : {
       "localizations" : {
         "es" : {
@@ -19550,58 +19706,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立團隊"
-          }
-        }
-      }
-    },
-    "Create Triggers that start work on a schedule or an event" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crear Disparadores que inician trabajo según un horario o un evento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créer des Déclencheurs qui lancent du travail selon un horaire ou un événement"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Membuat Pemicu yang memulai pekerjaan sesuai jadwal atau peristiwa"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スケジュールやイベントで作業を開始するトリガーを作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "일정이나 이벤트에 따라 작업을 시작하는 트리거 만들기"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สร้างทริกเกอร์ที่เริ่มงานตามกำหนดเวลาหรือเหตุการณ์"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建按计划或事件启动工作的触发器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立依排程或事件啟動工作的觸發條件"
           }
         }
       }
@@ -19970,106 +20074,54 @@
         }
       }
     },
-    "Current chat" : {
+    "Current plan" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chat actual"
+            "value" : "Plan actual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Discussion actuelle"
+            "value" : "Forfait actuel"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obrolan saat ini"
+            "value" : "Paket saat ini"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "現在のチャット"
+            "value" : "現在のプラン"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "현재 채팅"
+            "value" : "현재 요금제"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "แชทปัจจุบัน"
+            "value" : "แพ็กเกจปัจจุบัน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前对话"
+            "value" : "当前套餐"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前對話"
-          }
-        }
-      }
-    },
-    "Current group" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grupo actual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Groupe actuel"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grup saat ini"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のグループ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 그룹"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "กลุ่มปัจจุบัน"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前群组"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前群組"
+            "value" : "目前方案"
           }
         }
       }
@@ -21231,58 +21283,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在電腦上從 nuphos.ai 下載並開啟 Nuphos。"
-          }
-        }
-      }
-    },
-    "Draft, approve and run database changes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redactar, aprobar y ejecutar cambios en bases de datos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rédiger, approuver et exécuter des modifications de base de données"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menyusun, menyetujui, dan menjalankan perubahan database"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データベースの変更を作成、承認、実行"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데이터베이스 변경 사항 작성, 승인, 실행"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ร่าง อนุมัติ และเรียกใช้การเปลี่ยนแปลงฐานข้อมูล"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "起草、批准和执行数据库变更"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "草擬、核准和執行資料庫變更"
           }
         }
       }
@@ -24534,6 +24534,58 @@
         }
       }
     },
+    "Group chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats de grupo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discussions de groupe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrolan grup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループチャット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그룹 채팅"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชตกลุ่ม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群聊"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "群組聊天"
+          }
+        }
+      }
+    },
     "Group chats are read-only." : {
       "localizations" : {
         "es" : {
@@ -26057,58 +26109,6 @@
         }
       }
     },
-    "Invite people, change roles and remove members" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invitar personas, cambiar roles y quitar miembros"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inviter des personnes, changer les rôles et retirer des membres"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mengundang orang, mengubah peran, dan menghapus anggota"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ユーザーの招待、ロールの変更、メンバーの削除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사람 초대, 역할 변경, 멤버 제거"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เชิญผู้คน เปลี่ยนบทบาท และนำสมาชิกออก"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请他人、更改角色和移除成员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀請他人、變更角色和移除成員"
-          }
-        }
-      }
-    },
     "Invitation sent again to %@." : {
       "localizations" : {
         "es" : {
@@ -26365,110 +26365,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它會在 %@ 後恢復回覆。"
-          }
-        }
-      }
-    },
-    "It can reply again once its usage resets." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Podrá responder de nuevo cuando se restablezca su uso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il pourra répondre à nouveau une fois son quota réinitialisé."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot ini dapat membalas lagi setelah kuotanya diatur ulang."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用量がリセットされると再び返信できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사용량이 초기화되면 다시 답장할 수 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "จะตอบได้อีกครั้งเมื่อโควตารีเซ็ต"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它的用量重置后就能再回复。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它的用量重設後就能再回覆。"
-          }
-        }
-      }
-    },
-    "It needs a new owner before it can reply." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necesita un nuevo propietario para poder responder."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il lui faut un nouveau propriétaire pour répondre."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot ini memerlukan pemilik baru sebelum bisa membalas."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返信するには新しいオーナーが必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "답장하려면 새 소유자가 필요합니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ต้องมีเจ้าของใหม่ก่อน Bot นี้จึงจะตอบได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它需要新的所有者才能回复。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "它需要新的擁有者才能回覆。"
           }
         }
       }
@@ -28403,6 +28299,58 @@
         }
       }
     },
+    "Loading prices…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando precios…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement des prix…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memuat harga…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "価格を読み込み中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격 불러오는 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังโหลดราคา…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载价格…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在載入價格…"
+          }
+        }
+      }
+    },
     "Loading runtimes…" : {
       "localizations" : {
         "es" : {
@@ -28766,58 +28714,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "管理電腦與執行環境"
-          }
-        }
-      }
-    },
-    "Manage webhooks, MCP servers, runtimes and allowed email domains" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gestionar webhooks, servidores MCP, entornos de ejecución y dominios de correo permitidos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gérer les webhooks, serveurs MCP, environnements d’exécution et domaines e-mail autorisés"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mengelola webhook, server MCP, runtime, dan domain email yang diizinkan"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Webhook、MCP サーバー、ランタイム、許可するメールドメインを管理"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "웹훅, MCP 서버, 런타임, 허용된 이메일 도메인 관리"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "จัดการ Webhook เซิร์ฟเวอร์ MCP รันไทม์ และโดเมนอีเมลที่อนุญาต"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理 Webhook、MCP servers、运行环境和允许的电子邮件域名"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理 Webhook、MCP servers、執行環境和允許的電子郵件網域"
           }
         }
       }
@@ -31222,6 +31118,58 @@
         }
       }
     },
+    "No Apple Watch paired" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún Apple Watch emparejado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune Apple Watch jumelée"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada Apple Watch yang dipasangkan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリング済みのApple Watchがありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페어링된 Apple Watch가 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้จับคู่ Apple Watch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未配对 Apple Watch"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未配對 Apple Watch"
+          }
+        }
+      }
+    },
     "No Bots" : {
       "localizations" : {
         "es" : {
@@ -32106,6 +32054,58 @@
         }
       }
     },
+    "No subscription found for this Apple ID." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ninguna suscripción para este Apple ID."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun abonnement trouvé pour cet identifiant Apple."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada langganan untuk Apple ID ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Apple ID のサブスクリプションは見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Apple ID에 대한 구독을 찾을 수 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบการสมัครสมาชิกสำหรับ Apple ID นี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到此 Apple ID 的订阅。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到此 Apple ID 的訂閱。"
+          }
+        }
+      }
+    },
     "No tasks match your search." : {
       "localizations" : {
         "es" : {
@@ -32940,6 +32940,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nuphos 會在傳送至執行環境的過程中加密，並由執行環境保存；Nuphos 不會保留副本。"
+          }
+        }
+      }
+    },
+    "Nuphos isn’t on your watch yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos aún no está en tu reloj"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos n’est pas encore sur votre montre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos belum ada di jam Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphosはまだ Apple Watch にありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos가 아직 워치에 설치되지 않았습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ยังไม่ได้อยู่บนนาฬิกาของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表上还没有 Nuphos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手錶上還沒有 Nuphos"
           }
         }
       }
@@ -34150,6 +34202,110 @@
         }
       }
     },
+    "Only admins of %@ can change the plan." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo los administradores de %@ pueden cambiar el plan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls les administrateurs de %@ peuvent changer de forfait."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya admin %@ yang dapat mengubah paket."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のプランを変更できるのは管理者だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 요금제는 관리자만 변경할 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เฉพาะผู้ดูแลของ %@ เท่านั้นที่เปลี่ยนแพ็กเกจได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 %@ 的管理员可以更改套餐。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 %@ 的管理員可以變更方案。"
+          }
+        }
+      }
+    },
+    "Only admins of %@ can change the plan. %@ is an admin." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo los administradores de %1$@ pueden cambiar el plan. %2$@ es administrador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls les administrateurs de %1$@ peuvent changer de forfait. %2$@ est administrateur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya admin %1$@ yang dapat mengubah paket. %2$@ adalah admin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ のプランを変更できるのは管理者だけです。%2$@ は管理者です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 요금제는 관리자만 변경할 수 있습니다. %2$@ 님이 관리자입니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เฉพาะผู้ดูแลของ %1$@ เท่านั้นที่เปลี่ยนแพ็กเกจได้ %2$@ เป็นผู้ดูแล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 %1$@ 的管理员可以更改套餐。%2$@ 是管理员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 %1$@ 的管理員可以變更方案。%2$@ 是管理員。"
+          }
+        }
+      }
+    },
     "Only people invited" : {
       "localizations" : {
         "es" : {
@@ -35207,6 +35363,58 @@
         }
       }
     },
+    "Open the Watch app on your iPhone. Under My Watch, scroll to Available Apps and tap Install next to Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la app Watch en tu iPhone. En Mi reloj, ve a Apps disponibles y toca Instalar junto a Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez l’app Watch sur votre iPhone. Dans Ma montre, faites défiler jusqu’à Apps disponibles et touchez Installer à côté de Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka app Watch di iPhone Anda. Di Jam Saya, gulir ke App Tersedia lalu ketuk Pasang di samping Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneでWatchアプリを開きます。「マイウォッチ」の「利用可能なApp」までスクロールし、Nuphosの横の「インストール」をタップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone에서 Watch 앱을 엽니다. 나의 시계에서 사용 가능한 앱까지 스크롤한 다음 Nuphos 옆의 설치를 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแอป Watch บน iPhone ของคุณ ใน นาฬิกาของฉัน เลื่อนไปที่แอปที่ใช้ได้ แล้วแตะ ติดตั้ง ที่อยู่ข้าง Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone 上打开“Watch”App。在“我的手表”中滚动到“可用的 App”，然后轻点 Nuphos 旁的“安装”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone 上打開「Watch」App。在「我的手錶」中捲動到「可用的 App」，然後輕點 Nuphos 旁的「安裝」。"
+          }
+        }
+      }
+    },
     "Open your workspace" : {
       "localizations" : {
         "es" : {
@@ -35988,54 +36196,158 @@
         }
       }
     },
-    "Pair your Apple Watch. If Nuphos doesn’t install automatically, open the Watch app on your iPhone. Under My Watch, find Nuphos in Available Apps and tap Install." : {
+    "Pair your Apple Watch with this iPhone in the Watch app first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enlaza tu Apple Watch. Si Nuphos no se instala automáticamente, abre la app Watch en el iPhone. En Mi reloj, busca Nuphos en Apps disponibles y toca Instalar."
+            "value" : "Primero empareja tu Apple Watch con este iPhone en la app Watch."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jumelez votre Apple Watch. Si Nuphos ne s’installe pas automatiquement, ouvrez l’app Watch sur votre iPhone. Dans Ma montre, trouvez Nuphos sous Apps disponibles et touchez Installer."
+            "value" : "Jumelez d’abord votre Apple Watch avec cet iPhone dans l’app Watch."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pasangkan Apple Watch. Jika Nuphos tidak terpasang secara otomatis, buka app Watch di iPhone. Di Jam Saya, cari Nuphos di bagian App yang Tersedia, lalu ketuk Instal."
+            "value" : "Pasangkan dulu Apple Watch Anda dengan iPhone ini di app Watch."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Watchをペアリングしてください。Nuphosが自動でインストールされない場合は、iPhoneでWatchアプリを開き、「マイウォッチ」の「利用可能なアプリ」でNuphosを探して「インストール」をタップします。"
+            "value" : "まずWatchアプリで、このiPhoneとApple Watchをペアリングしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Watch를 페어링하세요. Nuphos가 자동으로 설치되지 않으면 iPhone에서 Watch 앱을 여세요. ‘나의 시계’의 ‘사용 가능한 앱’에서 Nuphos를 찾아 ‘설치’를 탭하세요."
+            "value" : "먼저 Watch 앱에서 이 iPhone과 Apple Watch를 페어링하세요."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "จับคู่ Apple Watch หาก Nuphos ไม่ได้ติดตั้งโดยอัตโนมัติ ให้เปิดแอป Watch บน iPhone ไปที่ “นาฬิกาของฉัน” ค้นหา Nuphos ใน “แอปที่มีให้ใช้” แล้วแตะ “ติดตั้ง”"
+            "value" : "จับคู่ Apple Watch กับ iPhone เครื่องนี้ในแอป Watch ก่อน"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先配对 Apple Watch。如果未自动安装 Nuphos，请在 iPhone 上打开 Watch App，进入“我的手表”，在“可用 App”中找到 Nuphos，轻点“安装”。"
+            "value" : "请先在“Watch”App 中将 Apple Watch 与此 iPhone 配对。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先配對 Apple Watch。若未自動安裝，請在 iPhone 的 Watch App 打開「我的手錶」，在「可用的 App」找到 Nuphos，點「安裝」。"
+            "value" : "請先在「Watch」App 中將 Apple Watch 與此 iPhone 配對。"
+          }
+        }
+      }
+    },
+    "Parallel Bots and Tasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bots y Tareas en paralelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bots et Tâches en parallèle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot dan Tugas paralel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボットとタスクを並行実行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "봇과 태스크 병렬 실행"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บอทและงานแบบขนาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 和任务并行运行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot 和任務並行執行"
+          }
+        }
+      }
+    },
+    "per month" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "al mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "par mois"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per bulan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月額"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "월"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ต่อเดือน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月"
           }
         }
       }
@@ -37705,6 +38017,58 @@
         }
       }
     },
+    "Privacy Policy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Politique de confidentialité"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kebijakan Privasi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プライバシーポリシー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 처리방침"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นโยบายความเป็นส่วนตัว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱私權政策"
+          }
+        }
+      }
+    },
     "Profile" : {
       "localizations" : {
         "es" : {
@@ -37857,6 +38221,162 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已提議"
+          }
+        }
+      }
+    },
+    "Purchase canceled. You weren’t charged." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compra cancelada. No se te cobró nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achat annulé. Aucun montant n’a été débité."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembelian dibatalkan. Anda tidak dikenai biaya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入をキャンセルしました。料金は請求されていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구입을 취소했습니다. 요금이 청구되지 않았습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยกเลิกการซื้อแล้ว คุณไม่ถูกเรียกเก็บเงิน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消购买。你未被扣费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消購買。你沒有被收費。"
+          }
+        }
+      }
+    },
+    "Purchase complete. Your plan will apply within a few minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compra completada. Tu plan se aplicará en unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achat effectué. Votre forfait s’appliquera dans quelques minutes."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembelian selesai. Paket Anda akan berlaku dalam beberapa menit."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入が完了しました。数分以内にプランが適用されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매가 완료되었습니다. 몇 분 안에 요금제가 적용됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซื้อเรียบร้อยแล้ว แพ็กเกจจะมีผลภายในไม่กี่นาที"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "购买完成。你的方案将在几分钟内生效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購買完成。你的方案會在幾分鐘內生效。"
+          }
+        }
+      }
+    },
+    "Purchase failed. You weren’t charged." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compra falló. No se te cobró nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’achat a échoué. Aucun montant n’a été débité."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembelian gagal. Anda tidak dikenai biaya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入できませんでした。料金は請求されていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구입하지 못했습니다. 요금이 청구되지 않았습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การซื้อไม่สำเร็จ คุณไม่ถูกเรียกเก็บเงิน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "购买失败。你未被扣费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購買失敗。你沒有被收費。"
           }
         }
       }
@@ -38335,6 +38855,58 @@
         }
       }
     },
+    "Raise your wrist and open Nuphos on your watch." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Levanta la muñeca y abre Nuphos en tu reloj."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Levez le poignet et ouvrez Nuphos sur votre montre."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angkat pergelangan tangan Anda dan buka Nuphos di jam."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手首を上げて、Apple WatchでNuphosを開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "손목을 들어 워치에서 Nuphos를 여세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยกข้อมือขึ้นแล้วเปิด Nuphos บนนาฬิกาของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请抬起手腕，并在手表上打开 Nuphos。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請抬起手腕，並在手錶上打開 Nuphos。"
+          }
+        }
+      }
+    },
     "Re: Q3 kickoff" : {
       "localizations" : {
         "zh-Hant" : {
@@ -38654,6 +39226,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommandé"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkomendasikan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おすすめ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추천"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แนะนำ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦"
           }
         }
       }
@@ -39490,54 +40114,54 @@
         }
       }
     },
-    "Rename the team and change its picture" : {
+    "Renews monthly until canceled. Cancel anytime in Settings › Apple ID. Payment is charged to your Apple ID." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar el nombre y la imagen del equipo"
+            "value" : "Se renueva cada mes hasta que lo canceles. Cancela cuando quieras en Ajustes › Apple ID. El pago se cobra a tu Apple ID."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Renommer l’équipe et changer son image"
+            "value" : "Renouvelé chaque mois jusqu’à résiliation. Résiliez à tout moment dans Réglages › Identifiant Apple. Le paiement est débité de votre identifiant Apple."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mengganti nama dan gambar tim"
+            "value" : "Diperpanjang setiap bulan hingga dibatalkan. Batalkan kapan saja di Pengaturan › Apple ID. Pembayaran ditagihkan ke Apple ID Anda."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チーム名と画像を変更"
+            "value" : "キャンセルするまで毎月自動更新されます。設定 › Apple ID でいつでもキャンセルできます。お支払いは Apple ID に請求されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "팀 이름과 사진 변경"
+            "value" : "해지할 때까지 매월 갱신됩니다. 설정 › Apple ID에서 언제든지 해지할 수 있습니다. 결제는 Apple ID로 청구됩니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เปลี่ยนชื่อและรูปภาพของทีม"
+            "value" : "ต่ออายุทุกเดือนจนกว่าจะยกเลิก ยกเลิกได้ทุกเมื่อในการตั้งค่า › Apple ID การชำระเงินจะเรียกเก็บจาก Apple ID ของคุณ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重命名团队并更换图片"
+            "value" : "按月自动续订，直至取消。可随时在“设置” › Apple ID 中取消。费用将从你的 Apple ID 扣除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新命名團隊並更換圖片"
+            "value" : "每月自動續訂，直到取消為止。可隨時在「設定」› Apple ID 中取消。費用將向你的 Apple ID 收取。"
           }
         }
       }
@@ -40952,6 +41576,58 @@
         }
       }
     },
+    "Restore Purchases" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar compras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer les achats"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulihkan Pembelian"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "購入を復元"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구입 내역 복원"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กู้คืนการซื้อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复购买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回復購買項目"
+          }
+        }
+      }
+    },
     "Result" : {
       "localizations" : {
         "es" : {
@@ -41420,58 +42096,6 @@
         }
       }
     },
-    "Run read-only queries on the team’s databases" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ejecutar consultas de solo lectura en las bases de datos del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exécuter des requêtes en lecture seule sur les bases de données de l’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menjalankan kueri hanya-baca di database tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームのデータベースに読み取り専用のクエリを実行"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀의 데이터베이스에 읽기 전용 쿼리 실행"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เรียกใช้คิวรีแบบอ่านอย่างเดียวกับฐานข้อมูลของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对团队的数据库执行只读查询"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對團隊的資料庫執行唯讀查詢"
-          }
-        }
-      }
-    },
     "Role" : {
       "localizations" : {
         "es" : {
@@ -41624,6 +42248,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在電腦上執行 Bot。"
+          }
+        }
+      }
+    },
+    "Run your team’s Bots and Tasks in the cloud." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta los Bots y las Tareas de tu equipo en la nube."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécutez les Bots et les Tâches de votre équipe dans le cloud."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jalankan Bot dan Tugas tim Anda di cloud."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームのボットとタスクをクラウドで実行します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀의 봇과 태스크를 클라우드에서 실행하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันบอทและงานของทีมคุณบนคลาวด์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在云端运行团队的 Bot 和任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在雲端執行團隊的 Bot 和任務。"
           }
         }
       }
@@ -43134,58 +43810,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看先前與 %@ 的對話"
-          }
-        }
-      }
-    },
-    "See the team’s members, Boards, dashboards and connected accounts" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver los miembros, Tableros, paneles y cuentas conectadas del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voir les membres, Boards, tableaux de bord et comptes connectés de l’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Melihat anggota, Boards, dasbor, dan akun terhubung tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームのメンバー、ボード、ダッシュボード、接続済みアカウントを閲覧"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀의 멤버, 보드, 대시보드, 연결된 계정 보기"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ดูสมาชิก Boards แดชบอร์ด และบัญชีที่เชื่อมต่อของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看团队的成员、看板、仪表盘和已连接的账号"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看團隊的成員、看板、儀表板和已連接的帳號"
           }
         }
       }
@@ -45011,6 +45635,58 @@
         }
       }
     },
+    "Shared with your team" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartido con tu equipo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagé avec votre équipe"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibagikan dengan tim Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "チームで共有"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "팀과 공유"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์กับทีมของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与团队共享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與團隊共用"
+          }
+        }
+      }
+    },
     "Sharing unavailable" : {
       "localizations" : {
         "es" : {
@@ -45267,6 +45943,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Mac 上顯示"
+          }
+        }
+      }
+    },
+    "Show on watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en el reloj"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher sur la montre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan di jam"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchに表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "워치에 표시"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แสดงบนนาฬิกา"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手表上显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在手錶上顯示"
           }
         }
       }
@@ -45735,58 +46463,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新登入"
-          }
-        }
-      }
-    },
-    "Sign in again on its computer, or switch this Bot to another runtime." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuelve a iniciar sesión en su ordenador o cambia este Bot a otro entorno de ejecución."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reconnectez-vous sur son ordinateur, ou passez ce Bot sur un autre environnement d’exécution."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masuk lagi di komputernya, atau ganti Bot ini ke runtime lain."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピューター上で再度サインインするか、この Bot を別のランタイムに切り替えてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컴퓨터에서 다시 로그인하거나 이 Bot을 다른 런타임으로 전환하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ลงชื่อเข้าใช้อีกครั้งบนคอมพิวเตอร์ของมัน หรือสลับ Bot นี้ไปใช้รันไทม์อื่น"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在它的电脑上重新登录，或把这个 Bot 切换到其他运行环境。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在它的電腦上重新登入，或把這個 Bot 切換到其他執行環境。"
           }
         }
       }
@@ -48611,6 +49287,58 @@
         }
       }
     },
+    "Subscribe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscribirse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’abonner"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berlangganan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구독하기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สมัครสมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱"
+          }
+        }
+      }
+    },
     "Subscribe to Nuphos Cloud" : {
       "localizations" : {
         "es" : {
@@ -48659,6 +49387,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訂閱 Nuphos Cloud"
+          }
+        }
+      }
+    },
+    "subscribed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una suscripción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abonné"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "berlangganan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録済みです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구독 중입니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สมัครสมาชิกแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱了"
+          }
+        }
+      }
+    },
+    "Subscribing…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscribiendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement en cours…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berlangganan…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구독 중…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังสมัครสมาชิก…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在订阅…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在訂閱…"
           }
         }
       }
@@ -48819,54 +49651,54 @@
         }
       }
     },
-    "Switch between Bots and group chats on the last page of the watch menu. Messages load when you open a chat. Leaving clears your draft." : {
+    "Swipe left or right on the watch menu to switch between Bots and group chats. Messages load when you open a chat. Leaving clears your draft." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambia entre Bots y chats de grupo en la última página del menú del reloj. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
+            "value" : "Desliza a izquierda o derecha en el menú del reloj para cambiar entre Bots y chats de grupo. Los mensajes se cargan al abrir un chat. Al salir, se borra el borrador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passez des Bots aux discussions de groupe et inversement depuis la dernière page du menu de la montre. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
+            "value" : "Faites glisser le menu de la montre vers la gauche ou la droite pour passer des Bots aux discussions de groupe. Les messages se chargent à l’ouverture de la discussion. Votre brouillon est effacé quand vous la quittez."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beralih antara Bot dan obrolan grup di halaman terakhir menu jam. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
+            "value" : "Geser ke kiri atau kanan di menu jam untuk beralih antara Bot dan obrolan grup. Pesan dimuat saat Anda membuka obrolan. Draf dihapus saat Anda keluar dari obrolan."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Watchのメニューの最終ページで、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
+            "value" : "Apple Watchのメニューを左右にスワイプして、ボットとグループチャットを切り替えられます。チャットを開くとメッセージが読み込まれ、閉じると下書きが消えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시계 메뉴의 마지막 페이지에서 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
+            "value" : "시계 메뉴에서 좌우로 살짝 밀어 봇과 그룹 채팅 간에 전환할 수 있습니다. 채팅을 열면 메시지를 불러오고, 나가면 초안이 삭제됩니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "สลับระหว่างบอทกับแชทกลุ่มได้ที่หน้าสุดท้ายของเมนูบนนาฬิกา ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
+            "value" : "ปัดซ้ายหรือขวาบนเมนูของนาฬิกาเพื่อสลับระหว่างบอทกับแชทกลุ่ม ข้อความจะโหลดเมื่อคุณเปิดแชท และฉบับร่างจะถูกลบเมื่อคุณออกจากแชท"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在手表菜单的最后一页切换 Bot 和群组聊天。打开对话时才会加载消息，离开时会清除草稿。"
+            "value" : "在手表菜单上左右轻扫，即可在 Bot 和群组聊天之间切换。打开对话时才会加载消息，离开时会清除草稿。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在手錶選單末頁切換 Bot 和群組聊天。點進對話才會讀取文字，離開時會清除草稿。"
+            "value" : "在手錶選單上左右滑動，即可在 Bot 和群組聊天之間切換。點進對話才會讀取文字，離開時會清除草稿。"
           }
         }
       }
@@ -49075,58 +49907,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切換團隊"
-          }
-        }
-      }
-    },
-    "Switch this Bot to another runtime." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambia este Bot a otro entorno de ejecución."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passez ce Bot sur un autre environnement d’exécution."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ganti Bot ini ke runtime lain."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot を別のランタイムに切り替えてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot을 다른 런타임으로 전환하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "สลับ Bot นี้ไปใช้รันไทม์อื่น"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把这个 Bot 切换到其他运行环境。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把這個 Bot 切換到其他執行環境。"
           }
         }
       }
@@ -50281,6 +51061,58 @@
         }
       }
     },
+    "Terms of Use" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Términos de uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conditions d’utilisation"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketentuan Penggunaan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用規約"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이용 약관"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อกำหนดการใช้งาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用条款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用條款"
+          }
+        }
+      }
+    },
     "That device will need to sign in again." : {
       "localizations" : {
         "es" : {
@@ -50693,58 +51525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行這個執行環境的電腦已離線。請在那台電腦上開啟 Nuphos，或切換到其他執行環境。"
-          }
-        }
-      }
-    },
-    "The computer this Bot runs on is asleep or disconnected." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El ordenador donde se ejecuta este Bot está en reposo o desconectado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’ordinateur sur lequel tourne ce Bot est en veille ou déconnecté."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Komputer tempat Bot ini berjalan sedang tidur atau terputus."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot が動作しているコンピューターがスリープ中か、接続が切れています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot이 실행되는 컴퓨터가 절전 모드이거나 연결이 끊겼습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คอมพิวเตอร์ที่ Bot นี้ทำงานอยู่กำลังพักเครื่องหรือขาดการเชื่อมต่อ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Bot 所在的电脑已休眠或断开连接。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Bot 所在的電腦已休眠或中斷連線。"
           }
         }
       }
@@ -51962,6 +52742,58 @@
         }
       }
     },
+    "The watch shows only ticked pages, in this order. Pages that are off are not sent to the watch, and what it kept of them is cleared. At least one stays on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reloj solo muestra las páginas marcadas, en este orden. Las páginas desactivadas no se envían al reloj y se borra lo que conservaba de ellas. Al menos una permanece activada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La montre n’affiche que les pages cochées, dans cet ordre. Les pages désactivées ne sont pas envoyées à la montre et ce qu’elle en gardait est effacé. Au moins une reste activée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jam hanya menampilkan halaman yang dicentang, dalam urutan ini. Halaman yang dimatikan tidak dikirim ke jam, dan data yang tersimpan di jam dihapus. Setidaknya satu tetap aktif."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watchにはチェックしたページだけがこの順に表示されます。オフにしたページはWatchに送信されず、Watchに残っていたデータも消去されます。少なくとも1つはオンのままです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "워치에는 선택한 페이지만 이 순서로 표시됩니다. 꺼 둔 페이지는 워치로 전송되지 않으며 워치에 남아 있던 내용도 지워집니다. 최소 하나는 켜져 있어야 합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นาฬิกาจะแสดงเฉพาะหน้าที่เลือก ตามลำดับนี้ หน้าที่ปิดไว้จะไม่ถูกส่งไปยังนาฬิกา และข้อมูลที่นาฬิกาเก็บไว้จะถูกล้าง ต้องเปิดไว้อย่างน้อยหนึ่งหน้า"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表只显示已勾选的页面，顺序固定如此。关闭的页面不会发送到手表，手表上留存的内容也会清除。至少保留一项开启。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手錶只顯示已勾選的頁面，順序固定如此。關閉的頁面不會傳送到手錶，手錶上留存的內容也會清除。至少保留一項開啟。"
+          }
+        }
+      }
+    },
     "Thinking" : {
       "localizations" : {
         "es" : {
@@ -52118,6 +52950,58 @@
         }
       }
     },
+    "This Bot can’t reply right now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Bot no puede responder ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Bot ne peut pas répondre pour le moment."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot ini tidak dapat membalas saat ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Bot は今は返信できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Bot은 지금 답장할 수 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot นี้ตอบกลับไม่ได้ในขณะนี้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个 Bot 目前无法回复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Bot 目前無法回覆。"
+          }
+        }
+      }
+    },
     "This account's session expired. Sign in again." : {
       "localizations" : {
         "es" : {
@@ -52166,266 +53050,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個帳號的登入已過期。請重新登入。"
-          }
-        }
-      }
-    },
-    "This Bot is signed out on its computer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Bot cerró sesión en su ordenador."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Bot est déconnecté de son ordinateur."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot ini sudah keluar di komputernya."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot はコンピューター上でサインアウトしています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot이 컴퓨터에서 로그아웃되었습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot นี้ออกจากระบบบนคอมพิวเตอร์ของตัวเองแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Bot 在它的电脑上已退出登录。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Bot 在它的電腦上已登出。"
-          }
-        }
-      }
-    },
-    "This Bot ran out of usage." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Bot se quedó sin uso disponible."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Bot a épuisé son quota."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kuota Bot ini habis."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot は使用量の上限に達しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot의 사용량이 소진되었습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bot นี้ใช้งานครบโควตาแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Bot 的用量已用完。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Bot 的用量已用完。"
-          }
-        }
-      }
-    },
-    "This Bot’s owner left the team." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El propietario de este Bot dejó el equipo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le propriétaire de ce Bot a quitté l’équipe."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pemilik Bot ini telah keluar dari tim."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot のオーナーはチームを離れました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot의 소유자가 팀을 떠났습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เจ้าของ Bot นี้ออกจากทีมแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Bot 的所有者已离开团队。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Bot 的擁有者已離開團隊。"
-          }
-        }
-      }
-    },
-    "This Bot’s runtime was deleted." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El entorno de ejecución de este Bot se eliminó."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’environnement d’exécution de ce Bot a été supprimé."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runtime Bot ini telah dihapus."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot のランタイムは削除されました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot의 런타임이 삭제되었습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "รันไทม์ของ Bot นี้ถูกลบแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Bot 的运行环境已被删除。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Bot 的執行環境已被刪除。"
-          }
-        }
-      }
-    },
-    "This Bot’s runtime was turned off." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El entorno de ejecución de este Bot se desactivó."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’environnement d’exécution de ce Bot a été désactivé."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Runtime Bot ini telah dinonaktifkan."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Bot のランタイムは無効になっています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Bot의 런타임이 비활성화되었습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "รันไทม์ของ Bot นี้ถูกปิดใช้งานแล้ว"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Bot 的运行环境已被停用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Bot 的執行環境已被停用。"
           }
         }
       }
@@ -53819,6 +54443,58 @@
         }
       }
     },
+    "This subscription belongs to another team." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta suscripción pertenece a otro equipo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet abonnement appartient à une autre équipe."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langganan ini milik tim lain."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサブスクリプションは別のチームのものです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 구독은 다른 팀의 것입니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การสมัครสมาชิกนี้เป็นของทีมอื่น"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此订阅属于另一个团队。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此訂閱屬於另一個團隊。"
+          }
+        }
+      }
+    },
     "This task is no longer running." : {
       "localizations" : {
         "es" : {
@@ -54231,6 +54907,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "給 %@。更換 Bot"
+          }
+        }
+      }
+    },
+    "To change or cancel your plan, open Billing in Nuphos on the web." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para cambiar o cancelar tu plan, abre Facturación en Nuphos en la web."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour modifier ou résilier votre forfait, ouvrez Facturation dans Nuphos sur le web."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untuk mengubah atau membatalkan paket, buka Penagihan di Nuphos versi web."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プランの変更や解約は、Web 版 Nuphos の「請求」から行えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요금제를 변경하거나 해지하려면 웹의 Nuphos에서 결제를 여세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากต้องการเปลี่ยนหรือยกเลิกแพ็กเกจ ให้เปิดการเรียกเก็บเงินใน Nuphos บนเว็บ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需更改或取消套餐，请在网页版 Nuphos 中打开“账单”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需變更或取消方案，請在網頁版 Nuphos 開啟「帳單」。"
           }
         }
       }
@@ -56951,6 +57679,58 @@
         }
       }
     },
+    "Use an iPhone paired with an Apple Watch to sync with it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un iPhone emparejado con un Apple Watch para sincronizar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez un iPhone jumelé à une Apple Watch pour synchroniser."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan iPhone yang dipasangkan dengan Apple Watch untuk menyinkronkan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期するには、Apple WatchとペアリングしたiPhoneを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동기화하려면 Apple Watch와 페어링된 iPhone을 사용하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ iPhone ที่จับคู่กับ Apple Watch เพื่อซิงค์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用已与 Apple Watch 配对的 iPhone 进行同步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請使用已與 Apple Watch 配對的 iPhone 進行同步。"
+          }
+        }
+      }
+    },
     "Use HTTPS and sign in to the current server again before enabling sync." : {
       "localizations" : {
         "es" : {
@@ -57623,58 +58403,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用建議：%@"
-          }
-        }
-      }
-    },
-    "Use the team’s cloud, Kubernetes and Git credentials" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar las credenciales de nube, Kubernetes y Git del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utiliser les identifiants cloud, Kubernetes et Git de l’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memakai kredensial cloud, Kubernetes, dan Git tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームのクラウド、Kubernetes、Git の認証情報を使用"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀의 클라우드, Kubernetes, Git 자격 증명 사용"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ใช้ข้อมูลรับรองคลาวด์ Kubernetes และ Git ของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用团队的云、Kubernetes 和 Git 凭据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用團隊的雲端、Kubernetes 和 Git 憑證"
           }
         }
       }
@@ -58913,6 +59641,58 @@
         }
       }
     },
+    "Voice input included" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada de voz incluida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisie vocale incluse"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termasuk input suara"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力付き"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 입력 포함"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รวมการป้อนด้วยเสียง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含语音输入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含語音輸入"
+          }
+        }
+      }
+    },
     "Wait for the current reply to finish before changing model settings." : {
       "localizations" : {
         "es" : {
@@ -59381,58 +60161,6 @@
         }
       }
     },
-    "Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa o vuelve a conectar el ordenador, o abre de nuevo Nuphos después de una actualización. También puedes cambiar este Bot a otro entorno de ejecución."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réveillez ou reconnectez l’ordinateur, ou rouvrez Nuphos après une mise à jour. Vous pouvez aussi passer ce Bot sur un autre environnement d’exécution."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bangunkan atau hubungkan ulang komputernya, atau buka lagi Nuphos setelah pembaruan. Anda juga dapat mengganti Bot ini ke runtime lain."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンピューターをスリープ解除または再接続するか、アップデート後に Nuphos を開き直してください。この Bot を別のランタイムに切り替えることもできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 다른 런타임으로 전환할 수도 있습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ปลุกหรือเชื่อมต่อคอมพิวเตอร์ใหม่ หรือเปิด Nuphos อีกครั้งหลังอัปเดต คุณยังสลับ Bot นี้ไปใช้รันไทม์อื่นได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到其他运行环境。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喚醒或重新連線這台電腦，或在更新後重新開啟 Nuphos。也可以把這個 Bot 切換到其他執行環境。"
-          }
-        }
-      }
-    },
     "Watch" : {
       "localizations" : {
         "es" : {
@@ -59485,106 +60213,106 @@
         }
       }
     },
-    "Watch app installed" : {
+    "Watch not reachable" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App del reloj instalada"
+            "value" : "No se puede conectar con el reloj"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App installée sur la montre"
+            "value" : "Montre injoignable"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App jam terpasang"
+            "value" : "Jam tidak terjangkau"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watchアプリはインストール済みです"
+            "value" : "Apple Watchに接続できません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시계 앱 설치됨"
+            "value" : "워치에 연결할 수 없습니다"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ติดตั้งแอปบนนาฬิกาแล้ว"
+            "value" : "เชื่อมต่อนาฬิกาไม่ได้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已安装手表版"
+            "value" : "无法连接手表"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已安裝手錶版"
+            "value" : "無法連線到手錶"
           }
         }
       }
     },
-    "Watch app not connected" : {
+    "Watch connected" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app del reloj no está conectada"
+            "value" : "Reloj conectado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App de la montre non connectée"
+            "value" : "Montre connectée"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App jam belum terhubung"
+            "value" : "Jam terhubung"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watchアプリに接続されていません"
+            "value" : "Apple Watchに接続済み"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시계 앱이 연결되지 않음"
+            "value" : "워치 연결됨"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ยังไม่ได้เชื่อมต่อกับแอปบนนาฬิกา"
+            "value" : "เชื่อมต่อนาฬิกาแล้ว"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未连接手表版"
+            "value" : "手表已连接"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未連上手錶版"
+            "value" : "手錶已連線"
           }
         }
       }
@@ -60594,6 +61322,58 @@
         }
       }
     },
+    "while you’re away" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mientras no estás"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pendant votre absence"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saat Anda pergi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたが離れている間も"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자리를 비운 동안에도"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แม้ในขณะที่คุณไม่อยู่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即使你不在"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即使你不在"
+          }
+        }
+      }
+    },
     "Who receives this data" : {
       "comment" : "Legal text",
       "localizations" : {
@@ -61345,58 +62125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寫入檔案"
-          }
-        }
-      }
-    },
-    "Write the team’s skills, instructions and memories" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribir las habilidades, instrucciones y memorias del equipo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rédiger les compétences, instructions et mémoires de l’équipe"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menulis skill, instruksi, dan memori tim"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チームのスキル、指示、メモリを書き込み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "팀의 스킬, 지침, 메모리 작성"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เขียนทักษะ คำสั่ง และความจำของทีม"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编写团队的技能、指令和记忆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撰寫團隊的技能、指示和記憶"
           }
         }
       }
@@ -62547,6 +63275,58 @@
         }
       }
     },
+    "Your Bots keep working" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus Bots siguen trabajando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos Bots continuent de travailler"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot Anda terus bekerja"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボットは働き続けます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "봇은 계속 일합니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บอทของคุณทำงานต่อไป"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 持续工作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 持續工作"
+          }
+        }
+      }
+    },
     "Your Bots' latest posts, the ones that need you first." : {
       "localizations" : {
         "es" : {
@@ -63409,6 +64189,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的工作區"
+          }
+        }
+      }
+    },
+    "You’re already" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous êtes déjà"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda sudah"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでに"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已经"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已經"
           }
         }
       }
@@ -65599,13 +66431,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享给"
+            "value" : "分享给"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享給"
+            "value" : "分享給"
           }
         }
       }
@@ -65651,13 +66483,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享给 %@"
+            "value" : "分享给 %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "共享給 %@"
+            "value" : "分享給 %@"
           }
         }
       }
@@ -66596,6 +67428,514 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google Slides 已連接。請向我索取一份簡報的連結，再讀取它的標題和各張投影片的標題，不做任何修改。"
+          }
+        }
+      }
+    },
+    "%lld files are attached separately. The watch can't open them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file is attached separately. The watch can't open it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files are attached separately. The watch can't open them."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld archivo adjunto aparte. El reloj no puede abrirlo."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %lld archivos adjuntos aparte. El reloj no puede abrirlos."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fichier est joint séparément. La montre ne peut pas l'ouvrir."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fichiers sont joints séparément. La montre ne peut pas les ouvrir."
+                }
+              }
+            }
+          }
+        },
+        "id" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file dilampirkan terpisah. Jam tidak dapat membukanya."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "別途添付ファイルが %lld 件あります。ウォッチでは開けません。"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "별도 첨부 파일 %lld개가 있습니다. 워치에서는 열 수 없습니다."
+                }
+              }
+            }
+          }
+        },
+        "th" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "มีไฟล์แนบแยกต่างหาก %lld ไฟล์ นาฬิกาเปิดไม่ได้"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "另有 %lld 个附件，手表无法打开。"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "另有 %lld 個附件，手錶無法開啟。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Cost: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coste: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coût : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biaya: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "費用：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비용: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค่าใช้จ่าย: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "费用：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "費用：%@"
+          }
+        }
+      }
+    },
+    "Do this on the computer \"%@\", then tap the button below." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazlo en el ordenador «%@» y luego toca el botón de abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites-le sur l’ordinateur « %@ », puis touchez le bouton ci-dessous."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lakukan di komputer \"%@\", lalu ketuk tombol di bawah."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピューター「%@」で操作してから、下のボタンをタップしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터 \"%@\"에서 진행한 뒤 아래 버튼을 탭하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำบนคอมพิวเตอร์ \"%@\" แล้วแตะปุ่มด้านล่าง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在电脑“%@”上完成，再点下方按钮。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在電腦「%@」上完成，再點下方按鈕。"
+          }
+        }
+      }
+    },
+    "Member" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miembro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anggota"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メンバー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멤버"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สมาชิก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成員"
+          }
+        }
+      }
+    },
+    "Plan step separator" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", "
+          }
+        }
+      }
+    },
+    "Plan: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rencana: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラン：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계획: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แผน: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计划：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計畫：%@"
+          }
+        }
+      }
+    },
+    "Steps %lld: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos %1$lld: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étapes %1$lld : %2$@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langkah %1$lld: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステップ %1$lld：%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단계 %1$lld: %2$@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขั้นตอน %1$lld: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步骤 %1$lld：%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步驟 %1$lld：%2$@"
+          }
+        }
+      }
+    },
+    "Worst case: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peor caso: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pire cas : %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasus terburuk: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最悪の場合：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최악의 경우: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรณีเลวร้ายที่สุด: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最坏情况：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最壞情況：%@"
           }
         }
       }

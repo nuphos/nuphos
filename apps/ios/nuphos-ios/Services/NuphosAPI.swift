@@ -208,6 +208,7 @@ extension NuphosAPI {
         request.httpMethod = "GET"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(AgentChatAPI.appLanguage, forHTTPHeaderField: "Accept-Language")
         request.setValue("nuphos-ios/\(appVersion)", forHTTPHeaderField: "x-atlas-client")
         request.setValue(AccountAPI.aiConsentVersion, forHTTPHeaderField: "x-nuphos-ai-consent-version")
         request.timeoutInterval = timeout

@@ -352,6 +352,9 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithTag("home-create").performClick()
             compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
             compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            // #6196: the sheet is its own window. A tap before that window has focus shows the keyboard,
+            // and the focus change that follows hides it again.
+            compose.waitUntil(8_000) { compose.runOnIdle { WindowInspector.getGlobalWindowViews().lastOrNull()?.hasWindowFocus() == true } }
             compose.onNode(hasSetTextAction()).performClick()
             // #6196: the keyboard sometimes never shows. A stopped keyboard app does exactly that, so say whether it ran.
             if (runCatching { compose.waitUntil(8_000) { keyboardTop() != null } }.isFailure) {

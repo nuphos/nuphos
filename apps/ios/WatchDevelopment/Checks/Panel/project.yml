@@ -12,7 +12,7 @@ targets:
   Panel:
     type: application
     platform: iOS
-    sources: [Host.swift, Panel.swift, Design.swift, Common.swift, LiveWire.swift, BotPicker.swift, BotAvatars.xcassets]
+    sources: [Host.swift, Panel.swift, Design.swift, Common.swift, LiveWire.swift, BotPicker.swift, InboxViews.swift, Texts.swift, Localizable.xcstrings, WatchLinkStatus.swift, BotAvatars.xcassets, SectionIcons.xcassets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.localdemo.nuphos.watchpanel.simu
@@ -35,4 +35,6 @@ schemes:
       targets:
         Panel: all
     test:
+      language: zh-Hant
+      region: TW
       targets: [PanelTests]

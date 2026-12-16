@@ -582,6 +582,8 @@ These are the settings you're most likely to change. Each one is documented in
 | `backend.serviceAccount` | none | Creates or names a service account, for example for cloud workload identity |
 | `backend.extraVolumes`, `backend.extraVolumeMounts` | `[]` | Extra files, such as a CA bundle for your database |
 | `backend.resources` | 250m CPU, 512Mi memory | Pod size. `nodeSelector`, `tolerations` and `affinity` place the pod. |
+| `voice.geminiApiKey` | none | The Gemini API key for live voice calls. Without it, live voice calls are off. With `secrets.existingSecret`, put `GEMINI_API_KEY` there instead. |
+| `voice.monthlyMinutes` | none, no limit | The voice minutes each team may use per month. See [Voice minutes](/billing#voice-minutes). |
 
 ### Data services
 

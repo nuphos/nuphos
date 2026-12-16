@@ -15,6 +15,7 @@ export type ResolvedPrompt = {
 }
 
 const SYSTEM_PROMPT_FILE = 'atlas-agent-system.md'
+const MEMORY_SECTION_FILE = 'atlas-agent-memory.md'
 
 // Keyed on the file's mtime, not just its name. A prompt is a plain .md, so
 // `bun --hot` never reloads one — editing a prompt and seeing no change until
@@ -75,14 +76,16 @@ export function renderPromptTemplate(
   return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => String(vars[key] ?? ''))
 }
 
+/** `memory: false` leaves out how to use the memory tools, for an agent that has none. */
 export async function getSystemPrompt(
   locale: string,
-  vars: Record<string, string | number> = {},
+  { memory = true } = {},
 ): Promise<ResolvedPrompt> {
   const template = loadTemplate(SYSTEM_PROMPT_FILE)
+  const vars = { locale, memory: memory ? loadTemplate(MEMORY_SECTION_FILE).trimEnd() : '' }
 
   return {
-    prompt: renderPromptTemplate(SYSTEM_PROMPT_FILE, template, { locale, ...vars }),
+    prompt: renderPromptTemplate(SYSTEM_PROMPT_FILE, template, vars, ['memory']),
     source: 'repo',
     slug: SYSTEM_PROMPT_FILE,
   }

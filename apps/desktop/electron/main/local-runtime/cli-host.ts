@@ -165,7 +165,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       allowLocalExec: true,
     })
   },
-  createProcess: () => new OpenabProcess({ ownsMachine: ownsMachine(deviceCredential) }),
+  createProcess: () => new OpenabProcess(),
   probeModels: bundledModelProbe(bundle),
   createTunnel: withE2eStagedUpdate(stop, (runtime, runtimeStatus, onChange, runtimeInstances) => {
     const [agentStatus, agentInstances] = agentUpdates.wrap(runtimeStatus, runtimeInstances)
@@ -227,10 +227,7 @@ const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 // Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
 const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
-const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, {
-  ownsMachine: ownsMachine(deviceCredential),
-  log,
-})
+const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, { log })
 
 /** The tunnel's desktops, whose holders ride along with the agents' status. */
 function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances) {

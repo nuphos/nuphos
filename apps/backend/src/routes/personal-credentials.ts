@@ -11,7 +11,12 @@ import {
   stagePersonalCredentialOAuth,
   startPersonalCredentialOAuth,
 } from '@/lib/personal-credentials'
+import {
+  claimCustomMcpOAuth,
+  stageCustomMcpOAuth,
+} from '@/lib/personal-credentials/custom-mcp-oauth'
 import { requireAuth } from '@/middleware/auth'
+import { CUSTOM_MCP_PROVIDER } from '@/models'
 
 import type { AuthVariables } from '@/middleware/auth'
 import type { PersonalCredentialProvider } from '@/models'
@@ -59,10 +64,16 @@ personalCredentialRoutes.post('/:provider/complete', requireAuth, async (c) => {
     throw new AppError(400, 'invalid_request', 'Body must include the callback state and code')
   }
 
+  const rawProvider = c.req.param('provider')
+
+  if (rawProvider === CUSTOM_MCP_PROVIDER) {
+    return c.json(await claimCustomMcpOAuth(c.get('userId'), body.state, body.code))
+  }
+
   return c.json(
     await claimPersonalCredential(
       c.get('userId'),
-      providerParam(c.req.param('provider')),
+      providerParam(rawProvider),
       body.state,
       body.code,
     ),
@@ -83,7 +94,9 @@ personalCredentialRoutes.delete('/:provider', requireAuth, async (c) => {
 // Public: the provider redirects the browser here. The state ties the code to
 // the member who started the flow; it is single-use and expires in 10 minutes.
 personalCredentialRoutes.get('/:provider/callback', async (c) => {
-  const provider = providerParam(c.req.param('provider'))
+  const rawProvider = c.req.param('provider')
+  const provider =
+    rawProvider === CUSTOM_MCP_PROVIDER ? CUSTOM_MCP_PROVIDER : providerParam(rawProvider)
   const state = c.req.query('state') ?? ''
   const code = c.req.query('code') ?? ''
   // Composio returns with status and connected_account_id instead of a code.
@@ -96,7 +109,12 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
     return back({ provider, ...(state ? { state } : {}), error: error ?? 'missing_code' })
   }
   try {
-    return back({ provider, ...(await stagePersonalCredentialOAuth(provider, state, code)) })
+    const staged =
+      provider === CUSTOM_MCP_PROVIDER
+        ? await stageCustomMcpOAuth(state, code, c.req.query('iss'))
+        : await stagePersonalCredentialOAuth(provider, state, code)
+
+    return back({ provider, ...staged })
   } catch (error) {
     logError('personal_credential.callback_failed', error, { provider })
 

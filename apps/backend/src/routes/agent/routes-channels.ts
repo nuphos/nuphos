@@ -83,10 +83,14 @@ function channelOrNotFound(conversation: AgentConversation | null): AgentConvers
   return conversation
 }
 
-async function agentsResponse(channel: AgentConversation | null) {
+async function agentsResponse(
+  c: Context<{ Variables: AuthVariables }>,
+  channel: AgentConversation | null,
+) {
   const found = channelOrNotFound(channel)
+  const viewer = { id: c.get('userId'), acceptLanguage: c.req.header('accept-language') }
 
-  return { agents: await withPresence(found.teamId, await listChannelAgents(found)) }
+  return { agents: await withPresence(found.teamId, await listChannelAgents(found), viewer) }
 }
 
 channelRoutes.post('/channels', async (c) => {
@@ -156,12 +160,9 @@ channelRoutes.get('/channels/mentions', async (c) => {
 
 channelRoutes.get('/conversations/:sessionId/agents', async (c) => {
   const teamId = await requireTeam(c)
+  const channel = await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId)
 
-  return c.json(
-    await agentsResponse(
-      await getReadableConversation(c.req.param('sessionId'), c.get('userId'), teamId),
-    ),
-  )
+  return c.json(await agentsResponse(c, channel))
 })
 
 // Adding an agent is its owner's word that everyone here may talk to it, so only its
@@ -190,7 +191,7 @@ channelRoutes.post('/conversations/:sessionId/agents', async (c) => {
   await greetFromTask(userId, teamId, agentSessionId, channel)
   if (channel && joins) await steerMembershipNotice(agentSessionId, teamId, channel, true)
 
-  return c.json(await agentsResponse(channel))
+  return c.json(await agentsResponse(c, channel))
 })
 
 // Either side may end it: the channel's owner, or the agent's owner, even when
@@ -271,6 +272,7 @@ channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
       userId,
       'nuphos',
       c.req.header('X-Nuphos-Device-Id')?.trim() || undefined,
+      token,
     ),
     resolveMentions(teamId, body.mentions, userId),
   ])
