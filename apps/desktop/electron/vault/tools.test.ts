@@ -24,7 +24,7 @@ const backend = createServer((request, response) => {
       url: request.url,
       authorization: request.headers.authorization,
       // As the backend reads it, a leading byte order mark dropped.
-      body: JSON.parse(body.replace(/^﻿/, '')),
+      body: JSON.parse(body.replace(/^\uFEFF/, '')),
     })
     response.writeHead(200, { 'content-type': 'application/json' }).end('{"result":"done"}')
   })
@@ -120,7 +120,7 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url
   const batch = [{ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'channel_read' } }]
   const params = { name: 'channel_post', arguments: { channelId: 'channel-1', text: 'marked' } }
-  const marked = `﻿${JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params })}`
+  const marked = `\uFEFF${JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params })}`
   const raw = (body: string) =>
     fetch(endpoint, { method: 'POST', body }).then(
       async (answer) => [answer.status, await answer.text()] as const,
