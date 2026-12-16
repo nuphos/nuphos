@@ -22,7 +22,7 @@ export function SidebarSearchButton({ onSearch }: { onSearch: () => void }) {
           noteSearchSource('button')
           onSearch()
         }}
-        className="titlebar-no-drag w-8 h-8 rounded-md flex items-center justify-center text-tertiary transition-colors hover:text-secondary hover:bg-[var(--sidebar-overlay-hover)]"
+        className="titlebar-no-drag size-7 rounded-md flex items-center justify-center text-tertiary transition-colors hover:text-secondary hover:bg-[var(--sidebar-overlay-hover)]"
         aria-label={t('Search')}
         data-search-trigger
       >

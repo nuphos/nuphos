@@ -267,7 +267,7 @@ export const MessageResponse = memo(
         <Streamdown
           mode={streaming ? 'streaming' : 'static'}
           isAnimating={streaming}
-          controls={{ code: { copy: true, download: false }, table: false, mermaid: false }}
+          controls={{ code: { copy: true, download: false }, table: false }}
           lineNumbers={false}
           // cjk: ends an autolink at CJK punctuation. Without it `https://…/ec2，然後`
           // swallows the rest of the sentence into the href.

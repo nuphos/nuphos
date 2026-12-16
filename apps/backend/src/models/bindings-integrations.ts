@@ -202,8 +202,7 @@ export type ResendIntegrationBinding = {
   access?: BindingAccess
 }
 
-// A connector reached through Composio (Figma, Supabase, Vercel, Canva). Composio holds the grant; the
-// binding keeps the connected account and the provider identity read on the callback.
+// Composio-backed connector (Figma, Supabase, Vercel, Canva); Composio holds the OAuth grant.
 type ComposioIntegrationBinding = {
   id: ObjectId
   label: string
@@ -214,6 +213,7 @@ type ComposioIntegrationBinding = {
   authorizedBy: string
   createdAt: Date
   access?: BindingAccess
+  writeEnabled?: boolean
 }
 
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }

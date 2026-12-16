@@ -12,6 +12,7 @@ import {
   goToSurface,
   recordSurface,
   retainSurfaces,
+  setBotTaskSurface,
   stepSurface,
 } from './workspaceSurfaceHistory.ts'
 import {
@@ -49,16 +50,13 @@ function writeTabOwner(
   state: WorkspaceState,
   tabId: string,
   update: (bucket: TabBucket) => TabBucket,
-): WorkspaceState {
+) {
   const location = selectTabLocation(state, tabId)
 
   return location ? writeBucket(state, location.sessionKey, update) : state
 }
 
-function writeEveryBucket(
-  state: WorkspaceState,
-  update: (bucket: TabBucket) => TabBucket,
-): WorkspaceState {
+function writeEveryBucket(state: WorkspaceState, update: (bucket: TabBucket) => TabBucket) {
   return Object.keys(state.buckets).reduce((acc, key) => writeBucket(acc, key, update), state)
 }
 
@@ -78,6 +76,7 @@ function selectSession(
   if (
     newChatRequest === state.newChatRequest &&
     action.sessionId === state.sessionId &&
+    state.botTaskSessionId === null &&
     action.readOnly === state.sessionReadOnly &&
     teamScope === state.teamScope &&
     mainPageOpen === state.mainPageOpen
@@ -88,6 +87,7 @@ function selectSession(
   return {
     ...state,
     sessionId: action.sessionId,
+    botTaskSessionId: null,
     newChatRequest,
     sessionReadOnly: action.readOnly,
     teamScope,
@@ -104,18 +104,21 @@ function openMainPage(
 ): WorkspaceState {
   const next = writeBucket(state, MAIN_PAGE_BUCKET_KEY, (bucket) => {
     const active = bucket.tabs.find((tab) => tab.id === bucket.activeTabId)
-    let opened = bucket
+    const opened =
+      active?.scope.teamId === teamId
+        ? bucket
+        : (() => {
+            const tab = deps.createTab(teamId)
 
-    if (active?.scope.teamId !== teamId) {
-      const tab = deps.createTab(teamId)
-
-      opened = { ...bucket, tabs: [tab], activeTabId: tab.id }
-    }
+            return { ...bucket, tabs: [tab], activeTabId: tab.id }
+          })()
 
     return updater && opened.activeTabId ? updateTabIn(opened, opened.activeTabId, updater) : opened
   })
 
-  return next.mainPageOpen ? next : { ...next, mainPageOpen: true }
+  return next.mainPageOpen && next.botTaskSessionId === null
+    ? next
+    : { ...next, mainPageOpen: true, botTaskSessionId: null }
 }
 
 function retainTeams(
@@ -149,6 +152,7 @@ function removeTeam(state: WorkspaceState, teamId: string): WorkspaceState {
 const WORKSPACE_LEVEL_ACTIONS = [
   'selectSession',
   'openMainPage',
+  'setBotTask',
   'stepSurface',
   'goToSurface',
   'forgetSession',
@@ -227,6 +231,8 @@ function applyAction(
       return selectSession(state, action)
     case 'openMainPage':
       return openMainPage(state, action.teamId, deps, action.updater)
+    case 'setBotTask':
+      return setBotTaskSurface(state, action.sessionId)
     case 'forgetSession':
       return forgetSession(state, action.sessionId)
     case 'stepSurface':
@@ -283,11 +289,11 @@ export function workspaceReducer(
 
   if (next === state) return state
 
-  return finalizeWorkspaceState(
-    state,
-    action.type === 'stepSurface' || action.type === 'goToSurface'
-      ? next
-      : recordSurface(next, action.type === 'updateTab' ? action.history : undefined),
-    deps,
-  )
+  const skipRecord =
+    action.type === 'stepSurface' ||
+    action.type === 'goToSurface' ||
+    (action.type === 'setBotTask' && next.surfaceHistoryIndex !== state.surfaceHistoryIndex)
+  const history = action.type === 'updateTab' ? action.history : undefined
+
+  return finalizeWorkspaceState(state, skipRecord ? next : recordSurface(next, history), deps)
 }
