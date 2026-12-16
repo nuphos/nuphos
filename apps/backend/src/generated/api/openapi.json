@@ -642,90 +642,6 @@
                         "additionalProperties": false
                       }
                     },
-                    "monidIntegrations": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "integrationId": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "vaultOwnerUserId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "vaultItemName": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "integrationId",
-                          "label",
-                          "vaultOwnerUserId",
-                          "vaultItemName"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "default": []
-                    },
-                    "managedConnectors": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "enum": [
-                              "monid"
-                            ]
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "included",
-                              "exhausted"
-                            ]
-                          },
-                          "includedUsd": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "spentUsd": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "heldUsd": {
-                            "type": "number",
-                            "minimum": 0
-                          },
-                          "resetsAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "label",
-                          "status",
-                          "includedUsd",
-                          "spentUsd",
-                          "heldUsd",
-                          "resetsAt"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "default": []
-                    },
                     "devices": {
                       "type": "array",
                       "items": {
@@ -1011,14 +927,6 @@
                         },
                         "default": []
                       },
-                      "monidIntegrationIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[a-f0-9]{24}$"
-                        },
-                        "default": []
-                      },
                       "trelloIntegrationIds": {
                         "type": "array",
                         "items": {
@@ -1113,15 +1021,6 @@
                         "items": {
                           "type": "string",
                           "pattern": "^[a-f0-9]{24}$"
-                        }
-                      },
-                      "managedConnectorIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "monid"
-                          ]
                         }
                       },
                       "teamIdentity": {
@@ -1318,13 +1217,6 @@
                             "pattern": "^[a-f0-9]{24}$"
                           }
                         },
-                        "monidIntegrationIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "pattern": "^[a-f0-9]{24}$"
-                          }
-                        },
                         "trelloIntegrationIds": {
                           "type": "array",
                           "items": {
@@ -1414,15 +1306,6 @@
                           "items": {
                             "type": "string",
                             "pattern": "^[a-f0-9]{24}$"
-                          }
-                        },
-                        "managedConnectorIds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "monid"
-                            ]
                           }
                         },
                         "teamIdentity": {
@@ -2091,90 +1974,6 @@
                             ],
                             "additionalProperties": false
                           }
-                        },
-                        "monidIntegrations": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "integrationId": {
-                                "type": "string",
-                                "pattern": "^[a-f0-9]{24}$"
-                              },
-                              "label": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "vaultOwnerUserId": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "vaultItemName": {
-                                "type": "string",
-                                "minLength": 1
-                              }
-                            },
-                            "required": [
-                              "integrationId",
-                              "label",
-                              "vaultOwnerUserId",
-                              "vaultItemName"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "default": []
-                        },
-                        "managedConnectors": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "enum": [
-                                  "monid"
-                                ]
-                              },
-                              "label": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "status": {
-                                "type": "string",
-                                "enum": [
-                                  "included",
-                                  "exhausted"
-                                ]
-                              },
-                              "includedUsd": {
-                                "type": "number",
-                                "minimum": 0
-                              },
-                              "spentUsd": {
-                                "type": "number",
-                                "minimum": 0
-                              },
-                              "heldUsd": {
-                                "type": "number",
-                                "minimum": 0
-                              },
-                              "resetsAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "label",
-                              "status",
-                              "includedUsd",
-                              "spentUsd",
-                              "heldUsd",
-                              "resetsAt"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "default": []
                         },
                         "devices": {
                           "type": "array",

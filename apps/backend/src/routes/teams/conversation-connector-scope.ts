@@ -11,8 +11,6 @@ export type ConnectorSelectionKey =
   | 'tencentAccountIds'
   | 'aliyunAccountIds'
   | 'volcengineAccountIds'
-  | 'monidIntegrationIds'
-  | 'managedConnectorIds'
 
 const SELECTION_SCOPED_CONNECTORS = new Map<string, ConnectorSelectionKey>([
   ['github-installations', 'githubInstallationIds'],
@@ -25,7 +23,6 @@ const SELECTION_SCOPED_CONNECTORS = new Map<string, ConnectorSelectionKey>([
   ['tencent-accounts', 'tencentAccountIds'],
   ['aliyun-accounts', 'aliyunAccountIds'],
   ['volcengine-accounts', 'volcengineAccountIds'],
-  ['monid-integrations', 'monidIntegrationIds'],
 ])
 
 export type ConnectorSelection = Partial<Record<ConnectorSelectionKey, string[]>>
@@ -40,11 +37,6 @@ export type ScopedConnectorBinding = {
 export function selectionScopedConnectorBinding(path: string): ScopedConnectorBinding | null {
   // Session-scoped helper under the collection, not an installation binding.
   if (path === '/github-installations/session-trailer') return null
-  const managed = /^\/(monid)(?:\/|$)/u.exec(path)?.[1]
-
-  if (managed) {
-    return { collection: managed, bindingId: managed, key: 'managedConnectorIds' }
-  }
   const match = /^\/([^/]+)\/([^/]+)(?:\/|$)/u.exec(path)
   const collection = match?.[1]
   const bindingId = match?.[2]

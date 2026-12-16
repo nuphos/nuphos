@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Modal } from '../../components/Modal'
 import { t } from '../../i18n'
 import { mcpServersQuery } from '../../lib/query/mcp-servers'
 import { ConnectorHeaderContext } from '../../views/cloud/connector-header'
 import { TeamHomeView } from '../../views/CloudViews'
-import { ManagedConnectorInfoView } from '../../views/connector-info/ManagedConnectorDetail'
 import { ConnectorInfoView } from '../../views/ConnectorInfoView'
 import {
   connectorInfoActions,
@@ -25,7 +24,9 @@ import type { UserInfo } from '../../types'
 import type { ConnectorHeader } from '../../views/cloud/connector-header'
 import type { ConnectorInfoContext } from '../scopeContent/connectorInfoActions'
 
-const ignoreCount = () => undefined
+const ignoreCount = () => {
+  // The dialog has no toolbar to show the list's row count on.
+}
 
 /**
  * Connectors, as a dialog over whatever the pane shows: the list, or one
@@ -78,10 +79,6 @@ function TeamConnectorsDialog({
   )
   const info = useMainPageConnectorInfo(ws, teamId, close)
   const { openSettingsSection, stableOpenAgentChatWithPrompt, refreshConnectors } = ws
-
-  useEffect(() => {
-    if (open) refreshConnectors()
-  }, [open, refreshConnectors])
   // Settings and a new chat both open behind the dialog; close it to show them.
   const onOpenSettingsSection = (section: string) => {
     close()
@@ -172,20 +169,6 @@ function ConnectorDetail({
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   onOpenSettingsSection: (section: string) => void
 }) {
-  if (detail.provider === 'monid') {
-    return (
-      <ManagedConnectorInfoView
-        teamId={info.scope.teamId}
-        currentUserId={user.id}
-        connector={info.accounts?.managedConnectors?.find((i) => i.id === 'monid')}
-        ownIntegrations={info.accounts?.monid ?? []}
-        onExit={() => onDetailChange(null)}
-        onConnectionsChanged={ws.refreshConnectors}
-        onOpenSettingsSection={onOpenSettingsSection}
-      />
-    )
-  }
-
   return (
     <ConnectorInfoView
       teamId={info.scope.teamId}
@@ -254,10 +237,8 @@ function ConnectorsList({
       onpremClusters={accounts?.onprem ?? []}
       upstashAccounts={accounts?.upstash ?? []}
       resendIntegrations={accounts?.resend ?? []}
-      monidIntegrations={accounts?.monid ?? []}
       trelloIntegrations={accounts?.trello ?? []}
       instaboxAccounts={accounts?.instabox ?? []}
-      managedConnectors={accounts?.managedConnectors ?? []}
       tencentAccounts={accounts?.tencent ?? []}
       aliyunAccounts={accounts?.aliyun ?? []}
       volcengineAccounts={accounts?.volcengine ?? []}

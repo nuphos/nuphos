@@ -276,18 +276,6 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, instaboxAccountIds: ids })}
       />
       <CredentialSectionGroup
-        sections={sections.managedConnectorSections}
-        selectedIds={value.managedConnectorIds}
-        newIds={unseen?.managedConnectorIds}
-        onChangeIds={(ids) => onChange({ ...value, managedConnectorIds: ids })}
-      />
-      <CredentialSectionGroup
-        sections={sections.monidIntegrationSections}
-        selectedIds={value.monidIntegrationIds ?? []}
-        newIds={unseen?.monidIntegrationIds}
-        onChangeIds={(ids) => onChange({ ...value, monidIntegrationIds: ids })}
-      />
-      <CredentialSectionGroup
         sections={sections.mcpServerSections}
         selectedIds={value.mcpServerIds}
         newIds={unseen?.mcpServerIds}
