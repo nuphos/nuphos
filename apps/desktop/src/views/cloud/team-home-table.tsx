@@ -141,8 +141,8 @@ export function IntegrationCatalog({
 
     return () => setHeader?.(null)
   }, [setHeader, catalogTab, personalProvider])
-  const openPersonalCredentials = (provider: PersonalCredentialProvider) =>
-    setPersonalProvider(provider)
+  const openMonid = () => onAdd('monid')
+  const openPersonalCredentials = setPersonalProvider
 
   if (personalProvider)
     return (
@@ -242,7 +242,6 @@ export function IntegrationCatalog({
                 <div className="-mx-2 grid grid-cols-1 gap-x-5 gap-y-0.5 sm:grid-cols-2">
                   {category.items.map((item) => {
                     const installed = rows.filter((row) => row.provider === item.key)
-
                     const personalProvider =
                       item.key === 'github' || item.key === 'linear' ? item.key : null
                     const own =
@@ -271,7 +270,7 @@ export function IntegrationCatalog({
                             ? () => openPersonalCredentials(personalProvider)
                             : undefined
                         }
-                        {...managedCatalogProps(managedConnectors, item.key, () => onAdd('monid'))}
+                        {...managedCatalogProps(managedConnectors, item.key, openMonid, installed)}
                         onAdd={onAdd}
                         onOpen={onOpen}
                       />

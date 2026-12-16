@@ -37,6 +37,7 @@ export function normalizeCredentialAccess(
     vantaIntegrationIds: value?.vantaIntegrationIds ?? [],
     secureframeIntegrationIds: value?.secureframeIntegrationIds ?? [],
     resendIntegrationIds: value?.resendIntegrationIds ?? [],
+    monidIntegrationIds: value?.monidIntegrationIds ?? [],
     trelloIntegrationIds: value?.trelloIntegrationIds ?? [],
     githubInstallationIds: value?.githubInstallationIds ?? [],
     gitlabBindingIds: value?.gitlabBindingIds ?? [],
@@ -84,6 +85,7 @@ export function normalizeCredentialOptions(
     vantaIntegrations: value?.vantaIntegrations ?? [],
     secureframeIntegrations: value?.secureframeIntegrations ?? [],
     resendIntegrations: value?.resendIntegrations ?? [],
+    monidIntegrations: value?.monidIntegrations ?? [],
     trelloIntegrations: value?.trelloIntegrations ?? [],
     githubInstallations: value?.githubInstallations ?? [],
     gitlabBindings: value?.gitlabBindings ?? [],
@@ -133,6 +135,7 @@ export function credentialSelectionSignature(value: AgentCredentialSelection): s
     vantaIntegrationIds: sortedIds(value.vantaIntegrationIds),
     secureframeIntegrationIds: sortedIds(value.secureframeIntegrationIds),
     resendIntegrationIds: sortedIds(value.resendIntegrationIds),
+    monidIntegrationIds: sortedIds(value.monidIntegrationIds ?? []),
     trelloIntegrationIds: sortedIds(value.trelloIntegrationIds),
     githubInstallationIds: sortedIds(value.githubInstallationIds),
     gitlabBindingIds: sortedIds(value.gitlabBindingIds),
@@ -195,6 +198,7 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     resendIntegrationIds: (options.resendIntegrations ?? []).map(
       (integration) => integration.integrationId,
     ),
+    monidIntegrationIds: (options.monidIntegrations ?? []).map((i) => i.integrationId),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map(
       (integration) => integration.integrationId,
     ),

@@ -49,4 +49,14 @@ export const vaultApi = {
     ipcRenderer.invoke('vault:teamSetRecovery', teamId),
   vaultTeamVerifyRecovery: (teamId: string, code: string): Promise<TeamKeyBackup> =>
     ipcRenderer.invoke('vault:teamVerifyRecovery', teamId, code),
+  atlasListMonidIntegrations: (teamId: string) =>
+    ipcRenderer.invoke('atlas:listMonidIntegrations', teamId),
+  atlasBindMonidIntegration: (
+    teamId: string,
+    label: string,
+    vaultItemName: string,
+    share?: unknown,
+  ) => ipcRenderer.invoke('atlas:bindMonidIntegration', teamId, label, vaultItemName, share),
+  atlasUnbindMonidIntegration: (teamId: string, integrationId: string) =>
+    ipcRenderer.invoke('atlas:unbindMonidIntegration', teamId, integrationId),
 }

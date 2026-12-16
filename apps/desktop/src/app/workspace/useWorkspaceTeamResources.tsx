@@ -85,6 +85,7 @@ export function useWorkspaceTeamResources(a: Args) {
             onprem: bundle.onprem ?? [],
             upstash: bundle.upstash ?? [],
             resend: bundle.resend ?? [],
+            monid: bundle.monid ?? [],
             trello: bundle.trello ?? [],
             instabox: bundle.instabox ?? [],
             managedConnectors: bundle.managedConnectors ?? [],

@@ -1,3 +1,5 @@
+import type { BindingShare } from '../lib/bindingShare'
+
 export const vaultApi = {
   vaultStatus: () => window.api.vaultStatus(),
   vaultEnroll: () => window.api.vaultEnroll(),
@@ -29,4 +31,13 @@ export const vaultApi = {
   vaultTeamSetRecovery: (teamId: string) => window.api.vaultTeamSetRecovery(teamId),
   vaultTeamVerifyRecovery: (teamId: string, code: string) =>
     window.api.vaultTeamVerifyRecovery(teamId, code),
+  atlasListMonidIntegrations: (teamId: string) => window.api.atlasListMonidIntegrations(teamId),
+  atlasBindMonidIntegration: (
+    teamId: string,
+    label: string,
+    vaultItemName: string,
+    share?: BindingShare,
+  ) => window.api.atlasBindMonidIntegration(teamId, label, vaultItemName, share),
+  atlasUnbindMonidIntegration: (teamId: string, integrationId: string) =>
+    window.api.atlasUnbindMonidIntegration(teamId, integrationId),
 }

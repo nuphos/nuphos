@@ -249,6 +249,7 @@ function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
       canvaIntegrations: accounts.canva,
       upstashAccounts: accounts.upstash,
       resendIntegrations: accounts.resend,
+      monidIntegrations: accounts.monid ?? [],
       trelloIntegrations: accounts.trello,
       instaboxAccounts: accounts.instabox,
       tencentAccounts: accounts.tencent,
