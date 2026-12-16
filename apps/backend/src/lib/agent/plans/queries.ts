@@ -27,21 +27,6 @@ export async function getPlanDocument(id: string, scope: PlanScope): Promise<Pla
   return plans().findOne(scopedNumberFilter(planNumber, scope))
 }
 
-export async function listMongoDatabasePlanDocuments(options: {
-  teamId: string
-  connectionId: string
-  limit: number
-}): Promise<Plan[]> {
-  return plans()
-    .find({
-      teamId: options.teamId,
-      actions: { $elemMatch: { type: 'mongodb.change', connectionId: options.connectionId } },
-    })
-    .sort({ createdAt: -1 })
-    .limit(options.limit)
-    .toArray()
-}
-
 /**
  * The approved/executing plan currently driving a conversation, if any — the
  * audit journal stamps tool intents with it. Newest first: a conversation
