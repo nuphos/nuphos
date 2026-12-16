@@ -25,12 +25,14 @@ import { useWorkspaceTab } from '../hooks/useWorkspaceTab'
 import { t } from '../i18n'
 import {
   isFilePreviewId,
+  readDocxPreview,
   readFilePreview,
   readSpreadsheetPreview,
   subscribeFilePreviews,
 } from '../lib/filePreviews'
 import { ARTIFACT_PAGE, pickArtifactVersion } from '../lib/sessionArtifacts'
 
+import { DocxView } from './DocxView'
 import { SpreadsheetView } from './SpreadsheetView'
 
 import type { ArtifactKind, ArtifactVersion } from '../components/agent/artifacts/artifactPayload'
@@ -70,6 +72,7 @@ export function ArtifactView({
   const spreadsheet = useSyncExternalStore(subscribeFilePreviews, () =>
     readSpreadsheetPreview(artifactId),
   )
+  const docx = useSyncExternalStore(subscribeFilePreviews, () => readDocxPreview(artifactId))
   const line = useMemo(() => (file ? [file] : sessionLine), [file, sessionLine])
   const picked = usePickedArtifactVersion(conversationId, artifactId)
   const current = line.find((entry) => entry.version === picked) ?? line.at(-1)
@@ -102,6 +105,17 @@ export function ArtifactView({
         iconKey="xlsx"
       >
         <SpreadsheetView key={artifactId} source={spreadsheet.source} name={spreadsheet.title} />
+      </PageMeta>
+    )
+  if (docx && !file)
+    return (
+      <PageMeta
+        pageKey={ARTIFACT_PAGE}
+        title={docx.title}
+        icon={<FileText className="h-3.5 w-3.5" />}
+        iconKey="docx"
+      >
+        <DocxView key={artifactId} source={docx.source} name={docx.title} />
       </PageMeta>
     )
 

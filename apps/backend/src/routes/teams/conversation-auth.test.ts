@@ -120,6 +120,13 @@ describe('conversation team API capabilities', () => {
         '/grafana-instances/grafana-1/proxy/api/ds/query',
       ),
     ).toBe(true)
+    expect(
+      conversationCanonicalTeamApiPathAllowed(
+        'POST',
+        '/sonarqube-integrations/sonar-1/proxy/api/issues/do_transition',
+      ),
+    ).toBe(true)
+    expect(conversationCanonicalTeamApiPathAllowed('POST', '/sonarqube-integrations')).toBe(false)
   })
 
   test('allows the read-only cloud instance and cluster lists', () => {

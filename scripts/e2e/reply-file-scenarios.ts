@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { client } from './binding-access-scenarios.ts'
+import { docxPreviewScenarios } from './docx-preview-scenarios.ts'
 import { artifacts } from './processes.ts'
 import { newTask, openRow, send } from './ui.ts'
 import { xlsxPreviewScenarios } from './xlsx-preview-scenarios.ts'
@@ -58,6 +59,7 @@ export const replyFileScenarios: Scenario[] = [
   // The XLSX scenarios reload, which reopens the last conversation. They run first, because
   // the scenario below leaves open a conversation whose cited transfers are deleted on purpose.
   ...xlsxPreviewScenarios,
+  ...docxPreviewScenarios,
   {
     name: 'files a reply cites read as expired past their lifetime, with no Retry',
     // Both groups are refused on purpose: one expired (410), one deleted (404).

@@ -288,6 +288,82 @@ describe('turn notifier', () => {
     })
   })
 
+  test('skips a finished turn that only Trigger fires started, but not its failure', async () => {
+    const n = notifier()
+
+    await n.runEnded(run({ triggerWoken: true }))
+    expect(sent).toEqual([])
+
+    await n.runEnded(
+      run({
+        triggerWoken: true,
+        frames: [frame({ type: 'error', errorText: 'Provider failed' })],
+      }),
+    )
+    expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'Provider failed' } } })
+  })
+
+  test('a Trigger turn that opened a decision card still pushes its end', async () => {
+    devices = [device('aa')]
+    let inputRequests = [
+      { status: 'open', askedAt: new Date(500) },
+      { status: 'answered', askedAt: new Date(2_000) },
+    ]
+    const n = notifier({
+      conversation: async () => ({ userId: 'owner-1', watcherIds: ['user-1'], inputRequests }),
+    })
+
+    // Only a card asked before the turn began, or one already answered: still quiet.
+    await n.runEnded(run({ triggerWoken: true }))
+    expect(sent).toEqual([])
+
+    inputRequests = [...inputRequests, { status: 'open', askedAt: new Date(1_500) }]
+    await n.runEnded(run({ triggerWoken: true }))
+    expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'All done.' } } })
+  })
+
+  test('a card opened before an approval handoff still makes the resumed end push', async () => {
+    devices = [device('aa')]
+    const n = notifier({
+      conversation: async () => ({
+        userId: 'owner-1',
+        watcherIds: ['user-1'],
+        inputRequests: [{ status: 'open', askedAt: new Date(1_500) }],
+      }),
+    })
+
+    // The run that took over after the approval began at 3000; the turn began at 1000.
+    await n.runEnded(run({ triggerWoken: true, createdAt: 3_000, turnStartedAt: 1_000 }))
+    expect(sent[0]?.payload).toMatchObject({ aps: { alert: { body: 'All done.' } } })
+  })
+
+  test('a Trigger turn still pushes its approval and plan', async () => {
+    devices = [device('aa')]
+    const n = notifier()
+
+    await n.runEnded(run({ triggerWoken: true, awaitingAuthorization: true }))
+    expect(sent).toHaveLength(1)
+
+    planNumber = 7
+    await n.runEnded(run({ sessionId: 's-plan', triggerWoken: true }))
+    expect(sent[1]?.payload).toMatchObject({
+      aps: { alert: { body: 'Plan #7 is waiting for approval' } },
+    })
+  })
+
+  test('a Trigger turn carried on by a later run still finds the plan it proposed', async () => {
+    devices = [device('aa')]
+    const n = notifier({
+      proposedPlanNumber: async (_sessionId, _owner, since) => (since.getTime() <= 500 ? 7 : null),
+    })
+
+    // Resumed after an approval or a handoff: the run began after the plan, the turn before it.
+    await n.runEnded(run({ triggerWoken: true, createdAt: 1_000, turnStartedAt: 500 }))
+    expect(sent[0]?.payload).toMatchObject({
+      aps: { alert: { body: 'Plan #7 is waiting for approval' } },
+    })
+  })
+
   test('pushes a live approval once, not again when the turn parks on it', async () => {
     const n = notifier()
     const gated = run({

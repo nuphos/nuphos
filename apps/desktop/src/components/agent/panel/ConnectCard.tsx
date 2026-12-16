@@ -23,6 +23,7 @@ import {
 } from './connectCardModel'
 import { ConnectHeader, ConnectRow } from './ConnectCardRows'
 import { allCredentialAccess, normalizeCredentialOptions } from './credentialAccess'
+import { CustomMcpConnectCard } from './CustomMcpConnectCard'
 import { PersonalConnectCard } from './PersonalConnectCard'
 import { cardAnswerState } from './replyTarget'
 import { SecretCard } from './SecretCard'
@@ -227,6 +228,10 @@ export function DecisionToolPart({
       teamId,
       reason: connect.reason,
       state: state({ question: connect.reason }),
+    }
+
+    if (connect.mcpServerIds) {
+      return <CustomMcpConnectCard {...card} serverIds={connect.mcpServerIds} />
     }
 
     return connect.personal ? (

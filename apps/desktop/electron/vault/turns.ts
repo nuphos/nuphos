@@ -3,9 +3,11 @@
 // and the agent's reply is sealed here before it leaves. A turn names its team and conversation
 // (`ai.nuphos/e2e`), every envelope in it must open for exactly that place, and an agent session
 // stays bound to the first conversation that named it; anything else is refused unopened.
-// Sealed text keeps its conversation, not its order: nothing stops reordering within one.
+// Sealed text keeps its conversation, not its order: nothing stops reordering within one. What
+// the agent sends with its Nuphos tools is sealed on the way too (tools.ts).
 
 import { SEALED, envelopes, openField, sealField } from './envelope.ts'
+import { toolsEndpoint } from './tools.ts'
 import { chunkShape, parse, retitled, stateRetitled } from './turn-frames.ts'
 import { redactTokens, unfinishedToken } from './turn-redact.ts'
 
@@ -14,13 +16,25 @@ import type { Place } from './envelope.ts'
 import type { Rpc } from './turn-frames.ts'
 
 export type Keys = (teamId: string, version?: number) => Promise<Map<number, Buffer>>
-type Bound = { teamId: string; conversationId: string; version: number; key: Buffer }
+/** A turn's conversation and key, with the conversation above it when the session is a Task's. */
+type Bound = {
+  teamId: string
+  conversationId: string
+  version: number
+  key: Buffer
+  parentId?: unknown
+}
 type Held = { message: Rpc; text: string; shape: string; bound: Bound }
 /**
  * Agent sessions bound to their conversation, and each steer's text blocks as they came, by
  * steer id, so the runtime's echo of a steer goes back sealed with the names it was sent with.
+ * `tools` points a bound session's Nuphos tools at the endpoint that seals what they send.
  */
-type Turns = { bound: Map<string, Bound>; steers: Map<string, Map<string, string>> }
+type Turns = {
+  bound: Map<string, Bound>
+  steers: Map<string, Map<string, string>>
+  tools: ReturnType<typeof toolsEndpoint>
+}
 
 const COALESCE_MS = 100
 /** Requests whose answer is a runtime state, which names the session's tools. */
@@ -101,7 +115,7 @@ export function sealingTurns<A extends unknown[]>(
   keys: Keys,
   connect: (...args: A) => SocketLike | null,
 ) {
-  const turns: Turns = { bound: new Map(), steers: new Map() }
+  const turns: Turns = { bound: new Map(), steers: new Map(), tools: toolsEndpoint() }
 
   return (...args: A) => {
     const runtime = connect(...args)
@@ -110,7 +124,11 @@ export function sealingTurns<A extends unknown[]>(
   }
 }
 
-function sealedSocket(runtime: SocketLike, keys: Keys, { bound, steers }: Turns): SocketLike {
+function sealedSocket(
+  runtime: SocketLike,
+  keys: Keys,
+  { bound, steers, tools }: Turns,
+): SocketLike {
   const listeners: ((event: SocketEvent) => void)[] = []
   // This socket's requests for a bound session's runtime state, by id.
   const asked = new Set<unknown>()
@@ -128,7 +146,7 @@ function sealedSocket(runtime: SocketLike, keys: Keys, { bound, steers }: Turns)
     const was = bound.get(sessionId)
 
     if (message.method === 'session/prompt' && named) {
-      const { teamId, conversationId } = named
+      const { teamId, conversationId, parentId } = named
 
       if (typeof teamId !== 'string' || typeof conversationId !== 'string')
         throw new Error('The turn does not name its team and conversation.')
@@ -139,12 +157,13 @@ function sealedSocket(runtime: SocketLike, keys: Keys, { bound, steers }: Turns)
       const key = held.get(version)
 
       if (!key) throw new Error('This computer holds no team key.')
-      const turn = { teamId, conversationId, version, key }
+      const turn = { teamId, conversationId, version, key, parentId }
       const prompt = opened(params.prompt, turn, held)
+      const meta = await tools(params._meta, sessionId, turn)
 
       bound.set(sessionId, turn)
 
-      return { ...message, params: { ...params, prompt } }
+      return { ...message, params: { ...params, prompt, _meta: meta } }
     }
     if (was) {
       if (message.method === 'session/prompt')

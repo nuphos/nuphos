@@ -1,6 +1,6 @@
 ---
 title: "Figma"
-description: "Connect Figma so your Bot can read design files, render frames as images and comment on them."
+description: "Connect Figma so your Bot can inspect projects, files, components, variables and versions, render frames, and manage comments and Dev Resources."
 ---
 
 The Figma **connector** lets your Bot read your Figma files. A connector is a
@@ -47,11 +47,10 @@ member list; another Admin connecting adds a second connection.
 
 Once the connection is on, your Bot can:
 
-- Read a file's pages, frames and layers, including their text and styles.
-- Render frames or layers as PNG, JPG, SVG or PDF images.
-- Read a file's comments.
-- Post comments and replies, and add or remove reactions.
-- Delete comments posted by the connected Figma account.
+- Browse team projects, project files, version history, components, styles, image fills, local and published variables, design tokens and prototype interactions.
+- Read a file's pages, frames and layers, and render them as PNG, JPG, SVG or PDF images.
+- Read and post comments, replies and reactions, and delete comments posted by the connected Figma account.
+- Read, create, update and delete Dev Mode resources (public `https://` links) on nodes.
 
 Give the Bot a link to the file, or to a frame in it. For example:
 
@@ -103,8 +102,8 @@ access there too.
 
 - **Change a design.** Figma's REST API doesn't let outside apps edit frames, layers or text.
   Ask the Bot to propose the change as a comment instead.
-- **Use variables, webhooks or Dev Mode resources.** Nuphos doesn't pass these
-  on. Look them up in Figma.
+- **Modify variables or manage webhooks.** Variable writes and webhooks stay
+  blocked; use Figma directly for those.
 - **Let an Editor add Figma.** Ask an Admin to add it and share it with you.
 
 ## Next steps

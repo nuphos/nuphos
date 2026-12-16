@@ -252,6 +252,28 @@ describe('custom MCP personal OAuth 2.1 flow', () => {
     expect(aliceStatuses.get(serverId.toHexString())).toBe('connected')
     expect(bobStatuses.get(serverId.toHexString())).toBeUndefined()
 
+    // A legacy grant missing customMcpServerUrl must not report as connected (matching delivery).
+    table('personal_credentials').push({
+      _id: new ObjectId(),
+      userId: 'charlie',
+      provider: 'custom-mcp',
+      teamId: 'team-1',
+      customMcpServerId: serverId.toHexString(),
+      providerUserId: `team-1:${serverId.toHexString()}`,
+      login: 'LinearMCP',
+      workspaceName: null,
+      encryptedAccessToken: table('personal_credentials')[0]?.encryptedAccessToken,
+      encryptedRefreshToken: null,
+      accessTokenExpiresAt: new Date(Date.now() + 3600_000),
+      connectedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const charlieStatuses = await customMcpOAuthStatuses('charlie', 'team-1', [
+      { id: serverId.toHexString(), url: 'https://mcp.example.com/mcp' },
+    ])
+
+    expect(charlieStatuses.get(serverId.toHexString())).toBeUndefined()
+
     // Disconnect removes only Alice's grant.
     await disconnectCustomMcpOAuth('alice', 'team-1', serverId.toHexString())
     expect(

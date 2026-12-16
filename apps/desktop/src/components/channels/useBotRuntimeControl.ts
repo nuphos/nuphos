@@ -10,7 +10,12 @@ import { useSessionRuntimeControl } from '../agent/panel/conversationRuntimeCont
 
 import { listedConversation } from './channelShared'
 
-import type { AgentConversation, ChannelAgent } from '../../api'
+import type {
+  AgentConversation,
+  AgentConversationDetail,
+  ChannelAgent,
+  ChannelFace,
+} from '../../api'
 import type { UserInfo } from '../../types'
 
 /** The Bot's actual task, never a new-chat default or the channel's runtime. */
@@ -21,7 +26,14 @@ export function useBotRuntimeControl(
   user: UserInfo,
   refresh: () => void,
   /** What the chat lends its composer: the Bot's settings to open, the chat's agents and its id. */
-  chat?: { manage?: () => void; agents?: ChannelAgent[]; id?: string },
+  chat?: {
+    manage?: () => void
+    agents?: ChannelAgent[]
+    id?: string
+    title?: string
+    detail?: Pick<AgentConversationDetail, 'readOnly' | 'questionsBotId'> | null
+    chat?: { faces?: ChannelFace[] }
+  },
 ) {
   const client = useQueryClient()
   const catalog = useRuntimeInstances(botId ? teamId : undefined)

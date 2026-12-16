@@ -106,7 +106,7 @@ export const connectorScenarios: Scenario[] = [
       await page.screenshot({ path: `${artifacts}/cloudflare-connect-sharing.png` })
       await connect.click()
       await page.getByText('Waiting for browser authorization…').waitFor()
-      assert.deepEqual(stack.cloudflareShare(), { mode: 'team', memberIds: [] })
+      assert.deepEqual(stack.cloudflareShare(), { mode: 'team' })
       await page.screenshot({ path: `${artifacts}/cloudflare-waiting.png` })
       // Cloudflare's redirect, answered in place of it. No deep link reaches the app.
       const query = new URLSearchParams({
