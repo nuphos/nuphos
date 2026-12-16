@@ -45,7 +45,6 @@ import { channelsLine, channelsOf } from './preview-prompt-channels'
 import {
   CODEX_WORKSPACE_NOTE,
   CREDENTIAL_HANDLING_NOTE,
-  MEMORY_SCOPE_NOTE,
   TOOL_MEMORY_BUDGET_NOTE,
 } from './preview-sandbox-notes'
 import { runtimeLabel } from './runtime-provider'
@@ -149,9 +148,7 @@ const TASK_NAME_NOTE =
   '## Naming this task\nThis task is still named after its first message, cut short. Once you understand what it is about, call rename_conversation once with only_if_unnamed: true and a short title: a few words, in the language of the user’s messages, that say what the task is about. Do not rename it again unless asked.'
 
 /** The naming note while a task still has its first message for a name. */
-async function taskNameSection(sessionId: string, teamId: string): Promise<string | null> {
-  // An end-to-end encrypted team's agents have no rename_conversation: titles are sealed on devices.
-  if (!(await teamCapabilities(teamId)).serverTitles) return null
+async function taskNameSection(sessionId: string): Promise<string | null> {
   const conversation = await getConversationBySessionId(sessionId)
 
   // A Task's first turn can run before its record exists: it is named after that first
@@ -254,8 +251,10 @@ export async function withPageContext(
 
 /** The text appended to Claude Code's system prompt for one conversation. */
 export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise<string> {
+  // An end-to-end encrypted team's agents have no memory tools and no rename_conversation (#7147).
+  const team = teamCapabilities(args.teamId)
   const [base, cloudAccess, instructions, where, taskName, channels] = await Promise.all([
-    getSystemPrompt(args.locale),
+    team.then(({ cloudSearch }) => getSystemPrompt(args.locale, { memory: cloudSearch })),
     credentialAndPermissionWallSections(args).catch(() => ({
       credentials: '',
       cloudGuidance: '',
@@ -263,7 +262,9 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     })),
     loadInstructionsBlock(args.teamId, args.userId, args.sessionId),
     runtimeWhere(args.runtimeId).catch(() => 'inside the team sandbox'),
-    taskNameSection(args.sessionId, args.teamId).catch(() => null),
+    team
+      .then(({ serverTitles }) => (serverTitles ? taskNameSection(args.sessionId) : null))
+      .catch(() => null),
     channelsSection(args.sessionId).catch(() => null),
   ])
 
@@ -284,7 +285,6 @@ export async function buildPreviewSystemPrompt(args: PreviewPromptArgs): Promise
     cloudAccess.cloudGuidance,
     nativeText(cloudAccess.permissionWall),
     TOOL_MEMORY_BUDGET_NOTE,
-    MEMORY_SCOPE_NOTE,
     buildTurnRulesMessage(),
     nativeText(DASHBOARDS_RUNTIME_NOTE),
     BACKGROUND_MONITOR_NOTE,
