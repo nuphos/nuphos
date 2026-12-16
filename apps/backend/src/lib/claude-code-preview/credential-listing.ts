@@ -1,9 +1,6 @@
-// Flattens a conversation's selected credentials into a provider-agnostic list
-// the Claude Code runtime's MCP can render and then fetch by (provider, id),
-// alongside the ones the actor may use but the conversation has not selected.
-// The `credentialPath` is the provider route suffix shared by the ordinary
-// team API and the legacy agent-session compatibility mount. Both reuse the
-// same selection gate + vending logic.
+// Flattens selected and unselected credentials for the runtime MCP surface.
+// `credentialPath` is shared by the team API and legacy agent-session mount.
+import { isExplicitOptInPersonalProvider } from '@/models'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -234,6 +231,7 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     idOf: (c) => c.provider,
     details: personalCredentialDetails,
     unsetMeansAll: true,
+    excludeFromUnsetAll: isExplicitOptInPersonalProvider,
   }),
   deviceIds: (selectedIds, options) => {
     const listed = deviceLister(selectedIds, options)

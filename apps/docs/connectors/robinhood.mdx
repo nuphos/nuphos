@@ -1,0 +1,23 @@
+---
+title: Robinhood Trading MCP
+description: Connect your own Robinhood Trading MCP account with personal OAuth 2.1, per-conversation opt-in, and order approval prompts.
+---
+
+Connect your personal **Robinhood Trading MCP** account (`https://agent.robinhood.com/mcp/trading`) in **Connectors → Personal → Robinhood**.
+
+## Isolation and access
+
+- **Personal only:** Grants are stored per user and never shared with teammates or teams.
+- **Explicit opt-in:** Robinhood is unchecked by default and is never included by **All** in the conversation credential picker. Select it explicitly on each conversation where you want to use it.
+- **Owner-only execution:** In shared conversations, teammates never inherit the owner's Robinhood connection or tokens.
+- **Server-side token proxy:** OAuth 2.1 access and refresh tokens stay encrypted on the Nuphos backend and are injected server-side over the personal MCP proxy—no raw token is passed to the runtime.
+
+## Trade safety
+
+- **Enable Robinhood in-app Trade approvals:** Robinhood's **Trade approvals** setting is off by default. Turn it on in the Robinhood mobile app so every order requires your confirmation directly on Robinhood's side.
+- **Per-order approval prompt:** Read-only queries (holdings, quotes, account balances, order history) run directly. Before placing, modifying, or canceling any order, the built-in `robinhood` skill opens an approval card summarizing Action, Symbol, Side, Quantity / Amount, Order type & price, Time in force, and Account.
+
+## Availability and local development
+
+- **Local development (`localhost`):** Off-cluster backends accept `http://localhost:<port>/personal-credentials/robinhood/callback` and Desktop dev builds enable the **Robinhood** entry automatically.
+- **Hosted deployments:** Gated behind `NUPHOS_ROBINHOOD_MCP_ENABLED=true` (backend) and `VITE_ROBINHOOD_MCP_ENABLED=true` (Desktop) until production callback domain allowlisting is completed.

@@ -1,5 +1,5 @@
 import { CredentialSectionGroup } from './CredentialSectionGroup'
-import { TEAM_SCOPED_PROVIDERS } from '../../../types'
+import { OWN_ROW_PROVIDERS } from '../../../types'
 
 import { OwnCredentialRow } from './OwnCredentialRow'
 import { PersonalIdentityItem } from './PersonalIdentityItem'
@@ -281,7 +281,7 @@ export function CredentialSelectorSectionList({
         newIds={unseen?.mcpServerIds}
         onChangeIds={(ids) => onChange({ ...value, mcpServerIds: ids })}
       />
-      {TEAM_SCOPED_PROVIDERS.map(ownRow)}
+      {OWN_ROW_PROVIDERS.map(ownRow)}
     </>
   )
 }

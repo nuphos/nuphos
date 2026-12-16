@@ -6,8 +6,14 @@ import type { OAuth21TokenAuthMethod } from '@/lib/personal-credentials/oauth21'
 import type { Collection, ObjectId } from 'mongodb'
 
 export {
+  EXPLICIT_OPT_IN_PERSONAL_PROVIDERS,
+  isExplicitOptInPersonalProvider,
+  isPersonalMcpProvider,
   PERSONAL_CREDENTIAL_PROVIDERS,
+  PERSONAL_MCP_PROVIDERS,
+  type ExplicitOptInPersonalProvider,
   type PersonalCredentialProvider,
+  type PersonalMcpProvider,
 } from './personal-credential-providers'
 
 /** Internal provider key for per-user OAuth 2.1 grants tied to a team custom MCP server. */

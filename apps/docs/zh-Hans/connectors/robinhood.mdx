@@ -1,0 +1,23 @@
+---
+title: Robinhood Trading MCP
+description: 通过个人 OAuth 2.1、按对话显式开启与每笔下单确认，连接你自己的 Robinhood Trading MCP 账户。
+---
+
+在 **Connectors → Personal → Robinhood** 中连接你个人的 **Robinhood Trading MCP** 账户（`https://agent.robinhood.com/mcp/trading`）。
+
+## 隔离与权限边界
+
+- **仅限个人使用：** 授权凭据按用户独立保存，绝不与团队成员或团队共享。
+- **必须显式勾选：** Robinhood 默认不勾选，也不会被对话凭据选择器中的 **All** 自动包含，需在要使用的对话中手动启用。
+- **仅限对话拥有者：** 在共享对话中，其他成员不会继承拥有者的 Robinhood 连接或令牌。
+- **服务端代理注入令牌：** OAuth 2.1 访问令牌与刷新令牌加密保存在 Nuphos 后端，由个人 MCP 代理在服务端注入，原始令牌绝不进入运行环境。
+
+## 交易安全
+
+- **开启 Robinhood 应用内 Trade approvals：** Robinhood 的 **Trade approvals** 默认关闭。请在 Robinhood 手机应用中开启，让每笔订单都在 Robinhood 端再次经你确认。
+- **逐笔订单确认卡片：** 只读查询（持仓、行情、账户余额、历史订单）可直接执行；在下单、改单或撤单前，内置 `robinhood` 技能会先弹出审批卡片，列出 Action、Symbol、Side、Quantity / Amount、Order type & price、Time in force 与 Account。
+
+## 可用性与本地开发
+
+- **本地开发（`localhost`）：** 集群外后端自动允许 `http://localhost:<port>/personal-credentials/robinhood/callback`，Desktop 开发构建自动启用 **Robinhood** 入口。
+- **托管部署：** 在完成正式域名白名单审批前，需通过后端 `NUPHOS_ROBINHOOD_MCP_ENABLED=true` 与桌面端 `VITE_ROBINHOOD_MCP_ENABLED=true` 开启。

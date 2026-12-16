@@ -30,6 +30,7 @@ const PROVIDERS: readonly PersonalCredentialProvider[] = [
   'outlook-calendar',
   'onedrive',
   'microsoft-teams',
+  'robinhood',
 ]
 
 function parse(rawUrl: string): URL | null {

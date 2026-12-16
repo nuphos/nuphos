@@ -34,6 +34,9 @@ export function agentConfig() {
     // Reachable from outside the cluster. Self-hosted runtimes fetch skills
     // and call Nuphos tools here; managed pods keep using the Service.
     publicBackendUrl: optional('NUPHOS_PUBLIC_BACKEND_URL'),
+    // Gate the Robinhood Trading MCP preset on hosted deployments until domain allowlist lands.
+    // Automatically enabled off-cluster for local localhost development.
+    robinhoodMcpEnabled: optional('NUPHOS_ROBINHOOD_MCP_ENABLED') === 'true',
     triggers: {
       maxPerTeam: 500,
     },
