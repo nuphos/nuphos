@@ -63,7 +63,9 @@ function isPublicHttpsUrl(raw: string): boolean {
     const ipVersion = isIP(host)
 
     if (ipVersion) return !PRIVATE_IPS.check(host, ipVersion === 4 ? 'ipv4' : 'ipv6')
-    const name = host.replace(/\.+$/u, '')
+    let name = host
+
+    while (name.endsWith('.')) name = name.slice(0, -1)
 
     return Boolean(
       name && name !== 'localhost' && !name.endsWith('.local') && !name.endsWith('.internal'),
