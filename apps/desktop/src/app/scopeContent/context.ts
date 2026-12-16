@@ -94,7 +94,6 @@ export type ScopeContentProps = {
   onPickGcpServiceAccount: (p: GcpProject) => void
   onOpenAwsAccountRoles: (accountId: string) => void
   onOpenAwsAccountResources: (accountId: string) => void
-  onExitToConnectors: () => void
   onOpenAzureSubscriptionApps: (subscriptionId: string) => void
   onOpenGcpProjectServiceAccounts: (projectId: string) => void
   onOpenGcpProjectResources: (projectId: string) => void

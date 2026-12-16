@@ -59,12 +59,6 @@ export function useTabConnectorActions({
     },
     [enterScopeInTab, tab.scope.teamId, tabId],
   )
-  // A connector scope whose binding vanished (deleted, or an engine we no longer
-  // release) exits the same way every other connector scope does — back to the
-  // team root, matching sidebarBackTarget.
-  const onExitToConnectors = useCallback(() => {
-    enterScopeInTab(tabId, { kind: 'team', teamId: tab.scope.teamId }, 'team.agent')
-  }, [enterScopeInTab, tab.scope.teamId, tabId])
   const onOpenAzureSubscriptionApps = useCallback(
     (subscriptionId: string) => {
       enterScopeInTab(
@@ -207,7 +201,6 @@ export function useTabConnectorActions({
     onPickGcpServiceAccount,
     onOpenAwsAccountRoles,
     onOpenAwsAccountResources,
-    onExitToConnectors,
     onOpenAzureSubscriptionApps,
     onOpenGcpProjectServiceAccounts,
     onOpenGcpProjectResources,
