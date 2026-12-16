@@ -77,6 +77,7 @@ async function joinTeammate(stack: Stack, ownerApi: ReturnType<typeof client>) {
 
 try {
   const stack = await startStack({
+    redis: true,
     backendStub: {
       preload: resolve(import.meta.dirname, 'computer-push-sender.ts'),
       env: { E2E_PUSH_CAPTURE: capture },
