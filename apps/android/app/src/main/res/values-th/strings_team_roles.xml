@@ -5,7 +5,7 @@
     <string name="team_role_viewer">ผู้ดู</string>
     <string name="team_role_summary_administrator">ทำได้ทุกอย่างที่ผู้แก้ไขทำได้ พร้อมจัดการสมาชิก การเชื่อมต่อ และการตั้งค่าทีม</string>
     <string name="team_role_summary_editor">แก้ไขงานที่ทีมแชร์และใช้ข้อมูลรับรองของทีมได้ แต่เพิ่มการเชื่อมต่อหรือจัดการสมาชิกไม่ได้</string>
-    <string name="team_role_summary_viewer">ดูงานของทีม แชตกับบอท และเรียกใช้คิวรีฐานข้อมูลแบบอ่านอย่างเดียวได้ แต่แก้ไขงานที่แชร์หรือใช้ข้อมูลรับรองคลาวด์ Kubernetes หรือ Git ไม่ได้</string>
+    <string name="team_role_summary_viewer">ดูงานของทีมและแชตกับบอทได้ แต่แก้ไขงานที่แชร์หรือใช้ข้อมูลรับรองคลาวด์ Kubernetes หรือ Git ไม่ได้</string>
     <string name="team_role_learn_more">ดูข้อมูลเพิ่มเติม</string>
     <string name="team_role_change_confirm">เปลี่ยน %1$s เป็น%2$sใช่ไหม %3$s</string>
 </resources>

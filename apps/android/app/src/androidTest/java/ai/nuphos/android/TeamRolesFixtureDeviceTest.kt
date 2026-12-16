@@ -116,7 +116,7 @@ class TeamRolesFixtureDeviceTest {
     private fun shows(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
 
     private val editor = "Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members."
-    private val viewer = "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials."
+    private val viewer = "Sees the team’s work and chats with Bots, but can’t edit shared work or use cloud, Kubernetes or Git credentials."
     private val administrator = "Everything an Editor can do, plus members, integrations and team settings."
 
     @Test fun theInviteFormSaysWhatTheChosenRoleDoesInOneSentence() {

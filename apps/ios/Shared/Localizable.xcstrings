@@ -43814,54 +43814,54 @@
         }
       }
     },
-    "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials." : {
+    "Sees the team’s work and chats with Bots, but can’t edit shared work or use cloud, Kubernetes or Git credentials." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ve el trabajo del equipo, chatea con los Bots y ejecuta consultas de solo lectura en bases de datos, pero no puede editar el trabajo compartido ni usar credenciales de nube, Kubernetes o Git."
+            "value" : "Ve el trabajo del equipo y chatea con los Bots, pero no puede editar el trabajo compartido ni usar credenciales de nube, Kubernetes o Git."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voit le travail de l’équipe, discute avec les Bots et exécute des requêtes en lecture seule sur les bases de données, mais ne peut pas modifier le travail partagé ni utiliser les identifiants cloud, Kubernetes ou Git."
+            "value" : "Voit le travail de l’équipe et discute avec les Bots, mais ne peut pas modifier le travail partagé ni utiliser les identifiants cloud, Kubernetes ou Git."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melihat pekerjaan tim, mengobrol dengan Bot, dan menjalankan kueri database hanya-baca, tetapi tidak bisa mengedit pekerjaan bersama atau memakai kredensial cloud, Kubernetes, atau Git."
+            "value" : "Melihat pekerjaan tim dan mengobrol dengan Bot, tetapi tidak bisa mengedit pekerjaan bersama atau memakai kredensial cloud, Kubernetes, atau Git."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "チームのコンテンツを閲覧し、ボットとチャットし、データベースに読み取り専用のクエリを実行できますが、共有コンテンツの編集やクラウド、Kubernetes、Git の認証情報の使用はできません。"
+            "value" : "チームのコンテンツを閲覧し、ボットとチャットできますが、共有コンテンツの編集やクラウド、Kubernetes、Git の認証情報の使用はできません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "팀의 작업을 보고 봇과 대화하며 데이터베이스에 읽기 전용 쿼리를 실행할 수 있지만, 공유 작업을 편집하거나 클라우드, Kubernetes, Git 자격 증명을 사용할 수는 없습니다."
+            "value" : "팀의 작업을 보고 봇과 대화할 수 있지만, 공유 작업을 편집하거나 클라우드, Kubernetes, Git 자격 증명을 사용할 수는 없습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ดูงานของทีม แชตกับบอท และเรียกใช้คิวรีฐานข้อมูลแบบอ่านอย่างเดียวได้ แต่แก้ไขงานที่แชร์หรือใช้ข้อมูลรับรองคลาวด์ Kubernetes หรือ Git ไม่ได้"
+            "value" : "ดูงานของทีมและแชตกับบอทได้ แต่แก้ไขงานที่แชร์หรือใช้ข้อมูลรับรองคลาวด์ Kubernetes หรือ Git ไม่ได้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可以查看团队的内容、与 Bot 对话，并对数据库执行只读查询，但不能编辑共享内容，也不能使用云、Kubernetes 或 Git 凭据。"
+            "value" : "可以查看团队的内容并与 Bot 对话，但不能编辑共享内容，也不能使用云、Kubernetes 或 Git 凭据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可以查看團隊的內容、與 Bot 對話，並對資料庫執行唯讀查詢，但不能編輯共用內容，也不能使用雲端、Kubernetes 或 Git 憑證。"
+            "value" : "可以查看團隊的內容並與 Bot 對話，但不能編輯共用內容，也不能使用雲端、Kubernetes 或 Git 憑證。"
           }
         }
       }
