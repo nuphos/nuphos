@@ -1655,6 +1655,42 @@ describe('an agent whose computer is offline', () => {
     await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
     expect(wakes).toEqual([])
   })
+
+  test('is woken for a Trigger post it missed when its computer is back, and steers a running turn as online', async () => {
+    await say(
+      'Daily report',
+      systemSender(
+        'trigger:507f1f77bcf86cd799439011',
+        'Daily report',
+        '/teams/team-1/triggers/507f1f77bcf86cd799439011',
+      ),
+    )
+    // Its notice was lost while its computer was away.
+    await catchUp()
+    wakes = []
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wokenSessions()).toEqual(['agent-a'])
+
+    // Repeated reconnects keep it to one waiting wake.
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wokenSessions()).toEqual(['agent-a'])
+
+    // Back and already in a turn: a missed Trigger post steers it, matching online postChannelMessage.
+    await catchUp()
+    running.set('agent-a', 'agent-a-owner')
+    steers.length = 0
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(steers.map((steer) => steer.sessionId)).toEqual(['agent-a'])
+  })
+
+  test('is not woken for non-Trigger system notices when its computer is back', async () => {
+    await say('Owner changed.', systemSender('nuphos:chat', 'Nuphos'))
+    await say('Reminder note', systemSender('reminder:507f1f77bcf86cd799439012', 'Reminder'))
+    await catchUp()
+    wakes = []
+    await wakeMissedPosts({ runtimeId: 'local_agent-a-owner_mac' })
+    expect(wakes).toEqual([])
+  })
 })
 
 // The turn the wake started, its runtime restarting under it with `answer` said there first.
