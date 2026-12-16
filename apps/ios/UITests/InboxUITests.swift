@@ -40,22 +40,6 @@ final class InboxUITests: XCTestCase {
         try? FileManager.default.removeItem(at: sent)
     }
 
-    /// An answer given in the Inbox says so (#3548), so the chat can say "Answered in Inbox".
-    func testAnInboxAnswerSaysItWasGivenInTheInbox() throws {
-        app = launch(page: "agent")
-        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
-        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
-        inboxTab.tap()
-        openQuestion("Roll out 1.4 to production?")
-        XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
-        // Sent at once: the answer leaves the question and opens the next, with nothing to undo.
-        app.buttons["Ship it"].tap()
-        XCTAssertTrue(app.buttons["Friendly"].waitForExistence(timeout: 5), "The next question did not open")
-        let body = try answerBody(session: "agent-ops", request: "q-deploy")
-        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
-        XCTAssertEqual(body["answeredIn"] as? String, "inbox", "The Inbox's answer does not say it was given in the Inbox")
-    }
-
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
         let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
@@ -117,12 +101,10 @@ final class InboxUITests: XCTestCase {
     }
 
     /// The list groups the questions by who asked, one line each; a question opens on its own,
-    /// an answer leaves the list and opens the next one.
+    /// an answer leaves the list and opens the next one. An answer given in the Inbox says so
+    /// (#3548), so the chat can say "Answered in Inbox".
     func testAnswersAQuestionFromTheInbox() throws {
-        app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
-        app.launch()
+        app = launch(page: "agent")
 
         let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
         XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
@@ -157,6 +139,9 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Friendly"].waitForExistence(timeout: 5), "The next question did not open")
         XCTAssertFalse(app.buttons["Undo"].exists, "The answer still offers Undo")
         shot("4-answered")
+        let body = try answerBody(session: "agent-ops", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+        XCTAssertEqual(body["answeredIn"] as? String, "inbox", "The Inbox's answer does not say it was given in the Inbox")
         try listQuestions([notes, staging])
 
         // The source's name opens the conversation that asked.

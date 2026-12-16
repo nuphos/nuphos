@@ -39,9 +39,17 @@ final class EmptyChatUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    func testEmptyGroupSitsBelowTheBar() throws {
+    /// A chat with posts, opened after the empty group, has no placeholder.
+    func testEmptyGroupSitsBelowTheBarAndAChatWithPostsShowsNone() throws {
         launch(page: "chats")
         try openAndReopen("design-review", shot: "group")
+
+        app.navigationBars.buttons["BackButton"].tap()
+        app.staticTexts["Release notes"].firstMatch.tap()
+        XCTAssertTrue(app.collectionViews["chat.transcript"].cells.firstMatch.waitForExistence(timeout: 10), "The chat did not load")
+        XCTAssertFalse(app.otherElements["chat.empty"].exists)
+        XCTAssertTrue(app.navigationBars.buttons["BackButton"].isHittable)
+        shot("with-posts")
     }
 
     func testEmptyBotChatWithALongNameSitsBelowTheBar() throws {
@@ -74,16 +82,6 @@ final class EmptyChatUITests: XCTestCase {
     func testMadeBotChatFitsAboveTheKeyboard() throws {
         try makeABot()
         try expectFitsWithKeyboard(shot: "made-a-bot-keyboard")
-    }
-
-    /// A chat with posts has no placeholder.
-    func testChatWithPostsShowsNoPlaceholder() {
-        launch(page: "chats")
-        app.staticTexts["Release notes"].firstMatch.tap()
-        XCTAssertTrue(app.collectionViews["chat.transcript"].cells.firstMatch.waitForExistence(timeout: 10), "The chat did not load")
-        XCTAssertFalse(app.otherElements["chat.empty"].exists)
-        XCTAssertTrue(app.navigationBars.buttons["BackButton"].isHittable)
-        shot("with-posts")
     }
 
     // MARK: - What an empty chat must look like

@@ -53,7 +53,7 @@ final class AccountNavigationUITests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
-    func testAccountScopesAndProfileEditing() throws {
+    func testAccountScopesProfileEditingAndDangerZone() throws {
         continueAfterFailure = false
         let app = launchPreview()
         XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 15))
@@ -91,15 +91,6 @@ final class AccountNavigationUITests: XCTestCase {
         shot("account-profile-edit")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Account options for bruce@example.com"].waitForExistence(timeout: 5))
-        app.buttons["Close account"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
-    }
-
-    func testDangerZoneKeepsDeletionSeparateFromAccountSignOut() throws {
-        continueAfterFailure = false
-        let app = launchPreview()
-        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 15))
-        app.buttons["Account"].tap()
         let deletion = app.buttons["Delete account"]
         for _ in 0..<8 {
             if deletion.isHittable { break }

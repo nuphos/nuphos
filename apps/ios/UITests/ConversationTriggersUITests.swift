@@ -1,15 +1,14 @@
 import XCTest
 
 final class ConversationTriggersUITests: XCTestCase {
-    func testConversationTitleOpensTriggers() {
+    /// The email Trigger is read last, from the list opened again from the title,
+    /// because Edit closes the sheet.
+    func testTheTitleOpensTriggersWhoseRowsOpenTheirDetailsAndEditStartsAMessage() {
         let app = openTriggers()
         XCTAssertTrue(app.switches["Enable Production alerts"].exists)
         XCTAssertTrue(app.switches["Enable Weekly dependency review"].exists)
         shoot("triggers-2096-ios")
-    }
 
-    func testARowOpensItsDetailsAndEditStartsAMessage() {
-        let app = openTriggers()
         // The switch is its own control: flipping it leaves the list where it is.
         app.switches["Enable Weekly dependency review"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["trigger-instruction"].waitForExistence(timeout: 2), "The switch opened the row")
@@ -27,10 +26,9 @@ final class ConversationTriggersUITests: XCTestCase {
         XCTAssertFalse(app.buttons["trigger-edit"].exists, "Edit left the sheet open")
         XCTAssertEqual(composer.value as? String, "Edit your trigger “Morning PR digest”: ")
         shoot("trigger-edit-4095-ios")
-    }
 
-    func testAnEmailTriggerShowsItsEventInsteadOfNoUpcomingRuns() {
-        let app = openTriggers()
+        app.buttons["conversation-trigger-entry"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["trigger-row-digest"].waitForExistence(timeout: 10))
         // An email or calendar Trigger runs when its event arrives, so it never has a next run.
         let row = app.buttons["trigger-row-inbox"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))

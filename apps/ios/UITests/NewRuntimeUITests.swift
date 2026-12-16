@@ -54,15 +54,6 @@ final class NewRuntimeUITests: XCTestCase {
         }
     }
 
-    func testTheComputersYouManageOfferANewRuntime() {
-        let app = computers()
-        // Robin's Mac is shared with `use` access, and its section is on screen beside
-        // this one, so its having no menu, where New runtime is, is a real absence.
-        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "Use access offers New runtime")
-        addRuntime(app, "mac-mini")
-        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "A computer you manage has no New runtime")
-    }
-
     /// Desktop's LOCAL_AGENT_PROVIDERS and newAgentAction: every provider, in that order,
     /// and a signed-out one offered its sign-in.
     func testTheListOffersDesktopsProvidersAndSignsInASignedOutOne() {
@@ -86,9 +77,13 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertTrue(text(app, "Cursor · Preview").exists, "Cursor is not marked a preview")
     }
 
-    func testANewRuntimeIsNamedThenTakenToItsSignIn() {
+    func testTheComputersYouManageOfferANewRuntimeNamedThenTakenToItsSignIn() {
         let app = computers()
+        // Robin's Mac is shared with `use` access, and its section is on screen beside
+        // this one, so its having no menu, where New runtime is, is a real absence.
+        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "Use access offers New runtime")
         addRuntime(app, "mac-mini")
+        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "A computer you manage has no New runtime")
         let opencode = app.buttons["provider-opencode"]
         XCTAssertTrue(opencode.waitForExistence(timeout: 15), "OpenCode is missing from the New runtime list")
         opencode.tap()
