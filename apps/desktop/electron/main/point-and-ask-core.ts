@@ -5,7 +5,7 @@ import type { PointSnapshotResult, PointWindow } from './point-helper.ts'
 // node --test.
 
 /** The shortcuts offered; the first is the default. */
-export const POINT_SHORTCUTS = ['Control+Alt+Space', 'Control+Shift+Space', 'Command+Shift+Space']
+export const POINT_SHORTCUTS = ['Control+Alt+Space', 'Control+Shift+Space', 'Shift+Command+Space']
 export const POINT_SHORTCUT = POINT_SHORTCUTS[0]
 
 /** The switch and the shortcut a saved file holds; off with the default shortcut unless set. */

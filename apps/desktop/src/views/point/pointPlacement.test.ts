@@ -28,5 +28,5 @@ test('the window is named by its app, then its title when it has one', () => {
 
 test('a shortcut reads as the keys on a Mac', () => {
   assert.equal(shortcutCombo('Control+Alt+Space'), 'ctrl+Alt+Space')
-  assert.equal(shortcutCombo('Command+Shift+Space'), 'mod+Shift+Space')
+  assert.equal(shortcutCombo('Shift+Command+Space'), 'Shift+mod+Space')
 })

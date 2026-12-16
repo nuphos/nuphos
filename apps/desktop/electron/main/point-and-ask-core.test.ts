@@ -209,9 +209,9 @@ test('a snapshot that throws is a failed capture', async () => {
 test('a saved preference reads back, and anything else is off with the default shortcut', () => {
   const read = (text: string) => pointPreference(() => text)
 
-  assert.deepEqual(read('{"enabled":true,"shortcut":"Command+Shift+Space"}'), {
+  assert.deepEqual(read('{"enabled":true,"shortcut":"Shift+Command+Space"}'), {
     enabled: true,
-    shortcut: 'Command+Shift+Space',
+    shortcut: 'Shift+Command+Space',
   })
   assert.deepEqual(read('{"enabled":true}'), { enabled: true, shortcut: POINT_SHORTCUT })
   assert.deepEqual(read('{"enabled":"yes","shortcut":"F1"}'), {
