@@ -1013,7 +1013,7 @@
   "Connect Slack in Settings to enable private notifications.": "プライベート通知を有効にするには、設定で Slack を接続してください。",
   "Connect Supabase through Composio to read projects, table schemas, logs and advisors, and run read-only SQL. The connection is read-only. Access starts with the authorizing member only.": "Composio 経由で Supabase に接続し、プロジェクト、テーブルスキーマ、ログ、アドバイザーを読み取り、読み取り専用の SQL を実行します。この接続は読み取り専用です。最初は承認したメンバーのみがアクセスできます。",
   "Connect Trello through Composio to read boards and lists and create, update, move or comment on cards. Access starts with the authorizing member only.": "Composio 経由で Trello に接続し、ボードとリストの閲覧、カードの作成・更新・移動、コメントの投稿ができます。初期状態では承認したメンバーのみアクセスできます。",
-  "Connect Vercel through Composio with Vercel OAuth to inspect and manage projects, deployments, logs, domains and Blob stores. Environment variable read APIs, auth tokens, team membership changes, domain purchases and project deletions stay blocked. Access starts with the authorizing member only.": "Composio 経由で Vercel OAuth を使って Vercel に接続し、プロジェクト、デプロイ、ログ、ドメイン、Blob ストアの確認と管理を行います。環境変数の読み取り API、認証トークン、チームメンバー変更、ドメイン購入、プロジェクト削除は引き続きブロックされます。最初は承認したメンバーのみがアクセスできます。",
+  "Connect Vercel through Composio with Vercel OAuth to read projects, deployments, logs and domains. The connection is read-only. Access starts with the authorizing member only.": "Composio 経由で Vercel OAuth を使って Vercel に接続し、プロジェクト、デプロイ、ログ、ドメインを読み取ります。この接続は読み取り専用です。最初は承認したメンバーのみがアクセスできます。",
   "Connect a Kubernetes cluster": "Kubernetes クラスターを接続",
   "Connect a Kubernetes cluster through an outbound-only tunnel.": "アウトバウンド専用のトンネルを介して Kubernetes クラスターを接続します。",
   "Connect a channel": "チャンネルを接続",

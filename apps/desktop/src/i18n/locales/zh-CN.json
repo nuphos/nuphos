@@ -1013,7 +1013,7 @@
   "Connect Slack in Settings to enable private notifications.": "请在“设置”中连接 Slack 以启用私信通知。",
   "Connect Supabase through Composio to read projects, table schemas, logs and advisors, and run read-only SQL. The connection is read-only. Access starts with the authorizing member only.": "通过 Composio 连接 Supabase，以读取项目、数据表结构、日志与建议，并执行只读 SQL。此连接为只读，初始只有授权的成员可以访问。",
   "Connect Trello through Composio to read boards and lists and create, update, move or comment on cards. Access starts with the authorizing member only.": "通过 Composio 连接 Trello，读取看板和列表，并创建、更新、移动卡片或发表评论。初始仅限授权成员访问。",
-  "Connect Vercel through Composio with Vercel OAuth to inspect and manage projects, deployments, logs, domains and Blob stores. Environment variable read APIs, auth tokens, team membership changes, domain purchases and project deletions stay blocked. Access starts with the authorizing member only.": "通过 Composio 使用 Vercel OAuth 连接 Vercel，以查看和管理项目、部署、日志、域名与 Blob 存储空间。环境变量读取 API、认证令牌、团队成员变更、域名购买与项目删除仍会被阻止。初始只有授权的成员可以访问。",
+  "Connect Vercel through Composio with Vercel OAuth to read projects, deployments, logs and domains. The connection is read-only. Access starts with the authorizing member only.": "通过 Composio 使用 Vercel OAuth连接 Vercel，以读取项目、部署、日志与域名。此连接为只读，初始只有授权的成员可以访问。",
   "Connect a Kubernetes cluster": "连接 Kubernetes 集群",
   "Connect a Kubernetes cluster through an outbound-only tunnel.": "通过仅出站连接的隧道连接 Kubernetes 集群。",
   "Connect a channel": "连接频道",
