@@ -1,5 +1,9 @@
 // Flattens a conversation's selected credentials into a provider-agnostic list
-// for the runtime MCP, alongside unselected entries the actor may use.
+// the Claude Code runtime's MCP can render and then fetch by (provider, id),
+// alongside the ones the actor may use but the conversation has not selected.
+// The `credentialPath` is the provider route suffix shared by the ordinary
+// team API and the legacy agent-session compatibility mount. Both reuse the
+// same selection gate + vending logic.
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -10,7 +14,6 @@ import {
   deviceLister,
   lister,
   managedConnectorLister,
-  monidIntegrationLister,
   vendedAccount,
   viaSkill,
   viaTeamApi,
@@ -137,7 +140,6 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
       credentialPath: `resend-integrations/${id}/credentials`,
     }),
   }),
-  monidIntegrationIds: monidIntegrationLister,
   trelloIntegrationIds: lister({
     provider: 'trello',
     available: (o) => o.trelloIntegrations ?? [],
