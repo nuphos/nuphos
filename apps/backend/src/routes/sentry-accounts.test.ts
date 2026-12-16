@@ -165,7 +165,7 @@ describe('POST /sentry-accounts/start-oauth', () => {
       'alerts:read',
     ])
     expect(pendingInserts).toHaveLength(1)
-    expect(pendingInserts[0]?.share).toEqual({ mode: 'team', memberIds: [] })
+    expect(pendingInserts[0]?.share).toEqual({ mode: 'team' })
   })
 
   test.each([
