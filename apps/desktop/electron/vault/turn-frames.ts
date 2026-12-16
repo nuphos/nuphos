@@ -3,7 +3,7 @@
 // they go by the tool's kind instead, wherever the runtime names them: a tool call, an
 // approval request, and the runtime state it pushes or is asked for.
 
-type Fields = Record<string, unknown>
+export type Fields = Record<string, unknown>
 type Update = {
   sessionUpdate?: unknown
   content?: { text?: unknown }
@@ -45,7 +45,7 @@ export function chunkShape(message: Rpc): string | undefined {
   return JSON.stringify({ ...message, params: { ...params, update: blank } })
 }
 
-const record = (value: unknown): Fields | undefined =>
+export const record = (value: unknown): Fields | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : undefined
 
 function titled<T>(call: T): T {
