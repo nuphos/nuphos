@@ -39,6 +39,14 @@ function statusText(state: UpdaterState): string {
             },
           )
         : t('Nuphos {version} is ready. Restart to finish updating.', { version: state.version })
+    case 'read-only':
+      return state.movable
+        ? t(
+            "Nuphos can't update while it runs from a disk image or the Downloads folder. Drag it to Applications in Finder, then open it from there.",
+          )
+        : t(
+            "macOS runs this copy of Nuphos from a temporary read-only location, so updates can't install. Quit Nuphos, move it into Applications with Finder (or out and back in if it's already there), then open it from Applications.",
+          )
     case 'error':
       return t("Couldn't check for updates. Check your connection and try again.")
   }
@@ -91,7 +99,8 @@ export function UpdatesSection() {
               <Button onClick={() => setAsking(true)}>{t('Restart')}</Button>
             </div>
           ) : (
-            state.kind !== 'downloading' && (
+            state.kind !== 'downloading' &&
+            state.kind !== 'read-only' && (
               <Button
                 variant="secondary"
                 disabled={state.kind === 'checking'}
