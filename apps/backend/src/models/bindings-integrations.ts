@@ -218,7 +218,7 @@ type ComposioIntegrationBinding = {
 
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
 export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
-export type VercelIntegrationBinding = ComposioIntegrationBinding & { writeEnabled?: boolean }
+export type { ComposioIntegrationBinding as VercelIntegrationBinding }
 export type { ComposioIntegrationBinding as CanvaIntegrationBinding }
 
 // A team's own instabox account, for Boxes billed to it instead of the deployment's
