@@ -1,7 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import {
   extractAwsAccountId,
   findAwsBindingByRoleArn,
@@ -11,6 +10,7 @@ import { assumeRoleWithWebIdentityForTeam, getAwsAccountAlias } from '@/lib/byos
 import { isAwsOidcConfigured } from '@/lib/byos/aws-oidc'
 import { awsConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -71,14 +71,11 @@ export async function awsAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const valid = (bindings ?? []).filter((b) => extractAwsAccountId(b.roleArn) !== null)
-  const visibleBindings = isAdmin
-    ? valid
-    : valid.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(valid, userId)
 
   return Promise.all(
-    visibleBindings.map(async (b) => {
+    seen.map(async (b) => {
       const accountId = extractAwsAccountId(b.roleArn)!
       const alias = await getAwsAccountAlias(b.roleArn).catch(() => null)
 
@@ -87,9 +84,7 @@ export async function awsAccountsView(
         accountId,
         alias,
         roleArn: b.roleArn,
-        // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-        // /access is admin-gated, so don't leak it to members in the list.
-        ...(isAdmin ? { access: accessView(b.access) } : {}),
+        access: accessView(b.access),
         canUse: canUseBinding(b.access, userId, teamRole),
         createdAt: b.createdAt,
         purpose: b.purpose ?? null,
@@ -118,8 +113,9 @@ export function registerAwsBindRoutes(routes: Hono<{ Variables: TeamAuthVariable
       throw new AppError(409, 'role_already_bound', `AWS role ${roleArn} is already bound`)
     }
     const bound = await teamByosBindings().findOne({ _id: teamId }, { projection: { awsRoles: 1 } })
-    const check = (roles: AwsRoleBinding[]) =>
+    const check = (roles: AwsRoleBinding[]) => {
       assertMayBindRole(c, roles, (b: { roleArn: string }) => b.roleArn, roleArn)
+    }
 
     check(bound?.awsRoles ?? [])
     // After the duplicate check (re-binding a known role adds no environment)

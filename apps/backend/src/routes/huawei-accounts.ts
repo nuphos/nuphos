@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { MongoServerError, ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { huaweiConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { huaweiOidcInfo, verifyHuaweiIdentity } from '@/lib/byos/huawei'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -33,21 +33,16 @@ export function huaweiAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     domainId: b.domainId,
     idpId: b.idpId,
     agencyName: b.agencyName,
-    // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-    // /access is admin-gated, so don't leak it to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     canUse: canUseBinding(b.access, userId, teamRole),
     createdAt: b.createdAt,
   }))

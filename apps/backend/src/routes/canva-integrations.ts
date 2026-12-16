@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { canvaConnectLink, forgetCanvaSession } from '@/lib/byos/canva'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
@@ -52,7 +53,9 @@ canvaIntegrationsRoutes.get('/', async (c) => {
     { projection: { canvaIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.canvaIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.canvaIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 canvaIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {

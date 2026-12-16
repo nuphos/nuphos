@@ -210,13 +210,13 @@ describe('PUT /onprem-clusters/:id/kubeconfig', () => {
     expect(response.status).toBe(404)
   })
 
-  test("refuses a member off a private cluster's list, and writes nothing", async () => {
+  test("hides another member's personal cluster, and writes nothing", async () => {
     storedDoc = storedCluster({
       access: { memberAllowList: ['someone-else'], ownerUserId: 'someone-else' },
     })
     const response = await put(`/${CLUSTER_ID}/kubeconfig`, { kubeconfig: KUBECONFIG })
 
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(404)
     expect(updateCalls).toHaveLength(0)
   })
 })
@@ -235,7 +235,7 @@ describe('GET /onprem-clusters/:id/access', () => {
   test('rejects a member outside the cluster allow-list', async () => {
     storedDoc = storedCluster({
       encryptedKubeconfig: { ciphertext: 'encrypted' },
-      access: { memberAllowList: ['someone-else'] },
+      access: { memberAllowList: ['someone-else', 'another-member'] },
     })
     const response = await app().request(`/${CLUSTER_ID}/access`)
 
@@ -262,7 +262,7 @@ describe('GET /onprem-clusters/:id/kubeconfig', () => {
   test('rejects a member outside the cluster allow-list', async () => {
     storedDoc = storedCluster({
       encryptedKubeconfig: { ciphertext: 'encrypted' },
-      access: { memberAllowList: ['someone-else'] },
+      access: { memberAllowList: ['someone-else', 'another-member'] },
     })
     const response = await app().request(`/${CLUSTER_ID}/kubeconfig`)
 

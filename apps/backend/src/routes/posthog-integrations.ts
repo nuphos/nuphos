@@ -4,8 +4,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { findPosthogIntegration } from '@/lib/byos/account'
+import { bindingShareSchema, requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildPosthogAuthorizeUrl,
   createPkcePair,
@@ -107,7 +108,9 @@ posthogIntegrationsRoutes.get('/', async (c) => {
     { projection: { posthogIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.posthogIntegrations ?? []).map(posthogPublicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.posthogIntegrations, c.get('userId')).map(posthogPublicView),
+  })
 })
 
 posthogIntegrationsRoutes.post(

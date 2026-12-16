@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import {
   verifyBetterStackTelemetryToken,
   verifyBetterStackUptimeToken,
 } from '@/lib/byos/betterstack'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
 import { requireBetterStackIntegration, requireTeamRole } from '@/middleware/auth'
@@ -34,7 +35,7 @@ betterStackIntegrationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    integrations: (doc?.betterStackIntegrations ?? []).map(publicView),
+    integrations: visibleBindings(doc?.betterStackIntegrations, c.get('userId')).map(publicView),
   })
 })
 
@@ -71,7 +72,7 @@ betterStackIntegrationsRoutes.post(
         ? { encryptedTelemetryApiToken: encryptBetterStackTokenOrUnavailable(telemetryApiToken) }
         : {}),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(

@@ -3,9 +3,8 @@ import { ObjectId } from 'mongodb'
 import {
   accessView,
   bindingAccessUpdateSchema,
-  bindingOwner,
   canEditAccess,
-  canViewAccess,
+  canSeeBinding,
   normalizeAccessInput,
 } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
@@ -17,7 +16,6 @@ import { teamByosBindings } from '@/models'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
 import type { BindingAccess, TeamByosBindings } from '@/models'
 import type { Context, Hono } from 'hono'
-import type { Filter } from 'mongodb'
 
 /** The team document arrays whose bindings carry an `id` and a member list. */
 export type BindingCollection = {
@@ -35,12 +33,11 @@ type BindingRef = { id: ObjectId | string; access?: BindingAccess }
 const teamOf = (c: Context) => c as unknown as Context<{ Variables: TeamAuthVariables }>
 
 /**
- * GET/PUT of who may use a binding (its owner only, or the whole team), for
- * admins and the binding's owner.
- * Register it before the binding's member gate, so they can manage it while
- * off the list. A member's private binding stays theirs: an admin can see it,
- * not share it. Only the member who connected a shared binding can make it
- * private again.
+ * GET/PUT of a binding's type: its owner's personal one, or shared with the
+ * team. Everyone sees a shared binding's type, only its owner a personal
+ * one's, and only the member who connected it may switch it either way.
+ * Register it before the binding's member gate, so its owner can switch it
+ * while off an older list.
  */
 export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
   scoped: Hono<{ Variables: V }>,
@@ -52,12 +49,8 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
     const { access } = await bindingOf(c as never)
     const team = teamOf(c)
 
-    if (!canViewAccess(access, team.get('userId'), team.get('teamRole'))) {
-      throw new AppError(
-        403,
-        'forbidden',
-        "Only admins and the binding's owner can see its members",
-      )
+    if (!canSeeBinding(access, team.get('userId'))) {
+      throw new AppError(403, 'forbidden', "Only its owner can see a member's personal binding")
     }
 
     return c.json(accessView(access))
@@ -67,27 +60,18 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
     const { id, access: current } = await bindingOf(c as never)
     const team = teamOf(c)
     const userId = team.get('userId')
-    const teamRole = team.get('teamRole')
-    const existingOwner = bindingOwner(current)
 
-    // Refused before the request is read, so a member who may not change it
-    // learns nothing more about it.
-    if (!canEditAccess(current, userId, teamRole, 'team')) {
+    if (!canEditAccess(current, userId)) {
       throw new AppError(
         403,
         'binding_private',
-        "Only its owner can change who may use another member's private binding",
+        'Only the member who connected this binding can switch it between personal and shared',
       )
     }
-    // A binding is private to its owner or shared with the team. An older
-    // private list's one member stays its owner once it is shared, and
-    // whoever makes an unowned binding private becomes its owner, so it never
-    // ends up with nobody able to change it.
     const input = c.req.valid('json')
     const shared = input.memberAllowList.includes('*')
-    const owner = existingOwner ?? userId
 
-    if (!shared && input.memberAllowList.some((member) => member !== owner)) {
+    if (!shared && input.memberAllowList.some((member) => member !== userId)) {
       logEvent('warn', 'byos.binding.access_members_refused', {
         teamId: team.get('teamId'),
         userId,
@@ -98,18 +82,11 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
         'A binding can be private or shared with the whole team. Choose one of those; sharing with chosen members is no longer available.',
       )
     }
-    if (!canEditAccess(current, userId, teamRole, shared ? 'team' : 'private')) {
-      throw new AppError(
-        403,
-        'binding_private',
-        'Only the member who connected this binding can make it private',
-      )
-    }
     const access = normalizeAccessInput(
-      { memberAllowList: shared ? ['*'] : [owner] },
+      { memberAllowList: shared ? ['*'] : [userId] },
       userId,
       new Date(),
-      shared ? existingOwner : owner,
+      userId,
     )
     const teamId = parseObjectId(team.get('teamId'), 'teamId')
     const bindingId = typeof id === 'string' ? new ObjectId(id) : id
@@ -121,7 +98,7 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
         [collection]: {
           $elemMatch: { id: bindingId, 'access.updatedAt': current?.updatedAt ?? null },
         },
-      } as Filter<TeamByosBindings>,
+      },
       { $set: { [`${collection}.$.access`]: access, updatedAt: access.updatedAt } },
     )
 

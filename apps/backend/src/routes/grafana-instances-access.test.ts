@@ -20,13 +20,12 @@ const access = {
 
 useByosSecrets({ grafanaBindingToken: () => 'sa-token' })
 useByosAccount({
-  findGrafanaInstance: async () =>
-    ({
-      id: new ObjectId(instanceId),
-      name: 'g',
-      grafanaUrl: 'https://g.example.com',
-      access,
-    }) as never,
+  findGrafanaInstance: async () => ({
+    id: new ObjectId(instanceId),
+    name: 'g',
+    grafanaUrl: 'https://g.example.com',
+    access,
+  }),
 })
 
 function app(userId: string, role: 'ADMINISTRATOR' | 'EDITOR') {
@@ -43,18 +42,14 @@ function app(userId: string, role: 'ADMINISTRATOR' | 'EDITOR') {
   return root.onError(errorHandler)
 }
 
-test("another member cannot read through a private Grafana instance's proxy", async () => {
+test("another member cannot read through a personal Grafana instance's proxy", async () => {
   const response = await app('teammate', 'EDITOR').request(`/${instanceId}/proxy/api/search`)
 
-  expect(response.status).toBe(403)
-  expect(await response.json()).toMatchObject({
-    error: { code: 'grafana_instance_access_denied' },
-  })
+  expect(response.status).toBe(404)
 })
 
-test('an admin can still see who a private Grafana instance is shared with', async () => {
+test("an admin cannot see another member's personal Grafana instance", async () => {
   const response = await app('admin', 'ADMINISTRATOR').request(`/${instanceId}/access`)
 
-  expect(response.status).toBe(200)
-  expect(await response.json()).toMatchObject({ memberAllowList: ['owner'] })
+  expect(response.status).toBe(404)
 })

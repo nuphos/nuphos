@@ -160,15 +160,12 @@ describe('GET /:bindingId/issues/:identifier', () => {
     expect(res.status).toBe(400)
   })
 
-  test('403s when the caller is not on the binding allow-list', async () => {
+  test("404s for another member's personal binding, even for an admin", async () => {
     stored = { linearWorkspaces: [binding({ access: { memberAllowList: ['someone-else'] } })] }
 
     const res = await app.request(`/${BINDING_ID.toHexString()}/issues/EX-123`)
 
-    expect(res.status).toBe(403)
-    const json = (await res.json()) as { error: { code: string } }
-
-    expect(json.error.code).toBe('linear_workspace_access_denied')
+    expect(res.status).toBe(404)
   })
 })
 
@@ -208,12 +205,12 @@ describe('GET /:bindingId/teams', () => {
     })
   })
 
-  test('403s when the caller is not on the binding allow-list', async () => {
+  test("404s for another member's personal binding, even for an admin", async () => {
     stored = { linearWorkspaces: [binding({ access: { memberAllowList: ['someone-else'] } })] }
 
     const res = await app.request(`/${BINDING_ID.toHexString()}/teams`)
 
-    expect(res.status).toBe(403)
+    expect(res.status).toBe(404)
   })
 })
 
@@ -315,12 +312,12 @@ describe('GET /:bindingId/teams/:linearTeamId/issues', () => {
     expect(res.status).toBe(400)
   })
 
-  test('403s when the caller is not on the binding allow-list', async () => {
+  test("404s for another member's personal binding, even for an admin", async () => {
     stored = { linearWorkspaces: [binding({ access: { memberAllowList: ['someone-else'] } })] }
 
     const res = await app.request(`/${BINDING_ID.toHexString()}/teams/team-uuid/issues`)
 
-    expect(res.status).toBe(403)
+    expect(res.status).toBe(404)
   })
 })
 

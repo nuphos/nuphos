@@ -138,7 +138,7 @@ describe('session-scoped Trello execution', () => {
     },
   )
   test('denies member access removed after selection', async () => {
-    allowList = []
+    allowList = ['another-member', 'someone-else']
     expect((await execute()).status).toBe(403)
     expect(calls).toHaveLength(0)
   })

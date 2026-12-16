@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { newBindingAccess } from '@/lib/byos/initial-access'
 import { urlForReader } from '@/lib/byos/redact-url'
@@ -61,7 +62,7 @@ grafanaInstancesRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    instances: (doc?.grafanaInstances ?? []).map((b) => publicView(b, c)),
+    instances: visibleBindings(doc?.grafanaInstances, c.get('userId')).map((b) => publicView(b, c)),
   })
 })
 

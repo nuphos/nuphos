@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { trelloConnectLink } from '@/lib/byos/trello'
@@ -42,7 +43,9 @@ trelloIntegrationsRoutes.get('/', async (c) => {
     { projection: { trelloIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.trelloIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.trelloIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 trelloIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {

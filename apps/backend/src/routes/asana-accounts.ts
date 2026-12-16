@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 
 import { Hono } from 'hono'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import {
   buildAuthorizeUrl,
@@ -14,6 +14,7 @@ import {
   revokeGrant,
   ASANA_API_BASE_URL,
 } from '@/lib/byos/asana'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import {
@@ -57,7 +58,7 @@ asanaAccountsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    accounts: (doc?.asanaAccounts ?? []).map(publicView),
+    accounts: visibleBindings(doc?.asanaAccounts, c.get('userId')).map(publicView),
   })
 })
 

@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { generateAksKubeconfig, listAksClusters, listAzureRoleAssignments } from '@/lib/byos/azure'
 import { azureHandleFor } from '@/lib/byos/handles'
@@ -40,7 +41,7 @@ function requireAzureAccount(): MiddlewareHandler<{ Variables: AzureAccountVaria
     )
     const binding = (doc?.azureAccounts ?? []).find((b) => b.id.equals(accountId))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(404, 'azure_account_not_found', 'Azure account binding not found')
     }
     c.set('azureBinding', binding)

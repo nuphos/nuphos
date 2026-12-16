@@ -69,7 +69,7 @@ function bindingRoutes(routes: Hono<{ Variables: TeamAuthVariables }>, param: st
 
   for (const { method, path } of routes.routes) {
     if (method === 'ALL' || !path.startsWith(`${prefix}/`) || path === `${prefix}/access`) continue
-    const concrete = path.replace(prefix, '/' + id).replace(/:[A-Za-z]+/g, '1')
+    const concrete = path.replace(prefix, `/${id}`).replace(/:[A-Za-z]+/g, '1')
 
     seen.add(`${method} ${concrete}`)
   }
@@ -86,7 +86,7 @@ describe.each(providers)('%s binding routes', (_name, routes, param, id, code) =
     expect(table.length).toBeGreaterThan(0)
   })
 
-  test("refuse an admin another member's private binding on every route", async () => {
+  test("hide another member's personal binding from an admin on every route", async () => {
     access = owned
     for (const [method, path] of table) {
       const response = await app(routes).request(path, {
@@ -96,9 +96,8 @@ describe.each(providers)('%s binding routes', (_name, routes, param, id, code) =
 
       expect({ route: `${method} ${path}`, status: response.status }).toEqual({
         route: `${method} ${path}`,
-        status: 403,
+        status: 404,
       })
-      expect(await response.json()).toMatchObject({ error: { code: `${code}_access_denied` } })
     }
   })
 

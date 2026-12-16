@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { verifyAliyunRole, aliyunOidcInfo } from '@/lib/byos/aliyun'
 import { aliyunConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -31,20 +31,15 @@ export function aliyunAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     site: b.site ?? 'china',
     roleArn: b.roleArn,
-    // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-    // /access is admin-gated, so don't leak it to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     canUse: canUseBinding(b.access, userId, teamRole),
     createdAt: b.createdAt,
   }))
@@ -74,8 +69,9 @@ aliyunAccountsRoutes.post(
       { projection: { aliyunAccounts: 1 } },
     )
 
-    const check = (bindings: AliyunAccountBinding[]) =>
+    const check = (bindings: AliyunAccountBinding[]) => {
       assertMayBindRole(c, bindings, (b: { roleArn: string }) => b.roleArn, roleArn)
+    }
 
     check(bound?.aliyunAccounts ?? [])
 

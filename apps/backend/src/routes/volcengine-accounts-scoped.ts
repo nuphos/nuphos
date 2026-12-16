@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { volcengineHandleFor } from '@/lib/byos/handles'
 import { listVkeClusters, generateVkeKubeconfig, BOOTSTRAP_REGION } from '@/lib/byos/volcengine'
@@ -41,7 +42,7 @@ function requireVolcengineAccount(): MiddlewareHandler<{ Variables: VolcengineAc
     )
     const binding = (doc?.volcengineAccounts ?? []).find((b) => b.id.equals(accountId))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'volcengine_account_not_found',

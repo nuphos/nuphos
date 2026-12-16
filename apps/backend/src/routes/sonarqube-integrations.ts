@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptSonarqubeSecret } from '@/lib/byos/secrets'
 import { blockedSonarqubeBaseUrlReason, verifySonarqubeCredentials } from '@/lib/byos/sonarqube'
 import { parseObjectId } from '@/lib/objectid'
@@ -44,7 +45,7 @@ sonarqubeIntegrationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    integrations: (doc?.sonarqubeIntegrations ?? []).map((binding) =>
+    integrations: visibleBindings(doc?.sonarqubeIntegrations, c.get('userId')).map((binding) =>
       sonarqubePublicView(binding, c),
     ),
   })
@@ -71,7 +72,7 @@ sonarqubeIntegrationsRoutes.post(
       encryptedToken: encryptSonarqubeSecret(token),
       version: discovered.version,
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
     // `$push` owns sonarqubeIntegrations in this update, so initialize every
     // other binding collection without writing the same path twice.

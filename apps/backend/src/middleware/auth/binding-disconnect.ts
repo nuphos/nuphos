@@ -1,4 +1,4 @@
-import { canEditAccess } from '@/lib/byos/access'
+import { canDisconnectBinding } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
 import { errorTelemetryProperties, logEvent } from '@/lib/observability'
 import { deleteComposioAccount } from '@/lib/personal-credentials/composio'
@@ -13,15 +13,11 @@ import type { ObjectId, UpdateResult } from 'mongodb'
 /** The member list each disconnect was allowed against, until its write. */
 const authorized = new WeakMap<Context, { access: BindingAccess | undefined }>()
 
-/**
- * Only its owner may disconnect a private binding; an admin may disconnect a
- * shared one or one without an owner. Otherwise an admin could disconnect a
- * member's private cloud binding and connect the same role again as their own.
- */
+/** Refuses the disconnect unless `canDisconnectBinding` allows it. */
 export function allowDisconnect(c: Context, access: BindingAccess | undefined): void {
   const team = c as unknown as Context<{ Variables: TeamAuthVariables }>
 
-  if (!canEditAccess(access, team.get('userId'), team.get('teamRole'))) {
+  if (!canDisconnectBinding(access, team.get('userId'), team.get('teamRole'))) {
     throw new AppError(
       403,
       'binding_private',

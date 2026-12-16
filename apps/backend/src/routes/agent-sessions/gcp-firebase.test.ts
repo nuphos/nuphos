@@ -2,13 +2,13 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import type { AgentVars } from './shared'
-import type { GcpProjectVariables } from '@/middleware/auth'
-
 import { errorHandler } from '@/lib/errors'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
 import { useByosGcp } from '@/lib/test/doubles/byos-gcp'
 import { useModels } from '@/lib/test/doubles/models'
+
+import type { AgentVars } from './shared'
+import type { GcpProjectVariables } from '@/middleware/auth'
 
 const team = new ObjectId()
 const binding = new ObjectId()
@@ -90,7 +90,7 @@ test('deselection revokes Firebase access on the next request', async () => {
 })
 
 test('member ACL denial and permission-admin selection fail before minting', async () => {
-  allowList = ['another-member']
+  allowList = ['another-member', 'someone-else']
   expect((await app.request('/selected-project/firebase/apps')).status).toBe(403)
   allowList = ['*']
   purpose = 'permission-admin'

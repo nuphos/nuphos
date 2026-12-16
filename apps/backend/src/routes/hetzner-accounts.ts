@@ -2,10 +2,11 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { listHetznerServers, verifyHetznerToken, HetznerApiError } from '@/lib/byos/hetzner'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptHetznerToken, decryptHetznerToken } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -47,7 +48,9 @@ hetznerAccountsRoutes.get('/', async (c) => {
     { projection: { hetznerAccounts: 1 } },
   )
 
-  return c.json({ accounts: (doc?.hetznerAccounts ?? []).map(publicView) })
+  return c.json({
+    accounts: visibleBindings(doc?.hetznerAccounts, c.get('userId')).map(publicView),
+  })
 })
 
 hetznerAccountsRoutes.post(

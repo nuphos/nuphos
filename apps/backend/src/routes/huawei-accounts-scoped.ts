@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { huaweiHandleFor } from '@/lib/byos/handles'
 import { BOOTSTRAP_REGION } from '@/lib/byos/huawei'
@@ -40,7 +41,7 @@ function requireHuaweiAccount(): MiddlewareHandler<{ Variables: HuaweiAccountVar
     )
     const binding = (doc?.huaweiAccounts ?? []).find((b) => b.id.equals(accountId))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(404, 'huawei_account_not_found', 'Huawei Cloud account binding not found')
     }
     c.set('huaweiBinding', binding)

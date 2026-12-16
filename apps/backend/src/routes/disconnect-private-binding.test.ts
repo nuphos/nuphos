@@ -22,14 +22,13 @@ const role = () => ({
 
 useByosAccount({ listAwsBindingsForAccount: async () => [role()] as never })
 useModels({
-  teamByosBindings: () =>
-    ({
-      updateOne: () => {
-        pulled += 1
+  teamByosBindings: () => ({
+    updateOne: () => {
+      pulled += 1
 
-        return Promise.resolve({ matchedCount: 1, modifiedCount: 1 })
-      },
-    }) as never,
+      return Promise.resolve({ matchedCount: 1, modifiedCount: 1 })
+    },
+  }),
 })
 
 beforeEach(() => {
@@ -52,9 +51,9 @@ function disconnect(userId: string) {
     .request(`/123456789012?roleId=${roleId.toHexString()}`, { method: 'DELETE' })
 }
 
-test("an admin cannot disconnect another member's private AWS role", async () => {
+test("an admin cannot reach another member's personal AWS role to disconnect it", async () => {
   memberAllowList = ['owner']
-  expect((await disconnect('admin')).status).toBe(403)
+  expect((await disconnect('admin')).status).toBe(404)
   expect(pulled).toBe(0)
 })
 

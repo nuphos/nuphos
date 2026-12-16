@@ -24,7 +24,7 @@ export function registerOnpremStatusRoutes(
   onpremClustersRoutes.get('/:clusterId/connection', async (c) => {
     requireRelay()
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await loadBinding(teamId, c.req.param('clusterId'))
+    const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
     const statusUrl = config.relay.statusUrl
 
@@ -64,7 +64,12 @@ export function registerOnpremStatusRoutes(
   registerBindingAccessRoutes(
     onpremClustersRoutes,
     'onpremClusters',
-    (c) => loadBinding(parseObjectId(c.get('teamId'), 'teamId'), c.req.param('clusterId') ?? ''),
+    (c) =>
+      loadBinding(
+        parseObjectId(c.get('teamId'), 'teamId'),
+        c.req.param('clusterId') ?? '',
+        c.get('userId'),
+      ),
     '/:clusterId/member-access',
   )
 
@@ -76,7 +81,7 @@ export function registerOnpremStatusRoutes(
   onpremClustersRoutes.get('/:clusterId/access', async (c) => {
     requireRelay()
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await loadBinding(teamId, c.req.param('clusterId'))
+    const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
     if (!canRequestUseBinding(c, binding.access)) {
       throw new AppError(403, 'forbidden', 'You do not have access to this on-prem cluster.')
@@ -109,7 +114,7 @@ export function registerOnpremStatusRoutes(
   onpremClustersRoutes.get('/:clusterId/kubeconfig', async (c) => {
     requireRelay()
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
-    const binding = await loadBinding(teamId, c.req.param('clusterId'))
+    const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
     if (!canRequestUseBinding(c, binding.access)) {
       throw new AppError(403, 'forbidden', 'You do not have access to this on-prem cluster.')

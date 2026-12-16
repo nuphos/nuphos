@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { azureOidcInfo, verifyAzureBinding } from '@/lib/byos/azure'
 import { azureConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { zv } from '@/lib/validate'
@@ -31,13 +31,10 @@ export function azureAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     tenantId: b.tenantId,
@@ -46,9 +43,7 @@ export function azureAccountsView(
     // Surfaced so the UI can badge break-glass bindings and never offer them for
     // agent use.
     purpose: b.purpose ?? null,
-    // The ACL is admin-only metadata — /access is admin-gated, so don't leak it
-    // to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     // Admins pass the member-access gate regardless of the allow-list.
     canUse: canUseBinding(b.access, userId, teamRole),
     createdAt: b.createdAt,
@@ -79,7 +74,7 @@ azureAccountsRoutes.post(
       { projection: { azureAccounts: 1 } },
     )
 
-    const check = (bindings: AzureAccountBinding[]) =>
+    const check = (bindings: AzureAccountBinding[]) => {
       assertMayBindIdentity(
         c,
         bindings.filter(
@@ -90,6 +85,7 @@ azureAccountsRoutes.post(
         ),
         `Azure app ${clientId}`,
       )
+    }
 
     check(sameApp?.azureAccounts ?? [])
 

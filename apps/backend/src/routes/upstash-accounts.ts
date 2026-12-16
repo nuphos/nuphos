@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptUpstashSecret } from '@/lib/byos/secrets'
 import {
   credentialsFromBinding,
@@ -56,7 +57,9 @@ upstashAccountsRoutes.get('/', async (c) => {
     { projection: { upstashAccounts: 1 } },
   )
 
-  return c.json({ accounts: (doc?.upstashAccounts ?? []).map(publicView) })
+  return c.json({
+    accounts: visibleBindings(doc?.upstashAccounts, c.get('userId')).map(publicView),
+  })
 })
 
 upstashAccountsRoutes.post(
