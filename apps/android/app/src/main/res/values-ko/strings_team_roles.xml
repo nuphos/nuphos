@@ -5,7 +5,7 @@
     <string name="team_role_viewer">뷰어</string>
     <string name="team_role_summary_administrator">편집자가 할 수 있는 모든 작업과 함께 멤버, 연동, 팀 설정을 관리합니다.</string>
     <string name="team_role_summary_editor">팀의 공유 작업을 편집하고 자격 증명을 사용할 수 있지만, 연동을 연결하거나 멤버를 관리할 수는 없습니다.</string>
-    <string name="team_role_summary_viewer">팀의 작업을 보고 봇과 대화하며 데이터베이스에 읽기 전용 쿼리를 실행할 수 있지만, 공유 작업을 편집하거나 클라우드, Kubernetes, Git 자격 증명을 사용할 수는 없습니다.</string>
+    <string name="team_role_summary_viewer">팀의 작업을 보고 봇과 대화할 수 있지만, 공유 작업을 편집하거나 클라우드, Kubernetes, Git 자격 증명을 사용할 수는 없습니다.</string>
     <string name="team_role_learn_more">자세히 알아보기</string>
     <string name="team_role_change_confirm">%1$s 님을 %2$s(으)로 변경할까요? %3$s</string>
 </resources>
