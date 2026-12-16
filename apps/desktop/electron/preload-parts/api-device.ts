@@ -86,8 +86,6 @@ export const deviceApi = {
   boxPause: (deviceId: string, teamId: string) => ipcRenderer.invoke('box:pause', deviceId, teamId),
   boxResume: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('box:resume', deviceId, teamId),
-  boxDelete: (deviceId: string, teamId: string) =>
-    ipcRenderer.invoke('box:delete', deviceId, teamId),
   deviceRemove: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('box:removeDevice', deviceId, teamId),
   deviceAppUpdate: (deviceId: string, teamId: string) =>
