@@ -298,6 +298,16 @@ describe('nuphos_ask with a Bot’s agent token', () => {
     expect(runs[0]!.nuphosToken).not.toBe('nup_bound')
     finishRun()
   })
+
+  test('a personal CLI token starts its run under a scoped runtime JWT, not the personal token itself', async () => {
+    const principal = { id: 'tok-p', kind: 'personal', name: 'Laptop' }
+    const personal = { userId: ME, cliToken: { principal, token: 'nup_personal' } } as never
+
+    await nuphosAsk({ prompt: 'Go.', team_id: 't1', session_id: 's1', wait: false }, personal)
+
+    expect(runs[0]!.nuphosToken).not.toBe('nup_personal')
+    finishRun()
+  })
 })
 
 describe('nuphos_ask wait', () => {
