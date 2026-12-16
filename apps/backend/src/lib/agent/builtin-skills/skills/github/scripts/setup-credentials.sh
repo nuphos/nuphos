@@ -220,8 +220,8 @@ if status.isdigit() and 200 <= int(status) < 300:
         print(f"Warning: failed to fetch Nuphos-Link session trailer (HTTP {status}: invalid JSON response)", file=sys.stderr)
 else:
     err = data.get("error") if isinstance(data, dict) else None
-    code = err.get("code") if isinstance(err, dict) else (data.get("code") if isinstance(data, dict) else None)
-    msg = err.get("message") if isinstance(err, dict) else (data.get("message") if isinstance(data, dict) else None)
+    code = err.get("code") if isinstance(err, dict) else None
+    msg = err.get("message") if isinstance(err, dict) else None
     detail = f"HTTP {status}"
     if isinstance(code, str) and code:
         detail += f" {code}"
