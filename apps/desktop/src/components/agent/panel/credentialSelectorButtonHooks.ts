@@ -31,6 +31,7 @@ import {
 import {
   buildCloudflareCredentialSections,
   buildInstaboxCredentialSections,
+  buildManagedConnectorCredentialSections,
   buildMcpServerCredentialSections,
   buildGithubCredentialSections,
   buildGitlabCredentialSections,
@@ -191,6 +192,10 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     () => buildInstaboxCredentialSections(options.instaboxAccounts),
     [options.instaboxAccounts],
   )
+  const managedConnectorSections = useMemo(
+    () => buildManagedConnectorCredentialSections(options.managedConnectors),
+    [options.managedConnectors],
+  )
   const mcpServerSections = useMemo(
     () => buildMcpServerCredentialSections(options.mcpServers),
     [options.mcpServers],
@@ -233,6 +238,7 @@ export function useCredentialSections(options: CredentialSelectorControl['option
     upstashSections,
     cloudflareSections,
     instaboxSections,
+    managedConnectorSections,
     mcpServerSections,
   }
 }

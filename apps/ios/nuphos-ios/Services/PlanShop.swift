@@ -93,7 +93,7 @@ final class PlanShop {
     /// Has billing apply transaction `id` to the team, and once it has answered for good,
     /// finishes the transaction with the App Store.
     static func deliver(_ id: UInt64, teamId: String, token: String) async -> Delivery {
-        guard let usage: Usage = try? await WorkspaceAPI.request("teams/\(teamId)/box-usage", token: token),
+        guard let usage: Usage = try? await WorkspaceAPI.request("teams/\(teamId)/computer-usage", token: token),
               let billing = usage.billingUrl.flatMap(URL.init(string:)) else { return .unconfirmed }
         var request = URLRequest(url: billing.appending(path: "teams/\(teamId)/apple/transactions"))
         request.httpMethod = "POST"
@@ -126,7 +126,7 @@ final class PlanShop {
         _ = await deliver(transaction.id, teamId: teamId, token: token)
     }
 
-    /// The part of the team's `box-usage` that says where billing is.
+    /// The part of the team's `computer-usage` that says where billing is.
     private struct Usage: Decodable { let billingUrl: String? }
 
     /// The team's ID as a UUID: its 24 hex digits, then zeros.

@@ -4,6 +4,7 @@ import { parseUrlContext } from '@/lib/agent/url-context'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { tokenTeamScope } from '@/lib/identity/token-team-scope'
+import { MANAGED_CONNECTOR_IDS } from '@/lib/managed-connector-types'
 import { isTeamIdShape } from '@/lib/team-id'
 import { PERSONAL_CREDENTIAL_PROVIDERS as PERSONAL_PROVIDERS } from '@/models/personal-credentials'
 
@@ -222,6 +223,7 @@ export function normalizeCredentialSelection(input: unknown): AgentCredentialSel
       'cloudflareAccountIds',
     ),
     instaboxAccountIds: normalizeOptionalObjectIdList(raw.instaboxAccountIds, 'instaboxAccountIds'),
+    managedConnectorIds: normalizeProviders(raw, 'managedConnectorIds', MANAGED_CONNECTOR_IDS),
     teamIdentity: normalizeProviders(raw, 'teamIdentity', ['github', 'linear'] as const),
     personalCredentialIds: normalizeProviders(raw, 'personalCredentialIds', PERSONAL_PROVIDERS),
     ...(raw.allCredentials === true ? { allCredentials: true } : {}),

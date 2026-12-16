@@ -382,7 +382,7 @@ struct SubscriptionPaywall: View {
         while !Task.isCancelled {
             do {
                 async let priced: Void = shop.loadPrices()
-                async let usage: Usage = WorkspaceAPI.request("teams/\(teamId)/box-usage", token: token)
+                async let usage: Usage = WorkspaceAPI.request("teams/\(teamId)/computer-usage", token: token)
                 guard let found = try await NuphosAPI.teams(token: token).first(where: { $0.id == teamId }) else {
                     throw URLError(.fileDoesNotExist)
                 }
@@ -425,7 +425,7 @@ struct SubscriptionPaywall: View {
             .accessibilityAddTraits(.isImage)
     }
 
-    /// The part of the team's `box-usage` the paywall needs.
+    /// The part of the team's `computer-usage` the paywall needs.
     private struct Usage: Decodable {
         /// `stripe` (the web) or `apple`; null without a subscription.
         let planSource: String?

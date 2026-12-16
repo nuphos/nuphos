@@ -42,6 +42,8 @@ export type WorkspaceActions = {
   ) => void
   /** Opens the main page, landing on `updater`'s page in the same step so it is one history entry. */
   openMainPage: (teamId: string, updater?: TabUpdater) => void
+  /** Opens a Bot's Task over its chat (or closes it with null), tracked in surfaceHistory. */
+  openBotTask: (sessionId: string | null) => void
   stepSurface: (direction: -1 | 1) => void
   goToSurface: (index: number) => void
   forgetSession: (sessionId: string) => void
@@ -126,6 +128,7 @@ export function createWorkspaceStore(
         resetHomeScroll: sessionId === null && !options?.keepMainPage,
       }),
     openMainPage: (teamId, updater) => dispatch({ type: 'openMainPage', teamId, updater }),
+    openBotTask: (sessionId) => dispatch({ type: 'setBotTask', sessionId }),
     stepSurface: (direction) => dispatch({ type: 'stepSurface', direction }),
     goToSurface: (index) => dispatch({ type: 'goToSurface', index }),
     forgetSession: (sessionId) => dispatch({ type: 'forgetSession', sessionId }),

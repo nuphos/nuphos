@@ -187,6 +187,10 @@ export type WindowMacPermissionsApi = {
   /** Point and Ask's switch, shortcut and the grants it needs (macOS 14 or later). */
   pointState(): Promise<PointState>
   pointSetEnabled(enabled: boolean): Promise<PointState>
+  /** One of the offered shortcuts (Electron accelerators). */
+  pointSetShortcut(shortcut: string): Promise<PointState>
+  /** Asks for the microphone the first time, then opens its System Settings list. */
+  pointAskMicrophone(): Promise<PointState>
 }
 
 /** What the Point and Ask HUD is told: a new question, or a key pressed in another app. */
@@ -205,6 +209,8 @@ export type PointAsk = {
   } | null
   picture: { thumbnail: string; width: number; height: number } | null
   error: 'no-screen-access' | 'no-display' | 'failed' | null
+  /** The shortcut that started it (an Electron accelerator). */
+  shortcut: string
   /** The team and task Nuphos showed when the shortcut was pressed. */
   teamId: string | null
   sessionId: string | null
@@ -228,7 +234,10 @@ export type WindowPointHudApi = {
 export type PointState = {
   supported: boolean
   enabled: boolean
+  /** The chosen shortcut (an Electron accelerator). */
   shortcut: string
+  /** The shortcuts on offer, the default first. */
+  shortcuts: string[]
   /** False when off, or when another app holds the shortcut. */
   registered: boolean
   screenRecording: boolean

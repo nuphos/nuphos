@@ -1,6 +1,5 @@
 import { t } from '../../../i18n/index.ts'
-import { PERSONAL_CREDENTIAL_PROVIDERS } from '../../../types/personal-credentials.ts'
-
+import { parseCredentialTargets } from './customMcpCardModel.ts'
 import { parseDecisionQuestions } from './decisionFormModel.ts'
 import { parseSecretFields, SECRET_NAME } from './secretCardModel.ts'
 
@@ -33,6 +32,7 @@ export const CONNECT_SELECTION_KEY = {
   trello: 'trelloIntegrationIds',
   cloudflare: 'cloudflareAccountIds',
   instabox: 'instaboxAccountIds',
+  monid: 'managedConnectorIds',
   betterstack: 'betterStackIntegrationIds',
   'uptime-kuma': 'uptimeKumaInstanceIds',
   tailscale: 'tailscaleClientIds',
@@ -55,12 +55,10 @@ export type ConnectProvider = keyof typeof CONNECT_SELECTION_KEY
 
 /** A Connect card's rows: any access of a kind, or only the member's own credential (`personal`). */
 export type ConnectRequest = { reason: string } & (
-  | { providers: ConnectProvider[]; personal: false }
-  | { providers: PersonalCredentialProvider[]; personal: true }
+  | { providers: ConnectProvider[]; personal: false; mcpServerIds?: never }
+  | { providers: PersonalCredentialProvider[]; personal: true; mcpServerIds?: never }
+  | { mcpServerIds: string[]; personal: false; providers?: never }
 )
-
-const isPersonalProvider = (id: unknown): id is PersonalCredentialProvider =>
-  (PERSONAL_CREDENTIAL_PROVIDERS as readonly unknown[]).includes(id)
 
 // Card-local progress; `connected`, `available` and `choose` come from the live
 // selection. `available`: exactly one bound credential, so one click selects it.
@@ -87,16 +85,7 @@ export function parseConnectRequest(value: unknown): ConnectRequest | null {
   const reason = typeof question === 'string' ? question : ''
 
   if (credentials !== undefined) {
-    if (providers !== undefined || !Array.isArray(credentials)) return null
-    const own = [
-      ...new Set(
-        credentials.flatMap((ref: { provider?: unknown; id?: unknown }) =>
-          ref?.provider === 'personal' && isPersonalProvider(ref.id) ? [ref.id] : [],
-        ),
-      ),
-    ]
-
-    return own.length > 0 ? { providers: own, reason, personal: true } : null
+    return providers === undefined ? parseCredentialTargets(credentials, reason) : null
   }
   if (!Array.isArray(providers)) return null
   const known = [

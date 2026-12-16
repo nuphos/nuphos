@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { botWorkOf, heldWords, runStartedAt, stepOf, workSince } from './botWork.ts'
+import {
+  botChatFallbackWorking,
+  botDescendantIds,
+  botWorkOf,
+  heldWords,
+  runStartedAt,
+  stepOf,
+  workSince,
+} from './botWork.ts'
 
 import type { RuntimeExecution } from '../../lib/runtimeExecution.ts'
 import type { Run } from '../sidebar/bot-activity.ts'
@@ -267,5 +275,126 @@ test('a question snoozed to a time still to come leaves the pill until then', ()
   assert.equal(
     botWorkOf(run('bot', idle, snoozed('2026-01-01T09:00:00Z')), [], 'c')?.kind,
     'asking',
+  )
+})
+
+test('botDescendantIds collects direct and nested sub-Tasks while excluding Bots and channels', () => {
+  const ids = botDescendantIds(
+    [
+      { sessionId: 'bot', avatar: 'leo' },
+      { sessionId: 'chat', kind: 'channel', parentSessionId: 'bot' },
+      { sessionId: 'kid', parentSessionId: 'bot' },
+      { sessionId: 'grandkid', parentSessionId: 'kid' },
+      { sessionId: 'sub-bot', parentSessionId: 'bot', avatar: 'pair' },
+      { sessionId: 'other', parentSessionId: 'other-bot' },
+    ],
+    'bot',
+  )
+
+  assert.deepEqual([...ids].sort(), ['grandkid', 'kid'])
+})
+
+test('botChatFallbackWorking activates for active main turns or running sub-Tasks unless suppressed', () => {
+  const channelId = 'chat-1'
+
+  // Live typing in this channel already shows the main working line: no fallback.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', turn({ channelIds: [channelId] })),
+      kids: [],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    false,
+  )
+  // Main Task running without channelIds (no live typing line): fallback shows.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', turn()),
+      kids: [],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    true,
+  )
+  // Main Task answering a different group channel: suppressed in this 1:1 chat.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', turn({ channelIds: ['other-channel'] })),
+      kids: [],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    false,
+  )
+  // Main Task held on a question/tool approval: card answers it, so no fallback.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run(
+        'bot',
+        turn({ requests: [{ waitId: 'w', kind: 'agent-permission', createdAt: 1 }] }),
+      ),
+      kids: [],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    false,
+  )
+  // Main Task idle, child Task running, no bottom running Task card: fallback shows.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', idle),
+      kids: [run('kid', turn())],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    true,
+  )
+  // Main Task idle, child Task running, bottom running Task card already visible: suppressed.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', idle),
+      kids: [run('kid', turn())],
+      channelId,
+      hasBottomRunningTaskCard: true,
+    }),
+    false,
+  )
+  // Child Task only waiting on user input (question card): not actively running, no fallback.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', idle),
+      kids: [
+        run('kid', turn(), {
+          inputRequests: [
+            { id: 'q', category: 'x', question: 'Pick?', status: 'open', askedAt: '' },
+          ],
+        }),
+      ],
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    false,
+  )
+  // Before runtimeState arrives, presence busy triggers fallback; once idle, clears.
+  assert.equal(
+    botChatFallbackWorking({
+      bot: undefined,
+      kids: [],
+      botPresenceState: 'busy',
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    true,
+  )
+  assert.equal(
+    botChatFallbackWorking({
+      bot: run('bot', idle),
+      kids: [],
+      botPresenceState: 'busy',
+      channelId,
+      hasBottomRunningTaskCard: false,
+    }),
+    false,
   )
 })

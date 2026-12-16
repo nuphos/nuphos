@@ -107,6 +107,9 @@ describe('dashboardPanelTeamApiRoute', () => {
     expect(
       dashboardPanelTeamApiRoute('POST', '/grafana-instances/g-1/proxy/api/ds/query'),
     ).toBeNull()
+    expect(
+      dashboardPanelTeamApiRoute('POST', '/sonarqube-integrations/sq-1/proxy/api/issues/assign'),
+    ).toBeNull()
     expect(dashboardPanelTeamApiRoute('GET', '/knowledge')).toBeNull()
     expect(dashboardPanelTeamApiRoute('GET', '/agent-triggers')).toBeNull()
     expect(dashboardPanelTeamApiRoute('GET', '/billing')).toBeNull()

@@ -110,10 +110,23 @@ export function renderAgentCredentialPrompt(
   appendGithubInstallationLines(lines, selected.githubInstallations, teamId)
   appendGitlabBindingLines(lines, selected.gitlabBindings, teamId)
   appendGrafanaInstanceLines(lines, selected.grafanaInstances, teamId)
-  appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations)
+  appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations, teamId)
   appendNotionIntegrationLines(lines, selected.notionIntegrations, teamId)
   appendUpstashAccountLines(lines, selected.upstashAccounts, teamId)
   appendCloudflareAccountLines(lines, selected.cloudflareAccounts, teamId)
+  if (selected.managedConnectors.length > 0) {
+    lines.push('', 'Managed connectors (included with your team plan; no API key needed):')
+    for (const connector of selected.managedConnectors) {
+      const budget =
+        connector.status === 'exhausted'
+          ? `monthly limit reached ($${connector.includedUsd.toFixed(2)}); resets ${connector.resetsAt.slice(0, 10)} UTC`
+          : `$${connector.spentUsd.toFixed(2)} of $${connector.includedUsd.toFixed(2)} used; resets ${connector.resetsAt.slice(0, 10)} UTC`
+
+      lines.push(
+        `- ${connector.label} (id=${connector.id}; read-only endpoints; ${budget}); follow skills/${connector.id}/SKILL.md.`,
+      )
+    }
+  }
   appendDeviceLines(lines, selected.devices)
 
   return lines.join('\n')

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MANAGED_CONNECTOR_IDS } from '@/lib/managed-connector-types'
 import { PERSONAL_CREDENTIAL_PROVIDERS } from '@/models/personal-credential-providers'
 
 import { objectIdStringSchema, zeaburIdStringSchema } from './paths'
@@ -35,6 +36,7 @@ export const agentCredentialSelectionSchema = z.object({
   upstashAccountIds: z.array(objectIdStringSchema).optional(),
   cloudflareAccountIds: z.array(z.string().min(1)).optional(),
   instaboxAccountIds: z.array(objectIdStringSchema).optional(),
+  managedConnectorIds: z.array(z.enum(MANAGED_CONNECTOR_IDS)).optional(),
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).default([]),
@@ -74,6 +76,7 @@ export const agentCredentialAccessSchema = z.object({
   upstashAccountIds: z.array(objectIdStringSchema).optional(),
   cloudflareAccountIds: z.array(z.string().min(1)).optional(),
   instaboxAccountIds: z.array(objectIdStringSchema).optional(),
+  managedConnectorIds: z.array(z.enum(MANAGED_CONNECTOR_IDS)).optional(),
   teamIdentity: z.array(z.enum(['github', 'linear'])).optional(),
   personalCredentialIds: z.array(z.enum(PERSONAL_CREDENTIAL_PROVIDERS)).optional(),
   deviceIds: z.array(z.string().min(1)).optional(),
@@ -225,6 +228,19 @@ export const agentCredentialOptionsSchema = z.object({
       permission: z.enum(['full_access', 'sending_access']),
     }),
   ),
+  managedConnectors: z
+    .array(
+      z.object({
+        id: z.enum(MANAGED_CONNECTOR_IDS),
+        label: z.string().min(1),
+        status: z.enum(['included', 'exhausted']),
+        includedUsd: z.number().nonnegative(),
+        spentUsd: z.number().nonnegative(),
+        heldUsd: z.number().nonnegative(),
+        resetsAt: z.string().datetime(),
+      }),
+    )
+    .default([]),
   devices: z.array(
     z.object({
       deviceId: z.string().min(1),

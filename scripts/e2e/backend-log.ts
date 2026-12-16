@@ -19,8 +19,10 @@ const TOO_LONG =
 const HOST_STOPPED =
   /"event":"agent\.(trigger\.request\.error|chat\.run\.error_frame_appended|channel\.turn_failed)".*Failed to connect to OpenAB ACP endpoint/
 
-// A resume that lost the race with a finished stream, which Desktop starts afresh from (#3684).
-const NOT_RESUMABLE = /code":"stream_not_resumable"/
+// A resume that lost the race with a finished stream (#3684), or that finds no conversation
+// because the first request never reached the backend (#7402), which Desktop starts afresh from.
+const NOT_RESUMABLE =
+  /code":"stream_not_resumable"|"path":"\/agent\/chat","status":404,"error_code":"not_found"|"client_phase":"fresh_start_fallback"/
 
 // A computer card's desktop stream that a card may ask for before the computer reports the
 // screen it just opened (404), or that its view leaves before the stream opens as a scenario

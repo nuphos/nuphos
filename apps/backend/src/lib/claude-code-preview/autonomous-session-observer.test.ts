@@ -6,6 +6,7 @@ import {
   setClaudeCodeAutonomousUpdateHandler,
   setClaudeCodeBackgroundToolHandler,
 } from './autonomous-session-observer'
+import { noteAdoptedTriggerTurn, takeAdoptedTriggerTurn } from './runtime-handoff-store'
 import { endAutonomousTranscriptAfterLoss } from './session-reattach'
 
 import type { OpenAbSessionUpdate } from './openab-acp-client'
@@ -174,6 +175,24 @@ describe('autonomous Claude session observation', () => {
     await Bun.sleep(0)
 
     expect(seen).toEqual(['status', 'text', 'complete'])
+  })
+
+  test('a handed-over Trigger turn that ends without output leaves no marker behind', async () => {
+    const seen: string[] = []
+
+    setClaudeCodeAutonomousUpdateHandler((event) => {
+      seen.push(event.update.kind)
+    })
+    const harness = sessionHarness()
+
+    noteAdoptedTriggerTurn({ conversationId: 'conversation-1', triggerTurnSince: 500 })
+    harness.emit({ kind: 'status', status: 'active' })
+    harness.emit({ kind: 'status', status: 'idle' })
+    await Bun.sleep(0)
+
+    // No run opened for it, so a later wakeup must not inherit its quiet end.
+    expect(seen).toEqual(['status'])
+    expect(takeAdoptedTriggerTurn('conversation-1')).toBeUndefined()
   })
 
   test('does not let a Codex idle boundary overtake its asynchronous content handler', async () => {

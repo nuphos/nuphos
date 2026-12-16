@@ -33,6 +33,7 @@ import { useBotChatQuestions } from './useBotChatQuestions'
 import { useBotComposerControls } from './useBotComposerControls'
 import { useBotDesktops } from './useBotDesktops'
 import { useBotTaskEntry } from './useBotTaskEntry'
+import { useBotChatFallback } from './useBotWork'
 import { useChannel } from './useChannel'
 import { useNamedBot } from './useNamedBot'
 import { useStickToBottom } from './useStickToBottom'
@@ -87,7 +88,7 @@ export function ChannelPane({
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const preparingFirstReply = runtimeTurnActive(botState)
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
-  const lent = { manage: onOpenAgentSettings, agents, id: channelId }
+  const lent = { manage: onOpenAgentSettings, agents, id: channelId, title, detail, chat }
   const controls = useBotComposerControls([teamId, bot, botOwned, user, refresh, lent], openBot)
   // An agent's visualizations and follow-up chips seed this chat's composer.
   // So does a page that opens this chat to ask something, such as a dashboard panel.
@@ -116,6 +117,7 @@ export function ChannelPane({
   )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
   const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
+  const fallbackBot = useBotChatFallback(teamId, channelId, bot, detail && agents, messages)
   const send: ComposerSend = (text, filePaths, mentions, options) => {
     void postDraft(text, filePaths, mentions, options)
 
@@ -197,7 +199,7 @@ export function ChannelPane({
             the one width every row takes, the composer's own. */}
             <ChatColumn>
               {/* A Bot already writing its first message needs no introduction. */}
-              {detail && messages.length === 0 && !preparingFirstReply && (
+              {detail && messages.length === 0 && !preparingFirstReply && !fallbackBot && (
                 <ChannelEmptyState
                   faces={detail.faces}
                   title={title}
@@ -211,14 +213,10 @@ export function ChannelPane({
               {detail && (
                 <VisualizePromptContext.Provider value={prompt.actions}>
                   <ChannelMessages
-                    messages={messages}
-                    events={detail?.timelineEvents ?? []}
-                    agents={agents}
+                    {...{ messages, agents, teamId, channelId, onOpenNuphosLink, fallbackBot }}
+                    events={detail.timelineEvents ?? []}
                     viewerId={user.id}
-                    teamId={teamId}
                     onOpenBot={openBot}
-                    onOpenNuphosLink={onOpenNuphosLink}
-                    channelId={channelId}
                     extraRows={[...questions.rows, ...approvals, ...cards]}
                     onReply={
                       detail.readOnly
@@ -265,6 +263,7 @@ export function ChannelPane({
                 }}
                 placeholder={t('Message {name}', { name: title })}
                 runtimeControl={controls.runtimeControl}
+                callTarget={controls.callTarget}
               />
             </div>
           </ChatColumn>

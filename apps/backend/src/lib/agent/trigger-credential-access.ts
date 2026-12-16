@@ -45,6 +45,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'upstashAccountIds',
   'cloudflareAccountIds',
   'instaboxAccountIds',
+  'managedConnectorIds',
   'personalCredentialIds',
   'mcpServerIds',
 ] as const satisfies readonly CredentialArrayKey[]

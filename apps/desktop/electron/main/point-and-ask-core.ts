@@ -4,7 +4,29 @@ import type { PointSnapshotResult, PointWindow } from './point-helper.ts'
 // the question is asked, read and sent. Electron stays in point-and-ask.ts so this runs under
 // node --test.
 
-export const POINT_SHORTCUT = 'Control+Alt+Space'
+/** The shortcuts offered; the first is the default. */
+export const POINT_SHORTCUTS = ['Control+Alt+Space', 'Control+Shift+Space', 'Shift+Command+Space']
+export const POINT_SHORTCUT = POINT_SHORTCUTS[0]
+
+/** The switch and the shortcut a saved file holds; off with the default shortcut unless set. */
+export function pointPreference(read: () => string) {
+  let saved: unknown
+
+  try {
+    saved = JSON.parse(read())
+  } catch {
+    // Never set, or not JSON.
+  }
+  const { enabled, shortcut } = (typeof saved === 'object' && saved ? saved : {}) as {
+    enabled?: unknown
+    shortcut?: unknown
+  }
+
+  return {
+    enabled: enabled === true,
+    shortcut: POINT_SHORTCUTS.find((item) => item === shortcut) ?? POINT_SHORTCUT,
+  }
+}
 
 export type PointShortcuts = {
   register(accelerator: string, callback: () => void): boolean
@@ -36,7 +58,8 @@ export function pointMessage(question: string, window: PointWindow | null) {
 const FAILED = { ok: false, error: 'failed' } as const
 
 export function createPointAndAsk(deps: Deps) {
-  let registered = false
+  /** The shortcut held, or null while off or when another app holds it. */
+  let held: string | null = null
   let capturing = false
   /** The question on screen, from the shortcut until it is sent or cancelled. */
   let open: PointCapture | null = null
@@ -109,16 +132,14 @@ export function createPointAndAsk(deps: Deps) {
     },
     /** Whether the shortcut is held: false when off, or when another app holds it. */
     get registered() {
-      return registered
+      return held !== null
     },
-    setEnabled(enabled: boolean) {
-      if (enabled && !registered) {
-        registered = deps.shortcuts.register(POINT_SHORTCUT, () => void ask())
+    setEnabled(enabled: boolean, shortcut = POINT_SHORTCUT) {
+      if (held && (!enabled || held !== shortcut)) {
+        deps.shortcuts.unregister(held)
+        held = null
       }
-      if (!enabled && registered) {
-        deps.shortcuts.unregister(POINT_SHORTCUT)
-        registered = false
-      }
+      if (enabled && !held && deps.shortcuts.register(shortcut, () => void ask())) held = shortcut
     },
   }
 }
