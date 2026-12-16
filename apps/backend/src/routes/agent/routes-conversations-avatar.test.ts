@@ -451,14 +451,15 @@ test('ordinary onboarding learns purpose and persists it', async () => {
   expect(shells[0]?.instructions).toContain('update_self')
 })
 
-test('an owner picks the voice a new Bot starts with; leaving it out keeps the cheeky one', async () => {
+test('an owner picks the voice a new Bot starts with; leaving it out adds no personality', async () => {
   expect((await createBot({ onboarding: true, persona: 'gentle' })).status).toBe(201)
   expect(shells[0]?.instructions).toContain('Your voice (plain, kind and clear)')
   expect(shells[0]?.instructions).not.toContain('sharp-tongued')
   expect((await createBot({ onboarding: true, persona: 'cheeky' })).status).toBe(201)
   expect(shells[1]?.instructions).toContain('sharp-tongued')
   expect((await createBot({ onboarding: true })).status).toBe(201)
-  expect(shells[2]?.instructions).toContain('sharp-tongued')
+  expect(shells[2]?.instructions).not.toContain('Personality (its owner can change it)')
+  expect(shells[2]?.instructions).not.toContain('sharp-tongued')
 })
 
 test('every voice on offer can be picked for a new Bot', async () => {

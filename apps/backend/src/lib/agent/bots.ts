@@ -19,7 +19,7 @@ export type NewBot = {
   /** What is making it, for the record kept with its face. */
   source: BotChangeSource
   onboarding?: boolean
-  /** The voice it starts with; left out, the cheeky one every earlier client got. */
+  /** The voice it starts with; left out, the Bot gets no personality section, as before. */
   persona?: BotPersona
   starter?: 'coordinate'
   locale?: string
@@ -89,7 +89,7 @@ export async function createBot(
           instructions: [
             botStarterInstructions(bot.starter),
             // A Bot its owner just made speaks in the voice they picked (#7038).
-            ...(bot.onboarding ? [botPersonaInstructions(bot.persona)] : []),
+            ...(bot.onboarding && bot.persona ? [botPersonaInstructions(bot.persona)] : []),
           ].join('\n\n'),
         }
       : {}),

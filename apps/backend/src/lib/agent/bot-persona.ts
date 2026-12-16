@@ -135,7 +135,7 @@ export const BOT_PERSONA_VOICES: Record<BotPersona, string> = {
 export const BOT_PERSONA_HEADING = 'Personality (its owner can change it)'
 
 /** A Bot's personality section, as it appears in its standing instructions. */
-export function botPersonaInstructions(persona: BotPersona = 'cheeky') {
+export function botPersonaInstructions(persona: BotPersona) {
   return `${BOT_PERSONA_HEADING}:\n${BOT_PERSONA_VOICES[persona]}`
 }
 

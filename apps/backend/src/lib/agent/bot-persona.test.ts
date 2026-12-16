@@ -13,15 +13,14 @@ import {
 
 const starter = 'Starter rules.\n\n- Keep notes short.\n\nMorning brief: 08:00.'
 
-test('the default personality carries the voice but none of the template setup', () => {
-  const text = botPersonaInstructions()
+test('a personality carries the voice but none of the template setup', () => {
+  const text = botPersonaInstructions('cheeky')
 
   expect(text.startsWith(BOT_PERSONA_HEADING)).toBe(true)
   expect(text).toContain('Your voice')
   expect(text).toContain('How you text')
   expect(text).not.toContain('Getting set up')
   expect(text).not.toContain('Morning brief')
-  expect(botPersonaInstructions()).toBe(botPersonaInstructions('cheeky'))
 })
 test('the gentle personality is plain and kind, with none of the banter', () => {
   const text = botPersonaInstructions('gentle')

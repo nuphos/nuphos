@@ -39,7 +39,7 @@ export type NewBot = {
   runtimeLabel?: string
   /** Whether teammates may find the Bot and add it to their chats (#5683). */
   public?: boolean
-  /** The voice the Bot starts with; left out, the Bot is cheeky. */
+  /** The voice the Bot starts with; left out, the Bot has no personality section. */
   persona?: 'gentle' | 'professional' | 'concise' | 'coach' | 'cheeky'
 }
 
