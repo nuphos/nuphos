@@ -38,15 +38,19 @@ function mintConversationToken(stack: Stack, userId: string, sessionId: string):
       teamId: process.argv[3],
       apiOrigin: process.argv[4],
     })
-    console.log(token)`
-
-  return execFileSync('bun', ['-e', run, userId, sessionId, stack.teamId, stack.apiUrl], {
+    console.log('TOKEN:' + token)`
+  const out = execFileSync('bun', ['-e', run, userId, sessionId, stack.teamId, stack.apiUrl], {
     cwd: BACKEND_DIR,
     env: { ...process.env, MONGODB_URI: stack.mongoUri, NUPHOS_JWT_SECRET: E2E_JWT_SECRET },
     timeout: 10_000,
   })
     .toString()
     .trim()
+  const line = out.split('\n').find((entry) => entry.startsWith('TOKEN:'))
+
+  assert.ok(line, `expected minted token in output, got: ${out}`)
+
+  return line.slice('TOKEN:'.length)
 }
 
 async function showCredentialRows(page: Page) {
@@ -122,30 +126,35 @@ export const managedConnectorScenarios: Scenario[] = [
         await page.getByRole('dialog').waitFor({ state: 'detached' })
 
         // 2. Start a conversation and verify real server-side enforcement when toggling Monid in picker.
+        const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
+          headers: { authorization: `Bearer ${stack.token}` },
+        })
+        const meBody = (await meRes.json()) as { user?: { id: string }; id?: string }
+        const userId = meBody.user?.id ?? meBody.id ?? ''
+
+        assert.ok(userId, 'signed-in user id from /auth/me')
         await newTask(page)
         await send(page, 'E2E_DELIVERY:monid-picker-enforcement')
         await page.getByText('ACK E2E_DELIVERY:monid-picker-enforcement').waitFor()
-        let target: { sessionId: string; userId: string } | null = null
+        let sessionId = ''
 
         await until('conversation with Monid selection to be saved', async () => {
-          const raw = inDatabase(
+          sessionId = inDatabase(
             stack,
             `const row = await db.collection('agent_conversations')
-              .find({ teamId: process.argv[2] })
+              .find({ teamId: process.argv[2], userId: process.argv[3] })
               .sort({ updatedAt: -1 })
               .limit(1)
               .next()
-            console.log(row ? JSON.stringify({ sessionId: row.sessionId, userId: row.userId }) : '')`,
+            console.log(row?.sessionId ?? '')`,
             stack.teamId,
+            userId,
           )
 
-          if (!raw) return false
-          target = JSON.parse(raw) as { sessionId: string; userId: string }
-
-          return Boolean(target.sessionId && target.userId)
+          return Boolean(sessionId)
         })
 
-        const convToken = mintConversationToken(stack, target!.userId, target!.sessionId)
+        const convToken = mintConversationToken(stack, userId, sessionId)
         const beforeUntick = await fetchMonidUsage(stack, convToken)
 
         assert.equal(beforeUntick.status, 200)
