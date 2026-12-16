@@ -219,9 +219,9 @@ export function BindingAccessSection({
       )}
       {!loading && loadedAccess && (
         <>
-          <div className="flex items-center justify-between gap-3 border-y border-line-control/60 py-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[13px] font-medium text-main">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line-control/60 py-4">
+            <div className="min-w-0 flex-1 basis-80">
+              <div className="flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-main">
                 {STATUS_LABELS[status]()}
                 {loadedAccess.ownerUserId && (
                   <span className="text-[12px] font-normal text-tertiary">
