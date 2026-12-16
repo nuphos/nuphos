@@ -6,6 +6,7 @@ import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
+import type { Locator } from 'playwright-core'
 
 /** A listener that records the first line of every request it gets. */
 async function listen() {
@@ -21,6 +22,26 @@ async function listen() {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
 
   return { hits, server, port: (server.address() as { port: number }).port }
+}
+
+async function readMermaidScroll(block: Locator) {
+  return block.evaluate((node) => {
+    let cur: HTMLElement | null = node.parentElement
+
+    while (cur) {
+      const overflowY = getComputedStyle(cur).overflowY
+
+      if (
+        (overflowY === 'auto' || overflowY === 'scroll') &&
+        cur.scrollHeight > cur.clientHeight + 40
+      ) {
+        return { top: cur.scrollTop, max: cur.scrollHeight - cur.clientHeight }
+      }
+      cur = cur.parentElement
+    }
+
+    return null
+  })
 }
 
 export const visualizeScenarios: Scenario[] = [
@@ -65,6 +86,35 @@ export const visualizeScenarios: Scenario[] = [
       } finally {
         server.close()
       }
+    },
+  },
+  {
+    name: 'plain wheel over an inline Mermaid diagram scrolls the conversation',
+    run: async (page) => {
+      await newTask(page)
+      await send(page, 'Draw the request pipeline E2E_MERMAID E2E_DELIVERY:mermaid')
+      await page.getByText('ACK E2E_DELIVERY:mermaid').waitFor()
+
+      const block = page.locator('[data-streamdown="mermaid-block"]').first()
+
+      await block.locator('svg').first().waitFor()
+      await block.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(150)
+      const before = await readMermaidScroll(block)
+
+      if (!before) throw new Error('Chat viewport around the Mermaid diagram is not scrollable')
+      const box = await block.boundingBox()
+
+      if (!box) throw new Error('Mermaid block has no bounding box')
+      const deltaY = before.max - before.top > 120 ? 240 : -240
+
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.wheel(0, deltaY)
+      await until('plain wheel over Mermaid diagram scrolls the chat', async () => {
+        const now = await readMermaidScroll(block)
+
+        return Boolean(now) && Math.abs((now?.top ?? 0) - before.top) >= 20
+      })
     },
   },
 ]
