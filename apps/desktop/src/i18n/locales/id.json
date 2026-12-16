@@ -6368,6 +6368,7 @@
   "{name} is no longer available.": "{name} tidak lagi tersedia.",
   "{name} is no longer available. It was removed, or its computer is no longer shared with you.": "{name} tidak lagi tersedia. Agen ini dihapus, atau komputernya tidak lagi dibagikan dengan Anda.",
   "{name} is now signed in.": "{name} sekarang sudah masuk.",
+  "{name} is offline": "{name} sedang offline",
   "{name} is online and listed under Computers.": "{name} sudah online dan tercantum di Komputer.",
   "{name} is online. Removing it disconnects it now and stops any task running on it. Tasks it ran stay in Nuphos. To add it back, open Nuphos on that computer.": "{name} sedang online. Menghapusnya akan memutus koneksinya sekarang dan menghentikan tugas yang sedang berjalan di dalamnya. Tugas yang pernah dijalankannya tetap ada di Nuphos. Untuk menambahkannya lagi, buka Nuphos di komputer itu.",
   "{name} is ready on {computer}": "{name} siap di {computer}",

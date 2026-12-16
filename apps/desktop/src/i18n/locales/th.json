@@ -6368,6 +6368,7 @@
   "{name} is no longer available.": "{name} ใช้งานไม่ได้อีกต่อไป",
   "{name} is no longer available. It was removed, or its computer is no longer shared with you.": "{name} ใช้งานไม่ได้อีกต่อไป เพราะถูกนำออก หรือคอมพิวเตอร์ของมันไม่ได้แชร์กับคุณแล้ว",
   "{name} is now signed in.": "{name} ลงชื่อเข้าใช้แล้ว",
+  "{name} is offline": "{name} ออฟไลน์อยู่",
   "{name} is online and listed under Computers.": "{name} ออนไลน์แล้วและแสดงอยู่ในคอมพิวเตอร์",
   "{name} is online. Removing it disconnects it now and stops any task running on it. Tasks it ran stay in Nuphos. To add it back, open Nuphos on that computer.": "{name} ออนไลน์อยู่ การลบจะตัดการเชื่อมต่อทันทีและหยุดงานที่กำลังทำงานอยู่บนเครื่อง งานที่เครื่องนี้เคยทำยังอยู่ใน Nuphos หากต้องการเพิ่มกลับมา ให้เปิด Nuphos บนคอมพิวเตอร์เครื่องนั้น",
   "{name} is ready on {computer}": "{name} พร้อมใช้งานบน {computer}",

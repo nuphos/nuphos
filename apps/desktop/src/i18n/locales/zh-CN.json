@@ -6368,6 +6368,7 @@
   "{name} is no longer available.": "{name} 已不可用。",
   "{name} is no longer available. It was removed, or its computer is no longer shared with you.": "{name} 已不可用。它已被移除，或其所在电脑不再与你共享。",
   "{name} is now signed in.": "{name} 已登录。",
+  "{name} is offline": "{name} 已离线",
   "{name} is online and listed under Computers.": "{name} 已上线，并列在“电脑”中。",
   "{name} is online. Removing it disconnects it now and stops any task running on it. Tasks it ran stay in Nuphos. To add it back, open Nuphos on that computer.": "{name} 当前在线。移除后会立即断开连接，并停止在它上面运行的任务。它运行过的任务会保留在 Nuphos。若要加回来，请在那台电脑上打开 Nuphos。",
   "{name} is ready on {computer}": "{name} 已在 {computer} 就绪",

@@ -6368,6 +6368,7 @@
   "{name} is no longer available.": "{name} ya no está disponible.",
   "{name} is no longer available. It was removed, or its computer is no longer shared with you.": "{name} ya no está disponible. Se quitó, o su computadora ya no se comparte contigo.",
   "{name} is now signed in.": "{name} ya inició sesión.",
+  "{name} is offline": "{name} está sin conexión",
   "{name} is online and listed under Computers.": "{name} está en línea y aparece en Ordenadores.",
   "{name} is online. Removing it disconnects it now and stops any task running on it. Tasks it ran stay in Nuphos. To add it back, open Nuphos on that computer.": "{name} está en línea. Al quitarlo se desconecta ahora y se detiene cualquier tarea que esté ejecutando. Las tareas que ejecutó se quedan en Nuphos. Para volver a añadirlo, abre Nuphos en ese ordenador.",
   "{name} is ready on {computer}": "{name} está listo en {computer}",

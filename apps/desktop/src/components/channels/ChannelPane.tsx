@@ -87,7 +87,7 @@ export function ChannelPane({
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const preparingFirstReply = runtimeTurnActive(botState)
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
-  const lent = { manage: onOpenAgentSettings, agents, id: channelId }
+  const lent = { manage: onOpenAgentSettings, agents, id: channelId, title, detail, chat }
   const controls = useBotComposerControls([teamId, bot, botOwned, user, refresh, lent], openBot)
   // An agent's visualizations and follow-up chips seed this chat's composer.
   // So does a page that opens this chat to ask something, such as a dashboard panel.
@@ -265,6 +265,7 @@ export function ChannelPane({
                 }}
                 placeholder={t('Message {name}', { name: title })}
                 runtimeControl={controls.runtimeControl}
+                callTarget={controls.callTarget}
               />
             </div>
           </ChatColumn>
