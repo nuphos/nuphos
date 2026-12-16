@@ -243,7 +243,7 @@ export async function privateOAuthBindingFlow(stack: Flow, log: (line: string) =
   }
 }
 
-// Its owner shares a private binding and takes it back; another admin can't change its list.
+// Its owner shares a private binding with the team and takes it back; chosen members are refused.
 export async function bindingListFlow(stack: Flow, log: (line: string) => void = () => {}) {
   const owner = client(stack.apiUrl, stack.token)
   const gitlab = await startFixtureGitlab(4343)
@@ -268,20 +268,21 @@ export async function bindingListFlow(stack: Flow, log: (line: string) => void =
     log(`other admin shares the private binding: ${String(refused)}`)
     must(refused === 403, 'another admin to be refused changing a private list')
 
-    must((await save(owner, [ownerId, memberId])) === 200, 'the owner to share it')
-    log(`owner shares it with the other admin: their token ${String(await token(member))}`)
+    must((await save(owner, [ownerId, memberId])) === 400, 'a list of chosen members to be refused')
+    must((await token(member)) === 403, 'the refused list not to share it')
+    must((await save(owner, ['*'])) === 200, 'the owner to share it with the team')
+    log(`owner shares it with the team: the other admin's token ${String(await token(member))}`)
     must((await token(member)) === 200, 'the other admin to use it once shared')
 
     must((await save(owner, [ownerId])) === 200, 'the owner to take it back')
     log(`owner takes it back: their token ${String(await token(member))}`)
     must((await token(member)) === 403, 'the other admin to be refused once it is private again')
 
-    // The Desktop refuses to save an empty list; the backend keeps the owner able to reopen one.
-    must((await save(owner, [])) === 200, 'the owner to empty it')
-    must((await token(owner)) === 403, 'nobody to use an empty list')
-    must((await save(owner, [ownerId])) === 200, 'the owner to reopen it')
-    must((await token(owner)) === 200, 'the owner to use it again')
-    log('owner empties the list and reopens it')
+    // An empty list from an older client saves as private to the owner, never as usable by nobody.
+    must((await save(owner, [])) === 200, 'the owner to save an empty list')
+    must((await token(owner)) === 200, 'the owner still to use it')
+    must((await token(member)) === 403, 'the other admin still to be refused')
+    log('chosen members are refused; an empty list keeps it private to the owner')
   } finally {
     gitlab.close()
   }

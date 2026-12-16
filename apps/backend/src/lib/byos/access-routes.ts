@@ -6,11 +6,11 @@ import {
   bindingOwner,
   canEditAccess,
   canViewAccess,
-  isPrivateAccess,
   normalizeAccessInput,
 } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
+import { logEvent } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 import { teamByosBindings } from '@/models'
 
@@ -35,7 +35,8 @@ type BindingRef = { id: ObjectId | string; access?: BindingAccess }
 const teamOf = (c: Context) => c as unknown as Context<{ Variables: TeamAuthVariables }>
 
 /**
- * GET/PUT of a binding's member list, for admins and the binding's owner.
+ * GET/PUT of who may use a binding (its owner only, or the whole team), for
+ * admins and the binding's owner.
  * Register it before the binding's member gate, so they can manage it while
  * off the list. A member's private binding stays theirs: an admin can see it,
  * not share it.
@@ -73,17 +74,31 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
         "Only its owner can change who may use another member's private binding",
       )
     }
-    // An older private list's one member stays its owner once it is shared,
-    // and whoever makes an unowned binding private becomes its owner, so the
-    // list never ends up with nobody able to change it.
+    // A binding is private to its owner or shared with the team. An older
+    // private list's one member stays its owner once it is shared, and
+    // whoever makes an unowned binding private becomes its owner, so it never
+    // ends up with nobody able to change it.
     const input = c.req.valid('json')
     const existingOwner = current?.ownerUserId ?? bindingOwner(current)
-    const becomesPrivate = isPrivateAccess(normalizeAccessInput(input, userId))
+    const shared = input.memberAllowList.includes('*')
+    const owner = existingOwner ?? userId
+
+    if (!shared && input.memberAllowList.some((member) => member !== owner)) {
+      logEvent('warn', 'byos.binding.access_members_refused', {
+        teamId: team.get('teamId'),
+        userId,
+      })
+      throw new AppError(
+        400,
+        'binding_members_retired',
+        'A binding can be private or shared with the whole team. Choose one of those; sharing with chosen members is no longer available.',
+      )
+    }
     const access = normalizeAccessInput(
-      input,
+      { memberAllowList: shared ? ['*'] : [owner] },
       userId,
       new Date(),
-      existingOwner ?? (becomesPrivate ? userId : undefined),
+      shared ? existingOwner : owner,
     )
     const teamId = parseObjectId(team.get('teamId'), 'teamId')
     const bindingId = typeof id === 'string' ? new ObjectId(id) : id

@@ -94,12 +94,12 @@ export async function connectorSharingFlow(stack: Flow) {
         await admin('PUT', `${path}/access`, {
           memberAllowList: [editor.memberId, viewer.memberId],
         })
-      ).status === 200,
-      'admin creates explicit member-list share',
+      ).status === 400,
+      'admin cannot share with chosen members',
     )
     must(
       (await viewer.member('GET', path)).status === 403,
-      'viewer cannot use explicit member-list share',
+      'viewer still cannot use the team share',
     )
     must(
       (
@@ -112,7 +112,7 @@ export async function connectorSharingFlow(stack: Flow) {
       'admin private connection for real app preview',
     )
     console.log(
-      'PASS private default, inventory isolation, shared admin management, owner denial, viewer team/list denial',
+      'PASS private default, inventory isolation, shared admin management, owner denial, member lists refused, viewer denial',
     )
   } finally {
     server.close()

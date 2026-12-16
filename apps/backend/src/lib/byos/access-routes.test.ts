@@ -75,12 +75,12 @@ describe('registerBindingAccessRoutes', () => {
     expect(updates).toEqual([])
   })
 
-  test('saves the list on the binding it names', async () => {
-    const response = await put('ADMINISTRATOR', ['u1', 'u2', 'u1'])
+  test('shares the binding it names with the team', async () => {
+    const response = await put('ADMINISTRATOR', ['*'])
 
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({
-      memberAllowList: ['u1', 'u2'],
+      memberAllowList: ['*'],
       updatedBy: 'admin',
     })
     expect(updates[0]?.filter).toEqual({
@@ -89,10 +89,27 @@ describe('registerBindingAccessRoutes', () => {
     })
     expect(updates[0]?.update.$set).toMatchObject({
       'linodeAccounts.$.access': {
-        memberAllowList: ['u1', 'u2'],
+        memberAllowList: ['*'],
         ownerUserId: 'u1',
         updatedBy: 'admin',
       },
+    })
+  })
+
+  test('refuses a list of chosen members', async () => {
+    for (const list of [['u1', 'u2'], ['u2'], ['admin']]) {
+      const response = await put('ADMINISTRATOR', list)
+
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ error: { code: 'binding_members_retired' } })
+    }
+    expect(updates).toEqual([])
+  })
+
+  test('lets an admin make an older shared list private to its owner', async () => {
+    expect((await put('ADMINISTRATOR', ['u1'])).status).toBe(200)
+    expect(updates[0]?.update.$set).toMatchObject({
+      'linodeAccounts.$.access': { memberAllowList: ['u1'], ownerUserId: 'u1' },
     })
   })
 
@@ -132,7 +149,8 @@ describe('registerBindingAccessRoutes', () => {
   test('lets an editor who owns the binding see and change who may use it', async () => {
     memberAllowList = ['u1']
     expect((await app('EDITOR', 'u1').request('/access')).status).toBe(200)
-    expect((await put('EDITOR', ['u1', 'u2'], 'u1')).status).toBe(200)
+    expect((await put('EDITOR', ['u1', 'u2'], 'u1')).status).toBe(400)
+    expect((await put('EDITOR', ['*'], 'u1')).status).toBe(200)
   })
 
   test('an editor cannot manage their binding after sharing it', async () => {
@@ -157,20 +175,20 @@ describe('registerBindingAccessRoutes', () => {
   test('keeps the inferred owner of an older private list once it is shared', async () => {
     memberAllowList = ['u1']
     ownerUserId = undefined
-    expect((await put('EDITOR', ['u1', 'u2'], 'u1')).status).toBe(200)
+    expect((await put('EDITOR', ['*'], 'u1')).status).toBe(200)
     expect(updates[0]?.update.$set).toMatchObject({
-      'linodeAccounts.$.access': { memberAllowList: ['u1', 'u2'], ownerUserId: 'u1' },
+      'linodeAccounts.$.access': { memberAllowList: ['*'], ownerUserId: 'u1' },
     })
   })
 
-  test('makes whoever empties an unowned shared binding its owner, so they can still edit it', async () => {
+  test('makes whoever makes an unowned shared binding private its owner, so they can still edit it', async () => {
     memberAllowList = ['u1', 'u2']
     ownerUserId = undefined
     expect((await put('ADMINISTRATOR', [])).status).toBe(200)
     expect(updates[0]?.update.$set).toMatchObject({
-      'linodeAccounts.$.access': { memberAllowList: [], ownerUserId: 'admin' },
+      'linodeAccounts.$.access': { memberAllowList: ['admin'], ownerUserId: 'admin' },
     })
-    memberAllowList = []
+    memberAllowList = ['admin']
     ownerUserId = 'admin'
     expect((await put('ADMINISTRATOR', ['*'])).status).toBe(200)
   })
