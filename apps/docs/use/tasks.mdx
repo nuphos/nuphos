@@ -165,7 +165,7 @@ Your earlier messages aren’t copied into the new direct chat — and they aren
 
 ### Archive a finished Task
 
-You can’t delete a Task or a Bot, even after you archive it. Archive it instead to tidy up your lists. In the sidebar, right-click the Task and select **Archive Task**, or open the Task’s **⋯** (**More actions**) menu and select **Archive Task**. For a Bot, select **Archive Bot**.
+There’s no way in the app to delete a single Task, a Bot, or its chat history. Archive it instead to hide it from your lists. In the sidebar, right-click the Task and select **Archive Task**, or open the Task’s **⋯** (**More actions**) menu and select **Archive Task**. For a Bot, select **Archive Bot**.
 
 When you archive a Task:
 
@@ -173,22 +173,25 @@ When you archive a Task:
 - **Its Triggers are removed.** Every [Trigger](/agent/triggers) that runs this Task is removed, including ones that are turned off.
 - **Its sub-tasks are archived with it.** Questions in your [Inbox](/use/inbox) that are only about these Tasks are removed.
 - **Its folder on the computer is cleaned up.** Each Task has its own folder on its computer, where the agent keeps its settings and the files it saves there. Nuphos removes that folder soon after you archive the Task, or once the computer is back online. A folder you picked for the Task, and work you pushed to git, aren’t touched.
-- **The chat stays.** Every message and file card stays in Nuphos, so you can read it all again after you unarchive the Task.
+- **The chat stays.** Every message stays in Nuphos, so you can read the chat again after you unarchive the Task. File cards stay in place too, but the file behind each card expires 24 hours after it was posted, whether the Task is archived or not.
 
 Archiving a Bot also archives your direct chats with it. Unarchive either one to bring both back.
 
-### Tasks left idle for a week
+### Tasks left idle
 
-Nuphos archives a Task on its own when nobody has used it for a week. Its Triggers and its folder on the computer are cleaned up the same way. After you unarchive a Task, it gets another full week before Nuphos archives it again.
+By default, Nuphos archives a Task on its own when nobody has used it for a week. Its Triggers and its folder on the computer are cleaned up the same way. After you unarchive a Task, the idle clock starts over.
 
 Bots aren’t archived for being idle, unless nobody ever sent them a message.
+
+If you [run your own Nuphos server](/developers/self-host), set `AGENT_AUTO_ARCHIVE_IDLE_DAYS` to change how many idle days it waits. The default is 7, 0 turns it off, and the most is 365.
 
 ### Unarchive a Task or Bot
 
 <Steps>
   <Step title="Open Archived">
     Select **Archived** in the sidebar, or open **Settings** → **Archived**.
-    It lists the Bots and Tasks you archived, and those left idle for a week.
+    It lists the Bots and Tasks you archived, and those Nuphos archived for
+    being idle.
   </Step>
   <Step title="Unarchive it">
     Select **Unarchive Task** next to the Task, or **Unarchive Bot** next to
