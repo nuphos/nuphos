@@ -97,15 +97,6 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
     method: 'PUT',
     path: /^\/discord\/channels\/[^/]+\/messages\/[^/]+\/reactions\/[^/]+$/u,
   },
-  { method: 'GET', path: /^\/database-connections\/?$/u },
-  {
-    method: 'GET',
-    path: /^\/database-connections\/[^/]+(?:\/catalog(?:\/collections|\/collection)?)?$/u,
-  },
-  {
-    method: 'POST',
-    path: /^\/database-connections\/[^/]+\/query\/mongodb$/u,
-  },
 ]
 
 // Connector discovery and read/proxy surfaces stay on their canonical

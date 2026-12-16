@@ -166,7 +166,7 @@ export const stepUpScenarios: Scenario[] = [
       const authenticator = await turnOnMfa(as)
       const mint = () => as('POST', '/auth/cli-tokens', { teamId, name: 'E2E step-up' })
       // Connecting a credential; the body is checked only after the code.
-      const connect = () => as('POST', `/teams/${teamId}/database-connections`, {})
+      const connect = () => as('POST', `/teams/${teamId}/grafana-instances`, {})
 
       signedInAgo(stack.mongoUri, email, 11)
       mustAskForCode(await mint(), 'creating a CLI token')
@@ -200,7 +200,7 @@ export const stepUpScenarios: Scenario[] = [
 
       must(minted.status === 201, `a CLI token without a code, got ${minted.text}`)
       mustNotAsk(
-        await as('POST', `/teams/${teamId}/database-connections`, {}),
+        await as('POST', `/teams/${teamId}/grafana-instances`, {}),
         'connecting a credential',
       )
     },
@@ -212,13 +212,10 @@ export const stepUpScenarios: Scenario[] = [
       must(account?.agentToken !== undefined, 'the two-factor scenario to have run first')
       const { email, as, teamId, agentToken } = account
       const connect = (token: string) =>
-        client(stack.apiUrl, token)('POST', `/teams/${teamId}/database-connections`, {})
+        client(stack.apiUrl, token)('POST', `/teams/${teamId}/grafana-instances`, {})
 
       // The session is past its ten minutes, so the same request asks it for a code.
-      mustAskForCode(
-        await as('POST', `/teams/${teamId}/database-connections`, {}),
-        'the old session',
-      )
+      mustAskForCode(await as('POST', `/teams/${teamId}/grafana-instances`, {}), 'the old session')
       mustNotAsk(await connect(agentToken), 'the CLI token')
       mustNotAsk(await connect(agentRunToken(stack.mongoUri, email)), 'the agent run')
     },

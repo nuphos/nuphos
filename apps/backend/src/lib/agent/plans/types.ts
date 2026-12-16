@@ -1,10 +1,21 @@
-import type {
-  DatabaseChangeKind,
-  DatabaseErrorCategory,
-  EncryptedEnvelope,
-  MongoDatabaseChangeOperation,
-} from '@/models'
+import type { EncryptedEnvelope } from '@/models'
 import type { ObjectId } from 'mongodb'
+
+// Kept for read-only serialization of historical Plans created before Database Connections retired.
+export type DatabaseChangeKind = 'dml' | 'ddl'
+export type DatabaseErrorCategory =
+  'dns' | 'route' | 'tls' | 'authentication' | 'authorization' | 'database-unavailable' | 'unknown'
+export type MongoDatabaseChangeOperation =
+  | 'insertOne'
+  | 'insertMany'
+  | 'updateOne'
+  | 'updateMany'
+  | 'deleteOne'
+  | 'deleteMany'
+  | 'createCollection'
+  | 'dropCollection'
+  | 'createIndex'
+  | 'dropIndex'
 
 export type CommandStatus = 'pending' | 'running' | 'done' | 'failed'
 

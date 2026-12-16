@@ -220,30 +220,15 @@ describe('conversation team API capabilities', () => {
     )
   })
 
-  test('keeps the conversation database surface read-only and bounded', () => {
-    expect(conversationCanonicalTeamApiPathAllowed('GET', '/database-connections')).toBe(true)
+  test('keeps retired database-connections routes off the conversation API', () => {
+    expect(conversationCanonicalTeamApiPathAllowed('GET', '/database-connections')).toBe(false)
     expect(
       conversationCanonicalTeamApiPathAllowed(
         'POST',
         '/database-connections/connection-1/query/mongodb',
       ),
-    ).toBe(true)
+    ).toBe(false)
     expect(conversationCanonicalTeamApiPathAllowed('POST', '/database-connections')).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed(
-        'GET',
-        '/database-connections/connection-1/monitoring',
-      ),
-    ).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed(
-        'GET',
-        '/database-connections/connection-1/query/audit',
-      ),
-    ).toBe(false)
-    expect(
-      conversationCanonicalTeamApiPathAllowed('POST', '/database-connections/connection-1/changes'),
-    ).toBe(false)
   })
 })
 
