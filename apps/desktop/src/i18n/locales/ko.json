@@ -145,6 +145,7 @@
   "A label and an instabox API key are required.": "레이블과 instabox API 키가 필요합니다.",
   "A laptop or server you run, connected with a one-time command.": "직접 운영하는 노트북이나 서버를 일회용 명령으로 연결합니다.",
   "A new computer needs {n} vCPU; {free} free.": "새 컴퓨터에는 {n} vCPU가 필요합니다. 남은 vCPU: {free}",
+  "A new photo takes effect right away, without Save.": "새 사진은 저장 없이 바로 적용됩니다.",
   "A one-time credit for OpenCode on {box}, using {model}. It doesn’t reset.": "{box}의 OpenCode용 일회성 크레딧으로, {model}을(를) 사용합니다. 초기화되지 않습니다.",
   "A pinned panel was deleted": "고정한 패널 1개가 삭제되었습니다",
   "A public repository, folder or tree URL, e.g. owner/repo or owner/repo#ref.": "공개 저장소, 폴더 또는 tree URL (예: owner/repo, owner/repo#ref).",

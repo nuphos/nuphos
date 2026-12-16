@@ -145,6 +145,7 @@
   "A label and an instabox API key are required.": "ต้องระบุชื่อและคีย์ API ของ instabox",
   "A laptop or server you run, connected with a one-time command.": "แล็ปท็อปหรือเซิร์ฟเวอร์ที่คุณดูแลเอง เชื่อมต่อด้วยคำสั่งแบบใช้ครั้งเดียว",
   "A new computer needs {n} vCPU; {free} free.": "คอมพิวเตอร์ใหม่ต้องใช้ {n} vCPU แต่ว่างอยู่ {free}",
+  "A new photo takes effect right away, without Save.": "รูปภาพใหม่มีผลทันที โดยไม่ต้องบันทึก",
   "A one-time credit for OpenCode on {box}, using {model}. It doesn’t reset.": "เครดิตครั้งเดียวสำหรับ OpenCode บน {box} โดยใช้ {model} เครดิตนี้ไม่รีเซ็ต",
   "A pinned panel was deleted": "แผงที่ปักหมุดไว้ 1 แผงถูกลบแล้ว",
   "A public repository, folder or tree URL, e.g. owner/repo or owner/repo#ref.": "ที่เก็บสาธารณะ โฟลเดอร์ หรือ URL แบบ tree เช่น owner/repo หรือ owner/repo#ref",

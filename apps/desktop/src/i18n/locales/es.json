@@ -145,6 +145,7 @@
   "A label and an instabox API key are required.": "Se necesitan una etiqueta y una clave de API de instabox.",
   "A laptop or server you run, connected with a one-time command.": "Un portátil o servidor que gestionas, conectado con un comando de un solo uso.",
   "A new computer needs {n} vCPU; {free} free.": "Una computadora nueva requiere {n} vCPU; hay {free} libres.",
+  "A new photo takes effect right away, without Save.": "Una foto nueva se aplica al instante, sin Guardar.",
   "A one-time credit for OpenCode on {box}, using {model}. It doesn’t reset.": "Un crédito único para OpenCode en {box}, con {model}. No se renueva.",
   "A pinned panel was deleted": "Se eliminó un panel fijado",
   "A public repository, folder or tree URL, e.g. owner/repo or owner/repo#ref.": "Un repositorio público, una carpeta o una URL de tree, p. ej. owner/repo u owner/repo#ref.",
