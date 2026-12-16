@@ -158,7 +158,12 @@ export type AgentCredentialOptions = {
     handle: string
     writeEnabled?: boolean
   }[]
-  vercelIntegrations?: { integrationId: string; label: string; handle: string }[]
+  vercelIntegrations?: {
+    integrationId: string
+    label: string
+    handle: string
+    writeEnabled?: boolean
+  }[]
   canvaIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string
