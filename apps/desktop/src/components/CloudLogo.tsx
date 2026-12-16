@@ -1,6 +1,6 @@
 import { faKubernetes } from '@fortawesome/free-brands-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { Feather, Laptop as LaptopIcon, Plug } from 'lucide-react'
+import { Laptop as LaptopIcon, Plug } from 'lucide-react'
 
 import { t } from '../i18n'
 
@@ -8,7 +8,7 @@ import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
 import { UiIcon } from './ui/ui-icon'
 
 type Props = {
-  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp' | 'robinhood'
+  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
   size?: number
   className?: string
 }
@@ -73,6 +73,7 @@ const SRC = {
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
   whatsapp: '/whatsapp.svg',
+  robinhood: '/robinhood-dark.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'
@@ -88,19 +89,10 @@ const THEMED_SRC = {
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
   vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
+  robinhood: { alt: 'Robinhood', dark: SRC.robinhood, light: '/robinhood-light.svg' },
 } as const
 
 export function CloudLogo({ provider, size = 14, className = '' }: Props) {
-  if (provider === 'robinhood')
-    return (
-      <span
-        className={`flex flex-shrink-0 items-center justify-center text-secondary ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <Feather size={size} strokeWidth={1.75} />
-      </span>
-    )
-
   if (provider === 'mcp')
     return (
       <span

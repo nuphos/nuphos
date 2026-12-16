@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import { CloudLogo } from '../../components/CloudLogo'
 
 import { isRobinhoodConnectorEnabled, matchingPersonalConnectors } from './personalCredentials'
 
@@ -13,5 +16,13 @@ describe('Robinhood personal connector visibility', () => {
     expect(
       matchingPersonalConnectors(['robinhood'], true).some((c) => c.provider === 'robinhood'),
     ).toBe(true)
+  })
+
+  test('renders bundled themed Robinhood brand mark assets', () => {
+    const html = renderToStaticMarkup(<CloudLogo provider="robinhood" size={20} />)
+
+    expect(html).toContain('/robinhood-dark.svg')
+    expect(html).toContain('/robinhood-light.svg')
+    expect(html).toContain('alt="Robinhood"')
   })
 })
