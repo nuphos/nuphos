@@ -40,7 +40,6 @@ import type { TeamMember } from '../../types'
 export function SessionParticipants({
   sessionId,
   teamId,
-  title,
   currentUserId,
   canManage,
   compact,
@@ -49,11 +48,10 @@ export function SessionParticipants({
 }: {
   sessionId: string
   teamId: string
-  title: string
   currentUserId: string
   /** The viewer owns this session, so they decide who has access. */
   canManage: boolean
-  /** A narrow pane header: one avatar and no "Share" label. */
+  /** A narrow pane header: one avatar and no text label. */
   compact?: boolean
   /** A channel: its agents are listed, picked and removed here like any teammate. */
   channel?: { agents: ChannelAgent[]; ownerId: string; onAgentsChange: () => void }
@@ -219,9 +217,9 @@ export function SessionParticipants({
           'text-[12px] font-medium text-secondary transition-colors',
           'data-[popup-open]:bg-state-selected data-[popup-open]:text-main hover:bg-state-hover hover:text-main',
         )}
-        title={t('Share with a teammate')}
+        title={channel ? t('Members') : t('Add people')}
       >
-        <ShareButtonFace participants={everyone} compact={compact} />
+        <ShareButtonFace participants={everyone} compact={compact} chat={channel !== undefined} />
       </Popover.Trigger>
       <Popover.Portal>
         <TitlebarDragSuspender />
@@ -247,7 +245,7 @@ export function SessionParticipants({
               <div className="t-share-in flex flex-col gap-3 p-3">
                 <div className="flex items-center gap-2 px-1">
                   <Popover.Title className="min-w-0 flex-1 truncate text-[13px] font-medium text-main">
-                    {t('Share “{title}”', { title })}
+                    {channel ? t('Members') : t('Add people')}
                   </Popover.Title>
                   <Popover.Close
                     className="rounded p-0.5 text-tertiary hover:bg-state-hover hover:text-main"
@@ -272,7 +270,7 @@ export function SessionParticipants({
                   pending={pending}
                   onAllowReply={allowReply}
                   onRemove={remove}
-                  presenceNote={memberPresenceNote(agents, currentUserId, participants)}
+                  presenceNote={memberPresenceNote(agents)}
                 />
                 {canPick ? (
                   <InviteSection

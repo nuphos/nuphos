@@ -80,19 +80,16 @@ export default {
       })
       await page.getByText('E2E offline group').filter({ visible: true }).first().click()
       const groupStrip = page.getByText(
-        'E2E Bot: The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.',
+        'E2E Bot: The computer this Bot runs on is asleep or disconnected.',
         { exact: true },
       )
 
       await groupStrip.waitFor({ timeout: 60_000 })
       await shootBothThemes(page, 'presence-offline-group')
-      // The Share card's people list gives the Bot the same reason and next step.
-      await page.getByRole('button', { name: 'Share' }).first().click()
+      // The Members card's people list gives the Bot the same sentence from the backend (#7214).
+      await page.getByRole('button', { name: 'Members' }).first().click()
       await page
-        .getByText(
-          'The computer this Bot runs on is asleep or disconnected. Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.',
-          { exact: true },
-        )
+        .getByText('The computer this Bot runs on is asleep or disconnected.', { exact: true })
         .waitFor({ timeout: 30_000 })
       await shootBothThemes(page, 'presence-offline-share')
       await page.keyboard.press('Escape')

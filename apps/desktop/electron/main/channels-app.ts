@@ -27,10 +27,11 @@ import { openExternal } from './open-external'
 import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { readLoginItem, writeLoginItem } from './login-item'
 import { writePersistedThemeSource } from './theme'
+import { pointState, setPointEnabled } from './point-and-ask'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
 import { openNotificationSettings, requestNotifications } from './notification-permission'
-import { askMacPermission, readMacPermissions, relaunchApp, revealMacApp } from './mac-permissions'
+import { askMacPermission, readMacPermissions, relaunchApp } from './mac-permissions'
 import { mostRecentlyFocusedVisibleAppWindow } from './windows'
 
 import type { PastedAttachmentPayload } from './dialogs'
@@ -52,8 +53,9 @@ export const appChannels = {
     permission === 'screen' || permission === 'accessibility' || permission === 'microphone'
       ? askMacPermission(permission)
       : undefined,
-  'app:revealMacApp': () => revealMacApp(),
   'app:relaunch': () => relaunchApp(),
+  'point:state': () => pointState(),
+  'point:setEnabled': (_e: unknown, enabled: unknown) => setPointEnabled(enabled === true),
   'atlas:listPersonalCredentials': () => atlas.listPersonalCredentials(),
   'atlas:startPersonalCredential': (
     _e: unknown,

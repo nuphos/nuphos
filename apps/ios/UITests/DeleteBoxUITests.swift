@@ -23,7 +23,7 @@ final class DeleteBoxUITests: XCTestCase {
         let mine: [String: Any] = ["deviceId": "box-1", "label": "Computer 1", "access": "owner", "box": ["state": "running"], "metricsStatus": "offline", "metrics": NSNull()]
         let shared: [String: Any] = ["deviceId": "box-2", "label": "Shared Box", "access": "use", "box": ["state": "running"], "metricsStatus": "offline", "metrics": NSNull()]
         devices([mine, shared])
-        responses["DELETE /agent/devices/box-1/box"] = ["status": 200, "body": ["ok": true]]
+        responses["DELETE /agent/devices/box-1"] = ["status": 200, "body": ["ok": true]]
         try write()
 
         let app = XCUIApplication()

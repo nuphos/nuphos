@@ -1,0 +1,115 @@
+// Turning on an end-to-end encrypted team (nuphos/nuphos#7147).
+import { ObjectId } from 'mongodb'
+
+import { discordInstallations } from '@/lib/discord/store'
+import { AppError } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
+import { mapTeam, teams } from '@/lib/identity/shared'
+import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
+import { telegramBots } from '@/lib/telegram/store'
+import { exclusive } from '@/lib/vault'
+import { lockOf } from '@/lib/vault-team'
+import { backupStatus } from '@/lib/vault-team-recovery'
+import { teamByosBindings } from '@/models/team'
+
+import type { TeamCapabilities } from '@/lib/identity/encryption'
+import type { NuphosTeam } from '@/lib/identity/types'
+
+/**
+ * Turns end-to-end encryption on, once losing every device would still leave a way back in.
+ * Under the team key's lock, so no device removal slips between the check and the switch.
+ */
+export function enableTeamEncryption(teamId: string): Promise<NuphosTeam> {
+  return exclusive(lockOf(teamId), async () => {
+    if (!(await backupStatus(teamId)).satisfied)
+      throw new AppError(
+        409,
+        'vault_team_backup_required',
+        'Verify a recovery code or approve a second personal device first',
+      )
+    const bridges = await connectedBridges(teamId)
+
+    if (bridges.length)
+      throw new AppError(409, 'team_bridges_connected', `Disconnect ${bridges.join(', ')} first`)
+    const live = { _id: new ObjectId(teamId), deletedAt: { $exists: false } }
+
+    await teams().updateOne(
+      { ...live, 'encryption.state': { $nin: ['enabling', 'on'] } },
+      { $set: { encryption: { state: 'enabling', since: new Date() }, updatedAt: new Date() } },
+    )
+    const team = await teams().findOne(live)
+
+    if (!team) throw new AppError(404, 'team_not_found', 'Team not found')
+
+    return mapTeam(team)
+  })
+}
+
+/** What the server may still do with this team's data; no team, or one it cannot find, keeps it all. */
+export async function teamCapabilities(teamId?: string | null): Promise<TeamCapabilities> {
+  if (!teamId || !ObjectId.isValid(teamId)) return capabilities()
+  const team = await teams().findOne(
+    { _id: new ObjectId(teamId) },
+    { projection: { encryption: 1 } },
+  )
+
+  return capabilities(team?.encryption?.state)
+}
+
+export type EncryptedTurn = { teamId: string; conversationId: string }
+
+/**
+ * How an end-to-end encrypted team's turn names its team and conversation (nuphos/nuphos#7150):
+ * the computer opens the turn and seals the reply for exactly that place, and refuses otherwise.
+ */
+export async function encryptedTurn({
+  teamId,
+  conversationId,
+}: EncryptedTurn): Promise<EncryptedTurn | undefined> {
+  return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
+}
+
+/** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */
+export async function assertBridgesAllowed(teamId: string): Promise<void> {
+  if (!(await teamCapabilities(teamId)).channelBridges)
+    throw new AppError(
+      409,
+      'team_end_to_end_encrypted',
+      'Chat bridges are off in an end-to-end encrypted team',
+    )
+}
+
+/**
+ * Stores a chat bridge. Under the lock `enableTeamEncryption` holds, so encryption cannot turn
+ * on between the check and the write and leave a bridge it never saw.
+ */
+export function withBridgesAllowed<T>(teamId: string, write: () => Promise<T>): Promise<T> {
+  return exclusive(lockOf(teamId), async () => {
+    await assertBridgesAllowed(teamId)
+
+    return write()
+  })
+}
+
+/** The team-wide chat bridges an administrator would disconnect before turning encryption on. */
+async function connectedBridges(teamId: string): Promise<string[]> {
+  const one = { limit: 1 }
+  const [bindings, slackChannels, discord, telegram] = await Promise.all([
+    teamByosBindings().findOne(
+      { _id: new ObjectId(teamId) },
+      { projection: { slackWorkspaces: 1, larkApps: 1 } },
+    ),
+    slackChannelMappings().countDocuments({ teamId }, one),
+    discordInstallations().countDocuments({ teamId }, one),
+    telegramBots().countDocuments({ teamId }, one),
+  ])
+  const connected = {
+    // A document a Lark connect created holds no Slack list, whatever the type says.
+    Slack: Boolean(bindings?.slackWorkspaces?.length) || slackChannels > 0,
+    Discord: discord > 0,
+    Lark: Boolean(bindings?.larkApps?.length),
+    Telegram: telegram > 0,
+  }
+
+  return Object.entries(connected).flatMap(([name, on]) => (on ? [name] : []))
+}

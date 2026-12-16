@@ -26,7 +26,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 </Frame>
 
 - 想使用你的筆電，請見[使用你的筆電](/zh-Hant/runtimes/your-laptop)。
-- 想用自己的硬體讓電腦全天候運作，請見[使用你自己的伺服器](/runtimes/your-server)。
+- 想用自己的硬體讓電腦全天候運作，請見[使用你自己的伺服器](/zh-Hant/runtimes/your-server)。
 
 ## 支援的執行環境
 
@@ -40,7 +40,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 | **Grok Build** | 你的 xAI 帳號 | 支援 | 支援 |
 | **Antigravity** | 你的 Google 帳號 | 支援 | 支援，需 Antigravity CLI 1.5.0 或更新版本 |
 
-電腦也可以執行 **Hermes Agent**，以及預覽中的 **DeepSeek Harness**、**Pi**、**Cursor**、**CodeBuddy** 與 **MiniMax Code**。每一個都用各自供應商的帳號登入。工具缺少時 Nuphos 會自動安裝，但 Cursor、CodeBuddy 與 MiniMax Code 只會安裝在 macOS 和 Linux，不支援 Windows。想在筆電上執行其他 Agent 程式，請見[自訂 Agent](/agent/custom-acp)。
+電腦也可以執行 **Hermes Agent**，以及預覽中的 **DeepSeek Harness**、**Pi**、**Cursor**、**CodeBuddy** 與 **MiniMax Code**。每一個都用各自供應商的帳號登入。工具缺少時 Nuphos 會自動安裝，但 Cursor、CodeBuddy 與 MiniMax Code 只會安裝在 macOS 和 Linux，不支援 Windows。想在筆電上執行其他 Agent 程式，請見[自訂 Agent](/zh-Hant/agent/custom-acp)。
 
 任務使用的模型與推理強度，在訊息輸入框中選擇。Bot 的執行環境與模型，則在它的 **Bot 詳細資料**中的**執行環境**下設定，只有 Bot 的擁有者可以變更。
 
@@ -53,7 +53,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
     開啟**設定 → 電腦**（**⌘⇧E**）。如果電腦還沒出現在清單中，請選擇**新增電腦**並挑選其中一項：
 
     - **向 Nuphos 租一台電腦**會新增一台由 Nuphos 執行的電腦。輸入名稱、選擇大小與可使用的人，然後選擇**建立電腦**。只有管理員看得到這個選項。租用第一台時，會請管理員先選擇電腦方案。
-    - **你自己的電腦**會新增你維運的筆電或伺服器。請見[使用你自己的伺服器](/runtimes/your-server)。
+    - **你自己的電腦**會新增你維運的筆電或伺服器。請見[使用你自己的伺服器](/zh-Hant/runtimes/your-server)。
 
   </Step>
   <Step title="選擇執行環境">
@@ -65,7 +65,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
   <Step title="登入">
     Nuphos 會開啟供應商的登入頁面。請核准存取；如果頁面要求，再貼上它顯示的代碼或網址。登入狀態只會保留在那台電腦上。
 
-    對 Claude Code 來說，你也可以改選**使用 Vault 裡的 token**。用 `claude setup-token` 建立權杖，存到你的[保險庫](/security/vault)，再與該電腦共享。執行環境每次啟動時都會讀取這個權杖。取消共享該項目就會讓執行環境登出。權杖無法直接讀取方案用量，所以 Nuphos 會送出一則只有一個 token 的訊息，並從回覆中讀取用量。每次讀取都是一則真實訊息，因此在閒置的帳號上可能會開啟新的 5 小時用量時段。
+    對 Claude Code 來說，你也可以改選**使用 Vault 裡的 token**。用 `claude setup-token` 建立權杖，存到你的[保險庫](/zh-Hant/security/vault)，再與該電腦共享。執行環境每次啟動時都會讀取這個權杖。取消共享該項目就會讓執行環境登出。權杖無法直接讀取方案用量，所以 Nuphos 會送出一則只有一個 token 的訊息，並從回覆中讀取用量。每次讀取都是一則真實訊息，因此在閒置的帳號上可能會開啟新的 5 小時用量時段。
 
   </Step>
   <Step title="開始一個任務">
@@ -119,7 +119,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 - 團隊共享的記憶、指示與核准
 - 一份讓任務中每位隊友都能閱讀並引導的對話記錄
 
-Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團隊與任務有效。雲端憑證會在需要時才取得，而不是把每個已連接的帳號都複製到電腦上。請見[存取控制](/security/access-control)與 [IAM 信任模型](/security/iam-trust)。
+Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團隊與任務有效。雲端憑證會在需要時才取得，而不是把每個已連接的帳號都複製到電腦上。請見[存取控制](/zh-Hant/security/access-control)與 [IAM 信任模型](/zh-Hant/security/iam-trust)。
 
 ## 用量與帳單
 
@@ -133,7 +133,7 @@ Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團
 
 - 筆電上的執行環境只有在 Nuphos 桌面版 App 開啟且筆電處於喚醒狀態時才會運作。請見[使用你的筆電](/zh-Hant/runtimes/your-laptop)。
 - Nuphos 不會在 Windows 上安裝 Cursor、CodeBuddy 或 MiniMax Code 的 CLI。
-- 自架的 Nuphos 只有在伺服器上設定了 `INSTABOX_API_KEY`，或管理員連接了團隊自己的 instabox 帳號（請見[使用你自己的 instabox 帳號](/connectors/instabox)）時，才能向 Nuphos 租用電腦。否則請改用你自己的伺服器，請見[自架 Nuphos](/developers/self-host)。
+- 自架的 Nuphos 只有在伺服器上設定了 `INSTABOX_API_KEY`，或管理員連接了團隊自己的 instabox 帳號（請見[使用你自己的 instabox 帳號](/zh-Hant/connectors/instabox)）時，才能向 Nuphos 租用電腦。否則請改用你自己的伺服器，請見[自架 Nuphos](/zh-Hant/developers/self-host)。
 - 對話記錄不是電腦磁碟的備份。刪除 Nuphos 提供的電腦時，Nuphos 會刪除它的檔案。
 
 ## 下一步
@@ -142,7 +142,7 @@ Nuphos 用短效權杖讓每個 Agent 登入，這個權杖只對它自己的團
   <Card title="使用你的筆電" icon="laptop" href="/zh-Hant/runtimes/your-laptop">
     在你每天使用的電腦上加入 Claude Code、Codex 或 Antigravity。
   </Card>
-  <Card title="使用你自己的伺服器" icon="server" href="/runtimes/your-server">
+  <Card title="使用你自己的伺服器" icon="server" href="/zh-Hant/runtimes/your-server">
     用一行指令或 Docker 讓電腦全天候在線。
   </Card>
   <Card title="方案與帳單" icon="credit-card" href="/zh-Hant/billing">

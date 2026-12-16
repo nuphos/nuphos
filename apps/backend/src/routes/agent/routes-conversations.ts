@@ -12,6 +12,7 @@ import {
   getReadableConversation,
   updateConversationCredentialAccess,
 } from '@/lib/agent/db'
+import { presenceLocale } from '@/lib/agent/bot-presence-message'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { questionsBotField } from '@/lib/agent/decision-channel-reply'
 import { runChannels } from '@/lib/agent/run-admission'
@@ -135,6 +136,7 @@ agent.get('/conversations', async (c) => {
     [...result.conversations, ...result.parents],
     c.get('user'),
     teamId,
+    presenceLocale(c.req.header('accept-language')),
   )
 
   // `parents`: the page's threads' parents that sit on another page, so a

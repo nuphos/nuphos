@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { LogOut, Settings, Users } from 'lucide-react'
+import { LayoutDashboard, LogOut, Settings, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
@@ -11,6 +11,7 @@ import { SidebarSearchButton } from '../session-search/SidebarSearchButton'
 import { SkeletonReveal } from '../SkeletonReveal'
 import { Kbd } from '../ui/kbd'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '../ui/menu'
+import { Tooltip } from '../ui/tooltip'
 import { toast } from '../ui/toast'
 
 import { SidebarAccountItems } from './account-items'
@@ -59,6 +60,19 @@ export function SidebarHeaderBar({
         {onToggleCollapse && <SidebarToggleButton collapsed={false} onClick={onToggleCollapse} />}
         {onSearch && <SidebarSearchButton onSearch={onSearch} />}
         {stats && <SidebarStatsButton {...stats} />}
+        {stats && (
+          <Tooltip content={t('Boards')}>
+            <button
+              type="button"
+              aria-label={t('Boards')}
+              aria-pressed={stats.active === 'team.boards'}
+              className="titlebar-no-drag flex size-8 items-center justify-center rounded-md text-tertiary hover:bg-[var(--sidebar-overlay-hover)] aria-pressed:bg-[var(--sidebar-overlay-active)]"
+              onClick={() => stats.onSelect('team.boards')}
+            >
+              <LayoutDashboard className="size-[15px]" strokeWidth={1.5} />
+            </button>
+          </Tooltip>
+        )}
       </div>
       <div className={stats ? '[&_button]:w-6' : undefined}>
         <SidebarHistoryButtons

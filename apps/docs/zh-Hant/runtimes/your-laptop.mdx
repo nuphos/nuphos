@@ -7,7 +7,7 @@ description: "在你自己的筆電上執行 Claude Code、Codex 或 Antigravity
 
 ## 開始之前
 
-- 安裝 [Nuphos 桌面版 App](/zh-Hant/use/desktop-tour) 並登入。App 會把你的筆電變成一台電腦。如果不使用 App，請改用 [CLI](/developers/cli#run-this-computer-as-a-runtime)。
+- 安裝[Nuphos 桌面版 App](/zh-Hant/use/desktop-tour)並登入。App 會把你的筆電變成一台電腦。如果不使用 App，請改用[CLI](/zh-Hant/developers/cli#將這台電腦作為執行環境)。
 - 在該執行環境的供應商有帳號，例如 Claude 或 ChatGPT 方案。
 
 ## 在你的筆電上新增執行環境
@@ -26,7 +26,7 @@ description: "在你自己的筆電上執行 Claude Code、Codex 或 Antigravity
 
 當卡片上的執行環境顯示**線上**，而且你可以在新任務的訊息輸入框中選到它，就代表成功了。
 
-Nuphos 會把每個執行環境的設定與你自己的終端機設定分開。即使該工具在你的終端機中已經登入，Nuphos 仍可能要求你登入。
+Nuphos 會把每個執行環境的設定與你自己的終端機設定分開。在你自己的電腦上，Grok Build、DeepSeek Harness、Hermes Agent、Cursor、CodeBuddy 與 MiniMax Code 在終端機工具已登入時，會直接以已登入狀態開始：它們只會連結該工具的登入檔案。在 Nuphos 中登出會移除這個連結，而且完全不會動到你終端機的登入；之後在移除該執行環境之前，不會再次連結你終端機的登入。其他工具即使在你的終端機中已經登入，Nuphos 仍可能要求你登入；Cursor 與 MiniMax Code 把登入資訊存放在作業系統金鑰圈而不是檔案時，也是如此。
 
 筆電上的執行環境只有你自己能使用。想讓隊友使用，請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
 
@@ -103,14 +103,14 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 ## 目前還做不到的事
 
-- Nuphos 無法在螢幕闔上時讓筆電保持喚醒。需要整夜持續的工作，請使用 [Nuphos 提供的電腦或你自己的伺服器](/zh-Hant/runtimes/overview#你的-agent-可以在哪裡執行)。
+- Nuphos 無法在螢幕闔上時讓筆電保持喚醒。需要整夜持續的工作，請使用[Nuphos 提供的電腦或你自己的伺服器](/zh-Hant/runtimes/overview#你的-agent-可以在哪裡執行)。
 - **防止 Mac 自動睡眠**僅適用於 macOS。在 Windows 與 Linux 上，請使用系統的電源設定。
 - 筆電上的執行環境會在你結束 Nuphos 時停止。
 
 ## 下一步
 
 <CardGroup cols={3}>
-  <Card title="使用你自己的伺服器" icon="server" href="/runtimes/your-server">
+  <Card title="使用你自己的伺服器" icon="server" href="/zh-Hant/runtimes/your-server">
     讓電腦全天候在線。
   </Card>
   <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">

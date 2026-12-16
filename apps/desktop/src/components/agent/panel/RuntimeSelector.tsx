@@ -230,8 +230,8 @@ export function RuntimeSelector({
             title={title}
             className={clsx(
               classes,
-              'transition-colors',
-              asField ? 'hover:border-line-focus' : 'hover:bg-state-hover hover:text-main',
+              'transition-colors hover:bg-state-hover',
+              !asField && 'hover:text-main',
             )}
           >
             {content}

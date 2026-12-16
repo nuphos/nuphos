@@ -154,7 +154,7 @@ and reads these keys from yours:
 | `NUPHOS_JWT_SECRET` | Always. Any long random string, for example from `openssl rand -hex 32`. |
 | `STORAGE_SECRET_KEY` | Always. The secret key for `storage.accessKey`. |
 | `MONGO_PASSWORD` | Only with the bundled MongoDB. Use letters and digits only, because it goes into the connection string as is. |
-| `REDIS_PASSWORD` | With the bundled Valkey. With your own Redis it is optional, and the backend uses it only when the URL has no password. |
+| `REDIS_PASSWORD` | With the bundled Valkey. Use only letters, digits and `. _ ~ -`, because the chart puts it in the Valkey URL as is. With your own Redis, leave it out and put the password in the URL. |
 | `ATLAS_REDIS_URL` | When `redis.urlSecret.name` points at this Secret. |
 | `RUNTIME_JOIN_TOKEN` | Optional. The runtime's join token. |
 | `GEMINI_API_KEY` | Optional. Without it, live voice calls are off. |
@@ -233,9 +233,10 @@ Some notes on each part:
   `backend.extraVolumes` and `backend.extraVolumeMounts` and name it in the
   connection string with `tlsCAFile`.
 - **Redis.** Use any Valkey, Redis or Dragonfly server. The URL looks like
-  `redis://[user:password@]host:port/db`, or `rediss://` for TLS. Without a
-  password in the URL, the backend uses `REDIS_PASSWORD`. Set only one of
-  `valkey.enabled`, `redis.url` and `redis.urlSecret.name`. There is no
+  `redis://[user:password@]host:port/db`, or `rediss://` for TLS. Put the
+  password in the URL: the backend reads `REDIS_PASSWORD` only for Sentinel,
+  not to fill in a URL. Keep the URL in a Secret and point
+  `redis.urlSecret.name` at it, with `valkey.enabled: false`. There is no
   Sentinel option in the chart: give the backend the single address your
   provider hands out. The chart passes it as `ATLAS_REDIS_URL`, which turns
   Redis on and wins over `ATLAS_REDIS_SENTINELS` if both are set. Redis is what
@@ -314,9 +315,9 @@ backend:
   encryption keys belong in a Secret.
 </Warning>
 
-A variable the chart sets wins over the same one from `envFrom`. To leave a
-chart variable to your Secret, list it in `backend.omitEnv`, by exact name or by
-a prefix that ends in `*`.
+A variable the chart sets wins over the same one from `envFrom`. To replace a
+chart variable, set it in `backend.extraEnv`, which can also read it from a
+Secret with `valueFrom.secretKeyRef`.
 
 ### Encryption keys
 
@@ -577,7 +578,6 @@ These are the settings you're most likely to change. Each one is documented in
 | `backend.terminationGracePeriodSeconds` | `120` | How long a stopping backend lets agent runs finish |
 | `backend.extraEnv` | `[]` | Extra variables in plain text. An entry replaces the chart's variable of the same name. |
 | `backend.envFrom` | `[]` | Whole Secrets or ConfigMaps loaded as variables |
-| `backend.omitEnv` | `[]` | Chart variables not to set, so `envFrom` supplies them |
 | `backend.podDisruptionBudget.enabled` | `false` | Keeps all but `maxUnavailable` pods up while nodes drain |
 | `backend.serviceAccount` | none | Creates or names a service account, for example for cloud workload identity |
 | `backend.extraVolumes`, `backend.extraVolumeMounts` | `[]` | Extra files, such as a CA bundle for your database |
@@ -591,8 +591,7 @@ These are the settings you're most likely to change. Each one is documented in
 | `mongo.database` | `nuphos` | The database name |
 | `mongo.external.uriSecret.name`, `.key` | none, `MONGODB_URI` | Your own MongoDB connection string, with `mongo.enabled: false` |
 | `valkey.enabled` | `true` | Runs Valkey in the release |
-| `redis.url` | none | Your own Redis URL. The chart keeps it in its Secret. |
-| `redis.urlSecret.name`, `.key` | none, `ATLAS_REDIS_URL` | Your own Redis URL, read from a Secret you manage |
+| `redis.urlSecret.name`, `.key` | none, `ATLAS_REDIS_URL` | Your own Redis URL, with its password, read from a Secret you manage. Needs `valkey.enabled: false`. |
 | `storage.enabled` | `true` | Runs RustFS in the release |
 | `storage.url` | none, required | The public HTTPS address of file storage |
 | `storage.endpoint` | in-cluster RustFS, or `storage.url` | Where the backend reaches storage |
@@ -679,7 +678,7 @@ With Redis, upgrades start a new pod before an old one stops. A stopping pod
 lets running agent turns finish for up to
 `backend.terminationGracePeriodSeconds`.
 
-Without Redis (`valkey.enabled: false` and no `redis` setting), the backend
+Without Redis (`valkey.enabled: false` and no `redis.urlSecret.name`), the backend
 keeps its state in memory. Scheduled Triggers and background queues are off,
 the backend runs one pod, and upgrades restart it. The chart refuses more than
 one replica in that case.
@@ -702,6 +701,29 @@ are missing and the upgrade fails.
 
 Before you upgrade, read the notes for each chart version you skip in the
 [chart README](https://github.com/nuphos/nuphos/blob/main/deploy/helm/README.md#upgrading-the-chart).
+
+### Upgrading to 0.6.0
+
+Chart 0.6.0 gives Redis one way in per setup: the bundled Valkey, or
+`redis.urlSecret`.
+
+- `redis.url` is gone, and the chart stops with `redis.url was removed in chart
+  0.6.0` while it is set. Put the URL in a Secret, for example
+  `secrets.existingSecret` under `ATLAS_REDIS_URL`, and point `redis.urlSecret`
+  at it.
+- With your own Redis, put the password in the URL. `REDIS_PASSWORD` no longer
+  fills it in; the backend reads it only for Sentinel.
+- The bundled Valkey's password goes into `ATLAS_REDIS_URL`, so it must use only
+  letters, digits and `. _ ~ -`. That covers `secrets.redisPassword`, a
+  `REDIS_PASSWORD` in `secrets.existingSecret`, and the password an earlier
+  install kept in the generated Secret. If the kept one has other characters,
+  the upgrade stops; set a new `secrets.redisPassword` and restart the
+  `<release>-valkey` StatefulSet.
+- The chart no longer sets `ATLAS_REDIS_ENABLED`. The backend turns Redis on when
+  `ATLAS_REDIS_URL` or `ATLAS_REDIS_SENTINELS` is set.
+- `backend.omitEnv` is gone, and the chart stops with `backend.omitEnv was
+  removed in chart 0.6.0` while it is set. Set the variable in
+  `backend.extraEnv` to replace the chart's.
 You'll know it worked when `kubectl -n nuphos rollout status deploy/nuphos-backend`
 finishes and your apps reconnect.
 
@@ -759,10 +781,12 @@ Each message says what to change:
 
 | Message starts with | Fix |
 | --- | --- |
-| `backend.replicas above 1 needs Redis` | Turn on `valkey.enabled`, or set `redis.url` or `redis.urlSecret.name` |
-| `mongo.enabled is false` | Set `mongo.external.uriSecret`, or give `MONGODB_URI` through `backend.envFrom` |
-| `Redis is set more than once` | Keep only one of `valkey.enabled`, `redis.url` and `redis.urlSecret.name` |
-| `redis.url is kept in the chart's Secret` | With `secrets.existingSecret`, put `ATLAS_REDIS_URL` in your Secret and set `redis.urlSecret.name` |
+| `backend.replicas above 1 needs Redis` | Turn on `valkey.enabled`, or set `redis.urlSecret.name` |
+| `mongo.enabled is false` | Set `mongo.external.uriSecret`, or give `MONGODB_URI` through `backend.extraEnv` or `backend.envFrom` |
+| `Redis is set twice` | To use your own Redis through `redis.urlSecret.name`, set `valkey.enabled: false` |
+| `redis.url was removed in chart 0.6.0` | Put the URL in a Secret, set `redis.urlSecret.name` to it and `valkey.enabled: false` |
+| `backend.omitEnv was removed in chart 0.6.0` | Set the variable in `backend.extraEnv` to replace the chart's |
+| `REDIS_PASSWORD goes into the bundled Valkey's URL` | Set a new URL-safe `secrets.redisPassword` and restart the `<release>-valkey` StatefulSet |
 
 ### The backend doesn't become ready
 

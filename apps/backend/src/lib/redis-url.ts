@@ -10,10 +10,8 @@ export type RedisUrlTarget = {
 
 /**
  * Parses `redis://[user:password@]host[:port][/db]`, or `rediss://` for TLS.
- * Without a password in the URL, `fallbackPassword` (REDIS_PASSWORD) is used,
- * so the password can live in its own Secret.
  */
-export function parseRedisUrl(raw: string, fallbackPassword?: string): RedisUrlTarget {
+export function parseRedisUrl(raw: string): RedisUrlTarget {
   let url: URL
 
   try {
@@ -36,7 +34,7 @@ export function parseRedisUrl(raw: string, fallbackPassword?: string): RedisUrlT
   // WHATWG URL keeps IPv6 hosts bracketed; sockets want them bare.
   const host = url.hostname.replace(/^\[(.*)\]$/, '$1')
   const username = url.username ? decodeURIComponent(url.username) : undefined
-  const password = url.password ? decodeURIComponent(url.password) : fallbackPassword
+  const password = url.password ? decodeURIComponent(url.password) : undefined
 
   return {
     host,

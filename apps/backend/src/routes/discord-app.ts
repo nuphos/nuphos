@@ -6,8 +6,10 @@ import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { getDiscordGuild } from '@/lib/discord/api'
 import { exchangeDiscordCode, isDiscordConfigured } from '@/lib/discord/oauth'
 import { discordPendingOAuth } from '@/lib/discord/store'
+import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logEvent } from '@/lib/observability'
+import { withBridgesAllowed } from '@/lib/team-encryption'
 
 import { completeDiscordOAuth } from './discord/lifecycle'
 
@@ -98,8 +100,14 @@ export async function persistDiscordBinding(
   let installation: Awaited<ReturnType<typeof completeDiscordOAuth>>
 
   try {
-    installation = await completeDiscordOAuth({ pending, discordUserId, guild })
+    installation = await withBridgesAllowed(pending.teamId, () =>
+      completeDiscordOAuth({ pending, discordUserId, guild }),
+    )
   } catch (err) {
+    // Encryption turned on while the server or account was being approved.
+    if (err instanceof AppError && err.code === 'team_end_to_end_encrypted') {
+      return { error: err.code }
+    }
     if ((err as { code?: number }).code === 11000) {
       return { error: 'discord_binding_conflict' }
     }

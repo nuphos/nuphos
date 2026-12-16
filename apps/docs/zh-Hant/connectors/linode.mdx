@@ -1,0 +1,53 @@
+---
+title: "Linode (Akamai)"
+description: "連接 Linode / Akamai Cloud 帳號，以管理執行個體與 LKE 叢集。"
+---
+
+Nuphos 使用**個人存取權杖**向 Linode（也就是 **Akamai Cloud**）驗證身分，讓代理能操作你的 Linode 與受管 Kubernetes（LKE）叢集。
+
+## 連接
+
+### 建立個人存取權杖
+
+在 Linode Cloud Manager 中建立**個人存取權杖**（Account → API Tokens）。只需檢查時授予讀取權限，需要變更時則授予讀寫權限，範圍包括：
+
+- **Linodes**
+- **Kubernetes (LKE)**
+
+權杖只會顯示一次，請複製下來。
+
+### 在 Nuphos 中連接
+
+在**連接器** → **連接** → **Linode** 中輸入：
+
+| 欄位 | 說明 |
+| --- | --- |
+| **標籤** | 好辨識的名稱，例如「我的 Linode 帳號」 |
+| **個人存取權杖** | 你建立的權杖 |
+
+Nuphos 會在儲存前驗證權杖；無效或已撤銷的權杖會被拒絕。權杖會加密儲存。
+
+## 在 Nuphos App 中
+
+- **[Kubernetes 叢集](/zh-Hant/infrastructure/clusters)**：你的 LKE 叢集會與 EKS、GKE 叢集一起顯示。Nuphos 會替你取得 kubeconfig，讓你不必手動設定就能瀏覽工作負載、開啟 Pod 終端機並串流日誌。
+- **[運算與存取](/zh-Hant/infrastructure/compute)**：你的 Linode 執行個體會連同狀態與詳細資訊，和其他機器一起顯示。
+
+## 代理能為你做什麼
+
+代理可以列出你的 Linode 與 LKE 叢集，並用它在其他地方使用的同一套 Kubernetes 工具操作叢集。你可以這樣問它：
+
+- *「為什麼 LKE 上的 `worker` deployment 一直卡在 pending？」*：它會讀取事件、節點狀態與設定來找出原因。
+- *「我的哪一台 Linode 快要沒有磁碟空間了？」*：它會檢查所有機器並回報結果。
+
+## 權限與授權
+
+由團隊管理員連接這個綁定。私人連線只能由擁有者使用、變更或移除；其他連線也可以由管理員使用、變更與移除。請見[成員清單](/zh-Hant/security/access-control)。在請代理使用連線之前，先在對話中選取它。無論提示或權限模式為何，供應商本身的權限永遠是最外層的限制。
+
+具破壞性或高風險的雲端變更會等待你的核准，個別動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)執行。請見[核准](/zh-Hant/use/approvals)。
+
+## 小提醒
+
+- Linode 權杖可以設定**到期日**，這是合理的額外保護；只要記得在到期前輪替綁定即可。
+- 若要區隔環境，請依用途分別建立權杖，並以各自獨立的綁定連接，每個綁定都有自己的允許清單。
+
+個人存取權杖在設定的到期日或被撤銷之前，都是長期有效的憑證；Nuphos 不會自動把它變成只有一小時效期。即使 GUI 只列出執行個體與叢集，代理操作仍可涵蓋權杖範圍內的其他 Linode API 資源。

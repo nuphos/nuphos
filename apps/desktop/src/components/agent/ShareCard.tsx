@@ -61,19 +61,23 @@ export function AvatarStack({
   )
 }
 
-/** The titlebar Share button's face. A narrow pane keeps one avatar, or an icon. */
+/** The titlebar button's face: Add people on a task, Members in a group chat. A narrow pane keeps one avatar, or an icon. */
 export function ShareButtonFace({
   participants,
   compact,
+  chat,
 }: {
   participants: AgentConversationParticipant[]
   compact?: boolean
+  chat?: boolean
 }) {
+  const label = chat ? t('Members') : t('Add people')
+
   if (!compact)
     return (
       <>
         <AvatarStack participants={participants} />
-        {t('Share')}
+        {label}
       </>
     )
 
@@ -81,7 +85,7 @@ export function ShareButtonFace({
     <>
       <AvatarStack participants={participants} visible={1} />
       {participants.length === 0 && <UserPlus className="h-3.5 w-3.5" aria-hidden />}
-      <span className="sr-only">{t('Share')}</span>
+      <span className="sr-only">{label}</span>
     </>
   )
 }

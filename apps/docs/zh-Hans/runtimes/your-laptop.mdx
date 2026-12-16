@@ -7,7 +7,7 @@ description: "在你自己的笔记本电脑上运行 Claude Code、Codex 或 An
 
 ## 开始之前
 
-- 安装 [Nuphos 桌面版 App](/zh-Hans/use/desktop-tour) 并登录。App 会把你的笔记本电脑变成一台电脑。如果不使用 App，请改用 [CLI](/developers/cli#run-this-computer-as-a-runtime)。
+- 安装[Nuphos 桌面版 App](/zh-Hans/use/desktop-tour)并登录。App 会把你的笔记本电脑变成一台电脑。如果不使用 App，请改用[CLI](/zh-Hans/developers/cli#将这台电脑作为运行环境)。
 - 在该运行环境的提供商有账号，例如 Claude 或 ChatGPT 套餐。
 
 ## 在你的笔记本电脑上添加运行环境
@@ -26,7 +26,7 @@ description: "在你自己的笔记本电脑上运行 Claude Code、Codex 或 An
 
 当卡片上的运行环境显示**在线**，而且你可以在新任务的消息输入框中选到它，就说明成功了。
 
-Nuphos 会把每个运行环境的设置与你自己的终端设置分开。即使该工具在你的终端中已经登录，Nuphos 仍可能要求你登录。
+Nuphos 会把每个运行环境的设置与你自己的终端设置分开。在你自己的电脑上，Grok Build、DeepSeek Harness、Hermes Agent、Cursor、CodeBuddy 和 MiniMax Code 在终端工具已登录时，会直接以已登录状态开始：它们只会链接该工具的登录文件。在 Nuphos 中退出登录会移除这个链接，而且完全不会动到你终端的登录；之后在移除该运行环境之前，不会再次链接你终端的登录。其他工具即使在你的终端中已经登录，Nuphos 仍可能要求你登录；Cursor 和 MiniMax Code 把登录信息存放在操作系统钥匙串而不是文件中时，也是如此。
 
 笔记本电脑上的运行环境只有你自己能使用。想让队友使用，请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
 
@@ -103,14 +103,14 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 ## 目前还做不到的事
 
-- Nuphos 无法在屏幕合上时让笔记本电脑保持唤醒。需要整夜持续的工作，请使用 [Nuphos 提供的电脑或你自己的服务器](/zh-Hans/runtimes/overview#你的-agent-可以在哪里运行)。
+- Nuphos 无法在屏幕合上时让笔记本电脑保持唤醒。需要整夜持续的工作，请使用[Nuphos 提供的电脑或你自己的服务器](/zh-Hans/runtimes/overview#你的-agent-可以在哪里运行)。
 - **防止 Mac 自动睡眠**仅适用于 macOS。在 Windows 和 Linux 上，请使用系统的电源设置。
 - 笔记本电脑上的运行环境会在你退出 Nuphos 时停止。
 
 ## 下一步
 
 <CardGroup cols={3}>
-  <Card title="使用你自己的服务器" icon="server" href="/runtimes/your-server">
+  <Card title="使用你自己的服务器" icon="server" href="/zh-Hans/runtimes/your-server">
     让电脑全天候在线。
   </Card>
   <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">

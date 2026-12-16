@@ -53,3 +53,22 @@ export function updateBot(stack: Stack, sessionId: string, update: object) {
     JSON.stringify(update),
   )
 }
+
+/** Links `resource` to a conversation as a bind stores it, or removes its links when null. */
+export function linkResource(stack: Stack, sessionId: string, resource: object | null) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const db = client.db('nuphos_e2e')
+    const links = db.collection('agent_resource_links')
+    const resource = JSON.parse(process.argv[3])
+    const chat = await db.collection('agent_conversations').findOne({ sessionId: process.argv[2] })
+    if (resource) await links.insertOne({ conversationId: chat._id, sessionId: chat.sessionId, teamId: chat.teamId, resource })
+    else await links.deleteMany({ conversationId: chat._id })
+    await client.close()`,
+    sessionId,
+    JSON.stringify(resource),
+  )
+}

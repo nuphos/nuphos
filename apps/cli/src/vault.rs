@@ -466,6 +466,31 @@ fn team_keys(state: &Value, team: &str, device: &Device) -> Result<Vec<(u64, Vec
     Ok(keys)
 }
 
+/// What `team status` says above its recipients. A version this device cannot open is named
+/// there, as Desktop shows it as not held, and the rest of the status is still listed.
+fn team_summary(state: &Value, team: &str, device: Option<&Device>, own: Option<&Value>) -> Vec<String> {
+    if state["versions"].as_array().is_none_or(Vec::is_empty) {
+        return vec!["This team has no team key: it is not end-to-end encrypted.".into()];
+    }
+    let mut lines = vec![match (device, own.and_then(|r| r["state"].as_str())) {
+        (Some(device), Some("approved")) => match team_keys(state, team, device) {
+            Ok(keys) => format!("This device holds the team key (version {}).", keys.last().map_or(0, |(v, _)| *v)),
+            Err(e) => format!("This device does not hold the team key: {e}."),
+        },
+        _ if own.is_some() => "This device waits for an administrator to approve it.".into(),
+        _ => "This device does not hold the team key: run `nuphos vault team join`.".into(),
+    }];
+    if state["rotationRequired"] == true {
+        lines.push("The team key needs a new version: someone who held the latest one no longer does.".into());
+    }
+    lines.push(if state["backup"]["satisfied"] == true {
+        "Backed up: a verified recovery code or two personal devices hold the team key.".into()
+    } else {
+        "Not backed up: verify the recovery code, or give the team key to a second personal device.".into()
+    });
+    lines
+}
+
 /// `nuphos vault team status`: whether this device holds the team key, opened to be sure.
 pub async fn team_status(ctx: &Ctx) -> Result<()> {
     let team = ctx.team_id();
@@ -476,24 +501,8 @@ pub async fn team_status(ctx: &Ctx) -> Result<()> {
     }
     let device = load_device(&ctx.me_id)?;
     let own = device.as_ref().and_then(|d| own_recipient(&state, &d.id));
-    if state["versions"].as_array().is_none_or(Vec::is_empty) {
-        println!("This team has no team key: it is not end-to-end encrypted.");
-    } else if let (Some(device), Some("approved")) = (&device, own.and_then(|r| r["state"].as_str())) {
-        let latest = team_keys(&state, &team, device)?.last().map_or(0, |(v, _)| *v);
-        println!("This device holds the team key (version {latest}).");
-    } else if own.is_some() {
-        println!("This device waits for an administrator to approve it.");
-    } else {
-        println!("This device does not hold the team key: run `nuphos vault team join`.");
-    }
-    if state["rotationRequired"] == true {
-        println!("The team key needs a new version: someone who held the latest one no longer does.");
-    }
-    let backup = &state["backup"];
-    if backup["satisfied"] == true {
-        println!("Backed up: a verified recovery code or two personal devices hold the team key.");
-    } else {
-        println!("Not backed up: verify the recovery code, or give the team key to a second personal device.");
+    for line in team_summary(&state, &team, device.as_ref(), own) {
+        println!("{line}");
     }
     let own_id = own.and_then(|r| r["id"].as_str());
     for r in state["recipients"].as_array().into_iter().flatten() {
@@ -604,6 +613,41 @@ mod tests {
         assert!(team_keys(&state, TEAM, &device("d2")).is_err());
         assert!(team_keys(&state, TEAM, &device("d3")).is_err());
         assert!(team_keys(&state, "64b5f1c2e4b0a1d2c3e4f502", &device("d1")).is_err());
+    }
+
+    #[test]
+    fn a_team_without_a_team_key_is_not_called_not_backed_up() {
+        let state = json!({ "recipients": [], "versions": [], "backup": { "satisfied": false } });
+        assert_eq!(
+            team_summary(&state, TEAM, None, None),
+            ["This team has no team key: it is not end-to-end encrypted."]
+        );
+    }
+
+    #[test]
+    fn a_version_this_device_cannot_open_still_lists_the_rest_of_the_status() {
+        let (key, public) = X25519HkdfSha256::gen_keypair();
+        let state = json!({
+            "recipients": [
+                { "id": "r1", "deviceId": "d1", "state": "approved" },
+                { "id": "r2", "deviceId": "d2", "state": "approved" },
+            ],
+            "versions": [
+                { "version": 1, "wraps": [{ "recipientId": "r1", "wrapped": wrap(&[1; 32], &team_bound(TEAM, 1), &public).unwrap() }] },
+                { "version": 2, "wraps": [{ "recipientId": "r2", "wrapped": wrap(&[2; 32], &team_bound(TEAM, 2), &public).unwrap() }] },
+            ],
+            "rotationRequired": true,
+            "backup": { "satisfied": true },
+        });
+        let device = Device { id: "d1".into(), key };
+        assert_eq!(
+            team_summary(&state, TEAM, Some(&device), own_recipient(&state, "d1")),
+            [
+                "This device does not hold the team key: version 2 of the team key is not wrapped for this device.",
+                "The team key needs a new version: someone who held the latest one no longer does.",
+                "Backed up: a verified recovery code or two personal devices hold the team key.",
+            ]
+        );
     }
 
     #[test]

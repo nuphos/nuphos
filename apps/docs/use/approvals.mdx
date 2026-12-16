@@ -11,12 +11,13 @@ An **approval** is a question an agent asks before a risky or costly change. It 
 
 The agent asks before:
 
-- Deleting or replacing a cloud resource that you keep, such as a cluster, database, storage bucket, or DNS zone. This includes something it created a few minutes ago.
+- Deleting or replacing shared data or a non-ephemeral resource that you keep, such as a cluster, database, storage bucket, or DNS zone. This includes something it created a few minutes ago.
+- Sending email or publishing to an external audience on your behalf.
 - A change that could affect many things at once.
 
 “Delete X and rebuild it as Y” is two approvals, one before each change.
 
-The agent doesn’t ask for routine changes that are easy to undo, or for work you already approved in the same Task. Code edits, pull requests, tickets, diagrams, and research aren’t cloud changes, so they don’t need an approval. If you want to review a diff or a commit first, say so in your message.
+The agent doesn’t ask for routine, reversible work, or for work you already approved in the same Task. Code edits, pull requests, tickets, diagrams, and research don’t need an approval. If you want to review a diff or a commit first, say so in your message.
 
 ## Answer an approval
 
@@ -74,7 +75,7 @@ Triggers and chat apps can run work when nobody is around to answer. Write the a
 Approvals are different from your Bot’s permission mode.
 
 - **Permission mode** decides whether each single action, such as a command, needs a yes. In **Auto Mode**, you see a card with **Approve once** and **Deny**. In **Full Access**, those actions run without asking. See [Auto Mode and Full Access](/security/auto-mode).
-- **Approvals** cover risky cloud changes. **Full Access** doesn’t answer them for you, and approving one change doesn’t approve other work.
+- **Approvals** cover destructive, irreversible, or high-impact changes. **Full Access** doesn’t answer them for you, and approving one change doesn’t approve other work.
 
 If the cloud provider says the account isn’t allowed to do something, neither an approval nor **Full Access** can fix it. See [Cloud permission errors](/troubleshooting/permission-errors#cloud-permission-errors).
 

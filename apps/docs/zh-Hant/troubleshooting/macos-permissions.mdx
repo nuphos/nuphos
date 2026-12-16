@@ -1,0 +1,141 @@
+---
+title: "macOS 權限"
+description: "開啟螢幕錄製與輔助使用權限，讓你能從手機或其他電腦查看並控制你的 Mac。"
+---
+
+本頁協助你開啟 Nuphos 顯示並控制你的 Mac 所需的兩項 macOS 權限，即使清單中還沒有 Nuphos 也能處理。
+
+**電腦**是 Nuphos 可以在上面工作的機器，例如你的 Mac。其他名詞請參閱[核心概念](/zh-Hant/concepts)。
+
+## 為什麼 Nuphos 需要這些權限
+
+你可以從手機或其他電腦開啟你的 Mac、查看它的畫面，並在上面點選操作。
+要做到這些，macOS 需要為 Nuphos 開啟兩項權限：
+
+| 權限 | Nuphos 可以做什麼 |
+|---|---|
+| **螢幕錄製** | 顯示這台 Mac 的畫面。 |
+| **輔助使用** | 將點選與按鍵傳送到這台 Mac。 |
+
+沒有這些權限時，你的 Mac 看起來已連線，但點選與按鍵都不會有任何作用。
+只有在你想從其他地方查看或控制這台 Mac 時，才需要這些權限。
+
+## 在設定時允許
+
+第一次在 Mac 上設定 Nuphos 時，標題為**讓 Nuphos 控制這台 Mac** 的頁面會列出這兩項權限。
+
+<Steps>
+  <Step title="允許螢幕錄製">
+    在**螢幕錄製**旁選擇**允許**。系統設定會開啟，請開啟 **Nuphos** 旁邊的開關。
+  </Step>
+  <Step title="允許輔助使用">
+    在**輔助使用**旁選擇**允許**，並在系統設定中開啟 **Nuphos** 旁邊的開關。
+  </Step>
+  <Step title="如果 macOS 要求，請重新開啟 Nuphos">
+    macOS 可能會要求你結束並重新開啟 Nuphos。請選擇**結束並重新打開**，或按下 **⌘Q** 後再次開啟 Nuphos。
+  </Step>
+  <Step title="繼續">
+    回到 Nuphos，兩列都會顯示為**開啟**。請選擇**繼續**。
+  </Step>
+</Steps>
+
+{/* shot: onboarding-mac-permissions — The Let Nuphos control this Mac setup page with Screen Recording and Accessibility rows */}
+
+當頁面顯示**這台 Mac 已可以被控制**時，就代表已經成功。
+
+如果你選擇了**稍後**，Nuphos 會在第一次有人開啟這台 Mac 的畫面時再次詢問。你也可以隨時依照下列步驟操作。
+
+## 清單中沒有 Nuphos
+
+有時 Nuphos 完全不會出現在**螢幕錄製**清單中，因此沒有可以開啟的開關。請手動加入。
+
+<Note>
+  選單名稱在不同 macOS 版本之間略有差異。較新的版本中，這份清單稱為**螢幕與系統錄音**；較舊的版本稱為**螢幕錄製**。操作步驟相同。
+</Note>
+
+{/* manual-shot: macos-screen-recording-missing — System Settings → Privacy & Security → Screen & System Audio Recording, with no Nuphos in the list */}
+
+<Steps>
+  <Step title="確認 Nuphos 在「應用程式」資料夾中">
+    開啟 **Finder**，在側邊欄選擇**應用程式**，確認 **Nuphos** 在其中。如果你是從「下載項目」資料夾或安裝程式視窗執行 Nuphos，請先把它拖曳到**應用程式**。
+  </Step>
+  <Step title="開啟系統設定">
+    點選畫面左上角的蘋果選單，然後選擇**系統設定**。
+  </Step>
+  <Step title="開啟隱私權與安全性">
+    在側邊欄選擇**隱私權與安全性**。你可能需要向下捲動才看得到。
+  </Step>
+  <Step title="開啟螢幕錄製清單">
+    在右側向下捲動並選擇**螢幕與系統錄音**。較舊的 macOS 請選擇**螢幕錄製**。
+  </Step>
+  <Step title="按下 +">
+    在應用程式清單下方按下 **+**。如果 macOS 要求，請輸入 Mac 的密碼或使用 Touch ID。
+  </Step>
+  <Step title="選擇 Nuphos">
+    在開啟的視窗中，於側邊欄選擇**應用程式**，選取 **Nuphos**，然後選擇**打開**。
+    新版 macOS 已不能把 App 拖曳到這個清單中，請一律按 **+** 手動加入 Nuphos。
+  </Step>
+  <Step title="開啟開關">
+    Nuphos 現在會出現在清單中。請開啟它旁邊的開關。
+  </Step>
+  <Step title="結束並重新開啟 Nuphos">
+    如果 macOS 顯示**結束並重新打開**，請選擇它。否則請點一下 Nuphos，按下 **⌘Q** 完全結束它，只關閉視窗是不夠的。接著再從**應用程式**重新開啟 Nuphos。
+  </Step>
+</Steps>
+
+{/* manual-shot: macos-screen-recording-add-app — The + button pressed, Nuphos.app picked from Applications, and its switch turned on */}
+
+當 Nuphos 出現在清單中且開關已開啟，而你能從手機或其他電腦看到 Mac 的畫面時，就代表已經成功。
+
+### 用同樣的方式將 Nuphos 加入輔助使用
+
+如果你能看到畫面，但點選與按鍵都沒有作用，代表缺少輔助使用權限。
+
+<Steps>
+  <Step title="開啟輔助使用清單">
+    在**系統設定** → **隱私權與安全性**中，選擇**輔助使用**。
+  </Step>
+  <Step title="如果缺少 Nuphos，請加入">
+    如果清單中沒有 Nuphos，請按下 **+**，選擇**應用程式** → **Nuphos**，然後選擇**打開**。
+  </Step>
+  <Step title="開啟開關">
+    開啟 **Nuphos** 旁邊的開關。
+  </Step>
+  <Step title="結束並重新開啟 Nuphos">
+    在 Nuphos 中按下 **⌘Q**，然後再次開啟它。
+  </Step>
+</Steps>
+
+當你從手機或其他電腦進行的點選與輸入會出現在 Mac 上時，就代表已經成功。
+
+## 開關已開啟，但仍然沒有作用
+
+macOS 有時會在 Nuphos 更新後保留舊的權限紀錄。
+
+<Steps>
+  <Step title="將 Nuphos 從清單中移除">
+    在**螢幕與系統錄音**清單中選取 **Nuphos**，然後按下 **−**。在**輔助使用**中也做同樣的操作。
+  </Step>
+  <Step title="重新加入">
+    用 **+** 把 Nuphos 重新加入這兩份清單，並開啟兩個開關。
+  </Step>
+  <Step title="結束並重新開啟 Nuphos">
+    在 Nuphos 中按下 **⌘Q**，然後再次開啟它。
+  </Step>
+</Steps>
+
+如果仍然沒有作用，請確認你的 Mac 在 Nuphos 中處於線上狀態。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
+
+## 後續步驟
+
+<CardGroup cols={3}>
+  <Card title="執行環境離線或需要登入" icon="plug" href="/zh-Hant/troubleshooting/runtime-offline">
+    讓執行環境重新上線，或重新登入。
+  </Card>
+  <Card title="桌面應用程式導覽" icon="desktop" href="/zh-Hant/use/desktop-tour">
+    熟悉 Nuphos 應用程式的操作介面。
+  </Card>
+  <Card title="電腦與執行環境" icon="server" href="/zh-Hant/runtimes/overview">
+    了解你的 Mac 如何與團隊的電腦搭配運作。
+  </Card>
+</CardGroup>

@@ -5,6 +5,7 @@ import { turnRunner } from '@/lib/agent/turn-runner'
 import { getTeamMembership, signNuphosToken } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 import { SlackAgentRunSink } from '@/lib/slack/stream-sink'
+import { teamCapabilities } from '@/lib/team-encryption'
 import { buildMessagesForLarkTurn } from '@/routes/lark/transcript'
 
 import { whatsappAgents } from './store'
@@ -36,8 +37,12 @@ export async function handleWhatsAppMessage(args: {
   }
 
   try {
-    // The agent acts as the member, so leaving the team ends it.
-    if (!(await getTeamMembership(agent.userId, agent.teamId))) {
+    // The agent acts as the member, so leaving the team ends it, as does the team turning on
+    // end-to-end encryption.
+    if (
+      !(await getTeamMembership(agent.userId, agent.teamId)) ||
+      !(await teamCapabilities(agent.teamId)).channelBridges
+    ) {
       await whatsappAgents().deleteOne({ _id: agent._id })
 
       return

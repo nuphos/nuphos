@@ -1,0 +1,90 @@
+---
+title: "Supabase"
+description: "連接 Supabase，讓你的 Bot 可以讀取資料表結構、執行唯讀 SQL，並查看日誌與建議。"
+---
+
+Supabase **連接器**讓你的 Bot 可以查看你的 Supabase 專案。連接器是 Nuphos 與其他服務之間的連結。本頁的其他用語請參閱[名詞表](/zh-Hant/concepts)。
+
+Supabase 透過 **OAuth** 連接：你在瀏覽器中登入 Supabase 並核准存取，完全不需要複製或貼上金鑰。Nuphos 永遠不會看到你的 Supabase 密碼或權杖；OAuth 權杖由 Composio 保管，Composio 是 Nuphos 用來與 Supabase 溝通的服務。
+
+此連線為**唯讀**。你的 Bot 可以讀取資料，但無法變更資料表、資料列或專案設定。
+
+## 開始之前
+
+- 你需要在 Nuphos 團隊中擁有**管理員**角色。編輯者與檢視者無法新增此連接器。
+- 你需要一個可以開啟你想讀取之專案的 Supabase 帳號。
+- 每個連線涵蓋**一個 Supabase 組織**。若要讀取另一個組織中的專案，請新增另一個連線。
+
+## 連接 Supabase
+
+<Steps>
+  <Step title="開啟連接器">
+    在側邊欄中選擇 **連接器**。在 **資料庫** 底下找到 **Supabase**，然後選擇 **新增**。
+  </Step>
+  <Step title="選擇誰可以使用">
+    **連接 Supabase** 視窗會開啟。在 **誰可以使用** 底下，只保留你自己，或加入需要它的管理員或編輯者（檢視者無法使用共用的團隊連接器）。新連線預設為私人。
+  </Step>
+  <Step title="授權 Supabase">
+    選擇 **授權 Supabase**。瀏覽器會開啟登入頁面。登入 Supabase，選擇組織並核准請求。在你完成之前，應用程式會顯示**正在等待 Supabase… 請在瀏覽器中完成授權。**
+
+    當視窗關閉，且連線出現在**連接器** 中時，就表示成功了。
+  </Step>
+</Steps>
+
+你有 10 分鐘可以在瀏覽器中完成授權。超過時間後請重新開始。如果同一位管理員再次連接同一個組織，Nuphos 會更新現有的連線並保留其成員清單；由另一位管理員連接則會新增第二個連線。
+
+## 你的 Bot 能做什麼
+
+連線啟用後，你的 Bot 可以：
+
+- 列出你的組織與專案，並檢查專案的健康狀態。
+- 列出資料表，並讀取其欄位、索引與關聯。
+- 執行唯讀 SQL 查詢。
+- 讀取專案日誌。
+- 列出 Edge Functions 與遷移歷程。
+- 讀取 Supabase 的安全性與效能建議。
+
+例如：
+
+> 在 https://abcdefghijklmnopqrst.supabase.co 這個專案中，昨天建立了多少筆訂單？請先檢查資料表結構。
+
+資料表可能含有個人資料。不需要個別資料列時，請改要求總數或計數。
+
+## 誰可以使用
+
+- 只有管理員可以新增或移除 Supabase 連線。
+- 新連線預設為私人：只有新增它的管理員可以使用。若要共用，請編輯 **誰可以使用**。一旦共用，就只有管理員可以管理它。請參閱[存取控制](/zh-Hant/security/access-control)。
+- **檢視者無法使用共用的團隊連接器**，即使他們在**誰可以使用** 清單中也一樣。請參閱[成員與角色](/zh-Hant/team/members-and-roles)。
+- 每位使用者也必須在希望 Bot 使用該連線的聊天中選取它。在 Bot 或共用聊天中，傳送者與聊天擁有者都必須獲准使用該連線。
+
+## 解決常見問題
+
+- **Bot 說它無法使用 Supabase。** 請確認你的團隊角色是管理員或編輯者，你（以及共用聊天中的聊天擁有者）在**誰可以使用** 清單中，且這個聊天已選取該連線。
+- **Bot 說 Supabase 需要重新連接。** Supabase 已不再接受這個連線。請由管理員重新連接 Supabase。
+- **查詢或專案查找失敗。** 請檢查專案位址與 SQL。該專案必須屬於你連接時選擇的組織。
+- **變更資料的查詢失敗。** 這是預期的行為：此連線為唯讀。請自行在 Supabase 中進行變更。
+- **你看到「無法連接 Supabase」。** 請再次選擇 **授權 Supabase**。如果你執行自己的 Nuphos 伺服器，它必須能透過 HTTPS 連線，並且在 OAuth 連接器運作之前設定好 `NUPHOS_COMPOSIO_API_KEY`。
+
+## 移除連線
+
+要移除私人連線，你必須同時是它的擁有者與管理員；一旦共用，任何管理員都可以移除它。開啟 **連接器** 並中斷它的連接。這會將它從 Nuphos 刪除，但不會撤銷你 Supabase 帳號設定中 Composio 的 OAuth 應用程式。請在 Supabase 已連接的應用程式中尋找 **Composio**，一併撤銷那裡的存取權。
+
+## 目前還不能做的事
+
+- **變更資料或設定。** 寫入、專案變更、API 金鑰與機密資訊都會被封鎖。請自行在 Supabase 中進行這些變更，之後再請 Bot 檢查結果。
+- **用一個連線涵蓋多個組織。** 每個組織請新增一個連線。
+- **讓編輯者新增 Supabase。** 請管理員新增後再與你共用。
+
+## 後續步驟
+
+<CardGroup cols={3}>
+  <Card title="連接器總覽" icon="plug" href="/zh-Hant/connectors/overview">
+    連接器如何運作，以及 Nuphos 如何保管憑證。
+  </Card>
+  <Card title="MongoDB" icon="database" href="/zh-Hant/connectors/mongodb">
+    連接 MongoDB 資料庫。
+  </Card>
+  <Card title="存取控制" icon="lock" href="/zh-Hant/security/access-control">
+    選擇每個連線可以由誰使用。
+  </Card>
+</CardGroup>
