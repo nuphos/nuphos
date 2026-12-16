@@ -2,12 +2,12 @@ import { t } from '../../i18n'
 import { CloudLogo } from '../CloudLogo'
 import { Button } from '../ui/button'
 
-import { SidebarUserEntry } from './header'
+import { SidebarUserEntry } from './avatar-team-section'
 import { SidebarHelpMenu } from './help-menu'
 import { SidebarInvitations } from './parts'
 
 import type { BreadcrumbSegment } from '../Toolbar'
-import type { TeamMenuActions } from './header'
+import type { TeamMenuActions } from './avatar-team-section'
 import type { SidebarProps } from './types'
 
 type Props = { connectorsOpen: boolean; onSelect: (key: string) => void } & Pick<

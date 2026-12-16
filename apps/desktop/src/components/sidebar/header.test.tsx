@@ -41,6 +41,7 @@ async function openAvatarMenu(props: Record<string, unknown>) {
     container.querySelector('button')!.click()
     await new Promise((resolve) => setTimeout(resolve, 30))
   })
+
   return { root, items: [...dom.document.querySelectorAll('[role="menuitem"]')] }
 }
 
