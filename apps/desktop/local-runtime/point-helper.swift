@@ -128,6 +128,8 @@ func finish(_ image: CGImage, display: CGRect, window: [String: Any]?) -> Never 
         destination, marked, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
     guard CGImageDestinationFinalize(destination) else { failed("could not encode the picture") }
 
+    // One picture per shortcut press, so a millisecond name does not repeat; if it ever did,
+    // O_EXCL fails this one rather than overwrite the other.
     let file = URL(fileURLWithPath: outDir)
         .appendingPathComponent("point-\(Int(Date().timeIntervalSince1970 * 1000)).jpg").path
     let fd = open(file, O_WRONLY | O_CREAT | O_EXCL, 0o600)

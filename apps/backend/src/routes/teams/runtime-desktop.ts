@@ -4,10 +4,10 @@ import { z } from 'zod'
 import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { requestBoxCacheClear } from '@/lib/claude-code-preview/box-clear-caches'
 import {
-  requestComputerAppUpdate,
   setComputerAutoInstall,
   setComputerMemoryProtection,
 } from '@/lib/claude-code-preview/computer-app-update'
+import { requestComputerUpdate } from '@/lib/claude-code-preview/computer-update'
 import { openRuntimeDesktop, runtimeDesktopTarget } from '@/lib/claude-code-preview/runtime-desktop'
 import { runtimeDesktopEvents } from '@/lib/claude-code-preview/runtime-desktop-stream'
 import { AppError } from '@/lib/errors'
@@ -55,10 +55,16 @@ export function registerRuntimeDesktopRoutes(teamScoped: Hono<{ Variables: TeamA
     streamDesktop(c, { runtimeId: c.req.param('runtimeId') }, c.req.param('display')),
   )
 
-  // The caller's other computer restarts its Nuphos Desktop into the update it downloaded.
+  // Whoever manages a computer updates its Nuphos, as `/agent-runtimes/:runtimeId/update` does;
+  // kept for the Desktops that ask here.
   teamScoped.post('/computers/:deviceId/app-update', async (c) =>
     c.json(
-      await requestComputerAppUpdate(c.get('teamId'), c.get('userId'), c.req.param('deviceId')),
+      await requestComputerUpdate(
+        c.get('teamId'),
+        c.get('userId'),
+        { deviceId: c.req.param('deviceId') },
+        'runtime',
+      ),
     ),
   )
 

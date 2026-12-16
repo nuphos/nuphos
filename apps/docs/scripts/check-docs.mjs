@@ -120,7 +120,8 @@ for (const slug of listed) if (!slugs.has(slug)) failures.push(`navigation: miss
 // Historical URLs stay reachable without being recommended to new readers.
 const legacy = new Set(['connectors/imessage'])
 for (const slug of slugs)
-  if (!listed.has(slug) && !legacy.has(slug)) failures.push(`navigation: unlisted page ${slug}`)
+  if (!listed.has(slug) && !legacy.has(slug.replace(/^zh-Han[st]\//, '')))
+    failures.push(`navigation: unlisted page ${slug}`)
 for (const [from, to] of redirects)
   if (!from.includes(':slug*')) await checkTarget(`redirect ${from}`, to)
 if (failures.length) {

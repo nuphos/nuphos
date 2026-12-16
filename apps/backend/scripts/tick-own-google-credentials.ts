@@ -17,7 +17,14 @@ import { writeFile } from 'node:fs/promises'
 
 import { closeDb, connectDb } from '../src/lib/db'
 
-const GOOGLE = ['gmail', 'google-drive', 'google-calendar']
+const GOOGLE = [
+  'gmail',
+  'google-drive',
+  'google-calendar',
+  'google-sheets',
+  'google-docs',
+  'google-slides',
+]
 
 /** `userId:teamId` → the Google providers that member connected in that team. */
 export type Grants = Map<string, string[]>

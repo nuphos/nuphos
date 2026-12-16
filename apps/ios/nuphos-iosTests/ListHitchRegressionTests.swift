@@ -27,9 +27,9 @@ enum ListHitchRegressionTests {
             ])
             return message
         }
-        let start = ContinuousClock.now
-        let posts = messages.compactMap(ChannelPost.init)
-        let elapsed = ContinuousClock.now - start
+        // The best of three reads, so a busy simulator does not count as a slow parser.
+        var posts: [ChannelPost] = []
+        let elapsed = (0..<3).map { _ in ContinuousClock().measure { posts = messages.compactMap(ChannelPost.init) } }.min()!
         #expect(posts.count == 2_000)
         #expect(elapsed < .milliseconds(50), "2,000 posts took \(elapsed)")
     }

@@ -9,7 +9,7 @@
     <string name="vault_remove_title">Hapus %1$s dari vault Anda?</string>
     <string name="vault_items">Item</string>
     <string name="vault_empty">Vault Anda kosong.</string>
-    <string name="vault_shared_with">Dibagikan dengan %1$s</string>
+    <string name="vault_shared_with">Dibagikan ke %1$s</string>
     <string name="vault_edit">Edit</string>
     <string name="vault_save">Simpan</string>
     <string name="vault_show">Tampilkan</string>

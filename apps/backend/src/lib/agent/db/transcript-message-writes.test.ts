@@ -64,6 +64,34 @@ test('a well-known key an agent printed is redacted inside its own string', asyn
   expect(stored).toContain('-----BEGIN PRIVATE KEY-----')
 })
 
+test("a computer's sealed chunks are stored whole, and a key dressed as one is not", async () => {
+  const key = 'ghp_abcdefghijklmnopqrstuvwxyz0123'
+  const sealed = `e2e1.1.${'Zm9v'.repeat(48)}e2e1.1.${'cXV4'.repeat(48)}`
+  const writes = await messageWrites(
+    {
+      sessionId: 'conv-1',
+      userId: 'u1',
+      teamId: 't1',
+      firstMessage: '',
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          parts: [
+            { type: 'text', text: sealed },
+            { type: 'text', text: `e2e1.1.${key}${'A'.repeat(30)}` },
+          ],
+        },
+      ],
+    } as Parameters<typeof messageWrites>[0],
+    { attribution: new Map(), runtimeToolParts: [], storedAt: new Map(), now: new Date(0) },
+  )
+  const stored = JSON.stringify(writes)
+
+  expect(stored).toContain(sealed)
+  expect(stored).not.toContain(key)
+})
+
 test('a long conversation syncs in linear time', async () => {
   // Counts reads of the stored runtime parts instead of timing the sync: the
   // same sync took anywhere from 0.4s to 1.6s on CI runners.

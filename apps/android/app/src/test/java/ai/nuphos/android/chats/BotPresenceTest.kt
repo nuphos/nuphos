@@ -55,7 +55,7 @@ class BotPresenceTest {
         fun note(reason: String, viewer: BotPresence.Viewer, resetsAt: String? = null) =
             BotPresence("offline", reason, resetsAt).note(viewer, now)
         val asleep = "The computer this Bot runs on is asleep or disconnected."
-        assertEquals("$asleep Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to a Box or another runtime.",
+        assertEquals("$asleep Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.",
             note("computer_offline", owner))
         assertEquals("$asleep Ask Mia to reconnect this Bot.", note("computer_offline", mate))
         assertEquals("$asleep Ask the Bot’s owner to fix this.", note("computer_offline", BotPresence.Viewer(owner = false)))

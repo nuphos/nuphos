@@ -103,11 +103,27 @@ export async function answerChannel({ call, log, sessionId, channelId, text, ask
     match[2].includes('E2E_REPLY_TO'),
   )
 
+  // E2E_POST_CARD:<groupId> posts with that file and opens a card with it, as one channel_post.
+  // Only for the newest post: a later wake still carries this one.
+  const card =
+    marker === 'E2E_DELIVERY:post-card' ? /E2E_POST_CARD:([a-f0-9]{24})/.exec(read)?.[1] : undefined
+
   const answer = {
     label: 'Answer',
     channelId,
     text: `POSTED ${marker}${who}${marker === 'E2E_DELIVERY:link-file-bot' ? ' [missing-report.md](/tmp/nuphos-e2e-missing/missing-report.md)' : ''}`,
     ...(asked ? { replyTo: Number(asked[1]) } : {}),
+    ...(card
+      ? {
+          files: [card],
+          decision: {
+            category: 'preference',
+            question: 'Ship the posted header?',
+            body: 'The header, as built.',
+            options: ['E2E_DELIVERY:answered', 'E2E_DELIVERY:other'],
+          },
+        }
+      : {}),
   }
 
   if (!permit || (await permit('channel_post', answer)) === 'allow')

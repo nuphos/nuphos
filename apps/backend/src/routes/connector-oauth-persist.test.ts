@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import * as teamEncryption from '@/lib/team-encryption'
 import { useModels } from '@/lib/test/doubles/models'
 
 const TEAM = new ObjectId()
@@ -8,6 +9,10 @@ const CF_BINDING = new ObjectId()
 const envelope = { alg: 'A256GCM', keyId: 'k', iv: 'i', authTag: 't', ciphertext: 'c' }
 const results: unknown[] = []
 let slackUpdateError: Error | null = null
+// Bridges are allowed here; their gate and lock are tested against MongoDB in teams/encryption.
+const bridges = spyOn(teamEncryption, 'withBridgesAllowed').mockImplementation((_teamId, write) =>
+  write(),
+)
 
 useModels({
   teamByosBindings: () =>
@@ -40,6 +45,9 @@ const { persistDiscordBinding } = await import('./discord-app')
 afterEach(() => {
   results.length = 0
   slackUpdateError = null
+})
+afterAll(() => {
+  bridges.mockRestore()
 })
 
 const ACCESS = { memberAllowList: ['*'], updatedAt: new Date(0), updatedBy: 'u' }

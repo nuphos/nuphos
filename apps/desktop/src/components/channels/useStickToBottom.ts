@@ -26,6 +26,7 @@ export function useStickToBottom(
   composer: HTMLElement | null,
 ) {
   const stuck = useRef(true)
+  const lastTop = useRef(0)
   const room = useComposerOverlay(composer)
 
   // The scroller's box shrinks by it, so a reader at the bottom stays there.
@@ -38,7 +39,7 @@ export function useStickToBottom(
   useLayoutEffect(() => {
     const scroller = ref.current
 
-    if (stuck.current && scroller) scroller.scrollTop = scroller.scrollHeight
+    if (scroller) follow(scroller, stuck, lastTop)
   })
 
   useEffect(() => {
@@ -46,28 +47,18 @@ export function useStickToBottom(
     const content = scroller?.firstElementChild
 
     if (!scroller || !content) return
-    let lastTop = scroller.scrollTop
-    const onScroll = () => {
-      const top = scroller.scrollTop
-      const near =
-        scroller.scrollHeight - top - scroller.clientHeight <= AUTO_SCROLL_BOTTOM_THRESHOLD
-
-      stuck.current = stillStuck(stuck.current, near, top, lastTop)
-      scroller.style.overflowAnchor = stuck.current ? 'none' : ''
-      lastTop = top
-    }
-    const follow = new ResizeObserver(() => {
-      if (stuck.current) scroller.scrollTop = scroller.scrollHeight
-    })
+    lastTop.current = scroller.scrollTop
+    const onScroll = () => settle(scroller, stuck, lastTop)
+    const sizes = new ResizeObserver(() => follow(scroller, stuck, lastTop))
 
     scroller.style.overflowAnchor = stuck.current ? 'none' : ''
     scroller.addEventListener('scroll', onScroll, { passive: true })
-    follow.observe(content)
-    follow.observe(scroller)
+    sizes.observe(content)
+    sizes.observe(scroller)
 
     return () => {
       scroller.removeEventListener('scroll', onScroll)
-      follow.disconnect()
+      sizes.disconnect()
     }
   }, [ref])
 
@@ -79,4 +70,23 @@ export function useStickToBottom(
     scroller.style.overflowAnchor = 'none'
     scroller.scrollTop = scroller.scrollHeight
   }, [ref])
+}
+
+/**
+ * Whether the view still follows the bottom, from where the reader has it now (stillStuck). A
+ * scroll event fires only with the next frame, so a render or resize before it reads the position
+ * itself: otherwise a reader who just scrolled up was pulled back down.
+ */
+function settle(scroller: HTMLElement, stuck: RefObject<boolean>, lastTop: RefObject<number>) {
+  const top = scroller.scrollTop
+  const near = scroller.scrollHeight - top - scroller.clientHeight <= AUTO_SCROLL_BOTTOM_THRESHOLD
+
+  stuck.current = stillStuck(stuck.current, near, top, lastTop.current)
+  scroller.style.overflowAnchor = stuck.current ? 'none' : ''
+  lastTop.current = top
+}
+
+function follow(scroller: HTMLElement, stuck: RefObject<boolean>, lastTop: RefObject<number>) {
+  settle(scroller, stuck, lastTop)
+  if (stuck.current) scroller.scrollTop = scroller.scrollHeight
 }

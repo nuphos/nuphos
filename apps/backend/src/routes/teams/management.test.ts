@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 
 import { errorHandler } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
 import { useIdentity } from '@/lib/test/doubles/identity'
@@ -32,6 +33,8 @@ const TEAM: NuphosTeam = {
   agentRuntime: 'claude-code',
   createdAt: '2026-10-01T00:00:00.000Z',
   billing: { activated: true, active: true },
+  encryption: { state: 'off', since: null },
+  capabilities: capabilities(),
 }
 const REMOVED = { ...MEMBER, id: 'removed-1', removedAt: '2026-10-02T01:00:00.000Z' }
 const REJOINED_TOMBSTONE = { ...REMOVED, id: MEMBER.id, role: 'EDITOR' as const }

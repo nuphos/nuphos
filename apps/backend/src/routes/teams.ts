@@ -44,9 +44,9 @@ import { instructionsRoutes } from '@/routes/instructions'
 import { jiraSitesRoutes } from '@/routes/jira-sites'
 import { knowledgeRoutes } from '@/routes/knowledge'
 import { larkInstallationsRoutes } from '@/routes/lark-installations'
-import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { linearWorkspacesRoutes } from '@/routes/linear-workspaces'
 import { linodeAccountsRoutes } from '@/routes/linode-accounts'
+import { monidRoutes } from '@/routes/monid'
 import { monitoringRoutes } from '@/routes/monitoring'
 import { onpremClustersRoutes } from '@/routes/onprem-clusters'
 import { permissionGrantProposalsRoutes } from '@/routes/permission-grant-proposals'
@@ -68,22 +68,24 @@ import { teamConnectorsRoutes } from '@/routes/team-connectors'
 import { registerTeamRemoteEndpointRoutes } from '@/routes/team-remote-endpoints'
 import { teamSkillsRoutes } from '@/routes/team-skills'
 import { registerAgentRuntimeRoutes } from '@/routes/teams/agent-runtimes'
+import { registerTeamComputerRoutes } from '@/routes/teams/computers'
 import {
   dispatchConversationTeamApi,
   requireUserOrConversationAuth,
 } from '@/routes/teams/conversation-auth'
-import { registerTeamComputerRoutes } from '@/routes/teams/computers'
+import { registerTeamEncryptionRoutes } from '@/routes/teams/encryption'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
-import { registerBindingShareRoutes } from '@/routes/teams/binding-share'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
-import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
+import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
 import { registerTeamsRootRoutes } from '@/routes/teams/root'
 import { registerTokenConnectorRoutes } from '@/routes/teams/token-connector-routes'
+import { telegramInstallationsRoutes } from '@/routes/telegram-installations'
 import { tencentAccountsRoutes } from '@/routes/tencent-accounts'
 import { trelloIntegrationsRoutes } from '@/routes/trello-integrations'
 import { uptimeKumaInstancesRoutes } from '@/routes/uptime-kuma-instances'
 import { vantaIntegrationsRoutes } from '@/routes/vanta-integrations'
+import { voiceCallsRoutes, voiceUsageRoutes } from '@/routes/voice-calls'
 import { voiceTranscriptionsRoutes } from '@/routes/voice-transcriptions'
 import { volcengineAccountsRoutes } from '@/routes/volcengine-accounts'
 import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
@@ -91,6 +93,7 @@ import { zeaburProvidersRoutes } from '@/routes/zeabur-providers'
 import { teamAgentChanges } from './teams/agent-changes'
 import { registerRuntimeLoginRoutes } from './teams/runtime-login'
 import { registerSignInRequestRoutes } from './teams/sign-in-requests'
+import { registerVaultTeamKeyRoutes } from './teams/vault-team-key'
 
 import type { UsageDimension } from '@/lib/agent/usage-query'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -139,21 +142,25 @@ teamScoped.use('*', dispatchConversationTeamApi)
 
 registerTeamManagementRoutes(teamScoped)
 registerTeamMigrationRoutes(teamScoped)
-registerBindingShareRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
 registerTeamComputerRoutes(teamScoped)
 registerAgentRuntimeRoutes(teamScoped)
 registerRuntimeLoginRoutes(teamScoped)
 registerSignInRequestRoutes(teamScoped)
+registerVaultTeamKeyRoutes(teamScoped)
+registerTeamEncryptionRoutes(teamScoped)
 
-teamScoped.get('/usage', async (c) =>
-  c.json(
-    await getTeamUsageSeries(c.get('teamId'), {
-      userId: c.get('userId'),
-      teamRole: c.get('teamRole'),
-    }),
-  ),
-)
+// `/billing/usage` is read-only compatibility for dashboard scripts and older desktop clients.
+for (const path of ['/usage', '/billing/usage']) {
+  teamScoped.get(path, async (c) =>
+    c.json(
+      await getTeamUsageSeries(c.get('teamId'), {
+        userId: c.get('userId'),
+        teamRole: c.get('teamRole'),
+      }),
+    ),
+  )
+}
 teamScoped.get('/agent-changes', teamAgentChanges)
 // Every member sees the whole team's activity and stats; only an administrator
 // sees the titles of other members' sessions.
@@ -188,29 +195,22 @@ teamScoped.get('/usage/query', zv('query', usageQuerySchema), async (c) => {
 
   return c.json({ rows, names: await usageNames(c.get('teamId'), viewer, groupBy, rows) })
 })
-// Read-only compatibility for saved dashboard scripts and older desktop clients.
-teamScoped.get('/billing/usage', async (c) =>
-  c.json(
-    await getTeamUsageSeries(c.get('teamId'), {
-      userId: c.get('userId'),
-      teamRole: c.get('teamRole'),
-    }),
-  ),
-)
-// The team's Box vCPU limit and use, for the Boxes section.
-teamScoped.get('/box-usage', async (c) => c.json(await boxUsageView(c.get('teamId'))))
-teamScoped.get(
-  '/box-usage/history',
-  zv(
-    'query',
-    z.object({
-      range: z
-        .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
-        .default('1d'),
-    }),
-  ),
-  async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
-)
+// The team's vCPU limit and use for computers from Nuphos. Older clients ask under `/box-usage`.
+for (const path of ['/computer-usage', '/box-usage']) {
+  teamScoped.get(path, async (c) => c.json(await boxUsageView(c.get('teamId'))))
+  teamScoped.get(
+    `${path}/history`,
+    zv(
+      'query',
+      z.object({
+        range: z
+          .enum(Object.keys(QUOTA_HISTORY_RANGES) as [keyof typeof QUOTA_HISTORY_RANGES])
+          .default('1d'),
+      }),
+    ),
+    async (c) => c.json(await listBoxUsageHistory(c.get('teamId'), c.req.valid('query').range)),
+  )
+}
 // What the objects a message points to are now, for the viewer (#6602).
 teamScoped.post(
   '/entity-refs/resolve',
@@ -228,6 +228,8 @@ teamScoped.route('/home-layout', homeLayoutRoutes)
 teamScoped.route('/runtime-fallbacks', runtimeFallbackRoutes)
 teamScoped.route('/instructions', instructionsRoutes)
 teamScoped.route('/voice-transcriptions', voiceTranscriptionsRoutes)
+teamScoped.route('/voice-calls', voiceCallsRoutes)
+teamScoped.route('/voice-usage', voiceUsageRoutes)
 
 teamScoped.route('/clusters', teamClusters)
 teamScoped.route('/aws-accounts', awsAccountsRoutes)
@@ -250,6 +252,7 @@ teamScoped.route('/cost-dashboards', nuphosDashboardsRoutes)
 teamScoped.route('/agent-triggers', agentTriggersRoutes)
 teamScoped.route('/agent-reminders', agentRemindersRoutes)
 teamScoped.route('/knowledge', knowledgeRoutes)
+teamScoped.route('/monid', monidRoutes)
 teamScoped.route('/github-installations', githubInstallationsRoutes)
 teamScoped.route('/gitlab-bindings', gitlabBindingsRoutes)
 teamScoped.route('/cloudflare-accounts', cloudflareAccountsRoutes)

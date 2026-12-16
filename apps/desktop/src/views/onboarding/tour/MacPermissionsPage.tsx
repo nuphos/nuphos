@@ -91,19 +91,17 @@ export function MacPermissionsPage({ onNext }: { onNext: () => void }) {
 /**
  * After Allow, while Screen Recording still reads off: Nuphos may be missing from the list
  * (an update, an old entry), and macOS applies a new grant only after a restart (#6842). The
- * restart is the page's one main action; Finder is only a helper for adding Nuphos.
+ * restart is the page's one main action. Current macOS no longer takes an app dragged into
+ * the list, so the help points to + and its file dialog, which opens on Applications.
  */
 function ScreenRecordingHelp() {
   return (
     <div className="flex max-w-[440px] flex-col items-center gap-1.5 text-[13px] text-secondary">
       <p>
         {t(
-          'Don’t see Nuphos in the list? Click + or drag Nuphos from Applications into the list, then turn it on. If an old Nuphos is listed, select it and click − to remove it.',
+          'Don’t see Nuphos in the list? Click +, confirm with Touch ID or your password, choose Nuphos in Applications, and turn it on. If an old Nuphos is listed, select it and click − to remove it.',
         )}
       </p>
-      <Button size="sm" variant="ghost" onClick={() => void api.appRevealMacApp()}>
-        {t('Show Nuphos in Finder')}
-      </Button>
       <p>{t('macOS applies Screen Recording only after you quit and reopen Nuphos.')}</p>
     </div>
   )

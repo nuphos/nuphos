@@ -78,7 +78,7 @@
     <string name="chats_presence_next_new_owner">它需要新的所有者才能回复。</string>
     <string name="chats_presence_next_usage_in">它将在 %1$s 后恢复回复。</string>
     <string name="chats_presence_next_usage">它的用量重置后就能再回复。</string>
-    <string name="chats_presence_next_wake">唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到 Box 或其他运行环境。</string>
+    <string name="chats_presence_next_wake">唤醒或重新连接这台电脑，或在更新后重新打开 Nuphos。也可以把这个 Bot 切换到其他运行环境。</string>
     <string name="chats_presence_next_sign_in">在它的电脑上重新登录，或把这个 Bot 切换到其他运行环境。</string>
     <string name="chats_presence_next_switch">把这个 Bot 切换到其他运行环境。</string>
     <string name="chats_presence_next_ask_owner">请 Bot 的所有者处理。</string>

@@ -178,7 +178,12 @@ export function microsoftToolProvider(tool: string): MicrosoftProvider | null {
 }
 
 /** The tool that names a connected account, and where its email is in the answer. */
-export type ProfileTool = { toolkit: string; tool: string; email: (data: unknown) => unknown }
+export type ProfileTool = {
+  toolkit: string
+  /** The toolkit's own profile tool, or null when it has none and the Google userinfo API answers instead. */
+  tool: string | null
+  email: (data: unknown) => unknown
+}
 
 // Composio answers the profile tools with Microsoft Graph's /me object under `data`: `mail`,
 // or only `userPrincipalName` for accounts without a mailbox address.

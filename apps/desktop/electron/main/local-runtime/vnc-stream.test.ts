@@ -12,7 +12,7 @@ import type { Socket } from 'node:net'
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-test('bridges base64 frames to the display’s own RFB socket and holds the desktop while a human has it', async () => {
+test('bridges frames to the display’s own RFB socket and holds the desktop while a human has it', async () => {
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
 
   mkdirSync(path.join(pool, '2.xdg'))
@@ -38,7 +38,7 @@ test('bridges base64 frames to the display’s own RFB socket and holds the desk
   assert.equal(stream.readyState, 1)
   stream.send(JSON.stringify({ t: 'open', sessionId: 's1', display: 2, viewer: 'u 1' }))
   await tick()
-  assert.deepEqual(messages, [Buffer.from('RFB 003.008\n').toString('base64')])
+  assert.deepEqual(messages, ['RFB 003.008\n'])
   stream.send(Buffer.from('hello').toString('base64'))
   await tick()
   assert.equal(Buffer.concat(received).toString(), 'hello')
@@ -84,7 +84,7 @@ test('a session not using the desktop, or an unknown frame first, ends the strea
 })
 
 test('a viewer whose session stopped using the desktop is cut off and leaves its control alone', async () => {
-  mock.timers.enable({ apis: ['setInterval'] })
+  mock.timers.enable({ apis: ['setInterval', 'Date'] })
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
   const record = sessionFile(pool, 'a')
   const control = path.join(pool, '0.xdg', 'instabox-control')
@@ -124,7 +124,8 @@ test('a viewer whose session stopped using the desktop is cut off and leaves its
   server.close()
 })
 
-test('the moment the session stops using the desktop, no byte passes either way', async () => {
+test('no byte passes either way once the check interval passes after the session stopped using the desktop', async () => {
+  mock.timers.enable({ apis: ['Date'] })
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
   const record = sessionFile(pool, 'a')
 
@@ -152,20 +153,24 @@ test('the moment the session stops using the desktop, no byte passes either way'
   client?.write('s1')
   await tick()
   assert.equal(Buffer.concat(received).toString(), 'a1')
-  assert.deepEqual(messages, [Buffer.from('s1').toString('base64')])
-  // No timer runs: the next byte in either direction finds A's record gone.
+  assert.deepEqual(messages, ['s1'])
+  // No timer runs: once the interval since the last check has passed, the next byte in either direction
+  // finds A's record gone.
   rmSync(record)
+  mock.timers.tick(200)
   client?.write('s2')
   await tick()
   stream.send(Buffer.from('a2').toString('base64'))
   await tick()
   assert.equal(closed, true)
   assert.equal(Buffer.concat(received).toString(), 'a1')
-  assert.deepEqual(messages, [Buffer.from('s1').toString('base64')])
+  assert.deepEqual(messages, ['s1'])
+  mock.timers.reset()
   server.close()
 })
 
 test('a write from the viewer alone, with the server silent, is refused once the session left', async () => {
+  mock.timers.enable({ apis: ['Date'] })
   const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
   const record = sessionFile(pool, 'a')
 
@@ -180,9 +185,76 @@ test('a write from the viewer alone, with the server silent, is refused once the
   stream.send(JSON.stringify({ t: 'open', sessionId: 'a', display: 0, viewer: 'ua' }))
   await tick()
   rmSync(record)
+  mock.timers.tick(200)
   stream.send(Buffer.from('a1').toString('base64'))
   await tick()
   assert.equal(stream.readyState, 3)
   assert.equal(Buffer.concat(received).length, 0)
+  mock.timers.reset()
+  server.close()
+})
+
+test('the session record is checked at most once per interval while bytes flow', async () => {
+  mock.timers.enable({ apis: ['Date'] })
+  const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
+  const record = sessionFile(pool, 'a')
+
+  writeFileSync(record, JSON.stringify({ sessionId: 'a' }))
+  const received: Buffer[] = []
+  const server = createServer((socket) => socket.on('data', (chunk) => received.push(chunk)))
+
+  await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
+  let closed = false
+
+  stream.addEventListener('close', () => {
+    closed = true
+  })
+  await tick()
+  stream.send(JSON.stringify({ t: 'open', sessionId: 'a', display: 0, viewer: 'ua' }))
+  await tick()
+  rmSync(record)
+  // Within the interval no check runs, so this byte still reaches the screen.
+  stream.send(Buffer.from('a1').toString('base64'))
+  await tick()
+  assert.equal(closed, false)
+  assert.equal(Buffer.concat(received).toString(), 'a1')
+  // The next check after the interval finds the record gone.
+  mock.timers.tick(100)
+  stream.send(Buffer.from('a2').toString('base64'))
+  await tick()
+  assert.equal(closed, true)
+  assert.equal(Buffer.concat(received).toString(), 'a1')
+  mock.timers.reset()
+  server.close()
+})
+
+test('a control write within the check interval reads the record instead of the cached confirmation', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'Date'] })
+  const pool = mkdtempSync(path.join(tmpdir(), 'pool-'))
+  const record = sessionFile(pool, 'a')
+  const control = path.join(pool, '0.xdg', 'instabox-control')
+
+  mkdirSync(path.join(pool, '0.xdg'))
+  writeFileSync(record, JSON.stringify({ sessionId: 'a' }))
+  const server = createServer()
+
+  await new Promise<void>((resolve) => server.listen(path.join(pool, 'vnc.sock'), resolve))
+  const stream = new VncStream(pool, () => connect(path.join(pool, 'vnc.sock')))
+
+  await tick()
+  stream.send(JSON.stringify({ t: 'open', sessionId: 'a', display: 0, viewer: 'ua' }))
+  await tick()
+  // A frame confirms the record; inside the interval the frame path would trust that confirmation.
+  stream.send(Buffer.from('a1').toString('base64'))
+  // A stops using the desktop and B's viewer holds it.
+  rmSync(record)
+  writeFileSync(control, 'human ub 1\n')
+  stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
+  assert.equal(readFileSync(control, 'utf8'), 'human ub 1\n')
+  // Closing within the interval must not hand B's hold back to the agents either.
+  stream.close()
+  assert.equal(readFileSync(control, 'utf8'), 'human ub 1\n')
+  mock.timers.reset()
   server.close()
 })
