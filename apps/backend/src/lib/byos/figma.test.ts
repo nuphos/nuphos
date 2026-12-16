@@ -71,7 +71,11 @@ describe('Figma tool allow-list', () => {
         },
       ],
     })
-    for (const okUrl of ['https://fcbarcelona.com/', 'https://fdroid.org/', 'https://fdocs.example.com/']) {
+    for (const okUrl of [
+      'https://fcbarcelona.com/',
+      'https://fdroid.org/',
+      'https://fdocs.example.com/',
+    ]) {
       expect(
         figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
           dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Site', url: okUrl }],
