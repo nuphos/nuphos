@@ -1,5 +1,6 @@
 package ai.nuphos.android.connectors
 
+import ai.nuphos.android.R
 import ai.nuphos.android.data.ConnectorHttpFailure
 import ai.nuphos.android.data.ConnectorTransport
 import ai.nuphos.android.data.JsonValue
@@ -55,8 +56,22 @@ class MyConnectionsTest {
     }
 
     @Test fun theListMatchesDesktop() {
-        assertEquals(listOf("github", "linear", "gmail", "google-drive", "google-calendar", "outlook", "outlook-calendar", "onedrive", "microsoft-teams"),
+        assertEquals(listOf("github", "linear", "gmail", "google-drive", "google-calendar", "google-sheets", "google-docs", "google-slides", "outlook", "outlook-calendar", "onedrive", "microsoft-teams"),
             PersonalConnectors.all.map { it.provider })
+    }
+
+    @Test fun sheetsDocsAndSlidesAreGoogleAccountsOfTheirTeam() {
+        val all = PersonalCredential.decode(JsonValue.parse("""{"credentials":[
+            {"id":"sh1","provider":"google-sheets","login":"ada@example.com","teamId":"team1"},
+            {"id":"dc2","provider":"google-docs","login":"ada@other.example","teamId":"team2"},
+            {"id":"sl1","provider":"google-slides","login":"ada@example.com","teamId":"team1"}]}""")!!)
+        assertEquals(listOf("sh1"), PersonalConnectors.accounts(all, "google-sheets", "team1").map { it.id })
+        assertEquals(emptyList<String>(), PersonalConnectors.accounts(all, "google-docs", "team1").map { it.id })
+        assertEquals(listOf("sl1"), PersonalConnectors.accounts(all, "google-slides", "team1").map { it.id })
+        for (provider in listOf("google-sheets", "google-docs", "google-slides")) {
+            assertTrue(provider, PersonalConnectors.isGoogle(provider))
+            assertEquals(provider, R.string.connectors_personal_disconnect_google, PersonalConnectors.disconnectDescription(provider))
+        }
     }
 
     @Test fun aMemberReadsOwnAccountsAndTheTeamsGoogleClient() = runTest {

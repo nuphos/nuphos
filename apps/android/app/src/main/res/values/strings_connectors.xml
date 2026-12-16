@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">Read, draft and send your mail.</string>
     <string name="connectors_personal_summary_google_drive">Find, read and save your own files.</string>
     <string name="connectors_personal_summary_google_calendar">Check your schedule and set up events.</string>
+    <string name="connectors_personal_summary_google_sheets">Read and edit your spreadsheets.</string>
+    <string name="connectors_personal_summary_google_docs">Read and edit your documents.</string>
+    <string name="connectors_personal_summary_google_slides">Read and edit your presentations.</string>
     <string name="connectors_personal_summary_outlook">Read, draft and send your Outlook mail.</string>
     <string name="connectors_personal_summary_outlook_calendar">Check your Outlook schedule and set up events.</string>
     <string name="connectors_personal_summary_onedrive">Find, read and save your own OneDrive files.</string>
