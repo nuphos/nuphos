@@ -5,6 +5,7 @@ export type VercelIntegration = {
   handle: string
   email: string | null
   authorizedBy: string
+  writeEnabled?: boolean
   createdAt?: string
 }
 

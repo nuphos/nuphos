@@ -183,10 +183,12 @@ export function appendVercelIntegrationLines(
   teamId: string,
 ) {
   if (vercelIntegrations.length === 0) return
-  lines.push('', 'Vercel integrations (read-only, via Composio):')
+  lines.push('', 'Vercel integrations (via Composio):')
   for (const integration of vercelIntegrations) {
+    const mode = integration.writeEnabled ? 'read and write' : 'read-only (reconnect for writes)'
+
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/vercel/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the vercel skill to read files, nodes, rendered images and comments. Never print credentials.`,
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; access=${mode}; executeCommand="bash skills/vercel/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the vercel skill to inspect and manage projects, deployments, logs, domains and Blob stores. Confirm high-risk writes before making them. Never print credentials.`,
     )
   }
 }

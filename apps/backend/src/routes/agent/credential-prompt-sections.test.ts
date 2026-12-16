@@ -5,6 +5,7 @@ import {
   appendGrafanaInstanceLines,
   appendSonarqubeIntegrationLines,
   appendSupabaseIntegrationLines,
+  appendVercelIntegrationLines,
 } from './credential-prompt-sections-devtools'
 
 describe('appendUptimeKumaInstanceLines', () => {
@@ -84,6 +85,33 @@ describe('appendSupabaseIntegrationLines', () => {
 
     expect(text).toContain('access=read-only (reconnect for writes)')
     expect(text).toContain('access=read and write')
+    expect(text).not.toContain('rendered images')
+  })
+})
+
+describe('appendVercelIntegrationLines', () => {
+  test('reports per-binding write access without stale Figma copy', () => {
+    const lines: string[] = []
+
+    appendVercelIntegrationLines(
+      lines,
+      [
+        {
+          integrationId: '0123456789abcdef01234569',
+          label: 'New Vercel',
+          handle: 'acme',
+          writeEnabled: true,
+        },
+        { integrationId: '0123456789abcdef0123456a', label: 'Legacy Vercel', handle: 'legacy' },
+      ],
+      'team-1',
+    )
+
+    const text = lines.join('\n')
+
+    expect(text).toContain('access=read and write;')
+    expect(text).toContain('access=read-only (reconnect for writes);')
+    expect(text).toContain('skills/vercel/scripts/composio.sh team-1 0123456789abcdef01234569 TOOL')
     expect(text).not.toContain('rendered images')
   })
 })
