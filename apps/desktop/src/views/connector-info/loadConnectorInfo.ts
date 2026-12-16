@@ -106,6 +106,7 @@ const opsLoaders: ConnectorInfoLoaders = {
           ? [{ label: t('Connected'), value: new Date(item.createdAt).toLocaleString() }]
           : []),
       ],
+      // An organization's installation page is where its repository access changes.
       externalUrl: githubInstallationSettingsUrl(item) ?? `https://github.com/${item.accountLogin}`,
       externalLabel: githubInstallationSettingsUrl(item)
         ? t('Repository access')
@@ -164,7 +165,7 @@ const loaders: ConnectorInfoLoaders = {
 
 export async function loadConnectorInfo(
   teamId: string,
-  provider: ConnectorInfoProvider,
+  provider: Exclude<ConnectorInfoProvider, 'monid'>,
   connectorId: string,
 ): Promise<ConnectorInfo | null> {
   const loader = loaders[provider]
@@ -186,7 +187,7 @@ function unique(values: string[]): string[] {
  */
 async function listConnectorIds(
   teamId: string,
-  provider: ConnectorInfoProvider,
+  provider: Exclude<ConnectorInfoProvider, 'monid'>,
 ): Promise<string[]> {
   if (provider === 'trello')
     return (await api.atlasListTrelloIntegrations(teamId)).map((item) => item.id)
@@ -203,8 +204,6 @@ async function listConnectorIds(
   if (provider === 'instabox') return (await api.instaboxAccounts(teamId)).map((item) => item.id)
   if (provider === 'posthog')
     return (await api.atlasListPosthogIntegrations(teamId)).map((item) => item.id)
-  if (provider === 'monid') return []
-
   switch (provider) {
     case 'aws':
       return unique((await api.atlasListAwsAccounts(teamId)).map((item) => item.accountId))
@@ -266,7 +265,8 @@ async function listConnectorIds(
       return (await api.atlasListGitlabBindings(teamId)).map((item) => item.id)
     case 'grafana':
       return (await api.atlasListGrafanaInstances(teamId)).map((item) => item.id)
-    // Single team-scoped installations.
+    // These providers have one team-scoped installation rather than an ID
+    // collection. Their loaders decide whether an installation is available.
     case 'discord':
     case 'slack':
     case 'lark':
@@ -276,7 +276,7 @@ async function listConnectorIds(
 
 export async function loadConnectorInfos(
   teamId: string,
-  provider: ConnectorInfoProvider,
+  provider: Exclude<ConnectorInfoProvider, 'monid'>,
 ): Promise<LoadedConnectorInfo[]> {
   if (provider === 'gcp') {
     const projects = await api.atlasListGcpProjects(teamId)

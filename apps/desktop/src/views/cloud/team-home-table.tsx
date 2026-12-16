@@ -4,7 +4,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
-import { findManagedConnector, managedCatalogSummary } from '../../lib/managedConnectorFormat'
+import { managedCatalogProps } from '../../lib/managedConnectorFormat'
 import { CATALOG } from '../addIntegrationCatalog'
 import { PERSONAL_CATEGORY, credentialsFor } from '../settings/personalAccounts'
 import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
@@ -16,17 +16,49 @@ import { connectionOwnership } from './connector-ownership'
 import { ConnectorSearch } from './connector-search'
 import { searchTerms } from './connector-suggestions'
 import { ConnectorServiceDetail } from './ConnectorServiceDetail'
-import { summarizeConnection } from './connector-summary'
+import { githubConnectedSummary, visibleGithubInstallations } from './github-installation-display'
 import { PersonalConnectors } from './personal-connectors'
 import { InstalledList } from './team-home-installed'
 
 import type { IntegrationPlatformRow } from './team-home-bind'
-import type {
-  GithubInstallation,
-  ManagedConnectorView,
-  PersonalCredentialProvider,
-} from '../../types'
-import type { AddIntegrationKey } from '../addIntegrationCatalog'
+import type { PersonalCredentialProvider, GithubInstallation } from '../../types'
+import type { ManagedConnectorView } from '../../types'
+import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
+
+function summarizeConnection(
+  item: CatalogItem,
+  installed: IntegrationPlatformRow[],
+  githubInstallations: GithubInstallation[],
+): { text: string; attention: boolean } | null {
+  if (installed.length === 0) return null
+  const needing = installed.filter((row) => row.attention)
+
+  if (needing.length > 0) {
+    const text =
+      installed.length === 1
+        ? `${installed[0].account} · ${String(needing[0].attention)}`
+        : t('{n} of {total} connections need attention', {
+            n: needing.length,
+            total: installed.length,
+          })
+
+    return { text, attention: true }
+  }
+  if (item.key === 'github') {
+    const github = visibleGithubInstallations(
+      githubInstallations,
+      installed.map((row) => row.key),
+    )
+
+    if (github.length > 0) return { text: githubConnectedSummary(github), attention: false }
+  }
+
+  return {
+    text:
+      installed.length === 1 ? installed[0].account : t('{n} connections', { n: installed.length }),
+    attention: false,
+  }
+}
 
 export function IntegrationCatalog({
   teamId,
@@ -208,28 +240,18 @@ export function IntegrationCatalog({
                   {category.items.map((item) => {
                     const installed = rows.filter((row) => row.provider === item.key)
 
-                    const managed = findManagedConnector(managedConnectors, item.key)
-                    const managedSummary = managed ? managedCatalogSummary(managed) : null
-                    const ownProvider =
+                    const personalProvider =
                       item.key === 'github' || item.key === 'linear' ? item.key : null
                     const own =
-                      ownProvider &&
-                      credentialsFor(credentialsQuery.data ?? null, ownProvider, teamId).at(0)
-                    const summary = managed
-                      ? managedSummary
-                      : summarizeConnection(item, installed, githubInstallations)
-                    const activate = ownProvider
-                      ? () => openPersonalCredentials(ownProvider)
-                      : managed
-                        ? () => onAdd('monid')
-                        : undefined
+                      personalProvider &&
+                      credentialsFor(credentialsQuery.data ?? null, personalProvider, teamId).at(0)
+                    const summary = summarizeConnection(item, installed, githubInstallations)
 
                     return (
                       <CatalogConnector
                         key={item.key}
                         item={item}
                         installed={installed}
-                        badge={managedSummary?.pill}
                         connectedSummary={
                           own
                             ? {
@@ -240,10 +262,13 @@ export function IntegrationCatalog({
                               }
                             : summary
                         }
-                        sharingSummary={
-                          managed ? undefined : connectionOwnership(installed, sharing, own ? 1 : 0)
+                        sharingSummary={connectionOwnership(installed, sharing, own ? 1 : 0)}
+                        onActivate={
+                          personalProvider
+                            ? () => openPersonalCredentials(personalProvider)
+                            : undefined
                         }
-                        onActivate={activate}
+                        {...managedCatalogProps(managedConnectors, item.key, () => onAdd('monid'))}
                         onAdd={onAdd}
                         onOpen={onOpen}
                       />

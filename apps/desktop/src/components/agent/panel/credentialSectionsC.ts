@@ -262,7 +262,7 @@ export function buildManagedConnectorCredentialSections(
       id: connector.id,
       provider: connector.id,
       title: connector.label,
-      items: [{ id: connector.id, label, sublabel: label }],
+      items: [{ id: connector.id, label, sublabel: '' }],
     }
   })
 }

@@ -100,9 +100,6 @@ export type FileTransferGroup = {
   archiveEntryCount?: number
 }
 
-// Aggregated connector inventory returned by GET /teams/:id/connectors — every
-// binding the Connectors page shows, in one round trip. Field shapes match the
-// corresponding per-provider list endpoints exactly.
 export type ManagedConnectorId = 'monid'
 
 export type ManagedConnectorStatus = 'included' | 'exhausted' | 'not_included' | 'not_configured'
@@ -122,6 +119,9 @@ export type ManagedConnectorView = {
   usage?: ManagedConnectorUsage
 }
 
+// Aggregated connector inventory returned by GET /teams/:id/connectors — every
+// binding the Connectors page shows, in one round trip. Field shapes match the
+// corresponding per-provider list endpoints exactly.
 export type TeamConnectorsBundle = {
   sharing?: Record<string, { owned: boolean; shared: boolean }>
   // Optional: an older/mismatched backend may omit it, in which case the

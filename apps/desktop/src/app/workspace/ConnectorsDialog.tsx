@@ -179,6 +179,9 @@ function ConnectorDetail({
       inAppActionsForConnection={(id) => connectorInfoActions(info, id)}
       disconnectActionForConnection={(id) => connectorInfoDisconnectAction(info, id)}
       onpremCluster={(id) => info.accounts?.onprem.find((cluster) => cluster.id === id)}
+      managedConnector={info.accounts?.managedConnectors?.find(
+        (item) => item.id === detail.connectorId,
+      )}
       attentionForConnection={(id) => connectorInfoAttention(info, id)}
       onExit={() => onDetailChange(null)}
       onConnectionsChanged={ws.refreshConnectors}

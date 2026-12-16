@@ -11,7 +11,7 @@ import { personalCredentialDetails, setupHint, vended, vendedAccountHint } from 
 import { describeCredentialIdentities } from './credential-identities'
 import {
   composioLister,
-  usableDeviceLister,
+  deviceLister,
   lister,
   managedConnectorLister,
   vendedAccount,
@@ -237,7 +237,13 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     details: personalCredentialDetails,
     unsetMeansAll: true,
   }),
-  deviceIds: usableDeviceLister,
+  deviceIds: (selectedIds, options) => {
+    const listed = deviceLister(selectedIds, options)
+    const usable = new Set(options.devices.filter((d) => d.available).map((d) => d.deviceId))
+
+    // Only a device usable now is worth asking the user to tick.
+    return { ...listed, unselected: listed.unselected.filter((entry) => usable.has(entry.id)) }
+  },
 }
 
 export function partitionCredentials(
@@ -258,12 +264,10 @@ export function partitionCredentials(
   )
 }
 
-export function flattenSelectedCredentials(
+export const flattenSelectedCredentials = (
   selection: AgentCredentialSelection,
   options: AgentCredentialOptions,
-): ClaudeCodeCredentialEntry[] {
-  return partitionCredentials(selection, options).selected
-}
+): ClaudeCodeCredentialEntry[] => partitionCredentials(selection, options).selected
 
 export async function listSessionCredentials(
   agent: AgentRef,
@@ -273,7 +277,6 @@ export async function listSessionCredentials(
     getAgentCredentialAccess(agent, teamId),
     getAgentCredentialOptions(teamId, agent.userId),
   ])
-
   const owner = agent.conversationOwnerUserId
 
   if (!owner || owner === agent.userId) return partitionCredentials(selection, options)

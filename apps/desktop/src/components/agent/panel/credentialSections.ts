@@ -1,58 +1,22 @@
 import { t } from '../../../i18n/index.ts'
 
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
+import type { CloudLogoProvider } from '../../CloudLogo'
 
 export type CredentialSelectorControl = {
   options: AgentCredentialOptions
   value: AgentCredentialSelection
   saving: boolean
+  /** Options bound to the team since this conversation's selection was last saved. */
   unseen?: AgentCredentialSelection
+  /** Called when the menu opens, to refresh available credential options. */
   onOpen: () => void
   onChange: (value: AgentCredentialSelection) => void
 }
 
 export type CredentialSection = {
   id: string
-  provider:
-    | 'aws'
-    | 'gcp'
-    | 'linode'
-    | 'hetzner'
-    | 'tencent'
-    | 'aliyun'
-    | 'volcengine'
-    | 'huawei'
-    | 'azure'
-    | 'onprem-k8s'
-    | 'betterstack'
-    | 'uptime-kuma'
-    | 'linear'
-    | 'jira'
-    | 'asana'
-    | 'trello'
-    | 'sentry'
-    | 'posthog'
-    | 'plaud'
-    | 'instabox'
-    | 'monid'
-    | 'tailscale'
-    | 'zeabur'
-    | 'vanta'
-    | 'secureframe'
-    | 'resend'
-    | 'github'
-    | 'gitlab'
-    | 'grafana'
-    | 'sonarqube'
-    | 'notion'
-    | 'figma'
-    | 'supabase'
-    | 'vercel'
-    | 'canva'
-    | 'upstash'
-    | 'cloudflare'
-    | 'device'
-    | 'mcp'
+  provider: CloudLogoProvider
   title: string
   subtitle?: string
   items: { id: string; label: string; sublabel: string }[]

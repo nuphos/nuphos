@@ -4,12 +4,15 @@ import { selectedProviders } from '@/lib/agent/credential-asks'
 import { partitionCredentials } from '@/lib/claude-code-preview/credential-listing'
 import { managedConnectorStatus } from '@/lib/managed-connector-types'
 import { options as baseOptions } from '@/lib/test/credential-options-fixture'
+import { allCredentialAccessFromOptions } from '@/routes/agent/credential-access'
 import { renderAgentCredentialPrompt } from '@/routes/agent/credential-prompt'
 import { normalizeCredentialAccess } from '@/routes/agent-sessions/credential-normalize'
 import {
   assertConnectorSelectionAllowed,
   selectionScopedConnectorBinding,
 } from '@/routes/teams/conversation-connector-scope'
+
+import type { InputRequest } from '@/lib/agent/db/pending-decision'
 
 const MONID_INCLUDED = {
   id: 'monid' as const,
@@ -25,6 +28,15 @@ const MONID_EXHAUSTED = {
   ...MONID_INCLUDED,
   status: 'exhausted' as const,
   spentUsd: 5,
+}
+
+const MONID_ASK: InputRequest = {
+  id: 'req-1',
+  question: 'Enable Monid?',
+  category: 'integration',
+  providers: ['monid'],
+  status: 'open',
+  askedAt: new Date('2026-12-15T00:00:00.000Z'),
 }
 
 describe('managedConnectorStatus', () => {
@@ -120,8 +132,9 @@ describe('managed connectors in list_credentials, prompt and integration asks', 
 
   test('renders managed connectors in credential prompt only when selected', () => {
     const options = { ...baseOptions, managedConnectors: [MONID_INCLUDED] }
+    const baseAccess = allCredentialAccessFromOptions(options, 'user-1')
     const includedPrompt = renderAgentCredentialPrompt(
-      { managedConnectorIds: ['monid'] },
+      { ...baseAccess, managedConnectorIds: ['monid'] },
       options,
       '507f1f77bcf86cd799439011',
     )
@@ -131,7 +144,7 @@ describe('managed connectors in list_credentials, prompt and integration asks', 
     expect(includedPrompt).toContain('skills/monid/SKILL.md')
 
     const excludedPrompt = renderAgentCredentialPrompt(
-      { managedConnectorIds: [] },
+      { ...baseAccess, managedConnectorIds: [] },
       options,
       '507f1f77bcf86cd799439011',
     )
@@ -140,17 +153,7 @@ describe('managed connectors in list_credentials, prompt and integration asks', 
   })
 
   test('selecting monid answers an integration request asking for monid', () => {
-    expect(
-      selectedProviders(
-        { id: 'req-1', question: 'Enable Monid?', category: 'integration', providers: ['monid'] },
-        { managedConnectorIds: ['monid'] },
-      ),
-    ).toEqual(['monid'])
-    expect(
-      selectedProviders(
-        { id: 'req-1', question: 'Enable Monid?', category: 'integration', providers: ['monid'] },
-        { managedConnectorIds: [] },
-      ),
-    ).toEqual([])
+    expect(selectedProviders(MONID_ASK, { managedConnectorIds: ['monid'] })).toEqual(['monid'])
+    expect(selectedProviders(MONID_ASK, { managedConnectorIds: [] })).toEqual([])
   })
 })

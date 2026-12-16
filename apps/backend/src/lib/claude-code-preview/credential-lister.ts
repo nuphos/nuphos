@@ -82,11 +82,7 @@ function requestableAs(provider: string, id: string): string | undefined {
   return isConnectableProvider(name) ? name : undefined
 }
 
-export function unselectedEntry(
-  provider: string,
-  id: string,
-  label: string,
-): UnselectedCredentialEntry {
+function unselectedEntry(provider: string, id: string, label: string): UnselectedCredentialEntry {
   const requestable = requestableAs(provider, id)
   // The member's own credential is asked for exactly: `providers` is answered by any access.
   const ask =
@@ -201,11 +197,4 @@ export const managedConnectorLister: Lister = (selectedIds, options) => {
   }
 
   return result
-}
-
-export const usableDeviceLister: Lister = (selectedIds, options) => {
-  const listed = deviceLister(selectedIds, options)
-  const usable = new Set(options.devices.filter((d) => d.available).map((d) => d.deviceId))
-
-  return { ...listed, unselected: listed.unselected.filter((entry) => usable.has(entry.id)) }
 }

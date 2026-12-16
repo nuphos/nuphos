@@ -23,6 +23,42 @@ function ConnectorLogo({ provider, size }: { provider: ConnectorInfoProvider; si
   return <CloudLogo provider={provider} size={size} />
 }
 
+export function ConnectorInfoHeader({
+  provider,
+  providerLabel,
+  description,
+  badge,
+}: {
+  provider: ConnectorInfoProvider
+  providerLabel: string
+  description: string
+  badge?: string
+}) {
+  return (
+    <header>
+      <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-line-control/60 bg-surface shadow-sm">
+        <ConnectorLogo provider={provider} size={31} />
+      </div>
+
+      <div className="mt-5 min-w-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[20px] font-medium leading-tight tracking-[-0.015em] text-main">
+              {providerLabel}
+            </h1>
+            {badge && (
+              <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium leading-tight text-secondary">
+                {badge}
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-tertiary">{description}</p>
+        </div>
+      </div>
+    </header>
+  )
+}
+
 function ConnectionDetails({
   info,
   providerLabel,
@@ -112,8 +148,6 @@ export function ConnectorInfoPage({
   onSelect,
   onDisconnect,
   addAction,
-  headerBadge,
-  customContent,
 }: {
   provider: ConnectorInfoProvider
   providerLabel: string
@@ -130,8 +164,6 @@ export function ConnectorInfoPage({
   onSelect: (id: string | null) => void
   onDisconnect: (id: string, name: string) => void
   addAction?: { label: string; onClick: () => void }
-  headerBadge?: string
-  customContent?: ReactNode
 }) {
   const catalogItem = CATALOG.flatMap((category) => category.items).find(
     (item) => item.key === provider,
@@ -141,125 +173,107 @@ export function ConnectorInfoPage({
 
   return (
     <div className="w-full px-8 pb-8 pt-2">
-      <header>
-        <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-line-control/60 bg-surface shadow-sm">
-          <ConnectorLogo provider={provider} size={31} />
-        </div>
+      <ConnectorInfoHeader
+        provider={provider}
+        providerLabel={providerLabel}
+        description={description}
+      />
 
-        <div className="mt-5 min-w-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-[20px] font-medium leading-tight tracking-[-0.015em] text-main">
-                {providerLabel}
-              </h1>
-              {headerBadge && (
-                <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium leading-tight text-secondary">
-                  {headerBadge}
-                </span>
-              )}
-            </div>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-tertiary">{description}</p>
+      <section className="mt-10">
+        <div className="flex items-center justify-between border-b border-line-control/55 pb-2.5">
+          <h2 className="text-[13.5px] font-medium text-main">{t('Connections')}</h2>
+          <div className="flex items-center gap-3">
+            <span className="text-[11.5px] text-tertiary">
+              {connections.length === 1
+                ? t('{n} connection', { n: connections.length })
+                : t('{n} connections', { n: connections.length })}
+            </span>
+            {addAction && (
+              <button
+                type="button"
+                onClick={addAction.onClick}
+                className="flex h-7 items-center gap-1 rounded-lg border border-line-control/60 bg-surface px-2.5 text-[12px] font-medium text-secondary transition-colors hover:bg-state-hover hover:text-main"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                {addAction.label}
+              </button>
+            )}
           </div>
         </div>
-      </header>
+        <div className="mt-3 space-y-2">
+          {connections.map((connection) => {
+            const isSelected = connection.id === selectedId
 
-      {customContent ?? (
-        <section className="mt-10">
-          <div className="flex items-center justify-between border-b border-line-control/55 pb-2.5">
-            <h2 className="text-[13.5px] font-medium text-main">{t('Connections')}</h2>
-            <div className="flex items-center gap-3">
-              <span className="text-[11.5px] text-tertiary">
-                {connections.length === 1
-                  ? t('{n} connection', { n: connections.length })
-                  : t('{n} connections', { n: connections.length })}
-              </span>
-              {addAction && (
+            return (
+              <div
+                key={connection.id}
+                className={`overflow-hidden rounded-xl border transition-colors ${
+                  isSelected
+                    ? 'border-line-control/70 bg-surface shadow-sm'
+                    : 'border-transparent hover:border-line-control/55 hover:bg-state-hover'
+                }`}
+              >
                 <button
                   type="button"
-                  onClick={addAction.onClick}
-                  className="flex h-7 items-center gap-1 rounded-lg border border-line-control/60 bg-surface px-2.5 text-[12px] font-medium text-secondary transition-colors hover:bg-state-hover hover:text-main"
+                  aria-expanded={isSelected}
+                  onClick={() => onSelect(isSelected ? null : connection.id)}
+                  className="flex w-full items-center gap-3 px-3 py-3.5 text-left"
                 >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                  {addAction.label}
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="mt-3 space-y-2">
-            {connections.map((connection) => {
-              const isSelected = connection.id === selectedId
-
-              return (
-                <div
-                  key={connection.id}
-                  className={`overflow-hidden rounded-xl border transition-colors ${
-                    isSelected
-                      ? 'border-line-control/70 bg-surface shadow-sm'
-                      : 'border-transparent hover:border-line-control/55 hover:bg-state-hover'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={isSelected}
-                    onClick={() => onSelect(isSelected ? null : connection.id)}
-                    className="flex w-full items-center gap-3 px-3 py-3.5 text-left"
-                  >
-                    <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px] border border-line-control/55 bg-surface">
-                      <ConnectorLogo provider={provider} size={20} />
+                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px] border border-line-control/55 bg-surface">
+                    <ConnectorLogo provider={provider} size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-medium text-main">
+                      {connection.info.name}
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-medium text-main">
-                        {connection.info.name}
-                      </div>
-                      <div className="mt-0.5 text-[11.5px] text-tertiary">
-                        {t('{name} connection', { name: providerLabel })}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 rounded-full border border-line-control/55 bg-surface px-2.5 py-1 text-[11.5px] text-secondary">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          connection.attention ? 'bg-warning' : 'bg-status-success'
-                        }`}
-                      />
-                      {connection.attention ?? t('Connected')}
-                    </div>
-                    <ChevronRight
-                      className={`h-4 w-4 flex-none text-tertiary transition-transform duration-[280ms] ${
-                        isSelected ? 'rotate-90' : ''
-                      }`}
-                    />
-                  </button>
-                  <div
-                    aria-hidden={!isSelected}
-                    inert={!isSelected}
-                    className={`grid transition-[grid-template-rows,opacity] duration-[280ms] ease-out ${
-                      isSelected ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
-                  >
-                    <div className="min-h-0 overflow-hidden">
-                      <ConnectionDetails
-                        info={connection.info}
-                        providerLabel={providerLabel}
-                        actions={connection.inAppActions ?? []}
-                        onDisconnect={
-                          connection.canDisconnect
-                            ? () => onDisconnect(connection.id, connection.info.name)
-                            : undefined
-                        }
-                      />
-                      {connection.details && (
-                        <div className="border-t border-line-control/55 bg-surface px-4 py-5">
-                          {connection.details}
-                        </div>
-                      )}
+                    <div className="mt-0.5 text-[11.5px] text-tertiary">
+                      {t('{name} connection', { name: providerLabel })}
                     </div>
                   </div>
+                  <div className="flex items-center gap-1.5 rounded-full border border-line-control/55 bg-surface px-2.5 py-1 text-[11.5px] text-secondary">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        connection.attention ? 'bg-warning' : 'bg-status-success'
+                      }`}
+                    />
+                    {connection.attention ?? t('Connected')}
+                  </div>
+                  <ChevronRight
+                    className={`h-4 w-4 flex-none text-tertiary transition-transform duration-[280ms] ${
+                      isSelected ? 'rotate-90' : ''
+                    }`}
+                  />
+                </button>
+                <div
+                  aria-hidden={!isSelected}
+                  inert={!isSelected}
+                  className={`grid transition-[grid-template-rows,opacity] duration-[280ms] ease-out ${
+                    isSelected ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
+                >
+                  <div className="min-h-0 overflow-hidden">
+                    <ConnectionDetails
+                      info={connection.info}
+                      providerLabel={providerLabel}
+                      actions={connection.inAppActions ?? []}
+                      onDisconnect={
+                        connection.canDisconnect
+                          ? () => onDisconnect(connection.id, connection.info.name)
+                          : undefined
+                      }
+                    />
+                    {connection.details && (
+                      <div className="border-t border-line-control/55 bg-surface px-4 py-5">
+                        {connection.details}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
+              </div>
+            )
+          })}
+        </div>
+      </section>
     </div>
   )
 }

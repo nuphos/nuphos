@@ -100,3 +100,21 @@ export function findManagedConnector(
     }
   )
 }
+
+export function managedCatalogProps(
+  connectors: readonly ManagedConnectorView[],
+  key: string,
+  onOpen: () => void,
+) {
+  const found = findManagedConnector(connectors, key)
+
+  if (!found) return null
+  const summary = managedCatalogSummary(found)
+
+  return {
+    badge: summary?.pill,
+    connectedSummary: summary,
+    sharingSummary: undefined,
+    onActivate: onOpen,
+  }
+}
