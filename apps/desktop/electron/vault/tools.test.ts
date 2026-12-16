@@ -112,3 +112,27 @@ test('a plaintext team’s tools stay direct', async () => {
 
   assert.deepEqual(meta!['dev.openab/mcpServers'], servers(await listening))
 })
+
+test('a messaging call it cannot seal is answered here and never sent', async () => {
+  // A Task's turn names its parent; this one does not, as before the backend sent it.
+  const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
+  const endpoint: string = meta!['dev.openab/mcpServers'][1].url
+  const batch = [{ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'channel_read' } }]
+
+  reached.length = 0
+  const answers = [
+    await call(endpoint, 'report_task', { report_id: 'r', status: 'ready', summary: 'no parent' }),
+    await call(endpoint, 'report_task', { report_id: 'r', status: 'ready', data: { a: 1 } }),
+    await call(endpoint, 'send_message_to_thread', { prompt: 'no thread' }),
+    await call(endpoint, 'channel_post', { channelId: 'channel-1', text: ['not text'] }),
+    await fetch(endpoint, { method: 'POST', body: JSON.stringify(batch) }).then(
+      async (answer) => [answer.status, await answer.text()] as const,
+    ),
+  ]
+
+  assert.deepEqual(reached, [], 'nothing reaches the backend')
+  assert.deepEqual(
+    answers.map(([status, text]) => [status, JSON.parse(text).id, JSON.parse(text).error.code]),
+    [...Array(4).fill([200, 7, -32602]), [200, null, -32602]],
+  )
+})

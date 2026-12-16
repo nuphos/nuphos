@@ -1,9 +1,10 @@
 // The Nuphos tools of an end-to-end encrypted team's agent session (nuphos/nuphos#7259). The
 // agent calls them over HTTP, not through its turn's socket, so its turn points them at a
 // loopback endpoint here. It forwards every request as it came, except that the text a messaging
-// tool carries is sealed for the conversation that stores it. The backend refuses it unsealed.
+// tool carries is sealed for the conversation that stores it. A messaging call it cannot seal is
+// answered here and never sent, so its text does not leave unsealed whatever the backend checks.
 
-import { randomBytes } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { Readable } from 'node:stream'
 
@@ -16,33 +17,48 @@ import type { AddressInfo } from 'node:net'
 
 /** A turn's place and key, with the conversation above it when the session is a Task's. */
 export type Sealing = { teamId: string; version: number; key: Buffer; parentId?: unknown }
+type Tool = { field: string; at: (args: Fields, turn: Sealing) => unknown; unsealed?: string }
 
-/** Each messaging tool's text, and the conversation it is stored in. */
-const TEXT = new Map<string, [field: string, at: (args: Fields, turn: Sealing) => unknown]>([
-  ['send_message_to_thread', ['prompt', (args) => args.threadId]],
-  ['channel_post', ['text', (args) => args.channelId]],
-  ['report_task', ['summary', (_, turn) => turn.parentId]],
+/** Each messaging tool's text, the conversation it is stored in, and what it cannot carry. */
+const TEXT = new Map<string, Tool>([
+  ['send_message_to_thread', { field: 'prompt', at: (args) => args.threadId }],
+  ['channel_post', { field: 'text', at: (args) => args.channelId }],
+  // Nothing seals `data`, which is stored and sent to webhooks.
+  ['report_task', { field: 'summary', at: (_, turn) => turn.parentId, unsealed: 'data' }],
 ])
 const SERVERS = 'dev.openab/mcpServers'
 const HOP = new Set(['host', 'connection', 'keep-alive', 'transfer-encoding', 'content-length'])
 
-/** A tool call's body with its messaging text sealed; anything else as it came. */
-function sealed(body: string, turn: Sealing) {
+/** A JSON-RPC error answered here, in place of a call that would leave unsealed. */
+const refused = (id: unknown, message: string) => ({
+  refusal: JSON.stringify({ jsonrpc: '2.0', id: id ?? null, error: { code: -32602, message } }),
+})
+
+/** A tool call's body with its messaging text sealed, anything else as it came, or a refusal. */
+function sealed(body: string, turn: Sealing): { body: string } | { refusal: string } {
   const call = parse(body)
+
+  if (Array.isArray(call)) return refused(null, 'Send one call at a time in an encrypted team.')
   const params = record(call?.params)
   const args = record(params?.arguments)
   const tool = TEXT.get(String(params?.name))
 
-  if (call?.method !== 'tools/call' || !tool || !args) return body
-  const [field, at] = tool
+  if (call?.method !== 'tools/call' || !tool || !args) return { body }
+  const { field, at, unsealed } = tool
   const text = args[field]
   const recordId = at(args, turn)
 
-  if (typeof text !== 'string' || typeof recordId !== 'string') return body
+  if (unsealed && args[unsealed] !== undefined)
+    return refused(call.id, `\`${unsealed}\` cannot be sealed: leave it out in an encrypted team.`)
+  if (text === undefined) return { body }
+  if (typeof text !== 'string' || typeof recordId !== 'string')
+    return refused(call.id, `\`${field}\` could not be sealed here, so nothing was sent.`)
   const place = { teamId: turn.teamId, kind: 'message' as const, recordId, field: 'text' }
   const value = sealField(turn.key, turn.version, place, text)
 
-  return JSON.stringify({ ...call, params: { ...params, arguments: { ...args, [field]: value } } })
+  const sent = { ...call, params: { ...params, arguments: { ...args, [field]: value } } }
+
+  return { body: JSON.stringify(sent) }
 }
 
 async function read(request: IncomingMessage) {
@@ -55,8 +71,8 @@ async function read(request: IncomingMessage) {
 
 /** A loopback endpoint, listening from the first encrypted turn, for every session it routes. */
 export function toolsEndpoint() {
-  // Agent session → the path of its route, which stays put so the agent is not respawned.
-  const paths = new Map<string, string>()
+  // An agent session's path stays put, so the agent is not respawned.
+  const secret = randomBytes(32)
   const routes = new Map<string, { url: string; turn: Sealing }>()
   let port: Promise<number> | undefined
 
@@ -68,14 +84,17 @@ export function toolsEndpoint() {
 
     response.on('close', () => abort.abort())
     try {
-      const body = request.method === 'POST' ? sealed(await read(request), route.turn) : undefined
+      const call = request.method === 'POST' ? sealed(await read(request), route.turn) : undefined
+
+      if (call && 'refusal' in call)
+        return response.writeHead(200, { 'content-type': 'application/json' }).end(call.refusal)
       const headers = Object.entries(request.headers).flatMap(([name, value]) =>
         HOP.has(name) || value === undefined ? [] : [[name, String(value)] as [string, string]],
       )
       const answer = await fetch(route.url, {
         method: request.method,
         headers,
-        body,
+        body: call?.body,
         signal: abort.signal,
       })
       // fetch has already decoded the body, so its length and encoding no longer hold.
@@ -114,9 +133,7 @@ export function toolsEndpoint() {
 
     if (!Array.isArray(servers)) return meta
     const at = await listen()
-    const path = paths.get(sessionId) ?? `/${randomBytes(32).toString('base64url')}`
-
-    paths.set(sessionId, path)
+    const path = `/${createHmac('sha256', secret).update(sessionId).digest('base64url')}`
 
     return {
       ...meta,
