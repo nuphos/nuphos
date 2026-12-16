@@ -1206,3 +1206,8 @@ test('Home has a dashboard route separate from composing a task', () => {
     pageLocationForNavigation(emptyNavigation({ kind: 'team', teamId: T }, 'team.agent')).href,
   )
 })
+
+test('retired /infra/mongodb routes parse to null', () => {
+  assert.equal(navigationFromAppPath(`/teams/${T}/infra/mongodb/db1/overview`), null)
+  assert.equal(navigationFromAppPath(`/teams/${T}/infra/mongodb/db1/schema`), null)
+})
