@@ -8,6 +8,7 @@ import { clearPendingUserMessages, enqueuePendingUserMessage } from '@/lib/agent
 import { installTurnRunner, resetTurnRunner } from '@/lib/agent/turn-runner'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDb } from '@/lib/test/doubles/db'
+import { useFileTransferService } from '@/lib/test/doubles/file-transfer-service'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useSlackAgentBot } from '@/lib/test/doubles/slack-agent-bot'
 import { useSlackApi } from '@/lib/test/doubles/slack-api'
@@ -19,6 +20,8 @@ import type { MessageMetadata } from '@/lib/agent/message-metadata'
 import type * as dbActual from '@/lib/db'
 import type { SlackEventEnvelope, SlackMessageEvent } from '@/routes/slack/types'
 
+// The transfer store keys files by a real team id.
+const TEAM = '6a6aec7f663728334ea059c4'
 let memory = portabilityDb()
 let woken: string[] = []
 let wakes: unknown[] = []
@@ -79,27 +82,62 @@ useSlackInstallations({
     ({
       botToken: 'xoxb-1',
       botUserId: 'UBOT',
-      nuphosTeamId: 'team',
+      nuphosTeamId: TEAM,
       binding: { scope: 'chat:write' },
     }) as never,
 })
 useSlackAgentBot({
   getSlackChannelMapping: async () => ({
-    teamId: 'team',
+    teamId: TEAM,
     enabled: true,
     ...(externalChatId ? { externalChatId } : {}),
   }),
   getSlackUserMapping: async (_workspace: string, _team: string, slackUserId: string) =>
     links[slackUserId] ?? null,
   getSlackChannelMappingByExternalChat: async () =>
-    ({ slackWorkspaceId: 'T1', slackChannelId: 'C1', teamId: 'team', enabled: true }) as never,
+    ({ slackWorkspaceId: 'T1', slackChannelId: 'C1', teamId: TEAM, enabled: true }) as never,
   getSlackAgentThread: async () =>
     (notificationThread ? { origin: 'agent_notification' } : null) as never,
   markSlackEvent: async (_id: string, status: string) => {
     marked.push(status)
   },
 })
+// Files as the transfer store keeps them, by group.
+let groups: Record<string, { fileName: string; size: number }[]> = {}
+let storeRefuses = false
+let downloads: string[] = []
+const realFetch = globalThis.fetch
+
+useFileTransferService({
+  createTransfer: async (
+    _scope: unknown,
+    _direction: unknown,
+    files: { fileName: string; size: number }[],
+  ) => {
+    if (storeRefuses) throw new Error('over the team quota')
+    const groupId = `g${String(Object.keys(groups).length + 1)}`
+
+    groups[groupId] = files.map(({ fileName, size }) => ({ fileName, size }))
+
+    return { groupId, files: files.map(() => ({ uploadUrl: 'https://storage.test/put' })) } as never
+  },
+  finalizeTransfer: async (_scope: unknown, groupId: string) =>
+    ({ files: groups[groupId]!.map((file) => ({ ...file, status: 'ready' })) }) as never,
+  getTransferGroup: async (_scope: unknown, groupId: string) =>
+    ({ groupId, direction: 'upload', status: 'ready', files: groups[groupId] }) as never,
+})
 useSlackApi({
+  // A Slack file as the bot token fetches it, up to maxBytes; one whose URL says so cannot be.
+  downloadSlackFile: async (args: { token: string; urlPrivate: string; maxBytes: number }) => {
+    downloads.push(`${args.token} ${args.urlPrivate}`)
+    const bytes = args.urlPrivate.includes('big')
+      ? new Uint8Array(20 * 1024 * 1024)
+      : new Uint8Array([137, 80, 78, 71])
+
+    return args.urlPrivate.includes('broken') || bytes.byteLength > args.maxBytes
+      ? null
+      : { bytes, contentType: 'image/png' }
+  },
   // The Bot's answers, as Slack takes them.
   slackApi: async (_token: string, _method: string, body: Record<string, unknown>) => {
     slackPosts.push(body)
@@ -146,6 +184,11 @@ beforeEach(async () => {
   events = 0
   externalChatId = 'chat'
   notificationThread = false
+  groups = {}
+  storeRefuses = false
+  downloads = []
+  // The transfer store's presigned upload.
+  globalThis.fetch = (async () => new Response(null, { status: 200 })) as unknown as typeof fetch
   installTurnRunner({
     claimAgentRunOrEnqueue: async (args) => {
       woken.push(args.sessionId)
@@ -159,7 +202,7 @@ beforeEach(async () => {
     agentConversations().insertOne({
       sessionId,
       userId: 'owner',
-      teamId: 'team',
+      teamId: TEAM,
       title: sessionId,
       firstMessage: '',
       messageCount: 0,
@@ -172,6 +215,7 @@ beforeEach(async () => {
   await seed('bot', { avatar: '07-ada' })
 })
 afterEach(async () => {
+  globalThis.fetch = realFetch
   resetTurnRunner()
   await clearPendingUserMessages('owner', 'bot')
 })
@@ -332,6 +376,109 @@ describe('a Slack channel that is an external chat', () => {
 
     expect(await routeSlackToExternalChat(envelope({ user: 'UNEW' }))).toBe(false)
     expect(marked).toEqual([])
+  })
+})
+
+const screenshot = {
+  id: 'F1',
+  name: 'screenshot.png',
+  mimetype: 'image/png',
+  url_private: 'https://files.slack.com/files-pri/T1-F1/screenshot.png',
+}
+const shared = (event: Partial<SlackMessageEvent>) =>
+  envelope({ user: 'UNEW', subtype: 'file_share', text: '', ...event })
+const stored = async () => (await agentMessages().findOne({ messageId: 'slack:C1:10.1' }))!
+
+describe('files posted in an external chat', () => {
+  test('a screenshot posted without words reaches the Bots with its file', async () => {
+    expect(await routeSlackToExternalChat(shared({ files: [screenshot] }))).toBe(true)
+
+    expect((await stored()).parts).toEqual([
+      {
+        type: 'transfer-upload',
+        groupId: 'g1',
+        status: 'ready',
+        files: [{ fileName: 'screenshot.png', size: 4, status: 'ready' }],
+      },
+    ])
+    expect(await lastRead()).toMatchObject({ uploads: ['g1'] })
+    // The app's own token fetched it, inside the backend.
+    expect(downloads).toEqual([`xoxb-1 ${screenshot.url_private}`])
+    expect(woken).toEqual(['bot'])
+    expect(marked).toEqual(['completed'])
+  })
+
+  test('words and a file arrive as one post', async () => {
+    await routeSlackToExternalChat(shared({ text: 'Why does this fail?', files: [screenshot] }))
+
+    expect((await stored()).parts).toEqual([
+      { type: 'text', text: 'Why does this fail?' },
+      expect.objectContaining({ type: 'transfer-upload', groupId: 'g1' }),
+    ])
+  })
+
+  test('a file Slack did not share with the app still posts, saying why', async () => {
+    const hidden = { id: 'F1', name: 'screenshot.png', file_access: 'check_file_info' }
+
+    await routeSlackToExternalChat(shared({ files: [hidden] as never }))
+    const { parts } = await stored()
+
+    expect(parts).toEqual([{ type: 'text', text: expect.stringContaining('files:read') }])
+    expect(JSON.stringify(parts)).not.toContain('xoxb')
+    expect(downloads).toEqual([])
+    expect(woken).toEqual(['bot'])
+  })
+
+  test('a file that cannot be fetched still posts, saying why, beside the words and the rest', async () => {
+    const broken = { ...screenshot, id: 'F2', url_private: 'https://files.slack.com/broken.png' }
+
+    await routeSlackToExternalChat(shared({ text: 'Two shots.', files: [screenshot, broken] }))
+    const [words, upload] = (await stored()).parts as { text?: string; files?: unknown[] }[]
+
+    expect(words?.text).toStartWith('Two shots.\n\n[1 attached file(s) could not be fetched')
+    expect(upload?.files).toHaveLength(1)
+  })
+
+  test('files past the message’s 50 MB budget are not held in memory, and say why', async () => {
+    const big = (id: string) => ({
+      ...screenshot,
+      id,
+      url_private: `https://files.slack.com/big-${id}`,
+    })
+
+    await routeSlackToExternalChat(shared({ files: [big('F1'), big('F2'), big('F3')] }))
+    const [words, upload] = (await stored()).parts as { text?: string; files?: unknown[] }[]
+
+    expect(words?.text).toStartWith(
+      '[1 attached file(s) could not be fetched or stored, or are too large',
+    )
+    expect(upload?.files).toHaveLength(2)
+  })
+
+  test('a file the store refuses still posts, saying why', async () => {
+    storeRefuses = true
+    await routeSlackToExternalChat(shared({ files: [screenshot] }))
+
+    expect((await stored()).parts).toEqual([
+      { type: 'text', text: expect.stringContaining('could not be fetched or stored') },
+    ])
+  })
+
+  test('a file message Slack delivers twice is fetched and stored once', async () => {
+    await routeSlackToExternalChat(shared({ files: [screenshot] }))
+    await routeSlackToExternalChat(shared({ files: [screenshot] }))
+
+    expect(await agentMessages().countDocuments({ messageId: 'slack:C1:10.1' })).toBe(1)
+    expect(downloads).toHaveLength(1)
+    expect(Object.keys(groups)).toEqual(['g1'])
+    expect(marked).toEqual(['completed', 'ignored'])
+  })
+
+  test('a message with neither words nor files is not a post', async () => {
+    await routeSlackToExternalChat(envelope({ user: 'UNEW', text: '  ' }))
+
+    expect(await agentMessages().countDocuments({})).toBe(0)
+    expect(marked).toEqual(['ignored'])
   })
 })
 

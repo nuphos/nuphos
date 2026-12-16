@@ -2,8 +2,8 @@ import { beforeEach, expect, test } from 'bun:test'
 
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { useBoxUpdate } from '@/lib/test/doubles/box-update'
 import { useBoxWake } from '@/lib/test/doubles/box-wake'
+import { useComputerUpdate } from '@/lib/test/doubles/computer-update'
 import { useLocalRuntimePresence } from '@/lib/test/doubles/local-runtime-presence'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
 
@@ -17,7 +17,7 @@ const woken: (string | undefined)[] = []
 useRuntimeCatalog({
   requireRuntimeInstance: async (_teamId, id) => ({ kind: 'local', id }) as never,
 })
-useBoxUpdate({ boxUpdateStatus: async () => null })
+useComputerUpdate({ computerUpdateStatus: async () => undefined })
 // The Box was paused, so its host reports nothing.
 useLocalRuntimePresence({ runtimePresenceStore: () => createMemoryPresenceStore() })
 useBoxWake({

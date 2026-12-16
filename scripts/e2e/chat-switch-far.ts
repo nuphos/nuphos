@@ -55,10 +55,15 @@ export async function farScenario(page: Page, stack: Stack, proxy: Proxy, far: F
   await open('far: task, first open', taskA, { history: 'ACK E2E_DELIVERY:switch-a' })
   await open('far: bot chat, first open', chatB, lastPost(chatB))
   await open('far: bot chat, first open, another', chatA, lastPost(chatA))
-  await far.api(stack, `/agent/conversations/${chatB.sessionId}/channel-messages`, {
-    text: 'Said while far away',
-  })
-  await open(AWAY, chatB, { ...lastPost(chatB), newest: 'Said while far away' })
+  // Three tries budgeted on the best, as near (#5332): each hop through the proxy draws 150-300
+  // ms, so the push's hop and a read alone can pass the budget on one try.
+  for (const n of ['1', '2', '3']) {
+    if (n !== '1') await open('far: bot chat, back to another', chatA, lastPost(chatA))
+    await far.api(stack, `/agent/conversations/${chatB.sessionId}/channel-messages`, {
+      text: `Said while far away ${n}`,
+    })
+    await open(AWAY, chatB, { ...lastPost(chatB), newest: `Said while far away ${n}` })
+  }
   proxy.latency(0)
 }
 

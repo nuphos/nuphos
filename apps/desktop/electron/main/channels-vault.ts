@@ -1,3 +1,4 @@
+import * as team from '../vault/team'
 import * as vault from '../vault/vault'
 
 export const vaultChannels = {
@@ -20,4 +21,22 @@ export const vaultChannels = {
   'vault:share': (_e: unknown, name: string, deviceIds: string[], updatedAt: string) =>
     vault.shareItem(name, deviceIds, updatedAt),
   'vault:delete': (_e: unknown, name: string) => vault.deleteItem(name),
+  'vault:teamStatus': (_e: unknown, teamId: string) => team.teamStatus(teamId),
+  'vault:teamJoin': (_e: unknown, teamId: string, deviceId?: string) =>
+    team.teamJoin(teamId, deviceId),
+  'vault:teamApprove': (_e: unknown, teamId: string, recipientId: string, fingerprint: string) =>
+    team.teamApprove(teamId, recipientId, fingerprint),
+  'vault:teamApproveWithCode': (
+    _e: unknown,
+    teamId: string,
+    recipientId: string,
+    fingerprint: string,
+    code: string,
+  ) => team.teamApproveWithCode(teamId, recipientId, fingerprint, code),
+  'vault:teamRotate': (_e: unknown, teamId: string) => team.teamRotate(teamId),
+  'vault:teamRemove': (_e: unknown, teamId: string, recipientId: string) =>
+    team.teamRemove(teamId, recipientId),
+  'vault:teamSetRecovery': (_e: unknown, teamId: string) => team.teamSetRecovery(teamId),
+  'vault:teamVerifyRecovery': (_e: unknown, teamId: string, code: string) =>
+    team.teamVerifyRecovery(teamId, code),
 }

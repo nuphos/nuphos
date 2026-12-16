@@ -54,7 +54,7 @@ function stageLegacyTrelloGrant(stack: Pick<Stack, 'mongoUri' | 'teamId'>, userI
 }
 
 // A Trello grant staged before its access was kept stays private to the member who connected
-// it when completed, even though the team shares new connections by default.
+// it when completed.
 export async function stagedGrantFlow(
   stack: Flow & Pick<Stack, 'mongoUri'>,
   log: (line: string) => void = () => {},
@@ -63,48 +63,39 @@ export async function stagedGrantFlow(
   const { member } = await joinAsAdmin(stack, owner)
   const me = (await owner('GET', '/auth/me')).body as { user?: { id: string }; id?: string }
   const ownerId = me.user?.id ?? me.id ?? ''
-  const shareDefault = `/teams/${stack.teamId}/binding-share-default`
+
+  const { state, code } = stageLegacyTrelloGrant(stack, ownerId)
+  const done = await owner('POST', `/teams/${stack.teamId}/connector-oauth/${state}/complete`, {
+    code,
+  })
+
+  must(done.status === 200, `the grant to complete, got ${String(done.status)} ${done.text}`)
+  const path = `/teams/${stack.teamId}/trello-integrations`
+  const listed = (await owner('GET', path)).body as {
+    integrations: { id: string; memberId: string }[]
+  }
+  const bindingId = listed.integrations.find((b) => b.memberId === `trello-${state}`)?.id
+
+  must(Boolean(bindingId), 'the staged Trello connection to be listed')
+  const access = (await owner('GET', `${path}/${bindingId!}/access`)).body as {
+    memberAllowList: string[]
+  }
 
   must(
-    (await owner('PUT', shareDefault, { share: 'team' })).status === 200,
-    'the team default to change',
+    JSON.stringify(access.memberAllowList) === JSON.stringify([ownerId]),
+    `the Trello connection to stay private, got ${JSON.stringify(access.memberAllowList)}`,
   )
-  try {
-    const { state, code } = stageLegacyTrelloGrant(stack, ownerId)
-    const done = await owner('POST', `/teams/${stack.teamId}/connector-oauth/${state}/complete`, {
-      code,
-    })
+  const offered = JSON.stringify(
+    (await member('GET', `/agent/credential-options?teamId=${stack.teamId}`)).body,
+  ).includes(bindingId!)
 
-    must(done.status === 200, `the grant to complete, got ${String(done.status)} ${done.text}`)
-    const path = `/teams/${stack.teamId}/trello-integrations`
-    const listed = (await owner('GET', path)).body as {
-      integrations: { id: string; memberId: string }[]
-    }
-    const bindingId = listed.integrations.find((b) => b.memberId === `trello-${state}`)?.id
-
-    must(Boolean(bindingId), 'the staged Trello connection to be listed')
-    const access = (await owner('GET', `${path}/${bindingId!}/access`)).body as {
-      memberAllowList: string[]
-    }
-
-    must(
-      JSON.stringify(access.memberAllowList) === JSON.stringify([ownerId]),
-      `the Trello connection to stay private, got ${JSON.stringify(access.memberAllowList)}`,
-    )
-    const offered = JSON.stringify(
-      (await member('GET', `/agent/credential-options?teamId=${stack.teamId}`)).body,
-    ).includes(bindingId!)
-
-    must(!offered, 'the other admin not to be offered the private Trello connection')
-    log('a legacy staged Trello grant completed private under a shared team default')
-  } finally {
-    await owner('PUT', shareDefault, { share: 'private' })
-  }
+  must(!offered, 'the other admin not to be offered the private Trello connection')
+  log('a legacy staged Trello grant completed private')
 }
 
 export const stagedGrantScenarios: Scenario[] = [
   {
-    name: 'a staged Trello grant without a kept list completes private under a shared default',
+    name: 'a staged Trello grant without a kept list completes private',
     run: async (_page, stack) => stagedGrantFlow(stack),
   },
 ]

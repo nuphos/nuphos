@@ -51,7 +51,6 @@
     <string name="profile_workspace">Equipo</string>
     <string name="profile_workspace_none">No hay equipos disponibles</string>
     <string name="profile_workspace_current">Equipo actual</string>
-    <string name="profile_workspace_setup">Configurar un equipo</string>
     <string name="profile_two_factor">Verificación en dos pasos</string>
     <string name="profile_two_factor_intro">Pide un código de una app de autenticación cada vez que inicias sesión, para que una contraseña o un correo robados no basten.</string>
     <string name="profile_two_factor_load_failed">No se pudo cargar la verificación en dos pasos.</string>

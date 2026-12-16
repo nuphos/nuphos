@@ -98,6 +98,8 @@ internal fun EmailLoginContent(
     var password by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var codeSubmitted by remember { mutableStateOf(false) }
+    val codeFocus = remember { FocusRequester() }
     var job by remember { mutableStateOf<Job?>(null) }
     var now by remember { mutableLongStateOf(nowMillis()) }
     val scope = rememberCoroutineScope()
@@ -147,7 +149,15 @@ internal fun EmailLoginContent(
     }
 
     fun submitCode() {
-        if (!waiting && !expired && code.length == 6) { clearFeedback(); onSubmit(sentEmail, code) }
+        if (!waiting && !expired && code.length == 6) { clearFeedback(); codeSubmitted = true; onSubmit(sentEmail, code) }
+    }
+    // The server spends a code once it accepts it, even if signing in fails after that. When a submitted code ends in
+    // an error, empty the field and put focus back so the next try uses a new code. The error stays until the user edits.
+    // `codeSubmitted` is a key because a failure before the next frame never shows `busy` as true, and may repeat `error`.
+    LaunchedEffect(busy, codeSubmitted) {
+        if (busy || !codeSubmitted) return@LaunchedEffect
+        codeSubmitted = false
+        if (error != null) { code = ""; runCatching { codeFocus.requestFocus() } }
     }
 
     val palette = loginPalette()
@@ -173,7 +183,7 @@ internal fun EmailLoginContent(
                         }
                     }
                 }
-                VerificationCodeField(code, isError = shownError != null, enabled = !waiting && !expired) {
+                VerificationCodeField(code, codeFocus, isError = shownError != null, enabled = !waiting && !expired) {
                     // The sixth digit signs in, so the keyboard never has to be dismissed to reach the button.
                     val completed = it.length == 6 && it != code
                     code = it; if (shownError != null) clearFeedback()
@@ -315,8 +325,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, waiting: Boolean, onCl
 
 /** Six cells over one field, so pasting or autofill fills every digit at once. */
 @Composable
-private fun VerificationCodeField(code: String, isError: Boolean, enabled: Boolean, onChange: (String) -> Unit) {
-    val focus = remember { FocusRequester() }
+private fun VerificationCodeField(code: String, focus: FocusRequester, isError: Boolean, enabled: Boolean, onChange: (String) -> Unit) {
     val fieldLabel = stringResource(R.string.shell_email_code_field)
     val palette = loginPalette()
     var focused by remember { mutableStateOf(false) }

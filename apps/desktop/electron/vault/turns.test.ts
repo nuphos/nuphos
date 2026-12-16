@@ -1,0 +1,293 @@
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { mock, test } from 'node:test'
+
+import { openField, sealField } from './envelope.ts'
+import { sealingTurns } from './turns.ts'
+
+import type { SocketEvent, SocketLike } from '../main/local-runtime/tunnel-streams.ts'
+
+const KEY = randomBytes(32)
+const TEAM = 'team-1'
+const E2E = { teamId: TEAM, conversationId: 'conv-1' }
+const place = (conversationId = 'conv-1') => ({
+  teamId: TEAM,
+  kind: 'message' as const,
+  recordId: conversationId,
+  field: 'text',
+})
+const seal = (text: string, conversationId?: string) =>
+  sealField(KEY, 1, place(conversationId), text)
+const open = (text: string) =>
+  text
+    .split(/(?=e2e1\.)/)
+    .map((one) => openField(() => KEY, place(), one))
+    .join('')
+const JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'a'.repeat(20)}.${'b'.repeat(20)}`
+
+function setup(keys = async () => new Map([[1, KEY]])) {
+  const sent: unknown[] = []
+  const out: unknown[] = []
+  const handlers = new Map<string, ((event: SocketEvent) => void)[]>()
+  const runtime: SocketLike = {
+    readyState: 1,
+    send: (data) => sent.push(JSON.parse(String(data))),
+    close: () => handlers.get('close')?.forEach((h) => h({})),
+    addEventListener: (type, h) => handlers.set(type, [...(handlers.get(type) ?? []), h]),
+  }
+  const socket = sealingTurns(keys, () => runtime)() as SocketLike
+
+  socket.addEventListener('message', (event) => out.push(JSON.parse(String(event.data))))
+  const reply = (message: object) =>
+    handlers.get('message')?.forEach((h) => h({ data: JSON.stringify(message) }))
+  const ask = async (message: object) => {
+    socket.send(JSON.stringify({ jsonrpc: '2.0', ...message }))
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+
+  return { socket, sent, out, reply, ask }
+}
+const prompt = (text: string, meta: object | null = E2E, id = 1, sessionId = 's1') => ({
+  id,
+  method: 'session/prompt',
+  params: {
+    sessionId,
+    prompt: [
+      { type: 'text', text: 'Recent turns:' },
+      { type: 'text', text },
+    ],
+    ...(meta && { _meta: { 'ai.nuphos/e2e': meta } }),
+  },
+})
+const chunk = (text: string, sessionUpdate = 'agent_message_chunk', sessionId = 's1') => ({
+  jsonrpc: '2.0',
+  method: 'session/update',
+  params: { sessionId, update: { sessionUpdate, content: { type: 'text', text } } },
+})
+const update = (frame: unknown) =>
+  (frame as { params: { update: { content: { text: string }; title?: string } } }).params.update
+/** The text of the reply frame at `index`, opened. */
+const opened = (out: unknown[], index: number) => open(update(out[index]).content.text)
+
+test('a plaintext team’s turn and reply pass through untouched', async () => {
+  const { socket, sent, out, reply, ask } = setup()
+  const frame = prompt('hello', null)
+
+  socket.send('{"jsonrpc":"2.0","id":0,"method":"initialize"}')
+  assert.equal(sent.length, 1, 'anything but a turn goes at once')
+  await ask(frame)
+  // Text that merely looks like an envelope is no envelope.
+  await ask(prompt(`test-${seal('x')} and e2e1.1.ok`, null, 2))
+  reply(chunk('hi'))
+  assert.deepEqual(sent[1], { jsonrpc: '2.0', ...frame })
+  assert.equal(sent.length, 3)
+  assert.deepEqual(out, [chunk('hi')])
+})
+
+test('an encrypted turn opens for the agent, and its reply leaves sealed in order', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { sent, out, reply, ask } = setup()
+
+  await ask(prompt(`User: ${seal('the launch plan')}`))
+  const forwarded = sent[0] as ReturnType<typeof prompt>
+
+  assert.equal(forwarded.params.prompt[0].text, 'Recent turns:')
+  assert.equal(forwarded.params.prompt[1].text, 'User: the launch plan')
+
+  reply(chunk('ships '))
+  reply(chunk('on the ninth'))
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: 's1',
+      update: { sessionUpdate: 'tool_call', toolCallId: 't', title: 'Read plan.md', kind: 'read' },
+    },
+  })
+  assert.equal(out.length, 2, 'the held reply goes out before the tool call')
+  const sealed = update(out[0]).content.text
+
+  assert.match(sealed, /^e2e1\.1\.[\w-]+$/)
+  assert.equal(open(sealed), 'ships on the ninth')
+  assert.equal(update(out[1]).title, 'read')
+
+  reply(chunk('thinking', 'agent_thought_chunk'))
+  t.mock.timers.tick(100)
+  assert.equal(opened(out, 2), 'thinking')
+  reply(chunk('done'))
+  reply({ jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+  assert.equal(opened(out, 3), 'done')
+  assert.deepEqual(out[4], { jsonrpc: '2.0', id: 1, result: { stopReason: 'end_turn' } })
+})
+
+test('a turn is refused unopened when its envelopes are not for the conversation it names', async () => {
+  const refusals = [
+    prompt(seal('other conversation', 'conv-2')),
+    prompt(seal('no conversation named'), null),
+    prompt(seal('half named'), { teamId: TEAM }),
+    // An envelope at the start of a line, which JSON would escape to `\n<envelope>`.
+    prompt(`see\n${seal('on a new line')}`, null),
+  ]
+
+  for (const frame of refusals) {
+    const { sent, out, ask } = setup()
+
+    await ask(frame)
+    assert.equal(sent.length, 0)
+    assert.match((out[0] as { error: { message: string } }).error.message, /refused/)
+  }
+})
+
+test('an agent session stays bound to the first conversation that named it', async () => {
+  const { sent, out, ask } = setup()
+
+  await ask(prompt(seal('first')))
+  await ask(prompt('switch', { teamId: TEAM, conversationId: 'conv-2' }, 2))
+  await ask(prompt('unnamed', null, 3))
+  await ask({
+    id: 4,
+    method: '_openab/session/steer',
+    params: { sessionId: 's1', prompt: [{ type: 'text', text: seal('steer') }] },
+  })
+  assert.equal(sent.length, 2)
+  assert.equal((sent[1] as ReturnType<typeof prompt>).params.prompt[0].text, 'steer')
+  assert.deepEqual(
+    out.map((m) => (m as { id: number }).id),
+    [2, 3],
+  )
+})
+
+test('without the team key a turn is refused with the reason', async () => {
+  const { sent, out, ask } = setup(() => Promise.reject(new Error('This host holds no team key.')))
+
+  await ask(prompt(seal('secret')))
+  assert.equal(sent.length, 0)
+  assert.match((out[0] as { error: { message: string } }).error.message, /no team key/)
+})
+
+test('tokens are redacted before sealing, even split across chunks and flushes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { out, reply, ask, socket } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk(`token ${JWT.slice(0, 30)}`))
+  t.mock.timers.tick(100)
+  assert.equal(opened(out, 0), 'token ', 'an unfinished token is held back')
+  reply(chunk(`${JWT.slice(30)} and nuphos-runtime-skills-v1.abc`))
+  socket.close()
+  assert.equal(opened(out, 1), '[redacted] and [redacted]')
+})
+
+test('chunks of another shape or session are not merged', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const { out, reply, ask } = setup()
+
+  await ask(prompt(seal('go')))
+  reply(chunk('a'))
+  reply(chunk('b', 'agent_thought_chunk'))
+  reply(chunk('c', 'agent_message_chunk', 'plain-session'))
+  assert.equal(opened(out, 0), 'a')
+  assert.equal(opened(out, 1), 'b')
+  assert.equal(update(out[2]).content.text, 'c')
+  mock.timers.reset()
+})
+
+test('a steer’s echo goes back sealed as the steer came, and any other echo sealed whole', async () => {
+  const { out, reply, ask } = setup()
+  const steer = `${seal('rotate the db password')}\n\n[Attached: plan.pdf]`
+  const echo = (id: string, text: string) =>
+    reply({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: { sessionId: 's1', update: { sessionUpdate: 'steering_message', id, text } },
+    })
+
+  await ask(prompt(seal('go')))
+  await ask({
+    id: 2,
+    method: '_openab/session/steer',
+    params: { sessionId: 's1', messageId: 'm1', prompt: [{ type: 'text', text: steer }] },
+  })
+  echo('m1', 'rotate the db password\n\n[Attached: plan.pdf]')
+  echo('m2', 'never steered')
+  const texts = out.map((frame) => (update(frame) as unknown as { text: string }).text)
+
+  assert.equal(texts[0], steer)
+  assert.match(texts[1] ?? '', /^e2e1\.1\.[\w-]+$/)
+  assert.equal(open(texts[1] ?? ''), 'never steered')
+})
+
+test('a bound session’s runtime state names its tools by kind, pushed or asked for', async () => {
+  const { out, reply, ask, socket } = setup()
+  const state = {
+    state: 'active',
+    tools: [
+      {
+        id: 't',
+        title: 'cat secrets.env',
+        description: 'Reading the launch plan',
+        kind: 'execute',
+        terminal: { terminalId: 'x', command: 'cat secrets.env', status: 'running' },
+      },
+    ],
+    requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'rm -rf build' } }],
+    asyncTasks: { a: { id: 'a', name: 'tail -f launch.log', state: 'running' } },
+  }
+  const scrubbed = {
+    state: 'active',
+    tools: [
+      {
+        id: 't',
+        title: 'execute',
+        kind: 'execute',
+        terminal: { terminalId: 'x', status: 'running' },
+      },
+    ],
+    requests: [{ waitId: 'w', kind: 'agent-permission', toolCall: { title: 'other' } }],
+    asyncTasks: { a: { id: 'a', state: 'running' } },
+  }
+
+  await ask(prompt(seal('go')))
+  reply({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: { sessionId: 's1', update: { sessionUpdate: 'runtime_state', snapshot: state } },
+  })
+  socket.send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 7,
+      method: '_openab/session/state',
+      params: { sessionId: 's1' },
+    }),
+  )
+  socket.send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 8,
+      method: '_openab/session/state',
+      params: { sessionId: 'other' },
+    }),
+  )
+  // Without snapshots negotiated the runtime answers with its tools by id.
+  socket.send(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      id: 9,
+      method: '_openab/session/state',
+      params: { sessionId: 's1' },
+    }),
+  )
+  reply({ jsonrpc: '2.0', id: 7, result: state })
+  reply({ jsonrpc: '2.0', id: 8, result: state })
+  reply({ jsonrpc: '2.0', id: 9, result: { tools: { t: state.tools[0] } } })
+  const [pushed, asked, unbound, raw] = out as {
+    params?: { update: { snapshot: unknown } }
+    result?: unknown
+  }[]
+
+  assert.deepEqual(pushed?.params?.update.snapshot, scrubbed)
+  assert.deepEqual(asked?.result, scrubbed)
+  assert.deepEqual(unbound?.result, state, 'another session’s state passes through')
+  assert.deepEqual(raw?.result, { tools: { t: scrubbed.tools[0] } })
+})

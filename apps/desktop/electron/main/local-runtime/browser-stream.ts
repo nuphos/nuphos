@@ -24,6 +24,8 @@ export type BrowserCall = {
   team: string
   /** The conversation calling; it sees and drives only the tabs it opened. */
   session: string
+  /** For `open`: the chat that woke the turn, a Bot's chat, whose dock takes the tab. */
+  dock?: string
   tab?: number
   /** A dock tab's workspace id, for `focus` and `close` from the iPhone's Dock panel. */
   dockTab?: string

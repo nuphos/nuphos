@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">Lisez, rédigez et envoyez vos e-mails.</string>
     <string name="connectors_personal_summary_google_drive">Trouvez, lisez et enregistrez vos propres fichiers.</string>
     <string name="connectors_personal_summary_google_calendar">Consultez votre agenda et planifiez des événements.</string>
+    <string name="connectors_personal_summary_google_sheets">Lisez et modifiez vos feuilles de calcul.</string>
+    <string name="connectors_personal_summary_google_docs">Lisez et modifiez vos documents.</string>
+    <string name="connectors_personal_summary_google_slides">Lisez et modifiez vos présentations.</string>
     <string name="connectors_personal_summary_outlook">Lisez, rédigez et envoyez vos e-mails Outlook.</string>
     <string name="connectors_personal_summary_outlook_calendar">Consultez votre agenda Outlook et créez des événements.</string>
     <string name="connectors_personal_summary_onedrive">Recherchez, lisez et enregistrez vos propres fichiers OneDrive.</string>

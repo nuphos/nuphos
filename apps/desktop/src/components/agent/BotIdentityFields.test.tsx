@@ -90,7 +90,10 @@ test('setup retry locks the existing identity while leaving the retry action ava
       }),
     )
     assert.equal(dom.document.querySelector('input')?.disabled, true)
-    assert.equal(dom.document.querySelector('fieldset')?.disabled, true)
+    assert.equal(
+      dom.document.querySelector('button[aria-label="Change avatar"]')?.hasAttribute('disabled'),
+      true,
+    )
     assert.equal(
       dom.document.querySelector('button[type="submit"]')?.hasAttribute('disabled'),
       false,

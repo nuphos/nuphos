@@ -1,0 +1,143 @@
+---
+title: "AWS"
+description: "透過引導式設定連接團隊自己的 AWS 帳號，讓 Bot 與任務以短期存取權在其中工作。"
+---
+
+這一頁協助你連接團隊已經擁有的 AWS 帳號，讓你的 Bot 與任務可以檢視並處理 EKS 叢集、EC2 執行個體、S3 bucket 與 Lambda 函式等資源。
+
+Nuphos 絕不儲存 AWS 存取金鑰。你會在自己的帳號中建立一個只有你的 Nuphos 團隊能使用的 **IAM 角色**。每當 Bot 或任務需要使用 AWS，Nuphos 會借用這個角色大約一小時，之後存取權就會到期。角色的權限就是硬性上限：無論要求 Bot 做什麼，都不會超出這些權限。
+
+## 開始之前
+
+- **你需要在 Nuphos 團隊中擁有管理員角色。** 連接 AWS 會讓 Bot 與任務在真實的雲端帳號中執行操作，所以只有**管理員**可以新增或移除。也只有管理員可以儲存或移除這個連線。請見[團隊與角色](/zh-Hant/team/members-and-roles)。
+- **你需要在要連接的 AWS 帳號中擁有建立 IAM 角色與身分提供者的權限。**
+- **先選好帳號。** 請連接你希望 Bot 在其中工作的帳號，而不只是你剛好登入的那一個。許多團隊會把 staging 與 production 建成兩個獨立連線，以便分享給不同的人。
+
+## 引導式設定（建議）
+
+如果你的電腦上已安裝 AWS CLI（`aws`），並已登入你要連接的帳號，Nuphos 可以在新任務中替你完成設定。
+
+<Steps>
+  <Step title="開啟 AWS 連接器">
+    開啟**連接器**，找到 **AWS**，然後開始新的連線。Nuphos 會在這台電腦上尋找 AWS CLI。
+  </Step>
+  <Step title="開始引導式設定">
+    Nuphos 找到 CLI 後，你會看到**接下來交給 Nuphos 處理。**以及三個步驟：**檢查你的帳號**、**設定連線**與**驗證並連接**。按一下**在任務中設定**，這台電腦上就會開啟一個新任務。
+
+    {/* shot: aws-guided-setup */}
+  </Step>
+  <Step title="確認帳號與存取權">
+    任務會先檢查你的 CLI 登入的是哪個 AWS 帳號，請確認是你要的帳號。接著，在建立任何資源之前，它會詢問 Bot 應該被允許做哪些事。建議先從唯讀存取權開始，之後可以再放寬。
+  </Step>
+  <Step title="等待完成">
+    任務會建立身分提供者與角色，然後替你儲存並測試連線。你不需要把任何內容貼到 Nuphos。
+  </Step>
+</Steps>
+
+當 AWS 帳號出現在你的連線中，而且它的叢集與執行個體開始出現在 Nuphos 裡，就表示設定成功。
+
+破壞性或高風險的雲端變更會等待你的核准，個別操作則遵循 [自動模式與完整存取](/zh-Hant/security/auto-mode)。請見[核准](/zh-Hant/use/approvals)。
+
+如果 Nuphos 找不到 CLI，或你按一下**改為手動設定**，就會看到下方的主控台逐步指南。
+
+## 在 AWS 主控台手動設定
+
+對話框會帶你完成五個步驟，以下說明每個步驟的作用。
+
+<Steps>
+  <Step title="建立身分提供者">
+    在 IAM 主控台開啟 **Identity providers → Add provider**，然後選擇**OpenID Connect**：
+
+    - **Provider URL:** `https://nuphos.ai`
+    - **Audience:** `sts.amazonaws.com`
+
+    按一下 **Add provider**。如果你已經在這個 AWS 帳號中新增過，請按**下一步**略過。
+  </Step>
+  <Step title="建立角色與信任關係">
+    開啟 **IAM → Create role**，選擇 **Web identity**。選取 `nuphos.ai` 提供者與 `sts.amazonaws.com` audience。接著按一下 **Add condition**：key 填 `nuphos.ai:sub`、condition 選 `StringEquals`，值填入你團隊的值（對話框會顯示，可直接複製）。完成後的信任政策如下：
+
+    ```json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Federated": "arn:aws:iam::<your-account-id>:oidc-provider/nuphos.ai"
+          },
+          "Action": "sts:AssumeRoleWithWebIdentity",
+          "Condition": {
+            "StringEquals": {
+              "nuphos.ai:aud": "sts.amazonaws.com",
+              "nuphos.ai:sub": "nuphos:team:<your-team-id>"
+            }
+          }
+        }
+      ]
+    }
+    ```
+
+    <Warning>
+      不要移除 `nuphos.ai:sub` 條件。它把角色鎖定在你的團隊；少了它，任何 Nuphos 團隊都能承擔這個角色。
+    </Warning>
+  </Step>
+  <Step title="新增權限">
+    選擇 Nuphos 在這個帳號中可以做哪些事：
+
+    - **從最小權限開始**：為你使用的服務選擇唯讀政策，例如 `AmazonEC2ReadOnlyAccess` 與 `AmazonS3ReadOnlyAccess`。
+    - **或直接使用 `AdministratorAccess`**：對全新或專用帳號來說最簡單，但 Bot 可以變更任何東西。
+  </Step>
+  <Step title="命名並建立角色">
+    為角色命名（例如 `NuphosRole`）。確認信任政策同時包含 `aud` 與 `sub` 條件，然後按一下 **Create role**。
+  </Step>
+  <Step title="綁定角色">
+    開啟新角色，從摘要中複製它的 **ARN**，貼到 **IAM 角色 ARN**（格式類似 `arn:aws:iam::123456789012:role/NuphosRole`），然後按一下**綁定**。
+  </Step>
+</Steps>
+
+當對話框關閉、帳號出現在你的連線中，就表示設定成功。Nuphos 會在儲存前先測試角色，所以有問題的信任政策會立即失敗，而不是之後才出錯。
+
+## 誰可以使用這個連線
+
+在對話框中，**誰可以使用**決定哪些隊友可以為自己的 Bot 與任務選取這個帳號。新連線預設只有你能使用。一旦分享出去，就只有管理員可以管理它。請見 [誰可以使用連線](/zh-Hant/security/access-control)。
+
+雲端帳號還有兩條額外規則：
+
+- 只有**管理員**與**編輯者**可以使用雲端帳號。檢視者即使列在名單上也無法使用。
+- 在共用聊天中，傳送訊息的人與聊天擁有者都必須獲准使用這個帳號。
+
+## 常見權限錯誤
+
+| 你看到的狀況 | 代表什麼 | 怎麼處理 |
+| --- | --- | --- |
+| 按一下**綁定**時出現 `role_not_assumable` | Nuphos 無法借用這個角色。信任政策有誤，或仍在更新中。 | 確認提供者 URL 是 `https://nuphos.ai`、audience 是 `sts.amazonaws.com`，且 `sub` 是 `nuphos:team:<your-team-id>`。等一分鐘後再試一次。 |
+| 你無法開始新的 AWS 連線 | 你不是管理員。 | 請管理員連接這個帳號。 |
+| 你的 Bot 或任務沒有這個帳號可選 | 你不在它的**誰可以使用**名單上，或你是檢視者。 | 請管理員把它分享給你。 |
+| 任務執行時出現 `AccessDenied` 或 `aws_role_permission_denied` | IAM 角色不允許該操作。 | 請負責管理這個 AWS 帳號的人，為角色加上範圍最小的缺少權限。 |
+
+詳情請見[權限錯誤](/zh-Hant/troubleshooting/permission-errors#雲端權限錯誤)。
+
+## 存取權如何運作
+
+| | |
+| --- | --- |
+| **Nuphos 如何取得存取權** | 透過 `sts:AssumeRoleWithWebIdentity` 承擔你的 IAM 角色 |
+| **如何擋住其他團隊** | `sub` 條件 `nuphos:team:<team-id>` |
+| **存取權持續多久** | 大約一小時，需要時才重新建立 |
+| **Nuphos 儲存什麼** | 只有角色 ARN，絕不儲存你的 AWS 金鑰 |
+
+每個 AWS 連線都使用這個 OIDC 信任政策；沒有這個政策的角色無法被承擔。完整的安全設計請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。
+
+## 後續步驟
+
+<CardGroup cols={2}>
+  <Card title="Kubernetes 叢集" icon="dharmachakra" href="/zh-Hant/infrastructure/clusters">
+    瀏覽 Nuphos 在你帳號中找到的 EKS 叢集。
+  </Card>
+  <Card title="誰可以使用連線" icon="users" href="/zh-Hant/security/access-control">
+    把帳號分享給適合的隊友。
+  </Card>
+  <Card title="GCP" icon="google" href="/zh-Hant/connectors/gcp">
+    用相同方式連接 Google Cloud 專案。
+  </Card>
+</CardGroup>

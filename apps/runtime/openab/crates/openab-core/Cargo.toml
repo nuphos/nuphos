@@ -22,7 +22,8 @@ futures-util = "0.3"
 rand = "0.10"
 clap = { version = "4", features = ["derive"] }
 rpassword = "7"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "multipart", "json", "blocking", "stream"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "multipart", "json", "blocking", "stream", "query"] }
+webpki-root-certs = "1"
 bytes = "1"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
@@ -33,10 +34,10 @@ tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
 rustls = { version = "0.23", optional = true }
 tokio-rustls = { version = "0.26", optional = true }
 webpki-roots = { version = "1", optional = true }
-cron = "0.16.0"
+cron = "0.17.0"
 chrono = { version = "0.4.44", features = ["serde"] }
 chrono-tz = "0.10.4"
-emojis = "0.8"
+emojis = "0.9"
 sha2 = "0.11"
 tempfile = "3.27.0"
 aws-sdk-secretsmanager = { version = "1", optional = true, default-features = false, features = ["default-https-client", "rt-tokio"] }

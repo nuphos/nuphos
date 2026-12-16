@@ -45,18 +45,35 @@ export function parseSecretFields(value: unknown): SecretField[] | undefined {
 
 /** The request as plain text asks it, where no secure input card is drawn. */
 export function withoutSecretCard(input: Record<string, unknown>): Record<string, unknown> {
-  const { secretName: _secretName, fields: _fields, site: _site, ...plain } = input
+  const {
+    secretName: _secretName,
+    fields: _fields,
+    site: _site,
+    forConnector: _forConnector,
+    ...plain
+  } = input
 
   return plain
 }
 
-/** A request's `fields` and `site` as its record keeps them; nothing unless it may ask them. */
+/**
+ * A request's `fields` and `site` as its record keeps them, or `forConnector` when
+ * its one value is sealed for manage_connector; nothing unless it may ask them.
+ */
 export function secretFieldsOf(input: {
   category?: unknown
   secretName?: unknown
   fields?: unknown
   site?: unknown
-}): { fields?: SecretField[]; site?: string } {
+  forConnector?: unknown
+}): { fields?: SecretField[]; site?: string; forConnector?: true } {
+  if (
+    input.category === 'credential' &&
+    typeof input.secretName === 'string' &&
+    input.fields === undefined &&
+    input.forConnector === true
+  )
+    return { forConnector: true }
   const fields = secretFieldsProblem(input) === null ? parseSecretFields(input.fields) : undefined
 
   return fields && typeof input.site === 'string' ? { fields, site: input.site } : {}
@@ -113,6 +130,12 @@ export const secretSchema = {
     .describe(
       "With `fields`: the host name of the site they will be entered on, lowercase, exactly as the page's address has it, e.g. www.example.com (add :port only when the address has one). The card shows it to the user, and `fill` enters the values only on a page of that site.",
     ),
+  forConnector: z
+    .boolean()
+    .optional()
+    .describe(
+      'With `secretName` and no `fields`: the value is for manage_connector. The answer gives a sealed handle, not a file.',
+    ),
 }
 
 const SECRET_INSTRUCTION =
@@ -126,7 +149,15 @@ const SECRET_FIELDS_INSTRUCTION =
   'Never read, print, echo or copy the files, never put a value in an `eval` script, and do not read the filled inputs back from the page. ' +
   'If the answer gives a single path and lists no fields, the user is on an older app that cannot draw several: ask for each field in its own card, with only `secretName`.'
 
+const CONNECTOR_SECRET_INSTRUCTION =
+  'The user sees a secure input card below your message; point to it in one short sentence that refers to "the card below" (never "above"). ' +
+  'Their answer, a new message, gives a `nuphos-sealed:` handle in place of the value: pass it to manage_connector where the value goes. It works once, in this conversation, for 15 minutes.'
+
 /** What the agent does once a secure input card is asked, and with its answer. */
-export function secretInstruction(fields: SecretField[] | undefined): string {
-  return fields ? SECRET_FIELDS_INSTRUCTION : SECRET_INSTRUCTION
+export function secretInstruction(fields: SecretField[] | undefined, forConnector = false): string {
+  return fields
+    ? SECRET_FIELDS_INSTRUCTION
+    : forConnector
+      ? CONNECTOR_SECRET_INSTRUCTION
+      : SECRET_INSTRUCTION
 }

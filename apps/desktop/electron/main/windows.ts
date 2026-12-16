@@ -190,6 +190,8 @@ export function createWindow(
   })
   win.on('focus', () => rememberAppWindowFocus(win))
   closeLastWindowToTray(win, () => !isAppQuitting() && appWindows.size < 2, showMainWindow)
+  // Hidden to the tray, a window keeps running, so a voice call in it would keep the microphone.
+  win.on('close', () => win.webContents.send('window:closing'))
   win.on('closed', () => forgetAppWindow(win))
 
   win.webContents.setWindowOpenHandler(({ url }) => {

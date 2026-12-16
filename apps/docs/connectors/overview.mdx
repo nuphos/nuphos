@@ -17,8 +17,9 @@ There are two kinds:
   Sentry, Notion or Slack.
 - **Personal accounts** belong to you. Your Bots and Tasks use them to act as
   you, and nobody else on the team can use them. You can connect GitHub,
-  Linear, Gmail, Google Drive, Google Calendar, Outlook, Outlook Calendar,
-  OneDrive and Microsoft Teams this way.
+  Linear, Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs,
+  Google Slides, Outlook, Outlook Calendar, OneDrive and Microsoft Teams this
+  way.
 
 <Frame caption="Browse team connectors and personal accounts from the Connectors catalog.">
   <img className="block dark:hidden" src="/images/shots/connectors-dialog-light.avif" alt="The Connectors dialog with Search connectors, Manage connections, and Communication and Projects & tasks listings" />
@@ -54,11 +55,15 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add team connectors, team MCP servers, webhooks and Box computers, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
+| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
 | **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are private to them alone (except GitHub and GitLab), and use their own personal accounts. |
 
 New members join as Editors unless an Admin picks another role.
+
+An Admin can also ask a Bot or Task to add, change or remove a team connector
+for them. Keys go on a secure card, and an Admin approves each risky change.
+See [Let a Task manage connectors](/connectors/from-a-task).
 
 ### Change who can use a team connector
 
@@ -85,8 +90,9 @@ uses it. Once it's shared, only Admins can change the list.
     connections → My connections**.
   </Step>
   <Step title="Pick the account">
-    Search for GitHub, Linear, Gmail, Google Drive, Google Calendar, Outlook,
-    Outlook Calendar, OneDrive or Microsoft Teams, then click **Connect**.
+    Search for GitHub, Linear, Gmail, Google Drive, Google Calendar, Google
+    Sheets, Google Docs, Google Slides, Outlook, Outlook Calendar, OneDrive or
+    Microsoft Teams, then click **Connect**.
   </Step>
   <Step title="Approve in your browser">
     Sign in to the tool and approve the request.
@@ -105,15 +111,30 @@ A personal account is not a shared team account. If a Bot opens a pull request
 or sends an email through it, the work shows up as yours. Check which account a
 Task is using before you ask it to publish anything.
 
-Gmail, Google Drive and Google Calendar may need a one-time setup by an Admin.
-See [Gmail, Google Drive & Google Calendar](/connectors/google-workspace).
+Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs and Google
+Slides may need a one-time setup by an Admin. See
+[Gmail, Google Drive, Calendar, Sheets, Docs & Slides](/connectors/google-workspace).
+
+### Multiple accounts for the same tool
+
+For **GitHub** and **Linear**, you can keep more than one personal account
+connected at the same time. Open **Connectors → Manage connections → My
+connections**, click the connected tool, then click **Connect another account**.
+
+<Note>
+  For **Gmail**, **Google Drive**, **Google Calendar**, **Outlook**, **Outlook
+  Calendar**, **OneDrive** and **Microsoft Teams**, you can connect one account
+  per Nuphos team. To switch to a different account in the same team, click
+  **Disconnect** on the current one and connect the other account. If you belong
+  to several Nuphos teams, you can connect a different account in each team.
+</Note>
 
 ## Choose what a Task can use
 
 By default, a chat starts with **All** selected in the **Credentials** picker,
 which lets the Task use every connector you have access to — including
-connectors added or shared with you later. Custom MCP servers are the
-exception: they stay opt-in and are never included automatically.
+connectors added or shared with you later. For team administrators, that
+includes the team's custom MCP servers.
 
 To limit a chat to specific accounts instead, open the **Credentials** picker
 and switch from **All** to only the connectors this Task should use. You can
@@ -136,8 +157,8 @@ available in your app:
   **Asana**, **Trello**, **Figma**, **Canva**, **Vercel**.
 - **Data, documents & mail:** **MongoDB**, **Supabase**, **Upstash**,
   **Notion**, **Plaud**, **Resend**, **Gmail**, **Google Drive**,
-  **Google Calendar**, **Outlook**, **Outlook Calendar**, **OneDrive**,
-  **Microsoft Teams**.
+  **Google Calendar**, **Google Sheets**, **Google Docs**, **Google Slides**,
+  **Outlook**, **Outlook Calendar**, **OneDrive**, **Microsoft Teams**.
 - **Observability & compliance:** **Grafana**, **Better Stack**,
   **Uptime Kuma**, **Sentry**, **PostHog**, **SonarQube**, **Vanta**,
   **Secureframe**.
@@ -179,7 +200,7 @@ the key or app at the tool's side.
   <Card title="GitHub" icon="github" href="/connectors/github">
     Let Bots read code, push branches and open pull requests.
   </Card>
-  <Card title="Gmail, Google Drive & Google Calendar" icon="google" href="/connectors/google-workspace">
+  <Card title="Gmail, Google Drive, Calendar, Sheets, Docs & Slides" icon="google" href="/connectors/google-workspace">
     Connect your own Google accounts.
   </Card>
   <Card title="MCP" icon="plug" href="/connectors/mcp">

@@ -1,10 +1,11 @@
+import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { AppError } from '@/lib/errors'
 
-import { requestBoxUpdate } from './box-update'
+import { requestComputerUpdate } from './computer-update'
 import { latestRuntimeRelease, newerRuntimeVersion, RUNTIME_RELEASES_URL } from './runtime-release'
 import { claudeCodePreviewRuntimeStatus } from './runtime-status'
 
-import type { BoxUpdateTarget } from './box-update'
+import type { UpdateTarget } from './computer-update'
 import type { RuntimeInstance } from './runtime-instances'
 import type { PreviewRuntimeStatus } from './runtime-status'
 
@@ -44,14 +45,15 @@ export async function runtimeStatusWithUpdate(
   return { ...status, runtimeUpdate: await runtimeUpdateStatus(instance.provider, status) }
 }
 
-/** Only a team administrator's route can request an update; only a Box's agents update from here. */
+/** An agent on a computer updates from here, by whoever manages that computer. */
 export async function requestRuntimeUpdate(
   teamId: string,
   instance: RuntimeInstance,
   actorId?: string,
-  target?: BoxUpdateTarget,
+  target?: UpdateTarget,
 ) {
-  if (instance.kind === 'local' && actorId)
-    return requestBoxUpdate(teamId, instance.id, actorId, target)
+  const ref = instance.kind === 'local' ? parseLocalRuntimeId(instance.id) : undefined
+
+  if (ref && actorId) return requestComputerUpdate(teamId, actorId, ref, target)
   throw new AppError(409, 'runtime_not_managed', 'Update this agent on its host.')
 }

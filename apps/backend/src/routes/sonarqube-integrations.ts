@@ -43,7 +43,11 @@ sonarqubeIntegrationsRoutes.get('/', async (c) => {
     { projection: { sonarqubeIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.sonarqubeIntegrations ?? []).map(sonarqubePublicView) })
+  return c.json({
+    integrations: (doc?.sonarqubeIntegrations ?? []).map((binding) =>
+      sonarqubePublicView(binding, c),
+    ),
+  })
 })
 
 sonarqubeIntegrationsRoutes.post(

@@ -60,7 +60,7 @@
     <string name="composer_runtime_wait">请等正在发送的消息或上传完成，再切换运行环境。</string>
     <string name="composer_loading_runtimes">正在加载运行环境…</string>
     <string name="composer_no_runtimes">没有可用的运行环境。</string>
-    <string name="composer_no_runtimes_body">在你的电脑上打开 Nuphos，即可添加 Box 或连接你自己的电脑。</string>
+    <string name="composer_no_runtimes_body">在你的电脑上打开 Nuphos，向 Nuphos 租一台电脑，或连接你自己的电脑。</string>
     <string name="composer_manage_runtimes">管理电脑和运行环境</string>
     <string name="composer_refresh_runtimes">刷新运行环境</string>
     <string name="composer_move_to">移至 %1$s？</string>

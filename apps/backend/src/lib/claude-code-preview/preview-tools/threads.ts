@@ -174,7 +174,7 @@ export function threadToolModule(
       {
         name: 'list_agent_runtimes',
         description:
-          "List the agents (runtimes) your threads can run on: the team's, and those on your Boxes and computers, with each one's readiness, " +
+          "List the agents (runtimes) your threads can run on: the team's, and those on your computers, with each one's readiness, " +
           'usage quota and the models it offers. Use it to pick a runtimeId or model for create_thread ' +
           "or update_task, for example when a thread has hit its agent's usage limit. " +
           'Agents listed in sharesQuotaWith are signed in to the same account and run out ' +

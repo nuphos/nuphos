@@ -1,4 +1,4 @@
-import { MotionConfig, Reorder } from 'framer-motion'
+import { MotionConfig, Reorder } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { api } from '../../api'

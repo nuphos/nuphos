@@ -3,18 +3,16 @@
 //
 // Why script detection exists: "reply in the user's language" is not enough
 // for Chinese. Under dense technical prose the model drifts from Traditional
-// into Simplified characters (鏡像→镜像, 資料→资料) because most Chinese
-// DevOps training text is Simplified. Naming the script explicitly in the
+// into Simplified characters (鏡像→镜像, 資料→资料) because most online Chinese
+// technical text is Simplified. Naming the script explicitly in the
 // instruction ("Traditional Chinese") is a far stronger conditioning signal
 // than asking the model to infer it from the transcript at generation time.
 
 export type ChineseScript = 'traditional' | 'simplified'
 
 // Character pairs whose forms differ between scripts, picked from
-// high-frequency function words plus the DevOps vocabulary that dominates
-// these conversations — technical prose is exactly where drift happens, so
-// those words pull the most weight. Parallel lists: SIMPLIFIED_ONLY[i] is the
-// simplified form of TRADITIONAL_ONLY[i].
+// high-frequency function words plus technical vocabulary — technical prose is
+// where drift happens, so those words pull the most weight. Parallel lists:
 const TRADITIONAL_ONLY =
   '們會發這對說時東車經現話見記語讀邊達過還進遠違連問間門頭買賣樂書寫學習為無級紅組給絡絕統繼維網職聯辦華單價眾優傳傷體鏡資複據應變讓認識設試誤環節訊號務態狀負載庫隊線錯刪權證簽鑰關開圖斷續請幫個從點機電腦顯驗鍵'
 const SIMPLIFIED_ONLY =

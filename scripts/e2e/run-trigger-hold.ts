@@ -52,7 +52,6 @@ const startBackend = async () => {
       NUPHOS_JWT_SECRET: 'local-e2e-jwt-secret-not-a-production-credential',
       MONGODB_URI: mongoUri,
       MONGODB_DB: DB,
-      ATLAS_REDIS_ENABLED: 'true',
       ATLAS_REDIS_SENTINELS: `127.0.0.1:${String(sentinelPort)}`,
       NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
       NUPHOS_LOCAL_STACK: 'true',

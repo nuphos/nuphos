@@ -34,11 +34,23 @@ struct RootView: View {
         }
         .background(Theme.canvas.ignoresSafeArea())
         .animation(.easeInOut(duration: 0.25), value: isSignedIn)
+        #if os(iOS) && !targetEnvironment(macCatalyst) && !NUPHOS_SHARE_EXTENSION
+        .onChange(of: session.generation, initial: true) { _, _ in
+            NuphosWatchBridge.shared.clear()
+        }
+        .onChange(of: session.aiConsentAccepted && session.user != nil && !session.unverified) { _, valid in
+            if !valid { NuphosWatchBridge.shared.clear() }
+        }
+        #endif
         .task { await session.restore() }
         #if os(iOS) && !NUPHOS_SHARE_EXTENSION
         // This iPhone as a computer follows the signed-in account (off unless the build has the runtime).
         .task(id: "\(session.token ?? "")\n\(session.user?.id ?? "")") {
             ThisIPhone.shared.signedIn(token: session.token, userId: session.user?.id)
+        }
+        // Team plans bought in the App Store that billing hasn't confirmed yet.
+        .task(id: session.token) {
+            if let token = session.token { await PlanShop.deliverUnfinished(token: token) }
         }
         #endif
         // nuphos.ai's "Open in Nuphos" hands the page over as nuphos://open.
@@ -50,6 +62,11 @@ struct RootView: View {
             if phase == .active, leftApp {
                 leftApp = false
                 if session.unverified { Task { await session.restore() } }
+            }
+            // Saved accounts a launch before the first unlock could not read are read again once open.
+            if phase == .active, session.savedAccounts.error != nil, case .signedOut = session.state, !session.addingAccount {
+                try? session.savedAccounts.reload()
+                if session.savedAccounts.error == nil { Task { await session.restore() } }
             }
         }
         // On iOS, notifications are asked for once Home opens (MobileOnboardingEntry), after AI data

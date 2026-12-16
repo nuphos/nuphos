@@ -1,0 +1,67 @@
+---
+title: "Monid"
+description: "Let the agent search the web, scrape pages and enrich data through Monid on your team's included budget."
+---
+
+Monid lets the agent fetch data you do not have yet. [Monid](https://monid.ai)
+is a catalog of paid data endpoints from many providers, such as web search,
+page scraping, social media posts, company and people lookups, and maps. When
+your Nuphos server offers Monid, you do not connect anything: the agent uses the
+server's Monid account and spends from your team's monthly budget.
+
+## Ask for the data
+
+Ask in a Task the way you would ask a teammate, for example "Find the five most
+recent posts from @acme on X and summarize them." The agent searches Monid for a
+suitable endpoint, checks its price, runs it and reads the result.
+
+Each run is charged the cost Monid reports for it. A run the agent stops before
+it finishes usually costs nothing, but a stop Monid cannot confirm in time ends
+the run as completed, billed for the time it ran.
+
+## Your monthly budget
+
+Each team has an included amount of Monid spend per month, in US dollars. A run
+holds part of what is left while it runs and is charged its real cost when it
+finishes. When the budget is used up, runs stop until the first day of the next
+month (UTC). There is no overage.
+
+A single run is also capped. The agent sets a lower limit when a run should cost
+less.
+
+## What you can't do yet
+
+- **Only read-only endpoints run.** Endpoints that create something that lasts or
+  bills over time, such as a phone number, an inbox or a machine, or that act
+  outside their response, such as sending a message, are refused. To use them,
+  sign up with Monid and use your own Monid account outside the included budget.
+- **Usage is not shown in the app yet.** Ask the agent how much budget is left.
+
+## On a self-hosted server
+
+Monid is off until you set a Monid API key on the backend. The key stays on
+the backend: agents only reach it through the backend, which checks every
+request and the team's budget.
+
+| Variable | What it does |
+| --- | --- |
+| `MONID_API_KEY` | Your Monid workspace API key. Without it the agent is not offered Monid. |
+| `MONID_DEFAULT_MONTHLY_INCLUDED_USD` | The monthly budget of every team, in US dollars. `0`, the default, gives teams none. |
+| `MONID_MAX_RUN_COST_USD` | The most a single run may cost. Defaults to `1`. |
+| `MONID_WEBHOOK_SECRET` | The signing secret of a Monid webhook pointed at `<your backend>/monid/webhook` for the `run.*` and `wallet.balance_exhausted` events. Recommended, so runs the agent stopped waiting for are still counted. |
+
+All teams share your Monid wallet. Set a budget or a run cap on the Monid
+workspace as well, so the wallet cannot be spent faster than you expect. When
+the key is rejected or the wallet is empty, every team's runs stop and the
+backend logs `monid.account_unavailable`.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Connectors" icon="plug" href="/connectors/overview">
+    Connect the tools and accounts your team already uses.
+  </Card>
+  <Card title="Self-hosting" icon="server" href="/developers/self-host">
+    Run Nuphos on your own infrastructure.
+  </Card>
+</CardGroup>

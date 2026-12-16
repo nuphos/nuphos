@@ -151,8 +151,9 @@ export function runtimeTunnelEvents(
       })
     },
     onMessage: (event: MessageEvent) => {
-      if (typeof event.data !== 'string') return
-      const data = event.data
+      // A binary frame arrives as an ArrayBuffer.
+      const data =
+        typeof event.data === 'string' ? event.data : Buffer.from(event.data as ArrayBuffer)
 
       void tunnel?.then((attached) => {
         attached?.receive(data)

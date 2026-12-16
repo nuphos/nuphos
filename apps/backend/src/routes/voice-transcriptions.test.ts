@@ -10,7 +10,11 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 let subscribed = true
 
 useBoxInstaboxLimit({
-  teamVcpuLimit: async () => ({ limit: subscribed ? 4 : 0, own: subscribed }),
+  teamVcpuLimit: async () => ({
+    limit: subscribed ? 4 : 0,
+    own: subscribed,
+    source: subscribed ? 'stripe' : null,
+  }),
 })
 
 const { voiceTranscriptionsRoutes } = await import('@/routes/voice-transcriptions')
@@ -112,5 +116,42 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
       Response.json({ error: { message: 'nope' } }, { status: 500 })) as unknown as typeof fetch
 
     expect((await transcribe({ file: audio })).status).toBe(503)
+  })
+})
+
+describe('GET /teams/:teamId/voice-transcriptions/access', () => {
+  const access = () => app.request('/access')
+  const code = async (res: Response) =>
+    ((await res.json()) as { error: { code: string } }).error.code
+
+  test('lets a subscribed team record', async () => {
+    const res = await access()
+
+    expect(res.status).toBe(204)
+    expect(sent).toBeNull()
+  })
+
+  test('refuses a team without a subscription, as a transcription would', async () => {
+    subscribed = false
+    const res = await access()
+
+    expect(res.status).toBe(402)
+    expect(await code(res)).toBe('subscription_required')
+  })
+
+  test('lets every team in when the deployment has no billing service', async () => {
+    subscribed = false
+    config.box.billingUrl = undefined
+
+    expect((await access()).status).toBe(204)
+  })
+
+  test('is unavailable without a server key, before any plan check', async () => {
+    subscribed = false
+    config.voice = { openaiBaseUrl: 'https://api.openai.com/v1' }
+    const res = await access()
+
+    expect(res.status).toBe(503)
+    expect(await code(res)).toBe('voice_unavailable')
   })
 })

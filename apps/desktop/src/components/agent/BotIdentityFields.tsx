@@ -1,10 +1,12 @@
-import { Loader2 } from 'lucide-react'
+import { Loader2, Pencil } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../i18n'
-import { Button } from '../ui/button'
-
 import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { Field } from '../../views/settings/shared'
+import { inputClasses } from '../../views/settings/styles'
+import { Modal } from '../Modal'
+import { Button } from '../ui/button'
 
 import { AgentAvatarGrid } from './AgentAvatarGrid'
 import { AvatarBackgroundPicker } from './AvatarBackgroundPicker'
@@ -22,7 +24,6 @@ export function BotIdentityFields({
   onAvatarChange,
   background,
   onBackgroundChange,
-  photo,
   busy,
   disabled = false,
   submitLabel,
@@ -31,40 +32,55 @@ export function BotIdentityFields({
 }: {
   name: string
   onNameChange: (name: string) => void
-  avatar?: BotAvatarFile
+  avatar: BotAvatarFile
   onAvatarChange: (avatar: BotAvatarFile) => void
-  /** The tint a character sits on; a photo has none. */
+  /** The tint the character sits on. */
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
-  photo?: string
   busy: boolean
   disabled?: boolean
   submitLabel: string
   /** A partially created Bot keeps its identity while setup is retried. */
   identityLocked?: boolean
+  /** Fields under the name, such as Public and the Runtime. */
   children?: ReactNode
 }) {
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
+  const [picking, setPicking] = useState(false)
   const shown = preview ?? avatar
+  const face = (size: string) => (
+    <span className={`relative ${size} shrink-0`}>
+      <span
+        className="absolute inset-0 rounded-full"
+        style={{ background: botAvatarBackgroundColor(background) }}
+      />
+      <BotAvatarImage file={shown} className={`relative ${size} object-contain`} />
+    </span>
+  )
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        {shown ? (
-          <span className="relative size-10 shrink-0">
-            <span
-              className="absolute inset-0 rounded-full"
-              style={{ background: botAvatarBackgroundColor(background) }}
-            />
-            <BotAvatarImage file={shown} className="relative size-10 object-contain" />
-          </span>
-        ) : (
-          <img src={photo} alt="" className="size-10 shrink-0 rounded-full object-cover" />
-        )}
+      {/* The face is picked in its own dialog, so the form stays short. */}
+      <button
+        type="button"
+        aria-label={t('Change avatar')}
+        title={t('Change avatar')}
+        disabled={busy || identityLocked}
+        onClick={() => setPicking(true)}
+        className="group relative self-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-line-focus disabled:cursor-default"
+      >
+        {face('size-16')}
+        {/* Says the face is editable; a bare avatar doesn't read as a button. */}
+        <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border border-main bg-elevated text-secondary shadow-sm group-hover:text-main group-disabled:hidden">
+          <Pencil className="size-3" strokeWidth={2.25} />
+        </span>
+      </button>
+      <Field label={t('Name')}>
         <input
           aria-label={t('Bot name')}
-          placeholder={t('Name')}
           autoFocus
+          // The modal would otherwise land on the avatar button, the first control.
+          data-autofocus
           maxLength={120}
           value={name}
           disabled={busy || identityLocked}
@@ -73,8 +89,11 @@ export function BotIdentityFields({
             if (event.key !== 'Escape') event.stopPropagation()
             if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
           }}
-          className="min-w-0 flex-1 rounded-md border border-main bg-main px-3 py-2 text-[13px] text-main outline-none focus:border-line-focus"
+          className={inputClasses}
         />
+      </Field>
+      {children}
+      <div className="flex justify-end">
         <Button
           type="submit"
           variant="neutral"
@@ -85,15 +104,27 @@ export function BotIdentityFields({
           {submitLabel}
         </Button>
       </div>
-      {children}
-      <fieldset disabled={busy || identityLocked} className="m-0 min-w-0 border-0 p-0">
-        <AgentAvatarGrid value={avatar} onChange={onAvatarChange} onPreview={setPreview} />
-        {avatar && (
-          <div className="mt-3">
+      {picking && (
+        <Modal
+          open
+          title={t('Change avatar')}
+          appearance="prompt"
+          width={440}
+          focusFirstControl={false}
+          onClose={() => setPicking(false)}
+        >
+          <div className="titlebar-no-drag flex flex-col gap-3 px-5 pt-1 pb-5">
+            <div className="flex justify-center py-1">{face('size-16')}</div>
+            <AgentAvatarGrid value={avatar} onChange={onAvatarChange} onPreview={setPreview} />
             <AvatarBackgroundPicker value={background} onChange={onBackgroundChange} />
+            <div className="flex justify-end">
+              <Button type="button" variant="neutral" size="sm" onClick={() => setPicking(false)}>
+                {t('Done')}
+              </Button>
+            </div>
           </div>
-        )}
-      </fieldset>
+        </Modal>
+      )}
     </>
   )
 }

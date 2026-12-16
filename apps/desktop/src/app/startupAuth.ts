@@ -4,6 +4,7 @@
 
 import { api } from '../api'
 import { claimComposerDrafts } from '../components/agent/panel/composerDrafts'
+import { startSidebarAccount } from '../components/sidebar/sidebarModeStore'
 import { identifyUser } from '../lib/analytics'
 
 import { setStorageAccount } from './accountStorage'
@@ -26,7 +27,10 @@ export async function enterAs(user: UserInfo): Promise<AuthState> {
   const accounts = await readAccounts()
 
   // Without the list, state is still kept apart: under the user, never unscoped.
-  setStorageAccount(accounts.find((a) => a.active)?.key ?? `${user.id}@unlisted`)
+  const account = accounts.find((a) => a.active)?.key ?? `${user.id}@unlisted`
+
+  setStorageAccount(account)
+  startSidebarAccount(account)
   identifyUser(user)
   claimComposerDrafts(user.id)
 
@@ -37,6 +41,8 @@ async function readStartup(): Promise<AuthState> {
   const status = await api.authStatus().catch(() => ({ loggedIn: false }) as const)
 
   if (status.loggedIn) return enterAs(status.user)
+
+  startSidebarAccount(null)
 
   return { status: 'anonymous', accounts: await readAccounts() }
 }

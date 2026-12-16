@@ -1,0 +1,262 @@
+import SwiftUI
+import WatchConnectivity
+
+enum WatchAppName {
+    static let display = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Nuphos"
+}
+
+struct PhoneGuide: View, Identifiable {
+    let title, place, detail: String
+    var id: String { title + place + detail }
+    var back: () -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: "iphone")
+                Text(title).font(.system(size: 14, weight: .semibold))
+            }.padding(.leading, 8).padding(.trailing, 47)
+                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .background(Ink.canvas).zIndex(2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: place).font(.system(size: 14, weight: .semibold)).minimumScaleFactor(0.86)
+                    Text(verbatim: detail).foregroundStyle(Ink.secondary).font(.system(size: 13))
+                }.fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
+            }.clipped().contentShape(Rectangle())
+            Button(action: back) {
+                Text("回到對話").font(.system(size: 14, weight: .medium))
+                    .frame(maxWidth: .infinity, minHeight: 35)
+                    .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
+            }
+        }.padding(.horizontal, 6).padding(.bottom, 4).foregroundStyle(Ink.text)
+            .buttonStyle(Press()).background(Ink.canvas.ignoresSafeArea())
+            .ignoresSafeArea(.container, edges: .top).privacySensitive()
+    }
+}
+
+
+@main
+struct NuphosCompanionApp: App {
+    var body: some Scene { WindowGroup { LiveDirectory() } }
+}
+
+@MainActor
+final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
+    @Published private(set) var live: LiveTarget?
+    @Published private(set) var checking = true
+    @Published private(set) var problem: LiveProblem?
+    @Published private(set) var items: [LiveTarget] = []
+    @Published private(set) var more: UUID?
+    @Published var position = 0
+    @Published private(set) var history = PickerHistory()
+    var section: PickerSection { history.section }
+    var canSwitch: Bool { GroupPolicy.access != .off }
+
+    func changeSection() {
+        guard canSwitch, !checking, live == nil else { return }
+        let restore = history.change(position: position, count: items.count)
+        items = []
+        more = nil
+        position = restore
+        load()
+    }
+    private var ticket = UUID()
+    private var selecting = false
+
+    override init() {
+        super.init()
+        guard WCSession.isSupported() else { checking = false; problem = .offline; return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
+                             error: Error?) {
+        Task { @MainActor in self.syncSelection() }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        Task { @MainActor in
+            self.reset()
+            self.syncSelection()
+        }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        if session.isReachable { Task { @MainActor in self.syncSelection() } }
+    }
+
+    private func reset() {
+        ticket = UUID()
+        live = nil
+        items = []
+        position = 0
+        history = PickerHistory()
+        more = nil
+        selecting = false
+        checking = false
+    }
+
+    func invalidate(_ binding: UUID) {
+        guard live?.id == binding else { return }
+        reset()
+        syncSelection()
+    }
+
+    func syncSelection() {
+        guard !selecting else { return }
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else {
+            checking = false; problem = .offline
+            return
+        }
+        if live == nil { load(); return }
+        let token = UUID()
+        ticket = token
+        Task {
+            let result = await WristTransport.call(.status)
+            guard ticket == token else { return }
+            if case .target(let target) = result, target?.id == live?.id { return }
+            reset()
+            load()
+        }
+    }
+
+    func load(more next: UUID? = nil) {
+        guard !selecting else { return }
+        checking = true
+        problem = nil
+        let token = UUID()
+        ticket = token
+        Task {
+            guard ticket == token else { return }
+            let action: LiveQuery.Action = section == .groups ? .groups(more: next) : .directory(more: next)
+            let reply = await WristTransport.call(action)
+            guard ticket == token else { return }
+            checking = false
+            switch reply {
+            case .menu(let choices, let continuation):
+                guard choices.allSatisfy({ $0.isGroup == (section == .groups) }) else {
+                    reset()
+                    problem = .changed
+                    return
+                }
+                if next == nil { items = [] }
+                items += choices
+                position = min(position, max(items.count - 1, 0))
+                more = continuation
+            case .failure(let error):
+                reset()
+                problem = error
+            default:
+                reset()
+                problem = .service
+            }
+        }
+    }
+
+    func choose(_ item: LiveTarget) {
+        guard !checking, live == nil, items.indices.contains(position), items[position] == item else { return }
+        let token = UUID()
+        ticket = token
+        checking = true
+        selecting = true
+        Task {
+            let reply = await WristTransport.call(.choose(item.id))
+            guard ticket == token else { return }
+            checking = false
+            selecting = false
+            switch reply {
+            case .target(let chosen?) where chosen.name == item.name && chosen.avatar == item.avatar
+                    && chosen.isGroup == item.isGroup && (!chosen.writable || item.writable):
+                live = chosen
+            case .failure(let error):
+                reset()
+                problem = error
+            default:
+                reset()
+                problem = .changed
+            }
+        }
+    }
+
+    func back() {
+        live = nil
+        // Revoke the old write handle and recheck the current roster on phone.
+        load()
+    }
+}
+
+private struct LiveDirectory: View {
+    @StateObject private var link = PhoneLink()
+    @Environment(\.scenePhase) private var scene
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var active: Bool { scene == .active && !dimmed }
+
+    var body: some View {
+        Group {
+            if let target = link.live {
+                LiveChat(link: link, target: target, active: active,
+                         open: Binding(get: { link.live != nil }, set: { if !$0 { link.back() } }))
+                    .id(target.id)
+            } else if showingSetup {
+                setup
+            } else {
+                picker
+            }
+        }
+        .opacity(active ? 1 : 0).allowsHitTesting(active).privacySensitive()
+        .foregroundStyle(Ink.text).buttonStyle(Press())
+        .background(Ink.canvas.ignoresSafeArea())
+        .onChange(of: scene) { _, value in
+            if value == .active { link.syncSelection() }
+        }
+    }
+
+    private var showingSetup: Bool {
+        link.items.isEmpty && link.more == nil && (link.checking || !link.canSwitch || link.problem != nil)
+    }
+
+    private var picker: some View {
+        let change: (() -> Void)? = link.canSwitch ? { link.changeSection() } : nil
+        return BotPicker(items: link.items, more: link.more, position: $link.position,
+                         reduceMotion: reduceMotion, checking: link.checking,
+                         choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
+                         section: link.section, switchMenu: change)
+            .id(link.section)
+            .ignoresSafeArea(.container)
+    }
+
+    private var instructions: String {
+        switch link.problem {
+        case .login: "請先登入 iPhone 的 \(WatchAppName.display)。"
+        case .stopped: "請在 iPhone 的 \(WatchAppName.display) 點頭像 → Apple Watch → 開啟同步。"
+        case nil: "沒有可用的 Bot 私聊。"
+        default: link.problem?.rawValue ?? "請重新整理。"
+        }
+    }
+
+    private var setup: some View {
+        VStack(spacing: 4) {
+            Text(verbatim: WatchAppName.display).font(.system(size: 13, weight: .medium))
+                .padding(.leading, 8).frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
+            if link.checking {
+                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: "讀取" + link.section.title))
+            } else {
+                VStack(spacing: 5) {
+                    Image(systemName: "iphone").font(.system(size: 22))
+                    Text(instructions).multilineTextAlignment(.center)
+                        .font(.system(size: 14)).minimumScaleFactor(0.82).foregroundStyle(Ink.secondary)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                Button { link.syncSelection() } label: {
+                    Label("重新整理", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(maxWidth: .infinity, minHeight: 35)
+                        .background(Ink.sunken, in: Capsule()).contentShape(Rectangle())
+                }
+            }
+        }.padding(.horizontal, 7).ignoresSafeArea(.container, edges: .top)
+    }
+}

@@ -3,6 +3,8 @@ import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test'
 import { config } from '@/config'
 import * as memorySlots from '@/lib/agent/memory-slots'
 import { AppError } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useDbChannels } from '@/lib/test/doubles/db-channels'
 import { useTriggerService } from '@/lib/test/doubles/trigger-service'
@@ -22,6 +24,11 @@ let connected = true
 let facts: string[] = []
 // Whether createTrigger refuses an event routine for a reason other than its connection.
 let failOther = false
+// Whether the destination team is end-to-end encrypted.
+let encrypted = false
+const team = spyOn(teamEncryption, 'teamCapabilities').mockImplementation(() =>
+  Promise.resolve(capabilities(encrypted ? 'on' : undefined)),
+)
 const memory = spyOn(memorySlots, 'getMemoryProvider').mockImplementation(
   () =>
     ({
@@ -60,12 +67,14 @@ const previous = { ...config.byos.composio }
 afterAll(() => {
   Object.assign(config.byos.composio, previous)
   memory.mockRestore()
+  team.mockRestore()
 })
 beforeEach(() => {
   created = []
   facts = []
   failOther = false
   connected = true
+  encrypted = false
   Object.assign(config.byos.composio, { apiKey: 'key', webhookSecret: 'secret' })
 })
 
@@ -138,6 +147,14 @@ test('without the account connected, the import goes on, says why and keeps the 
     'payloadFilters [{"path":"sender_email","notIn":["noreply@example.com"]}]',
   )
   expect(facts[0]).toContain('Message: Look at the new email')
+})
+
+test('in an end-to-end encrypted team, the Bot keeps no memory of the waiting routine', async () => {
+  connected = false
+  encrypted = true
+
+  expect(await importTemplate([newMail])).toEqual(['New mail: Connect your Gmail first'])
+  expect(facts).toEqual([])
 })
 
 test('any other refusal of an event routine still fails the import', async () => {

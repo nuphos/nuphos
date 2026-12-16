@@ -1,6 +1,6 @@
 import { logEvent } from '@/lib/observability'
 
-import { agentConversations, resourceLinks } from './db'
+import { resourceLinks } from './db'
 import { resourceCredentialAllowed } from './session-resource-lookup'
 import { refreshSessionResource } from './session-resources'
 
@@ -31,38 +31,19 @@ function recheckDue(resource: SessionResource, now: number) {
 async function recheck(conversation: AgentConversation, resource: SessionResource, now: number) {
   // Claim the check first, so other readers and replicas skip it until the interval passes,
   // including when the lookup below fails.
-  const claim = await agentConversations().updateOne(
+  const claim = await resourceLinks().updateOne(
     {
-      sessionId: conversation.sessionId,
-      linkedResources: {
-        $elemMatch: {
-          id: resource.id,
-          $or: [
-            { checkedAt: { $exists: false } },
-            { checkedAt: { $lte: new Date(now - RECHECK_INTERVAL_MS).toISOString() } },
-          ],
-        },
-      },
+      conversationId: conversation._id,
+      'resource.id': resource.id,
+      $or: [
+        { 'resource.checkedAt': { $exists: false } },
+        { 'resource.checkedAt': { $lte: new Date(now - RECHECK_INTERVAL_MS).toISOString() } },
+      ],
     },
-    { $set: { 'linkedResources.$.checkedAt': new Date(now).toISOString() } },
+    { $set: { 'resource.checkedAt': new Date(now).toISOString() } },
   )
 
-  if (!claim.modifiedCount) {
-    if (!conversation.resourceLinkRevision) return
-    const locked = await resourceLinks().updateOne(
-      {
-        conversationId: conversation._id,
-        'resource.id': resource.id,
-        $or: [
-          { 'resource.checkedAt': { $exists: false } },
-          { 'resource.checkedAt': { $lte: new Date(now - RECHECK_INTERVAL_MS).toISOString() } },
-        ],
-      },
-      { $set: { 'resource.checkedAt': new Date(now).toISOString() } },
-    )
-
-    if (!locked.modifiedCount) return
-  }
+  if (!claim.modifiedCount) return
   // The integration was deselected or disconnected; the next link or webhook catches up.
   if (!(await resourceCredentialAllowed(conversation, resource))) return
   await refreshSessionResource(conversation, resource)
