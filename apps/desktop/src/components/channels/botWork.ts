@@ -191,10 +191,9 @@ export function botDescendantIds(
 function isMainTurnFallback(bot: Run | undefined, botPresenceState?: string): boolean {
   const state = bot?.runtimeState
 
-  if (state)
-    return runtimeTurnActive(state) && !state.requests?.length && !state.channelIds?.length
+  if (!state) return Boolean(bot?.conversation.activeRun) || botPresenceState === 'busy'
 
-  return Boolean(bot?.conversation.activeRun) || botPresenceState === 'busy'
+  return runtimeTurnActive(state) && !state.requests?.length && !state.channelIds?.length
 }
 
 /**
