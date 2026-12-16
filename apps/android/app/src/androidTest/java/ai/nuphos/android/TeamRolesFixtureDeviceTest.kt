@@ -9,8 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,8 +32,9 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * What each team role can and can't do, on the members page and on a received invitation (#6839). Synthetic
- * data against in-memory transports; Light and Dark pictures are written when the run hands over an output directory.
+ * Each team role in one sentence with a link to the roles docs, on the members page and on a received invitation,
+ * and the confirmation before a role changes. Synthetic data against in-memory transports; Light and Dark pictures
+ * are written when the run hands over an output directory.
  */
 @RunWith(AndroidJUnit4::class)
 class TeamRolesFixtureDeviceTest {
@@ -115,39 +114,31 @@ class TeamRolesFixtureDeviceTest {
     }
 
     private fun shows(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
-    /** A row of the can / can't list, which may sit below the fold. */
-    private fun listed(text: String) = compose.onNodeWithText(text).assertExists()
 
-    @Test fun theInviteFormListsWhatTheChosenRoleCanAndCannotDo() {
+    private val editor = "Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members."
+    private val viewer = "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials."
+    private val administrator = "Everything an Editor can do, plus members, integrations and team settings."
+
+    @Test fun theInviteFormSaysWhatTheChosenRoleDoesInOneSentence() {
         renderMembers()
-        // The form shows the chosen role in one line, so the members stay in view until it is opened.
-        shows("Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.")
-        compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
+        // An invite starts as Editor: its sentence and the link to the docs, with the members still in view.
+        shows(editor)
+        compose.onNodeWithTag("role-learn-more").assertIsDisplayed().assertHasClickAction()
+        shows("Learn more")
         compose.onNodeWithTag("member-menu:ed").assertIsDisplayed()
-        bothThemes("team-roles-invite-collapsed")
-        compose.onNodeWithTag("role-summary").performClick()
-        // An invite starts as Editor: credentials yes, members no.
-        compose.onNodeWithTag("can:use-credentials").assertExists()
-        compose.onNodeWithTag("cannot:manage-members").assertExists()
-        listed("Use the team’s cloud, Kubernetes and Git credentials")
-        listed("Invite people, change roles and remove members")
         bothThemes("team-roles-invite-editor")
 
         compose.onNodeWithTag("members-invite-role").performClick()
-        shows("Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
-        shows("Everything an Editor can do, plus members, integrations and team settings.")
+        shows(viewer)
+        shows(administrator)
         bothThemes("team-roles-invite-menu")
         compose.onNodeWithTag("invite-role:VIEWER").performClick()
-        compose.onNodeWithTag("cannot:use-credentials").assertExists()
-        compose.onNodeWithTag("can:use-credentials").assertDoesNotExist()
-        compose.onNodeWithTag("can:chat").assertExists()
-        compose.onNodeWithTag("can:query-databases").assertExists()
+        compose.onNodeWithTag("role-summary").assertTextEquals(viewer)
 
         compose.onNodeWithTag("members-invite-role").performClick()
         compose.onNodeWithTag("invite-role:ADMINISTRATOR").performClick()
         shows("Role: Administrator")
-        compose.onNodeWithTag("can:manage-team-settings").assertExists()
-        assertEquals(0, compose.onAllNodes(hasTestTagPrefix("cannot:")).fetchSemanticsNodes().size)
+        compose.onNodeWithTag("role-summary").assertTextEquals(administrator)
 
         compose.onNodeWithTag("members-invite-email").performTextInput("fresh@example.com")
         compose.onNodeWithTag("members-invite-send").performClick()
@@ -158,11 +149,11 @@ class TeamRolesFixtureDeviceTest {
     @Test fun theRoleMenuExplainsEachRoleAndAsksBeforeChangingIt() {
         renderMembers()
         compose.onNodeWithTag("member-menu:ed").performScrollTo().performClick()
-        shows("Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
+        shows(viewer)
         bothThemes("team-roles-member-menu")
         compose.onNodeWithTag("member-role:ed:VIEWER").performClick()
         // Nothing is written until the change is confirmed.
-        shows("Change Eddie Editor to Viewer? Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
+        shows("Change Eddie Editor to Viewer? $viewer")
         assertEquals(emptyList<String>(), writes)
         bothThemes("team-roles-confirm")
         compose.onNodeWithTag("confirm-action").performClick()
@@ -174,7 +165,7 @@ class TeamRolesFixtureDeviceTest {
         renderMembers()
         compose.onNodeWithTag("member-menu:ed").performScrollTo().performClick()
         compose.onNodeWithTag("member-role:ed:ADMINISTRATOR").performClick()
-        shows("Change Eddie Editor to Administrator? Everything an Editor can do, plus members, integrations and team settings.")
+        shows("Change Eddie Editor to Administrator? $administrator")
         compose.onNodeWithText("Cancel").performClick()
         compose.waitForIdle()
         assertEquals(emptyList<String>(), writes)
@@ -186,29 +177,19 @@ class TeamRolesFixtureDeviceTest {
         assertEquals(0, compose.onAllNodesWithText("Admin").fetchSemanticsNodes().size)
     }
 
-    @Test fun aReceivedInvitationOpensOntoWhatTheRoleCanDo() {
+    @Test fun aReceivedInvitationSaysWhatTheRoleDoesInOneSentence() {
         renderInvitation("VIEWER")
-        shows("Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
-        compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
-        bothThemes("team-roles-invitation-collapsed")
-        compose.onNodeWithTag("role-summary").performClick()
-        compose.onNodeWithTag("can:view-team").assertExists()
-        compose.onNodeWithTag("can:query-databases").assertExists()
-        compose.onNodeWithTag("cannot:use-credentials").assertExists()
-        listed("Use the team’s cloud, Kubernetes and Git credentials")
+        compose.onNodeWithTag("role-summary").assertIsDisplayed().assertTextEquals(viewer)
+        compose.onNodeWithTag("role-learn-more").assertIsDisplayed().assertHasClickAction()
         bothThemes("team-roles-invitation-viewer")
     }
 
     @Test fun anInvitationToARoleTheAppDoesNotKnowClaimsNothing() {
-        // A role newer than the app: no other role's summary, and no list it would reach none of. iOS does the same.
+        // A role newer than the app: no other role's summary, and no link. iOS does the same.
         renderInvitation("BILLING")
         compose.onNodeWithTag("invitation:inv1").assertIsDisplayed()
         compose.onNodeWithTag("role-summary").assertDoesNotExist()
-        compose.onNodeWithTag("role-capabilities").assertDoesNotExist()
+        compose.onNodeWithTag("role-learn-more").assertDoesNotExist()
         assertEquals(0, compose.onAllNodesWithText("Edits the team’s shared work", substring = true).fetchSemanticsNodes().size)
-    }
-
-    private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("testTag starts with $prefix") { node ->
-        node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
 }

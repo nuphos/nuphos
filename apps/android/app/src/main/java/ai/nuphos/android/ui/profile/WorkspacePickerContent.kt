@@ -50,8 +50,8 @@ import coil3.compose.AsyncImage
 
 /**
  * The team switcher, as iOS's `TeamSwitcherPopover` (`TeamPickerView.swift`): a plain list of teams, each with its
- * avatar and name, the current one checked, and a last row that sets up a team. It has no header of its own: the
- * toolbar's sheet shows it under a grabber, and the Account page's pushed page already titles it.
+ * avatar and name, the current one checked, then Create team and, with a team selected, Team members. It has no
+ * header of its own: the toolbar's sheet shows it under a grabber, and the Account page's pushed page already titles it.
  * Opening or dismissing it never selects a team.
  */
 @Composable
@@ -59,7 +59,8 @@ internal fun WorkspacePickerContent(
     teams: List<Team>,
     selectedId: String?,
     onSelect: (Team) -> Unit,
-    onSetup: () -> Unit,
+    onCreate: () -> Unit,
+    onMembers: (() -> Unit)?,
 ) {
     LazyColumn(
         Modifier.fillMaxWidth().heightIn(max = 520.dp).testTag("team-switcher"),
@@ -83,21 +84,36 @@ internal fun WorkspacePickerContent(
                 if (current) Icon(painterResource(R.drawable.team_lucide_check), stringResource(R.string.profile_workspace_current),
                     Modifier.size(TeamPickerMetrics.GLYPH.dp).testTag("team-current"), tint = MaterialTheme.colorScheme.onSurface)
             }
-            // `Divider().padding(.leading, 48)`: under every team, from past the avatar to the list's edge.
-            // One device pixel, as iOS's hairline: `Dp.Hairline` would lay out with no height at all.
-            HorizontalDivider(Modifier.padding(start = TeamPickerMetrics.DIVIDER_LEADING.dp).testTag("team-divider"),
-                thickness = with(LocalDensity.current) { 1.toDp() }, color = IosColor.separator)
+            // Under every team, from past the avatar to the list's edge.
+            TeamPickerDivider()
         }
-        item(key = "team:setup") {
-            TeamPickerRow(Modifier.clickable(role = Role.Button, onClick = onSetup).testTag("team-setup")) {
-                Box(Modifier.size(TeamPickerMetrics.AVATAR.dp).testTag("team-setup-mark"), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.team_lucide_plus), null, Modifier.size(TeamPickerMetrics.GLYPH.dp),
-                        tint = MaterialTheme.colorScheme.onSurface)
-                }
-                Text(stringResource(R.string.profile_workspace_setup), Modifier.weight(1f), style = IosText.body,
-                    fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
+        item(key = "team:create") {
+            TeamPickerAction(R.drawable.team_lucide_plus, stringResource(R.string.shell_create_workspace), "team-create", onCreate)
         }
+        // iOS shows Team members only with a team selected, under its own divider.
+        if (onMembers != null) item(key = "team:members") {
+            TeamPickerDivider()
+            TeamPickerAction(R.drawable.home_lucide_users, stringResource(R.string.members_title), "team-members", onMembers)
+        }
+    }
+}
+
+/** The 48-in hairline under a row: `Divider().padding(.leading, 48)`, one device pixel as iOS's hairline. */
+@Composable
+private fun TeamPickerDivider() {
+    // `Dp.Hairline` would lay out with no height at all.
+    HorizontalDivider(Modifier.padding(start = TeamPickerMetrics.DIVIDER_LEADING.dp).testTag("team-divider"),
+        thickness = with(LocalDensity.current) { 1.toDp() }, color = IosColor.separator)
+}
+
+/** An action row: a 16dp Lucide glyph centred in a 28 frame, as `LucideIcon(...).frame(width: 28, height: 28)`, and a medium label. */
+@Composable
+private fun TeamPickerAction(icon: Int, label: String, tag: String, onClick: () -> Unit) {
+    TeamPickerRow(Modifier.clickable(role = Role.Button, onClick = onClick).testTag(tag)) {
+        Box(Modifier.size(TeamPickerMetrics.AVATAR.dp).testTag("$tag-mark"), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(TeamPickerMetrics.GLYPH.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
+        Text(label, Modifier.weight(1f), style = IosText.body, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

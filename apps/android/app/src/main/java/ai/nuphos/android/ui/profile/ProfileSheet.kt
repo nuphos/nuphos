@@ -50,7 +50,7 @@ import ai.nuphos.android.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onDismiss: () -> Unit) {
+fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (() -> Unit)? = null, workspacePicker: (@Composable (onBack: () -> Unit, onMembers: (() -> Unit)?) -> Unit)? = null, teamId: String? = null, showIntegrations: Boolean = false, membersPage: (@Composable (onClose: () -> Unit) -> Unit)? = null, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val injectedVoice = ai.nuphos.android.voice.LocalVoiceServices.current
     val voiceServices = remember(context, injectedVoice) { injectedVoice ?: ai.nuphos.android.voice.deviceVoiceServices(context) }
@@ -135,7 +135,8 @@ fun ProfileSheet(user: NuphosUser, workspaceName: String? = null, onWorkspace: (
         }
         if (choosingWorkspace && workspacePicker != null) {
             PushedPage(stringResource(R.string.profile_workspace), { choosingWorkspace = false }) {
-                workspacePicker { choosingWorkspace = false }
+                // Team members pushes over the switcher, and back returns to it.
+                workspacePicker({ choosingWorkspace = false }, if (membersPage != null) ({ showingMembers = true }) else null)
             }
         }
         if (showingMembers && membersPage != null) {

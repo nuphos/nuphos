@@ -1,0 +1,152 @@
+---
+title: "連接器"
+description: "連接團隊的工具與你自己的帳號，讓 Bot 與任務能在 GitHub、Linear、你的雲端等環境中工作。"
+---
+
+[連接器](/zh-Hant/concepts#連接器)讓 Nuphos 能存取外部工具：GitHub、Linear、Slack、你的雲端帳號、Gmail 等等。你的 Bot 與任務只能在你連接的工具中工作。
+
+開始使用不需要連接器。任務可以立即處理你自己電腦上的程式碼，之後再新增連接器即可。
+
+連接器分為兩種：
+
+- **團隊連接器**屬於團隊。由管理員連接工具，再選擇還有誰可以使用。大多數工具都是這種方式，例如 AWS、Sentry、Notion 或 Slack。
+- **個人帳號**屬於你本人。你的 Bot 與任務會用它們以你的身分行事，團隊中的其他人都無法使用。你可以用這種方式連接 GitHub、Linear、Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs、Google Slides、Outlook、Outlook Calendar、OneDrive 與 Microsoft Teams。
+
+<Frame caption="從連接器目錄瀏覽團隊連接器與個人帳號。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/connectors-dialog-light.avif" alt="連接器對話框，顯示搜尋連接器、管理連線，以及溝通、專案與任務分類清單" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/connectors-dialog-dark.avif" alt="連接器對話框，顯示搜尋連接器、管理連線，以及溝通、專案與任務分類清單" />
+</Frame>
+
+## 連接團隊工具
+
+<Steps>
+  <Step title="開啟連接器">
+    按一下側邊欄底部的**連接器**。
+  </Step>
+  <Step title="找到工具">
+    在搜尋框輸入工具名稱，然後按一下它。
+  </Step>
+  <Step title="登入或貼上金鑰">
+    依照該工具自己的步驟操作。有些工具會開啟登入頁面，有些會要求 API 金鑰或雲端角色。本節中各工具的指南有詳細說明。
+  </Step>
+  <Step title="選擇誰可以使用">
+    在**誰可以使用**底下，可以只留給自己、分享給**團隊中的所有人**，或挑選特定成員。
+  </Step>
+</Steps>
+
+當工具出現在**管理連線** → **與團隊分享**底下，或你只留給自己時出現在**我的連線**底下，就代表連接成功。
+
+### 誰可以新增與變更團隊連接器
+
+你能做的事取決於你的[團隊角色](/zh-Hant/team/members-and-roles)：
+
+| 角色 | 你能做的事 |
+| --- | --- |
+| **管理員** | 新增團隊連接器、團隊 MCP server、webhook 與來自 Nuphos 的電腦，並可移除任何與團隊分享的連接器或變更其分享設定（私人連接器只有擁有者能變更或移除）。 |
+| **編輯者** | 無法新增或移除團隊連接器。可使用共用的雲端憑證、kubeconfig 與 GitHub 或 GitLab 連線、核准資料庫變更，並管理已連接工具上的可用性監控。 |
+| **檢視者** | 無法新增或移除連接器，也無法取得雲端憑證、kubeconfig 或 GitHub、GitLab 權杖。可以對團隊資料庫執行唯讀查詢、使用僅屬於自己的非雲端私人連線（GitHub 與 GitLab 除外），以及使用自己的個人帳號。 |
+
+除非管理員選擇其他角色，否則新成員加入時都是編輯者。
+
+管理員也可以請 Bot 或任務代為新增、變更或移除團隊連接器。金鑰會輸入在安全卡片上，每項有風險的變更都由管理員核准。請見[讓任務管理連接器](/zh-Hant/connectors/from-a-task)。
+
+### 變更誰可以使用團隊連接器
+
+<Steps>
+  <Step title="開啟連接器">
+    按一下**連接器** → **管理連線**，然後按一下該連接器。
+  </Step>
+  <Step title="編輯存取清單">
+    在**存取權**底下選擇**私人**、**團隊中的所有人**或**特定成員**，然後按一下**儲存存取權**。
+  </Step>
+</Steps>
+
+{/* shot: connector-access — a connector's Access section with Private, Everyone in the team and Specific people */}
+
+連接器為私人時，只有連接它的成員可以變更誰能使用。一旦分享出去，就只有管理員可以變更清單。
+
+## 連接個人帳號
+
+<Steps>
+  <Step title="開啟連接器">
+    按一下側邊欄底部的**連接器**，然後按一下**管理連線** → **我的連線**。
+  </Step>
+  <Step title="挑選帳號">
+    搜尋 GitHub、Linear、Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs、Google Slides、Outlook、Outlook Calendar、OneDrive 或 Microsoft Teams，然後按一下**連接**。
+  </Step>
+  <Step title="在瀏覽器中核准">
+    登入該工具並核准請求。
+  </Step>
+</Steps>
+
+當帳號顯示**已連接**與你的名字，且該列顯示**僅限自己**時，就代表連接成功。
+
+<Frame caption="已連接的個人帳號會出現在我的連線底下，並標示為僅限自己。">
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/personal-accounts-list-light.avif" alt="管理連線的我的連線畫面，列出標示為僅限自己且已連接的 GitHub、Gmail 與 Google Calendar" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/personal-accounts-list-dark.avif" alt="管理連線的我的連線畫面，列出標示為僅限自己且已連接的 GitHub、Gmail 與 Google Calendar" />
+</Frame>
+
+個人帳號不是團隊共用帳號。如果 Bot 透過它開啟 Pull Request 或寄送電子郵件，這些工作會顯示為你做的。在請任務發布任何內容之前，先確認它正在使用哪個帳號。
+
+Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 可能需要管理員先進行一次性設定。請見 [Gmail、Google Drive、Calendar、Sheets、Docs 與 Slides](/zh-Hant/connectors/google-workspace)。
+
+### 同一工具的多個帳號
+
+**GitHub** 與 **Linear** 可以同時保持連接多個個人帳號。開啟**連接器** → **管理連線** → **我的連線**，按一下已連接的工具，然後按一下**再連接一個帳號**。
+
+<Note>
+  **Gmail**、**Google Drive**、**Google Calendar**、**Outlook**、**Outlook Calendar**、**OneDrive** 與 **Microsoft Teams** 在每個 Nuphos 團隊中只能連接一個帳號。若要在同一個團隊中改用其他帳號，請在目前的帳號上按一下**中斷連接**，再連接另一個帳號。如果你屬於多個 Nuphos 團隊，可以在每個團隊中連接不同的帳號。
+</Note>
+
+## 選擇任務可以使用的項目
+
+預設情況下，聊天開始時**憑證**選擇器會選取**全部**，讓任務使用你有權存取的每個連接器，包括之後才新增或分享給你的連接器。對團隊管理員來說，這也包括團隊的自訂 MCP server。
+
+若要讓聊天只使用特定帳號，請開啟**憑證**選擇器，從**全部**改為只勾選這個任務應該使用的連接器。你只能挑選已分享給你的連接器。
+
+工具本身的權限仍然適用。唯讀金鑰即使在[完整存取](/zh-Hant/security/auto-mode)模式下也仍然是唯讀。具破壞性或高風險的雲端變更仍會請求你的[核准](/zh-Hant/use/approvals)。
+
+## 尋找連接器
+
+開啟**連接器**，使用搜尋框或分類清單查看 App 中所有可用的工具：
+
+- **雲端與基礎架構：** **AWS**、**Google Cloud / Firebase**、**Microsoft Azure**、**Tencent Cloud**、**Alibaba Cloud**、**Volcengine**、**Huawei Cloud**、**Linode**、**Hetzner Cloud**、**Cloudflare**、**Zeabur**、**Kubernetes**、**Tailscale**、**instabox**。
+- **程式碼、追蹤與設計：** **GitHub**、**GitLab**、**Linear**、**Jira**、**Asana**、**Trello**、**Figma**、**Canva**、**Vercel**。
+- **資料、文件與郵件：** **MongoDB**、**Supabase**、**Upstash**、**Notion**、**Plaud**、**Resend**、**Gmail**、**Google Drive**、**Google Calendar**、**Google Sheets**、**Google Docs**、**Google Slides**、**Outlook**、**Outlook Calendar**、**OneDrive**、**Microsoft Teams**。
+- **可觀測性與合規：** **Grafana**、**Better Stack**、**Uptime Kuma**、**Sentry**、**PostHog**、**SonarQube**、**Vanta**、**Secureframe**。
+- **訊息與自訂工具：** **Slack**、**Discord**、**Lark (Feishu)**、**WhatsApp**，以及**[自訂 MCP server](/zh-Hant/connectors/mcp)**。
+
+部分連接器在 Nuphos 中也有專屬頁面可瀏覽資源。你的 Bot 與任務仍可使用已連接帳號允許的所有內容，不只限於這些頁面顯示的項目。
+
+## 連接器如何登入
+
+| 登入方式 | 範例 | 要檢查什麼 |
+| --- | --- | --- |
+| 由 Nuphos 擔任的雲端角色 | AWS、Google Cloud / Firebase、Microsoft Azure 與支援的中國雲端服務 | 角色的信任設定與權限 |
+| OAuth 登入頁面 | GitLab、Linear、PostHog、Cloudflare | 你核准的帳號、專案與權限 |
+| API 金鑰或用戶端密碼 | Notion、Grafana、Linode、Hetzner、Upstash | 金鑰的擁有者、能存取的範圍與到期時間 |
+
+Nuphos 會加密儲存金鑰。詳情請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。在你自己電腦上執行的任務，也可以使用你已在該電腦上登入的工具。
+
+## 檢查與移除連接器
+
+連接之後，請任務做一個小型讀取，例如列出專案，確認它連到正確的帳號。
+
+若要移除團隊連接器，管理員要開啟**連接器** → **管理連線**，按一下該連接器，再按一下**中斷連接**（私人連線只有擁有者能移除，且擁有者必須是管理員；分享後任何管理員都能移除）。任何成員都可以用相同方式中斷自己的個人帳號。曾使用它的 Bot 與任務會失去存取權。移除連接器不會刪除該工具本身中的任何內容。若要完全切斷存取，也請在工具端撤銷金鑰或應用程式。
+
+## 後續步驟
+
+<CardGroup cols={2}>
+  <Card title="GitHub" icon="github" href="/zh-Hant/connectors/github">
+    讓 Bot 讀取程式碼、推送分支並開啟 Pull Request。
+  </Card>
+  <Card title="Gmail、Google Drive、Calendar、Sheets、Docs 與 Slides" icon="google" href="/zh-Hant/connectors/google-workspace">
+    連接你自己的 Google 帳號。
+  </Card>
+  <Card title="MCP" icon="plug" href="/zh-Hant/connectors/mcp">
+    從 Claude Code、Codex 或其他 AI 工具操作 Nuphos。
+  </Card>
+  <Card title="存取控制" icon="lock" href="/zh-Hant/security/access-control">
+    查看每個團隊角色能做的所有事。
+  </Card>
+</CardGroup>

@@ -1,0 +1,59 @@
+---
+title: "GitLab"
+description: "连接 gitlab.com 或自托管的 GitLab 实例。"
+---
+
+Nuphos 通过 **OAuth** 连接 GitLab：gitlab.com 开箱即用，自托管实例则需要你先创建一次 OAuth 应用。连接后，代理就能处理 merge request、pipeline、issue 和仓库内容。
+
+## 连接
+
+### gitlab.com
+
+<Steps>
+  <Step title="开始连接">
+    在**连接器 → 连接 → GitLab** 中，将主机保留为 `https://gitlab.com` 并进行授权。浏览器会打开 GitLab 的授权同意页面。
+  </Step>
+  <Step title="批准并返回">
+    批准所请求的范围。GitLab 会重定向回桌面版 App（通过 `nuphos://gitlab-callback` 链接），连接随即完成。
+  </Step>
+</Steps>
+
+### 自托管 GitLab
+
+如果是自托管实例，你需要提供自己的 OAuth 应用：
+
+<Steps>
+  <Step title="在你的 GitLab 上创建 OAuth 应用">
+    在你的 GitLab 中（Admin Area → Applications，或群组/用户级别的应用）创建一个应用，范围设为 **`api`**、**`read_user`**、**`read_repository`**、**`write_repository`**，并将 **redirect URI** 设为 Nuphos 对话框中显示的值（它指向 Nuphos 后端的 `/gitlab-app/setup`）。
+  </Step>
+  <Step title="在 Nuphos 中输入主机和应用凭据">
+    将 **GitLab 主机**设为你的实例网址（例如 `https://gitlab.example.com`），粘贴 **Application ID** 和 **Secret**，然后按上述方式授权。
+  </Step>
+</Steps>
+
+<Note>
+  Nuphos 会对 GitLab 主机应用 SSRF 防护：私有地址、回环地址和云元数据地址都会被拒绝。请使用真实且可访问的 HTTPS 主机。
+</Note>
+
+## 在 Nuphos App 中
+
+无需离开 Nuphos，就能浏览已连接的命名空间，包括 merge request、pipeline 和仓库内容。
+
+## 代理能为你做什么
+
+当代码和 CI 都可见时，代理就能把已部署的内容与它的来源关联起来。你可以这样问它：
+
+- *“部署 pipeline 通过了吗？这次发布了什么？”*：它会读取 pipeline 及其背后的 commit。
+- *“上次合并后生产环境就坏了，改了什么？”*：它会把事故发生的时间窗口与已合并的 MR 对照，并读取 diff。
+- *“为这件事创建一个 issue，并附上失败的 pipeline 链接。”*：请指定项目，并在发布前检查预计创建的 issue。
+
+## 权限与授权
+
+由团队管理员连接这个绑定。私有连接只能由所有者使用、更改或移除；其他连接也可以由管理员使用、更改和移除。请见[成员列表](/zh-Hans/security/access-control)。在让代理使用连接之前，先在对话中选中它。无论提示词或权限模式如何，服务商本身的权限始终是最外层的限制。
+
+具有破坏性或高风险的云变更会等待你的审批；工单、仓库写入和其他例行操作则遵循[自动模式和完全访问](/zh-Hans/security/auto-mode)，除非你明确要求代理先确认，否则不会请求审批。请见[审批](/zh-Hans/use/approvals)。
+
+## 注意事项
+
+- 对于自托管实例，每个实例只需创建**一次** OAuth 应用；之后的连接方式就和 gitlab.com 相同。
+- 令牌会加密保存并自动刷新。

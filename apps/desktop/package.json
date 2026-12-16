@@ -1,7 +1,7 @@
 {
   "name": "k8s-gui",
   "private": true,
-  "version": "0.171.0",
+  "version": "0.172.0",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -24,7 +24,7 @@
     "electron-updater": "^6.8.11",
     "node-pty": "^1.1.0",
     "posthog-node": "^5.35.2",
-    "undici": "^7.30.1"
+    "undici": "^7.30.5"
   },
   "devDependencies": {
     "@base-ui/react": "^1.5.0",
@@ -160,7 +160,8 @@
       "binaries": [
         "Contents/Resources/local-runtime/cua-driver",
         "Contents/Resources/local-runtime/cua-permission",
-        "Contents/Resources/local-runtime/mac-screen-host"
+        "Contents/Resources/local-runtime/mac-screen-host",
+        "Contents/Resources/local-runtime/point-helper"
       ]
     },
     "win": {

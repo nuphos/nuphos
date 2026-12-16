@@ -286,7 +286,7 @@ struct MobileOnboardingPreview: View {
                 try Task.checkCancellation()
                 cloudAvailable = devices.boxAvailable == true && devices.canCreateBox == true
                 cloudBox = devices.devices.first { $0.box != nil && $0.access == "manage" }
-                let usage: BoxUsage = try await WorkspaceAPI.request("teams/\(teamID)/box-usage", token: token)
+                let usage: BoxUsage = try await WorkspaceAPI.request("teams/\(teamID)/computer-usage", token: token)
                 try Task.checkCancellation()
                 boxUsage = usage
             }
@@ -367,7 +367,7 @@ struct MobileOnboardingPreview: View {
         defer { creatingBox = false }
         do {
             let created: AgentDevice = try await WorkspaceAPI.request(
-                "agent/devices/boxes", token: token, method: "POST",
+                NewBox.path, token: token, method: "POST",
                 body: .object(["teamId": .string(team.id)])
             )
             guard session.token == token, store?.selectedTeam?.id == team.id else { return }

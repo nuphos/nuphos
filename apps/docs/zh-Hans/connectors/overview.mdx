@@ -1,0 +1,152 @@
+---
+title: "连接器"
+description: "连接团队的工具和你自己的账号，让 Bot 和任务能在 GitHub、Linear、你的云等环境中工作。"
+---
+
+[连接器](/zh-Hans/concepts#连接器)让 Nuphos 能访问外部工具：GitHub、Linear、Slack、你的云账号、Gmail 等等。你的 Bot 和任务只能在你连接的工具中工作。
+
+开始使用并不需要连接器。任务可以立即处理你自己电脑上的代码，之后再添加连接器即可。
+
+连接器分为两种：
+
+- **团队连接器**属于团队。由管理员连接工具，再选择还有谁可以使用。大多数工具都是这种方式，例如 AWS、Sentry、Notion 或 Slack。
+- **个人账号**属于你本人。你的 Bot 和任务会用它们以你的身份行事，团队中的其他人都无法使用。你可以用这种方式连接 GitHub、Linear、Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs、Google Slides、Outlook、Outlook Calendar、OneDrive 和 Microsoft Teams。
+
+<Frame caption="在连接器目录中浏览团队连接器和个人账号。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/connectors-dialog-light.avif" alt="连接器对话框，显示搜索连接器、管理连接，以及沟通、项目与任务分类列表" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/connectors-dialog-dark.avif" alt="连接器对话框，显示搜索连接器、管理连接，以及沟通、项目与任务分类列表" />
+</Frame>
+
+## 连接团队工具
+
+<Steps>
+  <Step title="打开连接器">
+    点击侧边栏底部的**连接器**。
+  </Step>
+  <Step title="找到工具">
+    在搜索框中输入工具名称，然后点击它。
+  </Step>
+  <Step title="登录或粘贴密钥">
+    按照该工具自己的步骤操作。有些工具会打开登录页面，有些会要求提供 API 密钥或云角色。本节中各工具的指南有详细说明。
+  </Step>
+  <Step title="选择谁可以使用">
+    在**谁可以使用**下方，可以只留给自己、共享给**团队所有成员**，或挑选指定成员。
+  </Step>
+</Steps>
+
+当工具出现在**管理连接** → **与团队共享**下方，或者你只留给自己时出现在**我的连接**下方，就说明连接成功。
+
+### 谁可以添加和更改团队连接器
+
+你能做的事取决于你的[团队角色](/zh-Hans/team/members-and-roles)：
+
+| 角色 | 你能做的事 |
+| --- | --- |
+| **管理员** | 添加团队连接器、团队 MCP server、webhook 和来自 Nuphos 的电脑，并可移除任何与团队共享的连接器或更改其共享设置（私有连接器只有所有者能更改或移除）。 |
+| **编辑者** | 无法添加或移除团队连接器。可以使用共享的云凭据、kubeconfig 以及 GitHub 或 GitLab 连接，审批数据库变更，并管理已连接工具上的可用性监控。 |
+| **查看者** | 无法添加或移除连接器，也无法获取云凭据、kubeconfig 或 GitHub、GitLab 令牌。可以对团队数据库运行只读查询、使用仅属于自己的非云私有连接（GitHub 和 GitLab 除外），以及使用自己的个人账号。 |
+
+除非管理员选择其他角色，否则新成员加入时都是编辑者。
+
+管理员也可以让 Bot 或任务代为添加、更改或移除团队连接器。密钥会在安全卡片上输入，每项有风险的变更都由管理员审批。请见[让任务管理连接器](/zh-Hans/connectors/from-a-task)。
+
+### 更改谁可以使用团队连接器
+
+<Steps>
+  <Step title="打开连接器">
+    点击**连接器** → **管理连接**，然后点击该连接器。
+  </Step>
+  <Step title="编辑访问列表">
+    在**访问权限**下方选择**私有**、**团队所有成员**或**指定成员**，然后点击**保存访问权限**。
+  </Step>
+</Steps>
+
+{/* shot: connector-access — a connector's Access section with Private, Everyone in the team and Specific people */}
+
+连接器为私有时，只有连接它的成员可以更改谁能使用。一旦共享出去，就只有管理员可以更改列表。
+
+## 连接个人账号
+
+<Steps>
+  <Step title="打开连接器">
+    点击侧边栏底部的**连接器**，然后点击**管理连接** → **我的连接**。
+  </Step>
+  <Step title="挑选账号">
+    搜索 GitHub、Linear、Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs、Google Slides、Outlook、Outlook Calendar、OneDrive 或 Microsoft Teams，然后点击**连接**。
+  </Step>
+  <Step title="在浏览器中批准">
+    登录该工具并批准请求。
+  </Step>
+</Steps>
+
+当账号显示**已连接**和你的名字，并且该行显示**仅自己**时，就说明连接成功。
+
+<Frame caption="已连接的个人账号会出现在我的连接下方，并标记为仅自己。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/personal-accounts-list-light.avif" alt="管理连接中的我的连接视图，列出标记为仅自己且已连接的 GitHub、Gmail 和 Google Calendar" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/personal-accounts-list-dark.avif" alt="管理连接中的我的连接视图，列出标记为仅自己且已连接的 GitHub、Gmail 和 Google Calendar" />
+</Frame>
+
+个人账号不是团队共享账号。如果 Bot 通过它创建 Pull Request 或发送邮件，这些工作会显示为你做的。在让任务发布任何内容之前，先确认它正在使用哪个账号。
+
+Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 可能需要管理员先进行一次性设置。请见 [Gmail、Google Drive、Calendar、Sheets、Docs 和 Slides](/zh-Hans/connectors/google-workspace)。
+
+### 同一工具的多个账号
+
+**GitHub** 和 **Linear** 可以同时连接多个个人账号。打开**连接器** → **管理连接** → **我的连接**，点击已连接的工具，然后点击**再连接一个账号**。
+
+<Note>
+  **Gmail**、**Google Drive**、**Google Calendar**、**Outlook**、**Outlook Calendar**、**OneDrive** 和 **Microsoft Teams** 在每个 Nuphos 团队中只能连接一个账号。若要在同一个团队中改用其他账号，请在当前账号上点击**断开连接**，再连接另一个账号。如果你属于多个 Nuphos 团队，可以在每个团队中连接不同的账号。
+</Note>
+
+## 选择任务可以使用的内容
+
+默认情况下，聊天开始时**凭据**选择器会选中**全部**，让任务使用你有权访问的每个连接器，包括之后才添加或共享给你的连接器。对团队管理员来说，这也包括团队的自定义 MCP server。
+
+若要让聊天只使用特定账号，请打开**凭据**选择器，从**全部**改为只勾选这个任务应该使用的连接器。你只能挑选已共享给你的连接器。
+
+工具本身的权限仍然适用。只读密钥即使在[完全访问](/zh-Hans/security/auto-mode)模式下也仍然是只读的。具有破坏性或高风险的云变更仍会请求你的[审批](/zh-Hans/use/approvals)。
+
+## 查找连接器
+
+打开**连接器**，使用搜索框或分类列表查看应用中所有可用的工具：
+
+- **云与基础设施：** **AWS**、**Google Cloud / Firebase**、**Microsoft Azure**、**Tencent Cloud**、**Alibaba Cloud**、**Volcengine**、**Huawei Cloud**、**Linode**、**Hetzner Cloud**、**Cloudflare**、**Zeabur**、**Kubernetes**、**Tailscale**、**instabox**。
+- **代码、跟踪与设计：** **GitHub**、**GitLab**、**Linear**、**Jira**、**Asana**、**Trello**、**Figma**、**Canva**、**Vercel**。
+- **数据、文档与邮件：** **MongoDB**、**Supabase**、**Upstash**、**Notion**、**Plaud**、**Resend**、**Gmail**、**Google Drive**、**Google Calendar**、**Google Sheets**、**Google Docs**、**Google Slides**、**Outlook**、**Outlook Calendar**、**OneDrive**、**Microsoft Teams**。
+- **可观测性与合规：** **Grafana**、**Better Stack**、**Uptime Kuma**、**Sentry**、**PostHog**、**SonarQube**、**Vanta**、**Secureframe**。
+- **消息与自定义工具：** **Slack**、**Discord**、**Lark (Feishu)**、**WhatsApp**，以及**[自定义 MCP server](/zh-Hans/connectors/mcp)**。
+
+部分连接器在 Nuphos 中还有专属页面，用于浏览资源。你的 Bot 和任务仍可使用已连接账号允许的所有内容，不限于这些页面显示的内容。
+
+## 连接器如何登录
+
+| 登录方式 | 示例 | 需要检查什么 |
+| --- | --- | --- |
+| 由 Nuphos 承担的云角色 | AWS、Google Cloud / Firebase、Microsoft Azure 以及支持的中国云服务 | 角色的信任设置和权限 |
+| OAuth 登录页面 | GitLab、Linear、PostHog、Cloudflare | 你批准的账号、项目和权限 |
+| API 密钥或客户端密钥 | Notion、Grafana、Linode、Hetzner、Upstash | 密钥的所有者、能访问的范围以及过期时间 |
+
+Nuphos 会加密保存密钥。详情请见 [IAM 信任模型](/zh-Hans/security/iam-trust)。在你自己电脑上运行的任务，也可以使用你已在该电脑上登录的工具。
+
+## 检查和移除连接器
+
+连接之后，让任务执行一次小规模读取，例如列出项目，确认它连接到正确的账号。
+
+若要移除团队连接器，管理员需要打开**连接器** → **管理连接**，点击该连接器，再点击**断开连接**（私有连接只有所有者能移除，且所有者必须是管理员；共享后任何管理员都能移除）。任何成员都可以用同样的方式断开自己的个人账号。使用过它的 Bot 和任务会失去访问权限。移除连接器不会删除该工具本身中的任何内容。若要彻底切断访问，还需要在工具端撤销密钥或应用。
+
+## 后续步骤
+
+<CardGroup cols={2}>
+  <Card title="GitHub" icon="github" href="/zh-Hans/connectors/github">
+    让 Bot 读取代码、推送分支并创建 Pull Request。
+  </Card>
+  <Card title="Gmail、Google Drive、Calendar、Sheets、Docs 和 Slides" icon="google" href="/zh-Hans/connectors/google-workspace">
+    连接你自己的 Google 账号。
+  </Card>
+  <Card title="MCP" icon="plug" href="/zh-Hans/connectors/mcp">
+    从 Claude Code、Codex 或其他 AI 工具操控 Nuphos。
+  </Card>
+  <Card title="访问控制" icon="lock" href="/zh-Hans/security/access-control">
+    查看每个团队角色能做的所有事情。
+  </Card>
+</CardGroup>

@@ -168,7 +168,7 @@ class TeamSwitcherLiveDeviceTest {
         waitTag("team-switcher")
     }
 
-    /** Every team with its avatar, in order, only [current] selected and checked, then the setup row. */
+    /** Every team with its avatar, in order, only [current] selected and checked, then Create team and Team members. */
     private fun assertTeams(current: String) {
         val rows = ids.map { compose.onNodeWithTag("team-option-$it").assertExists().fetchSemanticsNode().boundsInRoot.top }
         assertEquals(rows.sorted(), rows)
@@ -180,11 +180,13 @@ class TeamSwitcherLiveDeviceTest {
         compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
         compose.onNode(hasTestTag("team-current") and hasAnyAncestor(hasTestTag("team-option-$current")), useUnmergedTree = true)
             .assertExists()
-        compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).assertCountEquals(names.size)
-        compose.onNodeWithTag("team-setup").assertHasClickAction()
+        // A hairline under each team and one above Team members.
+        compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).assertCountEquals(names.size + 1)
+        compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.shell_create_workspace))).assertHasClickAction()
+        compose.onNode(hasTestTag("team-members") and hasText(app.getString(R.string.members_title))).assertHasClickAction()
     }
 
-    @Test fun switchesTeamsAndOpensTeamSetup() {
+    @Test fun switchesTeamsAndOpensCreateTeamAndMembers() {
         render()
         // The first membership is the team Home opens on.
         compose.runOnIdle { assertEquals(ids.first(), store.selectedTeam?.id) }
@@ -203,16 +205,29 @@ class TeamSwitcherLiveDeviceTest {
         assertTeams(next)
         shoot("switcher-after-switch")
 
-        // The last row closes the switcher and opens team setup, which Close dismisses.
-        compose.onNodeWithTag("team-setup").performClick()
+        // Create team closes the switcher and opens the create-only sheet: a name field, Create off until a name is typed,
+        // and no join list. Cancel dismisses it without creating anything.
+        compose.onNodeWithTag("team-create").performClick()
         waitTag("team-switcher", present = false)
-        val body = app.getString(R.string.shell_workspace_setup_body)
-        waitText(body)
-        shoot("setup")
-        compose.onNodeWithText(app.getString(R.string.shell_close)).performScrollTo().performClick()
-        waitText(body, present = false)
-        // Opening and closing setup kept the team.
+        waitTag("create-team-sheet")
+        compose.onNode(hasTestTag("create-team-name")).assertExists()
+        compose.onNodeWithTag("create-team-create").assertIsNotEnabled()
+        compose.onAllNodesWithText(app.getString(R.string.shell_workspace_setup_body)).assertCountEquals(0)
+        shoot("create-team")
+        compose.onNodeWithTag("create-team-cancel").performClick()
+        waitTag("create-team-sheet", present = false)
         compose.runOnIdle { assertEquals(next, store.selectedTeam?.id) }
-        shoot("setup-closed")
+
+        // Team members closes the switcher and opens the selected team's members page, which Close dismisses.
+        openSwitcher()
+        compose.onNodeWithTag("team-members").performClick()
+        waitTag("team-switcher", present = false)
+        waitTag("members-title")
+        shoot("members")
+        compose.onNodeWithTag("members-close").performClick()
+        waitTag("members-title", present = false)
+        // Neither page changed the team.
+        compose.runOnIdle { assertEquals(next, store.selectedTeam?.id) }
+        shoot("members-closed")
     }
 }

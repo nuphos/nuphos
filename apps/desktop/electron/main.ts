@@ -68,6 +68,7 @@ import { installApplicationMenu } from './main/menu'
 import { applyAppIcon, readAppIcon, setDockBadge } from './main/app-icon'
 import { teardownOnQuit } from './main/quit-teardown'
 import { readPersistedThemeSource } from './main/theme'
+import { disposePointAndAsk, initPointAndAsk } from './main/point-and-ask'
 import { initAutoUpdaterEvents, startUpdatePolling, stopUpdatePolling } from './main/updater'
 import { initBrowserSessions } from './main/browser-sessions'
 import { initWindowChannels } from './main/window-channels'
@@ -178,6 +179,7 @@ teardownOnQuit(app, () => {
   slackInstall.cancelAllPending()
   discordInstall.cancelAllPending()
   k8s.stopAllPortForwards()
+  disposePointAndAsk()
   terminal.closeAllSshSessions()
   localTerminals.closeAll()
   runtimeTerminals.closeAll()
@@ -236,6 +238,7 @@ app
 
     restoreWindows()
     flushPendingDeepLinks()
+    initPointAndAsk()
     app.on('activate', () => {
       showMainWindow()
     })

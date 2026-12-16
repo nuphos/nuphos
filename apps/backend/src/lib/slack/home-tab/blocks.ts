@@ -6,7 +6,7 @@ import type { NuphosTeamRole } from '@/lib/identity'
 // The Home tab is published per user via views.publish on app_home_opened, so
 // it can show the viewer's own state: which Nuphos team this Slack workspace is
 // connected to, whether THEIR Slack account is linked to a Nuphos user, and
-// which of the team's cloud credentials their allowlists actually grant.
+// which of the team's connected credentials their allowlists actually grant.
 
 // Re-publishes the Home view with fresh data (block_actions in /interactions).
 export const HOME_REFRESH_ACTION = 'nuphos_home_refresh'
@@ -46,7 +46,7 @@ function credentialEntry(value: string): string {
 
 export function credentialBlocks(model: SlackHomeViewModel): unknown[] {
   const blocks: unknown[] = [
-    { type: 'section', text: { type: 'mrkdwn', text: '*☁️ Cloud credentials you can use*' } },
+    { type: 'section', text: { type: 'mrkdwn', text: '*🔑 Connected credentials you can use*' } },
   ]
 
   if (!model.viewer) {
@@ -68,7 +68,7 @@ export function credentialBlocks(model: SlackHomeViewModel): unknown[] {
       elements: [
         {
           type: 'mrkdwn',
-          text: '_No cloud credentials are available to you yet. Add them in the Nuphos desktop app → Settings._',
+          text: '_No connected credentials are available to you yet. Add them in the Nuphos desktop app → Settings._',
         },
       ],
     })
@@ -187,7 +187,7 @@ export const HOME_INTRO_BLOCKS: unknown[] = [
     type: 'section',
     text: {
       type: 'mrkdwn',
-      text: 'Nuphos is the open source Grok Bot alternative for your team, right here in Slack. Ask it to review code, triage issues, debug a service, or dig into an alert — it investigates with live thinking steps, proposes plans, and acts once you approve.',
+      text: 'Nuphos is the open source Grok Bot alternative for your team, right here in Slack. Ask it to research topics, organize information, draft updates, or run workflows across your connected tools — it works with live progress steps, proposes plans, and acts once you approve.',
     },
   },
 ]

@@ -28,9 +28,6 @@ export function canEditBindingAccess(
 
   return bindingShareStatus(memberAllowList, ownerUserId) !== 'private'
 }
-/** The team setting for bindings members connect from now on; absent is private. */
-export type TeamShareDefault = { bindingShareDefault?: 'private' | 'team' }
-
 /** Who the member connecting a binding shares it with, as the bind request sends it. */
 export type BindingShare = { mode: 'private' | 'team' | 'members'; memberIds: string[] }
 

@@ -3,7 +3,7 @@ title: "创建你的第一个 Bot"
 description: "为你的第一个 Bot 命名、选择它运行的位置，并发送第一条消息。"
 ---
 
-**Bot** 是 Nuphos 里的 AI 队友。你和它聊天，它负责做事：阅读代码、撰写文档、检查你的云环境等等。每个 Bot 都搭配一个**运行环境**，也就是它背后的 AI 工具，例如 Claude Code、Codex 或 OpenCode。完整的术语列表请见[核心概念](/concepts)。
+**Bot** 是 Nuphos 里的 AI 队友。你和它聊天，它负责做事：阅读代码、撰写文档、检查你的云环境等等。每个 Bot 都搭配一个**运行环境**，也就是它背后的 AI 工具，例如 Claude Code、Codex 或 OpenCode。完整的术语列表请见[核心概念](/zh-Hans/concepts)。
 
 本页接续[安装与登录](/zh-Hans/get-started/install)的最后一步。
 
@@ -51,7 +51,7 @@ description: "为你的第一个 Bot 命名、选择它运行的位置，并发�
 
 如果你选了这台电脑上的运行环境，但在你选择 **创建** 时它还没准备好，你会看到 **重试** 消息。Nuphos 不会自动把你的 Bot 迁移到免费电脑上。请先登录该工具，或改选 **OpenCode**，然后选择 **重试**。
 
-之后你还可以迁移 Bot：打开 Bot 的详情并更改 **运行环境**。只有 Bot 的所有者可以更改。想比较各种选择，请见[运行环境与电脑](/runtimes/overview)。
+之后你还可以迁移 Bot：打开 Bot 的详情并更改 **运行环境**。只有 Bot 的所有者可以更改。想比较各种选择，请见[运行环境与电脑](/zh-Hans/runtimes/overview)。
 
 ## 发送第一条消息
 
@@ -79,9 +79,9 @@ Bot 还在工作时，你也可以再发送一条消息来纠正或引导它。
 
 ## 创建另一个 Bot
 
-<Frame caption="创建新的 Bot：设置名称、角色，以及是否对全团队公开。">
-  <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-create-light.avif" alt="「新 Bot」对话框，已输入 Research helper，显示「帮我安排与跟进工作」和「公开」选项、角色和背景选择器，以及「创建」按钮" />
-  <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-create-dark.avif" alt="「新 Bot」对话框，已输入 Research helper，显示「帮我安排与跟进工作」和「公开」选项、角色和背景选择器，以及「创建」按钮" />
+<Frame caption="创建新的 Bot：设置名称、头像、运行位置，以及是否对全团队公开。">
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-create-light.avif" alt="「新 Bot」对话框，已输入 Research helper，显示带有编辑标记的头像、「公开」选项、「运行环境」字段，以及「创建」按钮" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-create-dark.avif" alt="「新 Bot」对话框，已输入 Research helper，显示带有编辑标记的头像、「公开」选项、「运行环境」字段，以及「创建」按钮" />
 </Frame>
 
 <Steps>
@@ -89,7 +89,10 @@ Bot 还在工作时，你也可以再发送一条消息来纠正或引导它。
     在侧边栏中，选择 **+**（**新**）→ **新 Bot**。
   </Step>
   <Step title="填写表单">
-    输入名称，需要的话可以挑选头像，并打开 **公开**，让队友能把这个 Bot 加入他们的聊天。如果希望这个 Bot 负责拆解工作、把任务委派给其他 Bot 并跟进结果，请勾选 **帮我安排与跟进工作**。
+    输入名称，需要的话可以选择头像来挑选脸孔和背景，并打开 **公开**，让队友能把这个 Bot 加入他们的聊天。如果希望这个 Bot 负责拆解工作、委派任务并跟进结果，创建后在它的聊天中告诉它即可。
+  </Step>
+  <Step title="选择运行位置">
+    **公开** 下方的 **运行环境** 显示这个 Bot 会在哪里运行。默认是你最近一次选择的运行环境，也可以改选其他运行环境。
   </Step>
   <Step title="选择“创建”">
     选择 **创建**。
@@ -98,7 +101,7 @@ Bot 还在工作时，你也可以再发送一条消息来纠正或引导它。
   </Step>
 </Steps>
 
-新的 Bot 会使用你最近一次选择的运行环境。如果在选择 **创建** 后打开了 **连接 runtime** 对话框，说明你的团队目前还没有可用的运行环境。请按照界面上的步骤操作，或见[运行环境与电脑](/runtimes/overview)。
+如果在选择 **创建** 后打开了 **连接 runtime** 对话框，说明你的团队目前还没有可用的运行环境。请按照界面上的步骤操作，或见[运行环境与电脑](/zh-Hans/runtimes/overview)。
 
 ## 目前还无法做到的事
 
@@ -107,13 +110,13 @@ Bot 还在工作时，你也可以再发送一条消息来纠正或引导它。
 ## 后续步骤
 
 <CardGroup cols={3}>
-  <Card title="选择 Bot 运行的位置" icon="server" href="/runtimes/overview">
+  <Card title="选择 Bot 运行的位置" icon="server" href="/zh-Hans/runtimes/overview">
     你的笔记本电脑、Nuphos 提供的电脑，或你自己的服务器。
   </Card>
-  <Card title="连接你的工具" icon="plug" href="/connectors/overview">
+  <Card title="连接你的工具" icon="plug" href="/zh-Hans/connectors/overview">
     让你的 Bot 能使用 GitHub、Slack、AWS 等服务。
   </Card>
-  <Card title="邀请你的团队" icon="users" href="/team/members-and-roles">
+  <Card title="邀请你的团队" icon="users" href="/zh-Hans/team/members-and-roles">
     邀请队友一起与你的 Bot 协作。
   </Card>
 </CardGroup>

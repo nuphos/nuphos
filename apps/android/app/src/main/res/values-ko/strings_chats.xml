@@ -68,23 +68,9 @@
     <string name="chats_presence_sign_in">로그인 필요</string>
     <string name="chats_presence_usage">사용량 소진</string>
     <string name="chats_presence_unavailable">사용할 수 없음</string>
+    <string name="chats_presence_cannot_reply">이 Bot은 지금 답장할 수 없습니다.</string>
+    <string name="chats_presence_usage_in">%1$s 후에 다시 답장할 수 있습니다.</string>
     <string name="chats_presence_note">%1$s %2$s</string>
-    <string name="chats_presence_why_computer">이 Bot이 실행되는 컴퓨터가 절전 모드이거나 연결이 끊겼습니다.</string>
-    <string name="chats_presence_why_sign_in">이 Bot이 컴퓨터에서 로그아웃되었습니다.</string>
-    <string name="chats_presence_why_usage">이 Bot의 사용량이 소진되었습니다.</string>
-    <string name="chats_presence_why_deleted">이 Bot의 런타임이 삭제되었습니다.</string>
-    <string name="chats_presence_why_disabled">이 Bot의 런타임이 비활성화되었습니다.</string>
-    <string name="chats_presence_why_owner_left">이 Bot의 소유자가 팀을 떠났습니다.</string>
-    <string name="chats_presence_next_new_owner">답장하려면 새 소유자가 필요합니다.</string>
-    <string name="chats_presence_next_usage_in">%1$s 후에 다시 답장할 수 있습니다.</string>
-    <string name="chats_presence_next_usage">사용량이 초기화되면 다시 답장할 수 있습니다.</string>
-    <string name="chats_presence_next_wake">컴퓨터를 깨우거나 다시 연결하거나, 업데이트 후 Nuphos를 다시 여세요. 이 Bot을 다른 런타임으로 전환할 수도 있습니다.</string>
-    <string name="chats_presence_next_sign_in">컴퓨터에서 다시 로그인하거나 이 Bot을 다른 런타임으로 전환하세요.</string>
-    <string name="chats_presence_next_switch">이 Bot을 다른 런타임으로 전환하세요.</string>
-    <string name="chats_presence_next_ask_owner">Bot 소유자에게 해결을 요청하세요.</string>
-    <string name="chats_presence_next_ask_reconnect">%1$s님에게 이 Bot을 다시 연결해 달라고 요청하세요.</string>
-    <string name="chats_presence_next_ask_sign_in">%1$s님에게 이 Bot을 다시 로그인해 달라고 요청하세요.</string>
-    <string name="chats_presence_next_ask_switch">%1$s님에게 이 Bot을 다른 런타임으로 전환해 달라고 요청하세요.</string>
     <!-- A group chat's Members (#5313). -->
     <string name="chats_members">멤버</string>
     <string name="chats_members_people">사람</string>
@@ -125,5 +111,8 @@
     <string name="chat_integration_owner_hint">작업 소유자가 이 작업의 자격 증명을 선택할 수 있습니다.</string>
     <string name="chat_integration_connect_hint_admin">계정이 아직 연결되지 않았나요? 커넥터에서 추가한 뒤 여기로 돌아와 선택하세요.</string>
     <string name="chat_integration_connect_hint_member">계정이 아직 연결되지 않았나요? 팀 관리자에게 커넥터에서 추가해 달라고 요청한 뒤 여기로 돌아와 선택하세요.</string>
+    <plurals name="chats_scroll_to_latest_new">
+        <item quantity="other">새 메시지 %1$d개</item>
+    </plurals>
     <string name="chats_working_open">작업 열기</string>
 </resources>

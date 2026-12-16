@@ -290,6 +290,17 @@
                 ]
               },
               {
+                "group": "Agent",
+                "pages": [
+                  "zh-Hant/agent/custom-acp",
+                  "zh-Hant/agent/memory",
+                  "zh-Hant/agent/instructions",
+                  "zh-Hant/agent/skills",
+                  "zh-Hant/agent/triggers",
+                  "zh-Hant/agent/local-commands"
+                ]
+              },
+              {
                 "group": "日常使用",
                 "pages": [
                   "zh-Hant/use/desktop-tour",
@@ -298,6 +309,15 @@
                   "zh-Hant/use/tasks",
                   "zh-Hant/use/approvals",
                   "zh-Hant/use/mobile"
+                ]
+              },
+              {
+                "group": "基礎設施",
+                "pages": [
+                  "zh-Hant/infrastructure/clusters",
+                  "zh-Hant/infrastructure/compute",
+                  "zh-Hant/infrastructure/resources",
+                  "zh-Hant/observability/monitoring"
                 ]
               },
               {
@@ -310,6 +330,133 @@
                   "zh-Hant/team/recipe-one-bot-two-projects",
                   "zh-Hant/team/history-and-files",
                   "zh-Hant/team/audit-log"
+                ]
+              },
+              {
+                "group": "遷移",
+                "pages": ["zh-Hant/migrate/conductor", "zh-Hant/migrate/conductor-cloud"]
+              },
+              {
+                "group": "安全性與存取",
+                "pages": [
+                  "zh-Hant/security/access-control",
+                  "zh-Hant/security/iam-trust",
+                  "zh-Hant/security/auto-mode",
+                  "zh-Hant/security/vault"
+                ]
+              },
+              {
+                "group": "疑難排解",
+                "pages": [
+                  "zh-Hant/troubleshooting/permission-errors",
+                  "zh-Hant/troubleshooting/bot-not-responding",
+                  "zh-Hant/troubleshooting/runtime-offline",
+                  "zh-Hant/troubleshooting/macos-permissions",
+                  "zh-Hant/troubleshooting/is-it-nuphos-or-my-computer",
+                  "zh-Hant/troubleshooting/faq"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "連接器",
+            "groups": [
+              {
+                "group": "連接器",
+                "pages": ["zh-Hant/connectors/overview", "zh-Hant/connectors/from-a-task"]
+              },
+              {
+                "group": "雲端供應商",
+                "pages": [
+                  "zh-Hant/connectors/aws",
+                  "zh-Hant/connectors/gcp",
+                  "zh-Hant/connectors/azure",
+                  "zh-Hant/connectors/tencent",
+                  "zh-Hant/connectors/aliyun",
+                  "zh-Hant/connectors/volcengine",
+                  "zh-Hant/connectors/cloudflare",
+                  "zh-Hant/connectors/linode",
+                  "zh-Hant/connectors/hetzner",
+                  "zh-Hant/connectors/tailscale",
+                  "zh-Hant/connectors/zeabur",
+                  "zh-Hant/connectors/vercel",
+                  "zh-Hant/connectors/huawei",
+                  "zh-Hant/connectors/onprem-kubernetes",
+                  "zh-Hant/connectors/instabox"
+                ]
+              },
+              {
+                "group": "專案管理",
+                "pages": [
+                  "zh-Hant/connectors/linear",
+                  "zh-Hant/connectors/jira",
+                  "zh-Hant/connectors/asana",
+                  "zh-Hant/connectors/trello"
+                ]
+              },
+              {
+                "group": "個人帳號",
+                "pages": ["zh-Hant/connectors/google-workspace"]
+              },
+              {
+                "group": "合規",
+                "pages": ["zh-Hant/connectors/vanta", "zh-Hant/connectors/secureframe"]
+              },
+              {
+                "group": "原始碼管理",
+                "pages": ["zh-Hant/connectors/github", "zh-Hant/connectors/gitlab"]
+              },
+              {
+                "group": "可觀測性",
+                "pages": [
+                  "zh-Hant/connectors/grafana",
+                  "zh-Hant/connectors/betterstack",
+                  "zh-Hant/connectors/uptime-kuma",
+                  "zh-Hant/connectors/sentry",
+                  "zh-Hant/connectors/sonarqube",
+                  "zh-Hant/connectors/posthog"
+                ]
+              },
+              {
+                "group": "資料、文件與郵件",
+                "pages": [
+                  "zh-Hant/connectors/mongodb",
+                  "zh-Hant/connectors/monid",
+                  "zh-Hant/connectors/upstash",
+                  "zh-Hant/connectors/notion",
+                  "zh-Hant/connectors/plaud",
+                  "zh-Hant/connectors/resend",
+                  "zh-Hant/connectors/supabase"
+                ]
+              },
+              {
+                "group": "設計",
+                "pages": ["zh-Hant/connectors/canva", "zh-Hant/connectors/figma"]
+              },
+              {
+                "group": "訊息工具",
+                "pages": [
+                  "zh-Hant/connectors/slack",
+                  "zh-Hant/connectors/discord",
+                  "zh-Hant/connectors/lark",
+                  "zh-Hant/connectors/telegram"
+                ]
+              },
+              {
+                "group": "開發者工具",
+                "pages": ["zh-Hant/connectors/mcp"]
+              }
+            ]
+          },
+          {
+            "tab": "開發者",
+            "groups": [
+              {
+                "group": "開發者",
+                "pages": [
+                  "zh-Hant/developers/cli",
+                  "zh-Hant/developers/self-host",
+                  "zh-Hant/developers/helm"
                 ]
               }
             ]
@@ -361,6 +508,17 @@
                 ]
               },
               {
+                "group": "Agent",
+                "pages": [
+                  "zh-Hans/agent/custom-acp",
+                  "zh-Hans/agent/memory",
+                  "zh-Hans/agent/instructions",
+                  "zh-Hans/agent/skills",
+                  "zh-Hans/agent/triggers",
+                  "zh-Hans/agent/local-commands"
+                ]
+              },
+              {
                 "group": "日常使用",
                 "pages": [
                   "zh-Hans/use/desktop-tour",
@@ -369,6 +527,15 @@
                   "zh-Hans/use/tasks",
                   "zh-Hans/use/approvals",
                   "zh-Hans/use/mobile"
+                ]
+              },
+              {
+                "group": "基础设施",
+                "pages": [
+                  "zh-Hans/infrastructure/clusters",
+                  "zh-Hans/infrastructure/compute",
+                  "zh-Hans/infrastructure/resources",
+                  "zh-Hans/observability/monitoring"
                 ]
               },
               {
@@ -381,6 +548,133 @@
                   "zh-Hans/team/recipe-one-bot-two-projects",
                   "zh-Hans/team/history-and-files",
                   "zh-Hans/team/audit-log"
+                ]
+              },
+              {
+                "group": "迁移",
+                "pages": ["zh-Hans/migrate/conductor", "zh-Hans/migrate/conductor-cloud"]
+              },
+              {
+                "group": "安全与访问",
+                "pages": [
+                  "zh-Hans/security/access-control",
+                  "zh-Hans/security/iam-trust",
+                  "zh-Hans/security/auto-mode",
+                  "zh-Hans/security/vault"
+                ]
+              },
+              {
+                "group": "故障排查",
+                "pages": [
+                  "zh-Hans/troubleshooting/permission-errors",
+                  "zh-Hans/troubleshooting/bot-not-responding",
+                  "zh-Hans/troubleshooting/runtime-offline",
+                  "zh-Hans/troubleshooting/macos-permissions",
+                  "zh-Hans/troubleshooting/is-it-nuphos-or-my-computer",
+                  "zh-Hans/troubleshooting/faq"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "连接器",
+            "groups": [
+              {
+                "group": "连接器",
+                "pages": ["zh-Hans/connectors/overview", "zh-Hans/connectors/from-a-task"]
+              },
+              {
+                "group": "云服务商",
+                "pages": [
+                  "zh-Hans/connectors/aws",
+                  "zh-Hans/connectors/gcp",
+                  "zh-Hans/connectors/azure",
+                  "zh-Hans/connectors/tencent",
+                  "zh-Hans/connectors/aliyun",
+                  "zh-Hans/connectors/volcengine",
+                  "zh-Hans/connectors/cloudflare",
+                  "zh-Hans/connectors/linode",
+                  "zh-Hans/connectors/hetzner",
+                  "zh-Hans/connectors/tailscale",
+                  "zh-Hans/connectors/zeabur",
+                  "zh-Hans/connectors/vercel",
+                  "zh-Hans/connectors/huawei",
+                  "zh-Hans/connectors/onprem-kubernetes",
+                  "zh-Hans/connectors/instabox"
+                ]
+              },
+              {
+                "group": "项目管理",
+                "pages": [
+                  "zh-Hans/connectors/linear",
+                  "zh-Hans/connectors/jira",
+                  "zh-Hans/connectors/asana",
+                  "zh-Hans/connectors/trello"
+                ]
+              },
+              {
+                "group": "个人账号",
+                "pages": ["zh-Hans/connectors/google-workspace"]
+              },
+              {
+                "group": "合规",
+                "pages": ["zh-Hans/connectors/vanta", "zh-Hans/connectors/secureframe"]
+              },
+              {
+                "group": "源代码管理",
+                "pages": ["zh-Hans/connectors/github", "zh-Hans/connectors/gitlab"]
+              },
+              {
+                "group": "可观测性",
+                "pages": [
+                  "zh-Hans/connectors/grafana",
+                  "zh-Hans/connectors/betterstack",
+                  "zh-Hans/connectors/uptime-kuma",
+                  "zh-Hans/connectors/sentry",
+                  "zh-Hans/connectors/sonarqube",
+                  "zh-Hans/connectors/posthog"
+                ]
+              },
+              {
+                "group": "数据、文档与邮件",
+                "pages": [
+                  "zh-Hans/connectors/mongodb",
+                  "zh-Hans/connectors/monid",
+                  "zh-Hans/connectors/upstash",
+                  "zh-Hans/connectors/notion",
+                  "zh-Hans/connectors/plaud",
+                  "zh-Hans/connectors/resend",
+                  "zh-Hans/connectors/supabase"
+                ]
+              },
+              {
+                "group": "设计",
+                "pages": ["zh-Hans/connectors/canva", "zh-Hans/connectors/figma"]
+              },
+              {
+                "group": "消息工具",
+                "pages": [
+                  "zh-Hans/connectors/slack",
+                  "zh-Hans/connectors/discord",
+                  "zh-Hans/connectors/lark",
+                  "zh-Hans/connectors/telegram"
+                ]
+              },
+              {
+                "group": "开发者工具",
+                "pages": ["zh-Hans/connectors/mcp"]
+              }
+            ]
+          },
+          {
+            "tab": "开发者",
+            "groups": [
+              {
+                "group": "开发者",
+                "pages": [
+                  "zh-Hans/developers/cli",
+                  "zh-Hans/developers/self-host",
+                  "zh-Hans/developers/helm"
                 ]
               }
             ]

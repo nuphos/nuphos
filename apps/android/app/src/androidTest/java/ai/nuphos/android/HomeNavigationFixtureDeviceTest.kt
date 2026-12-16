@@ -69,6 +69,8 @@ class HomeNavigationFixtureDeviceTest {
     private val requests = CopyOnWriteArrayList<Request>()
     private val unexpected = CopyOnWriteArrayList<Request>()
     @Volatile private var memberships = emptyList<Team>()
+    /** When each `GET /teams` arrived, on the uptime clock. */
+    private val teamReadsAt = CopyOnWriteArrayList<Long>()
     private lateinit var savedConfiguration: Configuration
     private lateinit var savedMetrics: DisplayMetrics
     @Volatile private var archiveFailure = false
@@ -139,6 +141,8 @@ class HomeNavigationFixtureDeviceTest {
                 val history = request.method == "GET" && path == "/agent/conversations" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
+                val teamInvitations = request.method == "GET" && path in setOf("/teams/${a.id}/invitations", "/teams/${b.id}/invitations")
+                if (teamRead) teamReadsAt += android.os.SystemClock.uptimeMillis()
                 val policy = request.method == "GET" && path == "/agent/plan-approval-policy" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val mfa = request.method == "GET" && path == "/auth/mfa"
                 val mfaSetup = request.method == "POST" && path == "/auth/mfa/totp/setup"
@@ -146,7 +150,7 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -199,6 +203,7 @@ class HomeNavigationFixtureDeviceTest {
                     }
                     plans -> """{"plans":[],"hasMore":false}"""
                     members -> """{"members":[]}"""
+                    teamInvitations -> """{"invitations":[]}"""
                     mfa -> """{"enabled":false}"""
                     // A sign-in older than ten minutes may not start setup (the backend's rule for accounts without 2FA).
                     mfaSetup -> if (signedInAgain) """{"secret":"JBSWY3DPEHPK3PXP","otpauthUrl":"otpauth://totp/Nuphos:fixture?secret=JBSWY3DPEHPK3PXP"}"""
@@ -872,24 +877,61 @@ class HomeNavigationFixtureDeviceTest {
         assertEquals(16f, dp(check.width), 0.5f)
         assertEquals(8f, dp(first.right - check.right), 0.5f)
         compose.onAllNodesWithTag("team-current", useUnmergedTree = true).assertCountEquals(1)
-        // One hairline under each team, 48 in from the row's start to its end.
+        // One hairline under each team and one above Team members, 48 in from the row's start to its end.
         val dividers = compose.onAllNodesWithTag("team-divider", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        assertEquals(2, dividers.size)
+        assertEquals(3, dividers.size)
         assertEquals(first.bottom, dividers[0].top, 1f)
         assertEquals(48f, dp(dividers[0].left - first.left), 0.5f)
         assertEquals(first.right, dividers[0].right, 1f)
         assertTrue(dividers[0].height <= 1f)
-        // The last row: a 28 box holding a 16 plus, as tall as a team's row.
-        val setup = compose.onNodeWithTag("team-setup").assertHasClickAction().fetchSemanticsNode().boundsInRoot
-        assertEquals(52f, dp(setup.height), 0.5f)
-        assertEquals(dividers[1].top, setup.top, 1f)
-        val mark = compose.onNodeWithTag("team-setup-mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(28f, dp(mark.width), 0.5f)
-        assertEquals(avatar.left, mark.left, 1f)
+        // Create team, then Team members under its own hairline: each a 28 box holding a 16 glyph, as tall as a team's row.
+        val create = compose.onNode(hasTestTag("team-create") and hasText(app.getString(R.string.shell_create_workspace)))
+            .assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(52f, dp(create.height), 0.5f)
+        assertEquals(dividers[1].top, create.top, 1f)
+        assertEquals(create.bottom, dividers[2].top, 1f)
+        val members = compose.onNode(hasTestTag("team-members") and hasText(app.getString(R.string.members_title)))
+            .assertHasClickAction().fetchSemanticsNode().boundsInRoot
+        assertEquals(52f, dp(members.height), 0.5f)
+        assertTrue(members.top >= dividers[2].top)
+        listOf("team-create-mark", "team-members-mark").forEach {
+            val mark = compose.onNodeWithTag(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertEquals(28f, dp(mark.width), 0.5f)
+            assertEquals(avatar.left, mark.left, 1f)
+        }
         shot("team-switcher")
         noWrites()
     }
 
+    @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
+        render(); select("agent"); waitText("Synthetic active conversation")
+        compose.onNodeWithTag("home-workspace-picker").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("team-members").performClick()
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("members-close").fetchSemanticsNodes().isNotEmpty() }
+        fun read(path: String) = requests.any { it.method == "GET" && it.url.encodedPath == path }
+        compose.waitUntil(8_000) { read("/teams/${a.id}/members") && read("/teams/${a.id}/invitations") }
+        // Reads that other work starts on its own come first: wait for 3 s without one, so only Close can start the next.
+        val opened = android.os.SystemClock.uptimeMillis()
+        compose.waitUntil(20_000) {
+            android.os.SystemClock.uptimeMillis() - maxOf(opened, teamReadsAt.lastOrNull() ?: 0L) >= 3_000
+        }
+        val before = teamReadsAt.size
+        // A rename made while the page was open: closing it must bring the new name to the toolbar, as on iOS.
+        memberships = listOf(a.copy(name = "Fixture Alpha Renamed"), b)
+        val closed = android.os.SystemClock.uptimeMillis()
+        compose.onNodeWithTag("members-close").performClick()
+        runCatching { compose.waitUntil(3_000) { teamReadsAt.size > before } }
+        val after = teamReadsAt.drop(before).map { it - closed }
+        assertTrue("Closing Team members must read the teams again within 2 s; reads after Close (ms): $after",
+            after.firstOrNull()?.let { it < 2_000 } == true)
+        compose.waitUntil(8_000) {
+            compose.onAllNodes(hasText("Fixture Alpha Renamed") and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+        noWrites()
+    }
     @Test fun teamSwitchKeepsTheFixedListSelectors() {
         render(); select("agent"); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()

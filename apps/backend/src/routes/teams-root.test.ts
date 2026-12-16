@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 
 import { config } from '@/config'
 import { errorHandler } from '@/lib/errors'
+import { capabilities } from '@/lib/identity/encryption'
 import { useBoxInstaboxCreate } from '@/lib/test/doubles/box-instabox-create'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useObservability } from '@/lib/test/doubles/observability'
@@ -33,6 +34,8 @@ const CREATED: NuphosTeam = {
   createdAt: '2026-08-03T00:00:00.000Z',
   role: 'ADMINISTRATOR',
   billing: { activated: false, active: false },
+  encryption: { state: 'off', since: null },
+  capabilities: capabilities(),
 }
 
 const identity = useIdentity({

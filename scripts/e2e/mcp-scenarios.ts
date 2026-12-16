@@ -83,11 +83,16 @@ export const mcpScenarios: Scenario[] = [
         const conversations = client.db('nuphos_e2e').collection('agent_conversations')
         const task = await conversations.findOne({ sessionId: process.argv[2] })
         const { _id, ...copy } = task
-        const linkedResources = [{ provider: 'github', repository: 'Example/Repo', number: 42 }]
-        await conversations.updateOne({ _id }, { $set: { linkedResources } })
-        await conversations.insertMany([
-          { ...copy, sessionId: 'mcp-private-binding', userId: 'other', generalAccess: 'none', linkedResources },
-          { ...copy, sessionId: 'mcp-issue-binding', linkedResources: [{ ...linkedResources[0], kind: 'issue' }] },
+        const pr = { key: 'github/1/1/42', provider: 'github', repository: 'Example/Repo', number: 42 }
+        const { insertedIds } = await conversations.insertMany([
+          { ...copy, sessionId: 'mcp-private-binding', userId: 'other', generalAccess: 'none' },
+          { ...copy, sessionId: 'mcp-issue-binding' },
+        ])
+        const link = (conversationId, sessionId, resource) => ({ conversationId, sessionId, teamId: task.teamId, resource })
+        await client.db('nuphos_e2e').collection('agent_resource_links').insertMany([
+          link(_id, task.sessionId, pr),
+          link(insertedIds[0], 'mcp-private-binding', pr),
+          link(insertedIds[1], 'mcp-issue-binding', { ...pr, kind: 'issue' }),
         ])
         await client.close()`
 

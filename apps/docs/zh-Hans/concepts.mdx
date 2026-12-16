@@ -12,15 +12,15 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 侧边栏以三个标签页呈现这些内容：**Bot**、**任务** 和 **收件箱**。**连接器** 按钮位于侧边栏底部。
 
 <Frame caption="桌面版侧边栏：团队菜单、Bot 列表、导航标签页和连接器。">
-  <img className="block dark:hidden" src="/images/shots/sidebar-overview-light.avif" alt="Nuphos 桌面版侧边栏，显示 Acme Studio 团队菜单、Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
-  <img className="hidden dark:block" src="/images/shots/sidebar-overview-dark.avif" alt="Nuphos 桌面版侧边栏，显示 Acme Studio 团队菜单、Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/sidebar-overview-light.avif" alt="Nuphos 桌面版侧边栏，显示 Acme Studio 团队菜单、Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/sidebar-overview-dark.avif" alt="Nuphos 桌面版侧边栏，显示 Acme Studio 团队菜单、Bot 列表、底部的「Bot」、「任务」和「收件箱」标签页，以及「连接器」按钮" />
 </Frame>
 
 ## 术语表
 
 ### 团队
 
-**团队**是你工作所在的群组，包含成员、电脑、连接器和共享设置。每位成员都有一个角色：**管理员**、**编辑者**或**查看者**。你可以同时属于多个团队，并从侧边栏顶部的团队菜单切换。请见[团队与成员](/team/members-and-roles)。
+**团队**是你工作所在的群组，包含成员、电脑、连接器和共享设置。每位成员都有一个角色：**管理员**、**编辑者**或**查看者**。你可以同时属于多个团队，并从侧边栏顶部的团队菜单切换。请见[团队与成员](/zh-Hans/team/members-and-roles)。
 
 ### Bot
 
@@ -40,17 +40,17 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 
 ### 电脑
 
-**电脑**是 Bot 或任务实际进行工作的机器，可以是你自己的笔记本电脑或服务器，也可以是你向 Nuphos 租用的电脑。当电脑进入睡眠或离线时，在它上面进行的工作就会停止，所以服务器或 Nuphos 提供的电脑在你合上笔记本电脑后仍会继续工作。你可以在**设置** → **电脑** 管理电脑。请见[选择工作运行的位置](/runtimes/overview)。
+**电脑**是 Bot 或任务实际进行工作的机器，可以是你自己的笔记本电脑或服务器，也可以是你向 Nuphos 租用的电脑。当电脑进入睡眠或离线时，在它上面进行的工作就会停止，所以服务器或 Nuphos 提供的电脑在你合上笔记本电脑后仍会继续工作。你可以在**设置** → **电脑** 管理电脑。请见[选择工作运行的位置](/zh-Hans/runtimes/overview)。
 
 管理员可以从**设置** → **电脑** → **添加电脑** → **向 Nuphos 租一台电脑** 租用一台电脑。在 Nuphos Cloud 上，新账号会在首次启动引导中获得一台免费电脑。自行部署的服务器可能不提供这项功能。方案和限制请见[方案与账单](/zh-Hans/billing)。
 
 ### 运行环境
 
-**运行环境**是 Bot 或任务所配合的 AI 工具，例如 Claude Code 或 Codex。它安装在某台电脑上，并使用自己的提供商账号登录，因此模型用量由该提供商计费，而不是由 Nuphos 计费。不同的运行环境所支持的登录方式、模型和平台并不相同。请见[支持的运行环境](/runtimes/overview#supported-runtimes)。
+**运行环境**是 Bot 或任务所配合的 AI 工具，例如 Claude Code 或 Codex。它安装在某台电脑上，并使用自己的提供商账号登录，因此模型用量由该提供商计费，而不是由 Nuphos 计费。不同的运行环境所支持的登录方式、模型和平台并不相同。请见[支持的运行环境](/zh-Hans/runtimes/overview#支持的运行环境)。
 
 ### 连接器
 
-**连接器**把 Nuphos 与外部工具连接起来，例如 GitHub、Linear、Slack、AWS 或 Google Cloud。团队连接器属于整个团队：管理员负责连接和移除，并管理共享的访问权限；编辑者则可以使用共享凭据，并管理已连接工具中的项目，例如可用性监控和数据库变更。部分工具还提供**个人账号**连接，只属于你本人，让你的 Bot 和任务能以你的身份行事，包括 GitHub、Linear、Google 和 Microsoft 365。打开侧边栏底部的 **连接器** 即可添加。请见[连接器概览](/connectors/overview)。
+**连接器**把 Nuphos 与外部工具连接起来，例如 GitHub、Linear、Slack、AWS 或 Google Cloud。团队连接器属于整个团队：管理员负责连接和移除，并管理共享的访问权限；编辑者则可以使用共享凭据，并管理已连接工具中的项目，例如可用性监控和数据库变更。部分工具还提供**个人账号**连接，只属于你本人，让你的 Bot 和任务能以你的身份行事，包括 GitHub、Linear、Google 和 Microsoft 365。打开侧边栏底部的 **连接器** 即可添加。请见[连接器概览](/zh-Hans/connectors/overview)。
 
 ## 谁能看到和使用什么
 
@@ -61,7 +61,7 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 - **外部账号本身的权限。** Nuphos 无法授予已连接的云账号或工具账号本来就没有的权限。
 - **谁能使用这台电脑。** 在你自己电脑上的运行环境，也能使用已保存在那台电脑上的登录状态。请只与你信任的人共享电脑。
 
-加入团队本身并不会让你自动获得每一个私人聊天或每一台电脑的访问权限。请见[访问控制](/security/access-control)和 [IAM 信任模型](/security/iam-trust)。
+加入团队本身并不会让你自动获得每一个私人聊天或每一台电脑的访问权限。请见[访问控制](/zh-Hans/security/access-control)和 [IAM 信任模型](/zh-Hans/security/iam-trust)。
 
 ## Bot 保存的知识
 
@@ -69,17 +69,17 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
 - **技能**把一套流程连同所需的脚本和文件打包起来。
 - **记忆**存储事实和已验证的流程，供之后使用。
 
-这三者都可以属于团队，也可以只属于你自己。共享团队并不会共享你的个人项目。Bot 会在需要时查询记忆，而不是把所有记忆都加载到每个聊天中。请见[指令](/agent/instructions)、[技能](/agent/skills)和[记忆](/agent/memory)。
+这三者都可以属于团队，也可以只属于你自己。共享团队并不会共享你的个人项目。Bot 会在需要时查询记忆，而不是把所有记忆都加载到每个聊天中。请见[指令](/zh-Hans/agent/instructions)、[技能](/zh-Hans/agent/skills)和[记忆](/zh-Hans/agent/memory)。
 
 ## 审批和权限模式
 
 在进行破坏性或高风险的云端变更之前，Bot 会在你的收件箱中请求你的**审批**。请求内容会列出步骤、成本、风险，以及如何撤销这项变更。并非每项变更都需要审批，只有高风险的才需要。
 
-**自动模式**和**完全访问**是另外两回事，它们控制的是运行环境本身在执行命令前停下来询问的频率。两者都无法让已连接的云账号获得它原本没有的权限。请见[审批](/zh-Hans/use/approvals)和[权限模式](/security/auto-mode)。
+**自动模式**和**完全访问**是另外两回事，它们控制的是运行环境本身在执行命令前停下来询问的频率。两者都无法让已连接的云账号获得它原本没有的权限。请见[审批](/zh-Hans/use/approvals)和[权限模式](/zh-Hans/security/auto-mode)。
 
 ## 自动化
 
-**触发器**会按计划或在收到 webhook 时启动工作。触发器保存在 Nuphos 中，因此关闭应用后仍会继续运行；但你留在聊天中运行的命令则不会。在自动化一项工作之前，请先确认运行环境、连接器、权限模式，以及结果的去向。请见[触发器与自动化](/agent/triggers)。
+**触发器**会按计划或在收到 webhook 时启动工作。触发器保存在 Nuphos 中，因此关闭应用后仍会继续运行；但你留在聊天中运行的命令则不会。在自动化一项工作之前，请先确认运行环境、连接器、权限模式，以及结果的去向。请见[触发器与自动化](/zh-Hans/agent/triggers)。
 
 ## 后续步骤
 
@@ -87,10 +87,10 @@ Nuphos 是专为团队打造的开源 Grok Bot 替代方案（与 xAI 无关）�
   <Card title="快速上手" icon="rocket" href="/zh-Hans/quickstart">
     大约五分钟内，创建你的团队和第一个 Bot。
   </Card>
-  <Card title="选择工作运行的位置" icon="server" href="/runtimes/overview">
+  <Card title="选择工作运行的位置" icon="server" href="/zh-Hans/runtimes/overview">
     比较你自己的电脑和 Nuphos 提供的电脑。
   </Card>
-  <Card title="连接你的工具" icon="plug" href="/connectors/overview">
+  <Card title="连接你的工具" icon="plug" href="/zh-Hans/connectors/overview">
     让你的 Bot 能使用 GitHub、Linear、云服务等。
   </Card>
 </CardGroup>

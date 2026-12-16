@@ -87,6 +87,7 @@ final class BotPresenceUITests: XCTestCase {
             ["id": "scribe", "name": "Scribe", "agent": ["avatar": "07-ada", "provider": "claude-code"]],
             ["id": "quill", "name": "Quill", "agent": ["avatar": "09-frida", "provider": "claude-code"]],
             ["id": "mozart", "name": "Mozart", "agent": ["avatar": "11-mozart", "provider": "claude-code"]],
+            ["id": "newton", "name": "Newton", "agent": ["avatar": "12-newton", "provider": "claude-code"]],
             ["id": "atlas", "name": "Atlas", "agent": ["avatar": "02-leonardo", "provider": "claude-code"]],
         ]
         rows[index]["faces"] = faces
@@ -102,11 +103,18 @@ final class BotPresenceUITests: XCTestCase {
         responses["GET /agent/conversations/\(id)"] = channel
         responses["GET /agent/conversations/\(id)/agents"] = ["status": 200, "body": ["agents": [
             ["sessionId": "scribe", "title": "Scribe", "ownerId": "riley", "avatar": "07-ada",
-             "provider": "claude-code", "presence": offline],
+             "provider": "claude-code", "presence": offline.merging([
+                "message": "The computer this Bot runs on is asleep or disconnected."]) { $1 }],
             ["sessionId": "quill", "title": "Quill", "ownerId": "507f1f77bcf86cd799439011", "avatar": "09-frida",
-             "provider": "claude-code", "presence": ["state": "offline", "reason": "sign_in_required"]],
+             "provider": "claude-code", "presence": [
+                "state": "offline", "reason": "sign_in_required", "message": "This Bot is signed out on its computer."]],
             ["sessionId": "mozart", "title": "Mozart", "ownerId": "someone-else", "avatar": "11-mozart",
              "provider": "claude-code", "presence": ["state": "offline", "reason": "runtime_deleted"]],
+            // A reset still ahead adds when it can reply again.
+            ["sessionId": "newton", "title": "Newton", "ownerId": "507f1f77bcf86cd799439011", "avatar": "12-newton",
+             "provider": "claude-code", "presence": [
+                "state": "offline", "reason": "usage_limit", "message": "This Bot ran out of usage.",
+                "resetsAt": Date.now.addingTimeInterval(3 * 3600 + 25 * 60).formatted(.iso8601)]],
             ["sessionId": "atlas", "title": "Atlas", "ownerId": "someone-else", "avatar": "02-leonardo",
              "provider": "claude-code", "presence": ["state": "online"]],
         ]]]
@@ -131,9 +139,8 @@ final class BotPresenceUITests: XCTestCase {
         shot("bot-presence-ios-group-bots")
     }
 
-    /// #6838: each Bot that cannot reply says why and what next under its name. A teammate in the
-    /// chat is named as the one to ask; a Bot whose owner is not in the chat sends the viewer to its
-    /// owner; the viewer's own Bot gets the fix. The shot is named for the appearance it shows, which
+    /// #7214: each Bot that cannot reply shows the backend's sentence under its name, and one plain
+    /// sentence when the backend sent none. The shot is named for the appearance it shows, which
     /// is the simulator's: `XCUIDevice.appearance` does not reach the app on the CI runtime.
     func testGroupChatBotsSayWhyTheyCannotReply() throws {
         let app = try launch(groupChat, open: "Launch planning")
@@ -141,13 +148,12 @@ final class BotPresenceUITests: XCTestCase {
         app.buttons["bot-details-entry"].tap()
         let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
         XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
-        // The owner's name comes with the chat's people, which load after its Bots.
-        let named = "The computer this Bot runs on is asleep or disconnected. Ask Riley Chen to reconnect this Bot."
-        XCTAssertTrue(waitForLabel(scribe, containing: named), scribe.label)
-        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains(
-            "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime."))
-        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.mozart"].label.contains(
-            "This Bot’s runtime was deleted. Ask the Bot’s owner to fix this."))
+        let asleep = "The computer this Bot runs on is asleep or disconnected."
+        XCTAssertTrue(waitForLabel(scribe, containing: asleep), scribe.label)
+        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains("This Bot is signed out on its computer."))
+        XCTAssertTrue(app.descendants(matching: .any)["channel.bot.mozart"].label.contains("This Bot can’t reply right now."))
+        let newton = app.descendants(matching: .any)["channel.bot.newton"].label
+        XCTAssertTrue(newton.contains("This Bot ran out of usage. It can reply again in 3h 2"), newton) // "3h 25m", less the test's own minutes
         XCTAssertFalse(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("This Bot"),
                        "A Bot that can reply carries a note")
         sleep(2)

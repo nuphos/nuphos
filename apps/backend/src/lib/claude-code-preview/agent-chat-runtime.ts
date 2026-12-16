@@ -2,6 +2,7 @@ import { getConversationPreviewAttachment } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
 import { RunHandoff } from '@/lib/lifecycle'
+import { encryptedTurn } from '@/lib/team-encryption'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -46,7 +47,6 @@ export {
 } from './agent-chat-registry'
 
 export { openConversationSession } from './open-conversation-session'
-
 export { setClaudeCodeAutonomousUpdateHandler, setClaudeCodeAutonomousPermissionHandler }
 export type {
   ClaudeCodeAutonomousContext,
@@ -278,7 +278,7 @@ async function promptTurn(args: {
           session.activeTurn = activeTurn
           if (activeTurn.cancelled) client.cancel(session.openabSessionId)
         },
-        { ...nextContext, instructionsUpdate: update.text },
+        { ...nextContext, instructionsUpdate: update.text, e2e: await encryptedTurn(target) },
         attachments,
         lead,
       )

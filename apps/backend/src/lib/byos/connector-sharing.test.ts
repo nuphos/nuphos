@@ -21,11 +21,8 @@ test('viewers cannot use a shared binding', () => {
   expect(canUseBinding(access(['*']), 'viewer', 'VIEWER')).toBe(false)
   expect(canUseBinding(access(['*']), 'editor', 'EDITOR')).toBe(true)
 })
-test('new connections stay private even with an old team-wide default', () => {
-  expect(
-    initialBindingAccess({ userId: 'owner', team: { bindingShareDefault: 'team' } })
-      .memberAllowList,
-  ).toEqual(['owner'])
+test('new connections stay private unless a share is chosen', () => {
+  expect(initialBindingAccess({ userId: 'owner' }).memberAllowList).toEqual(['owner'])
 })
 test('inventory distinguishes own and shared without exposing someone else’s private connection', () => {
   const doc = {

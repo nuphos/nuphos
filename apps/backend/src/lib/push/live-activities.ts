@@ -7,7 +7,7 @@ import { beginLiveActivityStart, pushDeviceStore, takeLiveActivityPending } from
 import { isActive, liveActivityCard } from './live-activity-card'
 import { cardIcon, idleWindow, scheduleIdleEnd } from './live-activity-idle'
 import { liveActivityStore } from './live-activity-store'
-import { conversationTitle } from './turn-outcome'
+import { pushPreviews, pushTitle, shownRow } from './previews'
 import { watcherCanRead } from './watchers'
 
 import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
@@ -58,6 +58,7 @@ export type LiveActivityDeps = {
   pendingRows: typeof takeLiveActivityPending
   now: () => number
   schedule: (work: () => void, delayMs: number) => void
+  previews?: (teamId: string) => Promise<boolean>
 }
 
 /** Sends each token its whole card as an update: the card stays up between
@@ -159,7 +160,8 @@ export async function registerLiveActivityToken(
   row: LiveActivityRow,
   state: SessionExecutionState | null,
 ): Promise<void> {
-  const added = await deps.liveActivities.addToken(sessionId, token, row)
+  // The phone sends the row's title: an encrypted team's is hidden, as on a card `join` starts.
+  const added = await deps.liveActivities.addToken(sessionId, token, await shownRow(deps, row))
   // A card the backend started: conversations that ran while it came up join it.
   const pending = token.deviceId
     ? (await deps.pendingRows(token.userId, token.deviceId)).filter(
@@ -188,7 +190,7 @@ async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promi
   const conversation = credentials ? await deps.conversation(session.sessionId) : null
 
   if (!credentials || !conversation || isBot(conversation)) return
-  const row = { teamId: conversation.teamId ?? '', title: conversationTitle(conversation) }
+  const row = { teamId: conversation.teamId ?? '', title: await pushTitle(deps, conversation) }
   const listed = new Set(session.tokens.map((t) => t.token))
   const since = deps.now() - LIVE_ACTIVITY_LIFETIME_MS
 
@@ -282,6 +284,7 @@ export const liveActivityDeps: LiveActivityDeps = {
     (await pushDeviceStore.listForUser(userId)).filter((d) => d.platform === 'ios'),
   startCard: beginLiveActivityStart,
   pendingRows: takeLiveActivityPending,
+  previews: pushPreviews,
   now: Date.now,
   schedule: (work, delayMs) => {
     setTimeout(work, delayMs).unref()

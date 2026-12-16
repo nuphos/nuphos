@@ -123,7 +123,6 @@ services:
       # ignores forwarding headers, which is right until you put a proxy in front
       # (see README, "Client IP").
       CLIENT_IP_SOURCE: ${CLIENT_IP_SOURCE:-socket}
-      ATLAS_REDIS_ENABLED: 'false'
       NUPHOS_BACKEND_URL: http://backend:3000
       # Where agents on computers outside this network reach Nuphos tools: https, or http://localhost on this machine. Unset, they run without Nuphos tools.
       NUPHOS_PUBLIC_BACKEND_URL: ${NUPHOS_PUBLIC_BACKEND_URL:-}

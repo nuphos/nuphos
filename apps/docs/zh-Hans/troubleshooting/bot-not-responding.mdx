@@ -1,0 +1,151 @@
+---
+title: "Bot 没有回应"
+description: "通过状态标签找出 Bot 沉默的原因，再按九项检查逐步让它恢复回应。"
+---
+
+本页帮助你找出 Bot 不回答的原因，以及你或它的所有者可以怎么处理。
+
+**Bot** 是会记住你工作内容的队友，归属于一个人，也就是它的所有者。Bot 运行在**运行环境**上，也就是实际干活的 AI 工具（例如 Claude Code 或 Codex），而运行环境运行在一台**电脑**上：所有者的笔记本电脑、自己的服务器，或向 Nuphos 租用的电脑。这些术语请参见[术语表](/zh-Hans/concepts)。
+
+## 首先，最常见的误解
+
+Nuphos 中并没有分开的“个人 Bot 服务”和“群聊 Bot 服务”。每个 Bot，无论是在私聊还是在**群聊**中，都运行在其所有者某台电脑上的某个运行环境里。
+
+所以下面这种情况是正常的：
+
+- 你自己的 Bot 会回答你。
+- 在群聊中，同事们的 Bot 都显示为**离线**。
+
+这通常意味着同事们的笔记本电脑已合上盖子、已休眠或已关机。Nuphos 本身是正常的。只有每个 Bot 的所有者才能让自己的电脑恢复上线。电脑恢复后，他们的 Bot 会读取错过的消息。
+
+{/* shot: chat-bot-not-answering — A Group Chat where a teammate's Bot has not answered a question */}
+
+## 看懂状态标签
+
+群聊成员列表中的每个 Bot 都会显示一个彩色圆点和一个状态标签。标签会告诉你该从哪里查起。
+
+| 标签 | 颜色 | 含义 | 谁可以解决 |
+|---|---|---|---|
+| **在线** | 绿色 | Bot 现在可以回答。 | — |
+| **忙碌中** | 绿色 | Bot 正在工作。它会在当前工作进行中或刚结束时读取你的消息。 | — |
+| **需要登录** | 橙色 | 所有者电脑上的运行环境已退出登录。 | 所有者重新登录。 |
+| **用量已用完** | 橙色 | 运行环境用完了套餐的用量。消息会等待，直到用量重置。 | 所有者等待重置，或设置备用运行环境。 |
+| **离线** | 红色 | Nuphos 无法连接到这台电脑。它已关机、已休眠、已断网，或正在为更新而重启。 | 所有者唤醒或重新连接电脑。 |
+| **不可用** | 红色 | 所有者已离开团队，或 Bot 使用的运行环境已被移除。 | 所有者，或新建一个 Bot。 |
+
+{/* shot: bot-presence-online — A Bot in a member list tagged Online with a green dot */}
+
+{/* shot: bot-presence-needs-sign-in — A Bot in a member list tagged Needs sign-in with an orange dot */}
+
+{/* shot: bot-presence-out-of-usage — A Bot in a member list tagged Out of usage with an orange dot */}
+
+{/* shot: bot-presence-unavailable — A Bot in a member list tagged Unavailable with a red dot */}
+
+<Note>
+  如果 Bot 属于某位同事，你无法从自己这边修复它的电脑或运行环境。请把你看到的标签发给所有者。
+</Note>
+
+## 按顺序做九项检查
+
+从上往下逐项检查，遇到第一个符合的就停下。
+
+<Steps>
+  <Step title="查看 Bot 的状态标签">
+    打开群聊或 Bot 的对话，找到 Bot 的标签。如果显示**在线**或**忙碌中**，请直接跳到第 7 步。否则继续下一步。
+  </Step>
+  <Step title="离线：唤醒电脑">
+    标签显示**离线**。所有者的电脑已关机、已休眠、已断网，或正在重启。如果是 Nuphos 提供的电脑，请看下一步。
+
+    1. 所有者打开笔记本电脑或开机。
+    2. 他们确认电脑已联网，并且上面已打开 Nuphos。
+    3. 他们等待标签变为绿色。
+
+    你的消息不会丢失。电脑恢复后，Bot 会读取错过的消息。
+
+    <Frame caption="与一个所在电脑离线的 Bot 的私聊，显示离线横幅和重试按钮。">
+      <img className="block dark:hidden" src="/zh-Hans/images/shots/bot-offline-light.avif" alt="Laptop helper 的私聊输入框，上方有红色横幅，写着 Ada 的 MacBook 已离线，旁边有重试按钮" />
+      <img className="hidden dark:block" src="/zh-Hans/images/shots/bot-offline-dark.avif" alt="Laptop helper 的私聊输入框，上方有红色横幅，写着 Ada 的 MacBook 已离线，旁边有重试按钮" />
+    </Frame>
+  </Step>
+  <Step title="Nuphos 提供的电脑已暂停或超出 vCPU 上限">
+    如果 Bot 运行在 Nuphos 提供的电脑上，处于暂停状态是正常的：有人发送消息时它会自动恢复。
+
+    当团队正在运行的电脑所需的 vCPU 超过套餐允许的数量时，它就无法启动。此时 Nuphos 会提示这台电脑需要多少 vCPU，而团队正在运行的电脑已占用了套餐中的多少，并建议暂停一台电脑或选择更大的套餐。要解决，所有者可以：
+
+    1. 暂停或删除另一台正在运行的电脑，或
+    2. 升级到更大的套餐。请参见[方案与账单](/zh-Hans/billing)。
+  </Step>
+  <Step title="需要登录：重新登录运行环境">
+    标签显示**需要登录**。运行环境的登录已过期或被撤销。例如，Nuphos 可能提示：此运行环境登录所用的一年期令牌已过期，请重新登录。
+
+    1. 所有者打开**设置** → **电脑**。
+    2. 他们在电脑卡片上找到该运行环境。
+    3. 他们选择**登录**，并在浏览器中完成登录。
+  </Step>
+  <Step title="用量已用完：等待或设置备用运行环境">
+    标签显示**用量已用完**。运行环境用完了套餐的用量，也没有其他运行环境接手。消息会等待，用量重置后再运行。Nuphos 会显示还需要等多久。
+
+    如果想立即继续工作，所有者可以在**设置** → **电脑**中该运行环境的卡片上设置**备用**运行环境。请参见[当运行环境用量耗尽时](/zh-Hans/runtimes/overview#当运行环境用量耗尽时)。
+  </Step>
+  <Step title="不可用：所有者已离开，或运行环境已不存在">
+    标签显示**不可用**。可能发生了以下情况之一：
+
+    - 所有者已离开团队。这个 Bot 会永久沉默。请团队中的某个人把自己的 Bot 加入对话。
+    - Bot 使用的运行环境已被移除。所有者为 Bot 选择另一个运行环境。
+  </Step>
+  <Step title="Bot 被重新设为私有">
+    Bot 默认是私有的，只有它的所有者可以将其设为公开。当所有者把它重新设为私有时：
+
+    - 它会离开同事的群聊。
+    - 它会停止回答同事的私聊。
+
+    如果 Bot 从你的对话中消失了，请让所有者重新将它设为公开。请参见[共享与可见性](/zh-Hans/team/sharing-and-visibility)。
+  </Step>
+  <Step title="一个群聊中有多个 Bot">
+    群聊中有多个 Bot 时，每个 Bot 自行判断某条消息是否是发给它的。如果群聊设有主导 Bot，则只有主导 Bot 会被提醒处理未回答的消息，请参见[主导 Bot](/zh-Hans/team/group-chats#主导-bot)。
+
+    1. @提及你希望获得回答的那个 Bot。
+    2. 如果群聊是在 Nuphos 中创建的（没有主导设置），请在群聊中说明由哪个 Bot 处理一般性问题，或直接 @提及它。请参见[群聊](/zh-Hans/team/group-chats)。
+  </Step>
+  <Step title="Bot 正在等待它的所有者">
+    有些操作需要所有者先点头。此时 Bot 会显示**需要你的回复**并等待。问题会以卡片的形式放在所有者的[收件箱](/zh-Hans/use/inbox)中。
+
+    请让所有者回复这张卡片。有风险的操作一定会等待回复，请参见[审批](/zh-Hans/use/approvals)。
+  </Step>
+</Steps>
+
+当 Bot 的标签变为绿色，并在对话中发出回答时，就说明已经恢复。
+
+## Bot 的对话提示“无法回复”
+
+当 Bot 的上一条回复失败时，Bot 自己的对话中，消息框上方会出现一条黄色横幅，用几个字说明原因。提供商的完整错误只保留在日志中，因此对话中不会显示任何密钥或地址。
+
+| 横幅内容 | 怎么处理 |
+|---|---|
+| **对话太长，超出模型的上限** | 开始一个新对话，或切换到上下文更大的模型。 |
+| **无法使用此模型** | 所有者选择另一个模型，或检查端点的模型列表。 |
+| **运行环境无法启动** | 所有者在其电脑上重新安装该运行环境，或把 Bot 切换到另一个运行环境。 |
+| **无法连接到模型提供商** | 所有者检查电脑的网络、代理或 VPN。 |
+| **已达用量上限** | 所有者等待用量重置、充值额度，或切换运行环境。 |
+| **API 密钥或登录被拒绝** | 所有者重新登录该运行环境，或修正它的 API 密钥。 |
+| **出错了** | 重新发送消息。如果一直失败，所有者切换运行环境。 |
+
+如果 Bot 是你的，横幅上的**切换运行环境**按钮会打开它的详情，你可以在那里选择另一个运行环境。Bot 再次正常回复后，横幅就会消失。
+
+## 还是解决不了？
+
+如果每项检查都通过了，Bot 仍然不回答，请发送邮件到 [hello@nuphos.com](mailto:hello@nuphos.com)。请说明你看到的标签，以及你已经试过哪些检查。
+
+## 后续步骤
+
+<CardGroup cols={3}>
+  <Card title="运行环境与电脑" icon="server" href="/zh-Hans/runtimes/overview">
+    了解 Bot 在哪里运行，以及如何添加电脑。
+  </Card>
+  <Card title="审批" icon="circle-check" href="/zh-Hans/use/approvals">
+    了解 Bot 在行动之前会询问什么。
+  </Card>
+  <Card title="成员与角色" icon="users" href="/zh-Hans/team/members-and-roles">
+    了解团队中谁可以做什么。
+  </Card>
+</CardGroup>

@@ -44,6 +44,7 @@ import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.ui.components.NuphosAvatar
 import ai.nuphos.android.ui.components.MarkdownText
 import ai.nuphos.android.ui.components.TechnicalDetails
+import ai.nuphos.android.ui.theme.Fold
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.R
 import androidx.compose.ui.res.painterResource
@@ -107,7 +108,7 @@ internal fun AgentEventRow(
             if (!expanded) Text(MessageEnvelope.preview(body), style = IosText.subheadline, color = muted, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("agent-message-preview"))
         }
-        if (expanded) {
+        Fold(expanded) {
             Column(Modifier.fillMaxWidth().padding(start = EVENT_AVATAR_SIZE + EVENT_AVATAR_GAP, bottom = 8.dp)) {
                 MarkdownText(body, streaming = false, onLink = onLink)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { attachments() }

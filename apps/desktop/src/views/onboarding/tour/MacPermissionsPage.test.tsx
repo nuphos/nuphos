@@ -37,9 +37,6 @@ mock.module('../../../api', () => ({
     appAskMacPermission: async (permission: string) => {
       asked.push(permission)
     },
-    appRevealMacApp: async () => {
-      asked.push('reveal')
-    },
     appRelaunch: async () => {
       asked.push('relaunch')
     },
@@ -172,28 +169,29 @@ test('a failed read keeps reading, and leaving the page stops it', async () => {
 })
 
 // #6842: Nuphos missing from the list, or a grant that waits for a restart, needs a way out.
-test('after Allow, Screen Recording still off offers Finder and a restart', async () => {
+test('after Allow, Screen Recording still off offers the + steps and a restart', async () => {
   answers = [{ screen: false, accessibility: true }]
   asked.length = 0
   const page = await render()
 
   assert.doesNotMatch(page.container.textContent, /Don’t see Nuphos in the list/)
   await act(() => page.buttons()[0].click())
-  assert.match(page.container.textContent, /drag Nuphos from Applications into the list/)
+  // Current macOS no longer takes an app dragged into the list; + is the only way to add it.
+  assert.match(page.container.textContent, /Click \+, confirm with Touch ID or your password/)
+  assert.doesNotMatch(page.container.textContent, /drag/i)
   assert.match(page.container.textContent, /click − to remove it/)
-  // Quit and reopen is the main action, next to Later; Finder sits with the help.
+  // Quit and reopen is the main action, next to Later.
   assert.deepEqual(
     page.buttons().map((b) => b.textContent),
-    ['Allow', 'Show Nuphos in Finder', 'Later', 'Quit and reopen Nuphos'],
+    ['Allow', 'Later', 'Quit and reopen Nuphos'],
   )
 
-  await page.click('Show Nuphos in Finder')
   await page.click('Quit and reopen Nuphos')
-  assert.deepEqual(asked, ['screen', 'reveal', 'relaunch'])
+  assert.deepEqual(asked, ['screen', 'relaunch'])
   await page.unmount()
 })
 
-test('the Finder and restart help goes away once Screen Recording reads on', async () => {
+test('the + and restart help goes away once Screen Recording reads on', async () => {
   answers = [
     { screen: false, accessibility: false },
     { screen: true, accessibility: false },
@@ -203,10 +201,10 @@ test('the Finder and restart help goes away once Screen Recording reads on', asy
 
   await act(() => page.buttons()[0].click())
   assert.deepEqual(asked, ['screen'])
-  assert.match(page.container.textContent, /Show Nuphos in Finder/)
+  assert.match(page.container.textContent, /Don’t see Nuphos in the list/)
 
   await wait(1_200)
-  assert.doesNotMatch(page.container.textContent, /Show Nuphos in Finder/)
+  assert.doesNotMatch(page.container.textContent, /Don’t see Nuphos in the list/)
   assert.doesNotMatch(page.container.textContent, /Quit and reopen Nuphos/)
   await page.unmount()
 })
