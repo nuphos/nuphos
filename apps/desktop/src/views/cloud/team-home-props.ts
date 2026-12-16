@@ -14,6 +14,7 @@ import type {
   HetznerAccount,
   HuaweiAccount,
   InstaboxAccount,
+  ManagedConnectorView,
   JiraSite,
   LarkInstallation,
   LinearWorkspace,
@@ -64,6 +65,7 @@ export type TeamHomeViewProps = {
   resendIntegrations: ResendIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]
+  managedConnectors?: ManagedConnectorView[]
   tencentAccounts: TencentAccount[]
   aliyunAccounts: AliyunAccount[]
   volcengineAccounts: VolcengineAccount[]

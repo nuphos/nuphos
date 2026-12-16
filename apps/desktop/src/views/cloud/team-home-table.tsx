@@ -4,6 +4,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
+import { managedCatalogProps } from '../../lib/managedConnectorFormat'
 import { CATALOG } from '../addIntegrationCatalog'
 import { PERSONAL_CATEGORY, credentialsFor } from '../settings/personalAccounts'
 import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
@@ -21,6 +22,7 @@ import { InstalledList } from './team-home-installed'
 
 import type { IntegrationPlatformRow } from './team-home-bind'
 import type { PersonalCredentialProvider, GithubInstallation } from '../../types'
+import type { ManagedConnectorView } from '../../types'
 import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
 
 function summarizeConnection(
@@ -62,6 +64,7 @@ export function IntegrationCatalog({
   teamId,
   rows,
   visibleRows,
+  managedConnectors = [],
   githubInstallations,
   loading,
   filter,
@@ -73,6 +76,7 @@ export function IntegrationCatalog({
   teamId: string
   rows: IntegrationPlatformRow[]
   visibleRows: IntegrationPlatformRow[]
+  managedConnectors?: ManagedConnectorView[]
   githubInstallations: GithubInstallation[]
   loading: boolean
   filter: string
@@ -264,6 +268,7 @@ export function IntegrationCatalog({
                             ? () => openPersonalCredentials(personalProvider)
                             : undefined
                         }
+                        {...managedCatalogProps(managedConnectors, item.key, () => onAdd('monid'))}
                         onAdd={onAdd}
                         onOpen={onOpen}
                       />

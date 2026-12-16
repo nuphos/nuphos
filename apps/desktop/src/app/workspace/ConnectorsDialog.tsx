@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { Modal } from '../../components/Modal'
 import { t } from '../../i18n'
@@ -79,6 +79,10 @@ function TeamConnectorsDialog({
   )
   const info = useMainPageConnectorInfo(ws, teamId, close)
   const { openSettingsSection, stableOpenAgentChatWithPrompt, refreshConnectors } = ws
+
+  useEffect(() => {
+    if (open) refreshConnectors()
+  }, [open, refreshConnectors])
   // Settings and a new chat both open behind the dialog; close it to show them.
   const onOpenSettingsSection = (section: string) => {
     close()
@@ -179,6 +183,9 @@ function ConnectorDetail({
       inAppActionsForConnection={(id) => connectorInfoActions(info, id)}
       disconnectActionForConnection={(id) => connectorInfoDisconnectAction(info, id)}
       onpremCluster={(id) => info.accounts?.onprem.find((cluster) => cluster.id === id)}
+      managedConnector={info.accounts?.managedConnectors?.find(
+        (item) => item.id === detail.connectorId,
+      )}
       attentionForConnection={(id) => connectorInfoAttention(info, id)}
       onExit={() => onDetailChange(null)}
       onConnectionsChanged={ws.refreshConnectors}
@@ -240,6 +247,7 @@ function ConnectorsList({
       resendIntegrations={accounts?.resend ?? []}
       trelloIntegrations={accounts?.trello ?? []}
       instaboxAccounts={accounts?.instabox ?? []}
+      managedConnectors={accounts?.managedConnectors ?? []}
       tencentAccounts={accounts?.tencent ?? []}
       aliyunAccounts={accounts?.aliyun ?? []}
       volcengineAccounts={accounts?.volcengine ?? []}
