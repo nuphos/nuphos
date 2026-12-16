@@ -55,7 +55,7 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove any shared connector or switch its type (only the owner of a personal connector can switch it to a shared connector or remove it). |
+| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove any shared connector. Only the member who connected a connector can switch it between personal and shared (an Admin can also switch one limited to chosen members to a shared connector). |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
 | **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are personal to them (except GitHub and GitLab), and use their own personal accounts. |
 
@@ -72,9 +72,9 @@ See [Let a Task manage connectors](/connectors/from-a-task).
     Click **Connectors → Manage connections**, then click the connector.
   </Step>
   <Step title="Switch its type">
-    Under **Connector type**, click **Switch to shared connector** on a
-    personal connector, or **Switch to personal connector** on a shared one.
-    Then confirm.
+    Under **Connector type**, click **Switch to shared connector** on your
+    personal connector, or **Switch to personal connector** on a shared one
+    you connected. Then confirm.
   </Step>
 </Steps>
 
@@ -83,13 +83,15 @@ See [Let a Task manage connectors](/connectors/from-a-task).
 Every connector has one of two types:
 
 - A **personal connector** can be used only by the member who connected it,
-  and only that member can switch it to a shared connector.
-- A **shared connector** can be used by every team member except Viewers, and
-  only Admins can switch it back to a personal connector.
+  including from their Bots and Tasks, and only that member can switch it to
+  a shared connector.
+- A **shared connector** can be used by every team member except Viewers.
+  Only the member who connected it can switch it back to a personal
+  connector. An Admin can still remove it.
 
-A connector can no longer be limited to chosen members. One that was shows
-**Shared connector (limited to chosen members)** until an Admin switches it to
-a personal or shared connector.
+A connector can no longer be limited to chosen members. One that was shows as
+a **Shared connector** with a note that only some members can use it, until
+the member who connected it or an Admin switches it to a shared connector.
 
 ## Connect a personal account
 

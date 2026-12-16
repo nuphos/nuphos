@@ -39,7 +39,8 @@ const teamOf = (c: Context) => c as unknown as Context<{ Variables: TeamAuthVari
  * admins and the binding's owner.
  * Register it before the binding's member gate, so they can manage it while
  * off the list. A member's private binding stays theirs: an admin can see it,
- * not share it.
+ * not share it. Only the member who connected a shared binding can make it
+ * private again.
  */
 export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
   scoped: Hono<{ Variables: V }>,
@@ -66,8 +67,10 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
     const { id, access: current } = await bindingOf(c as never)
     const team = teamOf(c)
     const userId = team.get('userId')
+    const teamRole = team.get('teamRole')
+    const existingOwner = current?.ownerUserId ?? bindingOwner(current)
 
-    if (!canEditAccess(current, userId, team.get('teamRole'))) {
+    if (!canEditAccess(current, userId, teamRole) && existingOwner !== userId) {
       throw new AppError(
         403,
         'binding_private',
@@ -79,7 +82,6 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
     // whoever makes an unowned binding private becomes its owner, so it never
     // ends up with nobody able to change it.
     const input = c.req.valid('json')
-    const existingOwner = current?.ownerUserId ?? bindingOwner(current)
     const shared = input.memberAllowList.includes('*')
     const owner = existingOwner ?? userId
 
@@ -92,6 +94,13 @@ export function registerBindingAccessRoutes<V extends TeamAuthVariables>(
         400,
         'binding_members_retired',
         'A binding can be private or shared with the whole team. Choose one of those; sharing with chosen members is no longer available.',
+      )
+    }
+    if (!canEditAccess(current, userId, teamRole, shared ? 'team' : 'private')) {
+      throw new AppError(
+        403,
+        'binding_private',
+        'Only the member who connected this binding can make it private',
       )
     }
     const access = normalizeAccessInput(

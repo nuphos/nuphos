@@ -116,17 +116,28 @@ export function canViewAccess(
   return teamRole === 'ADMINISTRATOR' || bindingOwner(access) === userId
 }
 
+/** What an access change turns a binding into: its owner's own, or shared with the team. */
+export type AccessChange = 'private' | 'team'
+
 /**
  * Its owner manages a private binding; after sharing, only admins manage it.
  * An admin cannot change another member's private binding.
+ *
+ * Given the change being made, the member who connected the binding may also
+ * switch it either way, and only they may make it private, so it is never made
+ * private to someone other than the member making it so. An admin may make an
+ * unowned binding private, which then becomes theirs.
  */
 export function canEditAccess(
   access: BindingAccess | undefined,
   userId: string,
   teamRole: string | undefined,
+  change?: AccessChange,
 ): boolean {
   const owner = bindingOwner(access)
 
+  if (change && owner === userId) return true
+  if (change === 'private' && owner) return false
   if (owner === userId && isPrivateAccess(access)) return true
   if (teamRole !== 'ADMINISTRATOR') return false
   // A list emptied before owners were kept is nobody's to protect.

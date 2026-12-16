@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  canEditAccess,
   canUseAllowList,
   canUseBinding,
   createBinderOnlyAccess,
@@ -72,5 +73,33 @@ describe('canUseBinding', () => {
   test('other roles need to be on the list', () => {
     expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u3', 'EDITOR')).toBe(false)
     expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u2', 'VIEWER')).toBe(false)
+  })
+})
+
+describe('canEditAccess', () => {
+  test('only the member who connected a shared binding can make it private', () => {
+    expect(canEditAccess(access(['*'], 'u1'), 'u1', 'EDITOR', 'private')).toBe(true)
+    expect(canEditAccess(access(['*'], 'u1'), 'admin', 'ADMINISTRATOR', 'private')).toBe(false)
+    expect(canEditAccess(access(['u1', 'u2'], 'u1'), 'admin', 'ADMINISTRATOR', 'private')).toBe(
+      false,
+    )
+    expect(canEditAccess(access(['*'], 'u1'), 'u2', 'EDITOR', 'private')).toBe(false)
+  })
+
+  test('lets admins share a binding with the team, as before', () => {
+    expect(canEditAccess(access(['*'], 'u1'), 'admin', 'ADMINISTRATOR', 'team')).toBe(true)
+    expect(canEditAccess(access(['u1', 'u2'], 'u1'), 'admin', 'ADMINISTRATOR', 'team')).toBe(true)
+    expect(canEditAccess(access(['*'], 'u1'), 'u1', 'EDITOR')).toBe(false)
+  })
+
+  test("keeps a member's private binding theirs", () => {
+    expect(canEditAccess(access(['u1'], 'u1'), 'u1', 'EDITOR', 'team')).toBe(true)
+    expect(canEditAccess(access(['u1'], 'u1'), 'admin', 'ADMINISTRATOR', 'team')).toBe(false)
+    expect(canEditAccess(access(['u1'], 'u1'), 'admin', 'ADMINISTRATOR', 'private')).toBe(false)
+  })
+
+  test('lets an admin make an unowned shared binding private', () => {
+    expect(canEditAccess(access(['*']), 'admin', 'ADMINISTRATOR', 'private')).toBe(true)
+    expect(canEditAccess(access(['*']), 'u2', 'EDITOR', 'private')).toBe(false)
   })
 })

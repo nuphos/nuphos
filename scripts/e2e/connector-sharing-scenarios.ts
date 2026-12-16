@@ -76,9 +76,8 @@ export async function connectorSharingFlow(stack: Flow) {
     )
     must((await inventory(admin)).sharing[key]?.shared, 'admin inventory identifies shared binding')
     must(
-      (await editor.member('PUT', `${path}/access`, { memberAllowList: [editor.memberId] }))
-        .status === 403,
-      'shared owner cannot manage access',
+      (await admin('PUT', `${path}/access`, { memberAllowList: [editor.memberId] })).status === 403,
+      'admin cannot make another member shared binding personal',
     )
     must(
       (await admin('PUT', `${path}/access`, { memberAllowList: ['*'] })).status === 200,
@@ -102,6 +101,12 @@ export async function connectorSharingFlow(stack: Flow) {
       'viewer still cannot use the team share',
     )
     must(
+      (await editor.member('PUT', `${path}/access`, { memberAllowList: [editor.memberId] }))
+        .status === 200,
+      'owner switches it back to personal',
+    )
+    must((await admin('GET', path)).status === 403, 'admin cannot use it once personal again')
+    must(
       (
         await admin('POST', `/teams/${stack.teamId}/sonarqube-integrations`, {
           label: 'My development connection',
@@ -112,7 +117,7 @@ export async function connectorSharingFlow(stack: Flow) {
       'admin private connection for real app preview',
     )
     console.log(
-      'PASS private default, inventory isolation, shared admin management, owner denial, member lists refused, viewer denial',
+      'PASS private default, inventory isolation, shared admin management, owner-only switch to personal, member lists refused, viewer denial',
     )
   } finally {
     server.close()

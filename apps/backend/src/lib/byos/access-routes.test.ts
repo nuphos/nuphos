@@ -106,8 +106,20 @@ describe('registerBindingAccessRoutes', () => {
     expect(updates).toEqual([])
   })
 
-  test('lets an admin make an older shared list private to its owner', async () => {
-    expect((await put('ADMINISTRATOR', ['u1'])).status).toBe(200)
+  test("refuses to make another member's shared binding private, even for an admin", async () => {
+    for (const list of [['u1'], []]) {
+      const response = await put('ADMINISTRATOR', list)
+
+      expect(response.status).toBe(403)
+      expect(await response.json()).toMatchObject({ error: { code: 'binding_private' } })
+    }
+    memberAllowList = ['*']
+    expect((await put('ADMINISTRATOR', ['u1'])).status).toBe(403)
+    expect(updates).toEqual([])
+  })
+
+  test('lets the member who connected an older shared list make it private', async () => {
+    expect((await put('EDITOR', ['u1'], 'u1')).status).toBe(200)
     expect(updates[0]?.update.$set).toMatchObject({
       'linodeAccounts.$.access': { memberAllowList: ['u1'], ownerUserId: 'u1' },
     })
@@ -119,7 +131,7 @@ describe('registerBindingAccessRoutes', () => {
 
   test('reports a binding disconnected meanwhile', async () => {
     matchedCount = 0
-    expect((await put('ADMINISTRATOR', ['u1'])).status).toBe(404)
+    expect((await put('ADMINISTRATOR', ['*'])).status).toBe(404)
   })
 
   test('refuses to save over a list changed since this edit was allowed', async () => {
@@ -153,10 +165,15 @@ describe('registerBindingAccessRoutes', () => {
     expect((await put('EDITOR', ['*'], 'u1')).status).toBe(200)
   })
 
-  test('an editor cannot manage their binding after sharing it', async () => {
+  test('lets an editor make the binding they shared private again, but no one else', async () => {
     memberAllowList = ['*']
-    expect((await put('EDITOR', ['u1'], 'u1')).status).toBe(403)
+    expect((await put('EDITOR', ['u2'], 'u2')).status).toBe(403)
+    expect((await put('EDITOR', ['*'], 'u2')).status).toBe(403)
     expect(updates).toEqual([])
+    expect((await put('EDITOR', ['u1'], 'u1')).status).toBe(200)
+    expect(updates[0]?.update.$set).toMatchObject({
+      'linodeAccounts.$.access': { memberAllowList: ['u1'], ownerUserId: 'u1' },
+    })
   })
 
   test('lets the owner reopen a list that was emptied', async () => {

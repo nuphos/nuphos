@@ -11,10 +11,6 @@ const saved: unknown[] = []
 
 mock.module('../api', () => ({
   api: {
-    atlasListTeamMembers: async () => [
-      { id: 'owner', name: 'Alex', email: 'alex@example.com' },
-      { id: 'viewer', name: 'Sam', email: 'sam@example.com' },
-    ],
     atlasGetAwsAccountAccess: async () => ({ ownerUserId: 'owner', memberAllowList: allowList }),
     atlasUpdateAwsAccountAccess: async (_team: string, _id: string, input: unknown) => {
       saved.push(input)
@@ -102,61 +98,51 @@ function click(container: HTMLElement, label: string, scope = 'section') {
   return act(async () => button.click())
 }
 
-const RETIRED =
-  'Limiting a connector to chosen members is no longer available. Switch it to a personal or shared connector.'
+const LEGACY =
+  'Only some members can use this role. Switch it to a shared connector so everyone in the team can use it.'
+const OWNER_ONLY = 'Only the member who connected it can switch it to a personal connector.'
 
-for (const [name, list, status, hint] of [
-  [
-    'personal',
-    ['owner'],
-    'Personal connector',
-    'Only its owner can switch it to a shared connector.',
-  ],
-  [
-    'shared',
-    ['*'],
-    'Shared connector',
-    'Only team administrators can switch it to a personal connector.',
-  ],
-  [
-    'shared with chosen members',
-    ['owner', 'viewer'],
-    'Shared connector (limited to chosen members)',
-    'Only team administrators can switch it to a personal connector.',
-  ],
+for (const [who, userId, teamRole] of [
+  ['another member', 'viewer', 'MEMBER'],
+  ['an admin', 'admin', 'ADMINISTRATOR'],
 ] as const) {
-  test(`a non-owner member sees a ${name} binding read-only`, async () => {
-    allowList = [...list]
-    me = 'viewer'
-    role = 'MEMBER'
+  test(`${who} sees nothing of someone else's personal connector`, async () => {
+    allowList = ['owner']
+    me = userId
+    role = teamRole
     await withSection((container) => {
-      assert.ok(container.textContent.includes(status), container.textContent)
-      assert.ok(container.textContent.includes(hint), container.textContent)
-      assert.deepEqual(buttons(container), [])
+      assert.equal(container.textContent, '')
     })
   })
 }
 
-test('the owner of a shared connector cannot switch it to personal', async () => {
+test('an admin sees a shared connector without switching it to personal', async () => {
   allowList = ['*']
-  me = 'owner'
-  role = 'MEMBER'
+  me = 'admin'
+  role = 'ADMINISTRATOR'
   await withSection((container) => {
-    assert.ok(
-      container.textContent.includes(
-        'Only team administrators can switch it to a personal connector.',
-      ),
-    )
+    assert.ok(container.textContent.includes('Shared connector'), container.textContent)
+    assert.ok(container.textContent.includes(OWNER_ONLY), container.textContent)
     assert.deepEqual(buttons(container), [])
   })
 })
 
-test('an admin can switch a list of chosen members to either type', async () => {
+test('an admin can switch a list of chosen members to a shared connector', async () => {
   allowList = ['owner', 'viewer']
   me = 'admin'
   role = 'ADMINISTRATOR'
   await withSection((container) => {
-    assert.ok(container.textContent.includes(RETIRED), container.textContent)
+    assert.ok(container.textContent.includes(LEGACY), container.textContent)
+    assert.deepEqual(buttons(container), ['Switch to shared connector'])
+  })
+})
+
+test('the owner can switch a list of chosen members to either type', async () => {
+  allowList = ['owner', 'viewer']
+  me = 'owner'
+  role = 'MEMBER'
+  await withSection((container) => {
+    assert.ok(container.textContent.includes(LEGACY), container.textContent)
     assert.deepEqual(buttons(container), [
       'Switch to shared connector',
       'Switch to personal connector',
@@ -170,6 +156,7 @@ test('the owner switches a personal connector to shared after confirming', async
   role = 'MEMBER'
   saved.length = 0
   await withSection(async (container) => {
+    assert.ok(container.textContent.includes('Only you can use this role'))
     assert.deepEqual(buttons(container), ['Switch to shared connector'])
     await click(container, 'Switch to shared connector')
     assert.deepEqual(saved, [])
@@ -181,18 +168,20 @@ test('the owner switches a personal connector to shared after confirming', async
   })
 })
 
-test("an admin switches a shared connector to its owner's personal one after confirming", async () => {
+test('the owner switches their shared connector back to personal after confirming', async () => {
   allowList = ['*']
-  me = 'admin'
-  role = 'ADMINISTRATOR'
+  me = 'owner'
+  role = 'MEMBER'
   saved.length = 0
   await withSection(async (container) => {
+    assert.ok(!container.textContent.includes(OWNER_ONLY), container.textContent)
     await click(container, 'Switch to personal connector')
     assert.ok(
-      container.textContent.includes('Only Alex will be able to use this'),
+      container.textContent.includes('Only you will be able to use this role'),
       container.textContent,
     )
     await click(container, 'Switch to personal connector', '[role="alertdialog"]')
     assert.deepEqual(saved, [{ memberAllowList: ['owner'] }])
+    assert.ok(container.textContent.includes('Personal connector'), container.textContent)
   })
 })

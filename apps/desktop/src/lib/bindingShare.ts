@@ -8,26 +8,30 @@ export function bindingOwner(
   return memberAllowList.length === 1 && memberAllowList[0] !== '*' ? memberAllowList[0] : undefined
 }
 
+/** The connector type a binding can be switched to. */
+export type BindingConversion = 'team' | 'private'
+
 /**
- * Mirrors the backend: owners manage private bindings; only admins manage
- * shared bindings.
+ * Mirrors the backend: only the member who connected a binding switches it to
+ * personal, and it becomes theirs. They may also share it; admins may share
+ * any binding that is not another member's personal one, and may make an
+ * unowned one personal, which then becomes theirs.
  */
-export function canEditBindingAccess(
+export function bindingConversions(
   memberAllowList: string[],
   ownerUserId: string | null | undefined,
   userId: string | undefined,
   isAdmin: boolean,
-): boolean {
+): BindingConversion[] {
   const owner = bindingOwner(memberAllowList, ownerUserId)
+  const status = bindingShareStatus(memberAllowList, ownerUserId)
+  const isOwner = Boolean(userId) && owner === userId
+  const canShare = status !== 'team' && (isOwner || (isAdmin && (status !== 'private' || !owner)))
+  const canMakePersonal = status !== 'private' && (isOwner || (isAdmin && !owner))
 
-  if (userId && owner === userId && bindingShareStatus(memberAllowList, ownerUserId) === 'private')
-    return true
-  if (!isAdmin) return false
-  // A list emptied before owners were kept is nobody's to protect.
-  if (!owner && memberAllowList.length === 0) return true
-
-  return bindingShareStatus(memberAllowList, ownerUserId) !== 'private'
+  return [...(canShare ? ['team' as const] : []), ...(canMakePersonal ? ['private' as const] : [])]
 }
+
 /** Who the member connecting a binding shares it with, as the bind request sends it. */
 export type BindingShare = { mode: 'private' | 'team' | 'members'; memberIds: string[] }
 
