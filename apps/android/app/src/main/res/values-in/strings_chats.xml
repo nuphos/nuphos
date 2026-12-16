@@ -115,4 +115,6 @@
         <item quantity="other">%1$d pesan baru</item>
     </plurals>
     <string name="chats_working_open">Buka tugas</string>
+    <string name="chats_link_running_for">Berjalan · %1$s</string>
+    <string name="chats_link_no_access">Tidak ada akses</string>
 </resources>

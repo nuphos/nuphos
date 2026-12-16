@@ -115,4 +115,6 @@
         <item quantity="other">ข้อความใหม่ %1$d ข้อความ</item>
     </plurals>
     <string name="chats_working_open">เปิดงาน</string>
+    <string name="chats_link_running_for">กำลังทำงาน · %1$s</string>
+    <string name="chats_link_no_access">ไม่มีสิทธิ์เข้าถึง</string>
 </resources>
