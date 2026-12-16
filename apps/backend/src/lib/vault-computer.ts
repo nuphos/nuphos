@@ -12,6 +12,7 @@ import { requireShellAccess } from '@/lib/agent/devices/manage-access'
 import { AppError } from '@/lib/errors'
 import { users } from '@/lib/identity/shared'
 import { addVaultDevice, devices, itemView, items } from '@/lib/vault'
+import { current, recipientView, versions } from '@/lib/vault-team'
 
 import type { LocalExecDispatchOutcome } from '@/lib/agent/devices/dispatch'
 import type { Computer } from '@/lib/vault'
@@ -128,6 +129,40 @@ export async function getVaultItemForComputer(userId: string, computer: Computer
   return {
     deviceId: device._id,
     item: itemView({ ...doc, keys: doc.keys.filter((key) => key.deviceId === device._id) }),
+  }
+}
+
+/**
+ * The team key as a computer reads it with its device credential (nuphos/nuphos#7150): only once
+ * an administrator approved a Vault device linked to that computer, and only that device's wraps.
+ */
+export async function getTeamKeyForComputer(teamId: string, computer: Computer) {
+  const linked = await devices()
+    .find({
+      state: 'enrolled',
+      'computer.userId': computer.userId,
+      'computer.deviceId': computer.deviceId,
+    })
+    .toArray()
+  const ids = new Set(linked.map((device) => device._id))
+  const own = (await current(teamId)).find((r) => r.state === 'approved' && ids.has(r.deviceId))
+
+  // The headless host refuses an encrypted turn with these words.
+  if (!own)
+    throw new AppError(
+      404,
+      'not_found',
+      'This computer does not hold the team key: ask an administrator to approve it',
+    )
+
+  return {
+    userId: own.userId,
+    deviceId: own.deviceId,
+    recipients: [recipientView(own)],
+    versions: (await versions(teamId)).map((doc) => ({
+      version: doc.version,
+      wraps: doc.wraps.filter((w) => w.recipientId === own._id),
+    })),
   }
 }
 

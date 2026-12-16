@@ -195,7 +195,41 @@ print(f"Co-authored-by: {name.strip()} <{email}>")
 '
   # Names this session on the PR, so its CI wakes it without a manual bind.
   if [ -n "$trailer_repo" ] && [ -n "$trailer_branch" ]; then
-    team_get "github-installations/session-trailer?repository=${trailer_repo}&branch=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$trailer_branch")" 2>/dev/null |
-      python3 -c 'import json, sys; print(json.load(sys.stdin).get("trailer") or "")' | grep . || true
+    trailer_query="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.urlencode({"repository": sys.argv[1], "branch": sys.argv[2]}))' "$trailer_repo" "$trailer_branch")"
+    trailer_rc=0
+    trailer_raw="$(team_get "github-installations/session-trailer?$trailer_query" --retry-connrefused -w $'\n%{http_code}' 2>/dev/null)" || trailer_rc=$?
+    if [ "$trailer_rc" -ne 0 ]; then
+      echo "Warning: failed to fetch Nuphos-Link session trailer (request failed, curl exit $trailer_rc)" >&2
+    else
+      trailer_status="${trailer_raw##*$'\n'}"
+      trailer_body="${trailer_raw%$'\n'*}"
+      printf '%s' "$trailer_body" | python3 -c '
+import json, re, sys
+status = sys.argv[1]
+raw = sys.stdin.read()
+try:
+    data = json.loads(raw) if raw.strip() else None
+except json.JSONDecodeError:
+    data = None
+if status.isdigit() and 200 <= int(status) < 300:
+    if isinstance(data, dict):
+        trailer = data.get("trailer")
+        if isinstance(trailer, str) and trailer:
+            print(trailer)
+    else:
+        print(f"Warning: failed to fetch Nuphos-Link session trailer (HTTP {status}: invalid JSON response)", file=sys.stderr)
+else:
+    err = data.get("error") if isinstance(data, dict) else None
+    code = err.get("code") if isinstance(err, dict) else None
+    msg = err.get("message") if isinstance(err, dict) else None
+    detail = f"HTTP {status}"
+    if isinstance(code, str) and code:
+        detail += f" {code}"
+    if isinstance(msg, str) and msg.strip():
+        safe_msg = re.sub(r"(?i)\b(?:authorization\s*:\s*)?bearer\s+\S+", "[redacted]", " ".join(msg.split()))
+        detail += f": {safe_msg}"
+    print(f"Warning: failed to fetch Nuphos-Link session trailer ({detail})", file=sys.stderr)
+' "$trailer_status"
+    fi
   fi
 fi

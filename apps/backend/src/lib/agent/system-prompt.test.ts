@@ -80,6 +80,20 @@ describe('vendored prompt files', () => {
     expect(prompt).not.toContain('Coding agents are single-player')
   })
 
+  it('renders the memory section in place, and leaves it out on request', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('# Memory\n\nYou have two memory tools')
+    expect(prompt.indexOf('# Memory')).toBeLessThan(prompt.indexOf('# Past conversations'))
+    expect((await getSystemPrompt('en', { memory: false })).prompt).not.toContain('memory_get')
+  })
+
+  it('keeps how to save an Instruction when the memory section is left out', async () => {
+    const { prompt } = await getSystemPrompt('en', { memory: false })
+
+    expect(prompt).toContain('save it as a personal Instruction with the `instructions` skill')
+  })
+
   it('keeps base prompt positioning neutral and leaves cloud/K8s guidance to conditional injection', async () => {
     const { prompt } = await getSystemPrompt('en')
 

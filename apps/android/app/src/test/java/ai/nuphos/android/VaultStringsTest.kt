@@ -11,8 +11,8 @@ class VaultStringsTest {
     // iOS Localizable.xcstrings "Shared with %@", with %@ written as %1$s.
     private val expected = mapOf(
         "values" to "Shared with %1\$s",
-        "values-zh-rTW" to "共享給 %1\$s",
-        "values-zh-rCN" to "共享给 %1\$s",
+        "values-zh-rTW" to "分享給 %1\$s",
+        "values-zh-rCN" to "分享给 %1\$s",
         "values-ja" to "共有先: %1\$s",
         "values-ko" to "공유 대상: %1\$s",
         "values-th" to "แชร์กับ %1\$s",

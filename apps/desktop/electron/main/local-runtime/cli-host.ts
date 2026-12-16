@@ -34,6 +34,7 @@ import {
   readCliConfig,
 } from './cli-host-session.ts'
 import { signInClaude } from './cli-sign-in.ts'
+import { cliTeamKeys } from './cli-team-keys.ts'
 import { readBundle } from './config.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
@@ -114,13 +115,14 @@ const desktopPool = e2eMacScreenHost ? null : enableDesktopPool(bundleRoot, data
 const desktopWrapper = path.join(bundleRoot, 'desktop-session.mjs')
 
 if (desktopPool) console.log('Sessions share this computer’s desktop.')
+const cli = process.env.NUPHOS_CLI_EXE || 'nuphos'
 const deviceCredential = await deviceCredentialFor({
   dataDir,
   apiUrl: apiUrl(),
   label: device.label,
   joinToken: process.env.NUPHOS_JOIN_TOKEN?.trim() || undefined,
   headers: { [CLIENT_VERSION_HEADER]: CLIENT_VERSION_VALUE },
-  vaultCli: process.env.NUPHOS_CLI_EXE || 'nuphos',
+  vaultCli: cli,
 })
 const deviceId = deviceCredential?.deviceId ?? device.deviceId
 // Signed out or signed in again since (the token changed): the agents stop.
@@ -165,7 +167,7 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       allowLocalExec: true,
     })
   },
-  createProcess: () => new OpenabProcess({ ownsMachine: ownsMachine(deviceCredential) }),
+  createProcess: () => new OpenabProcess(),
   probeModels: bundledModelProbe(bundle),
   createTunnel: withE2eStagedUpdate(stop, (runtime, runtimeStatus, onChange, runtimeInstances) => {
     const [agentStatus, agentInstances] = agentUpdates.wrap(runtimeStatus, runtimeInstances)
@@ -194,11 +196,8 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
       ...localFileConnectors(() => controller.state(), bundleRoot),
       ...localToolStreams(bundleRoot),
       ...cliBrowser(dataDir, findBrowser(), desktopPool),
-      // Only the desktop app holds a team key: an encrypted team's turn is refused here.
-      connectRuntime: runtimeSockets(
-        () => Promise.reject(new Error('This host holds no team key.')),
-        runtime,
-      ),
+      // An encrypted team's turns open with the team key this computer was approved for.
+      connectRuntime: runtimeSockets(cliTeamKeys(cli), runtime),
       status,
       onChange: (connected, superseded, revoked) => {
         onChange(connected, superseded, revoked)
@@ -227,10 +226,7 @@ const macScreenHost = cliMacScreenHost(bundleRoot, () => owner)
 // Keeps this computer's Nuphos current when idle (cli-auto-update.ts) and an agent CLI on request.
 const autoUpdate = cliAutoUpdate(apiUrl, sendStatus)
 const agentUpdates = npmAgentUpdate(deps.userEnv, () => controller, sendStatus)
-const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, {
-  ownsMachine: ownsMachine(deviceCredential),
-  log,
-})
+const memoryGuard = hostMemoryProtection(() => dataDir, sendStatus, { log })
 
 /** The tunnel's desktops, whose holders ride along with the agents' status. */
 function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances) {

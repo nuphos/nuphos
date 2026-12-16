@@ -1,6 +1,8 @@
 // Session updates a prompt's markers ask for, sent before the turn goes on.
 import { randomUUID } from 'node:crypto'
 
+import { toolsServer } from './fixture-mcp.mjs'
+
 export function scriptedUpdates({ send, sessionId, text }) {
   if (text.includes('E2E_COMMANDS')) listCommands({ send, sessionId })
   if (text.includes('E2E_LONG')) longReply({ send, sessionId })
@@ -98,10 +100,22 @@ function triggerCard({ send, sessionId, trigger }) {
   })
 }
 
+/** One streamed piece of the agent's reply. */
+const textChunk = ({ send, sessionId, text }) =>
+  send({
+    method: 'session/update',
+    params: {
+      sessionId,
+      update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+    },
+  })
+
 // E2E_PRINTED_KEY: a tool prints a fake AWS secret key and session token, as `cat
 // ~/.aws/credentials` would (#4750). The values are built here so no key-shaped text is committed.
 export const PRINTED_SECRET = 'e2eFakeSecret0'.repeat(3)
 export const PRINTED_SESSION = `IQoJb3JpZ2lu${'E2eFakeSessionToken0'.repeat(6)}`
+// Sealed text ending in `-`, so a token glued to it still begins at a word boundary (#7150).
+export const GLUED_ENVELOPE = `e2e1.1.${'A'.repeat(59)}-`
 
 function printedKey({ send, sessionId }) {
   const toolCallId = randomUUID()
@@ -126,6 +140,15 @@ function printedKey({ send, sessionId }) {
     rawOutput: { stdout },
     content: [{ type: 'content', content: { type: 'text', text: stdout } }],
   })
+  // The agent's own Nuphos tools token, glued to sealed text and split inside its fixed beginning.
+  const authorization = toolsServer(sessionId)?.headers.find(({ name }) => name === 'Authorization')
+  const token = authorization?.value.replace(/^Bearer /, '') ?? ''
+  const chunk = (text) => textChunk({ send, sessionId, text })
+
+  for (const at of [2, 12, 36]) {
+    chunk(`\n${GLUED_ENVELOPE}${token.slice(0, at)}`)
+    chunk(`${token.slice(at)} glued`)
+  }
 }
 
 // E2E_COMMANDS: the agent lists a slash command once, then changes its turn's state,
@@ -149,14 +172,7 @@ function listCommands({ send, sessionId }) {
 // E2E_LONG: a reply already long when its chat is opened, as a turn that has run a while,
 // sent as a model does, in many small chunks.
 function longReply({ send, sessionId }) {
-  const chunk = (text) =>
-    send({
-      method: 'session/update',
-      params: {
-        sessionId,
-        update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
-      },
-    })
+  const chunk = (text) => textChunk({ send, sessionId, text })
 
   chunk('LONG_START ')
   for (let n = 0; n < 30; n++) {

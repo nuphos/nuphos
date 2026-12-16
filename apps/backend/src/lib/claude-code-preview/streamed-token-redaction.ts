@@ -7,7 +7,8 @@ import { previewTextMetadata } from './preview-text-metadata'
 import type { OpenAbSessionUpdate } from './openab-acp-updates'
 import type { PreviewTextMetadata } from './preview-agent-update'
 
-// How every token this backend signs begins.
+// How a token this backend signs begins. Every JWT starts `eyJ`; an ES256 one, signed with
+// an internal-token signer, has another header than this HS256 one.
 const TOKEN_STARTS = [
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.', // b64url of the fixed HS256 JWT header
   'nuphos-runtime-skills-v1.',
@@ -21,23 +22,21 @@ function pendingTokenStart(text: string): number {
   while (run > 0 && !SEPARATORS.has(text[run - 1] ?? ' ')) run--
   const tail = text.slice(run)
   // Sealed text is ciphertext: no token hides in it, whatever its letters spell, and held
-  // back it would come out after the next tool call, an envelope split in two.
+  // back it would come out after the next tool call, an envelope split in two. A token glued
+  // to it still begins at a word boundary, which inside sealed text is right after a `-`.
   const last = tail.lastIndexOf('e2e1.')
+  const sealed = last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last)
 
-  if (last >= 0 && tail.slice(last).match(ENVELOPE_RUNS)?.[0] === tail.slice(last))
-    return text.length
-  const starts = TOKEN_STARTS.flatMap((start) => {
-    const inside = tail.indexOf(start.slice(0, 3))
+  for (let at = 0; at < tail.length - 1; at++) {
+    const rest = tail.slice(at)
 
-    if (inside >= 0) return [run + inside]
-    // The run ends partway into a token's fixed beginning.
-    for (let at = 0; at < tail.length - 1; at++)
-      if (start.startsWith(tail.slice(at))) return [run + at]
+    if (sealed && tail[at - 1] !== '-') continue
+    // A token's first characters, or the run ending partway into a token's beginning.
+    if (TOKEN_STARTS.some((start) => rest.startsWith(start.slice(0, 3)) || start.startsWith(rest)))
+      return run + at
+  }
 
-    return []
-  })
-
-  return Math.min(text.length, ...starts)
+  return text.length
 }
 
 const sameOwner = (a?: PreviewTextMetadata, b?: PreviewTextMetadata) =>

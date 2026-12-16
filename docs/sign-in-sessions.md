@@ -127,3 +127,32 @@ nuphos.ai is made server-to-server by the website, without authentication, so
 the address the backend sees is the website's. That sign-in is recorded with an
 unknown IP (and so always reported) until the website can pass the visitor's
 address on in a way the backend can verify (NUPS-1388).
+
+## Password sign-in rate limits
+
+`POST /auth/password/sign-in` is public and verifies each attempt with Argon2,
+so it is bounded three ways: 30 attempts per client address per 15 minutes, 10
+per email address per 15 minutes, and at most four verifications at once. The
+first and third answer `429 login_busy`, the second `429 login_rate_limited`. The
+address cap runs before the attempt is recorded, so a request it refuses leaves
+no `password_login_attempts` document behind.
+
+The address is the one `CLIENT_IP_SOURCE` names (see [client-ip.md](client-ip.md)).
+Its window normally lives in Redis, where every replica shares it. Without Redis
+— the self-hosted default — the window is counted in the backend process
+instead, which is what makes the limit real for a single-replica deployment. A
+Redis that is configured but not answering falls back to that same process-local
+window rather than dropping the cap, so an outage costs a replica its shared
+count and not the limit itself: each replica then allows 30 attempts per address
+per 15 minutes, and N replicas up to 30 x N between them.
+
+Email codes decide that last case the other way. An unreachable Redis leaves
+their send quota unavailable and they are sent anyway, logging
+`auth.email_otp.quota_unavailable`: a code that is never sent is a sign-in
+nobody can complete. A password attempt costs CPU rather than mail, and an
+unbounded stream of them is what makes the four-verification pool answer
+`429 login_busy` to legitimate users, so that path keeps its quota.
+
+A local dev stack (`NUPHOS_LOCAL_STACK`) is exempt from the process-local window:
+every account there signs in from one loopback address, so a window keyed on it
+would lock the stack out of itself.
