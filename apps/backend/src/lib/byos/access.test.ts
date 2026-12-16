@@ -117,8 +117,10 @@ describe('canSeeBinding', () => {
     expect(canSeeBinding(access([], 'u1'), 'u1')).toBe(true)
   })
 
-  test('no one sees an emptied list with no owner', () => {
-    expect(canSeeBinding(access([]), 'admin')).toBe(false)
+  test('everyone sees an emptied list with no owner, so an Admin can disconnect it', () => {
+    expect(canSeeBinding(access([]), 'admin')).toBe(true)
+    expect(canSeeBinding(access([]), 'u2')).toBe(true)
+    expect(canUseBinding(access([]), 'admin', 'ADMINISTRATOR')).toBe(false)
   })
 
   test('visibleBindings keeps only what the member may see', () => {

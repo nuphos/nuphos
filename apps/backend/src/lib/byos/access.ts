@@ -128,10 +128,11 @@ export function bindingOwner(access: BindingAccess | undefined): string | undefi
 
 /**
  * Everyone in the team sees a shared binding; only its owner sees a personal
- * one. Admins get no exception, and an emptied list with no owner is no one's.
+ * one. Admins get no exception. An emptied list with no owner belongs to no
+ * one, so everyone sees it, no one can use it, and an Admin can disconnect it.
  */
 export function canSeeBinding(access: BindingAccess | undefined, userId: string): boolean {
-  return !isPrivateAccess(access) || bindingOwner(access) === userId
+  return !isPrivateAccess(access) || (bindingOwner(access) ?? userId) === userId
 }
 
 /** The bindings in `items` that `canSeeBinding` lets this member see. */

@@ -90,10 +90,15 @@ describe('registerBindingAccessRoutes', () => {
     expect((await app('ADMINISTRATOR').request('/access')).status).toBe(403)
   })
 
-  test('shows no one an emptied list with no owner', async () => {
+  test('shows everyone an emptied list with no owner, which no one can switch', async () => {
     memberAllowList = []
     ownerUserId = undefined
-    expect((await app('ADMINISTRATOR').request('/access')).status).toBe(403)
+    const response = await app('ADMINISTRATOR').request('/access')
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ memberAllowList: [], ownerUserId: null })
+    expect((await put('ADMINISTRATOR', ['*'])).status).toBe(403)
+    expect(updates).toHaveLength(0)
   })
 
   test('lets the member who connected a binding share it with the team', async () => {

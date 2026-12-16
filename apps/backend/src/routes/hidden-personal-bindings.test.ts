@@ -10,13 +10,13 @@ import { linodeAccountsRoutes } from './linode-accounts'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
-const access = (memberAllowList: string[], ownerUserId: string) => ({
+const access = (memberAllowList: string[], ownerUserId?: string) => ({
   memberAllowList,
-  ownerUserId,
+  ...(ownerUserId ? { ownerUserId } : {}),
   updatedAt: new Date(),
-  updatedBy: ownerUserId,
+  updatedBy: ownerUserId ?? 'admin',
 })
-const account = (label: string, memberAllowList: string[], owner: string) => ({
+const account = (label: string, memberAllowList: string[], owner?: string) => ({
   id: new ObjectId(),
   label,
   encryptedToken: 'encrypted',
@@ -25,10 +25,24 @@ const account = (label: string, memberAllowList: string[], owner: string) => ({
 })
 const personal = account('personal', ['owner'], 'owner')
 const shared = account('shared', ['*'], 'owner')
-const accounts = [personal, shared]
+// An older list emptied with no owner recorded: no one can use it.
+const emptied = account('emptied', [])
+const accounts = [personal, shared, emptied]
+const disconnected: ObjectId[] = []
 
 useModels({
-  teamByosBindings: () => ({ findOne: async () => ({ linodeAccounts: accounts }) }),
+  teamByosBindings: () => ({
+    findOne: async () => ({ linodeAccounts: accounts }),
+    updateOne: async (
+      _filter: unknown,
+      update: { $pull: { linodeAccounts: { id: ObjectId } } },
+    ) => {
+      disconnected.push(update.$pull.linodeAccounts.id)
+
+      return { matchedCount: 1, modifiedCount: 1 }
+    },
+    countDocuments: async () => 1,
+  }),
 })
 useByosAccount({
   findLinodeAccount: async (_teamId: ObjectId, id: ObjectId) =>
@@ -53,9 +67,16 @@ const labels = async (res: Response) =>
   ((await res.json()) as { accounts: { label: string }[] }).accounts.map((a) => a.label)
 
 test("an admin does not see another member's personal connector in the list", async () => {
-  expect(await labels(await app('admin', 'ADMINISTRATOR').request('/'))).toEqual(['shared'])
-  expect(await labels(await app('member', 'EDITOR').request('/'))).toEqual(['shared'])
-  expect(await labels(await app('owner', 'EDITOR').request('/'))).toEqual(['personal', 'shared'])
+  expect(await labels(await app('admin', 'ADMINISTRATOR').request('/'))).toEqual([
+    'shared',
+    'emptied',
+  ])
+  expect(await labels(await app('member', 'EDITOR').request('/'))).toEqual(['shared', 'emptied'])
+  expect(await labels(await app('owner', 'EDITOR').request('/'))).toEqual([
+    'personal',
+    'shared',
+    'emptied',
+  ])
 })
 
 test("an admin cannot open another member's personal connector", async () => {
@@ -67,4 +88,12 @@ test("an admin cannot open another member's personal connector", async () => {
   expect((await app('admin', 'ADMINISTRATOR').request(`/${shared.id.toHexString()}`)).status).toBe(
     200,
   )
+})
+
+test('an admin can disconnect an emptied connector that has no owner', async () => {
+  const path = `/${emptied.id.toHexString()}`
+
+  expect((await app('admin', 'ADMINISTRATOR').request(path)).status).toBe(200)
+  expect((await app('admin', 'ADMINISTRATOR').request(path, { method: 'DELETE' })).status).toBe(204)
+  expect(disconnected.map((id) => id.toHexString())).toEqual([emptied.id.toHexString()])
 })
