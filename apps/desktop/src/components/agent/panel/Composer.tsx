@@ -174,7 +174,7 @@ export function Composer({
   return (
     <div className={hero ? 'pt-5' : sidebar ? 'pb-2' : 'pb-3'}>
       <div className="relative w-full">
-        <CallBar sessionId={call?.sessionId} />
+        {call && <CallBar sessionId={call.sessionId} />}
         {queued}
         <ComposerOverlays
           {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}

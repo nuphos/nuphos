@@ -22,6 +22,7 @@ mock.module('./askNuphos.ts', {
 })
 mock.module('./channelAskNuphos.ts', {
   namedExports: {
+    CHANNEL_TAIL_LIMIT: 50,
     createChannelAskNuphos: (_link: unknown, answer: typeof respond) => {
       bridgeUsed = 'channel'
       respond = answer

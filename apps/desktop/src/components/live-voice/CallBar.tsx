@@ -190,10 +190,10 @@ function OpenCall({ call }: { call: CallSnapshot }) {
  * The call bar, above the composer of the conversation the window's call is with: the call's
  * state and controls, what the caller asked the agent and how far it got, and how it ended.
  */
-export function CallBar({ sessionId }: { sessionId?: string }) {
+export function CallBar({ sessionId }: { sessionId: string }) {
   const call = useLiveCall()
 
-  if (!sessionId || call?.sessionId !== sessionId) return null
+  if (call?.sessionId !== sessionId) return null
   if (call.end) return <CallNotice call={call} end={call.end} />
 
   return <OpenCall call={call} />

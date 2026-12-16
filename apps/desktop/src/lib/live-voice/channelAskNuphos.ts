@@ -14,6 +14,8 @@ const POLL_MS = 3_000
 
 /** Upper bound on waiting for a Bot reply before failing the request cleanly. */
 export const MAX_WAIT_MS = 5 * 60_000
+/** Number of recent channel messages read when looking for the Bot's reply. */
+export const CHANNEL_TAIL_LIMIT = 50
 
 /** The 1:1 Bot chat the call talks to: posts go to the channel, replies come back there. */
 export type ChannelLink = {
@@ -70,7 +72,10 @@ function postedAtMs(message: AgentPersistedMessage | undefined): number {
 }
 
 function scrolledPastTail(run: Run, messages: readonly AgentPersistedMessage[], oldest: number) {
-  return run.seenPost || (messages.length >= 50 && Number.isFinite(oldest) && oldest > run.postedAt)
+  return (
+    run.seenPost ||
+    (messages.length >= CHANNEL_TAIL_LIMIT && Number.isFinite(oldest) && oldest > run.postedAt)
+  )
 }
 
 /**

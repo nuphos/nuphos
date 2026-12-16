@@ -5,7 +5,7 @@ import { runtimeTypingIn } from '../runtimeExecution.ts'
 
 import { createAskNuphos } from './askNuphos.ts'
 import { startLiveAudio } from './audioEngine.ts'
-import { createChannelAskNuphos } from './channelAskNuphos.ts'
+import { CHANNEL_TAIL_LIMIT, createChannelAskNuphos } from './channelAskNuphos.ts'
 import { createLiveCall } from './liveCall.ts'
 
 import type { VoiceCallGrant } from '../../types/voice-call.ts'
@@ -194,8 +194,12 @@ function createBridge(
         onPost?.()
       },
       readMessages: async () =>
-        (await api.agentGetConversation(sessionId, teamId, { tail: 50, runtimeState: 'omit' }))
-          .messages,
+        (
+          await api.agentGetConversation(sessionId, teamId, {
+            tail: CHANNEL_TAIL_LIMIT,
+            runtimeState: 'omit',
+          })
+        ).messages,
       onChange: (listener) => {
         void window.api.agentFollowChanges(teamId)
         const stopChanges = window.api.onAgentChanges((change) => {
@@ -219,7 +223,11 @@ function createBridge(
         }
       },
       isBotWorking: async () => {
-        if (runtimeTypingIn(runtimeStateOf(bot.botId), sessionId)) return true
+        const state = runtimeStateOf(bot.botId)
+
+        // When live runtime state is known (own Bot), trust channel-scoped typing so a turn
+        // running in another chat does not stall replies here.
+        if (state) return runtimeTypingIn(state, sessionId)
         const { agents } = await api.agentListChannelAgents(sessionId, teamId)
 
         return agents.find((a) => a.sessionId === bot.botId)?.presence?.state === 'busy'
