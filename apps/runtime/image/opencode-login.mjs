@@ -318,17 +318,33 @@ export function fieldApplies(field, answers) {
   )
 }
 
+// OpenCode 2.x can start listening before its integration catalog finishes loading (#7313).
+const V2_PROBE_POLL_MS = 150
+const V2_PROBE_TIMEOUT_MS = 5000
+
 /** OpenCode 2.x lists its integrations here; 1.x answers the path with its web app. */
-export async function isOpenCodeV2(server, fetchImpl = fetch) {
-  const response = await fetchImpl(`${server.base}/api/integration`, {
-    headers: { authorization: server.authorization },
-  }).catch(() => undefined)
-  if (!response?.ok) return false
-  // 1.19 answers too, with an empty list: a 2.x server lists every integration it supports.
-  return response.json().then(
-    (body) => Array.isArray(body?.data) && body.data.length > 0,
-    () => false,
-  )
+export async function isOpenCodeV2(
+  server,
+  fetchImpl = fetch,
+  { pollMs = V2_PROBE_POLL_MS, timeoutMs = V2_PROBE_TIMEOUT_MS } = {},
+) {
+  const deadline = Date.now() + timeoutMs
+  let remaining = timeoutMs
+  do {
+    const response = await fetchImpl(`${server.base}/api/integration`, {
+      headers: { authorization: server.authorization },
+    }).catch(() => undefined)
+    if (!response?.ok) return false
+    const body = await response.json().catch(() => undefined)
+    if (!Array.isArray(body?.data)) return false
+    if (body.data.length > 0) return true
+    // 1.19 always answers with an empty list (#3616); 2.x populates it shortly after listen (#7313).
+    remaining = deadline - Date.now()
+    if (remaining > 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, remaining)))
+    }
+  } while (remaining > 0)
+  return false
 }
 
 /** Asks for every field a 2.x method's form shows, in order; hidden fields keep their default. */
