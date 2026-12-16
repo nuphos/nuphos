@@ -5,31 +5,16 @@ import { logError } from '@/lib/observability'
 import { noticeChannelId, unansweredNotice } from './db/channel-notes'
 import { isChannel, postText } from './db/channels'
 import { agentConversations, agentMessages } from './db/shared'
-import { toolNameOf } from './db/transcript-tool-output'
 import { parseMessageMetadata, systemSender } from './message-metadata'
+import { remindUnreportedThreads } from './thread-unreported'
 import { fenceUntrusted } from './untrusted-content'
 
 import type { AgentConversation } from './db'
-import type { MessageMetadata } from './message-metadata'
 import type { PendingUserMessage } from './pending-messages'
+import type { StartTurn } from './thread-unreported'
 
 /** How many turn ends one unanswered post is reminded at, per Bot. */
 export const MAX_REMINDERS = 3
-
-/** startConversationTurn, passed in so this module does not import the turn that calls it. */
-type StartTurn = (
-  data: {
-    userId: string
-    teamId: string
-    targetSessionId: string
-    messageId: string
-    locale: string
-  },
-  target: AgentConversation,
-  renderedText: string,
-  source: 'agent.resource',
-  metadata: MessageMetadata,
-) => Promise<{ run: Promise<unknown> }>
 
 /**
  * A Bot speaks in a chat only with channel_post, so a turn a person's post or
@@ -57,110 +42,7 @@ export async function remindUnanswered(
         session_id: sessionId,
       })
     })
-  // One reminder per sender, however many of its messages woke the turn.
-  const bySender = new Map(
-    woke
-      .filter((m) => m.source === 'agent.thread' && !m.id.startsWith('task-report-'))
-      .map((m) => [m.metadata?.sourceSessionId, m] as const)
-      .reverse(),
-  )
-
-  for (const message of bySender.values())
-    await remindUnreported(agent, message, start).catch((error: unknown) => {
-      logError('agent.thread.remind_failed', error, {
-        message_id: message.id,
-        session_id: sessionId,
-      })
-    })
-}
-
-/**
- * The same for another conversation's message (#5833): a turn's own text never
- * reaches the agent that sent it, so a turn that ended without sending it
- * anything gets one more, a Nuphos notice that is no agent's message and so is
- * never reminded itself. Only the agent that was asked is reminded, and a Task's
- * report_task needs no answer.
- */
-async function remindUnreported(
-  agent: AgentConversation,
-  message: Pick<PendingUserMessage, 'id' | 'source' | 'metadata'>,
-  start: StartTurn,
-) {
-  const { sessionId, userId, teamId } = agent
-  const sender = message.metadata?.sourceSessionId
-
-  if (message.source !== 'agent.thread' || message.metadata?.sender.type !== 'agent') return
-  if (!sender || !teamId || message.id.startsWith('task-report-')) return
-  const woke = await agentMessages().findOne({ sessionId, userId, messageId: message.id })
-  const asker = await agentConversations().findOne(
-    { sessionId: sender },
-    { projection: { archivedAt: 1, parentSessionId: 1 } },
-  )
-
-  // A sender that is gone or archived has nobody to read the result, and a Task's message to its parent needs no answer.
-  if (!asker || asker.archivedAt || asker.parentSessionId === sessionId) return
-  if (!woke || !(await askedBy(agent, sender))) return
-  const since = await agentMessages()
-    .find({ sessionId, userId, index: { $gt: woke.index } })
-    .toArray()
-
-  if (since.some((m) => m.parts.some((part) => reportsTo(part, sender)))) return
-  const { run } = await start(
-    {
-      userId,
-      teamId,
-      targetSessionId: sessionId,
-      messageId: randomUUID(),
-      locale: agent.metadata?.locale ?? 'en-US',
-    },
-    agent,
-    `Your last turn ended without sending anything to the agent whose message woke it (threadId ${sender}): your turn's own text is never shown to that agent. ` +
-      'If that message handed you work, send it the result now, once: with report_task when it is your parent, otherwise with send_message_to_thread. ' +
-      'If it was a report, an answer or an acknowledgement, end the turn without sending.',
-    'agent.resource',
-    systemSender('nuphos', 'Nuphos', `/teams/${teamId}/agent/${sender}`),
-  )
-
-  run.catch((error: unknown) => {
-    logError('agent.thread.remind_failed', error, { message_id: message.id, session_id: sessionId })
-  })
-}
-
-/**
- * Whether `sender` asked this agent rather than answered it: the pair's first
- * message was the sender's. A delegator reading its delegate's report owes no answer.
- */
-async function askedBy(agent: AgentConversation, sender: string): Promise<boolean> {
-  const first = await agentMessages().findOne(
-    { sessionId: agent.sessionId, userId: agent.userId, 'metadata.sourceSessionId': sender },
-    { sort: { index: 1 } },
-  )
-  const earlier =
-    first &&
-    (await agentMessages().findOne(
-      {
-        sessionId: sender,
-        'metadata.sourceSessionId': agent.sessionId,
-        createdAt: { $lt: first.createdAt },
-      },
-      { projection: { _id: 1 } },
-    ))
-
-  return Boolean(first) && !earlier
-}
-
-/** Whether a stored part is a report_task, or a send_message_to_thread to `threadId`. */
-function reportsTo(part: unknown, threadId: string): boolean {
-  if (!part || typeof part !== 'object') return false
-  const name = toolNameOf(part as Record<string, unknown>) ?? ''
-  const { input } = part as { input?: unknown }
-
-  if (name.endsWith('report_task')) return true
-
-  return (
-    name.endsWith('send_message_to_thread') &&
-    (input as { threadId?: unknown } | undefined)?.threadId === threadId
-  )
+  await remindUnreportedThreads(agent, woke, start)
 }
 
 /**
@@ -190,9 +72,9 @@ const REMINDER_SENDER_PREFIX = 'nuphos:channel-reminder:'
 
 /** channelIdOf: channel-wake re-exports this module, so this cannot import it from there. */
 const wokenBy = (m: Pick<PendingUserMessage, 'source' | 'metadata'>) => {
-  const id = m.metadata?.sender?.id
+  const id = m.metadata?.sender.id
 
-  if (m.source !== 'agent.resource') return undefined
+  if (m.source !== 'agent.resource') return
 
   return id?.startsWith(REMINDER_SENDER_PREFIX)
     ? id.slice(REMINDER_SENDER_PREFIX.length)

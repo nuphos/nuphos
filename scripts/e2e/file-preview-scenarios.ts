@@ -87,6 +87,12 @@ export const filePreviewScenarios: Scenario[] = [
       await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
       await page.getByRole('button', { name: 'Close tab Files' }).click()
 
+      await page.getByRole('link', { name: 'linked-brief.docx' }).last().click()
+      await page
+        .getByRole('heading', { name: 'Northstar Q4 Operations Brief', exact: true })
+        .waitFor()
+      await page.getByRole('button', { name: 'Close tab Files' }).click()
+
       // Browse the runtime workspace so path !== linkedPath (never readThisComputerFile).
       const from = backendLines()
       const prevTheme = await page.evaluate(() => document.documentElement.className)
@@ -116,6 +122,31 @@ export const filePreviewScenarios: Scenario[] = [
         await page.getByRole('button', { name: 'remote-over.txt', exact: true }).click()
         await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
         await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-small.docx', exact: true }).click()
+        await page.getByRole('heading', { name: 'Northstar Quick Notes', exact: true }).waitFor()
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-large.docx', exact: true }).click()
+        await page
+          .getByRole('heading', { name: 'Northstar Q4 Operations Brief', exact: true })
+          .waitFor()
+        await page.locator('img[alt="Fictional regional throughput bar chart"]').waitFor()
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: `${artifacts}/files-docx-light.png` })
+
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('light')
+          document.documentElement.classList.add('dark')
+        })
+        await page.waitForTimeout(300)
+        await page.screenshot({ path: `${artifacts}/files-docx-dark.png` })
+
+        await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+        await page.getByRole('button', { name: 'remote-huge.docx', exact: true }).click()
+        await page.getByText('Files over 5 MB can be downloaded instead.').waitFor()
+        await page.getByRole('button', { name: 'Download', exact: true }).waitFor()
         await page.getByRole('button', { name: 'Close tab Files' }).click()
       } finally {
         await page.evaluate((theme) => {
@@ -129,16 +160,16 @@ export const filePreviewScenarios: Scenario[] = [
       const transfer413 = lines.filter((line) => /\/files\/transfer.*"status":413/.test(line))
 
       assert.ok(
-        content413.length >= 3,
-        `expected >=3 /files/content 413, got ${String(content413.length)}`,
+        content413.length >= 5,
+        `expected >=5 /files/content 413, got ${String(content413.length)}`,
       )
       assert.ok(
-        transfer201.length >= 2,
-        `expected >=2 /files/transfer 201, got ${String(transfer201.length)}`,
+        transfer201.length >= 3,
+        `expected >=3 /files/transfer 201, got ${String(transfer201.length)}`,
       )
       assert.ok(
-        transfer413.length >= 1,
-        `expected >=1 /files/transfer 413, got ${String(transfer413.length)}`,
+        transfer413.length >= 2,
+        `expected >=2 /files/transfer 413, got ${String(transfer413.length)}`,
       )
     },
   },

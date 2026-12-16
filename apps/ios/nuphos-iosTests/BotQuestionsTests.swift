@@ -14,6 +14,7 @@ enum BotQuestionsTests {
         aPlanOrASecretIsNeverAnsweredInWords()
         aSecretRequestDrawsTheSecureInputCard()
         aFormRequestDrawsItsFieldsAndSite()
+        aSecretSealedForAConnectorKeepsItOnItsCard()
         aQuestionNamingTheMembersOwnCredentialIsConnectable()
         everyOpenQuestionIsAnsweredOnItsCard()
         aMultiSelectOrSeveralQuestionsAreAForm()
@@ -307,6 +308,18 @@ enum BotQuestionsTests {
         #expect(part?.decisionRequestId == "r")
         #expect(ask(#"{"id":"r","category":"credential","question":"Sign in."}"#).secretPart == nil)
         #expect(ask(#"{"id":"r","category":"credential","question":"Key?","secretName":"not a name"}"#).secretPart == nil)
+    }
+
+    /// A connector's value is sealed by the backend, so the card the Inbox draws says so too.
+    private static func aSecretSealedForAConnectorKeepsItOnItsCard() {
+        func ask(_ json: String) -> BotQuestion {
+            BotQuestion(sessionId: "s", title: "Agent", request: try! JSONDecoder().decode(
+                AgentConversation.InputRequest.self, from: Data(json.utf8)))
+        }
+        #expect(ask(#"{"id":"r","category":"credential","question":"Connecting the MCP server needs its API key.","secretName":"MCP_API_KEY","forConnector":true}"#)
+            .secretPart?.secretRequest?.forConnector == true)
+        #expect(ask(#"{"id":"r","category":"credential","question":"The API needs a key.","secretName":"API_KEY"}"#)
+            .secretPart?.secretRequest?.forConnector == false)
     }
 
     /// A web form's details are asked in one card, so the Inbox and a Bot's chat draw every field and the site.

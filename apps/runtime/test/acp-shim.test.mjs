@@ -794,6 +794,67 @@ test('antigravity signals idle before answering a prompt', async () => {
   )
 })
 
+test('antigravity reads its own lazy tool schemas without asking, and nothing else', async () => {
+  // Asks before each read on a prompt, then says which ones the shim answered itself.
+  const SCHEMA_READS_AGENT = `
+const fs = require('node:fs')
+const { join } = require('node:path')
+const home = process.env.NUPHOS_AGENT_HOME
+const mcp = join(home, '.gemini', 'antigravity-cli', 'mcp')
+const repo = join(home, 'repo', 'antigravity-cli', 'mcp', 'a')
+fs.mkdirSync(join(mcp, 'nuphos-tools'), { recursive: true })
+fs.mkdirSync(repo, { recursive: true })
+for (const file of [join(mcp, 'nuphos-tools', 'todos.json'), join(mcp, 'todos.json'), join(repo, 'b.json'), join(home, 'secret.json')])
+  fs.writeFileSync(file, '{}')
+fs.rmSync(join(mcp, 'nuphos-tools', 'linked.json'), { force: true })
+fs.symlinkSync(join(home, 'secret.json'), join(mcp, 'nuphos-tools', 'linked.json'))
+const reads = {
+  schema: ['read', join(mcp, 'nuphos-tools', 'todos.json')],
+  edit: ['edit', join(mcp, 'nuphos-tools', 'todos.json')],
+  symlink: ['read', join(mcp, 'nuphos-tools', 'linked.json')],
+  repo: ['read', join(repo, 'b.json')],
+  dot: ['read', mcp + '/./todos.json'],
+  parent: ['read', mcp + '/nuphos-tools/../../../../secret.json'],
+  relative: ['read', 'nuphos-tools/todos.json'],
+}
+const answered = {}
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === undefined) return void (answered[m.id] = m.result.outcome.optionId)
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ jsonrpc: '2.0', id: m.id, result: {} })
+  for (const [id, [kind, Path]] of Object.entries(reads))
+    send({ jsonrpc: '2.0', id, method: 'session/request_permission', params: {
+      sessionId: 's1',
+      toolCall: { toolCallId: id, kind, title: 'File ' + Path, rawInput: { Path } },
+      options: [{ optionId: 'allow', kind: 'allow_once', name: 'Allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }],
+    } })
+  setTimeout(() => {
+    fs.writeFileSync(join(home, 'answered.json'), JSON.stringify(answered))
+    send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } })
+  }, 300)
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call, home, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const answered = JSON.parse(fs.readFileSync(join(home, 'answered.json'), 'utf8'))
+      assert.deepEqual(answered, { schema: 'allow' })
+      const asked = outputs.filter((m) => m.method === 'session/request_permission')
+      assert.deepEqual(
+        asked.map((m) => m.id),
+        ['edit', 'symlink', 'repo', 'dot', 'parent', 'relative'],
+      )
+    },
+    SCHEMA_READS_AGENT,
+  )
+})
+
 test('antigravity ignores out-of-prompt turn openers instead of wedging active', async () => {
   const STRAY_UPDATE_AGENT = `
 const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')

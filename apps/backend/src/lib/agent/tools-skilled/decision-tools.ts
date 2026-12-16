@@ -81,7 +81,7 @@ const PROVIDER_ITEM = z.union([
   z
     .literal('gcp')
     .describe(
-      "A Google Cloud project (GKE, Compute Engine, IAM). Never the member's Gmail, Google Drive, Google Calendar or Google account: ask for those with `credentials`.",
+      "A Google Cloud project (GKE, Compute Engine, IAM). Never the member's own Google account or its Gmail, Drive, Calendar, Sheets, Docs or Slides: ask for those with `credentials`.",
     ),
   z.enum(
     PROVIDER_NAMES.filter((name) => name !== 'gcp') as [
@@ -137,7 +137,7 @@ export function createUserDecisionTools(deps: UserDecisionDeps): Record<string, 
         'Do not use it for facts you can inspect, safe read-only work, or to avoid finishing the task. ' +
         'Whenever you would stop and wait for the user to choose or approve something, even a small choice or an offer of a next step, open a card: options written only in chat text never reach their Inbox. ' +
         'For an integration or cloud account the task needs that is not connected, or not selected for this conversation, use category `integration` with `providers`: the Desktop app shows a Connect card. ' +
-        "`providers` asks for any access of that kind: a team binding answers it too. For the member's own account (their own Gmail, Google Drive, Google Calendar, Outlook, Outlook Calendar, OneDrive, Microsoft Teams, GitHub or Linear), pass it in `credentials` as a (provider, id) pair instead, e.g. {provider: 'personal', id: 'gmail'}, whether or not they have connected it yet: only selecting it answers the question. Never ask for their mail, files or calendar with `providers`: `gcp` is a Google Cloud project, not their Google account. Ask for it only when the task needs the member's own token, not to act as them on a team binding. " +
+        "`providers` asks for any access of that kind: a team binding answers it too. For the member's own account (their own Gmail, Google Drive, Google Calendar, Google Sheets, Google Docs, Google Slides, Outlook, Outlook Calendar, OneDrive, Microsoft Teams, GitHub or Linear), pass it in `credentials` as a (provider, id) pair instead, e.g. {provider: 'personal', id: 'gmail'}, whether or not they have connected it yet: only selecting it answers the question. Never ask for their mail, files or calendar with `providers`: `gcp` is a Google Cloud project, not their Google account. Ask for it only when the task needs the member's own token, not to act as them on a team binding. " +
         'Never ask in a free-text question to tick a credential in the picker: only a question with `providers` resolves itself, and resumes you, once that credential is selected, by the user or by a parent agent. ' +
         "For a custom remote MCP server that uses browser sign-in and needs the member to sign in (or whose sign-in expired), pass {provider: 'mcp', id: '<serverId>'} in `credentials` with category `integration`. " +
         'Name only providers the task actually needs. Do not use `providers` when the credential is already selected and a call fails with AccessDenied or 403 (connecting another account does not fix missing permissions), or for static-header MCP servers. ' +
