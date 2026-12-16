@@ -11,7 +11,8 @@ import type { Scenario } from './ui.ts'
 export const filePreviewScenarios: Scenario[] = [
   {
     name: 'Files previews 1 MiB text and offers Download for binaries locally and via runtime transfer',
-    expected: /"(?:provider_error_code|error_code)":"file_too_large"|\/files\/(?:content|transfer).*"status":413/,
+    expected:
+      /"(?:provider_error_code|error_code)":"file_too_large"|\/files\/(?:content|transfer).*"status":413/,
     run: async (page) => {
       await newTask(page)
       await send(page, 'Open them E2E_FILE_PREVIEW E2E_DELIVERY:file-preview')
@@ -72,9 +73,18 @@ export const filePreviewScenarios: Scenario[] = [
       const transfer201 = lines.filter((line) => /\/files\/transfer.*"status":201/.test(line))
       const transfer413 = lines.filter((line) => /\/files\/transfer.*"status":413/.test(line))
 
-      assert.ok(content413.length >= 3, `expected >=3 /files/content 413, got ${String(content413.length)}`)
-      assert.ok(transfer201.length >= 2, `expected >=2 /files/transfer 201, got ${String(transfer201.length)}`)
-      assert.ok(transfer413.length >= 1, `expected >=1 /files/transfer 413, got ${String(transfer413.length)}`)
+      assert.ok(
+        content413.length >= 3,
+        `expected >=3 /files/content 413, got ${String(content413.length)}`,
+      )
+      assert.ok(
+        transfer201.length >= 2,
+        `expected >=2 /files/transfer 201, got ${String(transfer201.length)}`,
+      )
+      assert.ok(
+        transfer413.length >= 1,
+        `expected >=1 /files/transfer 413, got ${String(transfer413.length)}`,
+      )
     },
   },
 ]
