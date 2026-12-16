@@ -120,29 +120,46 @@ test('Chats shows even with no agents at all, so its "+" can make the first', ()
   assert.deepEqual(build([]), { '': [], Channels: [] })
 })
 
-test('inviting a human into a Bot chat does not expose the fallback Bot row', () => {
-  const group = { ...row('group', { channel: true }), channelAgentIds: ['ada'] }
-
-  assert.deepEqual(build([group, row('agent-session:ada', { bot: true })]), {
-    '': [],
-    Channels: ['group'],
-  })
-})
-
-test('a group with several agents suppresses each fallback without hiding other Bots', () => {
-  const group = { ...row('group', { channel: true }), channelAgentIds: ['ada', 'venus'] }
+test('a group chat does not hide a Bot that has no 1:1 chat (#7359)', () => {
+  const group = row('group', { channel: true })
 
   assert.deepEqual(
     build([
       group,
       row('agent-session:ada', { bot: true }),
       row('agent-session:venus', { bot: true }),
-      row('agent-session:new', { bot: true }),
     ]),
     {
       '': [],
-      Channels: ['group', 'agent-session:new'],
+      Channels: ['group', 'agent-session:ada', 'agent-session:venus'],
     },
+  )
+})
+
+test('only a 1:1 Bot chat replaces the Bot row and adopts its delegated Tasks (#7359)', () => {
+  const [bots] = withChatSections([
+    {
+      title: 'Agents',
+      items: [
+        row('group', { channel: true }),
+        row('dm', { channel: true, botChannelOf: 'ada' }),
+        row('agent-session:ada', { bot: true }),
+        row('task-of-ada', { parentKey: 'agent-session:ada' }),
+        row('agent-session:venus', { bot: true }),
+        row('task-of-venus', { parentKey: 'agent-session:venus' }),
+      ],
+    },
+  ])
+
+  assert.deepEqual(
+    nestItems(bots?.items ?? []).map(({ item, depth }) => [item.key, depth]),
+    [
+      ['group', 0],
+      ['dm', 0],
+      ['task-of-ada', 1],
+      ['agent-session:venus', 0],
+      ['task-of-venus', 1],
+    ],
   )
 })
 
