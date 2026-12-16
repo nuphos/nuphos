@@ -109,14 +109,20 @@ export function appendGrafanaInstanceLines(
 export function appendSonarqubeIntegrationLines(
   lines: string[],
   sonarqubeIntegrations: Options['sonarqubeIntegrations'],
+  teamId?: string,
 ) {
   if (sonarqubeIntegrations.length === 0) return
   lines.push('', 'SonarQube integrations:')
   for (const integration of sonarqubeIntegrations) {
     const label = safePromptField(integration.label)
     const baseUrl = safePromptField(withoutUrlSecrets(integration.baseUrl))
+    const proxySuffix = teamId
+      ? `; proxyBase="/teams/${teamId}/sonarqube-integrations/${integration.integrationId}/proxy"`
+      : ''
 
-    lines.push(`- integrationId=${integration.integrationId}; label=${label}; baseUrl=${baseUrl}`)
+    lines.push(
+      `- integrationId=${integration.integrationId}; label=${label}; baseUrl=${baseUrl}${proxySuffix}`,
+    )
   }
 }
 

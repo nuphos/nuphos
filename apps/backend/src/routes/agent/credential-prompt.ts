@@ -110,7 +110,7 @@ export function renderAgentCredentialPrompt(
   appendGithubInstallationLines(lines, selected.githubInstallations, teamId)
   appendGitlabBindingLines(lines, selected.gitlabBindings, teamId)
   appendGrafanaInstanceLines(lines, selected.grafanaInstances, teamId)
-  appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations)
+  appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations, teamId)
   appendNotionIntegrationLines(lines, selected.notionIntegrations, teamId)
   appendUpstashAccountLines(lines, selected.upstashAccounts, teamId)
   appendCloudflareAccountLines(lines, selected.cloudflareAccounts, teamId)
