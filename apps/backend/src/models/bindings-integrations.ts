@@ -218,11 +218,6 @@ type ComposioIntegrationBinding = {
 
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
 export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
-/**
- * A Vercel OAuth binding held in Composio. Legacy bindings created when Vercel
- * was read-only omit `writeEnabled` (treated as false) so existing grants never
- * widen without an administrator reconnecting under the updated consent copy.
- */
 export type VercelIntegrationBinding = ComposioIntegrationBinding & { writeEnabled?: boolean }
 export type { ComposioIntegrationBinding as CanvaIntegrationBinding }
 
