@@ -26,7 +26,8 @@ export function setupRequired(provider: OpenAbProvider): never {
 
 /**
  * The agent a conversation nothing pins runs on: a ready team agent, else the owner's own
- * signed-in agent on any computer they may use, shared ones included, most recently used
+ * signed-in agent on any computer they may use, shared ones included, else any other agent they
+ * may run on unasked, such as one on a computer Nuphos made for the team; most recently used
  * first. On a teammate's shared computer an agent is the owner's when they added it, so
  * another member's is never chosen.
  */
@@ -62,8 +63,10 @@ export function defaultConversationRuntimeId(
       (instance.local.addedBy?.userId ?? instance.local.ownerUserId) === userId,
     )
   const rank = (id: string) => (recentIds.includes(id) ? recentIds.indexOf(id) : Infinity)
+  const first = (pick: typeof own) =>
+    instances.filter(pick).sort((a, b) => rank(a.id) - rank(b.id))[0]?.id
 
-  return instances.filter(own).sort((a, b) => rank(a.id) - rank(b.id))[0]?.id
+  return first(own) ?? first(usable)
 }
 
 export function validateRequestedAgentRuntime(

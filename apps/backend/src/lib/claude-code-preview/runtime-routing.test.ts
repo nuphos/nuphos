@@ -338,19 +338,27 @@ describe('defaultConversationRuntimeId', () => {
     expect(defaultConversationRuntimeId([registered('team'), ...own], ME)).toBeUndefined()
   })
 
-  test("a computer Nuphos made ranks like any other, and a teammate's is never the default", () => {
+  test('a computer Nuphos made ranks like any other own computer', () => {
     const made = computer('made', { box: { provider: 'instabox' } })
 
     expect(defaultConversationRuntimeId([computer('laptop'), made], ME)).toBe('laptop')
     expect(
       defaultConversationRuntimeId([computer('laptop'), made], ME, { recentIds: ['made'] }),
     ).toBe('made')
+  })
+
+  test("without an own agent, takes one on the team's computer, never a teammate's shared one", () => {
+    // Made for the team by a teammate: listed unshared, so every member's to run on.
+    const team = computer('team', { ownerUserId: 'teammate', box: { provider: 'instabox' } })
+    const asleep = computer('asleep', { online: false })
+
+    expect(defaultConversationRuntimeId([team, computer('laptop')], ME)).toBe('laptop')
     expect(
-      defaultConversationRuntimeId(
-        [shared('theirs', undefined, { box: { provider: 'instabox' } })],
-        ME,
-      ),
-    ).toBeUndefined()
+      defaultConversationRuntimeId([team, computer('laptop')], ME, { recentIds: ['team'] }),
+    ).toBe('laptop')
+    expect(defaultConversationRuntimeId([shared('theirs'), asleep, team], ME)).toBe('team')
+    expect(defaultConversationRuntimeId([shared('theirs'), asleep], ME)).toBeUndefined()
+    expect(defaultConversationRuntimeId([registered('t'), team], ME)).toBeUndefined()
   })
 
   test('a team agent wins over the own agent on a shared computer', () => {

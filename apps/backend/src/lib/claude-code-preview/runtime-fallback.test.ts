@@ -275,19 +275,18 @@ test('a model its endpoint does not serve moves the conversation on down the lis
   expect(moves).toEqual([{ to: 'b', reason: 'failure', claimed: true }])
 })
 
-test('a teammate’s turn falls back to a team agent they may use, never a computer', async () => {
+test('a teammate’s turn falls back to a team agent or the team’s computer, never a person’s', async () => {
   usedPercent = { a: 95 }
   instances = [
     instance('a', { kind: 'development' }),
     computer('b'),
     computer('c', { shared: { level: 'full' } }),
     computer('d', { box: { provider: 'instabox' } as never }),
-    instance('e', { kind: 'development' }),
   ]
-  list = ['b', 'c', 'd', 'e']
+  list = ['b', 'c', 'd']
 
-  expect((await fallBackBeforeTurn(conversation, 'teammate'))?.runtimeId).toBe('e')
-  expect(moves.map((move) => move.to)).toEqual(['e'])
+  expect((await fallBackBeforeTurn(conversation, 'teammate'))?.runtimeId).toBe('d')
+  expect(moves.map((move) => move.to)).toEqual(['d'])
   // The agents the teammate may use, not the owner's.
   expect(listedFor).toContain('teammate')
 })
