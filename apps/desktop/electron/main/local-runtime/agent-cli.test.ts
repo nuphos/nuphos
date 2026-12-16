@@ -315,12 +315,12 @@ test(
       return probeAgentCli('antigravity', { HOME: dir, PATH: dir }, path.join(dir, 'home'))
     }
 
-    assert.deepEqual(await probe('1.4.9'), {
+    assert.deepEqual(await probe('1.5.25'), {
       installed: false,
       error:
-        'Antigravity 1.4.9 is too old to run here. Update Antigravity to 1.5.0 or newer, then try again.',
+        'Antigravity 1.5.25 is too old to run here. Update Antigravity to 1.5.26 or newer, then try again.',
     })
-    assert.equal((await probe('1.5.0')).installed, true)
+    assert.equal((await probe('1.5.26')).installed, true)
     assert.equal((await probe('1.6.2')).installed, true)
   },
 )
@@ -355,7 +355,7 @@ test(
 
     writeFileSync(
       file,
-      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 1.5.0; elif [ "$HOME" = "${
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 1.5.26; elif [ "$HOME" = "${
         home
       }" ]; then echo Gemini; else echo wrong-home >&2; exit 1; fi\n`,
       { mode: 0o700 },
@@ -363,7 +363,7 @@ test(
     assert.deepEqual(await probeAgentCli('antigravity', { HOME: dir, PATH: dir }, home), {
       installed: true,
       path: file,
-      version: '1.5.0',
+      version: '1.5.26',
       loggedIn: true,
     })
     const unknown = await probeAgentCli('antigravity', { HOME: dir, PATH: dir }, undefined)
