@@ -131,6 +131,9 @@ deployment. See the [IAM trust model](/security/iam-trust).
 - After an upgrade, sign in from a client and run a short Task to check it.
 - Health reports to Nuphos are off unless you set `NUPHOS_TELEMETRY_KEY`. The
   Docker Compose guide lists exactly what is sent.
+- Voice input in the mobile apps is off unless you set `OPENAI_API_KEY`. With
+  it set, OpenAI transcribes the recordings, and every team on your server can
+  use voice input.
 
 ## What you can't do yet
 

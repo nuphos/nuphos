@@ -20,6 +20,8 @@ export type ReplyQuestion = {
   /** The details a secure card asks for together, and the site they are entered on. */
   fields?: AgentInputRequest['fields']
   site?: string
+  /** A secure card whose value is sealed for a connector instead of written to a file. */
+  forConnector?: true
   /** The providers an `integration` request asks to connect. */
   providers?: string[]
   /** The member's own credential an `integration` request asks for. */
@@ -54,6 +56,7 @@ export function requestQuestion({
   secretName,
   fields,
   site,
+  forConnector,
   providers,
   credentials,
   desktop,
@@ -71,6 +74,7 @@ export function requestQuestion({
   | 'secretName'
   | 'fields'
   | 'site'
+  | 'forConnector'
   | 'providers'
   | 'credentials'
   | 'desktop'
@@ -87,6 +91,7 @@ export function requestQuestion({
     ...(category === 'credential' && { secret: true as const }),
     ...(secretName && { secretName }),
     ...(secretName && fields?.length && site && { fields, site }),
+    ...(secretName && forConnector && fields === undefined && { forConnector }),
     ...(category === 'integration' && providers?.length && { providers }),
     ...(category === 'integration' && credentials?.length && { credentials }),
     ...(category === 'computer' && desktop && { desktop }),

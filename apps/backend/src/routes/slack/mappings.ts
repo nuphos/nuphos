@@ -21,6 +21,7 @@ import {
 } from '@/lib/slack/external-chats'
 import { resolveInstalledWorkspaceBot } from '@/lib/slack/installations'
 import { assertChannelMappingCreationAllowed } from '@/lib/slack/mapping-authorization'
+import { withBridgesAllowed } from '@/lib/team-encryption'
 import { requireAuth } from '@/middleware/auth'
 import { resolveVerifiedTeamId } from '@/routes/agent'
 import { normalizeSlackId, requireTeamAdmin, serializeMapping } from '@/routes/slack/shared'
@@ -151,13 +152,15 @@ export function registerSlackMappingRoutes(
       slackWorkspaceId,
       slackChannelId,
     })
-    const mapping = await upsertSlackChannelMapping({
-      slackWorkspaceId,
-      slackChannelId,
-      teamId,
-      createdBy: userId,
-      enabled: typeof body.enabled === 'boolean' ? body.enabled : true,
-    })
+    const mapping = await withBridgesAllowed(teamId, () =>
+      upsertSlackChannelMapping({
+        slackWorkspaceId,
+        slackChannelId,
+        teamId,
+        createdBy: userId,
+        enabled: typeof body.enabled === 'boolean' ? body.enabled : true,
+      }),
+    )
     // Connected, the channel is an external chat (#3702): its Bots' hidden record.
     const installed = await resolveInstalledWorkspaceBot(slackWorkspaceId).catch(() => null)
     const described =

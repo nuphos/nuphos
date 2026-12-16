@@ -4,6 +4,7 @@ import { answeringIds } from './decision-reply'
 import { listRow } from './list-row'
 import { getLocalActiveAgentRun } from './run-registry'
 
+import type { PresenceLocale } from '@/lib/agent/bot-presence-message'
 import type { ConversationAccessFields } from '@/lib/agent/devices/conversation-computer'
 import type { AgentConversation } from '@/lib/agent/db'
 import type { SessionThreadResource } from '@/lib/agent/session-thread-resources'
@@ -11,6 +12,7 @@ import type { SessionExecutionState } from '@/lib/claude-code-preview/runtime-ex
 import type { SlackAgentThreadSummary } from '@/lib/slack/agent-bot'
 
 import { botPresence, botRuntimes } from '@/lib/agent/bot-presence'
+import { explainPresence } from '@/lib/agent/bot-presence-message'
 import { channelFacesField } from '@/lib/agent/channel-faces'
 import { liveAttachment } from '@/lib/agent/db/shared'
 import { lastMessage } from '@/lib/agent/last-message'
@@ -101,6 +103,7 @@ export async function serializeConversationList<T extends ListedConversation>(
   conversations: T[],
   viewer: Parameters<typeof serializeConversationForViewer>[1],
   teamId: string | undefined,
+  locale: PresenceLocale,
 ): Promise<Record<string, unknown>[]> {
   const sessionIds = conversations.map((conversation) => conversation.sessionId)
   const slackThreadsPromise: Promise<SlackAgentThreadSummary[]> = getSlackAgentThreadsBySessionIds(
@@ -232,12 +235,15 @@ export async function serializeConversationList<T extends ListedConversation>(
       ...(lastMessages[index] ? { lastMessage: lastMessages[index] } : {}),
       ...(runtimes && bot >= 0
         ? {
-            presence: botPresence({
-              ownerRemoved: Boolean(ownerById.get(conversation.userId)?.deactivated),
-              runtime: runtimes[bot] ?? null,
-              busy: runtimeState.state === 'active' && Boolean(run),
-              usageHold: holds[bot],
-            }),
+            presence: explainPresence(
+              botPresence({
+                ownerRemoved: Boolean(ownerById.get(conversation.userId)?.deactivated),
+                runtime: runtimes[bot] ?? null,
+                busy: runtimeState.state === 'active' && Boolean(run),
+                usageHold: holds[bot],
+              }),
+              { owner: conversation.userId === viewer.id, locale },
+            ),
           }
         : {}),
     }

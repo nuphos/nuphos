@@ -717,6 +717,49 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   ])
 })
 
+test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {
+  const dm = '00000000-0000-4000-8000-000000000012'
+  const group = '00000000-0000-4000-8000-000000000013'
+
+  await seed(dm, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed(group, { kind: 'channel', group: true, agentSessionIds: ['agent-a'] })
+  const { result: botInvite, steers } = await steered(() =>
+    tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: dm,
+      agents: ['agent-b'],
+    }),
+  )
+  const personInvite = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: dm,
+    people: ['bob'],
+  })
+
+  expect(botInvite).toMatchObject({ isError: true })
+  expect(JSON.stringify(botInvite)).toContain('channel_create')
+  expect(personInvite).toMatchObject({ isError: true })
+  expect(JSON.stringify(personInvite)).toContain('channel_create')
+  expect(steers).toEqual([])
+  const unchanged = await agentConversations().findOne({ sessionId: dm })
+
+  expect(unchanged?.agentSessionIds).toEqual(['agent-a'])
+  expect(unchanged?.participantIds).toBeUndefined()
+
+  // A group chat with one Bot still takes invites.
+  const allowed = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: group,
+    agents: ['agent-b'],
+  })
+
+  expect(content(allowed)).toEqual({ channelId: group, people: [], agents: ['agent-b'] })
+  expect((await agentConversations().findOne({ sessionId: group }))?.agentSessionIds).toEqual([
+    'agent-a',
+    'agent-b',
+  ])
+})
+
 test('a read leaves nothing to read again, but history re-reads earlier posts without moving the place', async () => {
   const chat = '00000000-0000-4000-8000-000000000010'
 

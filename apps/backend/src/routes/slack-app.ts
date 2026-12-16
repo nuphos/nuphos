@@ -16,6 +16,7 @@ import {
   isSlackOAuthConfigured,
 } from '@/lib/slack/oauth'
 import { autoLinkInstaller, sendSlackInstallWelcomeDm } from '@/lib/slack/onboarding'
+import { withBridgesAllowed } from '@/lib/team-encryption'
 import { slackPendingOAuth, teamByosBindings } from '@/models'
 
 import type { SlackWorkspaceBinding } from '@/models'
@@ -175,7 +176,7 @@ export async function persistSlackBinding(
     createdAt: existing?.createdAt ?? new Date(),
   }
 
-  try {
+  const write = async () => {
     if (existing) {
       await teamByosBindings().updateOne(
         { _id: teamId },
@@ -207,7 +208,13 @@ export async function persistSlackBinding(
         { upsert: true },
       )
     }
+  }
+
+  try {
+    await withBridgesAllowed(teamId.toHexString(), write)
   } catch (e) {
+    // Encryption turned on while the workspace was being approved.
+    if (e instanceof AppError && e.code === 'team_end_to_end_encrypted') return { error: e.code }
     // The unique index on slackWorkspaces.slackTeamId is the authoritative
     // guard against the same workspace being claimed by two teams racing
     // through OAuth at once; assertSlackWorkspaceAvailable above only catches

@@ -63,6 +63,8 @@ const UNFILTERABLE_PAGE_KEYS = new Set([
   'team.artifact',
   'team.agent',
   'team.home',
+  // Boards keeps the open Board's id where other pages keep their filter.
+  'team.boards',
   // Cloudflare IAM is a status panel: summary card, warnings and granted-scope
   // chips, with no list to filter.
   'cloudflare.iam',

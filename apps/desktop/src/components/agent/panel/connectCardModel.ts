@@ -131,18 +131,18 @@ export function answeredBySelection(value: unknown): boolean {
  * A credential `request_user_decision` that names a `secretName`: its secure
  * input card. With `fields` and a `site` it asks for a website form's details
  * together; fields it cannot read leave the one masked input for `secretName`.
+ * With `forConnector` and no `fields` the value is sealed, as the backend reads it.
  */
-export function parseSecretRequest(
-  value: unknown,
-): { name: string; reason: string; fields?: SecretField[]; site?: string } | null {
+export function parseSecretRequest(value: unknown): {
+  name: string
+  reason: string
+  fields?: SecretField[]
+  site?: string
+  forConnector?: true
+} | null {
   if (!value || typeof value !== 'object') return null
-  const { category, secretName, question, fields, site } = value as {
-    category?: unknown
-    secretName?: unknown
-    question?: unknown
-    fields?: unknown
-    site?: unknown
-  }
+  const request = value as Record<string, unknown>
+  const { category, secretName, question, fields, site, forConnector } = request
 
   if (category !== 'credential' || typeof secretName !== 'string') return null
   if (!SECRET_NAME.test(secretName)) return null
@@ -151,6 +151,7 @@ export function parseSecretRequest(
     name: secretName,
     reason: typeof question === 'string' ? question : '',
     ...parseSecretFields(fields, site),
+    ...(fields === undefined && forConnector === true && { forConnector: true as const }),
   }
 }
 

@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">อ่าน ร่าง และส่งอีเมลของคุณ</string>
     <string name="connectors_personal_summary_google_drive">ค้นหา อ่าน และบันทึกไฟล์ของคุณเอง</string>
     <string name="connectors_personal_summary_google_calendar">ดูตารางเวลาและสร้างกิจกรรม</string>
+    <string name="connectors_personal_summary_google_sheets">อ่านและแก้ไขสเปรดชีตของคุณ</string>
+    <string name="connectors_personal_summary_google_docs">อ่านและแก้ไขเอกสารของคุณ</string>
+    <string name="connectors_personal_summary_google_slides">อ่านและแก้ไขงานนำเสนอของคุณ</string>
     <string name="connectors_personal_summary_outlook">อ่าน ร่าง และส่งอีเมล Outlook ของคุณ</string>
     <string name="connectors_personal_summary_outlook_calendar">ดูตารางนัดหมาย Outlook ของคุณและตั้งกิจกรรม</string>
     <string name="connectors_personal_summary_onedrive">ค้นหา อ่าน และบันทึกไฟล์ OneDrive ของคุณเอง</string>

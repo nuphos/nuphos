@@ -15,8 +15,8 @@ enum NewBox {
         return "Computer \((taken.max() ?? 0) + 1)"
     }
 
-    /// `POST agent/devices/boxes`, Desktop's request: the backend picks the size.
-    static let path = "agent/devices/boxes"
+    /// `POST agent/devices`, Desktop's request: the backend picks the size.
+    static let path = "agent/devices"
     struct Request: Encodable { let label: String; let teamId: String }
 
     /// The name shown as the default is the one sent.
@@ -25,10 +25,10 @@ enum NewBox {
         return Request(label: label.isEmpty ? defaultName(after: labels) : label, teamId: teamId)
     }
 
-    static func resumePath(deviceId: String) -> String { "agent/devices/\(deviceId)/box/resume" }
+    static func resumePath(deviceId: String) -> String { "agent/devices/\(deviceId)/resume" }
 
-    /// `DELETE agent/devices/:id/box`, Desktop's `boxDelete`.
-    static func deletePath(deviceId: String) -> String { "agent/devices/\(deviceId)/box" }
+    /// `DELETE agent/devices/:id`, Desktop's `removeDevice`.
+    static func deletePath(deviceId: String) -> String { "agent/devices/\(deviceId)" }
 
     /// Only its owner deletes a Box, as on Desktop (`removal`).
     static func deletable(isBox: Bool, access: String?) -> Bool { isBox && access == "owner" }

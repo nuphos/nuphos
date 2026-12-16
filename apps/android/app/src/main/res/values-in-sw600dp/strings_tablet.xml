@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_channel">Runtime tablet ini</string>
+    <string name="phone_runtime_notification_title">Nuphos sedang berjalan di tablet ini</string>
+    <string name="phone_runtime_this_phone">Tablet ini</string>
+    <string name="phone_runtime_unavailable_body">Build Nuphos ini tidak menyertakan runtime tablet.</string>
+    <string name="phone_runtime_failed_body">Runtime tablet berhenti tepat setelah dimulai. Coba lagi, dan laporkan jika terus terjadi.</string>
+    <string name="phone_runtime_use">Gunakan tablet ini</string>
+    <string name="phone_runtime_use_body">Jalankan agen di tablet ini. Tablet ini bergabung dengan komputer Anda sampai Anda menghentikannya.</string>
+    <string name="vault_set_up">Siapkan tablet ini</string>
+    <string name="vault_set_up_body">Tambahkan tablet ini ke vault Anda. Kuncinya disimpan di perangkat keras aman tablet dan memerlukan sidik jari, wajah, atau kunci layar untuk digunakan.</string>
+    <string name="vault_needs_lock">Setel kunci layar di tablet ini untuk memakai vault.</string>
+    <string name="vault_this_device">%1$s (tablet ini)</string>
+    <string name="vault_waiting_note">Setujui tablet ini dari perangkat yang sudah ada di vault Anda.</string>
+    <string name="vault_key_lost">Kunci di tablet ini tidak bisa dipakai lagi. Hapus tablet ini lalu siapkan lagi.</string>
+    <string name="vault_backend_old">Server Nuphos Anda belum mendukung penambahan item dari tablet ini. Perbarui server atau coba lagi nanti.</string>
+    <string name="onboarding_computer_detail">Komputer gratis dari kami, atau Mac maupun PC Anda sendiri. Keduanya tetap bekerja saat tablet terkunci, dan Anda bisa membuka Dock kapan saja untuk melihat yang mereka kerjakan.</string>
+    <string name="onboarding_claim_instabox_body">InstaBox menjalankan komputer. Komputer Nuphos Anda adalah salah satunya, jadi Bot menyimpan file dan alat di satu tempat dan tetap bekerja saat tablet terkunci.</string>
+</resources>

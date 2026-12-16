@@ -20,7 +20,7 @@ description: "Conductor Cloud 已經停止服務。在 Nuphos 中與團隊一起
 | 組織 | [團隊](/zh-Hant/team/members-and-roles)，具備管理員、編輯者與檢視者角色 |
 | Linux 沙箱中的雲端工作區 | 在 **Nuphos 提供的電腦**上執行的[任務](/zh-Hant/use/tasks)，由 Nuphos 為你的團隊運作 |
 | Cloud Computer（共用的儲存庫、軟體與設定） | 一台與整個團隊或指定人員共用的 Nuphos 提供的電腦 |
-| 來自 GitHub 的儲存庫 | [GitHub 連接器](/connectors/github)，僅限你選擇的儲存庫 |
+| 來自 GitHub 的儲存庫 | [GitHub 連接器](/zh-Hant/connectors/github)，僅限你選擇的儲存庫 |
 | 共用聊天、追蹤與 **Reassign to** | 共用任務：邀請隊友，一起引導同一個代理 |
 | 本機與雲端工作區 | 在你的筆電、你自己的伺服器或 Nuphos 提供的電腦上的執行環境。任務可以在它們之間移動 |
 | Routines | [觸發條件](/zh-Hant/agent/triggers)：cron、webhook 與資料庫警示 |
@@ -43,13 +43,13 @@ description: "Conductor Cloud 已經停止服務。在 Nuphos 中與團隊一起
     從 [nuphos.ai/download](https://nuphos.ai/download) 下載桌面版 App 並登入。Nuphos 會為你建立一個團隊，而你就是它的管理員。
   </Step>
   <Step title="連接 GitHub">
-    開啟 **連接器 → 連接 → GitHub**，在組織上安裝 Nuphos GitHub App，並選擇你在 Conductor Cloud 中使用的儲存庫。請見 [GitHub](/connectors/github)。
+    開啟 **連接器 → 連接 → GitHub**，在組織上安裝 Nuphos GitHub App，並選擇你在 Conductor Cloud 中使用的儲存庫。請見 [GitHub](/zh-Hant/connectors/github)。
   </Step>
   <Step title="新增電腦與執行環境">
     開啟 **電腦與執行環境 → 新增電腦**，選擇代理要在哪裡執行：
 
     - **向 Nuphos 租一台電腦** 會新增一台由 Nuphos 運作的電腦。選擇名稱、規格以及誰可以使用它。即使每個人的筆電都合上了，代理仍會繼續工作。只有管理員可以租用。
-    - **你自己的電腦** 會新增一台由你管理的伺服器，例如位於你自己雲端帳號中的伺服器。請見[將這台電腦作為執行環境執行](/developers/cli#run-this-computer-as-a-runtime)。
+    - **你自己的電腦** 會新增一台由你管理的伺服器，例如位於你自己雲端帳號中的伺服器。請見[將這台電腦作為執行環境執行](/zh-Hant/developers/cli#將這台電腦作為執行環境)。
 
     接著以你自己的帳號登入 Claude Code、Codex 或其他[支援的執行環境](/zh-Hant/runtimes/overview#支援的執行環境)。模型用量仍由那份訂閱支付。
 
@@ -114,10 +114,10 @@ Conductor 的 routine 會變成[觸發條件](/zh-Hant/agent/triggers)：一個 
     由你支付，透過每個執行環境登入的帳號，例如你的 Claude 或 ChatGPT 方案。Nuphos 不轉售模型用量。
   </Accordion>
   <Accordion title="我的密鑰會放在哪裡？">
-    AWS、GCP 與 GitHub 等雲端帳號與工具會以[連接器](/connectors/overview)的形式連接，代理只會使用它們被允許使用的連線。應用程式密鑰（例如 `.env` 檔案）則會留在你放置它們的電腦上。
+    AWS、GCP 與 GitHub 等雲端帳號與工具會以[連接器](/zh-Hant/connectors/overview)的形式連接，代理只會使用它們被允許使用的連線。應用程式密鑰（例如 `.env` 檔案）則會留在你放置它們的電腦上。
   </Accordion>
   <Accordion title="Nuphos 是開源的嗎？">
-    是的。原始碼位於 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以[執行自己的 Nuphos 伺服器](/developers/self-host)。
+    是的。原始碼位於 [github.com/nuphos/nuphos](https://github.com/nuphos/nuphos)，你也可以[執行自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)。
   </Accordion>
 </AccordionGroup>
 

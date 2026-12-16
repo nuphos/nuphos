@@ -1,0 +1,53 @@
+---
+title: "Better Stack"
+description: "連接 Better Stack，使用運作監控、事故與遙測資料。"
+---
+
+Better Stack 使用**兩組獨立的 API 權杖**：一組給 Uptime，一組給 Telemetry。你提供自己有在用的那一組即可（至少一組）。有了它們，代理就能處理你的運作監控、事故與遙測資料。
+
+## 連接
+
+### 建立權杖
+
+- **Uptime API 權杖**：在 Better Stack 的 Uptime API 設定中取得。
+- **Telemetry API 權杖**：在 Better Stack 的 Telemetry API 設定中取得。
+
+### 在 Nuphos 中連接
+
+在 **連接器 → 連接 → Better Stack** 中輸入：
+
+| 欄位 | 說明 |
+| --- | --- |
+| **標籤** | 一個易記的名稱，例如「正式環境 Better Stack」 |
+| **Uptime API 權杖** | 選填，用於監控項目、心跳與事故 |
+| **Telemetry API 權杖** | 選填，用於儀表板、來源與指標 |
+
+至少需要一組權杖。你提供的每組權杖都會在儲存前透過 Better Stack API 進行驗證。
+
+### 選用的額外設定
+
+- **儀表板團隊 ID**：讓 Nuphos 可以直接連結到你的 Better Stack 儀表板。
+- **Prometheus webhook 網址**：儲存 Better Stack 為其 Prometheus 整合所提供的傳入網址。Alertmanager 會把警示傳送到該網址，**送往 Better Stack**；這不是 Nuphos 觸發器的網址。
+
+## 在 Nuphos 應用程式中
+
+你的監控項目、心跳與事故會匯入統一的[監控總覽](/zh-Hant/observability/monitoring)：在同一個地方查看你彙整的所有可觀測性服務的運作狀態與存活狀態，並附上回到 Better Stack 查看完整細節的直接連結。
+
+## 代理能為你做什麼
+
+代理可以列出並管理 Uptime 監控項目、心跳與事故，也能讀取 Telemetry 儀表板、來源與指標。實際上可以這樣用：
+
+- *「現在有東西掛掉嗎？」*：它會讀取監控項目與進行中的事故，並整理摘要。
+- *「為新的 API 端點設定運作監控」*：在建立之前，請先檢查目標、類型、頻率與通知目的地。
+- *「為什麼夜間工作的心跳沒有回報？」*：它會結合 Better Stack 的訊號與透過你其他[連接器](/zh-Hant/connectors/overview)看到的資訊，找出原因。
+
+## 權限與授權
+
+由團隊管理員建立這個連線。私人連線只能由其擁有者使用、變更或移除；其他連線也可以由管理員使用、變更與移除。請參閱[成員清單](/zh-Hant/security/access-control)。在要求代理使用之前，請先在對話中選取這個連線。無論提示內容或權限模式為何，服務供應商的權限始終是外層上限。
+
+破壞性或高風險的雲端變更會等待你的核准；工單、儲存庫寫入與其他例行動作則依照[自動模式與完整存取](/zh-Hant/security/auto-mode)進行，除非你明確要求代理先確認，否則不會要求核准。請參閱[核准](/zh-Hant/use/approvals)。
+
+## 小提醒
+
+- 兩組權杖彼此獨立：你可以先從一項產品開始，之後再更新這個連線加入另一組。
+- 若要讓 Better Stack 事故觸發代理工作，請另外建立一個指向 Nuphos webhook 觸發器的 Better Stack 傳出 webhook。在認定這個監看已上線之前，請回頭讀取它的範圍與傳送設定，並驗證傳送成功。傳入的 Prometheus 網址與傳出的 Nuphos 網址方向正好相反。

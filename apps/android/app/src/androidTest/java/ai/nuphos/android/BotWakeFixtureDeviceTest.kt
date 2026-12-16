@@ -27,6 +27,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -218,7 +219,8 @@ class BotWakeFixtureDeviceTest {
 
     /** Your post a minute ago and the one that wakes the computer share a run, but the line between them keeps them apart. */
     @Test fun theWakeLineKeepsTheRunsGapFromThePostAbove() {
-        lastMine = java.time.Instant.now().minusSeconds(60).toString()
+        val mine = java.time.Instant.now().minusSeconds(60)
+        lastMine = mine.toString()
         render()
         compose.waitUntil(10_000) { has("Paused") && has("Here is the 2.4 diff.") }
         send("Ship the release notes")
@@ -227,6 +229,9 @@ class BotWakeFixtureDeviceTest {
         val above = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes()
             .map { it.boundsInRoot }.filter { it.bottom <= wake.top }.maxBy { it.bottom }
         val gap = with(compose.density) { (wake.top - above.bottom).toDp() }
+        // Just after midnight the post above is yesterday's, and the new day's time row sits in the gap.
+        val zone = java.time.ZoneId.systemDefault()
+        assumeTrue(mine.atZone(zone).toLocalDate() == java.time.LocalDate.now(zone))
         assertEquals("The run's 6 dp, not the 2 where bubbles meet", 6f, gap.value, 0.5f)
         capture("7-in-a-run")
     }

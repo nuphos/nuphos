@@ -99,6 +99,8 @@ describe('buildPreviewSystemPrompt', () => {
     expect(prompt).toContain('## Background monitoring')
     expect(prompt).toContain('Nothing you leave running inside this process survives it')
     expect(prompt).toContain('does not register a durable monitor or future wakeup')
+    expect(prompt).not.toContain('pod restart')
+    expect(prompt).not.toContain('AWS returning CREATING')
   })
 })
 
@@ -114,7 +116,7 @@ test('Codex receives native skill paths and its runtime identity', async () => {
   expect(prompt).toContain('running as Codex')
   expect(prompt).toContain('installed in `.agents/skills`')
   expect(prompt).toContain('nuphos-credentials')
-  expect(prompt).toContain('## Approval before risky cloud changes')
+  expect(prompt).toContain('## Approval before risky changes')
   expect(prompt).not.toContain('Claude Code')
   expect(prompt).toContain('## Workspace')
   expect(prompt).toContain('This is the Codex runtime')
@@ -146,10 +148,13 @@ describe.each(['claude-code', 'codex'] as const)('%s tooling description', (prov
       locale: 'en',
     })
 
-  test('describes one Kubernetes setup and no classic sandbox', async () => {
+  test('omits cloud, Kubernetes, Zeabur, and cloud-IAM sections when no matching credentials are selected', async () => {
     const prompt = await build()
 
-    expect(prompt).toContain('call `get_kubeconfig`')
+    expect(prompt).not.toContain('call `get_kubeconfig`')
+    expect(prompt).not.toContain('## Connected cloud accounts (BYOC)')
+    expect(prompt).not.toContain('## Nuphos ≠ Zeabur')
+    expect(prompt).not.toContain('## Missing cloud permissions (AWS / GCP / Azure)')
     expect(prompt).not.toContain('NO setup step')
     expect(prompt).not.toContain('Never run a kubeconfig-loading script')
     expect(prompt).not.toContain('injected into KUBECONFIG')
@@ -157,12 +162,6 @@ describe.each(['claude-code', 'codex'] as const)('%s tooling description', (prov
     expect(prompt).not.toContain('Skill registry (authoritative)')
     expect(prompt).not.toContain('classic Nuphos sandbox')
     expect(prompt).not.toContain('bash access')
-  })
-
-  test('states the Zeabur rule once, conditioned on an attached provider', async () => {
-    const prompt = await build()
-
-    expect(prompt).toContain('When no Zeabur provider is listed, do not use either of them.')
     expect(prompt).not.toContain('Do NOT use the `zeabur` CLI')
   })
 })

@@ -29,6 +29,7 @@ import { posthogApi } from './preload-parts/api-posthog'
 import { sessionAccessApi } from './preload-parts/api-session-access'
 import { sidebarGesturesApi } from './preload-parts/api-sidebar-gestures'
 import { signInSessionsApi } from './preload-parts/api-sign-in-sessions'
+import { teamBoardsApi } from './preload-parts/api-team-boards'
 import { teamApi } from './preload-parts/api-team'
 import { vaultApi } from './preload-parts/api-vault'
 import { voiceApi } from './preload-parts/api-voice'
@@ -41,6 +42,7 @@ const api = {
   ...localTerminalApi,
   ...k8sAppApi,
   ...teamApi,
+  ...teamBoardsApi,
   ...voiceApi,
   ...cloudflareApi,
   ...cloudAccountsApi,

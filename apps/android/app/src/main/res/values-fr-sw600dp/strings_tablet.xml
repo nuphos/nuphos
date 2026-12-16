@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same strings on a tablet (smallest width 600dp), which they name instead of the phone. -->
+<resources>
+    <string name="phone_runtime_channel">Environnement de cette tablette</string>
+    <string name="phone_runtime_notification_title">Nuphos s\'exécute sur cette tablette</string>
+    <string name="phone_runtime_this_phone">Cette tablette</string>
+    <string name="phone_runtime_unavailable_body">Cette version de Nuphos n’inclut pas le runtime de la tablette.</string>
+    <string name="phone_runtime_failed_body">L’environnement d’exécution de la tablette s’est arrêté juste après son démarrage. Réessayez et signalez-le si cela se reproduit.</string>
+    <string name="phone_runtime_use">Utiliser cette tablette</string>
+    <string name="phone_runtime_use_body">Exécutez des agents sur cette tablette. Elle rejoint vos ordinateurs jusqu’à ce que vous l’arrêtiez.</string>
+    <string name="vault_set_up">Configurer cette tablette</string>
+    <string name="vault_set_up_body">Ajoutez cette tablette à votre coffre. Sa clé est conservée dans le matériel sécurisé de la tablette et nécessite votre empreinte, votre visage ou le verrouillage d’écran pour être utilisée.</string>
+    <string name="vault_needs_lock">Définissez un verrouillage d’écran sur cette tablette pour utiliser le coffre.</string>
+    <string name="vault_this_device">%1$s (cette tablette)</string>
+    <string name="vault_waiting_note">Approuvez cette tablette depuis un appareil déjà présent dans votre coffre.</string>
+    <string name="vault_key_lost">La clé de cette tablette n’est plus utilisable. Retirez cette tablette puis configurez-la à nouveau.</string>
+    <string name="vault_backend_old">Votre serveur Nuphos ne prend pas encore en charge l’ajout d’éléments depuis cette tablette. Mettez-le à jour ou réessayez plus tard.</string>
+    <string name="onboarding_computer_detail">Un ordinateur offert par nos soins, ou votre propre Mac ou PC. Dans les deux cas, ils continuent de travailler quand votre tablette est verrouillée, et vous pouvez ouvrir le Dock à tout moment pour voir ce qu’ils font.</string>
+    <string name="onboarding_claim_instabox_body">InstaBox fait tourner des ordinateurs. Votre ordinateur Nuphos en fait partie : vos Bots gardent leurs fichiers et leurs outils au même endroit et continuent de travailler quand votre tablette est verrouillée.</string>
+</resources>

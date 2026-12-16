@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { resourceLinks, agentConversations } from './db'
+import { resourceLinks } from './db'
 
 const linearIssueEvent = z.object({
   type: z.literal('Issue'),
@@ -18,20 +18,9 @@ export async function applyLinearIssueWebhook(payload: unknown) {
 
   if (!parsed.success) return
   const { id, identifier, title, state } = parsed.data.data
-  // Issue ids are global UUIDs; the key prefix keeps this on the linkedResources.key index.
+  // Issue ids are global UUIDs; the key prefix keeps this on the resource.key index.
   const key = { $regex: `^linear/[a-f\\d]{24}/${id}$` }
 
-  await agentConversations().updateMany(
-    { 'linkedResources.key': key },
-    {
-      $set: {
-        'linkedResources.$[resource].title': `${identifier} ${title}`.slice(0, 300),
-        'linkedResources.$[resource].state': state.name,
-        'linkedResources.$[resource].stateType': state.type,
-      },
-    },
-    { arrayFilters: [{ 'resource.key': key }] },
-  )
   await resourceLinks().updateMany(
     { 'resource.key': key },
     {

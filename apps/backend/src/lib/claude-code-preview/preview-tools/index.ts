@@ -13,6 +13,7 @@ import { createSessionTools } from '@/lib/agent/tools-sessions'
 import { createArtifactTool } from '@/lib/agent/tools-skilled/artifact-tool'
 import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
 import { createTeamSkillTools } from '@/lib/agent/tools-team-skills'
+import { teamCapabilities } from '@/lib/team-encryption'
 
 import { publishPreviewFrame } from '../run-frame-bridge'
 
@@ -149,6 +150,15 @@ function flushMemoryActivity(tool: MemoryTool, pending: Set<Promise<void>>): Mem
   }
 }
 
+export async function sessionTools(ctx: PreviewToolContext) {
+  const tools = createSessionTools(ctx.userId, ctx.sessionId, ctx.teamId)
+
+  // An end-to-end encrypted team's titles are sealed on members' devices, so its agents name nothing.
+  if (!(await teamCapabilities(ctx.teamId)).serverTitles) delete tools.rename_conversation
+
+  return tools
+}
+
 /** Every AI SDK tool set the preview adapts, keyed by group for the report. */
 export async function previewAiSdkToolSets(
   ctx: PreviewToolContext,
@@ -164,7 +174,7 @@ export async function previewAiSdkToolSets(
     }),
     chart: { render_chart: createChartTool() },
     artifact: { render_artifact: createArtifactTool() },
-    sessions: createSessionTools(ctx.userId, ctx.sessionId, ctx.teamId),
+    sessions: await sessionTools(ctx),
     todos: createTodoTools(ctx.conversationOwnerUserId ?? ctx.userId, ctx.sessionId, ctx.teamId),
   }
 }

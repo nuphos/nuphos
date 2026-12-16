@@ -62,8 +62,10 @@ export function allCredentialAccessFromOptions(
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
           instaboxAccountIds: options.instaboxAccounts.map((entry) => entry.accountId),
           personalCredentialIds: options.personalCredentials.map((entry) => entry.provider),
-          // Only team administrators are offered these (resolveMcpServerOptions).
-          mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
+          // Include admin static-header servers plus OAuth servers the caller already signed in to.
+          mcpServerIds: (options.mcpServers ?? [])
+            .filter((server) => server.authType !== 'oauth' || server.oauthStatus === 'connected')
+            .map((server) => server.id),
         }
       : {}),
     updatedAt: new Date(),

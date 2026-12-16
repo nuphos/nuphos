@@ -9,21 +9,25 @@ import { useIdentity } from '@/lib/test/doubles/identity'
 
 let member = true
 let queried = false
+const linked = new ObjectId()
 
 useIdentity({ getTeamMembership: async () => (member ? { role: 'MEMBER' } : null) })
 useAgentDb({
   resourceLinks: () => ({
-    distinct: async () => [],
+    distinct: async (_field: string, filter: Record<string, unknown>) => {
+      expect(filter).toMatchObject({
+        'resource.provider': 'github',
+        'resource.number': 42,
+        'resource.kind': { $ne: 'issue' },
+      })
+
+      return [linked]
+    },
   }),
 
   agentConversations: () => ({
     find: (filter: Record<string, unknown>) => {
-      expect(filter.$and).toContainEqual({
-        $or: [
-          { linkedResources: { $elemMatch: expect.objectContaining({ provider: 'github' }) } },
-          { _id: { $in: [] } },
-        ],
-      })
+      expect(filter.$and).toContainEqual({ _id: { $in: [linked] } })
       expect(filter.$or).toBeArray()
       queried = true
 

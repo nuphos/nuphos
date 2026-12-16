@@ -69,9 +69,15 @@ export const browserHandBackScenarios: Scenario[] = [
 
       if (!cdp) throw new Error('the app is not attached over CDP')
       // The app's windows. Playwright lists a dock tab's webview as a page too, so ask Chromium.
+      // Compared by id, since a notice an earlier scenario left can close on its own meanwhile.
       const windows = async () =>
-        (await cdp.send('Target.getTargets')).targetInfos.filter(({ type }) => type === 'page')
-          .length
+        new Set(
+          (await cdp.send('Target.getTargets')).targetInfos
+            .filter(({ type }) => type === 'page')
+            .map(({ targetId }) => targetId),
+        )
+      const opensWindow = async (since: Set<string>) =>
+        [...(await windows())].some((id) => !since.has(id))
       const dockTab = (url: string) =>
         page.locator(`button[data-page-path$="${encodeURIComponent(url)}"]`)
 
@@ -84,18 +90,19 @@ export const browserHandBackScenarios: Scenario[] = [
         const before = await windows()
         const tab = tabOf((await browse({ action: 'open', url: first })).answer)
 
-        if ((await windows()) !== before) throw new Error('open made a window of its own')
+        if (await opensWindow(before)) throw new Error('open made a window of its own')
         const popupOpened = page.context().waitForEvent('page')
 
         await browse({ action: 'eval', tab, script: 'document.querySelector("button").click(); 1' })
         const popup = await popupOpened
 
         await popup.waitForLoadState()
+        const beforeShow = await windows()
         // A window that was never shown still reads as visible on a Mac, so the popup's staying
         // hidden until show is covered by webview-guard.test.ts.
         const shown = await browse({ action: 'show', tab })
 
-        if ((await windows()) !== before + 1) throw new Error('show made a window of its own')
+        if (await opensWindow(beforeShow)) throw new Error('show made a window of its own')
         await dockTab(first).waitFor()
         await page.screenshot({ path: join(artifacts, 'browser-hand-back-shown.png') })
         // The person signs in; the popup closes itself and the page reads the result.

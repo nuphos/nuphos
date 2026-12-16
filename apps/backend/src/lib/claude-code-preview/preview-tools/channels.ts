@@ -132,11 +132,14 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
     kind: 'channel',
   })
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
-
   // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat. One
   // teammate's Bot asked by this Bot alone is their direct chat, which both owners read (#6620).
-  if (invitees.length > 0 || !(await onlyTeammatesBot(agents, self.userId)))
-    await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
+  const direct = invitees.length === 0 && (await onlyTeammatesBot(agents, self.userId))
+
+  await agentConversations().updateOne(
+    { sessionId },
+    { $set: direct ? { botToBot: true } : { group: true } },
+  )
   for (const id of [speaker.sessionId, ...agents]) {
     const chat = await addChannelAgent(sessionId, id, self.userId)
 
@@ -242,7 +245,7 @@ export function channelToolModule(): PreviewToolModule {
         const { channelId: id, text, files = [], replyTo, refs = [], decision } = parsed.data
 
         return answer(
-          speakerIn(ctx, id).then(async ({ channel, self, speaker }) => {
+          speakerIn(ctx, id, text).then(async ({ channel, self, speaker }) => {
             // The files are the ones this session pushed, whoever it speaks as.
             const parts = await agentFileParts(self, files)
             // Before the post, so it carries the card; the post goes out even if the card fails.

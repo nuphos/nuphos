@@ -195,7 +195,10 @@ jobs:
       - name: Stage local runtime
         env:
           TARGETS: ${{ matrix.targets }}
-        run: node local-runtime/prepare.mjs --targets "$TARGETS" --require
+        # Point and Ask is the Desktop's alone, so the CLI does not ship its helper.
+        run: |
+          node local-runtime/prepare.mjs --targets "$TARGETS" --require
+          rm -f build/local-runtime/*/point-helper
       - name: Import macOS signing certificate
         if: runner.os == 'macOS'
         id: signing

@@ -1,5 +1,6 @@
 import type { AgentCredentialOptions } from './types'
 import type { AgentCredentialAccess } from '@/lib/agent/db'
+import type { AgentK8sBindings } from '@/lib/byos/agent-kubeconfig/bindings'
 
 export type AgentCredentialAccessSelection = Pick<
   AgentCredentialAccess,
@@ -242,4 +243,49 @@ export function selectAgentCredentials(
 
 export function hasNoSelectedCredentials(selected: SelectedAgentCredentials): boolean {
   return Object.values(selected).every((items) => items.length === 0)
+}
+
+const CLOUD_IAM_CREDENTIAL_KEYS = [
+  'awsRoles',
+  'gcpServiceAccounts',
+  'azureAccounts',
+] as const satisfies (keyof SelectedAgentCredentials)[]
+
+const KUBERNETES_KEY_BY_PROVIDER: Record<keyof AgentK8sBindings, keyof SelectedAgentCredentials> = {
+  aws: 'awsRoles',
+  gcp: 'gcpServiceAccounts',
+  tencent: 'tencentAccounts',
+  aliyun: 'aliyunAccounts',
+  linode: 'linodeAccounts',
+  volcengine: 'volcengineAccounts',
+  azure: 'azureAccounts',
+  onprem: 'onpremClusters',
+}
+
+const KUBERNETES_CREDENTIAL_KEYS = Object.values(KUBERNETES_KEY_BY_PROVIDER)
+
+const CLOUD_CREDENTIAL_KEYS: readonly (keyof SelectedAgentCredentials)[] = [
+  ...KUBERNETES_CREDENTIAL_KEYS,
+  'huaweiAccounts',
+  'hetznerAccounts',
+  'cloudflareAccounts',
+]
+
+function hasAnySelected(
+  selected: SelectedAgentCredentials,
+  keys: readonly (keyof SelectedAgentCredentials)[],
+): boolean {
+  return keys.some((key) => selected[key].length > 0)
+}
+
+export function hasCloudCredentials(selected: SelectedAgentCredentials): boolean {
+  return hasAnySelected(selected, CLOUD_CREDENTIAL_KEYS)
+}
+
+export function hasKubernetesCredentials(selected: SelectedAgentCredentials): boolean {
+  return hasAnySelected(selected, KUBERNETES_CREDENTIAL_KEYS)
+}
+
+export function hasCloudIamCredentials(selected: SelectedAgentCredentials): boolean {
+  return hasAnySelected(selected, CLOUD_IAM_CREDENTIAL_KEYS)
 }

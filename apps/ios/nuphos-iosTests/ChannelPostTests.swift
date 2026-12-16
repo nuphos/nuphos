@@ -20,7 +20,7 @@ enum ChannelPostTests {
         readsInboxAnswersAsTheAnswerersPosts()
         marksTheLastAnswerOfEachInboxCard()
         readsBotPresence()
-        saysWhyABotCannotReplyAndWhatNext()
+        showsTheBackendsSentenceForABotThatCannotReply()
         offersOnlyMyBotsNotHereYet()
         saysWhatLeavingDoes()
         print("Chat posts, runs, sending and timeline passed")
@@ -275,27 +275,24 @@ enum ChannelPostTests {
         #expect(BotPresence.offlineStrip([online, agent("x", cases[3].0)], botId: nil) == nil)
     }
 
-    /// #6838: its owner is told how to fix it; anyone else whom to ask.
-    private static func saysWhyABotCannotReplyAndWhatNext() {
-        let now = ISO8601DateFormatter().date(from: "2026-11-18T15:00:00Z")!
-        let owner = BotPresence.Viewer(owner: true), mate = BotPresence.Viewer(owner: false, ownerName: "Mia")
-        func note(_ reason: String, _ viewer: BotPresence.Viewer, resetsAt: String? = nil) -> String? {
-            BotPresence(state: "offline", reason: reason, resetsAt: resetsAt).note(viewer, now: now)
+    /// #7214: the backend words why; a backend older than that gets one plain sentence.
+    private static func showsTheBackendsSentenceForABotThatCannotReply() {
+        let json = #"{"state":"offline","reason":"sign_in_required","message":"This Bot is signed out on its computer.","action":"sign_in"}"#
+        let sent = try! JSONDecoder().decode(BotPresence.self, from: Data(json.utf8))
+        #expect(sent.note() == "This Bot is signed out on its computer.")
+        #expect(BotPresence(state: "offline", reason: "usage_limit").note() == "This Bot can’t reply right now.")
+        #expect(BotPresence(state: "offline", reason: "owner_removed", message: " ").note() == "This Bot can’t reply right now.")
+        for presence in [BotPresence(state: "online"), BotPresence(state: "busy")] {
+            #expect(presence.note() == nil)
         }
-        let asleep = "The computer this Bot runs on is asleep or disconnected."
-        #expect(note("computer_offline", owner) == "\(asleep) Wake or reconnect the computer, or reopen Nuphos after an update. You can also switch this Bot to another runtime.")
-        #expect(note("computer_offline", mate) == "\(asleep) Ask Mia to reconnect this Bot.")
-        #expect(note("computer_offline", .init(owner: false)) == "\(asleep) Ask the Bot’s owner to fix this.")
-        #expect(note("sign_in_required", owner) == "This Bot is signed out on its computer. Sign in again on its computer, or switch this Bot to another runtime.")
-        #expect(note("sign_in_required", mate) == "This Bot is signed out on its computer. Ask Mia to sign this Bot in again.")
-        #expect(note("usage_limit", mate, resetsAt: "2026-11-18T18:20:00.000Z") == "This Bot ran out of usage. It can reply again in 3h 20m.")
-        #expect(note("usage_limit", owner) == "This Bot ran out of usage. It can reply again once its usage resets.")
-        #expect(note("runtime_deleted", owner) == "This Bot’s runtime was deleted. Switch this Bot to another runtime.")
-        #expect(note("runtime_disabled", mate) == "This Bot’s runtime was turned off. Ask Mia to switch this Bot to another runtime.")
-        #expect(note("owner_removed", mate) == "This Bot’s owner left the team. It needs a new owner before it can reply.")
-        for presence in [BotPresence(state: "online"), BotPresence(state: "busy"), BotPresence(state: "offline", reason: "a_reason_this_build_does_not_know")] {
-            #expect(presence.note(owner, now: now) == nil)
+
+        // A Bot out of usage also says when it can reply again, while that is still ahead.
+        let now = NuphosAPI.parseDate("2026-12-15T10:00:00.000Z")!
+        func out(_ resetsAt: String) -> BotPresence {
+            BotPresence(state: "offline", reason: "usage_limit", resetsAt: resetsAt, message: "This Bot ran out of usage.")
         }
+        #expect(out("2026-12-15T13:20:00.000Z").note(now: now) == "This Bot ran out of usage. It can reply again in 3h 20m.")
+        #expect(out("2026-12-15T09:00:00.000Z").note(now: now) == "This Bot ran out of usage.")
     }
 
     private static func offersOnlyMyBotsNotHereYet() {

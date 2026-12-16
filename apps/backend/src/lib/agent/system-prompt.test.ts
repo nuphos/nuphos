@@ -79,4 +79,22 @@ describe('vendored prompt files', () => {
     expect(prompt).toContain('`render_artifact`')
     expect(prompt).not.toContain('Coding agents are single-player')
   })
+
+  it('renders the memory section in place, and leaves it out on request', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('# Memory\n\nYou have two memory tools')
+    expect(prompt.indexOf('# Memory')).toBeLessThan(prompt.indexOf('# Past conversations'))
+    expect((await getSystemPrompt('en', { memory: false })).prompt).not.toContain('memory_get')
+  })
+
+  it('keeps base prompt positioning neutral and leaves cloud/K8s guidance to conditional injection', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('# Never self-limit')
+    expect(prompt).not.toContain('# Nuphos ≠ Zeabur')
+    expect(prompt).not.toContain('Kubernetes access has its own setup')
+    expect(prompt).not.toContain('git, gh, aws, gcloud, kubectl, helm')
+    expect(prompt).not.toContain("team's workspace")
+  })
 })
