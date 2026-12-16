@@ -2,7 +2,7 @@ import { t } from '../../i18n'
 import { CloudLogo } from '../CloudLogo'
 import { Button } from '../ui/button'
 
-import { SidebarUserEntry } from './avatar-team-section'
+import { SidebarUserEntry } from './header'
 import { SidebarHelpMenu } from './help-menu'
 import { SidebarInvitations } from './parts'
 

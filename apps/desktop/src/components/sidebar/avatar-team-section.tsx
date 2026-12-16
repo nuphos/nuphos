@@ -2,13 +2,7 @@ import { ChevronRight, Monitor, Settings, SlidersHorizontal, Users } from 'lucid
 
 import { t } from '../../i18n'
 import { Kbd } from '../ui/kbd'
-import {
-  MenuContent,
-  MenuItem,
-  MenuSeparator,
-  MenuSubmenu,
-  MenuSubmenuTrigger,
-} from '../ui/menu'
+import { MenuContent, MenuItem, MenuSeparator, MenuSubmenu, MenuSubmenuTrigger } from '../ui/menu'
 import { renderWorkspaceMenuOptions } from '../WorkspaceMenuOptions'
 
 import type { BreadcrumbSegment } from '../Toolbar'
