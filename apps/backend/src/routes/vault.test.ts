@@ -9,6 +9,7 @@ import {
   offerKeyFromComputer,
   ownComputerRoutes,
   readComputerItem,
+  readComputerTeamKey,
 } from '@/routes/vault'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
@@ -161,6 +162,41 @@ describe('a computer listing what is shared with it', () => {
 
   test('a session token or no token gets 401', async () => {
     for (const token of ['session-token', undefined]) expect((await list(token)).status).toBe(401)
+    expect(asked).toHaveLength(1)
+  })
+})
+
+describe('a computer reading the team key with its device credential', () => {
+  const asked: unknown[] = []
+  const root = new Hono()
+
+  root.get('/vault/computer/team-key', (c) =>
+    readComputerTeamKey(c, {
+      liveDevice: live(),
+      teamKey: async (teamId, computer) => {
+        asked.push([teamId, computer])
+
+        return { userId: VAULT, deviceId: 'vault-device-1', recipients: [], versions: [] }
+      },
+    }),
+  )
+  root.onError(errorHandler)
+  const read = (token: string | undefined) =>
+    root.request('/vault/computer/team-key?team=t1', {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    })
+
+  test('reads the team it names, as the computer its credential is', async () => {
+    const res = await read(CREDENTIAL)
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ deviceId: 'vault-device-1' })
+    expect(asked).toEqual([['t1', { userId: 'owner', deviceId: 'computer-1' }]])
+  })
+
+  test('a session token, no token or a revoked credential gets 401', async () => {
+    for (const token of ['session-token', undefined, 'nbx_revoked'])
+      expect((await read(token)).status).toBe(401)
     expect(asked).toHaveLength(1)
   })
 })

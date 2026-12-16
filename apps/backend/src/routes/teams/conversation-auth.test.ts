@@ -275,8 +275,14 @@ describe('conversation connector selection scope', () => {
     }
   })
 
-  test('leaves collection listing and unscoped connectors alone', () => {
+  test('leaves collection listing, session-trailer, and unscoped connectors alone', () => {
     expect(selectionScopedConnectorBinding('/github-installations')).toBeNull()
+    expect(selectionScopedConnectorBinding('/github-installations/session-trailer')).toBeNull()
+    expect(selectionScopedConnectorBinding('/github-installations/install-url')).toEqual({
+      collection: 'github-installations',
+      bindingId: 'install-url',
+      key: 'githubInstallationIds',
+    })
     expect(selectionScopedConnectorBinding('/grafana-instances/')).toBeNull()
     expect(selectionScopedConnectorBinding('/connectors')).toBeNull()
     expect(selectionScopedConnectorBinding('/aws-accounts/123456789012/credentials')).toBeNull()

@@ -9,7 +9,7 @@ import { getDefaultClientCredentials } from '@/lib/byos/linear'
 import { buildAuthorizeUrl } from '@/lib/byos/linear-oauth'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
-import { personalCredentialPendingOAuth, personalCredentials } from '@/models'
+import { CUSTOM_MCP_PROVIDER, personalCredentialPendingOAuth, personalCredentials } from '@/models'
 
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
@@ -67,15 +67,17 @@ export async function listPersonalCredentials(
     )
     .toArray()
 
-  return docs.map((doc) => ({
-    id: doc._id.toHexString(),
-    provider: doc.provider,
-    login: doc.login,
-    workspaceName: doc.workspaceName ?? null,
-    teamId: doc.teamId ?? null,
-    connectedAt: doc.createdAt.toISOString(),
-    status: doc.reconnectRequiredAt ? 'reconnect_required' : 'connected',
-  }))
+  return docs
+    .filter((doc) => doc.provider !== CUSTOM_MCP_PROVIDER)
+    .map((doc) => ({
+      id: doc._id.toHexString(),
+      provider: doc.provider as PersonalCredentialProvider,
+      login: doc.login,
+      workspaceName: doc.workspaceName ?? null,
+      teamId: doc.teamId ?? null,
+      connectedAt: doc.createdAt.toISOString(),
+      status: doc.reconnectRequiredAt ? 'reconnect_required' : 'connected',
+    }))
 }
 
 export async function startPersonalCredentialOAuth(

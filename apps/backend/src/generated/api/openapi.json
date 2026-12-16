@@ -688,6 +688,21 @@
                           "url": {
                             "type": "string",
                             "format": "uri"
+                          },
+                          "authType": {
+                            "type": "string",
+                            "enum": [
+                              "headers",
+                              "oauth"
+                            ]
+                          },
+                          "oauthStatus": {
+                            "type": "string",
+                            "enum": [
+                              "not_signed_in",
+                              "connected",
+                              "expired"
+                            ]
                           }
                         },
                         "required": [
@@ -2006,6 +2021,21 @@
                               "url": {
                                 "type": "string",
                                 "format": "uri"
+                              },
+                              "authType": {
+                                "type": "string",
+                                "enum": [
+                                  "headers",
+                                  "oauth"
+                                ]
+                              },
+                              "oauthStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "not_signed_in",
+                                  "connected",
+                                  "expired"
+                                ]
                               }
                             },
                             "required": [

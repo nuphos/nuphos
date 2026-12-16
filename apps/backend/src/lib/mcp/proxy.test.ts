@@ -57,7 +57,10 @@ function serverDoc(overrides: Partial<TeamMcpServer> = {}): TeamMcpServer {
 
 function makeApp(options: {
   selectedIds: string[]
-  fetch: NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['fetch']
+  fetch?: NonNullable<NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['fetch']>
+  resolveOAuthToken?: NonNullable<
+    NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['resolveOAuthToken']
+  >
 }) {
   const app = new Hono()
 
@@ -70,6 +73,7 @@ function makeApp(options: {
   })
   const handler = createTeamMcpProxyHandler({
     fetch: options.fetch,
+    resolveOAuthToken: options.resolveOAuthToken,
     getAccess: async () =>
       ({
         mcpServerIds: options.selectedIds,
@@ -263,5 +267,63 @@ describe('createTeamMcpProxyHandler', () => {
 
     expect(res.status).toBe(413)
     expect(await res.text()).toContain('payload_too_large')
+  })
+
+  test('injects the active actor personal OAuth token server-side via pinnedFetch and refuses unsigned/expired/unavailable', async () => {
+    const server = { ...serverDoc(), authType: 'oauth' as const, headers: [] }
+
+    rows.push(server as unknown as Doc)
+    let seenAuth = ''
+    let seenActor = ''
+    const appOk = makeApp({
+      selectedIds: [server._id.toHexString()],
+      resolveOAuthToken: async (userId, _teamId, _serverId, expectedUrl) => {
+        seenActor = userId
+        expect(expectedUrl).toBe(server.url)
+
+        return { status: 'connected', token: 'actor-personal-token' }
+      },
+      fetch: async (_url, init) => {
+        seenAuth = new Headers(init?.headers).get('authorization') ?? ''
+
+        return new Response('{"ok":true}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      },
+    })
+
+    const okRes = await appOk.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(okRes.status).toBe(200)
+    expect(seenActor).toBe('admin-1')
+    expect(seenAuth).toBe('Bearer actor-personal-token')
+
+    const appUnsigned = makeApp({
+      selectedIds: [server._id.toHexString()],
+      resolveOAuthToken: async () => ({ status: 'not_signed_in' }),
+    })
+    const res401 = await appUnsigned.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(res401.status).toBe(401)
+    expect(await res401.text()).toContain('mcp_oauth_sign_in_required')
+
+    const appUnavailable = makeApp({
+      selectedIds: [server._id.toHexString()],
+      resolveOAuthToken: async () => ({ status: 'unavailable' }),
+    })
+    const res503 = await appUnavailable.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(res503.status).toBe(503)
+    expect(await res503.text()).toContain('mcp_oauth_refresh_unavailable')
   })
 })

@@ -10,6 +10,7 @@ import { ObjectId } from 'mongodb'
 import { closeDb, connectDb } from '@/lib/db'
 import { teams } from '@/lib/identity/shared'
 import { addVaultDevice, approveVaultDevice, removeVaultDevice } from '@/lib/vault'
+import { getTeamKeyForComputer } from '@/lib/vault-computer'
 import {
   approveTeamRecipient,
   getTeamKey,
@@ -272,6 +273,27 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('team key on a real database', ()
     )
     await removeTeamRecipient(teamId, other.userId, false, phone.id)
     expect((await getTeamKey(teamId, admin.userId)).rotationRequired).toBe(true)
+  })
+
+  test('a computer reads only its own wraps, once its Vault device is approved', async () => {
+    const { teamId, admin } = await started()
+    const mac = { userId: new ObjectId().toHexString(), deviceId: 'mac-1' }
+    const other = { ...mac, deviceId: 'mac-2' }
+    const linked = await addVaultDevice(admin.userId, 'Studio Mac', KEY, mac)
+
+    await approveVaultDevice(admin.userId, linked.id)
+    const recipient = await requestTeamKey(teamId, admin.userId, linked.id)
+
+    expect((await fails(getTeamKeyForComputer(teamId, mac))).status).toBe(404)
+    await approveTeamRecipient(teamId, admin.userId, recipient.id, [{ version: 1, wrapped: 'm' }])
+    const held = await getTeamKeyForComputer(teamId, mac)
+
+    expect([held.userId, held.deviceId]).toEqual([admin.userId, linked.id])
+    expect(held.versions).toEqual([
+      { version: 1, wraps: [{ recipientId: recipient.id, wrapped: 'm' }] },
+    ])
+    expect((await fails(getTeamKeyForComputer(teamId, other))).status).toBe(404)
+    expect((await fails(getTeamKeyForComputer(await team(admin.userId), mac))).status).toBe(404)
   })
 
   test('a device asks only for itself, and only when enrolled', async () => {

@@ -65,21 +65,32 @@ export function useWorkspaceAgentLinks(a: Args) {
         .join('\n\n')
 
       const teamId = payload.teamId ?? selectScope(workspaceStore.getState())?.teamId
+      // Point and Ask's question was read and sent in its own window: into its task, or a new one.
+      const into = payload.send && payload.sessionId
 
+      if (into && teamId && !focusSession?.(into, teamId)) openConversationInNewTab(into, teamId)
       // As for any new task with a prompt: its composer is on the Tasks page.
       if (teamId) setSidebarMode(teamId, 1)
       chatPromptNonceRef.current += 1
       workspaceActions.setSessionReadOnly(false)
-      // Left in the composer for the user to read and send.
+      // Left in the composer for the user to read and send, unless it was sent already.
       enqueueChatPrompt({
         text,
         filePaths: payload.files,
-        newChat: true,
+        newChat: !into,
+        autoSend: payload.send,
         mode: 'text',
         nonce: chatPromptNonceRef.current,
       })
     },
-    [chatPromptNonceRef, enqueueChatPrompt, workspaceActions, workspaceStore],
+    [
+      chatPromptNonceRef,
+      enqueueChatPrompt,
+      focusSession,
+      openConversationInNewTab,
+      workspaceActions,
+      workspaceStore,
+    ],
   )
 
   useEffect(() => {

@@ -6,7 +6,6 @@ import {
   createBox,
   createDeviceAgent,
   removeDeviceAgent,
-  deleteBox,
   removeDevice,
   updateDeviceApp,
   clearBoxCaches,
@@ -182,8 +181,6 @@ export const boxChannels = {
     pauseBox(string(deviceId), string(teamId)),
   'box:resume': (_e: unknown, deviceId: unknown, teamId: unknown) =>
     resumeBox(string(deviceId), string(teamId)),
-  'box:delete': (_e: unknown, deviceId: unknown, teamId: unknown) =>
-    deleteBox(string(deviceId), string(teamId)),
   'box:removeDevice': (_e: unknown, deviceId: unknown, teamId: unknown) =>
     removeDevice(string(deviceId), string(teamId)),
   'box:appUpdate': (_e: unknown, deviceId: unknown, teamId: unknown) =>
