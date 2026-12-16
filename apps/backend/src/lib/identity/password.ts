@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 
 import { db } from '@/lib/db'
-import { consumeQuota } from '@/lib/download-handoff-rate-limit'
+import { consumeLocal, consumeQuota } from '@/lib/download-handoff-rate-limit'
 import { verifyEmailOtp } from '@/lib/email-otp'
 import { AppError } from '@/lib/errors'
 import { revokeAllCliTokens } from '@/lib/identity/cli-tokens'
@@ -58,19 +58,28 @@ function credentials(input: unknown) {
 
 async function admit(email: string, ip: string | undefined) {
   // IP quota first: it is the only thing that survives an attacker rotating
-  // addresses, and it costs no Mongo write. Redis down is fail-open, matching
-  // email-otp — a rate limit must not take the auth path down with it.
+  // addresses, and it costs no Mongo write.
   //
   // Without a usable client IP there is no honest key, so skip the quota: a
   // shared "unknown" bucket would throttle every such caller together.
   if (ip) {
-    const ipQuota = await consumeQuota({
+    const window = {
       key: `password-login:ip:${sha256Hex(ip)}`,
       limit: IP_LIMIT,
       windowSeconds: IP_WINDOW_SECONDS,
-    })
+    }
+    const quota = await consumeQuota(window)
+    // Redis configured but not answering reads as 'unavailable', and unlike
+    // email-otp this path does not fail open on it. Argon2 is the scarce
+    // resource here: with no cap one caller rotating addresses holds the work
+    // pool until the global cap answers 429 login_busy to everybody, which is
+    // the denial the quota exists to prevent. The fallback is the in-process
+    // window the backend already counts when Redis is not configured, so an
+    // outage costs a replica its shared count, not its quota: 30 attempts per
+    // address per 15 minutes, and the local dev stack stays exempt inside it.
+    const enforced = quota === 'unavailable' ? consumeLocal([window]) : quota
 
-    if (ipQuota === 'limited') {
+    if (enforced === 'limited') {
       throw new AppError(429, 'login_busy', 'Sign-in is busy. Please try again shortly')
     }
   }
