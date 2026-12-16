@@ -152,6 +152,8 @@ export async function executeFigmaTool(
     throw new AppError(
       502,
       'figma_tool_failed',
+      // The upstream error text can echo request URLs, so only Composio's log id goes out.
+      // A failed write may still have landed in the file, so write tools warn not to retry.
       `Figma denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).${
         FIGMA_WRITE_TOOLS.has(tool) ? ' Do not automatically retry a write.' : ''
       }`,

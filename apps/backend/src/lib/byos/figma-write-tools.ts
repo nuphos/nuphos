@@ -4,10 +4,14 @@ import { z } from 'zod'
 
 import { figmaCommentId, figmaFileKey, figmaSingleNodeId } from './figma-read-tools'
 
+// Figma documents no length limit for a comment. This is a sanity bound, so a
+// runaway generation cannot post a megabyte into someone else's file.
 const message = z.string().min(1).max(10_000)
 const devResourceId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u)
 const devResourceName = z.string().trim().min(1).max(256)
 
+// Where the pin lands. Figma also takes region variants; only the two point
+// shapes are forwarded, which is all that anchoring a comment to a frame needs.
 const clientMeta = z.union([
   z.object({ x: z.number(), y: z.number() }).strict(),
   z
