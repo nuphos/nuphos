@@ -171,8 +171,12 @@ export const gitChannels = {
   'atlas:unbindAsana': (_e: unknown, teamId: string, bindingId: string) =>
     atlas.unbindAsana(teamId, bindingId),
   'atlas:listSentryAccounts': (_e: unknown, teamId: string) => atlas.listSentryAccounts(teamId),
-  'atlas:startSentryOAuth': (_e: unknown, teamId: string, share?: atlas.BindingShare) =>
-    sentryInstall.startInstall(teamId, share),
+  'atlas:startSentryOAuth': (
+    _e: unknown,
+    teamId: string,
+    share?: atlas.BindingShare,
+    scopes?: string[],
+  ) => sentryInstall.startInstall(teamId, share, scopes),
   'atlas:cancelSentryOAuth': (_e: unknown, teamId: string) => sentryInstall.cancelPending(teamId),
   'atlas:unbindSentry': (_e: unknown, teamId: string, bindingId: string) =>
     atlas.unbindSentry(teamId, bindingId),

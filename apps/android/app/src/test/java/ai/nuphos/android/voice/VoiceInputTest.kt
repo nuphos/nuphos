@@ -26,6 +26,9 @@ class VoiceInputTest {
     private class Transport : WhisperTransport {
         var uploads = 0
         val result = CompletableDeferred<Transcript>()
+        var checks = 0
+        var access: suspend () -> Unit = {}
+        override suspend fun checkAccess(token: String, teamId: String) { checks++; access() }
         override suspend fun transcribe(file: File, token: String, teamId: String, prompt: String): Transcript { uploads++; return result.await() }
     }
     /** The same list as iOS's `Whisper.defaultPrompt`. */
@@ -67,7 +70,63 @@ class VoiceInputTest {
             VoiceAccess("fixture-token", "A", { true })) { draft = it; true }
         input.awaitingPermission(); input.permissionResult(true); input.finish(); runCurrent()
         transport.result.completeExceptionally(VoiceFailure(402)); runCurrent()
-        assertEquals("Existing", draft); assertFalse(take.file.exists()); assertTrue(input.error!!.contains("subscription"))
+        assertEquals("Existing", draft); assertFalse(take.file.exists()); assertEquals("Voice input is included with a Nuphos subscription.", input.error)
+    }
+    @Test fun refusalIsExplainedBeforeTheMicrophoneIsTouched() = runTest {
+        for ((refusal, text) in listOf(
+            VoiceFailure(402, "subscription_required") to "Voice input is included with a Nuphos subscription.",
+            VoiceFailure(503, "voice_unavailable") to "Voice input is not available on this server.",
+        )) {
+            val transport = Transport().apply { access = { throw refusal } }; var allowed = 0
+            val input = VoiceInput(VoiceServices(Settings(), transport, { fail("No take may start"); Take() }), backgroundScope,
+                VoiceAccess("fixture-token", "A", { true })) { true }
+            input.checkAccess { allowed++ }; runCurrent()
+            assertEquals(text, input.error); assertEquals(0, allowed); assertEquals(VoiceInput.Phase.Idle, input.phase)
+        }
+    }
+    @Test fun everyOtherAnswerLeavesTheDecisionToTheSendRequest() = runTest {
+        val answers = listOf<Exception?>(null, IllegalArgumentException("bad URL")) +
+            listOf(0, 401, 403, 404, 429, 500, 503).map { VoiceFailure(it) }
+        for (answer in answers) {
+            val transport = Transport().apply { access = { answer?.let { throw it } } }; var allowed = 0; var expires = 0
+            val input = VoiceInput(VoiceServices(Settings(), transport, { Take() }), backgroundScope,
+                VoiceAccess("fixture-token", "A", { true }, { expires++ })) { true }
+            input.checkAccess { allowed++ }; runCurrent()
+            assertEquals("$answer", 1, allowed); assertNull("$answer", input.error); assertEquals(0, expires)
+        }
+    }
+    @Test fun doubleTapChecksOnceAndShowsItIsBusy() = runTest {
+        val reply = CompletableDeferred<Unit>(); val transport = Transport().apply { access = { reply.await() } }; var allowed = 0
+        val input = VoiceInput(VoiceServices(Settings(), transport, { Take() }), backgroundScope,
+            VoiceAccess("fixture-token", "A", { true })) { true }
+        input.checkAccess { allowed++ }; input.checkAccess { allowed++ }; runCurrent()
+        assertTrue(input.active); assertEquals(1, transport.checks)
+        reply.complete(Unit); runCurrent()
+        assertEquals(1, allowed)
+    }
+    @Test fun lateAnswerAfterCancelOrTeamChangeDoesNothing() = runTest {
+        for (refused in listOf(false, true)) for (cancel in listOf(false, true)) {
+            val reply = CompletableDeferred<Unit>(); var current = true; var allowed = 0
+            // The answer arrives even though the check was canceled.
+            val transport = Transport().apply { access = {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { reply.await() }
+                if (refused) throw VoiceFailure(402)
+            } }
+            val input = VoiceInput(VoiceServices(Settings(), transport, { Take() }), backgroundScope,
+                VoiceAccess("fixture-token", "A", { current })) { true }
+            input.checkAccess { allowed++ }; runCurrent()
+            if (cancel) input.cancel() else current = false
+            reply.complete(Unit); runCurrent()
+            assertEquals(0, allowed); assertNull(input.error); assertEquals(VoiceInput.Phase.Idle, input.phase)
+        }
+    }
+    @Test fun expiredSignInOnSendStillSignsOut() = runTest {
+        val take = Take(); val transport = Transport(); var expires = 0
+        val input = VoiceInput(VoiceServices(Settings(), transport, { take }), backgroundScope,
+            VoiceAccess("fixture-token", "A", { true }, { expires++ })) { true }
+        input.awaitingPermission(); input.permissionResult(true); input.finish(); runCurrent()
+        transport.result.completeExceptionally(VoiceFailure(401)); runCurrent()
+        assertEquals(1, expires)
     }
     @Test fun staleWorkspaceResultCannotWriteDraftOrExpireNewIdentity() = runTest {
         val take = Take(); val transport = Transport(); var current = true; var received = false; var expires = 0
@@ -154,6 +213,8 @@ class VoiceInputTest {
         transport.result.complete(Transcript("recognized words", "english")); runCurrent()
         assertEquals("Old draft", draft); assertEquals(0, sends)
         assertEquals("recognized words", input.pendingText); assertNotNull(input.error)
+        input.error = null; input.checkAccess { fail("A retained transcript comes first") }; runCurrent()
+        assertNotNull(input.error); assertEquals(VoiceInput.Phase.Idle, input.phase)
         applied = true; input.retryText()
         assertEquals("Old draft recognized words", draft); assertEquals(0, sends)
         assertNull(input.pendingText)
