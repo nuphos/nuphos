@@ -159,32 +159,47 @@ call its tools.
     Click **Connectors** at the bottom of the sidebar, search for **Custom MCP
     server** (under **Custom**), then click it.
   </Step>
-  <Step title="Fill in the details">
-    Enter a **Name** and the server's **URL**. If the server needs a key, under
-    **Headers** click **Add header** and enter the header name and value (for
-    example `Authorization` / `Bearer …`).
+  <Step title="Choose Authentication and fill in the details">
+    Enter a **Name** and the server's **URL**, then choose **Authentication**:
+
+    - **Static headers** — click **Add header** and enter each header name and
+      value (for example `Authorization` / `Bearer …`).
+    - **Browser sign-in** — uses OAuth 2.1 discovery, PKCE `S256`, and Dynamic
+      Client Registration automatically. Expand **Advanced** only if the server
+      requires a manual **Client ID**, **Client secret**, or **Scopes**.
   </Step>
   <Step title="Save">
     Click **Save**.
   </Step>
 </Steps>
 
-You'll know it worked when you see **MCP server saved**. A saved header value
-stays hidden. Leave it blank when you edit the server to keep it.
+You'll know it worked when you see **MCP server saved**. Saved header values and
+client secrets stay hidden; leave them blank when editing the server to keep
+them. Switching an existing server's **Authentication** type removes the saved
+headers (when moving to **Browser sign-in**) or removes everyone's sign-ins
+(when moving to **Static headers**).
 
-Custom MCP servers support remote Streamable HTTP with either **static headers**
-or **browser sign-in (OAuth 2.1)** (there is no stdio transport):
+Custom MCP servers support remote Streamable HTTP with either **Static headers**
+or **Browser sign-in** (there is no stdio transport):
 
 - **Static headers (Admins only).** Shared across Admin Tasks. Only Admins can
   see or select static-header servers; an Admin's Task with **All** selected in
   its **Credentials** picker can use them right away.
-- **Browser sign-in / OAuth 2.1 (per member).** An Admin registers the server
-  URL (using RFC 9728 / RFC 8414 discovery, PKCE `S256` and Dynamic Client
-  Registration, with optional manual Client ID / Secret). Each team member signs
-  in with their own account; OAuth tokens are stored encrypted per user, never
-  shared across teammates, and injected server-side on that member's own turns.
-  *(Desktop UI controls for adding and signing in to OAuth custom MCP servers
-  are landing in a follow-up update.)*
+- **Browser sign-in (OAuth 2.1, per member).** An Admin registers the server
+  URL (RFC 9728 / RFC 8414 discovery, PKCE `S256`, and Dynamic Client
+  Registration, with optional **Advanced** Client ID, Client secret, and
+  Scopes). Any team member can open **Connectors > Custom MCP server** to check
+  their own status (**Not signed in**, **Connected · Only me**, or **Sign-in
+  expired**) and click **Sign in**, **Sign in again**, or **Disconnect**. Only
+  Admins can **Add**, **Edit**, or **Remove server**. OAuth tokens are stored
+  encrypted per user, never shared across teammates, and injected server-side on
+  that member's own turns.
+- **In-chat Sign-in card and Credentials picker.** Selecting **All** in a
+  conversation's **Credentials** picker includes browser sign-in servers you
+  have already signed in to and leaves out unsigned or expired ones. When a Task
+  needs a browser sign-in server you haven't signed in to yet (or whose sign-in
+  expired), it opens a **Sign in to \<server\>** card in chat so you can sign in
+  in your browser and continue automatically.
 
 A legacy HTTP+SSE endpoint, often ending in `/sse`, doesn't work: use the
 server's Streamable HTTP endpoint, often ending in `/mcp`. Public URLs must use

@@ -1,6 +1,6 @@
 ---
 title: "SonarQube"
-description: "Read quality gates, findings and hotspots through a server-side proxy."
+description: "Inspect and triage quality gates, issues and hotspots through a controlled server-side proxy."
 ---
 
 Create a **User token** under **My Account → Security** on the intended SonarQube
@@ -14,8 +14,15 @@ stores it encrypted. This connector does not upload source code for analysis.
 ## Use and verify
 
 Select the binding and ask for one project's latest completed analysis and
-Quality Gate. The agent can inspect code issues, vulnerability findings, Security
-Hotspots and measures through the server-side proxy. Check the analysis date and
+Quality Gate. The agent can inspect code issues, findings, hotspots and measures through the
+server-side proxy. Editors and Administrators can also triage issues (`do_transition`, `assign`,
+`add_comment`, `edit_comment`, `delete_comment`, `set_tags`, `set_severity`,
+`set_type`, `bulk_change`) and hotspots (`change_status`, `assign`,
+`add_comment`, `edit_comment`, `delete_comment`) through `/proxy/api/*` when the
+bound token permits it. Only this explicit allow-list of read and triage
+endpoints is forwarded; every other path is rejected by the proxy. Viewers can
+only read through their own private binding (team-shared bindings are not
+available to Viewers) and cannot run write calls. Check the analysis date and
 branch before treating a finding as a statement about the current code.
 
 ## Troubleshooting and removal

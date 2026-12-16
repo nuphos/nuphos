@@ -90,8 +90,8 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.347), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
-| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.177.4), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.348), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.178.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
 | `/opt/runtime-defaults.mjs`                 | Applies a model, reasoning effort and fast-mode default to a new session                                                                                                                                                                                                                                                                                       |
@@ -757,12 +757,13 @@ and is not shared: sign in once from Nuphos, or set the CLI to its file store.
 
 ### Antigravity CLI
 
-The existing `antigravity` provider runs the official CLI, pinned to 1.5.4 in
-`image/tools/manifest.json`. This uses the urgent security-fix exception to the
-seven-day dependency wait: 1.5.3 fixed terminal-sandbox isolation issues, and
-1.5.4 is the minimum required for ACP turns that need a second permission
-approval and for preserving a reloaded/resumed session’s mode; older versions
-can hang those ordinary turns or silently reset their mode. It uses `agy acp --process-per-session`; the worker
+The existing `antigravity` provider runs the official CLI, pinned to 1.5.27 in
+`image/tools/manifest.json`. 1.5.4 is the minimum for ACP turns that need a
+second permission approval and for preserving a reloaded/resumed session’s mode;
+older versions can hang those ordinary turns or silently reset their mode. 1.5.26
+is the minimum for loading MCP tools lazily: `nuphos-tools` declares every tool
+under its own name, and older versions drop the tools that do not fit their
+declaration budget with no error. It uses `agy acp --process-per-session`; the worker
 flag is required for HTTP MCP servers. The explicit `--gemini-dir` flag keeps
 the runtime-owned CLI directory stable when a conversation changes HOME. The shim keeps Nuphos turns sequential,
 forwards the advertised ACP capabilities, and uses the same load/resume, cancel
@@ -815,7 +816,7 @@ boolean; failures report unknown, not signed out. Antigravity does not expose
 account usage through this integration. Native scheduling and autonomous wakeups
 are not guaranteed; use Nuphos triggers for durable scheduled work.
 
-Desktop hosts with Antigravity CLI 1.5.0 or newer can add it using the existing
+Desktop hosts with Antigravity CLI 1.5.26 or newer can add it using the existing
 New runtime menu. Nuphos discovers `agy` on PATH and in the standard local bin
 locations. Its native ACP adapter, login wrapper and model catalog reuse the
 existing host and device tunnel. Install and update the CLI with Google's own
@@ -826,7 +827,7 @@ instances need manual verification on each supported desktop platform. The
 account-free test suite covers the CLI protocol and lifecycle, not those provider
 services.
 
-Use CLI 1.5.4 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes.
+Use CLI 1.5.26 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes and lazy MCP tool loading.
 
 Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
 its sign-in as a file in its own home, so one computer can run several independently

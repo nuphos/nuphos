@@ -323,6 +323,13 @@ class BotQuestionsTest {
         assertNull(BotQuestion("s", "t", InputRequest("q", "credential", "Signed in?", listOf("Signed in"))).secretPart)
     }
 
+    @Test fun aSecretSealedForAConnectorKeepsItOnItsCard() {
+        fun ask(json: String) = BotQuestion("agent-ops", "Release ops", Http.json.decodeFromString<InputRequest>(json))
+        val sealed = ask("""{"id":"q","category":"credential","question":"Connecting the MCP server needs its API key.","secretName":"MCP_API_KEY","forConnector":true}""")
+        assertEquals(true, sealed.secretPart?.secretRequest?.forConnector)
+        assertEquals(false, ask("""{"id":"q","category":"credential","question":"Paste the key","secretName":"API_KEY"}""").secretPart?.secretRequest?.forConnector)
+    }
+
     @Test fun aFormRequestCarriesItsFieldsAndSite() {
         val form = BotQuestion("agent-ops", "Release ops", Http.json.decodeFromString<InputRequest>(
             """{"id":"q","category":"credential","question":"The lookup needs these.","secretName":"CLINIC_LOOKUP",

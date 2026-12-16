@@ -3,6 +3,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import {
+  largeDocxBytes,
+  smallDocxBytes,
+} from '../../apps/desktop/test-fixtures/docx-preview/document.mjs'
+
 const ARTIFACT_PATH_RECORD = join(tmpdir(), 'nuphos-e2e-antigravity-artifact.txt')
 
 function sendChunk(send, sessionId, text) {
@@ -34,11 +39,14 @@ export function filePreview({ send, sessionId, text }) {
   const fits = join(dir, 'fits.txt')
   const binary = join(dir, 'archive.bin')
   const over = join(dir, 'over.txt')
+  const linkedDocx = join(dir, 'linked-brief.docx')
+  const largeDocx = largeDocxBytes()
 
   mkdirSync(dir, { recursive: true })
   writeFileSync(fits, `fits-first-line\n${'x'.repeat(900 * 1024)}\n`)
   writeFileSync(binary, Buffer.alloc(900 * 1024))
   writeFileSync(over, 'x'.repeat(5 * 1024 * 1024 + 1))
+  writeFileSync(linkedDocx, largeDocx)
 
   const workspace = process.env.NUPHOS_RUNTIME_WORKSPACE || process.cwd()
 
@@ -50,11 +58,15 @@ export function filePreview({ send, sessionId, text }) {
   )
   writeFileSync(join(workspace, 'remote-archive.bin'), Buffer.alloc(1_100_000))
   writeFileSync(join(workspace, 'remote-over.txt'), 'z'.repeat(5 * 1024 * 1024 + 1))
+  writeFileSync(join(workspace, 'remote-small.docx'), smallDocxBytes())
+  writeFileSync(join(workspace, 'remote-large.docx'), largeDocx)
+  writeFileSync(join(workspace, 'remote-huge.docx'), Buffer.alloc(5 * 1024 * 1024 + 1))
 
   sendChunk(
     send,
     sessionId,
     `[fits.txt](${fits}) [archive.bin](${binary}) [over.txt](${over}) ` +
+      `[linked-brief.docx](${linkedDocx}) ` +
       '[workspace-anchor.txt](/workspace/workspace-anchor.txt) ',
   )
 }

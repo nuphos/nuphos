@@ -30,6 +30,7 @@ When you first set up Nuphos on a Mac, a page titled **Let Nuphos control this M
   </Step>
   <Step title="Allow Accessibility">
     Next to **Accessibility**, choose **Allow**. Turn on the switch next to **Nuphos** in System Settings.
+    On macOS 27.3 and later, macOS then shows a warning that you confirm card by card. See [When macOS shows a protection override warning](#when-macos-shows-a-protection-override-warning).
   </Step>
   <Step title="Reopen Nuphos if macOS asks">
     macOS may ask you to quit and reopen Nuphos. Choose **Quit & Reopen**, or press **⌘Q** and open Nuphos again.
@@ -44,6 +45,32 @@ When you first set up Nuphos on a Mac, a page titled **Let Nuphos control this M
 You'll know it worked when the page says **This Mac is ready to be controlled**.
 
 If you chose **Later**, Nuphos asks again the first time someone opens this Mac's screen. You can also follow the steps below at any time.
+
+## When macOS shows a protection override warning
+
+On macOS 27.3 and later, turning on Nuphos in the **Accessibility** list can open a second macOS window named **System & App Protection Override**. Nuphos still calls this permission **Accessibility**. Only the macOS window uses the new name.
+
+The window warns **Your Mac will not be able to protect your data from "Nuphos".** Below the warning, it lists cards for data and apps on this Mac, such as your messages, your photos and videos, and sensitive apps you have installed.
+
+<Steps>
+  <Step title="Choose OK on every card">
+    Choose **OK** on the right of each card. Scroll down until you have confirmed every card.
+  </Step>
+  <Step title="Allow the override">
+    Once every card is confirmed, **Allow System & App Protection Override** at the bottom of the window becomes available. Choose it. Enter your Mac's password or use Touch ID if macOS asks.
+  </Step>
+  <Step title="Go back to Nuphos">
+    The **Accessibility** row now reads **On**.
+  </Step>
+</Steps>
+
+### Why macOS shows this warning
+
+To let you control this Mac from your phone or another computer, Nuphos sends clicks and keystrokes to other apps. An app that can do that can open any app and act in it the way you would, so macOS can no longer keep its data protections in place against it. The cards list the data and apps on your Mac that this covers. Nuphos uses the permission to send clicks and keystrokes to this Mac.
+
+### When you can skip it
+
+You don't need this permission if you only use computers from Nuphos, or if your Bots only run commands and work with files on this Mac. Choose **Later** on the setup page and leave the switch off. Nuphos asks again the first time someone opens this Mac's screen, and you can turn Nuphos off in the **Accessibility** list at any time.
 
 ## Nuphos isn't in the list
 
