@@ -1,35 +1,45 @@
 #!/usr/bin/env bun
-// One-off for #7212, run after the backend that connects a `members` share
-// choice as private has deployed. Sharing is reduced to private and team
-// (`['*']`), so each stored member list becomes one of them: a list of one
-// member with no recorded owner records that member as owner and stays
-// private; a list naming anyone besides its owner, or several members without
-// an owner, becomes `['*']`, usable by every member the team's roles allow.
+// One-off for #7212: sharing a connection is reduced to private and team (`['*']`).
+// Run it after the backend that stops PUT /access from saving member lists ships;
+// running it again later only touches lists saved since. A list naming anyone
+// besides its owner, or several members without an owner, becomes team, which the
+// maintainers chose over a notice period. A one-member list with no owner records
+// that member as `ownerUserId`, since the simplified checks read only the owner.
 //
-// Before a binding changes, its access is copied into
-// `access.retiredMemberList` on the binding itself, and every change is
-// printed. `--rollback` puts each copy back and removes it. Runs from a
-// backend pod. Dry run unless --apply; a write applies only while the stored
-// list is still the one read, and a second run changes nothing.
+// Every change prints the binding's owner and listed members with the access
+// before and after, so the dry run doubles as the list of people to tell. The old
+// list is kept in `access.retiredMemberList` and `--rollback` puts it back. Dry
+// run unless --apply; a write lands only while the access is still the one read.
+// Database connections keep their own member lists and are only reported here.
 
 import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb } from '../src/lib/db'
-import { teamByosBindings } from '../src/models'
+import { databaseConnections, teamByosBindings } from '../src/models'
 
 import type { BindingAccess } from '../src/models'
 
-/** The binding's access before this migration, kept on the binding for `--rollback`. */
+/** The member list a binding had before this migration, kept for `--rollback`. */
 export type RetiredMemberList = {
   memberAllowList: string[]
   ownerUserId: string | null
-  updatedAt: Date | null
-  updatedBy: string | null
+  retiredAt: Date
 }
 
 export type MigratedAccess = BindingAccess & { retiredMemberList?: RetiredMemberList }
 
 export type MemberListPlan = { change: 'owner' | 'team'; access: MigratedAccess }
+
+/** Whether a stored list names anyone besides its owner, or several members without one. */
+export function namesOthers(access: BindingAccess | undefined): boolean {
+  const list = access?.memberAllowList
+
+  if (!Array.isArray(list) || list.includes('*')) return false
+  const members = new Set(list)
+  const owner = access?.ownerUserId
+
+  return owner ? [...members].some((id) => id !== owner) : members.size > 1
+}
 
 /** What a binding's stored access becomes, or null when it is already private or team. */
 export function planMemberList(
@@ -38,28 +48,20 @@ export function planMemberList(
 ): MemberListPlan | null {
   if (!access || !Array.isArray(access.memberAllowList) || access.retiredMemberList) return null
   const list = access.memberAllowList
-
-  if (list.includes('*')) return null
-  const members = [...new Set(list)]
-  const owner = access.ownerUserId
-  const retiredMemberList: RetiredMemberList = {
+  const retiredMemberList = {
     memberAllowList: list,
-    ownerUserId: owner ?? null,
-    updatedAt: access.updatedAt ?? null,
-    updatedBy: access.updatedBy ?? null,
+    ownerUserId: access.ownerUserId ?? null,
+    retiredAt: now,
   }
 
-  if (owner ? members.every((id) => id === owner) : members.length === 0) return null
-  if (!owner && members.length === 1) {
-    return {
-      change: 'owner',
-      access: { ...access, ownerUserId: members[0], updatedAt: now, retiredMemberList },
-    }
+  if (namesOthers(access)) {
+    return { change: 'team', access: { ...access, memberAllowList: ['*'], retiredMemberList } }
   }
+  if (access.ownerUserId || list.includes('*') || list.length === 0) return null
 
   return {
-    change: 'team',
-    access: { ...access, memberAllowList: ['*'], updatedAt: now, retiredMemberList },
+    change: 'owner',
+    access: { ...access, ownerUserId: list[0], retiredMemberList },
   }
 }
 
@@ -68,13 +70,23 @@ export function restoredAccess(access: MigratedAccess | undefined): BindingAcces
   const retired = access?.retiredMemberList
 
   if (!retired) return null
+  const { retiredMemberList: _, ownerUserId: __, ...rest } = access
 
   return {
+    ...rest,
     memberAllowList: retired.memberAllowList,
     ...(retired.ownerUserId ? { ownerUserId: retired.ownerUserId } : {}),
-    updatedAt: retired.updatedAt ?? access.updatedAt,
-    updatedBy: retired.updatedBy ?? access.updatedBy,
   }
+}
+
+/** One line for the operator: who could use the binding before and after. */
+export function describeChange(before: BindingAccess, after: BindingAccess): string {
+  const list = (access: BindingAccess) => `[${access.memberAllowList.join(',')}]`
+
+  return (
+    `owner=${before.ownerUserId ?? '-'} members=${list(before)} ` +
+    `-> owner=${after.ownerUserId ?? '-'} members=${list(after)}`
+  )
 }
 
 type StoredBinding = { id?: unknown; access?: MigratedAccess }
@@ -93,10 +105,7 @@ async function* storedBindings(): AsyncGenerator<Found> {
   }
 }
 
-/**
- * Writes the new access only while the binding's access is the one that was read: an
- * access edit in between replaces the list, bumps `updatedAt` and drops the snapshot.
- */
+/** Writes the new access only while the binding's access is still the one that was read. */
 async function writeAccess(found: Found, next: BindingAccess): Promise<boolean> {
   const read = found.access
   const result = await teamByosBindings().updateOne(
@@ -107,7 +116,7 @@ async function writeAccess(found: Found, next: BindingAccess): Promise<boolean> 
         {
           'binding.id': found.id,
           'binding.access.memberAllowList': read.memberAllowList,
-          'binding.access.updatedAt': read.updatedAt ?? null,
+          'binding.access.updatedAt': read.updatedAt,
           'binding.access.retiredMemberList': read.retiredMemberList ?? { $exists: false },
         },
       ],
@@ -115,6 +124,20 @@ async function writeAccess(found: Found, next: BindingAccess): Promise<boolean> 
   )
 
   return result.modifiedCount > 0
+}
+
+/** Prints database connections whose own member list names others; they are not changed. */
+async function reportDatabaseConnections(): Promise<void> {
+  const cursor = databaseConnections().find({}, { projection: { teamId: 1, access: 1 } })
+
+  for await (const connection of cursor) {
+    if (!namesOthers(connection.access)) continue
+    console.log(
+      `team ${String(connection.teamId)} database connection ${connection._id.toHexString()}: ` +
+        `not changed, owner=${connection.access.ownerUserId ?? '-'} ` +
+        `members=[${connection.access.memberAllowList.join(',')}]`,
+    )
+  }
 }
 
 async function main(): Promise<void> {
@@ -131,22 +154,19 @@ async function main(): Promise<void> {
 
       if (!next) continue
       const change = plan?.change ?? 'restored'
-      const listed = String(found.access.memberAllowList.length)
+      const written = !apply || (await writeAccess(found, next))
 
       console.log(
         `team ${found.teamId.toHexString()} ${found.collection} ${found.id.toHexString()}: ` +
-          `${change}, ${listed} listed before`,
+          `${written ? change : 'skipped, changed since read'}, ${describeChange(found.access, next)}`,
       )
-      if (apply && !(await writeAccess(found, next))) counts.skipped += 1
-      else counts[change] += 1
+      counts[written ? change : 'skipped'] += 1
     }
-    const verb = apply ? 'done' : 'dry-run'
-
+    if (!rollback) await reportDatabaseConnections()
     console.log(
-      rollback
-        ? `${verb}: ${String(counts.restored)} binding(s) restored, ${String(counts.skipped)} changed since and skipped`
-        : `${verb}: ${String(counts.owner)} single-member list(s) recorded their owner, ` +
-            `${String(counts.team)} list(s) shared with the team, ${String(counts.skipped)} changed since and skipped`,
+      `${apply ? 'applied' : 'dry run, nothing written'}: ${String(counts.team)} to team, ` +
+        `${String(counts.owner)} owner recorded, ${String(counts.restored)} restored, ` +
+        `${String(counts.skipped)} skipped`,
     )
   } finally {
     await closeDb()
