@@ -14,6 +14,7 @@ export type PushConversation = Parameters<typeof watcherCanRead>[0] & {
   title?: string
   firstMessage?: string
   watcherIds?: string[]
+  inputRequests?: readonly { status: string; askedAt: Date; channelId?: string }[]
 }
 
 export type NotificationIdentity = {

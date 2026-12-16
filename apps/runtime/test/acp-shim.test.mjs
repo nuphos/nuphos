@@ -12,6 +12,7 @@ import { mock, test } from 'node:test'
 import {
   SESSION_META,
   SPAWN_ENV_META,
+  agentEnv,
   processTree,
   runShim,
   turnTiming,
@@ -2065,4 +2066,31 @@ test('minimax runs `mcode acp` with its .minimax directory shared from the runti
     assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
     assert.equal(prompt[1].text, 'hi')
   })
+})
+
+test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'nuphos-shim-split-home-'))
+  const hostHome = join(root, 'host-home')
+  const providerHome = join(root, 'antigravity-home')
+
+  try {
+    const runtimeEnv = { HOME: hostHome, NUPHOS_AGENT_HOME: providerHome }
+    const probe = agentEnv('antigravity', undefined, runtimeEnv)
+
+    assert.equal(probe.HOME, providerHome)
+    assert.equal(probe.NUPHOS_AGENT_HOME, providerHome)
+    const ctx = { env: { NUPHOS_SESSION_ID: 'conv-split' } }
+    const session = agentEnv('antigravity', ctx, runtimeEnv)
+
+    assert.equal(session.NUPHOS_AGENT_HOME, providerHome)
+    assert.ok(session.HOME.startsWith(join(hostHome, '.nuphos', 'session-homes')))
+    const minimax = agentEnv('minimax', ctx, runtimeEnv)
+
+    assert.equal(
+      await realpath(join(minimax.HOME, '.minimax')),
+      await realpath(join(providerHome, '.minimax')),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

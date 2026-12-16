@@ -3,6 +3,7 @@ import { parseAtlasError } from '../../api/errors'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { personalCredentialsChanged } from '../../lib/query/account'
+import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
@@ -10,6 +11,7 @@ import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } fr
 /** Fired after the main process claims an OAuth grant, for what waits on a sign-in in the browser.
  *  Views that show the credentials read them again through `personalCredentialsChanged`. */
 export const PERSONAL_CREDENTIALS_CHANGED = 'personal-credentials:changed'
+export const CUSTOM_MCP_OAUTH_CHANGED = 'custom-mcp-oauth:changed'
 
 const NAMES: Record<PersonalCredentialProvider, string> = {
   github: 'GitHub',
@@ -128,12 +130,48 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
   },
 ]
 
+/** Starts browser sign-in for a team's OAuth custom MCP server. */
+export async function connectCustomMcpServer(
+  teamId: string,
+  serverId: string,
+  options?: { silent?: boolean },
+): Promise<boolean> {
+  try {
+    const { authorizeUrl } = await api.atlasStartMcpServerOAuth(teamId, serverId)
+
+    await api.appOpenExternal(authorizeUrl)
+
+    return true
+  } catch (err) {
+    if (!options?.silent) {
+      toast.apiError(t("Sign-in didn't finish. Try again."), err)
+    }
+
+    return false
+  }
+}
+
 /** Global handler for the claimed nuphos://personal-credential deep link. */
-export function announcePersonalCredential({
-  provider,
-  login,
-  error,
-}: PersonalCredentialDeepLinkPayload) {
+export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPayload) {
+  const { provider, login, error, teamId } = payload
+
+  if (provider === 'custom-mcp') {
+    const event = new CustomEvent<PersonalCredentialDeepLinkPayload>(CUSTOM_MCP_OAUTH_CHANGED, {
+      detail: payload,
+      cancelable: true,
+    })
+
+    window.dispatchEvent(event)
+    if (error) {
+      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
+
+      return
+    }
+    if (teamId) refreshMcpServers(teamId)
+    window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
+
+    return
+  }
   const name = nameOf(provider)
 
   if (login) {

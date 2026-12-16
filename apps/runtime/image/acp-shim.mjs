@@ -233,7 +233,7 @@ export function sessionContext(params) {
 }
 
 export function agentEnv(provider, context, runtimeEnv = process.env) {
-  const runtimeHome = runtimeEnv.HOME || homedir()
+  const providerHome = runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir()
   const env = Object.fromEntries(
     Object.entries(context?.env ?? {}).filter(
       ([key, value]) => SESSION_ENV.has(key) && typeof value === 'string',
@@ -242,14 +242,17 @@ export function agentEnv(provider, context, runtimeEnv = process.env) {
   const sessionHome = nuphosSessionHomeEnv(env, runtimeEnv)
   if (sessionHome.NUPHOS_SESSION_HOME)
     for (const path of PROVIDERS[provider].shared ?? [])
-      shareFromRuntimeHome(path, sessionHome.NUPHOS_SESSION_HOME, runtimeHome)
-  // The provider's home is pinned to the runtime's, after the session home moves HOME.
+      shareFromRuntimeHome(path, sessionHome.NUPHOS_SESSION_HOME, providerHome)
+  // The provider's home stays pinned to NUPHOS_AGENT_HOME (or HOME in cloud images),
+  // while session homes live under runtimeEnv.HOME so preview and reclaim share one root.
   return {
     ...runtimeEnv,
     ...env,
+    HOME: providerHome,
+    ...(runtimeEnv.USERPROFILE !== undefined ? { USERPROFILE: providerHome } : {}),
     ...sessionHome,
     ...PROVIDERS[provider].home(
-      runtimeHome,
+      providerHome,
       sessionHome.NUPHOS_SESSION_HOME,
       runtimeEnv,
       context?.env,
@@ -456,7 +459,7 @@ export function runShim({
   const initializeCache =
     spec.cachedInitialize && platform !== 'win32'
       ? openCodeInitializeCache(
-          runtimeEnv.HOME || homedir(),
+          runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir(),
           agentBuild(runtimeEnv.NUPHOS_AGENT_EXECUTABLE || spec.command[0], runtimeEnv),
         )
       : undefined

@@ -51,7 +51,7 @@ struct ShareSessionSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
-            .navigationTitle("Share")
+            .navigationTitle("Add people")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -195,7 +195,7 @@ struct ShareSessionSheet: View {
 }
 
 /// The team's people not yet in, matching a search, each invited with a tap:
-/// a Task's Share sheet and a chat's Add people list. New Group Chat
+/// a Task's Add people sheet and a chat's Add people list. New Group Chat
 /// passes `picked`: a tap there picks or unpicks, and each row says which.
 struct InviteRows: View {
     let members: [TeamMember]

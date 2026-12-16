@@ -5,6 +5,7 @@ import * as composioClient from '@/lib/composio'
 import { figmaUser } from '@/routes/figma-app'
 
 import {
+  FIGMA_READ_TOOLS,
   FIGMA_TOOLS,
   FIGMA_WRITE_TOOLS,
   executeFigmaTool,
@@ -16,28 +17,93 @@ const KEY = 'AbCdEf0123456789'
 const byName = (a: string, b: string) => a.localeCompare(b)
 
 describe('Figma tool allow-list', () => {
-  test('offers reads and the comment thread, nothing else', () => {
-    expect([...FIGMA_TOOLS].toSorted(byName)).toEqual([
-      'FIGMA_ADD_A_COMMENT_TO_A_FILE',
-      'FIGMA_ADD_A_REACTION_TO_A_COMMENT',
-      'FIGMA_DELETE_A_COMMENT',
-      'FIGMA_DELETE_A_REACTION',
-      'FIGMA_GET_COMMENTS_IN_A_FILE',
-      'FIGMA_GET_CURRENT_USER',
-      'FIGMA_GET_FILE_JSON',
-      'FIGMA_GET_FILE_METADATA',
-      'FIGMA_GET_FILE_NODES',
-      'FIGMA_RENDER_IMAGES_OF_FILE_NODES',
-    ])
-  })
-  test('counts only the comment tools as writes', () => {
+  test('exposes 26 curated read tools and 7 write tools, excluding webhooks and variable mutations', () => {
+    expect(FIGMA_READ_TOOLS.size).toBe(26)
+    expect(FIGMA_WRITE_TOOLS.size).toBe(7)
+    expect(FIGMA_TOOLS.size).toBe(33)
     expect([...FIGMA_WRITE_TOOLS].toSorted(byName)).toEqual([
       'FIGMA_ADD_A_COMMENT_TO_A_FILE',
       'FIGMA_ADD_A_REACTION_TO_A_COMMENT',
+      'FIGMA_CREATE_DEV_RESOURCES',
       'FIGMA_DELETE_A_COMMENT',
       'FIGMA_DELETE_A_REACTION',
+      'FIGMA_DELETE_DEV_RESOURCE',
+      'FIGMA_UPDATE_DEV_RESOURCES',
     ])
     for (const tool of FIGMA_WRITE_TOOLS) expect(FIGMA_TOOLS.has(tool)).toBe(true)
+    for (const blocked of [
+      'FIGMA_CREATE_A_WEBHOOK',
+      'FIGMA_UPDATE_A_WEBHOOK',
+      'FIGMA_DELETE_A_WEBHOOK',
+      'FIGMA_CREATE_MODIFY_DELETE_VARIABLES',
+      'FIGMA_GET_ACTIVITY_LOGS',
+      'FIGMA_GET_PAYMENTS',
+      'FIGMA_DOWNLOAD_FIGMA_IMAGES',
+    ]) {
+      expect(FIGMA_TOOLS.has(blocked)).toBe(false)
+    }
+  })
+  test('validates projects, versions, variables and Dev Resources with public HTTPS URLs', () => {
+    expect(figmaToolArguments('FIGMA_GET_PROJECTS_IN_A_TEAM', { team_id: '12345' })).toEqual({
+      team_id: '12345',
+    })
+    expect(figmaToolArguments('FIGMA_GET_LOCAL_VARIABLES', { file_key: KEY })).toEqual({
+      file_key: KEY,
+    })
+    expect(
+      figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
+        dev_resources: [
+          {
+            file_key: KEY,
+            node_id: '12:345',
+            name: 'PR #10',
+            url: 'https://github.com/example/repo/pull/10',
+          },
+        ],
+      }),
+    ).toEqual({
+      dev_resources: [
+        {
+          file_key: KEY,
+          node_id: '12:345',
+          name: 'PR #10',
+          url: 'https://github.com/example/repo/pull/10',
+        },
+      ],
+    })
+    for (const okUrl of [
+      'https://fcbarcelona.com/',
+      'https://fdroid.org/',
+      'https://fdocs.example.com/',
+    ]) {
+      expect(
+        figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
+          dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Site', url: okUrl }],
+        }),
+      ).toEqual({
+        dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Site', url: okUrl }],
+      })
+    }
+    for (const badUrl of [
+      'https://127.0.0.1/internal',
+      'https://192.0.0.1/',
+      'https://198.18.0.1/',
+      'https://[::]/',
+      'https://[fe90::1]/',
+      'https://[::ffff:127.0.0.1]/x',
+      'https://[::ffff:a9fe:a9fe]/',
+      'https://localhost./',
+      'https://metadata.google.internal./',
+    ]) {
+      expect(() =>
+        figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
+          dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Bad', url: badUrl }],
+        }),
+      ).toThrow()
+    }
+    expect(() =>
+      figmaToolArguments('FIGMA_UPDATE_DEV_RESOURCES', { dev_resources: [{ id: 'res_1' }] }),
+    ).toThrow()
   })
   test('accepts a comment, a reply and a pinned comment', () => {
     expect(
@@ -179,6 +245,15 @@ describe('a failed call', () => {
     FIGMA_DELETE_A_COMMENT: { file_key: KEY, comment_id: '1' },
     FIGMA_ADD_A_REACTION_TO_A_COMMENT: { file_key: KEY, comment_id: '1', emoji: ':+1:' },
     FIGMA_DELETE_A_REACTION: { file_key: KEY, comment_id: '1', emoji: '👍' },
+    FIGMA_CREATE_DEV_RESOURCES: {
+      dev_resources: [
+        { file_key: KEY, node_id: '1:2', name: 'Docs', url: 'https://docs.example.com' },
+      ],
+    },
+    FIGMA_UPDATE_DEV_RESOURCES: {
+      dev_resources: [{ id: 'res_1', name: 'Updated Docs' }],
+    },
+    FIGMA_DELETE_DEV_RESOURCE: { file_key: KEY, dev_resource_id: 'res_1' },
   }
 
   test('warns not to retry a write, which may have landed anyway', async () => {

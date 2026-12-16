@@ -3,8 +3,8 @@
 Figma connections use Composio-managed OAuth2, like Trello. Nuphos stores the
 connected-account identifier, the Figma user id and handle, and the authorizing
 member. It never stores or hands out a Figma token, and the Composio API key
-stays on the backend. Agents read file structure, nodes, rendered images and
-comments, and can write in a file's comment thread. They cannot change a design:
+stays on the backend. Agents read teams/projects/files, nodes, versions, components, styles, variables,
+rendered images and comments, and can manage comments and Dev Resources. They cannot change a design:
 Figma's REST API has no endpoint that edits canvas content, so no allow-list
 here could reach a frame or a text layer.
 
@@ -66,25 +66,28 @@ access list and the conversation's selection, resolves the saved connected
 account itself (the caller cannot supply an identity), and checks ACTIVE status,
 user, toolkit and auth config before running a tool pinned to `20261101_00`.
 
-Only these tools are forwarded, with strict argument schemas:
+Only these curated tools are forwarded, with strict argument schemas:
 
-| Tool                                | Purpose                                |
-| ----------------------------------- | -------------------------------------- |
-| `FIGMA_GET_CURRENT_USER`            | The connected Figma account            |
-| `FIGMA_GET_FILE_METADATA`           | File name, owner, last modified        |
-| `FIGMA_GET_FILE_JSON`               | Document tree (`depth` defaults to 2)  |
-| `FIGMA_GET_FILE_NODES`              | Specific nodes by id                   |
-| `FIGMA_RENDER_IMAGES_OF_FILE_NODES` | Temporary PNG/JPG/SVG/PDF render links |
-| `FIGMA_GET_COMMENTS_IN_A_FILE`      | File comments                          |
-| `FIGMA_ADD_A_COMMENT_TO_A_FILE`     | Post a comment or reply, pinned or not |
-| `FIGMA_DELETE_A_COMMENT`            | Delete a comment this account wrote    |
-| `FIGMA_ADD_A_REACTION_TO_A_COMMENT` | React to a comment                     |
-| `FIGMA_DELETE_A_REACTION`           | Remove one of its own reactions        |
+- **Reads (26 tools):** `FIGMA_GET_CURRENT_USER`, `FIGMA_GET_PROJECTS_IN_A_TEAM`,
+  `FIGMA_GET_FILES_IN_A_PROJECT`, `FIGMA_GET_FILE_METADATA`, `FIGMA_GET_FILE_JSON`,
+  `FIGMA_GET_FILE_NODES`, `FIGMA_RENDER_IMAGES_OF_FILE_NODES`, `FIGMA_GET_IMAGE_FILLS`,
+  `FIGMA_GET_VERSIONS_OF_A_FILE`, `FIGMA_GET_COMMENTS_IN_A_FILE`,
+  `FIGMA_GET_REACTIONS_FOR_A_COMMENT`, `FIGMA_GET_FILE_COMPONENTS`,
+  `FIGMA_GET_FILE_COMPONENT_SETS`, `FIGMA_GET_FILE_STYLES`, `FIGMA_GET_TEAM_COMPONENTS`,
+  `FIGMA_GET_TEAM_COMPONENT_SETS`, `FIGMA_GET_TEAM_STYLES`, `FIGMA_GET_COMPONENT`,
+  `FIGMA_GET_COMPONENT2`, `FIGMA_GET_COMPONENT_SET`, `FIGMA_GET_STYLE`,
+  `FIGMA_GET_DEV_RESOURCES`, `FIGMA_GET_LOCAL_VARIABLES`,
+  `FIGMA_GET_PUBLISHED_VARIABLES`, `FIGMA_EXTRACT_DESIGN_TOKENS`, and
+  `FIGMA_EXTRACT_PROTOTYPE_INTERACTIONS`.
+- **Writes (7 tools):** `FIGMA_ADD_A_COMMENT_TO_A_FILE`, `FIGMA_DELETE_A_COMMENT`,
+  `FIGMA_ADD_A_REACTION_TO_A_COMMENT`, `FIGMA_DELETE_A_REACTION`,
+  `FIGMA_CREATE_DEV_RESOURCES`, `FIGMA_UPDATE_DEV_RESOURCES`, and
+  `FIGMA_DELETE_DEV_RESOURCE`. Dev Resource URLs must be public `https://` URLs.
 
 Every other Figma tool is refused with `figma_tool_not_allowed`: webhooks (the
-endpoint URL would be the agent's to choose, which makes it an exfiltration
-channel), variables (Enterprise-only, and one call can drop a whole collection),
-dev resources and the image download tool. File keys must be bare keys, not
+endpoint URL would be the agent's to choose), variable writes
+(`FIGMA_CREATE_MODIFY_DELETE_VARIABLES`), activity logs, payments, SCIM config,
+and the image download tool. File keys must be bare keys, not
 URLs; unknown arguments are rejected with `figma_arguments_not_allowed`. A
 comment is bounded to 10,000 characters, and only point pins are forwarded, not
 region pins.

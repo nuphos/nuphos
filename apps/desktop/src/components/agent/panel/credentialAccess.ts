@@ -213,12 +213,21 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     cloudflareAccountIds: (options.cloudflareAccounts ?? []).map((account) => account.accountId),
     instaboxAccountIds: (options.instaboxAccounts ?? []).map((account) => account.accountId),
     deviceIds: (options.devices ?? []).map((device) => device.deviceId),
-    // Offered to team administrators only.
+    // Static-header servers are admin-only; OAuth servers are visible to all members.
     mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
     personalCredentialIds: (options.personalCredentials ?? [])
       .filter((own) => !isExplicitOptInPersonal(own.provider))
       .map((own) => own.provider),
   }
+}
+
+/** MCP servers that can be used right now: static-header servers plus OAuth servers the caller signed in to. */
+export function usableMcpServerIds(
+  servers: AgentCredentialOptions['mcpServers'] | undefined,
+): string[] {
+  return (servers ?? [])
+    .filter((server) => server.authType !== 'oauth' || server.oauthStatus === 'connected')
+    .map((server) => server.id)
 }
 
 // What a conversation starts with when the user hasn't chosen: All, so ones
@@ -227,6 +236,7 @@ export function defaultCredentialAccess(options: AgentCredentialOptions): AgentC
   return {
     ...allCredentialAccess(options),
     deviceIds: usableDeviceIds(options.devices),
+    mcpServerIds: usableMcpServerIds(options.mcpServers),
     allCredentials: true,
     allDevices: true,
   }
