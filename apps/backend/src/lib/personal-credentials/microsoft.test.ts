@@ -37,11 +37,47 @@ describe('microsoftToolProvider', () => {
     expect(microsoftToolProvider('OUTLOOK_GET_PROFILE')).toBe('outlook')
   })
 
-  test('keeps the Google tool routing unchanged', () => {
+  test('allows curated everyday tools across Google Calendar and Microsoft 365', () => {
     expect(composioToolProvider('GMAIL_FETCH_EMAILS')).toBe('gmail')
     expect(composioToolProvider('GMAIL_DELETE_MESSAGE')).toBeNull()
-    expect(composioToolProvider('GOOGLECALENDAR_EVENTS_LIST')).toBe('google-calendar')
-    expect(composioToolProvider('OUTLOOK_SEND_EMAIL')).toBe('outlook')
+    for (const tool of [
+      'GOOGLECALENDAR_EVENTS_LIST',
+      'GOOGLECALENDAR_LIST_CALENDARS',
+      'GOOGLECALENDAR_FREE_BUSY_QUERY',
+      'GOOGLECALENDAR_FIND_FREE_SLOTS',
+      'GOOGLECALENDAR_EVENTS_LIST_ALL_CALENDARS',
+      'GOOGLECALENDAR_SETTINGS_GET',
+    ]) {
+      expect(composioToolProvider(tool)).toBe('google-calendar')
+    }
+    for (const blocked of [
+      'GOOGLECALENDAR_ACL_INSERT',
+      'GOOGLECALENDAR_CALENDARS_DELETE',
+      'GOOGLECALENDAR_CLEAR_CALENDAR',
+      'GOOGLECALENDAR_CREATE_CALENDAR',
+      'GOOGLECALENDAR_EVENTS_WATCH',
+    ]) {
+      expect(composioToolProvider(blocked)).toBeNull()
+    }
+    expect(microsoftToolProvider('OUTLOOK_COUNT_MESSAGES')).toBe('outlook')
+    expect(microsoftToolProvider('OUTLOOK_UPDATE_MAIL_FOLDER')).toBe('outlook')
+    expect(microsoftToolProvider('OUTLOOK_FIND_MEETING_TIMES')).toBe('outlook-calendar')
+    expect(microsoftToolProvider('OUTLOOK_LIST_EVENT_ATTACHMENTS')).toBe('outlook-calendar')
+    expect(microsoftToolProvider('ONE_DRIVE_UPDATE_FILE_CONTENT')).toBe('onedrive')
+    expect(microsoftToolProvider('ONE_DRIVE_UPDATE_WORKBOOK_RANGE')).toBe('onedrive')
+    expect(microsoftToolProvider('ONE_DRIVE_GET_ITEM_VERSIONS')).toBe('onedrive')
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_UPDATE_CHAT_MESSAGE')).toBe('microsoft-teams')
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_SET_CHAT_MESSAGE_REACTION')).toBe(
+      'microsoft-teams',
+    )
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_LIST_MEETING_TRANSCRIPTS')).toBe(
+      'microsoft-teams',
+    )
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_LIST_TEAM_MEMBERS')).toBe('microsoft-teams')
+    expect(microsoftToolProvider('OUTLOOK_DELETE_CONTACT_PERMANENTLY')).toBeNull()
+    expect(microsoftToolProvider('OUTLOOK_CREATE_CALENDAR')).toBeNull()
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_TEAMS_CREATE_CHANNEL')).toBeNull()
+    expect(microsoftToolProvider('MICROSOFT_TEAMS_UPDATE_ONLINE_MEETING')).toBeNull()
   })
 
   test('names the Microsoft providers', () => {

@@ -7,6 +7,7 @@ import ai.nuphos.android.ui.theme.LocalMuted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -107,9 +108,11 @@ fun VoiceRecordingBar(input: VoiceInput, canSend: Boolean = false, taskComposer:
             heading,
             input::cancel,
         )
-        if (input.phase == VoiceInput.Phase.Transcribing) {
+        if (input.phase == VoiceInput.Phase.Transcribing || input.phase == VoiceInput.Phase.Checking) {
             CircularProgressIndicator(Modifier.size(16.dp), color = muted, strokeWidth = 2.dp)
-            Text(stringResource(R.string.shell_voice_transcribing), Modifier.weight(1f), style = IosText.subheadline, color = muted)
+            // iOS shows only the spinner while it checks access.
+            if (input.phase == VoiceInput.Phase.Checking) Spacer(Modifier.weight(1f))
+            else Text(stringResource(R.string.shell_voice_transcribing), Modifier.weight(1f), style = IosText.subheadline, color = muted)
         } else if (input.phase == VoiceInput.Phase.Permission) {
             Text(stringResource(R.string.shell_voice_waiting_permission), Modifier.weight(1f), style = IosText.subheadline, color = muted)
         } else {

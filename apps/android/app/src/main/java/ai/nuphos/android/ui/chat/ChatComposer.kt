@@ -395,17 +395,20 @@ fun ChatComposer(
         permissionTarget?.permissionResult(granted)
         permissionTarget = null
     }
-    fun startVoice() {
-        if (voice.active || !effectiveDraftingEnabled || picking) return
+    fun recordVoice() {
         try {
-            if (!voice.available) { voice.error = resources.getString(R.string.composer_voice_unavailable); return }
-            focusManager.clearFocus()
-            keyboard?.hide()
             voice.awaitingPermission()
             if (voiceServices.microphonePermissionGranted()) voice.permissionResult(true)
             else if (permissionTarget == null) { permissionTarget = voice; permission.launch(Manifest.permission.RECORD_AUDIO) }
             else voice.cancel()
         } catch (_: Exception) { voice.cancel(); voice.error = resources.getString(R.string.composer_voice_start_failed) }
+    }
+    fun startVoice() {
+        if (voice.active || !effectiveDraftingEnabled || picking) return
+        if (!voice.available) { voice.error = resources.getString(R.string.composer_voice_unavailable); return }
+        focusManager.clearFocus()
+        keyboard?.hide()
+        voice.checkAccess(::recordVoice)
     }
     val voiceView = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(voice.phase == VoiceInput.Phase.Recording, voiceView) {

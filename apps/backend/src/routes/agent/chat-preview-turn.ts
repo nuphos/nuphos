@@ -90,6 +90,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       actorUserId,
     })
   steered.push(...carriedUserMessages(prepared.carried))
+  if (prepared.carried.length > 0) state.personJoined()
   appendAgentRunPhase(run, 'thinking')
   const adopt = (decision: PreviewDecision) => {
     if (state.onResume(decision)) args.onRunHandoff?.(state.current())
@@ -168,6 +169,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
           const placed = steeringReceipt(update.id, update.text)
 
           orderedParts.appendSteering(placed)
+          state.personJoined()
           void takeSteerSender(sessionId, update.id).then((metadata) => {
             const receipt = { ...placed, ...(metadata ? { metadata } : {}) }
 

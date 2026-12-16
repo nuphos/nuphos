@@ -63,7 +63,8 @@ export const teamChannels = {
     runtimeId: string,
     sessionId: string,
     path: string,
-  ) => atlas.transferRuntimeFile(teamId, runtimeId, sessionId, path),
+    maxBytes?: number,
+  ) => atlas.transferRuntimeFile(teamId, runtimeId, sessionId, path, maxBytes),
   'atlas:listRuntimeFiles': (
     _e: unknown,
     teamId: string,

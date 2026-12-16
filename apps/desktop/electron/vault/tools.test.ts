@@ -23,7 +23,8 @@ const backend = createServer((request, response) => {
     reached.push({
       url: request.url,
       authorization: request.headers.authorization,
-      body: JSON.parse(body),
+      // As the backend reads it, a leading byte order mark dropped.
+      body: JSON.parse(body.replace(/^\uFEFF/, '')),
     })
     response.writeHead(200, { 'content-type': 'application/json' }).end('{"result":"done"}')
   })
@@ -118,6 +119,12 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
   const [meta] = await admitted({ teamId: TEAM, conversationId: 'task-1' })
   const endpoint: string = meta!['dev.openab/mcpServers'][1].url
   const batch = [{ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'channel_read' } }]
+  const params = { name: 'channel_post', arguments: { channelId: 'channel-1', text: 'marked' } }
+  const marked = `\uFEFF${JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params })}`
+  const raw = (body: string) =>
+    fetch(endpoint, { method: 'POST', body }).then(
+      async (answer) => [answer.status, await answer.text()] as const,
+    )
 
   reached.length = 0
   const answers = [
@@ -125,14 +132,13 @@ test('a messaging call it cannot seal is answered here and never sent', async ()
     await call(endpoint, 'report_task', { report_id: 'r', status: 'ready', data: { a: 1 } }),
     await call(endpoint, 'send_message_to_thread', { prompt: 'no thread' }),
     await call(endpoint, 'channel_post', { channelId: 'channel-1', text: ['not text'] }),
-    await fetch(endpoint, { method: 'POST', body: JSON.stringify(batch) }).then(
-      async (answer) => [answer.status, await answer.text()] as const,
-    ),
+    await raw(JSON.stringify(batch)),
+    await raw(marked),
   ]
 
   assert.deepEqual(reached, [], 'nothing reaches the backend')
   assert.deepEqual(
     answers.map(([status, text]) => [status, JSON.parse(text).id, JSON.parse(text).error.code]),
-    [...Array(4).fill([200, 7, -32602]), [200, null, -32602]],
+    [...Array(4).fill([200, 7, -32602]), ...Array(2).fill([200, null, -32602])],
   )
 })

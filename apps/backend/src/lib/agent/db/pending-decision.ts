@@ -6,7 +6,7 @@ import { agentConversations } from './shared'
 
 import type { ClosedInputRequest } from './closed-input-requests'
 import type { SecretField } from '@/lib/agent/tools-skilled/decision-secrets'
-import type { PersonalCredentialRef } from '@/lib/agent/tools-skilled/decision-tools'
+import type { CredentialRef } from '@/lib/agent/tools-skilled/decision-credentials'
 import type { ExplicitUserDecision } from '@/lib/agent/tools-skilled/types'
 import type { WaitingAnswer } from '@/lib/agent/waiting-answers'
 import type { ConnectorCard } from '@/lib/byos/connector-grants'
@@ -31,7 +31,7 @@ export type InputRequest = ExplicitUserDecision & {
   /** The providers an `integration` request asks to connect, so its Connect card lists them. */
   providers?: string[]
   /** The member's own credentials an `integration` request asks for: only selecting one answers it. */
-  credentials?: PersonalCredentialRef[]
+  credentials?: CredentialRef[]
   /** The linked resources and sub-agent threads it is about: their changes remind the agent of it. */
   about?: string[]
   /** The desktop a `computer` request hands over: its Box, its display and the title its card shows. */

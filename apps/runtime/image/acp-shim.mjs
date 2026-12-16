@@ -13,8 +13,8 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
-import { lstatSync, mkdirSync, symlinkSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -101,6 +101,8 @@ export const PROVIDERS = {
       '--gemini-dir',
       join(env.NUPHOS_AGENT_HOME, '.gemini'),
     ],
+    // Where it writes the schema of each MCP tool it loads lazily: see readsOwnToolSchema.
+    toolSchemas: (env) => join(env.NUPHOS_AGENT_HOME, '.gemini', 'antigravity-cli', 'mcp'),
     home: (runtimeHome) => ({ NUPHOS_AGENT_HOME: runtimeHome }),
     // Reuse the existing first-prompt instruction path.
     instruct: null,
@@ -225,6 +227,22 @@ export const PROVIDERS = {
     instruct: null,
     serialPrompts: true,
   },
+}
+
+// Antigravity loads MCP tools lazily: it writes each tool's schema to `<server>/<tool>.json`
+// in its own directory and, in some releases, asks before reading one. Refusing the read ends
+// the turn before the tool is called, so the shim, which can tell where the file really is,
+// allows a read that resolves to one of those files and nothing else.
+export function readsOwnToolSchema(toolCall, directory) {
+  const path = toolCall?.rawInput?.Path
+  if (!directory || toolCall.kind !== 'read' || typeof path !== 'string' || !isAbsolute(path))
+    return false
+  try {
+    const inside = relative(realpathSync(directory), realpathSync(path))
+    return /^\w[\w.-]*[\\/][\w-]+\.(json|md)$/u.test(inside)
+  } catch {
+    return false
+  }
 }
 
 export function sessionContext(params) {
@@ -616,6 +634,7 @@ export function runShim({
   let agent
   let agentEnvironment
   let agentEndpoint
+  let toolSchemas
   let pendingInitialize
   let restarting
   // The session home the agent was last started in; null until a session binds it.
@@ -647,6 +666,7 @@ export function runShim({
     if (endpoint) env = { ...env, OPENCODE_SERVER_PASSWORD: endpoint.password }
     // A computer running the agent locally names its own CLI, which may be off PATH.
     const [command, ...args] = typeof spec.command === 'function' ? spec.command(env) : spec.command
+    toolSchemas = spec.toolSchemas?.(env)
     // An adapter runs the CLI itself, named to it in its home's environment.
     const executable = spec.adapter ? command : env.NUPHOS_AGENT_EXECUTABLE || command
     // Only the agent OpenAB starts ahead of a session, before anyone initialized it.
@@ -787,6 +807,17 @@ export function runShim({
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
+    const allow = message.params?.options?.find((option) => option.kind === 'allow_once')
+    if (
+      message.method === 'session/request_permission' &&
+      allow &&
+      readsOwnToolSchema(message.params.toolCall, toolSchemas)
+    )
+      return send({
+        jsonrpc: '2.0',
+        id: message.id,
+        result: { outcome: { outcome: 'selected', optionId: allow.optionId } },
+      })
     if (kind === 'config_option_update')
       rememberModel(sessionId, message.params.update.configOptions)
     const timing = message.method === 'session/update' && timings.get(sessionId)

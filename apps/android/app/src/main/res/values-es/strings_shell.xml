@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">Transcribir y editar</string>
     <string name="shell_voice_transcribe_send">Transcribir y enviar</string>
     <string name="shell_voice_subscription">La entrada de voz está incluida en la suscripción de Nuphos.</string>
+    <string name="shell_voice_not_on_server">La entrada de voz no está disponible en este servidor.</string>
     <string name="shell_voice_prompt_save_failed">No se pudo guardar el prompt.</string>
     <string name="shell_voice_prompt">Prompt de transcripción</string>
     <string name="shell_voice_reset_prompt">Restablecer prompt</string>

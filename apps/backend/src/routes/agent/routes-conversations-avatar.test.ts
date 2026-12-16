@@ -4,6 +4,11 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import {
+  BOT_PERSONA_HEADING,
+  BOT_PERSONA_VOICES,
+  botPersonaInstructions,
+} from '@/lib/agent/bot-persona'
 import { hostedAvatarOwner } from '@/lib/identity/avatar-url'
 import { options } from '@/lib/test/credential-options-fixture'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
@@ -444,6 +449,71 @@ test('ordinary onboarding learns purpose and persists it', async () => {
   expect(shells[0]?.instructions).toContain('one focused question')
   expect(shells[0]?.instructions).toContain('never as a question at the end of a chat post')
   expect(shells[0]?.instructions).toContain('update_self')
+})
+
+test('an owner picks the voice a new Bot starts with; leaving it out adds no personality', async () => {
+  expect((await createBot({ onboarding: true, persona: 'gentle' })).status).toBe(201)
+  expect(shells[0]?.instructions).toContain('Your voice (plain, kind and clear)')
+  expect(shells[0]?.instructions).not.toContain('sharp-tongued')
+  expect((await createBot({ onboarding: true, persona: 'cheeky' })).status).toBe(201)
+  expect(shells[1]?.instructions).toContain('sharp-tongued')
+  expect((await createBot({ onboarding: true })).status).toBe(201)
+  expect(shells[2]?.instructions).not.toContain('Personality (its owner can change it)')
+  expect(shells[2]?.instructions).not.toContain('sharp-tongued')
+})
+
+test('every voice on offer can be picked for a new Bot', async () => {
+  const picks = ['professional', 'concise', 'coach'] as const
+
+  for (const [index, persona] of picks.entries()) {
+    expect((await createBot({ onboarding: true, persona })).status).toBe(201)
+    expect(shells[index]?.instructions).toContain(BOT_PERSONA_VOICES[persona])
+  }
+})
+
+const botPersona = (body: Record<string, unknown>) =>
+  app.request(`/agent/bot-persona?teamId=${teamId}`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer test-token', 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+
+test('Bot details reads which personality the instructions carry, without changing them', async () => {
+  const instructions = `Starter.\n\n${botPersonaInstructions('coach')}`
+  const read = await botPersona({ instructions })
+
+  expect(read.status).toBe(200)
+  expect(await read.json()).toEqual({ current: 'coach' })
+  expect(await (await botPersona({ instructions: 'Starter.' })).json()).toEqual({ current: null })
+  expect(
+    await (
+      await botPersona({ instructions: `Starter.\n\n${BOT_PERSONA_HEADING}:\nBe a pirate.` })
+    ).json(),
+  ).toEqual({ current: 'custom' })
+})
+
+test('picking a personality returns the instructions with only that section switched', async () => {
+  const instructions = `Starter.\n\n${botPersonaInstructions('cheeky')}\n\nMore rules.`
+  const response = await botPersona({ instructions, persona: 'concise' })
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    current: 'concise',
+    instructions: `Starter.\n\n${botPersonaInstructions('concise')}\n\nMore rules.`,
+  })
+})
+
+test('an unknown personality, a bad body or a result that is too long is rejected', async () => {
+  expect((await botPersona({ instructions: 'x', persona: 'savage' })).status).toBe(400)
+  expect((await botPersona({ persona: 'gentle' })).status).toBe(400)
+  expect((await botPersona({ instructions: 'x', extra: 1 })).status).toBe(400)
+  expect((await botPersona({ instructions: 'x'.repeat(7900), persona: 'cheeky' })).status).toBe(400)
+})
+
+test('a voice without onboarding adds nothing, and an unknown voice is rejected', async () => {
+  expect((await createBot({ persona: 'gentle' })).status).toBe(201)
+  expect(shells[0]?.instructions).toBeUndefined()
+  expect((await createBot({ onboarding: true, persona: 'savage' })).status).toBe(400)
 })
 
 test('unknown starters and invalid onboarding values are rejected', async () => {
