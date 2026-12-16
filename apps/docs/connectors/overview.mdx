@@ -55,7 +55,7 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove or change sharing settings on any connector shared with the team (a personal connector can only be shared or removed by its owner). |
+| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove any shared connector or switch its type (only the owner of a personal connector can switch it to a shared connector or remove it). |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, approves database changes, and manages uptime monitors on connected tools. |
 | **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can run read-only queries on team databases, use non-cloud connections that are personal to them (except GitHub and GitLab), and use their own personal accounts. |
 
@@ -65,28 +65,31 @@ An Admin can also ask a Bot or Task to add, change or remove a team connector
 for them. Keys go on a secure card, and an Admin approves each risky change.
 See [Let a Task manage connectors](/connectors/from-a-task).
 
-### Share a team connector or make it personal
+### Switch a connector's type
 
 <Steps>
   <Step title="Open the connector">
     Click **Connectors → Manage connections**, then click the connector.
   </Step>
-  <Step title="Share it or make it personal">
-    Under **Sharing**, click **Share with team** on a personal connector, or
-    **Make personal** on a shared one. Then confirm.
+  <Step title="Switch its type">
+    Under **Connector type**, click **Switch to shared connector** on a
+    personal connector, or **Switch to personal connector** on a shared one.
+    Then confirm.
   </Step>
 </Steps>
 
-{/* shot: connector-access — a connector's Sharing section, personal, with the Share with team button */}
+{/* shot: connector-access — a connector's Connector type section, a personal connector with the Switch to shared connector button */}
 
-A connector is either **personal** or **shared**. A personal connector can be
-used only by the member who connected it, and only that member can share it
-with the team. A shared connector can be used by every team member except
-Viewers, and only Admins can make it personal again.
+Every connector has one of two types:
 
-A connector can no longer be shared with chosen members only. One that was
-shows **Shared with chosen members** until an Admin shares it with the team or
-makes it personal.
+- A **personal connector** can be used only by the member who connected it,
+  and only that member can switch it to a shared connector.
+- A **shared connector** can be used by every team member except Viewers, and
+  only Admins can switch it back to a personal connector.
+
+A connector can no longer be limited to chosen members. One that was shows
+**Shared connector (limited to chosen members)** until an Admin switches it to
+a personal or shared connector.
 
 ## Connect a personal account
 
@@ -194,8 +197,8 @@ make sure it reaches the right account.
 
 To remove a team connector, an Admin opens **Connectors → Manage connections**,
 clicks it, then clicks **Disconnect** (for a personal connection, only its owner
-can remove it and only if they are an Admin; once shared, any Admin can remove
-it). Any member can disconnect their own personal account the same way. Bots and
+can remove it and only if they are an Admin; once it is a shared connector,
+any Admin can remove it). Any member can disconnect their own personal account the same way. Bots and
 Tasks that used it lose access. Removing a connector
 doesn't delete anything in the tool itself. To fully cut access, also revoke
 the key or app at the tool's side.

@@ -20,13 +20,18 @@ import type { BindingAccessProvider } from './binding-access-providers'
 
 export type { BindingAccessProvider } from './binding-access-providers'
 
-/** What a personal or shared binding can be turned into. */
+/** The connector type a binding can be switched to. */
 type Conversion = 'team' | 'private'
 
 const STATUS_LABELS = {
-  private: () => t('Personal'),
-  team: () => t('Shared'),
-  members: () => t('Shared with chosen members'),
+  private: () => t('Personal connector'),
+  team: () => t('Shared connector'),
+  members: () => t('Shared connector (limited to chosen members)'),
+}
+
+const SWITCH_LABELS = {
+  team: () => t('Switch to shared connector'),
+  private: () => t('Switch to personal connector'),
 }
 
 const STATUS_DESCRIPTIONS = {
@@ -42,15 +47,12 @@ const STATUS_DESCRIPTIONS = {
     ),
   members: () =>
     t(
-      'Sharing with chosen members is no longer available. Share it with the team or make it personal.',
+      'Limiting a connector to chosen members is no longer available. Switch it to a personal or shared connector.',
     ),
 }
 
-/**
- * What a member who may change the binding can turn it into: a personal one
- * can be shared, a shared one made personal, and an older list of chosen
- * members either.
- */
+// What a member who may change it can switch to: personal to shared, shared to
+// personal, and an older list of chosen members to either.
 function availableConversions(
   status: BindingShareStatus,
   privateTo: string | undefined,
@@ -61,7 +63,7 @@ function availableConversions(
   return status === 'team' ? ['private'] : ['team', 'private']
 }
 
-/** What a conversion saves, or null when no one would own the personal binding. */
+/** What a switch saves, or null when no one would own the personal binding. */
 function allowListFor(to: Conversion, privateTo: string | undefined): string[] | null {
   if (to === 'team') return ['*']
 
@@ -111,7 +113,7 @@ export function BindingAccessSection({
   const [loadedAccess, setLoadedAccess] = useState<BindingAccess | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  // The conversion waiting for confirmation, if any.
+  // The type switch waiting for confirmation, if any.
   const [confirming, setConfirming] = useState<Conversion | null>(null)
   // Hidden for members who may neither see nor change who can use it.
   const [hidden, setHidden] = useState(false)
@@ -190,8 +192,8 @@ export function BindingAccessSection({
   const actions = canEdit ? availableConversions(status, privateTo) : []
   const readOnlyNote =
     status === 'private'
-      ? t('Only its owner can share it with the team.')
-      : t('Only team administrators can make it personal again.')
+      ? t('Only its owner can switch it to a shared connector.')
+      : t('Only team administrators can switch it to a personal connector.')
   const makePersonalCopy =
     privateTo === me
       ? t(
@@ -207,7 +209,7 @@ export function BindingAccessSection({
     <section className="px-6 py-4 border-t border-line-control/60">
       <div className="flex items-center gap-2 mb-3">
         <Users className="w-4 h-4 text-primary" strokeWidth={1.8} />
-        <h2 className="text-[13.5px] font-semibold text-main">{t('Sharing')}</h2>
+        <h2 className="text-[13.5px] font-semibold text-main">{t('Connector type')}</h2>
         {principal && <span className="ml-auto text-[11.5px] text-tertiary">{principal}</span>}
       </div>
       {loading && (
@@ -242,7 +244,7 @@ export function BindingAccessSection({
                     onClick={() => setConfirming(to)}
                     disabled={saving}
                   >
-                    {to === 'team' ? t('Share with team') : t('Make personal')}
+                    {SWITCH_LABELS[to]()}
                   </Button>
                 ))}
               </div>
@@ -271,16 +273,20 @@ export function BindingAccessSection({
       )}
       <ConfirmDialog
         open={confirming !== null}
-        title={confirming === 'private' ? t('Make personal?') : t('Share with team?')}
+        title={
+          confirming === 'private'
+            ? t('Switch to personal connector?')
+            : t('Switch to shared connector?')
+        }
         description={
           confirming === 'private'
             ? makePersonalCopy
             : t(
-                'Every team member except Viewers will be able to use this {resource}, including from their Bots and tasks. After that, only team administrators can make it personal again.',
+                'Every team member except Viewers will be able to use this {resource}, including from their Bots and tasks. After that, only team administrators can switch it back to a personal connector.',
                 { resource },
               )
         }
-        confirmLabel={confirming === 'private' ? t('Make personal') : t('Share with team')}
+        confirmLabel={SWITCH_LABELS[confirming ?? 'team']()}
         destructive={confirming === 'private'}
         onConfirm={async () => {
           if (confirming) await convert(confirming)

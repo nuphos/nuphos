@@ -88,13 +88,13 @@ open Tasks on that computer are closed.
 
 ## Connection errors
 
-Each connection is either personal or shared.
+Each connection is either a personal connector or a shared connector.
 
-- A new connection is **personal**: only the person who connected it can use
+- A new connection is a **personal connector**: only the person who connected it can use
   it.
 - A personal connection belongs to its owner alone. Even an Admin can't use
   it.
-- A **shared** connection can be used by every team member except Viewers,
+- A **shared connector** can be used by every team member except Viewers,
   Admins included.
 - A Viewer can run read-only queries on team databases, use a non-cloud
   connection that is personal to them (never a shared one, and never GitHub
@@ -108,15 +108,16 @@ Chat** or a teammate's chat with a **Bot**, the Bot runs as its own owner,
 so the Bot's owner must be allowed to use the connection (and it must be
 selected for the Bot). In both cases, the Admin exception does not apply.
 
-{/* shot: connector-access — a connection's Sharing section, shared with the team */}
+{/* shot: connector-access — a connection's Connector type section, a shared connector */}
 
 <Steps>
   <Step title="Find the connection">
     Open **Connectors** and find the account the Bot or Task needs.
   </Step>
   <Step title="Ask to be added">
-    If it is personal, ask its owner to share it with the team. If it is
-    shared with chosen members, ask an Admin to share it with the team. For a
+    If it is a personal connector, ask its owner to switch it to a shared
+    connector. If it is limited to chosen members, ask an Admin to switch it
+    to a shared connector. For a
     shared Task owned by a teammate, both you and the Task's owner must be
     allowed to use it; for a Bot in a group chat, the Bot's owner must be
     allowed to use it.

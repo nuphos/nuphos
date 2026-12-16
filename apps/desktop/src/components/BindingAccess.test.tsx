@@ -103,16 +103,26 @@ function click(container: HTMLElement, label: string, scope = 'section') {
 }
 
 const RETIRED =
-  'Sharing with chosen members is no longer available. Share it with the team or make it personal.'
+  'Limiting a connector to chosen members is no longer available. Switch it to a personal or shared connector.'
 
 for (const [name, list, status, hint] of [
-  ['personal', ['owner'], 'Personal', 'Only its owner can share it with the team.'],
-  ['shared', ['*'], 'Shared', 'Only team administrators can make it personal again.'],
+  [
+    'personal',
+    ['owner'],
+    'Personal connector',
+    'Only its owner can switch it to a shared connector.',
+  ],
+  [
+    'shared',
+    ['*'],
+    'Shared connector',
+    'Only team administrators can switch it to a personal connector.',
+  ],
   [
     'shared with chosen members',
     ['owner', 'viewer'],
-    'Shared with chosen members',
-    'Only team administrators can make it personal again.',
+    'Shared connector (limited to chosen members)',
+    'Only team administrators can switch it to a personal connector.',
   ],
 ] as const) {
   test(`a non-owner member sees a ${name} binding read-only`, async () => {
@@ -127,57 +137,62 @@ for (const [name, list, status, hint] of [
   })
 }
 
-test('the owner of a shared binding cannot make it personal again', async () => {
+test('the owner of a shared connector cannot switch it to personal', async () => {
   allowList = ['*']
   me = 'owner'
   role = 'MEMBER'
   await withSection((container) => {
     assert.ok(
-      container.textContent.includes('Only team administrators can make it personal again.'),
+      container.textContent.includes(
+        'Only team administrators can switch it to a personal connector.',
+      ),
     )
     assert.deepEqual(buttons(container), [])
   })
 })
 
-test('an admin can share or make personal a list of chosen members', async () => {
+test('an admin can switch a list of chosen members to either type', async () => {
   allowList = ['owner', 'viewer']
   me = 'admin'
   role = 'ADMINISTRATOR'
   await withSection((container) => {
     assert.ok(container.textContent.includes(RETIRED), container.textContent)
-    assert.deepEqual(buttons(container), ['Share with team', 'Make personal'])
+    assert.deepEqual(buttons(container), [
+      'Switch to shared connector',
+      'Switch to personal connector',
+    ])
   })
 })
 
-test('the owner shares a personal binding with the team after confirming', async () => {
+test('the owner switches a personal connector to shared after confirming', async () => {
   allowList = ['owner']
   me = 'owner'
   role = 'MEMBER'
   saved.length = 0
   await withSection(async (container) => {
-    assert.deepEqual(buttons(container), ['Share with team'])
-    await click(container, 'Share with team')
+    assert.deepEqual(buttons(container), ['Switch to shared connector'])
+    await click(container, 'Switch to shared connector')
     assert.deepEqual(saved, [])
-    assert.ok(container.textContent.includes('Share with team?'), container.textContent)
-    await click(container, 'Share with team', '[role="alertdialog"]')
+    assert.ok(container.textContent.includes('Switch to shared connector?'), container.textContent)
+    await click(container, 'Switch to shared connector', '[role="alertdialog"]')
     assert.deepEqual(saved, [{ memberAllowList: ['*'] }])
-    assert.ok(container.textContent.includes('Shared'), container.textContent)
+    assert.ok(container.textContent.includes('Shared connector'), container.textContent)
     assert.equal(container.querySelector('[role="alertdialog"]'), null)
   })
 })
 
-test('an admin makes a shared binding personal to its owner after confirming', async () => {
+test("an admin switches a shared connector to its owner's personal one after confirming", async () => {
   allowList = ['*']
   me = 'admin'
   role = 'ADMINISTRATOR'
   saved.length = 0
   await withSection(async (container) => {
-    await click(container, 'Make personal')
+    await click(container, 'Switch to personal connector')
     assert.ok(
       container.textContent.includes('Only Alex will be able to use this'),
       container.textContent,
     )
-    await click(container, 'Make personal', '[role="alertdialog"]')
+    await click(container, 'Switch to personal connector', '[role="alertdialog"]')
     assert.deepEqual(saved, [{ memberAllowList: ['owner'] }])
   })
 })
