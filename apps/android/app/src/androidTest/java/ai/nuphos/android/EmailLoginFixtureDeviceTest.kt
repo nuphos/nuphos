@@ -39,6 +39,7 @@ class EmailLoginFixtureDeviceTest {
     private var cancellations = 0
     private var dismissals = 0
     private var transport: suspend () -> Unit = {}
+    private var failAtOnce: String? = null
 
     @androidx.compose.runtime.Composable
     private fun content() {
@@ -47,6 +48,7 @@ class EmailLoginFixtureDeviceTest {
                 onSubmit = { email, code ->
                     assertEquals("fixture@example.com", email); assertEquals(6, code.length)
                     submits++; busy.value = true
+                    failAtOnce?.let { busy.value = false; authError.value = it }
                 },
                 onPasswordSubmit = { email, password ->
                     assertEquals("fixture@example.com", email); assertEquals("synthetic-password", password)
@@ -123,7 +125,9 @@ class EmailLoginFixtureDeviceTest {
         val keyboardBottom = compose.activity.window.decorView.rootWindowInsets!!.getInsets(WindowInsets.Type.ime()).bottom
         val available = compose.activity.window.decorView.height - keyboardBottom
         assertTrue("Sign in must be fully visible above the keyboard without scrolling", with(compose.density) { bounds.bottom.roundToPx() } <= available)
-        button.performClick()
+        // The failed code is gone, so the button waits for a new one, and the sixth digit submits it.
+        button.assertIsNotEnabled()
+        code().performTextInput("654321")
         assertEquals(2, submits)
     }
 
@@ -172,6 +176,38 @@ class EmailLoginFixtureDeviceTest {
         code().performTextClearance(); code().performTextInput("654321")
         compose.onNodeWithText("Incorrect or expired code. Request a new code if needed.").assertDoesNotExist()
         assertTrue(dismissals > 0)
+        assertEquals(2, submits); assertEquals(1, requests)
+    }
+
+    @Test fun failedSignInClearsTheSpentCodeAndKeepsTheError() {
+        // The server spends a code once it accepts it, so a sign-in that fails afterwards must not offer it again.
+        render(); send()
+        code().performTextInput("123456")
+        assertEquals(1, submits)
+        compose.runOnIdle { busy.value = false; authError.value = "Email sign-in did not complete. Try again or request a new code." }
+        code().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        code().assertIsFocused()
+        compose.onNodeWithText("Email sign-in did not complete. Try again or request a new code.").assertExists()
+        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        code().performTextInput("654321")
+        compose.onNodeWithText("Email sign-in did not complete. Try again or request a new code.").assertDoesNotExist()
+        assertEquals(2, submits); assertEquals(1, requests)
+    }
+
+    @Test fun signInThatFailsBeforeTheNextFrameStillClearsTheCode() {
+        // Offline, the request can fail so fast that no frame is drawn while it is busy. The second failure repeats the
+        // same message, so neither `busy` nor `error` differs from the frame before it.
+        failAtOnce = "Sign-in did not complete."
+        render(); send()
+        fun submitAndFail() {
+            code().performTextInput("123456")
+            code().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+            compose.onNodeWithText("Sign-in did not complete.").assertExists()
+            compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        }
+        submitAndFail()
+        assertEquals(1, submits)
+        submitAndFail()
         assertEquals(2, submits); assertEquals(1, requests)
     }
 
