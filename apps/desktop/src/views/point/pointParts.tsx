@@ -9,7 +9,6 @@ import type { ReactNode } from 'react'
 // What the Point and Ask cards share: key hints, the round buttons of the voice bar, and the
 // question field.
 
-export const SHORTCUT = 'ctrl+alt+Space'
 export const ROUND =
   'flex size-[30px] shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40'
 const GREY = `${ROUND} bg-surface-sunken text-main enabled:hover:bg-state-hover`

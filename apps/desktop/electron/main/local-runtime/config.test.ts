@@ -422,3 +422,18 @@ test('Antigravity keeps its token where its environment says: the OS keyring, or
   assert.equal(env('antigravity', fileLogin).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
   assert.equal(env('grok', {}).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
 })
+
+test('shim agents keep host HOME for session homes while keeping NUPHOS_AGENT_HOME isolated', () => {
+  const agyLaunch = {
+    ...launch,
+    provider: 'antigravity' as const,
+    cliPath: '/usr/local/bin/agy',
+    agentHome: '/data/users/u1/antigravity-home',
+  }
+  const running = agentEnv(agyLaunch)
+  const probing = agentCliEnv(agyLaunch)
+
+  assert.equal(running.HOME, '/Users/me')
+  assert.equal(running.NUPHOS_AGENT_HOME, '/data/users/u1/antigravity-home')
+  assert.equal(probing.HOME, '/data/users/u1/antigravity-home')
+})
