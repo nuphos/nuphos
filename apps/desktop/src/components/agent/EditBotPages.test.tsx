@@ -10,21 +10,7 @@ mock.module('./panel/RuntimeSelector', () => ({
 }))
 mock.module('./AgentAvatarGrid', () => ({ AgentAvatarGrid: () => null }))
 mock.module('./AvatarBackgroundPicker', () => ({ AvatarBackgroundPicker: () => null }))
-// The picker as the image it shows and one button that uploads a cropped photo.
-mock.module('../../views/settings/AvatarPicker', () => ({
-  AvatarPicker: ({
-    src,
-    onUpload,
-  }: {
-    src?: string
-    onUpload: (image: Uint8Array) => Promise<void>
-  }) =>
-    createElement(
-      'button',
-      { type: 'button', 'data-src': src, onClick: () => void onUpload(new Uint8Array([1, 2, 3])) },
-      'Upload photo',
-    ),
-}))
+mock.module('./BotAvatarImage', () => ({ BotAvatarImage: () => null }))
 mock.module('./PublicBotField', () => ({ PublicBotField: () => null }))
 
 const dom = new Window()
@@ -56,7 +42,6 @@ async function render(props: Partial<Props>) {
         name: 'Scout',
         onNameChange: () => null,
         onAvatarChange: () => null,
-        onUpload: () => Promise.resolve(),
         background: 'none',
         ...props,
       } as Props),
@@ -93,39 +78,4 @@ test('without a runtime to pick, or without anything to pick it from, there is n
 
   assert.equal(field(readOnly.container), undefined)
   await readOnly.unmount()
-})
-
-const picker = (container: Element) =>
-  [...container.querySelectorAll('button')].find((button) =>
-    button.textContent.includes('Upload photo'),
-  )
-
-test('the owner uploads a photo from the General page, applied without Save', async () => {
-  const uploads: Uint8Array[] = []
-  const page = await render({
-    onUpload: (image) => {
-      uploads.push(image)
-
-      return Promise.resolve()
-    },
-  })
-
-  await act(async () => picker(page.container)?.click())
-  assert.deepEqual(uploads, [new Uint8Array([1, 2, 3])])
-  assert.match(page.container.textContent, /A new photo takes effect right away, without Save/)
-  await page.unmount()
-})
-
-test('the picker shows the photo a Bot wears, or its character', async () => {
-  const photo = await render({ photo: 'https://lh3.googleusercontent.com/a/pip' })
-
-  assert.equal(
-    picker(photo.container)?.getAttribute('data-src'),
-    'https://lh3.googleusercontent.com/a/pip',
-  )
-  await photo.unmount()
-  const character = await render({ avatar: '07-ada.svg' })
-
-  assert.equal(picker(character.container)?.getAttribute('data-src'), '/bot-avatars/07-ada.svg')
-  await character.unmount()
 })
