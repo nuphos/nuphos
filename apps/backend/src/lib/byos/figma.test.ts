@@ -71,13 +71,31 @@ describe('Figma tool allow-list', () => {
         },
       ],
     })
-    expect(() =>
-      figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
-        dev_resources: [
-          { file_key: KEY, node_id: '12:345', name: 'Bad', url: 'https://127.0.0.1/internal' },
-        ],
-      }),
-    ).toThrow()
+    for (const okUrl of ['https://fcbarcelona.com/', 'https://fdroid.org/']) {
+      expect(
+        figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
+          dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Site', url: okUrl }],
+        }),
+      ).toEqual({
+        dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Site', url: okUrl }],
+      })
+    }
+    for (const badUrl of [
+      'https://127.0.0.1/internal',
+      'https://192.0.0.1/',
+      'https://198.18.0.1/',
+      'https://[::]/',
+      'https://[::ffff:127.0.0.1]/x',
+      'https://[::ffff:a9fe:a9fe]/',
+      'https://localhost./',
+      'https://metadata.google.internal./',
+    ]) {
+      expect(() =>
+        figmaToolArguments('FIGMA_CREATE_DEV_RESOURCES', {
+          dev_resources: [{ file_key: KEY, node_id: '12:345', name: 'Bad', url: badUrl }],
+        }),
+      ).toThrow()
+    }
     expect(() =>
       figmaToolArguments('FIGMA_UPDATE_DEV_RESOURCES', { dev_resources: [{ id: 'res_1' }] }),
     ).toThrow()
