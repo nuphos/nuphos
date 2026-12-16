@@ -128,6 +128,9 @@ final class ChannelSession {
 
     /// A pushed change waits to be read: more changes before that read need no read of their own.
     private var changePending = false
+    /// Invoked when the team's change stream reports a change to another conversation
+    /// (such as a Bot's sub-Task starting or finishing), so the store can refresh promptly.
+    @ObservationIgnored var onOtherConversationChange: (@MainActor (String) -> Void)?
 
     /// Follows the team's changes, waking the chat for its own, and reconnects with backoff.
     private func followChanges(_ wake: AsyncStream<Wake>.Continuation) async {
@@ -142,10 +145,16 @@ final class ChannelSession {
             let started = ContinuousClock.now
             do {
                 // Three missed 5 s heartbeats is a dead stream.
-                for try await event in SSEClient.events(for: request, idleTimeout: .seconds(15), onOpen: { wake.yield(.up) })
-                where !changePending && JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId {
-                    changePending = true
-                    wake.yield(.changed)
+                for try await event in SSEClient.events(for: request, idleTimeout: .seconds(15), onOpen: { wake.yield(.up) }) {
+                    guard let changedId = JSONValue.parse(event.data)?["sessionId"]?.stringValue else { continue }
+                    if changedId == channelId {
+                        if !changePending {
+                            changePending = true
+                            wake.yield(.changed)
+                        }
+                    } else {
+                        await MainActor.run { onOtherConversationChange?(changedId) }
+                    }
                 }
             } catch SSEClient.Failure.badStatus(404, _) {
                 // A backend from before the push has no such route: the chat keeps polling.

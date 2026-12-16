@@ -1114,8 +1114,19 @@ final class AgentStore {
     }
 
     private var poller: Task<Void, Never>?
+    private var changeRefresh: Task<Void, Never>?
     /// When a refused poll last read the teams again.
     private var teamsRecheckedAt: ContinuousClock.Instant?
+
+    /// Refreshes the conversations list and runtime observations promptly when an open
+    /// chat's change stream reports activity in another conversation (e.g. a sub-Task).
+    func refreshOnChange() {
+        guard loadsHistory, changeRefresh == nil else { return }
+        changeRefresh = Task { [weak self] in
+            defer { self?.changeRefresh = nil }
+            await self?.pollOnce()
+        }
+    }
 
     /// Keeps the list fresh for as long as the store lives — also while
     /// a chat sits on top of the list — so replies running elsewhere (desktop,
