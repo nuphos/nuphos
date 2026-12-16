@@ -122,8 +122,13 @@ test('a runtime thread going idle releases held text first', () => {
 
 test('sealed text is never held, so it stays ahead of the tool call that follows', () => {
   const { live, emitted } = collect()
-  // Envelopes back to back whose ciphertext happens to spell a token's first letters.
-  const sealed = [`e2e1.1.${'A'.repeat(40)}eyJ${'B'.repeat(40)}`, `e2e1.1.${'C'.repeat(60)}ey`]
+  // Envelopes back to back whose ciphertext happens to spell a token's first letters, even
+  // right after a `-`, where a token glued to it would begin.
+  const sealed = [
+    `e2e1.1.${'A'.repeat(40)}eyJ${'B'.repeat(40)}`,
+    `e2e1.1.${'D'.repeat(40)}-eyJ${'E'.repeat(40)}`,
+    `e2e1.1.${'C'.repeat(60)}ey`,
+  ]
 
   for (const envelope of sealed) live.deliver({ kind: 'text', text: envelope })
   live.deliver({ kind: 'status', status: 'active' })

@@ -31,7 +31,7 @@ function pendingTokenStart(text: string): number {
 
     if (sealed && tail[at - 1] !== '-') continue
     // A token's fixed beginning, or the run ending partway into one.
-    if (TOKEN_STARTS.some((start) => rest.startsWith(start.slice(0, 3)) || start.startsWith(rest)))
+    if (TOKEN_STARTS.some((start) => rest.startsWith(start) || start.startsWith(rest)))
       return run + at
   }
 
