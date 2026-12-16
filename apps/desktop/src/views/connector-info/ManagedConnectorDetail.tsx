@@ -27,20 +27,15 @@ export function ManagedConnectorInfoView({
   onConnectionsChanged: () => void
 }) {
   const [mcpOpen, setMcpOpen] = useState(false)
-  const entry: ManagedConnectorView = connector ?? {
-    id: 'monid',
-    name: 'Monid',
-    status: 'not_configured',
-  }
-  const catalogItem = CATALOG.flatMap((category) => category.items).find(
-    (item) => item.key === entry.id,
-  )
-  const description =
-    entry.status === 'included' || entry.status === 'exhausted'
-      ? (catalogItem?.description ?? t('Web search, scraping, and data enrichment endpoints.'))
-      : t('Web search, scraping, and data enrichment endpoints.')
+  const id = connector?.id ?? 'monid'
+  const name = connector?.name ?? 'Monid'
+  const catalogItem = CATALOG.flatMap((category) => category.items).find((item) => item.key === id)
+  const neutral = t('Web search, scraping, and data enrichment endpoints.')
   const badge =
-    entry.status === 'included' || entry.status === 'exhausted' ? t('Included') : undefined
+    connector && (connector.status === 'included' || connector.status === 'exhausted')
+      ? t('Included')
+      : undefined
+  const description = badge ? (catalogItem?.description ?? neutral) : neutral
 
   return (
     <div
@@ -50,12 +45,14 @@ export function ManagedConnectorInfoView({
     >
       <div className="w-full px-8 pb-8 pt-2">
         <ConnectorInfoHeader
-          provider={entry.id}
-          providerLabel={entry.name}
+          provider={id}
+          providerLabel={name}
           description={description}
           badge={badge}
         />
-        <ManagedConnectorDetail connector={entry} onAddCustomMcp={() => setMcpOpen(true)} />
+        {connector && (
+          <ManagedConnectorDetail connector={connector} onAddCustomMcp={() => setMcpOpen(true)} />
+        )}
       </div>
       <McpServerEditorDialog
         teamId={teamId}

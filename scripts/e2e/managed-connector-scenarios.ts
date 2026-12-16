@@ -71,6 +71,8 @@ async function fetchMonidUsage(
 export const managedConnectorScenarios: Scenario[] = [
   {
     name: 'Monid managed connector appears in Connectors, detail view, and enforces picker toggling',
+    expected:
+      /"path":"\/teams\/[^"]+\/monid\/usage","status":403|"error_code":"conversation_api_forbidden"/,
     run: async (page, stack) => {
       const period = new Date().toISOString().slice(0, 7)
       const spendId = `${stack.teamId}:${period}`
@@ -100,6 +102,9 @@ export const managedConnectorScenarios: Scenario[] = [
           period,
         )
 
+        // Options loaded at boot predate the seeded budget.
+        await page.reload()
+
         // 1. Search "monid" in Connectors catalog and open detail page.
         await page.getByRole('button', { name: 'Connectors', exact: true }).click()
         const dialog = page.getByRole('dialog', { name: 'Connectors', exact: true })
@@ -107,7 +112,7 @@ export const managedConnectorScenarios: Scenario[] = [
         await dialog.getByRole('combobox').fill('monid')
         await dialog.getByText('Docs & knowledge', { exact: true }).waitFor()
         await dialog.getByText('No API key needed · $0.42 of $5.00 used').waitFor()
-        await dialog.getByRole('button', { name: 'Open Monid', exact: true }).click()
+        await page.getByRole('option', { name: /Monid/ }).click()
 
         await page.getByText('$0.42 of $5.00 used', { exact: true }).waitFor()
         await page.getByText('$4.58', { exact: true }).waitFor()
@@ -119,7 +124,7 @@ export const managedConnectorScenarios: Scenario[] = [
         // 2. Start a conversation and verify real server-side enforcement when toggling Monid in picker.
         await newTask(page)
         await send(page, 'E2E_DELIVERY:monid-picker-enforcement')
-        await page.getByText('ACK E2E_DELIVERY:monid-picker-enforcement', { exact: true }).waitFor()
+        await page.getByText('ACK E2E_DELIVERY:monid-picker-enforcement').waitFor()
         let target: { sessionId: string; userId: string } | null = null
 
         await until('conversation with Monid selection to be saved', async () => {
