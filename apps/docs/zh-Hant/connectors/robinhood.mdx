@@ -1,0 +1,25 @@
+---
+title: Robinhood Trading MCP
+description: 透過個人 OAuth 2.1、逐對話明確啟用與僅限擁有者本人互動回合執行，連接你自己的 Robinhood Trading MCP 帳戶。
+---
+
+在 **Connectors → Personal → Robinhood** 連接你個人的 **Robinhood Trading MCP** 帳戶（`https://agent.robinhood.com/mcp/trading`）。
+
+## 可用性與總開關
+
+- **全環境預設關閉：** Robinhood 連接器在所有部署方式（Helm、Docker Compose、Railway 與本地開發）中皆預設關閉。必須明確設定後端 `NUPHOS_ROBINHOOD_MCP_ENABLED=true` 與桌面端 `VITE_ROBINHOOD_MCP_ENABLED=true` 才會啟用。
+- **即時總開關（Kill Switch）：** 關閉 `NUPHOS_ROBINHOOD_MCP_ENABLED` 會立即停用 OAuth 啟動、從憑證選項隱藏、停止掛載至對話，並讓 `/personal-mcp/robinhood` 直接回傳 `404`——即使先前已授權的帳戶也會立刻停止代理。
+- **啟用前提（#7356）：** 在 #7356 落地前請勿啟用（Do not enable until #7356 ships）；在此之前，委託單僅受技能提示詞與 Robinhood 的 Trade approvals 保護。
+- **本地開發（`localhost`）：** 在叢集外啟用時，後端允許 `http://localhost:<port>/personal-credentials/robinhood/callback`；叢集內部署必須使用 HTTPS 的 `NUPHOS_PUBLIC_BACKEND_URL` 並先完成 Robinhood 回呼網域白名單核准。
+
+## 隔離與權限邊界
+
+- **僅限個人使用：** 授權憑證按使用者獨立儲存，絕不與團隊成員或團隊共用。
+- **必須明確勾選：** Robinhood 預設不勾選，也不會被對話憑證選擇器中的 **All** 自動納入，需在要使用的對話中手動啟用。
+- **僅限擁有者本人互動回合：** 共享對話中的其他成員以及所有非人工／自動回合（Trigger、Webhook、郵件／行事曆事件、Bot 自動執行與子代理 Task）絕不會掛載 `robinhood` MCP 伺服器，代理層亦會在後端直接拒絕（`403`）。
+- **後端代理注入權杖：** OAuth 2.1 存取與重新整理權杖加密儲存於 Nuphos 後端，由個人 MCP 代理於後端注入，原始權杖絕不進入執行環境或沙箱。
+
+## 交易安全
+
+- **開啟 Robinhood App 內 Trade approvals：** Robinhood 的 **Trade approvals** 預設為關閉。請在 Robinhood 手機 App 中開啟，讓每筆委託都在 Robinhood 端再次經你確認——這是獨立的強制把關層。
+- **技能引導的逐筆委託核准卡片：** 內建 `robinhood` skill 會指引模型直接執行唯讀查詢，並在下單、改單或撤單前先彈出固定格式核准卡片（列出 `Action`、`Symbol`、`Side`、`Quantity / Amount`、`Order type & price`、`Time in force` 與 `Account`）。請注意此卡片屬於 skill／提示詞引導，並非後端密碼學閘門；後端參數綁定下單閘門由 #7356 追蹤，在 #7356 落地前功能開關預設維持關閉。
