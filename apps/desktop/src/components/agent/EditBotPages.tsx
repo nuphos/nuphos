@@ -3,12 +3,12 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { AvatarPicker } from '../../views/settings/AvatarPicker'
 import { Field } from '../../views/settings/shared'
 import { inputClasses } from '../../views/settings/styles'
 
 import { AgentAvatarGrid } from './AgentAvatarGrid'
 import { AvatarBackgroundPicker } from './AvatarBackgroundPicker'
-import { BotAvatarImage } from './BotAvatarImage'
 import { BotPersonaField } from './BotPersonaField'
 import { RuntimeSelector } from './panel/RuntimeSelector'
 import { PublicBotField } from './PublicBotField'
@@ -19,7 +19,7 @@ import type { BotPersona, BotPersonaValue } from './BotPersonaField'
 import type { RuntimeControl } from './panel/RuntimeSelector'
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotAvatarFile } from '../../lib/botAvatars'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 /** A Field for a group of controls: a label element would hand its clicks to the first one. */
 function Group({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -41,6 +41,7 @@ export function GeneralPage({
   background,
   onBackgroundChange,
   photo,
+  onUpload,
   isPublic,
   onPublicChange,
   runtime,
@@ -53,6 +54,8 @@ export function GeneralPage({
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
   photo?: string
+  /** Uploads a photo as the Bot's face at once, not with Save. */
+  onUpload: (image: Uint8Array) => Promise<void>
   /** Whether teammates may add the Bot to their chats; unknown until the directory is read. */
   isPublic?: boolean
   onPublicChange?: (isPublic: boolean) => void
@@ -71,32 +74,35 @@ export function GeneralPage({
 
   return (
     <>
-      <div className="flex items-end gap-4">
-        {shown ? (
-          <span className="relative size-14 shrink-0">
-            {tint && (
-              <span className="absolute inset-0 rounded-full" style={{ background: tint }} />
-            )}
-            <BotAvatarImage file={shown} className="relative size-14 object-contain" />
-          </span>
-        ) : (
-          <img src={photo} alt="" className="size-14 shrink-0 rounded-full object-cover" />
-        )}
-        <div className="min-w-0 flex-1">
-          <Field label={t('Name')}>
-            <input
-              autoFocus
-              maxLength={120}
-              value={name}
-              onChange={(event) => onNameChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
-              }}
-              className={inputClasses}
-            />
-          </Field>
+      <Field label={t('Name')}>
+        <input
+          autoFocus
+          maxLength={120}
+          value={name}
+          onChange={(event) => onNameChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault()
+          }}
+          className={inputClasses}
+        />
+      </Field>
+      <Group label={t('Avatar')} hint={t('A new photo takes effect right away, without Save.')}>
+        {/* The picked tint shows behind the character; a photo has none. */}
+        <div
+          className="[&_img]:[background:var(--bot-avatar-background)]"
+          style={
+            {
+              '--bot-avatar-background': shown ? tint : 'none',
+            } as CSSProperties
+          }
+        >
+          <AvatarPicker
+            src={shown ? `/bot-avatars/${shown}` : photo}
+            name={name}
+            onUpload={onUpload}
+          />
         </div>
-      </div>
+      </Group>
       <Group label={t('Character')}>
         <AgentAvatarGrid
           value={avatar}
