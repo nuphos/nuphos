@@ -135,11 +135,9 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat. One
   // teammate's Bot asked by this Bot alone is their direct chat, which both owners read (#6620).
   const direct = invitees.length === 0 && (await onlyTeammatesBot(agents, self.userId))
+  const flag = direct ? { botToBot: true as const } : { group: true as const }
 
-  await agentConversations().updateOne(
-    { sessionId },
-    { $set: direct ? { botToBot: true } : { group: true } },
-  )
+  await agentConversations().updateOne({ sessionId }, { $set: flag })
   for (const id of [speaker.sessionId, ...agents]) {
     const chat = await addChannelAgent(sessionId, id, self.userId)
 
@@ -258,23 +256,23 @@ export function channelToolModule(): PreviewToolModule {
               ? []
               : [...refs.slice(0, 10 - cards.length), ...cards].map(entityRefPart)
 
-            try {
-              await postAsAgent(
-                id,
-                speaker,
-                text,
-                [...parts, ...objects],
-                replyTo,
-                undefined,
-                self.sessionId,
-                parsed.data.inThread === true,
-              ).then((sent) => sent ?? Promise.reject(new Error('The Bot is not in this channel.')))
-            } catch (err) {
-              // A card whose post never went out points at nothing.
-              if (typeof requestId === 'string')
-                await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId)
-              throw err
-            }
+            await postAsAgent(
+              id,
+              speaker,
+              text,
+              [...parts, ...objects],
+              replyTo,
+              undefined,
+              self.sessionId,
+              parsed.data.inThread === true,
+            )
+              .then((sent) => sent ?? Promise.reject(new Error('The Bot is not in this channel.')))
+              .catch(async (err: unknown) => {
+                // A card whose post never went out points at nothing.
+                if (typeof requestId === 'string')
+                  await withdrawInputRequest(ctx.sessionId, requestOwner(ctx), requestId)
+                throw err
+              })
             const posted = { posted: true, channelId: id, files: files.length }
             // Only a hint: the post is already out, and a failed check changes nothing.
             const hint = (await hiddenFromSomeone(channel, ctx.teamId, refs).catch(() => false))
