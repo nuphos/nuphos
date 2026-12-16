@@ -207,7 +207,6 @@
               {
                 "group": "Data, Documents & Email",
                 "pages": [
-                  "connectors/mongodb",
                   "connectors/monid",
                   "connectors/upstash",
                   "connectors/notion",
@@ -422,7 +421,6 @@
               {
                 "group": "資料、文件與郵件",
                 "pages": [
-                  "zh-Hant/connectors/mongodb",
                   "zh-Hant/connectors/monid",
                   "zh-Hant/connectors/upstash",
                   "zh-Hant/connectors/notion",
@@ -641,7 +639,6 @@
               {
                 "group": "数据、文档与邮件",
                 "pages": [
-                  "zh-Hans/connectors/mongodb",
                   "zh-Hans/connectors/monid",
                   "zh-Hans/connectors/upstash",
                   "zh-Hans/connectors/notion",
