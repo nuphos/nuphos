@@ -214,7 +214,7 @@ test('the session-homes job removes a home where the adapter made it', (t) => {
   assert.equal(readdirSync(homes).length, 1)
 })
 
-test('only a machine Nuphos made also runs the panel scripts the backend sends', () => {
+test('every computer runs the panel scripts the backend sends, with their budget', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'bundle-'))
   const bundled = { ...launch, bundle: { ...launch.bundle, root } }
   const node = ['/usr/bin/env', 'ELECTRON_RUN_AS_NODE=1', launch.nodeExecPath]
@@ -224,14 +224,10 @@ test('only a machine Nuphos made also runs the panel scripts the backend sends',
     writeFileSync(path.join(root, 'panel-job.mjs'), '')
     if (process.platform === 'win32') return
 
-    const attachments = [...node, path.join(root, 'attachment-job.mjs')]
-
-    assert.deepEqual(jobsOf(openabEnv(bundled)), { attachments })
-    assert.equal(openabEnv(bundled).OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS, undefined)
-    const env = openabEnv({ ...bundled, ownsMachine: true })
+    const env = openabEnv(bundled)
 
     assert.deepEqual(jobsOf(env), {
-      attachments,
+      attachments: [...node, path.join(root, 'attachment-job.mjs')],
       panel: [...node, '--max-old-space-size=512', path.join(root, 'panel-job.mjs')],
     })
     assert.equal(env.OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS, '300000')
