@@ -69,7 +69,7 @@ export function BindVercelDialog({ open, teamId, onClose, onBound }: Props) {
       onClose={close}
       title={t('Connect {name}', { name: 'Vercel' })}
       description={t(
-        'Connect Vercel through Composio with Vercel OAuth to read projects, deployments, logs and domains. The connection is read-only. Access starts with the authorizing member only.',
+        'Connect Vercel through Composio with Vercel OAuth to inspect and manage projects, deployments, logs, domains and Blob stores. Environment variable read APIs, auth tokens, team membership changes, domain purchases and project deletions stay blocked. Access starts with the authorizing member only.',
       )}
       width={460}
     >

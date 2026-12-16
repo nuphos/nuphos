@@ -12,7 +12,6 @@ export {
   getPlan,
   getPlanDocument,
   listActivePlansForConversation,
-  listMongoDatabasePlanDocuments,
   listPlans,
 } from './plans/queries'
 export { closePlan } from './plans/close'

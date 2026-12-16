@@ -133,6 +133,14 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     override suspend fun online(runtimeId: String, wake: Boolean): Boolean =
         execute("${runtimePath(runtimeId)}/status${if (wake) "?wake=1" else ""}", "GET", expected = 200)["online"]
             ?.let { it as? JsonPrimitive }?.booleanOrNull ?: throw NuphosApi.Failure.InvalidResponse
+    /** The software on the runtime's computer, which every runtime on it reports alike; null while the computer reports none. */
+    suspend fun computerUpdate(runtimeId: String): ComputerUpdate.Update? =
+        ComputerUpdate.decode(execute("${runtimePath(runtimeId)}/status", "GET", expected = 200))
+    /** Installs one [target] from `runtimeUpdate.targets`: the runtime restarts Nuphos on the computer, a CLI only that CLI. */
+    suspend fun updateComputer(runtimeId: String, target: String) {
+        require(target.matches(Regex("[a-z0-9-]{1,64}")))
+        execute("${runtimePath(runtimeId)}/update", "POST", buildJsonObject { put("target", target) }.toString(), 202)
+    }
     override suspend fun start(runtimeId: String) = decodeLogin(execute(loginPath(runtimeId), "POST", "", 202))
     override suspend fun login(runtimeId: String) = decodeLogin(execute(loginPath(runtimeId), "GET", expected = 200))
     override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin {

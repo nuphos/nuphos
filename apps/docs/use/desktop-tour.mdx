@@ -105,6 +105,10 @@ while Nuphos is open on it.
   in isolation on Desktop, iOS and Android: it keeps no data between visits and
   makes no network requests of its own, apart from scripts, styles and fonts
   from a few public CDNs. A link in it opens in your browser when you tap it.
+- **Mermaid diagrams.** Fenced `mermaid` blocks render inline without trapping
+  chat scrolling. Select a diagram or its expand icon to inspect it fullscreen
+  with pan, zoom buttons and **⌘+** / **⌘−** / **⌘0** (**Ctrl+** / **Ctrl−** /
+  **Ctrl+0** on Windows and Linux).
 - **Terminals.** Open a terminal for a development server or a shell that you
   and your Bot both use. Closing its tab ends the shell. For short commands, see
   [local command execution](/agent/local-commands).
@@ -151,6 +155,12 @@ These use macOS keys. On Windows and Linux, use **Ctrl** instead of **⌘**.
   10 minutes without keyboard or mouse input while no Task is running.
 - **Self-hosted backend:** The app checks for updates only when you ask — open
   **Settings** → **Updates** and choose **Check for updates**.
+
+On macOS, a copy that runs from the disk image or the Downloads folder can't
+update, because macOS keeps those locations read-only. **Settings** → **Updates**
+says so and hides **Check for updates**, and when it opens, Nuphos offers to move
+itself to Applications and reopen from there. You can also quit Nuphos, drag it to
+Applications in Finder, and open it from there.
 
 When an update is ready, you can install it immediately by choosing **Restart**
 in **Settings** → **Updates** (or opening **Help** and choosing **Restart to

@@ -26,6 +26,7 @@ import { Button } from '../ui/button'
 import { toast } from '../ui/toast'
 
 import { AdvancedPage, GeneralPage } from './EditBotPages'
+import { useBotPersona } from './useBotPersona'
 import { useTeamDirectory } from './useTeamDirectory'
 
 import type { RuntimeControl } from './panel/RuntimeSelector'
@@ -125,6 +126,7 @@ export function EditBotDialog({
     () => listedConversation(teamId, sessionId)?.instructions ?? '',
   )
   const [instructions, setInstructions] = useState(savedInstructions)
+  const personality = useBotPersona(teamId, page === 'general', instructions, setInstructions)
   // Whether teammates may add this Bot to their chats, as the team directory has it for its owner.
   const viewerId = useCurrentUser()?.id
   const directory = useTeamDirectory(teamId)
@@ -195,7 +197,12 @@ export function EditBotDialog({
           <Button type="button" variant="secondary" size="sm" disabled={saving} onClick={onClose}>
             {t('Cancel')}
           </Button>
-          <Button type="submit" form={formId} size="sm" disabled={saving || !draft.trim()}>
+          <Button
+            type="submit"
+            form={formId}
+            size="sm"
+            disabled={saving || personality.busy || !draft.trim()}
+          >
             {saving && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
             {t('Save')}
           </Button>
@@ -230,6 +237,11 @@ export function EditBotDialog({
                 isPublic={isPublic}
                 onPublicChange={setPublicDraft}
                 runtime={runtime}
+                persona={{
+                  value: personality.persona,
+                  onChange: (next) => void personality.choose(next),
+                  busy: personality.busy,
+                }}
               />
             ) : (
               <AdvancedPage

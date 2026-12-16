@@ -1,9 +1,8 @@
 import { Container, Server } from 'lucide-react'
 
 import { CloudLogo } from '../components/CloudLogo'
-import { DatabaseEngineGlyph } from '../components/DatabaseEngineIcon'
 
-import type { DatabaseConnection, Scope } from '../types'
+import type { Scope } from '../types'
 import type { AccountSet } from './workspaceTabState'
 
 /**
@@ -17,7 +16,6 @@ import type { AccountSet } from './workspaceTabState'
 export function scopeChip(
   scope: Scope,
   accounts: AccountSet | undefined,
-  databaseConnections: DatabaseConnection[] = [],
   clusterLabel?: string | null,
 ): { label: string; icon: React.ReactNode } | null {
   const chip = (label: string | null | undefined, icon: React.ReactNode) =>
@@ -83,14 +81,6 @@ export function scopeChip(
         accounts?.uptimeKuma.find((i) => i.id === scope.instanceId)?.label,
         <CloudLogo provider="uptime-kuma" size={14} />,
       )
-    case 'database-connection': {
-      const connection = databaseConnections.find((c) => c.id === scope.connectionId)
-
-      return chip(
-        connection?.name,
-        <DatabaseEngineGlyph engine={connection?.engine} className="h-3.5 w-3.5" />,
-      )
-    }
     case 'compliance-integration':
       return chip(
         (scope.provider === 'vanta' ? accounts?.vanta : accounts?.secureframe)?.find(

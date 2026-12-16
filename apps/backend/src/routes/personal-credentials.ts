@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { answerCustomMcpSignInAsks } from '@/lib/agent/credential-asks'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
@@ -67,7 +68,11 @@ personalCredentialRoutes.post('/:provider/complete', requireAuth, async (c) => {
   const rawProvider = c.req.param('provider')
 
   if (rawProvider === CUSTOM_MCP_PROVIDER) {
-    return c.json(await claimCustomMcpOAuth(c.get('userId'), body.state, body.code))
+    const claimed = await claimCustomMcpOAuth(c.get('userId'), body.state, body.code)
+
+    void answerCustomMcpSignInAsks(c.get('userId'), claimed.teamId, claimed.serverId)
+
+    return c.json(claimed)
   }
 
   return c.json(
@@ -112,7 +117,7 @@ personalCredentialRoutes.get('/:provider/callback', async (c) => {
     const staged =
       provider === CUSTOM_MCP_PROVIDER
         ? await stageCustomMcpOAuth(state, code, c.req.query('iss'))
-        : await stagePersonalCredentialOAuth(provider, state, code)
+        : await stagePersonalCredentialOAuth(provider, state, code, c.req.query('iss'))
 
     return back({ provider, ...staged })
   } catch (error) {

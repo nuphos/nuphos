@@ -95,6 +95,7 @@
                   "use/tasks",
                   "use/boards",
                   "use/approvals",
+                  "use/point-and-ask",
                   "use/mobile"
                 ]
               },
@@ -207,11 +208,11 @@
               {
                 "group": "Data, Documents & Email",
                 "pages": [
-                  "connectors/mongodb",
                   "connectors/monid",
                   "connectors/upstash",
                   "connectors/notion",
                   "connectors/plaud",
+                  "connectors/robinhood",
                   "connectors/resend",
                   "connectors/supabase"
                 ]
@@ -422,11 +423,11 @@
               {
                 "group": "資料、文件與郵件",
                 "pages": [
-                  "zh-Hant/connectors/mongodb",
                   "zh-Hant/connectors/monid",
                   "zh-Hant/connectors/upstash",
                   "zh-Hant/connectors/notion",
                   "zh-Hant/connectors/plaud",
+                  "zh-Hant/connectors/robinhood",
                   "zh-Hant/connectors/resend",
                   "zh-Hant/connectors/supabase"
                 ]
@@ -641,11 +642,11 @@
               {
                 "group": "数据、文档与邮件",
                 "pages": [
-                  "zh-Hans/connectors/mongodb",
                   "zh-Hans/connectors/monid",
                   "zh-Hans/connectors/upstash",
                   "zh-Hans/connectors/notion",
                   "zh-Hans/connectors/plaud",
+                  "zh-Hans/connectors/robinhood",
                   "zh-Hans/connectors/resend",
                   "zh-Hans/connectors/supabase"
                 ]
@@ -754,6 +755,18 @@
     {
       "source": "/self-host",
       "destination": "/developers/self-host"
+    },
+    {
+      "source": "/connectors/mongodb",
+      "destination": "/connectors/overview"
+    },
+    {
+      "source": "/zh-Hant/connectors/mongodb",
+      "destination": "/zh-Hant/connectors/overview"
+    },
+    {
+      "source": "/zh-Hans/connectors/mongodb",
+      "destination": "/zh-Hans/connectors/overview"
     }
   ]
 }

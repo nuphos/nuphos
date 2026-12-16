@@ -1,6 +1,6 @@
 ---
 title: "Mobile app"
-description: "Use Nuphos on iPhone or Android: sign in, follow your Bots, answer your Inbox and manage where you're signed in."
+description: "Use Nuphos on iPhone or Android: sign in, follow your Bots, browse Boards, answer your Inbox and manage where you're signed in."
 ---
 
 The Nuphos mobile app lets you keep up with your Bots when you're away from your
@@ -40,22 +40,30 @@ phone.
 You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
 [Tasks](/concepts#task) as on your computer.
 
-{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks and Inbox pages */}
+{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks, Inbox and Boards pages */}
 
 ## What you can do on your phone
 
 - **Talk to your Bots.** Open a Bot's chat and send a message, just like on
   your computer.
 - **Speak instead of typing.** Tap the microphone in a chat and your words
-  become text. Voice input comes with a Nuphos subscription. On iPhone and iPad,
-  if your team doesn't have one, the app shows the plans before it records
-  anything, and an Admin can
+  become text. Voice input comes with a Nuphos subscription. If your team doesn't
+  have one, the app tells you before it records anything. On iPhone and iPad it
+  also shows the plans, and an Admin can
   [subscribe there](/billing#subscribe-from-iphone-or-ipad).
   On a [self-hosted server](/developers/self-host#operate-and-upgrade) it works
   once the server's admin turns it on.
+- **Call a Bot by voice (iOS).** In a 1:1 Bot chat, tap the waveform button in
+  the empty composer to start a live voice call. Spoken requests and the Bot's
+  full replies stay in the chat transcript. Live voice comes with a Nuphos
+  subscription and shares your team's monthly voice minutes (an Admin can
+  [subscribe from iPhone or iPad](/billing#subscribe-from-iphone-or-ipad)). On a
+  [self-hosted server](/developers/self-host#operate-and-upgrade), the call
+  button appears once the server's admin configures live voice.
 - **Start new work.** Create a new Bot, Task or
   [Group Chat](/concepts#group-chat).
 - **Follow a Task.** Watch its progress and send a correction while it works.
+- **Browse your team's Boards (iPhone and iPad).** Open the **Boards** tab to view pinned Boards and folders in your team's shared order, open a Board inside a sandboxed viewer, and reload it. Editors and Administrators can pin or unpin Boards for the team. See [Boards](/use/boards#boards-on-iphone-and-ipad).
 - **Watch a desktop.** Watch and control the desktop of a
   [computer](/concepts#computer) from Nuphos, or your Mac's
   own screen while Nuphos is open on it. Only you can open your Mac's screen,
@@ -63,6 +71,10 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   Mac password. macOS
   asks once for Screen Recording and Accessibility access, and your Mac shows a
   notice while your phone has control.
+- **Manage your connectors.** Open **Connectors** to connect your own accounts,
+  such as GitHub, Gmail or Outlook, and to see what your team has connected.
+  Only an Admin can connect a team connector. See
+  [Connectors](/connectors/overview).
 
 ## Answer your Inbox
 
@@ -86,6 +98,33 @@ Not ready to answer? Tap **Snooze** to bring it back in 1 hour, tomorrow at
 You can add a reason, and the Bot sees it.
 
 {/* manual-shot: mobile-android-inbox — the Android app Inbox page with one open question and its Snooze and Dismiss buttons */}
+
+## Check on Tasks your Bots delegate
+
+When your Bot hands a bigger job to a Task, that Task works in the background
+without sending push notifications. You can check on it from your phone.
+
+<Steps>
+  <Step title="Open the Bot's chat">
+    Open the chat with your Bot.
+  </Step>
+  <Step title="Open Bot details">
+    Tap the Bot's name at the top of the chat to open **Bot details**.
+  </Step>
+  <Step title="Open a Task">
+    Under **Sub-tasks**, tap a Task to open it.
+  </Step>
+</Steps>
+
+You'll know it worked when the Task's chat opens and shows its latest progress.
+
+When the Bot names a Task in a message, the message shows it as a card with the
+Task's current state. Tap the card to open the Task. A card for a Task you can't
+open reads **Item unavailable**.
+
+To learn what the Desktop app shows, and what teammates see when they chat with
+your public Bot, see
+[Check on Tasks your Bot delegates](/use/bots#check-on-tasks-your-bot-delegates).
 
 ## Chat on Apple Watch
 

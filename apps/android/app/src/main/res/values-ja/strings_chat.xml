@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">%1$s に受信トレイから回答</string>
     <string name="chat_action_failed_retry">操作に失敗しました。もう一度お試しください。</string>
     <string name="chat_task_actions">タスク操作</string>
-    <string name="chat_share">共有</string>
     <string name="chat_menu_desktop">デスクトップ</string>
     <string name="chat_menu_work_tools">作業ツール</string>
     <string name="chat_menu_unwatch">ウォッチ解除</string>
@@ -102,8 +101,8 @@
     <string name="chat_share_remove">削除</string>
     <string name="chat_share_owner_only">アクセスできるユーザーを変更できるのはオーナーのみです。</string>
     <string name="chat_share_added">%1$s を追加しました</string>
-    <string name="chat_share_undo_invite">招待を取り消す</string>
-    <string name="chat_share_add_people">ユーザーを追加</string>
+    <string name="chat_share_undo_invite">元に戻す</string>
+    <string name="chat_share_add_people">メンバーを追加</string>
     <string name="chat_share_search_teammates">チームメンバーを検索</string>
     <string name="chat_share_no_teammates">追加できるチームメンバーはいません</string>
     <string name="chat_share_computer_title">このコンピューターの使用も許可しますか？</string>
@@ -180,7 +179,7 @@
     <string name="tool_card_open">開く</string>
     <string name="tool_card_document">ドキュメント</string>
     <string name="tool_card_code">コード</string>
-    <string name="chat_share_access_invited">招待されたユーザーのみ</string>
+    <string name="chat_share_access_invited">追加されたユーザーのみ</string>
     <string name="chat_share_access_view">チームが閲覧可</string>
     <string name="chat_share_access_reply">チームが閲覧・返信可</string>
     <string name="chat_share_can_reply">返信可</string>

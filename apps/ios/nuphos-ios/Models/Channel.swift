@@ -179,8 +179,8 @@ enum ChannelItem: Equatable, Sendable {
     case record(String)
     /// "Answered in Inbox", under the last answer of a question card.
     case answeredInInbox(ChannelPost)
-    /// Agents in a turn right now.
-    case typing([ChannelAgent])
+    /// Agents in a turn right now, or a 1:1 Bot's compact fallback working line.
+    case typing([ChannelAgent], fallback: Bool = false)
     /// In a Bot's chat: a question the Bot or an agent under it waits on (#1848).
     case question(BotQuestion)
     /// In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it.
@@ -197,7 +197,8 @@ extension ChannelPost {
     /// Posts, the loop guard's lines and the typing bubble, as rows.
     static func items(posts: [ChannelPost], events: [AgentConversationDetail.TimelineEvent],
                       typing: [ChannelAgent], questions: [BotQuestion] = [],
-                      cards: [(at: Date, card: ToolCard)] = []) -> [(id: String, item: ChannelItem)] {
+                      cards: [(at: Date, card: ToolCard)] = [],
+                      fallback: ChannelAgent? = nil) -> [(id: String, item: ChannelItem)] {
         var rows: [(at: Date, id: String, item: ChannelItem)] = []
         var previous: Date?
         for (index, post) in posts.enumerated() {
@@ -231,6 +232,7 @@ extension ChannelPost {
             a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at
         }.map { (id: $0.element.id, item: $0.element.item) }
         if !typing.isEmpty { sorted.append((id: "typing", item: ChannelItem.typing(typing))) }
+        else if let fallback { sorted.append((id: "typing", item: ChannelItem.typing([fallback], fallback: true))) }
         return sorted
     }
 }

@@ -45,12 +45,13 @@ function historyRow(
     return { ...base, label: item?.label ?? t('Page'), icon: item?.icon ?? MessageSquare }
   }
   if (entry.sessionId === null) return { ...base, label: t('New chat'), icon: SquarePen }
-  const chat = chatOf(entry.sessionId)
+  const chat = chatOf(entry.botTaskSessionId ?? entry.sessionId) ?? chatOf(entry.sessionId)
+  const title = chat?.title || chat?.firstMessage || t('Untitled chat')
 
   return {
     ...base,
-    label: chat?.title || chat?.firstMessage || t('Untitled chat'),
-    chat: chat ?? { sessionId: entry.sessionId },
+    label: entry.botTaskSessionId ? `${title} · ${t('Task')}` : title,
+    chat: chat ?? { sessionId: entry.botTaskSessionId ?? entry.sessionId },
   }
 }
 

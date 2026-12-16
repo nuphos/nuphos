@@ -1,6 +1,6 @@
 ---
 title: "Trello"
-description: "Connect Trello so your Bot can read boards and create, update, move and comment on cards."
+description: "Connect Trello so your Bot can manage boards, lists, cards, labels, checklists, members and link attachments."
 ---
 
 The Trello **connector** lets your Bot work on your Trello boards. A connector is
@@ -46,11 +46,10 @@ You have 10 minutes to finish in the browser. After that, start again.
 
 Once the connection is on, your Bot can:
 
-- List your boards, and read their lists and cards.
-- Create lists, and rename, reorder or archive them.
-- Create cards, update their name, description and due date, or archive them.
-- Move a card to another list.
-- Comment on a card.
+- Search and list your boards, lists, cards, labels, members, checklists, comments and attachments.
+- Create and update boards (name, description and archive state) and lists.
+- Create, update, move, archive or delete cards, and post or edit comments.
+- Create and apply labels, manage checklists and check items, assign card members, and add or remove public HTTPS link attachments.
 
 For example:
 
@@ -104,11 +103,13 @@ from Nuphos. It does not revoke Composio's OAuth app in your Trello account
 settings — look for **Composio** in your Trello connected apps to revoke access
 there too.
 
-## What you can't do yet
+## What stays blocked
 
-- **Delete cards or lists.** Archive them instead, or delete them in Trello.
-- **Add labels, upload attachments or change board members.** Do these in
-  Trello.
+- **Delete boards or change board visibility, permissions or board members.** Do
+  these in Trello.
+- **Upload binary attachment files, manage webhooks or Power-Ups.** Link
+  attachments use public `https://` URLs; binary uploads and admin settings stay
+  in Trello.
 - **Let an Editor add Trello.** Ask an Admin to add it and share it with
   you.
 

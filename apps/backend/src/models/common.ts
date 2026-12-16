@@ -1,7 +1,6 @@
-/** Who the member connecting a binding chose to share it with. */
+/** Who the member connecting a binding chose to share it with: only them, or the team. */
 export type BindingShareChoice = {
-  mode: 'private' | 'team' | 'members'
-  memberIds: string[]
+  mode: 'private' | 'team'
 }
 
 export type BindingAccess = {

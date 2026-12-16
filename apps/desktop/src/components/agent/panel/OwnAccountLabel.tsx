@@ -18,7 +18,7 @@ export function OwnAccountLabel({
   provider: PersonalCredentialProvider
   accounts: { login: string }[]
 }) {
-  const prefix = isTeamScoped(provider) ? `${nameOf(provider)} · ` : ''
+  const prefix = isTeamScoped(provider) || provider === 'robinhood' ? `${nameOf(provider)} · ` : ''
   const you = (login: string) => `${prefix}${t('You ({login}) · Personal', { login })}`
   const row = ownAccountRow(
     accounts.map((account) => account.login),

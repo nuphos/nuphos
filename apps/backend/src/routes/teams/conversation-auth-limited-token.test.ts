@@ -7,6 +7,8 @@ import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared
 import { useAgentsIdentity } from '@/lib/test/doubles/agents-identity'
 import { useTokenRevocation } from '@/lib/test/doubles/token-revocation'
 
+import { limitCredentialAccess } from '@/routes/agent-sessions/shared'
+
 import { dispatchConversationTeamApi, requireUserOrConversationAuth } from './conversation-auth'
 
 // Revocation has its own suite; these tokens are never revoked.
@@ -64,6 +66,22 @@ describe('a limited token on the /teams mount', () => {
     expect(await get('/teams/team-1/agent-triggers/t1', false)).toBe('200 reached')
   })
 
+  test('session-trailer reaches the route for an unlimited token regardless of installation selection', async () => {
+    install({
+      getAgentCredentialAccess: () => Promise.resolve({ githubInstallationIds: ['166381069'] }),
+    })
+    expect(await get('/teams/team-1/github-installations/session-trailer', false)).toBe(
+      '200 reached',
+    )
+    install({ getAgentCredentialAccess: () => Promise.resolve({ githubInstallationIds: [] }) })
+    expect(await get('/teams/team-1/github-installations/session-trailer', false)).toBe(
+      '200 reached',
+    )
+    expect(await get('/teams/team-1/github-installations/session-trailer')).toContain(
+      'This token is limited to credentials',
+    )
+  })
+
   test('Slack mapping reads require an unlimited token in its own team', async () => {
     expect(await get('/teams/team-1/slack/mappings', false)).toBe('200 reached')
     expect(await get('/teams/team-1/slack/mappings')).toContain(
@@ -107,5 +125,56 @@ describe('cloud instance reads on the /teams mount', () => {
     for (const path of cloudReads) {
       expect(await get(path, false), path).toBe('200 reached')
     }
+  })
+})
+
+describe('managed connector routes (/monid/*) on the /teams mount', () => {
+  test('allows absent managedConnectorIds, rejects explicit empty list, and fails closed for limited tokens', async () => {
+    const monidPaths = ['/teams/team-1/monid/usage', '/teams/team-1/monid/proxy/v1/run']
+
+    // (a) Absent managedConnectorIds keeps team-wide reach for existing conversations.
+    install({ getAgentCredentialAccess: async () => ({ managedConnectorIds: undefined }) })
+    for (const path of monidPaths) {
+      expect(await get(path, false)).toBe('200 reached')
+    }
+
+    // (b) Explicitly deselected managedConnectorIds: [] returns 403 conversation_api_forbidden.
+    install({ getAgentCredentialAccess: async () => ({ managedConnectorIds: [] }) })
+    for (const path of monidPaths) {
+      const reply = await get(path, false)
+
+      expect(reply).toMatch(/^403 /u)
+      expect(reply).toContain('conversation_api_forbidden')
+    }
+
+    // (c) A credential-limited token without monid in its limit fails closed through limitCredentialAccess.
+    install({
+      getAgentCredentialAccess: async (agent) => {
+        const base = { managedConnectorIds: undefined as string[] | undefined }
+
+        return agent.credentialLimit ? limitCredentialAccess(base, agent.credentialLimit) : base
+      },
+    })
+    for (const path of monidPaths) {
+      const reply = await get(path, true)
+
+      expect(reply).toMatch(/^403 /u)
+      expect(reply).toContain('conversation_api_forbidden')
+    }
+
+    // A limited token whose limit explicitly names monid is allowed.
+    const monidLimitedToken = await mintPreviewMcpToken({
+      userId: '64b000000000000000000001',
+      sessionId: 'conv-1',
+      teamId: 'team-1',
+      apiOrigin: 'https://backend.test',
+      credentialLimit: { managedConnectorIds: ['monid'] },
+      resources: ['credential:monid/monid'],
+    })
+    const allowedRes = await app.request('/teams/team-1/monid/usage', {
+      headers: { Authorization: `Bearer ${monidLimitedToken}` },
+    })
+
+    expect(allowedRes.status).toBe(200)
   })
 })

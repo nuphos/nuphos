@@ -26,6 +26,10 @@ struct ChatComposerBar<Controls: View>: View {
     var focusRequest = 0
     var onSend: (ComposerSubmission) -> Void
     var onStop: (() -> Void)? = nil
+    /// Starts a live voice call from the empty composer slot when non-nil (1:1 Bot chats).
+    var onStartCall: (() -> Void)? = nil
+    /// Why a live voice call cannot start right now (e.g. an offline Bot).
+    var callDisabledReason: String? = nil
     /// Shown above the input while expanded (Credentials picker, permission mode).
     @ViewBuilder var controls: () -> Controls
 
@@ -612,7 +616,33 @@ struct ChatComposerBar<Controls: View>: View {
         }
     }
 
+    @ViewBuilder
     private var primaryButton: some View {
+        #if os(iOS)
+        if action != .stop, !hasPayload, let onStartCall {
+            let disabled = callDisabledReason != nil || preparingSubmission
+            Button(action: onStartCall) {
+                Image(systemName: "waveform")
+                    .font(Theme.Text.secondary.weight(.bold))
+                    .frame(width: 34, height: 34)
+                    .foregroundStyle(Theme.chatCanvas)
+                    .background(disabled ? Theme.muted.opacity(0.45) : Theme.heading, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .hoverEffect()
+            .disabled(disabled)
+            .accessibilityLabel("Start a voice call")
+            .accessibilityHint(callDisabledReason ?? "")
+            .accessibilityIdentifier("live-voice.call")
+        } else {
+            sendOrStopButton
+        }
+        #else
+        sendOrStopButton
+        #endif
+    }
+
+    private var sendOrStopButton: some View {
         let action = action
         return Button {
             if action == .stop { onStop?() } else { send() }

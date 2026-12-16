@@ -8,6 +8,7 @@ import electronUpdater from 'electron-updater'
 import { captureMain, captureMainException } from '../analytics.ts'
 import { isNuphosCloud } from '../api-endpoint.ts'
 
+import { appLocation, bundlePath, readOnlyLocation } from './app-location.ts'
 import { startAutoInstall } from './auto-update-electron.ts'
 import { isDev } from './env.ts'
 import { configureStableUpdateChannel } from './updater-channel.ts'
@@ -18,6 +19,7 @@ import {
 } from './updater-error.ts'
 import { markAppQuitting } from './window-session.ts'
 
+import type { AppLocation } from './app-location.ts'
 import type { UpdaterState } from './updater-state.ts'
 
 export const { autoUpdater } = electronUpdater
@@ -29,6 +31,8 @@ let updaterCheckTimer: ReturnType<typeof setInterval> | null = null
 let lastProgressAt = 0
 /** The version the last restart was meant to install, when the app came back older. */
 let failedVersion: string | null = null
+/** A Mac copy on a read-only volume, where Squirrel.Mac refuses every update. */
+let location: AppLocation = { kind: 'writable' }
 
 const watchers = new Set<() => void>()
 
@@ -63,6 +67,12 @@ let update: Promise<void> | null = null
  * emits 'error', which reports telemetry. With a self-hosted backend the app asks
  * the Nuphos release feed only when someone clicks Check for updates (`manual`). */
 export function checkForUpdates(manual = false) {
+  // Nothing to download: it could never install.
+  if (location.kind === 'read-only') {
+    setUpdaterState(location)
+
+    return
+  }
   if (!manual && !isNuphosCloud()) {
     if (updaterState.kind === 'idle') setUpdaterState({ kind: 'manual' })
 
@@ -112,10 +122,23 @@ async function downloadNewest(manual: boolean) {
       version,
       installerUrl: version === failedVersion ? installerUrl() : null,
     })
-  } catch {
+  } catch (err) {
+    if (stopIfReadOnly(err)) return
     // A failed check leaves a ready update on offer; a failed download leaves none.
     if (updaterState.kind !== 'ready') setUpdaterState({ kind: 'error' })
   }
+}
+
+/** A read-only volume the launch check missed: say so, and stop downloading. */
+function stopIfReadOnly(err: unknown): boolean {
+  if (!(err instanceof Error) || classifyUpdaterError(err.message) !== 'read_only_volume')
+    return false
+  const bundle = bundlePath(process.execPath)
+
+  location = bundle ? readOnlyLocation(bundle) : { kind: 'read-only', movable: false }
+  setUpdaterState(location)
+
+  return true
 }
 
 /** Squirrel.Mac takes the download from electron-updater, so it holds it a moment later. */
@@ -189,8 +212,22 @@ export function stopUpdatePolling() {
   updaterCheckTimer = null
 }
 
+/** Where this copy runs from, read once at launch: a running app does not move. */
+export function updateLocation(): AppLocation {
+  return location
+}
+
+function macAppLocation(): AppLocation {
+  const bundle =
+    process.platform === 'darwin' && app.isPackaged ? bundlePath(process.execPath) : null
+
+  return bundle ? appLocation(bundle) : { kind: 'writable' }
+}
+
 export function initAutoUpdaterEvents() {
   const shouldCaptureError = createUpdaterErrorDedupe()
+
+  location = macAppLocation()
 
   failedVersion = readFailedRestart()
   if (failedVersion) {

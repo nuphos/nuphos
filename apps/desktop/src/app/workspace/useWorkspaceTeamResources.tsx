@@ -87,6 +87,7 @@ export function useWorkspaceTeamResources(a: Args) {
             resend: bundle.resend ?? [],
             trello: bundle.trello ?? [],
             instabox: bundle.instabox ?? [],
+            managedConnectors: bundle.managedConnectors ?? [],
             tencent: bundle.tencent ?? [],
             aliyun: bundle.aliyun ?? [],
             volcengine: bundle.volcengine ?? [],

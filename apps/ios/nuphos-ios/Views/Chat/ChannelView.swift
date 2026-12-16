@@ -9,6 +9,7 @@ struct ChannelView: View {
     @Environment(AgentStore.self) private var store
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
     /// Opens a Task over this chat by its id and title: the Bot's own, or one it dispatched.
     var onboardingTarget: PushTarget? = nil
     var openTask: (String, String) -> Void = { _, _ in }
@@ -38,6 +39,11 @@ struct ChannelView: View {
     /// A to-do, Inbox card or Trigger a post named, open over the chat (#6602).
     @State private var shownEntity: ResolvedEntity?
     @State private var switchError: String?
+    /// Live voice availability and active 1:1 Bot voice call (#7392).
+    @State private var voiceUsage: LiveVoiceUsage?
+    @State private var liveCall: LiveVoiceSession?
+    @State private var liveCallNotice: LiveVoiceSession.EndReason?
+    @State private var liveCallNeedsSubscription = false
     private var botPresenceState: String? {
         channel.agents.first { $0.sessionId == channel.botId }?.presence?.state
     }
@@ -140,8 +146,35 @@ struct ChannelView: View {
 
     private var rows: [ChatRow] {
         ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list, cards: cards)
+                          questions: channel.questions.list, cards: cards, fallback: fallbackBot)
             .map { ChatRow.channel(id: $0.id, item: $0.item) }
+    }
+
+    /// Compact fallback indicator when this 1:1 Bot's main Task or a sub-Task runs
+    /// and the chat renders no other in-progress indicator.
+    private var fallbackBot: ChannelAgent? {
+        guard channel.loaded, channel.loadError == nil, let botId = channel.botId else { return nil }
+        let team = channel.teamId
+        let botRow = store.botsById[botId] ?? store.historyById[botId]
+        let botObs = store.observations.value(team: team, session: botId)
+        let descendants = BotChatFallback.descendants(of: botId, in: store.conversations)
+        let show = BotChatFallback.shouldShow(
+            botId: botId,
+            channelId: channel.channelId,
+            botRow: botRow,
+            botObservation: botObs,
+            botPresenceState: botPresenceState,
+            descendants: descendants,
+            observationOf: { store.observations.value(team: $0.teamId ?? team, session: $0.sessionId) },
+            indicatorOf: { store.indicator(for: $0, team: $0.teamId ?? team) },
+            hasLiveTyping: !typing.isEmpty || !inTurn.isEmpty,
+            hasBottomRunningTaskCard: BotChatFallback.hasBottomRunningTaskCard(posts: channel.posts, entities: channel.entities),
+            isWaking: channel.wakingPostId != nil || channel.wakeFailed
+        )
+        guard show else { return nil }
+        if let listed = channel.agents.first(where: { $0.sessionId == botId }) { return listed }
+        return ChannelAgent(sessionId: botId, title: botRow?.displayTitle ?? channel.title, ownerId: "",
+                            provider: botRow?.agentRuntime, avatar: botRow?.avatar, avatarBackground: botRow?.avatarBackground)
     }
 
     /// What the Bot made in its own conversation, which its posts here never carry (#5272).
@@ -224,6 +257,7 @@ struct ChannelView: View {
                 await store.loadRuntimes()
                 await store.loadAgentDevices(metrics: false)
             }
+            .modifier(liveVoiceLifecycle)
             .desktop($desktop)
             .sheet(isPresented: $membersOpen, onDismiss: {
                 // One sheet at a time: a Bot tapped among the members opens once they have gone.
@@ -270,11 +304,15 @@ struct ChannelView: View {
                 Task {
                     await channel.refresh(force: true)
                     typing = inTurn
+                    liveCall?.notifyChannelChanged()
                 }
             }
             .onChange(of: channel.loaded ? channel.posts.count : -1, initial: true) { showPendingPost() }
             // The Bot posts after its turn's work, so a new post is when a new card may exist.
-            .onChange(of: channel.posts.count) { if canOpenTask { Task { await botSession?.load() } } }
+            .onChange(of: channel.posts.count) {
+                if canOpenTask { Task { await botSession?.load() } }
+                liveCall?.notifyChannelChanged()
+            }
             .onChange(of: draft) { _, text in ComposerDrafts.set(text, team: channel.teamId, session: channel.channelId, identity: store.token) }
             .alert("Couldn't send the message", isPresented: Binding(
                 get: { channel.sendError != nil }, set: { if !$0 { channel.sendError = nil } })) {
@@ -407,39 +445,104 @@ struct ChannelView: View {
         }
     }
 
-    private var composer: some View {
-        VStack(spacing: 6) {
-            if pausedBox == nil, channel.wakingPostId == nil, !channel.wakeFailed,
-               channel.botId == nil || !owns(channel.botId) || store.agentDevicesLoaded || store.agentDevicesError,
-               let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
-                HintRow(text: away,
-                        onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
-                    .padding(.horizontal, 16)
-            }
-            if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
-            ChatComposerBar(
-                text: $draft,
-                canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
-                editRequest: $channel.unsent,
-                // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
-                mentions: MentionSource(
-                    teamId: channel.teamId,
-                    sessions: SessionMention.offered(channel.agents,
-                                                     then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
-                                                     excluding: channel.botId),
-                    chatAgentIds: Set(channel.agents.map(\.sessionId)),
-                    refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
-                ),
-                voiceTeamId: channel.teamId,
-                recipient: channel.title,
-                focusRequest: replyFocus,
-                onSend: { submission in
-                    let box = pausedBox != nil ? botSession?.runtimeId.map { ChannelSession.BoxWake(runtimeId: $0) } : nil
-                    channel.send(submission, waking: box)
-                },
-                controls: { EmptyView() }
-            )
+    private var canShowLiveCall: Bool {
+        channel.botId != nil && !channel.readOnly && voiceUsage?.available == true
+    }
+
+    private var liveCallDisabledReason: String? {
+        guard canShowLiveCall else { return nil }
+        if pausedBox != nil || botPresenceState == "offline" {
+            return String(localized: "\(channel.title) is offline")
         }
+        return nil
+    }
+
+    private func startLiveCall() {
+        guard liveCall == nil, canShowLiveCall, liveCallDisabledReason == nil, let botId = channel.botId else { return }
+        liveCallNotice = nil
+        if voiceUsage?.subscribed == false {
+            liveCallNeedsSubscription = true
+            return
+        }
+        let session = LiveVoiceSession(
+            token: store.token,
+            teamId: channel.teamId,
+            channel: channel,
+            store: store,
+            botId: botId
+        )
+        liveCall = session
+        session.start(precheckedSubscribed: voiceUsage?.subscribed)
+    }
+
+    private var liveVoiceLifecycle: LiveVoiceLifecycleModifier {
+        LiveVoiceLifecycleModifier(
+            teamId: channel.teamId,
+            channelId: channel.channelId,
+            botId: channel.botId,
+            token: store.token,
+            questionsCount: channel.questions.list.count,
+            scenePhase: scenePhase,
+            voiceUsage: $voiceUsage,
+            liveCall: $liveCall,
+            liveCallNotice: $liveCallNotice,
+            liveCallNeedsSubscription: $liveCallNeedsSubscription
+        )
+    }
+
+    private var composer: some View {
+        let activeCall = liveCall?.isActive == true
+        return VStack(spacing: 6) {
+            if activeCall, let liveCall {
+                LiveVoiceCallBar(session: liveCall, faces: headerFaces)
+                    .transition(.opacity)
+            } else {
+                idleComposer
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: activeCall)
+    }
+
+    @ViewBuilder
+    private var idleComposer: some View {
+        if let liveCallNotice {
+            LiveVoiceNoticeBar(reason: liveCallNotice) {
+                self.liveCallNotice = nil
+            }
+            .transition(.opacity)
+        }
+        if pausedBox == nil, channel.wakingPostId == nil, !channel.wakeFailed,
+           channel.botId == nil || !owns(channel.botId) || store.agentDevicesLoaded || store.agentDevicesError,
+           let away = BotPresence.offlineStrip(channel.agents, botId: channel.botId) {
+            HintRow(text: away,
+                    onSwitchRuntime: owns(channel.botId) && botSession != nil ? { switchingBot = botSession } : nil)
+                .padding(.horizontal, 16)
+        }
+        if let reply = channel.replying { ReplyChip(reply: reply) { channel.replying = nil } }
+        ChatComposerBar(
+            text: $draft,
+            canSend: channel.loaded && !channel.readOnly && channel.wakingPostId == nil && !channel.wakeFailed,
+            editRequest: $channel.unsent,
+            // `@` offers the chat's own agents, by name, then the viewer's other Bots and tasks, as their links.
+            mentions: MentionSource(
+                teamId: channel.teamId,
+                sessions: SessionMention.offered(channel.agents,
+                                                 then: store.mentionableSessions(teamId: channel.teamId, excluding: channel.botId),
+                                                 excluding: channel.botId),
+                chatAgentIds: Set(channel.agents.map(\.sessionId)),
+                refresh: { await store.loadMentionableSessions(teamId: channel.teamId) }
+            ),
+            voiceTeamId: channel.teamId,
+            recipient: channel.title,
+            focusRequest: replyFocus,
+            onSend: { submission in
+                let box = pausedBox != nil ? botSession?.runtimeId.map { ChannelSession.BoxWake(runtimeId: $0) } : nil
+                channel.send(submission, waking: box)
+            },
+            onStartCall: canShowLiveCall ? { startLiveCall() } : nil,
+            callDisabledReason: liveCallDisabledReason,
+            controls: { EmptyView() }
+        )
     }
 
     private func reply(to post: ChannelPost) {
@@ -563,8 +666,8 @@ struct ChannelView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12)
                     .accessibilityIdentifier("channel.decisionRecord")
-            case .typing(let agents):
-                TypingRow(agents: agents, teamId: channel.teamId)
+            case .typing(let agents, let fallback):
+                TypingRow(agents: agents, teamId: channel.teamId, fallback: fallback)
             case .card(let card):
                 ToolCardView(card: card) { openCard = card }
             case .question(let question):
@@ -893,6 +996,7 @@ private struct PausedLine: View {
 private struct TypingRow: View {
     let agents: [ChannelAgent]
     let teamId: String
+    var fallback = false
     @Environment(AgentStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
@@ -924,7 +1028,7 @@ private struct TypingRow: View {
     }
 
     var body: some View {
-        let words = words
+        let words = fallback ? "" : words
         let line = words.isEmpty ? String(localized: "Thinking…") : words
         HStack(spacing: 10) {
             ChatIcon(faces: agents.map(face), title: agents.first?.title ?? "", size: 28)
@@ -998,5 +1102,70 @@ struct ReplyChip: View {
         .padding(.vertical, 8)
         .background(Theme.sunken, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal, 16)
+    }
+}
+
+
+/// Keeps `ChannelView.body` light for the SwiftUI type-checker while managing live voice
+/// usage lookups, background/disappear cleanup, and paywall presentation.
+private struct LiveVoiceLifecycleModifier: ViewModifier {
+    let teamId: String
+    let channelId: String
+    let botId: String?
+    let token: String
+    let questionsCount: Int
+    let scenePhase: ScenePhase
+    @Binding var voiceUsage: LiveVoiceUsage?
+    @Binding var liveCall: LiveVoiceSession?
+    @Binding var liveCallNotice: LiveVoiceSession.EndReason?
+    @Binding var liveCallNeedsSubscription: Bool
+
+    func body(content: Content) -> some View {
+        content
+            // Not `.task(id:)`: NavigationSplitView can cancel a view's task when switching chats (#1440).
+            .onChange(of: "\(teamId)|\(channelId)|\(botId ?? "")", initial: true) { _, _ in
+                guard botId != nil else { return }
+                let currentTeam = teamId
+                Task {
+                    if let usage = try? await LiveVoiceAPI.usage(token: token, teamId: currentTeam) {
+                        voiceUsage = usage
+                    }
+                }
+            }
+            .onChange(of: teamId) { _, _ in
+                voiceUsage = nil
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { liveCall?.end(reason: .user) }
+            }
+            .onChange(of: channelId) { _, _ in
+                liveCall?.end(reason: .user)
+                liveCall = nil
+                liveCallNotice = nil
+            }
+            .onDisappear {
+                liveCall?.end(reason: .user)
+            }
+            .onChange(of: questionsCount) { _, _ in
+                liveCall?.notifyChannelChanged()
+            }
+            .onChange(of: liveCall?.phase) { _, phase in
+                guard case .ended(let reason) = phase else { return }
+                liveCall = nil
+                switch reason {
+                case .user:
+                    break
+                case .subscriptionRequired:
+                    liveCallNeedsSubscription = true
+                default:
+                    liveCallNotice = reason
+                }
+            }
+            .subscriptionPaywall(isPresented: $liveCallNeedsSubscription, teamId: teamId)
+            .onChange(of: liveCallNeedsSubscription) { wasOpen, isOpen in
+                if wasOpen, !isOpen, botId != nil {
+                    Task { voiceUsage = try? await LiveVoiceAPI.usage(token: token, teamId: teamId) }
+                }
+            }
     }
 }

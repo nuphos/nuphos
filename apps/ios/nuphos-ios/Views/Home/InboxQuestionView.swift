@@ -198,13 +198,14 @@ struct InboxQuestionView: View {
     }
 }
 
-/// An action as a capsule, as a connect question's: dark when `primary`, light otherwise.
+/// An action as a capsule, as a connect question's: dark when `primary` (or `tint`), light otherwise.
 struct InboxOption: View {
     let title: String
     let primary: Bool
     let height: CGFloat
     let size: CGFloat
     var fill = false
+    var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
@@ -215,7 +216,7 @@ struct InboxOption: View {
                 .foregroundStyle(primary ? Theme.chatCanvas : Theme.heading)
                 .padding(.horizontal, 20)
                 .frame(maxWidth: fill ? .infinity : nil, minHeight: height)
-                .background(primary ? Theme.heading : Theme.control, in: Capsule())
+                .background(primary ? tint ?? Theme.heading : Theme.control, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

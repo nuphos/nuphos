@@ -1,15 +1,16 @@
 import { countUnreadConversations, getConversationBySessionId } from '@/lib/agent/db'
+import { isBot, isUnderBot } from '@/lib/agent/db/read-state'
 import { findProposedPlanNumberForConversation } from '@/lib/agent/plans'
 import { logError } from '@/lib/observability'
 
 import { createPushAdmitter } from './admit'
 import { apnsCredentials, sendApns } from './apns'
 import { sendAndroidAlert, sendAndroidBadge } from './badge'
-import { botDestination } from './bot-destination'
 import { pushDeviceStore } from './devices'
 import { fcmProjectId, sendFcm, sendFcmBadge } from './fcm'
 import { sendIos } from './ios'
 import { apsSound, showingOnCard, splitByCard } from './live-activity-quiet'
+import { silentEnd } from './notifiable-run'
 import { notificationIdentity } from './notification-identity'
 import { HIDDEN_ALERT, hidesPreviews, pushPreviews } from './previews'
 import { approvalToolName, classifyTurn, conversationTitle, outcomeBody } from './turn-outcome'
@@ -21,7 +22,6 @@ import type { FcmRequest, FcmResponse } from './fcm'
 import type { SessionAps } from './live-activity-quiet'
 import type { NotifiableRun } from './notifiable-run'
 import type { PushConversation } from './notification-identity'
-import type { TurnOutcome } from './turn-outcome'
 
 export type { NotifiableRun } from './notifiable-run'
 
@@ -93,10 +93,7 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
     const alert = (await hidesPreviews(deps, teamId)) ? HIDDEN_ALERT : shown
     const projectId = deps.fcmProject?.()
     const badge = await deps.unreadCount(userId)
-    const botId =
-      sessionId && conversation
-        ? await botDestination(sessionId, conversation, deps.conversation)
-        : null
+    const botId = sessionId && isBot(conversation ?? null) ? sessionId : null
     const agentIdentity = conversation ? (speaker ?? notificationIdentity(conversation)) : undefined
 
     if (sessionId && teamId && deps.sendFcm && projectId)
@@ -120,7 +117,6 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         accountId: userId,
         ...(agentIdentity ? { agentIdentity } : {}),
         ...(sessionId ? { sessionId } : {}),
-        // A Bot's notification opens the Bot's chat, not the Task it started.
         ...(botId ? { botId } : {}),
         ...(teamId ? { teamId } : {}),
       },
@@ -131,12 +127,14 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
   async function deliver({ run, run: { sessionId }, body }: Delivery): Promise<void> {
     if (!deps.credentials() && !deps.fcmProject?.()) return
     const conversation = await deps.conversation(run.sessionId)
-    const teamId = run.trace?.teamId ?? conversation?.teamId
+
+    if (!conversation || (await isUnderBot(sessionId, conversation, deps.conversation))) return
+    const teamId = run.trace?.teamId ?? conversation.teamId
     let text: Promise<Content> | undefined
 
     await Promise.all(
-      (conversation?.watcherIds ?? []).map(async (userId) => {
-        if (!(await deps.canRead(conversation!, userId))) return
+      (conversation.watcherIds ?? []).map(async (userId) => {
+        if (!(await deps.canRead(conversation, userId))) return
         const devices = await reachable(userId)
 
         if (devices.length === 0) return
@@ -176,14 +174,14 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
         teamId: run.trace?.teamId ?? conversation?.teamId,
         userId: run.trace?.userId ?? run.userId,
       },
-      new Date(run.createdAt),
+      new Date(run.turnStartedAt ?? run.createdAt),
     )
   }
 
   return {
     trackedKeys,
     async runEnded(run: NotifiableRun): Promise<void> {
-      const outcome: TurnOutcome | null = classifyTurn({
+      const outcome = classifyTurn({
         frames: run.frames,
         aborted: run.abortController.signal.aborted,
         awaitingAuthorization: run.awaitingAuthorization,
@@ -191,15 +189,13 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
       })
 
       if (!outcome || (outcome.kind === 'approval' && run.approvalPushed)) return
-      // Woken by a channel, it speaks there (channel_post); its last words are its own note.
       if (run.channelWoken && outcome.kind === 'finished') return
       await deliver({
         run,
         body: async (conversation) => {
           const plan = outcome.kind === 'failed' ? null : await planNumber(run, conversation)
 
-          // Silence never hides approvals, errors, or plans discovered outside MCP.
-          if (outcome.kind === 'finished' && !outcome.text.trim() && plan === null) return null
+          if (silentEnd(outcome, plan, run, conversation)) return null
 
           return { text: outcomeBody(outcome, plan), quiet: outcome.kind === 'finished' && !plan }
         },
@@ -222,8 +218,11 @@ export function createTurnNotifier(deps: TurnNotifierDeps) {
       if (!deps.credentials() && !deps.fcmProject?.()) return
       const devices = await reachable(userId)
 
-      if (devices.length === 0 || !admit(userId, `nudge:${push.sessionId}`)) return
+      if (devices.length === 0) return
       const conversation = await deps.conversation(push.sessionId)
+
+      if (await isUnderBot(push.sessionId, conversation, deps.conversation)) return
+      if (!admit(userId, `nudge:${push.sessionId}`)) return
       const readable = conversation !== null && (await deps.canRead(conversation, userId))
 
       await alertUser(

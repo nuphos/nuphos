@@ -20,7 +20,6 @@ import type {
   AtlasTeam,
   AwsEc2Instance,
   AwsLightsailInstance,
-  DatabaseConnection,
   GcpComputeInstance,
   GithubInstallation,
   GitlabBinding,
@@ -39,9 +38,6 @@ export function useWorkspaceShellState() {
   // invited-but-teamless user is never trapped behind the overlay.
   const [invitationsLoaded, setInvitationsLoaded] = useState(false)
   const [accountsByTeam, setAccountsByTeam] = useState<Record<string, AccountSet | undefined>>({})
-  const [databaseConnectionsByTeam, setDatabaseConnectionsByTeam] = useState<
-    Record<string, DatabaseConnection[] | undefined>
-  >({})
   const [clustersByParent, setClustersByParent] = useState<
     Record<string, AtlasCluster[] | undefined>
   >({})
@@ -191,8 +187,6 @@ export function useWorkspaceShellState() {
     setInvitationsLoaded,
     accountsByTeam,
     setAccountsByTeam,
-    databaseConnectionsByTeam,
-    setDatabaseConnectionsByTeam,
     clustersByParent,
     setClustersByParent,
     lkeClustersByAccount,

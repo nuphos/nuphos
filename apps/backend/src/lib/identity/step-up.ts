@@ -23,7 +23,6 @@ const CONNECTORS = [
   'azure-accounts',
   'betterstack-integrations',
   'cloudflare-accounts',
-  'database-connections',
   'gcp-projects',
   'github-installations',
   'gitlab-bindings',

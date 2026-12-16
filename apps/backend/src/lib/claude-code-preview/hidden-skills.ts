@@ -48,6 +48,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
     'google-slides',
   ],
   'microsoft-365': ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams'],
+  robinhood: ['robinhood'],
 }
 
 /** The provider skills a conversation with these selected credentials does not list. */

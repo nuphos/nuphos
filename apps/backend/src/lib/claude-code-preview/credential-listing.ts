@@ -1,9 +1,6 @@
-// Flattens a conversation's selected credentials into a provider-agnostic list
-// the Claude Code runtime's MCP can render and then fetch by (provider, id),
-// alongside the ones the actor may use but the conversation has not selected.
-// The `credentialPath` is the provider route suffix shared by the ordinary
-// team API and the legacy agent-session compatibility mount. Both reuse the
-// same selection gate + vending logic.
+// Flattens selected and unselected credentials for the runtime MCP surface.
+// `credentialPath` is shared by the team API and legacy agent-session mount.
+import { isExplicitOptInPersonalProvider } from '@/models'
 import { getAgentCredentialOptions } from '@/routes/agent/credential-options'
 import { getAgentCredentialAccess } from '@/routes/agent-sessions/shared'
 
@@ -13,6 +10,7 @@ import {
   composioLister,
   deviceLister,
   lister,
+  managedConnectorLister,
   vendedAccount,
   viaSkill,
   viaTeamApi,
@@ -228,12 +226,14 @@ export const CREDENTIAL_LISTERS: Record<SelectionKey, Lister> = {
     }),
     unsetMeansAll: true,
   }),
+  managedConnectorIds: managedConnectorLister,
   personalCredentialIds: lister({
     provider: 'personal',
     available: (o) => o.personalCredentials,
     idOf: (c) => c.provider,
     details: personalCredentialDetails,
     unsetMeansAll: true,
+    excludeFromUnsetAll: isExplicitOptInPersonalProvider,
   }),
   deviceIds: (selectedIds, options) => {
     const listed = deviceLister(selectedIds, options)
@@ -262,12 +262,10 @@ export function partitionCredentials(
   )
 }
 
-export function flattenSelectedCredentials(
+export const flattenSelectedCredentials = (
   selection: AgentCredentialSelection,
   options: AgentCredentialOptions,
-): ClaudeCodeCredentialEntry[] {
-  return partitionCredentials(selection, options).selected
-}
+): ClaudeCodeCredentialEntry[] => partitionCredentials(selection, options).selected
 
 export async function listSessionCredentials(
   agent: AgentRef,
@@ -277,7 +275,6 @@ export async function listSessionCredentials(
     getAgentCredentialAccess(agent, teamId),
     getAgentCredentialOptions(teamId, agent.userId),
   ])
-
   const owner = agent.conversationOwnerUserId
 
   if (!owner || owner === agent.userId) return partitionCredentials(selection, options)

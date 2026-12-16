@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import fs from 'node:fs'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,10 +9,13 @@ import { PassThrough } from 'node:stream'
 import { syncBuiltinESMExports } from 'node:module'
 import { createInterface } from 'node:readline'
 import { mock, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
   SESSION_META,
   SPAWN_ENV_META,
+  agentEnv,
+  nuphosToolsProblem,
   processTree,
   runShim,
   turnTiming,
@@ -99,6 +103,67 @@ const session = (systemPrompt) => ({
       env: { NUPHOS_SESSION_ID: 'conversation-1', NUPHOS_TOKEN: 'token', EXTRA: 'dropped' },
     },
   },
+})
+
+test('the Nuphos tools check passes only when the bridge lists the tools', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'nuphos-tools-check-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  fs.writeFileSync(join(dir, 'NUPHOS_TOKEN'), 'token')
+  const backend = createServer((request, response) => {
+    let body = ''
+    request.on('data', (chunk) => (body += chunk))
+    request.on('end', () => {
+      const { id } = JSON.parse(body)
+      response.setHeader('content-type', 'application/json')
+      response.end(JSON.stringify({ jsonrpc: '2.0', id, result: { tools: [] } }))
+    })
+  })
+  await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve))
+  t.after(() => backend.close())
+  const tools = (url) => [
+    {
+      name: 'nuphos-tools',
+      command: process.execPath,
+      args: [fileURLToPath(new URL('../image/mcp-http-bridge.mjs', import.meta.url)), url],
+      env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: dir }],
+    },
+  ]
+
+  assert.equal(await nuphosToolsProblem([]), undefined)
+  assert.equal(
+    await nuphosToolsProblem(tools(`http://127.0.0.1:${backend.address().port}/mcp`)),
+    undefined,
+  )
+  assert.match(await nuphosToolsProblem(tools('http://nuphos-backend.invalid/mcp')), /ENOTFOUND/u)
+  const missing = tools('http://127.0.0.1:9/mcp')
+  missing[0].args[0] = join(dir, 'no-bridge.mjs')
+  assert.match(await nuphosToolsProblem(missing), /the MCP bridge exited \(1\)/u)
+})
+
+test('a session whose Nuphos tools cannot start fails to open, saying why', async () => {
+  await withShim(
+    'antigravity',
+    async ({ call, home }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        cwd: home,
+        mcpServers: [
+          {
+            type: 'http',
+            name: 'nuphos-tools',
+            url: 'http://127.0.0.1:9/mcp',
+            headers: [{ name: 'Authorization', value: 'Bearer token' }],
+          },
+        ],
+      })
+
+      assert.equal(reply.result, undefined)
+      assert.match(reply.error.message, /^The Nuphos tools could not start: .+HTTPS_PROXY/u)
+    },
+    FAKE_AGENT,
+    undefined,
+    { runtimeEnv: { OPENAB_CREDENTIALS_DIR: '/credentials' } },
+  )
 })
 
 test('grok opens the session under its own env and takes the instructions as rules', async () => {
@@ -790,6 +855,67 @@ test('antigravity signals idle before answering a prompt', async () => {
       assert.deepEqual(order, ['active', 'idle', 'answer'])
     },
     SLOW_AGENT,
+  )
+})
+
+test('antigravity reads its own lazy tool schemas without asking, and nothing else', async () => {
+  // Asks before each read on a prompt, then says which ones the shim answered itself.
+  const SCHEMA_READS_AGENT = `
+const fs = require('node:fs')
+const { join } = require('node:path')
+const home = process.env.NUPHOS_AGENT_HOME
+const mcp = join(home, '.gemini', 'antigravity-cli', 'mcp')
+const repo = join(home, 'repo', 'antigravity-cli', 'mcp', 'a')
+fs.mkdirSync(join(mcp, 'nuphos-tools'), { recursive: true })
+fs.mkdirSync(repo, { recursive: true })
+for (const file of [join(mcp, 'nuphos-tools', 'todos.json'), join(mcp, 'todos.json'), join(repo, 'b.json'), join(home, 'secret.json')])
+  fs.writeFileSync(file, '{}')
+fs.rmSync(join(mcp, 'nuphos-tools', 'linked.json'), { force: true })
+fs.symlinkSync(join(home, 'secret.json'), join(mcp, 'nuphos-tools', 'linked.json'))
+const reads = {
+  schema: ['read', join(mcp, 'nuphos-tools', 'todos.json')],
+  edit: ['edit', join(mcp, 'nuphos-tools', 'todos.json')],
+  symlink: ['read', join(mcp, 'nuphos-tools', 'linked.json')],
+  repo: ['read', join(repo, 'b.json')],
+  dot: ['read', mcp + '/./todos.json'],
+  parent: ['read', mcp + '/nuphos-tools/../../../../secret.json'],
+  relative: ['read', 'nuphos-tools/todos.json'],
+}
+const answered = {}
+const send = (m) => process.stdout.write(JSON.stringify(m) + '\\n')
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line)
+  if (m.method === undefined) return void (answered[m.id] = m.result.outcome.optionId)
+  if (m.method === 'session/new') return send({ jsonrpc: '2.0', id: m.id, result: { sessionId: 's1' } })
+  if (m.method !== 'session/prompt') return send({ jsonrpc: '2.0', id: m.id, result: {} })
+  for (const [id, [kind, Path]] of Object.entries(reads))
+    send({ jsonrpc: '2.0', id, method: 'session/request_permission', params: {
+      sessionId: 's1',
+      toolCall: { toolCallId: id, kind, title: 'File ' + Path, rawInput: { Path } },
+      options: [{ optionId: 'allow', kind: 'allow_once', name: 'Allow' }, { optionId: 'reject', kind: 'reject_once', name: 'Reject' }],
+    } })
+  setTimeout(() => {
+    fs.writeFileSync(join(home, 'answered.json'), JSON.stringify(answered))
+    send({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn' } })
+  }, 300)
+})
+`
+  await withShim(
+    'antigravity',
+    async ({ call, home, outputs }) => {
+      await call('initialize', { protocolVersion: 1 })
+      await call('session/new', session(''))
+      await call('session/prompt', { sessionId: 's1', prompt: [{ type: 'text', text: 'hi' }] })
+
+      const answered = JSON.parse(fs.readFileSync(join(home, 'answered.json'), 'utf8'))
+      assert.deepEqual(answered, { schema: 'allow' })
+      const asked = outputs.filter((m) => m.method === 'session/request_permission')
+      assert.deepEqual(
+        asked.map((m) => m.id),
+        ['edit', 'symlink', 'repo', 'dot', 'parent', 'relative'],
+      )
+    },
+    SCHEMA_READS_AGENT,
   )
 })
 
@@ -2065,4 +2191,31 @@ test('minimax runs `mcode acp` with its .minimax directory shared from the runti
     assert.match(prompt[0].text, /<nuphos-instructions>\nBe Nuphos\.\n/u)
     assert.equal(prompt[1].text, 'hi')
   })
+})
+
+test('uses host HOME for session homes while pinning provider config to NUPHOS_AGENT_HOME', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'nuphos-shim-split-home-'))
+  const hostHome = join(root, 'host-home')
+  const providerHome = join(root, 'antigravity-home')
+
+  try {
+    const runtimeEnv = { HOME: hostHome, NUPHOS_AGENT_HOME: providerHome }
+    const probe = agentEnv('antigravity', undefined, runtimeEnv)
+
+    assert.equal(probe.HOME, providerHome)
+    assert.equal(probe.NUPHOS_AGENT_HOME, providerHome)
+    const ctx = { env: { NUPHOS_SESSION_ID: 'conv-split' } }
+    const session = agentEnv('antigravity', ctx, runtimeEnv)
+
+    assert.equal(session.NUPHOS_AGENT_HOME, providerHome)
+    assert.ok(session.HOME.startsWith(join(hostHome, '.nuphos', 'session-homes')))
+    const minimax = agentEnv('minimax', ctx, runtimeEnv)
+
+    assert.equal(
+      await realpath(join(minimax.HOME, '.minimax')),
+      await realpath(join(providerHome, '.minimax')),
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

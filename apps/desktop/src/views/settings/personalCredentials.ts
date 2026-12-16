@@ -3,6 +3,7 @@ import { parseAtlasError } from '../../api/errors'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { personalCredentialsChanged } from '../../lib/query/account'
+import { refreshMcpServers } from '../../lib/query/mcp-servers'
 import { isTeamScoped } from '../../types'
 
 import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } from '../../types'
@@ -10,6 +11,7 @@ import type { PersonalCredentialDeepLinkPayload, PersonalCredentialProvider } fr
 /** Fired after the main process claims an OAuth grant, for what waits on a sign-in in the browser.
  *  Views that show the credentials read them again through `personalCredentialsChanged`. */
 export const PERSONAL_CREDENTIALS_CHANGED = 'personal-credentials:changed'
+export const CUSTOM_MCP_OAUTH_CHANGED = 'custom-mcp-oauth:changed'
 
 const NAMES: Record<PersonalCredentialProvider, string> = {
   github: 'GitHub',
@@ -24,6 +26,7 @@ const NAMES: Record<PersonalCredentialProvider, string> = {
   'outlook-calendar': 'Outlook Calendar',
   onedrive: 'OneDrive',
   'microsoft-teams': 'Microsoft Teams',
+  robinhood: 'Robinhood',
 }
 
 export function nameOf(provider: PersonalCredentialProvider): string {
@@ -126,14 +129,65 @@ export const PERSONAL_CONNECTORS: PersonalConnector[] = [
     summary: t('Read and post your chats and channel messages. Work or school account.'),
     keywords: 'microsoft 365 office teams chat channel meetings',
   },
+  {
+    provider: 'robinhood',
+    summary: t('Read your holdings and trade in a separate MCP account. Only you can use it.'),
+    keywords: 'stocks trading brokerage portfolio equities options crypto mcp',
+  },
 ]
 
+/**
+ * Explicit opt-in gate for the Robinhood personal connector (off by default everywhere,
+ * including local dev builds, until VITE_ROBINHOOD_MCP_ENABLED=true is set).
+ */
+export function isRobinhoodConnectorEnabled(
+  env: Record<string, unknown> = import.meta.env,
+): boolean {
+  return env.VITE_ROBINHOOD_MCP_ENABLED === 'true'
+}
+
+/** Starts browser sign-in for a team's OAuth custom MCP server. */
+export async function connectCustomMcpServer(
+  teamId: string,
+  serverId: string,
+  options?: { silent?: boolean },
+): Promise<boolean> {
+  try {
+    const { authorizeUrl } = await api.atlasStartMcpServerOAuth(teamId, serverId)
+
+    await api.appOpenExternal(authorizeUrl)
+
+    return true
+  } catch (err) {
+    if (!options?.silent) {
+      toast.apiError(t("Sign-in didn't finish. Try again."), err)
+    }
+
+    return false
+  }
+}
+
 /** Global handler for the claimed nuphos://personal-credential deep link. */
-export function announcePersonalCredential({
-  provider,
-  login,
-  error,
-}: PersonalCredentialDeepLinkPayload) {
+export function announcePersonalCredential(payload: PersonalCredentialDeepLinkPayload) {
+  const { provider, login, error, teamId } = payload
+
+  if (provider === 'custom-mcp') {
+    const event = new CustomEvent<PersonalCredentialDeepLinkPayload>(CUSTOM_MCP_OAUTH_CHANGED, {
+      detail: payload,
+      cancelable: true,
+    })
+
+    window.dispatchEvent(event)
+    if (error) {
+      if (!event.defaultPrevented) toast.error(t("Sign-in didn't finish. Try again."))
+
+      return
+    }
+    if (teamId) refreshMcpServers(teamId)
+    window.dispatchEvent(new Event(PERSONAL_CREDENTIALS_CHANGED))
+
+    return
+  }
   const name = nameOf(provider)
 
   if (login) {
@@ -151,8 +205,12 @@ export function announcePersonalCredential({
 }
 
 /** The personal entries a search keeps; every term has to match, as in the team catalog. */
-export function matchingPersonalConnectors(terms: string[]) {
+export function matchingPersonalConnectors(
+  terms: string[],
+  robinhoodEnabled = isRobinhoodConnectorEnabled(),
+) {
   return PERSONAL_CONNECTORS.filter(({ provider, summary, keywords }) => {
+    if (provider === 'robinhood' && !robinhoodEnabled) return false
     const haystack = `${nameOf(provider)} ${summary} ${provider} personal ${keywords}`.toLowerCase()
 
     return terms.every((term) => haystack.includes(term))
