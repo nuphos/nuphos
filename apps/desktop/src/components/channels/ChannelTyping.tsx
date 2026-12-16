@@ -32,8 +32,7 @@ function crowdWords(names: string[]): string {
     : t('{first}, {second} and {count} others are working…', { first, second, count: rest.length })
 }
 
-function typingLabel(faces: ChannelFace[], words: string, fallback: boolean): string {
-  if (fallback && faces[0]) return t('{name} is handling it', { name: faces[0].name })
+function typingLabel(faces: ChannelFace[], words: string): string {
   if (faces.length === 1) return t('{name} is thinking', { name: faces[0].name })
 
   return words
@@ -45,7 +44,7 @@ function typingWords(
   previous: string,
   states: ReadonlyMap<string, RuntimeExecution>,
 ): string {
-  if (fallback) return t('Handling it')
+  if (fallback) return ''
   if (working.length > 1) return crowdWords(working.map((agent) => agent.title))
   const sole = working[0]?.sessionId
 
@@ -66,7 +65,7 @@ export function Typing({
 }: {
   agents: ChannelAgent[]
   channelId: string
-  /** Shown as a compact fallback ("Handling it") when a 1:1 Bot or its sub-Task works without a live typing line. */
+  /** Shown in the existing "Thinking…" row when a 1:1 Bot or its sub-Task works without a live typing line. */
   fallbackBot?: ChannelAgent
 }) {
   const states = useAgentRuntimeStates()
@@ -114,7 +113,7 @@ export function Typing({
           // changes: the steps pass every few seconds, and the role's own live
           // region would read every one of them over whatever is being read.
           aria-live="off"
-          aria-label={typingLabel(faces, words, fallback)}
+          aria-label={typingLabel(faces, words)}
         >
           {faces[0] && <ChatIcon faces={faces} title={faces[0].name} size={33} />}
           {/* Until the agent says what it is at, the line says it is thinking. */}

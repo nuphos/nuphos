@@ -206,7 +206,7 @@ test('idle, disconnected and reconnecting Bots do not look like they are composi
   }
 })
 
-test('fallbackBot renders a compact Handling it line when no live turn is typing and yields to live work', () => {
+test('fallbackBot reuses the Thinking… row when no live turn is typing and yields to live work', () => {
   states.set('bot', { state: 'idle' })
   const fallbackMarkup = renderToStaticMarkup(
     createElement(Typing, { agents, channelId: 'chat', fallbackBot: agents[0] }),
@@ -214,12 +214,12 @@ test('fallbackBot renders a compact Handling it line when no live turn is typing
 
   assert.ok(fallbackMarkup.includes('data-open="true"'))
   assert.ok(fallbackMarkup.includes('data-fallback="true"'))
-  assert.ok(fallbackMarkup.includes('aria-label="Atlas is handling it"'))
-  assert.ok(fallbackMarkup.includes('Handling it'))
+  assert.ok(fallbackMarkup.includes('aria-label="Atlas is thinking"'))
+  assert.ok(fallbackMarkup.includes('Thinking…'))
   assert.ok(fallbackMarkup.includes('codex-shimmer-text'))
   assert.ok(fallbackMarkup.includes('transition-delay:0ms'))
 
-  // Live typing in this channel takes precedence over the fallback label.
+  // Live typing in this channel takes precedence over the fallback row.
   states.set('bot', running())
   const liveMarkup = renderToStaticMarkup(
     createElement(Typing, { agents, channelId: 'chat', fallbackBot: agents[0] }),
@@ -227,5 +227,5 @@ test('fallbackBot renders a compact Handling it line when no live turn is typing
 
   assert.ok(liveMarkup.includes('Checking how the Bot list is filtered'))
   assert.ok(!liveMarkup.includes('data-fallback="true"'))
-  assert.ok(!liveMarkup.includes('Handling it'))
+  assert.ok(!liveMarkup.includes('Thinking…'))
 })

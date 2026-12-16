@@ -197,9 +197,9 @@ function isMainTurnFallback(bot: Run | undefined, botPresenceState?: string): bo
 }
 
 /**
- * Whether a 1:1 Bot chat should show its compact fallback working line
- * ("Handling it"): true when the Bot's main Task has an active turn or any
- * sub-Task under it is running, and the chat renders no other live indicator.
+ * Whether a 1:1 Bot chat should reuse its existing "Thinking…" working row as
+ * a fallback: true when the Bot's main Task has an active turn or any sub-Task
+ * under it is running, and the chat renders no other live indicator.
  */
 export function botChatFallbackWorking({
   bot,
