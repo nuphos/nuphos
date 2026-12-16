@@ -18,11 +18,11 @@ describe('Robinhood personal connector visibility', () => {
     ).toBe(true)
   })
 
-  test('renders bundled themed Robinhood brand mark assets', () => {
+  test('renders bundled Robinhood app-icon brand mark asset', () => {
     const html = renderToStaticMarkup(<CloudLogo provider="robinhood" size={20} />)
 
-    expect(html).toContain('/robinhood-dark.svg')
-    expect(html).toContain('/robinhood-light.svg')
-    expect(html).toContain('alt="Robinhood"')
+    expect(html).toContain('src="/robinhood.svg"')
+    expect(html).not.toContain('robinhood-dark.svg')
+    expect(html).not.toContain('robinhood-light.svg')
   })
 })

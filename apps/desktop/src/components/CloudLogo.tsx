@@ -73,7 +73,7 @@ const SRC = {
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
   whatsapp: '/whatsapp.svg',
-  robinhood: '/robinhood-dark.svg',
+  robinhood: '/robinhood.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'
@@ -89,7 +89,6 @@ const THEMED_SRC = {
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
   vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
-  robinhood: { alt: 'Robinhood', dark: SRC.robinhood, light: '/robinhood-light.svg' },
 } as const
 
 export function CloudLogo({ provider, size = 14, className = '' }: Props) {
