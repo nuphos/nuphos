@@ -7,7 +7,6 @@ import { currentModel } from '../agent/panel/creditNotice'
 import { useSessionConfig } from '../agent/panel/useSessionConfig'
 import { nameFrom } from '../agent/presenceReason'
 
-import { botCallTarget } from './botCallTarget'
 import { failedReplyNotice, offlineMembers, offlineNotice } from './botPresenceRuntime'
 import { useBotRuntimeControl } from './useBotRuntimeControl'
 
@@ -48,22 +47,7 @@ export function useBotComposerControls(
     }
   else if (offlineAgent) runtimeControl = { value: null, offlineAgent, statusOnly: true }
 
-  const callTarget =
-    chat?.id !== undefined
-      ? botCallTarget({
-          teamId,
-          channelId: chat.id,
-          bot,
-          title: chat.title ?? '',
-          detail: chat.detail ?? null,
-          chat: chat.chat,
-          agents: chat.agents ?? [],
-          botOwned: owned,
-          runtimeControl,
-        })
-      : undefined
-
-  return { runtime, runtimeControl, callTarget }
+  return { runtime, runtimeControl }
 }
 
 /**
