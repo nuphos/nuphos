@@ -67,9 +67,10 @@ irm https://antigravity.google/cli/install.ps1 | iex
 On macOS and Windows, your laptop's default Antigravity runtime shares your
 operating system's keyring with `agy` in your terminal (so an existing terminal
 login is reused, and signing in with another account updates both). Extra
-Antigravity runtimes you add — and Linux accounts without an OS keyring — store
-their sign-in in a separate file instead and start signed out, with a dimmed
-tile that reads **Antigravity · Sign in**.
+Antigravity runtimes you add — and every Antigravity runtime on Linux, where
+Nuphos does not share your terminal keyring session — store their sign-in in a
+separate file instead and start signed out, with a dimmed tile that reads
+**Antigravity · Sign in**.
 
 {/* shot: runtime-antigravity-signed-out */}
 
@@ -78,21 +79,30 @@ tile that reads **Antigravity · Sign in**.
     Choose **+** on the card, then **Sign in to Antigravity**. Or choose the
     dimmed tile, then **Sign in**.
   </Step>
-  <Step title="Sign in with Google">
-    Choose **Sign in with Google** and finish in your browser.
+  <Step title="Open Google and connect">
+    Choose **Google account** (personal Google accounts only), click **Open
+    Google**, approve access in your browser, paste the verification code into
+    Nuphos, and click **Connect**.
   </Step>
 </Steps>
 
-For a business or Google Cloud account that the browser sign-in does not cover,
-choose **Sign in in a terminal** instead. It opens the `agy` sign-in wizard in a
-terminal inside the dialog, using this runtime's own sign-in storage. Finish the
-wizard there, then choose **Check sign-in**.
+For **Google Workspace**, **Gemini Team**, or **Gemini Enterprise** accounts
+(including BYOID/WIF SSO), choose **Sign in in a terminal** instead. It opens
+the interactive `agy` sign-in wizard in a terminal inside the dialog, using this
+runtime's own sign-in storage. Finish the wizard there, exit `agy`, and click
+**Check sign-in**. See [Antigravity](/runtimes/antigravity) for full setup
+details.
 
-You'll know it worked when the tile is no longer dimmed and shows **Online**.
+You'll know it worked when adding a new runtime shows **Antigravity runtime
+added** with **Done** (or re-authenticating shows **Antigravity is now signed
+in.**), and the tile regains color and shows **Online**.
 
 In the Nuphos desktop app, a `GEMINI_API_KEY` set in your shell does not reach
-Antigravity. To use a Gemini API key or Vertex AI, choose it in the **Provider**
-field when you add the runtime, or later in the runtime's **Custom provider**. When you sign in, you can also choose a Gemini API key or a Google Cloud project.
+Antigravity. To use a Gemini API key or Google Cloud (Gemini Platform API,
+formerly Vertex AI), choose it in the **Provider** field when you add the
+runtime, or later in the runtime's **Custom provider** (which requires an
+unlocked OS keyring on Linux). When you sign in, you can also choose a Gemini
+API key or a Google Cloud project.
 
 ## When your laptop sleeps
 

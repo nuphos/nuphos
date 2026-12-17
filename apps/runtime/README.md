@@ -799,8 +799,8 @@ agent's home (a pasted service account key goes beside it in `.nuphos/antigravit
 and the shim passes it to `agy` as the variables above, only to that process. A
 variable the runtime's own environment sets wins over the saved one.
 
-To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` /
-`GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
+To sign in with a Gemini Enterprise license seat (Gemini Enterprise Standard /
+Gemini Enterprise Plus) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
 in the runtime's own home directory with file-backed token storage enabled
 (`agy acp --login` and `agy login --no-browser` only support personal Google
 sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).

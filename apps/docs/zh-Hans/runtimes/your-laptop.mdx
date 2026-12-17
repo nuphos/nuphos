@@ -46,7 +46,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 </CodeGroup>
 
-在 macOS 和 Windows 上，你笔记本电脑的默认 Antigravity 运行环境会与终端中的 `agy` 共用操作系统的钥匙串（所以已有的终端登录会被沿用，用另一个账号登录时两边都会更新）。你另外添加的 Antigravity 运行环境，以及没有操作系统钥匙串的 Linux 账号，则会把登录信息存放在单独的文件中，并且以未登录状态开始，显示为变暗的图块，上面写着 **Antigravity · 登录**。
+在 macOS 和 Windows 上，你本机的默认 Antigravity 运行环境会与终端中的 `agy` 共用操作系统的钥匙串（所以已有的终端登录会被沿用，用另一个账号登录时两边都会更新）。你另外添加的 Antigravity 运行环境，以及所有 Linux 电脑上的 Antigravity 运行环境（Nuphos 不会在 Linux 上共用终端钥匙串会话），都会把登录信息存放在单独的文件中，并且以未登录状态开始，显示为变暗的图块，上面写着 **Antigravity · 登录**。
 
 {/* shot: runtime-antigravity-signed-out */}
 
@@ -54,16 +54,16 @@ irm https://antigravity.google/cli/install.ps1 | iex
   <Step title="开始登录">
     在卡片上选择 **+**，再选择**登录 Antigravity**。或者选择变暗的图块，再选择**登录**。
   </Step>
-  <Step title="使用 Google 登录">
-    选择**使用 Google 登录**，并在浏览器中完成。
+  <Step title="打开 Google 并连接">
+    选择 **Google account**（仅限个人 Google 账号），点击**打开 Google** 并在浏览器中批准访问，将验证码粘贴回 Nuphos 后点击**连接**。
   </Step>
 </Steps>
 
-如果是浏览器登录未涵盖的企业或 Google Cloud 账号，请改选**在终端中登录**。它会在对话框内的终端打开 `agy` 的登录向导，并使用这个运行环境自己的登录存储位置。在终端中完成向导后，选择**检查登录状态**。
+如果使用 **Google Workspace**、**Gemini Team** 套餐或 **Gemini Enterprise**（含 BYOID/WIF 单点登录），请改选**在终端中登录**。它会在对话框内的终端打开交互式 `agy` 登录向导，并使用这个运行环境自己的登录存储位置。完成后退出 `agy`，再点击**检查登录状态**。完整设置细节请见 [Antigravity](/zh-Hans/runtimes/antigravity)。
 
-当图块不再变暗并显示**在线**，就说明成功了。
+当添加新运行环境显示 **Antigravity runtime added** 与 **Done**（或重新认证显示 **Antigravity is now signed in.**），并且图块恢复彩色并显示**在线**，就说明成功了。
 
-在 Nuphos 桌面版 App 中，你在 shell 中设置的 `GEMINI_API_KEY` 不会传到 Antigravity。想使用 Gemini API 密钥或 Vertex AI，请在新增运行环境时于**提供商**字段选择，或之后在该运行环境的**自定义提供商**中设置。登录时也可以选择 Gemini API 密钥或 Google Cloud 项目。
+在 Nuphos 桌面版 App 中，你在 shell 中设置的 `GEMINI_API_KEY` 不会传到 Antigravity。想使用 Gemini API 密钥或 Google Cloud（Gemini Platform API，原 Vertex AI），请在新增运行环境时于**提供商**字段选择，或之后在该运行环境的**自定义提供商**中设置（在 Linux 上需已解锁操作系统钥匙串）。登录时也可以选择 Gemini API 密钥或 Google Cloud 项目。
 
 ## 当你的笔记本电脑休眠时
 
