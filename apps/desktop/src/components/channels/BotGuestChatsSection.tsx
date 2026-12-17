@@ -40,7 +40,7 @@ function SteerComposer({
   const client = useQueryClient()
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
-  // Kept until the post lands, so a retry after a dropped answer is the same message.
+  // Kept until the post lands or the text changes, so a retry after a dropped answer is the same message.
   const [id, setId] = useState(() => crypto.randomUUID())
 
   const send = async () => {
@@ -73,7 +73,10 @@ function SteerComposer({
         placeholder={t('Message')}
         rows={2}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value)
+          setId(crypto.randomUUID())
+        }}
         className="min-w-0 flex-1 resize-none rounded-lg border border-subtle bg-transparent px-3 py-2 text-[13px] outline-none focus:border-line-focus"
       />
       <Button type="submit" size="sm" disabled={!text.trim() || sending}>

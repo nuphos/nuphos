@@ -70,15 +70,22 @@ export const botDmScenarios: Scenario[] = [
       const bot = botNamed(stack, 'E2E Bot')
       const owner = bot && conversationOf(stack, bot.sessionId)
       const id = 'e2e-bot-dm-steer'
+      const peer = 'e2e-steer-peer'
 
       if (!bot || !owner) throw new Error('The E2E Bot is not stored yet')
+      // The page names a Bot by its record, so the other Bot of the pair needs one.
+      storeConversation(stack, peer, {
+        userId: owner.userId,
+        teamId: owner.teamId,
+        title: 'E2E Peer Bot',
+      })
       storeConversation(stack, id, {
         userId: owner.userId,
         teamId: owner.teamId,
         kind: 'channel',
         title: 'E2E steer',
         botToBot: true,
-        agentSessionIds: [bot.sessionId, 'e2e-other-bot'],
+        agentSessionIds: [bot.sessionId, peer],
         participantIds: [owner.userId],
       })
       try {
@@ -101,6 +108,7 @@ export const botDmScenarios: Scenario[] = [
         await page.getByRole('dialog').getByText('Please agree on one plan.').waitFor()
       } finally {
         storeConversation(stack, id, null)
+        storeConversation(stack, peer, null)
       }
     },
   },
