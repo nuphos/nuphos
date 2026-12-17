@@ -171,7 +171,7 @@ Bot 出现在 **Bot** 下面并有自己的直接聊天时，就说明成功了�
 
 Bot 不会因为闲置而被归档，除非从来没有人给它发过消息。
 
-如果你[部署自己的 Nuphos 服务器](/zh-Hans/developers/self-host)，可以用 `AGENT_AUTO_ARCHIVE_IDLE_DAYS` 设置要闲置几天才自动归档。默认为 7 天，设为 0 会关闭自动归档，最多为 365 天。
+如果你[部署自己的 Nuphos 服务器](/zh-Hans/developers/self-host)，可以在后端用 `AGENT_AUTO_ARCHIVE_IDLE_DAYS` 设置要闲置几天才自动归档。默认为 7 天，设为 0 会关闭自动归档，最多为 365 天。使用 Helm 时，把它加到 `backend.extraEnv`。Docker Compose 和 Railway 不会从 `.env` 传递这个变量，请把它加到 `docker-compose.yml` 或 `.railway/railway.ts` 的 `backend` 服务。
 
 ### 取消归档任务或 Bot
 

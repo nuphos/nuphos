@@ -171,7 +171,7 @@ Bot 出現在 **Bot** 底下並有自己的直接聊天時，就代表成功了�
 
 Bot 不會因為閒置而被封存，除非從來沒有人傳訊息給它。
 
-如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，可以用 `AGENT_AUTO_ARCHIVE_IDLE_DAYS` 設定要閒置幾天才自動封存。預設為 7 天，設為 0 會關閉自動封存，最多為 365 天。
+如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，可以在後端用 `AGENT_AUTO_ARCHIVE_IDLE_DAYS` 設定要閒置幾天才自動封存。預設為 7 天，設為 0 會關閉自動封存，最多為 365 天。使用 Helm 時，把它加到 `backend.extraEnv`。Docker Compose 和 Railway 不會從 `.env` 傳遞這個變數，請把它加到 `docker-compose.yml` 或 `.railway/railway.ts` 的 `backend` 服務。
 
 ### 取消封存任務或 Bot
 
