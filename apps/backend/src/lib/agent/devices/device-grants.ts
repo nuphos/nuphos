@@ -2,7 +2,7 @@ import { logEvent } from '@/lib/observability'
 
 import { buildDeviceAccessAuditEntry, teamGrant } from './access-audit'
 import { recordAccessChange } from './agent-sign-ins'
-import { foldDeviceManagers, migrateDeviceAccessGrants } from './device-grants-migration'
+import { migrateDeviceAccessGrants } from './device-grants-migration'
 import { agentDevices } from './store'
 
 import type { DeviceAccessAuditEntry, DeviceAccessChanger } from './access-audit'
@@ -15,7 +15,8 @@ export { teamGrant }
 /**
  * Who besides a computer's owner may use it, one grant per team. A cloud computer counts only in
  * its own team; a person's computer in every team its owner grants in. `managerIds` named those a
- * release before #7535 let manage it; they use it like everyone named, and saves leave it empty.
+ * release before #7535 let manage it. They use it like everyone named; the list is kept only so
+ * released apps go on showing each person what they showed before (see device-view).
  */
 
 /** Indexes grants, then moves access stored the old way into them, before any request reads it. */
@@ -31,9 +32,6 @@ export async function setupDeviceGrantIndexes(): Promise<void> {
 
   if (migrated > 0)
     logEvent('info', 'backend.migration.device_access_grants', { devices: migrated })
-  const folded = await foldDeviceManagers()
-
-  if (folded > 0) logEvent('info', 'backend.migration.device_managers_folded', { devices: folded })
 }
 
 async function dropIndexIfPresent(name: string): Promise<void> {
@@ -68,9 +66,32 @@ export async function setTeamUse(
   teamId: string,
   use: { everyone: boolean; userIds: string[] },
   by: DeviceAccessChanger,
+  /** Those a released app shows as managing it; left out, those still named are kept. */
+  managerIds?: string[],
 ): Promise<boolean> {
   const others = {
     $filter: { input: { $ifNull: ['$access', []] }, cond: { $ne: ['$$this.teamId', teamId] } },
+  }
+  const current = {
+    $arrayElemAt: [
+      {
+        $filter: { input: { $ifNull: ['$access', []] }, cond: { $eq: ['$$this.teamId', teamId] } },
+      },
+      0,
+    ],
+  }
+  const named = (id: string) => use.everyone || use.userIds.includes(id)
+  const kept = {
+    $let: {
+      vars: { current },
+      in: {
+        $filter: {
+          input: { $ifNull: ['$$current.managerIds', []] },
+          as: 'id',
+          cond: use.everyone ? true : { $in: ['$$id', { $literal: use.userIds }] },
+        },
+      },
+    },
   }
   const before = await agentDevices().findOneAndUpdate(
     { userId, deviceId },
@@ -85,7 +106,7 @@ export async function setTeamUse(
                   teamId: { $literal: teamId },
                   everyone: { $literal: use.everyone },
                   userIds: { $literal: use.userIds },
-                  managerIds: { $literal: [] },
+                  managerIds: managerIds ? { $literal: managerIds.filter(named) } : kept,
                 },
               ],
             ],
@@ -99,9 +120,11 @@ export async function setTeamUse(
   )
 
   if (!before) return false
+  const managers = (managerIds ?? teamGrant(before, teamId)?.managerIds ?? []).filter(named)
+
   await recordAccessChange(
     before,
-    buildDeviceAccessAuditEntry(before, teamId, { ...use, managerIds: [] }, by),
+    buildDeviceAccessAuditEntry(before, teamId, { ...use, managerIds: managers }, by),
   )
 
   return true

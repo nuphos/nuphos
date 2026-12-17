@@ -64,8 +64,7 @@ export const shareNoticeScenarios: Scenario[] = [
       // Their own computer: registered with their sign-in, so they own it.
       const computer = await startSecondComputer({ ...stack, token: sharer.token }, LABEL)
       const share = `/agent/devices/${computer.deviceId}/share?teamId=${stack.teamId}`
-      // Shared computers read as 'manage' since #7535; the Desktop words for that follow it.
-      const notice = page.getByText(`You can now manage ${LABEL}`, { exact: true })
+      const notice = page.getByText(`${LABEL} is now shared with you`, { exact: true })
       // The sidebar reads the computers again when the window shows again, as it does each minute.
       const look = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 
