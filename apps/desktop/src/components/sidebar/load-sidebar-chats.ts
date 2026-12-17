@@ -48,8 +48,7 @@ export async function loadSidebarChats(
   }
 
   // Agents and group chats share one list (Chats), newest activity first.
-  return [...conversations.values()]
-    .sort((a, b) => activityTime(b) - activityTime(a))
+  return [...conversations.values()].sort((a, b) => activityTime(b) - activityTime(a))
 }
 
 const LISTINGS = [

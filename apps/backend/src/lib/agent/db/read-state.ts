@@ -261,7 +261,6 @@ export async function countUnreadConversations(userId: string, teamId?: string):
         kind: 'channel',
         external: { $exists: false },
         group: { $ne: true },
-        botToBot: { $ne: true },
         agentSessionIds: { $in: bots, $size: 1 },
         participantIds: { $not: { $elemMatch: { $ne: userId } } },
         archivedAt: { $exists: false },
