@@ -9,6 +9,7 @@ import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
 import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 import { useModels } from '@/lib/test/doubles/models'
+import { useVaultLastKey } from '@/lib/test/doubles/vault-last-key'
 
 import { boxToolModule } from './boxes'
 
@@ -84,6 +85,10 @@ useAgentDeviceStore({
 
     return Promise.resolve(true)
   },
+})
+useVaultLastKey({
+  computerHoldsLastKey: () => Promise.resolve(false),
+  retireComputerVaultKeys: () => Promise.resolve(),
 })
 useAgentDevicePresence({
   isDevicePresent: () => Promise.resolve(true),
