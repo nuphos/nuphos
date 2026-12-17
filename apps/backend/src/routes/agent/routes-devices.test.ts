@@ -913,7 +913,12 @@ describe('agent device routes', () => {
       const refused = await put({ everyone: false, userIds: ['alice'] })
 
       expect(refused.status).toBe(403)
-      expect(await refused.json()).toEqual({ error: 'owner_only' })
+      expect(await refused.json()).toMatchObject({
+        error: {
+          code: 'owner_only',
+          message: 'Only the owner of this computer can change who it is shared with.',
+        },
+      })
     }
     role = null
     expect((await put({ everyone: false, userIds: ['alice'] })).status).toBe(404)
