@@ -7,7 +7,6 @@ import { createDockTerminalStream } from '../../agent/dock-terminal.ts'
 import { logLocalTool } from '../../agent/local-exec.ts'
 import { apiUrl, deviceRegistrationAllowed } from '../../api-endpoint.ts'
 import { authSession } from '../../auth-session.ts'
-import { keychainFor, secureStorageEnabled } from '../../auth/token-store.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../../client-version.ts'
 import { resolveShellEnv } from '../../shell-env.ts'
 import { keysFor } from '../../vault/conversation.ts'
@@ -19,37 +18,36 @@ import { readDeviceMetrics } from '../device-metrics.ts'
 import { isDev } from '../env.ts'
 import { getUpdaterState, installUpdate, readyUpdate, watchUpdater } from '../updater.ts'
 
-import { probeAgentCli } from './agent-cli.ts'
 import { readAgentUsage } from './agent-cli-usage.ts'
-import { antigravityLoginFor } from './agent-login-terminal.ts'
+import { probeAgentCli } from './agent-cli.ts'
 import { prepareAgentHome } from './agent-home.ts'
+import { antigravityLoginFor } from './agent-login-terminal.ts'
+import { npmAgentUpdate } from './agent-update-request.ts'
+import { appUpdateStatus, appUpdateTunnel, onAppUpdateChange } from './app-update-request.ts'
 import { localFileConnectors } from './attachment-stream.ts'
 import { browserStreams } from './browser-streams.ts'
 import { readCliCache, writeCliCache } from './cli-cache.ts'
 import { readBundle } from './config.ts'
-import { withCustomAgentLaunch, withCustomAgentStatus } from './custom-agent.ts'
-import { localProviders, withProviderKey, withProviderStatus } from './custom-provider-local.ts'
-import { PROVIDER_KEYCHAIN_SERVICE } from './custom-provider.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
+import { withCustomAgentLaunch, withCustomAgentStatus } from './custom-agent.ts'
+import { localProviders, withProviderKey, withProviderStatus } from './custom-provider-local.ts'
 import { desktopVault } from './desktop-vault-tokens.ts'
 import { watchDevBundle } from './dev-bundle.ts'
 import { tunnelUrlFor } from './device-credential.ts'
 import { startDiskMaintenance } from './disk-usage.ts'
-import { npmAgentUpdate } from './agent-update-request.ts'
-import { appUpdateStatus, appUpdateTunnel, onAppUpdateChange } from './app-update-request.ts'
 import { localLogins } from './local-logins.ts'
 import { askAccessibility, macScreenApp } from './mac-screen-app.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { providerKeys } from './provider-keys.ts'
 import { runtimeSockets } from './runtime-socket.ts'
 import * as sleep from './sleep-prevention-electron.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 
 import type { AccountContext } from '../../auth-session.ts'
 import type { LocalRuntimeBundle } from './config.ts'
-import type { KeyStore } from './custom-provider.ts'
 import type {
   LocalRuntimeControllerDeps,
   LocalRuntimeState,
@@ -72,19 +70,6 @@ export function bundleRoot(): string {
 }
 
 const findBundle = (): LocalRuntimeBundle | null => readBundle(bundleRoot())
-// A dev build keeps keys in memory until it quits, out of the OS credential store (token-store.ts).
-const devKeys = new Map<string, string>()
-const providerKeys: KeyStore = secureStorageEnabled()
-  ? keychainFor(PROVIDER_KEYCHAIN_SERVICE)
-  : {
-      get: (account) => Promise.resolve(devKeys.get(account) ?? null),
-      set: (account, key) => {
-        devKeys.set(account, key)
-
-        return Promise.resolve()
-      },
-      delete: (account) => Promise.resolve(devKeys.delete(account)),
-    }
 const providers = localProviders(dataDir, providerKeys, () => controller)
 
 export async function userEnv(fresh?: boolean): Promise<NodeJS.ProcessEnv> {
