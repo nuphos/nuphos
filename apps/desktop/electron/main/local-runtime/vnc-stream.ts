@@ -190,7 +190,7 @@ export class VncStream implements SocketLike {
         ? rfbInput((JSON.parse(data) as { input: string }).input)
         : undefined
 
-    if (input) this.socket?.write(input)
+    if (input) this.screen?.write(input)
   }
 
   private stopPeer(): void {

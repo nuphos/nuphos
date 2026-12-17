@@ -189,7 +189,7 @@ test("the viewer's input reaches the screen only while they hold control", async
   stream.send(open)
   stream.send(config)
   await tick(200)
-  clients[0]?.on('data', (chunk: Buffer) => seen.push(chunk))
+  clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
   fake.state.out.push(input)
   await tick()
   assert.equal(seen.length, 0)
