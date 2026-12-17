@@ -8,6 +8,8 @@ import { findLegacyBotDms, markBotDms } from '@/lib/agent/bot-dm-backfill'
 import { closeDb, connectDb } from '@/lib/db'
 
 import { findBotDm, openBotDm } from './bot-dm'
+import { getConversations } from './conversations-list'
+import { countUnreadConversations } from './read-state'
 import { agentConversations, agentMessages } from './shared'
 
 const teamId = randomUUID()
@@ -101,5 +103,33 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
     expect(await markBotDms(found.legacy)).toBe(0)
     expect((await findBotDm(teamId, pair))?.sessionId).toBe(oldId)
     expect((await findLegacyBotDms()).legacy).not.toContain(oldId)
+  })
+
+  test('no list or unread count has a Bot DM, until a person joins it', async () => {
+    const chatOwner = randomUUID()
+    const pair = pairOf()
+    const { sessionId } = await openBotDm(teamId, chatOwner, pair, 'ab')
+
+    await addBots(sessionId, pair)
+    // As a Bot DM from before the owner was no longer a watcher: it was opened watched.
+    await agentConversations().updateOne(
+      { sessionId },
+      { $set: { watcherIds: [chatOwner], activitySeq: 3 } },
+    )
+    const listed = async () =>
+      (
+        await getConversations(chatOwner, { teamId, scope: 'mine', channels: true })
+      ).conversations.map((chat) => chat.sessionId)
+
+    expect(await listed()).not.toContain(sessionId)
+    expect(await countUnreadConversations(chatOwner, teamId)).toBe(0)
+
+    await agentConversations().updateOne(
+      { sessionId },
+      { $set: { participantIds: [chatOwner, randomUUID()] } },
+    )
+
+    expect(await listed()).toContain(sessionId)
+    expect(await countUnreadConversations(chatOwner, teamId)).toBe(1)
   })
 })
