@@ -7,6 +7,7 @@ import Testing
 enum HomeListIndexTests {
     @Test static func run() {
         datesParseAsTheISO8601FormatterDid()
+        aBotToBotChatIsNotListed()
         aRestoredListAnswersFromItsIndexes()
         groupAndBotToBotChatsDoNotHideUnchattedBots()
         print("Home list index passed")
@@ -29,6 +30,35 @@ enum HomeListIndexTests {
             sessionId: id, title: id, messageCount: 1, createdAt: .now,
             lastActiveAt: Date(timeIntervalSince1970: 1_700_000_000), parentSessionId: parent
         )
+    }
+
+    /// The owner is not in it, so it is not listed, and the Bot that opened it keeps its own row (#7339).
+    private static func aBotToBotChatIsNotListed() {
+        func decoded(_ json: String) -> AgentConversation {
+            try! JSONDecoder().decode(AgentConversation.self, from: Data(json.utf8))
+        }
+        let botToBot = decoded(#"{"sessionId":"bot-to-bot","kind":"channel","botToBot":true,"agentSessionIds":["scout","relay"],"faces":[{"id":"scout","name":"Scout","agent":{"avatar":"05-rembrandt"}},{"id":"relay","name":"Relay","agent":{"avatar":"07-ada"}}]}"#)
+        let group = decoded(#"{"sessionId":"group","kind":"channel","group":true,"agentSessionIds":["chatted"],"faces":[{"id":"ana","name":"Ana"},{"id":"chatted","name":"Chatted","agent":{"avatar":"02-leonardo"}}]}"#)
+        let direct = decoded(#"{"sessionId":"direct","kind":"channel","agentSessionIds":["chatted"],"faces":[{"id":"chatted","name":"Chatted","agent":{"avatar":"02-leonardo"}}]}"#)
+        var scout = row("scout"); scout.avatar = "05-rembrandt"
+        var chatted = row("chatted"); chatted.avatar = "02-leonardo"
+        let token = "bot-to-bot-test-token"
+        setenv("NUPHOS_PREVIEW_LAUNCH_CACHE", "bot-to-bot-\(UUID().uuidString)", 1)
+        defer { unsetenv("NUPHOS_PREVIEW_LAUNCH_CACHE") }
+        LaunchCache.write(LaunchCache.Agents(
+            team: Team(id: "team-1", name: "Team", role: "EDITOR"), conversations: [scout, chatted],
+            accountKey: LaunchCache.accountKey(token), channels: [botToBot, group, direct], bots: [scout, chatted],
+            pins: ["bot-to-bot", "direct"]))
+        defer { LaunchCache.clear() }
+
+        let store = AgentStore(token: token, loadsHistory: false)
+        #expect(Set(store.botsList.map(\.sessionId)) == ["group", "direct", "scout"])
+        #expect(store.pins.map(\.sessionId) == ["direct"])
+        #expect(Set(store.widgetBots.map(\.botId)) == ["scout", "chatted"])
+        // A notification or a link opens it from here.
+        #expect(store.channels.contains { $0.sessionId == "bot-to-bot" })
+        store.search = "x"
+        #expect(Set(store.nestedBots.map(\.id)) == ["group", "direct", "scout"])
     }
 
     private static func aRestoredListAnswersFromItsIndexes() {
@@ -91,6 +121,6 @@ enum HomeListIndexTests {
 
         let store = AgentStore(token: token, loadsHistory: false)
         // A 1:1 chat replaces b-dm, while group and bot-to-bot chats never hide unchatted Bots (#7359, Refs #7339).
-        #expect(Set(store.botsList.map(\.sessionId)) == ["c-dm", "c-group", "c-b2b", "b-group", "b-b2b"])
+        #expect(Set(store.botsList.map(\.sessionId)) == ["c-dm", "c-group", "b-group", "b-b2b"])
     }
 }

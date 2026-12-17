@@ -44,7 +44,7 @@ enum GroupChatBotRowTests {
         ))
         let store = AgentStore(token: token, loadsHistory: false)
         let ids = Set(store.botsList.map(\.sessionId))
-        let expected: Set<String> = ["c-dm", "c-group", "c-b2b", "b-group", "b-b2b"]
+        let expected: Set<String> = ["c-dm", "c-group", "b-group", "b-b2b"]
         check(ids == expected, "botsList was \(ids.sorted()), expected \(expected.sorted())")
         let widgetIds = Set(store.widgetBots.map(\.botId))
         let expectedWidget: Set<String> = ["b-dm", "b-group", "b-b2b"]
