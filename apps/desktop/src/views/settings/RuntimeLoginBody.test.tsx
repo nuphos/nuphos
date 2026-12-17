@@ -423,7 +423,12 @@ test('the CLI’s own sign-in wizard is offered in a terminal only when it is gi
   } finally {
     await without.done()
   }
-  const view = await setup({ instance: antigravity, onTerminal: () => (opened += 1) })
+  const view = await setup({
+    instance: antigravity,
+    onTerminal: () => {
+      opened += 1
+    },
+  })
 
   try {
     await view.show(waiting)

@@ -50,7 +50,11 @@ import { RuntimeTunnelClient } from './tunnel-client.ts'
 import type { AccountContext } from '../../auth-session.ts'
 import type { LocalRuntimeBundle } from './config.ts'
 import type { KeyStore } from './custom-provider.ts'
-import type { LocalRuntimeState, LocalRuntimeViewState } from './controller-types.ts'
+import type {
+  LocalRuntimeControllerDeps,
+  LocalRuntimeState,
+  LocalRuntimeViewState,
+} from './controller-types.ts'
 
 const dataDir = () => path.join(app.getPath('userData'), 'local-runtime')
 const devBuild = () => !app.isPackaged && !process.env.NUPHOS_LOCAL_RUNTIME_DIR
@@ -101,7 +105,7 @@ const memoryGuard = hostMemoryProtection(dataDir, sendStatus, { log: logLocalToo
 const agentUpdates = npmAgentUpdate(userEnv, () => controller, sendStatus)
 let tunnel: RuntimeTunnelClient | undefined
 
-const controller: LocalRuntimeController = new LocalRuntimeController({
+const controllerDeps: LocalRuntimeControllerDeps = {
   bundle: findBundle,
   dataDir,
   nodeExecPath: process.execPath,
@@ -162,7 +166,8 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
     return tunnel
   },
   log: logLocalTool,
-})
+}
+const controller: LocalRuntimeController = new LocalRuntimeController(controllerDeps)
 
 // The tunnel status names the app's update: announce a change, not every progress tick.
 watchUpdater(
@@ -278,7 +283,7 @@ export async function setLocalCustomProvider(
 export const checkLocalCustomProvider = providers.check
 
 export const antigravityLogin = (instanceId?: string) =>
-  antigravityLoginFor(controller.state(), dataDir(), instanceId)
+  antigravityLoginFor(controllerDeps, controller.state(), instanceId)
 
 export async function refreshLocalRuntime(): Promise<LocalRuntimeState> {
   await controller.refresh()

@@ -1,10 +1,13 @@
 import path from 'node:path'
 
-import { userDir } from './controller-types.ts'
-import { agentHomeName, FILE_LOGIN_ENV } from './providers.ts'
+import { cliPath } from './agent-cli.ts'
+import { agentCliEnv } from './config.ts'
+import { prepareHomeFor } from './controller-types.ts'
+import { instanceControllerDeps } from './instance-deps.ts'
+import { AGENT_HOME_UNAVAILABLE } from './providers.ts'
 
 import type { TerminalLaunch } from '../../local-terminal.ts'
-import type { LocalRuntimeState } from './controller-types.ts'
+import type { LocalRuntimeControllerDeps, LocalRuntimeState } from './controller-types.ts'
 
 function quote(file: string, platform: NodeJS.Platform): string {
   if (platform === 'win32') return `& '${file.replaceAll("'", "''")}'`
@@ -13,37 +16,51 @@ function quote(file: string, platform: NodeJS.Platform): string {
 }
 
 /**
- * An interactive `agy` in the home the runtime runs with, its token in a file there as the
- * runtime reads it (FILE_LOGIN_ENV): signing in this way is what the runtime then sees.
+ * An interactive `agy` run exactly as the status probe runs it: the same home and environment, so
+ * the token it stores is the one the runtime reads. (An added runtime's environment keeps its token
+ * in a file; the computer's own Antigravity uses the OS keyring.)
  */
 export function antigravityLoginLaunch(
-  userDirectory: string,
   cli: string,
+  agentHome: string,
+  env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform = process.platform,
 ): TerminalLaunch {
-  const home = path.join(userDirectory, agentHomeName('antigravity'))
+  const login = agentCliEnv({ provider: 'antigravity', env, cliPath: cli, agentHome })
 
-  return {
-    cwd: home,
-    env: { ...FILE_LOGIN_ENV, HOME: home, USERPROFILE: home },
-    input: `${quote(cli, platform)}\r`,
-  }
+  // A launch flag for the adapter's Node, not for a shell the person types into.
+  delete login.ELECTRON_RUN_AS_NODE
+
+  return { cwd: agentHome, env: login, input: `${quote(cli, platform)}\r` }
 }
 
-/** The launch for this computer's Antigravity, the own one or an added runtime's. */
-export function antigravityLoginFor(
+/** The sign-in terminal of this computer's own Antigravity or an added runtime's, with the deps its status is probed with. */
+export async function antigravityLoginFor(
+  deps: LocalRuntimeControllerDeps,
   state: LocalRuntimeState,
-  dataDir: string,
   instanceId?: string,
-): TerminalLaunch {
+): Promise<TerminalLaunch> {
+  const { userId } = state
   const agent = instanceId
     ? state.instances?.find(
         (one) => one.instanceId === instanceId && one.provider === 'antigravity',
       )
     : state.agents.antigravity
-  const base = instanceId ? path.join(dataDir, 'instances', instanceId) : dataDir
+  const file = cliPath(agent?.cli ?? null)
 
-  if (!state.userId || !agent?.cli?.installed) throw new Error('Antigravity is not installed here.')
+  if (!userId || !file) throw new Error('Antigravity is not installed here.')
+  const own = instanceId
+    ? instanceControllerDeps(
+        deps,
+        path.join(deps.dataDir(), 'instances', instanceId),
+        userId,
+        () => {},
+      )
+    : deps
+  const env = await own.userEnv()
+  const home = prepareHomeFor(own, 'antigravity', userId, env)
 
-  return antigravityLoginLaunch(userDir(base, state.userId), agent.cli.path)
+  if (!home) throw new Error(AGENT_HOME_UNAVAILABLE.antigravity)
+
+  return antigravityLoginLaunch(file, home, env)
 }

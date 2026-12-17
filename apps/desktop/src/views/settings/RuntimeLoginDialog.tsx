@@ -116,7 +116,9 @@ export function RuntimeLoginDialog({
       title={t('Sign in with {account}', { account })}
       description={instance.label}
       closeOnBackdrop={false}
-      footer={<RuntimeLoginActions state={state} onClose={() => void close()} />}
+      footer={
+        terminal ? undefined : <RuntimeLoginActions state={state} onClose={() => void close()} />
+      }
     >
       {terminal ? (
         <AntigravityTerminal

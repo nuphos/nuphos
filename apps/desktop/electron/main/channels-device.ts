@@ -102,8 +102,8 @@ export const deviceChannels = {
     await shell.openExternal(pathToFileURL(target).href)
   },
   'localRuntime:refresh': () => refreshLocalRuntime(),
-  'localRuntime:antigravityLoginTerminal': (_e: unknown, id: string, instanceId?: string) =>
-    localTerminals.prepare(id, antigravityLogin(instanceId)),
+  'localRuntime:antigravityLoginTerminal': async (_e: unknown, id: string, instanceId?: string) =>
+    localTerminals.prepare(id, await antigravityLogin(instanceId)),
   'localRuntime:adopt': (_e: unknown, provider: unknown) => adoptLocalAgent(provider),
   // Read-only: which runtimes are on this computer, even where detection is off.
   'localRuntime:findInstalled': async () => findInstalledAgents(await userEnv()),
