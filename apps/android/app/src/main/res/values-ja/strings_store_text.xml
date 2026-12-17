@@ -58,4 +58,7 @@
     <string name="storetext_permission_bypass_subtitle">すべてのコマンドを確認なしで実行</string>
     <string name="storetext_credentials_clusters">クラスター</string>
     <string name="storetext_credentials_personal">個人の認証情報</string>
+    <string name="storetext_credentials_included_limit">標準搭載 · 上限到達</string>
+    <string name="storetext_credentials_included_usage">標準搭載 · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">Vault · %1$s</string>
 </resources>

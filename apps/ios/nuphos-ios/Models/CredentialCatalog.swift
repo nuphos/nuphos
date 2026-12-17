@@ -91,6 +91,9 @@ struct CredentialCatalog: Equatable, Sendable {
         .init(optionsKey: "notionIntegrations", selectionKey: "notionIntegrationIds", title: "Notion", logo: "logo-notion", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["workspaceName"]),
         .init(optionsKey: "upstashAccounts", selectionKey: "upstashAccountIds", title: "Upstash", logo: "logo-upstash", idKey: "accountId", labelKeys: ["label"], detailKeys: ["email"]),
         .init(optionsKey: "cloudflareAccounts", selectionKey: "cloudflareAccountIds", title: "Cloudflare", logo: "logo-cloudflare", idKey: "accountId", labelKeys: ["accountName"], detailKeys: ["accountId"]),
+        // Monid from the team's included budget, then the team's own keys kept in the Vault.
+        .init(optionsKey: "managedConnectors", selectionKey: "managedConnectorIds", title: "Monid", logo: "logo-monid", idKey: "id", labelKeys: ["label"], detailKeys: []),
+        .init(optionsKey: "monidIntegrations", selectionKey: "monidIntegrationIds", title: "Monid", logo: "logo-monid", idKey: "integrationId", labelKeys: ["label"], detailKeys: ["vaultItemName"]),
     ]
 
     /// Providers that have at least one credential, in table order.
@@ -106,7 +109,12 @@ struct CredentialCatalog: Equatable, Sendable {
                 guard let id = row[provider.idKey]?.stringValue else { return nil }
                 let label = provider.labelKeys.lazy.compactMap { row[$0]?.stringValue }.first(where: { !$0.isEmpty }) ?? id
                 let detail = provider.detailKeys.lazy.compactMap { row[$0]?.stringValue }.first(where: { !$0.isEmpty && $0 != label })
-                guard provider.optionsKey == "devices" else { return Item(provider: provider, id: id, label: label, detail: detail) }
+                switch provider.optionsKey {
+                case "devices": break
+                case "managedConnectors": return Item(provider: provider, id: id, label: label, detail: Self.includedUsage(row))
+                case "monidIntegrations": return Item(provider: provider, id: id, label: label, detail: detail.map { String(localized: "Vault · \($0)") })
+                default: return Item(provider: provider, id: id, label: label, detail: detail)
+                }
                 let platform = detail.map(Self.platformName)
                 let offline = row["available"]?.boolValue == false
                 return Item(provider: provider, id: id, label: label, detail: offline ? [platform, "Unavailable"].compactMap { $0 }.joined(separator: " · ") : platform, offline: offline)
@@ -135,14 +143,16 @@ struct CredentialCatalog: Equatable, Sendable {
         "secureframe": "secureframeIntegrationIds", "aws": "awsRoleIds", "gcp": "gcpServiceAccountIds",
         "azure": "azureAccountIds", "linode": "linodeAccountIds", "hetzner": "hetznerAccountIds",
         "tencent": "tencentAccountIds", "aliyun": "aliyunAccountIds", "volcengine": "volcengineAccountIds",
-        "huawei": "huaweiAccountIds", "onprem-k8s": "onpremClusterIds",
+        "huawei": "huaweiAccountIds", "onprem-k8s": "onpremClusterIds", "monid": "managedConnectorIds",
     ]
 
     /// Only what answers a question asking for `providers`, as the server decides: a credential of
-    /// that kind, or the member's own one of that name. Nil keeps everything.
+    /// that kind, or the member's own one of that name. The team's own Monid key answers for Monid
+    /// as the included one does. Nil keeps everything.
     func answering(_ providers: [String]?) -> CredentialCatalog {
         guard let providers else { return self }
-        let keys = Set(providers.compactMap { Self.connectKeys[$0] })
+        var keys = Set(providers.compactMap { Self.connectKeys[$0] })
+        if keys.contains("managedConnectorIds") { keys.insert("monidIntegrationIds") }
         return CredentialCatalog(sections: sections.compactMap { section in
             let items = section.items.filter {
                 keys.contains($0.provider.selectionKey)
@@ -150,6 +160,14 @@ struct CredentialCatalog: Equatable, Sendable {
             }
             return items.isEmpty ? nil : (section.provider, items)
         })
+    }
+
+    /// What a connector included with the plan has used this month, as the desktop's `managedPickerSublabel`.
+    private static func includedUsage(_ row: JSONValue) -> String? {
+        if row["status"]?.stringValue == "exhausted" { return String(localized: "Included · Limit reached") }
+        guard let spent = row["spentUsd"]?.numberValue, let included = row["includedUsd"]?.numberValue else { return nil }
+        let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD").rounded(rule: .toNearestOrAwayFromZero)
+        return String(localized: "Included · \(max(0, spent).formatted(dollars)) / \(max(0, included).formatted(dollars))")
     }
 
     static func platformName(_ platform: String) -> String {
@@ -271,7 +289,8 @@ struct CredentialSelection: Equatable, Sendable {
             if known.contains(key) {
                 // null is unset, as the server reads it; anything else is stored, and a value that
                 // isn't a list is sent back as an empty one rather than left to mean "all".
-                if value != .null { stored?.insert(key) }
+                // A null managed connector is none: the server refuses it, so it is not shown ticked.
+                if value != .null || key == "managedConnectorIds" { stored?.insert(key) }
                 let set = Set(value.arrayValue?.compactMap(\.stringValue) ?? [])
                 if !set.isEmpty { ids[key] = set }
             } else if key == "allCredentials" {
@@ -290,7 +309,8 @@ struct CredentialSelection: Equatable, Sendable {
     /// desktop's `TEAM_WIDE_WHEN_UNSET`.
     static let teamWideWhenUnset: Set<String> = [
         "githubInstallationIds", "gitlabBindingIds", "grafanaInstanceIds", "sonarqubeIntegrationIds",
-        "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
+        "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "managedConnectorIds",
+        "personalCredentialIds",
     ]
 
     /// What a stored selection reaches: each of those kinds it left unset ticked in full, and every
