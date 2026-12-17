@@ -2,8 +2,9 @@ import crypto from 'node:crypto'
 
 import { Hono } from 'hono'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildAuthorizeUrl,
   getAccessTokenWithExpiry,
@@ -52,7 +53,7 @@ jiraSitesRoutes.get('/', async (c) => {
   const doc = await teamByosBindings().findOne({ _id: teamId }, { projection: { jiraSites: 1 } })
 
   return c.json({
-    sites: (doc?.jiraSites ?? []).map(publicView),
+    sites: visibleBindings(doc?.jiraSites, c.get('userId')).map(publicView),
   })
 })
 

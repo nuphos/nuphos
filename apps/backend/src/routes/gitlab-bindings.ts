@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import {
   buildAuthorizeUrl,
   getSetupRedirect,
@@ -12,6 +12,7 @@ import {
   normalizeHostUrl,
   resolveOAuthClient,
 } from '@/lib/byos/gitlab'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { encryptGitlabSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -75,7 +76,7 @@ gitlabBindingsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    bindings: (doc?.gitlabAccounts ?? []).map(publicView),
+    bindings: visibleBindings(doc?.gitlabAccounts, c.get('userId')).map(publicView),
   })
 })
 

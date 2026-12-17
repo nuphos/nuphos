@@ -99,17 +99,17 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('binding writes on a real databas
   })
 
   test('a list edit is refused when the list changed after it was allowed', async () => {
-    const binding = role(listOf(['owner', 'teammate']))
+    const binding = role(listOf(['*']))
     const team = await teamWith([binding])
     const app = new Hono<{ Variables: TeamAuthVariables }>()
 
     app.use('*', async (c, next) => {
       c.set('teamId', team.toHexString())
-      c.set('userId', 'admin')
-      c.set('teamRole', 'ADMINISTRATOR')
+      c.set('userId', 'owner')
+      c.set('teamRole', 'EDITOR')
       await next()
     })
-    // The admin's edit was allowed against the shared list it read first.
+    // The owner's edit was allowed against the shared list it read first.
     registerBindingAccessRoutes(app, 'awsRoles', () => binding)
     app.onError(errorHandler)
     await teamByosBindings().updateOne(

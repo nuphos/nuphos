@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptSecureframeSecret } from '@/lib/byos/secrets'
 import {
   credentialsFromBinding,
@@ -56,7 +57,9 @@ secureframeIntegrationsRoutes.get('/', async (c) => {
     { projection: { secureframeIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.secureframeIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.secureframeIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 secureframeIntegrationsRoutes.post(
@@ -90,7 +93,7 @@ secureframeIntegrationsRoutes.post(
       apiKey,
       encryptedApiSecret: encryptSecureframeSecret(apiSecret),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(

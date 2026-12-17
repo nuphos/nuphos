@@ -8,12 +8,15 @@ import {
   ARTIFACT_CSP,
   ARTIFACT_FRAME_SANDBOX,
   ARTIFACT_LINK_MAX,
+  SANDBOX_HARDENING,
   artifactBootstrap,
   artifactSrcDoc,
   parseArtifactClick,
   readArtifactFrameMessage,
   withArtifactHead,
 } from './artifactSandbox.ts'
+import { teamBoardSrcDoc } from '../../../teamBoards/teamBoardSandbox.ts'
+import { visualizeSrcDoc } from '../visualize/visualizeSandbox.ts'
 
 const bootstrapAt = (doc: string) => doc.indexOf('<script>(function(){')
 
@@ -134,7 +137,13 @@ function runBootstrap(body: string) {
   Object.defineProperty(window, 'parent', {
     value: { postMessage: (message: { type: string; message: string }) => posted.push(message) },
   })
-  window.document.write(`<html><head>${artifactBootstrap('c')}</head><body>${body}</body></html>`)
+  window.document.write(`<html><head></head><body>${body}</body></html>`)
+  // happy-dom lacks the accessors the frame guard copies; the guard runs in Electron (scripts/sandbox-frames-smoke.cjs).
+  window.eval(
+    artifactBootstrap('c')
+      .replace(SANDBOX_HARDENING, '')
+      .replace(/^<script>|<\/script>$/g, ''),
+  )
   const click = (id: string) => {
     const event = new window.MouseEvent('click', { bubbles: true, cancelable: true })
 
@@ -145,7 +154,7 @@ function runBootstrap(body: string) {
   const open = (url: string) => (window as unknown as { open: (url: string) => unknown }).open(url)
   const opened = () => posted.filter(({ type }) => type === 'open').map(({ message }) => message)
 
-  return { click, open, opened }
+  return { window, click, open, opened }
 }
 
 test('the page cannot open a window: a link is handed to the app instead', () => {
@@ -256,4 +265,20 @@ test('a page without resource hints is kept exactly as written', () => {
     '<body><a href="#top">link</a><script>var s = "<link rel=preconnect>"</script></body></html>'
 
   assert.ok(artifactSrcDoc(page, 'c', parse).endsWith(page))
+})
+
+test('every sandboxed document locks frames before any other script', () => {
+  const page = '<script>var page=1</script>'
+  const docs = {
+    artifact: artifactSrcDoc(page, 'c'),
+    visualization: visualizeSrcDoc(page, 'c', { theme: 'light', vars: {} }),
+    teamBoard: teamBoardSrcDoc(page, 'n'),
+  }
+
+  for (const [name, doc] of Object.entries(docs)) {
+    const first = doc.indexOf('<script>')
+
+    assert.equal(doc.indexOf(SANDBOX_HARDENING), first + '<script>'.length, name)
+    assert.equal(doc.split(SANDBOX_HARDENING).length, 2, name)
+  }
 })

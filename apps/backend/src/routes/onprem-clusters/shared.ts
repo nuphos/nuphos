@@ -1,4 +1,5 @@
 import { config } from '@/config'
+import { canSeeBinding } from '@/lib/byos/access'
 import { parseRelayedKubeconfig } from '@/lib/byos/agent-kubeconfig'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
 import { renderRelayInstallManifest } from '@/lib/byos/relay-install-manifest'
@@ -94,6 +95,7 @@ export async function appendCluster(
 export async function loadBinding(
   teamId: ObjectId,
   clusterId: string,
+  userId: string,
 ): Promise<OnpremClusterBinding> {
   const doc = await teamByosBindings().findOne(
     { _id: teamId },
@@ -101,7 +103,7 @@ export async function loadBinding(
   )
   const binding = (doc?.onpremClusters ?? []).find((entry) => entry.id.toHexString() === clusterId)
 
-  if (!binding) {
+  if (!binding || !canSeeBinding(binding.access, userId)) {
     throw new AppError(
       404,
       'onprem_cluster_not_found',

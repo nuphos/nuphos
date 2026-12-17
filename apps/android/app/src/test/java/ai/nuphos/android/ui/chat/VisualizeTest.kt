@@ -146,4 +146,37 @@ class VisualizeTest {
         clock.t += 900; gate.tap()
         assertTrue(gate.take())
     }
+
+    @Test fun inlinePagesLockTheirFramesBeforeAnyOtherScript() {
+        val page = "<script>var first=1</script><iframe srcdoc='x'></iframe>"
+        val doc = Visualize.document(page, dark = false, vars = emptyMap())
+        val guard = doc.indexOf("new Watch(")
+        assertTrue("frame lock missing", guard > 0)
+        assertTrue(guard < doc.indexOf("window.nuphos"))
+        assertTrue(guard < doc.indexOf("var first=1"))
+        assertTrue(doc.contains("RTCPeerConnection"))
+    }
+
+    @Test fun artifactPagesLockTheirFramesBeforeAnyOtherScript() {
+        val doc = Visualize.artifactDocument("<script>var first=1</script><iframe srcdoc='x'></iframe>")
+        val guard = doc.indexOf("new Watch(")
+        assertTrue("frame lock missing", guard > 0)
+        assertTrue(guard > doc.indexOf("Content-Security-Policy"))
+        assertTrue(guard < doc.indexOf("var first=1"))
+    }
+
+    @Test fun declarativeShadowRootsAreInertWithOddQuoting() {
+        val html = "<div><template x=a' shadowrootmode=open><iframe srcdoc=x></iframe></template></div>"
+        for (out in listOf(Visualize.document(html, false, emptyMap()), Visualize.artifactDocument(html))) {
+            assertFalse(out.contains(" shadowrootmode="))
+        }
+    }
+
+    @Test fun declarativeShadowRootsAreInert() {
+        val html = "<div><template shadowrootmode=\"open\"><iframe></iframe></template><TEMPLATE id=k shadowroot='closed'></TEMPLATE><template id=\"keep\"></template></div>"
+        for (out in listOf(Visualize.document(html, false, emptyMap()), Visualize.artifactDocument(html))) {
+            assertFalse(out.contains(" shadowrootmode=") || out.contains(" shadowroot="))
+            assertTrue(out.contains("<template id=\"keep\">"))
+        }
+    }
 }

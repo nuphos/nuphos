@@ -13,7 +13,7 @@ test('Firebase discovery reuses the Google Cloud connection entry and selection'
   assert.equal(matches.length, 1)
   assert.equal(matches[0].key, 'gcp')
   assert.match(matches[0].name, /Firebase/)
-  assert.match(matches[0].description, /project and app inventory/)
+  assert.match(matches[0].description, /Firebase projects, Hosting/)
 })
 
 test('Firebase credential discovery keeps the existing GCP binding identifiers', () => {
@@ -50,6 +50,11 @@ test('Supabase appears in the Databases catalog only', () => {
     ['databases'],
   )
   assert.equal(groups[0].title, 'Databases')
+
+  const supabase = groups[0].items.find((item) => item.key === 'supabase')
+
+  assert.ok(supabase)
+  assert.doesNotMatch(supabase.description, /read-only/i)
 })
 
 test('Vercel appears in the Cloud catalog only', () => {

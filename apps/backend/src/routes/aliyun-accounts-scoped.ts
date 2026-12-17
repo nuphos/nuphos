@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { listAckClusters, generateAckKubeconfig, aliyunBootstrapRegion } from '@/lib/byos/aliyun'
 import { listEcsInstances } from '@/lib/byos/aliyun-ecs'
@@ -42,7 +43,7 @@ function requireAliyunAccount(): MiddlewareHandler<{ Variables: AliyunAccountVar
     )
     const binding = (doc?.aliyunAccounts ?? []).find((b) => b.id.equals(accountId))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(404, 'aliyun_account_not_found', 'Alibaba Cloud account binding not found')
     }
     c.set('aliyunBinding', binding)

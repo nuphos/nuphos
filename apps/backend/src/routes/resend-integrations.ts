@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { ResendApiError, verifyResendApiKey } from '@/lib/byos/resend'
 import { encryptResendSecret } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
@@ -50,7 +51,9 @@ resendIntegrationsRoutes.get('/', async (c) => {
     { projection: { resendIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.resendIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.resendIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 resendIntegrationsRoutes.post(
@@ -89,7 +92,7 @@ resendIntegrationsRoutes.post(
       domains: info.domains,
       encryptedApiKey: encryptResendSecret(apiKey),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(

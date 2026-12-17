@@ -89,17 +89,19 @@ describe('Cloudflare binding member list', () => {
     expect((await app(['u1', 'u2'], caller).request('/credentials')).status).toBe(200)
   })
 
-  test('lets an admin who is not on the list read the list', async () => {
+  test("hides another member's personal binding from an admin", async () => {
     const response = await app(['u1'], { role: 'ADMINISTRATOR', userId: 'admin' }).request(
       '/access',
     )
 
-    expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ memberAllowList: ['u1'] })
+    expect(response.status).toBe(403)
   })
 
-  test("keeps the list itself from editors who don't own the binding", async () => {
-    expect((await app(['u1', 'u2'], { userId: 'u2' }).request('/access')).status).toBe(403)
+  test('shows every member an older list of chosen members as shared', async () => {
+    const response = await app(['u1', 'u2'], { userId: 'u3' }).request('/access')
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ memberAllowList: ['*'] })
   })
 
   test('lets an admin off the list use a binding shared with specific people', async () => {

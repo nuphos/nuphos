@@ -80,7 +80,6 @@ enum Visualize {
     var post=function(t,v){window.webkit.messageHandlers.nuphos.postMessage({t:t,v:v})};
     var NuphosBridge={height:function(h){post('h',h)},prompt:function(s){post('p',s)},open:function(u){post('o',u)}};
     var max=\(promptMax),listeners=[];
-    ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
     function prompt(type,text){
     if(typeof text!=='string')return false;text=text.trim();
     if(!text||text.length>max){console.warn('nuphos.'+type+'Prompt: text must be 1-'+max+' characters');return false}
@@ -145,6 +144,7 @@ enum Visualize {
     /// A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
     /// page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
     static func stripResourceHints(_ html: String) -> String {
+        let html = stripShadowRoots(html)
         guard html.range(of: "link", options: .caseInsensitive) != nil else { return html }
         let tag = #"<link\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#
         let hint = #"(?<![\w-])rel\s*=\s*(?:"[^"]*|'[^']*|[^\s"'>]*)(?<![\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\w-])"#
@@ -155,6 +155,15 @@ enum Visualize {
             result.removeSubrange(range)
         }
         return result
+    }
+
+    /// The parser makes a `<template shadowrootmode>` into a shadow root before any script runs, so the
+    /// frame guard (SandboxFrames) never sees an `<iframe>` inside one. The attribute is renamed everywhere on the
+    /// page rather than only inside `<template>` tags, because a tag regex can be thrown off by odd quoting while
+    /// the parser still reads the tag.
+    static func stripShadowRoots(_ html: String) -> String {
+        guard html.range(of: "shadowroot", options: .caseInsensitive) != nil else { return html }
+        return html.replacingOccurrences(of: #"(?<![\w-])shadowroot"#, with: "data-removed-shadowroot", options: [.regularExpression, .caseInsensitive])
     }
 
     /// What the running page is told when the app's theme changes.

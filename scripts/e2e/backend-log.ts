@@ -19,6 +19,9 @@ const TOO_LONG =
 const HOST_STOPPED =
   /"event":"agent\.(trigger\.request\.error|chat\.run\.error_frame_appended|channel\.turn_failed)".*Failed to connect to OpenAB ACP endpoint/
 
+// Another member's personal binding, which an Admin's request finds hidden on purpose (#7212).
+const HIDDEN_BINDING = /"error_code":"(?:gitlab_binding|sonarqube_integration)_not_bound"/
+
 // A resume that lost the race with a finished stream (#3684), or that finds no conversation
 // because the first request never reached the backend (#7402), which Desktop starts afresh from.
 const NOT_RESUMABLE =
@@ -48,6 +51,7 @@ export function backendFailures(from: number, expected?: RegExp): string[] {
       !TOO_LONG.test(line) &&
       !HOST_STOPPED.test(line) &&
       !NOT_RESUMABLE.test(line) &&
+      !HIDDEN_BINDING.test(line) &&
       !expected?.test(line),
   )
 }

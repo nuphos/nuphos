@@ -3,6 +3,7 @@ import crypto from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { findCloudflareAccount } from '@/lib/byos/account'
 import { verifyCloudflareAccount } from '@/lib/byos/cloudflare'
 import {
@@ -83,7 +84,7 @@ export function registerCloudflareBindRoutes(routes: Hono<{ Variables: TeamAuthV
     )
 
     return c.json({
-      accounts: (doc?.cloudflareAccounts ?? []).map(publicView),
+      accounts: visibleBindings(doc?.cloudflareAccounts, c.get('userId')).map(publicView),
     })
   })
 
