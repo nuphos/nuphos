@@ -314,3 +314,14 @@ test('a new provider drops the previous pasted service account key', async () =>
     assert.equal(existsSync(keyFile(home)), false)
   })
 })
+
+test("the runtime's own Google Cloud choice keeps a saved Gemini key out", async () => {
+  await withCli(async ({ home }) => {
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    const env = agentEnv('antigravity', undefined, {
+      NUPHOS_AGENT_HOME: home,
+      AGY_ADC_AUTH: 'true',
+    })
+    assert.equal(env.GEMINI_API_KEY, undefined)
+  })
+})

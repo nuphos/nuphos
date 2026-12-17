@@ -63,7 +63,9 @@ export function readProvider(home) {
  * re-asserts the settings switch, since a host that prepares the home on every start (Desktop,
  * a Box) may have cleared it.
  */
-export function providerEnv(home) {
+export function providerEnv(home, env = {}) {
+  // The runtime's own Gemini key or Google Cloud choice (Desktop's custom provider) wins whole.
+  if (env.GEMINI_API_KEY || env.AGY_ADC_AUTH) return {}
   const provider = readProvider(home)
   if (provider?.type === 'gemini') switchGemini(home, true)
   if (provider?.type === 'gemini')
@@ -82,7 +84,7 @@ export function providerEnv(home) {
 }
 
 /** `env` plus the saved provider's variables; anything `env` already sets wins. */
-export const withProvider = (env) => ({ ...providerEnv(agentHome(env)), ...env })
+export const withProvider = (env) => ({ ...providerEnv(agentHome(env), env), ...env })
 
 export function saveProvider(home, provider) {
   if (provider.credentials !== keyFile(home)) rmSync(keyFile(home), { force: true })

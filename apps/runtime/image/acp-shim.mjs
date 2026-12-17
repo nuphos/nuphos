@@ -109,7 +109,9 @@ export const PROVIDERS = {
     home: (runtimeHome, _session, runtimeEnv) => ({
       NUPHOS_AGENT_HOME: runtimeHome,
       ...Object.fromEntries(
-        Object.entries(providerEnv(runtimeHome)).filter(([key]) => runtimeEnv[key] === undefined),
+        Object.entries(providerEnv(runtimeHome, runtimeEnv)).filter(
+          ([key]) => runtimeEnv[key] === undefined,
+        ),
       ),
     }),
     // Reuse the existing first-prompt instruction path.
