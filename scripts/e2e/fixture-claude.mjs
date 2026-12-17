@@ -17,7 +17,7 @@ const afterCode = (done) =>
     process.exit(0)
   })
 
-if (args.includes('--version')) console.log('2.1.0 (Claude Code)')
+if (args.includes('--version')) console.log('2.1.326 (Claude Code)')
 else if (args.includes('status'))
   console.log(
     args.includes('--json')

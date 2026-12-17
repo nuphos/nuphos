@@ -79,6 +79,11 @@ struct TeamBoardDetailView: View {
         }
         .task(id: "\(store.teamId):\(boardId)") {
             await reload(forceWebReload: false)
+            // Read again when an agent, a person or a runner writes it. Without the stream, Reload still does.
+            for await _ in TeamChanges.wakes(token: store.token, teamId: store.teamId, matching: TeamChanges.names(board: boardId)) {
+                if deleted { return }
+                await reload(forceWebReload: false)
+            }
         }
     }
 

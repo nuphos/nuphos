@@ -171,6 +171,36 @@ describe('createLocalExecTool execute', () => {
     expect(dispatchCalls).toEqual([])
   })
 
+  test('says why a selected computer cannot be used instead of calling it unavailable', async () => {
+    const unavailable = [
+      { deviceId: 'mac', label: 'MacBook', reason: 'offline' as const },
+      { deviceId: 'pc', label: 'Desktop PC', reason: 'not_shared' as const },
+      { deviceId: 'box', label: 'Box', reason: 'local_exec_off' as const },
+    ]
+    const none = createLocalExecTool([], { ...turn, unavailable }) as ExecTool
+    const some = createLocalExecTool([{ deviceId: 'd1', label: 'Linux' }], {
+      ...turn,
+      unavailable,
+    }) as ExecTool
+
+    expect(await none.execute({ label: 'run', command: 'ls' }, {})).toEqual({
+      error:
+        'No selected device can run commands now. Device mac (MacBook) is offline: Nuphos Desktop or `nuphos agent` must be running and signed in on it. Device pc (Desktop PC) is no longer shared with the owner of this conversation. Device box (Box) has local exec turned off by its owner.',
+    })
+    expect(await some.execute({ label: 'run', command: 'ls', device: 'pc' }, {})).toEqual({
+      error:
+        'Device pc (Desktop PC) is no longer shared with the owner of this conversation. Otherwise pass device=<deviceId>, one of: d1 (Linux).',
+    })
+    // A terminal on a computer that is merely offline says so, not that it lacks support.
+    const terminal = createLocalExecTool([], { ...turn, unavailable }, 'terminal') as ExecTool
+
+    expect(await terminal.execute({ label: 'run', command: '{}', device: 'mac' }, {})).toEqual({
+      error:
+        'Device mac (MacBook) is offline: Nuphos Desktop or `nuphos agent` must be running and signed in on it.',
+    })
+    expect(dispatchCalls).toEqual([])
+  })
+
   test('says a computer that cannot open the stream does not support it, rather than disconnected', async () => {
     dispatchOutcome = { status: 'unsupported' }
     const exec = createLocalExecTool([{ deviceId: 'd1', label: 'Box' }], turn) as ExecTool

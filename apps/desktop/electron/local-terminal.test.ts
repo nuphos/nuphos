@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, on } from 'node:events'
+import os from 'node:os'
 import { test } from 'node:test'
 
 import { LocalTerminalSessions, terminalSize } from './local-terminal.ts'
@@ -256,5 +257,35 @@ test(
 
     sessions.input(owner, 'user-tab', 'exit\r')
     await exited
+  },
+)
+
+test(
+  'a prepared launch decides the shell’s home, environment and first command, once',
+  { timeout: 20_000, skip: process.platform === 'win32' },
+  async (t) => {
+    const sessions = new LocalTerminalSessions()
+
+    t.after(() => sessions.closeAll())
+    const { owner, emitter } = renderer()
+    const home = os.tmpdir()
+
+    sessions.prepare('login', {
+      cwd: home,
+      env: { NUPHOS_LAUNCH: 'file-storage' },
+      input: 'printf \'%s %s\\n\' LAUNCH_OK "$NUPHOS_LAUNCH"\r',
+    })
+    const launched = waitForOutput(emitter, 'LAUNCH_OK file-storage')
+
+    sessions.start(owner, 'login', 80, 24)
+    sessions.replay(owner, 'login')
+    await launched
+    // Used up: the next shell under that id starts plain.
+    sessions.close(owner, 'login')
+    sessions.start(owner, 'login', 80, 24)
+    const plain = waitForOutput(emitter, 'NUPHOS_LAUNCH=<>')
+
+    sessions.input(owner, 'login', 'echo "NUPHOS_LAUNCH=<$NUPHOS_LAUNCH>"\r')
+    await plain
   },
 )

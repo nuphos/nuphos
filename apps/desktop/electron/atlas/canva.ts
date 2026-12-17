@@ -1,7 +1,4 @@
-import { withShare } from './binding-access'
 import { call } from './client'
-
-import type { BindingShare } from './binding-access'
 
 // A Canva account connected through Composio-managed OAuth. No token ever
 // comes back from the backend; the view carries the Canva account it reached.
@@ -25,14 +22,11 @@ export async function listCanvaIntegrations(teamId: string): Promise<CanvaIntegr
   return data.integrations ?? []
 }
 
-export async function startCanvaOAuth(
-  teamId: string,
-  share?: BindingShare,
-): Promise<CanvaOAuthStart> {
+export async function startCanvaOAuth(teamId: string): Promise<CanvaOAuthStart> {
   return call<CanvaOAuthStart>(
     'POST',
     `/teams/${teamId}/canva-integrations/start-oauth`,
-    withShare({}, share),
+    {},
     { retry: false },
   )
 }

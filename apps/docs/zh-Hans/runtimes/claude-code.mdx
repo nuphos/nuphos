@@ -1,0 +1,137 @@
+---
+title: "Claude Code"
+description: "在 Nuphos 中安装、登录与运行 Anthropic Claude Code，支持 Claude 账号、API 密钥、Vault token 与自定义提供商。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **Claude Code**（`claude`）作为运行环境。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## Claude Code 可以在哪里运行
+
+| 电脑 | 是否支持 | `claude` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持 | 已为你预先安装 |
+| **你的笔记本电脑或台式机** | macOS、Linux、Windows | 缺失时由 Nuphos 自动安装，或自行手动安装 |
+| **你自己的服务器** | Linux、macOS 或 Docker | 由 Nuphos 安装、手动安装，或使用 `ghcr.io/nuphos/runtime:<tag>-claude-code` |
+
+## 系统要求与安装
+
+在 Nuphos 中使用 Claude Code 需要 **Claude Code 2.1.326 或更新版本**。较旧的版本无法在启动会话时接收 Nuphos 工具配置，因此 Nuphos 会阻止低于 `2.1.326` 的版本，直到你完成更新。
+
+从**设置** → **电脑**添加 Claude Code 时，如果缺少 `claude`，Nuphos 会自动安装。如需使用 Anthropic 原生安装程序手动安装或更新：
+
+<CodeGroup>
+
+```bash macOS 和 Linux
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+```powershell Windows
+irm https://claude.ai/install.ps1 | iex
+```
+
+</CodeGroup>
+
+Anthropic 也提供 Homebrew（`brew install --cask claude-code`）和 npm（`npm install -g @anthropic-ai/claude-code`）安装方式。Nuphos 会检查 `PATH`、`~/.local/bin`、`~/.claude/local`、标准 Homebrew／系统文件夹，以及 Claude 桌面版 App 内置的 CLI（包括 Windows 上的 Microsoft Store 版本）。如果 `claude` 位于其他位置，请在首次设置的**未安装**列表中选择 Claude Code 旁的**查找…**。
+
+## 选择登录方式
+
+| 方式 | 最适合 | Nuphos 用量追踪 |
+| --- | --- | --- |
+| **Claude 账号** | 包含 Claude Code 的个人付费、Team 或 Enterprise Claude 订阅套餐 | 支持（显示你的 Claude 账号返回的使用量窗口与重置时间） |
+| **Anthropic API 密钥** | 直接使用 Anthropic Console 按用量计费 | 不支持（显示为未知） |
+| **Vault token** | 在多台电脑之间共享长效令牌 | 间接读取（见下方说明） |
+| **自定义提供商** | 兼容 Anthropic 的 gateway、Amazon Bedrock、Google Cloud Vertex AI 或 Microsoft Foundry | 不支持（显示为未知） |
+
+### 使用 Claude 账号或 API 密钥登录
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="添加或打开 Claude Code">
+    选择 **+** → **Claude Code**（若已添加则选择**登录 Claude Code**），或选择灰色的 Claude Code 图标并选择**登录**。
+  </Step>
+  <Step title="选择登录方式">
+    - **Claude 账号：** 选择**使用 Claude 登录**，在浏览器中批准访问；如果页面显示验证码，请粘贴回 Nuphos。
+    - **Anthropic API 密钥：** 选择**用 API 密钥登录**，粘贴来自 Anthropic Console 的 `sk-ant-...` 密钥。
+  </Step>
+</Steps>
+
+当电脑卡片上的 Claude Code 显示为**在线**时，就说明已经成功。
+
+Nuphos 会在独立的配置文件夹中运行 Claude Code，因此你个人终端中的 hook、插件、技能和 `CLAUDE.md` 不会带入团队任务。在 macOS 上，笔记本电脑默认的 Claude Code 运行环境会自动沿用钥匙串中的登录状态。
+
+<Note>
+  直接在终端运行 Claude Code 时，如果环境变量设置了 `ANTHROPIC_API_KEY`，会优先走 API 计费而非订阅套餐。在 Nuphos 桌面版 App 中，终端环境变量不会覆盖运行环境登录，请通过**登录**或**自定义提供商**管理密钥。
+</Note>
+
+### 使用 Vault 中的 token
+
+你可以用保存在[保险库](/zh-Hans/security/vault)中的长效令牌登录电脑上的 Claude Code：
+
+<Steps>
+  <Step title="创建令牌">
+    在终端中运行 `claude setup-token` 生成长效令牌。
+  </Step>
+  <Step title="保存并共享到保险库">
+    将令牌保存到你的[保险库](/zh-Hans/security/vault)，并将该条目共享给运行 Claude Code 的电脑。
+  </Step>
+  <Step title="选择令牌">
+    在 Claude Code 的登录对话框中选择**使用 Vault 中的 token**，然后选取该保险库条目。
+  </Step>
+</Steps>
+
+当 Claude Code 显示为**在线**并在卡片上列出该保险库条目时，就说明已经成功。运行环境每次启动都会重新读取该令牌；取消共享条目会让运行环境退出登录。
+
+<Note>
+  Vault token 无法直接查询 Claude 套餐用量，因此 Nuphos 会发送一条只有一个 token 的消息并从回复中读取用量。每次读取都是真实消息，因此在闲置的账号上可能会开启新的用量窗口。
+</Note>
+
+### 使用自定义提供商或云平台
+
+- **在这台电脑上（桌面版 App）：** 在**设置** → **电脑**打开 Claude Code 的详情，在**自定义提供商**下选择**设置**，输入 gateway 的**基础 URL**、**API 密钥**和可选的模型 ID，然后选择**测试连接**和**保存**。添加 Claude Code 运行环境时，也可以直接在**提供商**中选择**自定义端点**。
+- **在运行 `nuphos agent` 的服务器或 Docker 上：** 运维人员环境中的标准 Claude Code 环境变量会自动传入，包括：
+  - Anthropic API／gateway：`ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`
+  - Amazon Bedrock：`CLAUDE_CODE_USE_BEDROCK=1` 搭配 `AWS_REGION` 与 AWS 凭据或 profile
+  - Google Cloud Vertex AI：`CLAUDE_CODE_USE_VERTEX=1` 搭配 `ANTHROPIC_VERTEX_PROJECT_ID`、`CLOUD_ML_REGION` 与 `GOOGLE_APPLICATION_CREDENTIALS`
+  - Microsoft Foundry：`CLAUDE_CODE_USE_FOUNDRY=1` 搭配 `ANTHROPIC_FOUNDRY_RESOURCE` 与 `ANTHROPIC_FOUNDRY_API_KEY`（或 Entra ID 凭据）
+
+### 在 Docker 中运行 Claude Code
+
+请按[使用你自己的服务器](/zh-Hans/runtimes/your-server#在-docker-中运行)的说明使用 `ghcr.io/nuphos/runtime:<tag>-claude-code` 镜像。请从 Nuphos App 登录，或改用**使用 Vault 中的 token**——直接运行 `docker exec … claude auth login` 会把登录写入容器默认主目录，而不是运行环境的独立文件夹，导致运行环境仍处于未登录状态。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型、推理强度和快速模式；Bot 则在 **Bot 详情** → **运行环境**中设置。
+- **用量窗口：** 使用 Claude 账号登录时，Nuphos 会在**设置** → **电脑**显示你的 Claude 账号返回的使用量窗口与重置时间。Claude 网页版、桌面版、移动版与 Claude Code 会按你的 Anthropic 套餐共享账号额度。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 Claude Code 用量耗尽时自动接管工作。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="Nuphos 提示 Claude Code 版本过旧">
+    Nuphos 需要 Claude Code **2.1.326 或更新版本**。请运行上方 Anthropic 的安装命令（若使用 Claude 桌面版内置 CLI，请更新 Claude App），然后重新检查。
+  </Accordion>
+  <Accordion title="在 Docker 运行 claude auth login 后仍显示未登录">
+    容器内的 Claude Code 凭据保存在数据卷的独立配置目录中。请改从 Nuphos App 的**设置** → **电脑**登录，或使用 Vault token。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="保险库" icon="lock" href="/zh-Hans/security/vault">
+    安全保存长效令牌并共享给你的电脑。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 Claude Code 用量耗尽时设置备用运行环境。
+  </Card>
+</CardGroup>

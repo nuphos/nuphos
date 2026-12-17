@@ -406,3 +406,35 @@ test('answered questions stay above the next one, and Change starts over', async
     await view.done()
   }
 })
+
+test('the CLI’s own sign-in wizard is offered in a terminal only when it is given', async () => {
+  const antigravity = { provider: 'antigravity', local: { deviceLabel: 'Atlas Studio' } }
+  const waiting = { attemptId: 'a', state: 'awaiting_authorization' }
+  const find = (view: Awaited<ReturnType<typeof setup>>) =>
+    [...view.container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Sign in in a terminal',
+    )
+  let opened = 0
+  const without = await setup({ instance: antigravity })
+
+  try {
+    await without.show(waiting)
+    assert.equal(find(without), undefined)
+  } finally {
+    await without.done()
+  }
+  const view = await setup({
+    instance: antigravity,
+    onTerminal: () => {
+      opened += 1
+    },
+  })
+
+  try {
+    await view.show(waiting)
+    await act(() => find(view)?.click())
+    assert.equal(opened, 1)
+  } finally {
+    await view.done()
+  }
+})

@@ -27,7 +27,7 @@ data class BotQuestion(
      * An integration question naming nothing to select, e.g. a service Nuphos cannot connect, takes words.
      * A credential takes words only beside its options, never as its value (#4029).
      */
-    val typed: Boolean get() = request.planId == null && !connectable &&
+    val typed: Boolean get() = request.planId == null && !connectable && !signsInOnDesktop &&
         (request.category != "credential" || (request.secretName == null && !request.options.isNullOrEmpty()))
 
     /**
@@ -61,6 +61,13 @@ data class BotQuestion(
     /** An integration question the Inbox answers in place: by its providers, or by the member's own credentials. */
     val connectable: Boolean get() = request.category == "integration" &&
         (personalCredentials != null || (request.credentials == null && !request.providers.isNullOrEmpty()))
+
+    /**
+     * An integration question naming a custom MCP server. Only Desktop has that sign-in, and the server
+     * refuses any other answer, so the card points there (#7519).
+     */
+    val signsInOnDesktop: Boolean get() = request.category == "integration" &&
+        request.credentials.orEmpty().any { it.provider == "mcp" }
 
     /**
      * Desktop's `formQuestions`: the questions a multi-select or several-question card answers as a

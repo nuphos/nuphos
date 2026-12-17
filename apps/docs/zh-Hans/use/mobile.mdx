@@ -38,7 +38,7 @@ Nuphos 手机 App 让你在离开办公桌时，也能跟上你的 Bot。你的 
 
 - **与你的 Bot 对话。** 打开 Bot 的聊天并发送消息，就像在电脑上一样。
 - **用说的代替打字。** 在聊天中点一下麦克风，你说的话就会变成文字。语音输入随 Nuphos 订阅提供。如果你的团队还没有订阅，App 会在录音前告诉你。在 iPhone 和 iPad 上，App 也会显示方案，管理员可以[直接在那里订阅](/zh-Hans/billing#在-iphone-或-ipad-上订阅)。在[自托管服务器](/zh-Hans/developers/self-host#运维与升级)上，服务器管理员开启后即可使用。
-- **与 Bot 实时语音通话（iOS）。** 在 1:1 Bot 聊天室中，输入框为空时点一下声波按钮即可开始实时语音通话。口说请求与 Bot 的完整回复都会保留在聊天记录中。实时语音通话随 Nuphos 订阅提供，并共用团队的每月语音分钟数（管理员可[在 iPhone 或 iPad 上订阅](/zh-Hans/billing#在-iphone-或-ipad-上订阅)）。在[自托管服务器](/zh-Hans/developers/self-host#运维与升级)上，服务器管理员配置好实时语音后才会显示通话按钮。
+- **与 Bot 实时语音通话（iOS）。** 在 1:1 Bot 聊天室中，输入框为空时点一下声波按钮即可开始实时语音通话。口说请求与 Bot 的完整回复会在通话结束后展开显示在聊天记录中，待回答的问题卡在通话期间仍可操作。实时语音通话随 Nuphos 订阅提供，并共用团队的每月语音分钟数（管理员可[在 iPhone 或 iPad 上订阅](/zh-Hans/billing#在-iphone-或-ipad-上订阅)）。在[自托管服务器](/zh-Hans/developers/self-host#运维与升级)上，服务器管理员配置好实时语音后才会显示通话按钮。
 - **开始新的工作。** 创建新的 Bot、任务或[群聊](/zh-Hans/concepts#群聊)。
 - **跟进任务。** 查看它的进度，并在它工作时发送更正。
 - **浏览团队看板（iPhone 和 iPad）。** 打开 **看板** 标签页，即可按团队共享顺序查看已置顶的看板和文件夹，在隔离的沙盒中打开并重新加载看板。编辑者和管理员也可以为团队置顶或取消置顶看板。请见[看板](/zh-Hans/use/boards#在-iphone-和-ipad-上使用看板)。
@@ -47,6 +47,7 @@ Nuphos 手机 App 让你在离开办公桌时，也能跟上你的 Bot。你的 
   macOS 会一次性询问屏幕录制和辅助功能权限，且在你的手机获得控制期间，你的 Mac 会显示提示。
 - **管理连接器。** 打开 **连接器**，连接你自己的账号（例如 GitHub、Gmail 或 Outlook），并查看团队已连接的服务。
   只有管理员能连接团队的连接器。请参阅[连接器](/zh-Hans/connectors/overview)。
+- **为运行环境登录。** 打开 **计算机与运行时**，即可为你拥有的任何在线电脑登录运行环境（如果你是管理员，也可登录团队运行环境）。登录 Antigravity 时，可以直接在手机上选择 Google 账号、Gemini API 密钥或 Google Cloud 项目。
 
 ## 答复你的收件箱
 
@@ -89,6 +90,30 @@ Bot 把比较大的工作交给任务后，这个任务会在后台运行，不�
 Bot 在消息中提到某个任务时，消息会以卡片显示该任务当前的状态。点击卡片即可打开任务。你无法打开的任务，卡片会显示 **项目不可用**。
 
 想了解桌面版会显示什么，以及队友和你的公开 Bot 聊天时会看到什么，请见[查看 Bot 委派的任务](/zh-Hans/use/bots#查看-bot-委派的任务)。
+
+## 为运行环境登录
+
+当在线电脑上的运行环境要求你登录时，你可以直接从 iPhone、iPad 或 Android 完成登录。
+
+<Steps>
+  <Step title="打开计算机与运行时">
+    前往 **计算机与运行时**。
+  </Step>
+  <Step title="选取运行环境">
+    点击在线电脑上需要登录的运行环境，再点击 **登录**。
+  </Step>
+  <Step title="选择登录方式">
+    按照该运行环境显示的步骤操作。对于 **Antigravity**，运行环境会让你三选一：
+
+    - **Google 账号**（**Google account**）：在浏览器打开 Google 登录页面并批准访问。
+    - **Gemini API 密钥**（**Gemini API key**）：选择 **Google Gemini API** 或自定义网关（**A gateway that serves it**，并填入 **Base URL**），再在隐藏输入框中输入密钥。
+    - **Google Cloud**：输入 **Google Cloud project ID** 和 **Location**（例如 `global` 或 `us-central1`），然后选择该电脑上已有的 `gcloud` 应用默认凭据（Application Default Credentials），或在隐藏输入框中粘贴单行 JSON 格式的服务账号密钥（**Service account key (JSON on one line)**）。
+  </Step>
+</Steps>
+
+当 App 显示该运行环境已就绪，就说明成功了。如果密钥或项目被拒绝，登录流程会停止并让你重试。你的选择会私密保存在那台电脑上；之后改用 Google 账号登录会移除之前保存的密钥或 Google Cloud 设置。
+
+关于 Antigravity 的所有登录方式，请参阅[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline)。
 
 ## 在 Apple Watch 上聊天
 

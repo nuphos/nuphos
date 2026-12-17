@@ -158,6 +158,9 @@
     <string name="agent_close">닫기</string>
     <string name="agent_signin_title">%1$s 로그인</string>
     <string name="agent_signin_connected">연결됨</string>
+    <string name="agent_signin_signed_in">로그인됨</string>
+    <string name="agent_sign_in_again_title">다시 로그인할까요?</string>
+    <string name="agent_sign_in_again_body">%1$s은(는) 먼저 로그아웃되며, 로그인을 마칠 때까지 대화가 대기합니다.</string>
     <string name="agent_signin_own_account">내 %1$s 계정을 사용합니다. 요금제의 사용 한도가 적용됩니다.</string>
     <string name="agent_signin_starting_runtime">런타임을 시작하는 중…</string>
     <string name="agent_signin_new_runtime_starts">새 런타임을 시작하는 데 잠시 시간이 걸립니다.</string>

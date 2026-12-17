@@ -8,7 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** [owner] gates this UI; server authorization remains authoritative. */
-class SharingState(val transport: SharingTransport, private val owner: () -> Boolean) {
+class SharingState(val transport: SharingTransport, private val ownerId: () -> String? = { null }, private val owner: () -> Boolean) {
     val canManage get() = owner()
     var access by mutableStateOf<SessionAccess?>(null); private set
     var members by mutableStateOf<List<TeamMember>?>(null); private set
@@ -40,10 +40,13 @@ class SharingState(val transport: SharingTransport, private val owner: () -> Boo
         membersError = null
         try { members = transport.members() } catch (e: Exception) { e.rethrowCancellation(); membersError = e.message ?: "Couldn't load teammates." }
     }
+    private fun alreadyIn(userId: String): Boolean =
+        (userId.isNotEmpty() && userId == ownerId()) || access?.participants?.any { it.id == userId } == true
+
     /** Teammates not in it yet whose name or email matches [query]. */
     fun invitable(query: String): List<TeamMember> {
         val q = query.trim()
-        return members.orEmpty().filter { member -> !member.isRemoved && access?.participants?.none { it.id == member.id } != false &&
+        return members.orEmpty().filter { member -> !member.isRemoved && !alreadyIn(member.id) &&
             (q.isBlank() || member.displayName.contains(q, true) || member.email.contains(q, true)) }
     }
     suspend fun change(key: String, action: suspend () -> SessionAccess): Boolean {
@@ -59,7 +62,7 @@ class SharingState(val transport: SharingTransport, private val owner: () -> Boo
         return change(person.id) { transport.remove(person.id) }
     }
     suspend fun invite(member: TeamMember): Boolean {
-        if (member.isRemoved || access?.participants?.any { it.id == member.id } == true) return false
+        if (member.isRemoved || alreadyIn(member.id)) return false
         return send(NeedsComputer(member.id, member.displayName, member), grantComputerUse = false)
     }
     /** Inviting someone who reads only again offers them use of the session's computer. */

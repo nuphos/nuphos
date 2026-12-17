@@ -158,6 +158,9 @@
     <string name="agent_close">閉じる</string>
     <string name="agent_signin_title">%1$s にサインイン</string>
     <string name="agent_signin_connected">接続済み</string>
+    <string name="agent_signin_signed_in">サインイン済み</string>
+    <string name="agent_sign_in_again_title">再度サインインしますか？</string>
+    <string name="agent_sign_in_again_body">%1$s はいったんサインアウトされ、サインインが完了するまで会話は待機します。</string>
     <string name="agent_signin_own_account">自分の %1$s アカウントを使用します。プランの利用上限が適用されます。</string>
     <string name="agent_signin_starting_runtime">ランタイムを起動しています…</string>
     <string name="agent_signin_new_runtime_starts">新しいランタイムの起動には少し時間がかかります。</string>

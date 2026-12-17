@@ -30,38 +30,11 @@ Nuphos 会把每个运行环境的设置与你自己的终端设置分开。在�
 
 笔记本电脑上的运行环境只有你自己能使用。想让队友使用，请见[与队友共享你的电脑](/zh-Hans/runtimes/overview#与队友共享你的电脑)。
 
-### Antigravity
+### 各运行环境的设置说明
 
-Antigravity 需要你的笔记本电脑上有 Antigravity CLI 1.5.26 或更新版本。想自行安装，请在终端中运行：
-
-<CodeGroup>
-
-```bash macOS and Linux
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-```powershell Windows
-irm https://antigravity.google/cli/install.ps1 | iex
-```
-
-</CodeGroup>
-
-在 macOS 和 Windows 上，你笔记本电脑的默认 Antigravity 运行环境会与终端中的 `agy` 共用操作系统的钥匙串（所以已有的终端登录会被沿用，用另一个账号登录时两边都会更新）。你另外添加的 Antigravity 运行环境，以及没有操作系统钥匙串的 Linux 账号，则会把登录信息存放在单独的文件中，并且以未登录状态开始，显示为变暗的图块，上面写着 **Antigravity · 登录**。
-
-{/* shot: runtime-antigravity-signed-out */}
-
-<Steps>
-  <Step title="开始登录">
-    在卡片上选择 **+**，再选择**登录 Antigravity**。或者选择变暗的图块，再选择**登录**。
-  </Step>
-  <Step title="使用 Google 登录">
-    选择**使用 Google 登录**，并在浏览器中完成。
-  </Step>
-</Steps>
-
-当图块不再变暗并显示**在线**，就说明成功了。
-
-在 Nuphos 桌面版 App 中，你在 shell 中设置的 `GEMINI_API_KEY` 不会传到 Antigravity。想使用 Gemini API 密钥或 Vertex AI，请在新增运行环境时于**提供商**字段选择，或之后在该运行环境的**自定义提供商**中设置。
+每个运行环境都有专属页面，说明最低 CLI 版本、登录方式、是否沿用终端登录以及自定义提供商。请从
+[Antigravity](/zh-Hans/runtimes/antigravity)、[Claude Code](/zh-Hans/runtimes/claude-code)、
+[Codex](/zh-Hans/runtimes/codex) 开始，或在[支持的运行环境](/zh-Hans/runtimes/overview#支持的运行环境)查看完整列表。
 
 ## 当你的笔记本电脑休眠时
 

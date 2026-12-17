@@ -1,7 +1,4 @@
-import { withShare } from './binding-access'
 import { call } from './client'
-
-import type { BindingShare } from './binding-access'
 
 // A Vercel account connected through Composio-managed OAuth. No token ever
 // comes back from the backend; the view carries the Vercel account it reached.
@@ -25,14 +22,11 @@ export async function listVercelIntegrations(teamId: string): Promise<VercelInte
   return data.integrations ?? []
 }
 
-export async function startVercelOAuth(
-  teamId: string,
-  share?: BindingShare,
-): Promise<VercelOAuthStart> {
+export async function startVercelOAuth(teamId: string): Promise<VercelOAuthStart> {
   return call<VercelOAuthStart>(
     'POST',
     `/teams/${teamId}/vercel-integrations/start-oauth`,
-    withShare({ writeConsent: true }, share),
+    { writeConsent: true },
     { retry: false },
   )
 }

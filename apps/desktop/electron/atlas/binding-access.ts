@@ -54,11 +54,3 @@ export async function updateBindingAccess(
 ): Promise<BindingAccess> {
   return call<BindingAccess>('PUT', accessPath(teamId, collection, bindingId), access)
 }
-
-/** Who the member connecting a binding shares it with. */
-export type BindingShare = { mode: 'private' | 'team' | 'members'; memberIds: string[] }
-
-/** A bind request's body with the member's share choice, when they made one. */
-export function withShare<T extends object>(body: T, share?: BindingShare): T {
-  return share ? { ...body, share } : body
-}

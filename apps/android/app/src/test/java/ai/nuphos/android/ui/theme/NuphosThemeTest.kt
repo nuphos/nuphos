@@ -227,4 +227,12 @@ class NuphosThemeTest {
         assertEquals(NuphosTypography.labelMedium, type.labelMedium)
         assertEquals(NuphosTypography.labelSmall, type.labelSmall)
     }
+
+    @Test
+    fun spacingMatchesIosThemeSpace() {
+        assertEquals(8.dp, NuphosSpacingTokens.small)
+        assertEquals(12.dp, NuphosSpacingTokens.medium)
+        assertEquals(16.dp, NuphosSpacingTokens.large)
+        assertEquals(20.dp, NuphosSpacingTokens.page)
+    }
 }

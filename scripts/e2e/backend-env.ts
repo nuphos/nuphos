@@ -32,6 +32,8 @@ export function backendEnv(
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
     // Also switches on the backend's fast timers (config/local-stack-timers.ts).
     NUPHOS_LOCAL_STACK: 'true',
+    // A viewer and a computer on this machine find each other by their own addresses; no STUN answers.
+    WEBRTC_STUN_URLS: 'stun:127.0.0.1:3478',
     // Cloudflare is never reached: a scenario answers for it on this redirect.
     CLOUDFLARE_OAUTH_CLIENT_ID: 'e2e-cloudflare-client',
     CLOUDFLARE_OAUTH_CLIENT_SECRET: 'e2e-cloudflare-secret-not-a-production-credential',

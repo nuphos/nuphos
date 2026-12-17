@@ -4,6 +4,9 @@ import androidx.annotation.StringRes
 import ai.nuphos.android.R
 import ai.nuphos.android.data.JsonValue
 import kotlinx.serialization.Serializable
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.util.Currency
 
 data class CredentialCatalog(
     val sections: List<Section>,
@@ -40,11 +43,13 @@ data class CredentialCatalog(
 
     /**
      * Only what answers a question asking for [providers], as the server decides: a credential of that
-     * kind, or the member's own one of that name. Null keeps everything.
+     * kind, or the member's own one of that name. The team's own Monid key answers for Monid as the
+     * included one does. Null keeps everything.
      */
     fun answering(providers: List<String>?): CredentialCatalog {
         if (providers == null) return this
-        val keys = providers.mapNotNull { CONNECT_KEYS[it] }.toSet()
+        val keys = providers.mapNotNull { CONNECT_KEYS[it] }.toMutableSet()
+        if ("managedConnectorIds" in keys) keys += "monidIntegrationIds"
         return CredentialCatalog(sections.mapNotNull { section ->
             val items = section.items.filter {
                 it.provider.selectionKey in keys || (it.provider.selectionKey == "personalCredentialIds" && it.id in providers)
@@ -63,7 +68,12 @@ data class CredentialCatalog(
                     row[it]?.stringValue?.takeIf { v -> v.isNotEmpty() && v != label }
                 }
                 val unavailable = provider.optionsKey == "devices" && row["available"]?.boolValue == false
-                Item(provider, id, label, if (provider.optionsKey == "devices") computerDetail(detail, unavailable) else detail, unavailable)
+                Item(provider, id, label, when (provider.optionsKey) {
+                    "devices" -> computerDetail(detail, unavailable)
+                    "managedConnectors" -> includedUsage(row)
+                    "monidIntegrations" -> detail?.let { Words(R.string.storetext_credentials_vault, it) }
+                    else -> detail
+                }, unavailable)
             }
             if (items.isEmpty()) null else Section(provider, items)
         },
@@ -88,8 +98,23 @@ data class CredentialCatalog(
             "secureframe" to "secureframeIntegrationIds", "aws" to "awsRoleIds", "gcp" to "gcpServiceAccountIds",
             "azure" to "azureAccountIds", "linode" to "linodeAccountIds", "hetzner" to "hetznerAccountIds",
             "tencent" to "tencentAccountIds", "aliyun" to "aliyunAccountIds", "volcengine" to "volcengineAccountIds",
-            "huawei" to "huaweiAccountIds", "onprem-k8s" to "onpremClusterIds",
+            "huawei" to "huaweiAccountIds", "onprem-k8s" to "onpremClusterIds", "monid" to "managedConnectorIds",
         )
+
+        /** What a connector included with the plan has used this month, as the desktop's `managedPickerSublabel`. */
+        private fun includedUsage(row: JsonValue): String? {
+            if (row["status"]?.stringValue == "exhausted") return Words(R.string.storetext_credentials_included_limit)
+            val spent = row["spentUsd"]?.numberValue ?: return null
+            val included = row["includedUsd"]?.numberValue ?: return null
+            val dollars = NumberFormat.getCurrencyInstance().apply {
+                currency = Currency.getInstance("USD")
+                minimumFractionDigits = 2
+                maximumFractionDigits = 2
+                roundingMode = RoundingMode.HALF_UP
+            }
+            return Words(R.string.storetext_credentials_included_usage,
+                dollars.format(maxOf(0.0, spent)), dollars.format(maxOf(0.0, included)))
+        }
 
         private fun computerDetail(platform: String?, unavailable: Boolean): String? {
             val name = platform?.let(::platformName)
@@ -145,6 +170,9 @@ data class CredentialCatalog(
             Provider("notionIntegrations", "notionIntegrationIds", "Notion", "integrationId", listOf("label"), listOf("workspaceName")),
             Provider("upstashAccounts", "upstashAccountIds", "Upstash", "accountId", listOf("label"), listOf("email")),
             Provider("cloudflareAccounts", "cloudflareAccountIds", "Cloudflare", "accountId", listOf("accountName"), listOf("accountId")),
+            // Monid from the team's included budget, then the team's own keys kept in the Vault.
+            Provider("managedConnectors", "managedConnectorIds", "Monid", "id", listOf("label"), emptyList()),
+            Provider("monidIntegrations", "monidIntegrationIds", "Monid", "integrationId", listOf("label"), listOf("vaultItemName")),
             // The member's own GitHub / Linear, where the team has no binding of it; its id is the provider.
             Provider("personalCredentials", "personalCredentialIds", "Personal Credentials", "provider", listOf("login"), listOf("provider")),
         )
@@ -215,6 +243,16 @@ data class CredentialSelection(
 
     fun clearComputers(): CredentialSelection = copy(ids = ids + ("deviceIds" to emptySet()), allDevices = false)
 
+    /**
+     * Nothing but computers, as iOS `clearAll(scope: .credentials)`: every kind is an explicit empty
+     * list, since the server reads several unset ones as "all".
+     */
+    fun clearCredentials(): CredentialSelection = copy(
+        ids = ids + CredentialCatalog.NEW_CONVERSATION_PROVIDERS.map { it.selectionKey }.filter { it != "deviceIds" }
+            .associateWith { emptySet() },
+        allCredentials = false,
+    )
+
     fun isAll(devices: Boolean): Boolean = if (devices) allDevices else allCredentials
 
     /**
@@ -255,8 +293,9 @@ data class CredentialSelection(
         }.toMap(),
         // null is unset, as the server reads it; anything else is stored, and a value that
         // isn't a list is sent back as an empty one rather than left to mean "all".
+        // A null managed connector is none: the server refuses it, so it is not shown ticked.
         stored = CredentialCatalog.NEW_CONVERSATION_PROVIDERS.map { it.selectionKey }
-            .filter { json[it]?.isNull == false }.toSet(),
+            .filter { json[it]?.isNull == false || (it == "managedConnectorIds" && json[it] != null) }.toSet(),
         allCredentials = json["allCredentials"]?.boolValue == true,
         allDevices = json["allDevices"]?.boolValue == true,
     )
@@ -289,7 +328,8 @@ data class CredentialSelection(
     companion object {
         private val TEAM_WIDE_WHEN_UNSET = setOf(
             "githubInstallationIds", "gitlabBindingIds", "grafanaInstanceIds", "sonarqubeIntegrationIds",
-            "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "personalCredentialIds",
+            "notionIntegrationIds", "upstashAccountIds", "cloudflareAccountIds", "instaboxAccountIds", "managedConnectorIds",
+            "personalCredentialIds",
         )
     }
 }

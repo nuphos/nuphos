@@ -148,3 +148,19 @@ test('allows Boards CRUD and the existing team stream for ordinary conversation 
   expect(conversationTeamApiRoute('PUT', '/boards/board')).toBeNull()
   expect(conversationTeamApiRoute('PUT', '/boards/board/items/item/pin')).toBeNull()
 })
+
+test('Board runners are managed canonically but never from a script token', () => {
+  for (const [method, path] of [
+    ['GET', '/boards/board/runners'],
+    ['GET', '/boards/board/runners/runner'],
+    ['POST', '/boards/board/runners'],
+    ['POST', '/boards/board/runners/runner/run'],
+    ['PATCH', '/boards/board/runners/runner'],
+    ['DELETE', '/boards/board/runners/runner'],
+  ] as const) {
+    expect(conversationTeamApiRoute(method, path)).toBe('canonical')
+    expect(dashboardPanelTeamApiRoute(method, path)).toBeNull()
+  }
+  expect(conversationTeamApiRoute('PATCH', '/boards/board/runners')).toBeNull()
+  expect(conversationTeamApiRoute('POST', '/boards/board/runners/runner/stop')).toBeNull()
+})

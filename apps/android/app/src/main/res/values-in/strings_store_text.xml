@@ -58,4 +58,7 @@
     <string name="storetext_permission_bypass_subtitle">Jalankan semua perintah tanpa bertanya</string>
     <string name="storetext_credentials_clusters">Kluster</string>
     <string name="storetext_credentials_personal">Kredensial Pribadi</string>
+    <string name="storetext_credentials_included_limit">Termasuk · Batas tercapai</string>
+    <string name="storetext_credentials_included_usage">Termasuk · %1$s / %2$s</string>
+    <string name="storetext_credentials_vault">Vault · %1$s</string>
 </resources>

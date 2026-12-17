@@ -47,47 +47,13 @@ and MiniMax Code when they keep the login in the OS keychain instead of a file.
 A runtime on your laptop is private to you. To let teammates use it, see
 [Share your computer with teammates](/runtimes/overview#share-your-computer-with-teammates).
 
-### Antigravity
+### Runtime-specific setup
 
-Antigravity needs Antigravity CLI 1.5.26 or newer on your laptop. To install it
-yourself, run this in a terminal:
-
-<CodeGroup>
-
-```bash macOS and Linux
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-```powershell Windows
-irm https://antigravity.google/cli/install.ps1 | iex
-```
-
-</CodeGroup>
-
-On macOS and Windows, your laptop's default Antigravity runtime shares your
-operating system's keyring with `agy` in your terminal (so an existing terminal
-login is reused, and signing in with another account updates both). Extra
-Antigravity runtimes you add — and Linux accounts without an OS keyring — store
-their sign-in in a separate file instead and start signed out, with a dimmed
-tile that reads **Antigravity · Sign in**.
-
-{/* shot: runtime-antigravity-signed-out */}
-
-<Steps>
-  <Step title="Start the sign-in">
-    Choose **+** on the card, then **Sign in to Antigravity**. Or choose the
-    dimmed tile, then **Sign in**.
-  </Step>
-  <Step title="Sign in with Google">
-    Choose **Sign in with Google** and finish in your browser.
-  </Step>
-</Steps>
-
-You'll know it worked when the tile is no longer dimmed and shows **Online**.
-
-In the Nuphos desktop app, a `GEMINI_API_KEY` set in your shell does not reach
-Antigravity. To use a Gemini API key or Vertex AI, choose it in the **Provider**
-field when you add the runtime, or later in the runtime's **Custom provider**.
+Each runtime has its own page covering minimum CLI versions, sign-in options,
+terminal login reuse, and custom providers. Start with
+[Antigravity](/runtimes/antigravity), [Claude Code](/runtimes/claude-code),
+[Codex](/runtimes/codex), or see the full list under
+[Supported runtimes](/runtimes/overview#supported-runtimes).
 
 ## When your laptop sleeps
 

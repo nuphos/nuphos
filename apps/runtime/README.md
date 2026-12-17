@@ -104,7 +104,7 @@ until someone re-reviews the patch.
 | `/opt/nuphos-runtime/opencode-login.mjs`    | Drives OpenCode's own server through every sign-in it offers: reports the provider, method and field choices, then an API key prompt or the provider's page, and passes back what the user picks, types or pastes                                                                                                                                              |
 | `/opt/nuphos-runtime/hermes-login.mjs`      | Drives `hermes auth add` for the provider and method the user picks: an API key on stdin, a device page and its code, or a page whose code is pasted back. Then makes that provider and its model Hermes's default                                                                                                                                             |
 | `/opt/nuphos-runtime/dsh-login.mjs`         | Signs DeepSeek Harness in with an API key or a DeepSeek account: boots the `acp` profile with a `--patch` overlay that swaps the ACP server for DSH's web server on loopback and `dsh-sign-in.mjs`, which asks DSH's own services to store the key or run the browser sign-in; the user pastes back the loopback address the browser lands on                  |
-| `/opt/nuphos-runtime/antigravity-login.mjs` | Runs the official `agy acp --login`: reports its Google authorize URL and passes the code or callback URL back over stdin; the CLI owns the credential store                                                                                                                                                                                                   |
+| `/opt/nuphos-runtime/antigravity-login.mjs` | Asks how to sign in (Google account, Gemini API key, Google Cloud); for a Google account runs the official `agy acp --login`: reports its Google authorize URL and passes the code or callback URL back over stdin; the CLI owns the credential store                                                                                                          |
 | `/opt/nuphos-runtime/claude-login.mjs`      | Drives `claude auth login`: reports the authorize URL, passes back the code the user pastes, and leaves the credential in `~/.claude`                                                                                                                                                                                                                          |
 | `/usr/local/bin/nuphos-sync-skills`         | Fetches the workspace's skill bundle and swaps it in atomically — pushed by the provisioner for a managed pod, run per session by `runtime-defaults.mjs` for a self-hosted one                                                                                                                                                                                 |
 | `/usr/local/bin/nuphos-seed-codex-auth`     | Seeds Codex credentials from a mounted secret, once per credential revision                                                                                                                                                                                                                                                                                    |
@@ -792,8 +792,15 @@ Credentials, such as GKE Workload Identity. `GOOGLE_CLOUD_QUOTA_PROJECT` is
 optional. The baked config inherits exactly these variables, so a replacement
 `config.toml` needs the same `inherit_env`. No sign-in is needed then.
 
-To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` /
-`GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
+A runtime can also be signed in to a Gemini API key (or a gateway serving it) or a
+Google Cloud project from any client's Sign in: the first question is how to sign in.
+The answer is kept in one private file, `.nuphos/antigravity-provider.json` in the
+agent's home (a pasted service account key goes beside it in `.nuphos/antigravity-adc.json`),
+and the shim passes it to `agy` as the variables above, only to that process. A
+variable the runtime's own environment sets wins over the saved one.
+
+To sign in with a Gemini Enterprise license seat (Gemini Enterprise Standard /
+Gemini Enterprise Plus) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
 in the runtime's own home directory with file-backed token storage enabled
 (`agy acp --login` and `agy login --no-browser` only support personal Google
 sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).
@@ -828,6 +835,8 @@ account-free test suite covers the CLI protocol and lifecycle, not those provide
 services.
 
 Use CLI 1.5.26 or newer on desktop hosts to include the upstream ACP lifecycle fixes and lazy MCP tool loading.
+
+Desktop, and `nuphos agent`, which runs the same probe, refuse a computer's own Claude Code older than 2.1.326: older releases cannot read MCP servers over stdin, which is how the Claude Agent SDK sends them. The adapter keeps its `mcpServersDelivery: 'argv'` fallback for a version that cannot be read or is a prerelease, and for runtime images whose operator sets `CLAUDE_CODE_EXECUTABLE`.
 
 Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
 its sign-in as a file in its own home, so one computer can run several independently

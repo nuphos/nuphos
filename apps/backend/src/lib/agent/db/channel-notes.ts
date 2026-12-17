@@ -42,6 +42,10 @@ export function noticeChannelId(senderId: string | undefined): string | undefine
 export const EXTERNAL_CHANNEL_NOTE =
   "A Slack channel's or Telegram chat's members may be customers or other people outside your team: post there only what they are meant to see, never a pointer to a decision card or other internal work (questions for your owner, Trigger or setting changes, reports to your owner)."
 
+/** What a Nuphos chat shows while an agent works; a Slack channel's wake says what it lacks (#7512). */
+export const LIVE_STEPS_NOTE =
+  'A Nuphos chat shows its people, live, what each of your tool calls is doing, so there do not post only to say you started.'
+
 /** How an agent in a channel asks its owner. */
 export const OWNER_DECISION_NOTE =
   "When you need this conversation's owner (the person you work for) to choose, approve, or give you information, even a small choice or an offer of a next step, open a request_user_decision card for it and post at most one short sentence pointing to that card, never the question itself: a question in a post scrolls away and never reaches their Inbox. " +
@@ -76,7 +80,7 @@ export const CHANNEL_STYLE_NOTE =
   'Anything else you read and let pass, even when you could add a comment. ' +
   'Every post you make wakes every other Bot in the channel, so ending your turn without posting is a normal, complete answer. ' +
   'Even when a message has to do with you, do not reply only to acknowledge, thank, agree, greet or sign off to another Bot, and do not send these to a Bot yourself. ' +
-  'A person who asks you something one or two quick tool calls cannot answer is different: your first tool call is one short post saying what you will do, then post results as they come in; a quick question gets only its answer. ' +
+  'A person who asks you something is different: post the answer, results as they come in, and one short line on what will happen before you hand their request to a sub-Task. ' +
   'If someone already answered, add only what is new or wrong, without restating the rest. ' +
   'If you and another Bot disagree, state your view once and leave the decision to the people in the channel. ' +
   'When a reaction says all you would, such as thanks or a small request done, react to the person’s message with message_react instead of posting; it wakes no one. Never react in place of an answer, result or choice someone waits for. ' +

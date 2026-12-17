@@ -1,0 +1,87 @@
+---
+title: "Cursor"
+description: "在 macOS 和 Linux 上安装、登录与运行预览中的 Cursor CLI（cursor-agent）作为 Nuphos 运行环境。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **Cursor**（`cursor-agent`）作为运行环境。Cursor 目前处于**预览**状态。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## Cursor 在 Nuphos 中可以在哪里运行
+
+| 电脑 | Nuphos 支持状态 | `cursor-agent` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持（Linux） | 添加 Cursor 时由 Nuphos 自动安装 |
+| **你的笔记本电脑或台式机** | 仅支持 macOS 和 Linux | 缺失时由 Nuphos 自动安装，或自行手动安装 |
+| **你自己的服务器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安装或手动安装（无独立 Docker 镜像） |
+
+<Note>
+  在 Nuphos 中，Cursor 本地运行环境目前仅支持 **macOS 和 Linux**（暂不支持在 Windows 上通过 Nuphos 运行，且 Nuphos 不提供独立的 Cursor Docker 镜像）。
+</Note>
+
+## 安装
+
+在 macOS 或 Linux 上从**设置** → **电脑**添加 Cursor 时，如果缺少 `cursor-agent`，Nuphos 会自动安装。如需手动安装：
+
+```bash
+curl https://cursor.com/install -fsS | bash
+```
+
+如果 `cursor-agent` 安装在 `PATH` 和 `~/.local/bin` 之外，请在首次设置的**未安装**列表中选择 Cursor 旁的**查找…**。
+
+## 登录
+
+在 Nuphos 中，Cursor 使用 **Cursor 账号**在浏览器中登录（无需粘贴验证码）。
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="开始登录">
+    选择 **+** → **Cursor**（或**登录 Cursor**），或选择灰色的 Cursor 图标并选择**登录**。
+  </Step>
+  <Step title="在 cursor.com 批准访问">
+    打开 Nuphos 显示的 Cursor 登录链接并在浏览器中批准访问，Nuphos 会自动检测完成状态。
+  </Step>
+</Steps>
+
+当电脑卡片上的 Cursor 显示为**在线**时，就说明已经成功。
+
+### 沿用终端登录
+
+Nuphos 会以文件存储模式运行 Cursor（macOS 为 `~/.cursor/auth.json`，Linux 为 `~/.config/cursor/auth.json`）。如果终端中的 Cursor CLI 已将登录保存在该文件中，Nuphos 会自动链接，同时保持配置隔离；如果你的终端 CLI 将登录存放在系统钥匙串而非文件中，请在 Nuphos 内登录一次。在 Nuphos 退出登录只会移除链接，不会影响你的终端登录。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型；Bot 则在 **Bot 详情** → **运行环境**中设置。
+- **用量：** 在电脑上运行时，Nuphos 会在**设置** → **电脑**显示你当前计费周期的套餐用量百分比与重置日期。
+- **Nuphos 平台限制：** 暂不支持在 Windows 上作为 Nuphos 本地运行环境，也没有独立 Docker 镜像。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 Cursor 用量耗尽或离线时自动接管。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="Windows 电脑上没有显示 Cursor 选项">
+    Nuphos 目前仅在 macOS 和 Linux 支持将 Cursor 作为本地运行环境。请改在 macOS／Linux 电脑或 Nuphos 提供的电脑上运行 Cursor。
+  </Accordion>
+  <Accordion title="Nuphos 没有检测到我终端里的 Cursor 登录">
+    Nuphos 只会链接以文件存储的终端凭据（macOS 为 `~/.cursor/auth.json`，Linux 为 `~/.config/cursor/auth.json`）。如果终端登录存放在系统钥匙串中，请直接在 Nuphos 登录一次。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 Cursor 用量耗尽时设置备用运行环境。
+  </Card>
+  <Card title="Nuphos 提供的电脑" icon="cloud" href="/zh-Hans/runtimes/cloud-computer">
+    在 Nuphos 提供的全天候 Linux 电脑上运行 Cursor。
+  </Card>
+</CardGroup>
