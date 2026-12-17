@@ -51,7 +51,17 @@ struct ReadAloudButton: View {
     var body: some View {
         let reading = reader.isReading(messageId)
         Button(action: action) {
-            LucideIcon(reading ? "square" : "volume-2", size: 16)
+            Group {
+                if reading {
+                    // A filled stop, as on Desktop and Android: Lucide's square,
+                    // filled, so it does not read as a checkbox.
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .frame(width: 13, height: 13)
+                        .frame(width: 16, height: 16)
+                } else {
+                    LucideIcon("volume-2", size: 16)
+                }
+            }
                 .foregroundStyle(reading ? Theme.link : Theme.muted)
                 .animation(.easeOut(duration: 0.15), value: reading)
                 // A 44-point target that takes only the icon's room in the
