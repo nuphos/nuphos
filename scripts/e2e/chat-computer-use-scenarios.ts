@@ -145,8 +145,8 @@ export async function removalKeepsComputerFlow(
       kept?.deviceId === deviceId && kept.label === label,
       `the ${what} to say they can still use this computer`,
     )
-    must((await access(invitee.member))?.access === 'manage', `the ${what} to leave them use`)
-    must((await access(user.member))?.access === 'manage', `the ${what} to leave the teammate use`)
+    must((await access(invitee.member))?.access === 'use', `the ${what} to leave them use`)
+    must((await access(user.member))?.access === 'use', `the ${what} to leave the teammate use`)
   }
 
   try {
@@ -167,7 +167,7 @@ export async function removalKeepsComputerFlow(
     const invited = await invite(true)
 
     must(invited.status === 200, `the confirmed invite to land, got ${String(invited.status)}`)
-    must((await access(invitee.member))?.access === 'manage', 'the invitee to use the computer')
+    must((await access(invitee.member))?.access === 'use', 'the invitee to use the computer')
     const recorded = await lastChange()
 
     must(recorded?.via === 'conversation_invite', 'the confirmed invite to be on the history')
@@ -185,7 +185,7 @@ export async function removalKeepsComputerFlow(
 
     must(left.status === 200, `leaving to land, got ${String(left.status)}`)
     must(!(left.body as Record<string, unknown>).computerStillShared, 'leaving to carry no notice')
-    must((await access(invitee.member))?.access === 'manage', 'leaving to leave them use')
+    must((await access(invitee.member))?.access === 'use', 'leaving to leave them use')
     must((await lastChange())?.id === recorded?.id, 'no removal to change who may use the computer')
   } finally {
     inDatabase(

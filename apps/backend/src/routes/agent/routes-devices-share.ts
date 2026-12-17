@@ -10,7 +10,7 @@ import {
   requireDeviceOwner,
   revokeBoxStreams,
 } from '@/lib/agent/devices/box-access'
-import { setTeamUse, teamUse } from '@/lib/agent/devices/device-grants'
+import { setTeamUse, teamGrant, teamUse } from '@/lib/agent/devices/device-grants'
 import { dropShareTrusts, listShareTrusts } from '@/lib/agent/devices/local-share-trust'
 import { LOCAL_SHARE_LEVELS } from '@/lib/agent/devices/local-share-types'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
@@ -34,7 +34,10 @@ const shareSchema = z.object({
   level: z.enum(LOCAL_SHARE_LEVELS as [LocalShareLevel, ...LocalShareLevel[]]),
   everyone: z.boolean(),
   userIds: z.array(z.string().trim().min(1).max(64)).max(500),
-  /** Who a release before #7535 lets manage it: they use it like everyone else now. */
+  /**
+   * Who a release before #7535 lets manage it. They use it like everyone else; the list only
+   * decides what released apps show them. Left out, those still named keep it.
+   */
   managerIds: z.array(z.string().trim().min(1).max(64)).max(500).optional(),
 })
 const trustParam = deviceParam.extend({ actorId: z.string().trim().min(1).max(64) })
@@ -64,16 +67,17 @@ const SHARE_REFUSAL = 'Only the owner of this computer can change who it is shar
 // Nothing caps sharing any more; released desktops still read a ceiling.
 const CEILING: LocalShareLevel = 'full'
 
-/**
- * A use list in the shape released desktops read. Everyone named is reported as a manager too,
- * so a release before #7535 shows them with the terminal and sign-in they now have.
- */
-function shareOf(use: { everyone: boolean; userIds: string[] }) {
+/** A use list in the shape released desktops read, with those they show as managing it. */
+function shareOf(use: { everyone: boolean; userIds: string[] }, managerIds: string[]) {
   return {
     share: use.everyone || use.userIds.length > 0 ? { level: 'full' as const, ...use } : OFF,
     ceiling: CEILING,
-    managerIds: use.userIds,
+    managerIds,
   }
+}
+
+function managersOf(device: AgentDevice, teamId: string) {
+  return teamGrant(device, teamId)?.managerIds ?? []
 }
 
 export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = defaultDependencies) {
@@ -114,7 +118,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
       'use',
     )
 
-    return c.json(shareOf(teamUse(device, teamId)))
+    return c.json(shareOf(teamUse(device, teamId), managersOf(device, teamId)))
   })
 
   // Whoever loses access has their open streams on it closed and their answers forgotten.
@@ -144,8 +148,10 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
             )
 
       const by = { actorUserId: userId, via: 'share' as const }
+      const named = (id: string) => use.everyone || use.userIds.includes(id)
+      const managers = input.level === 'off' ? [] : input.managerIds?.filter(named)
 
-      if (!(await deps.setUse(device.userId, device.deviceId, teamId, use, by)))
+      if (!(await deps.setUse(device.userId, device.deviceId, teamId, use, by, managers)))
         throw new AppError(404, 'device_not_found', 'Device is not available')
       const lost = losingUse(memberIds, device, use)
 
@@ -154,7 +160,7 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
         await deps.dropTrusts(device.userId, device.deviceId, teamId, lost)
       }
 
-      return c.json(shareOf(use))
+      return c.json(shareOf(use, managers ?? managersOf(device, teamId).filter(named)))
     },
   )
 

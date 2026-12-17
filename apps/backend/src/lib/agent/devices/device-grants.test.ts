@@ -45,7 +45,7 @@ const { dropOwnerTeamGrants, removeTeamGrant } = await import('./owner-grants')
 
 const by = { actorUserId: 'owner', via: 'share' as const }
 
-test('replacing a team’s use list is one update that names no managers (#7535)', async () => {
+test('replacing a team’s use list is one update that keeps former managers still named (#7535)', async () => {
   calls.length = 0
 
   expect(await setTeamUse('owner', 'mac', 'team', { everyone: false, userIds: ['mate'] }, by)).toBe(
@@ -62,7 +62,12 @@ test('replacing a team’s use list is one update that names no managers (#7535)
     $filter: { input: { $ifNull: ['$access', []] }, cond: { $ne: ['$$this.teamId', 'team'] } },
   })
   expect((mine as Record<string, unknown>[])[0]?.userIds).toEqual({ $literal: ['mate'] })
-  expect((mine as Record<string, unknown>[])[0]?.managerIds).toEqual({ $literal: [] })
+  // Released apps show those a release before #7535 let manage it as managing it: kept while named.
+  expect((mine as Record<string, unknown>[])[0]?.managerIds).toMatchObject({
+    $let: {
+      in: { $filter: { cond: { $in: ['$$id', { $literal: ['mate'] }] } } },
+    },
+  })
   // Nothing guards the write: only the owner saves, and no list follows from a read.
   expect(calls[0]?.filter).toEqual({ userId: 'owner', deviceId: 'mac' })
   // The fields an older release reads get the same list, so a rollback still sees it.
@@ -70,6 +75,17 @@ test('replacing a team’s use list is one update that names no managers (#7535)
   expect(JSON.stringify(update[0]?.$set)).toContain(
     '{"teamId":"team","level":"full","everyone":false,"userIds":["mate"]}',
   )
+})
+
+test('managers given are kept only while they are named', async () => {
+  calls.length = 0
+  const use = { everyone: false, userIds: ['mate'] }
+
+  expect(await setTeamUse('owner', 'mac', 'team', use, by, ['mate', 'gone'])).toBe(true)
+  const update = calls[0]?.update as { $set: { access: { $concatArrays: unknown[] } } }[]
+  const [, mine] = update[0]?.$set.access.$concatArrays ?? []
+
+  expect((mine as Record<string, unknown>[])[0]?.managerIds).toEqual({ $literal: ['mate'] })
 })
 
 test('adding use keeps who already uses it, former managers too, and leaves everyone alone', async () => {

@@ -114,9 +114,9 @@ export async function managerSignInFlow(
       return listed.devices.find((device) => device.deviceId === deviceId)?.access
     }
 
-    // Released apps unlock signing in for `manage`, so everyone it is shared with reads so.
+    // Each keeps the word released apps showed them before #7535, though both may sign it in.
     must((await access(manager.member)) === 'manage', 'the former manager to be listed as such')
-    must((await access(user.member)) === 'manage', 'one who uses it to be listed the same')
+    must((await access(user.member)) === 'use', 'one who uses it to be listed as using it')
 
     // Signing its agent in: each one it is shared with may start it; an outsider is refused.
     for (const [who, as] of [
