@@ -109,7 +109,7 @@ useBoxInstabox({
   },
 })
 
-useVaultLastKey({ retireComputerVaultKeys: () => Promise.resolve() })
+useVaultLastKey({ retireComputerVaultKeys: () => Promise.resolve(true) })
 
 const { registerTeamManagementRoutes } = await import('./management')
 

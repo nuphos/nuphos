@@ -341,6 +341,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     expect((await listVaultDevices(user)).map((device) => device.id)).not.toContain(a.id)
     expect((await getVaultItem(user, 'token')).keys.map((key) => key.deviceId)).toEqual([b.id])
     expect(await computerHoldsLastKey(second.userId, second.deviceId)).toBe(true)
+    // The last holder is refused, keeping its key, unless forced.
+    expect(await retireComputerVaultKeys(second.userId, second.deviceId)).toBe(false)
+    expect(await getVaultItem(user, 'token')).toMatchObject({ keys: [{ deviceId: b.id }] })
+    expect(await retireComputerVaultKeys(second.userId, second.deviceId, { force: true })).toBe(
+      true,
+    )
+    expect((await getVaultItem(user, 'token')).keys).toEqual([])
   })
 
   test('a computer lists the items shared with it, and nothing more', async () => {

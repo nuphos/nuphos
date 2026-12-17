@@ -86,10 +86,7 @@ useAgentDeviceStore({
     return Promise.resolve(true)
   },
 })
-useVaultLastKey({
-  computerHoldsLastKey: () => Promise.resolve(false),
-  retireComputerVaultKeys: () => Promise.resolve(),
-})
+useVaultLastKey({ retireComputerVaultKeys: () => Promise.resolve(true) })
 useAgentDevicePresence({
   isDevicePresent: () => Promise.resolve(true),
   waitForPresence: () => Promise.resolve(true),

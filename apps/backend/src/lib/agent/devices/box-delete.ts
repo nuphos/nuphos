@@ -9,25 +9,14 @@ import {
 } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
-import { computerHoldsLastKey, retireComputerVaultKeys } from '@/lib/vault-last-key'
+import { retireComputerVaultKeys } from '@/lib/vault-last-key'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
-/** Refuses, before anything is deleted, a Box whose Vault key is the only one an item has. */
-export async function requireNoLastVaultKey(userId: string, deviceId: string): Promise<void> {
-  if (await computerHoldsLastKey(userId, deviceId)) {
-    throw new AppError(
-      409,
-      'vault_last_device',
-      'Share or delete the Vault items only this Box can open before deleting it',
-    )
-  }
-}
-
 /**
- * Deletes a Box: kills the machine, drops its Vault keys, closes its tunnel, removes its row,
+ * Deletes a Box: drops its Vault keys, kills the machine, closes its tunnel, removes its row,
  * then revokes the OpenRouter key Nuphos gave it. A Box holding the only key to a Vault item
- * is refused first, unless `force`, and a machine still pausing throws before anything is
+ * is refused first, unless `force`, and a machine still pausing throws before anything else is
  * revoked, so the Box stays usable. False when the machine may still run at the provider.
  */
 export async function deleteBox(
@@ -35,12 +24,18 @@ export async function deleteBox(
   deviceId: string,
   { force = false }: { force?: boolean } = {},
 ): Promise<boolean> {
-  if (!force) await requireNoLastVaultKey(userId, deviceId)
   const keyHash = (await getAgentDevice(userId, deviceId))?.box?.openRouterKeyHash
-  const killed = await destroyBox(userId, deviceId)
 
-  // Before its row goes, so a failure here leaves the Box to delete again.
-  await retireComputerVaultKeys(userId, deviceId)
+  // Decided under each vault's lock and before the kill, so no concurrent delete takes the
+  // other holder, and a refused Box keeps its key.
+  if (!(await retireComputerVaultKeys(userId, deviceId, { force }))) {
+    throw new AppError(
+      409,
+      'vault_last_device',
+      'Share or delete the Vault items only this Box can open before deleting it',
+    )
+  }
+  const killed = await destroyBox(userId, deviceId)
 
   if (await revokeAgentDeviceCredential(userId, deviceId))
     await tunnelBus().publish(holderChannel(userId, deviceId), JSON.stringify({ t: 'revoke' }))
