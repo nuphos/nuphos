@@ -48,8 +48,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 
 /**
- * Read aloud from a Task reply's and a Bot chat post's long-press menu, with synthetic data and no network.
- * It speaks through the device's text-to-speech engine, so it runs on an emulator only.
+ * Read aloud from the button under a Task reply and under a Bot chat post, with synthetic data and no network.
+ * It speaks through the device's text-to-speech engine, so it runs only when opted in (see [before]).
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 @RunWith(AndroidJUnit4::class)

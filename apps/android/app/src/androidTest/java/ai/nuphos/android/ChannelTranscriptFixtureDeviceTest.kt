@@ -245,7 +245,8 @@ class ChannelTranscriptFixtureDeviceTest {
 
     /**
      * A Bot's 1:1 chat (iOS ChannelView.swift:446-452, 505, 713-731): no name above the Bot's own posts, 2 between
-     * the bubbles of one sender's run and 16 where the sender changes, and a quoted post as a block of at most 240.
+     * the bubbles of one sender's run and 16 where the sender changes, each below the read-aloud row of a Bot's post,
+     * and a quoted post as a block of at most 240.
      */
     @Test fun aBotsChatNamesNobodyAndSpacesRowsAsIos() {
         val session = ChannelSession("team", "chat-bot", "Release ops", Transport()).apply { botId = "agent-ops" }
@@ -263,8 +264,10 @@ class ChannelTranscriptFixtureDeviceTest {
         val bubbles = compose.onAllNodesWithTag("channel-bubble", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
         assertEquals(3, bubbles.size)
         val gaps = bubbles.zipWithNext().map { (above, below) -> with(density) { (below.top - above.bottom).toDp().value } }
-        assertEquals("2 where the Bot's bubbles meet", 2f, gaps[0], 1f)
-        assertEquals("16 where the sender changes in a Bot's chat", 16f, gaps[1], 1f)
+        // Each of the Bot's finished posts carries the read-aloud row under it, as on iOS: 4 below the bubble,
+        // 28 tall (a 44 target trimmed by 8 above and below), then the 2 that a run keeps between bubbles.
+        assertEquals("the read-aloud row, then 2, where the Bot's bubbles meet", 4f + 28f + 2f, gaps[0], 1f)
+        assertEquals("the read-aloud row, then 16, where the sender changes in a Bot's chat", 4f + 28f + 16f, gaps[1], 1f)
         val quote = compose.onNodeWithTag("channel-reply-quote", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("quote=$quote bubble=${bubbles[2]}", quote.top >= bubbles[2].top && quote.bottom <= bubbles[2].bottom)
         assertTrue("quote at most 240 wide", with(density) { quote.width.toDp().value } <= 240.5f)
