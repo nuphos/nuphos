@@ -81,8 +81,6 @@ export type AgentConversation = {
   external?: 'slack'
   /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
   group?: true
-  /** Opened by a Bot asking one teammate's Bot alone: the Bots' own chat, not a person's. */
-  botToBot?: true
   groupPhoto?: string
   faces?: ChannelFace[]
   /** A channel's agents, as their session ids. */
