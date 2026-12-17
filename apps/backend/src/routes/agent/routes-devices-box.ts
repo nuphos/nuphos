@@ -14,11 +14,11 @@ import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
-import { deviceView } from './device-view'
+import { clientAccess, deviceView } from './device-view'
 import { readTeamIdCandidate } from './team-scope'
 
+import type { ClientAccess } from './device-view'
 import type { AgentDeviceRouteDependencies } from './routes-devices'
-import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
 
@@ -51,7 +51,7 @@ export function nextBoxLabel(labels: string[]): string {
 
 export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   const routes = new Hono<{ Variables: AuthVariables }>()
-  const viewOrGone = async (device: AgentDevice, level: DeviceAccessLevel, online?: boolean) => {
+  const viewOrGone = async (device: AgentDevice, level: ClientAccess, online?: boolean) => {
     const view = await deviceView(deps, device, level, online)
 
     if (!view) throw new AppError(404, 'not_found', 'This computer no longer exists')
@@ -81,7 +81,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         await Promise.all(
           devices.map(async (device) => {
             const level = deviceAccess(device, userId, teamId) ?? 'use'
-            const view = await deviceView(deps, device, level)
+            const view = await deviceView(deps, device, clientAccess(device, level, userId, teamId))
 
             return view
               ? {
@@ -190,7 +190,10 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     if (!device.box)
       throw new AppError(409, 'not_pausable', 'Only a computer from Nuphos pauses and wakes')
 
-    return { device, level: deviceAccess(device, userId, teamId) ?? 'use' }
+    return {
+      device,
+      level: clientAccess(device, deviceAccess(device, userId, teamId) ?? 'use', userId, teamId),
+    }
   }
 
   for (const prefix of ['/devices/:deviceId', '/devices/:deviceId/box']) {

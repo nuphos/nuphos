@@ -36,7 +36,7 @@ export function createDeviceAccessAuditRoutes(
 ) {
   const routes = new Hono<{ Variables: AuthVariables }>()
 
-  // Who changed who may use the computer, for its owner and managers: this computer, this team.
+  // Who changed who may use the computer, for anyone it is shared with: this computer, this team.
   routes.get(
     '/devices/:deviceId/access-audit',
     zv('param', z.object({ deviceId: z.string().trim().min(1).max(128) })),
