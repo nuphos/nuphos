@@ -24,7 +24,14 @@ data class CredentialCatalog(
         val detail: String?,
         // A computer that is offline or has local exec off; listed only while selected, so it can be unticked.
         val unavailable: Boolean = false,
-    )
+    ) {
+        /** One of [EXPLICIT_OPT_IN_PERSONAL_PROVIDERS]: it can be ticked, but only by hand. */
+        val explicitOptIn: Boolean
+            get() = provider.selectionKey == "personalCredentialIds" && id in EXPLICIT_OPT_IN_PERSONAL_PROVIDERS
+
+        /** Picked by All and the defaults, as iOS `Item.selectable`: online, and not left to an explicit choice. */
+        val selectable: Boolean get() = !unavailable && !explicitOptIn
+    }
 
     data class Section(val provider: Provider, val items: List<Item>)
 
@@ -63,6 +70,12 @@ data class CredentialCatalog(
     )
 
     companion object {
+        /**
+         * The member's own credentials "All" never covers, as the backend's `EXPLICIT_OPT_IN_PERSONAL_PROVIDERS`.
+         * With All on, the server takes one listed in the selection as chosen by hand, so it must not be added here.
+         */
+        val EXPLICIT_OPT_IN_PERSONAL_PROVIDERS = setOf("robinhood")
+
         /** The backend's `CONNECTABLE_PROVIDERS`: the selection key an integration question's provider is answered by. */
         val CONNECT_KEYS = mapOf(
             "github" to "githubInstallationIds", "gitlab" to "gitlabBindingIds", "linear" to "linearWorkspaceIds",
@@ -183,7 +196,7 @@ data class CredentialSelection(
      * `defaultCredentialAccess` (#4940). Never used for stored chats.
      */
     fun selectDefaults(catalog: CredentialCatalog): CredentialSelection {
-        val usable = catalog.allItems.filter { !it.unavailable }
+        val usable = catalog.allItems.filter { it.selectable }
         val defaults = usable.groupBy { it.provider.selectionKey }.mapValues { (_, items) -> items.map { it.id }.toSet() }
         return copy(newConversation = true, allCredentials = true, allDevices = true,
             ids = ids.mapValues { (key, selected) -> selected + defaults[key].orEmpty() } + defaults.filterKeys { it !in ids })
@@ -209,7 +222,7 @@ data class CredentialSelection(
      * way, and on also covers ones added later; off leaves the ticks as they are.
      */
     fun setAll(on: Boolean, catalog: CredentialCatalog, devices: Boolean): CredentialSelection {
-        val usable = catalog.allItems.filter { (it.provider.optionsKey == "devices") == devices && !it.unavailable }
+        val usable = catalog.allItems.filter { (it.provider.optionsKey == "devices") == devices && it.selectable }
             .groupBy { it.provider.selectionKey }
         val ticked = ids + usable.mapValues { (key, items) -> ids[key].orEmpty() + items.map { it.id } }
         return if (devices) copy(ids = ticked, allDevices = on) else copy(ids = ticked, allCredentials = on)
@@ -251,7 +264,8 @@ data class CredentialSelection(
     /**
      * What a stored selection reaches: each kind the server reads as every one when unset, and every
      * usable row of a scope whose All is on, so the picker shows what the agent can use and an edit
-     * there stores it as a list (#4034). Mirrors iOS `CredentialSelection.reaching(_:)`.
+     * there stores it as a list (#4034). Neither reaches one that needs an explicit choice.
+     * Mirrors iOS `CredentialSelection.reaching(_:)`.
      */
     fun reaching(catalog: CredentialCatalog?): CredentialSelection {
         if (catalog == null) return this
@@ -259,8 +273,8 @@ data class CredentialSelection(
             .filter { item ->
                 val key = item.provider.selectionKey
                 val unset = key in TEAM_WIDE_WHEN_UNSET && (stored != null && key !in stored)
-                val all = isAll(key == "deviceIds") && !item.unavailable
-                unset || all
+                val all = isAll(key == "deviceIds")
+                item.selectable && (unset || all)
             }
             .groupBy { it.provider.selectionKey }
         if (extra.isEmpty()) return this

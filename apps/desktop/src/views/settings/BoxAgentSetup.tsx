@@ -65,12 +65,8 @@ export function BoxAgentSetup({
   const here = useThisComputer()
   const { deviceId } = device
   const onThisComputer = isThisComputer(here, { userId: device.ownerUserId, deviceId })
-  // On this computer, a provider of the runtime's own can stand in for its sign-in. Antigravity's
-  // is set in its details once it is added.
-  const ownProvider =
-    isCustomProviderAgent(provider) && provider !== 'antigravity' && onThisComputer
-      ? provider
-      : undefined
+  // On this computer, a provider of the runtime's own can stand in for its sign-in.
+  const ownProvider = isCustomProviderAgent(provider) && onThisComputer ? provider : undefined
   const ownable = ownSignIn(useLocalRuntimeState(), provider) && onThisComputer
   const custom = draft.kind === 'none' ? undefined : ownProvider
   const blocked = creating || !name.trim() || (custom !== undefined && draftIncomplete(draft))

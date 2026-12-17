@@ -210,12 +210,12 @@ type ComposioIntegrationBinding = {
   email: string | null
   composioAccountId: string
   composioUserId: string
+  installationId?: string // Vercel only: calls go straight to Vercel, not Composio
   authorizedBy: string
   createdAt: Date
   access?: BindingAccess
   writeEnabled?: boolean
 }
-
 export type FigmaIntegrationBinding = ComposioIntegrationBinding & { figmaUserId: string }
 export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabaseOrgId: string }
 export type { ComposioIntegrationBinding as VercelIntegrationBinding }

@@ -125,6 +125,36 @@ class CredentialDraftTest {
         assertEquals(JsonValue.Bool(true), stored.selectAllComputers(mixed).json["allDevices"])
     }
 
+    // Robinhood needs an explicit choice, as on the desktop and the server: with All on, the server takes a
+    // listed one as chosen by hand, so no default, All or unset kind may add it.
+    private val own = catalog("""{"personalCredentials":[{"provider":"github","login":"octocat"},{"provider":"robinhood","login":"trader-demo"}]}""")
+    private fun sentOwn(selection: CredentialSelection) =
+        selection.json["personalCredentialIds"]?.arrayValue?.mapNotNull { it.stringValue }
+
+    @Test fun aNewChatsDefaultsLeaveRobinhoodOut() {
+        assertEquals(listOf("github"), sentOwn(loaded(own).selection))
+    }
+
+    @Test fun theAllSwitchLeavesRobinhoodOut() {
+        assertEquals(listOf("github"), sentOwn(CredentialSelection(newConversation = true).setAll(true, own, devices = false)))
+    }
+
+    @Test fun aStoredAllOrUnsetKindDoesNotShowRobinhoodTicked() {
+        fun shown(stored: String) = CredentialSelection(JsonValue.parse(stored)!!).reaching(own).ids["personalCredentialIds"]
+        assertEquals(setOf("github"), shown("""{"allCredentials":true}"""))
+        assertEquals(setOf("github"), shown("""{"awsRoleIds":[]}"""))
+    }
+
+    @Test fun robinhoodTickedByHandIsSentAndStaysThroughAllAndAReload() {
+        val robinhood = own.allItems.single { it.id == "robinhood" }
+        val ticked = CredentialSelection(newConversation = true).toggle(robinhood)
+            .setAll(true, own, devices = false).setAll(false, own, devices = false).setAll(true, own, devices = false)
+        assertEquals(listOf("github", "robinhood"), sentOwn(ticked))
+        assertEquals(JsonValue.Bool(true), ticked.json["allCredentials"])
+        assertEquals(setOf("github", "robinhood"), CredentialSelection(ticked.json).reaching(own).ids["personalCredentialIds"])
+        assertEquals(listOf("github"), sentOwn(ticked.toggle(robinhood)))
+    }
+
     @Test fun clearAllDoesNotReapplyDefaultsOnRefresh() {
         assertTrue(loaded().copy(selection = CredentialSelection()).refresh(mixed).selection.isEmpty)
     }

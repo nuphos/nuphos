@@ -6,6 +6,7 @@ import { plainText, truncate } from '@/lib/push/turn-outcome'
 import { readingWatchers } from '@/lib/push/watchers'
 
 import { chatName } from './db/archive'
+import { isBotDm } from './db/bot-dm'
 import { inviteConversationParticipants } from './db/participants'
 import { agentConversations } from './db/shared'
 import { canReplyIn } from './devices/conversation-computer'
@@ -124,7 +125,7 @@ export const botFace = (bot: Parameters<typeof notificationIdentity>[0] | null) 
 
 /**
  * A channel post's pushes: the people it @mentions, and for an agent's post the
- * people watching the channel. channel_post is where a channel-woken turn
+ * people watching the channel, except in a Bot DM. channel_post is where a channel-woken turn
  * speaks, so its end pushes nothing (see `runEnded`). The post is stored by
  * now, so a failure here is logged and never fails the post.
  */
@@ -137,7 +138,8 @@ export async function notePost(
   if (channel.external) return
   try {
     await noteMentions(channel, post)
-    if (!byAgent) return
+    // A Bot DM is the Bots' own: only a mention of its owner reaches them.
+    if (!byAgent || isBotDm(channel)) return
     const bot = await agentConversations().findOne({ sessionId: post.metadata.sender.id })
 
     // A nudge still alerts someone who cannot read the conversation, so they are left out here.

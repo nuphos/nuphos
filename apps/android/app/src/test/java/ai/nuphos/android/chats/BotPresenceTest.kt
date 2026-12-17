@@ -30,9 +30,10 @@ class BotPresenceTest {
         assertNull("A server without presence lists the agent all the same", listed[2].presence)
     }
 
-    @Test fun aGroupChatNamesTheBotWhoseComputerIsOffline() {
+    @Test fun aGroupChatSaysNothingAboutAMemberBotWhoseComputerIsOffline() {
         val agents = listOf(agent("a", "Atlas", online), agent("b", "Scribe", offline))
-        assertEquals("Scribe’s computer is offline.", ChannelAgent.offlineStrip(agents, botId = null))
+        assertNull(ChannelAgent.offlineStrip(agents, botId = null))
+        assertNull("Nor a Bot's own chat about another Bot", ChannelAgent.offlineStrip(agents, botId = "a"))
     }
 
     @Test fun aBotsOwnChatShowsTheTasksOfflineStrip() {
@@ -91,7 +92,7 @@ class BotPresenceTest {
     @Test fun onlyAnOfflineComputerShowsTheStrip() {
         for (presence in listOf(online, """{"state":"busy"}""", """{"state":"offline","reason":"sign_in_required"}""",
             """{"state":"offline","reason":"usage_limit"}""", """{"state":"offline","reason":"runtime_deleted"}""", null)) {
-            assertNull(presence, ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", presence)), botId = null))
+            assertNull(presence, ChannelAgent.offlineStrip(listOf(agent("b", "Scribe", presence)), botId = "b"))
         }
     }
 }

@@ -1,19 +1,23 @@
 // The live stream of a conversation's or computer's desktop (runtime-desktop.ts finds
 // it): the viewer's frames go to one `vnc` stream on the host's tunnel and back, and a
 // teammate's or a `computer` card's access is rechecked while it is open.
-import { markDesktopTakenOver } from '@/lib/agent/db/desktop-takeover'
-import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
-import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 
 import { recheckInvitation } from './desktop-invitation'
 import { SERVER_HANDSHAKE, clientInputFilter } from './rfb-client-input'
 import { runtimeDesktopTarget } from './runtime-desktop'
+import { iceServers, isSignal, signalKind } from './webrtc-ice'
 
 import type { Invited } from './desktop-invitation'
 import type { RuntimeDesktopTarget } from './runtime-desktop'
+import type { WebrtcConfig } from '@/config/webrtc'
 import type { DeviceRuntimeSocketDeps } from '@/lib/agent/devices/local-runtime/socket'
 import type { WSEvents } from 'hono/ws'
+
+import { config } from '@/config'
+import { markDesktopTakenOver } from '@/lib/agent/db/desktop-takeover'
+import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
+import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 
 /** A client-to-server RFB message in base64 (a few bytes; a clipboard paste at most), or a control frame. */
 const MAX_FRAME_CHARS = 64 * 1024
@@ -26,6 +30,7 @@ export function runtimeDesktopEvents(
   deps: DeviceRuntimeSocketDeps & {
     invitedNow?: () => Promise<Invited | undefined>
     recheckMs?: number
+    webrtc?: WebrtcConfig
   } = {
     bus: tunnelBus(),
     presence: runtimePresenceStore(),
@@ -55,6 +60,27 @@ export function runtimeDesktopEvents(
   )
   const input = clientInputFilter()
   let holding = false
+  // The viewer asked for WebRTC and this computer can serve it: only then do signals pass.
+  let signaling = false
+  let asked = false
+  let toViewer = (_data: string) => {}
+  /** Answers a viewer's `hello` with the ICE servers for its stream, or that WebSocket is all there is. */
+  const hello = async () => {
+    if (asked) return
+    asked = true
+    const servers = iceServers(viewer, deps.webrtc ?? config.webrtc)
+    const status = (await deps.presence.get(device.userId, device.deviceId))?.status
+
+    // Input over a peer connection skips this stream's checks, so an invitee stays on the stream.
+    signaling = !tab && !invited && servers.length > 0 && status?.webrtc === true
+    toViewer(
+      JSON.stringify({
+        rtc: signaling ? { kind: 'config', iceServers: servers } : { kind: 'unsupported' },
+      }),
+    )
+    if (signaling)
+      stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'config', iceServers: servers } }))
+  }
   const close = () => {
     stopRecheck()
     stream.close()
@@ -62,7 +88,19 @@ export function runtimeDesktopEvents(
   /** What goes on to the host: control frames as they are, RFB bytes minus input the viewer may not send yet. */
   const forward = (data: string): void => {
     if (data.startsWith('{')) {
-      holding = (JSON.parse(data) as { owner?: string }).owner === 'human' && may !== 'view'
+      const frame = JSON.parse(data) as { owner?: string; rtc?: { kind?: string } }
+
+      if (frame.rtc) {
+        if (frame.rtc.kind === 'hello')
+          void hello().catch(() => {
+            toViewer('{"rtc":{"kind":"unsupported"}}')
+          })
+        else if (signaling && isSignal(frame.rtc.kind))
+          stream.send(JSON.stringify({ t: 'rtc', rtc: frame.rtc }))
+
+        return
+      }
+      holding = frame.owner === 'human' && may !== 'view'
       stream.send(JSON.stringify({ t: 'control', owner: holding ? 'human' : 'agent' }))
       // A `computer` card for this display counts how long it was held.
       if (holding) void markDesktopTakenOver(sessionId, device.deviceId, display).catch(() => {})
@@ -80,6 +118,10 @@ export function runtimeDesktopEvents(
       // A viewer that asks gets the server's bytes as binary messages, a quarter fewer than base64.
       const binary = ws.url?.searchParams.get('binary') === '1'
 
+      toViewer = (data) => {
+        ws.send(data)
+      }
+
       stream.addEventListener('open', () => {
         stream.send(
           JSON.stringify(
@@ -95,6 +137,11 @@ export function runtimeDesktopEvents(
           input.server(data)
           // The tunnel route reads each binary frame into a Buffer of its own ArrayBuffer.
           ws.send(binary ? (data as Buffer<ArrayBuffer>) : data.toString('base64'))
+        } else if (typeof data === 'string' && data.startsWith('{')) {
+          // Base64 never starts with a brace: a signal from the computer, passed on once asked for.
+          const kind = signalKind(data)
+
+          if (signaling && isSignal(kind) && data.length <= MAX_FRAME_CHARS) ws.send(data)
         } else if (typeof data === 'string') {
           // The filter keeps only the handshake, so a frame's start is all it needs decoded.
           input.server(Buffer.from(data.slice(0, HANDSHAKE_CHARS), 'base64'))

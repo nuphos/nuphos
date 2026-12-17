@@ -1,4 +1,5 @@
 import { readableByFilter } from './access'
+import { notBotDm } from './bot-dm-filter'
 import { withoutBotWork } from './bot-work'
 import { after, decodeCursor, encodeCursor } from './conversations-cursor'
 import { attentionRows } from './one-card-per-desktop'
@@ -92,7 +93,7 @@ export async function getConversations(
   const query: Record<string, unknown> = {
     teamId: options.teamId,
     // Kept apart from the search $or below, which would otherwise replace it.
-    $and: [readableByFilter(viewerUserId)],
+    $and: [readableByFilter(viewerUserId), ...(options.channels ? [notBotDm] : [])],
     kind: options.channels ? 'channel' : { $ne: 'channel' },
     // A Slack channel's record is the Bots' alone: no listing shows it to anyone.
     external: { $exists: false },

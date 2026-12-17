@@ -65,7 +65,6 @@
     <string name="chats_question_dismiss_reason">Motif (facultatif)</string>
     <string name="chats_empty_bot_body">C’est ici que vous et %1$s faites avancer les choses. Dites-lui en quoi vous avez besoin d’aide et définissez votre façon de travailler ensemble.</string>
     <string name="chats_empty_bot_start">Commencez par dire à %1$s ce que vous souhaitez faire.</string>
-    <string name="chats_bot_computer_offline">L’ordinateur de %1$s est hors ligne.</string>
     <string name="chats_presence_online">En ligne</string>
     <string name="chats_presence_busy">Occupé</string>
     <string name="chats_presence_offline">Hors ligne</string>
