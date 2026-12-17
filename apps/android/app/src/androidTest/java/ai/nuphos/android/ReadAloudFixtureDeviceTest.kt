@@ -2,7 +2,6 @@ package ai.nuphos.android
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -75,9 +74,10 @@ class ReadAloudFixtureDeviceTest {
         """{"id":"p1","role":"user","metadata":{"version":1,"sender":{"type":"agent","id":"agent-ops","displayName":"Release ops"},"sentAt":"2026-11-03T09:01:00Z","sourceSessionId":"agent-ops"},"parts":[{"type":"text","text":"Deploy finished. All **twelve** checks passed."}]}"""
 
     @Before fun before() {
-        // It speaks aloud: an emulator, or a phone someone opted in for (`-e readAloudOnDevice true`).
-        assumeTrue("Speaks aloud, so emulator or opted-in device only",
-            Build.HARDWARE in setOf("ranchu", "goldfish") || InstrumentationRegistry.getArguments().getString("readAloudOnDevice") == "true")
+        // It speaks aloud through the device's own voices, which CI emulators may lack, so it runs only when
+        // someone opts in: `adb shell am instrument -e readAloudOnDevice true ...` on a device or emulator.
+        assumeTrue("Speaks aloud, so it runs only with -e readAloudOnDevice true",
+            InstrumentationRegistry.getArguments().getString("readAloudOnDevice") == "true")
         compose.runOnIdle { savedAccess = accessState().value; AiAccess.activate(token); AiAccess.grant(token) }
         val fixture = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
