@@ -66,6 +66,15 @@ export async function requestedBindingShare(
   return parsed.data.share ? { share: bindingShareOf(parsed.data.share, c) } : {}
 }
 
+/** Whether the body of a start-oauth request explicitly consents to a write-enabled binding. */
+export async function requestedWriteConsent(
+  c: Context<{ Variables: TeamAuthVariables }>,
+): Promise<boolean> {
+  const body = (await c.req.json().catch(() => null)) as { writeConsent?: unknown } | null
+
+  return body?.writeConsent === true
+}
+
 /** The access for a binding this request connects, from the body's optional `share`. */
 export async function newBindingAccess(
   c: Context<{ Variables: TeamAuthVariables }>,

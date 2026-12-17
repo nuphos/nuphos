@@ -37,6 +37,7 @@ uses. A pending authorization expires after 10 minutes.
 A team administrator chooses **Vercel** under **Cloud** in Add connector,
 clicks **Authorize Vercel** and approves the integration on Vercel, choosing the
 personal account or team it may access. Composio stores the grant, never Nuphos.
+A binding is read-only unless the start request sends `writeConsent: true`.
 Each authorization adds its own binding, labeled with the Vercel username and
 the connect date, because one Vercel user can install the integration into
 several scopes and Nuphos cannot read which one a grant belongs to.
