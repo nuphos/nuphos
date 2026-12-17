@@ -21,6 +21,12 @@ struct LiveVoiceTests {
         #expect(components?.queryItems?.first(where: { $0.name == "access_token" })?.value == "auth_tokens/abc+123==")
     }
 
+    @Test func closeSummaryNamesCodeAndReason() {
+        let summary = LiveVoiceProtocol.closeSummary(code: 1008, reason: Data("model not found".utf8))
+        #expect(summary == "code 1008, reason model not found")
+        #expect(LiveVoiceProtocol.closeSummary(code: 1000, reason: nil) == "code 1000, reason ")
+    }
+
     @Test func setupAudioAndToolResponseFrames() throws {
         let setup = LiveVoiceProtocol.setupMessage(model: "models/gemini-live", resumptionHandle: "h-42")
         let setupJSON = try #require(JSONValue.parse(setup))

@@ -123,7 +123,7 @@ voice:
 ```
 
 With `secrets.existingSecret`, put `GEMINI_API_KEY` and `OPENAI_API_KEY` in that
-Secret instead. A call lasts at most 30 minutes and uses `gemini-4-live`; add
+Secret instead. A call lasts at most 30 minutes and uses `gemini-3.8-live`; add
 `VOICE_CALL_MAX_MINUTES` or `GEMINI_LIVE_MODEL` to `backend.extraEnv` to change
 either.
 

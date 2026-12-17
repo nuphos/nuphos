@@ -196,6 +196,9 @@ final class URLSessionLiveVoiceTransport: LiveVoiceTransport {
             didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
             reason: Data?
         ) {
+            Logger(subsystem: "ai.nuphos.ios", category: "live-voice").error(
+                "socket closed: \(LiveVoiceProtocol.closeSummary(code: closeCode.rawValue, reason: reason), privacy: .public)"
+            )
             notifyClosed(nil)
         }
 
