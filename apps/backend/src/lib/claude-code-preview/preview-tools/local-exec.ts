@@ -70,9 +70,7 @@ export async function resolveLocalExecDevices(
 
         if (!device.available && !device.box?.ready) return unavailable('offline')
         // A device removed or unshared since the list was read is not offered, and says so.
-        const target = await requireDeviceUse(userId, ctx.teamId, device.deviceId).catch(
-          () => null,
-        )
+        const target = await requireDeviceUse(userId, ctx.teamId, device.deviceId).catch(() => null)
 
         if (!target) return unavailable('not_shared')
         if (!target.allowLocalExec) return unavailable('local_exec_off')
@@ -126,7 +124,10 @@ export async function localExecToolModule(ctx: PreviewToolContext): Promise<Prev
   const module = toolModuleFromAiSdkTools({
     local_upload: createLocalUploadTool(devices, turn),
     local_download: createLocalDownloadTool(devices, turn),
-    local_terminal: createLocalTerminalTool(terminals, { ...turn, unavailable: terminal.unavailable }),
+    local_terminal: createLocalTerminalTool(terminals, {
+      ...turn,
+      unavailable: terminal.unavailable,
+    }),
     local_exec: createLocalExecTool(devices, {
       userId: ctx.userId,
       ...(ctx.conversationOwnerUserId

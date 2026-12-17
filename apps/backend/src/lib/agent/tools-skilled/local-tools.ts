@@ -154,9 +154,7 @@ const UNAVAILABLE: Record<UnavailableReason, string> = {
 
 /** Why each selected computer cannot be used, one sentence each. */
 export function explainUnavailable(devices: UnavailableDevice[]): string {
-  return devices
-    .map((d) => `Device ${d.deviceId} (${d.label}) ${UNAVAILABLE[d.reason]}.`)
-    .join(' ')
+  return devices.map((d) => `Device ${d.deviceId} (${d.label}) ${UNAVAILABLE[d.reason]}.`).join(' ')
 }
 
 /** A computer whose `nuphos agent` has no terminal is never offered one; say so when it is named. */
@@ -207,7 +205,9 @@ export function createLocalExecTool(
           (device || devices.length === 0) &&
           !pickDevice(devices, device)
         )
-          return { error: refused.length ? explainUnavailable(refused) : noTerminal(device, devices) }
+          return {
+            error: refused.length ? explainUnavailable(refused) : noTerminal(device, devices),
+          }
         if (devices.length === 0) {
           return {
             error: why.length
