@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import { DesktopRtc } from './desktopRtc.ts'
+
+import type { IpcVncChannel } from './ipcVncChannel'
+
+class FakeChannel extends EventTarget {
+  sent: Record<string, unknown>[] = []
+  onsignal: ((rtc: unknown) => void) | null = null
+  signal(rtc: Record<string, unknown>) {
+    this.sent.push(rtc)
+  }
+}
+
+const pcs: FakePc[] = []
+
+function last(): FakePc {
+  const pc = pcs.at(-1)
+
+  assert.ok(pc)
+
+  return pc
+}
+
+class FakePc {
+  connectionState = 'new'
+  localDescription = { sdp: 'answer-sdp' }
+  remote: unknown
+  candidates: unknown[] = []
+  closed = false
+  onicecandidate: unknown
+  ontrack: unknown
+  ondatachannel: ((event: { channel: unknown }) => void) | undefined
+  onconnectionstatechange: (() => void) | undefined
+  config: unknown
+  constructor(config: unknown) {
+    this.config = config
+    pcs.push(this)
+  }
+  setRemoteDescription(description: unknown) {
+    this.remote = description
+
+    return Promise.resolve()
+  }
+  createAnswer() {
+    return Promise.resolve({ type: 'answer' })
+  }
+  setLocalDescription() {
+    return Promise.resolve()
+  }
+  addIceCandidate(candidate: unknown) {
+    this.candidates.push(candidate)
+
+    return Promise.resolve()
+  }
+  close() {
+    this.closed = true
+  }
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+function setUp() {
+  Object.defineProperty(globalThis, 'RTCPeerConnection', { configurable: true, value: FakePc })
+  const channel = new FakeChannel()
+  const video = Object.assign(new EventTarget(), {
+    srcObject: undefined as unknown,
+    play: () => Promise.resolve(),
+  })
+  const events: string[] = []
+  const rtc = new DesktopRtc(
+    channel as unknown as IpcVncChannel,
+    video as unknown as HTMLVideoElement,
+    () => events.push('live'),
+    () => events.push('lost'),
+  )
+
+  return { channel, video, events, rtc }
+}
+
+async function connect(env: ReturnType<typeof setUp>) {
+  env.rtc.hello()
+  env.channel.onsignal?.({ kind: 'config', iceServers: [{ urls: 'stun:x' }] })
+  env.channel.onsignal?.({ kind: 'offer', sdp: 'offer-sdp' })
+  env.channel.onsignal?.({ kind: 'candidate', candidate: { candidate: 'c' } })
+  await tick()
+}
+
+test('hello, then an offer is answered and candidates are added in order', async () => {
+  const env = setUp()
+
+  await connect(env)
+  assert.deepEqual(env.channel.sent, [{ kind: 'hello' }, { kind: 'answer', sdp: 'answer-sdp' }])
+  assert.deepEqual(last().remote, { type: 'offer', sdp: 'offer-sdp' })
+  assert.deepEqual(last().candidates, [{ candidate: 'c' }])
+  assert.deepEqual(last().config, { iceServers: [{ urls: 'stun:x' }] })
+})
+
+test('it is live only once the picture plays and the input channel is open', async () => {
+  const env = setUp()
+  const input = {
+    readyState: 'connecting',
+    onopen: undefined as (() => void) | undefined,
+    send: () => {},
+  }
+
+  await connect(env)
+  last().ondatachannel?.({ channel: input })
+  env.video.dispatchEvent(new Event('playing'))
+  assert.deepEqual(env.events, [])
+  input.readyState = 'open'
+  input.onopen?.()
+  assert.deepEqual(env.events, ['live'])
+})
+
+test('input goes only over an open channel, as text', async () => {
+  const env = setUp()
+  const sent: string[] = []
+  const input = { readyState: 'open', send: (text: string) => sent.push(text) }
+
+  assert.equal(env.rtc.send({ k: 'p' }), false)
+  await connect(env)
+  last().ondatachannel?.({ channel: input })
+  assert.equal(env.rtc.send({ k: 'p', x: 1, y: 2, b: 0 }), true)
+  assert.deepEqual(sent, ['{"k":"p","x":1,"y":2,"b":0}'])
+})
+
+test('a failure before the picture says nothing, after it the viewer is told', async () => {
+  const early = setUp()
+
+  await connect(early)
+  last().connectionState = 'failed'
+  last().onconnectionstatechange?.()
+  assert.deepEqual(early.events, [])
+  assert.equal(last().closed, true)
+  assert.deepEqual(early.channel.sent.at(-1), { kind: 'bye' })
+
+  const late = setUp()
+  const input = { readyState: 'open', onopen: undefined, send: () => {} }
+
+  await connect(late)
+  last().ondatachannel?.({ channel: input })
+  late.video.dispatchEvent(new Event('playing'))
+  last().connectionState = 'failed'
+  last().onconnectionstatechange?.()
+  assert.deepEqual(late.events, ['live', 'lost'])
+})
+
+test('a backend without WebRTC leaves the desktop alone', async () => {
+  const env = setUp()
+
+  env.rtc.hello()
+  env.channel.onsignal?.({ kind: 'unsupported' })
+  await tick()
+  assert.deepEqual(env.channel.sent, [{ kind: 'hello' }])
+  assert.deepEqual(env.events, [])
+})

@@ -17,6 +17,8 @@ const PAGE = `(() => {
   // Only a canvas in the page is sampled for the track.
   document.body.append(canvas)
   const ctx = canvas.getContext('2d')
+  // A canvas yields a frame only when drawn on; drawing a pixel back keeps a still screen's picture coming.
+  setInterval(() => ctx.putImageData(ctx.getImageData(0, 0, 1, 1), 0, 0), 1000)
   const out = []
   let pc
   const send = (rtc) => out.push(JSON.stringify({ rtc }))
@@ -37,6 +39,8 @@ const PAGE = `(() => {
       }
       pc.onicecandidate = (e) => e.candidate && send({ kind: 'candidate', candidate: e.candidate.toJSON() })
       const [track] = canvas.captureStream(30).getVideoTracks()
+      // The viewer maps clicks into the picture's own size, so it must stay the screen's size.
+      track.contentHint = 'detail'
       const video = pc.addTransceiver(track, { direction: 'sendonly' })
       const codecs = RTCRtpSender.getCapabilities('video').codecs
       video.setCodecPreferences(codecs.filter((c) => c.mimeType === 'video/H264'))
@@ -148,7 +152,14 @@ export class RtcPeer implements RfbScreen {
     await this.ready.catch(() => {})
     if (!this.helper || this.ended) return []
 
-    return (await this.helper.evaluate('rtc.take()')) as string[]
+    try {
+      return (await this.helper.evaluate('rtc.take()')) as string[]
+    } catch {
+      // The browser went away: this peer is over, and its viewer falls back to the RFB bytes.
+      this.end()
+
+      return []
+    }
   }
 
   end(): void {
