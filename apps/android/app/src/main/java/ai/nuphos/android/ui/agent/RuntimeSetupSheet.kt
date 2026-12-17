@@ -184,7 +184,7 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, code:
                 attempt.browserUrl == null -> R.string.agent_signin_page_getting_ready
                 else -> R.string.agent_signin_with_account
             }, account)
-            else -> stringResource(R.string.agent_signin_not_finished)
+            else -> attempt.error ?: stringResource(R.string.agent_signin_not_finished)
         }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
     when {
