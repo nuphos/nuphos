@@ -10,6 +10,7 @@ import { botGuestChatQuery, botGuestChatsQuery } from '../../lib/query/team'
 import { SummaryRow, SummarySection } from '../agent/summary/ChatSummaryRows'
 import { Avatar } from '../Avatar'
 import { Modal } from '../Modal'
+import { Button } from '../ui/button'
 import { toast } from '../ui/toast'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
@@ -39,6 +40,8 @@ function SteerComposer({
   const client = useQueryClient()
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  // Kept until the post lands, so a retry after a dropped answer is the same message.
+  const [id, setId] = useState(() => crypto.randomUUID())
 
   const send = async () => {
     const body = text.trim()
@@ -46,8 +49,9 @@ function SteerComposer({
     if (!body || sending) return
     setSending(true)
     try {
-      await api.agentPostChannelMessage(chatId, teamId, body, crypto.randomUUID())
+      await api.agentPostChannelMessage(chatId, teamId, body, id)
       setText('')
+      setId(crypto.randomUUID())
       await client.invalidateQueries({ queryKey: queryKeys.botGuestChat(teamId, botId, chatId) })
     } catch (error) {
       toast.apiError(t('Could not send the message'), error)
@@ -70,15 +74,11 @@ function SteerComposer({
         rows={2}
         value={text}
         onChange={(event) => setText(event.target.value)}
-        className="min-w-0 flex-1 resize-none rounded-lg border border-subtle bg-transparent px-3 py-2 text-[13px]"
+        className="min-w-0 flex-1 resize-none rounded-lg border border-subtle bg-transparent px-3 py-2 text-[13px] outline-none focus:border-line-focus"
       />
-      <button
-        type="submit"
-        disabled={!text.trim() || sending}
-        className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-50"
-      >
+      <Button type="submit" size="sm" disabled={!text.trim() || sending}>
         {t('Send')}
-      </button>
+      </Button>
     </form>
   )
 }
