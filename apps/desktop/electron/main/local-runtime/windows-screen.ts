@@ -25,7 +25,7 @@ import type { NativeImage } from 'electron'
 /** The long edge a viewer gets, in pixels: a phone's screen, and what ZRLE encodes in a frame's time. */
 const MAX_SIDE = 1280
 /** How soon a request still waiting on a change takes another look. */
-const POLL_MS = 66
+const POLL_MS = 200
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** One viewer of this computer's screen, as the duplex the desktop stream reads and writes. */
