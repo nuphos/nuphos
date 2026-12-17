@@ -145,11 +145,18 @@ class ChannelLinksFixtureDeviceTest {
                 }
             }
         }
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("the release notes", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithText("Billing audit").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** The chat opens at its newest post; on a short screen the oldest ones sit above it, so scroll them in first. */
+    private fun show(text: String) {
+        compose.onNodeWithTag("channel-transcript").performScrollToNode(hasText(text, substring = true))
+        compose.waitForIdle()
     }
 
     /** Taps the link's own glyphs, not the post around them. */
     private fun tap(link: String) {
+        show(link)
         val node = compose.onNodeWithText(link, substring = true, useUnmergedTree = true)
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
@@ -182,6 +189,7 @@ class ChannelLinksFixtureDeviceTest {
 
     @Test fun aConversationLinkInASentenceKeepsItsPlaceBehindAMarkAndOneOnItsOwnLineIsACard() {
         render()
+        show("the other chat")
         compose.onNodeWithTag("conversation-link-mark:other-chat", useUnmergedTree = true).assertExists()
         // The mark holds its place without the link's address, so TalkBack and a copy read the words alone.
         val said = compose.onNodeWithText("the other chat", substring = true, useUnmergedTree = true).fetchSemanticsNode()
@@ -193,6 +201,7 @@ class ChannelLinksFixtureDeviceTest {
         val words = layouts.single().layoutInput.style.color
         val inSentence = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
         layouts.clear()
+        show("the release notes")
         compose.onNodeWithText("the release notes", substring = true, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
         val web = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
@@ -200,6 +209,7 @@ class ChannelLinksFixtureDeviceTest {
         assertEquals(FontWeight.Medium, inSentence?.fontWeight)
         assertEquals(FontWeight.Medium, web?.fontWeight)
         assertEquals(words, inSentence?.color)
+        show("Accuracy review")
         compose.onNodeWithTag("conversation-link-row:other-chat").assertExists()
         compose.onNodeWithText("Accuracy review").assertExists()
         compose.onNodeWithText("Both reviews are running:", substring = true).assertExists()
@@ -210,6 +220,7 @@ class ChannelLinksFixtureDeviceTest {
 
     @Test fun aCardInATeamTheViewerIsNotInShowsALockAndStillAsksTheLinkCheck() {
         render()
+        show("Billing audit")
         compose.onNodeWithTag("conversation-link-lock", useUnmergedTree = true).assertExists()
         // The card shows its words without their Markdown.
         compose.onNodeWithText("Billing audit").assertExists()
