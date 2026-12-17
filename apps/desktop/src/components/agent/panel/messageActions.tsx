@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { comboText, isMac } from '../../../lib/platform'
+import { readAloudAvailable, useReadAloudStatus } from '../../../lib/readAloud/useReadAloudStatus'
 import { AddReactionButton } from '../../reactions/MessageReactions'
 import { toast } from '../../ui/toast'
 
 import { isCopyReplyKey } from './copyReplyKey'
 import { ownsShortcut } from './modelSelectorParts'
+import { ReadAloudButton } from './ReadAloudButton'
 import { formatMessageTimestamp } from './streamText'
 
 import type { Message, MessageRating } from './model'
@@ -101,6 +103,7 @@ export function EditMessageButton({ onClick }: { onClick: () => void }) {
 // buttons stay visible (the timestamp is still hover-only there).
 export function AssistantMessageActions({
   text,
+  messageKey,
   createdAt,
   feedback,
   alwaysVisible,
@@ -108,6 +111,8 @@ export function AssistantMessageActions({
   reactTo,
 }: {
   text: string
+  /** Identifies the reply to the read-aloud player; no key, no read-aloud button. */
+  messageKey?: string
   /** Where the viewer reacts: a reaction is shown to all, the rating to no one. */
   reactTo?: { target: ReactionTarget; message: Pick<Message, 'id' | 'reactions'> }
   createdAt?: number
@@ -138,15 +143,19 @@ export function AssistantMessageActions({
     )
   }
 
+  const reading = useReadAloudStatus(messageKey ?? '') !== 'idle'
+
   return (
     <div
       className={clsx(
         'flex items-center gap-0.5 pt-0.5 transition-opacity',
         !alwaysVisible &&
+          !reading &&
           'opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100',
       )}
     >
       <CopyMessageButton text={text} label={t('Copy response')} shortcut={alwaysVisible} />
+      {readAloudAvailable && messageKey && <ReadAloudButton messageKey={messageKey} text={text} />}
       {onSelectRating && ratingButton('up')}
       {onSelectRating && ratingButton('down')}
       {reactTo && (
