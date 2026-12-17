@@ -7,11 +7,13 @@ import { isMac } from '../../../lib/platform'
 import { ToastPortalTarget } from '../../ui/toastPortalTarget'
 
 import { PdfFrame } from './MediaPreview'
+import { useImageMenu } from './useImageMenu'
 import { useImageZoom } from './useImageZoom'
 import { useClaimPageZoomKeys, useGrowing, useViewerVisit } from './useViewerVisit'
 import { ViewerBar } from './ViewerBar'
 import { ViewerDetails } from './ViewerDetails'
 import { viewerItem } from './viewerItems'
+import { SideArrows } from './ViewerSideControls'
 import { ZoomableImage } from './ZoomableImage'
 
 import type { ImageZoom } from './useImageZoom'
@@ -151,6 +153,12 @@ export function ImageLightbox({
   const { growing, land } = useGrowing(visit, still !== undefined)
   const items = images.map(viewerItem)
   const close = () => onIndexChange(null)
+  const imageMenu = useImageMenu(i, {
+    open: index !== null,
+    still: still !== undefined,
+    onCopy,
+    onDownload,
+  })
 
   // ⌘/Ctrl with = − 0 zoom the image instead of the whole window while it shows.
   useClaimPageZoomKeys(index !== null && still !== undefined, zoom.stepZoom)
@@ -214,8 +222,9 @@ export function ImageLightbox({
             <>
               <div className="flex min-h-0 flex-1">
                 <div
-                  className="flex min-h-0 min-w-0 flex-1 items-center justify-center px-4 pt-10"
+                  className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center px-4 pt-10"
                   onClick={dismissOnEmpty}
+                  onContextMenu={imageMenu.onContextMenu}
                 >
                   <ViewerMedia
                     image={image}
@@ -224,6 +233,11 @@ export function ImageLightbox({
                     enter={growing}
                     onLanded={land}
                     onClose={close}
+                  />
+                  <SideArrows
+                    count={count}
+                    hidden={growing || !visit.open}
+                    onStep={(delta) => onIndexChange((i + delta + count) % count)}
                   />
                 </div>
                 {details && (
@@ -251,6 +265,7 @@ export function ImageLightbox({
             </>
           )}
         </Dialog.Popup>
+        {imageMenu.menu}
       </Dialog.Portal>
     </Dialog.Root>
   )

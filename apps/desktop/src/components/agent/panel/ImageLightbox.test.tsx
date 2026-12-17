@@ -76,6 +76,22 @@ async function open(
     await settle()
   })
   unmount = () => act(() => root.unmount())
+  const show = (index: number | null) =>
+    act(async () => {
+      root.render(
+        createElement(
+          'a',
+          { href: '#', onClick: () => calls.link++ },
+          createElement(ImageLightbox, {
+            images,
+            index,
+            onIndexChange: (i) => calls.index.push(i),
+            ...props,
+          }),
+        ),
+      )
+      await settle()
+    })
   const button = (label: string) =>
     dom.document.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement | null
   const popup = dom.document.querySelector('[role="dialog"]') as HTMLElement | null
@@ -85,7 +101,7 @@ async function open(
   const key = (init: KeyboardEventInit) =>
     dispatch(new dom.KeyboardEvent('keydown', { ...init, bubbles: true }) as never)
 
-  return { calls, button, popup, dispatch, key }
+  return { calls, button, popup, dispatch, key, show }
 }
 
 test('every control sits in one bar under the image, in reading order', async () => {
@@ -282,4 +298,60 @@ test('the % menu offers Zoom to fit and fixed zoom steps', async () => {
     labels.some((label) => label?.startsWith('800%')),
     labels.join(', '),
   )
+})
+
+test('right-clicking the image opens a menu that copies or downloads it', async () => {
+  const used: string[] = []
+  const { calls } = await open({
+    onDownload: (i) => used.push(`download ${String(i)}`),
+    onCopy: () => used.push('copy'),
+  })
+  const image = dom.document.querySelector('img') as unknown as HTMLElement
+  const event = new dom.MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+
+  await act(async () => {
+    image.dispatchEvent(event)
+    await settle()
+  })
+
+  assert.equal(event.defaultPrevented, true)
+  const items = [...dom.document.querySelectorAll('[role="menuitem"]')]
+
+  assert.deepEqual(
+    items.map((i) => i.textContent),
+    ['Copy image', 'Download'],
+  )
+  await act(async () => (items[1] as HTMLElement).click())
+  assert.deepEqual(used, ['download 1'])
+  assert.deepEqual(calls.index, [], 'the viewer stays open')
+})
+
+test('a menu open when the viewer closes does not come back on the next visit', async () => {
+  const { show } = await open({ onDownload: () => 0 })
+  const image = () => dom.document.querySelector('img') as unknown as HTMLElement
+
+  await act(async () => {
+    image().dispatchEvent(new dom.MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    await settle()
+  })
+  assert.equal(dom.document.querySelectorAll('[role="menuitem"]').length, 1)
+  await show(null)
+  await show(1)
+  assert.equal(dom.document.querySelectorAll('[role="menuitem"]').length, 0)
+})
+
+test('arrows at the image sides step through the group and wrap', async () => {
+  const { calls } = await open({ index: 0 })
+  const arrows = [...dom.document.querySelectorAll('button[aria-hidden="true"]')] as HTMLElement[]
+
+  assert.equal(arrows.length, 2)
+  await act(async () => arrows[0]?.click())
+  await act(async () => arrows[1]?.click())
+
+  assert.deepEqual(calls.index, [1, 1])
+})
+
+test('a single image has no side arrows', async () => {
+  await open({ images: images.slice(0, 1), index: 0 })
+  assert.equal(dom.document.querySelectorAll('button[aria-hidden="true"]').length, 0)
 })
