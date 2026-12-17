@@ -829,6 +829,8 @@ services.
 
 Use CLI 1.5.26 or newer on desktop hosts to include the upstream ACP lifecycle fixes and lazy MCP tool loading.
 
+Desktop also asks for Claude Code 2.1.326 or newer on the computer's own Claude Code: older releases cannot read MCP servers over stdin, which is how the Claude Agent SDK sends them. The adapter keeps its `mcpServersDelivery: 'argv'` fallback for hosts that skip the Desktop check, such as `nuphos agent`.
+
 Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
 its sign-in as a file in its own home, so one computer can run several independently
 signed-in Antigravity runtimes beside its own. Nuphos on that computer must be Desktop
