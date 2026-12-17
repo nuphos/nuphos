@@ -15,7 +15,7 @@ import { artifacts, until } from '../processes.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 async function post(stack: Stack, path: string, body: object) {
   const response = await fetch(`${stack.apiUrl}${path}?teamId=${stack.teamId}`, {
@@ -41,12 +41,31 @@ async function shootBothThemes(page: Page, name: string) {
   await page.evaluate(() => document.documentElement.classList.replace('dark', 'light'))
 }
 
+// #6843: the computer back, the Bot's strip clears within a presence poll, with nobody posting.
+// Returns the computer's new disconnect.
+async function clearsWhenBack(stack: Stack, strip: Locator, computer: string, deviceId: string) {
+  const disconnect = await computerWithUsage(stack, computer, deviceId)
+
+  await until('the Bot to read as online again', async () => {
+    const presence = (await botPresence(stack)) as { state?: string } | undefined
+
+    return presence?.state === 'online'
+  })
+  const back = Date.now()
+
+  await strip.waitFor({ state: 'hidden', timeout: 15_000 })
+  console.log(`The Bot's offline strip cleared ${String(Date.now() - back)} ms after online`)
+  await strip.page().screenshot({ path: `${artifacts}/presence-online-bot-chat-light.png` })
+
+  return disconnect
+}
+
 export default {
   name: "a Bot whose computer is offline says so above its chat's composer, not a group's",
   run: async (page, stack) => {
     const computer = 'E2E away computer'
     const deviceId = randomUUID()
-    const disconnect = await computerWithUsage(stack, computer, deviceId)
+    let disconnect = await computerWithUsage(stack, computer, deviceId)
 
     try {
       await page.getByRole('tab', { name: 'Bots' }).click()
@@ -103,6 +122,13 @@ export default {
       await strip.filter({ visible: true }).waitFor({ timeout: 30_000 })
       assert.equal(await shown.filter({ hasText: `${computer} is offline.` }).count(), 1)
       await shootBothThemes(page, 'presence-offline-bot-chat')
+      // A strip that closed stays mounted, see-through, for its exit: only a shown one counts.
+      disconnect = await clearsWhenBack(
+        stack,
+        shown.filter({ hasText: `${computer} is offline.` }),
+        computer,
+        deviceId,
+      )
     } finally {
       await page.getByRole('tab', { name: 'Bots' }).click()
       await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
