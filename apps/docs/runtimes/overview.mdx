@@ -68,7 +68,7 @@ Bot's owner can change them.
 ## Add a runtime
 
 You need an account with the runtime's provider, such as Claude or ChatGPT.
-Anyone can add a runtime to a computer they manage. Only an **Admin** can rent
+Anyone can add a runtime to a computer they own or that is shared with them. Only an **Admin** can rent
 a computer from Nuphos.
 
 <Steps>
@@ -121,16 +121,16 @@ their own Bots and Tasks on it.
 <Steps>
   <Step title="Open the computer's access settings">
     In **Settings → Computers**, open the computer card's **⋯** menu and choose
-    **Manage access…**.
+    **Manage access…**. Only the computer's owner sees it.
   </Step>
   <Step title="Pick who can use it">
     Turn on **Everyone in this team, including people who join later** to include
     everyone. Or pick a level for each person:
 
     - **No access**: they cannot see or use the computer.
-    - **Use**: their Bots and Tasks can run on it.
-    - **Manage**: they can also add runtimes, rename the computer and share it
-      with others. Only the owner can choose who manages it.
+    - **Use**: their Bots and Tasks can run on it. They can also run commands
+      and open terminals on it, sign its agents in or out, and add runtimes.
+      Only the owner can rename the computer or change who it is shared with.
 
   </Step>
   <Step title="Save">
@@ -160,7 +160,7 @@ removed by their owner).
 Each runtime can name another runtime to take over when it is out of usage,
 unreachable, or fails a turn. Set it in the **Fallback** section of the
 runtime's card in **Settings → Computers**. The choice applies to the whole
-team. A computer's managers set it for that computer's runtimes, and an Admin
+team. Anyone the computer is shared with sets it for that computer's runtimes, and an Admin
 sets it for the others. The Task's transcript says when and why it moved.
 
 ## What Nuphos adds to a runtime
