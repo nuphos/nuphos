@@ -15,6 +15,7 @@ import { artifacts, until } from '../processes.ts'
 
 import type { Stack } from '../stack.ts'
 import type { Scenario } from '../ui.ts'
+import type { UUID } from 'node:crypto'
 import type { Locator, Page } from 'playwright-core'
 
 async function post(stack: Stack, path: string, body: object) {
@@ -43,7 +44,7 @@ async function shootBothThemes(page: Page, name: string) {
 
 // #6843: the computer back, the Bot's strip clears within a presence poll, with nobody posting.
 // Returns the computer's new disconnect.
-async function clearsWhenBack(stack: Stack, strip: Locator, computer: string, deviceId: string) {
+async function clearsWhenBack(stack: Stack, strip: Locator, computer: string, deviceId: UUID) {
   const disconnect = await computerWithUsage(stack, computer, deviceId)
 
   await until('the Bot to read as online again', async () => {
