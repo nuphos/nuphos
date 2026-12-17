@@ -150,7 +150,7 @@ test('adding Antigravity creates an agent of its own, like any other provider', 
 })
 
 // Adding is what has the computer install a missing CLI, so whoever may add may install.
-test("a manager adds an agent to someone else's computer; without manage nothing reaches it", async () => {
+test("one a computer is shared with adds an agent to it; without access nothing reaches it", async () => {
   const theirs = { ...device, userId: 'someone-else' }
   const managed = app({ requireAccess: async () => theirs })
 
@@ -192,14 +192,14 @@ test('invalid provider and path-shaped instance ids are refused', async () => {
   expect(calls).toEqual([])
 })
 
-test('adding is managed: manage authorizes the actor and dispatches to the durable transport owner', async () => {
+test('adding takes using the computer, and dispatches to the durable transport owner', async () => {
   const { create, calls } = app({
     requireAccess: async (actorId, teamId, deviceId, level) => {
       expect([actorId, teamId, deviceId, level]).toEqual([
         'owner',
         '69e989027ab63e8d6a0ffcb6',
         'box',
-        'manage',
+        'use',
       ])
 
       return { ...device, userId: 'transport-owner' }
@@ -214,7 +214,7 @@ test('adding is managed: manage authorizes the actor and dispatches to the durab
   })
 })
 
-test('remove is managed, reaches the transport owner, and refuses an unknown agent', async () => {
+test('remove takes using the computer, reaches the transport owner, and refuses an unknown agent', async () => {
   const levels: string[] = []
   const { remove, calls } = app({
     requireAccess: async (_actorId, _teamId, _deviceId, level) => {
@@ -225,7 +225,7 @@ test('remove is managed, reaches the transport owner, and refuses an unknown age
   })
 
   expect((await remove(id)).status).toBe(204)
-  expect(levels).toEqual(['manage'])
+  expect(levels).toEqual(['use'])
   expect(calls).toMatchObject([
     {
       target: { actorId: 'owner', userId: 'transport-owner', deviceId: 'box' },
@@ -287,7 +287,7 @@ test('remove without access or on an older host never reaches the host', async (
   }
 })
 
-test('rename is managed, works offline, and names the transport owner’s registry entry', async () => {
+test('rename takes using the computer, works offline, and names the transport owner’s entry', async () => {
   const levels: string[] = []
   const { rename, calls } = app({
     requireAccess: async (_actorId, _teamId, _deviceId, level) => {
@@ -301,7 +301,7 @@ test('rename is managed, works offline, and names the transport owner’s regist
   expect((await rename(id, '  Review  ')).status).toBe(200)
   expect((await rename('claude-code', '')).status).toBe(200)
   expect((await rename('codex', 'Mine')).status).toBe(404)
-  expect(levels).toEqual(['manage', 'manage', 'manage'])
+  expect(levels).toEqual(['use', 'use', 'use'])
   expect(calls).toEqual([
     { renamed: ['transport-owner', 'box', id, 'Review'] },
     { renamed: ['transport-owner', 'box', 'claude-code', ''] },
@@ -309,17 +309,17 @@ test('rename is managed, works offline, and names the transport owner’s regist
   ])
 })
 
-test('a member who may only use the Box cannot rename its agents', async () => {
-  const { rename, calls } = app({
-    requireAccess: async (_actorId, _teamId, _deviceId, level) => {
-      if (level === 'manage') throw Object.assign(new Error('Unavailable'), { status: 404 })
+// Only its owner may share or rename the computer itself (#7535), never one it is shared with.
+const sharedWithMe = (_actorId: string, _teamId: unknown, _deviceId: string, level: string) =>
+  level === 'use'
+    ? Promise.resolve(device)
+    : Promise.reject(Object.assign(new Error('Owner only'), { status: 403 }))
 
-      return device
-    },
-  })
+test('whoever the Box is shared with renames its agents', async () => {
+  const { rename, calls } = app({ requireAccess: sharedWithMe })
 
-  expect((await rename(id, 'Mine')).status).toBe(404)
-  expect(calls).toEqual([])
+  expect((await rename(id, 'Mine')).status).toBe(200)
+  expect(calls).toEqual([{ renamed: ['owner', 'box', id, 'Mine'] }])
 })
 
 test("an offline computer's agent is removed now and deleted by the computer later", async () => {
@@ -372,19 +372,22 @@ test("an offline person's computer's own agent is removed now and deleted by it 
   ])
 })
 
-test("removing anyway is for the computer's managers only", async () => {
-  const { remove, calls } = app({
-    getPresence: async () => null,
-    requireAccess: async (_user, _team, _device, level) => {
-      if (level === 'manage') throw Object.assign(new Error('Unavailable'), { status: 404 })
+test('whoever the computer is shared with removes an agent anyway', async () => {
+  const { remove, calls } = app({ getPresence: async () => null, requireAccess: sharedWithMe })
 
-      return device
-    },
-  })
-  const response = await remove(id, '&force=true')
+  expect((await remove(id, '&force=true')).status).toBe(204)
+  expect(calls).toMatchObject([
+    { pending: ['owner', 'box', expect.objectContaining({ agent: { instanceId: id } })] },
+    { forgot: ['owner', 'box', { instanceId: id }] },
+    { settle: ['owner', 'box'] },
+  ])
+})
 
-  expect(response.status).toBe(404)
-  expect(calls).toEqual([])
+test('whoever the computer is shared with signs its agents in with a Vault token', async () => {
+  const { useToken, calls } = app({ requireAccess: sharedWithMe })
+
+  expect((await useToken(id, { owner: 'owner', item: 'claude' })).status).toBe(204)
+  expect(calls).toMatchObject([{ instanceId: id, token: { owner: 'owner', item: 'claude' } }])
 })
 
 test('an agent the host is too old to know is refused with the update it needs (#5082)', async () => {
@@ -476,7 +479,7 @@ test('the computer lists its Vault tokens, and its agents sign in with one by re
   expect(calls).toHaveLength(3)
 })
 
-test('without manage access a computer neither lists its Vault tokens nor signs an agent in', async () => {
+test('without access a computer neither lists its Vault tokens nor signs an agent in', async () => {
   const { tokens, useToken, calls } = app({
     requireAccess: async (_actorId, _teamId, _deviceId, level) => {
       throw Object.assign(new Error(`No ${level} access`), { status: 403 })

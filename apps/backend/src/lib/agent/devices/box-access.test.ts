@@ -7,6 +7,7 @@ import {
   losingUse,
   requireBoxDeletion,
   requireDeviceAccess,
+  requireDeviceOwner,
 } from './box-access'
 
 import type { DeviceAccessDeps } from './box-access'
@@ -58,9 +59,9 @@ const deps = (
     Promise.resolve(team === 't1' && members.includes(actor) ? 'EDITOR' : null),
 })
 
-test('the owner, then the grant: managers manage, the rest it names use, roles confer nothing', () => {
+test('the owner, then the grant: everyone it names uses it, former managers too, roles nothing', () => {
   expect(deviceAccess(box, 'creator', 't1')).toBe('owner')
-  expect(deviceAccess(box, 'lead', 't1')).toBe('manage')
+  expect(deviceAccess(box, 'lead', 't1')).toBe('use')
   expect(deviceAccess(box, 'mate', 't1')).toBe('use')
   expect(deviceAccess(box, 'admin', 't1')).toBeNull()
   // The transport owner is not the owner once the computer has passed to someone else.
@@ -76,22 +77,18 @@ test('a cloud computer counts only in its own team, even for its owner', () => {
   expect(deviceAccess(box, 'mate', undefined)).toBeNull()
 })
 
-test('each level allows what is below it', () => {
-  expect(allows('owner', 'manage')).toBe(true)
-  expect(allows('manage', 'use')).toBe(true)
-  expect(allows('manage', 'owner')).toBe(false)
-  expect(allows('use', 'manage')).toBe(false)
+test('owning a computer allows using it, not the other way round', () => {
+  expect(allows('owner', 'use')).toBe(true)
+  expect(allows('owner', 'owner')).toBe(true)
+  expect(allows('use', 'owner')).toBe(false)
   expect(allows(null, 'use')).toBe(false)
 })
 
-test('a teammate uses a computer granted to them, everything but managing it', async () => {
+test('a teammate uses a computer granted to them, everything but owning it', async () => {
   const d = deps({ granted: [laptop] })
 
-  expect(await requireDeviceAccess('mate', 't1', 'mac', 'use', d)).toBe(laptop)
-  expect(await requireDeviceAccess('lead', 't1', 'mac', 'manage', d)).toBe(laptop)
-  await expect(requireDeviceAccess('mate', 't1', 'mac', 'manage', d)).rejects.toMatchObject({
-    status: 404,
-  })
+  for (const actor of ['mate', 'lead'])
+    expect(await requireDeviceAccess(actor, 't1', 'mac', 'use', d)).toBe(laptop)
   await expect(requireDeviceAccess('lead', 't1', 'mac', 'owner', d)).rejects.toMatchObject({
     status: 404,
   })
@@ -115,8 +112,8 @@ test('a cloud computer stays with its team: its owner and grant decide, admins g
   const d = deps({ boxes: [box] })
 
   expect(await requireDeviceAccess('creator', 't1', 'b1', 'owner', d)).toBe(box)
-  expect(await requireDeviceAccess('lead', 't1', 'b1', 'manage', d)).toBe(box)
-  expect(await requireDeviceAccess('mate', 't1', 'b1', 'use', d)).toBe(box)
+  for (const actor of ['lead', 'mate'])
+    expect(await requireDeviceAccess(actor, 't1', 'b1', 'use', d)).toBe(box)
   for (const actor of ['admin', 'stranger'])
     await expect(requireDeviceAccess(actor, 't1', 'b1', 'use', d)).rejects.toMatchObject({
       status: 404,
@@ -142,15 +139,39 @@ test('asking for your own Box without its team is a 400, not an empty answer', a
   ).rejects.toMatchObject({ status: 400, code: 'team_required' })
 })
 
-test('losing use spares the owner, managers and whoever stays on the list', () => {
-  const members = ['creator', 'lead', 'mate', 'other']
+test('only the owner passes as owner; one who uses the computer is told why, a stranger not', async () => {
+  const d = deps({ granted: [laptop] })
 
-  expect(losingUse(members, box, 't1', { everyone: false, userIds: ['mate'] })).toEqual(['other'])
-  expect(losingUse(members, box, 't1', { everyone: false, userIds: [] })).toEqual(['mate', 'other'])
-  expect(losingUse(members, box, 't1', { everyone: true, userIds: [] })).toEqual([])
+  expect(await requireDeviceOwner('owner', 't1', 'mac', 'Owner only.', deps({ own: [laptop] }))).toBe(
+    laptop,
+  )
+  for (const actor of ['mate', 'lead'])
+    await expect(requireDeviceOwner(actor, 't1', 'mac', 'Owner only.', d)).rejects.toMatchObject({
+      status: 403,
+      code: 'owner_only',
+      message: 'Owner only.',
+    })
+  await expect(requireDeviceOwner('stranger', 't1', 'mac', 'Owner only.', d)).rejects.toMatchObject(
+    { status: 404 },
+  )
 })
 
-test('a team Box is deleted by its owner or any team administrator, not by a manager or member', async () => {
+test('losing use spares the owner and whoever stays on the list', () => {
+  const members = ['creator', 'lead', 'mate', 'other']
+
+  expect(losingUse(members, box, { everyone: false, userIds: ['mate'] })).toEqual([
+    'lead',
+    'other',
+  ])
+  expect(losingUse(members, box, { everyone: false, userIds: [] })).toEqual([
+    'lead',
+    'mate',
+    'other',
+  ])
+  expect(losingUse(members, box, { everyone: true, userIds: [] })).toEqual([])
+})
+
+test('a team Box is deleted by its owner or any team administrator, not by those using it', async () => {
   const d = deps({ boxes: [box] }, ['creator', 'lead', 'mate', 'admin'])
   const asAdmin: DeviceAccessDeps = {
     ...d,
