@@ -158,6 +158,9 @@
     <string name="agent_close">ปิด</string>
     <string name="agent_signin_title">ลงชื่อเข้าใช้ %1$s</string>
     <string name="agent_signin_connected">เชื่อมต่อแล้ว</string>
+    <string name="agent_signin_signed_in">ลงชื่อเข้าใช้แล้ว</string>
+    <string name="agent_sign_in_again_title">ลงชื่อเข้าใช้อีกครั้งไหม</string>
+    <string name="agent_sign_in_again_body">%1$s จะถูกลงชื่อออกก่อน และการสนทนาจะรอจนกว่าคุณจะลงชื่อเข้าใช้เสร็จ</string>
     <string name="agent_signin_own_account">ใช้บัญชี %1$s ของคุณเอง โดยใช้ขีดจำกัดการใช้งานของแพ็กเกจคุณ</string>
     <string name="agent_signin_starting_runtime">กำลังเริ่มรันไทม์ของคุณ…</string>
     <string name="agent_signin_new_runtime_starts">รันไทม์ใหม่ต้องใช้เวลาสักครู่ในการเริ่มต้น</string>

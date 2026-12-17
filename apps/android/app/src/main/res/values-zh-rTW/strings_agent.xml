@@ -158,6 +158,9 @@
     <string name="agent_close">關閉</string>
     <string name="agent_signin_title">登入 %1$s</string>
     <string name="agent_signin_connected">已連接</string>
+    <string name="agent_signin_signed_in">已登入</string>
+    <string name="agent_sign_in_again_title">要重新登入嗎？</string>
+    <string name="agent_sign_in_again_body">%1$s 會先登出，它的對話會等到你完成登入後再繼續。</string>
     <string name="agent_signin_own_account">使用你自己的 %1$s 帳號，並適用你方案的用量上限。</string>
     <string name="agent_signin_starting_runtime">正在啟動你的執行環境…</string>
     <string name="agent_signin_new_runtime_starts">新的執行環境需要一點時間啟動。</string>
