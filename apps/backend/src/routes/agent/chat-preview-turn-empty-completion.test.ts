@@ -175,7 +175,8 @@ describe('runClaudeCodePreviewChatTurn empty completion', () => {
     await promptEntered
     expect(args.run.done).toBe(false)
     resolvePrompt?.({ stopReason: 'cancelled' })
-    await turn
+    // A stopped turn is not a finished one: nothing may remind its agent to answer.
+    expect(await turn).toBe('cancelled')
 
     expect(seen.finishes).toHaveLength(1)
     expect(seen.interruptions).toEqual([])
@@ -198,7 +199,7 @@ describe('runClaudeCodePreviewChatTurn empty completion', () => {
       prompt.onTextDelta('_(no response)_')
     }
     promptStopReason = 'cancelled'
-    await runClaudeCodePreviewChatTurn(args)
+    expect(await runClaudeCodePreviewChatTurn(args)).toBe('cancelled')
 
     expect(seen.finishes).toEqual([])
     expect(seen.interruptions).toHaveLength(1)

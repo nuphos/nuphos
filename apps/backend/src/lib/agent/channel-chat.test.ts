@@ -692,10 +692,12 @@ describe('a person’s post a turn ended without answering', () => {
   // What each turn was given, by agent; the agents named in `answering` reply with channel_post.
   let turns: { sessionId: string; text: string }[] = []
   let answering = new Set<string>()
+  let finishReason = 'stop'
 
   beforeEach(() => {
     turns = []
     answering = new Set()
+    finishReason = 'stop'
     // Every agent is idle: each wake runs as its own turn, ending normally.
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
@@ -706,7 +708,7 @@ describe('a person’s post a turn ended without answering', () => {
         if (answering.has(sessionId))
           await postAsAgent('channel', { sessionId, title: `${sessionId} title` }, 'Done.')
 
-        return { status: 'completed', finishReason: 'stop' }
+        return { status: 'completed', finishReason }
       },
     })
   })
@@ -716,6 +718,14 @@ describe('a person’s post a turn ended without answering', () => {
       { sessionId: 'channel' },
       { $set: { agentSessionIds: ['agent-a'] } },
     )
+
+  test('a turn that was stopped is not woken again', async () => {
+    await oneToOne()
+    finishReason = 'cancelled'
+    await say('Is the deploy done?')
+    await settle()
+    expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a'])
+  })
 
   test('wakes the Bot again to answer in its chat', async () => {
     await oneToOne()
@@ -1888,11 +1898,13 @@ describe('an agent message a turn ended without answering (#5833)', () => {
   let turns: { sessionId: string; text: string }[] = []
   // What the agent's turn records after the message: a reply, or only its own text.
   let reply: unknown[] = [{ type: 'text', text: 'Rejected.' }]
+  let finishReason = 'stop'
 
   beforeEach(async () => {
     await seed('lead')
     turns = []
     reply = [{ type: 'text', text: 'Rejected.' }]
+    finishReason = 'stop'
     installTurnRunner({
       claimAgentRunOrEnqueue: async () => ({ mode: 'run', release: () => {}, carried: [] }),
       runAgentForTrigger: async ({ sessionId, messages }) => {
@@ -1917,7 +1929,7 @@ describe('an agent message a turn ended without answering (#5833)', () => {
             createdAt: new Date(),
           } as never)
 
-        return { status: 'completed', finishReason: 'stop' }
+        return { status: 'completed', finishReason }
       },
     })
   })
@@ -1948,6 +1960,12 @@ describe('an agent message a turn ended without answering (#5833)', () => {
     expect(turns.map((turn) => turn.sessionId)).toEqual(['agent-a', 'agent-a'])
     expect(turns[1]!.text).toContain('threadId lead')
     expect(turns[1]!.text).toContain('send_message_to_thread')
+  })
+
+  test('a turn that was stopped is not woken again', async () => {
+    finishReason = 'cancelled'
+    await delegate()
+    expect(turns).toHaveLength(1)
   })
 
   test('a turn that sent the result is not woken again', async () => {
