@@ -151,7 +151,8 @@ export const offlineScenarios: Scenario[] = [
         })
         await page.screenshot({ path: join(artifacts, 'disk-shared-meter.png') })
         await pickInRow(page, MATE_LAPTOP, /Claude Code/)
-        // A released Desktop moves without asking anyone told 'manage'; #7542 asks again.
+        // A teammate's computer asks first: its owner can see the work.
+        await page.getByRole('button', { name: 'Move', exact: true }).click()
         await page
           .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
