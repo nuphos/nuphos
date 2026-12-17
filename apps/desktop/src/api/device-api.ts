@@ -49,6 +49,8 @@ export const deviceApi = {
     window.api.localRuntimeAntigravityLoginTerminal(id, instanceId),
   localRuntimeAdopt: (provider: LocalAgentProvider) => window.api.localRuntimeAdopt(provider),
   localRuntimeFindInstalled: () => window.api.localRuntimeFindInstalled(),
+  localRuntimeLocateAgent: (provider: LocalAgentProvider) =>
+    window.api.localRuntimeLocateAgent(provider),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     window.api.localRuntimeRefreshModels(pickerOpened),
   localRuntimeUpdateAgent: (provider: LocalAgentProvider) =>

@@ -2,7 +2,9 @@ import { ObjectId } from 'mongodb'
 
 import { signClaims, signedPayload } from '@/lib/claude-code-preview/mcp-token'
 import { dashboardPanels } from '@/models'
+import { boards } from '@/models/boards'
 
+import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type { AgentRef } from '@/lib/agents/identity'
 
 const AUDIENCE = 'nuphos-dashboard-panel'
@@ -61,12 +63,31 @@ export function dashboardPanelIdFromSessionId(sessionId: string): ObjectId | nul
   return ObjectId.isValid(id) && id.length === 24 ? new ObjectId(id) : null
 }
 
-/** The agent identity a live panel token acts as; null once the panel is gone. */
-export async function dashboardPanelAgent(claims: DashboardPanelClaims): Promise<AgentRef | null> {
+/** The Dashboard panel or Board runner a script token was minted for, with the
+ *  credentials it may vend; null once it is gone. Runner ids are ObjectIds too,
+ *  so the two never collide. */
+export async function scriptCredentialSource(
+  scriptId: ObjectId,
+  teamId: string,
+): Promise<{ credentialAccess?: AgentCredentialAccess } | null> {
+  if (!ObjectId.isValid(teamId)) return null
   const panel = await dashboardPanels().findOne(
-    { _id: new ObjectId(claims.pid), teamId: new ObjectId(claims.tid) },
-    { projection: { _id: 1 } },
+    { _id: scriptId, teamId: new ObjectId(teamId) },
+    { projection: { credentialAccess: 1 } },
   )
 
-  return panel ? { userId: claims.sub, sessionId: dashboardPanelSessionId(claims.pid) } : null
+  if (panel) return panel
+  const board = await boards().findOne(
+    { teamId, deletedAt: { $exists: false }, 'runners.id': scriptId.toHexString() },
+    { projection: { 'runners.$': 1 } },
+  )
+
+  return board?.runners?.[0] ?? null
+}
+
+/** The agent identity a live script token acts as; null once its panel or runner is gone. */
+export async function dashboardPanelAgent(claims: DashboardPanelClaims): Promise<AgentRef | null> {
+  const source = await scriptCredentialSource(new ObjectId(claims.pid), claims.tid)
+
+  return source ? { userId: claims.sub, sessionId: dashboardPanelSessionId(claims.pid) } : null
 }

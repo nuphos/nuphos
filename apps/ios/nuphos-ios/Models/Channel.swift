@@ -51,14 +51,13 @@ struct BotPresence: Codable, Hashable, Sendable {
         return String(localized: "bot.presence.note", defaultValue: "\(why) \(next)")
     }
 
-    /// The line above the composer while an agent's computer is away: a Bot's own
-    /// chat says it as its Task does; a group chat names the agent.
+    /// The line above the composer while a Bot's own chat has its computer away, said as its
+    /// Task does. A group chat says nothing: its Bots list shows whether each can reply, and
+    /// only a Bot's owner can bring it back.
     static func offlineStrip(_ agents: [ChannelAgent], botId: String?) -> String? {
-        guard let away = agents.first(where: { $0.presence?.state == "offline" && $0.presence?.reason == "computer_offline" })
+        guard agents.contains(where: { $0.sessionId == botId && $0.presence?.state == "offline" && $0.presence?.reason == "computer_offline" })
         else { return nil }
-        return away.sessionId == botId
-            ? String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
-            : String(localized: "\(away.title)’s computer is offline.")
+        return String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
     }
 }
 

@@ -20,6 +20,7 @@ import { isDev } from '../env.ts'
 import { getUpdaterState, installUpdate, readyUpdate, watchUpdater } from '../updater.ts'
 
 import { probeAgentCli } from './agent-cli.ts'
+import { loadLocatedClis, locateCliByHand } from './agent-cli-located.ts'
 import { readAgentUsage } from './agent-cli-usage.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { localFileConnectors } from './attachment-stream.ts'
@@ -47,6 +48,7 @@ import * as sleep from './sleep-prevention-electron.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 
 import type { AccountContext } from '../../auth-session.ts'
+import type { LocalAgentProvider } from './agent-cli.ts'
 import type { LocalRuntimeBundle } from './config.ts'
 import type { KeyStore } from './custom-provider.ts'
 import type { LocalRuntimeState, LocalRuntimeViewState } from './controller-types.ts'
@@ -190,8 +192,13 @@ export const startLocalCodexLogin = () => logins.start('codex')
 export const cancelLocalClaudeLogin = () => logins.cancel('claude-code')
 export const cancelLocalCodexLogin = () => logins.cancel('codex')
 
+/** Keeps a CLI the person picked by hand as `provider`'s, when it runs. */
+export const locateAgent = (provider: LocalAgentProvider, file: string) =>
+  locateCliByHand(dataDir(), provider, file)
+
 /** The runtime follows the signed-in account: any change of session stops it first. */
 export function initLocalRuntime(): void {
+  loadLocatedClis(dataDir())
   sleep.initSleepPrevention(broadcastState)
   // One pass on its own, well after launch: the size of the workspace is worth
   // knowing, and not worth slowing a start for.

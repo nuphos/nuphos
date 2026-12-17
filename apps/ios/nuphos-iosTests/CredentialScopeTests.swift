@@ -87,6 +87,7 @@ enum CredentialScopeTests {
         draftDropsStaleResults(withResend)
         allSwitchTicksOnlyItsScope()
         anAllSelectionReachesLaterCredentials()
+        robinhoodIsTickedOnlyByHand()
         print("Credential scope tests passed")
     }
 
@@ -103,6 +104,39 @@ enum CredentialScopeTests {
         #expect(!selection.isAll(in: .credentials) && selection.count(in: .credentials) == 1, "off keeps the ticks")
         selection.setAll(true, in: catalog.scoped(to: .devices), scope: .devices)
         #expect(selection.json["allDevices"] == .bool(true) && selection.json["allCredentials"] == nil)
+    }
+
+    /// Robinhood needs an explicit choice, as on the desktop and the server: with All on, the server takes
+    /// a listed one as chosen by hand, so no default, All, Select all or unset kind may add it.
+    private static func robinhoodIsTickedOnlyByHand() {
+        let catalog = CredentialCatalog(json: JSONValue.parse(#"{"personalCredentials":[{"provider":"github","login":"octocat"},{"provider":"robinhood","login":"trader-demo"}]}"#)!)
+        let robinhood = catalog.allItems.first { $0.id == "robinhood" }!
+        func sent(_ selection: CredentialSelection) -> [String]? {
+            selection.json["personalCredentialIds"]?.arrayValue?.compactMap(\.stringValue)
+        }
+        var defaults = CredentialSelection()
+        defaults.selectDefaults(in: catalog)
+        #expect(sent(defaults) == ["github"], "A new chat's defaults leave Robinhood out")
+        var all = CredentialSelection()
+        all.setAll(true, in: catalog, scope: .credentials)
+        #expect(sent(all) == ["github"], "All leaves Robinhood out")
+        var everyRow = CredentialSelection()
+        everyRow.selectAll(in: catalog)
+        #expect(sent(everyRow) == ["github"], "Select all leaves Robinhood out")
+        #expect(everyRow.containsAll(in: catalog), "Everything Select all ticks is ticked, so it offers Clear all")
+        let storedAll = CredentialSelection(json: JSONValue.parse(#"{"allCredentials":true}"#)!)
+        #expect(sent(storedAll.reaching(catalog)) == ["github"], "A stored All does not show Robinhood ticked")
+        let unset = CredentialSelection(json: JSONValue.parse(#"{"awsRoleIds":[]}"#)!)
+        #expect(sent(unset.reaching(catalog)) == ["github"], "Unset own credentials do not reach Robinhood")
+        // Ticked by hand it is sent, and stays through All, Select all and a reload.
+        defaults.toggle(robinhood)
+        #expect(sent(defaults) == ["github", "robinhood"] && defaults.json["allCredentials"] == .bool(true))
+        defaults.setAll(false, in: catalog, scope: .credentials)
+        defaults.setAll(true, in: catalog, scope: .credentials)
+        defaults.selectAll(in: catalog)
+        #expect(sent(CredentialSelection(json: defaults.json).reaching(catalog)) == ["github", "robinhood"])
+        defaults.clearAll(scope: .credentials)
+        #expect(sent(defaults) == [], "Clear all revokes it too")
     }
 
     /// A stored All covers a credential added after it was stored: the picker shows it ticked, and

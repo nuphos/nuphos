@@ -102,7 +102,8 @@ export const botWorkingDotsScenarios: Scenario[] = [
       })
       await send(
         page,
-        `Summarise the release E2E_HOLD E2E_STEP:${first}| E2E_STEP:${long}| E2E_PLAIN_STEP E2E_DELIVERY:bot-words`,
+        // The second call comes as Antigravity sends it, its words one level down (#7409).
+        `Summarise the release E2E_HOLD E2E_STEP:${first}| E2E_LAZY_STEP:${long}| E2E_PLAIN_STEP E2E_DELIVERY:bot-words`,
       )
       await until('the held turn to start', async () =>
         agentEvents(stack).includes('start E2E_DELIVERY:bot-words'),

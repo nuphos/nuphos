@@ -142,15 +142,16 @@ describe('monid-integrations routes (Vault-backed)', () => {
     })
     const { id } = (await created.json()) as { id: string }
 
-    // Another admin cannot see or read or delete the owner's private binding.
+    // Another admin cannot see, read or delete the owner's private binding, and
+    // is told it does not exist rather than that it is off limits.
     const otherAdmin = buildApp(OTHER_ADMIN, 'ADMINISTRATOR')
     const listOther = (await (await otherAdmin.request('/')).json()) as {
       integrations: unknown[]
     }
 
     expect(listOther.integrations).toEqual([])
-    expect((await otherAdmin.request(`/${id}`)).status).toBe(403)
-    expect((await otherAdmin.request(`/${id}`, { method: 'DELETE' })).status).toBe(403)
+    expect((await otherAdmin.request(`/${id}`)).status).toBe(404)
+    expect((await otherAdmin.request(`/${id}`, { method: 'DELETE' })).status).toBe(404)
 
     // Non-admin member cannot create a binding.
     const member = buildApp(MEMBER_ID, 'EDITOR')
@@ -166,6 +167,23 @@ describe('monid-integrations routes (Vault-backed)', () => {
     expect((await ownerApp.request(`/${id}`)).status).toBe(200)
     expect((await ownerApp.request(`/${id}`, { method: 'DELETE' })).status).toBe(204)
     expect(storedBindings).toHaveLength(0)
+  })
+  test('lets another member read a binding shared with the team', async () => {
+    const ownerApp = buildApp(OWNER_ID)
+    const created = await ownerApp.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        label: 'Team Monid',
+        vaultItemName: 'monid-work',
+        share: { mode: 'team' },
+      }),
+    })
+    const { id } = (await created.json()) as { id: string }
+    const member = buildApp(MEMBER_ID, 'EDITOR')
+
+    expect((await member.request(`/${id}`)).status).toBe(200)
+    expect((await ownerApp.request(`/${id}`)).status).toBe(200)
   })
 })
 

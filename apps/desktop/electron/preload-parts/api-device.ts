@@ -59,6 +59,8 @@ export const deviceApi = {
     ipcRenderer.invoke('localRuntime:antigravityLoginTerminal', id, instanceId),
   localRuntimeAdopt: (provider: string) => ipcRenderer.invoke('localRuntime:adopt', provider),
   localRuntimeFindInstalled: () => ipcRenderer.invoke('localRuntime:findInstalled'),
+  localRuntimeLocateAgent: (provider: string) =>
+    ipcRenderer.invoke('localRuntime:locateAgent', provider),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     ipcRenderer.invoke('localRuntime:refreshModels', pickerOpened),
   localRuntimeUpdateAgent: (provider: string) =>

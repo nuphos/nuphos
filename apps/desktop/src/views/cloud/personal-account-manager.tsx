@@ -68,12 +68,12 @@ function disconnectDescription(
   switch (disconnectCopy(account.provider, client)) {
     case 'account':
       return t(
-        '{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.',
+        '{login} is disconnected and its grant is revoked at the provider. Bots and tasks that used {login} may need to pick another account.',
         { login: account.login },
       )
     case 'google':
       return t(
-        'Bots and tasks lose access to {name} through {login}. Your other accounts stay connected. Google revokes the grant when you disconnect the last Google service for this account in this team.',
+        'Bots and tasks lose access to {name} through {login}. Google revokes the grant when you disconnect the last Google service for this account in this team.',
         { login: account.login, name: nameOf(account.provider) },
       )
     case 'neutral':

@@ -10,6 +10,7 @@ import { downloadTo, resolveDownloads, uploadFiles } from '../fileTransfer'
 import { localTerminals } from '../local-terminal'
 
 import { getDeviceIdentity, listDeviceAudit, updateDeviceLabel } from './device-controller.ts'
+import { pickPaths } from './dialogs'
 import { transferLinkedFile } from './linked-file-transfer.ts'
 import { readThisComputerFile, resolveThisComputerFile } from './linked-file.ts'
 import { installAgentCli } from './local-runtime/agent-cli-install.ts'
@@ -20,6 +21,7 @@ import {
   cancelLocalClaudeLogin,
   cancelLocalCodexLogin,
   getLocalRuntimeState,
+  locateAgent,
   openLocalRuntimeWorkspace,
   refreshLocalRuntime,
   adoptLocalAgent,
@@ -36,6 +38,7 @@ import {
 import { setSleepPreferences } from './local-runtime/sleep-prevention-electron.ts'
 
 import type { LocalAgentProvider } from './local-runtime/agent-cli.ts'
+import type { IpcMainInvokeEvent } from 'electron'
 
 async function copyAgentFile(...args: [string, string, string, string]) {
   const copy = await atlas.transferRuntimeFile(...args)
@@ -45,6 +48,9 @@ async function copyAgentFile(...args: [string, string, string, string]) {
 
   return target
 }
+
+// The file the scenario "picks" in place of the open dialog.
+const E2E_PICK_FILE = process.env.NUPHOS_E2E_PICK_FILE
 
 export const deviceChannels = {
   'device:getIdentity': () => getDeviceIdentity(),
@@ -107,6 +113,16 @@ export const deviceChannels = {
   'localRuntime:adopt': (_e: unknown, provider: unknown) => adoptLocalAgent(provider),
   // Read-only: which runtimes are on this computer, even where detection is off.
   'localRuntime:findInstalled': async () => findInstalledAgents(await userEnv()),
+  // The person picks a CLI the scan could not find; it is kept once it runs.
+  'localRuntime:locateAgent': async (e: IpcMainInvokeEvent, provider: LocalAgentProvider) => {
+    const [file] = E2E_PICK_FILE ? [E2E_PICK_FILE] : await pickPaths(e, ['openFile'])
+
+    if (!file) return false
+    await locateAgent(provider, file)
+    await refreshLocalRuntime()
+
+    return true
+  },
   // An opened model picker: true when a running agent's list changed.
   'localRuntime:refreshModels': (_event: unknown, pickerOpened?: boolean) =>
     refreshRunningModels(pickerOpened === true),
