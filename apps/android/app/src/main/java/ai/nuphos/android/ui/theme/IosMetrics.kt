@@ -36,23 +36,28 @@ object IosText {
     val caption2Mono = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace, letterSpacing = 0.sp)
 }
 
-/** Semantic colours not covered by [NuphosTheme.colors], resolved for the active theme. */
+/**
+ * Colours from the iOS-parity API. [success], [attention], [link], [destructive], [separator], and
+ * [raised] are older names for [NuphosTheme.colors] (`success`, `attention`, `textLink`, `danger`,
+ * `lineControl`, `raised`) and read them, so new code reads [NuphosTheme.colors] directly. [outline]
+ * and [chartSeries] have no token there and are only available here.
+ */
 object IosColor {
     private val dark @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
     /** `Theme.success`: a Bot that can reply now. */
-    val success: Color @Composable @ReadOnlyComposable get() = if (dark) SuccessDark else SuccessLight
+    val success: Color @Composable @ReadOnlyComposable get() = NuphosTheme.colors.success
     /** `Theme.attention`: waiting, and leaving. */
-    val attention: Color @Composable @ReadOnlyComposable get() = if (dark) AttentionDark else AttentionLight
+    val attention: Color @Composable @ReadOnlyComposable get() = NuphosTheme.colors.attention
     /** `Theme.link` (`brandText`): rows that add, and the Bot's add mark. */
-    val link: Color @Composable @ReadOnlyComposable get() = if (dark) BrandTextDark else BrandTextLight
+    val link: Color @Composable @ReadOnlyComposable get() = NuphosTheme.colors.textLink
     /** Shared danger/destructive red (`status.danger` in `packages/design-tokens`). */
-    val destructive: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
+    val destructive: Color @Composable @ReadOnlyComposable get() = NuphosTheme.colors.danger
     /** Subtle warm hairline divider matching `Theme.hairline` / `line.control`. */
-    val separator: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outlineVariant
+    val separator: Color @Composable @ReadOnlyComposable get() = NuphosTheme.colors.lineControl
     /** `Theme.outline` (`heading.opacity(0.12)`): card and badge outlines. */
     val outline: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     /** `Theme.raised` (`surface.raised`): cards lifted off the chat canvas. */
-    val raised: Color @Composable @ReadOnlyComposable get() = if (dark) RaisedDark else RaisedLight
+    val raised: Color @Composable @ReadOnlyComposable get() = NuphosTheme.colors.raised
     /** Swift Charts default categorical palette on iOS (light / dark system hues). */
     val chartSeries: List<Color> @Composable @ReadOnlyComposable get() = if (dark) ChartSeriesDark else ChartSeriesLight
 }

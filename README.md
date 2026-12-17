@@ -291,8 +291,9 @@ change rewrites.
 
 - Style comes only from `NuphosTheme` and `ui/theme`. Take values from
   `NuphosTheme.colors`, `.shapes` and `.type`, `NuphosRadius`, `NuphosMotion`,
-  `IosText`, `IosColor` and the `Local*` values `NuphosTheme` provides, not
-  from `MaterialTheme`. Don't rely on the default colors, shapes, type,
+  `IosText`, `IosColor.outline` and `.chartSeries`, and the `Local*` values
+  `NuphosTheme` provides that `NuphosTheme.colors` doesn't cover, not from
+  `MaterialTheme`. Don't rely on the default colors, shapes, type,
   ripple, elevation or motion of a Material component.
 - Every hand-drawn element is a shared component in `ui/components`
   (`apps/android/app/src/main/java/ai/nuphos/android/ui/components`). Screens

@@ -1,18 +1,15 @@
 package ai.nuphos.android.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 
 /**
  * [NuphosTheme]'s own color tokens, named after `packages/design-tokens/src/tokens.mjs`
  * (`surface.canvas` is [canvas], `text.secondary` is [textSecondary], and so on). They hold the same
- * values [NuphosTheme] installs in `MaterialTheme.colorScheme`, and don't follow [NuphosTheme]'s
- * `dynamicColor`, which only recolors that Material scheme.
+ * values [NuphosTheme] installs in `MaterialTheme.colorScheme`.
  */
 @Immutable
 class NuphosColors(
@@ -83,10 +80,10 @@ class NuphosShapeSet(
 )
 
 internal val NuphosShapeTokens = NuphosShapeSet(
-    compact = RoundedCornerShape(8.dp),
+    compact = NuphosShapes.extraSmall,
     button = NuphosRadius.button,
     card = NuphosRadius.card,
-    large = RoundedCornerShape(20.dp),
+    large = NuphosShapes.extraLarge,
 )
 
 /**

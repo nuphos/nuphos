@@ -177,6 +177,29 @@ class NuphosThemeTest {
     }
 
     @Test
+    fun tokensCarryWhatTheOlderColorNamesResolvedTo() {
+        // `IosColor` and the `Local*` colors are older names for these tokens; they read the tokens now,
+        // so each token must hold what the old name resolved to in its theme.
+        assertEquals(SuccessLight, NuphosLightColors.success)
+        assertEquals(AttentionLight, NuphosLightColors.attention)
+        assertEquals(BrandTextLight, NuphosLightColors.textLink)
+        assertEquals(LightScheme.error, NuphosLightColors.danger)
+        assertEquals(LightScheme.outlineVariant, NuphosLightColors.lineControl)
+        assertEquals(RaisedLight, NuphosLightColors.raised)
+        assertEquals(MutedLight, NuphosLightColors.textTertiary)
+        assertEquals(ChatCanvasLight, NuphosLightColors.sheet)
+
+        assertEquals(SuccessDark, NuphosDarkColors.success)
+        assertEquals(AttentionDark, NuphosDarkColors.attention)
+        assertEquals(BrandTextDark, NuphosDarkColors.textLink)
+        assertEquals(DarkScheme.error, NuphosDarkColors.danger)
+        assertEquals(DarkScheme.outlineVariant, NuphosDarkColors.lineControl)
+        assertEquals(RaisedDark, NuphosDarkColors.raised)
+        assertEquals(MutedDark, NuphosDarkColors.textTertiary)
+        assertEquals(ChatCanvasDark, NuphosDarkColors.sheet)
+    }
+
+    @Test
     fun shapeTokensMatchTheMaterialShapesNuphosThemeInstalls() {
         assertEquals(NuphosShapes.extraSmall, NuphosShapeTokens.compact)
         assertEquals(NuphosShapes.small, NuphosShapeTokens.button)
