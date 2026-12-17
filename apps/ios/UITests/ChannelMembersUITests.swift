@@ -71,6 +71,35 @@ final class ChannelMembersUITests: XCTestCase {
         XCTAssertTrue(element("channel.person.morgan").waitForExistence(timeout: 10), "Morgan was not listed after joining")
     }
 
+    func testBotDmExcludesRecordOwnerFromAddPeople() throws {
+        try edit("GET /agent/conversations/\(chat)") { body in
+            body["owner"] = ["id": me, "name": "Jordan Lee", "email": "\(me)@example.com", "avatarURL": ""]
+            body["isOwner"] = true
+        }
+        set("GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/members", ["members": [
+            member(me, "Jordan Lee"), member("morgan", "Morgan Diaz"),
+        ]])
+        set("GET /agent/conversations/\(chat)/participants", access([]))
+        try save()
+        app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path, "NUPHOS_PREVIEW_REQUESTS": sent.path]
+        app.launch()
+        let row = app.staticTexts["Launch review"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
+        let entry = app.buttons["bot-details-entry"]
+        XCTAssertTrue(waitUntil { entry.exists && entry.isEnabled }, "The chat's title did not open its members")
+        entry.tap()
+        XCTAssertTrue(element("channel.bot.scribe").waitForExistence(timeout: 10), "The members did not open")
+        XCTAssertTrue(app.buttons["channel.addPeople"].waitForExistence(timeout: 10), "Add people did not load")
+        XCTAssertFalse(element("channel.person.\(me)").exists, "A Bot DM should not list the record owner as a member")
+        app.buttons["channel.addPeople"].tap()
+        let morgan = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Morgan Diaz")).firstMatch
+        XCTAssertTrue(morgan.waitForExistence(timeout: 10), "Morgan was not offered")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND identifier != %@", "Jordan Lee", "bot-details-entry")).firstMatch.exists,
+                       "The Bot DM record owner was offered under Add people")
+    }
+
     // MARK: - Leaving
 
     func testMemberLeaves() throws {

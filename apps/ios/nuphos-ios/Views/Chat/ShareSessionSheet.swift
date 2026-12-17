@@ -206,12 +206,16 @@ struct InviteRows: View {
     var picked: Set<String>? = nil
     let invite: (TeamMember) -> Void
 
-    var body: some View {
+    static func invitable(members: [TeamMember], joined: Set<String>, search: String) -> [TeamMember] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        ForEach(members.filter { member in
+        return members.filter { member in
             !joined.contains(member.id) && !member.isRemoved
                 && (query.isEmpty || member.displayName.localizedCaseInsensitiveContains(query) || member.email.localizedCaseInsensitiveContains(query))
-        }) { member in
+        }
+    }
+
+    var body: some View {
+        ForEach(Self.invitable(members: members, joined: joined, search: search)) { member in
             Button {
                 invite(member)
             } label: {

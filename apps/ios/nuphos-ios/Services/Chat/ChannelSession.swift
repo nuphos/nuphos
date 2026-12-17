@@ -56,6 +56,10 @@ final class ChannelSession {
     var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
+    /// The conversation record owner (`detail.owner.id`, or `viewerId` when `isOwner`).
+    private var recordOwnerId: String?
+    private var ownsRecord = false
+    var ownerId: String? { recordOwnerId ?? (ownsRecord ? viewerId : nil) }
     /// The signed-in person: whose posts sit on the right.
     var viewerId: String? { didSet { updateReactionViewer() } }
     var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
@@ -189,6 +193,8 @@ final class ChannelSession {
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
         for agent in listed { BotFaces.shared.learn(agent.sessionId, avatar: agent.avatar, background: agent.avatarBackground) }
+        recordOwnerId = detail.owner?.id
+        ownsRecord = detail.isOwner == true
         readOnly = detail.readOnly ?? false
         updateReactionViewer()
         if let title = detail.title, !title.isEmpty { self.title = title }
