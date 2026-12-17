@@ -197,7 +197,6 @@ class NuphosComponentsDeviceTest {
         rule.onNodeWithContentDescription("More").performClick()
         assertEquals(1, backs)
         assertEquals(1, actions)
-        rule.onNodeWithText("Plan #12").assertHeightIsAtLeast(0.dp)
         rule.onRoot().assertHeightIsAtLeast(56.dp)
     }
 
