@@ -125,9 +125,10 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('deleting a Box with a Vault key'
     const box = { userId: randomUUID(), deviceId: randomUUID() }
     const late = randomUUID()
 
+    await addVaultDevice(late, 'laptop', KEY)
     joining.set(box.deviceId, () => addVaultDevice(late, box.deviceId, KEY, box))
     await deleteBox(box.userId, box.deviceId, { force: true })
-    expect(await devices().countDocuments({ userId: late })).toBe(0)
+    expect(await devices().countDocuments({ userId: late, computer: box })).toBe(0)
   })
 
   test("a deleted team's Box goes even while its vault is busy", async () => {
