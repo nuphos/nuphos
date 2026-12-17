@@ -11,9 +11,11 @@ export type AgentChatDeepLinkPayload = {
   cwd?: string
   source?: string
   teamId?: string
-  /** Point and Ask only, never read from a link: send at once, into this task when set. */
+  /** Point and Ask only, never read from a link: send at once, into this task or to this Bot's
+   *  chat when set. */
   send?: boolean
   sessionId?: string
+  botId?: string
 }
 
 export type AppOpenDeepLinkPayload = {
@@ -211,6 +213,8 @@ export type PointAsk = {
   error: 'no-screen-access' | 'no-display' | 'failed' | null
   /** The shortcut that started it (an Electron accelerator). */
   shortcut: string
+  /** Where the last question went: `new`, `current` or a Bot's id. */
+  target: string
   /** The team and task Nuphos showed when the shortcut was pressed. */
   teamId: string | null
   sessionId: string | null
@@ -220,9 +224,9 @@ export type PointAsk = {
 export type WindowPointHudApi = {
   pointHudAsk(): Promise<PointAsk | null>
   onPointHud(listener: (event: PointHudEvent) => void): () => void
-  /** Into the task open when it was asked (`current`), or a new one. False when there is no
-   * picture or no question to send. */
-  pointHudSend(question: string, teamId: string, current: boolean): Promise<boolean>
+  /** Into a new task (`new`), the task open when it was asked (`current`), or to a Bot (its
+   * id). False when there is no picture or no question to send. */
+  pointHudSend(question: string, teamId: string, target: string): Promise<boolean>
   pointHudClose(): Promise<void>
   pointHudRetry(): Promise<void>
   pointHudCapturesMouse(captures: boolean): Promise<void>

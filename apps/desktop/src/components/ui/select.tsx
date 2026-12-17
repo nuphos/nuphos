@@ -32,6 +32,8 @@ type AppSelectProps = {
   onOpenChange?: (open: boolean) => void
   /** `md` (36px) in forms, like a text input; `sm` (32px) beside small Buttons. */
   size?: 'md' | 'sm'
+  /** `false` drops the full-window backdrop, for a window that passes clicks outside its content through. */
+  modal?: boolean
 }
 
 function popupOrigin(
@@ -60,6 +62,7 @@ export function AppSelect({
   itemClassName,
   onOpenChange,
   size = 'md',
+  modal,
 }: AppSelectProps) {
   const selected = options.find((option) => option.value === value)
 
@@ -69,6 +72,7 @@ export function AppSelect({
       onValueChange={(nextValue) => onValueChange(nextValue ?? '')}
       disabled={disabled}
       onOpenChange={onOpenChange}
+      modal={modal}
     >
       <div className={clsx('relative', className)}>
         <SelectPrimitive.Trigger

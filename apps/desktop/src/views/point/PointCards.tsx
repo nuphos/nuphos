@@ -1,96 +1,133 @@
-import { Toggle } from '@base-ui/react/toggle'
-import { ToggleGroup } from '@base-ui/react/toggle-group'
 import clsx from 'clsx'
-import { CheckCircle2, ExternalLink, Monitor, MousePointer2, TriangleAlert } from 'lucide-react'
+import {
+  ArrowUp,
+  CheckCircle2,
+  ExternalLink,
+  MessageSquare,
+  Monitor,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react'
 
+import { AgentAvatar } from '../../components/agent/AgentAvatar'
 import { Button } from '../../components/ui/button'
+import { AppSelect } from '../../components/ui/select'
 import { t } from '../../i18n'
 
-import { CloseButton, Hint, Hints, QuestionField, ReturnMark } from './pointParts'
+import { Hint, Hints, QuestionField, ROUND, SURFACE } from './pointParts'
 
+import type { AskableBot } from '../../dashboards/askBot'
+import type { SentInto } from './pointTarget'
 import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 // The cards around the question: reading it back before it goes, what stopped it, and where it
 // went.
 
-const SEGMENT =
-  'inline-flex h-7 min-w-0 items-center gap-1 px-2.5 text-[12px] text-secondary outline-none transition-colors hover:text-main focus-visible:ring-1 focus-visible:ring-line-focus data-[pressed]:bg-state-selected data-[pressed]:text-main'
+/** The question's chip: where it goes, with a picture of it. */
+function targetLabel(icon: ReactNode, name: string) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {icon}
+      <span className="truncate">{name}</span>
+    </span>
+  )
+}
 
-export type ConfirmTarget = 'new' | 'current'
-
+/**
+ * One floating row under the spot: what was pictured, the question, where it goes and Send,
+ * with its keys beneath.
+ */
 export function ConfirmCard({
   team,
   thumbnail,
-  pointed,
   question,
   onChange,
   task,
+  bots,
   target,
   onTarget,
   onSend,
-  onCancel,
 }: {
   team: string
   thumbnail: string
-  pointed: string
   question: string
   onChange: (value: string) => void
   /** The task open in Nuphos, which the question can go into instead of a new one. */
   task: string | null
-  target: ConfirmTarget
-  onTarget: (target: ConfirmTarget) => void
+  /** The Bots it can go to instead; null until listed. */
+  bots: AskableBot[] | null
+  /** `new`, `current` or a Bot's id. */
+  target: string
+  onTarget: (target: string) => void
   onSend: () => void
-  onCancel: () => void
 }) {
+  const icon = 'size-4 shrink-0 text-tertiary'
+  const targets = [
+    { value: 'new', label: targetLabel(<Plus className={icon} />, t('New task')) },
+    ...(task === null
+      ? []
+      : [
+          {
+            value: 'current',
+            label: targetLabel(
+              <MessageSquare className={icon} />,
+              task ? t('Current task · {title}', { title: task }) : t('Current task'),
+            ),
+          },
+        ]),
+    ...(bots ?? []).map((bot) => ({
+      value: bot.id,
+      label: targetLabel(
+        <AgentAvatar agentId={bot.id} avatar={bot.avatar} size={18} showBadge={false} />,
+        bot.name,
+      ),
+    })),
+  ]
+
   return (
-    <div className="flex w-[420px] flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 text-[13px] font-medium">{t('Ask about this')}</div>
-        <span className="max-w-[140px] truncate text-[12px] text-tertiary">{team}</span>
-        <CloseButton onClick={onCancel} />
-      </div>
-      <img
-        src={thumbnail}
-        alt=""
-        className="max-h-[200px] w-full rounded-lg border border-line-control object-contain"
-      />
-      <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-secondary">
-        <MousePointer2 className="size-3.5 shrink-0 text-tertiary" />
-        <span className="truncate">{t('Pointed at: {target}', { target: pointed })}</span>
-      </div>
-      <QuestionField value={question} onChange={onChange} onSubmit={onSend} />
-      {task !== null && (
-        <ToggleGroup
-          value={[target]}
-          onValueChange={(next) => {
-            // Pressing the chosen one again leaves it chosen.
-            if (next.length) onTarget(next[0])
-          }}
-          className="flex divide-x divide-line-control overflow-hidden rounded-md border border-line-control"
-          aria-label={t('Send to')}
+    <div className="flex w-[520px] flex-col items-center gap-1.5">
+      <div className={`flex w-full items-center gap-2 rounded-[28px] p-2 ${SURFACE}`}>
+        <img
+          src={thumbnail}
+          alt=""
+          className="h-10 w-12 shrink-0 rounded-l-[20px] rounded-r-lg border border-line-control object-cover"
+        />
+        <QuestionField
+          value={question}
+          onChange={onChange}
+          onSubmit={onSend}
+          className="max-h-24 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[14px] text-main outline-none [field-sizing:content] placeholder:text-quaternary"
+        />
+        {targets.length > 1 && (
+          <AppSelect
+            size="sm"
+            className="max-w-[180px] shrink-0"
+            triggerClassName="!rounded-full !border-transparent !bg-surface-sunken !pl-1.5 text-[13px] hover:!bg-state-hover"
+            ariaLabel={t('Send to')}
+            value={target}
+            onValueChange={onTarget}
+            options={targets}
+            // A modal backdrop would cover the card and let the HUD pass its clicks through.
+            modal={false}
+          />
+        )}
+        <button
+          type="button"
+          className={`${ROUND} size-[38px] bg-action-primary text-inverse enabled:hover:opacity-90`}
+          aria-label={t('Send')}
+          disabled={!question.trim()}
+          onClick={onSend}
         >
-          <Toggle value="new" className={clsx(SEGMENT, 'shrink-0')}>
-            {t('New task')}
-          </Toggle>
-          <Toggle value="current" className={clsx(SEGMENT, 'flex-1')}>
-            <span className="truncate">
-              {task ? t('Current task · {title}', { title: task }) : t('Current task')}
-            </span>
-          </Toggle>
-        </ToggleGroup>
-      )}
-      <div className="flex items-center gap-2">
+          <ArrowUp className="size-4" strokeWidth={2.4} />
+        </button>
+      </div>
+      <div className={`rounded-full px-2.5 py-1 ${SURFACE}`}>
         <Hints>
-          <Hint combo="esc">{t('cancel')}</Hint>
+          <Hint combo="enter">{t('send')}</Hint>
+          <Hint combo="esc">{t('close')}</Hint>
+          <span className="max-w-[160px] truncate">{team}</span>
         </Hints>
-        <div className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={onCancel}>
-          {t('Cancel')}
-        </Button>
-        <Button size="sm" disabled={!question.trim()} onClick={onSend}>
-          {t('Send')}
-          <ReturnMark />
-        </Button>
       </div>
     </div>
   )
@@ -136,10 +173,13 @@ export function NoticeCard({ notice, onCancel }: { notice: Notice; onCancel: () 
   )
 }
 
-function sentTitle(into: string | null) {
+function sentTitle(into: SentInto | null) {
   if (into === null) return t('Sent to a new task')
+  if (into.bot) return t('Sent to {name}', { name: into.title })
 
-  return into ? t('Added to "{title}"', { title: into }) : t('Added to the current task')
+  return into.title
+    ? t('Added to "{title}"', { title: into.title })
+    : t('Added to the current task')
 }
 
 /**
@@ -151,8 +191,8 @@ export function SentCard({
   onOpen,
   onDone,
 }: {
-  /** The task it was added to, '' when its title is unknown; null for a new task. */
-  into: string | null
+  /** The task or Bot it went to (title '' when unknown); null for a new task. */
+  into: SentInto | null
   onOpen: () => void
   onDone: () => void
 }) {

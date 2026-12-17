@@ -12,6 +12,10 @@ import type { ReactNode } from 'react'
 export const ROUND =
   'flex size-[30px] shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40'
 const GREY = `${ROUND} bg-surface-sunken text-main enabled:hover:bg-state-hover`
+
+/** A floating card's face: the HUD's own, or the capsule's that draws its own. */
+export const SURFACE =
+  'border border-line-control bg-surface-raised text-main shadow-[0_16px_48px_-16px_rgba(0,0,0,0.4)]'
 const FIELD =
   'w-full resize-none rounded-lg border border-line-control bg-surface-sunken px-2.5 py-2 text-[13px] text-main outline-none placeholder:text-quaternary focus:border-line-focus'
 
@@ -55,10 +59,12 @@ export function QuestionField({
   value,
   onChange,
   onSubmit,
+  className = FIELD,
 }: {
   value: string
   onChange: (value: string) => void
   onSubmit: () => void
+  className?: string
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
 
@@ -75,7 +81,7 @@ export function QuestionField({
       value={value}
       rows={3}
       placeholder={t('What do you want to know about this?')}
-      className={FIELD}
+      className={className}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
