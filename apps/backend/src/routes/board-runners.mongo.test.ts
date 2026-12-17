@@ -344,4 +344,76 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('Board runners on MongoDB', () =>
 
     expect(((await patched.json()) as Runner).nextRunAt).toBeNull()
   })
+  test('a Board holds at most 20 runners and 200 items, and a full Board drops a deleted item', async () => {
+    const board = await createBoard()
+    const _id = new ObjectId(board.split('/').at(-1))
+    const runner = await createRunner(board)
+
+    for (let i = 1; i < 20; i++) await createRunner(board)
+    const tooMany = await request('POST', `${board}/runners`, { code: 'emit({})' })
+
+    expect(tooMany.status).toBe(409)
+    expect(((await tooMany.json()) as { error: { code: string } }).error.code).toBe(
+      'board_runner_limit',
+    )
+    await request('DELETE', `${board}/runners/${runner.id}`)
+
+    // Fill the Board's remaining item slots.
+    const doc = await boards().findOne({ _id })
+    const filler = Array.from({ length: 200 - (doc?.items.length ?? 0) }, () => ({
+      id: new ObjectId().toHexString(),
+      version: 1,
+      dataJson: '{}',
+    }))
+
+    await boards().updateOne({ _id }, { $push: { items: { $each: filler } } })
+    const full = await request('POST', `${board}/runners`, { code: 'emit({})' })
+
+    expect(full.status).toBe(409)
+    expect(((await full.json()) as { error: { code: string } }).error.code).toBe('board_item_limit')
+
+    // A runner whose item was removed cannot put it back on a full Board: the run
+    // still releases its lease.
+    const [kept] = doc?.runners ?? []
+
+    await boards().updateOne({ _id }, { $pull: { items: { id: kept!.id } } })
+    await boards().updateOne(
+      { _id },
+      { $push: { items: { id: new ObjectId().toHexString(), version: 1, dataJson: '{}' } } },
+    )
+    expect((await boards().findOne({ _id }))?.items).toHaveLength(200)
+    await run(board, kept!.id)
+    const after = await boards().findOne({ _id })
+
+    expect(after?.items.some((entry) => entry.id === kept!.id)).toBe(false)
+    expect(after?.runners?.find((entry) => entry.id === kept!.id)?.runningUntil).toBeUndefined()
+  })
+
+  test('a run that outlived its lease writes nothing', async () => {
+    const board = await createBoard()
+    const runner = await createRunner(board)
+    let release: (() => void) | undefined
+
+    script = (job) =>
+      new Promise((resolve) => {
+        release = () => {
+          resolve({ output: job.parse(`${OUTPUT_SENTINEL}{"value":1}\n`), durationMs: 1 })
+        }
+      })
+    expect((await request('POST', `${board}/runners/${runner.id}/run`)).status).toBe(202)
+    while (jobs.length === 0) await Bun.sleep(10)
+    // The lease expired and another run took it.
+    const next = new Date(Date.now() + 600_000)
+
+    await boards().updateOne(
+      { 'runners.id': runner.id },
+      { $set: { 'runners.$.runningUntil': next } },
+    )
+    release?.()
+    await Bun.sleep(100)
+    const doc = await boards().findOne({ 'runners.id': runner.id })
+
+    expect(doc?.runners?.[0]?.runningUntil).toEqual(next)
+    expect(await item(board, runner.id)).toMatchObject({ version: 1, data: {} })
+  })
 })

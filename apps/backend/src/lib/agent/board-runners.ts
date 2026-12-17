@@ -20,10 +20,14 @@ import type { ObjectId } from 'mongodb'
 const LEASE_MS = 2 * config.dashboards.execTimeoutMs + 60_000
 const MAX_RUNS_PER_SWEEP = 50
 
-type Claimed = { boardId: ObjectId; teamId: string; runner: BoardRunner; previous?: BoardItem }
-
-function liveRunner(boardId: ObjectId, teamId: string, runnerId: string) {
-  return { _id: boardId, teamId, deletedAt: { $exists: false }, 'runners.id': runnerId }
+/** `lease` is the `runningUntil` this run set: its writes match it, so a run that
+ *  outlived its lease cannot release or overwrite the next one. */
+type Claimed = {
+  boardId: ObjectId
+  teamId: string
+  runner: BoardRunner
+  lease: Date
+  previous?: BoardItem
 }
 
 /** Take the runner's lease. Null when it is gone or a run is already in flight. */
@@ -33,6 +37,7 @@ async function claimRunner(
   runnerId: string,
 ): Promise<Claimed | null> {
   const now = new Date()
+  const lease = new Date(now.getTime() + LEASE_MS)
   const board = await boards().findOneAndUpdate(
     {
       _id: boardId,
@@ -45,7 +50,7 @@ async function claimRunner(
         },
       },
     },
-    { $set: { 'runners.$.runningUntil': new Date(now.getTime() + LEASE_MS) } },
+    { $set: { 'runners.$.runningUntil': lease } },
     {
       projection: {
         teamId: 1,
@@ -59,7 +64,7 @@ async function claimRunner(
   // An $elemMatch projection drops `items` when the runner's item was deleted.
   const [previous] = board?.items ?? []
 
-  return runner ? { boardId, teamId, runner, previous } : null
+  return runner ? { boardId, teamId, runner, lease, previous } : null
 }
 
 function successData(output: unknown): string {
@@ -94,8 +99,14 @@ function failureData(previous: BoardItem | undefined, err: unknown): string {
 }
 
 /** Replace the runner's item and release its lease in one write. */
-async function writeItem(boardId: ObjectId, teamId: string, runnerId: string, dataJson: string) {
-  const filter = liveRunner(boardId, teamId, runnerId)
+async function writeItem({ boardId, teamId, runner, lease }: Claimed, dataJson: string) {
+  const runnerId = runner.id
+  const filter = {
+    _id: boardId,
+    teamId,
+    deletedAt: { $exists: false },
+    runners: { $elemMatch: { id: runnerId, runningUntil: lease } },
+  }
   const release = { 'runners.$[runner].runningUntil': '' } as const
   const runnerFilter = { 'runner.id': runnerId }
   const written = await boards().updateOne(
@@ -126,15 +137,26 @@ async function writeItem(boardId: ObjectId, teamId: string, runnerId: string, da
   )
 
   if (restored.matchedCount) return
-  await boards().updateOne(filter, { $unset: release }, { arrayFilters: [runnerFilter] })
-  logEvent('warn', 'board.runner.item_unwritable', {
-    board_id: boardId.toHexString(),
-    runner_id: runnerId,
-  })
+  const released = await boards().updateOne(
+    filter,
+    { $unset: release },
+    { arrayFilters: [runnerFilter] },
+  )
+
+  // Unmatched: the runner or Board is gone, or the lease expired and another run holds it.
+  logEvent(
+    'warn',
+    released.matchedCount ? 'board.runner.item_unwritable' : 'board.runner.lease_lost',
+    {
+      board_id: boardId.toHexString(),
+      runner_id: runnerId,
+    },
+  )
 }
 
 /** Never throws for a script failure: that is written into the item. */
-async function run({ boardId, teamId, runner, previous }: Claimed): Promise<void> {
+async function run(claimed: Claimed): Promise<void> {
+  const { boardId, teamId, runner, previous } = claimed
   let dataJson: string
 
   try {
@@ -163,7 +185,7 @@ async function run({ boardId, teamId, runner, previous }: Claimed): Promise<void
     })
     dataJson = failureData(previous, err)
   }
-  await writeItem(boardId, teamId, runner.id, dataJson)
+  await writeItem(claimed, dataJson)
 }
 
 /** Start a run in the background. False when the runner is gone or already running. */
@@ -201,7 +223,10 @@ export async function runDueBoardRunners(now = new Date()): Promise<number> {
 
       if (!board || !runner) break
       started += 1
-      await startBoardRunner(board._id, board.teamId, runner.id)
+      // A run already in flight (a manual one) stands in for this slot.
+      if (!(await startBoardRunner(board._id, board.teamId, runner.id))) {
+        logEvent('info', 'board.runner.slot_skipped', { runner_id: runner.id, cadence })
+      }
     }
   }
   if (started > 0) logEvent('info', 'board.runner.scheduled_swept', { started })
