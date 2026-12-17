@@ -521,7 +521,8 @@ struct ConversationView: View {
     private var transcript: some View {
         #if os(iOS)
         TranscriptList(rows: showsTranscript ? rows : [], submittedRowID: session.lastSubmittedRowID, sessionID: session.sessionId,
-                       composer: AnyView(composer.environment(store).readableWidth()), placeholder: AnyView(placeholder)) { row in
+                       composer: AnyView(composer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
+                       topInset: ReadAloud.shared.capsuleInset(in: session.sessionId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, rowSpacing(row))
@@ -638,7 +639,12 @@ struct ConversationView: View {
                     .environment(\.readAloud, done ? readAloud(messageId) : nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Once, under the answer's last text, as Desktop puts them under the message.
-                if done, isLastText(id, of: messageId) { reactions(on: messageId, trailing: false) }
+                if done, isLastText(id, of: messageId) {
+                    HStack(alignment: .top, spacing: 6) {
+                        ReadAloudButton(messageId: messageId, action: readAloud(messageId).toggle)
+                        reactions(on: messageId, trailing: false)
+                    }
+                }
             }
         case .reasoning(_, let part):
             ReasoningTile(part: part)

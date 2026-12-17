@@ -595,7 +595,8 @@ struct ChannelView: View {
         TranscriptList(rows: channel.loaded && channel.loadError == nil ? rows : [], submittedRowID: channel.lastSubmittedRowID,
                        sessionID: channel.channelId,
                        composer: AnyView(onboardingComposer.environment(store).readableWidth()), placeholder: AnyView(placeholder),
-                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction) { row in
+                       animatesArrivals: channel.animatesArrivals, softTopEdge: true, jump: jump, swipeAction: replyAction,
+                       topInset: ReadAloud.shared.capsuleInset(in: channel.channelId)) { row in
             AnyView(rowView(row)
                 .padding(.horizontal, 16)
                 .padding(.bottom, channel.botId == nil ? 12 : 16)
@@ -900,8 +901,11 @@ private struct ChannelPostRow: View {
                     }
                     #endif
                 }
-                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
-                                     onAdd: canReact ? { pickingReaction = true } : nil)
+                HStack(alignment: .top, spacing: 6) {
+                    if canReadAloud { ReadAloudButton(messageId: post.id, action: toggleReadAloud) }
+                    MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                                         onAdd: canReact ? { pickingReaction = true } : nil)
+                }
             }
             if !mine { Spacer(minLength: 48) }
         }

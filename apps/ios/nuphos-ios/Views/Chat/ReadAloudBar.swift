@@ -51,3 +51,27 @@ struct ReadAloudBar: View {
         .accessibilityIdentifier("read-aloud.bar")
     }
 }
+
+/// The speaker under a finished agent reply: reads it aloud, or stops it while
+/// it is read (#6007). Sized like the reaction add button beside it. Observes the
+/// reader itself, since the transcript redraws a cell only when its row changes.
+struct ReadAloudButton: View {
+    var reader = ReadAloud.shared
+    let messageId: String
+    let action: () -> Void
+
+    var body: some View {
+        let reading = reader.isReading(messageId)
+        Button(action: action) {
+            Image(systemName: reading ? "stop.fill" : "speaker.wave.2")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(reading ? Theme.link : Theme.muted)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 34, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(reading ? "Stop reading" : "Read aloud")
+        .accessibilityIdentifier("read-aloud.button")
+    }
+}

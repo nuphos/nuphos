@@ -34,6 +34,12 @@ final class ReadAloud: NSObject {
 
     func isReading(_ messageId: String) -> Bool { state != .idle && self.messageId == messageId }
 
+    /// The room the capsule takes at the top of the session's transcript, so it
+    /// covers no message: its 32-point buttons, 6 points around them, 8 above.
+    func capsuleInset(in sessionId: String) -> CGFloat {
+        state != .idle && self.sessionId == sessionId ? 52 : 0
+    }
+
     /// Reads the reply, replacing whatever was being read.
     func read(_ markdown: String, messageId: String, sessionId: String) {
         stop()
