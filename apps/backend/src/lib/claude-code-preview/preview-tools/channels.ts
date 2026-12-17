@@ -186,6 +186,9 @@ export function channelToolModule(): PreviewToolModule {
           'in the channel itself; pass inThread with replyTo to answer in a thread under it ' +
           'instead, where a team keeps the channel quiet that way.',
         inputSchema: toolInputJsonSchema(post),
+        // Claude Code defers MCP tools behind ToolSearch; a Bot woken in a chat would
+        // spend its first round trip looking up the one tool its reply needs.
+        _meta: { 'anthropic/alwaysLoad': true },
       },
       {
         name: 'channel_create',
