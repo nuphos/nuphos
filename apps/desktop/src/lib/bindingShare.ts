@@ -25,13 +25,6 @@ export function bindingConversions(
 /** Who the member connecting a binding shares it with, as the bind request sends it. */
 export type BindingShare = { mode: 'private' | 'team' | 'members'; memberIds: string[] }
 
-/** The bind request's share for the members picked in the connect dialog. */
-export function shareFromAllowList(list: string[]): BindingShare {
-  return list.includes('*')
-    ? { mode: 'team', memberIds: [] }
-    : { mode: 'members', memberIds: list.filter((id) => id !== '*') }
-}
-
 /** A binding's type: its owner's personal connector, or shared with the team. */
 export type BindingShareStatus = 'private' | 'team'
 
