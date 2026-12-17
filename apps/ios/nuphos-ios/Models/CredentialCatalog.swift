@@ -40,9 +40,17 @@ struct CredentialCatalog: Equatable, Sendable {
         let detail: String?
         /// A device that is offline or has local exec off. Shown only while selected, so it can be unticked.
         var offline = false
-        /// Picked by "Select all": online.
-        var selectable: Bool { !offline }
+        /// One of `explicitOptInPersonalProviders`: it can be ticked, but only by hand.
+        var explicitOptIn: Bool {
+            provider.selectionKey == "personalCredentialIds" && CredentialCatalog.explicitOptInPersonalProviders.contains(id)
+        }
+        /// Picked by "Select all", All and the defaults: online, and not left to an explicit choice.
+        var selectable: Bool { !offline && !explicitOptIn }
     }
+
+    /// The member's own credentials "All" never covers, as the backend's `EXPLICIT_OPT_IN_PERSONAL_PROVIDERS`.
+    /// With All on, the server takes one listed in the selection as chosen by hand, so it must not be added here.
+    static let explicitOptInPersonalProviders: Set<String> = ["robinhood"]
 
     static let providers: [Provider] = [
         .init(optionsKey: "devices", selectionKey: "deviceIds", title: "Computers", logo: "", idKey: "deviceId", labelKeys: ["label"], detailKeys: ["platform"], symbol: "laptopcomputer"),
@@ -287,14 +295,14 @@ struct CredentialSelection: Equatable, Sendable {
 
     /// What a stored selection reaches: each of those kinds it left unset ticked in full, and every
     /// usable row of a scope whose All is on, so the picker shows what the agent can use and an
-    /// edit there stores it as a list (#4034).
+    /// edit there stores it as a list (#4034). Neither reaches one that needs an explicit choice.
     func reaching(_ catalog: CredentialCatalog?) -> CredentialSelection {
         guard let catalog else { return self }
         var copy = self
-        for item in catalog.allItems {
+        for item in catalog.allItems where item.selectable {
             let key = item.provider.selectionKey
             let unset = Self.teamWideWhenUnset.contains(key) && !(stored?.contains(key) ?? true)
-            let all = isAll(in: key == "deviceIds" ? .devices : .credentials) && item.selectable
+            let all = isAll(in: key == "deviceIds" ? .devices : .credentials)
             if unset || all { copy.ids[key, default: []].insert(item.id) }
         }
         return copy
