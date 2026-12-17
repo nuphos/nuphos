@@ -96,7 +96,7 @@ export function storeConversation(stack: Stack, sessionId: string, chat: object 
     const client = await new MongoClient(process.argv[1]).connect()
     const chats = client.db('nuphos_e2e').collection('agent_conversations')
     const chat = JSON.parse(process.argv[3])
-    if (chat) await chats.insertOne({ sessionId: process.argv[2], createdAt: new Date(), updatedAt: new Date(), ...chat })
+    if (chat) await chats.insertOne({ sessionId: process.argv[2], createdAt: new Date(), updatedAt: new Date(), lastActiveAt: new Date(), ...chat })
     else await chats.deleteOne({ sessionId: process.argv[2] })
     await client.close()`,
     sessionId,
