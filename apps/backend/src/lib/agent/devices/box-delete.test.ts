@@ -32,6 +32,11 @@ const vaultHolders = new Set<string>()
 
 useVaultLastKey({
   computerHoldsLastKey: (_userId, deviceId) => Promise.resolve(vaultHolders.has(deviceId)),
+  retireComputerVaultKeys: () => {
+    steps.push('retire vault keys')
+
+    return Promise.resolve()
+  },
 })
 
 afterEach(() => {
@@ -68,13 +73,18 @@ function box(openRouterKeyHash?: string) {
 test('a deleted Box takes the OpenRouter key Nuphos gave it along', async () => {
   box('h1')
   expect(await deleteBox('u1', 'd1')).toBe(true)
-  expect(steps).toEqual(['kill', 'delete row', 'DELETE https://openrouter.ai/api/v1/keys/h1'])
+  expect(steps).toEqual([
+    'kill',
+    'retire vault keys',
+    'delete row',
+    'DELETE https://openrouter.ai/api/v1/keys/h1',
+  ])
 })
 
 test('a Box given no key revokes none', async () => {
   box()
   await deleteBox('u1', 'd1')
-  expect(steps).toEqual(['kill', 'delete row'])
+  expect(steps).toEqual(['kill', 'retire vault keys', 'delete row'])
 })
 
 test('a Box holding the only key to a Vault item is refused before anything goes', async () => {
@@ -95,5 +105,5 @@ test("a deleted team's Boxes go even when one holds the only key to a Vault item
   box()
   vaultHolders.add('d1')
   await deleteTeamBoxes('t1', [{ userId: 'u1', deviceId: 'd1' } as AgentDevice])
-  expect(steps).toEqual(['kill', 'delete row'])
+  expect(steps).toEqual(['kill', 'retire vault keys', 'delete row'])
 })

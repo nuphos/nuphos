@@ -1,7 +1,7 @@
 // Whether deleting a computer would lose a vault item: deleting a Box refuses it, as removing
 // the vault device itself does.
 
-import { devices, items } from '@/lib/vault'
+import { devices, exclusive, items } from '@/lib/vault'
 
 /** Whether some vault has an item only the computer's key opens, which deleting it would lose. */
 export async function computerHoldsLastKey(userId: string, deviceId: string): Promise<boolean> {
@@ -24,4 +24,26 @@ export async function computerHoldsLastKey(userId: string, deviceId: string): Pr
   }
 
   return false
+}
+
+/**
+ * Removes the computer from every vault it was added to, with the keys wrapped for it, so a
+ * deleted Box never counts as another device that still opens an item.
+ */
+export async function retireComputerVaultKeys(userId: string, deviceId: string): Promise<void> {
+  const computer = { userId, deviceId }
+
+  for (const owner of await devices().distinct('userId', { computer })) {
+    await exclusive(owner, async () => {
+      const ids = (await devices().find({ userId: owner, computer }).toArray()).map(
+        (doc) => doc._id,
+      )
+
+      await devices().deleteMany({ userId: owner, _id: { $in: ids } })
+      await items().updateMany(
+        { userId: owner },
+        { $pull: { keys: { deviceId: { $in: ids } } } },
+      )
+    })
+  }
 }

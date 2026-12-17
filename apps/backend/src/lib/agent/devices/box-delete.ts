@@ -9,7 +9,7 @@ import {
 } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
-import { computerHoldsLastKey } from '@/lib/vault-last-key'
+import { computerHoldsLastKey, retireComputerVaultKeys } from '@/lib/vault-last-key'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
@@ -25,11 +25,10 @@ export async function requireNoLastVaultKey(userId: string, deviceId: string): P
 }
 
 /**
- * Deletes a Box: kills the machine, closes its tunnel, removes its row, then revokes the
- * OpenRouter key Nuphos gave it. A Box holding the only key to a Vault item is refused
- * first, unless `force`, and a machine
- * still pausing throws before anything is revoked, so the Box stays usable. False when
- * the machine may still run at the provider.
+ * Deletes a Box: kills the machine, drops its Vault keys, closes its tunnel, removes its row,
+ * then revokes the OpenRouter key Nuphos gave it. A Box holding the only key to a Vault item
+ * is refused first, unless `force`, and a machine still pausing throws before anything is
+ * revoked, so the Box stays usable. False when the machine may still run at the provider.
  */
 export async function deleteBox(
   userId: string,
@@ -39,6 +38,9 @@ export async function deleteBox(
   if (!force) await requireNoLastVaultKey(userId, deviceId)
   const keyHash = (await getAgentDevice(userId, deviceId))?.box?.openRouterKeyHash
   const killed = await destroyBox(userId, deviceId)
+
+  // Before its row goes, so a failure here leaves the Box to delete again.
+  await retireComputerVaultKeys(userId, deviceId)
 
   if (await revokeAgentDeviceCredential(userId, deviceId))
     await tunnelBus().publish(holderChannel(userId, deviceId), JSON.stringify({ t: 'revoke' }))
