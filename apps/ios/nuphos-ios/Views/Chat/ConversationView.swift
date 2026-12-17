@@ -639,12 +639,7 @@ struct ConversationView: View {
                     .environment(\.readAloud, done ? readAloud(messageId) : nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Once, under the answer's last text, as Desktop puts them under the message.
-                if done, isLastText(id, of: messageId) {
-                    HStack(alignment: .top, spacing: 6) {
-                        ReadAloudButton(messageId: messageId, action: readAloud(messageId).toggle)
-                        reactions(on: messageId, trailing: false)
-                    }
-                }
+                if done, isLastText(id, of: messageId) { reactions(on: messageId, trailing: false) }
             }
         case .reasoning(_, let part):
             ReasoningTile(part: part)

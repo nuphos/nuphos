@@ -901,11 +901,8 @@ private struct ChannelPostRow: View {
                     }
                     #endif
                 }
-                HStack(alignment: .top, spacing: 6) {
-                    if canReadAloud { ReadAloudButton(messageId: post.id, action: toggleReadAloud) }
-                    MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
-                                         onAdd: canReact ? { pickingReaction = true } : nil)
-                }
+                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                                     onAdd: canReact ? { pickingReaction = true } : nil)
             }
             if !mine { Spacer(minLength: 48) }
         }
