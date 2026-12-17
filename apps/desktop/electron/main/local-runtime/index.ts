@@ -21,6 +21,7 @@ import { getUpdaterState, installUpdate, readyUpdate, watchUpdater } from '../up
 
 import { probeAgentCli } from './agent-cli.ts'
 import { readAgentUsage } from './agent-cli-usage.ts'
+import { antigravityLoginFor } from './agent-login-terminal.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { localFileConnectors } from './attachment-stream.ts'
 import { browserStreams } from './browser-streams.ts'
@@ -275,6 +276,9 @@ export async function setLocalCustomProvider(
 
 /** Tests a provider for one agent with one request, before or without saving it. */
 export const checkLocalCustomProvider = providers.check
+
+export const antigravityLogin = (instanceId?: string) =>
+  antigravityLoginFor(controller.state(), dataDir(), instanceId)
 
 export async function refreshLocalRuntime(): Promise<LocalRuntimeState> {
   await controller.refresh()

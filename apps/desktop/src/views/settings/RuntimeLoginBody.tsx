@@ -35,6 +35,7 @@ export function RuntimeLoginBody({
   onSignOut,
   onVault,
   onOwnSignIn,
+  onTerminal,
 }: {
   teamId: string
   instance: RuntimeInstance
@@ -45,6 +46,8 @@ export function RuntimeLoginBody({
   onVault?: () => void
   /** Offers this computer's own sign-in in place of signing in the new runtime. */
   onOwnSignIn?: () => void
+  /** Offers the CLI's own sign-in wizard in a terminal, which takes sign-ins the dialog cannot. */
+  onTerminal?: () => void
   /** How it is signed in now, when it is. */
   current?: SignInMethod
   /** Signs out of the API key; `switching` when an account sign-in follows. */
@@ -242,6 +245,22 @@ export function RuntimeLoginBody({
         {signIn && withMethods()}
       </SetupSteps>
       {error && login && !failed && <p className="text-xs text-error">{error}</p>}
+      {onTerminal && (
+        <div className="flex items-center justify-between gap-3 border-t border-line-control/60 pt-4">
+          <p className="text-xs leading-relaxed text-tertiary">
+            {t('Signing in with a business or Google Cloud account? Use the CLI’s own wizard.')}
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            type="button"
+            className="shrink-0"
+            onClick={onTerminal}
+          >
+            {t('Sign in in a terminal')}
+          </Button>
+        </div>
+      )}
     </>
   )
 }

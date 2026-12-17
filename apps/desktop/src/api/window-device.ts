@@ -61,6 +61,8 @@ export type WindowDeviceApi = {
   onLocalRuntimeState(cb: (state: LocalRuntimeState) => void): () => void
   localRuntimeRefresh(): Promise<LocalRuntimeState>
   /** Lists this computer's own agent of a provider again, with the sign-in its CLI has. */
+  /** Has the next terminal under `id` run the Antigravity CLI sign-in in that runtime's home. */
+  localRuntimeAntigravityLoginTerminal(id: string, instanceId?: string): Promise<void>
   localRuntimeAdopt(provider: LocalAgentProvider): Promise<LocalRuntimeState>
   /** Read-only: the runtimes whose tools are on this computer; never starts or registers one. */
   localRuntimeFindInstalled(): Promise<LocalAgentProvider[]>
