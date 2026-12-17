@@ -58,7 +58,19 @@ async function tokenRequest(form: Record<string, string>, invalidGrant: string) 
   throw new AppError(502, 'vercel_token_failed', `Vercel token request failed (${response.status})`)
 }
 
-/** Exchanges the one-time install code. Only the ids are kept; the token it returns is dropped. */
+function remember(installationId: string, body: Record<string, unknown>): VercelAccess {
+  const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_600_000
+  const fresh = {
+    token: body.access_token as string,
+    teamId: typeof body.team_id === 'string' ? body.team_id : null,
+  }
+
+  cache.set(installationId, { ...fresh, expiresAt: Date.now() + ttl })
+
+  return fresh
+}
+
+/** Exchanges the one-time install code and keeps the token it returns for the first calls. */
 export async function exchangeVercelCode(code: string, redirectUri: string) {
   const body = await tokenRequest(
     { code, redirect_uri: redirectUri },
@@ -69,11 +81,9 @@ export async function exchangeVercelCode(code: string, redirectUri: string) {
     throw new AppError(502, 'vercel_token_failed', 'Vercel did not return an installation id')
   }
 
-  return {
-    installationId: body.installation_id,
-    teamId: typeof body.team_id === 'string' ? body.team_id : null,
-    userId: typeof body.user_id === 'string' ? body.user_id : null,
-  }
+  remember(body.installation_id, body)
+
+  return { installationId: body.installation_id }
 }
 
 /** A valid access token (and the team it is scoped to) for the installation, renewed when under five minutes remain. */
@@ -92,15 +102,8 @@ export async function vercelAccessToken(installationId: string): Promise<VercelA
         { grant_type: 'client_credentials', installation_id: installationId },
         'Vercel installation was removed or disabled. Reconnect Vercel.',
       )
-      const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_600_000
-      const fresh = {
-        token: body.access_token as string,
-        teamId: typeof body.team_id === 'string' ? body.team_id : null,
-      }
 
-      cache.set(installationId, { ...fresh, expiresAt: Date.now() + ttl })
-
-      return fresh
+      return remember(installationId, body)
     } catch (error) {
       // Still valid inside the refresh margin: use it rather than fail on a transient error.
       if (hit && hit.expiresAt > Date.now() && !(error instanceof AppError && error.status === 403))

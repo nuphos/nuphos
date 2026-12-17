@@ -218,7 +218,7 @@ export type SupabaseIntegrationBinding = ComposioIntegrationBinding & { supabase
 export type VercelIntegrationBinding = Omit<
   ComposioIntegrationBinding,
   'composioAccountId' | 'composioUserId'
-> & { installationId?: string }
+> & { installationId?: string; composioAccountId?: string }
 export type { ComposioIntegrationBinding as CanvaIntegrationBinding }
 
 // A team's own instabox account, for Boxes billed to it instead of the deployment's

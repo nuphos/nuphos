@@ -6,8 +6,10 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
+import { requirePublicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
+import { deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import {
   disconnectBinding,
   requireCanDisconnect,
@@ -62,6 +64,7 @@ vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), 
 
   if (!clientId || !clientSecret || !integrationSlug)
     throw new AppError(503, 'vercel_not_configured', 'Vercel connection is not configured here')
+  requirePublicBackendUrl()
 
   await vercelPendingOAuth().insertOne({
     ...(await requestedBindingShare(c)),
@@ -113,6 +116,8 @@ integrationScoped.delete(
     await disconnectBinding(c, parseObjectId(c.get('teamId'), 'teamId'), 'vercelIntegrations', {
       id: binding.id,
     })
+    if (binding.composioAccountId)
+      await deleteComposioAccount(binding.composioAccountId).catch(() => {})
 
     return c.body(null, 204)
   },

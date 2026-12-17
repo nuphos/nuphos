@@ -13,7 +13,7 @@ export type VercelIntegrationVariables = TeamAuthVariables & {
   vercelIntegrationId: string
   vercelIntegrationLabel: string
   vercelAccess?: BindingAccess
-  /** The binding used for server-side requests through Composio. */
+  /** The binding used for server-side requests to Vercel. */
   vercelBinding: VercelIntegrationBinding
 }
 
