@@ -1,7 +1,9 @@
 package ai.nuphos.android.ui.components
 
+import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -35,8 +39,6 @@ import androidx.compose.ui.unit.dp
 object NuphosButtonDefaults {
     /** The button's height at least; the same 48 as iOS, which is also Android's touch target. */
     val MinHeight: Dp = 48.dp
-    /** The shorter button iOS uses beside a native sign-in button. */
-    val CompactMinHeight: Dp = 44.dp
     val ContentPadding = PaddingValues(horizontal = 16.dp)
     /** The space between an icon and the label. */
     val IconSpacing: Dp = 12.dp
@@ -73,7 +75,6 @@ fun NuphosButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    minHeight: Dp = NuphosButtonDefaults.MinHeight,
     contentPadding: PaddingValues = NuphosButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.(contentColor: Color) -> Unit,
@@ -93,7 +94,7 @@ fun NuphosButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .defaultMinSize(minHeight = minHeight)
+            .defaultMinSize(minHeight = NuphosButtonDefaults.MinHeight)
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(NuphosButtonDefaults.IconSpacing, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -109,7 +110,6 @@ fun NuphosButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    minHeight: Dp = NuphosButtonDefaults.MinHeight,
     interactionSource: MutableInteractionSource? = null,
     icon: (@Composable (tint: Color) -> Unit)? = null,
 ) {
@@ -117,7 +117,6 @@ fun NuphosButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        minHeight = minHeight,
         interactionSource = interactionSource,
     ) { contentColor ->
         icon?.invoke(contentColor)
@@ -138,9 +137,8 @@ private fun NuphosButtonPreview() {
             NuphosButton(
                 text = "Continue with Google",
                 onClick = {},
-                minHeight = NuphosButtonDefaults.CompactMinHeight,
                 modifier = Modifier.defaultMinSize(minWidth = 280.dp),
-                icon = { tint -> PreviewDot(tint) },
+                icon = { tint -> PreviewIcon(tint) },
             )
         }
     }
@@ -157,8 +155,7 @@ private fun NuphosButtonDarkPreview() {
     }
 }
 
-/** A stand-in icon for previews, so they need no drawable. */
 @Composable
-internal fun PreviewDot(tint: Color, size: Dp = 16.dp) {
-    Row(Modifier.defaultMinSize(minWidth = size, minHeight = size).background(SolidColor(tint), NuphosTheme.shapes.compact)) {}
+private fun PreviewIcon(tint: Color) {
+    Image(painterResource(R.drawable.login_apple), contentDescription = null, modifier = Modifier.size(20.dp), colorFilter = ColorFilter.tint(tint))
 }

@@ -32,4 +32,5 @@
     <string name="auto_mode">自動模式</string>
     <string name="bypass_permissions">完整存取</string>
     <string name="shell_desktop_trackpad">拖曳可移動游標。點一下可按一下，雙指滑動可捲動。</string>
+    <string name="nuphos_field_invalid_input">輸入無效</string>
 </resources>

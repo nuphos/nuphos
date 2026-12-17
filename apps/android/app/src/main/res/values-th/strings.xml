@@ -32,4 +32,5 @@
     <string name="auto_mode">โหมดอัตโนมัติ</string>
     <string name="bypass_permissions">สิทธิ์เต็ม</string>
     <string name="shell_desktop_trackpad">ลากเพื่อเลื่อนตัวชี้ แตะเพื่อคลิก ใช้สองนิ้วเพื่อเลื่อน</string>
+    <string name="nuphos_field_invalid_input">ข้อมูลที่ป้อนไม่ถูกต้อง</string>
 </resources>

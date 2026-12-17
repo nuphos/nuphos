@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.components
 
+import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.compose.foundation.background
@@ -7,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -17,7 +19,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -47,8 +49,11 @@ object NuphosTextFieldDefaults {
     val IconSpacing: Dp = 12.dp
     /** The field's corner radius, a little rounder than a button's. */
     val Shape = RoundedCornerShape(12.dp)
-    /** The ring that marks the focused field. iOS has none; Android needs one to show where typing goes. */
-    val FocusedBorderWidth: Dp = 1.5.dp
+    /**
+     * The width of the ring around the field. It marks the focused field (iOS has none; Android needs one to
+     * show where typing goes) and a field in error, whose ring is always shown.
+     */
+    val BorderWidth: Dp = 1.5.dp
 
     /** The label above the field: subheadline, medium weight. */
     val LabelStyle: TextStyle = IosText.subheadline.copy(fontWeight = FontWeight.Medium)
@@ -82,8 +87,11 @@ object NuphosTextFieldDefaults {
 /**
  * A single-line (or [singleLine] = false, multi-line) text field on the surface color, as the fields
  * on iOS's login screen: an optional [label] above, the field with its [placeholder], and optional
- * [supportingText] below, which turns red with [isError]. [leadingIcon] and [trailingIcon] get the
- * text's color to tint with.
+ * [supportingText] below, which turns red with [isError]. [leadingIcon] and [trailingIcon] get the muted
+ * text color ([NuphosTheme.colors]'s `textTertiary`) to tint with, whatever the field's own text color.
+ *
+ * The field fills the width it is offered, so give it a `Modifier.width` to make it narrower. A field in
+ * error tells a screen reader its [supportingText], or "Invalid input" when it has none.
  *
  * Label and supporting text are part of the field for a screen reader. Built on Compose foundation's
  * `BasicTextField` and [NuphosTheme] only.
@@ -109,12 +117,13 @@ fun NuphosTextField(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
+    val invalidInput = stringResource(R.string.nuphos_field_invalid_input)
     val textColor = NuphosTextFieldDefaults.textColor(enabled)
     val borderColor = NuphosTextFieldDefaults.borderColor(focused, isError)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().semantics { if (isError) error(supportingText ?: "") },
+        modifier = modifier.semantics { if (isError) error(supportingText ?: invalidInput) },
         enabled = enabled,
         readOnly = readOnly,
         textStyle = NuphosTextFieldDefaults.TextStyle.copy(color = textColor),
@@ -142,7 +151,7 @@ fun NuphosTextField(
                         .background(NuphosTextFieldDefaults.containerColor(enabled))
                         .then(
                             if (borderColor != null) {
-                                Modifier.border(NuphosTextFieldDefaults.FocusedBorderWidth, borderColor, NuphosTextFieldDefaults.Shape)
+                                Modifier.border(NuphosTextFieldDefaults.BorderWidth, borderColor, NuphosTextFieldDefaults.Shape)
                             } else {
                                 Modifier
                             },
@@ -182,8 +191,8 @@ private fun NuphosTextFieldPreview() {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             var email by remember { mutableStateOf("") }
             NuphosTextField(email, { email = it }, label = "Email address", placeholder = "you@example.com")
-            NuphosTextField("matthew@example.com", {}, label = "Email address")
-            NuphosTextField("matthew@example", {}, label = "Email address", isError = true, supportingText = "Enter a full email address")
+            NuphosTextField("name@example.com", {}, label = "Email address")
+            NuphosTextField("name@example", {}, label = "Email address", isError = true, supportingText = "Enter a full email address")
             NuphosTextField("Locked", {}, label = "Workspace", enabled = false)
         }
     }
@@ -195,7 +204,7 @@ private fun NuphosTextFieldDarkPreview() {
     NuphosTheme(darkTheme = true) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             NuphosTextField("", {}, label = "Email address", placeholder = "you@example.com")
-            NuphosTextField("matthew@example", {}, label = "Email address", isError = true, supportingText = "Enter a full email address")
+            NuphosTextField("name@example", {}, label = "Email address", isError = true, supportingText = "Enter a full email address")
         }
     }
 }
