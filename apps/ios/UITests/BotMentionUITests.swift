@@ -30,6 +30,7 @@ final class BotMentionUITests: XCTestCase {
         if ProcessInfo.processInfo.environment["NUPHOS_EVIDENCE_BASELINE"] == "1" { return }
         XCTAssertTrue(offered, "`@` in a Bot's chat does not offer the other Bot")
 
+        XCTAssertEqual(other.value as? String, "Claude Code", "The row does not end with the Bot's runtime")
         other.tap()
         XCTAssertEqual(composer.value as? String, "Ask @Sign-in helper ", "The picked Bot does not read as its name")
         shot("bot-chat-mention-picked")

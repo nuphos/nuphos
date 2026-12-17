@@ -105,6 +105,8 @@ struct AssistantMarkdown: View {
         #if canImport(UIKit)
         theme.colors.body = .label
         theme.colors.code = .label
+        // A link, and so an `@mention` of a Bot or Task, reads in the design system's link color.
+        theme.colors.highlight = UIColor(Theme.link)
         theme.fonts.body = Theme.Text.uiFont(.body)
         theme.fonts.bold = Theme.Text.uiFont(.body, weight: .semibold)
         theme.fonts.italic = Theme.Text.italicUIFont(.body)

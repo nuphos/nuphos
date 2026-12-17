@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Testing
 @testable import nuphos_ios
 
@@ -12,6 +13,7 @@ enum SessionMentionTests {
         picksTheChatsOwnAgentsByName()
         sendsPickedNamesAsLinks()
         showsKnownLinksByName()
+        readsMentionsInTheLinkColor()
         print("Session mention passed")
     }
 
@@ -92,5 +94,17 @@ enum SessionMentionTests {
         #expect(SessionMention.named("see https://nuphos.ai/teams/\(team)/agent/other", title: { titles[$0] })
             == "see https://nuphos.ai/teams/\(team)/agent/other")
         #expect(SessionMention.named("[here](\(link))", title: { titles[$0] }) == "[here](\(link))")
+    }
+
+    /// A mention is a link, and a link reads in `Theme.link`: #2F4F7F in light, #7C9CCB in dark.
+    private static func readsMentionsInTheLinkColor() {
+        func hex(_ style: UIUserInterfaceStyle) -> UInt32 {
+            var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+            AssistantMarkdown.theme.colors.highlight
+                .resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return UInt32(r * 255 + 0.5) << 16 | UInt32(g * 255 + 0.5) << 8 | UInt32(b * 255 + 0.5)
+        }
+        #expect(hex(.light) == 0x2F4F7F)
+        #expect(hex(.dark) == 0x7C9CCB)
     }
 }

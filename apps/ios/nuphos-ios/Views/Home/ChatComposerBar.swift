@@ -359,14 +359,14 @@ struct ChatComposerBar<Controls: View>: View {
             }
             ForEach(mentionResults, id: \.sessionId) { conversation in
                 // A Bot wears its face, a Task its runtime mark, as everywhere else.
-                mentionRow(title: conversation.displayTitle) { pickMention(conversation) } icon: {
+                mentionRow(title: conversation.displayTitle, runtime: conversation.agentRuntime.map { RuntimeInstance.Provider.name($0) }) { pickMention(conversation) } icon: {
                     AgentAvatar(agentId: conversation.sessionId, runtime: conversation.agentRuntime, size: 20)
                 }
             }
         }
     }
 
-    private func mentionRow<Icon: View>(title: String, action: @escaping () -> Void,
+    private func mentionRow<Icon: View>(title: String, runtime: String? = nil, action: @escaping () -> Void,
                                         @ViewBuilder icon: () -> Icon) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
@@ -376,12 +376,20 @@ struct ChatComposerBar<Controls: View>: View {
                     .foregroundStyle(Theme.heading)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if let runtime {
+                    Text(runtime)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(runtime ?? "")
     }
 
     private func pickMention(_ conversation: any MentionTarget) {
