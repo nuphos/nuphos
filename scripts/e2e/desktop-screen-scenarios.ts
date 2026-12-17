@@ -184,10 +184,8 @@ export const desktopScreenScenarios: Scenario[] = [
     },
   },
   {
-    // #4100: instabox gives a workspace key no desktop link, so a Box's desktop opens through
-    // its own host, as any of the owner's computers does, and never asks instabox for a link.
-    // Since #7535 any teammate the Box is shared with opens it too, a former manager or not;
-    // one it is not shared with does not.
+    // #4100: a Box's desktop opens through its own host, never an instabox link. Since #7535
+    // any teammate it is shared with opens it too, a former manager or not; others do not.
     name: 'a Box’s desktop opens through its host and paints, also for a teammate it is shared with',
     expected: BOX_SCREEN_404,
     run: async (page, stack) => {
