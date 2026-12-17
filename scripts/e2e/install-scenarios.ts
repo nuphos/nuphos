@@ -192,7 +192,7 @@ export const installScenarios: Scenario[] = [
       // Only the Claude app's copy is left, and the agent runs it.
       copy('2.1.0', readFileSync(cli, 'utf8'))
       rmSync(cli)
-      await found('2.1.0')
+      await found('2.1.326')
 
       // The Claude app updates: 2.1.1 in, 2.1.0 deleted while the agent runs it.
       copy('2.1.1', `#!/bin/sh\ntouch "${ran}"\nexec node "${FIXTURE_CLAUDE}" "$@"\n`)
