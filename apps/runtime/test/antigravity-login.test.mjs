@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 
 import { agentEnv } from '../image/acp-shim.mjs'
 import { authorizePrompt, runAntigravityLogin } from '../image/antigravity-login.mjs'
 import {
+  keyFile,
   providerEnv,
   readProvider,
   removeProvider,
@@ -291,5 +293,24 @@ process.exit(process.env.GEMINI_API_KEY === '${KEY}' ? 0 : 1)
         .GEMINI_API_KEY,
       'mine',
     )
+  })
+})
+
+test('a host that clears the Gemini switch on start does not lose the key', async () => {
+  await withCli(async ({ home }) => {
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    const settings = join(home, '.gemini', 'antigravity-cli', 'settings.json')
+    await writeFile(settings, '{}\n')
+    agentEnv('antigravity', undefined, { NUPHOS_AGENT_HOME: home, HOME: home })
+    assert.equal(JSON.parse(await readFile(settings, 'utf8')).modelProvider, 'gemini')
+  })
+})
+
+test('a new provider drops the previous pasted service account key', async () => {
+  await withCli(async ({ home }) => {
+    await mkdir(dirname(keyFile(home)), { recursive: true })
+    await writeFile(keyFile(home), '{}\n')
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    assert.equal(existsSync(keyFile(home)), false)
   })
 })
