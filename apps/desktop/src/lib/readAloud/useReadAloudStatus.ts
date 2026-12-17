@@ -12,7 +12,12 @@ export const readAloudAvailable = (isMac || isWindows) && readAloudSupported()
 
 /** This reply's read-aloud status; idle while another reply is playing. */
 export function useReadAloudStatus(key: string): ReadAloudStatus {
-  const state = useSyncExternalStore(readAloudStore.subscribe, readAloudStore.get)
+  // The same snapshot on the server: static renders (tests) start idle.
+  const state = useSyncExternalStore(
+    readAloudStore.subscribe,
+    readAloudStore.get,
+    readAloudStore.get,
+  )
 
   return state.key === key ? state.status : 'idle'
 }
