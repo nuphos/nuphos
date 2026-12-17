@@ -2,6 +2,7 @@ import { config } from '@/config'
 import { VERCEL_READ_TOOL_SCHEMAS } from '@/lib/byos/vercel-read-tools'
 import { VERCEL_WRITE_TOOL_SCHEMAS } from '@/lib/byos/vercel-write-tools'
 import { composioAuthConfigId, composioRequest } from '@/lib/composio'
+import { vercelRestCall } from '@/lib/byos/vercel-rest'
 import { AppError } from '@/lib/errors'
 import { teamByosBindings } from '@/models'
 
@@ -162,9 +163,7 @@ export function vercelPermissionDenied(error: unknown): boolean {
   return typeof error === 'string' && /\(403\)|don't have permission/iu.test(error)
 }
 
-export async function executeVercelTool(
-  accountId: string,
-  userId: string,
+function checkedToolArguments(
   tool: string,
   args: Record<string, unknown>,
   options?: { writeEnabled?: boolean },
@@ -177,7 +176,37 @@ export async function executeVercelTool(
       'vercel_write_not_enabled',
       'This Vercel connection is read-only. Reconnect Vercel to authorize write access.',
     )
-  const toolArguments = vercelToolArguments(tool, args)
+
+  return vercelToolArguments(tool, args)
+}
+
+/** Runs a tool for a binding: straight against Vercel when it has an installation, else through Composio. */
+export async function executeVercelBindingTool(
+  binding: VercelIntegrationBinding,
+  tool: string,
+  args: Record<string, unknown>,
+) {
+  const options = { writeEnabled: Boolean(binding.writeEnabled) }
+
+  if (!binding.installationId)
+    return executeVercelTool(binding.composioAccountId, binding.composioUserId, tool, args, options)
+  const data = await vercelRestCall(
+    binding.installationId,
+    tool,
+    checkedToolArguments(tool, args, options),
+  )
+
+  return { successful: true, data: sanitizeVercelToolData(tool, data) }
+}
+
+export async function executeVercelTool(
+  accountId: string,
+  userId: string,
+  tool: string,
+  args: Record<string, unknown>,
+  options?: { writeEnabled?: boolean },
+) {
+  const toolArguments = checkedToolArguments(tool, args, options)
 
   await verifyVercelConnection(accountId, userId)
   const result = await composioRequest<{

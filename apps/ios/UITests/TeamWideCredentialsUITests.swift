@@ -37,9 +37,7 @@ final class TeamWideCredentialsUITests: XCTestCase {
         let composer = app.textViews.firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
-        let choose = app.buttons["Choose Credentials"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 10))
-        choose.tap()
+        app.openComposerSetting("Credentials")
         XCTAssertTrue(app.staticTexts["preview-org"].waitForExistence(timeout: 5))
         let picker = XCTAttachment(screenshot: app.screenshot())
         picker.name = "Credentials · \(name) · fixture · light"

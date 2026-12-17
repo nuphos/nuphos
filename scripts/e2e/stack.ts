@@ -119,6 +119,8 @@ export async function startStack(
     botOnboarding?: boolean
     boxes?: boolean
     freeBox?: boolean
+    /** Builds uploaded-avatar URLs on `apiUrl`, as Desktop expects; offers Boxes too (#7453). */
+    publicOrigin?: boolean
     redis?: boolean
     /** A module the backend loads first, with the environment it reads. */
     backendStub?: { preload: string; env: Record<string, string> }
@@ -155,7 +157,7 @@ export async function startStack(
     spawn(name, ['bun', 'run', '--preload', options.backendStub?.preload ?? stub, 'src/index.ts'], {
       cwd: BACKEND_DIR,
       env: {
-        ...backendEnv(port, url, mongoUri),
+        ...backendEnv(port, url, mongoUri, options),
         ...(options.boxes ? { NUPHOS_PUBLIC_BACKEND_URL: apiUrl } : {}),
         ...(options.freeBox
           ? { COMPUTER_DEFAULT_MONTHLY_HOURS: '50', COMPUTER_DEFAULT_VCPU_LIMIT: '2' }
@@ -229,7 +231,7 @@ export async function startStack(
     },
     rollBackend: async () => rollBackend(backends, startBackend),
     freezeBackend: (whileFrozen) => frozen(backends.at(-1)!, whileFrozen),
-    backendEnv: { ...backendEnv(backendPort, apiUrl, mongoUri), ...fakes },
+    backendEnv: { ...backendEnv(backendPort, apiUrl, mongoUri, options), ...fakes },
     cloudflareState: () => cloudflarePending(mongoUri)._id ?? '',
     cloudflareShare: () => cloudflarePending(mongoUri).share,
   }

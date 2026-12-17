@@ -273,17 +273,37 @@ test('a host that can reset agents says so in its status', () => {
 })
 
 // #2947: a Mac that cannot be controlled refuses its screen, and the viewer is told why.
-test('opening a desktop surfaces the host refusal word for word', async () => {
+test('opening a desktop surfaces the host refusal word for word and logs the reason', async () => {
   const reason =
     'Accessibility is not allowed for Nuphos yet. Allow it on this Mac in System Settings > Privacy & Security > Accessibility.'
   const { deps, requests } = await answering(() => ({ ok: false, error: reason }))
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
 
-  await expect(openLocalDesktop(target, 'runtime:mac', { deps })).rejects.toMatchObject({
-    status: 409,
-    code: 'agent_instance_failed',
-    message: reason,
-  })
-  expect(requests).toEqual([{ method: 'desktop', sessionId: 'runtime:mac' }])
+  try {
+    await expect(openLocalDesktop(target, 'runtime:mac', { deps })).rejects.toMatchObject({
+      status: 409,
+      code: 'agent_instance_failed',
+      message: reason,
+    })
+    expect(requests).toEqual([{ method: 'desktop', sessionId: 'runtime:mac' }])
+    const logged = warn.mock.calls
+      .map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
+      .find((line) => line.event === 'agent.local_runtime.instance_request_failed')
+
+    expect(logged).toMatchObject({
+      level: 'warn',
+      event: 'agent.local_runtime.instance_request_failed',
+      user_id: target.userId,
+      actor_id: target.actorId,
+      device_id: target.deviceId,
+      team_id: target.teamId,
+      method: 'desktop',
+      error_code: 'agent_instance_failed',
+      reason,
+    })
+  } finally {
+    warn.mockRestore()
+  }
 })
 
 // A Linux desktop pool runs its one shared desktop on :1000.

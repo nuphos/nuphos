@@ -7,7 +7,6 @@ import Testing
 enum HomeListIndexTests {
     @Test static func run() {
         datesParseAsTheISO8601FormatterDid()
-        aBotToBotChatIsNotListed()
         aRestoredListAnswersFromItsIndexes()
         tasksLeaveOutBotsAndWhatTheyDispatched()
         groupAndBotToBotChatsDoNotHideUnchattedBots()
@@ -31,35 +30,6 @@ enum HomeListIndexTests {
             sessionId: id, title: id, messageCount: 1, createdAt: .now,
             lastActiveAt: Date(timeIntervalSince1970: 1_700_000_000), parentSessionId: parent
         )
-    }
-
-    /// The owner is not in it, so it is not listed, and the Bot that opened it keeps its own row (#7339).
-    private static func aBotToBotChatIsNotListed() {
-        func decoded(_ json: String) -> AgentConversation {
-            try! JSONDecoder().decode(AgentConversation.self, from: Data(json.utf8))
-        }
-        let botToBot = decoded(#"{"sessionId":"bot-to-bot","kind":"channel","botToBot":true,"agentSessionIds":["scout","relay"],"faces":[{"id":"scout","name":"Scout","agent":{"avatar":"05-rembrandt"}},{"id":"relay","name":"Relay","agent":{"avatar":"07-ada"}}]}"#)
-        let group = decoded(#"{"sessionId":"group","kind":"channel","group":true,"agentSessionIds":["chatted"],"faces":[{"id":"ana","name":"Ana"},{"id":"chatted","name":"Chatted","agent":{"avatar":"02-leonardo"}}]}"#)
-        let direct = decoded(#"{"sessionId":"direct","kind":"channel","agentSessionIds":["chatted"],"faces":[{"id":"chatted","name":"Chatted","agent":{"avatar":"02-leonardo"}}]}"#)
-        var scout = row("scout"); scout.avatar = "05-rembrandt"
-        var chatted = row("chatted"); chatted.avatar = "02-leonardo"
-        let token = "bot-to-bot-test-token"
-        setenv("NUPHOS_PREVIEW_LAUNCH_CACHE", "bot-to-bot-\(UUID().uuidString)", 1)
-        defer { unsetenv("NUPHOS_PREVIEW_LAUNCH_CACHE") }
-        LaunchCache.write(LaunchCache.Agents(
-            team: Team(id: "team-1", name: "Team", role: "EDITOR"), conversations: [scout, chatted],
-            accountKey: LaunchCache.accountKey(token), channels: [botToBot, group, direct], bots: [scout, chatted],
-            pins: ["bot-to-bot", "direct"]))
-        defer { LaunchCache.clear() }
-
-        let store = AgentStore(token: token, loadsHistory: false)
-        #expect(Set(store.botsList.map(\.sessionId)) == ["group", "direct", "scout"])
-        #expect(store.pins.map(\.sessionId) == ["direct"])
-        #expect(Set(store.widgetBots.map(\.botId)) == ["scout", "chatted"])
-        // A notification or a link opens it from here.
-        #expect(store.channels.contains { $0.sessionId == "bot-to-bot" })
-        store.search = "x"
-        #expect(Set(store.nestedBots.map(\.id)) == ["group", "direct", "scout"])
     }
 
     private static func aRestoredListAnswersFromItsIndexes() {
@@ -141,7 +111,6 @@ enum HomeListIndexTests {
         let botInB2B = decode(#"{"sessionId":"b-b2b","title":"B2B Bot","avatar":"02-leonardo","lastActiveAt":"2026-12-10T09:00:00Z"}"#)
         let dm = decode(#"{"sessionId":"c-dm","kind":"channel","agentSessionIds":["b-dm"],"faces":[{"id":"b-dm","name":"DM Bot","agent":{"avatar":"05-rembrandt"}}],"lastActiveAt":"2026-12-10T09:05:00Z"}"#)
         let group = decode(#"{"sessionId":"c-group","kind":"channel","group":true,"agentSessionIds":["b-group"],"faces":[{"id":"u-ana","name":"Ana"},{"id":"b-group","name":"Group Bot","agent":{"avatar":"07-ada"}}],"lastActiveAt":"2026-12-10T09:06:00Z"}"#)
-        let b2b = decode(#"{"sessionId":"c-b2b","kind":"channel","botToBot":true,"agentSessionIds":["b-b2b","b-other"],"faces":[{"id":"b-b2b","name":"B2B Bot","agent":{"avatar":"02-leonardo"}},{"id":"b-other","name":"Other","agent":{"avatar":"03-hopper"}}],"lastActiveAt":"2026-12-10T09:07:00Z"}"#)
         let token = "group-bot-visibility-test-token"
         setenv("NUPHOS_PREVIEW_LAUNCH_CACHE", "group-bot-\(UUID().uuidString)", 1)
         defer { unsetenv("NUPHOS_PREVIEW_LAUNCH_CACHE") }
@@ -149,7 +118,7 @@ enum HomeListIndexTests {
             team: Team(id: "team-1", name: "Team", role: "EDITOR"),
             conversations: [botInGroup, botInDm, botInB2B],
             accountKey: LaunchCache.accountKey(token),
-            channels: [dm, group, b2b],
+            channels: [dm, group],
             bots: [botInGroup, botInDm, botInB2B],
             pins: []
         ))

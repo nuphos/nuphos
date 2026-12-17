@@ -50,6 +50,7 @@
   "agent.local_cua.approval_failed",
   "agent.local_runtime.activity_write_failed",
   "agent.local_runtime.frame_rejected",
+  "agent.local_runtime.instance_request_failed",
   "agent.local_runtime.metrics_record_failed",
   "agent.local_runtime.stream_failed",
   "agent.local_runtime.tunnel_closed",
