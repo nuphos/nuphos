@@ -150,21 +150,21 @@ When Antigravity is installed but not signed in, it shows **Sign in to use your 
     - Press **+** on the card, then choose **Sign in to Antigravity**. If Antigravity isn't on the card yet, choose **Antigravity**.
     - Or select the greyed-out Antigravity icon, then choose **Sign in**.
   </Step>
-  <Step title="Sign in with Google">
-    Choose **Sign in with Google**. A Google page opens in your browser.
+  <Step title="Open Google in your browser">
+    Choose **Google account** (for personal Google accounts), then click **Open Google**. Nuphos does not open the browser until you click this button.
   </Step>
-  <Step title="Approve access">
-    Pick your Google account and approve access. If Google shows a code, copy it and paste it into Nuphos.
+  <Step title="Approve access and connect">
+    Pick your personal Google account and approve access, copy the verification code Google displays, paste it into Nuphos, and click **Connect**.
   </Step>
 </Steps>
 
-On your own computer in the Nuphos desktop app, if you use a business or Google Cloud account that the browser sign-in does not cover, choose **Sign in in a terminal** in the sign-in dialog instead. It opens the `agy` sign-in wizard in a built-in terminal using that runtime's own sign-in storage. Finish the wizard there, then choose **Check sign-in**.
+On your own computer in the Nuphos desktop app, if you use **Google Workspace**, a **Gemini Team** plan, or **Gemini Enterprise** (including BYOID/WIF SSO), choose **Sign in in a terminal** in the sign-in dialog instead. It opens the interactive `agy` sign-in wizard in a built-in terminal using that runtime's own sign-in storage. Finish the wizard there, exit `agy`, and click **Check sign-in**. See [Antigravity](/runtimes/antigravity) for full enterprise prerequisites and remote terminal steps.
 
-You can also sign in an Antigravity runtime on any online computer from iPhone, iPad, or Android: open **Computers & runtimes**, tap the Antigravity runtime, tap **Sign In** (on Android, **Sign in**), and pick **Google account**, **Gemini API key**, or **Google Cloud**. See [Sign in a runtime](/use/mobile#sign-in-a-runtime).
+You can also sign in an Antigravity runtime on any online computer from iPhone, iPad, or Android: open **Computers & runtimes**, tap the Antigravity runtime, tap **Sign In** (on Android, **Sign in**), and pick **Google account** (tap **Open Sign-In Page** on iOS or **Open sign-in page** on Android), **Gemini API key**, or **Google Cloud**. See [Sign in a runtime](/use/mobile#sign-in-a-runtime).
 
 {/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
 
-You'll know it worked when Nuphos says **Antigravity is now signed in** and the Antigravity icon is no longer greyed out.
+You'll know it worked when adding a new runtime shows **Antigravity runtime added** with **Done** (or re-authenticating shows the toast **Antigravity is now signed in.**), and the Antigravity icon regains color and shows **Online**.
 
 {/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
 
@@ -188,7 +188,7 @@ When you add a new Antigravity runtime, the **New Antigravity runtime** dialog h
   <Step title="Pick the provider">
     In **Provider**, choose one:
     - **Custom endpoint** for a Gemini API key. Set **Base URL** to `https://generativelanguage.googleapis.com` and paste your key in **API key**.
-    - **Google Cloud** for Vertex AI. Enter your **Project ID** and **Location**, such as `global` or `us-central1`. First run `gcloud auth application-default login` on that computer. To paste a Google Cloud service account JSON key instead (or configure any remote computer or phone), use the **Sign in** flow below.
+    - **Google Cloud** for the Gemini Platform API (formerly Vertex AI). Enter your **Project ID** and **Location** (`global`, `us`, or `eu` — do not use `us-central1`; preview models and image generation require `global`). First run `gcloud auth application-default login --project <PROJECT_ID>` on that computer. To paste a Google Cloud service account JSON key instead (or configure any remote computer or phone), use the **Sign in** flow below.
   </Step>
   <Step title="Test and save">
     Choose **Test connection**, then **Save**.
@@ -200,9 +200,9 @@ You'll know it worked when the **Custom provider** section shows your provider a
 You can also set up a **Gemini API key** or **Google Cloud** directly through **Sign in** (or **Sign in to Antigravity**) on any online computer — including a server or a computer from Nuphos — from the desktop app, iPhone, iPad, or Android:
 
 - **Gemini API key:** choose **Google Gemini API** or **A gateway that serves it** (with your own **Base URL**), then enter your key in the hidden field.
-- **Google Cloud:** enter your **Google Cloud project ID** and **Location** (such as `global` or `us-central1`). If `gcloud auth application-default login` is already present on that computer, choose either **This computer's gcloud sign-in** (Application Default Credentials) or **A service account key**; otherwise Nuphos asks directly for **Service account key (JSON on one line)**. Paste your service account JSON key as a single line into the hidden field.
+- **Google Cloud:** enter your **Google Cloud project ID** and **Location** (`global`, `us`, or `eu` — do not use `us-central1`). If `gcloud auth application-default login` is already present on that computer, choose either **This computer's gcloud sign-in** (Application Default Credentials) or **A service account key**; otherwise Nuphos asks directly for **Service account key (JSON on one line)**. Paste your service account JSON key as a single line into the hidden field.
 
-The provider choice and any pasted service account key are kept privately on that computer. Signing in with a Google account later removes them.
+The provider choice and any pasted service account key from the **Sign in** flow are kept privately on that computer. Note that signing in with a Google account later does not clear a Desktop **Custom provider** configuration — click **Remove** under **Custom provider** if you want to switch back.
 
 <Note>
   With **Google Cloud**, Nuphos can't read your usage and quota, so they show as unknown.
@@ -212,14 +212,15 @@ The provider choice and any pasted service account key are kept privately on tha
 
 <AccordionGroup>
   <Accordion title="Sign in from the computer's terminal">
-    For a runtime you run in Docker, the runtime's details can show **Not signed in. Sign in here, or on the runtime’s host:** followed by a command.
-    You can sign in from that host's terminal instead of the Nuphos app:
+    For a container joined to a Nuphos team with `NUPHOS_JOIN_TOKEN`, sign in from the Nuphos app instead — do **not** run `docker exec -it <container> agy acp --login`, which writes to `/home/node/.gemini` and is ignored by the joined runtime.
+
+    For a standalone Docker runtime container (single-device mode, without `NUPHOS_JOIN_TOKEN`), persist `/home/node/.gemini` and run:
 
     ```bash
     docker exec -it <container> agy acp --login
     ```
 
-    Replace `<container>` with the name of the runtime's container. Then follow the sign-in link that `agy` prints.
+    For Gemini Enterprise, Workspace, or WIF on a standalone container, run `docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy` instead. See [Running Antigravity in Docker](/runtimes/antigravity#running-antigravity-in-docker).
   </Accordion>
 </AccordionGroup>
 

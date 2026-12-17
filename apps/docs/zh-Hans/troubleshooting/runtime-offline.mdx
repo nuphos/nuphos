@@ -147,21 +147,21 @@ irm https://antigravity.google/cli/install.ps1 | iex
     - 点击卡片上的 **+**，然后选择**登录 Antigravity**。如果卡片上还没有 Antigravity，请选择 **Antigravity**。
     - 或者选择灰色的 Antigravity 图标，然后选择**登录**。
   </Step>
-  <Step title="使用 Google 登录">
-    选择**使用 Google 登录**。浏览器中会打开一个 Google 页面。
+  <Step title="在浏览器中打开 Google">
+    选择 **Google account**（仅限个人 Google 账号），然后点击**打开 Google**。在点击此按钮前，Nuphos 不会自动打开浏览器。
   </Step>
-  <Step title="批准访问">
-    选择你的 Google 账号并批准访问。如果 Google 显示验证码，请复制它并粘贴到 Nuphos 中。
+  <Step title="批准访问并连接">
+    选择你的个人 Google 账号并批准访问，复制 Google 显示的验证码粘贴回 Nuphos，然后点击**连接**。
   </Step>
 </Steps>
 
-在你自己电脑上的 Nuphos 桌面版 App 中，如果你使用的是浏览器登录未涵盖的企业或 Google Cloud 账号，请在登录对话框中改选**在终端中登录**。它会使用该运行环境自己的登录存储位置，在内置终端中打开 `agy` 的登录向导。在终端中完成向导后，选择**检查登录状态**。
+在本机的 Nuphos 桌面版 App 中，如果你使用的是 **Google Workspace**、**Gemini Team** 套餐或 **Gemini Enterprise**（含 BYOID/WIF 单点登录），请在登录对话框中改选**在终端中登录**。它会使用该运行环境自己的登录存储位置，在内置终端中打开交互式 `agy` 登录向导。完成后退出 `agy`，再点击**检查登录状态**。完整企业前置准备和远程终端步骤请见 [Antigravity](/zh-Hans/runtimes/antigravity)。
 
-你也可以从 iPhone、iPad 或 Android 为任何在线的电脑登录 Antigravity 运行环境：打开**计算机与运行时**，点击 Antigravity 运行环境与**登录**，再选择 Google 账号（**Google account**）、Gemini API 密钥（**Gemini API key**）或 **Google Cloud**。请参阅[为运行环境登录](/zh-Hans/use/mobile#为运行环境登录)。
+你也可以从 iPhone、iPad 或 Android 为任何在线的电脑登录 Antigravity 运行环境：打开**计算机与运行时**，点击 Antigravity 运行环境与**登录**，再选择 **Google account**（iOS 点击**打开登录页面**、Android 为 **Open sign-in page**）、**Gemini API key**（Gemini API 密钥）或 **Google Cloud**。请参阅[为运行环境登录](/zh-Hans/use/mobile#为运行环境登录)。
 
 {/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
 
-当 Nuphos 提示 **Antigravity 已登录**，并且 Antigravity 图标不再是灰色时，就说明已经生效。
+当添加新运行环境显示 **Antigravity runtime added**（已添加 Antigravity 运行环境）与 **Done**（完成）（或重新认证显示提示 **Antigravity is now signed in.**），并且 Antigravity 图标恢复彩色并显示**在线**时，就说明已经生效。
 
 {/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
 
@@ -185,7 +185,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
   <Step title="选择提供商">
     在**提供商**中任选其一：
     - 使用 Gemini API 密钥时选择**自定义端点**。将**基础 URL** 设为 `https://generativelanguage.googleapis.com`，并把你的密钥粘贴到 **API 密钥**。
-    - 使用 Vertex AI 时选择 **Google Cloud**。输入你的**项目 ID** 和**位置**，例如 `global` 或 `us-central1`。请先在那台电脑上运行 `gcloud auth application-default login`。如果想改为粘贴 Google Cloud 服务账号 JSON 密钥（或在远程电脑与手机上设置），请使用下方的**登录**流程。
+    - 使用 Gemini Platform API（原 Vertex AI）时选择 **Google Cloud**。输入你的**项目 ID** 和**位置**（必须为 `global`、`us` 或 `eu`，不可使用 `us-central1`；预览模型和图片生成必须使用 `global`）。请先在那台电脑上运行 `gcloud auth application-default login --project <PROJECT_ID>`。如果想改为粘贴 Google Cloud 服务账号 JSON 密钥（或在远程电脑与手机上设置），请使用下方的**登录**流程。
   </Step>
   <Step title="测试并保存">
     选择**测试连接**，然后选择**保存**。
@@ -197,9 +197,9 @@ irm https://antigravity.google/cli/install.ps1 | iex
 你也可以在桌面版 App、iPhone、iPad 或 Android 上，直接通过**登录**（或**登录 Antigravity**）为任何在线的电脑（包括服务器或 Nuphos 提供的电脑）设置 **Gemini API 密钥**或 **Google Cloud**：
 
 - **Gemini API 密钥**（**Gemini API key**）：选择 **Google Gemini API** 或自定义网关（**A gateway that serves it**，并填入 **Base URL**），再在隐藏输入框中输入密钥。
-- **Google Cloud**：输入 **Google Cloud project ID** 和 **Location**（例如 `global` 或 `us-central1`）。如果那台电脑上已有 `gcloud auth application-default login` 的凭据，可以选择使用该电脑的 `gcloud` 登录（**This computer's gcloud sign-in**，即应用默认凭据）或服务账号密钥（**A service account key**）；如果那台电脑尚未登录 `gcloud`，Nuphos 会直接询问单行 JSON 格式的服务账号密钥（**Service account key (JSON on one line)**），将服务账号 JSON 密钥整理成单行并粘贴到隐藏输入框即可。
+- **Google Cloud**：输入 **Google Cloud project ID**（Google Cloud 项目 ID）和 **Location**（必须为 `global`、`us` 或 `eu`，不可使用 `us-central1`）。如果那台电脑上已有 `gcloud auth application-default login` 的凭据，可以选择 **This computer's gcloud sign-in**（本机的 gcloud 登录，即应用默认凭据）或 **A service account key**（服务账号密钥）；如果那台电脑尚未登录 `gcloud`，Nuphos 会直接询问 **Service account key (JSON on one line)**（单行 JSON 格式服务账号密钥），将服务账号 JSON 密钥整理成单行并粘贴到隐藏输入框即可。
 
-提供商选择与粘贴的服务账号密钥都会私密保存在那台电脑上；之后改用 Google 账号登录会一并移除它们。
+通过**登录**流程配置的提供商选择与粘贴的服务账号密钥都会私密保存在那台电脑上。请注意，之后改用 Google 账号登录并不会清除桌面版的**自定义提供商**配置；若要切回 Google 登录，请在**自定义提供商**下点击**移除**。
 
 <Note>
   使用 **Google Cloud** 时，Nuphos 无法读取你的用量和配额，因此它们会显示为未知。
@@ -209,13 +209,15 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 <AccordionGroup>
   <Accordion title="从电脑的终端登录">
-    对于在 Docker 中运行的运行环境，详情中可能会显示**未登录。请在此处登录，或在运行环境所在主机上登录：**，后面跟着一条命令。你可以改为在该主机的终端中登录，而不用 Nuphos 应用：
+    通过 `NUPHOS_JOIN_TOKEN` 加入 Nuphos 团队的容器请直接从 Nuphos App 登录——**不要**运行 `docker exec -it <container> agy acp --login`，该命令会写入 `/home/node/.gemini`，而已加入团队的运行环境会忽略该路径。
+
+    对于独立 Docker 运行环境容器（单机模式，未设 `NUPHOS_JOIN_TOKEN`），请跨重启持久化 `/home/node/.gemini` 并运行：
 
     ```bash
     docker exec -it <container> agy acp --login
     ```
 
-    把 `<container>` 替换成该运行环境所在容器的名称。然后按照 `agy` 打印出的登录链接操作。
+    如需在独立容器中登录 Gemini Enterprise、Workspace 或 WIF，请改用 `docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`。详见[在 Docker 中运行 Antigravity](/zh-Hans/runtimes/antigravity#在-docker-中运行-antigravity)。
   </Accordion>
 </AccordionGroup>
 
