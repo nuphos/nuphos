@@ -2,9 +2,10 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { appendEnvironmentBinding } from '@/lib/byos/environment-bindings'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptTailscaleClientSecret } from '@/lib/byos/secrets'
 import {
   tailscaleFederationAudience,
@@ -49,7 +50,9 @@ tailscaleClientsRoutes.get('/', async (c) => {
     { projection: { tailscaleClients: 1 } },
   )
 
-  return c.json({ clients: (doc?.tailscaleClients ?? []).map(publicView) })
+  return c.json({
+    clients: visibleBindings(doc?.tailscaleClients, c.get('userId')).map(publicView),
+  })
 })
 
 tailscaleClientsRoutes.post(

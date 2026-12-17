@@ -104,6 +104,7 @@ chain('1', [
   {
     name: 'connector sharing enforces ownership and role boundaries',
     run: async (_page, stack) => connectorSharingFlow(stack),
+    expected: /"error_code":"binding_members_retired"/,
   },
   runEndTraceScenario,
 ])

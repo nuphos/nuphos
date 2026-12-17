@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import {
   findTailscaleClient,
   findLinearWorkspace,
@@ -32,7 +33,7 @@ export function requireTailscaleClient(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findTailscaleClient(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'tailscale_client_not_bound',
@@ -80,7 +81,7 @@ export function requireLinearWorkspace(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findLinearWorkspace(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'linear_workspace_not_bound',
@@ -122,7 +123,7 @@ export function requireJiraSite(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findJiraSite(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(404, 'jira_site_not_bound', `Jira site ${param} is not bound to this team`)
     }
     c.set('jiraSiteId', param)
@@ -160,7 +161,7 @@ export function requireAsanaAccount(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findAsanaAccount(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'asana_account_not_bound',
@@ -202,7 +203,7 @@ export function requireSentryAccount(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findSentryAccount(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'sentry_account_not_bound',

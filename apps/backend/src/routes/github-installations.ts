@@ -1,9 +1,8 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
-
 import { sessionTrailer } from '@/lib/agent/github-pull-autobind'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { findGithubInstallation } from '@/lib/byos/account'
 import {
@@ -33,6 +32,8 @@ import { teamByosBindings } from '@/models'
 import { registerGithubRepoDataRoutes } from '@/routes/github-installations/repo-data'
 import { handleGithubError, publicView } from '@/routes/github-installations/shared'
 
+import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
+
 export { publicView } from '@/routes/github-installations/shared'
 
 export const githubInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
@@ -49,7 +50,7 @@ githubInstallationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    installations: (doc?.githubInstallations ?? []).map(publicView),
+    installations: visibleBindings(doc?.githubInstallations, c.get('userId')).map(publicView),
   })
 })
 

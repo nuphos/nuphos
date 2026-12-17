@@ -1,12 +1,13 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { findSupabaseIntegration } from '@/lib/byos/supabase'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { canRequestUseBinding } from '@/middleware/auth/binding-access'
 
-import type { BindingAccess, SupabaseIntegrationBinding } from '@/models'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { BindingAccess, SupabaseIntegrationBinding } from '@/models'
 import type { MiddlewareHandler } from 'hono'
 
 export type SupabaseIntegrationVariables = TeamAuthVariables & {
@@ -33,7 +34,7 @@ export function requireSupabaseIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findSupabaseIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'supabase_integration_not_bound',

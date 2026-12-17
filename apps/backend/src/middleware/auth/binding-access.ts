@@ -1,9 +1,4 @@
-import {
-  canEditAccess,
-  canPrincipalsUseAllowList,
-  canUseBinding,
-  isPrivateAccess,
-} from '@/lib/byos/access'
+import { canPrincipalsUseAllowList, canUseBinding, isPrivateAccess } from '@/lib/byos/access'
 import { AppError } from '@/lib/errors'
 
 import type { AgentRef } from '@/lib/agents/identity'

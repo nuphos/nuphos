@@ -11,8 +11,8 @@ import {
 import type { Flow } from './binding-access-scenarios.ts'
 import type { Scenario } from './ui.ts'
 
-// A team-wide listing follows each binding's own rule: an admin off its list sees a shared
-// binding, never another member's private one.
+// A team-wide listing follows each binding's own rule: an admin sees a binding shared with the
+// team, never another member's private one.
 export async function adminListingFlow(stack: Flow, log: (line: string) => void = () => {}) {
   const owner = client(stack.apiUrl, stack.token)
   const gitlab = await startFixtureGitlab(4444)
@@ -30,17 +30,12 @@ export async function adminListingFlow(stack: Flow, log: (line: string) => void 
     const path = `/teams/${stack.teamId}/gitlab-bindings`
     const listed = async () =>
       JSON.stringify((await admin('GET', `${path}/namespaces`)).body).includes(bindingId)
-    const ownerId = (
-      (await owner('GET', `${path}/${bindingId}/access`)).body as {
-        memberAllowList: string[]
-      }
-    ).memberAllowList[0]!
 
     must(!(await listed()), 'the other admin not to see the private binding in namespaces')
     log('private: the admin off its list does not see it in namespaces')
 
     const shared = await owner('PUT', `${path}/${bindingId}/access`, {
-      memberAllowList: [ownerId, listedId],
+      memberAllowList: ['*'],
     })
 
     must(shared.status === 200, `the owner to share it, got ${String(shared.status)}`)
@@ -49,7 +44,7 @@ export async function adminListingFlow(stack: Flow, log: (line: string) => void 
       (await admin('GET', `${path}/${bindingId}/token`)).status === 200,
       'the other admin to use the shared binding directly too',
     )
-    log('shared with one teammate: the admin off its list sees it, as its own routes allow')
+    log('shared with the team: the other admin sees it, as its own routes allow')
   } finally {
     gitlab.close()
   }

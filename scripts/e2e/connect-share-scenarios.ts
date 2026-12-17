@@ -62,7 +62,10 @@ export async function connectShareFlow(stack: Flow, log: (line: string) => void 
       )
       const usable = offered && opened.status === 200
 
-      must(usable || (!offered && opened.status === 403), `${label}: offered and access to agree`)
+      must(
+        usable || (!offered && [403, 404].includes(opened.status)),
+        `${label}: offered and access to agree`,
+      )
       log(
         `${label}: ${JSON.stringify(access.memberAllowList)}, other admin can use it: ${String(usable)}`,
       )

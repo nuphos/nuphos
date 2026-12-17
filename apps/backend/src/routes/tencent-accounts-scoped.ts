@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { tencentHandleFor } from '@/lib/byos/handles'
 import { listTkeClusters, generateTkeKubeconfig, tencentBootstrapRegion } from '@/lib/byos/tencent'
@@ -41,7 +42,7 @@ function requireTencentAccount(): MiddlewareHandler<{ Variables: TencentAccountV
     )
     const binding = (doc?.tencentAccounts ?? []).find((b) => b.id.equals(accountId))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(404, 'tencent_account_not_found', 'Tencent account binding not found')
     }
     c.set('tencentBinding', binding)

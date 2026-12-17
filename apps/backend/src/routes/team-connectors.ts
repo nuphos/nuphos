@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { syncZeaburProviderBindings } from '@/lib/byos/account'
 import { connectorSharing } from '@/lib/byos/connector-sharing'
 import { getDiscordConnection } from '@/lib/discord/connection'
@@ -17,11 +18,9 @@ import { publicView as asanaAccountView } from '@/routes/asana-accounts'
 import { awsAccountsView } from '@/routes/aws-accounts'
 import { azureAccountsView } from '@/routes/azure-accounts'
 import { publicView as betterStackIntegrationView } from '@/routes/betterstack-integrations'
+import { publicView as canvaIntegrationView } from '@/routes/canva-integrations'
 import { publicView as cloudflareAccountView } from '@/routes/cloudflare-accounts'
 import { publicView as figmaIntegrationView } from '@/routes/figma-integrations'
-import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
-import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
-import { publicView as canvaIntegrationView } from '@/routes/canva-integrations'
 import { gcpProjectsView } from '@/routes/gcp-projects'
 import { publicView as githubInstallationView } from '@/routes/github-installations'
 import { publicView as gitlabBindingView } from '@/routes/gitlab-bindings'
@@ -41,12 +40,14 @@ import { publicView as resendIntegrationView } from '@/routes/resend-integration
 import { publicView as secureframeIntegrationView } from '@/routes/secureframe-integrations'
 import { publicView as sentryAccountView } from '@/routes/sentry-accounts'
 import { sonarqubePublicView } from '@/routes/sonarqube-integrations'
+import { publicView as supabaseIntegrationView } from '@/routes/supabase-integrations'
 import { publicView as tailscaleClientView } from '@/routes/tailscale-clients'
 import { tencentAccountsView } from '@/routes/tencent-accounts'
 import { publicView as trelloIntegrationView } from '@/routes/trello-integrations'
 import { publicView as upstashAccountView } from '@/routes/upstash-accounts'
 import { uptimeKumaInstancesView } from '@/routes/uptime-kuma-instances'
 import { publicView as vantaIntegrationView } from '@/routes/vanta-integrations'
+import { publicView as vercelIntegrationView } from '@/routes/vercel-integrations'
 import { volcengineAccountsView } from '@/routes/volcengine-accounts'
 import { publicView as zeaburProviderView } from '@/routes/zeabur-providers'
 
@@ -118,51 +119,135 @@ teamConnectorsRoutes.get('/', async (c) => {
     sharing: connectorSharing(doc, userId, teamRole),
     aws,
     gcp,
-    cloudflare: connectorViews('cloudflare', doc?.cloudflareAccounts, cloudflareAccountView),
-    linode: connectorViews('linode', doc?.linodeAccounts, linodeAccountView),
-    hetzner: connectorViews('hetzner', doc?.hetznerAccounts, hetznerAccountView),
+    cloudflare: connectorViews(
+      'cloudflare',
+      visibleBindings(doc?.cloudflareAccounts, userId),
+      cloudflareAccountView,
+    ),
+    linode: connectorViews(
+      'linode',
+      visibleBindings(doc?.linodeAccounts, userId),
+      linodeAccountView,
+    ),
+    hetzner: connectorViews(
+      'hetzner',
+      visibleBindings(doc?.hetznerAccounts, userId),
+      hetznerAccountView,
+    ),
     tencent: tencentAccountsView(doc?.tencentAccounts, userId, teamRole),
     aliyun: aliyunAccountsView(doc?.aliyunAccounts, userId, teamRole),
     volcengine: volcengineAccountsView(doc?.volcengineAccounts, userId, teamRole),
     azure: azureAccountsView(doc?.azureAccounts, userId, teamRole),
     huawei: huaweiAccountsView(doc?.huaweiAccounts, userId, teamRole),
-    vanta: connectorViews('vanta', doc?.vantaIntegrations, vantaIntegrationView),
+    vanta: connectorViews(
+      'vanta',
+      visibleBindings(doc?.vantaIntegrations, userId),
+      vantaIntegrationView,
+    ),
     secureframe: connectorViews(
       'secureframe',
-      doc?.secureframeIntegrations,
+      visibleBindings(doc?.secureframeIntegrations, userId),
       secureframeIntegrationView,
     ),
-    sonarqube: connectorViews('sonarqube', doc?.sonarqubeIntegrations, (b) =>
-      sonarqubePublicView(b, c),
+    sonarqube: connectorViews(
+      'sonarqube',
+      visibleBindings(doc?.sonarqubeIntegrations, userId),
+      (b) => sonarqubePublicView(b, c),
     ),
-    notion: connectorViews('notion', doc?.notionIntegrations, notionIntegrationView),
-    onprem: connectorViews('onprem', doc?.onpremClusters, onpremClusterView),
-    upstash: connectorViews('upstash', doc?.upstashAccounts, upstashAccountView),
-    figma: connectorViews('figma', doc?.figmaIntegrations, figmaIntegrationView),
-    supabase: connectorViews('supabase', doc?.supabaseIntegrations, supabaseIntegrationView),
-    vercel: connectorViews('vercel', doc?.vercelIntegrations, vercelIntegrationView),
-    canva: connectorViews('canva', doc?.canvaIntegrations, canvaIntegrationView),
-    resend: connectorViews('resend', doc?.resendIntegrations, resendIntegrationView),
-    monid: connectorViews('monid', doc?.monidIntegrations, monidIntegrationView),
-    trello: connectorViews('trello', doc?.trelloIntegrations, trelloIntegrationView),
-    posthog: connectorViews('posthog', doc?.posthogIntegrations, posthogPublicView),
-    plaud: connectorViews('plaud', doc?.plaudAccounts, plaudAccountView),
+    notion: connectorViews(
+      'notion',
+      visibleBindings(doc?.notionIntegrations, userId),
+      notionIntegrationView,
+    ),
+    onprem: connectorViews(
+      'onprem',
+      visibleBindings(doc?.onpremClusters, userId),
+      onpremClusterView,
+    ),
+    upstash: connectorViews(
+      'upstash',
+      visibleBindings(doc?.upstashAccounts, userId),
+      upstashAccountView,
+    ),
+    figma: connectorViews(
+      'figma',
+      visibleBindings(doc?.figmaIntegrations, userId),
+      figmaIntegrationView,
+    ),
+    supabase: connectorViews(
+      'supabase',
+      visibleBindings(doc?.supabaseIntegrations, userId),
+      supabaseIntegrationView,
+    ),
+    vercel: connectorViews(
+      'vercel',
+      visibleBindings(doc?.vercelIntegrations, userId),
+      vercelIntegrationView,
+    ),
+    canva: connectorViews(
+      'canva',
+      visibleBindings(doc?.canvaIntegrations, userId),
+      canvaIntegrationView,
+    ),
+    resend: connectorViews(
+      'resend',
+      visibleBindings(doc?.resendIntegrations, userId),
+      resendIntegrationView,
+    ),
+    monid: connectorViews(
+      'monid',
+      visibleBindings(doc?.monidIntegrations, userId),
+      monidIntegrationView,
+    ),
+    trello: connectorViews(
+      'trello',
+      visibleBindings(doc?.trelloIntegrations, userId),
+      trelloIntegrationView,
+    ),
+    posthog: connectorViews(
+      'posthog',
+      visibleBindings(doc?.posthogIntegrations, userId),
+      posthogPublicView,
+    ),
+    plaud: connectorViews('plaud', visibleBindings(doc?.plaudAccounts, userId), plaudAccountView),
     instabox: connectorViews('instabox', doc?.instaboxAccounts, instaboxAccountView),
     betterstack: connectorViews(
       'betterstack',
-      doc?.betterStackIntegrations,
+      visibleBindings(doc?.betterStackIntegrations, userId),
       betterStackIntegrationView,
     ),
     uptimeKuma: uptimeKumaInstancesView(doc?.uptimeKumaInstances, c),
-    tailscale: connectorViews('tailscale', doc?.tailscaleClients, tailscaleClientView),
+    tailscale: connectorViews(
+      'tailscale',
+      visibleBindings(doc?.tailscaleClients, userId),
+      tailscaleClientView,
+    ),
     zeabur: zeaburBindings.flatMap(zeaburProviderView),
-    github: connectorViews('github', doc?.githubInstallations, githubInstallationView),
-    gitlab: connectorViews('gitlab', doc?.gitlabAccounts, gitlabBindingView),
-    grafana: connectorViews('grafana', doc?.grafanaInstances, (b) => grafanaInstanceView(b, c)),
-    linear: connectorViews('linear', doc?.linearWorkspaces, linearWorkspaceView),
-    jira: connectorViews('jira', doc?.jiraSites, jiraSiteView),
-    asana: connectorViews('asana', doc?.asanaAccounts, asanaAccountView),
-    sentry: connectorViews('sentry', doc?.sentryAccounts, sentryAccountView),
+    github: connectorViews(
+      'github',
+      visibleBindings(doc?.githubInstallations, userId),
+      githubInstallationView,
+    ),
+    gitlab: connectorViews(
+      'gitlab',
+      visibleBindings(doc?.gitlabAccounts, userId),
+      gitlabBindingView,
+    ),
+    grafana: connectorViews('grafana', visibleBindings(doc?.grafanaInstances, userId), (b) =>
+      grafanaInstanceView(b, c),
+    ),
+    linear: connectorViews(
+      'linear',
+      visibleBindings(doc?.linearWorkspaces, userId),
+      linearWorkspaceView,
+    ),
+    jira: connectorViews('jira', visibleBindings(doc?.jiraSites, userId), jiraSiteView),
+    asana: connectorViews('asana', visibleBindings(doc?.asanaAccounts, userId), asanaAccountView),
+    sentry: connectorViews(
+      'sentry',
+      visibleBindings(doc?.sentryAccounts, userId),
+      sentryAccountView,
+    ),
     discord,
     slack: {
       installation: slackBinding ? publicSlackInstallationView(slackBinding) : null,
