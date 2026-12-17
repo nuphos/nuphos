@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Exact iOS Dynamic Type sizes at the default category, paired with [NuphosTypography] (both share
- * tight `0.sp` tracking). Use [MaterialTheme.typography] for standard Android screens and [IosText]
- * where a view mirrors an iOS layout point-for-point.
+ * tight `0.sp` tracking). Use [NuphosTheme.type] for standard Android screens and [IosText] where a
+ * view mirrors an iOS layout point-for-point.
  */
 object IosText {
     /** `.title2` bold: 22 bold, a `ContentUnavailableView`'s title. */
@@ -36,7 +36,7 @@ object IosText {
     val caption2Mono = TextStyle(fontSize = 11.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace, letterSpacing = 0.sp)
 }
 
-/** Semantic colours not covered by [MaterialTheme.colorScheme], resolved for the active theme. */
+/** Semantic colours not covered by [NuphosTheme.colors], resolved for the active theme. */
 object IosColor {
     private val dark @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
     /** `Theme.success`: a Bot that can reply now. */

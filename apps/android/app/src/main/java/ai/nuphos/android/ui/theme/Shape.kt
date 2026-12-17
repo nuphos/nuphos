@@ -7,8 +7,8 @@ import androidx.compose.ui.unit.dp
 /**
  * Shared corner radii aligned with iOS `Theme.Radius` (`10pt` buttons, `14pt` cards).
  *
- * Prefer [androidx.compose.material3.MaterialTheme.shapes] in Compose components; use
- * [NuphosRadius] when a caller needs the raw `Dp` value (such as segmented list-row corners).
+ * Prefer [NuphosTheme.shapes] in Compose components; use [NuphosRadius] when a caller needs the
+ * raw `Dp` value (such as segmented list-row corners).
  */
 object NuphosRadius {
     val button = RoundedCornerShape(10.dp)
