@@ -371,6 +371,25 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         shot("bot-details-ios-recovered")
     }
 
+    /// A viewer who cannot read a Bot's session (404 "Conversation not found") sees no Access card
+    /// and no dead-end Retry button, while Runtime and Model still show.
+    func testMemberWithUnsharedBotHidesAccessInsteadOfRetry() throws {
+        let app = try launch(owner: false, botRead: {
+            $0 = ["status": 404, "body": ["error": ["message": "Conversation not found"]]]
+        })
+        openDetails(app)
+        let labels = app.descendants(matching: .any).matching(identifier: "bot-details-runtime")
+            .allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        XCTAssertTrue(labels.contains("Preview Box"), "The Bot's runtime is missing: \(labels)")
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 15), "The Bot's model never showed")
+        XCTAssertFalse(app.staticTexts["Access"].exists, "Access card should be hidden when the Bot session is not readable")
+        XCTAssertFalse(app.buttons["bot-details-access-retry"].exists, "Unreadable Bot session offered a dead-end Retry")
+        XCTAssertFalse(app.staticTexts["Conversation not found"].exists, "Unreadable Bot session showed a 404 error")
+        XCTAssertFalse(app.images["Read-only"].exists, "Unreadable Bot session showed read-only locks")
+        XCTAssertFalse(app.staticTexts["Triggers"].exists, "Unreadable Bot session showed Triggers")
+        shot("bot-details-ios-member-404")
+    }
+
     private func shot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name

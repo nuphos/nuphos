@@ -20,6 +20,7 @@ final class Analytics {
 private final class Backend: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var held: Set<String> = []
     nonisolated(unsafe) static var failing: Set<String> = []
+    nonisolated(unsafe) static var denied: Set<String> = []
     nonisolated(unsafe) static var reads: [String: Int] = [:]
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -35,7 +36,10 @@ private final class Backend: URLProtocol, @unchecked Sendable {
             }
             if isHeld { return }
             let fails = DispatchQueue.main.sync { Self.failing.contains(id) }
-            if fails {
+            let isDenied = DispatchQueue.main.sync { Self.denied.contains(id) }
+            if isDenied {
+                answer(url, 404, #"{"error":{"message":"Conversation not found"}}"#)
+            } else if fails {
                 answer(url, 500, #"{"error":{"message":"Synthetic failure"}}"#)
             } else {
                 answer(url, 200, """
@@ -87,6 +91,7 @@ enum CancelledChatLoadTests {
         defer { LaunchCache.clear() }
         await aCancelledLoadLeavesTheSessionUnloaded()
         await aFailedLoadRecoversOnRetry()
+        await aNotFoundLoadMarksSessionDenied()
         await aCancelledRereadKeepsLoadedState()
         await storeSessionLoadCompletesWithoutViewLoad()
         print("Cancelled chat loads passed")
@@ -137,16 +142,30 @@ enum CancelledChatLoadTests {
         await chat.load()
         check(chat.loaded, "A failed load left the session loading")
         check(chat.loadError == "Synthetic failure", "Expected Synthetic failure, got \(chat.loadError ?? "nil")")
+        check(!chat.loadDenied, "A transient 500 should not mark the session denied")
         check(!chat.canManage, "A failed load should not grant manage access")
         check(chat.credentialAccess == nil, "A failed load should not invent credentialAccess")
 
         Backend.failing = []
         await chat.load()
         check(chat.loaded, "Retry did not stay loaded")
-        check(chat.loadError == nil, "Successful retry left stale loadError=\"\(chat.loadError ?? "")\"")
+        check(chat.loadError == nil && !chat.loadDenied, "Successful retry left stale loadError=\"\(chat.loadError ?? "")\"")
         check(chat.isOwner && chat.canManage && chat.ownsChat, "Successful retry did not restore owner permissions")
         check(chat.credentialAccess?.allCredentials == true && chat.credentialAccess?.allDevices == true,
               "Successful retry did not restore credentialAccess")
+    }
+
+    /// A 404 ("Conversation not found") marks the session denied so UI hides Access instead of retrying forever.
+    @MainActor
+    private static func aNotFoundLoadMarksSessionDenied() async {
+        Backend.denied = ["bot-unshared"]
+        let chat = ChatSession(token: "token", teamId: "team", sessionId: "bot-unshared", title: "Release notes", isBot: true)
+        await chat.load()
+        Backend.denied = []
+        check(chat.loaded, "A 404 load left the session loading")
+        check(chat.loadDenied, "A 404 load did not mark loadDenied")
+        check(chat.loadError == "Conversation not found", "Expected Conversation not found, got \(chat.loadError ?? "nil")")
+        check(!chat.canManage && !chat.ownsChat, "A 404 load should not grant manage or owner access")
     }
 
     /// Cancelling a reread on an already-loaded session preserves its permissions and transcript.

@@ -93,8 +93,7 @@ struct ChannelView: View {
 
     /// A Bot's chat opens its details; a group chat lists its Bots.
     private func openDetails() {
-        if let bot = channel.botId { shownBot = botSession ?? session(of: bot, title: channel.title) }
-        else { membersOpen = channel.loaded }
+        if channel.botId != nil { shownBot = botSession } else { membersOpen = channel.loaded }
     }
 
     /// A Bot in this chat opens its details from its name; its Task and settings
@@ -131,7 +130,8 @@ struct ChannelView: View {
                 }
             }
         }
-        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
+        let access = bot.loadDenied ? nil : AnyView(BotAccessCard(bot: bot))
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: access) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)

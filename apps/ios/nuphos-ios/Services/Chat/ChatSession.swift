@@ -40,6 +40,9 @@ final class ChatSession {
     /// so the kept read is never built on or written back.
     private(set) var fromDevice = false
     private(set) var loadError: String?
+    /// True when `load()` was denied or returned 404 (e.g. viewing another member's
+    /// unshared Bot): retrying or polling cannot succeed.
+    private(set) var loadDenied = false
     /// The user asked for the stream to stop; suppresses error copy.
     private(set) var stoppedByUser = false
     /// Stop was sent; the runtime has not yet closed the turn.
@@ -415,6 +418,7 @@ final class ChatSession {
             if let shown, streaming || signature() != shown { return }
             fromDevice = false
             loadError = nil
+            loadDenied = false
             serverTail = ServerTail(detail)
             adopt(detail)
             var msgs = detail.messages
@@ -454,8 +458,17 @@ final class ChatSession {
             guard !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
             // A failed reread keeps the transcript already shown.
             guard !loaded || loadError != nil else { return }
+            loadDenied = Self.isAccessDenied(error)
             loadError = error.localizedDescription
             loaded = true
+        }
+    }
+
+    private static func isAccessDenied(_ error: Error) -> Bool {
+        switch error {
+        case NuphosAPI.Failure.http(let code, _) where code == 403 || code == 404: return true
+        case NuphosAPI.Failure.unauthorized: return true
+        default: return false
         }
     }
 
