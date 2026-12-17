@@ -12,6 +12,7 @@ const HOST_ADDRESSES = '--disable-features=WebRtcHideLocalIpsWithMdns'
 
 /** Where in the helper page a computer's screen is drawn, offered as one H.264 video track. */
 const PAGE = `(() => {
+  const MAX_INPUT = 128
   const canvas = document.createElement('canvas')
   // Only a canvas in the page is sampled for the track.
   document.body.append(canvas)
@@ -29,6 +30,11 @@ const PAGE = `(() => {
     },
     async start(iceServers) {
       pc = new RTCPeerConnection({ iceServers })
+      // The viewer's input comes through the page as text, queued with the signals.
+      pc.createDataChannel('input').onmessage = (m) => {
+        // An input event is a few dozen bytes.
+        if (typeof m.data === 'string' && m.data.length <= MAX_INPUT) out.push(JSON.stringify({ input: m.data }))
+      }
       pc.onicecandidate = (e) => e.candidate && send({ kind: 'candidate', candidate: e.candidate.toJSON() })
       const [track] = canvas.captureStream(30).getVideoTracks()
       const video = pc.addTransceiver(track, { direction: 'sendonly' })

@@ -176,3 +176,31 @@ test('a browser whose page never opens is quit, and its profile removed', async 
   await tick(300)
   assert.equal(existsSync(path.join(dir, 'exited')), true)
 })
+
+test("the viewer's input reaches the screen only while they hold control", async () => {
+  const { pool, clients, server } = await screen()
+  const fake = helper()
+  const stream = new VncStream(pool, undefined, undefined, undefined, fake.peer)
+  const input = '{"input":"{\\"k\\":\\"p\\",\\"x\\":3,\\"y\\":4,\\"b\\":1}"}'
+  const pointer = Buffer.from([5, 1, 0, 3, 0, 4])
+  const seen: Buffer[] = []
+
+  await tick()
+  stream.send(open)
+  stream.send(config)
+  await tick(200)
+  clients[1]?.on('data', (chunk: Buffer) => seen.push(chunk))
+  fake.state.out.push(input)
+  await tick()
+  assert.equal(seen.length, 0)
+  stream.send(JSON.stringify({ t: 'control', owner: 'human' }))
+  fake.state.out.push(input, '{"input":"junk"}')
+  await tick()
+  assert.deepEqual(Buffer.concat(seen), pointer)
+  stream.send(JSON.stringify({ t: 'control', owner: 'agent' }))
+  fake.state.out.push(input)
+  await tick()
+  assert.deepEqual(Buffer.concat(seen), pointer)
+  stream.close()
+  server.close()
+})
