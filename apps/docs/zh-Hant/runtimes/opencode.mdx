@@ -1,0 +1,98 @@
+---
+title: "OpenCode"
+description: "在 Nuphos 中安裝、登入與執行 OpenCode，支援免費模型、各大模型供應商、Azure OpenAI 與自訂 gateway。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **OpenCode**（`opencode`）作為執行環境。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## OpenCode 可以在哪裡執行
+
+| 電腦 | 是否支援 | `opencode` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援 | 已為你預先安裝（新團隊的免費電腦開箱即可不登入直接使用） |
+| **你的筆電或桌機** | macOS、Linux、Windows | 缺少時由 Nuphos 透過 npm 安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux、macOS 或 Docker | 由 Nuphos 安裝、手動安裝，或使用 `ghcr.io/nuphos/runtime:<tag>-opencode` |
+
+## 系統需求與安裝
+
+從**設定** → **電腦**新增 OpenCode 時，Nuphos 會透過 npm 安裝 `opencode-ai`（電腦需先安裝 Node.js）。若要手動安裝或更新：
+
+```bash
+npm install -g opencode-ai
+```
+
+Nuphos 會檢查 `PATH`、`~/.opencode/bin`，以及 macOS、Windows 與 Linux 上 OpenCode 桌面版 App 內附的 CLI。若 `opencode` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 OpenCode 旁的**尋找…**。
+
+## 選擇登入方式
+
+OpenCode 讓你免登入直接使用免費模型、登入 OpenCode 支援的任一模型供應商，或連接你自己的 gateway。
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="新增或開啟 OpenCode">
+    選擇 **+** → **OpenCode**（或**登入 OpenCode**），或選取 OpenCode 圖示並選擇**登入**。
+  </Step>
+  <Step title="選擇供應商">
+    - **免費模型（免登入）：** 選擇 **Free models** 即可立即使用 OpenCode Zen 的免費模型。
+    - **模型供應商：** 選擇 OpenAI、Anthropic、GitHub Copilot、Google、xAI、OpenRouter、OpenCode、Amazon Bedrock（Bedrock API 金鑰或 AWS 憑證與區域）或 OpenCode 支援的其他供應商，並依畫面完成 API 金鑰、裝置代碼或瀏覽器授權。
+  </Step>
+</Steps>
+
+當電腦卡片上的 OpenCode 顯示為**線上**，就代表成功了。你之後也可以在同一個 OpenCode 執行環境上登入其他供應商，一併使用它們的模型。
+
+### 使用自訂供應商或 Azure OpenAI
+
+在桌面版 App 的**這台電腦**上，你可以透過**自訂供應商**連接相容 OpenAI 的 gateway 或 Azure OpenAI：
+
+<Steps>
+  <Step title="開啟自訂供應商">
+    在**設定** → **電腦**中選取**這台電腦**上的 OpenCode，並在**自訂供應商**下選擇**設定**（新增 OpenCode 執行環境時也可直接於**提供者**選擇）。
+  </Step>
+  <Step title="填寫欄位">
+    - **自訂端點：** 輸入**基礎 URL**、選填的 **API 金鑰**（本機 gateway 可留空），以及至少一個模型 ID（每行一個，第一個為預設模型）。
+    - **Azure OpenAI：** 輸入 Azure 資源名稱（來自 `https://<resource>.openai.azure.com`）、**API 金鑰**與至少一個部署名稱。
+  </Step>
+  <Step title="測試並儲存">
+    選擇**測試連線**，再選擇**儲存**。
+  </Step>
+</Steps>
+
+當**自訂供應商**顯示你的端點與模型 ID，且 OpenCode 顯示為**線上**時，就代表成功了。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型；Bot 則在 **Bot 詳細資料** → **執行環境**中設定。
+- **用量：** OpenCode 不會在 Nuphos 中回報個別供應商的訂閱用量時段。新帳號第一個免費 Nuphos 電腦在使用入門模型時，Nuphos 會顯示免費額度進度。
+- **備援：** 設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)，讓 OpenCode 離線或失敗時自動切換。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="新增 OpenCode 時 Nuphos 要求先安裝 Node.js">
+    Nuphos 會透過 npm 安裝 `opencode-ai`。請從 `https://nodejs.org` 安裝 Node.js（或安裝 OpenCode 桌面版 App），然後再試一次。
+  </Accordion>
+  <Accordion title="自訂供應商要求至少輸入一個模型 ID 或部署名稱">
+    OpenCode 不會為自訂端點或 Azure OpenAI 自動推斷模型。請輸入至少一個正確的模型 ID 或 Azure 部署名稱（最多 50 個，每行一個）。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="Nuphos 提供的電腦" icon="cloud" href="/zh-Hant/runtimes/cloud-computer">
+    了解免費入門電腦如何預先備妥 OpenCode。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    設定備援執行環境以維持工作不中斷。
+  </Card>
+</CardGroup>

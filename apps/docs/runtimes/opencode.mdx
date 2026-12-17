@@ -1,0 +1,98 @@
+---
+title: "OpenCode"
+description: "Install, sign in to, and run OpenCode in Nuphos with free models, major model providers, Azure OpenAI, or a custom gateway."
+---
+
+This page helps you install, sign in to, and run **OpenCode** (`opencode`) as a runtime in Nuphos.
+
+A **runtime** is one coding tool installed and signed in on a **computer** — your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where OpenCode runs
+
+| Computer | Supported | How `opencode` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes | Installed for you (ready without sign-in on a new team's free starter computer) |
+| **Your laptop or desktop** | macOS, Linux, Windows | Installed by Nuphos via npm when missing, or install manually |
+| **Your own server** | Linux, macOS, or Docker | Installed by Nuphos, manually, or via `ghcr.io/nuphos/runtime:<tag>-opencode` |
+
+## Requirements and installation
+
+When you add OpenCode from **Settings** → **Computers**, Nuphos installs `opencode-ai` via npm (which requires Node.js on your computer). To install or update manually:
+
+```bash
+npm install -g opencode-ai
+```
+
+Nuphos checks your `PATH`, `~/.opencode/bin`, and the CLI bundled inside the OpenCode desktop app on macOS, Windows, and Linux. If `opencode` is installed elsewhere, choose **Locate…** next to OpenCode under **Not installed** during setup.
+
+## Choose how to sign in
+
+OpenCode lets you run without an account on free models, sign in to any provider OpenCode supports, or connect your own gateway.
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
+  </Step>
+  <Step title="Add or open OpenCode">
+    Choose **+** → **OpenCode** (or **Sign in to OpenCode**), or select the OpenCode tile and choose **Sign in**.
+  </Step>
+  <Step title="Pick a provider">
+    - **Free models (no sign-in needed):** Choose **Free models** to start right away on OpenCode Zen's free models.
+    - **Model providers:** Pick OpenAI, Anthropic, GitHub Copilot, Google, xAI, OpenRouter, OpenCode, Amazon Bedrock (with a Bedrock API key or AWS credentials and region), or any other provider OpenCode offers, then complete the API key, device-code, or browser step shown.
+  </Step>
+</Steps>
+
+You'll know it worked when OpenCode shows **Online** on the computer's card. You can sign in to additional providers later to make their models available on the same OpenCode runtime.
+
+### Use a custom provider or Azure OpenAI
+
+On **This computer** in the desktop app, you can connect an OpenAI-compatible gateway or Azure OpenAI under **Custom provider**:
+
+<Steps>
+  <Step title="Open Custom provider">
+    In **Settings** → **Computers**, select OpenCode on **This computer** and choose **Set up** under **Custom provider** (or choose the provider in **Provider** when adding a new OpenCode runtime).
+  </Step>
+  <Step title="Fill in the fields">
+    - **Custom endpoint:** Enter the **Base URL**, an optional **API key** (optional for a local gateway on this computer), and at least one **Model ID** (one per line; the first one is the default).
+    - **Azure OpenAI:** Enter your Azure **Resource name** (from `https://<resource>.openai.azure.com`), **API key**, and at least one **Deployment name**.
+  </Step>
+  <Step title="Test and save">
+    Choose **Test connection**, then **Save**.
+  </Step>
+</Steps>
+
+You'll know it worked when **Custom provider** displays your endpoint and model IDs, and OpenCode shows **Online**.
+
+## Models, usage, and limits
+
+- **Model selection:** Pick the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage:** OpenCode does not report per-provider subscription usage windows in Nuphos. On a new account's first free computer from Nuphos, Nuphos tracks the starter free credit window while you use the starter model.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) so work continues if OpenCode fails a turn or goes offline.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Nuphos asks me to install Node.js when adding OpenCode">
+    Nuphos installs OpenCode from npm (`opencode-ai`). Install Node.js from `https://nodejs.org` (or install the OpenCode desktop app), then try again.
+  </Accordion>
+  <Accordion title="Custom provider asks for at least one Model ID or Deployment name">
+    OpenCode does not infer models for custom endpoints or Azure OpenAI. Enter at least one exact model ID or Azure deployment name (up to 50, one per line).
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="A computer from Nuphos" icon="cloud" href="/runtimes/cloud-computer">
+    Learn how the free starter computer comes ready with OpenCode.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime for continuous availability.
+  </Card>
+</CardGroup>

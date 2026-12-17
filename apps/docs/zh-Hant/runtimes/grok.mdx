@@ -1,0 +1,93 @@
+---
+title: "Grok Build"
+description: "在你的電腦、伺服器或 Nuphos 提供的電腦上安裝、登入與執行 xAI Grok Build 執行環境。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **Grok Build**（`grok`）作為執行環境。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## Grok Build 可以在哪裡執行
+
+| 電腦 | 是否支援 | `grok` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援 | 已為你預先安裝 |
+| **你的筆電或桌機** | macOS、Linux、Windows | 缺少時由 Nuphos 自動安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux、macOS 或 Docker | 由 Nuphos 安裝、手動安裝，或使用 `ghcr.io/nuphos/runtime:<tag>-grok` |
+
+## 安裝
+
+從**設定** → **電腦**新增 Grok Build 時，若缺少 `grok`，Nuphos 會自動安裝。若要自行安裝：
+
+<CodeGroup>
+
+```bash macOS 與 Linux
+curl -fsSL https://x.ai/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://x.ai/cli/install.ps1 | iex
+```
+
+</CodeGroup>
+
+Nuphos 會檢查 `PATH`、`~/.grok/bin`（Windows 為 `%USERPROFILE%\.grokin`）與標準本機 bin 資料夾。若 `grok` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Grok Build 旁的**尋找…**。
+
+Grok Build 會自行更新，因此在手機版的軟體更新清單中不會另列 CLI 更新項目。
+
+## 登入
+
+Grok Build 使用 **xAI 帳號**並透過裝置授權（`https://accounts.x.ai/oauth2/device`）登入。
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="開始登入">
+    選擇 **+** → **Grok Build**（若已加入則選擇**登入 Grok Build**），或選取呈現灰色的 Grok Build 圖示並選擇**登入**。
+  </Step>
+  <Step title="在 xAI 核准存取">
+    開啟 xAI 驗證連結，輸入 Nuphos 顯示的一次性代碼並核准存取。
+  </Step>
+</Steps>
+
+當電腦卡片上的 Grok Build 顯示為**線上**，就代表成功了。
+
+### 沿用終端機登入
+
+在你自己的電腦上，如果終端機中的 `grok` 已經登入（`~/.grok/auth.json`），Nuphos 會自動連結該登入檔案，讓 Grok Build 一啟動即為登入狀態，同時保持設定彼此隔離。在 Nuphos 中登出只會移除連結，不會影響你的終端機登入；除非移除並重新加入該執行環境，否則不會再次自動連結。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型；Bot 則在 **Bot 詳細資料** → **執行環境**中設定。
+- **用量：** 在電腦上執行時，只要你的 xAI 帳號有回報，Nuphos 會顯示 Grok Build 的用量資訊。
+- **自訂供應商：** Grok Build 不使用桌面版的**自訂供應商**面板，請直接以 xAI 帳號登入。
+- **備援：** 若希望在 Grok Build 用量耗盡或離線時由其他執行環境接手，請設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="安裝 grok 後 Nuphos 仍找不到它">
+    Grok 的安裝程式會安裝到 `~/.grok/bin`（Windows 為 `%USERPROFILE%\.grokin`），不一定會更新 `PATH`。請重新開啟 Nuphos，或在設定時選擇**尋找…**直接指定 `grok`。
+  </Accordion>
+  <Accordion title="在 Nuphos 登出後想再次沿用終端機登入">
+    在 Nuphos 登出會刻意停用終端機登入連結。請直接在 Nuphos 重新登入，或移除並重新加入該台電腦上的 Grok Build 執行環境。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    在 Grok Build 用量耗盡時設定備援執行環境。
+  </Card>
+  <Card title="使用你自己的伺服器" icon="server" href="/zh-Hant/runtimes/your-server">
+    在自己的伺服器或 Docker 上全天候執行 Grok Build。
+  </Card>
+</CardGroup>
