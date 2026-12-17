@@ -1,9 +1,9 @@
 ---
 title: "Antigravity"
-description: "在 Nuphos 中安裝、登入與排解 Google Antigravity 執行環境，支援 Google 帳號、Gemini API 金鑰與 Google Cloud。"
+description: "在 Nuphos 中安裝與登入 Google Antigravity，支援 Google 帳號、Gemini Enterprise、Gemini API 金鑰與 Google Cloud。"
 ---
 
-這一頁幫助你在 Nuphos 中安裝、登入並執行 **Antigravity**（Google 的寫程式 CLI，`agy`）作為執行環境。
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **Antigravity**（Google 的寫程式 CLI，`agy`）作為執行環境——無論你使用個人 Google 帳號、**Gemini Enterprise**、Gemini API 金鑰，或 Google Cloud（Vertex AI）。
 
 **執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
 
@@ -60,13 +60,14 @@ Nuphos 會先檢查 `PATH` 中的每個資料夾，接著檢查以下預設資�
 
 ## 選擇登入方式
 
-Antigravity 在 Nuphos 中支援三種登入方式：
+Antigravity 在 Nuphos 中支援四種登入路徑：
 
 | 方式 | 最適合 | Nuphos 用量追蹤 |
 | --- | --- | --- |
-| **Google 帳號** | 個人或企業 Google 方案 | 支援（5 小時與每週時段） |
-| **Gemini API 金鑰** | 直接使用 Gemini API 或相容的 gateway | 不支援（顯示為未知） |
-| **Google Cloud** | Google Cloud 專案中的 Vertex AI | 不支援（顯示為未知） |
+| **Google 帳號** | 個人 Google 帳號與 Google Workspace 帳號 | 個人方案支援（5 小時與每週時段） |
+| **Gemini Enterprise** | Gemini Enterprise Standard／Plus 授權席次、企業 SSO（Workforce Identity Federation）或 Gemini Enterprise 隨用隨付 | 視方案而定（席次共用配額於 Gemini Admin Console 管理；隨用隨付顯示為未知） |
+| **Gemini API 金鑰** | 個人 Gemini API 金鑰或相容的 gateway | 不支援（顯示為未知） |
+| **Google Cloud（Vertex AI）** | Google Cloud 專案隨用隨付，或透過 ADC／服務帳號金鑰使用 Gemini Enterprise Agent Platform | 不支援（顯示為未知） |
 
 之後若改用 **Google 帳號**登入，Nuphos 會自動移除該執行環境先前儲存的 Gemini API 金鑰或 Google Cloud 設定。
 
@@ -89,11 +90,54 @@ Antigravity 在 Nuphos 中支援三種登入方式：
 
 當 Nuphos 顯示 **Antigravity 已登入。** 且 Antigravity 圖示顯示為**線上**時，就代表成功了。
 
-#### 在自己的電腦上使用企業或 Google Cloud 帳號
+### 方式二：使用 Gemini Enterprise 登入
 
-在你自己電腦上的 Nuphos 桌面版 App 中，如果你使用的是瀏覽器登入未涵蓋的企業或 Google Cloud 帳號，請在登入對話框底部改選**在終端機中登入**。Nuphos 會使用該執行環境專屬的登入儲存位置，在內建終端機中開啟 `agy` 登入精靈。完成精靈後，選擇**檢查登入狀態**。
+**Gemini Enterprise** 組織部署 Antigravity 的方式分為兩種：**授權席次**（Gemini Enterprise Standard 或 Plus，由 Gemini Admin Console 或 Google Cloud 主控台管理，含企業 SSO／Workforce Identity Federation），以及 **Gemini Enterprise 隨用隨付／Gemini Enterprise Agent Platform（Vertex AI）**。
 
-### 方式二：使用 Gemini API 金鑰（或自訂 gateway）
+由於 Nuphos 預設的瀏覽器登入僅涵蓋一般 Google 帳號 OAuth，無法處理 Gemini Enterprise 席次、專案或 Workforce Identity Federation 選擇流程，請依你的部署模式選擇對應步驟：
+
+<Tabs>
+  <Tab title="Gemini Enterprise 授權席次（桌面版 App）">
+    在你自己電腦上的 Nuphos 桌面版 App 中，使用**在終端機中登入**。它會使用該執行環境專屬的登入儲存位置，在內建終端機中啟動互動式 `agy` 登入精靈。
+
+    <Steps>
+      <Step title="開啟 Antigravity 登入對話框">
+        開啟**設定** → **電腦**，選取**這台電腦**上的 Antigravity 並選擇**登入**（或 **+** → **登入 Antigravity**）。
+      </Step>
+      <Step title="開啟內建 CLI 登入精靈">
+        在對話框底部選擇**在終端機中登入**。
+      </Step>
+      <Step title="在 agy 中完成 Gemini Enterprise 登入">
+        依照 `agy` 登入精靈操作：
+        - **Gemini Admin Console 授權席次（無需 GCP 專案）：** 選擇 **Continue with Google** 並使用 Workspace 或 Cloud Identity 電子郵件登入；若畫面提示方案選擇，請選取 **Gemini Enterprise**。
+        - **Google Cloud 主控台授權席次或企業 SSO：** 選擇 **Other plan options** → **Gemini Enterprise**（或 **Use a Google Cloud project** → **Continue with Google Cloud**，或使用管理員提供的 Workforce Identity Federation 網址選擇 **Use enterprise SSO**），輸入你的 Google Cloud 專案 ID 與多區域位置（`global`、`us` 或 `eu`），完成登入與授權選擇後離開 `agy`。
+      </Step>
+      <Step title="在 Nuphos 確認狀態">
+        在對話框中選擇**檢查登入狀態**。
+      </Step>
+    </Steps>
+
+    當 Antigravity 圖示不再呈現灰色並顯示為**線上**時，就代表成功了。
+  </Tab>
+  <Tab title="Gemini Enterprise 授權席次（Docker／伺服器）">
+    在使用 `ghcr.io/nuphos/runtime:<tag>-antigravity` 的自架 Docker 容器中，請啟用檔案式權杖儲存並執行一次互動式 `agy` 精靈：
+
+    ```bash
+    docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+    ```
+
+    選取你的 Google Cloud 專案與 Gemini Enterprise 授權（或企業 SSO），完成登入後離開 `agy`。請將 `/home/node/.gemini` 掛載在永久磁碟區，確保容器重啟後保留登入狀態。
+  </Tab>
+  <Tab title="Gemini Enterprise 隨用隨付（Google Cloud）">
+    若使用 Google Cloud 專案執行 **Gemini Enterprise 隨用隨付**或 **Gemini Enterprise Agent Platform（Vertex AI）**，請直接採用下方[方式四：使用 Google Cloud（Vertex AI）](#方式四使用-google-cloudvertex-ai)。此路徑支援所有線上的電腦（含遠端伺服器與 Nuphos 提供的電腦），可在桌面版、iPhone、iPad 或 Android 上完成。
+  </Tab>
+</Tabs>
+
+<Note>
+  個人 Gemini API 金鑰（BYOK）僅支援個人 Google 帳號，不支援 Gemini Enterprise 或 Google Workspace 帳號。
+</Note>
+
+### 方式三：使用 Gemini API 金鑰（或自訂 gateway）
 
 你可以透過**登入**流程在**任何線上的電腦**設定 Gemini API 金鑰或相容的 gateway，也可以在桌面版 App 的**這台電腦**上透過**自訂供應商**設定。
 
@@ -141,9 +185,9 @@ Antigravity 在 Nuphos 中支援三種登入方式：
   在 Nuphos 桌面版 App 中，於終端機環境變數設定的 `GEMINI_API_KEY` 不會傳遞給 Antigravity，請改用**自訂供應商**或**登入**流程輸入金鑰。在執行 `nuphos agent` 的伺服器或 Docker 容器中，操作者環境中的 `GEMINI_API_KEY` 與 `GOOGLE_GEMINI_BASE_URL` 會自動傳入。
 </Note>
 
-### 方式三：使用 Google Cloud（Vertex AI）
+### 方式四：使用 Google Cloud（Vertex AI）
 
-連線前，請確認你的 Google Cloud 專案已啟用 **Vertex AI API**。
+適用於 **Google Cloud 專案隨用隨付**或 **Gemini Enterprise Agent Platform（Vertex AI）**。連線前請確認 Google Cloud 專案已啟用有效帳單帳戶與 **Vertex AI API**（`aiplatform.googleapis.com`），且帳號或服務帳號具備 `roles/aiplatform.user` 角色（或 `aiplatform.endpoints.predict` 權限）。
 
 <Tabs>
   <Tab title="任何線上的電腦（登入流程）">
@@ -209,24 +253,35 @@ API 金鑰與單行服務帳號 JSON 金鑰皆在隱藏欄位中輸入。若端�
 請依[使用你自己的伺服器](/zh-Hant/runtimes/your-server#在-docker-中執行)的說明，使用 Antigravity 映像檔版本（`ghcr.io/nuphos/runtime:<tag>-antigravity`）。你可以透過 Nuphos App 登入，或在主機終端機執行：
 
 ```bash
+# 個人 Google 帳號
 docker exec -it <container> agy acp --login
+
+# Gemini Enterprise 授權席次或企業 SSO
+docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
 ```
 
-將 `<container>` 換成你的容器名稱，再開啟 `agy` 印出的登入連結。
+將 `<container>` 換成你的容器名稱，並依 `agy` 顯示的步驟完成登入。
 
 ## 模型、用量與限制
 
 - **選擇模型：** 在任務的訊息輸入框選擇模型與推理強度；Bot 則在 **Bot 詳細資料**的**執行環境**中設定。
 - **自訂供應商模型清單：** Antigravity 會直接從 Gemini API 或 Vertex AI 讀取可用模型，因此**自訂供應商**不會要求手動輸入模型 ID。
-- **用量時段（Google 帳號）：** 在**設定** → **電腦**中，Nuphos 會依模型群組顯示 Antigravity 的用量時段與重設時間：
+- **用量時段（個人 Google 帳號）：** 在**設定** → **電腦**中，Nuphos 會依模型群組顯示 Antigravity 的用量時段與重設時間：
   - **Gemini · 5-hour** 與 **Gemini · Weekly**（若方案有回報，另含 **Gemini Argon · Weekly**）
   - 第三方模型的 **Claude & GPT · 5-hour** 與 **Claude & GPT · Weekly**
-- **使用 API 金鑰或 Vertex AI 的用量：** Nuphos 無法讀取 **Gemini API 金鑰**或 **Google Cloud** 的用量與配額，畫面會顯示為未知。
+- **Gemini Enterprise 與 Google Workspace 方案：** 個人方案的 5 小時與每週重設倒數不適用於 Workspace 共用配額層級或 Gemini Enterprise 席次配額池（由 Gemini Admin Console 管理的 7 天共用配額）。Workspace 與 Gemini Enterprise 若要使用第三方模型，需由管理員在 Gemini Admin Console 啟用（Google Cloud 專案則需於 Model Garden 啟用）。
+- **使用 API 金鑰或 Google Cloud（Vertex AI）的用量：** Nuphos 無法讀取 **Gemini API 金鑰**或 **Google Cloud** 的用量與配額，畫面會顯示為未知。
 - **備援：** 當 Antigravity 執行環境用量耗盡或離線時，可在**備援**中指定其他執行環境自動接手。詳見[用量上限與備援](/zh-Hant/runtimes/usage-and-fallback)。
 
 ## 疑難排解
 
 <AccordionGroup>
+  <Accordion title="Gemini Enterprise 登入失敗、找不到方案，或遭組織原則阻擋">
+    - **授權席次或企業 SSO 請改用 CLI 精靈：** Nuphos 的瀏覽器登入僅涵蓋一般 Google 帳號 OAuth。在你自己電腦的桌面版 App 中，請選擇**在終端機中登入**，在 `agy` 精靈中選擇 **Gemini Enterprise**、輸入 Google Cloud 專案與多區域位置（`global`、`us` 或 `eu`）或選擇 **Use enterprise SSO**，完成後離開 `agy` 並選擇**檢查登入狀態**。
+    - **存取未啟用或找不到方案：** 請聯絡管理員在 **Gemini Admin Console**（`gemini.admin.google.com`）確認已啟用 Antigravity 並指派授權席次或隨用隨付額度。
+    - **Google Cloud 專案或組織原則錯誤：** 請確認專案已啟用 **Vertex AI API**（`aiplatform.googleapis.com`）與有效帳單帳戶，帳號或服務帳號具備 `roles/aiplatform.user`（或 `aiplatform.endpoints.predict`），且所選位置（`global`、`us`、`eu` 或特定區域）符合組織的 VPC Service Controls 與資料落地原則。
+    - **Gemini Enterprise 或 Workspace 看不到第三方模型：** 第三方模型需由管理員在 **Gemini Admin Console**（或 Google Cloud 專案的 Model Garden）明確啟用。
+  </Accordion>
   <Accordion title="Nuphos 顯示尚未安裝 Antigravity，或顯示「安裝此 runtime 以開始使用」">
     確認 `agy` 位於你的 `PATH` 或[Nuphos 會在哪裡尋找 `agy`](#nuphos-會在哪裡尋找-agy)所列的資料夾中。若安裝在其他位置，請在設定時的**未安裝**清單中選擇 Antigravity 旁的**尋找…**並選取 `agy` 執行檔。
   </Accordion>
