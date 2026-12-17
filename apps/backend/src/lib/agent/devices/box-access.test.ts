@@ -142,9 +142,9 @@ test('asking for your own Box without its team is a 400, not an empty answer', a
 test('only the owner passes as owner; one who uses the computer is told why, a stranger not', async () => {
   const d = deps({ granted: [laptop] })
 
-  expect(await requireDeviceOwner('owner', 't1', 'mac', 'Owner only.', deps({ own: [laptop] }))).toBe(
-    laptop,
-  )
+  expect(
+    await requireDeviceOwner('owner', 't1', 'mac', 'Owner only.', deps({ own: [laptop] })),
+  ).toBe(laptop)
   for (const actor of ['mate', 'lead'])
     await expect(requireDeviceOwner(actor, 't1', 'mac', 'Owner only.', d)).rejects.toMatchObject({
       status: 403,
@@ -159,10 +159,7 @@ test('only the owner passes as owner; one who uses the computer is told why, a s
 test('losing use spares the owner and whoever stays on the list', () => {
   const members = ['creator', 'lead', 'mate', 'other']
 
-  expect(losingUse(members, box, { everyone: false, userIds: ['mate'] })).toEqual([
-    'lead',
-    'other',
-  ])
+  expect(losingUse(members, box, { everyone: false, userIds: ['mate'] })).toEqual(['lead', 'other'])
   expect(losingUse(members, box, { everyone: false, userIds: [] })).toEqual([
     'lead',
     'mate',

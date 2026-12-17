@@ -135,7 +135,9 @@ test('teamGrant reads only the asked team', () => {
 
 test('those a grant once let manage the computer are among those who use it', () => {
   const device = {
-    access: [{ teamId: 'a', everyone: false, userIds: ['mate', 'lead'], managerIds: ['lead', 'x'] }],
+    access: [
+      { teamId: 'a', everyone: false, userIds: ['mate', 'lead'], managerIds: ['lead', 'x'] },
+    ],
   } as unknown as Parameters<typeof teamUse>[0]
 
   expect(teamUse(device, 'a')).toEqual({ everyone: false, userIds: ['mate', 'lead', 'x'] })

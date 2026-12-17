@@ -14,8 +14,7 @@ function deps(overrides: Partial<VaultComputerDeps> = {}) {
   const calls = { commands: [] as string[], added: [] as unknown[] }
   const value: VaultComputerDeps = {
     computer: async (actorId) => {
-      if (actorId !== 'aaaaaaaaaaaaaaaaaaaaaaaa')
-        throw new AppError(404, 'device_not_found', 'no')
+      if (actorId !== 'aaaaaaaaaaaaaaaaaaaaaaaa') throw new AppError(404, 'device_not_found', 'no')
 
       return { userId: 'owner', deviceId: 'box-1', label: 'Build box' }
     },

@@ -26,11 +26,7 @@ test("a computer's owner and everyone it is shared with sign its agent in", asyn
   const signers = await computerSigners('team-1', 'local_bryan_mac-1')
 
   expect(signers?.owner).toBe('bryan')
-  expect(['bryan', 'dana', 'shant'].map((id) => signers?.canSignIn(id))).toEqual([
-    true,
-    true,
-    true,
-  ])
+  expect(['bryan', 'dana', 'shant'].map((id) => signers?.canSignIn(id))).toEqual([true, true, true])
 })
 
 test('sharing it in another team counts for nothing here', async () => {
