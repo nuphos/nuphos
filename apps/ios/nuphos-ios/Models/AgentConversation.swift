@@ -415,6 +415,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     let messagesFirstIndex: Int?
     let activeRun: ActiveRun?
     let runtimeState: JSONValue?
+    let owner: AgentConversation.Owner?
     let isOwner: Bool?
     let canManage: Bool?
     let canArchive: Bool?
@@ -480,7 +481,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
+        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, owner, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
     }
 
     init(from decoder: Decoder) throws {
@@ -494,6 +495,7 @@ struct AgentConversationDetail: Decodable, Sendable {
         }
         activeRun = try? c.decodeIfPresent(ActiveRun.self, forKey: .activeRun)
         runtimeState = try c.decodeIfPresent(JSONValue.self, forKey: .runtimeState)
+        owner = try? c.decodeIfPresent(AgentConversation.Owner.self, forKey: .owner)
         isOwner = try c.decodeIfPresent(Bool.self, forKey: .isOwner)
         canManage = try c.decodeIfPresent(Bool.self, forKey: .canManage)
         canArchive = try c.decodeIfPresent(Bool.self, forKey: .canArchive)

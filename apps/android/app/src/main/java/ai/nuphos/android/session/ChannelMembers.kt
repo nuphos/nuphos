@@ -16,7 +16,7 @@ import kotlinx.coroutines.CancellationException
  * A group chat's Bots and people (#5313): adding them, removing them and leaving. People come
  * through the chat's sharing, as a Task's Share sheet invites them. The server decides who may.
  */
-class ChannelMembers(private val transport: Transport, private val viewerId: String?) {
+class ChannelMembers(private val transport: Transport, private val viewerId: String?, private val ownerId: () -> String? = { null }) {
     /** The chat's sharing routes, and its Bots'. */
     interface Transport : SharingTransport {
         suspend fun addBot(botId: String)
@@ -34,7 +34,7 @@ class ChannelMembers(private val transport: Transport, private val viewerId: Str
     data class Failure(@StringRes val message: Int, val retry: suspend () -> Unit)
 
     // Anyone in a chat invites people; removing them stays the owner's (the list only offers it to them).
-    val sharing = SharingState(transport) { true }
+    val sharing = SharingState(transport, ownerId = ownerId) { true }
     val people: List<SessionAccess.Participant> get() = sharing.access?.participants.orEmpty()
     val isOwner get() = people.any { it.id == viewerId && it.isOwner }
     /** Who the chat passes to when its owner leaves: the next person after them, as the server picks. */

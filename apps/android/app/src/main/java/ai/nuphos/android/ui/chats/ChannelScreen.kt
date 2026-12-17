@@ -262,7 +262,7 @@ fun ChannelScreen(
     }
     LaunchedEffect(memberBot) { if (memberBot?.needsLoad == true) memberBot.load() }
     var showMembers by remember(session.channelId) { mutableStateOf(false) }
-    val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
+    val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) { session.ownerId ?: if (session.isOwner) viewerId else null } } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
         yourBots = store.addableBots,
