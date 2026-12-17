@@ -13,7 +13,7 @@ test('Firebase discovery reuses the Google Cloud connection entry and selection'
   assert.equal(matches.length, 1)
   assert.equal(matches[0].key, 'gcp')
   assert.match(matches[0].name, /Firebase/)
-  assert.match(matches[0].description, /project and app inventory/)
+  assert.match(matches[0].description, /Firebase projects, Hosting/)
 })
 
 test('Firebase credential discovery keeps the existing GCP binding identifiers', () => {
