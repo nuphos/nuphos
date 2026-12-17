@@ -24,12 +24,17 @@ one unless it is shared with them. For what roles do control, see
 
 | Level | Who has it | What they can do |
 | --- | --- | --- |
-| **Owner** | The person whose computer it is, or who rented it from Nuphos | Everything, including choosing who manages it |
-| **Manage** | Teammates the owner picks | Everything in **Use**, plus open a terminal, sign the computer's agents in or out, add runtimes, rename it, and choose who can use it |
-| **Use** | Teammates the owner or a manager picks, or everyone in the team | Run their Tasks on the computer's agents |
+| **Owner** | The person whose computer it is, or who rented it from Nuphos | Everything in **Use**, plus choose who it is shared with, rename it, see when and from where it was last online, and revoke its credentials |
+| **Use** | Teammates the owner picks, or everyone in the team | Run their Tasks on the computer's agents, run commands and open terminals on it, upload and download files, sign its agents in or out, add runtimes, open its desktop, pause or resume it, add it to the Vault, and see its access history |
 | **No access** | Everyone else | Nothing. The computer doesn't appear for them |
 
-Only the owner can choose who manages a computer.
+Only the owner can change who a computer is shared with. A team Admin can also
+delete a computer the team rents from Nuphos.
+
+Computers used to have a separate **Manage** level. Anyone who had it now has
+**Use**, which still lets them run commands, open terminals and sign its agents
+in or out. Only the owner can now rename the computer or change who it is shared
+with.
 
 ## Share your computer
 
@@ -42,7 +47,7 @@ Only the owner can choose who manages a computer.
   </Step>
   <Step title="Pick who can use it">
     Turn on **Everyone in this team, including people who join later**, or set
-    **Use** or **Manage** next to each person.
+    **Use** or **No access** next to each person.
   </Step>
   <Step title="Save">
     Click **Save**.
@@ -92,13 +97,12 @@ To keep these risks small:
 Open the same sharing window, change who has access, and click **Save**:
 
 - **Personal computer:** Turn off **Everyone in this team, including people who join
-  later** to remove team-wide access. That switch leaves individual **Use** and
-  **Manage** grants in place — to remove a person or stop all sharing, also set each
-  teammate to **No access** before you click **Save** (only the owner can remove a
-  manager).
+  later** to remove team-wide access. That switch leaves individual **Use** grants
+  in place. To remove a person or stop all sharing, also set each teammate to
+  **No access** before you click **Save**.
 - **Computer from Nuphos:** Under **Specific people**, uncheck anyone you want to
   remove, or choose **Private** to remove team-wide and individual **Use** access
-  (its owner and any managers still keep access).
+  (its owner still keeps access).
 
 Anyone who loses access has their open Tasks on that computer closed.
 
