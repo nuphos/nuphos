@@ -233,12 +233,10 @@ export function byosIntegrationsConfig() {
       webhookSecret: optional('NUPHOS_COMPOSIO_WEBHOOK_SECRET'),
     },
     vercel: {
-      // The deployment's own Vercel integration (Integration Console). The
-      // backend renews 1-hour access tokens with it.
+      // The deployment's own Vercel integration; the backend renews 1-hour tokens with it.
       clientId: optional('VERCEL_CLIENT_ID'),
       clientSecret: optional('VERCEL_CLIENT_SECRET'),
-      // Overridden only by tests, which point it at a local stand-in.
-      apiBaseUrl: optional('VERCEL_API_BASE_URL') ?? 'https://api.vercel.com',
+      apiBaseUrl: 'https://api.vercel.com',
     },
     linear: {
       // OAuth2 app the team authorises against. Linear has a single hosted
