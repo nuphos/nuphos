@@ -28,7 +28,11 @@ import { useJumpToLatest } from './useJumpToLatest'
 import { useTranscriptPageKeys } from './useTranscriptPageKeys'
 
 import type { ConversationProps } from './conversationProps'
-import type { Tab } from './model'
+import type { Message, Tab } from './model'
+
+const hasPendingApproval = (message: Message) =>
+  message.role === 'assistant' &&
+  message.parts.some((part) => part.type === 'tool' && part.state === 'approval-requested')
 
 export function Conversation({
   tab,
@@ -248,6 +252,8 @@ function RetainedConversation({ tab, ...props }: ConversationProps) {
   const { callActive, visible, deferredCount } = useLiveVoiceTranscript(
     shown.sessionId,
     shown.messages,
+    true,
+    hasPendingApproval,
   )
   const displayTab = useMemo(
     () => (visible === shown.messages ? shown : { ...shown, messages: [...visible] }),

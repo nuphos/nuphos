@@ -11,6 +11,7 @@ export function useLiveVoiceTranscript<T extends { id: string }>(
   sessionId: string,
   messages: T[],
   ready = true,
+  keepVisible?: (message: T) => boolean,
 ) {
   const call = useLiveCall()
   const callActive = callIsOpen(call) && call.sessionId === sessionId
@@ -25,8 +26,8 @@ export function useLiveVoiceTranscript<T extends { id: string }>(
   }, [callActive, ready, baseline, sessionId, messages])
 
   const partitioned = useMemo(
-    () => partitionCallMessages(messages, baseline, callActive),
-    [messages, baseline, callActive],
+    () => partitionCallMessages(messages, baseline, callActive, keepVisible),
+    [messages, baseline, callActive, keepVisible],
   )
 
   return { callActive, ...partitioned }

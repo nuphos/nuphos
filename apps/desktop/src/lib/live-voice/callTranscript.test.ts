@@ -64,3 +64,51 @@ test('holds all call-period messages when the chat was empty before the call or 
   assert.deepEqual(scrolledTail.visible, [])
   assert.equal(scrolledTail.deferredCount, 2)
 })
+
+test('keeps call-period messages matched by keepVisible (unresolved approvals) visible while deferring the rest', () => {
+  type Item = { id: string; pendingApproval?: boolean }
+  const isApproval = (item: Item) => item.pendingApproval === true
+  const list: Item[] = [
+    { id: 'h1' },
+    { id: 'v-user' },
+    { id: 'v-approval', pendingApproval: true },
+    { id: 'v-reply' },
+  ]
+
+  const during = partitionCallMessages(list, new Set(['h1']), true, isApproval)
+
+  assert.deepEqual(
+    during.visible.map((m) => m.id),
+    ['h1', 'v-approval'],
+  )
+  assert.equal(during.deferredCount, 2)
+
+  // Once the approval is resolved, the message folds back into the held transcript.
+  const resolved: Item[] = [
+    { id: 'h1' },
+    { id: 'v-user' },
+    { id: 'v-approval', pendingApproval: false },
+    { id: 'v-reply' },
+  ]
+  const afterApproval = partitionCallMessages(resolved, new Set(['h1']), true, isApproval)
+
+  assert.deepEqual(
+    afterApproval.visible.map((m) => m.id),
+    ['h1'],
+  )
+  assert.equal(afterApproval.deferredCount, 3)
+
+  // Works identically when the chat started empty before the call.
+  const fromEmpty = partitionCallMessages(
+    [{ id: 'v-user' }, { id: 'v-approval', pendingApproval: true }],
+    new Set(),
+    true,
+    isApproval,
+  )
+
+  assert.deepEqual(
+    fromEmpty.visible.map((m) => m.id),
+    ['v-approval'],
+  )
+  assert.equal(fromEmpty.deferredCount, 1)
+})
