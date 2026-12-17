@@ -52,9 +52,7 @@ export async function resolveAvailableLocalExecDevices(
       .map(async (device): Promise<AvailableDevice | null> => {
         if (!device.available && !device.box?.ready) return null
         // A device removed or unshared since the list was read is just not offered.
-        const target = await requireDeviceUse(userId, ctx.teamId, device.deviceId).catch(
-          () => null,
-        )
+        const target = await requireDeviceUse(userId, ctx.teamId, device.deviceId).catch(() => null)
 
         if (!target?.allowLocalExec) return null
         // Only a computer whose runtime can open a terminal is offered one; a Box's cannot.

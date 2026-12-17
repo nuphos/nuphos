@@ -51,11 +51,7 @@ export function nextBoxLabel(labels: string[]): string {
 
 export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   const routes = new Hono<{ Variables: AuthVariables }>()
-  const viewOrGone = async (
-    device: AgentDevice,
-    level: DeviceAccessLevel,
-    online?: boolean,
-  ) => {
+  const viewOrGone = async (device: AgentDevice, level: DeviceAccessLevel, online?: boolean) => {
     const view = await deviceView(deps, device, level, online)
 
     if (!view) throw new AppError(404, 'not_found', 'This computer no longer exists')

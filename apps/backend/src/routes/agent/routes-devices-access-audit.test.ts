@@ -131,20 +131,23 @@ describe('GET /agent/devices/:deviceId/access-audit', () => {
     expect(body.entries[0]?.owner).toEqual({ from: 'gone', to: 'boss' })
   })
 
-  test('a manager reads a team computer they do not own, scoped to its stored owner', async () => {
-    devices = [teamBox({ managerIds: ['user-1'] })]
-
-    expect((await read('b1')).status).toBe(200)
-    expect(queries).toEqual([
-      { scope: { ownerUserId: 'host', deviceId: 'b1', teamId: 'team-1' }, options: { limit: 20 } },
-    ])
+  test('anyone it is shared with reads a team computer they do not own, scoped to its stored owner', async () => {
+    for (const grant of [{ userIds: ['user-1'] }, { everyone: true }, { managerIds: ['user-1'] }]) {
+      devices = [teamBox(grant)]
+      queries.length = 0
+      expect((await read('b1')).status).toBe(200)
+      expect(queries).toEqual([
+        {
+          scope: { ownerUserId: 'host', deviceId: 'b1', teamId: 'team-1' },
+          options: { limit: 20 },
+        },
+      ])
+    }
   })
 
-  test('using a computer is not enough, and neither is a team role', async () => {
-    devices = [teamBox({ userIds: ['user-1'] })]
-    expect((await read('b1')).status).toBe(404)
-    // The caller administers the team; that grants nothing on a computer.
-    devices = [teamBox({ everyone: true })]
+  test('a team role is not enough', async () => {
+    // The caller administers the team; that grants nothing on a computer not shared with them.
+    devices = [teamBox({ userIds: ['someone-else'] })]
     expect((await read('b1')).status).toBe(404)
     expect(queries).toEqual([])
   })
@@ -152,7 +155,7 @@ describe('GET /agent/devices/:deviceId/access-audit', () => {
   test('other people’s computers, other teams and a missing team are refused before any query', async () => {
     devices = [computer('user-2', 'd2')]
     expect((await read('d2')).status).toBe(404)
-    // Managing it in team-1 says nothing about team-2, where the caller is no member.
+    // Using it in team-1 says nothing about team-2, where the caller is no member.
     devices = [teamBox({ managerIds: ['user-1'] })]
     expect((await read('b1', 'teamId=team-2')).status).toBe(404)
     devices = [computer('user-1', 'd1')]

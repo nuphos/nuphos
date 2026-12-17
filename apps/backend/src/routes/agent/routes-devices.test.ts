@@ -98,6 +98,7 @@ function buildApp(box: BoxDeps | null = null) {
       },
       setTeamUse: async (userId, deviceId, teamId, use) => {
         const device = devices[key(userId, deviceId)]
+
         // Like the store, a write folds any managers kept from before #7535 away.
         if (device) device.access = [{ teamId, ...use, managerIds: [] }]
 
@@ -913,7 +914,12 @@ describe('agent device routes', () => {
       const refused = await put({ everyone: false, userIds: ['alice'] })
 
       expect(refused.status).toBe(403)
-      expect(await refused.json()).toEqual({ error: 'owner_only' })
+      expect(await refused.json()).toMatchObject({
+        error: {
+          code: 'owner_only',
+          message: 'Only the owner of this computer can change who it is shared with.',
+        },
+      })
     }
     role = null
     expect((await put({ everyone: false, userIds: ['alice'] })).status).toBe(404)
@@ -992,7 +998,11 @@ describe('agent device routes', () => {
     })
     // A teammate's, shared with the caller as a manager before #7535.
     delete devices[key('user-1', 'b1')]
-    devices[key('host-owner', 'b1')] = { ...target, userId: 'host-owner', access: boxDevice('host-owner', 'b1').access }
+    devices[key('host-owner', 'b1')] = {
+      ...target,
+      userId: 'host-owner',
+      access: boxDevice('host-owner', 'b1').access,
+    }
     const member = await list()
 
     expect(member?.access).toBe('manage')

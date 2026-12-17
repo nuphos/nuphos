@@ -56,11 +56,7 @@ async function view(device: AgentDevice) {
 }
 
 /** A computer on one of the team's instabox accounts that the caller may act on at `level`. */
-async function requireAgentBox(
-  ctx: PreviewToolContext,
-  deviceId: string,
-  level: 'use' | 'owner',
-) {
+async function requireAgentBox(ctx: PreviewToolContext, deviceId: string, level: 'use' | 'owner') {
   const device = await requireDeviceAccess(ctx.userId, ctx.teamId, deviceId, level)
 
   const accountId = device.box?.accountId
@@ -175,11 +171,7 @@ export function boxToolModule(
         })
         .strict(),
       execute: async ({ deviceId, action }) => {
-        const device = await requireAgentBox(
-          ctx,
-          deviceId,
-          action === 'delete' ? 'owner' : 'use',
-        )
+        const device = await requireAgentBox(ctx, deviceId, action === 'delete' ? 'owner' : 'use')
         const { userId } = device
 
         if (action === 'stop') await pauseBox(userId, deviceId)
