@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { vercelConnectLink } from '@/lib/byos/vercel'
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -75,6 +75,7 @@ vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), 
 
   await vercelPendingOAuth().insertOne({
     ...(await requestedBindingShare(c)),
+    ...((await requestedWriteConsent(c)) && { writeConsent: true }),
     _id: state,
     teamId,
     requesterUserId,
@@ -138,7 +139,7 @@ vercelIntegrationsRoutes.route('/:integrationId', integrationScoped)
 
 type Draft = Pick<
   VercelIntegrationBinding,
-  'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
+  'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy' | 'writeEnabled'
 >
 
 export async function persistVercelBinding(
@@ -154,7 +155,7 @@ export async function persistVercelBinding(
     ...draft,
     id: new ObjectId(),
     label: `${draft.handle} · ${createdAt.toISOString().slice(0, 10)}`,
-    writeEnabled: true,
+    writeEnabled: draft.writeEnabled === true,
     createdAt,
     access,
   }
