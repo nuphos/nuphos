@@ -62,9 +62,8 @@ test('the authority recorded is what the actor held before the change', () => {
   // A Box's owner is whoever made it, not the host account it runs under.
   expect(authorityOf('creator')).toBe('owner')
   expect(authorityOf('host')).toBeNull()
-  expect(authorityOf('lead')).toBe('manage')
-  // Using it is not managing it: such a change is recorded as unauthorized, not hidden.
-  expect(authorityOf('mate')).toBeNull()
+  // Only the owner changes access (#7535): anyone else's change is recorded as unauthorized.
+  for (const actor of ['lead', 'mate']) expect(authorityOf(actor)).toBeNull()
 })
 
 test('the owner it records is always box-access’s deviceOwner', () => {
