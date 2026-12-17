@@ -321,7 +321,7 @@ struct ModelSettingsSheet: View {
                         }
                         ForEach(config.options) { option in
                             Section(option.name) {
-                                ForEach(option.options.filter { option.kind == .fast || ($0.value.lowercased() != "default" && !["default", "default model", "agent default", "runtime default"].contains($0.name.lowercased())) }) { choice in
+                                ForEach(option.choices) { choice in
                                     Button {
                                         Task { await select(option.id, choice.value) }
                                     } label: {

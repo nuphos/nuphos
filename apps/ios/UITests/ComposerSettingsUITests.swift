@@ -25,7 +25,16 @@ final class ComposerSettingsUITests: XCTestCase {
 
         // A row opens its picker once the popover has closed.
         app.buttons["composer.setting.Computers"].tap()
-        XCTAssertTrue(app.staticTexts["Demo MacBook"].waitForExistence(timeout: 5), "Computers did not open its picker")
+        let computer = app.staticTexts["Demo MacBook"]
+        XCTAssertTrue(computer.waitForExistence(timeout: 5), "Computers did not open its picker")
+
+        // A change made there is still there, and the row counts it, when the settings open again.
+        computer.tap()
+        app.navigationBars.buttons["Done"].tap()
+        settings.tap()
+        let row = app.buttons["composer.setting.Computers"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.hasSuffix("1"), "Computers does not count the picked computer: \(row.label)")
     }
 
     private func launch() throws -> XCUIApplication {

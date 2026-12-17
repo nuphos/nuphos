@@ -217,7 +217,7 @@ struct ComposerControls: View {
                     }
                 }
             )) {
-                ForEach(option.options.filter { option.kind == .fast || $0.value.lowercased() != "default" }) { Text($0.name).tag($0.value) }
+                ForEach(option.choices) { Text($0.name).tag($0.value) }
             }
             .labelsHidden()
             .tint(Theme.muted)
@@ -230,6 +230,7 @@ struct ComposerControls: View {
         Button {
             guard let open else { return }
             showSettings = false
+            // A sheet cannot present while the popover is still leaving.
             Task { try? await Task.sleep(for: .milliseconds(350)); open() }
         } label: {
             HStack(spacing: 8) {
