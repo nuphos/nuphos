@@ -57,9 +57,9 @@ struct AgentSetupView: View {
 
     private var connected: Bool { login?.state == "connected" }
     /// A computer's runtime that is signed in already. Signing in again first signs it out,
-    /// so this shows its status and asks before that (#7530).
+    /// so this shows its status and asks before that (#7530). One its quota says needs a sign-in is not.
     private var signedIn: Bool {
-        login == nil && !agentStarting
+        login == nil && !agentStarting && store.quotas[runtime.id]?.needsSignIn != true
             && (store.runtimes.first { $0.id == runtime.id } ?? runtime).local?.signedIn == true
     }
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
