@@ -14,7 +14,8 @@
     "release": "vite build && electron-builder --publish always",
     "local-runtime:prepare": "node local-runtime/prepare.mjs",
     "postinstall": "node scripts/prepare-terminal.mjs",
-    "test:ui": "node scripts/test-ui.mjs"
+    "test:ui": "node scripts/test-ui.mjs",
+    "test:sandbox-frames": "electron scripts/sandbox-frames-smoke.cjs"
   },
   "dependencies": {
     "@kubernetes/client-node": "^2.0.0",

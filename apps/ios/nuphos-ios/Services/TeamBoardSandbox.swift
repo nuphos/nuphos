@@ -152,7 +152,6 @@ enum TeamBoardSandbox {
     private static func bridgeScript(boardId: String, nonce: String, theme: String) -> String {
         """
         (function(){
-        ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
         window.open=function(){return null};
         var nonce=\(jsString(nonce)),seq=0,pending={},listeners=[];
         var board={id:\(jsString(boardId)),theme:\(jsString(theme))};

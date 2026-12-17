@@ -173,6 +173,7 @@ private struct TeamBoardWebView: UIViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
         configuration.dataDetectorTypes = []
+        SandboxFrames.install(on: configuration)
         configuration.userContentController.add(WeakHandler(context.coordinator), name: TeamBoardSandbox.messageHandlerName)
 
         let view = WKWebView(frame: .zero, configuration: configuration)

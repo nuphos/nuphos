@@ -55,6 +55,7 @@ private struct VisualizeWebView: UIViewRepresentable {
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
+        SandboxFrames.install(on: configuration)
         configuration.userContentController.add(WeakHandler(context.coordinator), name: "nuphos")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.isOpaque = false

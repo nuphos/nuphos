@@ -80,7 +80,6 @@ enum Visualize {
     var post=function(t,v){window.webkit.messageHandlers.nuphos.postMessage({t:t,v:v})};
     var NuphosBridge={height:function(h){post('h',h)},prompt:function(s){post('p',s)},open:function(u){post('o',u)}};
     var max=\(promptMax),listeners=[];
-    ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
     function prompt(type,text){
     if(typeof text!=='string')return false;text=text.trim();
     if(!text||text.length>max){console.warn('nuphos.'+type+'Prompt: text must be 1-'+max+' characters');return false}
@@ -145,6 +144,7 @@ enum Visualize {
     /// A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
     /// page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
     static func stripResourceHints(_ html: String) -> String {
+        let html = stripShadowRoots(html)
         guard html.range(of: "link", options: .caseInsensitive) != nil else { return html }
         let tag = #"<link\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#
         let hint = #"(?<![\w-])rel\s*=\s*(?:"[^"]*|'[^']*|[^\s"'>]*)(?<![\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\w-])"#
@@ -153,6 +153,19 @@ enum Visualize {
         for match in regex.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
             guard let range = Range(match.range, in: result), result[range].range(of: hint, options: [.regularExpression, .caseInsensitive]) != nil else { continue }
             result.removeSubrange(range)
+        }
+        return result
+    }
+
+    /// The parser makes a `<template shadowrootmode>` into a shadow root before any script runs, so the
+    /// frame guard (SandboxFrames) never sees an `<iframe>` inside one. Renaming the attribute leaves an inert template.
+    static func stripShadowRoots(_ html: String) -> String {
+        guard html.range(of: "shadowroot", options: .caseInsensitive) != nil,
+              let tag = try? NSRegularExpression(pattern: #"<template\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#, options: .caseInsensitive) else { return html }
+        var result = html
+        for match in tag.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
+            guard let range = Range(match.range, in: result) else { continue }
+            result.replaceSubrange(range, with: result[range].replacingOccurrences(of: #"(?<![\w-])shadowroot"#, with: "data-removed-shadowroot", options: [.regularExpression, .caseInsensitive]))
         }
         return result
     }
