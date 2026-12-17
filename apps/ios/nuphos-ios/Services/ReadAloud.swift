@@ -13,7 +13,7 @@ import UIKit
 final class ReadAloud: NSObject {
     static let shared = ReadAloud()
 
-    enum State: Equatable { case idle, speaking, paused }
+    enum State: Equatable { case idle, speaking }
 
     private(set) var state = State.idle
     /// The message being read, and the conversation it is in.
@@ -35,7 +35,7 @@ final class ReadAloud: NSObject {
     func isReading(_ messageId: String) -> Bool { state != .idle && self.messageId == messageId }
 
     /// The room the capsule takes at the top of the session's transcript, so it
-    /// covers no message: its 32-point buttons, 6 points around them, 8 above.
+    /// covers no message: its 32-point stop button, 6 points around it, 8 above.
     func capsuleInset(in sessionId: String) -> CGFloat {
         state != .idle && self.sessionId == sessionId ? 52 : 0
     }
@@ -64,17 +64,6 @@ final class ReadAloud: NSObject {
         self.messageId = messageId
         self.sessionId = sessionId
         state = .speaking
-    }
-
-    func pause() {
-        guard state == .speaking else { return }
-        if synthesizer.pauseSpeaking(at: .word) { state = .paused }
-    }
-
-    func resume() {
-        guard state == .paused else { return }
-        activateAudioSession()
-        if synthesizer.continueSpeaking() { state = .speaking }
     }
 
     func stop() {
@@ -137,11 +126,11 @@ final class ReadAloud: NSObject {
             guard raw == AVAudioSession.InterruptionType.began.rawValue else { return }
             MainActor.assumeIsolated { ReadAloud.shared.stop() }
         })
-        // Headphones taken out pause it rather than play out loud.
+        // Headphones taken out stop it rather than play out loud.
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { note in
             let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             guard raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-            MainActor.assumeIsolated { ReadAloud.shared.pause() }
+            MainActor.assumeIsolated { ReadAloud.shared.stop() }
         })
         #endif
         #if canImport(UIKit)

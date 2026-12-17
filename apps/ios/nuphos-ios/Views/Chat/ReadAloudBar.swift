@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The capsule at the top of a conversation while one of its replies is read
-/// aloud: pause or resume, and stop. Styled like the reaction notice above it.
+/// aloud, so it can be stopped after scrolling away from that reply.
+/// Styled like the reaction notice above it.
 struct ReadAloudBar: View {
     let reader: ReadAloud
 
@@ -12,24 +13,11 @@ struct ReadAloudBar: View {
                 .foregroundStyle(Theme.link)
                 .symbolEffect(.variableColor.iterative, isActive: reader.state == .speaking)
                 .accessibilityHidden(true)
-            Text(reader.state == .paused ? "Paused" : "Reading aloud")
+            Text("Reading aloud")
                 .font(Theme.Text.label.weight(.semibold))
                 .foregroundStyle(Theme.heading)
                 .lineLimit(1)
                 .accessibilityIdentifier("read-aloud.status")
-            Button {
-                reader.state == .paused ? reader.resume() : reader.pause()
-            } label: {
-                Image(systemName: reader.state == .paused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.heading)
-                    .frame(width: 32, height: 32)
-                    .background(Theme.muted.opacity(0.2), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(reader.state == .paused ? "Resume reading" : "Pause reading")
-            .accessibilityIdentifier("read-aloud.pause")
             Button {
                 reader.stop()
             } label: {
@@ -49,5 +37,32 @@ struct ReadAloudBar: View {
         .padding(.horizontal, 16).padding(.top, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("read-aloud.bar")
+    }
+}
+
+/// Under a finished agent reply, as on Desktop: a speaker that reads the reply
+/// aloud and, in the same place, a stop while it is being read. It watches the
+/// reader itself, since the transcript redraws a row only when the row changes.
+struct ReadAloudButton: View {
+    var reader = ReadAloud.shared
+    let messageId: String
+    let action: () -> Void
+
+    var body: some View {
+        let reading = reader.isReading(messageId)
+        Button(action: action) {
+            LucideIcon(reading ? "square" : "volume-2", size: 16)
+                .foregroundStyle(reading ? Theme.link : Theme.muted)
+                .animation(.easeOut(duration: 0.15), value: reading)
+                // A 44-point target that takes only the icon's room in the
+                // layout, so the icon lines up with the reply's text.
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -14)
+        .padding(.vertical, -8)
+        .accessibilityLabel(reading ? "Stop reading" : "Read aloud")
+        .accessibilityIdentifier("read-aloud.button")
     }
 }

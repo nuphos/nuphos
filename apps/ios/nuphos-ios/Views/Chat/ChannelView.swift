@@ -901,8 +901,14 @@ private struct ChannelPostRow: View {
                     }
                     #endif
                 }
-                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
-                                     onAdd: canReact ? { pickingReaction = true } : nil)
+                if canReadAloud {
+                    HStack(alignment: .center, spacing: 14) {
+                        ReadAloudButton(messageId: post.id, action: toggleReadAloud)
+                        reactions
+                    }
+                } else {
+                    reactions
+                }
             }
             if !mine { Spacer(minLength: 48) }
         }
@@ -917,6 +923,11 @@ private struct ChannelPostRow: View {
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
             if canReadAloud { Button(reader.isReading(post.id) ? "Stop reading" : "Read aloud") { toggleReadAloud() } }
         }
+    }
+
+    private var reactions: some View {
+        MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                             onAdd: canReact ? { pickingReaction = true } : nil)
     }
 
     private var reader: ReadAloud { ReadAloud.shared }
