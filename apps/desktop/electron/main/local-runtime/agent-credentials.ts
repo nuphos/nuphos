@@ -21,7 +21,12 @@ const CREDENTIAL_FILES: Partial<Record<LocalAgentProvider, readonly string[]>> =
   codex: ['auth.json', '.nuphos-auth-revision'],
   // The CLI's token file, where an added agent or a Box keeps it (FILE_LOGIN_ENV). The computer's
   // own Antigravity on a person's computer signs in with the OS keyring, which is never deleted.
-  antigravity: ['.gemini/antigravity-cli/antigravity-oauth-token'],
+  // A Gemini API key or Google Cloud project signed in through Nuphos is saved beside it.
+  antigravity: [
+    '.gemini/antigravity-cli/antigravity-oauth-token',
+    '.nuphos/antigravity-provider.json',
+    '.nuphos/antigravity-adc.json',
+  ],
   // OpenCode 1.x; 2.x keeps its credentials in a database, which logoutOpenCode empties.
   opencode: ['.local/share/opencode/auth.json'],
   // The token file beside MiniMax's LOGIN_FILE state.

@@ -143,7 +143,7 @@ async function laptopRegistered(
 }
 
 /** A running Box, as box-scenarios makes one; `remove` takes it away again. A teammate's is
- *  shared with this person, who may use it but not manage it. */
+ *  shared with this person, who may use it but not rename or reshare it. */
 async function boxRegistered(stack: Stack, box: string | { label: string; ownerId: string }) {
   const { label, ownerId } = typeof box === 'string' ? { label: box, ownerId: undefined } : box
   const deviceId = randomUUID()

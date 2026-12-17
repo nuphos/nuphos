@@ -17,12 +17,12 @@ import type { AgentDevice } from './store'
 import type { NuphosTeamRole } from '@/lib/identity/types'
 
 /**
- * What a person may do with a computer: `use` runs its agents through Nuphos; `manage` also opens
- * a shell on it, signs its agents in and out, and chooses who uses it.
+ * What a person may do with a computer: `use` runs its agents, opens a shell on it and signs its
+ * agents in and out; its `owner` also chooses who uses it, renames and removes it (#7535).
  */
-export type DeviceAccessLevel = 'use' | 'manage' | 'owner'
+export type DeviceAccessLevel = 'use' | 'owner'
 
-const RANK: Record<DeviceAccessLevel, number> = { use: 0, manage: 1, owner: 2 }
+const RANK: Record<DeviceAccessLevel, number> = { use: 0, owner: 1 }
 
 /** Whether `access` allows what `needed` asks for. */
 export function allows(access: DeviceAccessLevel | null, needed: DeviceAccessLevel): boolean {
@@ -38,61 +38,11 @@ export function deviceOwner(device: AgentDevice): string {
 export function losingUse(
   memberIds: string[],
   device: AgentDevice,
-  teamId: string,
   use: { everyone: boolean; userIds: string[] },
-  /** The team's managers after the change; its current ones when it leaves them as they are. */
-  managers: string[] = teamGrant(device, teamId)?.managerIds ?? [],
 ): string[] {
   return use.everyone
     ? []
-    : memberIds.filter(
-        (id) => id !== deviceOwner(device) && !managers.includes(id) && !use.userIds.includes(id),
-      )
-}
-
-/**
- * Who manages the computer in this team after a share request. Only its owner names managers,
- * from the team's other members, and a manager may repeat them but not change them. A request
- * that names none, from a release that knows only the use list, keeps the managers it still
- * lets use the computer when it comes from the owner, and all of them from a manager. `read` is
- * set when the result follows from the managers as read, so the write can check they still are.
- */
-export function chosenManagers(
-  device: AgentDevice,
-  /** Who asks, in which team. */
-  { userId, teamId }: { userId: string; teamId: string },
-  memberIds: string[],
-  { managerIds: requested }: { managerIds?: string[] },
-  use: { everyone: boolean; userIds: string[] },
-): { ids: string[]; read?: string[] } {
-  const current = teamGrant(device, teamId)?.managerIds ?? []
-  const owner = deviceOwner(device)
-
-  if (requested === undefined) {
-    const kept =
-      userId !== owner || use.everyone ? current : current.filter((id) => use.userIds.includes(id))
-
-    return { ids: kept, read: current }
-  }
-  const asked = [...new Set(requested.filter((id) => id !== owner))]
-  const same = asked.length === current.length && asked.every((id) => current.includes(id))
-
-  if (userId !== owner && !same)
-    throw new AppError(403, 'owner_only', 'Only the owner of this computer chooses who manages it.')
-  const managers = asked.filter((id) => memberIds.includes(id))
-
-  return userId === owner ? { ids: managers } : { ids: managers, read: current }
-}
-
-/**
- * Managing a computer includes using it, so its managers stay in the use list too: a release
- * that knows only that list still lets them use it.
- */
-export function withManagers(
-  use: { everyone: boolean; userIds: string[] },
-  managers: string[],
-): { everyone: boolean; userIds: string[] } {
-  return { everyone: use.everyone, userIds: [...new Set([...use.userIds, ...managers])] }
+    : memberIds.filter((id) => id !== deviceOwner(device) && !use.userIds.includes(id))
 }
 
 /** The requested access, keeping only the team's current members, each once. */
@@ -125,8 +75,9 @@ export const deviceAccessDeps: DeviceAccessDeps = {
 }
 
 /**
- * The owner has every right; in the team asked about, a grant's managers manage and the
- * rest it names use. A cloud computer counts only in its own team. Team roles confer nothing.
+ * The owner has every right; in the team asked about, everyone a grant names uses it, those it
+ * named as managers before #7535 too. A cloud computer counts only in its own team. Team roles
+ * confer nothing.
  */
 export function deviceAccess(
   device: AgentDevice,
@@ -138,9 +89,10 @@ export function deviceAccess(
   const grant = teamId ? teamGrant(device, teamId) : undefined
 
   if (!grant) return null
-  if (grant.managerIds.includes(actorId)) return 'manage'
 
-  return grant.everyone || grant.userIds.includes(actorId) ? 'use' : null
+  return grant.everyone || grant.userIds.includes(actorId) || grant.managerIds.includes(actorId)
+    ? 'use'
+    : null
 }
 
 /** A teammate's computer counts only while its owner is still in the team. */
@@ -216,6 +168,25 @@ export async function requireDeviceAccess(
 
   if (!device || !allows(deviceAccess(device, actorId, teamId), level))
     throw new AppError(404, 'device_not_found', 'Device is not available')
+
+  return device
+}
+
+/**
+ * The computer, when the actor owns it: 403 `owner_only` with `refusal` for one who only uses it,
+ * so a client that still offers them the action can say why.
+ */
+export async function requireDeviceOwner(
+  actorId: string,
+  teamId: string | undefined,
+  deviceId: string,
+  refusal: string,
+  deps: DeviceAccessDeps = deviceAccessDeps,
+): Promise<AgentDevice> {
+  const device = await requireDeviceAccess(actorId, teamId, deviceId, 'use', deps)
+
+  if (!allows(deviceAccess(device, actorId, teamId), 'owner'))
+    throw new AppError(403, 'owner_only', refusal)
 
   return device
 }

@@ -8,7 +8,7 @@
 import { ObjectId } from 'mongodb'
 
 import { dispatchLocalExec } from '@/lib/agent/devices/dispatch'
-import { requireShellAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { AppError } from '@/lib/errors'
 import { users } from '@/lib/identity/shared'
 import { addVaultDevice, devices, itemView, items } from '@/lib/vault'
@@ -36,7 +36,7 @@ export type VaultComputerDeps = {
 }
 
 const defaultDeps: VaultComputerDeps = {
-  computer: (actorId, teamId, deviceId) => requireShellAccess(actorId, teamId, deviceId, 'exec'),
+  computer: (actorId, teamId, deviceId) => requireDeviceUse(actorId, teamId, deviceId),
   run: (actorId, teamId, deviceId, command) =>
     dispatchLocalExec(actorId, deviceId, command, { teamId }),
   addVaultDevice,

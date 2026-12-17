@@ -1,7 +1,4 @@
-import { withShare } from './binding-access'
 import { call } from './client'
-
-import type { BindingShare } from './binding-access'
 
 export type VantaIntegration = {
   id: string
@@ -81,12 +78,11 @@ export async function bindVantaIntegration(
   label: string,
   clientId: string,
   clientSecret: string,
-  share?: BindingShare,
 ): Promise<VantaIntegration> {
   return call<VantaIntegration>(
     'POST',
     `/teams/${teamId}/vanta-integrations`,
-    withShare({ label, clientId, clientSecret }, share),
+    { label, clientId, clientSecret },
     { retry: false },
   )
 }
@@ -114,12 +110,11 @@ export async function bindSecureframeIntegration(
   region: 'us' | 'uk',
   apiKey: string,
   apiSecret: string,
-  share?: BindingShare,
 ): Promise<SecureframeIntegration> {
   return call<SecureframeIntegration>(
     'POST',
     `/teams/${teamId}/secureframe-integrations`,
-    withShare({ label, region, apiKey, apiSecret }, share),
+    { label, region, apiKey, apiSecret },
     { retry: false },
   )
 }
@@ -198,12 +193,11 @@ export async function bindNotionIntegration(
   teamId: string,
   label: string,
   token: string,
-  share?: BindingShare,
 ): Promise<NotionIntegration> {
   return call<NotionIntegration>(
     'POST',
     `/teams/${teamId}/notion-integrations`,
-    withShare({ label, token }, share),
+    { label, token },
     { retry: false },
   )
 }

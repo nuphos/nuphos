@@ -131,3 +131,28 @@ test('an account from a backend without status stays connected', async () => {
   assert.deepEqual(buttons(container), ['Disconnect octo-dev'])
   await unmount()
 })
+
+test('Reconnect required stays outside the truncated login so a long email cannot clip it', async () => {
+  const { container, unmount } = await render(
+    createElement(PersonalAccountLines, {
+      accounts: [
+        account(
+          'a-very-long-address-for-a-mailbox@a-long-example-domain.com',
+          'reconnect_required',
+        ),
+      ],
+      busy: false,
+      canAddMore: false,
+      onDisconnect: ignore,
+      onReconnect: ignore,
+      onConnectAnother: ignore,
+    }),
+  )
+  const status = [...container.querySelectorAll('span')].find((s) =>
+    s.textContent?.includes('Reconnect required'),
+  )
+
+  assert.ok(status)
+  assert.equal(status.closest('.truncate'), null)
+  await unmount()
+})

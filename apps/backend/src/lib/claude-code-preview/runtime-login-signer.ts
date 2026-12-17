@@ -2,7 +2,7 @@ import { registryKey } from '@/lib/agent/devices/agent-registry'
 import { endAgentSignIn, recordAgentSignIn } from '@/lib/agent/devices/agent-sign-ins'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { requireAgentSignInAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { hostResets, requestAgentReset } from '@/lib/agent/devices/pending-resets'
 import { agentDevices } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
@@ -108,7 +108,7 @@ export async function noteSignIn(
 }
 
 function managesComputer(doc: RuntimeLoginDoc, deviceId: string): Promise<boolean> {
-  return requireAgentSignInAccess(doc.userId ?? '', doc.teamId, deviceId).then(
+  return requireDeviceUse(doc.userId ?? '', doc.teamId, deviceId).then(
     () => true,
     () => false,
   )

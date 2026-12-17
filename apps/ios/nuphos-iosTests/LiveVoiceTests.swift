@@ -248,6 +248,41 @@ struct LiveVoiceTests {
         #expect(session.phase == .ended(.subscriptionRequired))
     }
 
+    // MARK: - Deferred transcript partitioning
+
+    @Test func partitionsCallPostsUntilCallEnds() {
+        let h0 = ChannelPost(id: "h0", senderId: "u1", isAgent: false, name: "Alex", text: "Earlier page", sentAt: .now)
+        let h1 = ChannelPost(id: "h1", senderId: "u1", isAgent: false, name: "Alex", text: "Before call", sentAt: .now)
+        let v1 = ChannelPost(id: "v1", senderId: "u1", isAgent: false, name: "Alex", text: "Spoken question", sentAt: .now)
+        let v2 = ChannelPost(id: "v2", senderId: "bot-1", isAgent: true, name: "Bot", text: "Spoken answer", sentAt: .now)
+        let baseline: Set<String> = ["h1"]
+
+        // Before speaking: pre-call history stays visible with zero deferred count.
+        let beforeSpeech = LiveVoiceSession.partitionPosts([h1], baselineIds: baseline, callActive: true)
+        #expect(beforeSpeech.visible.map(\.id) == ["h1"])
+        #expect(beforeSpeech.deferredCount == 0)
+
+        // During call: spoken posts and Bot replies are held back, while earlier pages remain visible.
+        let duringCall = LiveVoiceSession.partitionPosts([h0, h1, v1, v2], baselineIds: baseline, callActive: true)
+        #expect(duringCall.visible.map(\.id) == ["h0", "h1"])
+        #expect(duringCall.deferredCount == 2)
+
+        // Empty chat before call: all call-period posts stay hidden while active.
+        let fromEmpty = LiveVoiceSession.partitionPosts([v1, v2], baselineIds: [], callActive: true)
+        #expect(fromEmpty.visible.isEmpty)
+        #expect(fromEmpty.deferredCount == 2)
+
+        // Baseline scrolled off tail: all posts in tail stay hidden while active.
+        let scrolled = LiveVoiceSession.partitionPosts([v1, v2], baselineIds: ["old-id"], callActive: true)
+        #expect(scrolled.visible.isEmpty)
+        #expect(scrolled.deferredCount == 2)
+
+        // Call ended: all posts expand immediately.
+        let afterCall = LiveVoiceSession.partitionPosts([h0, h1, v1, v2], baselineIds: baseline, callActive: false)
+        #expect(afterCall.visible.map(\.id) == ["h0", "h1", "v1", "v2"])
+        #expect(afterCall.deferredCount == 0)
+    }
+
     @Test func sessionHandlesMicDeniedWithoutMintingToken() async {
         let api = MockVoiceAPI()
         let link = MockChannelLink(botId: "bot-1")

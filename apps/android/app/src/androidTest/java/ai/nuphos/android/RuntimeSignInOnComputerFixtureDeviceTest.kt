@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * A signed-out runtime on a computer the viewer manages signs in from the phone, Box or not,
  * as on Desktop and iOS (#5852). A teammate's computer the viewer only uses still asks its owner.
+ * A signed-in one says so, and signs in again only after asking, since that signs it out first (#7530).
  * Synthetic HTTP only: never touches a live API.
  */
 @RunWith(AndroidJUnit4::class)
@@ -72,6 +73,8 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
             val (code, body) = when {
                 path.endsWith("/own-runtime/login") && request.method == "POST" -> { starts.incrementAndGet(); 202 to login }
                 path.endsWith("/own-runtime/status") -> 200 to """{"online":true}"""
+                path.endsWith("/signed-in-runtime/login") && request.method == "POST" -> { starts.incrementAndGet(); 202 to login }
+                path.endsWith("/signed-in-runtime/status") -> 200 to """{"online":true}"""
                 path.endsWith("/login") && starts.get() == 0 -> 404 to """{"error":{"code":"runtime_login_not_found","message":"none"}}"""
                 path.endsWith("/login") -> 200 to login
                 path.endsWith("/agent-runtimes") -> 200 to """{"runtimes":[
@@ -80,7 +83,9 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                     {"id":"teammate-runtime","provider":"claude-code","label":"Claude Code in Teammate Mac","status":"active","kind":"local",
                      "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}},
                     {"id":"unknown-runtime","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local",
-                     "local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":false}}]}"""
+                     "local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":false}},
+                    {"id":"signed-in-runtime","provider":"grok","label":"Grok in Synthetic Mac","status":"active","kind":"local",
+                     "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":true}}]}"""
                 path.endsWith("/agent-runtimes/quota") -> 200 to quotas
                 // No computer is a Box: one the viewer owns, one a teammate lets them use, one whose access is not given.
                 path.endsWith("/agent/devices") -> 200 to """{"devices":[
@@ -185,6 +190,31 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
         shot("teammate-computer-asks-owner")
         assertEquals(0, starts.get())
+    }
+
+    /** Signing in again signs the runtime out first, so a signed-in one opens on its status and asks first (#7530). */
+    @Test fun aSignedInRuntimeSaysSoAndAsksBeforeSigningInAgain() {
+        openRuntime("signed-in-runtime")
+        val signedIn = compose.activity.getString(R.string.agent_signin_signed_in)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(signedIn).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
+        shot("signed-in-status")
+
+        val ask = compose.activity.getString(R.string.agent_sign_in_again_title)
+        compose.onNodeWithTag("runtime-sign-in-again").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(ask).fetchSemanticsNodes().isNotEmpty() }
+        shot("sign-in-again-confirmation")
+        compose.onNodeWithText(compose.activity.getString(R.string.cancel)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(ask).assertDoesNotExist()
+        compose.onNodeWithText(signedIn).assertExists()
+        assertEquals(0, starts.get())
+
+        compose.onNodeWithTag("runtime-sign-in-again").performScrollTo().performClick()
+        compose.onNodeWithTag("runtime-sign-in-again-confirm").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Synthetic method").fetchSemanticsNodes().isNotEmpty() }
+        shot("sign-in-again-started")
+        assertEquals(1, starts.get())
     }
 
     /** A computer whose access is not given is not one the viewer manages, as RuntimeDevice.canManage reads it. */

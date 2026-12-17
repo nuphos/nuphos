@@ -77,6 +77,7 @@ import androidx.compose.foundation.layout.heightIn
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosRadius
+import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -165,6 +166,7 @@ internal fun BotQuestionCard(
                         question.typed, answersInPlace, onAnswer, asides, lettered)
                     else {
                         if (secret != null) AskedSecretCard(question, secret)
+                        else if (question.signsInOnDesktop) QuestionDesktopSignIn()
                         else {
                             val own = question.personalCredentials?.map(::ownCredentialName)
                                 ?.foldIndexed("") { index, all, name -> if (index == 0) name else stringResource(R.string.chats_question_credentials_and, all, name) }
@@ -201,10 +203,15 @@ internal fun ownCredentialName(id: String): String = OnboardingConnectors.tool(i
 /** More than about four lines of text, as #2879 cuts the body: shown collapsed until asked for. */
 internal fun isLongBody(text: String): Boolean = text.trim().lines().size > 4 || text.length > 240
 
-/** One (label, reply) per option, possibly none; null for a secret or a connection, answered in their own way. */
+/** In place of the connect button on a question that signs in to a custom MCP server, in the Inbox and a Bot's chat. */
+@Composable
+internal fun QuestionDesktopSignIn() = Text(stringResource(R.string.chats_question_desktop_sign_in),
+    Modifier.testTag("bot-question-desktop-sign-in"), style = IosText.subheadline, color = NuphosTheme.colors.textSecondary)
+
+/** One (label, reply) per option, possibly none; null for a secret or a connection, answered in their own way, or a sign-in on Desktop. */
 internal fun cardReplies(question: BotQuestion): List<Pair<String, String>>? {
     val request = question.request
-    if (request.secretName != null || question.connectable) return null
+    if (request.secretName != null || question.connectable || question.signsInOnDesktop) return null
     return request.options.orEmpty().filter { it.isNotBlank() }.map { it to it }
 }
 

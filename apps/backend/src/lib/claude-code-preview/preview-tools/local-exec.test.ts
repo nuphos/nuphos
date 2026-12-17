@@ -40,7 +40,8 @@ const options: AgentCredentialOptions = {
   devices: [
     { deviceId: 'mac', label: 'MacBook', platform: 'darwin', available: true },
     { deviceId: 'pc', label: 'Desktop PC', platform: 'win32', available: true },
-    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: true },
+    // Listed as unavailable, as a computer with local exec off always is.
+    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: false },
     { deviceId: 'asleep', label: 'Asleep', platform: 'darwin', available: false },
     {
       deviceId: 'box',
@@ -110,7 +111,8 @@ useLocalRuntimePresence({ runtimePresenceStore: () => presence })
 useAutoModeStore({ getSessionBypass: () => Promise.resolve(false) })
 useAgentRunStore({ getActiveAgentRunForSession: () => Promise.resolve(null) })
 
-const { localExecToolModule, resolveAvailableLocalExecDevices } = await import('./local-exec')
+const { localExecToolModule, resolveAvailableLocalExecDevices, resolveLocalExecDevices } =
+  await import('./local-exec')
 
 const ctx = { userId: 'u1', teamId: 't1', sessionId: 'conv-1', locale: 'en' }
 
@@ -196,6 +198,18 @@ test('offers a terminal only on a computer whose runtime reports it can open one
 
   expect(terminals.map((device) => device.deviceId)).toEqual(['mac'])
   expect(devices.map((device) => device.deviceId)).toEqual(['mac', 'box'])
+})
+
+test('says why each other selected computer is not offered', async () => {
+  const { unavailable } = await resolveLocalExecDevices(ctx)
+
+  expect(unavailable).toEqual([
+    { deviceId: 'locked', label: 'Locked', reason: 'local_exec_off' },
+    { deviceId: 'asleep', label: 'Asleep', reason: 'offline' },
+    { deviceId: 'broken', label: 'Broken box', reason: 'offline' },
+    // Selected, then unshared: no longer listed to the owner.
+    { deviceId: 'gone', reason: 'not_shared' },
+  ])
 })
 
 describe('approval on a runtime that does not ask', () => {

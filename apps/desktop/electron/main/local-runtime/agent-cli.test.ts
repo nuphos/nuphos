@@ -25,7 +25,7 @@ test(
     const node = `'${process.execPath.replaceAll("'", "'\\''")}'`
     const source = `#!/bin/sh
 exec ${node} - "$@" <<'NUPHOS_TEST_JS'
-if (process.argv.includes('--version')) console.log('2.1.0');
+if (process.argv.includes('--version')) console.log('2.1.326');
 else {
   const e = process.env;
   if (e.ANTHROPIC_API_KEY || e.OPENAI_API_KEY) throw new Error('shell credential leaked');
@@ -49,7 +49,7 @@ NUPHOS_TEST_JS
     assert.deepEqual(await probeAgentCli('codex', env, isolated), {
       installed: true,
       path: path.join(dir, 'codex'),
-      version: '2.1.0',
+      version: '2.1.326',
       loggedIn: true,
       account: 'ChatGPT',
     })
@@ -114,7 +114,7 @@ test(
     writeFileSync(
       path.join(dir, 'claude'),
       // `claude auth status` refreshes an expired token and can lose the rotated one.
-      `#!/bin/sh\ncase "$*" in *auth*) : > ${JSON.stringify(path.join(dir, 'auth-ran'))};; esac\nexec ${node} -e 'console.log("2.1.0")'\n`,
+      `#!/bin/sh\ncase "$*" in *auth*) : > ${JSON.stringify(path.join(dir, 'auth-ran'))};; esac\nexec ${node} -e 'console.log("2.1.326")'\n`,
       { mode: 0o700 },
     )
     const authRan = path.join(dir, 'auth-ran')
@@ -146,7 +146,7 @@ test(
     assert.deepEqual(await probeAgentCli('claude-code', env, home), {
       installed: true,
       path: path.join(dir, 'claude'),
-      version: '2.1.0',
+      version: '2.1.326',
       loggedIn: true,
       account: 'a@example.com',
     })
@@ -266,6 +266,30 @@ test(
       loggedIn: true,
       account: 'OpenCode Console',
     })
+  },
+)
+
+test(
+  'a Claude Code CLI too old to read MCP servers over stdin asks for an update instead of starting',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-claude-version-'))
+    const file = path.join(dir, 'claude')
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const probe = (version: string) => {
+      writeFileSync(file, `#!/bin/sh\necho "${version} (Claude Code)"\n`, { mode: 0o700 })
+
+      return probeAgentCli('claude-code', { HOME: dir, PATH: dir }, path.join(dir, 'home'))
+    }
+
+    assert.deepEqual(await probe('2.1.318'), {
+      installed: false,
+      error:
+        'Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+    })
+    assert.equal((await probe('2.1.326')).installed, true)
+    assert.equal((await probe('2.2.0')).installed, true)
   },
 )
 

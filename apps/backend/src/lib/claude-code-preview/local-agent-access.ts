@@ -1,5 +1,5 @@
 import { agentSignIn } from '@/lib/agent/devices/agent-sign-ins'
-import { requireAgentSignInAccess, requireDeviceUse } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { agentDevices } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 
@@ -11,8 +11,8 @@ import type { LocalAgentRef } from '@/lib/agent/devices/local-runtime/address'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
 /**
- * The computer, when the actor may reach this agent for `purpose`: signing it in takes managing
- * the computer; running or steering it takes using it, and a sign-in that is still current.
+ * The computer, when the actor may reach this agent for `purpose`: any of them takes using the
+ * computer; running or steering it also takes a sign-in that is still current.
  * Other control (stopping or checking a turn) takes only using it, so a turn running when its
  * sign-in ended can still be stopped.
  */
@@ -23,7 +23,6 @@ export async function requireLocalAgentAccess(
   purpose: 'transport' | 'steer' | 'control' | 'login',
   access: DeviceAccessDeps,
 ): Promise<AgentDevice> {
-  if (purpose === 'login') return requireAgentSignInAccess(userId, teamId, ref.deviceId, access)
   const device = await requireDeviceUse(userId, teamId, ref.deviceId, access)
 
   if ((purpose === 'transport' || purpose === 'steer') && agentSignIn(device, ref)?.endedAt)

@@ -19,7 +19,11 @@ function host(delayMs) {
     let stage = 0
     let buffer = Buffer.alloc(0)
 
+    // The probe hangs up with frames still due; those late writes are not a failure.
+    socket.on('error', () => {})
     socket.write('RFB 003.008\n')
+    // The probe hangs up when its run ends, often with a frame still due or in flight.
+    socket.on('error', () => {})
     socket.on('data', (chunk) => {
       buffer = Buffer.concat([buffer, chunk])
       for (;;) {
@@ -56,7 +60,7 @@ function host(delayMs) {
         rect.writeUInt16BE(1, 2)
         rect.writeUInt16BE(2, 8)
         rect.writeUInt16BE(1, 10)
-        setTimeout(() => socket.write(rect), delayMs)
+        setTimeout(() => socket.writable && socket.write(rect), delayMs)
       }
     })
   })

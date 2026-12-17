@@ -9,7 +9,6 @@ import {
   getConversationBySessionId,
   getReadableConversation,
   recordAgentEvent,
-  renameConversation,
   setConversationParent,
   setMessageFeedback,
   syncConversationTranscript,
@@ -123,25 +122,6 @@ agent.patch('/conversations/:sessionId/credentials', async (c) => {
   await answerCredentialAsks(target, addedCredentialIds(stored?.credentialAccess, access))
 
   return c.json({ credentialAccess: credentialAccessResponse(access), options })
-})
-
-agent.patch('/conversations/:sessionId/title', async (c) => {
-  const body = await c.req.json<Record<string, unknown>>()
-  const title = z.string().trim().min(1).max(120).safeParse(body.title)
-
-  if (!title.success)
-    throw new AppError(400, 'invalid_request', 'Title must contain 1–120 characters')
-  const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.teamId))
-  const found = await renameConversation(
-    c.req.param('sessionId'),
-    c.get('userId'),
-    teamId,
-    title.data,
-  )
-
-  if (!found) throw new AppError(404, 'not_found', 'Conversation not found')
-
-  return c.json({ title: title.data })
 })
 
 agent.patch('/conversations/:sessionId/archive', async (c) => {

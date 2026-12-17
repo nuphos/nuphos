@@ -28,7 +28,7 @@ if (other) {
 mkdirSync(hostBin, { recursive: true })
 writeFileSync(
   join(hostBin, 'claude'),
-  `#!/bin/sh\necho "$*" >> '${ran}'\necho '2.1.1 (Claude Code)'\n`,
+  `#!/bin/sh\necho "$*" >> '${ran}'\necho '2.1.326 (Claude Code)'\n`,
 )
 chmodSync(join(hostBin, 'claude'), 0o755)
 

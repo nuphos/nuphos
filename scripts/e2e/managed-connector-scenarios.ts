@@ -276,11 +276,12 @@ export const managedConnectorScenarios: Scenario[] = [
         await dialog.getByRole('combobox').fill('monid')
         await page.getByRole('option', { name: /Monid/ }).click()
         await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
-        await page
-          .getByRole('alertdialog')
-          .getByRole('button', { name: 'Disconnect', exact: true })
-          .click()
+        const confirm = page.getByRole('alertdialog').filter({ hasText: /Disconnect .+\?/ })
+
+        await confirm.getByRole('button', { name: 'Disconnect', exact: true }).click()
         await page.getByText('No personal or team Monid API key connected yet.').waitFor()
+        // Escape goes to the topmost dialog, and the confirm stays that until it has faded out.
+        await confirm.waitFor({ state: 'detached' })
         await closeMonidDialog(page)
       } finally {
         inDatabase(

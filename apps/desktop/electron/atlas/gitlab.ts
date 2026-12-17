@@ -1,5 +1,3 @@
-import type { BindingShare } from '../../src/lib/bindingShare'
-import { withShare } from './binding-access'
 import { call } from './client'
 
 export type GitlabBinding = {
@@ -95,15 +93,11 @@ export async function startGitlabOAuth(
   clientId?: string,
   clientSecret?: string,
   scopes?: string[],
-  share?: BindingShare,
 ): Promise<GitlabOAuthStart> {
   return call<GitlabOAuthStart>(
     'POST',
     `/teams/${teamId}/gitlab-bindings/start-oauth`,
-    withShare(
-      { hostUrl, clientId, clientSecret, ...(scopes && scopes.length > 0 ? { scopes } : {}) },
-      share,
-    ),
+    { hostUrl, clientId, clientSecret, ...(scopes && scopes.length > 0 ? { scopes } : {}) },
     { retry: false },
   )
 }

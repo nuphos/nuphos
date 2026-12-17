@@ -423,7 +423,7 @@ test('a computer with no agent still opens its own desktop, for its owner in its
   expect(opened).toEqual(['owner', 'owner'])
 })
 
-test("a team Box's own desktop opens for whoever manages it there; anyone's own computer only for them", async () => {
+test("a team Box's own desktop opens for everyone it is shared with there; anyone's own computer only for them", async () => {
   const mac = { runtimeId: 'local_owner_mac' }
   const opened: string[] = []
   const open = async (target: { actorId: string }) => {
@@ -448,18 +448,22 @@ test("a team Box's own desktop opens for whoever manages it there; anyone's own 
   await refused('boss')
   await refused('member')
   expect(await openRuntimeDesktop('team', 'owner', mac, { presence, open })).toEqual({ display: 2 })
-  // A team Box: also whoever manages it, never someone who only uses it, nor in another team.
+  // A team Box: also everyone it is shared with, never a stranger, nor in another team.
   box = { teamId: 'team', createdBy: 'owner' }
   expect(await openRuntimeDesktop('team', 'boss', mac, { presence, open })).toEqual({ display: 2 })
-  await refused('member')
+  expect(await openRuntimeDesktop('team', 'member', mac, { presence, open })).toEqual({
+    display: 2,
+  })
+  await refused('stranger')
   await refused('boss', 'other')
-  expect(opened).toEqual(['owner', 'boss'])
+  expect(opened).toEqual(['owner', 'boss', 'member'])
   // The device list offers its runtime id to whoever it opens for.
   const device = { userId: 'owner', deviceId: 'mac', box }
 
-  expect(
-    (await ownComputer({ ...device, managesBox: true }, 'boss', presence)).desktopRuntimeId,
-  ).toBe(mac.runtimeId)
+  for (const viewer of ['boss', 'member'])
+    expect(
+      (await ownComputer({ ...device, managesBox: true }, viewer, presence)).desktopRuntimeId,
+    ).toBe(mac.runtimeId)
   expect((await ownComputer(device, 'member', presence)).desktopRuntimeId).toBeUndefined()
 })
 

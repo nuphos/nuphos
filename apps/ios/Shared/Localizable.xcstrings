@@ -801,60 +801,60 @@
         }
       }
     },
-    "%@ is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %@ may need to pick another account." : {
+    "%@ is disconnected and its grant is revoked at the provider. Bots and tasks that used %@ may need to pick another account." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %2$@ may need to pick another account."
+            "value" : "%1$@ is disconnected and its grant is revoked at the provider. Bots and tasks that used %2$@ may need to pick another account."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ se desconecta y su autorización se revoca en el proveedor. Tus otras cuentas siguen conectadas. Los Bots y las tareas que usaban %2$@ quizá deban elegir otra cuenta."
+            "value" : "%1$@ se desconecta y su autorización se revoca en el proveedor. Los Bots y las tareas que usaban %2$@ quizá deban elegir otra cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ est déconnecté et son autorisation est révoquée chez le fournisseur. Vos autres comptes restent connectés. Les Bots et tâches qui utilisaient %2$@ devront peut-être choisir un autre compte."
+            "value" : "%1$@ est déconnecté et son autorisation est révoquée chez le fournisseur. Les Bots et tâches qui utilisaient %2$@ devront peut-être choisir un autre compte."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai %2$@ mungkin perlu memilih akun lain."
+            "value" : "%1$@ diputus dan otorisasinya dicabut di penyedia. Bot dan tugas yang memakai %2$@ mungkin perlu memilih akun lain."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。%2$@ を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。"
+            "value" : "%1$@ の接続を解除し、プロバイダー側で認可を取り消します。%2$@ を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 연결을 해제하고 제공업체에서 권한을 취소합니다. 다른 계정은 계속 연결됩니다. %2$@을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다."
+            "value" : "%1$@ 연결을 해제하고 제공업체에서 권한을 취소합니다. %2$@을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการ บัญชีอื่นของคุณยังเชื่อมต่ออยู่ Bot และงานที่ใช้ %2$@ อาจต้องเลือกบัญชีอื่น"
+            "value" : "%1$@ จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการ Bot และงานที่ใช้ %2$@ อาจต้องเลือกบัญชีอื่น"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 将被断开连接，并在服务提供方处撤销其授权。你的其他账号仍保持连接。使用 %2$@ 的 Bot 和任务可能需要改选其他账号。"
+            "value" : "%1$@ 将被断开连接，并在服务提供方处撤销其授权。使用 %2$@ 的 Bot 和任务可能需要改选其他账号。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 %2$@ 的 Bot 與任務可能需要改選其他帳號。"
+            "value" : "%1$@ 將被中斷連接，並在服務供應商端撤銷其授權。使用 %2$@ 的 Bot 與任務可能需要改選其他帳號。"
           }
         }
       }
@@ -1115,6 +1115,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已可使用。"
+          }
+        }
+      }
+    },
+    "%@ is signed out first, and its conversations wait until you finish signing in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero se cierra la sesión de %@, y sus conversaciones esperan hasta que termines de iniciar sesión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est d’abord déconnecté, et ses conversations attendent que vous ayez terminé de vous connecter."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ dikeluarkan terlebih dahulu, dan percakapannya menunggu sampai Anda selesai masuk."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はいったんサインアウトされ、サインインが完了するまで会話は待機します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@은(는) 먼저 로그아웃되며, 로그인을 마칠 때까지 대화가 대기합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ จะถูกลงชื่อออกก่อน และการสนทนาจะรอจนกว่าคุณจะลงชื่อเข้าใช้เสร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 会先退出登录，它的对话会等到你完成登录后再继续。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 會先登出，它的對話會等到你完成登入後再繼續。"
           }
         }
       }
@@ -2428,58 +2480,6 @@
         }
       },
       "shouldTranslate" : false
-    },
-    "%@’s computer is offline." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El ordenador de %@ está sin conexión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’ordinateur de %@ est hors ligne."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Komputer %@ sedang offline."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ のコンピューターはオフラインです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@의 컴퓨터가 오프라인입니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คอมพิวเตอร์ของ %@ ออฟไลน์อยู่"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的电脑离线。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的電腦離線。"
-          }
-        }
-      }
     },
     "%lld" : {
       "shouldTranslate" : false
@@ -26397,6 +26397,58 @@
         }
       }
     },
+    "Finish signing in on Nuphos Desktop." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina de iniciar sesión en Nuphos Desktop."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminez la connexion sur Nuphos Desktop."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesaikan proses masuk di Nuphos Desktop."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop でサインインを完了してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos Desktop에서 로그인을 완료하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลงชื่อเข้าใช้บน Nuphos Desktop ให้เสร็จ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Nuphos Desktop 中完成登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在 Nuphos Desktop 中完成登入。"
+          }
+        }
+      }
+    },
     "Finish voice input" : {
       "localizations" : {
         "es" : {
@@ -28716,6 +28768,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收件匣"
+          }
+        }
+      }
+    },
+    "Included · %@ / %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluido · %1$@ / %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclus · %1$@ / %2$@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termasuk · %1$@ / %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準搭載 · %1$@ / %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함됨 · %1$@ / %2$@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รวมในแผน · %1$@ / %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已包含 · %1$@ / %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已包含 · %1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "Included · Limit reached" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluido · Límite alcanzado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclus · Limite atteinte"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termasuk · Batas tercapai"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準搭載 · 上限到達"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "포함됨 · 한도 도달"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รวมในแผน · ถึงขีดจำกัดแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已包含 · 已达上限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已包含 · 已達上限"
           }
         }
       }
@@ -51878,6 +52034,58 @@
         }
       }
     },
+    "Sign in again?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Volver a iniciar sesión?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconnecter ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk lagi?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再度サインインしますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 로그인할까요?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลงชื่อเข้าใช้อีกครั้งไหม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新登录吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新登入嗎？"
+          }
+        }
+      }
+    },
     "Sign in on %@" : {
       "localizations" : {
         "es" : {
@@ -52707,6 +52915,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入時將不再要求驗證碼。請輸入一組驗證碼以確認。"
+          }
+        }
+      }
+    },
+    "Signed In" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sudah Masuk"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインイン済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인됨"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลงชื่อเข้าใช้แล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登入"
           }
         }
       }
@@ -65948,6 +66208,58 @@
         }
       }
     },
+    "Vault · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre-fort · %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault · %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault · %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault · %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保险库 · %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保險庫 · %@"
+          }
+        }
+      }
+    },
     "Verification Code" : {
       "localizations" : {
         "es" : {
@@ -66308,6 +66620,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "前往 instabox.sh"
+          }
+        }
+      }
+    },
+    "Voice call transcript will appear when the call ends" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción de la llamada aparecerá cuando termine la llamada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription de l’appel apparaîtra à la fin de l’appel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkrip panggilan suara akan muncul setelah panggilan berakhir"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声通話の文字起こしは通話終了後に表示されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 통화 기록은 통화가 끝난 뒤 표시됩니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อความบทสนทนาเสียงจะแสดงเมื่อวางสาย"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音通话文字将在通话结束后展开显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音通話文字將在通話結束後展開顯示"
           }
         }
       }

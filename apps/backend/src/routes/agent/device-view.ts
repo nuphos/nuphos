@@ -2,18 +2,38 @@
 
 import { deviceOwner } from '@/lib/agent/devices/box-access'
 import { boxUpdatingSince } from '@/lib/agent/devices/box-updating'
-import { teamUse } from '@/lib/agent/devices/device-grants'
+import { teamGrant, teamUse } from '@/lib/agent/devices/device-grants'
 
 import type { AgentDeviceRouteDependencies } from './routes-devices'
 import type { DeviceAccessLevel } from '@/lib/agent/devices/box-access'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
+/**
+ * What a client is told it may do. Everyone a computer is shared with uses it fully (#7535), but a
+ * released app hides the terminal and agent sign-in from `use` and asks before moving a
+ * conversation onto a computer it does not see as `manage`. So each person keeps the word they
+ * were told before: `manage` only for one a release before #7535 let manage it, else `use`.
+ */
+export type ClientAccess = 'owner' | 'manage' | 'use'
+
+/** The access a viewer is told, from what they may do with the computer in this team. */
+export function clientAccess(
+  device: AgentDevice,
+  level: DeviceAccessLevel,
+  userId: string,
+  teamId: string | undefined,
+): ClientAccess {
+  if (level === 'owner') return 'owner'
+
+  return teamId && teamGrant(device, teamId)?.managerIds.includes(userId) ? 'manage' : 'use'
+}
+
 /** A device as a client sees it, never its credential hash; null once its Box's machine is gone. */
 export async function deviceView(
   deps: AgentDeviceRouteDependencies,
   device: AgentDevice,
-  /** What the viewer may do with it; a manager also sees who may use it. */
-  level: DeviceAccessLevel,
+  /** What the viewer is told they may do with it (see clientAccess). */
+  level: ClientAccess,
   /** Right after a pause the frozen tunnel still looks alive; the caller knows better. */
   online?: boolean,
 ) {
@@ -38,15 +58,15 @@ export async function deviceView(
     access: level,
     ownerUserId: deviceOwner(device),
     createdAt: device.createdAt.toISOString(),
-    // The IP is personal data: only for those who manage the machine.
-    ...(level !== 'use' && device.lastSeenAt
+    // The IP is personal data: only for its owner.
+    ...(level === 'owner' && device.lastSeenAt
       ? { lastSeenAt: device.lastSeenAt.toISOString(), lastSeen: device.lastSeen ?? null }
       : {}),
     ...(device.box && state
       ? {
           box: {
             provider: device.box.provider,
-            ...(level !== 'use' ? { access: teamUse(device, device.box.teamId) } : {}),
+            access: teamUse(device, device.box.teamId),
             ...(device.box.sandboxId ? { sandboxId: device.box.sandboxId } : {}),
             ...(device.box.accountId ? { instaboxAccountId: device.box.accountId } : {}),
             state,
