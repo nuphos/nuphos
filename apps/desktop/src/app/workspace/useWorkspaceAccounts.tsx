@@ -4,7 +4,6 @@ import { api } from '../../api'
 import { selectedAwsRoleId, selectedGcpServiceAccountId } from '../../app/accountScopes'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import { mergeIfChanged } from '../../lib/mergeIfChanged'
 import type {} from '../../types'
 
 import type { WorkspaceActiveTabResult } from './useWorkspaceActiveTab'
@@ -28,7 +27,6 @@ type Args = WorkspaceProps &
 export function useWorkspaceAccounts(a: Args) {
   const {
     accountsByTeam,
-    setDatabaseConnectionsByTeam,
     clustersByParent,
     setClustersByParent,
     lkeClustersByAccount,
@@ -38,8 +36,6 @@ export function useWorkspaceAccounts(a: Args) {
     gceInstancesByProject,
     scope,
     active,
-    refreshKey,
-    connectorsRefreshKey,
     sshTerminal,
     loadEc2InstancesForAccount,
     loadLightsailInstancesForAccount,
@@ -48,36 +44,6 @@ export function useWorkspaceAccounts(a: Args) {
   } = a
 
   const accounts = teamId ? accountsByTeam[teamId] : undefined
-
-  useEffect(() => {
-    if (!teamId) return
-    let cancelled = false
-    let requestVersion = 0
-    const load = () => {
-      const version = ++requestVersion
-
-      void api
-        .atlasListDatabaseConnections(teamId)
-        .then((connections) => {
-          if (!cancelled && version === requestVersion) {
-            setDatabaseConnectionsByTeam((prev) => mergeIfChanged(prev, teamId, connections))
-          }
-        })
-        .catch((cause: unknown) => {
-          if (cancelled || version !== requestVersion) return
-          setDatabaseConnectionsByTeam((prev) => ({ ...prev, [teamId]: [] }))
-          toast.apiError(t('Failed to load databases'), cause)
-        })
-    }
-
-    load()
-    window.addEventListener('nuphos:databases-changed', load)
-
-    return () => {
-      cancelled = true
-      window.removeEventListener('nuphos:databases-changed', load)
-    }
-  }, [teamId, refreshKey, connectorsRefreshKey, setDatabaseConnectionsByTeam])
 
   useEffect(() => {
     if (!scope) return

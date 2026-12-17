@@ -21,12 +21,17 @@ final class LoginUITests: XCTestCase {
         add(attachment)
     }
 
-    func testEmailCodeAutomaticallyVerifiesAndCanRetryAndChangeAddress() {
+    func testProvidersAndEmailAreReachableAndTheCodeVerifiesRetriesAndGoesBackKeepingTheEmail() {
         let app = launch()
         capture("Login entry")
-        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["login.submit"].isEnabled)
+        XCTAssertTrue(app.buttons["login.google"].isHittable)
+        XCTAssertFalse(app.buttons["login.email-option"].exists)
         let email = app.textFields["login.email"]
+        if !email.isHittable { app.swipeUp() }
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertTrue(email.isHittable)
+        capture("Login — email controls")
+        XCTAssertFalse(app.buttons["login.submit"].isEnabled)
         email.tap()
         email.typeText("alex@example.com")
         app.buttons["login.submit"].tap()
@@ -51,6 +56,13 @@ final class LoginUITests: XCTestCase {
         XCTAssertTrue(email.waitForExistence(timeout: 5))
         XCTAssertEqual(email.value as? String, "alex@example.com")
         XCTAssertTrue(app.buttons["login.submit"].exists)
+
+        app.buttons["login.submit"].tap()
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertEqual(email.value as? String, "alex@example.com")
     }
 
     /// The server takes the code, then the sign-in cannot finish: the code screen says why and drops
@@ -74,8 +86,16 @@ final class LoginUITests: XCTestCase {
         capture("Code screen after a sign-in that could not finish")
     }
 
-    func testAddingAccountStartsWithAnEmptyEmailForm() {
+    /// A self-hosted server (the fixture's, without the stand-in) has no onboarding: no welcome and no
+    /// language, straight to the sign-in form.
+    func testSelfHostedServerOpensTheSignInFormAndAddingAnAccountStartsItEmpty() {
         let app = launch(fixtureName: "accounts-responses.json")
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Sign in or create an account"].exists, "A self-hosted server opens the welcome")
+        XCTAssertFalse(app.descendants(matching: .any)["onboarding.language"].firstMatch.exists,
+                       "A self-hosted server offers the onboarding language")
+        XCTAssertFalse(app.buttons["Back"].exists)
+
         let email = app.textFields["login.email"]
         email.tap()
         email.typeText("alex@example.com")
@@ -164,30 +184,6 @@ final class LoginUITests: XCTestCase {
         capture("Sign-out welcome")
     }
 
-    /// A self-hosted server (the fixture's, without the stand-in) has no onboarding: no welcome and no
-    /// language, straight to the sign-in form.
-    func testSelfHostedServerOpensTheSignInFormWithoutTheWelcome() {
-        let app = launch(fixtureName: "accounts-responses.json")
-        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Sign in or create an account"].exists, "A self-hosted server opens the welcome")
-        XCTAssertFalse(app.descendants(matching: .any)["onboarding.language"].firstMatch.exists,
-                       "A self-hosted server offers the onboarding language")
-        XCTAssertFalse(app.buttons["Back"].exists)
-    }
-
-    func testVerificationBackPreservesEmail() {
-        let app = launch()
-        let email = app.textFields["login.email"]
-        email.tap()
-        email.typeText("alex@example.com")
-        app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.textFields["login.code"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(email.waitForExistence(timeout: 5))
-        XCTAssertEqual(email.value as? String, "alex@example.com")
-    }
-
     func testPasswordIsASecondaryPathOnTheSameScreen() {
         let app = launch()
         let toggle = app.buttons["login.password"]
@@ -211,17 +207,5 @@ final class LoginUITests: XCTestCase {
         toggle.tap()
         XCTAssertFalse(password.exists)
         XCTAssertEqual(email.value as? String, "review@example.com")
-    }
-
-    func testProviderButtonsAndEmailAreReachable() {
-        let app = launch()
-        capture("Login entry")
-        XCTAssertTrue(app.buttons["login.google"].isHittable)
-        XCTAssertFalse(app.buttons["login.email-option"].exists)
-        let email = app.textFields["login.email"]
-        if !email.isHittable { app.swipeUp() }
-        XCTAssertTrue(email.waitForExistence(timeout: 5))
-        XCTAssertTrue(email.isHittable)
-        capture("Login — email controls")
     }
 }

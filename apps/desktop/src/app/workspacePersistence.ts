@@ -1,4 +1,4 @@
-import { CONNECTOR_INFO_PROVIDERS } from '../lib/appRoutes.ts'
+import { CONNECTOR_INFO_PROVIDERS, DEFAULT_KEY } from '../lib/appRoutes.ts'
 import { isTeamIntegrationsActive } from '../lib/connectorScopeCrumb.ts'
 import { parseDesktopFilter } from '../lib/desktopScreens.ts'
 import { isTeamId } from '../lib/teamId.ts'
@@ -208,17 +208,27 @@ function hasDesktopTarget(snapshot: NavigationSnapshot): boolean {
   )
 }
 
+function isKnownScope(snapshot: NavigationSnapshot): boolean {
+  const kind = (snapshot.scope as { kind?: unknown } | undefined)?.kind
+
+  return typeof kind === 'string' && Object.hasOwn(DEFAULT_KEY, kind)
+}
+
+function isRestorableSnapshot(snapshot: NavigationSnapshot): boolean {
+  return isKnownScope(snapshot) && hasDesktopTarget(snapshot)
+}
+
 export function restorePersistedTab(persisted: PersistedWorkspaceTab): WorkspaceTabState | null {
   const entries = (Array.isArray(persisted.navHistory) ? persisted.navHistory : [])
     .map(withRenamedPage)
     .map(withKnownConnectorDetail)
     .map(withoutConnectorsPage)
-  const navHistory = entries.filter(hasDesktopTarget)
+  const navHistory = entries.filter(isRestorableSnapshot)
   const current = Math.min(Math.max(0, persisted.navHistoryIndex ?? 0), entries.length - 1)
 
-  // A tab whose current page was a targetless desktop goes with it.
-  if (navHistory.length === 0 || !hasDesktopTarget(entries[current])) return null
-  const index = entries.slice(0, current).filter(hasDesktopTarget).length
+  // A tab whose current page was a retired scope or targetless desktop goes with it.
+  if (navHistory.length === 0 || !isRestorableSnapshot(entries[current])) return null
+  const index = entries.slice(0, current).filter(isRestorableSnapshot).length
   const snapshot = navHistory[index]
   const teamId = snapshot?.scope?.teamId
 

@@ -7,7 +7,7 @@ import Foundation
 struct Connector: Identifiable, Hashable, Sendable {
     enum Category: String, CaseIterable, Sendable {
         case infrastructure, observability, networking, compliance
-        case sourceControl, projectManagement, document, design, email
+        case sourceControl, projectManagement, document, design, email, messaging
 
         /// Mirrors the desktop's `CONNECTOR_CATEGORIES` labels and order.
         var title: String {
@@ -21,6 +21,7 @@ struct Connector: Identifiable, Hashable, Sendable {
             case .document: "Document"
             case .design: String(localized: "Design")
             case .email: "Email"
+            case .messaging: "Messaging"
             }
         }
     }

@@ -603,10 +603,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
-    # only against a real Redis (TEST_REDIS_URL below).
+    # only against a real Redis (TEST_REDIS_URL below). Images come from Google's Docker Hub
+    # mirror (mirror.gcr.io), which needs no login: the runner's own pulls from Docker Hub fail.
+    # Pulls from it retry, since it answers bursts with a per-minute quota error.
     services:
       redis:
-        image: redis:7.2-alpine@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0
+        image: mirror.gcr.io/library/redis:7.2-alpine@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0
         ports:
           - 6379:6379
         options: >-
@@ -708,8 +710,9 @@ jobs:
           # The unit tests never reach it: test-preload points them at an unreachable host.
           - name: Start MongoDB
             run: |
+              for i in 1 2 3 4 5; do docker pull mirror.gcr.io/library/mongo:8.0.32 && break; sleep $((i * 15)); done
               docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
-                mongo:8.0.32 --replSet rs0 --bind_ip_all
+                mirror.gcr.io/library/mongo:8.0.32 --replSet rs0 --bind_ip_all
               timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
                 try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
                 quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
@@ -732,8 +735,16 @@ jobs:
       - name: Check API schema is up-to-date
         working-directory: apps/backend
         run: bun run check:api
+      # setup-buildx pulls its builder image once, without retrying (see the Backend job's note).
+      - name: Pull the BuildKit image
+        run: for i in 1 2 3 4 5; do docker pull mirror.gcr.io/moby/buildkit:buildx-stable-1 && break; sleep $((i * 15)); done
       # The gha cache needs a buildx builder; the default docker driver cannot read it.
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # Layers from main's ci-cache.yml run; a pull request reads them and writes none.
       - name: Build backend image (no push)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
@@ -834,13 +845,15 @@ jobs:
         run: ./node_modules/.bin/tsc -p scripts/tsconfig.json
       # The scenarios' 60 s wait for MongoDB must not include a cold image pull (#3102).
       # Keep the tags in step with MONGO_IMAGE in scripts/e2e/stack.ts, STORAGE_IMAGE in storage.ts
-      # and REDIS_IMAGE in replicas.ts.
+      # and REDIS_IMAGE in replicas.ts. Pulled from mirror.gcr.io and tagged with the Docker Hub
+      # names the scripts run (see the Backend job).
       - name: Pull the MongoDB, file store and Redis images
         if: steps.plan.outputs.run == 'true'
         run: |
-          docker pull mongo:8.0.32
-          docker pull rustfs/rustfs:1.0.0
-          docker pull redis:7.4-alpine
+          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 library/redis:7.4-alpine; do
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
       - name: Run isolated real-disk Desktop evidence
         if: steps.plan.outputs.run == 'true' && (matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         env:
@@ -1497,6 +1510,14 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+      # Docker Hub through mirror.gcr.io (see the Backend job), tagged with the names the
+      # Compose file, the backend's Dockerfile and the Railway test use.
+      - name: Pull the Docker Hub images
+        run: |
+          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 oven/bun:1.4.3-alpine; do
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
       - parallel:
           - name: Start the Compose stack and exercise sign-in, runtime and storage
             working-directory: deploy/compose
@@ -1548,7 +1569,13 @@ jobs:
           curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
           echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
-          kind create cluster --wait 120s
+          for image in library/mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0; do
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
+          kind create cluster --wait 120s \
+            --image mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          kind load docker-image mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0
           # Connectors come from a Secret the operator manages, loaded through backend.envFrom.
           kubectl create namespace nuphos
           kubectl -n nuphos create secret generic nuphos-connectors \
@@ -1702,8 +1729,16 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # setup-buildx pulls its builder image once, without retrying (see the Backend job's note).
+      - name: Pull the BuildKit image
+        run: for i in 1 2 3 4 5; do docker pull mirror.gcr.io/moby/buildkit:buildx-stable-1 && break; sleep $((i * 15)); done
       - name: Set up Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # The gateway base is a Rust build that takes far longer than everything
       # else here, and the runtime image only copies its `openab` binary, so CI
       # borrows a published base and build.yml builds the real one. Layers come from

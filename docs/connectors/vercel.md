@@ -37,6 +37,7 @@ uses. A pending authorization expires after 10 minutes.
 A team administrator chooses **Vercel** under **Cloud** in Add connector,
 clicks **Authorize Vercel** and approves the integration on Vercel, choosing the
 personal account or team it may access. Composio stores the grant, never Nuphos.
+A binding is read-only unless the start request sends `writeConsent: true`.
 Each authorization adds its own binding, labeled with the Vercel username and
 the connect date, because one Vercel user can install the integration into
 several scopes and Nuphos cannot read which one a grant belongs to.
@@ -108,8 +109,10 @@ Missing configuration, declined or expired authorization, inactive accounts,
 access-list denial and missing session selection fail closed. When Composio
 reports an unsuccessful tool result, the route raises `502 vercel_tool_failed`
 with a generic message and the Composio log id when available, and the backend
-answers it as `503` like every upstream 502. A tool result carrying HTTP 401
-instead returns `403 vercel_reconnect_required`.
+answers it as `503` like every upstream 502. A tool result carrying HTTP 401, or
+Vercel's `invalidToken` 403 (an expired one-hour token), instead returns
+`403 vercel_reconnect_required`. A tool error that reads as a 403 or "don't have permission"
+(and is not `invalidToken`) returns `403 vercel_permission_denied`.
 
 Tool results can contain secrets — in particular, deployment build commands run
 with project environment variables and build or runtime logs can print them.

@@ -4,11 +4,10 @@ import { Laptop as LaptopIcon, Plug } from 'lucide-react'
 
 import { t } from '../i18n'
 
-import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
 import { UiIcon } from './ui/ui-icon'
 
 type Props = {
-  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
+  provider: keyof typeof SRC | 'onprem-k8s' | 'device' | 'mcp'
   size?: number
   className?: string
 }
@@ -74,6 +73,7 @@ const SRC = {
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
   whatsapp: '/whatsapp.svg',
+  robinhood: '/robinhood.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'
@@ -102,17 +102,6 @@ export function CloudLogo({ provider, size = 14, className = '' }: Props) {
         <Plug size={size} strokeWidth={1.75} />
       </span>
     )
-
-  if (provider === 'mongodb') {
-    return (
-      <span
-        className={`flex flex-shrink-0 items-center justify-center ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <DatabaseEngineGlyph engine="mongodb" className="h-full w-full" />
-      </span>
-    )
-  }
 
   if (provider === 'aws') {
     return (

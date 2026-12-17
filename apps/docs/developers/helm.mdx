@@ -158,6 +158,7 @@ and reads these keys from yours:
 | `ATLAS_REDIS_URL` | When `redis.urlSecret.name` points at this Secret. |
 | `RUNTIME_JOIN_TOKEN` | Optional. The runtime's join token. |
 | `GEMINI_API_KEY` | Optional. Without it, live voice calls are off. |
+| `OPENAI_API_KEY` | Optional. Without it, voice input in the mobile apps is off. |
 | `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `OIDC_CLIENT_SECRET` | Optional. See [Sign-in and email](#sign-in-and-email). |
 
 If a secrets manager owns these values, render an `ExternalSecret` or a similar
@@ -509,7 +510,7 @@ Each needs an OAuth app at the provider and four variables:
 | --- | --- | --- | --- |
 | Jira | An Atlassian OAuth 2.0 (3LO) app | `https://api.example.com/jira-app/setup` | `read:jira-work`, `write:jira-work`, `read:jira-user`, `offline_access` |
 | Asana | An Asana OAuth app | `https://api.example.com/asana-app/setup` | `default` |
-| Sentry | A Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read` |
+| Sentry | A Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read`; also `event:write`, `project:releases`, `alerts:read`, `alerts:write` so Administrators can enable [write scopes](/connectors/sentry#scopes-and-blast-radius) |
 
 ### Lark and Feishu
 

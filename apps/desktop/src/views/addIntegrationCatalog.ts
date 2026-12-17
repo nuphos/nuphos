@@ -16,7 +16,6 @@ import type { ConnectorCategoryId } from '../lib/connectorCategories.ts'
 // the messaging keys open the workspace settings section that owns their
 // install/pairing flows.
 export type AddIntegrationKey =
-  | 'mongodb'
   | 'aws'
   | 'gcp'
   | 'cloudflare'
@@ -98,7 +97,6 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   grafana: { name: 'Grafana', description: t('Dashboards, alerts & datasources.') },
   sentry: { name: 'Sentry', description: t('Error tracking.') },
   posthog: { name: 'PostHog', description: t('Product analytics & HogQL queries.') },
-  mongodb: { name: 'MongoDB', description: t('Governed queries, schemas & changes.') },
   upstash: { name: 'Upstash', description: t('Serverless Redis & Vector databases.') },
   tailscale: { name: 'Tailscale', description: t('Private WireGuard mesh network.') },
   vanta: { name: 'Vanta', description: t('Continuous compliance monitoring.') },
@@ -153,7 +151,6 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   huawei: '華為雲 华为云 hw',
   'onprem-k8s': 'on-premise self-hosted air-gapped',
   betterstack: 'logtail',
-  mongodb: 'mongo',
   tailscale: 'vpn',
   vanta: 'soc2 soc 2',
   secureframe: 'soc2 soc 2',

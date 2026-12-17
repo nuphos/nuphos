@@ -179,7 +179,7 @@ test('changing a member’s role says what the new role can and can’t do', () 
 
   assert.equal(
     confirm('VIEWER'),
-    'Change Leo to Viewer? Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
+    'Change Leo to Viewer? Sees the team’s work and chats with Bots, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
   )
   assert.equal(
     confirm('ADMINISTRATOR'),

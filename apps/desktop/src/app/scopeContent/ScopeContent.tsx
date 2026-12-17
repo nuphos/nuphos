@@ -1,9 +1,6 @@
 import { useEffect } from 'react'
 
-import { toast } from '../../components/ui/toast'
 import { useClusterAccessProbe } from '../../hooks/useClusterAccessProbe'
-import { t } from '../../i18n'
-import { isDatabaseEngineReleased } from '../../lib/databaseRelease'
 import { selectedAwsRoleId, selectedGcpServiceAccountId } from '../accountScopes'
 import { activeNavItemFor } from '../navItems'
 import { PageMeta } from '../pageMeta'
@@ -47,12 +44,10 @@ export function ScopeContent(props: ScopeContentProps) {
     scope,
     active,
     kubeconfigContext,
-    databaseConnections,
     grafanaInstance,
     sshTerminal,
     accounts,
     onSelectActive,
-    onExitToConnectors,
   } = props
   // Probe in-cluster access once per resolved kubeconfig context. When the
   // identity is authenticated but has NO in-cluster RBAC (every list call
@@ -60,10 +55,6 @@ export function ScopeContent(props: ScopeContentProps) {
   // cluster routes below render a guided authorization mask instead of raw
   // 403 JSON and empty tables.
   const clusterAccess = useClusterAccessProbe(scope.kind === 'cluster' ? kubeconfigContext : null)
-  const scopedDatabaseConnection =
-    scope.kind === 'database-connection' && databaseConnections
-      ? databaseConnections.find((connection) => connection.id === scope.connectionId)
-      : undefined
 
   // If we land on the dashboards route without a picked instance (e.g. after a
   // hard reload), bounce the user back to the picker. Done in an effect to
@@ -84,25 +75,6 @@ export function ScopeContent(props: ScopeContentProps) {
       onSelectActive('team.observability')
     }
   }, [active, grafanaInstance, onSelectActive, scope.kind, sshTerminal])
-
-  // Deep links and restored tabs can outlive a release gate. Do not mount an
-  // unreleased database engine's detail view even when the connection remains
-  // present in backend data.
-  useEffect(() => {
-    if (scope.kind !== 'database-connection' || databaseConnections === undefined) {
-      return
-    }
-    if (scopedDatabaseConnection && isDatabaseEngineReleased(scopedDatabaseConnection.engine)) {
-      return
-    }
-    toast.error(
-      scopedDatabaseConnection ? t('Database engine unavailable') : t('Database unavailable'),
-      scopedDatabaseConnection
-        ? t('This database engine is not available in the current release.')
-        : t('This database connection no longer exists or is unavailable.'),
-    )
-    onExitToConnectors()
-  }, [databaseConnections, onExitToConnectors, scope.kind, scopedDatabaseConnection])
 
   const activeNavItem = activeNavItemFor(scope, active)
   const renderPage = (
@@ -132,7 +104,6 @@ export function ScopeContent(props: ScopeContentProps) {
     renderPage,
     renderActiveNavPage,
     clusterAccess,
-    scopedDatabaseConnection,
     awsRoleId: selectedAwsRoleId(scope, accounts),
     gcpServiceAccountId: selectedGcpServiceAccountId(scope, accounts),
   }

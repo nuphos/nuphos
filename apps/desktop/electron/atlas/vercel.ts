@@ -32,7 +32,7 @@ export async function startVercelOAuth(
   return call<VercelOAuthStart>(
     'POST',
     `/teams/${teamId}/vercel-integrations/start-oauth`,
-    withShare({}, share),
+    withShare({ writeConsent: true }, share),
     { retry: false },
   )
 }

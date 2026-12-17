@@ -214,8 +214,11 @@ export function app() {
   return outer
 }
 
-export async function start() {
-  const response = await app().request('/supabase-integrations/start-oauth', { method: 'POST' })
+export async function start(body?: object) {
+  const response = await app().request('/supabase-integrations/start-oauth', {
+    method: 'POST',
+    ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  })
 
   expect(response.status).toBe(200)
 

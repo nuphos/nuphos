@@ -55,12 +55,17 @@ type ListerSpec<T> = {
   details: (item: T, id: string) => EntryDetails
   /** The connector treats an absent selection as team-wide reach. */
   unsetMeansAll?: boolean
+  /** Ids that require explicit opt-in even when `unsetMeansAll` is true. */
+  excludeFromUnsetAll?: (id: string) => boolean
 }
 
 export function lister<T>(spec: ListerSpec<T>): Lister {
   return (selectedIds, options) => {
     const items = spec.available(options)
-    const chosen = new Set(selectedIds ?? (spec.unsetMeansAll ? items.map(spec.idOf) : []))
+    const defaultIds = spec.unsetMeansAll
+      ? items.map(spec.idOf).filter((id) => !spec.excludeFromUnsetAll?.(id))
+      : []
+    const chosen = new Set(selectedIds ?? defaultIds)
     const result: SessionCredentials = { selected: [], unselected: [] }
 
     for (const item of items) {

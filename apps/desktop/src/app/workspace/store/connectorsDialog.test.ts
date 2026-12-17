@@ -36,10 +36,5 @@ test('a resource scope opens Connectors on the connector it hangs off', () => {
     }),
     { provider: 'onprem-k8s', connectorId: 'k-1', name: 'Kubernetes' },
   )
-  // A database's detail depends on its engine, which the scope does not carry.
-  assert.equal(
-    connectorDetailForScope({ kind: 'database-connection', teamId: T, connectionId: 'db' }),
-    null,
-  )
   assert.equal(connectorDetailForScope({ kind: 'team', teamId: T }), null)
 })

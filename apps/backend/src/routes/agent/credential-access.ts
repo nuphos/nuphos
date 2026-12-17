@@ -1,4 +1,5 @@
 import { credentialSource } from '@/lib/agent/db'
+import { isExplicitOptInPersonalProvider } from '@/models'
 
 import { getAgentCredentialOptions } from './credential-options'
 
@@ -62,7 +63,9 @@ export function allCredentialAccessFromOptions(
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
           instaboxAccountIds: options.instaboxAccounts.map((entry) => entry.accountId),
           managedConnectorIds: (options.managedConnectors ?? []).map((entry) => entry.id),
-          personalCredentialIds: options.personalCredentials.map((entry) => entry.provider),
+          personalCredentialIds: options.personalCredentials
+            .filter((entry) => !isExplicitOptInPersonalProvider(entry.provider))
+            .map((entry) => entry.provider),
           // Include admin static-header servers plus OAuth servers the caller already signed in to.
           mcpServerIds: (options.mcpServers ?? [])
             .filter((server) => server.authType !== 'oauth' || server.oauthStatus === 'connected')
@@ -91,9 +94,21 @@ export function expandAllCredentialAccess<T extends Partial<AgentCredentialAcces
     ...credentials
   } = allCredentialAccessFromOptions(options, '', true)
 
+  const explicitPersonalIds = (access.personalCredentialIds ?? []).filter((provider) =>
+    isExplicitOptInPersonalProvider(provider),
+  )
+  const expandedCredentials = access.allCredentials
+    ? {
+        ...credentials,
+        personalCredentialIds: [
+          ...new Set([...(credentials.personalCredentialIds ?? []), ...explicitPersonalIds]),
+        ],
+      }
+    : {}
+
   return {
     ...access,
-    ...(access.allCredentials ? credentials : {}),
+    ...expandedCredentials,
     ...(access.allDevices
       ? {
           // A sleeping Box counts: it is woken when used.

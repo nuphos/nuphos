@@ -1,46 +1,22 @@
 import { CloudLogo } from '../../components/CloudLogo'
-import { DatabaseEngineGlyph } from '../../components/DatabaseEngineIcon'
-import { isDatabaseEngineReleased } from '../../lib/databaseRelease'
 
-import type {
-  DatabaseConnection,
-  GithubInstallation,
-  GitlabBindingNamespaces,
-  GrafanaInstance,
-} from '../../types'
+import type { GithubInstallation, GitlabBindingNamespaces, GrafanaInstance } from '../../types'
 import type { AccountSet } from '../workspaceTabState'
 
 export function computeRootIntegrations({
   teamId,
   accounts,
-  databaseConnectionsByTeam,
   grafanaInstancesByTeam,
   githubInstallationsByTeam,
   gitlabNamespacesByTeam,
 }: {
   teamId: string | undefined
   accounts: AccountSet | undefined
-  databaseConnectionsByTeam: Record<string, DatabaseConnection[] | undefined>
   grafanaInstancesByTeam: Record<string, GrafanaInstance[] | undefined>
   githubInstallationsByTeam: Record<string, GithubInstallation[] | undefined>
   gitlabNamespacesByTeam: Record<string, GitlabBindingNamespaces[] | undefined>
 }) {
-  const databaseItems = [
-    // Bound databases are connectors: one item per connection, keyed by
-    // engine so PostgreSQL later joins the same sidebar section.
-    ...(teamId
-      ? (databaseConnectionsByTeam[teamId] ?? [])
-          .filter((connection) => isDatabaseEngineReleased(connection.engine))
-          .map((connection) => ({
-            key: `integration:${connection.engine}:${connection.id}`,
-            label: connection.name,
-            iconNode: <DatabaseEngineGlyph engine={connection.engine} className="h-3.5 w-3.5" />,
-            enabled: true,
-          }))
-      : []),
-  ]
-
-  if (!accounts) return databaseItems
+  if (!accounts) return []
   const awsAccounts = Array.from(
     new Map(accounts.aws.map((account) => [account.accountId, account])).values(),
   )
@@ -49,7 +25,6 @@ export function computeRootIntegrations({
   )
 
   return [
-    ...databaseItems,
     ...awsAccounts.map((account) => {
       return {
         key: `integration:aws:${account.accountId}`,

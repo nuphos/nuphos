@@ -34,6 +34,11 @@ export function agentConfig() {
     // Reachable from outside the cluster. Self-hosted runtimes fetch skills
     // and call Nuphos tools here; managed pods keep using the Service.
     publicBackendUrl: optional('NUPHOS_PUBLIC_BACKEND_URL'),
+    // Explicit opt-in kill switch for the Robinhood Trading MCP preset (off by default everywhere,
+    // including Compose/Railway/local dev; gates OAuth start, listing, session attach, and proxy).
+    // Do not enable until #7356 ships; without it orders are guarded only by the skill prompt and
+    // Robinhood's Trade approvals.
+    robinhoodMcpEnabled: optional('NUPHOS_ROBINHOOD_MCP_ENABLED') === 'true',
     triggers: {
       maxPerTeam: 500,
     },

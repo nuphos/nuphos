@@ -183,7 +183,7 @@ By default, Nuphos archives a Task on its own when nobody has used it for a week
 
 Bots aren’t archived for being idle, unless nobody ever sent them a message.
 
-If you [run your own Nuphos server](/developers/self-host), set `AGENT_AUTO_ARCHIVE_IDLE_DAYS` to change how many idle days it waits. The default is 7, 0 turns it off, and the most is 365.
+If you [run your own Nuphos server](/developers/self-host), set `AGENT_AUTO_ARCHIVE_IDLE_DAYS` on the backend to change how many idle days it waits. The default is 7, 0 turns it off, and the most is 365. With Helm, add it to `backend.extraEnv`. Docker Compose and Railway don't pass it on from `.env`, so add it to the `backend` service in `docker-compose.yml` or `.railway/railway.ts`.
 
 ### Unarchive a Task or Bot
 

@@ -36,6 +36,7 @@ const PROVIDERS: readonly PersonalCredentialDeepLinkProvider[] = [
   'outlook-calendar',
   'onedrive',
   'microsoft-teams',
+  'robinhood',
   'custom-mcp',
 ]
 

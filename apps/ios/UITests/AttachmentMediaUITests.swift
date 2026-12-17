@@ -37,20 +37,6 @@ final class AttachmentMediaUITests: XCTestCase {
         shot("image-tapped")
     }
 
-    /// The ✕ button closes the viewer, as a pull down does.
-    func testCloseButtonClosesViewer() throws {
-        let app = try launch(videoLink: "file://$FIXTURE_DIR/media/clip.mp4")
-        let image = app.buttons["Open wide.png"]
-        XCTAssertTrue(image.waitForExistence(timeout: 10), "The image never showed")
-        image.tap()
-        let counter = app.staticTexts["2 / 3"]
-        XCTAssertTrue(counter.waitForExistence(timeout: 10), "The viewer did not open")
-        shot("viewer-open")
-        app.buttons["Done"].tap()
-        XCTAssertTrue(counter.waitForNonExistence(timeout: 5), "The ✕ button did not close the viewer")
-        shot("viewer-closed")
-    }
-
     /// On a video, ✕ and share are finger-sized: a tap near a button's edge,
     /// off its glyph, still works. They keep off the top edge even where the
     /// status bar isn't above them, as on an iPhone Duo.
@@ -82,12 +68,24 @@ final class AttachmentMediaUITests: XCTestCase {
         shot("video-share")
     }
 
-    /// The video's link answers only after 20 s: the image opens at once, and
-    /// the video's page fetches it when swiped to.
-    func testImageOpensWithoutWaitingForVideo() throws {
+    /// The video's link answers only after 20 s: tapping the video opens it
+    /// at once, to play from its link, rather than waiting for its download;
+    /// the image opens at once too, and the video's page fetches it when swiped to.
+    /// The video opens first, before anything has fetched it; the image then
+    /// opens while that fetch is still on its way.
+    func testImageAndVideoOpenWithoutWaitingForTheVideosDownload() throws {
         let app = try launch(videoLink: "https://api.preview.invalid/fixture-media/slow.mp4", videoName: "slow.mp4", extra: [
             "GET /fixture-media/slow.mp4": ["status": 200, "body": "", "delayMs": 20000],
         ])
+        let video = app.buttons["Open slow.mp4"]
+        XCTAssertTrue(video.waitForExistence(timeout: 10), "The video never showed")
+        video.tap()
+        let counter = app.staticTexts["1 / 3"]
+        XCTAssertTrue(counter.waitForExistence(timeout: 8), "Opening the video waited for its download")
+        shot("video-opened")
+
+        app.swipeDown()
+        XCTAssertTrue(counter.waitForNonExistence(timeout: 5), "A pull down did not close the viewer")
         let image = app.buttons["Open wide.png"]
         XCTAssertTrue(image.waitForExistence(timeout: 10), "The image never showed")
         image.tap()
@@ -96,19 +94,6 @@ final class AttachmentMediaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 / 3"].waitForExistence(timeout: 5), "Swiping did not reach the video")
         XCTAssertTrue(app.activityIndicators.firstMatch.waitForExistence(timeout: 5), "The video's page did not show it loading")
         shot("video-loading")
-    }
-
-    /// The video's link answers only after 20 s: tapping the video opens it
-    /// at once, to play from its link, rather than waiting for its download.
-    func testVideoOpensWithoutWaitingForItsDownload() throws {
-        let app = try launch(videoLink: "https://api.preview.invalid/fixture-media/slow.mp4", videoName: "slow.mp4", extra: [
-            "GET /fixture-media/slow.mp4": ["status": 200, "body": "", "delayMs": 20000],
-        ])
-        let video = app.buttons["Open slow.mp4"]
-        XCTAssertTrue(video.waitForExistence(timeout: 10), "The video never showed")
-        video.tap()
-        XCTAssertTrue(app.staticTexts["1 / 3"].waitForExistence(timeout: 8), "Opening the video waited for its download")
-        shot("video-opened")
     }
 
     /// The video's link fails: its page says so, rather than an empty player.

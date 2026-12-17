@@ -127,6 +127,7 @@ kubectl -n nuphos create secret generic nuphos-mongo \
 | `ATLAS_REDIS_URL` | 当 `redis.urlSecret.name` 指向这个 Secret 时需要。 |
 | `RUNTIME_JOIN_TOKEN` | 可选。运行环境的加入令牌。 |
 | `GEMINI_API_KEY` | 可选。没有它时，实时语音通话会关闭。 |
+| `OPENAI_API_KEY` | 可选。没有它时，移动版 App 的语音输入会关闭。 |
 | `RESEND_API_KEY`、`GOOGLE_OAUTH_CLIENT_SECRET`、`OIDC_CLIENT_SECRET` | 可选。请见[登录与邮件](#登录与邮件)。 |
 
 如果这些值由机密管理工具负责，请通过 `extraObjects`，随 release 一起生成 `ExternalSecret` 或类似的对象。
@@ -410,7 +411,7 @@ Nuphos 会请求 `read,write` scopes。
 | --- | --- | --- | --- |
 | Jira | 一个 Atlassian OAuth 2.0 (3LO) App | `https://api.example.com/jira-app/setup` | `read:jira-work`, `write:jira-work`, `read:jira-user`, `offline_access` |
 | Asana | 一个 Asana OAuth App | `https://api.example.com/asana-app/setup` | `default` |
-| Sentry | 一个 Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read` |
+| Sentry | 一个 Sentry public integration | `https://api.example.com/sentry-app/setup` | `org:read`, `project:read`, `team:read`, `member:read`, `event:read`；若要让管理员能启用[写入范围](/zh-Hans/connectors/sentry#权限范围与影响边界)，另加 `event:write`, `project:releases`, `alerts:read`, `alerts:write` |
 
 ### Lark 和飞书
 
