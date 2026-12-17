@@ -29,7 +29,14 @@ export type LocalExecTurn = {
   teamId: string
   sessionId: string
   origin: AgentSessionOrigin
+  /** Selected computers this tool cannot use, so a refusal can say why. */
+  unavailable?: UnavailableDevice[]
 }
+
+/** Why a computer selected for the conversation is not offered. */
+export type UnavailableReason = 'offline' | 'not_shared' | 'local_exec_off' | 'no_terminal'
+
+export type UnavailableDevice = { deviceId: string; label: string; reason: UnavailableReason }
 
 export type LocalExecToolResult =
   { stdout: string; stderr: string; exitCode: number } | { error: string }
@@ -138,6 +145,20 @@ export async function wakeRefusal(deviceId: string, wake: (() => Promise<boolean
   }
 }
 
+const UNAVAILABLE: Record<UnavailableReason, string> = {
+  offline: 'is offline: Nuphos Desktop or `nuphos agent` must be running and signed in on it',
+  not_shared: 'is no longer shared with the owner of this conversation',
+  local_exec_off: 'has local exec turned off by its owner',
+  no_terminal: 'cannot open a terminal: its `nuphos agent` does not support one',
+}
+
+/** Why each selected computer cannot be used, one sentence each. */
+export function explainUnavailable(devices: UnavailableDevice[]): string {
+  return devices
+    .map((d) => `Device ${d.deviceId} (${d.label}) ${UNAVAILABLE[d.reason]}.`)
+    .join(' ')
+}
+
 /** A computer whose `nuphos agent` has no terminal is never offered one; say so when it is named. */
 function noTerminal(device: string | undefined, devices: LocalExecDevice[]): string {
   const others = devices.length ? ` Terminals can open on: ${describeDevices(devices)}.` : ''
@@ -177,17 +198,21 @@ export function createLocalExecTool(
         device?: string
       }): Promise<LocalExecToolResult> => {
         const requestedAt = new Date()
+        // Why a selected computer is not offered: the named one, else all of them.
+        const why = (turn.unavailable ?? []).filter((d) => !device || d.deviceId === device)
+        const refused = why.filter((d) => d.reason !== 'no_terminal')
 
         if (
           purpose === 'terminal' &&
           (device || devices.length === 0) &&
           !pickDevice(devices, device)
         )
-          return { error: noTerminal(device, devices) }
+          return { error: refused.length ? explainUnavailable(refused) : noTerminal(device, devices) }
         if (devices.length === 0) {
           return {
-            error:
-              'No local device is usable in this conversation. Either none is selected in its credential selector, or the selected one is offline: Nuphos Desktop must be open and signed in on it, with local exec allowed. list_credentials shows which.',
+            error: why.length
+              ? `No selected device can run commands now. ${explainUnavailable(why)}`
+              : 'No local device is usable in this conversation. Either none is selected in its credential selector, or the selected one is offline: Nuphos Desktop must be open and signed in on it, with local exec allowed. list_credentials shows which.',
           }
         }
         const deviceId = pickDevice(devices, device)
@@ -201,7 +226,11 @@ export function createLocalExecTool(
             reason: 'device_unavailable',
           })
 
-          return { error: `Device ${device} is not available; ${choices}` }
+          return {
+            error: why.length
+              ? `${explainUnavailable(why)} Otherwise ${choices}`
+              : `Device ${device} is not available; ${choices}`,
+          }
         }
         if (!(await isActiveTeamMember(turn.userId, turn.teamId))) {
           await audit(deviceId, command, requestedAt, {
