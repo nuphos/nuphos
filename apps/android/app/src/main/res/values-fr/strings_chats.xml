@@ -2,6 +2,7 @@
     <string name="chats_question_credentials_and">%1$s et %2$s</string>
     <string name="chats_question_use_own">Utiliser vos propres identifiants %1$s</string>
     <string name="chats_question_choose_credentials">Choisir des identifiants</string>
+    <string name="chats_question_desktop_sign_in">Terminez la connexion sur Nuphos Desktop.</string>
     <string name="chats_question_other">Autre…</string>
     <string name="chats_question_reply">Répondre…</string>
     <string name="chats_question_send_failed">Impossible d’envoyer le message · %1$s</string>
