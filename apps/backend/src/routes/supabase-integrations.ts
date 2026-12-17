@@ -3,10 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
-import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { supabaseConnectLink } from '@/lib/byos/supabase'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -53,9 +52,7 @@ supabaseIntegrationsRoutes.get('/', async (c) => {
     { projection: { supabaseIntegrations: 1 } },
   )
 
-  return c.json({
-    integrations: visibleBindings(doc?.supabaseIntegrations, c.get('userId')).map(publicView),
-  })
+  return c.json({ integrations: (doc?.supabaseIntegrations ?? []).map(publicView) })
 })
 
 supabaseIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {

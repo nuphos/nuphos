@@ -3,10 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
-import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { vercelConnectLink } from '@/lib/byos/vercel'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -54,9 +53,7 @@ vercelIntegrationsRoutes.get('/', async (c) => {
     { projection: { vercelIntegrations: 1 } },
   )
 
-  return c.json({
-    integrations: visibleBindings(doc?.vercelIntegrations, c.get('userId')).map(publicView),
-  })
+  return c.json({ integrations: (doc?.vercelIntegrations ?? []).map(publicView) })
 })
 
 vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
