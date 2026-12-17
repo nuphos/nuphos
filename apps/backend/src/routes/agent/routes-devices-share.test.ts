@@ -24,6 +24,7 @@ function app(options: { device?: AgentDevice; userId?: string; role?: NuphosTeam
   const device = options.device ?? computer()
   const calls: {
     set?: { everyone: boolean; userIds: string[] }
+    managers?: string[]
     revoked?: string[]
     untrusted?: string[]
   }[] = []
@@ -38,8 +39,8 @@ function app(options: { device?: AgentDevice; userId?: string; role?: NuphosTeam
     },
     isMember: async () => true,
     teamMembers: async () => [{ id: 'owner' }, { id: 'mate' }, { id: 'other' }],
-    setUse: async (_owner, _device, _team, use) => {
-      calls.push({ set: use })
+    setUse: async (_owner, _device, _team, use, _by, managers) => {
+      calls.push(managers ? { set: use, managers } : { set: use })
 
       return true
     },
@@ -123,7 +124,7 @@ test('nothing caps sharing: any level is use, and the answer says full', async (
   })
 })
 
-test('managers a release before #7535 names become people it is shared with', async () => {
+test('managers a release before #7535 names are shared with, and kept to show them so', async () => {
   const { put, calls } = app()
   const response = await put({
     level: 'full',
@@ -133,15 +134,29 @@ test('managers a release before #7535 names become people it is shared with', as
   })
 
   expect(response.status).toBe(200)
-  // Only the team's other members, each once; nobody is set apart as a manager.
-  expect(calls[0]).toEqual({ set: { everyone: false, userIds: ['other', 'mate'] } })
+  // Only the team's other members, each once. They use it like the rest; that release goes on
+  // showing the one it named as managing it.
+  expect(calls[0]).toEqual({
+    set: { everyone: false, userIds: ['other', 'mate'] },
+    managers: ['mate'],
+  })
   expect(calls[1]?.revoked).toBeUndefined()
-  // Everyone named is reported as a manager, so that release shows them the terminal and sign-in.
   expect(await response.json()).toEqual({
     share: { level: 'full', everyone: false, userIds: ['other', 'mate'] },
     ceiling: 'full',
-    managerIds: ['other', 'mate'],
+    managerIds: ['mate'],
   })
+})
+
+test('a save that names no managers keeps the former ones it still shares with', async () => {
+  const { put } = app({
+    device: computer({
+      access: [{ teamId: TEAM, everyone: false, userIds: ['mate'], managerIds: ['mate'] }],
+    }),
+  })
+  const response = await put({ level: 'full', everyone: false, userIds: ['mate', 'other'] })
+
+  expect(((await response.json()) as { managerIds: string[] }).managerIds).toEqual(['mate'])
 })
 
 // A teammate a release before #7535 let manage the computer.
@@ -245,7 +260,7 @@ test('reads the current use list as a share', async () => {
   expect(await response.json()).toEqual({
     share: { level: 'full', everyone: false, userIds: ['mate'] },
     ceiling: 'full',
-    managerIds: ['mate'],
+    managerIds: [],
   })
 })
 

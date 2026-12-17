@@ -22,6 +22,7 @@ let auditQueries: {
   limit: number
   cursor?: string
   includeUnfinished?: boolean
+  sharedWith?: { userId: string; teamId: string }
 }[]
 let issued: { userId: string; options: { label?: string; expiresInSec?: number } }[]
 let credentials: Set<string>
@@ -427,6 +428,21 @@ describe('agent device routes', () => {
 
     expect(response.status).toBe(400)
     expect(auditQueries).toEqual([])
+  })
+
+  test('GET .../audit shows one it is shared with only what ran for them in this team', async () => {
+    devices[key('user-2', 'b2')] = boxDevice('user-2', 'b2')
+    const response = await buildApp(fakeBox([])).request('/agent/devices/b2/audit?teamId=team-1')
+
+    expect(response.status).toBe(200)
+    expect(auditQueries).toEqual([
+      {
+        ownerUserId: 'user-2',
+        deviceId: 'b2',
+        limit: 20,
+        sharedWith: { userId: 'user-1', teamId: 'team-1' },
+      },
+    ])
   })
 
   test('GET .../audit 404s for a device the caller does not own', async () => {
@@ -943,7 +959,7 @@ describe('agent device routes', () => {
     expect(revoked).toEqual([{ deviceIds: ['b1'], actorIds: ['bob'] }])
   })
 
-  test('the device list reports anyone it is shared with as managing it, with the access list', async () => {
+  test('the device list reports a former manager as managing it and anyone else as using it', async () => {
     const target = boxDevice('host-owner', 'b1', { everyone: true })
 
     devices[key('host-owner', 'b1')] = target
@@ -963,14 +979,15 @@ describe('agent device routes', () => {
       ownerUserId: 'host-owner',
       box: { access: { everyone: true } },
     })
-    // Released clients unlock the terminal and sign-in for 'manage', so nobody is reported as 'use'.
+    // Everyone else it is shared with may do as much, but is told 'use' as before #7535, so
+    // released clients still ask before moving work onto it.
     role = 'EDITOR'
     target.access[0]!.managerIds = []
     const member = await list()
 
     expect(member.canCreateBox).toBe(false)
     expect(member.devices[0]).toMatchObject({
-      access: 'manage',
+      access: 'use',
       box: { access: { everyone: true } },
     })
   })

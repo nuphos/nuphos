@@ -97,9 +97,9 @@ export const offlineScenarios: Scenario[] = [
     },
   },
   {
-    // Since #7535 whoever a computer is shared with may free space on it, so they are told as
-    // its owner is: a plain disk meter and the banner.
-    name: "a teammate's computer whose disk is almost full warns whoever it is shared with",
+    // #3446: someone who can only use the computer cannot free space on it, so they get no
+    // banner; the runtime picker's disk meter says who can.
+    name: "a teammate's computer whose disk is almost full says who can free space, without a banner",
     run: async (page, stack) => {
       const teammate = await joinTeam(stack, 'disk-owner')
       const me = (await (
@@ -135,16 +135,21 @@ export const offlineScenarios: Scenario[] = [
         await page.getByText('ACK E2E_DELIVERY:before-shared-disk').waitFor()
         await page.getByRole('button', { name: /^Runtime:/ }).click()
         const disk = page.getByRole('menu').getByRole('meter', { name: 'DISK usage' })
-        const fullTitle = `${MATE_LAPTOP}’s disk is almost full (93%).`
+        // The teammate joined after this app loaded its members, so it may name them, or fall
+        // back to "the computer's owner" as the picker's "Shared by a teammate" line does.
+        const whoCanFree = new RegExp(
+          `^${MATE_LAPTOP}’s disk is almost full \\(93%\\)\\. Ask (?:${teammate.email.replace(/[.+]/g, '\\$&')}|the computer’s owner) to free space\\.$`,
+          'u',
+        )
 
-        await until('the disk meter to say the disk is almost full', async () => {
+        await until('the disk meter to say who can free space', async () => {
           const seen = await Promise.all(
             (await disk.all()).map(
               async (meter) => (await meter.getAttribute('title')) ?? '(no title)',
             ),
           )
 
-          if (!seen.includes(fullTitle))
+          if (!seen.some((title) => whoCanFree.test(title)))
             throw new Error(`The disk meters' titles were ${JSON.stringify(seen)}`)
 
           return true
@@ -157,12 +162,15 @@ export const offlineScenarios: Scenario[] = [
           .getByText(`moved this task from Claude Code in E2E fixture agent to`)
           .filter({ visible: true })
           .waitFor()
-        await page
+        // The device list is read once the runtime is picked; give it time to say anything.
+        await page.waitForTimeout(3_000)
+        const banners = await page
           .getByRole('status')
           .filter({ hasText: `${MATE_LAPTOP}’s disk is almost full` })
-          .first()
-          .waitFor()
-        await page.screenshot({ path: join(artifacts, 'disk-shared-banner.png') })
+          .count()
+
+        if (banners > 0) throw new Error('Someone who cannot free space was shown the disk banner')
+        await page.screenshot({ path: join(artifacts, 'disk-shared-no-banner.png') })
       } finally {
         await share([]).catch(() => null)
         goOffline()
