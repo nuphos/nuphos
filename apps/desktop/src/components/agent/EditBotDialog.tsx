@@ -17,6 +17,7 @@ import { announceChatTitle } from '../../lib/chatTitleEvents'
 import { queryClient } from '../../lib/query/client'
 import { queryKeys } from '../../lib/query/keys'
 import { saveBotIdentity } from '../../lib/saveBotIdentity'
+import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
 import { SubHeader } from '../../views/settings/shared'
 import { listedConversation } from '../channels/channelShared'
 import { Modal } from '../Modal'
@@ -86,6 +87,14 @@ function PageNav({
   )
 }
 
+/** Uploads a photo at once; it replaces the character, so Save must not put that back. */
+function uploader(sessionId: string, teamId: string, clearCharacter: () => void) {
+  return async (image: Uint8Array) => {
+    await uploadBotAvatar(sessionId, image, teamId)
+    clearCharacter()
+  }
+}
+
 /** A Bot's owner edits its name, face and instructions with one Save; Triggers switch at once. */
 export function EditBotDialog({
   sessionId,
@@ -106,10 +115,9 @@ export function EditBotDialog({
 }) {
   const formId = useId()
   const currentAvatar = useAgentAvatarPick(sessionId)
-  const photo = trustedAvatarURL(currentAvatar)
   const [page, setPage] = useState<Page>('general')
   const [avatar, setAvatar] = useState(() =>
-    photo ? undefined : botAvatarFile(sessionId, currentAvatar),
+    trustedAvatarURL(currentAvatar) ? undefined : botAvatarFile(sessionId, currentAvatar),
   )
   const [savedBackground] = useState(() => botAvatarBackground(agentAvatarBackground(sessionId)))
   const [background, setBackground] = useState(savedBackground)
@@ -224,7 +232,8 @@ export function EditBotDialog({
                 onAvatarChange={setAvatar}
                 background={background}
                 onBackgroundChange={setBackground}
-                photo={photo}
+                photo={trustedAvatarURL(currentAvatar)}
+                onUpload={uploader(sessionId, teamId, () => setAvatar(undefined))}
                 isPublic={isPublic}
                 onPublicChange={setPublicDraft}
                 runtime={runtime}

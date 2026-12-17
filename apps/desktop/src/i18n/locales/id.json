@@ -146,6 +146,7 @@
   "A label and an instabox API key are required.": "Label dan kunci API instabox wajib diisi.",
   "A laptop or server you run, connected with a one-time command.": "Laptop atau server yang Anda kelola, dihubungkan dengan perintah sekali pakai.",
   "A new computer needs {n} vCPU; {free} free.": "Komputer baru memerlukan {n} vCPU; tersedia {free}.",
+  "A new photo takes effect right away, without Save.": "Foto baru langsung berlaku, tanpa Simpan.",
   "A one-time credit for OpenCode on {box}, using {model}. It doesn’t reset.": "Kredit sekali pakai untuk OpenCode di {box}, menggunakan {model}. Kredit ini tidak direset.",
   "A pinned panel was deleted": "Satu panel yang disematkan telah dihapus",
   "A public repository, folder or tree URL, e.g. owner/repo or owner/repo#ref.": "Repositori publik, folder, atau URL tree, mis. owner/repo atau owner/repo#ref.",

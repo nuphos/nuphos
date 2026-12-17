@@ -146,6 +146,7 @@
   "A label and an instabox API key are required.": "ラベルと instabox API キーが必要です。",
   "A laptop or server you run, connected with a one-time command.": "自分で運用するノート PC やサーバーを、1 回限りのコマンドで接続します。",
   "A new computer needs {n} vCPU; {free} free.": "新しいコンピュータには {n} vCPU が必要です（空き {free}）。",
+  "A new photo takes effect right away, without Save.": "新しい写真は保存せずにすぐ反映されます。",
   "A one-time credit for OpenCode on {box}, using {model}. It doesn’t reset.": "{box} の OpenCode 用の 1 回限りのクレジットで、{model} を使います。リセットされません。",
   "A pinned panel was deleted": "ピン留めしたパネルが 1 件削除されました",
   "A public repository, folder or tree URL, e.g. owner/repo or owner/repo#ref.": "公開リポジトリ、フォルダー、または tree URL（例: owner/repo、owner/repo#ref）。",

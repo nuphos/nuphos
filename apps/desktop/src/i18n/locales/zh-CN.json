@@ -146,6 +146,7 @@
   "A label and an instabox API key are required.": "需要名称和 instabox API 密钥。",
   "A laptop or server you run, connected with a one-time command.": "你自己管理的笔记本或服务器，用一次性命令连接。",
   "A new computer needs {n} vCPU; {free} free.": "新电脑需要 {n} vCPU，当前剩余 {free}。",
+  "A new photo takes effect right away, without Save.": "新照片会立即生效，无需保存。",
   "A one-time credit for OpenCode on {box}, using {model}. It doesn’t reset.": "{box} 上 OpenCode 的一次性额度，使用 {model}。额度不会重置。",
   "A pinned panel was deleted": "有 1 个固定的面板已被删除",
   "A public repository, folder or tree URL, e.g. owner/repo or owner/repo#ref.": "公开的仓库、文件夹或 tree 网址，例如 owner/repo 或 owner/repo#ref。",
