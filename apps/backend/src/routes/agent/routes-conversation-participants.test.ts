@@ -136,6 +136,28 @@ describe('conversation participants API', () => {
     expect(body.participants[1]).toMatchObject({ isOwner: false })
   })
 
+  test('a Bot DM omits the record owner from participants until a teammate joins', async () => {
+    Object.assign(conversation!, {
+      kind: 'channel',
+      botToBot: true,
+      agentSessionIds: ['bot-a', 'bot-b'],
+      participantIds: [],
+    })
+    const { status, body } = await listParticipants()
+
+    expect(status).toBe(200)
+    expect(body.participants).toEqual([])
+
+    // Inviting a teammate turns the chat into a group chat and lists human members again.
+    const invited = await invite([TEAMMATE])
+
+    expect(invited.status).toBe(200)
+    expect(((await invited.json()) as ParticipantsBody).participants.map((p) => p.id)).toEqual([
+      OWNER,
+      TEAMMATE,
+    ])
+  })
+
   test('a teammate sees the list; an outsider is refused and a missing session 404s', async () => {
     viewer = TEAMMATE
     expect((await listParticipants()).status).toBe(200)

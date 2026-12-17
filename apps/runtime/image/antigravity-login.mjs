@@ -59,7 +59,10 @@ const GEMINI_API = 'https://generativelanguage.googleapis.com'
 const PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u
 const LOCATION = /^[a-z][a-z0-9-]{1,62}$/u
 
-class LoginError extends Error {}
+/** What the user typed wrong, worded for them; the host passes it on as the reason the sign-in failed. */
+class LoginError extends Error {
+  detail = this.message
+}
 
 function httpAddress(text) {
   try {

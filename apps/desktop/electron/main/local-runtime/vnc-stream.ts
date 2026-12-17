@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import { sessionFile } from './desktop-pool.ts'
 import { RfbClient } from './rfb-client.ts'
+import { rfbInput } from './rtc-input.ts'
 
 import type { RtcPeer } from './rtc-peer.ts'
 import type { SocketEvent, SocketLike } from './tunnel-client.ts'
@@ -174,11 +175,22 @@ export class VncStream implements SocketLike {
       screen.on('error', () => this.stopPeer())
       this.signals = setInterval(() => {
         void peer.drain().then((texts) => {
-          for (const data of texts) if (this.peer === peer) this.emit('message', { data })
+          for (const data of texts) if (this.peer === peer) this.fromPage(data)
         })
       }, SIGNAL_MS)
       this.screen = screen
     } else this.peer?.signal(rtc)
+  }
+
+  /** A text from the page: a signal for the viewer, or the viewer's input, taken only while they hold control. */
+  private fromPage(data: string): void {
+    if (!data.startsWith('{"input":')) return this.emit('message', { data })
+    const input =
+      this.renew && this.stillHeld()
+        ? rfbInput((JSON.parse(data) as { input: string }).input)
+        : undefined
+
+    if (input) this.screen?.write(input)
   }
 
   private stopPeer(): void {
