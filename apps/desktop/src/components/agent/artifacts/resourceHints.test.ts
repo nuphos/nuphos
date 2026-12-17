@@ -92,10 +92,7 @@ test('markup that never mentions "link" is not even parsed', () => {
 test('the doctype, and so the rendering mode, survives serialization', () => {
   const root = { outerHTML: '<html></html>' }
 
-  assert.equal(
-    serializeDocument({ doctype: null, documentElement: root }),
-    '<html></html>',
-  )
+  assert.equal(serializeDocument({ doctype: null, documentElement: root }), '<html></html>')
   assert.equal(
     serializeDocument({
       doctype: {
@@ -152,7 +149,7 @@ test('the srcdoc has no hints and still leads its head with the CSP', () => {
 
 test('declarative shadow roots are removed from the markup, other templates stay', () => {
   const parse = (html: string) =>
-    new (new Window().DOMParser)().parseFromString(html, 'text/html') as unknown as Document
+    new new Window().DOMParser().parseFromString(html, 'text/html') as unknown as Document
   const html =
     '<div><template shadowrootmode="open"><iframe src="about:blank"></iframe></template></div>' +
     '<template shadowroot="closed"><b>x</b></template><template id="keep"><i>y</i></template>'

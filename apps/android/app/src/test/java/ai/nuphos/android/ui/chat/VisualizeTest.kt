@@ -165,6 +165,13 @@ class VisualizeTest {
         assertTrue(guard < doc.indexOf("var first=1"))
     }
 
+    @Test fun declarativeShadowRootsAreInertWithOddQuoting() {
+        val html = "<div><template x=a' shadowrootmode=open><iframe srcdoc=x></iframe></template></div>"
+        for (out in listOf(Visualize.document(html, false, emptyMap()), Visualize.artifactDocument(html))) {
+            assertFalse(out.contains(" shadowrootmode="))
+        }
+    }
+
     @Test fun declarativeShadowRootsAreInert() {
         val html = "<div><template shadowrootmode=\"open\"><iframe></iframe></template><TEMPLATE id=k shadowroot='closed'></TEMPLATE><template id=\"keep\"></template></div>"
         for (out in listOf(Visualize.document(html, false, emptyMap()), Visualize.artifactDocument(html))) {

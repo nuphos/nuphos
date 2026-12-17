@@ -77,7 +77,9 @@ async function run(name, srcdoc) {
   await new Promise((resolve) => setTimeout(resolve, 1500))
   win.destroy()
   const extras = results.filter((r) => /=function$/.test(r) || /_ctor=object$/.test(r))
-  console.log(`${name}: ${results.includes('ready=yes') ? 'page ran' : 'PAGE DID NOT RUN'}, ${extras.length} child frame(s) with WebRTC`)
+  console.log(
+    `${name}: ${results.includes('ready=yes') ? 'page ran' : 'PAGE DID NOT RUN'}, ${extras.length} child frame(s) with WebRTC`,
+  )
   for (const extra of extras) console.log(`  EXTRA ${extra}`)
   console.log(`  seen: ${results.join(' ')}`)
   return results.includes('ready=yes') && extras.length === 0

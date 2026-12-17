@@ -191,16 +191,16 @@ root.setAttribute('data-theme',api.theme);
         return if (!page.contains("link", ignoreCase = true)) page else LINK_TAG.replace(page) { if (HINT.containsMatchIn(it.value)) "" else it.value }
     }
 
-    private val TEMPLATE_TAG = Regex("<template\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
     private val SHADOW_ATTR = Regex("(?<![\\w-])shadowroot", RegexOption.IGNORE_CASE)
 
     /**
      * The parser makes a `<template shadowrootmode>` into a shadow root before any script runs, so the frame guard
-     * never sees an `<iframe>` inside one. Renaming the attribute leaves an inert template.
+     * never sees an `<iframe>` inside one. The attribute is renamed everywhere on the page rather than only inside
+     * `<template>` tags, because a tag regex can be thrown off by odd quoting while the parser still reads the tag.
      */
     fun stripShadowRoots(html: String): String =
         if (!html.contains("shadowroot", ignoreCase = true)) html
-        else TEMPLATE_TAG.replace(html) { SHADOW_ATTR.replace(it.value, "data-removed-shadowroot") }
+        else SHADOW_ATTR.replace(html, "data-removed-shadowroot")
 
     /** An HTML artifact's document: the same content policy as an inline page, ahead of anything the page writes. */
     fun artifactDocument(html: String): String =

@@ -90,6 +90,11 @@ enum SandboxFramesTests {
         #expect(extras(seen).isEmpty, "\(extras(seen))")
     }
 
+    @Test nonisolated static func declarativeShadowRootsAreInertWithOddQuoting() {
+        let html = "<div><template x=a' shadowrootmode=open><iframe srcdoc=x></iframe></template></div>"
+        #expect(!Visualize.stripShadowRoots(html).contains(" shadowrootmode="))
+    }
+
     @Test nonisolated static func declarativeShadowRootsAreInert() {
         let html = "<div><template shadowrootmode=\"open\"><iframe></iframe></template><TEMPLATE id=k shadowroot='closed'></TEMPLATE><template id=\"keep\"></template></div>"
         let out = Visualize.stripShadowRoots(html)

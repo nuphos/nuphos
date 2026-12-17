@@ -158,16 +158,12 @@ enum Visualize {
     }
 
     /// The parser makes a `<template shadowrootmode>` into a shadow root before any script runs, so the
-    /// frame guard (SandboxFrames) never sees an `<iframe>` inside one. Renaming the attribute leaves an inert template.
+    /// frame guard (SandboxFrames) never sees an `<iframe>` inside one. The attribute is renamed everywhere on the
+    /// page rather than only inside `<template>` tags, because a tag regex can be thrown off by odd quoting while
+    /// the parser still reads the tag.
     static func stripShadowRoots(_ html: String) -> String {
-        guard html.range(of: "shadowroot", options: .caseInsensitive) != nil,
-              let tag = try? NSRegularExpression(pattern: #"<template\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#, options: .caseInsensitive) else { return html }
-        var result = html
-        for match in tag.matches(in: html, range: NSRange(html.startIndex..., in: html)).reversed() {
-            guard let range = Range(match.range, in: result) else { continue }
-            result.replaceSubrange(range, with: result[range].replacingOccurrences(of: #"(?<![\w-])shadowroot"#, with: "data-removed-shadowroot", options: [.regularExpression, .caseInsensitive]))
-        }
-        return result
+        guard html.range(of: "shadowroot", options: .caseInsensitive) != nil else { return html }
+        return html.replacingOccurrences(of: #"(?<![\w-])shadowroot"#, with: "data-removed-shadowroot", options: [.regularExpression, .caseInsensitive])
     }
 
     /// What the running page is told when the app's theme changes.

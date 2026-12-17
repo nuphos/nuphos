@@ -139,7 +139,11 @@ function runBootstrap(body: string) {
   })
   window.document.write(`<html><head></head><body>${body}</body></html>`)
   // happy-dom lacks the accessors the frame guard copies; the guard runs in Electron (scripts/sandbox-frames-smoke.cjs).
-  window.eval(artifactBootstrap('c').replace(SANDBOX_HARDENING, '').replace(/^<script>|<\/script>$/g, ''))
+  window.eval(
+    artifactBootstrap('c')
+      .replace(SANDBOX_HARDENING, '')
+      .replace(/^<script>|<\/script>$/g, ''),
+  )
   const click = (id: string) => {
     const event = new window.MouseEvent('click', { bubbles: true, cancelable: true })
 
