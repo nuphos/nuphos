@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { MICROSOFT_PROVIDERS, isTeamScoped } from '../../types/personal-credentials.ts'
+import {
+  GOOGLE_PROVIDERS,
+  MICROSOFT_PROVIDERS,
+  isTeamScoped,
+} from '../../types/personal-credentials.ts'
 
 import {
-  MULTI_ACCOUNT_PROVIDERS,
+  canConnectAnotherAccount,
   PERSONAL_CATEGORY,
   credentialsFor,
   disconnectCopy,
@@ -41,8 +45,25 @@ test('a Google grant belongs to its team alone', () => {
   assert.equal(credentialsFor(list, 'gmail', 't1').length, 1)
 })
 
-test('only GitHub and Linear offer another account', () => {
-  assert.deepEqual([...MULTI_ACCOUNT_PROVIDERS], ['github', 'linear'])
+const teamClient = { clientId: 'team-client', composio: true }
+const composioOnly = { clientId: null, composio: true }
+
+test('Google offers another account through either configured OAuth path', () => {
+  for (const provider of GOOGLE_PROVIDERS) {
+    assert.ok(canConnectAnotherAccount(provider, teamClient), provider)
+    assert.ok(canConnectAnotherAccount(provider, composioOnly), provider)
+    assert.ok(!canConnectAnotherAccount(provider, { clientId: null, composio: false }), provider)
+    assert.ok(!canConnectAnotherAccount(provider, null), provider)
+  }
+})
+
+test('GitHub and Linear can add another account without a Google client; Microsoft cannot', () => {
+  for (const provider of ['github', 'linear'] as const) {
+    assert.ok(canConnectAnotherAccount(provider, null), provider)
+  }
+  for (const provider of MICROSOFT_PROVIDERS) {
+    assert.ok(!canConnectAnotherAccount(provider, teamClient), provider)
+  }
 })
 
 const MICROSOFT = ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams'] as const
@@ -72,13 +93,15 @@ test('the Microsoft connectors sit in the same catalog categories as their Googl
   assert.equal(PERSONAL_CATEGORY['outlook-calendar'], PERSONAL_CATEGORY['google-calendar'])
 })
 
-test('the Google disconnect sentence is only for Google; Microsoft gets the neutral one', () => {
-  for (const provider of ['gmail', 'google-drive', 'google-calendar'] as const) {
-    assert.equal(disconnectCopy(provider), 'google')
+test('only teams using their own Google client see the shared grant explanation', () => {
+  for (const provider of GOOGLE_PROVIDERS) {
+    assert.equal(disconnectCopy(provider, teamClient), 'google')
+    assert.equal(disconnectCopy(provider, composioOnly), 'neutral')
+    assert.equal(disconnectCopy(provider, null), 'neutral')
   }
   for (const provider of MICROSOFT_PROVIDERS) {
-    assert.equal(disconnectCopy(provider), 'neutral')
+    assert.equal(disconnectCopy(provider, teamClient), 'neutral')
   }
-  assert.equal(disconnectCopy('github'), 'account')
-  assert.equal(disconnectCopy('linear'), 'account')
+  assert.equal(disconnectCopy('github', null), 'account')
+  assert.equal(disconnectCopy('linear', null), 'account')
 })

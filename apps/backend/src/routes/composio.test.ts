@@ -128,6 +128,7 @@ afterAll(() => {
 // Composio's API: every request is recorded; the account is ACTIVE unless a test says otherwise.
 const requests: { method: string; path: string; key: string | null; body: Doc | null }[] = []
 let accountStatus = 'ACTIVE'
+let gmailEmail: string | null = 'alice@gmail.test'
 const fetchSpy = spyOn(globalThis, 'fetch')
 
 afterAll(() => fetchSpy.mockRestore())
@@ -201,7 +202,7 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
   }
   if (path === '/tools/execute/GMAIL_GET_PROFILE') {
     return Promise.resolve(
-      Response.json({ successful: true, data: { emailAddress: 'alice@gmail.test' }, error: null }),
+      Response.json({ successful: true, data: { emailAddress: gmailEmail }, error: null }),
     )
   }
 
@@ -257,7 +258,7 @@ function execute(token: string, body: Doc) {
   })
 }
 
-const connection = (userId: string, provider: string, id: string, teamId = TEAM): Doc => ({
+const connection = (userId: string, provider: string, id: string, teamId = TEAM) => ({
   _id: new ObjectId(),
   userId,
   provider,
@@ -275,6 +276,7 @@ beforeEach(() => {
   Object.assign(config.byos.composio, COMPOSIO)
   teamClient = null
   accountStatus = 'ACTIVE'
+  gmailEmail = 'alice@gmail.test'
   pending.length = 0
   saved.length = 0
   requests.length = 0
@@ -367,6 +369,30 @@ describe('connecting through Composio', () => {
 
     expect(link.searchParams.get('error')).toBe('composio_not_connected')
     expect(link.searchParams.get('code')).toBeNull()
+  })
+
+  test.each([
+    { first: 'work@gmail.test', second: 'alice@gmail.test' },
+    { first: 'Google account', second: null },
+  ])('adding a Gmail connection keeps the existing one ($first)', async ({ first, second }) => {
+    const original = { ...connection('alice', 'gmail', 'ca_old'), login: first }
+
+    gmailEmail = second
+    saved.push(original)
+    const { state } = (await (await start('gmail')).json()) as { state: string }
+    const code = (await callback('gmail', `state=${state}&status=success`)).searchParams.get('code')
+    const result = await app.request('/personal-credentials/gmail/complete', {
+      method: 'POST',
+      headers: as('alice'),
+      body: JSON.stringify({ state, code }),
+    })
+
+    expect(result.status).toBe(200)
+    expect(saved).toEqual([
+      expect.objectContaining({ _id: original._id, login: first, composioAccountId: 'ca_old' }),
+      expect.objectContaining({ login: second ?? 'Google account', composioAccountId: 'ca_new' }),
+    ])
+    expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
   })
 
   test('reconnecting replaces the old Composio connection and deletes it', async () => {

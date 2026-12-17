@@ -99,7 +99,7 @@ export function googleAuthorizeUrl(args: {
     code_challenge_method: 'S256',
     // A refresh token is only issued with offline access on a fresh consent.
     access_type: 'offline',
-    prompt: 'consent',
+    prompt: 'select_account consent',
   })
 
   return `${AUTHORIZE_URL}?${params.toString()}`

@@ -4,6 +4,8 @@ import { test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
+import { canConnectAnotherAccount, credentialsFor } from './personalAccounts'
+
 import type { PersonalCredential } from '../../types'
 
 // Run with: cd apps/desktop && bun test src/views/settings/PersonalAccountLines.test.tsx
@@ -44,6 +46,46 @@ const account = (login: string, status?: PersonalCredential['status']): Personal
 const ignore = () => null
 const buttons = (container: { querySelectorAll: (s: string) => Iterable<Element> }) =>
   [...container.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
+
+const gmail = (login: string, teamId: string): PersonalCredential => ({
+  ...account(login),
+  provider: 'gmail',
+  teamId,
+})
+
+test('Gmail lists both accounts in this team with separate disconnects and offers another', async () => {
+  const credentials = [
+    gmail('a@example.com', 'team'),
+    gmail('other@example.com', 'other'),
+    gmail('b@example.com', 'team'),
+  ]
+  const disconnected: string[] = []
+  const { container, unmount } = await render(
+    createElement(PersonalAccountLines, {
+      accounts: credentialsFor(credentials, 'gmail', 'team'),
+      busy: false,
+      canAddMore: canConnectAnotherAccount('gmail', { clientId: null, composio: true }),
+      onDisconnect: (a: PersonalCredential) => disconnected.push(a.id),
+      onReconnect: ignore,
+      onConnectAnother: ignore,
+    }),
+  )
+
+  assert.deepEqual(
+    [...container.querySelectorAll('p')].map((p) => p.textContent),
+    ['Connected as a@example.com', 'Connected as b@example.com'],
+  )
+  const actions = [...container.querySelectorAll('button')]
+
+  assert.deepEqual(
+    actions.map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ['Disconnect a@example.com', 'Disconnect b@example.com', 'Connect another account'],
+  )
+  await act(() => actions[1].click())
+  await act(() => actions[0].click())
+  assert.deepEqual(disconnected, ['b@example.com', 'a@example.com'])
+  await unmount()
+})
 
 test('an account the provider refused says so and reconnects that account', async () => {
   const reconnected: string[] = []

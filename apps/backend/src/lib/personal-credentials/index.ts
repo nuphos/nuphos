@@ -249,9 +249,11 @@ export async function claimPersonalCredential(
   }
   // Reconnecting replaces only the same account: its provider id, or for Composio (whose
   // connected-account id is new each time) its login. Another account of the member is kept.
-  const same = ready.staged.composioAccountId
-    ? { login: ready.staged.login, composioAccountId: { $exists: true } }
-    : { providerUserId: ready.staged.providerUserId }
+  // If Google's profile lookup failed, the shared placeholder is not an account identity.
+  const same =
+    ready.staged.composioAccountId && ready.staged.login !== 'Google account'
+      ? { login: ready.staged.login, composioAccountId: { $exists: true } }
+      : { providerUserId: ready.staged.providerUserId }
   const newId = new ObjectId()
   const previous = await personalCredentials().findOneAndUpdate(
     {
