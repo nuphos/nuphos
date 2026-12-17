@@ -6,6 +6,7 @@ import { cleanUpArchived } from '@/lib/agent/archive-cleanup'
 import { appendConversationMessages, getReadableConversation } from '@/lib/agent/db'
 import { generalAccessOf, generalAccessValues } from '@/lib/agent/db/access'
 import { isBotChat, setConversationArchived } from '@/lib/agent/db/archive'
+import { isBotDm } from '@/lib/agent/db/bot-dm'
 import {
   conversationParticipantIds,
   handOverChannel,
@@ -29,7 +30,8 @@ import { requireInviter, requireOwnedConversation } from './participant-gates'
 import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 
 import type { AgentConversation } from '@/lib/agent/db'
-import type { GeneralAccess } from '@/lib/agent/db/access'
+import type { ConversationAccess, GeneralAccess } from '@/lib/agent/db/access'
+import type { ConversationOwner } from './conversation-view'
 import type { AuthVariables } from '@/middleware/auth'
 
 // Its own sub-router rather than a registration on the shared `agent` router,
@@ -39,11 +41,14 @@ export const conversationParticipantsRoutes = new Hono<{ Variables: AuthVariable
 const MAX_INVITES_PER_REQUEST = 200
 
 async function serializeAccess(conversation: AgentConversation, teamId: string | undefined) {
-  const ids = conversationParticipantIds(conversation)
-  const [byId, roles] = await Promise.all([
-    buildConversationOwnerMap(teamId, ids),
-    Promise.all(ids.map((id) => resolveConversationAccess(conversation, id))),
-  ])
+  // A Bot DM is strictly 1:1 between its two Bots: the record owner is not a member (#7440, #7543).
+  const ids = isBotDm(conversation) ? [] : conversationParticipantIds(conversation)
+  const [byId, roles] = ids.length
+    ? await Promise.all([
+        buildConversationOwnerMap(teamId, ids),
+        Promise.all(ids.map((id) => resolveConversationAccess(conversation, id))),
+      ])
+    : [new Map<string, ConversationOwner>(), [] as (ConversationAccess | null)[]]
 
   return {
     generalAccess: generalAccessOf(conversation),
