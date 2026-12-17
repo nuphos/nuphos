@@ -19,9 +19,7 @@ sealed class ChatRow {
     data class Answered(override val id: String, val question: AnsweredQuestion) : ChatRow()
     data class AssistantText(override val id: String, val messageId: String, val text: String, val streaming: Boolean,
         /** The viewer may react to its message: a long press offers that. */
-        val reactable: Boolean = false,
-        /** Its message is done: a long press offers to read it aloud, whoever views it (#6007). */
-        val finished: Boolean = false) : ChatRow()
+        val reactable: Boolean = false) : ChatRow()
     data class Reasoning(override val id: String, val part: ChatPart.Reasoning) : ChatRow()
     data class Tool(override val id: String, val messageId: String, val part: ChatPart.Tool, val canDecide: Boolean) : ChatRow()
     data class ToolRun(override val id: String, val rows: List<ChatRow>, val live: Boolean) : ChatRow()
@@ -31,7 +29,9 @@ sealed class ChatRow {
             get() = duration?.takeIf { it >= 1 }?.let { Words(R.string.chat_work_duration, formatWorkDuration(it.toInt())) } ?: Words(R.string.chat_work)
     }
     /** The emoji on a finished message, below it; [mine] is a message sent from this side, shown at the end. */
-    data class Reactions(override val id: String, val messageId: String, val reactions: List<MessageReaction>, val mine: Boolean) : ChatRow()
+    data class Reactions(override val id: String, val messageId: String, val reactions: List<MessageReaction>, val mine: Boolean,
+        /** A finished agent reply with words: a button reads it aloud, before its emoji, as on iOS and Desktop (#6007). */
+        val readAloud: Boolean = false) : ChatRow()
     data class Downloads(override val id: String, val group: ai.nuphos.android.data.TransferDownloadGroup) : ChatRow()
     data class Memory(override val id: String, val created: Int, val updated: Int) : ChatRow()
     data class MemoryRecall(override val id: String, val entries: List<MemoryEntry>, val fetched: Int) : ChatRow()
@@ -156,9 +156,9 @@ sealed class ChatRow {
                 val sender = MessageAttribution.parse(part.data["metadata"])
                 if (id != null && sender != null) steeringSenders.putIfAbsent(id, sender)
             }
-            fun reactionRow(message: ChatMessage, mine: Boolean) {
+            fun reactionRow(message: ChatMessage, mine: Boolean, readAloud: Boolean = false) {
                 // The row keeps the server's copy: it lays the viewer's pending change over it itself.
-                if (shownReactions(message).isNotEmpty()) rows += Reactions("reactions.${message.id}", message.id, message.reactions, mine)
+                if (readAloud || shownReactions(message).isNotEmpty()) rows += Reactions("reactions.${message.id}", message.id, message.reactions, mine, readAloud)
             }
             for ((index, message) in messages.withIndex()) {
                 if (index > 0 || !hasEarlier) rows += eventRows(index)
@@ -193,12 +193,13 @@ sealed class ChatRow {
                         // A turn still open, running or waiting for an approval, has no finished message: no reactions show or are offered yet.
                         val open = index == messages.lastIndex && (runtimeTurnActive ||
                             message.parts.any { it is ChatPart.Tool && it.state == ChatPart.Tool.State.ApprovalRequested })
-                        val finished = !isLive && !open
-                        val offers = reactable && finished
-                        rows += assistantRows(message, isLive, lastApprovalCallId, steeringIds, steeringSenders, groups)
-                            .map { if (finished && it is AssistantText) it.copy(reactable = offers, finished = true) else it }
+                        val offers = reactable && !isLive && !open
+                        val body = assistantRows(message, isLive, lastApprovalCallId, steeringIds, steeringSenders, groups)
+                        rows += body.map { if (offers && it is AssistantText) it.copy(reactable = true) else it }
+                        // A finished reply with words gets the read-aloud button, whoever views it.
+                        val readable = !isLive && !open && body.any { it is AssistantText && it.text.isNotBlank() }
                         rows += anchoredDownloads[message.id].orEmpty().map { Downloads("downloads.${it.groupId}", it) }
-                        if (!isLive && !open && message.hasRenderableContent) reactionRow(message, mine = false)
+                        if (!isLive && !open && (readable || message.hasRenderableContent)) reactionRow(message, mine = false, readAloud = readable)
                         if (message.stoppedByUser == true && !isLive && message.parts.none { interruption(it)?.reason == "cancelled" }) {
                             val calls = message.parts.count { it is ChatPart.Tool }
                             val text = if (calls == 0) Words(R.string.convtext_stopped_by_you) else Words.plural(R.plurals.convtext_stopped_by_you_calls, calls, calls)

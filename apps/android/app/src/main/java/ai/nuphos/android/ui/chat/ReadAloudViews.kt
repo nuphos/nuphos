@@ -14,8 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +32,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import ai.nuphos.android.ui.theme.LocalMuted
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -51,28 +59,44 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-/**
- * Read aloud for one finished agent reply (#6007): whether it is being read, and the action that reads or stops
- * it. A long-press menu shows it with [ReadAloudMenuItem]; an always-visible button could take the same entry.
- */
-internal class ReadAloudEntry(val reading: Boolean, val toggle: () -> Unit)
-
-/** The entry for [messageId] in the chat [scopeId]; [text] is the reply's Markdown, read only when it starts. */
-@Composable
-internal fun rememberReadAloudEntry(messageId: String, scopeId: String, text: () -> String): ReadAloudEntry {
-    val context = LocalContext.current
-    return ReadAloudEntry(ReadAloud.isReading(messageId)) { ReadAloud.toggle(context, text, messageId, scopeId) }
+/** iOS `ReadAloudButton` metrics: a 16 icon in a 44 target that takes only the icon's width and 28 of height, 14 before the emoji. */
+internal object ReadAloudButtonMetrics {
+    val icon: Dp = 16.dp
+    val target: Dp = 44.dp
+    val trimHorizontal: Dp = 14.dp
+    val trimVertical: Dp = 8.dp
+    val spacing: Dp = 14.dp
 }
 
-/** "Read aloud", or "Stop reading" while this reply is read, in a message's long-press menu. */
+/**
+ * Under a finished agent reply, as on Desktop and iOS (#6007): a speaker that reads the reply aloud and, in the same
+ * place, a filled stop while it is read. [text] is the reply's Markdown, read only when it starts.
+ */
 @Composable
-internal fun ReadAloudMenuItem(entry: ReadAloudEntry, closeMenu: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(if (entry.reading) R.string.read_aloud_stop else R.string.read_aloud)) },
-        leadingIcon = { Icon(if (entry.reading) Icons.Outlined.Stop else Icons.AutoMirrored.Outlined.VolumeUp, null) },
-        onClick = { closeMenu(); entry.toggle() },
-        modifier = Modifier.testTag("message-read-aloud"),
-    )
+internal fun ReadAloudButton(messageId: String, scopeId: String, text: () -> String) {
+    val context = LocalContext.current
+    val reading = ReadAloud.isReading(messageId)
+    val label = stringResource(if (reading) R.string.read_aloud_stop else R.string.read_aloud)
+    val tint by animateColorAsState(if (reading) IosColor.link else LocalMuted.current, tween(150), label = "read-aloud-tint")
+    Box(
+        Modifier
+            // A 44 target laid out in only the icon's room, so the icon lines up with the reply's text.
+            .layout { measurable, constraints ->
+                val target = ReadAloudButtonMetrics.target.roundToPx()
+                val placeable = measurable.measure(constraints.copy(minWidth = target, maxWidth = target, minHeight = target, maxHeight = target))
+                val dx = ReadAloudButtonMetrics.trimHorizontal.roundToPx()
+                val dy = ReadAloudButtonMetrics.trimVertical.roundToPx()
+                layout(target - 2 * dx, target - 2 * dy) { placeable.place(-dx, -dy) }
+            }
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = label) { ReadAloud.toggle(context, text, messageId, scopeId) }
+            .semantics { contentDescription = label }
+            .testTag("read-aloud-button"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(if (reading) R.drawable.read_aloud_lucide_square_filled else R.drawable.read_aloud_lucide_volume_2),
+            null, Modifier.size(ReadAloudButtonMetrics.icon), tint = tint)
+    }
 }
 
 /**

@@ -184,16 +184,37 @@ class ReadAloudFixtureDeviceTest {
         bitmap.recycle()
     }
 
-    /** Starts reading from the menu and waits for speech or a notice explaining why there is none. */
-    private fun readFromMenu(words: String, prefix: String) {
-        compose.onNodeWithText(words, substring = true).performTouchInput { longClick() }
-        compose.waitUntil(3_000) { has(text(R.string.read_aloud)) }
-        shot("$prefix-menu")
-        compose.onNodeWithText(text(R.string.read_aloud)).performClick()
+    private fun button() = compose.onNodeWithTag("read-aloud-button", useUnmergedTree = true)
+
+    /** Starts reading from the button under the reply and waits for speech; no notice may explain it away. */
+    private fun readFromButton(prefix: String) {
+        compose.waitUntil(5_000) { tagged("read-aloud-button") }
+        button().assertContentDescriptionEquals(text(R.string.read_aloud))
+        shot("$prefix-idle")
+        button().performClick()
         compose.waitUntil(15_000) { ReadAloud.state == ReadAloud.State.Speaking || ReadAloud.notice != null }
         assertEquals("No notice while a voice exists: ${ReadAloud.notice}", null, ReadAloud.notice)
         compose.waitUntil(3_000) { tagged("read-aloud-bar") }
+        // The same button, in the same place, now stops it.
+        button().assertContentDescriptionEquals(text(R.string.read_aloud_stop))
+        Thread.sleep(700) // let the press ripple fade so the shot shows the resting icon
         shot("$prefix-reading")
+    }
+
+    /** The long-press menu is main's: no Read aloud or Stop reading of the app's own. */
+    private fun assertMenuHasNoReadAloud(words: String, name: String) {
+        compose.onNodeWithText(words, substring = true).performTouchInput { longClick() }
+        compose.waitForIdle()
+        Thread.sleep(800)
+        assertFalse(has(text(R.string.read_aloud)))
+        assertFalse(has(text(R.string.read_aloud_stop)))
+        shot(name)
+        // A reactable reply opens main's menu; any other reply goes straight to text selection.
+        if (has(text(R.string.chats_select_text))) {
+            inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            compose.waitUntil(3_000) { !has(text(R.string.chats_select_text)) }
+        } else compose.onNodeWithText(words, substring = true).performClick()
+        compose.waitForIdle()
     }
 
     /** The capsule sits in its own row above the transcript, never over the message being read. */
@@ -207,29 +228,32 @@ class ReadAloudFixtureDeviceTest {
     @Test fun aTaskReplyReadsAloudAndTheBarStopsIt() {
         renderTask()
         compose.waitUntil(5_000) { has("release checklist", substring = true) }
-        readFromMenu("release checklist", "task")
+        readFromButton("task")
         compose.onNodeWithText(text(R.string.read_aloud_status)).assertIsDisplayed()
         assertBarClearOf("release checklist")
         compose.onNodeWithTag("read-aloud-stop", useUnmergedTree = true).performClick()
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle && !tagged("read-aloud-bar") }
+        button().assertContentDescriptionEquals(text(R.string.read_aloud))
     }
 
-    @Test fun bTheMenuOffersStopWhileThatReplyIsReading() {
-        // Long enough to still be reading when the menu opens again.
+    @Test fun bTheSameButtonStopsAndTheMenuHasNoReadAloud() {
+        // Long enough to still be reading when the menu opens.
         renderTask(reply + " Each step waits for the one before it to finish.".repeat(12))
         compose.waitUntil(5_000) { has("release checklist", substring = true) }
-        readFromMenu("release checklist", "task-again")
+        assertMenuHasNoReadAloud("release checklist", "task-menu")
+        readFromButton("task-again")
         assertTrue(ReadAloud.isReading("reply-1"))
-        compose.onNodeWithText("release checklist", substring = true).performTouchInput { longClick() }
-        compose.waitUntil(3_000) { has(text(R.string.read_aloud_stop)) }
-        shot("task-menu-stop")
-        compose.onNodeWithText(text(R.string.read_aloud_stop)).performClick()
+        assertMenuHasNoReadAloud("release checklist", "task-menu-reading")
+        assertTrue(ReadAloud.isReading("reply-1"))
+        button().performClick()
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle && !tagged("read-aloud-bar") }
+        button().assertContentDescriptionEquals(text(R.string.read_aloud))
     }
 
     @Test fun cABotChatPostReadsAloud() {
         renderBotChat()
-        readFromMenu("Deploy finished", "bot")
+        assertMenuHasNoReadAloud("Deploy finished", "bot-menu")
+        readFromButton("bot")
         assertBarClearOf("Deploy finished")
         compose.onNodeWithTag("read-aloud-stop", useUnmergedTree = true).performClick()
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle }
@@ -238,7 +262,7 @@ class ReadAloudFixtureDeviceTest {
     @Test fun dGoingToTheBackgroundStopsReading() {
         renderTask()
         compose.waitUntil(5_000) { has("release checklist", substring = true) }
-        readFromMenu("release checklist", "task-background")
+        readFromButton("task-background")
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle }
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
@@ -249,9 +273,8 @@ class ReadAloudFixtureDeviceTest {
     @Test fun eAReplyWithNothingToReadSaysSo() {
         renderTask("🎉🎉")
         compose.waitUntil(5_000) { has("🎉🎉", substring = true) }
-        compose.onNodeWithText("🎉🎉", substring = true).performTouchInput { longClick() }
-        compose.waitUntil(3_000) { has(text(R.string.read_aloud)) }
-        compose.onNodeWithText(text(R.string.read_aloud)).performClick()
+        compose.waitUntil(5_000) { tagged("read-aloud-button") }
+        button().performClick()
         compose.waitUntil(3_000) { tagged("read-aloud-notice") }
         assertTrue(has(text(R.string.read_aloud_nothing)))
         assertEquals(ReadAloud.State.Idle, ReadAloud.state)
@@ -261,9 +284,9 @@ class ReadAloudFixtureDeviceTest {
     @Test fun fAChineseReplyReadsWithAChineseVoiceOrOffersOne() {
         renderTask("這是**發布清單**。請先確認建置，再打上標籤。")
         compose.waitUntil(5_000) { has("發布清單", substring = true) }
-        compose.onNodeWithText("發布清單", substring = true).performTouchInput { longClick() }
-        compose.waitUntil(3_000) { has(text(R.string.read_aloud)) }
-        compose.onNodeWithText(text(R.string.read_aloud)).performClick()
+        compose.waitUntil(5_000) { tagged("read-aloud-button") }
+        shot("task-zh-idle")
+        button().performClick()
         compose.waitUntil(15_000) { ReadAloud.state == ReadAloud.State.Speaking || ReadAloud.notice != null }
         val notice = ReadAloud.notice
         if (notice != null) {
@@ -272,8 +295,22 @@ class ReadAloudFixtureDeviceTest {
             shot("task-zh-no-voice")
         } else {
             compose.waitUntil(3_000) { tagged("read-aloud-bar") }
+            button().assertContentDescriptionEquals(text(R.string.read_aloud_stop))
+            Thread.sleep(700)
             shot("task-zh-reading")
         }
+    }
+
+    /**
+     * Not part of the suite: leaves the Chinese reply on screen for a person to try the button by hand.
+     * Run it alone with `-e keepOpen true`; it holds the screen for up to two hours or until the run is stopped.
+     */
+    @Test fun zKeepTheChineseReplyOpenForAPerson() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("keepOpen") == "true")
+        renderTask("這是**發布清單**。請先確認建置，再打上標籤。標籤打好以後，把版本說明貼到頻道，請大家在今天下班前回報測試結果。")
+        compose.waitUntil(5_000) { tagged("read-aloud-button") }
+        val until = System.currentTimeMillis() + 2 * 60 * 60 * 1000L
+        while (System.currentTimeMillis() < until && !compose.activity.isFinishing) Thread.sleep(1_000)
     }
 
     private fun record(line: String) {
@@ -302,9 +339,8 @@ class ReadAloudFixtureDeviceTest {
         renderTask(text)
         compose.waitUntil(5_000) { has(words, substring = true) }
         val language = ai.nuphos.android.readaloud.ReadAloudText.speech(text, android.os.LocaleList.getDefault().toLanguageTags().split(",")).language
-        compose.onNodeWithText(words, substring = true).performTouchInput { longClick() }
-        compose.waitUntil(3_000) { has(text(R.string.read_aloud)) }
-        compose.onNodeWithText(text(R.string.read_aloud)).performClick()
+        compose.waitUntil(5_000) { tagged("read-aloud-button") }
+        button().performClick()
         compose.waitUntil(15_000) { ReadAloud.state == ReadAloud.State.Speaking || ReadAloud.notice != null }
         val notice = ReadAloud.notice
         record("$name language=$language outcome=${notice ?: "speaking"} ${voiceFor(language)}")
@@ -345,7 +381,7 @@ class ReadAloudFixtureDeviceTest {
         record("long chars=${long.length} chunks=${speech.chunks.size} truncated=${speech.truncated} ending=\"${speech.chunks.last().takeLast(80).replace("\n", " ")}\"")
         renderTask(long)
         compose.waitUntil(5_000) { has("Step one", substring = true) }
-        readFromMenu("Step one", "long")
+        readFromButton("long")
         assertBarClearOf("Step one")
         compose.onNodeWithTag("read-aloud-stop", useUnmergedTree = true).performClick()
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle }

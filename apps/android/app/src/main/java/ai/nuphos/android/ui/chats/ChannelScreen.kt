@@ -1112,18 +1112,10 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
-    val readAloudLabel = stringResource(R.string.read_aloud)
-    val stopReadingLabel = stringResource(R.string.read_aloud_stop)
     // Whoever may post may react, as on Desktop; a record Nuphos left is not a post to react to.
     val canReact = canReply && viewer != null
     val reactions = session.reactionDrafts.shown(post.id, post.reactions)
     var picking by remember(post.id) { mutableStateOf(false) }
-    // A Bot's stored post can be read aloud with the device's voice (#6007).
-    val postStore = LocalAgentStore.current
-    val readAloud = if (post.isAgent && !post.sending && post.text.isNotEmpty())
-        ai.nuphos.android.ui.chat.rememberReadAloudEntry(post.id, session.channelId) {
-            ai.nuphos.android.ui.chat.SessionMention.named(post.text, postStore::title)
-        } else null
     val setReaction = ai.nuphos.android.ui.chat.rememberReactionSetter { emoji, add -> viewer != null && session.react(post, emoji, viewer, add) }
     // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
     SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
@@ -1142,12 +1134,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             .combinedClickable(enabled = !selecting, interactionSource = null, indication = null, onClick = {},
                 onLongClickLabel = stringResource(R.string.chats_post_actions), onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
-            .semantics {
-                customActions = listOfNotNull(
-                    if (post.text.isNotEmpty()) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
-                    readAloud?.let { entry -> CustomAccessibilityAction(if (entry.reading) stopReadingLabel else readAloudLabel) { entry.toggle(); true } },
-                )
-            },
+            .semantics { if (post.text.isNotEmpty()) customActions = listOf(CustomAccessibilityAction(selectText) { selecting = true; true }) },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MenuMotion(menu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1155,7 +1142,6 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                         onClick = { menu = false; session.reply(post) })
                     if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                         onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
-                    readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
                     if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                         onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
                     if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
@@ -1220,7 +1206,18 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             // The objects it names, under its words (#6602).
             if (post.refs.isNotEmpty()) EntityTray(post.refs, session.entities) { onLink(it.ref.url) }
             // Under the bubble on its side, as on Desktop; the add button joins the chips once there are some.
-            ai.nuphos.android.ui.chat.ReactionChips(reactions, viewer, if (canReact) setReaction else null,
+            // A Bot's post gets the read-aloud button before its emoji, 14 apart, as iOS (ChannelView `HStack(spacing: 14)`).
+            if (post.isAgent && !post.sending && post.text.isNotEmpty()) {
+                val postStore = LocalAgentStore.current
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(ai.nuphos.android.ui.chat.ReadAloudButtonMetrics.spacing)) {
+                    ai.nuphos.android.ui.chat.ReadAloudButton(post.id, session.channelId) {
+                        ai.nuphos.android.ui.chat.SessionMention.named(post.text, postStore::title)
+                    }
+                    ai.nuphos.android.ui.chat.ReactionChips(reactions, viewer, if (canReact) setReaction else null,
+                        if (canReact) ({ picking = true }) else null, alignEnd = mine)
+                }
+            } else ai.nuphos.android.ui.chat.ReactionChips(reactions, viewer, if (canReact) setReaction else null,
                 if (canReact) ({ picking = true }) else null, alignEnd = mine)
             if (picking && viewer != null) ai.nuphos.android.ui.chat.ReactionPicker(onPick = { emoji ->
                 picking = false

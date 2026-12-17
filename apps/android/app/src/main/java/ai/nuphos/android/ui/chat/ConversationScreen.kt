@@ -664,13 +664,11 @@ private fun ChatRowView(
         is ChatRow.User -> if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
             UserMessageContent(row.sender, row.text, selectable = selecting) { UserAttachments(row, session) }
         } else UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
-        is ChatRow.AssistantText -> if (row.reactable || row.finished) MessageActions(
+        is ChatRow.AssistantText -> if (row.reactable) MessageActions(
             messageId = row.messageId,
             session = session,
             selectable = !row.streaming && row.text.isNotBlank(),
             copyText = row.text.takeIf { !row.streaming && it.isNotBlank() },
-            canReact = row.reactable,
-            readAloud = if (row.finished) rememberReadAloudEntry(row.messageId, session.sessionId) { ReadAloudSource.reply(session.messages, row.messageId) } else null,
         ) { selecting ->
             MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = selecting)
         } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = !row.streaming && row.text.isNotBlank())
@@ -786,7 +784,14 @@ private fun MessageReactionsRow(row: ChatRow.Reactions, session: ChatSession) {
     val shown = session.reactionDrafts.shown(row.messageId, row.reactions)
     var picking by remember(row.messageId) { mutableStateOf(false) }
     val set = rememberReactionSetter { emoji, add -> viewer != null && session.react(row.messageId, emoji, viewer, add) }
-    ReactionChips(shown, viewer, if (canReact) set else null, if (canReact) ({ picking = true }) else null,
+    if (row.readAloud) {
+        // The read-aloud button leads the row, 14 before the emoji, as iOS (ConversationView `HStack(spacing: 14)`).
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ReadAloudButtonMetrics.spacing)) {
+            ReadAloudButton(row.messageId, session.sessionId) { ReadAloudSource.reply(session.messages, row.messageId) }
+            ReactionChips(shown, viewer, if (canReact) set else null, if (canReact) ({ picking = true }) else null,
+                Modifier.weight(1f), alignEnd = row.mine)
+        }
+    } else ReactionChips(shown, viewer, if (canReact) set else null, if (canReact) ({ picking = true }) else null,
         Modifier.fillMaxWidth(), alignEnd = row.mine)
     if (picking && viewer != null) ReactionPicker(onPick = { emoji ->
         picking = false
@@ -806,10 +811,6 @@ private fun MessageActions(
     session: ChatSession,
     selectable: Boolean,
     copyText: String? = null,
-    /** The viewer may react; a read-only viewer still gets Read aloud, Copy and Select Text. */
-    canReact: Boolean = true,
-    /** Read aloud for a finished agent reply (#6007), first after Add reaction as on iOS. */
-    readAloud: ReadAloudEntry? = null,
     content: @Composable (selecting: Boolean) -> Unit,
 ) {
     val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
@@ -822,8 +823,6 @@ private fun MessageActions(
     val add = stringResource(R.string.reactions_add)
     val selectText = stringResource(R.string.chats_select_text)
     val copy = stringResource(R.string.chats_copy)
-    val readAloudLabel = stringResource(R.string.read_aloud)
-    val stopReading = stringResource(R.string.read_aloud_stop)
     val copyToClipboard = {
         copyText?.let { text ->
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -846,8 +845,7 @@ private fun MessageActions(
         }
         .semantics {
             customActions = listOfNotNull(
-                if (canReact) CustomAccessibilityAction(add) { picking = true; true } else null,
-                readAloud?.let { entry -> CustomAccessibilityAction(if (entry.reading) stopReading else readAloudLabel) { entry.toggle(); true } },
+                CustomAccessibilityAction(add) { picking = true; true },
                 if (copyText != null) CustomAccessibilityAction(copy) { copyToClipboard(); true } else null,
                 if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
             )
@@ -856,10 +854,9 @@ private fun MessageActions(
         content(selecting)
         MenuMotion(menu) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (canReact) DropdownMenuItem(text = { Text(add) },
+                DropdownMenuItem(text = { Text(add) },
                     leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                     onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
-                readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
                 if (copyText != null) DropdownMenuItem(
                     text = { Text(copy) },
                     leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
