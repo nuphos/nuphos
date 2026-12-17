@@ -12,7 +12,6 @@ import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { t } from '../../i18n'
 import { memberDisplayName, useTeamMembers } from '../../lib/bindingAccess'
 
-import { isOwner } from './boxPresentation'
 import {
   accessChanged,
   ACCESS_ROLE_LABEL,
@@ -27,7 +26,7 @@ import { SharedComputerNotice } from './SharedComputerNotice'
 import type { AccessRole } from './computerAccess'
 import type { AgentDevice, LocalAgentShareState } from '../../api/device-types'
 
-/** Who in this team may use, or also manage, a person's computer: the owner names managers. */
+/** Who in this team may use a person's computer: only its owner opens this. */
 export function LocalAgentShareDialog({
   teamId,
   device,
@@ -35,7 +34,7 @@ export function LocalAgentShareDialog({
   onSaved,
 }: {
   teamId: string
-  device: Pick<AgentDevice, 'deviceId' | 'label' | 'access' | 'ownerUserId'>
+  device: Pick<AgentDevice, 'deviceId' | 'label' | 'ownerUserId'>
   onClose: () => void
   onSaved: () => void
 }) {
@@ -76,7 +75,6 @@ export function LocalAgentShareDialog({
         teamId={teamId}
         deviceId={device.deviceId}
         deviceLabel={device.label}
-        owner={isOwner(device)}
         ownerUserId={device.ownerUserId}
         state={state.value}
         onClose={onClose}
@@ -91,7 +89,6 @@ function ShareForm({
   teamId,
   deviceId,
   deviceLabel,
-  owner,
   ownerUserId,
   state,
   onClose,
@@ -101,8 +98,6 @@ function ShareForm({
   teamId: string
   deviceId: string
   deviceLabel: string
-  /** Whether the viewer owns it: only the owner names managers. */
-  owner: boolean
   ownerUserId?: string
   state: LocalAgentShareState
   onClose: () => void
@@ -118,13 +113,13 @@ function ShareForm({
   const [everyone, setEveryone] = useState(state.share.everyone)
   const [roles, setRoles] = useState(() => initialRoles(state.share, state.managerIds))
   const [saving, setSaving] = useState(false)
-  const options = roleOptions(everyone, owner)
+  const options = roleOptions(everyone)
   const setRole = (id: string, role: AccessRole) =>
     setRoles((previous) => new Map(previous).set(id, role))
   const save = async () => {
     setSaving(true)
     try {
-      await api.localShareSet(deviceId, teamId, shareRequest(roles, everyone, owner))
+      await api.localShareSet(deviceId, teamId, shareRequest(roles, everyone))
       onSaved()
       onClose()
     } catch (error) {
@@ -146,7 +141,7 @@ function ShareForm({
       onClose={onClose}
       title={t('Share {device}', { device: deviceLabel })}
       description={t(
-        'Choose who may use this computer. Managers can also add runtimes, rename it and let others use it.',
+        'Choose who may use this computer. They can run commands and open terminals on it, and sign its agents in or out. Only you can rename it or change who it is shared with.',
       )}
       width={560}
       footer={
@@ -214,11 +209,6 @@ function ShareForm({
             )}
           </ul>
         </div>
-        {!owner && (
-          <p className="text-[12px] text-tertiary">
-            {t('Only the owner can choose who manages it.')}
-          </p>
-        )}
         <AccessHistory deviceId={deviceId} teamId={teamId} />
       </div>
     </Modal>

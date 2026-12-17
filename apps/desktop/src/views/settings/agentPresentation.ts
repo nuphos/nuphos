@@ -109,7 +109,10 @@ export function agentRunsOn(
   return agentOffline(instance, quota) ? t('{where} · Offline', { where }) : where
 }
 
-/** A member who may only use a machine sees it, not the controls the backend would refuse. */
+/**
+ * Whether the viewer runs a machine's agents and terminals. Since #7535 everyone a machine is
+ * shared with may; only an older backend still reports a plain 'use' that may not.
+ */
 export function canManage(device: Pick<AgentDevice, 'access'>): boolean {
   return device.access !== 'use'
 }

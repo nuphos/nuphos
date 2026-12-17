@@ -24,7 +24,7 @@ import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton 
 import { copyUid } from './boxCopyUid'
 import { deleteBox } from './boxDelete'
 import { openBoxPaywall } from './boxPaywallStore'
-import { BOX_BADGE, boxActions, boxState } from './boxPresentation'
+import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
 import { boxRestarts, useBoxRestart } from './boxRestartStore'
 import { openDesktop } from './computerDesktop'
@@ -70,6 +70,8 @@ export function BoxRow({
   const cloud = device.box !== undefined
   const AccessDialog = cloud ? BoxAccessDialog : LocalAgentShareDialog
   const manage = canManage(device)
+  // Renaming it and choosing who it is shared with stay with its owner (#7535).
+  const own = isOwner(device)
   const owner = useComputerOwner(teamId, device)
   // Another of the viewer's own computers, a Box too, whose host opens its screen.
   const screen = thisComputer ? undefined : device.desktopRuntimeId
@@ -153,7 +155,7 @@ export function BoxRow({
       <div className="mt-2 flex h-6 shrink-0 items-center gap-2">
         <InlineRename
           value={device.label}
-          canEdit={manage}
+          canEdit={own}
           editing={renaming}
           onEditingChange={setRenaming}
           ariaLabel={t('Computer name')}
@@ -174,7 +176,7 @@ export function BoxRow({
           </span>
         )}
         <span className="flex-1" />
-        {manage && <ShareButton disabled={busy} onClick={() => setSharing(true)} />}
+        {own && <ShareButton disabled={busy} onClick={() => setSharing(true)} />}
         {manage && (
           <Menu>
             <MenuTrigger
@@ -200,9 +202,9 @@ export function BoxRow({
               )}
               {computerSettings.menuItem}
               {!thisComputer && addToVault.menuItem}
-              <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>
+              {own && <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>}
               <MenuItem onClick={() => void copyUid(device)}>{t('Copy UID')}</MenuItem>
-              <MenuItem onClick={() => setSharing(true)}>{t('Manage access…')}</MenuItem>
+              {own && <MenuItem onClick={() => setSharing(true)}>{t('Manage access…')}</MenuItem>}
               {actions.resume && (
                 <MenuItem onClick={() => void resume()}>
                   {state === 'error' ? t('Retry') : t('Resume')}

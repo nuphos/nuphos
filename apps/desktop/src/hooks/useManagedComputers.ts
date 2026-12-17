@@ -5,7 +5,8 @@ import { queryKeys } from '../lib/query/keys'
 
 const NONE: ReadonlySet<string> = new Set()
 
-/** The ids of a team's computers the viewer owns or manages, read once for every view asking. */
+/** The ids of a team's computers the viewer owns or was lent, read once for every view asking.
+ *  Since #7535 everyone a computer is shared with is told 'manage'; an older backend's 'use' is not. */
 export const managedComputersQuery = (teamId: string) =>
   queryOptions({
     queryKey: queryKeys.managedComputers(teamId),

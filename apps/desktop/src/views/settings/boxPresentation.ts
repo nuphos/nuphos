@@ -112,7 +112,7 @@ export function machineLine(device: AgentDevice): string {
   return device.model ? `${os} · ${device.model}` : os
 }
 
-/** "Taipei, TW · 1.2.3.4" for a manager; null when the viewer may not see it or it never reported. */
+/** "Taipei, TW · 1.2.3.4" for the owner; null when the viewer may not see it or it never reported. */
 export function seenFrom(device: AgentDevice): string | null {
   if (!device.lastSeen) return null
   const place = [device.lastSeen.city, device.lastSeen.country].filter(Boolean).join(', ')
@@ -120,7 +120,7 @@ export function seenFrom(device: AgentDevice): string | null {
   return [place, device.lastSeen.ip].filter(Boolean).join(' · ')
 }
 
-/** A manager's view of who may use a Box; null for a computer or a viewer who only uses it. */
+/** Who may use a Box; null for a computer, or from an older backend that tells a user only 'use'. */
 export function accessHint(device: AgentDevice): string | null {
   const access = device.box?.access
 
