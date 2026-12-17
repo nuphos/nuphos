@@ -51,7 +51,9 @@ enum SandboxFramesTests {
         }
     }
 
-    /// What the page and its children reported, once the page has had time to run.
+    /// What the page and its children reported. A fresh web content process can take seconds to start on a busy
+    /// runner, so this waits for the page's own "ready" report (up to a deadline) instead of a fixed time, then
+    /// gives the children a moment to finish.
     private static func run(_ document: String) async -> [String] {
         let collector = Collector()
         let configuration = WKWebViewConfiguration()
@@ -64,7 +66,11 @@ enum SandboxFramesTests {
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
         view.loadHTMLString(document, baseURL: nil)
-        try? await Task.sleep(for: .seconds(2))
+        let deadline = ContinuousClock.now + .seconds(30)
+        while !collector.seen.contains("ready=yes"), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        try? await Task.sleep(for: .seconds(1))
         return collector.seen
     }
 
