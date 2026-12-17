@@ -15,6 +15,7 @@ enum BotQuestionsTests {
         aSecretRequestDrawsTheSecureInputCard()
         aFormRequestDrawsItsFieldsAndSite()
         aSecretSealedForAConnectorKeepsItOnItsCard()
+        aCustomMcpSignInTakesNoAnswerOnThePhone()
         aQuestionNamingTheMembersOwnCredentialIsConnectable()
         everyOpenQuestionIsAnsweredOnItsCard()
         aMultiSelectOrSeveralQuestionsAreAForm()
@@ -359,7 +360,7 @@ enum BotQuestionsTests {
     }
 
     /// No open question is left without a way to answer it on its card: options or words beside Snooze and Dismiss,
-    /// a form, a secure card or a picker, never "answer it elsewhere".
+    /// a form, a secure card or a picker, never "answer it elsewhere". Only a custom MCP sign-in is finished on Desktop.
     private static func everyOpenQuestionIsAnsweredOnItsCard() {
         func ask(_ json: String) -> BotQuestion {
             BotQuestion(sessionId: "s", title: "Agent", request: try! JSONDecoder().decode(
@@ -384,6 +385,27 @@ enum BotQuestionsTests {
             #expect(question.options != nil || question.form != nil || question.secretPart != nil || question.connectable,
                          "\(question.request.category ?? "") has no way to be answered on its card")
         }
+    }
+
+    /// The server refuses an answer to a question that signs in to a custom MCP server, so the card offers none (#7519).
+    private static func aCustomMcpSignInTakesNoAnswerOnThePhone() {
+        func ask(_ rest: String, category: String = "integration") -> BotQuestion {
+            BotQuestion(sessionId: "s", title: "Agent", request: try! JSONDecoder().decode(
+                AgentConversation.InputRequest.self, from: Data(#"{"id":"q","category":"\#(category)","question":"Sign in to Acme Docs"\#(rest)}"#.utf8)))
+        }
+        let mcp = #","credentials":[{"provider":"mcp","id":"64b000000000000000007519"}]"#
+        let mixed = #","credentials":[{"provider":"personal","id":"github"},{"provider":"mcp","id":"64b000000000000000007519"}]"#
+        for rest in [mcp, mixed, mcp + #","options":["Signed in","Not now"]"#,
+                     mcp + #","options":["A","B"],"multiSelect":true"#,
+                     mcp + #","questions":[{"question":"A?","options":["1","2"]}]"#] {
+            let question = ask(rest)
+            #expect(!question.typed, "a text box shows for \(rest)")
+            #expect(question.options == nil, "option buttons show for \(rest)")
+            #expect(question.form == nil, "a form shows for \(rest)")
+            #expect(!question.connectable, "a credential picker shows for \(rest)")
+        }
+        // Only an integration question is refused: any other category keeps its words.
+        #expect(ask(mcp, category: "preference").typed)
     }
 
     private static func aQuestionNamingTheMembersOwnCredentialIsConnectable() {
