@@ -21,7 +21,7 @@ do not evaluate shared alerts. Scheduled runs keep using the saved default range
 
 ## The panel script contract
 
-A panel script runs as an ES module on one of the team's agent runtimes (any online runtime; not the conversation's workspace, so it cannot read local files). It receives three globals and must emit exactly one payload.
+A panel script runs as an ES module on one of its author's own computers or the team's computers from Nuphos, whichever is online (not the conversation's workspace, so it cannot read local files). It receives three globals and must emit exactly one payload.
 
 Globals available to every script:
 
