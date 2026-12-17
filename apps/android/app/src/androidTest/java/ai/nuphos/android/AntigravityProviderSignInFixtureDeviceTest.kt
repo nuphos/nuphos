@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -171,7 +173,7 @@ class AntigravityProviderSignInFixtureDeviceTest {
         pick("Google Gemini API", input("Gemini API key", secret = true))
         see("Gemini API key")
         compose.onNode(hasSetTextAction()).performTextInput("gm-fictional-key-0123456789")
-        compose.onAllNodesWithText("gm-fictional-key-0123456789", substring = true).assertCountEquals(0)
+        compose.onAllNodes(shows("gm-fictional-key-0123456789")).assertCountEquals(0)
         shot("3-key-hidden")
 
         replies += login("failed", ""","error":"Key rejected"""")
@@ -195,7 +197,7 @@ class AntigravityProviderSignInFixtureDeviceTest {
         see("Service account key (JSON on one line)")
         val json = """{"type":"service_account","project_id":"acme-fictional-project"}"""
         compose.onNode(hasSetTextAction()).performTextInput(json)
-        compose.onAllNodesWithText("service_account", substring = true).assertCountEquals(0)
+        compose.onAllNodes(shows("service_account")).assertCountEquals(0)
         shot("6-service-account-key-hidden")
 
         replies += login("connected")
@@ -215,5 +217,11 @@ class AntigravityProviderSignInFixtureDeviceTest {
         output.mkdirs()
         val bitmap = inst.uiAutomation.takeScreenshot() ?: return
         File(output, "antigravity-provider-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** What is on screen: a password field keeps the typed value in `InputText` and shows only dots. */
+    private fun shows(text: String) = SemanticsMatcher("shows $text") { node ->
+        node.config.getOrNull(SemanticsProperties.EditableText)?.text?.contains(text) == true ||
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(text) } == true
     }
 }
