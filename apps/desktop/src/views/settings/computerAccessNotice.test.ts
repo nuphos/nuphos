@@ -33,10 +33,11 @@ test('a computer shared since the last look is announced once', () => {
 })
 
 test('one level since #7535: a computer reported as managed instead of used is no news', () => {
-  const upgraded = freshAccess({ box: 'use', pc: 'manage' }, [
-    device('box', 'manage'),
-    device('pc', 'manage'),
-  ], 'leo')
+  const upgraded = freshAccess(
+    { box: 'use', pc: 'manage' },
+    [device('box', 'manage'), device('pc', 'manage')],
+    'leo',
+  )
 
   assert.deepEqual(upgraded.notices, [])
   assert.deepEqual(upgraded.next, { box: 'use', pc: 'use' })

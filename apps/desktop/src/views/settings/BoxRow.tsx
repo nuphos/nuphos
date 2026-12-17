@@ -70,7 +70,6 @@ export function BoxRow({
   const cloud = device.box !== undefined
   const AccessDialog = cloud ? BoxAccessDialog : LocalAgentShareDialog
   const manage = canManage(device)
-  // Renaming it and choosing who it is shared with stay with its owner (#7535).
   const own = isOwner(device)
   const owner = useComputerOwner(teamId, device)
   // Another of the viewer's own computers, a Box too, whose host opens its screen.
