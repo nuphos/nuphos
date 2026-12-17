@@ -69,9 +69,9 @@ function chipText(request: CallRequest) {
   if (request.status === 'question')
     return t('{question} · answer it in the chat', { question: request.question ?? request.text })
   if (request.status === 'done')
-    return t('{request} · the full answer is in the chat', { request: request.text })
+    return t('{request} · full answer appears after the call', { request: request.text })
   if (request.status === 'failed')
-    return t("{request} didn't finish · see the chat", { request: request.text })
+    return t("{request} didn't finish · details after the call", { request: request.text })
 
   return request.text
 }

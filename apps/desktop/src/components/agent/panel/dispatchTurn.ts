@@ -1,6 +1,7 @@
 import { getActiveDiagramId } from '../../../architecture/activeDiagram.ts'
 import { t } from '../../../i18n/index.ts'
 import { track, trackError } from '../../../lib/analytics.ts'
+import { keepCallMessageVisible } from '../../../lib/live-voice/callStore.ts'
 import { answeringInbox } from '../../../views/inbox/useInbox.ts'
 import { toast } from '../../ui/toast.ts'
 
@@ -76,8 +77,7 @@ export async function runDispatchTurn(
   }
   const tab = tabsRef.current.find((t) => t.id === tabId)
 
-  if (!tab) return
-  if (tab.readOnly) return
+  if (!tab || tab.readOnly) return
   stoppedRunIdsRef.current.delete(tab.sessionId)
 
   const { messageId, optimisticPart, buildUserMsg, runUpload } = makeAttachmentTurn(
@@ -91,6 +91,7 @@ export async function runDispatchTurn(
       ? tab.messages
       : supersedePendingApprovals(finalizeIncompleteTools(tab.messages, INTERRUPTED_TOOL_MESSAGE))
 
+  keepCallMessageVisible(tab.sessionId, messageId)
   let uploadPart: TransferUploadPart | null = null
 
   if (filePaths.length > 0) {

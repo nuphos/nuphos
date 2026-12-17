@@ -11,6 +11,7 @@ import { AGENT_MENTION } from '../agent/panel/messageMentionText'
 import { parseMessageMetadata } from '../agent/panel/messageMetadata'
 import { CONVERSATION_TAIL_LIMIT } from '../agent/panel/taskTranscript'
 import { ContextMenu } from '../ContextMenu'
+import { VoiceTranscriptNotice } from '../live-voice/VoiceTranscriptNotice'
 
 import { endsInboxAnswer, replyTo, textOf } from './channelReply'
 import { ChannelMessage } from './ChannelPost'
@@ -121,6 +122,8 @@ export function ChannelMessages({
   onReply,
   extraRows = [],
   fallbackBot,
+  hideTyping = false,
+  voiceTranscriptHeld = false,
 }: {
   messages: AgentPersistedMessage[]
   events: AgentTimelineEvent[]
@@ -136,6 +139,10 @@ export function ChannelMessages({
   extraRows?: TimelineRow[]
   /** Compact fallback indicator when a 1:1 Bot or its sub-Task runs without another chat indicator. */
   fallbackBot?: ChannelAgent
+  /** Suppresses the chat typing line while an open live voice call shows status in the call bar. */
+  hideTyping?: boolean
+  /** Shows a compact notice while call-period messages wait for the live voice call to end. */
+  voiceTranscriptHeld?: boolean
 }) {
   const renderAgentLink = useAgentLinks(teamId, onOpenNuphosLink)
 
@@ -273,7 +280,8 @@ export function ChannelMessages({
       {rows.map((row) => (
         <Fragment key={row.key}>{row.node}</Fragment>
       ))}
-      <Typing agents={agents} channelId={channelId} fallbackBot={fallbackBot} />
+      {voiceTranscriptHeld && <VoiceTranscriptNotice />}
+      {!hideTyping && <Typing agents={agents} channelId={channelId} fallbackBot={fallbackBot} />}
       {sheet && (
         <EntitySheet
           teamId={teamId}

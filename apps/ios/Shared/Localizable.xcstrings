@@ -66260,6 +66260,58 @@
         }
       }
     },
+    "Voice call transcript will appear when the call ends" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción de la llamada aparecerá cuando termine la llamada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription de l’appel apparaîtra à la fin de l’appel"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkrip panggilan suara akan muncul setelah panggilan berakhir"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声通話の文字起こしは通話終了後に表示されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 통화 기록은 통화가 끝난 뒤 표시됩니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อความบทสนทนาเสียงจะแสดงเมื่อวางสาย"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音通话文字将在通话结束后展开显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音通話文字將在通話結束後展開顯示"
+          }
+        }
+      }
+    },
     "Voice input" : {
       "localizations" : {
         "es" : {

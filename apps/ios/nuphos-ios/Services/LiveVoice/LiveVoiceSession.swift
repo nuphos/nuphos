@@ -294,11 +294,30 @@ final class LiveVoiceSession {
 
     let channelId: String
     let botName: String
+    /// Post ids already visible when the call started; newer posts wait until the call ends.
+    let baselinePostIds: Set<String>
 
     private(set) var phase: Phase = .connecting
     private(set) var isMuted = false
     private(set) var startedAt: Date?
     private(set) var activeRequestText: String?
+
+    /// Separates pre-call history from messages added during an active live voice call.
+    /// Call-period posts stay hidden until the call ends; earlier pages before the baseline stay visible.
+    static func partitionPosts(
+        _ posts: [ChannelPost],
+        baselineIds: Set<String>,
+        callActive: Bool
+    ) -> (visible: [ChannelPost], deferredCount: Int) {
+        guard callActive else { return (posts, 0) }
+        guard !baselineIds.isEmpty else { return ([], posts.count) }
+        guard let lastBaselineIndex = posts.lastIndex(where: { baselineIds.contains($0.id) }) else {
+            return ([], posts.count)
+        }
+        let deferredCount = posts.count - (lastBaselineIndex + 1)
+        guard deferredCount > 0 else { return (posts, 0) }
+        return (Array(posts[...lastBaselineIndex]), deferredCount)
+    }
 
     var isActive: Bool {
         if case .ended = phase { return false }
@@ -341,6 +360,7 @@ final class LiveVoiceSession {
         self.init(
             channelId: channel.channelId,
             botName: channel.title,
+            baselinePostIds: Set(channel.posts.map(\.id)),
             api: LiveVoiceAPI(token: token, teamId: teamId),
             link: ChannelSessionLiveVoiceLink(channel: channel, store: store, botId: botId),
             transport: URLSessionLiveVoiceTransport(),
@@ -368,6 +388,7 @@ final class LiveVoiceSession {
     init(
         channelId: String,
         botName: String,
+        baselinePostIds: Set<String> = [],
         api: LiveVoiceAPIClient,
         link: LiveVoiceChannelLink,
         transport: LiveVoiceTransport = URLSessionLiveVoiceTransport(),
@@ -377,6 +398,7 @@ final class LiveVoiceSession {
     ) {
         self.channelId = channelId
         self.botName = botName
+        self.baselinePostIds = baselinePostIds
         self.api = api
         self.link = link
         self.transport = transport
@@ -769,8 +791,16 @@ private final class PreviewLiveVoiceConnection: LiveVoiceSocketConnection {
                 let frame = #"{"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"\#(silence)"}}]}}}"#
                 self.onMessage(Data(frame.utf8))
             case "thinking":
-                let frame = #"{"toolCall":{"functionCalls":[{"id":"demo-call-1","name":"ask_nuphos","args":{"request":"Check the weekend itinerary"}}]}} "#
+                let frame = #"{"toolCall":{"functionCalls":[{"id":"demo-call-1","name":"ask_nuphos","args":{"request":"Check the weekend itinerary"}}]}}"#
                 self.onMessage(Data(frame.utf8))
+            case "speaking-reply":
+                let toolFrame = #"{"toolCall":{"functionCalls":[{"id":"demo-call-2","name":"ask_nuphos","args":{"request":"What should we pack for Saturday's hike?"}}]}}"#
+                self.onMessage(Data(toolFrame.utf8))
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !self.closed else { return }
+                let silence = Data(count: 960).base64EncodedString()
+                let audioFrame = #"{"serverContent":{"modelTurn":{"parts":[{"inlineData":{"mimeType":"audio/pcm;rate=24000","data":"\#(silence)"}}]}}}"#
+                self.onMessage(Data(audioFrame.utf8))
             default:
                 break
             }
