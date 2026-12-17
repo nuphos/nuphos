@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../../../api'
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { Button } from '../../../components/ui/button'
+import { toast } from '../../../components/ui/toast'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { agentProvider } from '../../../types/runtime'
@@ -29,6 +30,7 @@ export function RuntimeRow({
   provider: LocalAgentProvider
   status: LocalAgentStatus
 }) {
+  if (status === 'unknown') return <UnknownRow provider={provider} />
   if (status !== 'signed-out') return <RowLayout provider={provider} status={status} />
   if (provider === 'claude-code' || provider === 'codex')
     return <CliSignInRow provider={provider} />
@@ -73,18 +75,57 @@ function RowLayout({
   )
 }
 
-/** A runtime this computer does not have yet, with the installer that adds it. */
+/** An installed runtime whose own check gave no answer: ask it again. */
+function UnknownRow({ provider }: { provider: LocalAgentProvider }) {
+  const [busy, setBusy] = useState(false)
+  const check = () => {
+    setBusy(true)
+    void api
+      .localRuntimeRefresh()
+      .catch(() => null)
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <RowLayout
+      provider={provider}
+      status="unknown"
+      action={
+        <Button size="sm" variant="secondary" className="shrink-0" disabled={busy} onClick={check}>
+          {t('Check again')}
+        </Button>
+      }
+    />
+  )
+}
+
+/** A runtime this computer does not have yet: the installer that adds it, or the file of one installed where Nuphos does not look. */
 export function MissingRuntimeRow({ provider }: { provider: LocalAgentProvider }) {
+  const locate = () =>
+    void api
+      .localRuntimeLocateAgent(provider)
+      .then(async (found) => {
+        if (found) await rescanRuntimes()
+      })
+      .catch(() =>
+        toast.error(t('Could not use that file'), t('Pick the command the runtime installs.')),
+      )
+
   return (
     <RowLayout
       provider={provider}
       status="missing"
       action={
-        <InstallButton
-          provider={provider}
-          short
-          onDone={() => void rescanRuntimes().catch(() => null)}
-        />
+        <div className="flex shrink-0 items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={locate}>
+            {t('Locate…')}
+          </Button>
+          <InstallButton
+            provider={provider}
+            short
+            onDone={() => void rescanRuntimes().catch(() => null)}
+          />
+        </div>
       }
     />
   )

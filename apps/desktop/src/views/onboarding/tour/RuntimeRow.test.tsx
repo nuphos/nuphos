@@ -22,6 +22,10 @@ type Login = { busy: boolean; retry: boolean }
 let login: Login = { busy: false, retry: false }
 let started = 0
 let rescans = 0
+let refreshes = 0
+let located = true
+const pickedFor: string[] = []
+const errors: string[] = []
 let deviceId: string | undefined = 'device-here'
 const defaultInstances = [
   { id: 'grok@elsewhere', provider: 'grok', local: { deviceId: 'device-elsewhere' } },
@@ -46,7 +50,19 @@ mock.module('../../../api', () => ({
       { id: 'team-pied-piper', isOwner: true },
     ],
     atlasListRuntimeInstances: async () => instances,
+    localRuntimeRefresh: async () => {
+      refreshes += 1
+    },
+    localRuntimeLocateAgent: async (provider: string) => {
+      pickedFor.push(provider)
+      if (!located) throw new Error('not a CLI')
+
+      return true
+    },
   },
+}))
+mock.module('../../../components/ui/toast', () => ({
+  toast: { error: (title: string) => errors.push(title) },
 }))
 mock.module('../../../components/agent/panel/icons', () => ({ AgentProviderIcon: () => null }))
 mock.module('../../../hooks/useLocalRuntimeState', () => ({
@@ -264,6 +280,40 @@ test('a runtime not installed offers a short Install in place of the Not install
     await act(() => row.button('Install')?.click())
     assert.equal(rescans, 1, 'once the installer is done, the computer looks again')
   } finally {
+    await row.unmount()
+  }
+})
+
+test('a runtime whose check gave no answer says so and checks again on request', async () => {
+  refreshes = 0
+  const row = await render({ provider: 'antigravity', status: 'unknown' })
+
+  try {
+    assert.match(row.text(), /Could not tell if it is signed in/)
+    assert.equal(row.button('Sign in'), undefined, 'it is not shown as signed out')
+    await act(() => row.button('Check again')?.click())
+    assert.equal(refreshes, 1)
+  } finally {
+    await row.unmount()
+  }
+})
+
+test('a runtime not installed can be located by hand, and a file that does not run is refused', async () => {
+  rescans = 0
+  pickedFor.length = 0
+  errors.length = 0
+  const row = await render({ provider: 'antigravity', status: 'missing' }, MissingRuntimeRow)
+
+  try {
+    await act(() => row.button('Locate…')?.click())
+    assert.deepEqual(pickedFor, ['antigravity'])
+    assert.equal(rescans, 1, 'a kept file is looked for again')
+    located = false
+    await act(() => row.button('Locate…')?.click())
+    assert.deepEqual(errors, ['Could not use that file'])
+    assert.equal(rescans, 1)
+  } finally {
+    located = true
     await row.unmount()
   }
 })

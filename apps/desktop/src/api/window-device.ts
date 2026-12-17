@@ -64,6 +64,8 @@ export type WindowDeviceApi = {
   localRuntimeAdopt(provider: LocalAgentProvider): Promise<LocalRuntimeState>
   /** Read-only: the runtimes whose tools are on this computer; never starts or registers one. */
   localRuntimeFindInstalled(): Promise<LocalAgentProvider[]>
+  /** Opens a file picker for the CLI the scan missed; true once one that runs is kept. */
+  localRuntimeLocateAgent(provider: LocalAgentProvider): Promise<boolean>
   /** Reads this computer's running agents' models again. */
   localRuntimeRefreshModels(pickerOpened?: boolean): Promise<void>
   localRuntimeUpdateAgent(provider: LocalAgentProvider): Promise<LocalRuntimeState>
