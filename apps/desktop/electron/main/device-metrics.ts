@@ -16,9 +16,13 @@ function cpuTimes() {
   )
 }
 
+/** Linux `f_type` of tmpfs: it lives in memory, so a tmpfs `/tmp` is not a disk. */
+const TMPFS_MAGIC = 0x01021994
+
 /** The fullest filesystem, so a full root disk is not hidden behind a roomy data disk. */
-export function fullestDisk(filesystems: Pick<StatsFs, 'blocks' | 'bfree' | 'bsize'>[]) {
+export function fullestDisk(filesystems: Pick<StatsFs, 'type' | 'blocks' | 'bfree' | 'bsize'>[]) {
   const fullest = filesystems
+    .filter((fs) => fs.type !== TMPFS_MAGIC)
     .map((fs) => ({ used: (fs.blocks - fs.bfree) * fs.bsize, total: fs.blocks * fs.bsize }))
     .filter((disk) => disk.total > 0)
     .toSorted((a, b) => b.used / b.total - a.used / a.total)
