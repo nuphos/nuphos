@@ -21,6 +21,7 @@ import {
 
 import type { SignerDeps } from './runtime-login-signer'
 import type { RuntimeLoginFrame } from './runtime-login-step'
+import type { UpdateFilter } from 'mongodb'
 import type { RuntimeLoginDoc, RuntimeLoginStatus } from './runtime-login-store'
 
 const running = new Map<string, AbortController>()
@@ -145,7 +146,7 @@ export async function performRuntimeLogin<Target>(
           throw new AppError(422, 'runtime_login_failed', frame.message)
         else {
           // Each step replaces the one before it and takes a fresh answer.
-          const update =
+          const update: UpdateFilter<RuntimeLoginDoc> =
             frame.type === 'installing'
               ? { $set: { installing: true as const } }
               : frame.type === 'step'

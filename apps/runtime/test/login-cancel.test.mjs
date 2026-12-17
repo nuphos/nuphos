@@ -43,6 +43,8 @@ for (const name of ['antigravity', 'codebuddy', 'cursor', 'grok', 'minimax']) {
           },
         )
 
+        // Antigravity asks how to sign in before it starts the CLI.
+        if (name === 'antigravity') child.stdin.write('google\n')
         for (let wait = 0; wait < 100 && !cli; wait++) {
           await pause(50)
           cli = Number(await readFile(pidFile, 'utf8').catch(() => '')) || undefined
