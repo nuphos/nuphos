@@ -78,6 +78,25 @@ describe('Vercel token client', () => {
     expect(calls).toHaveLength(2)
   })
 
+  test('falls back to a still-valid token when renewal fails, and does not cache the failure', async () => {
+    reply = () => ({ status: 200, body: { access_token: 'old', expires_in: 120 } })
+    await vercelAccessToken('icfg_d')
+    reply = () => ({ status: 500, body: {} })
+
+    expect(await vercelAccessToken('icfg_d')).toBe('old')
+    reply = () => ({ status: 200, body: { access_token: 'new', expires_in: 3600 } })
+
+    expect(await vercelAccessToken('icfg_d')).toBe('new')
+  })
+
+  test('a failed first renewal is not cached', async () => {
+    reply = () => ({ status: 500, body: {} })
+    await expect(vercelAccessToken('icfg_e')).rejects.toMatchObject({ code: 'vercel_token_failed' })
+    reply = () => ({ status: 200, body: { access_token: 'ok', expires_in: 3600 } })
+
+    expect(await vercelAccessToken('icfg_e')).toBe('ok')
+  })
+
   test.each([
     [400, 'invalid_grant', 403, 'vercel_reconnect_required'],
     [401, 'invalid_client', 503, 'vercel_not_configured'],

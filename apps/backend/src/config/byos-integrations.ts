@@ -234,12 +234,10 @@ export function byosIntegrationsConfig() {
     },
     vercel: {
       // The deployment's own Vercel integration (Integration Console). The
-      // backend exchanges the install code and renews 1-hour tokens with it.
+      // backend renews 1-hour access tokens with it.
       clientId: optional('VERCEL_CLIENT_ID'),
       clientSecret: optional('VERCEL_CLIENT_SECRET'),
-      // Slug in https://vercel.com/integrations/<slug>/new, where installs start.
-      integrationSlug: optional('VERCEL_INTEGRATION_SLUG'),
-      // Overridden only by the e2e stack, which points it at a local stand-in.
+      // Overridden only by tests, which point it at a local stand-in.
       apiBaseUrl: optional('VERCEL_API_BASE_URL') ?? 'https://api.vercel.com',
     },
     linear: {

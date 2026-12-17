@@ -20,7 +20,7 @@ function credentials() {
   return { clientId, clientSecret }
 }
 
-async function tokenRequest(form: Record<string, string>) {
+async function tokenRequest(form: Record<string, string>, invalidGrant: string) {
   const { clientId, clientSecret } = credentials()
   let response: Response
 
@@ -45,11 +45,7 @@ async function tokenRequest(form: Record<string, string>) {
 
   // The installation was removed or disabled: only a new install fixes it.
   if (error === 'invalid_grant') {
-    throw new AppError(
-      403,
-      'vercel_reconnect_required',
-      'Vercel installation was removed or disabled. Reconnect Vercel.',
-    )
+    throw new AppError(403, 'vercel_reconnect_required', invalidGrant)
   }
 
   // Wrong secret, disabled integration, or "Access Tokens" setting off: our config.
@@ -62,7 +58,10 @@ async function tokenRequest(form: Record<string, string>) {
 
 /** Exchanges the one-time install code. Only the ids are kept; the token it returns is dropped. */
 export async function exchangeVercelCode(code: string, redirectUri: string) {
-  const body = await tokenRequest({ code, redirect_uri: redirectUri })
+  const body = await tokenRequest(
+    { code, redirect_uri: redirectUri },
+    'Vercel rejected the install code. Start the connection again.',
+  )
 
   if (typeof body.installation_id !== 'string') {
     throw new AppError(502, 'vercel_token_failed', 'Vercel did not return an installation id')
@@ -86,10 +85,24 @@ export async function vercelAccessToken(installationId: string): Promise<string>
   if (pending) return pending
 
   const request = (async () => {
-    const body = await tokenRequest({
-      grant_type: 'client_credentials',
-      installation_id: installationId,
+    const body = await tokenRequest(
+      { grant_type: 'client_credentials', installation_id: installationId },
+      'Vercel installation was removed or disabled. Reconnect Vercel.',
+    ).catch((error: unknown) => {
+      // Still valid inside the refresh margin: use it rather than fail on a transient error.
+      if (
+        hit &&
+        hit.expiresAt > Date.now() &&
+        !(error instanceof AppError && error.status === 403)
+      ) {
+        return null
+      }
+
+      throw error
     })
+
+    if (!body) return hit!.token
+
     const token = body.access_token as string
     const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_600_000
 
