@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../../../api'
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { Button } from '../../../components/ui/button'
+import { toast } from '../../../components/ui/toast'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { agentProvider } from '../../../types/runtime'
@@ -29,11 +30,12 @@ export function RuntimeRow({
   provider: LocalAgentProvider
   status: LocalAgentStatus
 }) {
-  if (status !== 'signed-out') return <RowLayout provider={provider} status={status} />
+  if (status !== 'signed-out' && status !== 'unknown')
+    return <RowLayout provider={provider} status={status} />
   if (provider === 'claude-code' || provider === 'codex')
     return <CliSignInRow provider={provider} />
 
-  return <RuntimeSignInRow provider={provider} />
+  return <RuntimeSignInRow provider={provider} unknown={status === 'unknown'} />
 }
 
 /**
@@ -73,18 +75,51 @@ function RowLayout({
   )
 }
 
-/** A runtime this computer does not have yet, with the installer that adds it. */
+/** Asks the runtime again, for a check that got no answer. */
+function CheckAgainButton() {
+  const [busy, setBusy] = useState(false)
+  const check = () => {
+    setBusy(true)
+    void api
+      .localRuntimeRefresh()
+      .catch(() => null)
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <Button size="sm" variant="secondary" className="shrink-0" disabled={busy} onClick={check}>
+      {t('Check again')}
+    </Button>
+  )
+}
+
+/** A runtime this computer does not have yet: the installer that adds it, or the file of one installed where Nuphos does not look. */
 export function MissingRuntimeRow({ provider }: { provider: LocalAgentProvider }) {
+  const locate = () =>
+    void api
+      .localRuntimeLocateAgent(provider)
+      .then(async (found) => {
+        if (found) await rescanRuntimes()
+      })
+      .catch(() =>
+        toast.error(t('Could not use that file'), t('Pick the command the runtime installs.')),
+      )
+
   return (
     <RowLayout
       provider={provider}
       status="missing"
       action={
-        <InstallButton
-          provider={provider}
-          short
-          onDone={() => void rescanRuntimes().catch(() => null)}
-        />
+        <div className="flex shrink-0 items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={locate}>
+            {t('Locate…')}
+          </Button>
+          <InstallButton
+            provider={provider}
+            short
+            onDone={() => void rescanRuntimes().catch(() => null)}
+          />
+        </div>
       }
     />
   )
@@ -115,7 +150,14 @@ function CliSignInRow({ provider }: { provider: CliLoginProvider }) {
  * needs the workspace it is registered in. A new account may not have that yet when the page
  * opens, so Sign in looks it up when pressed, and says where to go when there still is none.
  */
-function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
+function RuntimeSignInRow({
+  provider,
+  unknown = false,
+}: {
+  provider: LocalAgentProvider
+  /** The sign-in check got no answer: Sign in stays, as the check may never answer. */
+  unknown?: boolean
+}) {
   const findTarget = useSignInTarget(provider)
   const [target, setTarget] = useState<SignInTarget | null>(null)
   const [busy, setBusy] = useState(false)
@@ -135,17 +177,20 @@ function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
     <>
       <RowLayout
         provider={provider}
-        status="signed-out"
+        status={unknown ? 'unknown' : 'signed-out'}
         action={
-          <Button
-            size="sm"
-            variant="secondary"
-            className="shrink-0"
-            disabled={busy}
-            onClick={() => void signIn()}
-          >
-            {missing ? t('Try again') : t('Sign in')}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            {unknown && <CheckAgainButton />}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              disabled={busy}
+              onClick={() => void signIn()}
+            >
+              {missing ? t('Try again') : t('Sign in')}
+            </Button>
+          </div>
         }
         below={
           missing && (
