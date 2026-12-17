@@ -29,6 +29,8 @@ const PAGE = `(() => {
     },
     async start(iceServers) {
       pc = new RTCPeerConnection({ iceServers })
+      // The viewer's input comes through the page as text, queued with the signals.
+      pc.createDataChannel('input').onmessage = (m) => out.push(JSON.stringify({ input: m.data }))
       pc.onicecandidate = (e) => e.candidate && send({ kind: 'candidate', candidate: e.candidate.toJSON() })
       const [track] = canvas.captureStream(30).getVideoTracks()
       const video = pc.addTransceiver(track, { direction: 'sendonly' })
