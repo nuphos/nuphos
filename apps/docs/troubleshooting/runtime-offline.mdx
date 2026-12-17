@@ -93,8 +93,8 @@ You'll know it worked when Nuphos says the runtime **is now signed in** and its 
 
 **Antigravity** is Google's coding tool. Its command is `agy`. Whether Nuphos reuses your terminal's `agy` sign-in depends on the runtime and operating system:
 
-- **Your personal Mac or Windows computer's default Antigravity runtime:** Nuphos deliberately shares your operating system's keyring with `agy` in your terminal. An existing terminal login on the same user account should be detected automatically — and signing in again with another Google account in Nuphos also changes that shared terminal login.
-- **Added Antigravity runtimes, computers from Nuphos, and Linux without an OS keyring:** Nuphos tells `agy` to store its sign-in in a separate file inside that runtime's own home folder instead of the OS keyring (or `agy` falls back to file storage on Linux when no keyring is available). Your terminal's `agy` sign-in is not read or changed, so Nuphos asks you to sign in once for that runtime.
+- **Default Antigravity runtime on your own computer (macOS, Windows, or Linux with a Secret Service keyring):** Nuphos deliberately shares your operating system's keyring with `agy` in your terminal. An existing terminal login on the same user account should be detected automatically — and signing in again with another Google account in Nuphos also changes that shared terminal login.
+- **Added Antigravity runtimes, servers, computers from Nuphos, and Linux without an OS keyring:** Nuphos tells `agy` to store its sign-in in a separate file inside that runtime's own home folder instead of the OS keyring (or `agy` falls back to file storage on Linux when no keyring is available). Your terminal's `agy` sign-in is not read or changed, so Nuphos asks you to sign in once for that runtime.
 
 {/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
 

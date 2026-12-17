@@ -90,8 +90,8 @@ description: "当运行环境所在的电脑离线，或提示需要登录时，
 
 **Antigravity** 是 Google 的编程工具，它的命令是 `agy`。Nuphos 是否会沿用你终端里 `agy` 的登录，取决于运行环境和操作系统：
 
-- **你个人 Mac 或 Windows 电脑上默认的 Antigravity 运行环境：**Nuphos 有意与你终端里的 `agy` 共用操作系统的钥匙串。同一用户账号下已有的终端登录应该会被自动检测到，而在 Nuphos 中用另一个 Google 账号重新登录，也会改变这个共用的终端登录。
-- **后来添加的 Antigravity 运行环境、Nuphos 提供的电脑，以及没有系统钥匙串的 Linux：**Nuphos 会让 `agy` 把登录信息保存在该运行环境自己主目录下的单独文件中，而不是系统钥匙串（在 Linux 上没有可用的钥匙串时，`agy` 也会退回到文件存储）。你终端里 `agy` 的登录既不会被读取，也不会被更改，因此 Nuphos 会要求你为该运行环境登录一次。
+- **你自己电脑上的默认 Antigravity 运行环境（macOS、Windows，或带有 Secret Service 钥匙串的 Linux）：**Nuphos 有意与你终端里的 `agy` 共用操作系统的钥匙串。同一用户账号下已有的终端登录应该会被自动检测到，而在 Nuphos 中用另一个 Google 账号重新登录，也会改变这个共用的终端登录。
+- **后来添加的 Antigravity 运行环境、你自己的服务器、Nuphos 提供的电脑，以及没有系统钥匙串的 Linux：**Nuphos 会让 `agy` 把登录信息保存在该运行环境自己主目录下的单独文件中，而不是系统钥匙串（在 Linux 上没有可用的钥匙串时，`agy` 也会退回到文件存储）。你终端里 `agy` 的登录既不会被读取，也不会被更改，因此 Nuphos 会要求你为该运行环境登录一次。
 
 {/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
 
