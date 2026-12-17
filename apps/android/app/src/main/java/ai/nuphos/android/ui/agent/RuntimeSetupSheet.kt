@@ -32,8 +32,6 @@ import ai.nuphos.android.data.RuntimeLogin
 import ai.nuphos.android.data.RuntimeLoginStep
 import ai.nuphos.android.data.runtimeHttpsUrl
 import ai.nuphos.android.data.validRuntimeAnswer
-import ai.nuphos.android.ui.components.NuphosAlert
-import ai.nuphos.android.ui.components.NuphosSecondaryButton
 import ai.nuphos.android.ui.components.RuntimeMark
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -136,7 +134,7 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
                     val signIn = store.signInRuntime
                     if (!inventoryMode && initialSignInRuntimeId == null) OutlinedButton(onClick = { code = ""; browserError = false; store.clearSignInFocus(); managing = false }) { Text(stringResource(R.string.agent_change_runtime)) }
                     if (store.canSignIn && signIn != null) {
-                        RuntimeSignIn(store, signIn, quotas[signIn.id]?.needsSignIn == true, code, { code = it }, browserError, onOpen = { attemptId, url ->
+                        RuntimeSignIn(store, signIn, code, { code = it }, browserError, onOpen = { attemptId, url ->
                             val currentUrl = store.authorizationUrlFor(attemptId)
                             if (currentUrl != null && currentUrl == url && runtimeHttpsUrl(currentUrl)) {
                                 try { if (launchBrowser != null) launchBrowser(url) else CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, Uri.parse(url)) }
@@ -158,7 +156,7 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
 
 /** Signs a runtime in to the person's own provider account, laid out as iOS's AgentSetupView. */
 @Composable
-private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needsSignIn: Boolean, code: String, onCode: (String) -> Unit,
+private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, code: String, onCode: (String) -> Unit,
     browserError: Boolean, onOpen: (attemptId: String, url: String) -> Unit, onDone: () -> Unit) {
     val state = store.state
     val selection = store.selection
@@ -168,26 +166,17 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
     val pending = attempt != null && attempt.pending && attempt.valid(System.currentTimeMillis()) && state.loginReconciled
     val name = inventoryProviderName(runtime.provider)
     val account = signInAccount(runtime.provider)
-    // A computer's runtime that is signed in already: signing in again first signs it out,
-    // so this shows its status and asks before that (#7530). One its quota says needs a sign-in is not.
-    val signedIn = attempt == null && !state.waking && !needsSignIn && runtime.signedIn == true
-    var confirmingSignInAgain by remember(runtime.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(contentAlignment = Alignment.BottomEnd) {
             RuntimeMark(runtime.provider, 64.dp)
-            if (connected || signedIn) Icon(Icons.Filled.CheckCircle, null, Modifier.size(22.dp).offset(6.dp, 6.dp),
+            if (connected) Icon(Icons.Filled.CheckCircle, null, Modifier.size(22.dp).offset(6.dp, 6.dp),
                 tint = MaterialTheme.colorScheme.primary)
         }
-        Text(when {
-            connected -> stringResource(R.string.agent_signin_connected)
-            signedIn -> stringResource(R.string.agent_signin_signed_in)
-            else -> stringResource(R.string.agent_signin_title, name)
-        },
+        Text(if (connected) stringResource(R.string.agent_signin_connected) else stringResource(R.string.agent_signin_title, name),
             style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(when {
             state.waking -> stringResource(R.string.agent_signin_new_runtime_starts)
-            signedIn -> stringResource(R.string.agent_signin_ready, runtime.label)
             attempt == null -> stringResource(R.string.agent_signin_own_account, account)
             connected -> stringResource(R.string.agent_signin_ready, runtime.label)
             attempt.pending -> stringResource(when {
@@ -207,22 +196,6 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
             }
         }
         connected -> Button(onClick = onDone, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
-        signedIn -> {
-            NuphosSecondaryButton(stringResource(R.string.agent_sign_in_again), onClick = { confirmingSignInAgain = true },
-                enabled = !state.busy && !state.attemptMismatch, modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-again"))
-            if (confirmingSignInAgain) NuphosAlert(
-                title = stringResource(R.string.agent_sign_in_again_title),
-                message = stringResource(R.string.agent_sign_in_again_body, runtime.label),
-                confirmText = stringResource(R.string.agent_sign_in_again),
-                dismissText = stringResource(R.string.cancel),
-                onConfirm = {
-                    confirmingSignInAgain = false
-                    if (!selection.loginReview || selection.loginRuntimeId != runtime.id) store.startLogin() else store.retryLogin()
-                },
-                onDismiss = { confirmingSignInAgain = false },
-                destructive = true,
-                confirmModifier = Modifier.testTag("runtime-sign-in-again-confirm"))
-        }
         else -> {
             // A sign-in under review on another runtime does not hold this one back, so it starts fresh.
             val fresh = !selection.loginReview || selection.loginRuntimeId != runtime.id
