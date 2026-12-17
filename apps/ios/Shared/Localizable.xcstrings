@@ -67066,54 +67066,54 @@
         }
       }
     },
-    "Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected." : {
+    "Your Bots and tasks will no longer have access. Google revokes the grant when you disconnect the last Google service for this account in this team." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus Bots y tareas ya no tendrán acceso. Google revoca el permiso cuando ni Gmail ni Google Drive están conectados."
+            "value" : "Tus Bots y tareas ya no tendrán acceso. Google revoca el permiso cuando desconectas el último servicio de Google de esta cuenta en este equipo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos Bots et tâches n’y auront plus accès. Google révoque l’autorisation dès que ni Gmail ni Google Drive ne sont connectés."
+            "value" : "Vos Bots et tâches n’y auront plus accès. Google révoque l’autorisation lorsque vous déconnectez le dernier service Google de ce compte dans cette équipe."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin setelah Gmail maupun Google Drive tidak lagi terhubung."
+            "value" : "Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin saat Anda memutuskan koneksi layanan Google terakhir untuk akun ini di tim ini."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ボットやタスクはアクセスできなくなります。Gmail と Google ドライブの両方の接続を解除すると、Google が許可を取り消します。"
+            "value" : "ボットやタスクはアクセスできなくなります。このチームでこのアカウントに接続された最後の Google サービスの接続を解除すると、Google が認可を取り消します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "봇과 작업이 더 이상 액세스할 수 없습니다. Gmail과 Google 드라이브가 모두 연결 해제되면 Google에서 권한을 취소합니다."
+            "value" : "봇과 작업이 더 이상 액세스할 수 없습니다. 이 팀에서 이 계정에 연결된 마지막 Google 서비스의 연결을 해제하면 Google에서 권한을 취소합니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "บอทและงานของคุณจะไม่มีสิทธิ์เข้าถึงอีกต่อไป Google จะเพิกถอนสิทธิ์เมื่อไม่ได้เชื่อมต่อทั้ง Gmail และ Google Drive แล้ว"
+            "value" : "บอทและงานของคุณจะไม่มีสิทธิ์เข้าถึงอีกต่อไป Google จะเพิกถอนสิทธิ์เมื่อคุณยกเลิกการเชื่อมต่อบริการ Google รายการสุดท้ายของบัญชีนี้ในทีมนี้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Bot 和任务将无法再访问。当 Gmail 和 Google 云端硬盘都断开连接后，Google 会撤销授权。"
+            "value" : "你的 Bot 和任务将无法再访问。当你断开此账号在该团队中连接的最后一项 Google 服务时，Google 才会撤销授权。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的 Bot 與任務將無法再存取。當 Gmail 與 Google 雲端硬碟都中斷連接後，Google 會撤銷授權。"
+            "value" : "你的 Bot 與任務將無法再存取。當你中斷此帳號在該團隊中連接的最後一項 Google 服務時，Google 才會撤銷授權。"
           }
         }
       }
