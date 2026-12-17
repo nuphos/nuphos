@@ -49,7 +49,7 @@ export type ComputerUpdateDeps = {
 }
 
 const defaultDeps: ComputerUpdateDeps = {
-  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'manage'),
+  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'use'),
   status: async ({ userId, deviceId }) =>
     (await runtimePresenceStore().get(userId, deviceId))?.status,
   wake: ({ userId, deviceId }) => wakeOfflineComputer(userId, deviceId),

@@ -221,7 +221,7 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
         c.get('userId'),
         readTeamIdCandidate(c),
         deviceId,
-        'manage',
+        'use',
         deps.access,
       )
       const { limit, before, includeUnfinished } = c.req.valid('query')

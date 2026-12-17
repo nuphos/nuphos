@@ -22,7 +22,7 @@ export async function computerSigners(
   return device
     ? {
         owner: deviceOwner(device),
-        canSignIn: (userId) => allows(deviceAccess(device, userId, teamId), 'manage'),
+        canSignIn: (userId) => allows(deviceAccess(device, userId, teamId), 'use'),
       }
     : null
 }

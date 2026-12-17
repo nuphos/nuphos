@@ -12,7 +12,7 @@ import type { AgentDevice } from '@/lib/agent/devices/store'
 export async function deviceView(
   deps: AgentDeviceRouteDependencies,
   device: AgentDevice,
-  /** What the viewer may do with it; a manager also sees who may use it. */
+  /** What the viewer may do with it: use it, or as its owner also share, rename and remove it. */
   level: DeviceAccessLevel,
   /** Right after a pause the frozen tunnel still looks alive; the caller knows better. */
   online?: boolean,
@@ -35,18 +35,20 @@ export async function deviceView(
     ...(device.model ? { model: device.model } : {}),
     allowLocalExec: device.allowLocalExec,
     online,
-    access: level,
+    // `manage`, not `use`, for those it is shared with: a release before #7535 hides the terminal
+    // and agent sign-in from `use`, which every one of them now has.
+    access: level === 'owner' ? ('owner' as const) : ('manage' as const),
     ownerUserId: deviceOwner(device),
     createdAt: device.createdAt.toISOString(),
-    // The IP is personal data: only for those who manage the machine.
-    ...(level !== 'use' && device.lastSeenAt
+    // The IP is personal data: only for its owner.
+    ...(level === 'owner' && device.lastSeenAt
       ? { lastSeenAt: device.lastSeenAt.toISOString(), lastSeen: device.lastSeen ?? null }
       : {}),
     ...(device.box && state
       ? {
           box: {
             provider: device.box.provider,
-            ...(level !== 'use' ? { access: teamUse(device, device.box.teamId) } : {}),
+            access: teamUse(device, device.box.teamId),
             ...(device.box.sandboxId ? { sandboxId: device.box.sandboxId } : {}),
             ...(device.box.accountId ? { instaboxAccountId: device.box.accountId } : {}),
             state,

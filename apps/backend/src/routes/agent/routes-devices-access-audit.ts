@@ -49,7 +49,7 @@ export function createDeviceAccessAuditRoutes(
         c.get('userId'),
         teamId,
         c.req.valid('param').deviceId,
-        'manage',
+        'use',
         deps.access,
       )
       const { limit, before, since, until } = c.req.valid('query')

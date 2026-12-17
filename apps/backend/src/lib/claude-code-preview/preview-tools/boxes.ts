@@ -59,7 +59,7 @@ async function view(device: AgentDevice) {
 async function requireAgentBox(
   ctx: PreviewToolContext,
   deviceId: string,
-  level: 'manage' | 'owner',
+  level: 'use' | 'owner',
 ) {
   const device = await requireDeviceAccess(ctx.userId, ctx.teamId, deviceId, level)
 
@@ -178,7 +178,7 @@ export function boxToolModule(
         const device = await requireAgentBox(
           ctx,
           deviceId,
-          action === 'delete' ? 'owner' : 'manage',
+          action === 'delete' ? 'owner' : 'use',
         )
         const { userId } = device
 
