@@ -1,7 +1,7 @@
 import { t } from '../../i18n/index.ts'
 import { agentProvider } from '../../types/runtime.ts'
 
-import { agentName, canManage } from './agentPresentation.ts'
+import { agentName } from './agentPresentation.ts'
 
 import type { RuntimeStatusView } from './runtimePresentation'
 import type { AgentDevice, BoxState, BoxStatus, LocalAgentProvider } from '../../api/device-types'
@@ -124,7 +124,7 @@ export function seenFrom(device: AgentDevice): string | null {
 export function accessHint(device: AgentDevice): string | null {
   const access = device.box?.access
 
-  if (!access || !canManage(device)) return null
+  if (!access) return null
   if (access.everyone) return t('Everyone')
   if (!access.userIds.length) return t('Private')
 

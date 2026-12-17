@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  accessChanged,
   ACCESS_ROLE_LABEL,
   initialRoles,
   roleOptions,
@@ -54,13 +53,4 @@ test('a save keeps only managers still allowed; no one chosen turns sharing off'
     managerIds: [],
   })
   assert.equal(shareRequest(new Map(), true).level, 'full')
-})
-
-test('a save refused because access changed meanwhile is told apart from other failures', () => {
-  const refused = (code: string) =>
-    new Error(`__ATLAS_API_ERROR__${JSON.stringify({ message: 'refused', code })}`)
-
-  assert.equal(accessChanged(refused('access_changed')), true)
-  assert.equal(accessChanged(refused('owner_only')), false)
-  assert.equal(accessChanged(new Error('offline')), false)
 })

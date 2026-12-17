@@ -1,4 +1,3 @@
-import { canManage } from '../../../views/settings/agentPresentation.ts'
 import { diskWarning } from '../../../views/settings/boxMetricsPresentation.ts'
 
 import { creditRunningLow, creditUsedUp } from './creditNotice.ts'
@@ -17,11 +16,11 @@ export type ComputerNotice =
  * What is wrong with the selected agent's computer that will fail a turn on it, most certain
  * first: a Nuphos too old to be supported; the Box's free model credit used up, which fails
  * every reply on the free model; a disk that is almost full, which may fail one; then free
- * credit running low, which fails nothing yet. All but the first are said only to those who
- * can act on the computer; everyone else sees them in the runtime picker. A disk or low-credit
- * warning they have put away stays away until it means something new (`noticeSnooze`); the
- * computer's own card and the usage bar go on saying it, so nothing is lost, only quieted.
- * `credit` is the free credit while the selected agent spends it (`freeCredit`).
+ * credit running low, which fails nothing yet. Everyone the computer is shared with may act on
+ * all of them (#7535). A disk or low-credit warning they have put away stays away until it
+ * means something new (`noticeSnooze`); the computer's own card and the usage bar go on saying
+ * it, so nothing is lost, only quieted. `credit` is the free credit while the selected agent
+ * spends it (`freeCredit`).
  */
 export function computerNotice(
   device:
@@ -31,7 +30,6 @@ export function computerNotice(
 ): ComputerNotice | null {
   if (!device) return null
   if (device.outdated) return { kind: 'outdated', label: device.label }
-  if (!canManage(device)) return null
   const { deviceId, label } = device
 
   if (credit && creditUsedUp(credit)) return { kind: 'creditOut', label, deviceId, ...credit }

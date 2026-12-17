@@ -110,16 +110,8 @@ export function agentRunsOn(
 }
 
 /**
- * Whether the viewer runs a machine's agents and terminals. Since #7535 everyone a machine is
- * shared with may; the backend still says 'use' or 'manage' only so released apps look the same.
- */
-export function canManage(device: Pick<AgentDevice, 'access'>): boolean {
-  return [undefined, 'owner', 'manage', 'use'].includes(device.access)
-}
-
-/**
  * Whether the viewer renames, removes and signs in this runtime: a computer's agent answers to
- * those who manage its computer, as the computer list reports it, not to a team role
+ * everyone the computer is shared with, as the computer list reports it, not to a team role
  * (box-access.ts); a team runtime to its admins. Until the list has the computer: no one.
  */
 export function managesRuntime(
@@ -127,7 +119,7 @@ export function managesRuntime(
   device: Pick<AgentDevice, 'access'> | undefined,
   isAdmin: boolean,
 ): boolean {
-  return instance.local ? device !== undefined && canManage(device) : isAdmin
+  return instance.local ? device !== undefined : isAdmin
 }
 
 /**

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { canManage } from './agentPresentation.ts'
 import {
   seenFrom,
   boxSessions,
@@ -219,12 +218,6 @@ test("a Box still starting past the setup timeout didn't start: Resume is offere
   assert.equal(boxPollMs([box('b', 'creating', false, '2026-10-01T00:00:00Z')], false), 0)
 })
 
-test('anyone a Box is shared with gets its controls, whichever word the backend uses (#7535)', () => {
-  assert.equal(canManage({ ...box('a', 'running'), access: 'use' }), true)
-  assert.equal(canManage({ ...box('a', 'running'), access: 'manage' }), true)
-  assert.equal(canManage(box('a', 'running')), true, 'your own machine, no access field')
-})
-
 test('a Box can always be deleted, and a computer removed online or not, saying it is online', () => {
   const computer = { deviceId: 'c1', label: 'Mac', platform: 'darwin' } as AgentDevice
 
@@ -253,7 +246,6 @@ test('only the owner removes a machine; a manager does not', () => {
   assert.equal(removal({ ...computer, access: 'manage' }).allowed, false)
   assert.equal(removal({ ...cloud, access: 'owner' }).allowed, true)
   assert.equal(removal({ ...cloud, access: 'manage' }).allowed, false)
-  assert.equal(canManage({ ...cloud, access: 'owner' }), true)
 })
 
 test('where a machine was last seen reads as place then IP, and nothing when it never reported', () => {

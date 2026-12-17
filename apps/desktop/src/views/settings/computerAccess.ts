@@ -1,4 +1,3 @@
-import { parseAtlasError } from '../../api/errors.ts'
 import { t } from '../../i18n/index.ts'
 
 import type { LocalShareInput } from '../../api/device-types.ts'
@@ -48,9 +47,4 @@ export function shareRequest(
     userIds,
     managerIds: level === 'off' ? [] : managerIds.filter((id) => everyone || userIds.includes(id)),
   }
-}
-
-/** Someone changed who may use it since the dialog loaded; saving would undo that. */
-export function accessChanged(error: unknown): boolean {
-  return parseAtlasError(error).code === 'access_changed'
 }

@@ -260,10 +260,9 @@ test('the disk meter tells anyone a computer is shared with that it is almost fu
       },
     }),
   })
-  const members = [{ id: 'u1', email: 'ana@example.com' }] as never
 
   // #7535: whoever it is shared with may free space, whichever word the backend uses.
-  assert.equal(diskMeterHint(shared('use'), members), 'Studio Mac’s disk is almost full (96%).')
-  assert.equal(diskMeterHint(shared('manage'), members), 'Studio Mac’s disk is almost full (96%).')
-  assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }, members), null)
+  assert.equal(diskMeterHint(shared('use')), 'Studio Mac’s disk is almost full (96%).')
+  assert.equal(diskMeterHint(shared('manage')), 'Studio Mac’s disk is almost full (96%).')
+  assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }), null)
 })

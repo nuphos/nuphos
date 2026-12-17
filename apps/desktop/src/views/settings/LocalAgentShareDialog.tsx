@@ -13,7 +13,6 @@ import { t } from '../../i18n'
 import { memberDisplayName, useTeamMembers } from '../../lib/bindingAccess'
 
 import {
-  accessChanged,
   ACCESS_ROLE_LABEL,
   initialRoles,
   roleOptions,
@@ -38,21 +37,15 @@ export function LocalAgentShareDialog({
   onClose: () => void
   onSaved: () => void
 }) {
-  // Each load replaces the form, so a reload after a refused save starts from what is stored now.
-  const [state, setState] = useState<{ value: LocalAgentShareState; load: number } | null>(null)
+  const [state, setState] = useState<LocalAgentShareState | null>(null)
   const [failed, setFailed] = useState(false)
-  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     const live = { current: true }
 
     api
       .localShareGet(device.deviceId, teamId)
-      .then(
-        (next) =>
-          live.current &&
-          setState((previous) => ({ value: next, load: (previous?.load ?? 0) + 1 })),
-      )
+      .then((next) => live.current && setState(next))
       .catch((error: unknown) => {
         if (!live.current) return
         toast.apiError(t('Couldn’t load sharing for {device}.', { device: device.label }), error)
@@ -62,7 +55,7 @@ export function LocalAgentShareDialog({
     return () => {
       live.current = false
     }
-  }, [device.deviceId, device.label, teamId, revision])
+  }, [device.deviceId, device.label, teamId])
 
   useEffect(() => {
     if (failed) onClose()
@@ -71,15 +64,13 @@ export function LocalAgentShareDialog({
   return (
     state && (
       <ShareForm
-        key={state.load}
         teamId={teamId}
         deviceId={device.deviceId}
         deviceLabel={device.label}
         ownerUserId={device.ownerUserId}
-        state={state.value}
+        state={state}
         onClose={onClose}
         onSaved={onSaved}
-        onStale={() => setRevision((value) => value + 1)}
       />
     )
   )
@@ -93,7 +84,6 @@ function ShareForm({
   state,
   onClose,
   onSaved,
-  onStale,
 }: {
   teamId: string
   deviceId: string
@@ -102,8 +92,6 @@ function ShareForm({
   state: LocalAgentShareState
   onClose: () => void
   onSaved: () => void
-  /** Loads access again after someone changed it while this form was open. */
-  onStale: () => void
 }) {
   const currentUserId = useCurrentUser()?.id
   // The owner is never in their own list.
@@ -123,13 +111,7 @@ function ShareForm({
       onSaved()
       onClose()
     } catch (error) {
-      if (accessChanged(error)) {
-        toast.error(
-          t('Access changed while you were editing'),
-          t('Manage access now shows the latest. Make your change again.'),
-        )
-        onStale()
-      } else toast.apiError(t('Could not change who can use this computer'), error)
+      toast.apiError(t('Could not change who can use this computer'), error)
     } finally {
       setSaving(false)
     }

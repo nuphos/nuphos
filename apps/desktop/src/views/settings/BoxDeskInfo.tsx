@@ -81,7 +81,6 @@ export function DeskAgents({
   onSelect,
   onAdd,
   canAdd,
-  ask,
 }: {
   device: AgentDevice
   agents: RuntimeInstance[]
@@ -95,14 +94,12 @@ export function DeskAgents({
   here: boolean
   onSelect: (runtimeId: string) => void
   onAdd: (provider: LocalAgentProvider) => void
-  /** Whether + shows (see canAddAgent); without it and without agents the row stays empty. */
+  /** Whether + shows: on a running machine; without it and without agents the row stays empty. */
   canAdd: boolean
-  /** Where + would be for someone who may only use it: whom to ask (see askToAdd). */
-  ask?: string
 }) {
   if (away) return null
   if (starting) return <p className="desk-note">{t('Starting runtimes…')}</p>
-  if (agents.length === 0 && (dim || (!canAdd && !ask))) return null
+  if (agents.length === 0 && (dim || !canAdd)) return null
   const plus = !dim && canAdd
   const room = DESK_SLOTS - (plus ? 1 : 0)
   // Past two rows, the last tile that fits says how many more there are.
@@ -124,7 +121,6 @@ export function DeskAgents({
           <NewAgentMenu device={device} agents={agents} busy={busy} here={here} onAdd={onAdd} />
         </li>
       )}
-      {!dim && ask && <li className="desk-note min-w-0 max-w-full truncate">{ask}</li>}
     </ul>
   )
 }

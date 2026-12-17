@@ -183,8 +183,9 @@ export type AgentDevice = {
   createdAt?: string
   allowLocalExec?: boolean
   online?: boolean
-  /** What the viewer may do: 'manage' runs its agents and terminals; 'owner' also renames it and
-   *  chooses who it is shared with. Only a backend from before #7535 still sends 'use'. */
+  /** The viewer's access: 'owner' also renames it and chooses who it is shared with. Since #7535
+   *  everyone else it is shared with may do the same: the backend still sends 'manage' to former
+   *  managers and 'use' to the rest only so released apps behave as before. */
   access?: 'use' | 'manage' | 'owner'
   /** Who owns it: whoever added a person's computer or created a cloud computer. */
   ownerUserId?: string
