@@ -75,7 +75,8 @@ Object.defineProperty(globalThis, 'window', {
   },
 })
 
-const { dismissCall, hangUpCall, startCall, useLiveCall } = await import('./callStore.ts')
+const { captureCallBaseline, dismissCall, hangUpCall, startCall, useLiveCall } =
+  await import('./callStore.ts')
 
 const call = (sessionId: string) => startCall({ teamId: 't', sessionId, name: sessionId })
 
@@ -175,5 +176,31 @@ test('preserves Bot call metadata on the snapshot and forwards it to startLiveVo
   assert.deepEqual(useLiveCall()?.bot, bot)
   assert.deepEqual(started[0]?.options.bot, bot)
   await started[0].open()
+  hangUpCall()
+})
+
+test('captures pre-call baseline message ids once per open call and resets on a new call', async () => {
+  void call('chat-1')
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+
+  // Ignores captures for another session.
+  captureCallBaseline('chat-2', ['other'])
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+
+  // Captures once and refuses later overwrites during the same call.
+  captureCallBaseline('chat-1', ['h1', 'h2'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1', 'h2'])
+  captureCallBaseline('chat-1', ['h1', 'h2', 'v1'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1', 'h2'])
+
+  await started[0].open()
+  hangUpCall()
+
+  // A new call starts with a fresh baseline.
+  void call('chat-1')
+  assert.equal(useLiveCall()?.baselineMessageIds, undefined)
+  captureCallBaseline('chat-1', ['h1', 'h2', 'v1', 'v2'])
+  assert.deepEqual([...(useLiveCall()?.baselineMessageIds ?? [])], ['h1', 'h2', 'v1', 'v2'])
+  await started[1].open()
   hangUpCall()
 })

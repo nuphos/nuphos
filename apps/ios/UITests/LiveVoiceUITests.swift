@@ -226,6 +226,115 @@ final class LiveVoiceUITests: XCTestCase {
         XCTAssertNotNil(posted, "ask_nuphos did not post spoken request to channel-messages")
     }
 
+    func testDefersCallTranscriptUntilCallEnds() throws {
+        let liveFixture = FileManager.default.temporaryDirectory
+            .appending(path: "live-voice-defer-\(UUID().uuidString).json")
+        addTeardownBlock { try? FileManager.default.removeItem(at: liveFixture) }
+
+        let fixtures = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures")
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(contentsOf: fixtures.appending(path: "bot-header-responses.json"))
+        ) as? [String: Any])
+        responses["GET /teams/\(Self.teamId)/voice-usage"] = [
+            "status": 200,
+            "body": [
+                "available": true,
+                "subscribed": true,
+                "usedSeconds": 120,
+                "limitSeconds": 3600,
+                "resetsAt": "2027-01-01T00:00:00.000Z",
+            ],
+        ]
+        responses["POST /teams/\(Self.teamId)/voice-calls"] = [
+            "status": 201,
+            "body": [
+                "callId": "call-defer-1",
+                "token": "tok-defer",
+                "websocketUrl": "wss://preview.invalid/live?demo=speaking-reply",
+                "model": "models/gemini-2.5-flash",
+                "expiresAt": "2099-01-01T00:05:00.000Z",
+                "remainingSeconds": 3000,
+            ],
+        ]
+        responses["POST /teams/\(Self.teamId)/voice-calls/call-defer-1/end"] = [
+            "status": 200,
+            "body": ["chargedSeconds": 300],
+        ]
+        responses["POST /agent/conversations/chat-bot-trip/channel-messages"] = [
+            "status": 200,
+            "body": ["ok": true],
+        ]
+        try JSONSerialization.data(withJSONObject: responses).write(to: liveFixture, options: .atomic)
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-no-animations", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": liveFixture.path]
+        app.launch()
+
+        open(app, chat: "Trip planner")
+        let callButton = app.buttons["live-voice.call"]
+        XCTAssertTrue(callButton.waitForExistence(timeout: 10))
+        callButton.tap()
+
+        let bar = app.descendants(matching: .any)["live-voice.bar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "Call bar did not appear")
+
+        // Append spoken request and Bot reply to the fixture after the call's baseline was locked.
+        if var conv = responses["GET /agent/conversations/chat-bot-trip"] as? [String: Any],
+           var body = conv["body"] as? [String: Any],
+           var messages = body["messages"] as? [[String: Any]] {
+            messages.append([
+                "id": "voice-user-1",
+                "role": "user",
+                "parts": [["type": "text", "text": "What should we pack for Saturday's hike?"]],
+                "createdAt": "2026-12-17T10:05:00.000Z",
+                "metadata": [
+                    "version": 1,
+                    "sender": ["type": "user", "id": "507f1f77bcf86cd799439011", "displayName": "Alex"],
+                    "source": "nuphos",
+                    "sentAt": "2026-12-17T10:05:00.000Z",
+                ],
+            ])
+            messages.append([
+                "id": "voice-bot-1",
+                "role": "user",
+                "parts": [["type": "text", "text": "Saturday looks sunny around 22C. Pack layers, a light windbreaker, and 2 liters of water."]],
+                "createdAt": "2026-12-17T10:05:05.000Z",
+                "metadata": [
+                    "version": 1,
+                    "sender": ["type": "agent", "id": "bot-trip", "displayName": "Trip planner"],
+                    "source": "agent.thread",
+                    "sourceSessionId": "bot-trip",
+                    "sentAt": "2026-12-17T10:05:05.000Z",
+                ],
+            ])
+            body["messages"] = messages
+            conv["body"] = body
+            responses["GET /agent/conversations/chat-bot-trip"] = conv
+            try JSONSerialization.data(withJSONObject: responses).write(to: liveFixture, options: .atomic)
+        }
+
+        let status = app.staticTexts["live-voice.status"]
+        XCTAssertTrue(waitForLabel(status, equals: "Speaking", timeout: 10),
+                      "Call did not reach Speaking state: \(status.label)")
+
+        let heldNotice = app.descendants(matching: .any)["live-voice.transcript-held"]
+        XCTAssertTrue(heldNotice.waitForExistence(timeout: 12),
+                      "Held transcript notice did not appear during active call")
+        let replyText = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Saturday looks sunny")).firstMatch
+        XCTAssertFalse(replyText.exists, "Bot reply text expanded prematurely while the voice call was still open")
+        snap("live-voice-6-during-call-deferred")
+
+        app.buttons["live-voice.end"].tap()
+        XCTAssertTrue(callButton.waitForExistence(timeout: 10), "Ending the call did not restore the composer")
+        XCTAssertFalse(heldNotice.exists, "Held transcript notice remained after the call ended")
+        XCTAssertTrue(replyText.waitForExistence(timeout: 10),
+                      "Deferred Bot reply did not expand after the voice call ended")
+        snap("live-voice-7-after-call-expanded")
+    }
+
     // MARK: - Helpers
 
     private func launch(

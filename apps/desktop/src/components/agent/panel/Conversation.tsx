@@ -5,6 +5,7 @@ import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { t } from '../../../i18n'
 import { useChatSwitchShown } from '../../../lib/chatSwitchTiming'
+import { useLiveVoiceTranscript } from '../../live-voice/useLiveVoiceTranscript'
 
 import { ChatColumn } from './ChatColumn'
 import { useComposerOverlay } from './composerOverlay'
@@ -44,6 +45,9 @@ export function Conversation({
   isTeamAdmin = false,
   onLoadEarlier,
   onMessageFeedback,
+  allMessages,
+  callActive = false,
+  voiceTranscriptHeld = false,
 }: ConversationProps) {
   const ref = useRef<HTMLDivElement>(null)
   const shouldFollowRef = useRef(true)
@@ -83,7 +87,8 @@ export function Conversation({
     !tab.foreign &&
     !tab.error &&
     !tab.agentSetupRequired
-  const displayStatusLabel = statusLabel ?? (sendingFeedback ? t('Sending…') : null)
+  const idleStatusLabel = statusLabel ?? (sendingFeedback ? t('Sending…') : null)
+  const displayStatusLabel = callActive ? null : idleStatusLabel
   const {
     hasEarlier,
     scrollToBottom,
@@ -183,6 +188,8 @@ export function Conversation({
             isTeamAdmin={isTeamAdmin}
             onMessageFeedback={onMessageFeedback}
             onRequestFeedbackComment={setFeedbackCommentFor}
+            allMessages={allMessages}
+            voiceTranscriptHeld={voiceTranscriptHeld}
           />
         </ChatColumn>
       </div>
@@ -235,9 +242,25 @@ export function RetainedConversations({
   ))
 }
 
-/** A kept chat as it shows: without the message being taken back. */
+/** A kept chat as it shows: without the message being taken back or call-period text while live. */
 function RetainedConversation({ tab, ...props }: ConversationProps) {
   const shown = useMemo(() => hidingRetracted(tab), [tab])
+  const { callActive, visible, deferredCount } = useLiveVoiceTranscript(
+    shown.sessionId,
+    shown.messages,
+  )
+  const displayTab = useMemo(
+    () => (visible === shown.messages ? shown : { ...shown, messages: [...visible] }),
+    [shown, visible],
+  )
 
-  return <Conversation tab={shown} {...props} />
+  return (
+    <Conversation
+      tab={displayTab}
+      allMessages={shown.messages}
+      callActive={callActive}
+      voiceTranscriptHeld={deferredCount > 0}
+      {...props}
+    />
+  )
 }
