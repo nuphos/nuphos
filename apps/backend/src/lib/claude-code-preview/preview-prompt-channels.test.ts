@@ -68,8 +68,8 @@ test('an agent in a channel is told to post what its people should know there', 
 
   expect(noBotAck).toBeGreaterThan(-1)
   expect(personAck).toBeGreaterThan(noBotAck)
-  expect(text).toContain('shows them, live, what each of your tool calls is doing')
-  expect(text).not.toContain('one or two quick tool calls cannot answer')
+  expect(text).toContain('shows its people, live, what each of your tool calls is doing')
+  expect(text).not.toContain('quick tool calls')
   expect(text).toContain('fromOwner: true')
   expect(text).not.toContain('old-room')
   // One rule for naming Nuphos objects in a post (#6602).
@@ -99,6 +99,9 @@ test('an agent only in a Slack channel is told who may read it, never to point t
   expect(text).not.toContain('pointing to that card')
   // Slack cannot open a Nuphos object.
   expect(text).not.toContain('nuphos://')
+  // Slack shows nothing while the agent works, so only a Nuphos chat waives the first post (#7512).
+  expect(text).toContain('one short line on what will happen before you hand their request')
+  expect(text).not.toContain('do not post only to say you started')
 })
 
 test('an agent in no channel gets no channel section', async () => {

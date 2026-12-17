@@ -1200,13 +1200,16 @@ test('a post the Bot can no longer make fails and withdraws its card', async () 
 })
 
 // A Bot woken in a chat replies with channel_post; looking it up first is a silent round trip.
-test('only channel_post is loaded up front in Claude Code', () => {
-  const alwaysLoaded = channelToolModule()
-    .definitions.map(
-      (definition) => definition as { name: string; _meta?: Record<string, unknown> },
-    )
-    .filter((definition) => definition._meta?.['anthropic/alwaysLoad'] === true)
-    .map((definition) => definition.name)
+// A conversation in no chat keeps it deferred, out of its context.
+test('only channel_post is loaded up front in Claude Code, and only in a chat', () => {
+  const alwaysLoaded = (inChat: boolean) =>
+    channelToolModule(inChat)
+      .definitions.map(
+        (definition) => definition as { name: string; _meta?: Record<string, unknown> },
+      )
+      .filter((definition) => definition._meta?.['anthropic/alwaysLoad'] === true)
+      .map((definition) => definition.name)
 
-  expect(alwaysLoaded).toEqual(['channel_post'])
+  expect(alwaysLoaded(true)).toEqual(['channel_post'])
+  expect(alwaysLoaded(false)).toEqual([])
 })

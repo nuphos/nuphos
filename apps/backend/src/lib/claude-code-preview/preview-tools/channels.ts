@@ -145,7 +145,8 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   }
 }
 
-export function channelToolModule(): PreviewToolModule {
+/** `inChat`: the conversation is in a chat, so its replies go out with channel_post. */
+export function channelToolModule(inChat = false): PreviewToolModule {
   return {
     definitions: [
       {
@@ -187,8 +188,9 @@ export function channelToolModule(): PreviewToolModule {
           'instead, where a team keeps the channel quiet that way.',
         inputSchema: toolInputJsonSchema(post),
         // Claude Code defers MCP tools behind ToolSearch; a Bot woken in a chat would
-        // spend its first round trip looking up the one tool its reply needs.
-        _meta: { 'anthropic/alwaysLoad': true },
+        // spend its first round trip looking up the one tool its reply needs. Elsewhere
+        // it stays deferred, out of the context of every session that never posts.
+        ...(inChat ? { _meta: { 'anthropic/alwaysLoad': true } } : {}),
       },
       {
         name: 'channel_create',
