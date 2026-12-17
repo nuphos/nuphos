@@ -327,7 +327,7 @@ test('right-clicking the image opens a menu that copies or downloads it', async 
 })
 
 test('a menu open when the viewer closes does not come back on the next visit', async () => {
-  const { show } = await open({ onDownload: (i) => void i })
+  const { show } = await open({ onDownload: () => 0 })
   const image = () => dom.document.querySelector('img') as unknown as HTMLElement
 
   await act(async () => {
