@@ -1,14 +1,6 @@
-// Measures a remote desktop's RFB endpoint from a viewer's side: frame rate, the gap between
-// frames, and how long after a pointer event the next frame arrives. Point it at a non-production
-// computer only, over the path being measured (a Linux computer's Xvnc socket, a Mac host's socket, or a
-// forwarded TCP port).
-//
-//   node scripts/rfb-latency-probe.mjs (--socket PATH | --host H --port P) [--seconds 10]
-//     [--inflight 1] [--input-every-ms 500] [--encodings zrle,raw,h264]
-//
-// It prints one JSON line. "inputToFrameMs" is the time from a pointer event to the next frame
-// that follows it: a lower bound on input-to-pixel, since a frame already in flight can answer
-// first. Measure an otherwise idle screen, and report the same options before and after a change.
+// Measures a non-production computer's RFB endpoint as a viewer and prints one JSON line.
+// Usage: node scripts/rfb-latency-probe.mjs (--socket PATH | --host H --port P) [--seconds 10]
+// [--inflight 1] [--input-every-ms 500] [--encodings zrle,raw,h264]; input-to-frame is a lower bound.
 import { connect } from 'node:net'
 import { pathToFileURL } from 'node:url'
 
@@ -50,7 +42,9 @@ class Reader {
   async take(count) {
     while (this.size < count) {
       if (this.closed) throw new Error('connection closed')
-      await new Promise((resolve) => (this.waiting = resolve))
+      await new Promise((resolve) => {
+        this.waiting = resolve
+      })
     }
     const all = Buffer.concat(this.chunks)
 
@@ -102,6 +96,26 @@ async function readUpdate(reader, bytesPerPixel) {
   return { rects, bytes }
 }
 
+/** RFB 3.8 with security None up to ServerInit; returns the screen's size and pixel width. */
+async function handshake(conn, reader) {
+  await reader.take(12)
+  conn.write('RFB 003.008\n')
+  const types = await reader.take((await reader.take(1)).readUInt8(0))
+
+  if (!types.includes(1)) throw new Error('the computer does not offer security None')
+  conn.write(Buffer.from([1]))
+  if ((await reader.take(4)).readUInt32BE(0) !== 0) throw new Error('security failed')
+  conn.write(Buffer.from([1]))
+  const init = await reader.take(24)
+  const width = init.readUInt16BE(0)
+  const height = init.readUInt16BE(2)
+  const bytesPerPixel = init.readUInt8(4) / 8
+
+  await reader.take(init.readUInt32BE(20))
+
+  return { width, height, bytesPerPixel }
+}
+
 export async function probe({
   socket,
   host,
@@ -117,20 +131,7 @@ export async function probe({
   await new Promise((resolve, reject) => conn.once('connect', resolve).once('error', reject))
   // A reset after the run ends is not a failure; a lost connection reaches the reads as 'closed'.
   conn.on('error', () => {})
-  await reader.take(12)
-  conn.write('RFB 003.008\n')
-  const types = await reader.take((await reader.take(1)).readUInt8(0))
-
-  if (!types.includes(1)) throw new Error('the computer does not offer security None')
-  conn.write(Buffer.from([1]))
-  if ((await reader.take(4)).readUInt32BE(0) !== 0) throw new Error('security failed')
-  conn.write(Buffer.from([1]))
-  const init = await reader.take(24)
-  const width = init.readUInt16BE(0)
-  const height = init.readUInt16BE(2)
-  const bytesPerPixel = init.readUInt8(4) / 8
-
-  await reader.take(init.readUInt32BE(20))
+  const { width, height, bytesPerPixel } = await handshake(conn, reader)
   const list = encodings.map((name) => ENCODINGS[name])
   const setEncodings = Buffer.alloc(4 + 4 * list.length)
 

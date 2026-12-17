@@ -41,7 +41,8 @@ function host(delayMs) {
         }
         stage++
       }
-      while (stage === 3 && buffer.length) {
+      if (stage < 3) return
+      while (buffer.length) {
         const sizes = { 2: 4, 3: 10, 5: 6 }
         const size = buffer[0] === 2 ? 4 + 4 * buffer.readUInt16BE(2) : sizes[buffer[0]]
 
