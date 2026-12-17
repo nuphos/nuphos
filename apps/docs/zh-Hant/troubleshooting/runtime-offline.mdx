@@ -176,6 +176,8 @@ Antigravity 已安裝但尚未登入時，會顯示**登入以使用你的訂閱
 
 <Note>
   在 Nuphos 桌面應用程式中，在終端機設定 `GEMINI_API_KEY` 並不會傳給 Antigravity，因此請改在 Nuphos 的**自訂供應商**中輸入金鑰。在執行 `nuphos agent` 的伺服器或 Docker 容器上，操作者環境中的 `GEMINI_API_KEY` 與 `GOOGLE_GEMINI_BASE_URL`（若設定了 `AGY_ADC_AUTH`，則是 Vertex AI 的變數）會直接傳遞。
+
+  在電腦上選擇**登入 Antigravity** 時，Nuphos 也會詢問登入方式：Google 帳號、Gemini API 金鑰（可指定自訂端點），或 Google Cloud 專案。選擇會保存在該電腦上，改用 Google 帳號登入則會移除它。
 </Note>
 
 <Steps>

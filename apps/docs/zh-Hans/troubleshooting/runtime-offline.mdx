@@ -173,6 +173,8 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 <Note>
   在 Nuphos 桌面应用中，在终端里设置 `GEMINI_API_KEY` 不会传给 Antigravity，因此请改为在 Nuphos 的**自定义提供商**中输入密钥。在运行 `nuphos agent` 的服务器或 Docker 容器上，运维人员环境中的 `GEMINI_API_KEY` 和 `GOOGLE_GEMINI_BASE_URL`（设置了 `AGY_ADC_AUTH` 时则为 Vertex AI 变量）会被直接传入。
+
+  在电脑上选择**登录 Antigravity** 时，Nuphos 也会询问登录方式：Google 账号、Gemini API 密钥（可指定自定义端点），或 Google Cloud 项目。选择会保存在该电脑上，改用 Google 账号登录则会移除它。
 </Note>
 
 <Steps>

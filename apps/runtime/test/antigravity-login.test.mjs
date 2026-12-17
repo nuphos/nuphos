@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
 
+import { agentEnv } from '../image/acp-shim.mjs'
 import { authorizePrompt, runAntigravityLogin } from '../image/antigravity-login.mjs'
+import {
+  keyFile,
+  providerEnv,
+  readProvider,
+  removeProvider,
+  saveProvider,
+} from '../image/antigravity-provider.mjs'
 import { antigravityStatus } from '../image/antigravity-status.mjs'
 
 const AUTHORIZE =
@@ -80,10 +90,14 @@ test('the official CLI receives the code and owns the sign-in; no credential lea
       input,
       emit: (frame) => {
         frames.push(frame)
+        if (frame.type === 'choose') input.write('google\n')
         if (frame.type === 'authorize') input.write('4/test-code\n')
       },
     })
-    assert.deepEqual(frames, [{ type: 'authorize', url: AUTHORIZE }, { type: 'authenticated' }])
+    assert.deepEqual(
+      frames.map((frame) => frame.type),
+      ['choose', 'authorize', 'authenticated'],
+    )
     assert.equal(await readFile(join(home, 'cli-owned-login'), 'utf8'), '4/test-code')
     // The token goes to a file in this home, not the OS keyring every home shares.
     assert.equal(await readFile(join(home, 'token-storage'), 'utf8'), '1')
@@ -116,7 +130,8 @@ test('denied and cancelled sign-ins never report authenticated', async () => {
           signal: controller.signal,
           emit: (frame) => {
             frames.push(frame)
-            if (code) input.write(`${code}\n`)
+            if (frame.type === 'choose') input.write('google\n')
+            else if (code) input.write(`${code}\n`)
             else controller.abort()
           },
         }),
@@ -128,7 +143,7 @@ test('denied and cancelled sign-ins never report authenticated', async () => {
       )
       assert.deepEqual(
         frames.map((frame) => frame.type),
-        ['authorize'],
+        ['choose', 'authorize'],
       )
     }
   })
@@ -151,5 +166,162 @@ test('status uses the CLI model list: signed in, signed out, or unknown on failu
       )
     }
     assert.equal(await antigravityStatus(join(home, 'missing'), { HOME: home }), null)
+  })
+})
+
+// What each client sends is one line per step; the runtime keeps the result and nothing else.
+async function signIn(env, answers, executable = 'agy') {
+  const input = new PassThrough()
+  const frames = []
+  const queue = [...answers]
+  await runAntigravityLogin({
+    executable,
+    env,
+    input,
+    emit: (frame) => {
+      frames.push(frame)
+      if (frame.type !== 'authenticated') input.write(`${queue.shift()}\n`)
+    },
+  })
+  return frames
+}
+
+const KEY = 'AIzaSyTestKey0123456789abcdefghijklmn'
+
+test('a Gemini API key is checked, kept in one private file and set only for agy', async () => {
+  const requests = []
+  const server = createServer((request, response) => {
+    requests.push([request.url, request.headers['x-goog-api-key']])
+    response.statusCode = request.headers['x-goog-api-key'] === KEY ? 200 : 400
+    response.end('{}')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  const home = await mkdtemp(join(tmpdir(), 'antigravity-provider-test-'))
+  try {
+    const env = { HOME: home, PATH: process.env.PATH }
+    await mkdir(join(home, '.gemini', 'antigravity-cli'), { recursive: true })
+    await writeFile(join(home, '.gemini', 'antigravity-cli', 'settings.json'), '{"theme":"dark"}')
+    await assert.rejects(signIn(env, ['gemini', 'custom', base, 'AIzaWrongKey0123456789']))
+    assert.equal(readProvider(home), undefined)
+    const frames = await signIn(env, ['gemini', 'custom', base, KEY])
+    assert.deepEqual(
+      frames.map((frame) => [frame.type, frame.secret]),
+      [
+        ['choose', undefined],
+        ['choose', undefined],
+        ['input', undefined],
+        ['input', true],
+        ['authenticated', undefined],
+      ],
+    )
+    assert.equal(JSON.stringify(frames).includes(KEY), false)
+    assert.deepEqual(requests.at(-1), ['/v1beta/models?pageSize=1', KEY])
+    assert.equal(
+      (await stat(join(home, '.nuphos', 'antigravity-provider.json'))).mode & 0o777,
+      0o600,
+    )
+    assert.deepEqual(providerEnv(home), { GEMINI_API_KEY: KEY, GOOGLE_GEMINI_BASE_URL: base })
+    // agy only reads the key with the settings switch; its other settings stay.
+    assert.deepEqual(
+      JSON.parse(await readFile(join(home, '.gemini', 'antigravity-cli', 'settings.json'), 'utf8')),
+      { theme: 'dark', modelProvider: 'gemini' },
+    )
+    // A Google account sign-in afterwards stands alone.
+    removeProvider(home)
+    assert.deepEqual(providerEnv(home), {})
+    assert.deepEqual(
+      JSON.parse(await readFile(join(home, '.gemini', 'antigravity-cli', 'settings.json'), 'utf8')),
+      { theme: 'dark' },
+    )
+  } finally {
+    server.close()
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test("Google Cloud takes the computer's gcloud sign-in or a pasted service account key", async () => {
+  const home = await mkdtemp(join(tmpdir(), 'antigravity-provider-test-'))
+  try {
+    const env = { HOME: home, PATH: process.env.PATH }
+    const key = JSON.stringify({ type: 'service_account', project_id: 'my-project' })
+    // No gcloud sign-in here, so the key is asked for at once.
+    await assert.rejects(signIn(env, ['google-cloud', 'Bad Project', 'global']))
+    await signIn(env, ['google-cloud', 'my-project', 'us-central1', key])
+    assert.deepEqual(providerEnv(home), {
+      AGY_ADC_AUTH: 'true',
+      GOOGLE_CLOUD_PROJECT: 'my-project',
+      GOOGLE_CLOUD_LOCATION: 'us-central1',
+      GOOGLE_APPLICATION_CREDENTIALS: join(home, '.nuphos', 'antigravity-adc.json'),
+    })
+    assert.equal((await stat(join(home, '.nuphos', 'antigravity-adc.json'))).mode & 0o777, 0o600)
+    await assert.rejects(signIn(env, ['google-cloud', 'my-project', 'global', '{"type":"user"}']))
+
+    await mkdir(join(home, '.config', 'gcloud'), { recursive: true })
+    await writeFile(join(home, '.config', 'gcloud', 'application_default_credentials.json'), '{}')
+    const frames = await signIn(env, ['google-cloud', 'my-project', 'global', 'adc'])
+    assert.equal(frames[3].type, 'choose')
+    assert.equal(
+      providerEnv(home).GOOGLE_APPLICATION_CREDENTIALS,
+      join(home, '.config', 'gcloud', 'application_default_credentials.json'),
+    )
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test("the status probe and the agent see the saved provider, and the runtime's own variables win", async () => {
+  await withCli(async ({ home, executable }) => {
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    const probe = `#!/usr/bin/env node
+process.exit(process.env.GEMINI_API_KEY === '${KEY}' ? 0 : 1)
+`
+    await writeFile(executable, probe)
+    assert.equal(await antigravityStatus(executable, { HOME: home, PATH: process.env.PATH }), true)
+    assert.equal(
+      await antigravityStatus(executable, {
+        HOME: home,
+        PATH: process.env.PATH,
+        GEMINI_API_KEY: 'x',
+      }),
+      null,
+    )
+    const env = agentEnv('antigravity', undefined, { NUPHOS_AGENT_HOME: home, HOME: home })
+    assert.equal(env.GEMINI_API_KEY, KEY)
+    assert.equal(
+      agentEnv('antigravity', undefined, { NUPHOS_AGENT_HOME: home, GEMINI_API_KEY: 'mine' })
+        .GEMINI_API_KEY,
+      'mine',
+    )
+  })
+})
+
+test('a host that clears the Gemini switch on start does not lose the key', async () => {
+  await withCli(async ({ home }) => {
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    const settings = join(home, '.gemini', 'antigravity-cli', 'settings.json')
+    await writeFile(settings, '{}\n')
+    agentEnv('antigravity', undefined, { NUPHOS_AGENT_HOME: home, HOME: home })
+    assert.equal(JSON.parse(await readFile(settings, 'utf8')).modelProvider, 'gemini')
+  })
+})
+
+test('a new provider drops the previous pasted service account key', async () => {
+  await withCli(async ({ home }) => {
+    await mkdir(dirname(keyFile(home)), { recursive: true })
+    await writeFile(keyFile(home), '{}\n')
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    assert.equal(existsSync(keyFile(home)), false)
+  })
+})
+
+test("the runtime's own Google Cloud choice keeps a saved Gemini key out", async () => {
+  await withCli(async ({ home }) => {
+    saveProvider(home, { type: 'gemini', apiKey: KEY })
+    const env = agentEnv('antigravity', undefined, {
+      NUPHOS_AGENT_HOME: home,
+      AGY_ADC_AUTH: 'true',
+    })
+    assert.equal(env.GEMINI_API_KEY, undefined)
   })
 })
