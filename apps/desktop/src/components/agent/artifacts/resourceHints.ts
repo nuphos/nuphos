@@ -7,6 +7,10 @@
 // script runs, nothing loads) with the same tokenizer the frame will use, in
 // linear time whatever the file holds. A file with no hint is passed through
 // exactly as written; one with hints is serialized back from that document.
+//
+// Declarative shadow roots (`<template shadowrootmode>`) go the same way: the
+// parser attaches them before any script runs, so the page's own frame guard
+// (artifactSandbox.ts) could never see an <iframe> inside one.
 
 /** Parses HTML into an inert document; injectable so tests can run without a DOM. */
 export type HtmlParser = (html: string) => Document
@@ -30,17 +34,18 @@ export function isHintRel(rel: string | null): boolean {
     .some((token) => HINTS.has(token))
 }
 
-/** `html` without its resource-hint `<link>` elements. */
+/** `html` without its resource-hint `<link>` elements and declarative shadow roots. */
 export function stripResourceHints(html: string, parse: HtmlParser = parseInert): string {
-  // A tag name is never written with character references: no "link", no link element.
-  if (!/link/i.test(html)) return html
+  // Tag and attribute names are never written with character references.
+  if (!/link|shadowroot/i.test(html)) return html
   const doc = parse(html)
   const hints = [...doc.querySelectorAll('link')].filter((link) =>
     isHintRel(link.getAttribute('rel')),
   )
+  const roots = doc.querySelectorAll('template[shadowrootmode], template[shadowroot]')
 
-  if (hints.length === 0) return html
-  for (const link of hints) link.remove()
+  if (hints.length === 0 && roots.length === 0) return html
+  for (const node of [...hints, ...roots]) node.remove()
 
   return serializeDocument(doc)
 }
