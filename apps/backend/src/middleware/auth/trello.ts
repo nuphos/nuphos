@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { findTrelloIntegration } from '@/lib/byos/account'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -24,7 +25,7 @@ export function requireTrelloIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findTrelloIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'trello_integration_not_bound',

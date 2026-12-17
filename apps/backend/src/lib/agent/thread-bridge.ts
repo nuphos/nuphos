@@ -9,6 +9,7 @@ import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
 import { logError } from '@/lib/observability'
 
+import { withBotDm } from './bot-dm-record'
 import {
   getConversationBySessionId,
   recordAgentEvent,
@@ -98,8 +99,9 @@ export async function createAgentThread(
 
 export async function sendAgentThreadMessage(actor: ThreadActor, threadId: string, prompt: string) {
   const data = { ...actor, targetSessionId: threadId, messageId: randomUUID(), prompt }
+  const sent = receipt(actor, data.messageId, await startThreadTurn(data))
 
-  return receipt(actor, data.messageId, await startThreadTurn(data))
+  return withBotDm(actor, threadId, prompt, sent)
 }
 
 /** The agents the owner can run a thread on, each with its readiness and usage. */

@@ -129,4 +129,102 @@ class NuphosThemeTest {
             assertEquals(0.sp, style.letterSpacing)
         }
     }
+
+    @Test
+    fun lightTokensMatchTheMaterialSchemeNuphosThemeInstalls() {
+        val tokens = NuphosLightColors
+        assertEquals(LightScheme.background, tokens.canvas)
+        assertEquals(LightScheme.surface, tokens.sheet)
+        assertEquals(LightScheme.surfaceContainerLowest, tokens.raised)
+        assertEquals(LightScheme.surfaceVariant, tokens.sunken)
+        assertEquals(LightScheme.onSurface, tokens.textPrimary)
+        assertEquals(LightScheme.secondary, tokens.textSecondary)
+        assertEquals(LightScheme.outline, tokens.textTertiary)
+        assertEquals(LightScheme.onPrimary, tokens.textInverse)
+        assertEquals(LightScheme.outlineVariant, tokens.lineControl)
+        assertEquals(LightScheme.primary, tokens.actionPrimary)
+        assertEquals(LightScheme.tertiary, tokens.warning)
+        assertEquals(LightScheme.error, tokens.danger)
+    }
+
+    @Test
+    fun darkTokensMatchTheMaterialSchemeNuphosThemeInstalls() {
+        val tokens = NuphosDarkColors
+        assertEquals(DarkScheme.background, tokens.canvas)
+        assertEquals(DarkScheme.surface, tokens.sheet)
+        assertEquals(DarkScheme.surfaceContainer, tokens.raised)
+        assertEquals(DarkScheme.surfaceVariant, tokens.sunken)
+        assertEquals(DarkScheme.onSurface, tokens.textPrimary)
+        assertEquals(DarkScheme.secondary, tokens.textSecondary)
+        assertEquals(DarkScheme.outline, tokens.textTertiary)
+        assertEquals(DarkScheme.onPrimary, tokens.textInverse)
+        assertEquals(DarkScheme.outlineVariant, tokens.lineControl)
+        assertEquals(DarkScheme.primary, tokens.actionPrimary)
+        assertEquals(DarkScheme.tertiary, tokens.warning)
+        assertEquals(DarkScheme.error, tokens.danger)
+    }
+
+    @Test
+    fun statusTokensMatchDesignTokens() {
+        assertEquals(Color(0xFF2B7346), NuphosLightColors.success)
+        assertEquals(Color(0xFFA04606), NuphosLightColors.warning)
+        assertEquals(Color(0xFFB83A0A), NuphosLightColors.attention)
+        assertEquals(Color(0xFF2F4F7F), NuphosLightColors.textLink)
+        assertEquals(Color(0xFF5FB57E), NuphosDarkColors.success)
+        assertEquals(Color(0xFFF5A623), NuphosDarkColors.warning)
+        assertEquals(Color(0xFFF47A3F), NuphosDarkColors.attention)
+        assertEquals(Color(0xFF7C9CCB), NuphosDarkColors.textLink)
+    }
+
+    @Test
+    fun tokensCarryWhatTheOlderColorNamesResolvedTo() {
+        // `IosColor` and the `Local*` colors are older names for these tokens; they read the tokens now,
+        // so each token must hold what the old name resolved to in its theme.
+        assertEquals(SuccessLight, NuphosLightColors.success)
+        assertEquals(AttentionLight, NuphosLightColors.attention)
+        assertEquals(BrandTextLight, NuphosLightColors.textLink)
+        assertEquals(LightScheme.error, NuphosLightColors.danger)
+        assertEquals(LightScheme.outlineVariant, NuphosLightColors.lineControl)
+        assertEquals(RaisedLight, NuphosLightColors.raised)
+        assertEquals(MutedLight, NuphosLightColors.textTertiary)
+        assertEquals(ChatCanvasLight, NuphosLightColors.sheet)
+
+        assertEquals(SuccessDark, NuphosDarkColors.success)
+        assertEquals(AttentionDark, NuphosDarkColors.attention)
+        assertEquals(BrandTextDark, NuphosDarkColors.textLink)
+        assertEquals(DarkScheme.error, NuphosDarkColors.danger)
+        assertEquals(DarkScheme.outlineVariant, NuphosDarkColors.lineControl)
+        assertEquals(RaisedDark, NuphosDarkColors.raised)
+        assertEquals(MutedDark, NuphosDarkColors.textTertiary)
+        assertEquals(ChatCanvasDark, NuphosDarkColors.sheet)
+    }
+
+    @Test
+    fun shapeTokensMatchTheMaterialShapesNuphosThemeInstalls() {
+        assertEquals(NuphosShapes.extraSmall, NuphosShapeTokens.compact)
+        assertEquals(NuphosShapes.small, NuphosShapeTokens.button)
+        assertEquals(NuphosShapes.medium, NuphosShapeTokens.card)
+        assertEquals(NuphosShapes.large, NuphosShapeTokens.card)
+        assertEquals(NuphosShapes.extraLarge, NuphosShapeTokens.large)
+    }
+
+    @Test
+    fun typeTokensMatchTheMaterialTypographyNuphosThemeInstalls() {
+        val type = NuphosTypeTokens
+        assertEquals(NuphosTypography.displayLarge, type.displayLarge)
+        assertEquals(NuphosTypography.displayMedium, type.displayMedium)
+        assertEquals(NuphosTypography.displaySmall, type.displaySmall)
+        assertEquals(NuphosTypography.headlineLarge, type.headlineLarge)
+        assertEquals(NuphosTypography.headlineMedium, type.headlineMedium)
+        assertEquals(NuphosTypography.headlineSmall, type.headlineSmall)
+        assertEquals(NuphosTypography.titleLarge, type.titleLarge)
+        assertEquals(NuphosTypography.titleMedium, type.titleMedium)
+        assertEquals(NuphosTypography.titleSmall, type.titleSmall)
+        assertEquals(NuphosTypography.bodyLarge, type.bodyLarge)
+        assertEquals(NuphosTypography.bodyMedium, type.bodyMedium)
+        assertEquals(NuphosTypography.bodySmall, type.bodySmall)
+        assertEquals(NuphosTypography.labelLarge, type.labelLarge)
+        assertEquals(NuphosTypography.labelMedium, type.labelMedium)
+        assertEquals(NuphosTypography.labelSmall, type.labelSmall)
+    }
 }

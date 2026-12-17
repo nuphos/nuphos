@@ -188,11 +188,13 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
           [CLIENT_VERSION_HEADER]: CLIENT_VERSION_VALUE,
         }
 
-        return dialBackend(tunnelUrlFor(apiUrl(), deviceId, reclaim), headers)
+        // A 404 is a computer removed while its tunnel was down; one removed while it is up
+        // hears 4003. Either way it stops, rather than dialing into 404s forever (#7462).
+        return dialBackend(tunnelUrlFor(apiUrl(), deviceId, reclaim), headers, (refused) => {
+          if (refused === 404) removed()
+        })
       },
-      onRevoked: () => {
-        void controller.shutdown().then(() => exitRevoked())
-      },
+      onRevoked: removed,
       ...localFileConnectors(() => controller.state(), bundleRoot),
       ...localToolStreams(bundleRoot),
       ...cliBrowser(dataDir, findBrowser(), desktopPool),
@@ -212,6 +214,12 @@ const deps: ConstructorParameters<typeof LocalRuntimeController>[0] = {
 }
 // The operator's own model provider, from this process's environment (host-provider.ts).
 const controller = new LocalRuntimeController(withHostProvider(process.env, deps))
+
+/** Removed from Nuphos: it stops for good, and `nuphos agent` adds a signed-in one back. */
+function removed() {
+  void controller.shutdown().then(() => exitRevoked(undefined, !deviceCredential))
+}
+
 const sendStatus = () => tunnel?.sendStatus()
 
 // A desktop appearing or going changes the status; the pool directory says when.

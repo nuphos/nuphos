@@ -602,9 +602,20 @@ enum AgentChatAPI {
         }
     }
 
+    /// Path segments that would not stay under their route
+    /// (`..`, an encoded slash or dot, a backslash, `?`, `#`) are refused before sending.
+    static func isSafeRequestPath(_ path: String) -> Bool {
+        path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { segment in
+            let lower = segment.lowercased()
+            return lower != "." && lower != ".." && !lower.contains("%2e") && !lower.contains("%2f") && !lower.contains("%5c")
+                && !segment.contains { "\\?#".contains($0) }
+        }
+    }
+
     private static func sendOnce<B: Encodable>(
         _ method: String, _ path: String, query: [URLQueryItem], token: String, body: B?, timeout: TimeInterval, zipBody: Data?
     ) async throws -> Data {
+        guard isSafeRequestPath(path) else { throw URLError(.badURL) }
         var components = URLComponents(url: NuphosAPI.baseURL(for: token).appending(path: path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { components.queryItems = query }
         var request = URLRequest(url: components.url!)

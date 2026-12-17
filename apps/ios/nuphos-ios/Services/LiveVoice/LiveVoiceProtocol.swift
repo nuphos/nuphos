@@ -68,6 +68,12 @@ enum LiveVoiceProtocol {
     static let spokenCharLimit = 1_800
     static let renewLeadSeconds: TimeInterval = 20
 
+    /// The close code and reason Google sent, for the log (1008 means it rejected the model or token).
+    nonisolated static func closeSummary(code: Int, reason: Data?) -> String {
+        let text = reason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return "code \(code), reason \(text)"
+    }
+
     /// Appends `access_token` query parameter to the token's websocket URL.
     static func socketURL(for grant: LiveVoiceGrant) -> URL? {
         guard var components = URLComponents(string: grant.websocketUrl) else { return nil }

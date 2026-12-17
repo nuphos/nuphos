@@ -33,6 +33,7 @@ export type BindingAccessProvider =
   | 'vercel'
   | 'canva'
   | 'resend'
+  | 'monid'
   | 'sonarqube'
   | 'vanta'
   | 'secureframe'
@@ -139,6 +140,7 @@ export const PROVIDERS: Record<BindingAccessProvider, ProviderConfig> = {
   vercel: generic('vercel-integrations', t('Vercel account')),
   canva: generic('canva-integrations', t('Canva account')),
   resend: generic('resend-integrations', t('Resend integration')),
+  monid: generic('monid-integrations', t('Monid connection')),
   sonarqube: generic('sonarqube-integrations', t('SonarQube integration')),
   vanta: generic('vanta-integrations', t('Vanta integration')),
   secureframe: generic('secureframe-integrations', t('Secureframe integration')),

@@ -15,7 +15,12 @@ import {
 import { openAgentChat, openAppPath } from './deep-links'
 import { bundleRoot } from './local-runtime'
 import { readMacPermissions } from './mac-permissions'
-import { createPointAndAsk, POINT_SHORTCUTS, pointPreference } from './point-and-ask-core.ts'
+import {
+  createPointAndAsk,
+  POINT_SHORTCUTS,
+  pointPreference,
+  pointTo,
+} from './point-and-ask-core.ts'
 import { pointSnapshot } from './point-helper.ts'
 import { windowTask } from './window-session'
 import { focusedAppWindow, showMainWindow } from './windows'
@@ -93,6 +98,7 @@ function pointAsk({ point, picture }: PointCapture): PointAsk {
   const thumbnail = picture.ok
     ? nativeImage.createFromPath(picture.file).resize({ width: 640 }).toJPEG(80)
     : null
+  const preference = readPreference()
 
   return {
     id: ++asks,
@@ -112,7 +118,8 @@ function pointAsk({ point, picture }: PointCapture): PointAsk {
           }
         : null,
     error: picture.ok ? null : picture.error,
-    shortcut: readPreference().shortcut,
+    shortcut: preference.shortcut,
+    target: preference.target,
     ...windowTask(focusedAppWindow()),
   }
 }
@@ -159,12 +166,18 @@ function fromHud<A extends unknown[], R>(call: (...args: A) => R) {
 /** The HUD's calls: read the question on screen, send it, or let it go. */
 export const pointHudChannels = {
   'point:hudAsk': fromHud(() => ask),
-  /** Into the task open when the question was asked (`current`), or a new one. */
-  'point:hudSend': fromHud((question: unknown, teamId: unknown, current: unknown) => {
+  /**
+   * Into a new task (`new`), the task open when the question was asked (`current`), or to a
+   * Bot (its id). Where it went is where the next question starts.
+   */
+  'point:hudSend': fromHud((question: unknown, teamId: unknown, target: unknown) => {
     if (!ask || typeof question !== 'string' || typeof teamId !== 'string') return false
+    if (typeof target !== 'string' || !target) return false
     ask.teamId = teamId
+    if (!pointAndAsk.send(question, pointTo(target, ask.sessionId))) return false
+    savePreference({ target })
 
-    return pointAndAsk.send(question, current === true ? ask.sessionId : null)
+    return true
   }),
   'point:hudClose': fromHud(closeHud),
   'point:hudRetry': fromHud(() => pointAndAsk.retry()),

@@ -2,8 +2,9 @@ import crypto from 'node:crypto'
 
 import { Hono } from 'hono'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildAuthorizeUrl,
   getDefaultClientCredentials,
@@ -56,7 +57,7 @@ linearWorkspacesRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    workspaces: (doc?.linearWorkspaces ?? []).map(publicView),
+    workspaces: visibleBindings(doc?.linearWorkspaces, c.get('userId')).map(publicView),
   })
 })
 

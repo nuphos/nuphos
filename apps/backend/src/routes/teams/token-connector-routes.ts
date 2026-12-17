@@ -1,4 +1,5 @@
 import { figmaIntegrationsRoutes } from '@/routes/figma-integrations'
+import { monidIntegrationsRoutes } from '@/routes/monid-integrations'
 import { notionIntegrationsRoutes } from '@/routes/notion-integrations'
 import { resendIntegrationsRoutes } from '@/routes/resend-integrations'
 import { supabaseIntegrationsRoutes } from '@/routes/supabase-integrations'
@@ -13,6 +14,7 @@ import type { Hono } from 'hono'
 export function registerTokenConnectorRoutes<V extends TeamAuthVariables>(
   teamScoped: Hono<{ Variables: V }>,
 ): void {
+  teamScoped.route('/monid-integrations', monidIntegrationsRoutes)
   teamScoped.route('/notion-integrations', notionIntegrationsRoutes)
   teamScoped.route('/upstash-accounts', upstashAccountsRoutes)
   teamScoped.route('/resend-integrations', resendIntegrationsRoutes)

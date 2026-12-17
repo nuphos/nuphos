@@ -8,26 +8,20 @@ export function bindingOwner(
   return memberAllowList.length === 1 && memberAllowList[0] !== '*' ? memberAllowList[0] : undefined
 }
 
-/**
- * Mirrors the backend: owners manage private bindings; only admins manage
- * shared bindings.
- */
-export function canEditBindingAccess(
+/** The connector type a binding can be switched to. */
+export type BindingConversion = 'team' | 'private'
+
+/** Only the member who connected a binding switches it, to the other type. */
+export function bindingConversions(
   memberAllowList: string[],
   ownerUserId: string | null | undefined,
   userId: string | undefined,
-  isAdmin: boolean,
-): boolean {
-  const owner = bindingOwner(memberAllowList, ownerUserId)
+): BindingConversion[] {
+  if (!userId || bindingOwner(memberAllowList, ownerUserId) !== userId) return []
 
-  if (userId && owner === userId && bindingShareStatus(memberAllowList, ownerUserId) === 'private')
-    return true
-  if (!isAdmin) return false
-  // A list emptied before owners were kept is nobody's to protect.
-  if (!owner && memberAllowList.length === 0) return true
-
-  return bindingShareStatus(memberAllowList, ownerUserId) !== 'private'
+  return [bindingShareStatus(memberAllowList, ownerUserId) === 'team' ? 'private' : 'team']
 }
+
 /** Who the member connecting a binding shares it with, as the bind request sends it. */
 export type BindingShare = { mode: 'private' | 'team' | 'members'; memberIds: string[] }
 
@@ -38,12 +32,13 @@ export function shareFromAllowList(list: string[]): BindingShare {
     : { mode: 'members', memberIds: list.filter((id) => id !== '*') }
 }
 
-/** Who a binding is shared with, as the access editor names it. */
-export type BindingShareStatus = 'private' | 'team' | 'members'
+/** A binding's type: its owner's personal connector, or shared with the team. */
+export type BindingShareStatus = 'private' | 'team'
 
 /**
- * Mirrors the backend's private test: a list of only the owner is private,
- * and without a recorded owner so is a list of at most one member.
+ * Mirrors the backend: a list of only the owner is personal, and without a
+ * recorded owner so is a list of at most one member. An older list naming
+ * anyone else reads as shared, the way the backend converts it.
  */
 export function bindingShareStatus(
   memberAllowList: string[],
@@ -54,5 +49,5 @@ export function bindingShareStatus(
     ? memberAllowList.every((id) => id === ownerUserId)
     : memberAllowList.length <= 1
 
-  return isPrivate ? 'private' : 'members'
+  return isPrivate ? 'private' : 'team'
 }

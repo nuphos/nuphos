@@ -34,7 +34,7 @@ async function adopt(page: Page, teamId: string, provider: 'codex' | 'antigravit
 }
 
 /** Takes the page's screenshot in the light theme and in the dark one. */
-async function shots(page: Page, name: string) {
+export async function shots(page: Page, name: string) {
   for (const theme of ['light', 'dark']) {
     await page.evaluate((theme) => {
       document.documentElement.classList.remove('light', 'dark')

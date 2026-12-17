@@ -3,8 +3,9 @@ import crypto from 'node:crypto'
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildAuthorizeUrl,
   getAccessTokenWithExpiry,
@@ -88,7 +89,7 @@ sentryAccountsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    accounts: (doc?.sentryAccounts ?? []).map(publicView),
+    accounts: visibleBindings(doc?.sentryAccounts, c.get('userId')).map(publicView),
   })
 })
 

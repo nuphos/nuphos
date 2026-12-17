@@ -55,9 +55,9 @@ What you can do depends on your [team role](/team/members-and-roles):
 
 | Role | What you can do |
 | --- | --- |
-| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove or change sharing settings on any connector shared with the team (a private connector can only be changed or removed by its owner). |
+| **Admin** | Add team connectors, team MCP servers, webhooks and computers from Nuphos, and remove any shared connector. Only the member who connected a connector can switch it between personal and shared. |
 | **Editor** | Can't add or remove team connectors. Uses shared cloud credentials, kubeconfigs and GitHub or GitLab connections, and manages uptime monitors on connected tools. |
-| **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can use non-cloud connections that are private to them alone (except GitHub and GitLab) and use their own personal accounts. |
+| **Viewer** | Can't add or remove connectors, or receive cloud credentials, kubeconfigs or GitHub or GitLab tokens. Can use non-cloud connections that are personal to them (except GitHub and GitLab), and use their own personal accounts. |
 
 New members join as Editors unless an Admin picks another role.
 
@@ -65,22 +65,33 @@ An Admin can also ask a Bot or Task to add, change or remove a team connector
 for them. Keys go on a secure card, and an Admin approves each risky change.
 See [Let a Task manage connectors](/connectors/from-a-task).
 
-### Change who can use a team connector
+### Switch a connector's type
 
 <Steps>
   <Step title="Open the connector">
     Click **Connectors → Manage connections**, then click the connector.
   </Step>
-  <Step title="Edit the access list">
-    Under **Access**, choose **Private**, **Everyone in the team** or
-    **Specific people**. Then click **Save access**.
+  <Step title="Switch its type">
+    Under **Connector type**, click **Switch to shared connector** on your
+    personal connector, or **Switch to personal connector** on a shared one
+    you connected. Then confirm.
   </Step>
 </Steps>
 
-{/* shot: connector-access — a connector's Access section with Private, Everyone in the team and Specific people */}
+{/* shot: connector-access — a connector's Connector type section, a personal connector with the Switch to shared connector button */}
 
-While a connector is private, only the member who connected it can change who
-uses it. Once it's shared, only Admins can change the list.
+Every connector has one of two types:
+
+- A **personal connector** can be used and seen only by the member who
+  connected it, including from their Bots and Tasks, and only that member can
+  switch it to a shared connector. Other members, Admins included, don't see
+  it in **Connectors**.
+- A **shared connector** can be used by every team member except Viewers.
+  Only the member who connected it can switch it back to a personal
+  connector. An Admin can still remove it.
+
+A connector can no longer be limited to chosen members. One that was now
+shows as a **Shared connector**.
 
 ## Connect a personal account
 
@@ -117,16 +128,17 @@ Slides may need a one-time setup by an Admin. See
 
 ### Multiple accounts for the same tool
 
-For **GitHub** and **Linear**, you can keep more than one personal account
-connected at the same time. Open **Connectors → Manage connections → My
-connections**, click the connected tool, then click **Connect another account**.
+In Desktop, you can keep multiple personal accounts connected for **GitHub**
+and **Linear**. With Composio or your team's own Google OAuth client, you can also add
+accounts for **Gmail**, **Google Drive**, **Google Calendar**, **Google Sheets**,
+**Google Docs** and **Google Slides**. Open **Connectors → Manage connections →
+My connections**, click the connected tool, then click **Connect another account**
+and sign in with the other account.
 
 <Note>
-  For **Gmail**, **Google Drive**, **Google Calendar**, **Outlook**, **Outlook
-  Calendar**, **OneDrive** and **Microsoft Teams**, you can connect one account
-  per Nuphos team. To switch to a different account in the same team, click
-  **Disconnect** on the current one and connect the other account. If you belong
-  to several Nuphos teams, you can connect a different account in each team.
+  Google accounts are connected separately in each team. For **Outlook**, **Outlook
+  Calendar**, **OneDrive** and **Microsoft Teams**, Desktop supports one account
+  per tool per team. To switch, click **Disconnect** and connect the other account.
 </Note>
 
 ## Choose what a Task can use
@@ -187,9 +199,9 @@ After you connect, ask a Task for a small read, such as listing projects, to
 make sure it reaches the right account.
 
 To remove a team connector, an Admin opens **Connectors → Manage connections**,
-clicks it, then clicks **Disconnect** (for a private connection, only its owner
-can remove it and only if they are an Admin; once shared, any Admin can remove
-it). Any member can disconnect their own personal account the same way. Bots and
+clicks it, then clicks **Disconnect** (for a personal connection, only its owner
+can remove it and only if they are an Admin; once it is a shared connector,
+any Admin can remove it). Any member can disconnect their own personal account the same way. Bots and
 Tasks that used it lose access. Removing a connector
 doesn't delete anything in the tool itself. To fully cut access, also revoke
 the key or app at the tool's side.

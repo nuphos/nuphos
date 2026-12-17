@@ -99,10 +99,38 @@ internal object Visualize {
             ":where(.nx-btn.primary){background:var(--nuphos-accent);color:var(--nuphos-accent-text);border-color:transparent}" +
             ":where(.nx-muted){color:var(--nuphos-text-secondary)}</style>"
 
+    /**
+     * Keeps a page from reaching WebRTC through a frame of its own (same script as Desktop's `SANDBOX_HARDENING`).
+     *
+     * Every frame a page makes (`about:blank`, `srcdoc`, `javascript:`) gets its own WebRTC constructors, and a
+     * content policy does not cover WebRTC, so deleting them from the page alone is not enough. These pages have
+     * no use for child frames, so they are removed as they are added; the ways to add markup the observer could
+     * miss (`document.write`, `setHTMLUnsafe`) are gone. The script keeps its own copy of every built-in it calls,
+     * so a page that rewrites the prototypes afterwards cannot turn it off. It must run before any other script.
+     */
+    internal val SANDBOX_HARDENING = """(function(){
+['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
+var uncurry=Function.prototype.bind.bind(Function.prototype.call),gop=Object.getOwnPropertyDescriptor,Watch=MutationObserver;
+function get(proto,name){return uncurry(gop(proto,name).get)}
+function fn(proto,name){return uncurry(proto[name])}
+var added=get(MutationRecord.prototype,'addedNodes'),nodeType=get(Node.prototype,'nodeType'),tag=get(Element.prototype,'tagName'),
+count=get(NodeList.prototype,'length'),remove=fn(Element.prototype,'remove'),find=fn(Element.prototype,'querySelectorAll'),
+observe=fn(Watch.prototype,'observe'),attach=fn(Element.prototype,'attachShadow');
+var FRAMES='iframe,frame,object,embed,fencedframe',deep={childList:true,subtree:true};
+function strip(node){
+if(nodeType(node)!==1)return;var t=tag(node);
+if(t==='IFRAME'||t==='FRAME'||t==='OBJECT'||t==='EMBED'||t==='FENCEDFRAME'){remove(node);return}
+var found=find(node,FRAMES);for(var i=0,n=count(found);i<n;i++)remove(found[i])}
+var watch=new Watch(function(records){for(var i=0;i<records.length;i++){var nodes=added(records[i]);for(var j=0,n=count(nodes);j<n;j++)strip(nodes[j])}});
+observe(watch,document,deep);
+Element.prototype.attachShadow=function(init){var root=attach(this,init);observe(watch,root,deep);return root};
+delete Element.prototype.setHTMLUnsafe;delete ShadowRoot.prototype.setHTMLUnsafe;delete Document.parseHTMLUnsafe;
+Document.prototype.write=Document.prototype.writeln=function(){};
+})();"""
+
     // ES5, like the Desktop bridge. NuphosBridge is the native side: height, prompt and open.
     private val BRIDGE = """(function(){
 var max=$PROMPT_MAX,listeners=[];
-['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel'].forEach(function(k){try{delete window[k];window[k]=undefined}catch(e){}});
 function prompt(type,text){
 if(typeof text!=='string')return false;text=text.trim();
 if(!text||text.length>max){console.warn('nuphos.'+type+'Prompt: text must be 1-'+max+' characters');return false}
@@ -147,7 +175,7 @@ root.setAttribute('data-theme',api.theme);
             "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            themeStyle(dark, vars) + "<script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script></head>" +
+            themeStyle(dark, vars) + "<script>$SANDBOX_HARDENING</script><script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script></head>" +
             stripResourceHints(html)
 
     private val VIEWPORT = Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE)
@@ -158,8 +186,21 @@ root.setAttribute('data-theme',api.theme);
      * A content policy does not cover `<link rel="preconnect">` and its kin, which tell a remote host the
      * page was opened, so those `<link>` tags are removed. Best effort: a script can still add one at runtime.
      */
-    fun stripResourceHints(html: String): String =
-        if (!html.contains("link", ignoreCase = true)) html else LINK_TAG.replace(html) { if (HINT.containsMatchIn(it.value)) "" else it.value }
+    fun stripResourceHints(html: String): String {
+        val page = stripShadowRoots(html)
+        return if (!page.contains("link", ignoreCase = true)) page else LINK_TAG.replace(page) { if (HINT.containsMatchIn(it.value)) "" else it.value }
+    }
+
+    private val SHADOW_ATTR = Regex("(?<![\\w-])shadowroot", RegexOption.IGNORE_CASE)
+
+    /**
+     * The parser makes a `<template shadowrootmode>` into a shadow root before any script runs, so the frame guard
+     * never sees an `<iframe>` inside one. The attribute is renamed everywhere on the page rather than only inside
+     * `<template>` tags, because a tag regex can be thrown off by odd quoting while the parser still reads the tag.
+     */
+    fun stripShadowRoots(html: String): String =
+        if (!html.contains("shadowroot", ignoreCase = true)) html
+        else SHADOW_ATTR.replace(html, "data-removed-shadowroot")
 
     /** An HTML artifact's document: the same content policy as an inline page, ahead of anything the page writes. */
     fun artifactDocument(html: String): String =
@@ -167,6 +208,7 @@ root.setAttribute('data-theme',api.theme);
             "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"$CSP\">" +
             "<meta charset=\"utf-8\">" +
+            "<script>$SANDBOX_HARDENING</script>" +
             (if (VIEWPORT.containsMatchIn(html)) "" else "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">") +
             "</head>" + stripResourceHints(html)
 

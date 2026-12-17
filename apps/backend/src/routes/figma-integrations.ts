@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { figmaConnectLink } from '@/lib/byos/figma'
 import { requestedBindingShare } from '@/lib/byos/initial-access'
@@ -51,7 +52,9 @@ figmaIntegrationsRoutes.get('/', async (c) => {
     { projection: { figmaIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.figmaIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.figmaIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 figmaIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {

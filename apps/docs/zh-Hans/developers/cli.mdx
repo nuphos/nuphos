@@ -166,6 +166,8 @@ nuphos agent --join - < join-token.txt
 | macOS | 安装 LaunchAgent `ai.nuphos.agent`，在你登录这台 Mac 时启动 |
 | 没有 systemd 的 Linux，例如容器 | 在前台运行，直到你停止它 |
 
+这台电脑从 Nuphos 移除后，`nuphos agent` 会停止，服务也不会再重新启动它：它会以状态 78 退出，在 LaunchAgent 下则是 0。已登录的电脑再运行一次 `nuphos agent` 即可加回，否则请用新的加入令牌重新加入。
+
 当这台机器出现在桌面版 App 的**设置 → 电脑**之下，就说明成功了。如果没有出现，请阅读命令打印的日志，例如 `journalctl --user -u nuphos-agent`。
 
 在 Linux 上，除非你的用户启用了 lingering，否则服务只有在你登录一次之后才会在开机时启动。命令会打印开启它的那一行：

@@ -18,8 +18,9 @@ final class RememberedRuntimeUITests: XCTestCase {
         create.tap()
         XCTAssertTrue(app.navigationBars["New Task"].waitForExistence(timeout: 5))
 
-        let choose = app.buttons["Choose runtime: Choose runtime"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 5), "New Task does not ask for a runtime")
+        let settings = app.buttons["Composer settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "New Task has no composer settings")
+        XCTAssertEqual(settings.value as? String, "Choose runtime", "New Task does not ask for a runtime")
         let composer = app.textViews.firstMatch
         composer.tap()
         composer.typeText("Plan the release")

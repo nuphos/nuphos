@@ -3,7 +3,7 @@ title: "SonarQube"
 description: "通过受控服务器端代理查看并分类处理质量门禁、问题和热点。"
 ---
 
-在目标 SonarQube 实例上，于 **My Account → Security** 下创建一个 **User token**。建议使用专用的服务用户。只授予评审所需的项目读取权限时，代理只能读取、无法分类处理；若要让代理分类处理，请再为这个用户在相关项目上授予 **Administer Issues** 和 **Administer Security Hotspots** 权限。分析令牌无法替代所有 Web API 读取。
+在目标 SonarQube 实例上，于 **My Account → Security** 下创建一个 **User token**。建议使用专用的服务用户。只授予评审所需的项目读取权限时，代理可以读取问题和热点、分配它们并添加评论，也能为问题添加标签，但无法将问题标记为 accepted、won't fix 或 false positive，无法更改问题的严重程度或类型，也无法更改热点的状态。若要让代理执行这些操作，请再为这个用户在相关项目上授予 **Administer Issues** 和 **Administer Security Hotspots** 权限。分析令牌无法替代所有 Web API 读取。
 
 以管理员身份打开 **连接器 → 连接 → SonarQube**。输入标签、实例地址和用户令牌。Nuphos 会向该实例验证令牌，并以加密方式保存。这个连接器不会上传源代码进行分析。
 

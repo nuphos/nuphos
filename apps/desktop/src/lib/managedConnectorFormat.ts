@@ -105,11 +105,33 @@ export function managedCatalogProps(
   connectors: readonly ManagedConnectorView[],
   key: string,
   onOpen: () => void,
+  installed: readonly { key: string; account: string }[] = [],
 ) {
   const found = findManagedConnector(connectors, key)
 
   if (!found) return null
   const summary = managedCatalogSummary(found)
+  const own = installed.filter((row) => !row.key.startsWith('managed:'))
+
+  if (own.length > 0) {
+    const ownText =
+      own.length === 1
+        ? t('{label} · Vault', { label: own[0].account })
+        : t('{n} Vault keys', { n: own.length })
+
+    return {
+      badge: summary?.pill,
+      connectedSummary: {
+        text:
+          found.status === 'included' && found.usage
+            ? `${ownText} · ${formatManagedUsd(found.usage.spentUsd)} / ${formatManagedUsd(found.usage.includedUsd)}`
+            : ownText,
+        attention: false,
+      },
+      sharingSummary: undefined,
+      onActivate: onOpen,
+    }
+  }
 
   return {
     badge: summary?.pill,
@@ -117,4 +139,14 @@ export function managedCatalogProps(
     sharingSummary: undefined,
     onActivate: onOpen,
   }
+}
+
+export function suggestVaultItemName(label: string): string {
+  const parts = label
+    .trim()
+    .toLowerCase()
+    .match(/[a-z0-9]+/g)
+  const slug = parts ? parts.join('-') : ''
+
+  return slug ? `monid-${slug}`.slice(0, 128) : 'monid-api-key'
 }

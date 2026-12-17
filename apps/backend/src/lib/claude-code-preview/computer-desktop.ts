@@ -5,6 +5,7 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { getAgentDevice } from '@/lib/agent/devices/store'
+import { AppError } from '@/lib/errors'
 
 import { openRuntimeDesktop } from './runtime-desktop'
 import { selectedComputer } from './selected-computer'
@@ -37,15 +38,21 @@ export async function computerDesktop(
   const found = await getAgentDevice(ref.userId, ref.deviceId)
 
   if (!found) return NO_DESKTOP
-  const opened = await open(teamId, conversation.userId, sessionId, {
-    device: ref.deviceId,
-  }).catch(() => undefined)
+  try {
+    const opened = await open(teamId, conversation.userId, sessionId, {
+      device: ref.deviceId,
+    })
 
-  if (!opened) return NO_DESKTOP
-
-  return {
-    deviceId: ref.deviceId,
-    display: opened.display,
-    title: found.label,
+    return {
+      deviceId: ref.deviceId,
+      display: opened.display,
+      title: found.label,
+    }
+  } catch (error) {
+    // A non-404 AppError carries the computer's own refusal (e.g. missing macOS permission
+    // or an older CLI host's busy-screen lock); surface it instead of claiming no desktop.
+    return error instanceof AppError && error.status !== 404 && error.message
+      ? error.message
+      : NO_DESKTOP
   }
 }
