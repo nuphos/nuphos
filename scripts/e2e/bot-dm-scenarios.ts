@@ -1,6 +1,7 @@
 // A chat between two Bots (#7440): out of the Chats list and the unread badge until a person joins.
 import { botNamed, conversationOf, storeConversation, updateBot } from './bot-access-db.ts'
-import { until } from './processes.ts'
+import { artifacts, until } from './processes.ts'
+import { setBotDetails } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
 
@@ -59,6 +60,47 @@ export const botDmScenarios: Scenario[] = [
         )
       } finally {
         storeConversation(stack, dmId, null)
+      }
+    },
+  },
+  {
+    // The owner reads a Bot DM of their own Bot on its page and writes in it to steer both Bots.
+    name: 'an owner steers their Bots’ chat from the Bot page',
+    run: async (page, stack) => {
+      const bot = botNamed(stack, 'E2E Bot')
+      const owner = bot && conversationOf(stack, bot.sessionId)
+      const id = 'e2e-bot-dm-steer'
+
+      if (!bot || !owner) throw new Error('The E2E Bot is not stored yet')
+      storeConversation(stack, id, {
+        userId: owner.userId,
+        teamId: owner.teamId,
+        kind: 'channel',
+        title: 'E2E steer',
+        botToBot: true,
+        agentSessionIds: [bot.sessionId, 'e2e-other-bot'],
+        participantIds: [owner.userId],
+      })
+      try {
+        await setBotDetails(page, true)
+        await page
+          .getByRole('complementary', { name: 'Bot details' })
+          .getByText(/E2E Bot & /)
+          .first()
+          .click()
+        const composer = page.getByRole('dialog').getByLabel('Message')
+
+        await composer.fill('Please agree on one plan.')
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('dark')
+          document.documentElement.classList.add('light')
+        })
+        await page.waitForTimeout(600)
+        await page.screenshot({ path: `${artifacts}/bot-dm-steer-light.png` })
+        await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click()
+        await page.getByRole('dialog').getByText('Please agree on one plan.').waitFor()
+      } finally {
+        storeConversation(stack, id, null)
       }
     },
   },

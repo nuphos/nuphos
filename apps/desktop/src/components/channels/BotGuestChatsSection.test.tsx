@@ -36,7 +36,7 @@ for (const [key, value] of Object.entries(browser))
 const { createRoot } = await import('react-dom/client')
 const { BotGuestChatsSection } = await import('./BotGuestChatsSection')
 
-async function render(owned: boolean) {
+async function render(owned: boolean, open?: string) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -55,6 +55,14 @@ async function render(owned: boolean) {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
+
+  if (open) {
+    const row = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(open))
+
+    await act(async () => {
+      row?.dispatchEvent(new dom.MouseEvent('click', { bubbles: true }) as never)
+    })
+  }
 
   return container.textContent ?? ''
 }
@@ -114,4 +122,23 @@ test('stays hidden for a non-owner and when there are no chats', async () => {
   assert.equal(await render(false), '')
   chats = []
   assert.equal(await render(true), '')
+})
+
+test('lets the owner write in a Bot DM of their own Bots, and in no other chat', async () => {
+  const chat = {
+    group: false,
+    title: '',
+    user,
+    lastActiveAt: '2026-01-01T00:00:00Z',
+    archived: false,
+    botToBot: true,
+  }
+
+  chats = [{ ...chat, sessionId: 'dm', bots: ['Nova', 'Dog'], own: true }]
+  await render(true, 'Nova & Dog')
+  assert.ok(dom.document.querySelector('textarea'))
+  dom.document.body.innerHTML = ''
+  chats = [{ ...chat, sessionId: 'tm', bots: ['Cat', 'Dog'], own: false }]
+  await render(true, 'Cat & Dog')
+  assert.equal(dom.document.querySelector('textarea'), null)
 })

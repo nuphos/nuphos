@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { isBotDm } from '@/lib/agent/db/bot-dm'
 import { errorHandler } from '@/lib/errors'
-import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
+import { useChannelChat } from '@/lib/test/doubles/channel-chat'
 import { useDb } from '@/lib/test/doubles/db'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { usePosthog } from '@/lib/test/doubles/posthog'
@@ -21,7 +22,7 @@ const TEAM = new ObjectId().toHexString()
 const OTHER_TEAM = new ObjectId().toHexString()
 const OWNER = 'owner-user'
 const TEAMMATE = 'teammate-user'
-const MEMBERS = [OWNER, TEAMMATE]
+const MEMBERS = new Set([OWNER, TEAMMATE])
 
 let viewer = OWNER
 // The CLI token the request was signed with, as `requireAuth` sets it.
@@ -33,7 +34,7 @@ let events: { event: string; distinctId?: string | null; properties?: unknown }[
 let memory = portabilityDb()
 let appended: Parameters<typeof agentDb.appendConversationMessages>[0][] = []
 
-useDb({ db: (() => memory) as unknown as typeof dbActual.db })
+useDb({ db: () => memory })
 // The in-memory store has no bulkWrite, so the transcript append is recorded, and its ids kept
 // for the resend check.
 useAgentDb({
@@ -86,7 +87,7 @@ useSessionExecutionState({
 
 useIdentity({
   getTeamMembership: async (userId, teamId) =>
-    teamId === TEAM && MEMBERS.includes(userId) ? ({ role: 'MEMBER' } as never) : null,
+    teamId === TEAM && MEMBERS.has(userId) ? { role: 'MEMBER' } : null,
   getTeamMembers: async () =>
     [
       { id: OWNER, name: 'Olive' },
@@ -493,6 +494,30 @@ describe('posting to a channel', () => {
     expect(woke).toEqual([[channelId, undefined]])
   })
 
+  test("the owner steers their Bots' own Bot DM, which stays a Bot DM", async () => {
+    const channelId = await createChannel()
+
+    await seedAgent('bot-a', OWNER)
+    await seedAgent('bot-b', OWNER)
+    await agentConversations().updateOne(
+      { sessionId: channelId },
+      {
+        $set: { botToBot: true, agentSessionIds: ['bot-a', 'bot-b'], participantIds: [OWNER] },
+        $unset: { group: '' },
+      },
+    )
+    woke = []
+    const response = await send('POST', `/conversations/${channelId}/channel-messages`, {
+      id: 'm-steer',
+      text: 'Agree on one plan',
+    })
+    const chat = await agentConversations().findOne({ sessionId: channelId })
+
+    expect(response.status).toBe(201)
+    expect(woke).toEqual([[channelId, undefined]])
+    expect(chat && isBotDm(chat)).toBe(true)
+  })
+
   test('a teammate with reply access joins by speaking', async () => {
     const channelId = await createChannel()
 
@@ -663,7 +688,7 @@ describe("a Bot's token", () => {
   test('wakes no one when its Bot left the channel mid-post', async () => {
     const channelId = await botInChannel()
 
-    channelChat({ postAsAgent: async () => undefined })
+    channelChat({ postAsAgent: async () => {} })
     woke = []
     expect(
       (await send('POST', `/conversations/${channelId}/channel-messages`, { text: 'hi' })).status,

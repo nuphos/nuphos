@@ -1,13 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Bot, Loader2, MessageSquare, Users } from 'lucide-react'
 import { useState } from 'react'
 
+import { api } from '../../api'
 import { t } from '../../i18n'
+import { queryKeys } from '../../lib/query/keys'
 import { botGuestChatQuery, botGuestChatsQuery } from '../../lib/query/team'
 import { SummaryRow, SummarySection } from '../agent/summary/ChatSummaryRows'
 import { Avatar } from '../Avatar'
 import { Modal } from '../Modal'
+import { toast } from '../ui/toast'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
 
@@ -23,9 +26,67 @@ const clock = (sentAt: string | null) => {
     : ''
 }
 
+/** The owner's words into their own Bots' chat, which both Bots read, to steer them (#7440). */
+function SteerComposer({
+  teamId,
+  botId,
+  chatId,
+}: {
+  teamId: string
+  botId: string
+  chatId: string
+}) {
+  const client = useQueryClient()
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const send = async () => {
+    const body = text.trim()
+
+    if (!body || sending) return
+    setSending(true)
+    try {
+      await api.agentPostChannelMessage(chatId, teamId, body, crypto.randomUUID())
+      setText('')
+      await client.invalidateQueries({ queryKey: queryKeys.botGuestChat(teamId, botId, chatId) })
+    } catch (error) {
+      toast.apiError(t('Could not send the message'), error)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <form
+      className="flex items-end gap-2 border-t border-subtle px-5 py-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void send()
+      }}
+    >
+      <textarea
+        aria-label={t('Message')}
+        placeholder={t('Message')}
+        rows={2}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        className="min-w-0 flex-1 resize-none rounded-lg border border-subtle bg-transparent px-3 py-2 text-[13px]"
+      />
+      <button
+        type="submit"
+        disabled={!text.trim() || sending}
+        className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-50"
+      >
+        {t('Send')}
+      </button>
+    </form>
+  )
+}
+
 /**
- * One of those chats as a group chat reads: who said what, when. Read-only, the owner can look
- * but never write. The Bot whose panel this is sits on the right, as the owner's side of it.
+ * One of those chats as a group chat reads: who said what, when. A teammate's chat is read-only;
+ * in the Bot DM of the owner's own Bots the owner may write to steer them. The Bot whose panel
+ * this is sits on the right, as the owner's side of it.
  */
 function GuestChatDialog({
   teamId,
@@ -38,10 +99,21 @@ function GuestChatDialog({
   chat: BotGuestChat
   onClose: () => void
 }) {
-  const { data: messages, isPending } = useQuery(botGuestChatQuery(teamId, botId, chat.sessionId))
+  const { data: messages, isPending } = useQuery({
+    ...botGuestChatQuery(teamId, botId, chat.sessionId),
+    // The Bots answer while it is open.
+    refetchInterval: 5_000,
+  })
+  const steerable = chat.own && chat.botToBot
 
   return (
-    <Modal open title={chatLabel(chat)} description={t('Read only')} width={640} onClose={onClose}>
+    <Modal
+      open
+      title={chatLabel(chat)}
+      description={steerable ? undefined : t('Read only')}
+      width={640}
+      onClose={onClose}
+    >
       <div className="flex h-[65vh] flex-col gap-3 overflow-auto px-5 pb-5 pt-4">
         {isPending && <Loader2 aria-label={t('Loading…')} className="size-4 animate-spin" />}
         {messages?.length === 0 && (
@@ -83,6 +155,7 @@ function GuestChatDialog({
           )
         })}
       </div>
+      {steerable && <SteerComposer teamId={teamId} botId={botId} chatId={chat.sessionId} />}
     </Modal>
   )
 }
