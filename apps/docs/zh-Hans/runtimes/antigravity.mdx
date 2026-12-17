@@ -1,25 +1,24 @@
 ---
-title: "Antigravity"
-description: "在 Nuphos 中安装、登录与排查 Google Antigravity 运行环境，支持 Google 账号、Gemini API 密钥与 Google Cloud。"
+title: Antigravity
+description: 在 Nuphos 中设置 Google Antigravity：支持个人 Google、Workspace、Gemini Enterprise、Gemini API 密钥与 Google Cloud。
 ---
 
-这一页帮助你在 Nuphos 中安装、登录并运行 **Antigravity**（Google 的编程 CLI，`agy`）作为运行环境。
-
-**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+Antigravity 是 Google 的编程 Agent CLI（`agy`）。在 Nuphos 中连接为[运行环境](/zh-Hans/glossary#运行环境)后，团队即可在任何设备上通过共享任务和 Bot 使用 Antigravity——支持个人 Google 账号、Google Workspace 或 Gemini Team 套餐、**Gemini Enterprise**、Gemini API 密钥，以及 Google Cloud（Gemini Platform API，原 Vertex AI）。
 
 ## Antigravity 可以在哪里运行
 
-| 电脑 | 是否支持 | `agy` 的安装方式 |
+| 运行位置 | 支持平台 | `agy` 安装方式 |
 | --- | --- | --- |
-| **Nuphos 提供的电脑** | 支持 | 已为你预先安装 |
-| **你的笔记本电脑或台式机** | macOS、Linux、Windows | 缺失时由 Nuphos 自动安装，或自行手动安装 |
+| **本机（你的笔记本电脑或台式机）** | macOS、Linux、Windows | 由 Nuphos 自动安装，或使用下方命令手动安装 |
 | **你自己的服务器** | Linux、macOS 或 Docker | 由 Nuphos 安装、手动安装，或使用 `ghcr.io/nuphos/runtime:<tag>-antigravity` |
+| **向 Nuphos 租用的电脑** | Linux（托管） | 预安装并自动更新 |
 
 ## 系统要求与安装
 
-Antigravity 需要 **Antigravity CLI 1.5.26 或更新版本**。较旧的版本无法按需加载 Nuphos 工具，且会在超出声明预算时静默丢弃工具，因此 Nuphos 会阻止低于 `1.5.26` 的版本，直到你完成更新。
+- **Antigravity CLI：** `agy` **1.5.26 或更高版本**（已有安装可运行 `agy update` 升级）。
+- **Nuphos 宿主机版本（使用 `+` 添加额外运行环境时）：** Nuphos 桌面版 **0.157.1 或更高版本**，或 Nuphos CLI **0.37.3 或更高版本**。
 
-从**设置** → **电脑**添加 Antigravity 时，如果电脑尚未安装 `agy`，Nuphos 会自动为你安装。如果想自行安装或更新 `agy`，请在终端中运行 Google 的安装程序，然后重新打开 Nuphos：
+要在电脑或服务器上手动安装 `agy`，请运行：
 
 <CodeGroup>
 
@@ -35,228 +34,245 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 ### Nuphos 在哪里查找 `agy`
 
-Nuphos 会先检查 `PATH` 中的每个文件夹，然后检查以下默认文件夹：
+Nuphos 会检查你的 `PATH` 和常见安装目录：
 
-<Tabs>
-  <Tab title="macOS 和 Linux">
-    - `~/.local/bin`
-    - `~/.claude/local`
-    - `~/.grok/bin`
-    - `~/.opencode/bin`
-    - `/opt/homebrew/bin`
-    - `/usr/local/bin`
-  </Tab>
-  <Tab title="Windows">
-    - `%USERPROFILE%\.local\bin`
-    - `%USERPROFILE%\.grok\bin`
-    - `%LOCALAPPDATA%\agy\bin`
-    - `%APPDATA%\npm`
-    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
-    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
-  </Tab>
-</Tabs>
+- **macOS：** `/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、`~/.antigravity/bin`，以及 `/Applications/Antigravity.app`（或 `~/Applications/Antigravity.app`）中的 `agy` 可执行文件。
+- **Linux：** `/usr/local/bin`、`~/.local/bin` 和 `~/.antigravity/bin`。
+- **Windows：** `%LOCALAPPDATA%\Programs\Antigravity`、`%LOCALAPPDATA%\Antigravity` 和 `%USERPROFILE%\.local\bin`。
 
-如果你把 `agy` 安装在其他位置，请在首次设置的**未安装**列表中选择 Antigravity 旁的**查找…**并选取 `agy` 可执行文件（Nuphos 重启后仍会记住该路径），或者把它所在的文件夹加入 `PATH`。
+如果你将 `agy` 安装在其他位置，请在设置界面的**未安装**列表中点击 Antigravity 旁的**定位…**并选择 `agy` 可执行文件，Nuphos 重启后仍会记住该路径。如果 Nuphos 将 `agy` 列在**已安装**下但无法判断是否已登录，请选择**重新检查**或**登录**。
 
 ## 选择登录方式
 
-Antigravity 在 Nuphos 中支持三种登录方式：
+请根据你的账号或组织的计费方式选择对应的登录路径：
 
-| 方式 | 最适合 | Nuphos 用量追踪 |
+| 账号或计费类型 | 在 Nuphos 中的登录方式 | 适用场景 |
 | --- | --- | --- |
-| **Google 账号** | 个人或企业 Google 套餐 | 支持（5 小时与每周窗口） |
-| **Gemini API 密钥** | 直接使用 Gemini API 或兼容的 gateway | 不支持（显示为未知） |
-| **Google Cloud** | Google Cloud 项目中的 Vertex AI | 不支持（显示为未知） |
+| **个人 Google 账号**（Free、Plus、Pro、Ultra） | **Google account**（Google 账号，**打开 Google** + **连接**） | 个人 Google 订阅方案 |
+| **Google Workspace 与 Gemini Team**（`Team Standard`、`Team Premium`、Workspace PAYG） | **在终端中登录**（本机桌面版）或交互式 `agy`（远程） | Workspace 团队（最多 200 席）与预付额度 Workspace PAYG |
+| **Gemini Enterprise**（Standard、Plus、Pay-as-you-go） | **在终端中登录**（本机桌面版）或交互式 `agy`（远程） | 使用 Gemini Admin Console 或 Google Cloud console（含 BYOID/WIF）的企业 |
+| **Gemini API 密钥**（Google AI Studio 或自定义 gateway） | 登录界面选择 **Gemini API key**（Gemini API 密钥），或使用**自定义提供商** | 仅使用 Gemini 模型的 API 计费或兼容代理 gateway |
+| **Google Cloud**（Gemini Platform API，原 Vertex AI） | 登录界面选择 **Google Cloud**、**自定义提供商**或 `AGY_ADC_AUTH` 环境变量 | Cloud Billing、IAM 管控与 Model Garden（含 Claude） |
 
-之后如果改用 **Google 账号**登录，Nuphos 会自动移除该运行环境先前保存的 Gemini API 密钥或 Google Cloud 配置。
+<Note>
+  标准 Google Workspace 账号**不包含** Antigravity 用量，也无法使用个人版 Google One AI 额度。请改用 Gemini Team 套餐、Workspace Pay-as-you-go、Gemini Enterprise、Gemini API 密钥或 Google Cloud。
+</Note>
 
-### 方式一：使用 Google 账号登录
+### 方式一：个人 Google 账号
+
+**Google account**（Google 账号）流程会运行 `agy acp --login`，仅允许 `accounts.google.com`。该路径**仅适用于个人 Google 账号**，不支持选择 Workspace 套餐、Gemini Enterprise 许可或 BYOID/WIF 单点登录。
 
 <Steps>
-  <Step title="打开电脑">
-    打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**），找到运行 Antigravity 的电脑卡片。
+  <Step title="打开 Antigravity 登录">
+    在 Nuphos 桌面版 App 中打开**设置** → **电脑**，找到电脑卡片后，点击 **+** → **登录 Antigravity**（如果尚未添加则选择 **Antigravity**），或选中变暗的 Antigravity 图块并点击**登录**。
   </Step>
-  <Step title="开始登录">
-    在卡片上选择 **+**，然后选择 **Antigravity**（若已添加则选择**登录 Antigravity**）；你也可以选择灰色的 Antigravity 图标，再选择**登录**。
+  <Step title="在浏览器中打开 Google">
+    选择 **Google account**（Google 账号），然后点击**打开 Google**。在点击此按钮前，Nuphos 不会自动打开浏览器。
   </Step>
-  <Step title="选择 Google 账号">
-    选择 **Google 账号**（**Google account**），然后选择**使用 Google 登录**。浏览器会打开 Google 的登录页面。
-  </Step>
-  <Step title="批准访问">
-    选择你的 Google 账号并批准访问。如果 Google 显示验证码或重定向地址，请复制并粘贴回 Nuphos。
+  <Step title="批准访问并连接">
+    使用你的个人 Google 账号登录并批准访问，复制 Google 显示的验证码粘贴回 Nuphos，然后点击**连接**。
   </Step>
 </Steps>
 
-当 Nuphos 显示 **Antigravity 已登录。** 且 Antigravity 图标显示为**在线**时，就说明已经成功。
+当添加新运行环境显示 **Antigravity runtime added**（已添加 Antigravity 运行环境）和 **Done**（完成）按钮，或重新认证显示提示 **Antigravity is now signed in.**（Antigravity 已登录），且 Antigravity 图标恢复彩色并在详情面板显示**在线**时，即表示登录成功。
 
-#### 在自己的电脑上使用企业或 Google Cloud 账号
+### 方式二：Google Workspace 与 Gemini Team 套餐
 
-在你自己电脑上的 Nuphos 桌面版 App 中，如果你使用的是浏览器登录未涵盖的企业或 Google Cloud 账号，请在登录对话框底部改选**在终端中登录**。Nuphos 会使用该运行环境专属的登录存储位置，在内置终端中打开 `agy` 登录向导。完成向导后，选择**检查登录状态**。
+无需创建 Google Cloud 项目，Google Workspace 组织也可以通过以下两种方式使用 Antigravity：
 
-### 方式二：使用 Gemini API 密钥（或自定义 gateway）
+- **Gemini Team 套餐（`Team Standard` 与 `Team Premium`）：** 最多 200 席，无需 Google Cloud 项目；`Team Premium` 提供 `Team Standard` 5 倍的用量上限。
+- **Workspace Pay-as-you-go（PAYG）：** 适用于直接通过信用卡结算的 Google Workspace Business 和 Enterprise 账号，可在 `gemini.admin.google.com` 购买预付额度（生效最长可能需要 15 分钟）。在 Workspace 中使用 Claude 模型需要 PAYG 预付额度。
 
-你可以通过**登录**流程在**任何在线的电脑**上配置 Gemini API 密钥或兼容的 gateway，也可以在桌面版 App 的**这台电脑**上通过**自定义提供商**配置。
+成员登录前，Workspace 管理员必须先在 `admin.google.com` 中启用 AI 开发者工具（AI developer tools）。
 
-<Tabs>
-  <Tab title="任何在线的电脑（登录流程）">
-    适用于你的笔记本电脑、远程服务器或 Nuphos 提供的电脑，可从桌面版 App、iPhone、iPad 或 Android 操作。
+<Steps>
+  <Step title="启动交互式 agy 登录向导">
+    - **在“本机”（Nuphos 桌面版）：** 打开 Antigravity 登录对话框并选择**在终端中登录**。该选项仅在本机桌面版提供，会在内置终端中使用该运行环境专属的登录存储位置运行 `agy`。
+    - **在远程服务器、Docker 容器或向 Nuphos 租用的电脑：** 在该机器的终端中，使用该运行环境的独立 `HOME` 和 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 运行交互式 `agy`：
 
-    <Steps>
-      <Step title="开始登录">
-        打开**设置** → **电脑**（手机端为**计算机与运行时**），选择 Antigravity 运行环境，然后选择**登录**。
-      </Step>
-      <Step title="选择 Gemini API 密钥">
-        选择 **Gemini API key**，然后选择 **Google Gemini API** 或自定义 gateway（**A gateway that serves it**，并填写你的 **Base URL**）。
-      </Step>
-      <Step title="输入 API 密钥">
-        在隐藏输入框中粘贴你的 **Gemini API key**。Nuphos 会先向端点校验密钥，再将其私密保存在该台电脑上。
-      </Step>
-    </Steps>
+    ```bash
+    HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+    ```
+  </Step>
+  <Step title="完成登录并选择 Workspace 套餐">
+    按照 `agy` 的交互提示使用 Google Workspace 账号登录并选择团队或 Workspace PAYG 套餐，完成后退出 `agy`。
+  </Step>
+  <Step title="在 Nuphos 中确认状态">
+    如果你使用了**在终端中登录**，请在 Nuphos 中点击**检查登录状态**。
+  </Step>
+</Steps>
 
-    当运行环境显示为**在线**时，就说明已经成功。
-  </Tab>
-  <Tab title="这台电脑（自定义提供商）">
-    在桌面版 App 中可用于**这台电脑**上的 Antigravity 运行环境。添加**新的 Antigravity 运行环境**时，也可以直接在**提供商**菜单中选择**自定义端点**。
+当 Antigravity 图标恢复彩色并在详情面板显示**在线**时，即表示成功。
 
-    <Steps>
-      <Step title="打开运行环境的详情">
-        打开**设置** → **电脑**，然后选择**这台电脑**上的 Antigravity 运行环境。
-      </Step>
-      <Step title="设置自定义提供商">
-        在**自定义提供商**下，选择**设置**。
-      </Step>
-      <Step title="输入端点与密钥">
-        在**提供商**中选择**自定义端点**。将**基础 URL** 设为 `https://generativelanguage.googleapis.com`（或你的 gateway 网址），并在 **API 密钥**栏中粘贴密钥。
-      </Step>
-      <Step title="测试并保存">
-        选择**测试连接**，再选择**保存**。
-      </Step>
-    </Steps>
+### 方式三：Gemini Enterprise
 
-    当**自定义提供商**显示你的端点主机，且 Antigravity 图标显示为**在线**时，就说明已经成功。
-  </Tab>
-</Tabs>
+**Gemini Enterprise** 提供 **Gemini Admin Console** 与 **Google Cloud console** 两种管理模式，请根据组织的合规、身份认证与模型需求选择：
+
+| 功能项目 | Gemini Admin Console（`gemini.admin.google.com`） | Google Cloud console |
+| --- | --- | --- |
+| **Google Cloud 项目** | 不需要 | 需要 |
+| **身份认证与 SSO** | 仅支持 Google SSO | Google Cloud SSO + BYOID / Workforce Identity Federation（WIF） |
+| **区域与数据驻留（DRZ）** | 仅支持 `global` | `global`、`us` 或 `eu`（支持 DRZ） |
+| **企业安全与合规** | 不支持 VPC-SC、Audit Logs/CMEK、HIPAA | 支持 VPC-SC、Audit Logs/CMEK 与 HIPAA |
+| **可用模型** | 不支持 Gemini 4 Argon 与 Claude 模型 | 支持 **Gemini 4 Argon** 与 Claude 模型 |
+
+**Gemini Enterprise 版本：**
+
+- **Gemini Enterprise Standard** 与 **Gemini Enterprise Plus：** 跨许可席位共享的 7 天滚动配额池，并可选择开启 PAYG 超额计费。
+- **Gemini Enterprise Pay-as-you-go：** 0 美元席位费，完全按实际用量计费。
+
+#### Google Cloud 管理员前置准备
+
+采用 **Google Cloud console** 模式时，请先在目标 Google Cloud 项目中完成以下配置：
+
+1. 为项目关联已启用的付费 Cloud Billing 账号。
+2. 在购买许可席位**之前**先启用 `discoveryengine.googleapis.com` 和 `businessaicode.googleapis.com`（约需 5 分钟生效；如果使用 PAYG 或 Claude 模型，还需启用 `aiplatform.googleapis.com`）。
+3. 向**每位**使用 Antigravity 的用户（包括管理员本人）授予 `roles/discoveryengine.agentspaceUser` 角色（仅拥有 `roles/discoveryengine.agentspaceAdmin` 不具备终端用户访问权限）。
+4. 在所选区域开启 AI 开发者工具（AI developer tools）。
+
+#### 登录 Gemini Enterprise
+
+<Steps>
+  <Step title="启动交互式 agy 登录向导">
+    - **在“本机”（Nuphos 桌面版）：** 打开 Antigravity 登录对话框并选择**在终端中登录**（仅限本机桌面版）。
+    - **在远程服务器、Docker 容器或向 Nuphos 租用的电脑：** 在该机器的终端中，使用该运行环境的独立 `HOME` 和 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 运行交互式 `agy`：
+
+    ```bash
+    HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+    ```
+  </Step>
+  <Step title="选择 Google Cloud SSO 或 BYOID / WIF">
+    - **Google Cloud SSO：** 选择 **Continue with Google**（继续使用 Google），然后在方案列表中选择 `Gemini Enterprise <Edition> - <project-id>`（或选择 **Other billing options**（其他结算选项）→ **Gemini Enterprise**）。
+    - **BYOID / Workforce Identity Federation（Okta、Microsoft Entra ID、Ping 等）：** **请跳过 `Continue with Google`**，改选 **Use Advanced SSO**（使用高级 SSO），然后输入管理员提供的 WIF URL 或 provider 路径。
+  </Step>
+  <Step title="完成并确认">
+    登录完成后退出 `agy`，然后回到 Nuphos 点击**检查登录状态**。
+  </Step>
+</Steps>
+
+当添加新运行环境显示 **Antigravity runtime added** 与 **Done**（或重新认证显示 **Antigravity is now signed in.**），且 Antigravity 图标恢复彩色并显示**在线**时，即表示登录成功。
+
+### 方式四：Gemini API 密钥（或自定义 gateway）
+
+Google AI Studio API 密钥仅支持 **Gemini 模型**（无法通过 AI Studio API 密钥使用 Claude 模型）。Antigravity 读取的环境变量为 `GEMINI_API_KEY`，而非 `GOOGLE_API_KEY`。
+
+- **从任意客户端（桌面版、iPhone、iPad 或 Android）为任意在线电脑配置：** 打开**登录**（或**登录 Antigravity**），选择 **Gemini API key**（Gemini API 密钥），再选择 **Google Gemini API** 或 **A gateway that serves it**（提供兼容接口的网关，输入自定义 **Base URL**）并粘贴密钥。
+- **通过桌面版自定义提供商：** 在**设置** → **电脑**选中 Antigravity 运行环境，在**自定义提供商**下点击**设置**（或在添加新运行环境时于**提供商**字段选择），选择**自定义端点**，输入 **Base URL**（仅允许 `https://`，或仅限 `localhost` 使用 `http://`；直连 Google 请填写 `https://generativelanguage.googleapis.com`）与 API 密钥，点击**测试连接** → **保存**。
 
 <Note>
-  在 Nuphos 桌面版 App 中，在终端环境变量中设置的 `GEMINI_API_KEY` 不会传递给 Antigravity，请改用**自定义提供商**或**登录**流程输入密钥。在运行 `nuphos agent` 的服务器或 Docker 容器中，运维人员环境中的 `GEMINI_API_KEY` 和 `GOOGLE_GEMINI_BASE_URL` 会自动传入。
+  在 Nuphos 桌面版 App 中，你在 shell 中设置的 `GEMINI_API_KEY` 不会传入 Antigravity，请改由**登录**或**自定义提供商**配置密钥。之后改用 Google 账号登录并**不会**清除桌面版的**自定义提供商**配置；若要切回 Google 登录，请在**自定义提供商**下点击**移除**。
 </Note>
 
-### 方式三：使用 Google Cloud（Vertex AI）
+### 方式五：Google Cloud（Gemini Platform API，原 Vertex AI）
 
-连接前，请确认你的 Google Cloud 项目已启用 **Vertex AI API**。
+如果你需要按用量计费的 Cloud Billing、IAM 权限管控或 Model Garden 模型（含 Claude），请使用 Google Cloud。
 
-<Tabs>
-  <Tab title="任何在线的电脑（登录流程）">
-    适用于你的笔记本电脑、远程服务器或 Nuphos 提供的电脑，可从桌面版 App、iPhone、iPad 或 Android 操作。
+**前置条件：**
 
-    <Steps>
-      <Step title="开始登录">
-        打开**设置** → **电脑**（手机端为**计算机与运行时**），选择 Antigravity 运行环境，然后选择**登录**。
-      </Step>
-      <Step title="输入项目与位置">
-        选择 **Google Cloud**，接着输入你的 **Google Cloud project ID**（例如 `acme-project`）与 **Location**（例如 `global` 或 `us-central1`）。
-      </Step>
-      <Step title="选择凭据">
-        - 如果该台电脑已运行过 `gcloud auth application-default login`，请选择该电脑的 `gcloud` 登录（**This computer's gcloud sign-in**，即应用默认凭据）或服务账号密钥（**A service account key**）。
-        - 否则，请将服务账号 JSON 密钥整理为单行，粘贴到隐藏输入框 **Service account key (JSON on one line)**。
-      </Step>
-    </Steps>
+- 项目已关联有效的 Google Cloud Billing 账号。
+- 已启用 `aiplatform.googleapis.com`。
+- 调用身份（用户或服务账号）拥有 `roles/aiplatform.user` 角色（或 `aiplatform.endpoints.predict` 权限）。
+- 如需使用 Claude 模型，请先在 Google Cloud Model Garden 中启用。
+- **位置（Location）** 必须为 **`global`**、**`us`** 或 **`eu`**，**不可**使用 `us-central1`；预览模型与图片生成必须使用 **`global`**。
 
-    当运行环境显示为**在线**时，就说明已经成功。项目配置与粘贴的服务账号密钥只会私密保存在该台电脑上。
-  </Tab>
-  <Tab title="这台电脑（自定义提供商）">
-    请先在该台电脑上运行 `gcloud auth application-default login`。添加**新的 Antigravity 运行环境**时，也可以直接在**提供商**菜单中选择 **Google Cloud**。
+**在 Nuphos 中配置：**
 
-    <Steps>
-      <Step title="打开运行环境的详情">
-        打开**设置** → **电脑**，然后选择**这台电脑**上的 Antigravity 运行环境。
-      </Step>
-      <Step title="设置自定义提供商">
-        在**自定义提供商**下，选择**设置**。
-      </Step>
-      <Step title="输入项目信息">
-        在**提供商**中选择 **Google Cloud**，输入你的**项目 ID** 与**位置**（例如 `global` 或 `us-central1`），然后选择**保存**。
-      </Step>
-    </Steps>
+- **通过登录流程（任意客户端、任意在线电脑）：** 选择 **Google Cloud**，输入 **Google Cloud project ID**（Google Cloud 项目 ID）与 **Location**（`global`、`us` 或 `eu`），然后选择 **This computer's gcloud sign-in**（本机的 gcloud 登录，Application Default Credentials）或粘贴单行 **Service account key (JSON on one line)**（单行 JSON 服务账号密钥）。
+- **通过桌面版自定义提供商：** 在**自定义提供商**中选择 **Google Cloud**，输入**项目 ID** 和**位置**，点击**测试连接** → **保存**。使用前请先在该电脑上配置 Application Default Credentials：
 
-    当**自定义提供商**显示 **Google Cloud** 及你的项目和位置，且 Antigravity 图标显示为**在线**时，就说明已经成功。
-  </Tab>
-</Tabs>
+```bash
+gcloud auth application-default login --project <PROJECT_ID>
+```
 
-在运行 `nuphos agent` 的服务器或 Docker 容器中，你也可以通过运维人员环境变量配置 Vertex AI：设置 `AGY_ADC_AUTH=true`、`GOOGLE_CLOUD_PROJECT`、`GOOGLE_CLOUD_LOCATION`，以及 `GOOGLE_APPLICATION_CREDENTIALS`（若不使用 `gcloud` 默认凭据文件）。
+如果配额项目与默认项目不同，请设置 `GOOGLE_CLOUD_QUOTA_PROJECT=<PROJECT_ID>`。
 
-## 本地、远程、Docker 与手机端的差异
+- **在服务器或容器中通过环境变量配置：** 设置 `AGY_ADC_AUTH=true`、`GOOGLE_CLOUD_PROJECT` 和 `GOOGLE_CLOUD_LOCATION`（`global`、`us` 或 `eu`）；如果容器尚不具备环境 ADC（如 GKE Workload Identity），另设 `GOOGLE_APPLICATION_CREDENTIALS` 指向挂载的 JSON 密钥文件，并可按需设置 `GOOGLE_CLOUD_QUOTA_PROJECT`。
+  - 运行 `nuphos agent` 时，系统会透传 `GEMINI_API_KEY`/`GOOGLE_GEMINI_BASE_URL` 与 Google Cloud ADC 变量；若两者同时设置，以 **`AGY_ADC_AUTH=true` 优先**。
+  - 在独立 Docker 运行环境容器中，内置配置仅继承 Google Cloud ADC 变量，**不会**继承 `GEMINI_API_KEY` 或 `GOOGLE_GEMINI_BASE_URL`。
+
+## 本机、远程、Docker 与手机端的差异
 
 ### 沿用终端登录与独立存储
 
-Nuphos 是否会沿用你终端中已有的 `agy` 登录，取决于运行环境和操作系统：
-
-- **你自己电脑上的默认 Antigravity 运行环境（macOS、Windows，或带有 Secret Service 钥匙串的 Linux）：** Nuphos 会与终端中的 `agy` 共用操作系统的钥匙串。同一用户账号下已有的终端登录会自动被检测到；在 Nuphos 中换用另一个 Google 账号重新登录时，两者也会同步更新。
-- **后来添加的 Antigravity 运行环境、你自己的服务器、Nuphos 提供的电脑，以及没有系统钥匙串的 Linux：** Nuphos 会将登录信息保存在该运行环境专属主目录下的单独文件中，而不使用系统钥匙串。终端中的 `agy` 登录不会被读取或更改，因此需要为该运行环境单独登录一次。
+- **macOS 和 Windows：** 本机默认的 Antigravity 运行环境会与终端中的 `agy` 共用操作系统钥匙串，已有的终端登录会自动沿用，切换账号时两边会同步更新。通过 **+** 额外添加的 Antigravity 运行环境使用独立文件存储，并以未登录状态开始。
+- **Linux：** Nuphos 不会将 `DBUS_SESSION_BUS_ADDRESS` 传给运行环境，因此**任何** Linux 电脑都不会与终端中的 `agy` 共用登录——Linux 上的每个 Antigravity 运行环境均使用独立文件存储，并以未登录状态开始。不过，在 Linux 上使用桌面版**自定义提供商**保存 API 密钥时，**确实需要**已解锁的操作系统钥匙串（GNOME Keyring 或 KWallet）。
 
 ### 从 iPhone、iPad 或 Android 登录
 
-你可以从手机端 App 为任何在线的电脑登录 Antigravity 运行环境：
+你可以从手机为任意在线电脑登录 Antigravity 运行环境（打开**计算机与运行时** → 点击 Antigravity 运行环境 → 点击**登录**）：
 
-1. 打开**计算机与运行时**并点击 Antigravity 运行环境。
-2. 点击**登录**。
-3. 选择 **Google account**、**Gemini API key** 或 **Google Cloud**。
+- **Google account**（个人 Google 账号）：在 iOS 上点击**打开登录页面**（Android 为 **Open sign-in page**），在浏览器中批准访问后粘贴验证码并完成连接。
+- **Gemini API key**（Gemini API 密钥）与 **Google Cloud**（支持粘贴单行服务账号 JSON 密钥）。
+- 手机端不提供**在终端中登录**；Google Workspace 与 Gemini Enterprise 请在本机 Nuphos 桌面版或远程机器的终端中完成登录。
 
-API 密钥和单行服务账号 JSON 密钥均在隐藏输入框中输入。如果端点拒绝密钥或项目 ID 无效，App 会显示运行环境返回的错误信息并允许重试。详见[为运行环境登录](/zh-Hans/use/mobile#为运行环境登录)。
+详见[为运行环境登录](/zh-Hans/use/mobile#为运行环境登录)。
 
 ### 在 Docker 中运行 Antigravity
 
-请按[使用你自己的服务器](/zh-Hans/runtimes/your-server#在-docker-中运行)的说明，使用 Antigravity 镜像变体（`ghcr.io/nuphos/runtime:<tag>-antigravity`）。你可以从 Nuphos App 登录，或在宿主机终端运行：
+`ghcr.io/nuphos/runtime:<tag>-antigravity` 镜像会在容器启动或首次使用时下载固定版本的 `agy`，因此容器需要能够访问 `antigravity.google`。登录方式取决于容器的运行模式：
 
-```bash
+- **通过 `NUPHOS_JOIN_TOKEN` 加入 Nuphos 团队的容器：** 请从 Nuphos 桌面版或手机版 App 登录。**不要**运行 `docker exec -it <container> agy acp --login`——该命令会将凭据写入 `/home/node/.gemini`，而已加入团队的运行环境会忽略该路径。如需在已加入团队的容器中登录 Gemini Enterprise 或 Workspace，请使用该运行环境的独立 `HOME` 和 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 运行交互式 `agy`。
+- **独立 Docker 运行环境容器（单机 / `DEVICE_ONLY` 模式）：** 请跨重启持久化 `/home/node/.gemini` 目录，并在容器内登录：
+
+<CodeGroup>
+
+```bash 个人 Google 账号
 docker exec -it <container> agy acp --login
 ```
 
-将 `<container>` 替换为你的容器名称，然后打开 `agy` 打印的登录链接。
+```bash Gemini Enterprise、Workspace 或 WIF
+docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+```
+
+</CodeGroup>
 
 ## 模型、用量与限制
 
-- **选择模型：** 在任务的消息输入框中选择模型和推理强度；Bot 则在 **Bot 详情**的**运行环境**中设置。
-- **自定义提供商模型列表：** Antigravity 会直接从 Gemini API 或 Vertex AI 读取可用模型，因此**自定义提供商**不要求手动填写模型 ID。
-- **用量窗口（Google 账号）：** 在**设置** → **电脑**中，Nuphos 会按模型组显示 Antigravity 的用量窗口和重置时间：
-  - **Gemini · 5-hour** 与 **Gemini · Weekly**（若套餐有返回，还包含 **Gemini Argon · Weekly**）
-  - 第三方模型的 **Claude & GPT · 5-hour** 与 **Claude & GPT · Weekly**
-- **使用 API 密钥或 Vertex AI 的用量：** Nuphos 无法读取 **Gemini API 密钥**或 **Google Cloud** 的用量和配额，界面会显示为未知。
-- **备用：** 当 Antigravity 运行环境用量耗尽或离线时，可在**备用**中指定另一个运行环境自动接管。详见[用量限制与备用](/zh-Hans/runtimes/usage-and-fallback)。
+- **选择模型：** 在任务消息输入框中选择模型（Bot 则在 **Bot 详情** → **运行环境** 中设置）。
+- **Nuphos 中的用量显示：**
+  - **个人 Pro / Ultra：** 在 Nuphos 中显示 5 小时与每周用量（**个人 Free / Plus：** 仅显示每周用量）。
+  - **Google Workspace Team / PAYG：** 不使用消费级 5 小时／每周额度窗口，在 Nuphos 中显示为未知；请前往 `gemini.admin.google.com` 或运行 `agy /usage` 查看。
+  - **Gemini Enterprise Standard / Plus：** 采用跨许可席位共享的 7 天滚动配额池（Google Cloud console 模式包含 **Gemini 4 Argon**）。
+  - **Gemini Enterprise PAYG**、**Gemini API 密钥**与 **Google Cloud（Gemini Platform API）：** 在 Nuphos 中用量显示为未知。
+  - **独立 Docker 运行环境容器（`DEVICE_ONLY` 模式）：** 不上报用量。
+- **备用：** 如果希望在 Antigravity 达到上限或离线时由其他运行环境接管，请设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)。
 
 ## 故障排查
 
 <AccordionGroup>
-  <Accordion title="Nuphos 提示未安装 Antigravity，或显示「安装此 runtime 以开始使用」">
-    确认 `agy` 位于你的 `PATH` 或[Nuphos 在哪里查找 `agy`](#nuphos-在哪里查找-agy)列出的文件夹中。如果安装在其他位置，请在设置时的**未安装**列表中选择 Antigravity 旁的**查找…**并选取 `agy` 可执行文件。
+  <Accordion title="找不到 agy 或版本过旧">
+    请确认 `agy --version` 为 **1.5.26 或更高版本**，可运行 `agy update` 升级。如果 `agy` 安装在上方默认目录之外，请在设置界面选择**定位…**或将其所在目录加入 `PATH`，然后点击**重新检查**。
   </Accordion>
-  <Accordion title="Nuphos 提示 Antigravity 版本过旧">
-    需要 Antigravity CLI **1.5.26 或更新版本**。请运行上方 Google 的安装命令更新 `agy`，然后重新打开 Nuphos 或再次检查运行环境。
+  <Accordion title="提示 No plan found 或找不到 Gemini Enterprise 许可">
+    请确认 Google Cloud 管理员已在购买席位**之前**启用 `discoveryengine.googleapis.com` 和 `businessaicode.googleapis.com`，并向你的账号授予 `roles/discoveryengine.agentspaceUser`（仅拥有 `roles/discoveryengine.agentspaceAdmin` 不足以访问）。启用 API 后请等待约 5 分钟，购买 Workspace PAYG 预付额度后最长可能需要等待 15 分钟。
   </Accordion>
-  <Accordion title="Nuphos 没有检测到我终端里原有的 agy 登录">
-    只有 macOS、Windows，或带有系统钥匙串的 Linux 上，你自己电脑的默认 Antigravity 运行环境会共用终端登录。额外添加的 Antigravity 运行环境、服务器、Nuphos 提供的电脑，以及没有钥匙串的 Linux 均采用独立文件存储，请在 Nuphos 中登录一次。如果设置时 `agy` 列在**已安装**下但无法判断登录状态，请选择**重新检查**或**登录**。
+  <Accordion title="BYOID 或 WIF 登录报错 PERMISSION_DENIED">
+    **不要**点击 **Continue with Google**（继续使用 Google）。请在交互式 `agy` 向导中改选 **Use Advanced SSO**（使用高级 SSO），并输入管理员提供的准确 Workforce Identity Federation URL 或 provider 路径；同时确认你的 Workforce Pool 身份在目标 Google Cloud 项目上具有 `roles/discoveryengine.agentspaceUser`。
   </Accordion>
-  <Accordion title="Gemini API 密钥或 Google Cloud 项目被拒绝">
-    - **Key rejected（密钥被拒绝）：** 确认密钥有效且与所选端点匹配（Google Gemini API 为 `https://generativelanguage.googleapis.com`，或填写你 gateway 不含凭据的准确基础 URL）。
-    - **Not a project（项目无效）：** 请使用有效的 Google Cloud 项目 ID（小写字母、数字和连字符，例如 `acme-project`）以及有效位置（`global` 或如 `us-central1` 等区域）。
-    - **Not a service account key（不是服务账号密钥）：** 请将下载的 JSON 文件整理为单行，并确认其中包含 `"type": "service_account"`。
-    - **这台电脑尚未登录 Google Cloud：** 使用**自定义提供商** → **Google Cloud** 前，请先在该台电脑上运行 `gcloud auth application-default login`。
+  <Accordion title="出现 aiplatform.endpoints.predict 权限错误或不支持的区域">
+    请确认项目已启用 `aiplatform.googleapis.com`，且用户或服务账号具备 `roles/aiplatform.user`（或 `aiplatform.endpoints.predict`）。**位置（Location）** 必须设为 `global`、`us` 或 `eu`，不可使用 `us-central1`；预览模型和图片生成请设为 `global`。
   </Accordion>
-  <Accordion title="出现“The Nuphos tools could not start”">
-    这通常发生在企业代理或执行 TLS 检查的 gateway 后方。请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  <Accordion title="列表中看不到 Claude 模型">
+    Google AI Studio API 密钥以及通过 Gemini Admin Console 管理的 Gemini Enterprise 均不提供 Claude 模型。请改用通过 **Google Cloud console** 管理的 Gemini Enterprise（并启用 `aiplatform.googleapis.com`）、带有预付额度的 **Workspace PAYG**，或在 **Google Cloud（Gemini Platform API）** 的 Model Garden 中启用 Claude。
+  </Accordion>
+  <Accordion title="企业代理或自定义 CA 证书">
+    请设置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 或 `ALL_PROXY`（仅支持 `http://` 或 `https://`，不支持 `socks5://`），并通过 `NODE_EXTRA_CA_CERTS` 和 `SSL_CERT_FILE` 指定自定义 CA 证书。请参见[“The Nuphos tools could not start”](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)。
   </Accordion>
 </AccordionGroup>
 
 ## 下一步
 
-<CardGroup cols={3}>
-  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+<CardGroup cols={2}>
+  <Card title="运行环境概览" icon="microchip" href="/zh-Hans/runtimes/overview">
     对比所有支持的运行环境及其运行位置。
   </Card>
-  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
-    在 Antigravity 用量耗尽时设置备用运行环境。
+  <Card title="使用你的笔记本电脑" icon="laptop" href="/zh-Hans/runtimes/your-laptop">
+    保持电脑唤醒并管理本机运行环境。
   </Card>
-  <Card title="运行环境离线或需要登录" icon="wrench" href="/zh-Hans/troubleshooting/runtime-offline">
-    排查离线电脑、过期登录与代理配置问题。
+  <Card title="用量与备用" icon="gauge" href="/zh-Hans/runtimes/usage-and-fallback">
+    查看用量并配置自动备用运行环境。
+  </Card>
+  <Card title="运行环境离线" icon="wrench" href="/zh-Hans/troubleshooting/runtime-offline">
+    排查运行环境离线、登录错误和企业代理问题。
   </Card>
 </CardGroup>
