@@ -136,6 +136,24 @@ test('the owner also reads, whole, the chats their Bot opened with a teammate’
   ).toMatchObject({ own: false, bots: ['bot', 'mate-bot'] })
 })
 
+test('a Bot-to-Bot chat reads as one only while it holds just the two Bots (#7440)', async () => {
+  await seed('mate-bot', 'mate', { avatar: '08-ada', public: true })
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { botToBot: true, participantIds: ['mate'] } },
+  )
+  await addChannelAgent('mate-dm', 'mate-bot', 'mate')
+  const mine = async () =>
+    (await botGuestChats('bot', 'owner', 'team'))?.find((one) => one.sessionId === 'mate-dm')
+
+  expect(await mine()).toMatchObject({ botToBot: true, bots: ['bot', 'mate-bot'] })
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { participantIds: ['mate', 'owner2'] } },
+  )
+  expect(await mine()).toMatchObject({ botToBot: false, bots: [] })
+})
+
 test('a chat stays in the audit once others join, until its owner does', async () => {
   await agentConversations().updateOne(
     { sessionId: 'mate-dm' },

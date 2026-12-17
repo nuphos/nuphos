@@ -1,5 +1,6 @@
 import { getTeamMembers } from '@/lib/identity'
 
+import { isBotDm } from './db/bot-dm'
 import { postText } from './db/channels'
 import { agentConversations, agentMessages } from './db/shared'
 import { parseMessageMetadata } from './message-metadata'
@@ -92,7 +93,7 @@ function lastSeen(chat: AgentConversation, spans: GuestSpan[]) {
 /** The names of the Bots in these chats, by session. */
 async function botNames(chats: AgentConversation[]) {
   const ids = [
-    ...new Set(chats.filter((chat) => chat.botToBot).flatMap((chat) => chat.agentSessionIds ?? [])),
+    ...new Set(chats.filter(isBotDm).flatMap((chat) => chat.agentSessionIds ?? [])),
   ]
   const bots = ids.length
     ? await agentConversations()
@@ -138,8 +139,8 @@ export async function botGuestChats(
       },
       lastActiveAt: (own ? chat.lastActiveAt : lastSeen(chat, spansOf(chat, botId))).toISOString(),
       archived: Boolean(chat.archivedAt),
-      botToBot: Boolean(chat.botToBot),
-      bots: chat.botToBot
+      botToBot: isBotDm(chat),
+      bots: isBotDm(chat)
         ? (chat.agentSessionIds ?? []).flatMap((id) => botTitles.get(id) ?? [])
         : [],
       own,

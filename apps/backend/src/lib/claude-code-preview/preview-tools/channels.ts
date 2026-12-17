@@ -1,13 +1,11 @@
-import { randomUUID } from 'node:crypto'
-
 import { z } from 'zod'
 
 import { agentFileParts } from '@/lib/agent/channel-attachments'
 import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
-import { agentConversations, upsertConversationShell } from '@/lib/agent/db'
-import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
+import { openBotDm } from '@/lib/agent/db/bot-dm'
+import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
 import { entityRef, entityRefPart } from '@/lib/agent/entity-refs'
@@ -29,6 +27,7 @@ import {
   speakerIn,
   teammates,
   onlyTeammatesBot,
+  openGroup,
 } from './channel-members'
 import { requestOwner } from './decision-requests'
 import { askOwner, ownerDecision, ownerQuestionHint } from './owner-question'
@@ -121,36 +120,31 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   const people = await teammates(ctx, input.people)
   const speaker = await speakingBot(self)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], speaker.sessionId)
-  const sessionId = randomUUID()
-
-  await upsertConversationShell({
-    sessionId,
-    userId: self.userId,
-    teamId: ctx.teamId,
-    title: input.name,
-    firstMessage: '',
-    kind: 'channel',
-  })
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
   // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat. One
-  // teammate's Bot asked by this Bot alone is their direct chat, which both owners read (#6620).
+  // teammate's Bot asked by this Bot alone is their Bot DM, which a pair of Bots has only one of (#7440).
   const direct = invitees.length === 0 && (await onlyTeammatesBot(agents, self.userId))
-  const flag = direct ? { botToBot: true as const } : { group: true as const }
+  const bots = [speaker.sessionId, ...agents]
+  const dm = direct
+    ? await openBotDm(ctx.teamId, self.userId, [speaker.sessionId, agents[0]!], input.name)
+    : null
+  const sessionId = dm?.sessionId ?? (await openGroup(ctx.teamId, self.userId, input.name))
 
-  await agentConversations().updateOne({ sessionId }, { $set: flag })
-  for (const id of [speaker.sessionId, ...agents]) {
-    const chat = await addChannelAgent(sessionId, id, self.userId)
+  // A Bot DM that already exists has both Bots in it, and nothing new to tell them.
+  if (!dm || dm.created)
+    for (const id of bots) {
+      const chat = await addChannelAgent(sessionId, id, self.userId)
 
-    // The agent opening the chat learns of it from this tool's answer.
-    if (chat && id !== ctx.sessionId) await steerMembershipNotice(id, ctx.teamId, chat, true)
-  }
+      // The agent opening the chat learns of it from this tool's answer.
+      if (chat && id !== ctx.sessionId) await steerMembershipNotice(id, ctx.teamId, chat, true)
+    }
   await inviteToConversation(ctx.teamId, sessionId, self.userId, invitees)
 
   return {
     channelId: sessionId,
     url: `/teams/${ctx.teamId}/agent/${sessionId}`,
     people: people.map((member) => ({ id: member.id, name: member.name })),
-    agents: [speaker.sessionId, ...agents],
+    agents: bots,
   }
 }
 

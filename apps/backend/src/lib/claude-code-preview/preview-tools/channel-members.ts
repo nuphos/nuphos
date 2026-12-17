@@ -1,6 +1,12 @@
+import { randomUUID } from 'node:crypto'
+
 import { z } from 'zod'
 
-import { agentConversations, getConversationBySessionId } from '@/lib/agent/db'
+import {
+  agentConversations,
+  getConversationBySessionId,
+  upsertConversationShell,
+} from '@/lib/agent/db'
 import { guestSomewhere, mayAddChannelAgent, ownerAbsent } from '@/lib/agent/db/bot-guests'
 import { assertBot, speakingBot } from '@/lib/agent/db/bot-membership'
 import { isChannel } from '@/lib/agent/db/channels'
@@ -133,6 +139,23 @@ export async function addableBots(
   }
 
   return agents
+}
+
+/** A group chat's record, named and owned: with only its owner and one Bot it would be the Bot's own chat. */
+export async function openGroup(teamId: string, userId: string, title: string) {
+  const sessionId = randomUUID()
+
+  await upsertConversationShell({
+    sessionId,
+    userId,
+    teamId,
+    title,
+    firstMessage: '',
+    kind: 'channel',
+  })
+  await agentConversations().updateOne({ sessionId }, { $set: { group: true } })
+
+  return sessionId
 }
 
 /** Whether these Bots are one Bot, and a teammate's: asked alone, it is their direct chat. */
