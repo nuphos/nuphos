@@ -813,7 +813,7 @@
   "Choose token": "選擇 token",
   "Choose what Nuphos can manage, then authorize in your browser.": "選擇 Nuphos 可以管理的項目，然後在瀏覽器中授權。",
   "Choose what this computer shares with Nuphos.": "選擇這台電腦要與 Nuphos 分享的內容。",
-  "Choose who may use this computer. They can run commands and open terminals on it, and sign its agents in or out. Only you can rename it or change who it is shared with.": "選擇誰可以使用這台電腦。他們可以在上面執行指令、開啟終端機，並登入或登出它的 Agent。只有你能重新命名它或變更分享對象。",
+  "Choose who may use this computer. They can run commands and open terminals on it, and sign it in or out of the accounts its chats use. Only you can rename it or change who it is shared with.": "選擇誰可以使用這台電腦。他們可以在上面執行指令、開啟終端機，並登入或登出它的對話所用的帳號。只有你能重新命名它或變更分享對象。",
   "Choose {value}.": "選擇 {value}。",
   "Claim": "宣告",
   "Claim computer": "領取電腦",

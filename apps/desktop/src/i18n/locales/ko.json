@@ -813,7 +813,7 @@
   "Choose token": "토큰 선택",
   "Choose what Nuphos can manage, then authorize in your browser.": "Nuphos가 관리할 수 있는 항목을 선택한 다음 브라우저에서 승인하세요.",
   "Choose what this computer shares with Nuphos.": "이 컴퓨터가 Nuphos와 공유하는 정보를 선택합니다.",
-  "Choose who may use this computer. They can run commands and open terminals on it, and sign its agents in or out. Only you can rename it or change who it is shared with.": "이 컴퓨터를 사용할 수 있는 사람을 선택하세요. 사용자는 명령을 실행하고 터미널을 열며 에이전트에 로그인하거나 로그아웃할 수 있습니다. 이름 변경과 공유 대상 변경은 회원님만 할 수 있습니다.",
+  "Choose who may use this computer. They can run commands and open terminals on it, and sign it in or out of the accounts its chats use. Only you can rename it or change who it is shared with.": "이 컴퓨터를 사용할 수 있는 사람을 선택하세요. 사용자는 명령을 실행하고 터미널을 열며 채팅이 쓰는 계정에 로그인하거나 로그아웃할 수 있습니다. 이름 변경과 공유 대상 변경은 회원님만 할 수 있습니다.",
   "Choose {value}.": "{value}을(를) 선택합니다.",
   "Claim": "클레임",
   "Claim computer": "컴퓨터 받기",

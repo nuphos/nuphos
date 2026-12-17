@@ -141,7 +141,7 @@ function ShareForm({
       onClose={onClose}
       title={t('Share {device}', { device: deviceLabel })}
       description={t(
-        'Choose who may use this computer. They can run commands and open terminals on it, and sign its agents in or out. Only you can rename it or change who it is shared with.',
+        'Choose who may use this computer. They can run commands and open terminals on it, and sign it in or out of the accounts its chats use. Only you can rename it or change who it is shared with.',
       )}
       width={560}
       footer={

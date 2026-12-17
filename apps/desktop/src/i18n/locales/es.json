@@ -813,7 +813,7 @@
   "Choose token": "Elegir token",
   "Choose what Nuphos can manage, then authorize in your browser.": "Elige qué puede gestionar Nuphos y luego autoriza en tu navegador.",
   "Choose what this computer shares with Nuphos.": "Elige qué comparte esta computadora con Nuphos.",
-  "Choose who may use this computer. They can run commands and open terminals on it, and sign its agents in or out. Only you can rename it or change who it is shared with.": "Elige quién puede usar este ordenador. Podrán ejecutar comandos y abrir terminales en él, e iniciar o cerrar la sesión de sus agentes. Solo tú puedes cambiarle el nombre o con quién se comparte.",
+  "Choose who may use this computer. They can run commands and open terminals on it, and sign it in or out of the accounts its chats use. Only you can rename it or change who it is shared with.": "Elige quién puede usar este ordenador. Podrán ejecutar comandos y abrir terminales en él, e iniciar o cerrar la sesión de las cuentas que usan sus chats. Solo tú puedes cambiarle el nombre o con quién se comparte.",
   "Choose {value}.": "Elige {value}.",
   "Claim": "Claim",
   "Claim computer": "Reclamar ordenador",

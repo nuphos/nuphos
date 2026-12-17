@@ -813,7 +813,7 @@
   "Choose token": "Pilih token",
   "Choose what Nuphos can manage, then authorize in your browser.": "Pilih apa yang dapat dikelola Nuphos, lalu berikan otorisasi di browser Anda.",
   "Choose what this computer shares with Nuphos.": "Pilih apa yang dibagikan komputer ini dengan Nuphos.",
-  "Choose who may use this computer. They can run commands and open terminals on it, and sign its agents in or out. Only you can rename it or change who it is shared with.": "Pilih siapa yang boleh memakai komputer ini. Mereka dapat menjalankan perintah dan membuka terminal di dalamnya, serta login atau logout agennya. Hanya Anda yang dapat mengganti namanya atau mengubah dengan siapa komputer ini dibagikan.",
+  "Choose who may use this computer. They can run commands and open terminals on it, and sign it in or out of the accounts its chats use. Only you can rename it or change who it is shared with.": "Pilih siapa yang boleh memakai komputer ini. Mereka dapat menjalankan perintah dan membuka terminal di dalamnya, serta login atau logout dari akun yang dipakai obrolannya. Hanya Anda yang dapat mengganti namanya atau mengubah dengan siapa komputer ini dibagikan.",
   "Choose {value}.": "Pilih {value}.",
   "Claim": "Claim",
   "Claim computer": "Klaim komputer",
