@@ -7,9 +7,11 @@ import androidx.compose.ui.graphics.toArgb
  * Semantic color tokens mirrored from `packages/design-tokens/src/tokens.mjs` and
  * `apps/ios/Shared/Theme.swift`.
  *
- * Screens should consume colors through [androidx.compose.material3.MaterialTheme.colorScheme]
- * (or [LocalAttention], [LocalMuted], [LocalChatCanvas], and [IosColor] for semantic roles not
- * covered by Material 3) rather than hardcoding hex values.
+ * Screens should consume colors through [NuphosTheme.colors] rather than hardcoding hex values.
+ * [LocalAttention] and [LocalMuted] are older names for its `attention` and `textTertiary`,
+ * [LocalChatCanvas] for its `sheet`, and most of [IosColor] for its other tokens; new code reads
+ * [NuphosTheme.colors]. [androidx.compose.material3.MaterialTheme.colorScheme] carries the same
+ * values for the Material components existing screens still use.
  */
 
 // Ink & actions (`text.*`, `action.primary`)
