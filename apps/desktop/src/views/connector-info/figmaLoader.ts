@@ -1,4 +1,4 @@
-import { api } from '../../api'
+import { api } from '../../api.ts'
 import { t } from '../../i18n/index.ts'
 
 export async function loadFigmaInfo(teamId: string, connectorId: string) {

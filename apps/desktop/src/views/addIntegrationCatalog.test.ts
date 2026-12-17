@@ -50,6 +50,11 @@ test('Supabase appears in the Databases catalog only', () => {
     ['databases'],
   )
   assert.equal(groups[0].title, 'Databases')
+
+  const supabase = groups[0].items.find((item) => item.key === 'supabase')
+
+  assert.ok(supabase)
+  assert.doesNotMatch(supabase.description, /read-only/i)
 })
 
 test('Vercel appears in the Cloud catalog only', () => {
