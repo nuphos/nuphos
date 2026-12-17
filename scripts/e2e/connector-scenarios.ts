@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 
+import { googleMeetScenarios } from './google-meet-scenarios.ts'
 import { managedConnectorScenarios } from './managed-connector-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 
@@ -184,4 +185,5 @@ export const connectorScenarios: Scenario[] = [
     },
   },
   ...managedConnectorScenarios,
+  ...googleMeetScenarios,
 ]

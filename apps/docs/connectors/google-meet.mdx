@@ -1,0 +1,86 @@
+---
+title: "Google Meet"
+description: "Let your Bots join live Google Meet calls, track monthly meeting minutes, and auto-join upcoming calls from your Google Calendar."
+---
+
+Google Meet lets a Bot join live video calls, follow the real-time transcript,
+reply in the meeting chat, and keep the transcript in a Task once the call ends.
+When your Nuphos server offers Google Meet, you do not need to paste an API key:
+it is managed by the server and appears under **Connectors → Communication**.
+
+## Join a call on demand
+
+Ask any Bot in chat to join a meeting link (for example, "Join
+`https://meet.google.com/abc-defg-hij` and take action items"). The Bot starts a
+dedicated Task for the call, enters under its own name and avatar, posts a short
+notice in the meeting chat explaining that it is an AI assistant, and leaves
+automatically when asked or when everyone else has left.
+
+## Monthly usage
+
+Your team's Google Meet connector card and detail page show how many meeting
+minutes the team has used in the current UTC calendar month and when usage
+resets (the first day of the next month, UTC).
+
+- Usage is measured from actual in-call time reported when each meeting bot
+  leaves the call. Time spent waiting in a lobby without being admitted counts
+  as zero.
+- When your server or plan sets an included monthly minutes limit, the detail
+  page shows a progress bar and remaining minutes, and new joins stop once the
+  limit is reached until the next UTC month.
+- When no monthly cap is configured, usage is displayed for visibility alongside
+  the per-team 24-hour bot join limit.
+
+## Auto-join from Google Calendar
+
+Each team member can pick one of their own Bots to automatically join upcoming
+Google Meet calls from their Google Calendar:
+
+1. Open **Connectors → Communication → Google Meet**.
+2. If your Google Calendar is not connected yet, click **Connect Google Calendar**
+   to connect your personal Google Calendar account.
+3. Choose the **Bot** you want to send into your meetings (and pick which
+   Google Calendar account to watch if you connected more than one).
+4. Turn on **Auto-join upcoming calls**.
+
+### Which meetings are joined
+
+Auto-join reuses Nuphos's built-in `google-calendar.event_starting_soon` event
+trigger (two minutes before an event starts). Your Bot joins a call **only**
+when all of the following hold:
+
+- The calendar event is not cancelled.
+- The event includes a `https://meet.google.com/...` link.
+- You are the organizer or have **accepted** the invitation. Declined,
+  tentative, and unresponded invitations are skipped.
+
+Because auto-join is backed by a single managed trigger on your selected Bot,
+turning it off or switching Bots cleans up the previous trigger automatically
+without disturbing any custom calendar triggers you created manually.
+
+## On a self-hosted server
+
+Google Meet stays unavailable until you configure Recall.ai on the backend.
+
+| Variable | What it does |
+| --- | --- |
+| `RECALL_API_KEY` | Your Recall.ai workspace API key. Required together with `RECALL_WEBHOOK_SECRET`. |
+| `RECALL_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for the Recall.ai dashboard webhook pointed at `<your backend>/meetings/recall/webhook` (`bot.call_ended`, `bot.fatal`, `transcript.failed`). |
+| `RECALL_REGION` | Recall.ai region host prefix. Defaults to `us-west-2`. |
+| `RECALL_TRANSCRIPT_PROVIDER` | Optional JSON for `transcript.provider` (for example, multilingual streaming speech recognition). Defaults to English low-latency streaming. |
+| `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | Maximum bots a team can send into calls in any rolling 24-hour window. Defaults to `20`. |
+| `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | Optional monthly meeting minutes cap per team when no team override is set. `0` (the default) leaves teams uncapped while still metering monthly usage. |
+
+Calendar auto-join additionally requires Composio email and calendar triggers to
+be configured on the server (`COMPOSIO_API_KEY` and `COMPOSIO_WEBHOOK_SECRET`).
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Google Workspace" icon="calendar" href="/connectors/google-workspace">
+    Connect your personal Gmail, Google Drive and Google Calendar accounts.
+  </Card>
+  <Card title="Triggers & automation" icon="bolt" href="/agent/triggers">
+    Learn how email and calendar event triggers wake your Bots.
+  </Card>
+</CardGroup>
