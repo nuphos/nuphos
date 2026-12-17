@@ -1,6 +1,6 @@
 // Measures a remote desktop's RFB endpoint from a viewer's side: frame rate, the gap between
 // frames, and how long after a pointer event the next frame arrives. Point it at a non-production
-// computer only, over the path being measured (a Box's Xvnc socket, a Mac host's socket, or a
+// computer only, over the path being measured (a Linux computer's Xvnc socket, a Mac host's socket, or a
 // forwarded TCP port).
 //
 //   node scripts/rfb-latency-probe.mjs (--socket PATH | --host H --port P) [--seconds 10]
