@@ -210,6 +210,8 @@ type ComposioIntegrationBinding = {
   email: string | null
   composioAccountId: string
   composioUserId: string
+  /** Vercel only: icfg_… id the backend calls Vercel for directly, without Composio. */
+  installationId?: string
   authorizedBy: string
   createdAt: Date
   access?: BindingAccess

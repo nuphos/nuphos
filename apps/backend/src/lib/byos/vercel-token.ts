@@ -7,8 +7,10 @@ import { AppError } from '@/lib/errors'
 const REFRESH_MARGIN_MS = 5 * 60_000
 const REQUEST_TIMEOUT_MS = 15_000
 
-const cache = new Map<string, { token: string; expiresAt: number }>()
-const inflight = new Map<string, Promise<string>>()
+const cache = new Map<string, { token: string; teamId: string | null; expiresAt: number }>()
+const inflight = new Map<string, Promise<VercelAccess>>()
+
+export type VercelAccess = { token: string; teamId: string | null }
 
 function credentials() {
   const { clientId, clientSecret } = config.byos.vercel
@@ -74,11 +76,11 @@ export async function exchangeVercelCode(code: string, redirectUri: string) {
   }
 }
 
-/** A valid access token for the installation, renewed when under five minutes remain. */
-export async function vercelAccessToken(installationId: string): Promise<string> {
+/** A valid access token (and the team it is scoped to) for the installation, renewed when under five minutes remain. */
+export async function vercelAccessToken(installationId: string): Promise<VercelAccess> {
   const hit = cache.get(installationId)
 
-  if (hit && hit.expiresAt - Date.now() > REFRESH_MARGIN_MS) return hit.token
+  if (hit && hit.expiresAt - Date.now() > REFRESH_MARGIN_MS) return hit
 
   const pending = inflight.get(installationId)
 
@@ -101,17 +103,24 @@ export async function vercelAccessToken(installationId: string): Promise<string>
       throw error
     })
 
-    if (!body) return hit!.token
+    if (!body) return hit!
 
     const token = body.access_token as string
     const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_600_000
 
-    cache.set(installationId, { token, expiresAt: Date.now() + ttl })
+    const teamId = typeof body.team_id === 'string' ? body.team_id : null
 
-    return token
+    cache.set(installationId, { token, teamId, expiresAt: Date.now() + ttl })
+
+    return { token, teamId }
   })().finally(() => inflight.delete(installationId))
 
   inflight.set(installationId, request)
 
   return request
+}
+
+/** Drops the cached token after Vercel rejected it, so the next call renews. */
+export function forgetVercelToken(installationId: string) {
+  cache.delete(installationId)
 }
