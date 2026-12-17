@@ -204,3 +204,22 @@ test("the viewer's input reaches the screen only while they hold control", async
   stream.close()
   server.close()
 })
+
+test('a browser that exits while its signals are collected ends the peer', async () => {
+  let closed = false
+  const peer = new RtcPeer(() =>
+    Promise.resolve({
+      evaluate: (script) =>
+        script === 'rtc.take()'
+          ? Promise.reject(new Error('The browser exited.'))
+          : Promise.resolve(),
+      close: () => {
+        closed = true
+      },
+    } satisfies Helper),
+  )
+
+  peer.start([])
+  assert.deepEqual(await peer.drain(), [])
+  assert.equal(closed, true)
+})
