@@ -1482,9 +1482,9 @@ jobs:
       # The fixture tests only. The live smoke test skips itself without its opt-in arguments.
       # The emulator is disposable and starts with no account, so the conversation link fixture,
       # which skips by default to protect a developer's signed-in emulator, is opted in here.
-      # A cold boot reports completed before the home screen comes up. When it comes up during the
-      # first tests, it covers their activity, and Compose finds no hierarchy to test. So the tests
-      # wait, up to two minutes, for the home screen to have focus.
+      # Record activity, window, focus, configuration and test-runner events from boot through the
+      # suite so a "No compose hierarchies found" failure (#7131) shows what paused or recreated the
+      # test activity; waiting for the launcher before Gradle (#7132) did not stop recurrences.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -1492,9 +1492,18 @@ jobs:
           target: google_apis
           disable-animations: true
           working-directory: apps/android
-          script: |
-            adb shell 'for i in $(seq 120); do dumpsys window | grep -q "mCurrentFocus=.*[Ll]auncher" && break; sleep 1; done; echo "waited $i s"; dumpsys window | grep mCurrentFocus'
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true
+          script: >-
+            bash -c 'adb logcat -b main -b system -b events -b crash -v time < /dev/null 2>&1
+            | grep --line-buffered -E "[A-Z]/(TestRunner|ActivityTaskManager|WindowManager|AndroidRuntime|wm_|am_|configuration_changed|input_focus|screen_toggled)"'
+            > "$RUNNER_TEMP/logcat-lifecycle.txt" &
+            logcat_pid=$!; status=0;
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true || status=$?;
+            pkill -P "$logcat_pid" 2>/dev/null || true;
+            kill "$logcat_pid" 2>/dev/null || true;
+            wait "$logcat_pid" 2>/dev/null || true;
+            mkdir -p app/build/outputs/connected_android_test_additional_output;
+            mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
+            exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
         if: ${{ !cancelled() }}
