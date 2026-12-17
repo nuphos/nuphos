@@ -408,12 +408,13 @@ final class ChatSession {
         loading = true
         defer { loading = false }
         // A reread that lands after this chat sent or changed is stale.
-        let shown = loaded ? signature() : nil
+        let shown = loaded && loadError == nil ? signature() : nil
         do {
             let observedAt = ProcessInfo.processInfo.systemUptime
             let detail = try await NuphosAPI.conversationDetail(token: token, teamId: teamId, sessionId: sessionId)
             if let shown, streaming || signature() != shown { return }
             fromDevice = false
+            loadError = nil
             serverTail = ServerTail(detail)
             adopt(detail)
             var msgs = detail.messages
@@ -448,8 +449,11 @@ final class ChatSession {
             Task { await refreshResourcesAndDownloads() }
             if isNativeRuntime, !transportStreaming { Task { await refreshSessionConfig() } }
         } catch {
+            // Cancelled (the view left, the app left the foreground): not a
+            // failure, and not loaded, so the next read loads.
+            guard !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
             // A failed reread keeps the transcript already shown.
-            guard !loaded else { return }
+            guard !loaded || loadError != nil else { return }
             loadError = error.localizedDescription
             loaded = true
         }
@@ -472,7 +476,7 @@ final class ChatSession {
     }
 
     /// One read at a time: a second one would replay the same run again.
-    private var loading = false
+    private(set) var loading = false
 
     /// A turn this device started is still streaming into this session.
     var streaming: Bool { streamTask != nil || submitting }

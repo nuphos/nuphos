@@ -133,13 +133,31 @@ struct BotAccessCard: View {
 
     var body: some View {
         SummaryCard("Access") {
-            access("Credentials", icon: LucideIcon("shield", size: 14), scope: .credentials, all: selection.allCredentials)
-            access("Computers", icon: LucideIcon("laptop", size: 14), scope: .devices, all: selection.allDevices)
-            if bot.canManage {
-                Button { showModes = true } label: { mode(opens: true) }
-                    .accessibilityIdentifier("bot-details-mode")
+            if !bot.loaded || (bot.loadError != nil && bot.loading) {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("bot-details-access-loading")
+            } else if let loadError = bot.loadError {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(loadError)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                        .accessibilityIdentifier("bot-details-access-error")
+                    Button("Retry") { Task { await bot.load() } }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("bot-details-access-retry")
+                }
             } else {
-                mode(opens: false).accessibilityIdentifier("bot-details-mode")
+                access("Credentials", icon: LucideIcon("shield", size: 14), scope: .credentials, all: selection.allCredentials)
+                access("Computers", icon: LucideIcon("laptop", size: 14), scope: .devices, all: selection.allDevices)
+                if bot.canManage {
+                    Button { showModes = true } label: { mode(opens: true) }
+                        .accessibilityIdentifier("bot-details-mode")
+                } else {
+                    mode(opens: false).accessibilityIdentifier("bot-details-mode")
+                }
             }
         }
         .buttonStyle(.plain)

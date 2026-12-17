@@ -178,7 +178,7 @@ struct AgentSummaryPanel: View {
                     }
                 }
             }
-            .refreshable { await refresh() }
+            .refreshable { await refresh(reloadSession: true) }
             .task {
                 questions = OpenQuestions(token: store.token, teamId: session.teamId)
                 while !Task.isCancelled {
@@ -239,7 +239,11 @@ struct AgentSummaryPanel: View {
         else { close() }
     }
 
-    private func refresh() async {
+    private func refresh(reloadSession: Bool = false) async {
+        if reloadSession || !session.loaded || session.loadError != nil {
+            await Task { await session.revalidate() }.value
+            guard !Task.isCancelled else { return }
+        }
         await questions?.refresh()
         guard !Task.isCancelled else { return }
         await session.refreshResources()

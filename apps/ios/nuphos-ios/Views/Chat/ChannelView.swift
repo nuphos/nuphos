@@ -15,7 +15,12 @@ struct ChannelView: View {
     var openTask: (String, String) -> Void = { _, _ in }
     /// After the viewer leaves the chat from its members.
     var onLeft: () -> Void = {}
-    @State private var canOpenTask = false
+    /// Whether the viewer can open this 1:1 Bot's own Task: only once its
+    /// `botSession` read succeeded.
+    private var canOpenTask: Bool {
+        guard let bot = channel.botId else { return false }
+        return botSession?.sessionId == bot && botSession?.loaded == true && botSession?.loadError == nil
+    }
     /// The Bot whose details show, opened from its name (#2983): this chat's own,
     /// or one of yours tapped in a group chat, on its post or among the members.
     @State private var shownBot: ChatSession?
@@ -88,7 +93,8 @@ struct ChannelView: View {
 
     /// A Bot's chat opens its details; a group chat lists its Bots.
     private func openDetails() {
-        if channel.botId != nil { shownBot = botSession } else { membersOpen = channel.loaded }
+        if let bot = channel.botId { shownBot = botSession ?? session(of: bot, title: channel.title) }
+        else { membersOpen = channel.loaded }
     }
 
     /// A Bot in this chat opens its details from its name; its Task and settings
@@ -235,22 +241,12 @@ struct ChannelView: View {
                     ToolbarItem(placement: .topBarTrailing) { more }
                 }
             }
-            .task(id: channel.botId) {
-                canOpenTask = false
+            .onChange(of: channel.botId, initial: true) { _, bot in
                 // Made before the details open: a sheet shown in the same update that
-                // sets what its content reads comes up empty.
-                botSession = channel.botId.map { session(of: $0, title: channel.title) }
-                guard let bot = channel.botId else { return }
-                await botSession?.load()
-                guard !Task.isCancelled, channel.botId == bot else { return }
-                if channel.agents.contains(where: { $0.sessionId == bot && $0.ownerId == channel.viewerId }) {
-                    canOpenTask = true
-                } else {
-                    // Channel membership alone does not grant session access.
-                    let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: channel.teamId, sessionId: bot, tail: 1, displayed: false)
-                    guard !Task.isCancelled, channel.botId == bot else { return }
-                    canOpenTask = detail != nil
-                }
+                // sets what its content reads comes up empty. `AgentStore.session`
+                // owns the load in an unstructured task so view cancellation cannot
+                // abort it.
+                botSession = bot.map { session(of: $0, title: channel.title) }
             }
             .task(id: botPresenceState) {
                 guard channel.botId != nil, botPresenceState != nil else { return }
