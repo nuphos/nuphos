@@ -110,8 +110,8 @@ reports an unsuccessful tool result, the route raises `502 vercel_tool_failed`
 with a generic message and the Composio log id when available, and the backend
 answers it as `503` like every upstream 502. A tool result carrying HTTP 401, or
 Vercel's `invalidToken` 403 (an expired one-hour token), instead returns
-`403 vercel_reconnect_required`. Any other 403 or "don't have permission" result
-returns `403 vercel_permission_denied`.
+`403 vercel_reconnect_required`. A tool error that reads as a 403 or "don't have permission"
+(and is not `invalidToken`) returns `403 vercel_permission_denied`.
 
 Tool results can contain secrets — in particular, deployment build commands run
 with project environment variables and build or runtime logs can print them.

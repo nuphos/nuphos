@@ -204,7 +204,7 @@ export async function executeVercelTool(
     throw new AppError(
       403,
       'vercel_permission_denied',
-      'Vercel denied this call: the connection or the Vercel account lacks the required permission or scope',
+      `Vercel denied this call: the connection or the Vercel account lacks the required permission or scope (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
     )
   if (!result.successful)
     throw new AppError(
