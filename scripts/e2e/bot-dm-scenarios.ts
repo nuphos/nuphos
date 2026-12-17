@@ -132,6 +132,11 @@ export const botDmScenarios: Scenario[] = [
         },
       ])
 
+      const close = page.getByRole('button', { name: /^Close tab/ })
+      const tabsBefore = new Set(
+        await close.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
+      )
+
       try {
         const res = await fetch(
           `${stack.apiUrl}/agent/conversations/${chatId}/participants?teamId=${stack.teamId}`,
@@ -170,15 +175,25 @@ export const botDmScenarios: Scenario[] = [
         await page.emulateMedia({ colorScheme: null })
         await page.keyboard.press('Escape')
       } finally {
-        await page
-          .locator('[data-sidebar-row]')
-          .filter({ hasText: 'E2E Bot' })
-          .first()
-          .click()
-          .catch(() => {})
-        storeMessages(stack, chatId, null)
-        storeConversation(stack, chatId, null)
-        storeConversation(stack, peerBotId, null)
+        const openedTab = (
+          await close.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))
+        ).find((label) => label && !tabsBefore.has(label))
+
+        if (openedTab) await page.getByRole('button', { name: openedTab }).click()
+        await page.locator('[data-sidebar-row]').filter({ hasText: 'E2E Bot' }).first().click()
+        await page.locator('button[title="Members"]').waitFor({ state: 'hidden', timeout: 10_000 })
+        // Archive the peer Bot and leave the Bot DM stored: a Bot DM is already absent from Chats
+        // and unread counts, and leaving it stored prevents late background refetches from 404ing.
+        const archived = await fetch(`${stack.apiUrl}/agent/conversations/${peerBotId}/archive`, {
+          method: 'PATCH',
+          headers: {
+            authorization: `Bearer ${stack.token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ teamId: stack.teamId, archived: true }),
+        })
+
+        if (!archived.ok) throw new Error(`archive peer Bot answered ${String(archived.status)}`)
       }
     },
   },
