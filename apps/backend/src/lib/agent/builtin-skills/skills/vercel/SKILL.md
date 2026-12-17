@@ -126,6 +126,9 @@ with a store-scoped `BLOB_READ_WRITE_TOKEN` rather than the Vercel OAuth API:
 - **403**: the binding is not selected for this session, you are not on its
   access list, or (`vercel_reconnect_required`) Vercel no longer accepts the
   grant. Stop and tell the user; do not try another identity.
+- **403 `vercel_permission_denied`**: Vercel accepted the connection but the
+  Vercel app or account lacks the permission or scope for this call. Tell the
+  user; reconnecting only helps if the scope was changed.
 - **404**: the binding was disconnected.
 - **503 `vercel_tool_failed`**: Vercel or Composio refused the call (wrong id,
   missing `teamId`, insufficient OAuth scope on the Vercel app, or an

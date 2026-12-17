@@ -265,6 +265,33 @@ describe('session-scoped Vercel execution', () => {
     expect(response.status).toBe(403)
     expect(await response.text()).toContain('vercel_reconnect_required')
   })
+  test('an invalidToken 403 returns 403 vercel_reconnect_required', async () => {
+    executeResult = new Response(
+      JSON.stringify({
+        successful: false,
+        error:
+          'Failed to list projects (403). Response: {"error":{"code":"forbidden","message":"Not authorized","invalidToken":true}}',
+      }),
+    )
+    const response = await execute()
+
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain('vercel_reconnect_required')
+  })
+  test('a missing-permission 403 returns vercel_permission_denied without upstream text', async () => {
+    executeResult = new Response(
+      JSON.stringify({
+        successful: false,
+        error: "Failed to list teams (403). Response: You don't have permission fixture-marker",
+      }),
+    )
+    const response = await execute()
+    const text = await response.text()
+
+    expect(response.status).toBe(403)
+    expect(text).toContain('vercel_permission_denied')
+    expect(text).not.toContain('fixture-marker')
+  })
 })
 
 describe('skills/vercel/scripts/composio.sh end-to-end against local server', () => {
