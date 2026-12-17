@@ -136,13 +136,10 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10))
         let firstInput = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         firstInput.tap()
-        let runtimeChip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Switch runtime'")).firstMatch
-        let modelChip = app.buttons["Model settings"]
-        XCTAssertTrue(runtimeChip.waitForExistence(timeout: 10))
-        XCTAssertTrue(modelChip.waitForExistence(timeout: 10))
-        let screen = app.windows.firstMatch.frame
-        XCTAssertTrue(screen.contains(runtimeChip.frame), "The runtime chip starts off-screen: \(runtimeChip.frame)")
-        XCTAssertTrue(screen.contains(modelChip.frame), "The model chip starts off-screen: \(modelChip.frame)")
+        let settings = app.buttons["Composer settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(settings.frame), "The settings chip starts off-screen: \(settings.frame)")
+        XCTAssertTrue((settings.value as? String ?? "").contains("Sonnet"), "The settings chip does not name the model: \(settings.value ?? "")")
         shot("bot-task-runtime-model-in-view")
         app.buttons["BackButton"].firstMatch.tap()
 
@@ -156,9 +153,12 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "The header's Task button did not open the Bot's Task")
         let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         input.tap()
-        let runtime = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Switch runtime'")).firstMatch
+        let settings = app.buttons["Composer settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "The Bot's Task has no composer settings")
+        settings.tap()
+        let runtime = app.buttons["composer.setting.Runtime"]
         XCTAssertTrue(runtime.waitForExistence(timeout: 10), "The Bot's Task offers no runtime switch")
-        XCTAssertTrue(app.buttons["Model settings"].waitForExistence(timeout: 10), "The Bot's Task shows no model")
+        XCTAssertTrue(app.buttons["composer.setting.Model"].waitForExistence(timeout: 10), "The Bot's Task shows no model")
         shot("bot-task-runtime-model")
         runtime.tap()
         XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 10), "Switch runtime opened nothing")
