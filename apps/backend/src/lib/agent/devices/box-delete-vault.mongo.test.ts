@@ -7,7 +7,13 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { closeDb, connectDb, db } from '@/lib/db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
-import { addVaultDevice, approveVaultDevice, getVaultItem, putVaultItem } from '@/lib/vault'
+import {
+  addVaultDevice,
+  approveVaultDevice,
+  devices,
+  getVaultItem,
+  putVaultItem,
+} from '@/lib/vault'
 
 import { deleteBox } from './box-delete'
 
@@ -16,13 +22,16 @@ const vaultLocks = () => db().collection<{ _id: string; token: string; until: Da
 const killed: string[] = []
 
 const pausing = new Set<string>()
+/** Runs while the Box is being killed. */
+const joining = new Map<string, () => Promise<unknown>>()
 
 useBoxInstabox({
-  destroyBox: (_userId: string, deviceId: string) => {
-    if (pausing.has(deviceId)) return Promise.reject(new Error('still pausing'))
+  destroyBox: async (_userId: string, deviceId: string) => {
+    if (pausing.has(deviceId)) throw new Error('still pausing')
+    await joining.get(deviceId)?.()
     killed.push(deviceId)
 
-    return Promise.resolve(true)
+    return true
   },
 })
 useAgentDeviceStore({
@@ -110,6 +119,15 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('deleting a Box with a Vault key'
     pausing.add(first.deviceId)
     await expect(deleteBox(first.userId, first.deviceId)).rejects.toThrow('still pausing')
     expect(await holders(user)).toHaveLength(2)
+  })
+
+  test('a vault the Box joins while it is being killed loses it too', async () => {
+    const box = { userId: randomUUID(), deviceId: randomUUID() }
+    const late = randomUUID()
+
+    joining.set(box.deviceId, () => addVaultDevice(late, box.deviceId, KEY, box))
+    await deleteBox(box.userId, box.deviceId, { force: true })
+    expect(await devices().countDocuments({ userId: late })).toBe(0)
   })
 
   test("a deleted team's Box goes even while its vault is busy", async () => {

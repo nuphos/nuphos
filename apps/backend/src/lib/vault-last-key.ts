@@ -60,7 +60,8 @@ export async function retireComputerVaultKeys(
       if (!force && (await holdsLastKeyIn(owner, computer))) return false
     }
     await remove()
-    for (const owner of owners) {
+    // Read again: a vault the computer was added to while it was being killed is dropped too.
+    for (const owner of await devices().distinct('userId', { computer })) {
       const ids = (await devices().find({ userId: owner, computer }).toArray()).map(
         (doc) => doc._id,
       )
