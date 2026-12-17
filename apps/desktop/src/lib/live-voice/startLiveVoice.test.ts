@@ -106,7 +106,9 @@ test('a closed socket logs its close code and reason, never the token URL', asyn
   openSocket('wss://live.example/ws?access_token=secret', {
     open: () => undefined,
     message: () => undefined,
-    close: () => (closed = true),
+    close: () => {
+      closed = true
+    },
   })
   sockets[0]?.onclose?.({ code: 1008, reason: 'model not found' })
 
