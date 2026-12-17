@@ -30,40 +30,11 @@ Nuphos 會把每個執行環境的設定與你自己的終端機設定分開。�
 
 筆電上的執行環境只有你自己能使用。想讓隊友使用，請見[與隊友共享你的電腦](/zh-Hant/runtimes/overview#與隊友共享你的電腦)。
 
-### Antigravity
+### 各執行環境的設定說明
 
-Antigravity 需要你的筆電上有 Antigravity CLI 1.5.26 或更新版本。想自行安裝，請在終端機中執行：
-
-<CodeGroup>
-
-```bash macOS and Linux
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-```powershell Windows
-irm https://antigravity.google/cli/install.ps1 | iex
-```
-
-</CodeGroup>
-
-在 macOS 與 Windows 上，你筆電的預設 Antigravity 執行環境會與終端機中的 `agy` 共用作業系統的金鑰圈（所以既有的終端機登入會被沿用，以另一個帳號登入時兩邊都會更新）。你另外新增的 Antigravity 執行環境，以及沒有作業系統金鑰圈的 Linux 帳號，則會把登入資訊存放在獨立的檔案中，並且以登出狀態開始，顯示為變暗的圖塊，上面寫著 **Antigravity · 登入**。
-
-{/* shot: runtime-antigravity-signed-out */}
-
-<Steps>
-  <Step title="開始登入">
-    在卡片上選擇 **+**，再選擇**登入 Antigravity**。或者選擇變暗的圖塊，再選擇**登入**。
-  </Step>
-  <Step title="使用 Google 登入">
-    選擇**使用 Google 登入**，並在瀏覽器中完成。
-  </Step>
-</Steps>
-
-如果是瀏覽器登入未涵蓋的企業或 Google Cloud 帳號，請改選**在終端機中登入**。它會在對話框內的終端機開啟 `agy` 的登入精靈，並使用這個執行環境自己的登入儲存位置。在終端機中完成精靈後，選擇**檢查登入狀態**。
-
-當圖塊不再變暗並顯示**線上**，就代表成功了。
-
-在 Nuphos 桌面版 App 中，你在 shell 中設定的 `GEMINI_API_KEY` 不會傳到 Antigravity。想使用 Gemini API 金鑰或 Vertex AI，請在新增執行環境時於**提供者**欄位選擇，或之後在該執行環境的**自訂供應商**中設定。登入時也可以選擇 Gemini API 金鑰或 Google Cloud 專案。
+每個執行環境都有專屬頁面，說明最低 CLI 版本、登入方式、是否沿用終端機登入與自訂供應商。請從
+[Antigravity](/zh-Hant/runtimes/antigravity)、[Claude Code](/zh-Hant/runtimes/claude-code)、
+[Codex](/zh-Hant/runtimes/codex) 開始，或在[支援的執行環境](/zh-Hant/runtimes/overview#支援的執行環境)查看完整清單。
 
 ## 當你的筆電休眠時
 
