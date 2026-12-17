@@ -202,7 +202,9 @@ test('a Gemini API key is checked, kept in one private file and set only for agy
     const env = { HOME: home, PATH: process.env.PATH }
     await mkdir(join(home, '.gemini', 'antigravity-cli'), { recursive: true })
     await writeFile(join(home, '.gemini', 'antigravity-cli', 'settings.json'), '{"theme":"dark"}')
-    await assert.rejects(signIn(env, ['gemini', 'custom', base, 'AIzaWrongKey0123456789']))
+    await assert.rejects(signIn(env, ['gemini', 'custom', base, 'AIzaWrongKey0123456789']), {
+      detail: 'Key rejected',
+    })
     assert.equal(readProvider(home), undefined)
     const frames = await signIn(env, ['gemini', 'custom', base, KEY])
     assert.deepEqual(
