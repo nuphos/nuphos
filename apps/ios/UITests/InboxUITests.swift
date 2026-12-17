@@ -84,13 +84,20 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 15), "The Inbox did not load")
         app.terminate()
 
-        responses["GET /teams"] = ["status": 200, "body": ["teams": [Any]()], "delayMs": 8000]
+        // The relaunch's own read fails, so the team from the device stays until the question is open.
+        // It opens on Tasks: opened on the Inbox, the app would not poll the list.
+        responses["GET /teams"] = ["status": 500, "body": ["error": ["message": "Server error"]]]
         try listQuestions([deploy, notes, staging])
-        app = launch(page: "inbox", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        app = launch(page: "agent", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
         XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox did not load")
         openQuestion("Roll out 1.4 to production?")
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
 
+        // The team refuses the next poll, so the app reads the teams again: none is left.
+        responses["GET /agent/conversations"] = ["status": 401, "body": ["error": ["message": "Unauthorized"]]]
+        responses["GET /teams"] = ["status": 200, "body": ["teams": [Any]()]]
+        try listQuestions([deploy, notes, staging])
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Ship it"])
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 20), .completed, "The last team's question stayed open")
         shot("inbox-without-a-team")
