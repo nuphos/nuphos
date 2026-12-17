@@ -2,7 +2,6 @@ package ai.nuphos.android
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -33,7 +32,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -164,23 +162,19 @@ class AntigravityProviderSignInFixtureDeviceTest {
         see("Gemini API key")
         compose.onNodeWithText("Google account").assertExists()
         compose.onNodeWithText("Google Cloud").assertExists()
-        shot("1-provider-choice")
 
         pick("Gemini API key", choose("Which endpoint serves Gemini?", "api" to "Google Gemini API", "custom" to "A gateway that serves it"))
         see("Google Gemini API")
-        shot("2-endpoint")
 
         pick("Google Gemini API", input("Gemini API key", secret = true))
         see("Gemini API key")
         compose.onNode(hasSetTextAction()).performTextInput("gm-fictional-key-0123456789")
         compose.onAllNodes(shows("gm-fictional-key-0123456789")).assertCountEquals(0)
-        shot("3-key-hidden")
 
         replies += login("failed", ""","error":"Key rejected"""")
         compose.onNodeWithText(compose.activity.getString(R.string.agent_continue)).performScrollTo().performClick()
         see("Key rejected")
         compose.onNodeWithText(compose.activity.getString(R.string.try_again)).assertExists()
-        shot("4-key-rejected")
 
         assertEquals(listOf("gemini", "api", "gm-fictional-key-0123456789"), answers.toList())
     }
@@ -192,34 +186,20 @@ class AntigravityProviderSignInFixtureDeviceTest {
         see("Google Cloud project ID")
         answer("acme-fictional-project", input("Location", "global, or a region such as us-central1"))
         see("Location")
-        shot("5-project")
         answer("global", input("Service account key (JSON on one line)", secret = true))
         see("Service account key (JSON on one line)")
         val json = """{"type":"service_account","project_id":"acme-fictional-project"}"""
         compose.onNode(hasSetTextAction()).performTextInput(json)
         compose.onAllNodes(shows("service_account")).assertCountEquals(0)
-        shot("6-service-account-key-hidden")
 
         replies += login("connected")
         compose.onNodeWithText(compose.activity.getString(R.string.agent_continue)).performScrollTo().performClick()
         see(compose.activity.getString(R.string.agent_signin_ready, "Antigravity in Synthetic Mac"))
-        shot("7-signed-in")
 
         assertEquals(listOf("google-cloud", "acme-fictional-project", "global", json.replace("\"", "\\\"")), answers.toList())
     }
 
     /** Into the run's additional test output, which CI uploads with the report. */
-    private fun shot(name: String) {
-        compose.waitForIdle()
-        inst.waitForIdleSync()
-        Thread.sleep(500)
-        val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
-            ?: inst.targetContext.getExternalFilesDir(null) ?: return
-        output.mkdirs()
-        val bitmap = inst.uiAutomation.takeScreenshot() ?: return
-        File(output, "antigravity-provider-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
     /** What is on screen: a password field keeps the typed value in `InputText` and shows only dots. */
     private fun shows(text: String) = SemanticsMatcher("shows $text") { node ->
         node.config.getOrNull(SemanticsProperties.EditableText)?.text?.contains(text) == true ||
