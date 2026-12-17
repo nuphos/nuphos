@@ -14,7 +14,12 @@ export const E2E_TUNNEL = {
   backendIdleMs: LOCAL_STACK_TIMERS.tunnelIdleTimeoutMs,
 }
 
-export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
+export function backendEnv(
+  port: number,
+  apiUrl: string,
+  mongoUri: string,
+  options: { publicOrigin?: boolean } = {},
+) {
   return {
     NODE_ENV: 'development',
     PORT: String(port),
@@ -40,14 +45,15 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     SONARQUBE_BYOK_ENCRYPTION_KEY: 'bG9jYWwtZTJlLXNvbmFycXViZS1rZXktbm90LXByb2Q=',
     // Where the agent reaches the backend's tools, as a runtime on this computer would.
     NUPHOS_BACKEND_URL: apiUrl,
-    // Desktop shows an uploaded avatar only from the API origin it talks to (#7453). This wins
-    // over NUPHOS_PUBLIC_URL and over apps/backend/.env, which .env.example points at localhost.
-    NUPHOS_AUTH_BASE_URL: apiUrl,
     // Voice input as on Nuphos Cloud, for a subscription the e2e team lacks; never reached.
     NUPHOS_BILLING_URL: `${apiUrl}/e2e-billing`,
     OPENAI_API_KEY: 'e2e-openai-key-not-a-production-credential',
     // Managed Monid connector: default monthly budget stays 0 so unrelated scenarios stay unchanged.
     MONID_API_KEY: 'e2e-monid-key-not-a-production-credential',
+    // Desktop shows an uploaded avatar only from the API origin it talks to (#7453). This wins
+    // over NUPHOS_PUBLIC_URL and over apps/backend/.env, which .env.example points at localhost.
+    // Opt-in: a public base off localhost also offers Boxes, which other stacks keep off.
+    ...(options.publicOrigin ? { NUPHOS_AUTH_BASE_URL: apiUrl } : {}),
   }
 }
 
