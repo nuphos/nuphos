@@ -12,12 +12,14 @@ approve access. You never copy or paste a key. Nuphos never sees your Supabase p
 the OAuth token is kept by Composio, the service Nuphos uses to talk to
 Supabase.
 
-New connections can **read and update** projects through a curated allow-list (SQL and
+Connections are **read-only** unless write access is granted when connecting from the
+Desktop app, which then lets them **read and update** projects through a curated allow-list (SQL and
 migrations, Edge Functions, Storage buckets and objects, and non-secret project settings).
 Write-enabled connections execute SQL and Edge Functions with project-level privileges, so
 treat them as able to read project keys, Vault secrets, and database data.
-Existing connections added before write support remain **read-only** until an Admin reconnects
-Supabase.
+Connections added from a client that does not grant write access, and connections added
+before write support, remain **read-only** until an Admin reconnects Supabase from the
+Desktop app.
 
 ## Before you start
 
@@ -93,7 +95,7 @@ don't need individual rows, and review destructive SQL or deletions before appro
   **Who can use it** list, and that the connection is selected in this chat.
 - **The Bot says this Supabase connection is read-only (`supabase_write_not_enabled`).**
   Connections created before write support stay read-only so permissions never
-  widen automatically. Have an Admin reconnect Supabase to enable writes.
+  widen automatically. Have an Admin reconnect Supabase from the Desktop app to enable writes.
 - **The Bot says Supabase needs to reconnect.** Supabase no longer accepts the
   connection. An Admin connects Supabase again.
 - **A query or project lookup fails.** Check the project address and the SQL.

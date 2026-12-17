@@ -71,44 +71,6 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-runtime"].waitForExistence(timeout: 15))
     }
 
-    func testOwnerPicksModelInBotDetails() throws {
-        let app = try launch(owner: true)
-        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
-        shot("bot-details-ios-chat")
-        openDetails(app)
-        let runtime = app.buttons["bot-details-runtime"]
-        let model = app.buttons["bot-details-model"]
-        XCTAssertTrue(runtime.exists)
-        XCTAssertTrue(model.waitForExistence(timeout: 10))
-        XCTAssertLessThan(runtime.frame.minY, model.frame.minY)
-        shot("bot-details-ios-owner")
-        model.tap()
-        XCTAssertTrue(app.buttons["Opus"].waitForExistence(timeout: 10), "The Bot's model choices did not load")
-        XCTAssertTrue(app.buttons["Opus"].isEnabled)
-        shot("bot-details-ios-model")
-    }
-
-    func testNonOwnerSeesRuntimeAndModelReadOnly() throws {
-        let app = try launch(owner: false)
-        openDetails(app)
-        XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "Only the owner can move the Bot")
-        let model = app.descendants(matching: .any)["bot-details-model"].firstMatch
-        XCTAssertTrue(model.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 10), "The Bot's model is missing")
-        shot("bot-details-ios-member")
-        XCTAssertFalse(app.buttons["bot-details-model"].exists, "The model row of a Bot you can't manage looks tappable")
-        model.tap()
-        XCTAssertFalse(app.buttons["Opus"].waitForExistence(timeout: 2), "The model row of a Bot you can't manage should not open")
-        shot("bot-details-ios-member-model")
-    }
-
-    /// Only the owner can edit the Bot, as on Desktop's Edit Bot.
-    func testOnlyTheOwnerCanEditTheBot() throws {
-        let member = try launch(owner: false)
-        openDetails(member)
-        XCTAssertFalse(member.buttons["bot-edit-entry"].exists, "A member can edit the Bot")
-    }
-
     /// Edit Bot changes name, background and instructions, and saves only those.
     func testOwnerEditsTheBot() throws {
         let sent = URL.temporaryDirectory.appending(path: "edit-bot-\(UUID()).jsonl")
@@ -204,8 +166,11 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         }
     }
 
-    func testOwnerSeesDesktopUsageAndAccess() throws {
+    /// The owner sees usage and access, then picks the Bot's model.
+    func testOwnerSeesDesktopUsageAndAccessAndPicksModel() throws {
         let app = try launch(owner: true, responses: quota(used: 38))
+        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
+        shot("bot-details-ios-chat")
         openDetails(app)
         XCTAssertTrue(app.buttons["bot-task-entry"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["bot-desktop-entry"].exists, "A Bot without a desktop shows the desktop button")
@@ -219,6 +184,16 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertLessThan(app.descendants(matching: .any)["bot-details-runtime"].frame.minY, credentials.frame.minY)
         assertDesktopSections(app)
         shot("bot-details-ios-owner-aligned")
+        let runtime = app.buttons["bot-details-runtime"]
+        let model = app.buttons["bot-details-model"]
+        XCTAssertTrue(runtime.exists)
+        XCTAssertTrue(model.waitForExistence(timeout: 10))
+        XCTAssertLessThan(runtime.frame.minY, model.frame.minY)
+        shot("bot-details-ios-owner")
+        model.tap()
+        XCTAssertTrue(app.buttons["Opus"].waitForExistence(timeout: 10), "The Bot's model choices did not load")
+        XCTAssertTrue(app.buttons["Opus"].isEnabled)
+        shot("bot-details-ios-model")
     }
 
     /// The mode name is translated, as on Desktop.
@@ -309,9 +284,11 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "The desktop viewer did not open")
     }
 
-    func testMemberSeesReadOnlyAccessAndNoTriggers() throws {
+    /// Only the owner can edit the Bot, as on Desktop's Edit Bot.
+    func testMemberSeesEverythingReadOnlyAndNoTriggers() throws {
         let app = try launch(owner: false)
         openDetails(app)
+        XCTAssertFalse(app.buttons["bot-edit-entry"].exists, "A member can edit the Bot")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-credentials"].waitForExistence(timeout: 10), "No Access section")
         XCTAssertTrue(app.descendants(matching: .any)["bot-details-access-computers"].exists)
         XCTAssertFalse(app.buttons["bot-details-access-credentials"].exists, "Access should be read-only")
@@ -324,6 +301,15 @@ final class BotDetailsRuntimeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Triggers"].exists, "Triggers are for people who manage the Bot")
         XCTAssertFalse(app.buttons["Couldn't load schedules. Retry"].waitForExistence(timeout: 4), "Schedules load for a card that is hidden")
         shot("bot-details-ios-member-aligned")
+        XCTAssertFalse(app.buttons["bot-details-runtime"].exists, "Only the owner can move the Bot")
+        let model = app.descendants(matching: .any)["bot-details-model"].firstMatch
+        XCTAssertTrue(model.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sonnet"].waitForExistence(timeout: 10), "The Bot's model is missing")
+        shot("bot-details-ios-member")
+        XCTAssertFalse(app.buttons["bot-details-model"].exists, "The model row of a Bot you can't manage looks tappable")
+        model.tap()
+        XCTAssertFalse(app.buttons["Opus"].waitForExistence(timeout: 2), "The model row of a Bot you can't manage should not open")
+        shot("bot-details-ios-member-model")
     }
 
     /// A Bot whose own read is slow still shows what it runs and its model while that read is on its way.

@@ -518,8 +518,39 @@ test('a teammate’s public Bot can be brought into a chat, a private one cannot
   })
 })
 
-async function openChat(input: Record<string, unknown>) {
-  const result = await tools('agent-a').channel_create?.({ label: 'x', name: 'Chat', ...input })
+test('asking the same teammate’s Bot again returns the one Bot DM (#7440)', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const open = async () =>
+    (
+      content(
+        await tools('agent-a').channel_create?.({
+          label: 'x',
+          name: 'Hi',
+          agents: ['alice-public'],
+        }),
+      ) as { channelId: string }
+    ).channelId
+  const first = await open()
+
+  expect(await open()).toBe(first)
+  expect(
+    (await agentConversations().find({ kind: 'channel', botToBot: true }).toArray()).map(
+      (chat) => chat.sessionId,
+    ),
+  ).toEqual([first])
+  // A chat from before the marker, which no person spoke in, is the pair's one too.
+  await agentConversations().updateOne({ sessionId: first }, { $unset: { botToBot: '' } })
+  expect(await open()).toBe(first)
+  expect((await agentConversations().findOne({ sessionId: first }))?.botToBot).toBe(true)
+  // Two calls at once reach the same chat.
+  await agentConversations().deleteOne({ sessionId: first })
+  const both = await Promise.all([open(), open()])
+
+  expect(both[0]).toBe(both[1])
+})
+
+async function openChat(input: Record<string, unknown>, asking = 'agent-a') {
+  const result = await tools(asking).channel_create?.({ label: 'x', name: 'Chat', ...input })
 
   if ((result as { isError?: boolean }).isError) throw new Error(JSON.stringify(result))
 
@@ -542,8 +573,22 @@ test('a chat with a teammate’s Bot and a person is a group', async () => {
   })
 })
 
-test('a chat with only the owner’s own Bot stays a group', async () => {
-  expect(await openChat({ agents: ['agent-b'] })).toMatchObject({ group: true })
+test('the owner’s own two Bots have one Bot DM too, whichever asks (#7440)', async () => {
+  const open = async (asking: string, asked: string) =>
+    (await openChat({ agents: [asked] }, asking)) as { sessionId: string }
+
+  const first = await open('agent-a', 'agent-b')
+
+  expect(first).toMatchObject({ botToBot: true })
+  expect(first).not.toHaveProperty('group')
+  expect((await open('agent-b', 'agent-a')).sessionId).toBe(first.sessionId)
+  expect((await open('agent-a', 'agent-b')).sessionId).toBe(first.sessionId)
+})
+
+test('an own Bot with another Bot and a teammate stays a group', async () => {
+  await seed('agent-c', { avatar: '03-ada' })
+
+  expect(await openChat({ agents: ['agent-b', 'agent-c'] })).toMatchObject({ group: true })
 })
 
 test('channel_invite adds teammates and public Bots to a chat the agent is in', async () => {

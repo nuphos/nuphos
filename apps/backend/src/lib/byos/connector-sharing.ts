@@ -29,6 +29,7 @@ const PROVIDERS: Record<string, string> = {
   notionIntegrations: 'notion',
   upstashAccounts: 'upstash',
   resendIntegrations: 'resend',
+  monidIntegrations: 'monid',
   trelloIntegrations: 'trello',
   figmaIntegrations: 'figma',
   supabaseIntegrations: 'supabase',

@@ -135,7 +135,7 @@ describe('session-scoped Vercel execution', () => {
     },
   )
   test('denies member access removed after selection', async () => {
-    allowList = []
+    allowList = ['another-member', 'someone-else']
     expect((await execute()).status).toBe(403)
     expect(calls).toHaveLength(0)
   })
@@ -265,6 +265,33 @@ describe('session-scoped Vercel execution', () => {
     expect(response.status).toBe(403)
     expect(await response.text()).toContain('vercel_reconnect_required')
   })
+  test('an invalidToken 403 returns 403 vercel_reconnect_required', async () => {
+    executeResult = new Response(
+      JSON.stringify({
+        successful: false,
+        error:
+          'Failed to list projects (403). Response: {"error":{"code":"forbidden","message":"Not authorized","invalidToken":true}}',
+      }),
+    )
+    const response = await execute()
+
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain('vercel_reconnect_required')
+  })
+  test('a missing-permission 403 returns vercel_permission_denied without upstream text', async () => {
+    executeResult = new Response(
+      JSON.stringify({
+        successful: false,
+        error: "Failed to list teams (403). Response: You don't have permission fixture-marker",
+      }),
+    )
+    const response = await execute()
+    const text = await response.text()
+
+    expect(response.status).toBe(403)
+    expect(text).toContain('vercel_permission_denied')
+    expect(text).not.toContain('fixture-marker')
+  })
 })
 
 describe('skills/vercel/scripts/composio.sh end-to-end against local server', () => {
@@ -305,10 +332,16 @@ describe('skills/vercel/scripts/composio.sh end-to-end against local server', ()
         return { code, stdout, stderr }
       }
 
+      let upstreamError: string | undefined
+
       globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
         const target = url instanceof Request ? url.url : url.toString()
 
         calls.push({ url: target, body: init?.body ? JSON.parse(init.body as string) : null })
+        if (upstreamError && target.includes('/tools/execute/'))
+          return new Response(
+            JSON.stringify({ successful: false, error: upstreamError, log_id: 'log_e2e' }),
+          )
         if (target.includes('/connected_accounts/')) {
           return new Response(
             JSON.stringify({
@@ -365,6 +398,23 @@ describe('skills/vercel/scripts/composio.sh end-to-end against local server', ()
         'https://backend.composio.dev/api/v3.1/tools/execute/VERCEL_CREATE_NEW_DEPLOYMENT',
         'https://backend.composio.dev/api/v3.1/tools/execute/VERCEL_CREATE_BLOB_STORE',
       ])
+
+      // After the one-hour token expires, Composio still reports ACTIVE and returns Vercel's 403 inside a string
+      remoteStatus = 'ACTIVE'
+      upstreamError =
+        'Failed to list projects (403). Response: {"error":{"code":"forbidden","message":"Not authorized","invalidToken":true}}'
+      const expired = await run('VERCEL_LIST_PROJECTS', {})
+
+      expect(expired.code).not.toBe(0)
+      expect(expired.stdout + expired.stderr).toContain('vercel_reconnect_required')
+
+      upstreamError =
+        "Failed to list teams (403). Response: You don't have permission to list teams"
+      const denied = await run('VERCEL_LIST_TEAMS', {})
+
+      expect(denied.code).not.toBe(0)
+      expect(denied.stdout + denied.stderr).toContain('vercel_permission_denied')
+      expect(denied.stdout + denied.stderr).toContain('log_e2e')
     } finally {
       await server.stop(true)
     }

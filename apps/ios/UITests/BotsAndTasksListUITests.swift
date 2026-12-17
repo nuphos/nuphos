@@ -82,7 +82,13 @@ final class BotsAndTasksListUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    func testBotsListWhatTheirBotsDispatched() throws {
+    /// A Bot row ends with its time, unread dot and chevron: no control expands
+    /// what the Bot dispatched into the list (#3592). Those open from the Bot's page.
+    /// The Bots list carries no red: the tab shows no system badge (always red),
+    /// and a waiting row wears the same ink dot as an unread one.
+    /// A Bot with no chat yet ends like every other row, with the chevron after
+    /// its time, so its time lines up with theirs (#3614).
+    func testBotsListWhatTheirBotsDispatchedInEvenFlatRowsWithNoBadge() throws {
         launch(page: "chats")
         let lead = app.staticTexts["Release Lead"].firstMatch
         XCTAssertTrue(lead.waitForExistence(timeout: 10), "The Bot's chat is not named after the Bot")
@@ -103,36 +109,17 @@ final class BotsAndTasksListUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Triage Bot"].exists, "A Bot only in a group chat disappeared from Bots")
         XCTAssertTrue(app.staticTexts["Helper Bot"].exists, "A Bot opened by a Task is not listed as a Bot")
         shot("1-bots")
-    }
 
-    /// A Bot row ends with its time, unread dot and chevron: no control expands
-    /// what the Bot dispatched into the list (#3592). Those open from the Bot's page.
-    func testBotRowsHaveNoExpandControl() throws {
-        launch(page: "chats")
-        XCTAssertTrue(app.staticTexts["Release Lead"].firstMatch.waitForExistence(timeout: 10), "Bots did not load")
         let expand = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'sub-tasks'"))
         XCTAssertEqual(expand.count, 0, "A Bot row has a control that expands its Tasks")
         for thread in ["Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
             XCTAssertFalse(app.staticTexts[thread].exists, "\(thread) is listed under Bots")
         }
         shot("2-bots-flat")
-    }
 
-    /// The Bots list carries no red: the tab shows no system badge (always red),
-    /// and a waiting row wears the same ink dot as an unread one.
-    func testBotsTabHasNoRedBadge() throws {
-        launch(page: "chats")
-        XCTAssertTrue(app.staticTexts["Release Lead"].firstMatch.waitForExistence(timeout: 10), "Bots did not load")
         let value = app.tabBars.buttons["Bots"].value as? String
         XCTAssertTrue(value == nil || value == "", "The Bots tab shows a badge: \(value ?? "")")
-    }
 
-    /// A Bot with no chat yet ends like every other row, with the chevron after
-    /// its time, so its time lines up with theirs (#3614).
-    func testABotWithNoChatEndsLikeTheOtherRows() throws {
-        launch(page: "chats")
-        let lead = app.staticTexts["Release Lead"].firstMatch
-        XCTAssertTrue(lead.waitForExistence(timeout: 10), "Bots did not load")
         let helper = app.staticTexts["Helper Bot"].firstMatch
         XCTAssertTrue(helper.exists, "The Bot with no chat is not listed")
         // A row's time is the rightmost text on its title's line.
@@ -199,22 +186,8 @@ final class BotsAndTasksListUITests: XCTestCase {
         XCTAssertEqual(ops.frame.minX, 84, accuracy: 2, "A Task's title does not start after the gutter and avatar")
         XCTAssertEqual(rollout.frame.minX - ops.frame.minX, 32, accuracy: 2, "A thread is not indented one level")
         XCTAssertEqual(rollout.frame.minY - ops.frame.minY, 66.67, accuracy: 3, "Task rows do not keep their pitch")
-    }
-
-    func testTasksLeaveOutBotsAndWhatTheyDispatched() throws {
-        launch(page: "agent")
-        let staging = app.staticTexts["Check the staging cluster"].firstMatch
-        XCTAssertTrue(staging.waitForExistence(timeout: 10), "Tasks did not load")
-        for gone in ["Release Lead", "Docs Bot", "Triage Bot", "Helper Bot", "Check the CI flake", "Rerun the iOS job", "Fix broken links", "Collect crash logs"] {
-            XCTAssertFalse(app.staticTexts[gone].exists, "\(gone) is listed in Tasks")
-        }
-        // Rows that need the viewer first, then each family by its newest activity: the rollout lifts Release ops.
-        let ops = app.staticTexts["Release ops"].firstMatch
-        let review = app.staticTexts["Review the migration"].firstMatch
-        XCTAssertLessThan(staging.frame.minY, ops.frame.minY)
-        XCTAssertLessThan(ops.frame.minY, review.frame.minY)
+        // Which rows Tasks lists, and in what order, is HomeListIndexTests'; the waiting one's mark is drawn here.
         XCTAssertTrue(app.descendants(matching: .any)["Needs your input"].exists, "The waiting Task has no mark")
-        shot("3-tasks")
     }
 
     /// Someone else in a teammate's Task archives it for themselves from its row (#3686): by a swipe…

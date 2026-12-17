@@ -227,6 +227,11 @@ machine:
 | macOS | Installs the LaunchAgent `ai.nuphos.agent`, which starts when you sign in to the Mac |
 | Linux without systemd, such as a container | Runs in the foreground until you stop it |
 
+If the computer is removed from Nuphos, `nuphos agent` stops and its service
+does not restart it: it exits with status 78, or 0 under the LaunchAgent. Run
+`nuphos agent` again to add a signed-in computer back, or join it again with a
+new token.
+
 You'll know it worked when the machine appears under **Settings → Computers**
 in the desktop app. If it does not, read the log the command prints, for
 example `journalctl --user -u nuphos-agent`.

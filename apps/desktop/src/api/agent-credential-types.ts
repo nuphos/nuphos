@@ -26,6 +26,7 @@ export type AgentCredentialSelection = {
   vantaIntegrationIds: string[]
   secureframeIntegrationIds: string[]
   resendIntegrationIds: string[]
+  monidIntegrationIds: string[]
   trelloIntegrationIds: string[]
   githubInstallationIds: string[]
   gitlabBindingIds: string[]
@@ -180,6 +181,12 @@ export type AgentCredentialOptions = {
     integrationId: string
     label: string
     permission: 'full_access' | 'sending_access'
+  }[]
+  monidIntegrations?: {
+    integrationId: string
+    label: string
+    vaultOwnerUserId: string
+    vaultItemName: string
   }[]
   trelloIntegrations: { integrationId: string; label: string; username: string }[]
   githubInstallations: {

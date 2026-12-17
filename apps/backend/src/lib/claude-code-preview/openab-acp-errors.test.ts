@@ -218,6 +218,44 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(refused)).toBe('usage_limit')
     expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
+
+  test('OpenCode’s newer free usage wording is the agent out of usage', () => {
+    // As production logged it from the runtime.
+    const notice = 'The model provider refused the request: Free usage exceeded, subscribe to Go'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('a Codex workspace out of credits, on a > detail line, is the agent out of usage', () => {
+    // As production logged it.
+    const notice = 'Your workspace is out of credits. Add credits to continue.'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error\n> ${notice}`,
+      -32603,
+      { code: -32603, message: 'Internal error' },
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('an OpenRouter balance too low for the request is the agent out of usage', () => {
+    // Production logged the first sentence; the token counts after it are stand-ins.
+    const notice =
+      'This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1000.'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
 })
 
 describe('the adapter error behind the gateway', () => {

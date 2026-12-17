@@ -12,9 +12,9 @@ access. You never copy or paste a key. Nuphos never sees your Vercel password or
 token; Composio holds the OAuth grant and Nuphos proxies allow-listed tool calls
 without handing tokens to the Bot.
 
-New connections support curated read and write actions within the scopes
-approved on Vercel. Existing connections added when Vercel was read-only stay
-read-only until an Admin reconnects Vercel.
+Connections added from the Desktop app support curated read and write actions within
+the scopes approved on Vercel. Connections added from another client, or when Vercel
+was read-only, stay read-only until an Admin connects Vercel again from the Desktop app.
 
 ## Before you start
 
@@ -78,7 +78,7 @@ For example:
 ## Existing read-only connections
 
 Connections created before write support remain **read-only** so existing grants
-never widen silently. To enable writes, an Admin connects Vercel again and
+never widen silently. To enable writes, an Admin connects Vercel again from the Desktop app and
 removes the old connection.
 
 ## Who can use it
@@ -100,8 +100,8 @@ removes the old connection.
 - **The Bot says it can't use Vercel.** Check that you are on the connection's
   **Who can use it** list and that the connection is selected in this chat.
 - **The Bot says the connection is read-only (`vercel_write_not_enabled`).**
-  That binding was created before write support. Have an Admin connect Vercel
-  again and remove the old connection.
+  That binding was created without write access. Have an Admin connect Vercel
+  again from the Desktop app and remove the old connection.
 - **Reads work, but writes fail on a new connection.** Your Vercel OAuth app may
   only have Read scopes enabled. Enable Read & Write scopes on the Vercel
   integration, then have an Admin reconnect Vercel and remove the old
@@ -109,6 +109,11 @@ removes the old connection.
 - **The Bot says Vercel needs to reconnect.** Vercel no longer accepts the
   connection. An Admin connects Vercel again, then removes the old
   connection.
+- **The Bot says Vercel denied the call (`vercel_permission_denied`).** The
+  connection or your Vercel account lacks the permission or scope for that
+  action, for example listing teams or reading runtime logs. Enable the scope on
+  the Vercel integration or ask a Vercel team owner for access. Reconnecting
+  does not help unless the scope changed.
 - **Every request on a connection fails.** Someone may have removed the Nuphos
   integration in Vercel. An Admin connects Vercel again, then removes the
   old connection.

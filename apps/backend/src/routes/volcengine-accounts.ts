@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { accessView, canUseAllowList, canUseBinding } from '@/lib/byos/access'
-import { newBindingAccess } from '@/lib/byos/initial-access'
+import { accessView, canUseBinding, visibleBindings } from '@/lib/byos/access'
 import { volcengineConnectorSchema } from '@/lib/byos/connector-schemas'
 import { appendCheckedBinding } from '@/lib/byos/environment-bindings'
+import { newBindingAccess } from '@/lib/byos/initial-access'
 import { verifyVolcengineRole, volcengineOidcInfo } from '@/lib/byos/volcengine'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -32,19 +32,14 @@ export function volcengineAccountsView(
   userId: string,
   teamRole: string,
 ) {
-  const isAdmin = teamRole === 'ADMINISTRATOR'
   const all = bindings ?? []
-  const visibleBindings = isAdmin
-    ? all
-    : all.filter((b) => canUseAllowList(b.access?.memberAllowList, userId))
+  const seen = visibleBindings(all, userId)
 
-  return visibleBindings.map((b) => ({
+  return seen.map((b) => ({
     accountId: b.id.toHexString(),
     label: b.label,
     roleTrn: b.roleTrn,
-    // The ACL (allow list + updatedAt/updatedBy) is admin-only metadata —
-    // /access is admin-gated, so don't leak it to members in the list.
-    ...(isAdmin ? { access: accessView(b.access) } : {}),
+    access: accessView(b.access),
     canUse: canUseBinding(b.access, userId, teamRole),
     createdAt: b.createdAt,
   }))
@@ -74,8 +69,9 @@ volcengineAccountsRoutes.post(
       { projection: { volcengineAccounts: 1 } },
     )
 
-    const check = (bindings: VolcengineAccountBinding[]) =>
+    const check = (bindings: VolcengineAccountBinding[]) => {
       assertMayBindRole(c, bindings, (b: { roleTrn: string }) => b.roleTrn, roleTrn)
+    }
 
     check(bound?.volcengineAccounts ?? [])
 

@@ -19,8 +19,6 @@ session ends.
   channels (SSM, IAP) that need no network membership at all.
 - **Reading tailnet metadata** (devices, ACLs, DNS) → the `tailscale` skill.
   Do not join the tailnet just to list machines.
-- **Databases on the tailnet** → the database tools already route through the
-  backend's tailnet dialer. Do not SSH to run a query.
 
 ## Authorization model — read before troubleshooting
 
@@ -60,6 +58,9 @@ ssh deploy@web-01.tailnet-name.ts.net 'df -h'
 
 Non-SSH tools can use the SOCKS5 proxy the script prints (default
 `127.0.0.1:1055`), for example `curl --proxy socks5h://127.0.0.1:1055 …`.
+
+A database on the tailnet has no separate route: run its client (`psql`,
+`mysql`, `mongosh`; see the `database-cli` skill) on a tailnet host over SSH.
 
 ## Never create SSH keys
 

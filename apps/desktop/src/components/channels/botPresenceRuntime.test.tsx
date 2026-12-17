@@ -32,6 +32,19 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
     ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
     ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    // As production relayed them: OpenCode's free tier, Codex's workspace and an OpenRouter balance.
+    [
+      'Internal error: The model provider refused the request: Free usage exceeded, subscribe to Go',
+      'Usage limit reached',
+    ],
+    [
+      '**Internal Error** (code: -32603)\nInternal error\n> Your workspace is out of credits. Add credits to continue.',
+      'Usage limit reached',
+    ],
+    [
+      'Internal error: This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1000.',
+      'Usage limit reached',
+    ],
     [
       '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses',
       'The API key or sign-in was rejected',

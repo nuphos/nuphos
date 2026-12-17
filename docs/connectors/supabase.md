@@ -31,7 +31,9 @@ one organization; connect again to add another. Composio's managed Supabase app
 requests the `all` scope, which cannot be narrowed, so the curated tool
 allow-list and per-binding `writeEnabled` flag control what an agent can call.
 Reconnecting the same organization as the same member updates the existing
-binding, preserves its member list, and enables writes (`writeEnabled: true`).
+binding and preserves its member list. A binding is read-only unless the
+start request sends `writeConsent: true`; a reconnect without it keeps the
+binding's current `writeEnabled` value.
 
 **Existing read-only connections:** bindings created before write support do not
 carry `writeEnabled: true` and stay read-only (`403 supabase_write_not_enabled`

@@ -17,10 +17,23 @@ function changed() {
   for (const listener of listeners) listener()
 }
 
-/** Fills the chat's composer with `text` when it shows, replacing its draft. Nothing is sent. */
-export function seedChannelComposer(channelId: string, text: string) {
+/**
+ * Fills the chat's composer with `text` when it shows, replacing its draft. Nothing is sent,
+ * unless `more` says so (Point and Ask's question, with its picture).
+ */
+export function seedChannelComposer(
+  channelId: string,
+  text: string,
+  more?: Pick<AgentPromptSeed, 'filePaths' | 'autoSend'>,
+) {
   count += 1
-  seeds.set(channelId, { text, mode: 'text', replace: true, nonce: Date.now() * 1000 + count })
+  seeds.set(channelId, {
+    text,
+    mode: 'text',
+    replace: true,
+    nonce: Date.now() * 1000 + count,
+    ...more,
+  })
   changed()
 }
 

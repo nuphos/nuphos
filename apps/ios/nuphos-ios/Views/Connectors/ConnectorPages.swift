@@ -222,7 +222,7 @@ struct PersonalConnectorPage: View {
         case .account:
             String(localized: "\(account.login) is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used \(account.login) may need to pick another account.")
         case .google:
-            String(localized: "Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.")
+            String(localized: "Your Bots and tasks will no longer have access. Google revokes the grant when you disconnect the last Google service for this account in this team.")
         case .neutral:
             String(localized: "\(account.login) is disconnected. Bots and tasks that used it lose access.")
         }

@@ -13,6 +13,7 @@ import type {
   SupabaseIntegration,
   VercelIntegration,
   CanvaIntegration,
+  MonidIntegration,
   NotionIntegration,
   ResendIntegration,
   TrelloIntegration,
@@ -36,6 +37,7 @@ export function buildSaasConnectorRows({
   canvaIntegrations,
   upstashAccounts,
   resendIntegrations,
+  monidIntegrations = [],
   trelloIntegrations,
   instaboxAccounts,
   tencentAccounts,
@@ -56,6 +58,7 @@ export function buildSaasConnectorRows({
   canvaIntegrations: CanvaIntegration[]
   upstashAccounts: UpstashAccount[]
   resendIntegrations: ResendIntegration[]
+  monidIntegrations?: MonidIntegration[]
   trelloIntegrations: TrelloIntegration[]
   instaboxAccounts: InstaboxAccount[]
   tencentAccounts: TencentAccount[]
@@ -189,6 +192,21 @@ export function buildSaasConnectorRows({
           name: integration.label,
         }),
       onDelete: () => api.atlasUnbindResendIntegration(teamId, integration.id),
+    })),
+    ...monidIntegrations.map((integration) => ({
+      key: `monid:${integration.id}`,
+      provider: 'monid' as const,
+      account: integration.label,
+      principal: t('Vault · {name}', { name: integration.vaultItemName }),
+      status: t('Connected'),
+      actionLabel: t('Manage'),
+      onAction: () =>
+        onOpenConnectorInfo({
+          provider: 'monid',
+          connectorId: integration.id,
+          name: 'Monid',
+        }),
+      onDelete: () => api.atlasUnbindMonidIntegration(teamId, integration.id),
     })),
     // Unbinding is refused by the backend while computers still live on the account.
     ...instaboxAccounts.map((account) => ({

@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import {
   findGrafanaInstance,
   findGithubInstallation,
@@ -33,7 +34,7 @@ export function requireGrafanaInstance(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findGrafanaInstance(teamId, new ObjectId(instanceIdParam))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'grafana_instance_not_bound',
@@ -66,7 +67,7 @@ export function requireGithubInstallation(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findGithubInstallation(teamId, installationId)
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'github_installation_not_bound',
@@ -93,7 +94,7 @@ export function requireGitlabBinding(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findGitlabBinding(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'gitlab_binding_not_bound',
@@ -151,7 +152,7 @@ export function requireCloudflareAccount(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findCloudflareAccount(teamId, normalizedAccountId)
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'cloudflare_account_not_bound',

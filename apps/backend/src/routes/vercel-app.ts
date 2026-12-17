@@ -63,6 +63,7 @@ vercelAppRoutes.get('/setup', async (c) => {
         requesterUserId: pending.requesterUserId,
         share: pending.share,
         draft: {
+          ...(pending.writeConsent && { writeEnabled: true }),
           handle: user.handle,
           email: user.email,
           authorizedBy: pending.requesterUserId,

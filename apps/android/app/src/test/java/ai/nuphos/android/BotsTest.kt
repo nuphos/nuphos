@@ -84,6 +84,17 @@ class BotsTest {
         )
         assertEquals(listOf("bot-chat", "waiting", "old-chat"), list.map { it.sessionId })
     }
+    /** #7339: the owner is not in it, so it is not listed, and the Bot that opened it keeps its own row. */
+    @Test fun aBotToBotChatIsNotListedAndItsBotKeepsItsRow() {
+        val botToBot = decode("""{"sessionId":"bot-to-bot","kind":"channel","botToBot":true,"lastActiveAt":"2026-12-10T09:07:00Z",
+            "faces":[{"id":"scout","name":"Scout","agent":{"avatar":"05-rembrandt"}},{"id":"relay","name":"Relay","agent":{"avatar":"07-ada"}}]}""")
+        val group = decode("""{"sessionId":"group","kind":"channel","group":true,"lastActiveAt":"2026-12-10T09:06:00Z",
+            "faces":[{"id":"ana","name":"Ana"},{"id":"scout","name":"Scout","agent":{"avatar":"05-rembrandt"}}]}""")
+        val direct = decode("""{"sessionId":"direct","kind":"channel","lastActiveAt":"2026-12-10T09:05:00Z",
+            "faces":[{"id":"chatted","name":"Chatted","agent":{"avatar":"02-leonardo"}}]}""")
+        val bots = listOf(session("scout", "05-rembrandt"), session("chatted", "02-leonardo"))
+        assertEquals(listOf("group", "direct", "scout"), botsList(listOf(botToBot, group, direct), bots).map { it.sessionId })
+    }
     @Test fun theBotsListingAsksTheServerForBotsOnly() {
         assertEquals("true", NuphosApi.conversationQuery("team", bots = true).toMap()["bots"])
         assertNull(NuphosApi.conversationQuery("team").toMap()["bots"])

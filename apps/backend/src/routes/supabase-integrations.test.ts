@@ -64,8 +64,37 @@ describe('Supabase bindings', () => {
     expect(second.binding_id).toBe(first.binding_id)
     expect(s.stored).toHaveLength(1)
     expect(s.stored[0]!.access!.memberAllowList).toEqual(['chosen-member'])
-    expect(s.stored[0]!.writeEnabled).toBe(true)
+    expect(s.stored[0]!.writeEnabled).toBe(false)
     expect(s.calls).toContain('/api/v3.1/connected_accounts/ca_fixture')
+  })
+  test('a new binding is read-only unless write consent is sent', async () => {
+    await persistSupabaseBinding(TEAM, draft, createBinderOnlyAccess(MEMBER))
+    expect(s.stored[0]!.writeEnabled).toBe(false)
+    s.stored.length = 0
+    await persistSupabaseBinding(
+      TEAM,
+      { ...draft, writeEnabled: true },
+      createBinderOnlyAccess(MEMBER),
+    )
+    expect(s.stored[0]!.writeEnabled).toBe(true)
+  })
+  test('reconnecting keeps the existing write setting unless consent is sent', async () => {
+    await persistSupabaseBinding(
+      TEAM,
+      { ...draft, writeEnabled: true },
+      createBinderOnlyAccess(MEMBER),
+    )
+    await persistSupabaseBinding(TEAM, draft, createBinderOnlyAccess(MEMBER))
+    expect(s.stored[0]!.writeEnabled).toBe(true)
+    s.stored[0]!.writeEnabled = false
+    await persistSupabaseBinding(TEAM, draft, createBinderOnlyAccess(MEMBER))
+    expect(s.stored[0]!.writeEnabled).toBe(false)
+    await persistSupabaseBinding(
+      TEAM,
+      { ...draft, writeEnabled: true },
+      createBinderOnlyAccess(MEMBER),
+    )
+    expect(s.stored[0]!.writeEnabled).toBe(true)
   })
   test('public metadata does not expose the Composio connection or credentials', () => {
     const view = publicView({
@@ -78,11 +107,28 @@ describe('Supabase bindings', () => {
       createdAt: new Date(),
       composioAccountId: 'ca_private',
       composioUserId: 'private-user',
-    } as SupabaseIntegrationBinding)
+    })
 
     expect(view.writeEnabled).toBe(false)
     expect(JSON.stringify(view)).not.toContain('ca_private')
     expect(JSON.stringify(view)).not.toContain('private-user')
+  })
+})
+
+describe('Supabase write consent on start', () => {
+  const staged = async (body?: object) => {
+    const { state } = await start(body)
+
+    await app().request(`/supabase-app/setup?state=${state}&status=success`)
+
+    return s.staged[0]!.binding as { writeEnabled?: boolean }
+  }
+
+  test('a start request without writeConsent stages a read-only draft', async () => {
+    expect((await staged()).writeEnabled).toBeUndefined()
+  })
+  test('writeConsent: true stages a write-enabled draft', async () => {
+    expect((await staged({ writeConsent: true })).writeEnabled).toBe(true)
   })
 })
 

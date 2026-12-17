@@ -14,7 +14,9 @@ async function withDeepLink(
     deepLink: (payload: AgentChatDeepLinkPayload) => Promise<void>
     store: Awaited<ReturnType<typeof makeStore>>
     queue: AgentPromptSeed[]
+    opened: string[]
   }) => Promise<void>,
+  calls: Record<string, (...args: unknown[]) => unknown> = {},
 ) {
   const { Window } = await import('happy-dom')
   const dom = new Window()
@@ -23,7 +25,8 @@ async function withDeepLink(
     {},
     {
       get: (_target, name: string) =>
-        name === 'onAgentChatDeepLink'
+        calls[name] ??
+        (name === 'onAgentChatDeepLink'
           ? (cb: (payload: AgentChatDeepLinkPayload) => void) => {
               deepLink = cb
 
@@ -31,7 +34,7 @@ async function withDeepLink(
             }
           : name.startsWith('on')
             ? () => () => {}
-            : () => new Promise(() => {}),
+            : () => new Promise(() => {})),
     },
   )
 
@@ -55,6 +58,7 @@ async function withDeepLink(
   const { useWorkspaceAgentLinks } = await import('./useWorkspaceAgentLinks')
   const store = await makeStore()
   const queue: AgentPromptSeed[] = []
+  const opened: string[] = []
   const Pane = () => {
     useWorkspaceAgentLinks({
       user: { id: 'u1' },
@@ -62,6 +66,7 @@ async function withDeepLink(
       workspaceActions: store.actions,
       chatPromptNonceRef: { current: 0 },
       enqueueChatPrompt: (seed: AgentPromptSeed) => queue.push(seed),
+      openConversationInNewTab: (sessionId: string) => opened.push(sessionId),
     } as never)
 
     return null
@@ -79,6 +84,7 @@ async function withDeepLink(
         }),
       store,
       queue,
+      opened,
     })
   } finally {
     await act(async () => {
@@ -164,4 +170,39 @@ test('a chat deep link into the team on screen opens its new chat there', async 
       [['Look.', true]],
     )
   })
+})
+
+test("Point and Ask's question for a Bot is sent in the Bot's chat, on Bots", async () => {
+  const { setSidebarMode, sidebarMode } = await import('../../components/sidebar/sidebarModeStore')
+  const { channelSeed } = await import('../../components/channels/channelSeed')
+  const chat = {
+    sessionId: 'chat-1',
+    kind: 'channel',
+    faces: [{ id: 'bot-1', name: 'Ops', agent: {} }],
+    lastActiveAt: '2026-01-01T00:00:00Z',
+  }
+
+  await withDeepLink(
+    async ({ deepLink, queue, opened }) => {
+      setSidebarMode(TEAM, 1)
+      await deepLink({
+        prompt: 'Why?',
+        files: ['/pictures/point-1.jpg'],
+        teamId: TEAM,
+        send: true,
+        botId: 'bot-1',
+      })
+      await new Promise((done) => setTimeout(done, 0))
+
+      assert.deepEqual(queue, [])
+      assert.deepEqual(opened, ['chat-1'])
+      assert.equal(sidebarMode(TEAM, 1), 0)
+      assert.equal(channelSeed('chat-1')?.text, 'Why?')
+      assert.deepEqual(channelSeed('chat-1')?.filePaths, ['/pictures/point-1.jpg'])
+      assert.equal(channelSeed('chat-1')?.autoSend, true)
+    },
+    {
+      agentListConversations: () => Promise.resolve({ conversations: [chat], nextCursor: null }),
+    },
+  )
 })

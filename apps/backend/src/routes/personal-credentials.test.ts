@@ -323,7 +323,7 @@ describe.each(['github', 'linear', 'gmail', 'google-drive', 'google-calendar'])(
 )
 
 describe('Google Personal Credentials', () => {
-  test('each provider asks Google for its own scopes with offline access', async () => {
+  test('each provider asks Google for account selection, consent and offline access to its scopes', async () => {
     for (const [provider, scope] of [
       [
         'gmail',
@@ -334,7 +334,10 @@ describe('Google Personal Credentials', () => {
     ] as const) {
       const res = await requestStart(provider, 'alice')
       const url = new URL(((await res.json()) as { authorizeUrl: string }).authorizeUrl)
+      const prompts = url.searchParams.get('prompt')?.split(' ')
 
+      expect(prompts).toContain('select_account')
+      expect(prompts).toContain('consent')
       expect(url.searchParams.get('client_id')).toBe('team.apps.googleusercontent.com')
       expect(url.searchParams.get('scope')).toBe(`openid email ${scope}`)
       expect(url.searchParams.get('access_type')).toBe('offline')

@@ -77,19 +77,42 @@ describe('Vercel bindings', () => {
       createdAt: new Date(),
       composioAccountId: 'ca_private',
       composioUserId: 'private-user',
-    } as VercelIntegrationBinding)
+    })
 
     expect(JSON.stringify(view)).not.toContain('ca_private')
     expect(JSON.stringify(view)).not.toContain('private-user')
     expect(view.writeEnabled).toBe(false)
   })
 
-  test('newly persisted bindings record writeEnabled: true', async () => {
+  test('newly persisted bindings are read-only unless write consent is sent', async () => {
     await persistVercelBinding(TEAM, draft, createBinderOnlyAccess(MEMBER))
+    expect(s.stored.at(-1)?.writeEnabled).toBe(false)
+    await persistVercelBinding(
+      TEAM,
+      { ...draft, writeEnabled: true },
+      createBinderOnlyAccess(MEMBER),
+    )
     const latest = s.stored.at(-1)
 
     expect(latest?.writeEnabled).toBe(true)
     expect(latest ? publicView(latest).writeEnabled : false).toBe(true)
+  })
+})
+
+describe('Vercel write consent on start', () => {
+  const staged = async (body?: object) => {
+    const { state } = await start(body)
+
+    await app().request(`/vercel-app/setup?state=${state}&status=success`)
+
+    return s.staged[0]!.binding as { writeEnabled?: boolean }
+  }
+
+  test('a start request without writeConsent stages a read-only draft', async () => {
+    expect((await staged()).writeEnabled).toBeUndefined()
+  })
+  test('writeConsent: true stages a write-enabled draft', async () => {
+    expect((await staged({ writeConsent: true })).writeEnabled).toBe(true)
   })
 })
 

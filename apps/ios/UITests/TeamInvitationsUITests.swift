@@ -22,7 +22,7 @@ final class TeamInvitationsUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    func testAcceptJoinsTheTeamAndRejectDeclines() throws {
+    func testAnInvitationSaysWhatItsRoleDoesAndAcceptJoinsTheTeamAndRejectDeclines() throws {
         launch()
         let bar = app.buttons["invitations.banner"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "No invitations bar on Home")
@@ -30,6 +30,11 @@ final class TeamInvitationsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5), "The invitation is not listed")
         XCTAssertTrue(app.staticTexts["Hooli"].exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Editor'")).firstMatch.exists, "No role line on the card")
+        // Pied Piper invites as an Editor and Hooli as a Viewer; each card says what its role does in one sentence.
+        XCTAssertTrue(summary("Edits the team’s shared work").exists, "No Editor summary on the card")
+        XCTAssertTrue(summary("Sees the team’s work").exists, "No Viewer summary on the card")
+        XCTAssertTrue(row("role-learn-more").exists, "No link to what each role can do")
+        XCTAssertFalse(row("can.use-credentials").exists, "A card still lists what its role can do")
 
         // Accepting reads the teams again, which now include the one joined.
         try respond("GET /teams", ["teams": [["id": "t1", "name": "Pied Piper", "isOwner": false, "role": "EDITOR"]]])
@@ -64,17 +69,6 @@ final class TeamInvitationsUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(waitForNo(sheet))
         XCTAssertFalse(banner.exists)
-    }
-
-    func testAnInvitationSaysWhatItsRoleDoesInOneSentence() throws {
-        launch()
-        app.buttons["invitations.banner"].tap()
-        XCTAssertTrue(app.staticTexts["Pied Piper"].waitForExistence(timeout: 5))
-        // Pied Piper invites as an Editor and Hooli as a Viewer; each card says what its role does in one sentence.
-        XCTAssertTrue(summary("Edits the team’s shared work").exists, "No Editor summary on the card")
-        XCTAssertTrue(summary("Sees the team’s work").exists, "No Viewer summary on the card")
-        XCTAssertTrue(row("role-learn-more").exists, "No link to what each role can do")
-        XCTAssertFalse(row("can.use-credentials").exists, "A card still lists what its role can do")
     }
 
     func testScreenshotsInLightAndDark() throws {

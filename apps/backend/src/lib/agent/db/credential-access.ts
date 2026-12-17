@@ -28,6 +28,7 @@ export type AgentCredentialAccess = {
   secureframeIntegrationIds: string[]
   // Optional for docs written before Resend joined the session-isolation tier.
   resendIntegrationIds?: string[]
+  monidIntegrationIds?: string[]
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]

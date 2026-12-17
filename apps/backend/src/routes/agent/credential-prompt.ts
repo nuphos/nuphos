@@ -114,6 +114,17 @@ export function renderAgentCredentialPrompt(
   appendNotionIntegrationLines(lines, selected.notionIntegrations, teamId)
   appendUpstashAccountLines(lines, selected.upstashAccounts, teamId)
   appendCloudflareAccountLines(lines, selected.cloudflareAccounts, teamId)
+  if (selected.monidIntegrations.length > 0) {
+    lines.push(
+      '',
+      'Monid accounts (your own API key in Nuphos Vault; use this instead of the included budget when selected):',
+    )
+    for (const integration of selected.monidIntegrations) {
+      lines.push(
+        `- ${integration.label} (integrationId=${integration.integrationId}; vaultOwner=${integration.vaultOwnerUserId}; vaultItem=${integration.vaultItemName}); call vault_get on a selected computer and pass MONID_KEY_FILE per skills/monid/SKILL.md. Never print the key.`,
+      )
+    }
+  }
   if (selected.managedConnectors.length > 0) {
     lines.push('', 'Managed connectors (included with your team plan; no API key needed):')
     for (const connector of selected.managedConnectors) {

@@ -43,12 +43,74 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
 
 <Tip>
   The **+** menu next to **Bots** also has **Start from a template…**, to
-  start from a ready-made Bot, and **Import from Grok Bot…**, to bring your
-  Bots over. You can also turn an existing Task into a Bot at
-  any time — see [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
+  start from a ready-made Bot (see [Start from a template](#start-from-a-template)),
+  and **Import from Grok Bot…**, to bring your Bots over. You can also turn an
+  existing Task into a Bot at any time — see
+  [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
 </Tip>
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
+
+## Start from a template
+
+A template is a ready-made Bot for a common job, with its instructions already
+written. Each template adds one Bot. It belongs to you, and you can change it
+like any Bot you created yourself.
+
+<Steps>
+  <Step title="Open the templates">
+    In the sidebar, select **+** next to **Bots**, then select **Start from a
+    template…**. If you don’t have a Bot yet, select **Start from a template**
+    instead.
+  </Step>
+  <Step title="Find a template">
+    Templates are grouped by category. Type in **Search templates** to filter
+    them by name, category, description, author or the tools they use. A check
+    badge next to a name marks an official template.
+  </Step>
+  <Step title="Review it">
+    Select a template. The **Use this template** window shows who made it, what
+    the Bot is for and **What it does**. **Integrations** lists the tools it
+    uses, each marked **Required** or **Optional**, or says **None needed**.
+  </Step>
+  <Step title="Choose where it runs">
+    Pick a runtime in **Runtime**. If the window says **No runtime yet**, add a
+    computer in **Settings** → **Computers** first.
+  </Step>
+  <Step title="Add it">
+    Select **Add Bot**.
+  </Step>
+</Steps>
+
+You’ll know it worked when the new Bot appears under **Bots** and its chat opens.
+
+## Have several Bots work together
+
+To have several Bots work on one project, give each Bot its own job and put
+them in one Group Chat.
+
+<Steps>
+  <Step title="Add each Bot">
+    Add every Bot you need, from a template or with **New Bot**. Tell each one
+    its job in its own chat, for example “You plan the work” or “You review
+    every draft.”
+  </Step>
+  <Step title="Create the Group Chat">
+    Select **+** next to **Bots**, then select **New Group Chat**. Pick the
+    Bots and any teammates who should join, then select **Create**.
+  </Step>
+  <Step title="Point messages at a Bot">
+    In the chat, type **@** and pick a Bot’s name to point a message at it, or
+    say which Bot should answer.
+  </Step>
+</Steps>
+
+You’ll know it worked when the new chat opens with every Bot you picked in it.
+
+Every Bot in a Group Chat reads every message and decides for itself whether to
+reply, and Bots can answer each other. You can add your own Bots and teammates’
+public Bots. See [Group Chats](/team/group-chats) for how Bots behave there and
+who can see the chat.
 
 ## Your Bot’s personality
 
@@ -141,6 +203,25 @@ To check the same work from your phone, see [Mobile app](/use/mobile#check-on-ta
 
 A Bot is readable by its owner alone. A teammate who chats with your public Bot sees its replies, but not the Task count on its status pill or its **Sub-tasks** list. A Task card for a Task they can’t open reads **Item unavailable**.
 
+## Give your Bot a photo
+
+A Bot can wear a photo instead of a face and a background.
+
+<Steps>
+  <Step title="Open the Bot’s settings">
+    Open the Bot’s details and select **Edit Bot**.
+  </Step>
+  <Step title="Upload a photo">
+    Under **General**, next to **Avatar**, select **Upload photo**, or drop an
+    image on the avatar. Use a PNG, JPEG or WebP image.
+  </Step>
+  <Step title="Crop it">
+    Crop the photo, then select **Save photo**.
+  </Step>
+</Steps>
+
+The photo takes effect right away, without **Save**.
+
 ## Let teammates use your Bot
 
 A new Bot is private: only you can talk to it. Turn on **Public** to let teammates find it and add it to their Group Chats. A **Group Chat** is a chat where several teammates and Bots talk together.
@@ -160,8 +241,8 @@ A new Bot is private: only you can talk to it. Turn on **Public** to let teammat
 You’ll know it worked when teammates can find the Bot and add it to their chats.
 
 <Frame caption="Edit Bot dialog showing the Public option and its description.">
-  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="The Edit Bot General panel scrolled to show Name, Character, Background, Runtime, and the checked Public option with its full three-line description" />
-  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="The Edit Bot General panel scrolled to show Name, Character, Background, Runtime, and the checked Public option with its full three-line description" />
+  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
+  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
 </Frame>
 
 <Warning>
@@ -182,6 +263,13 @@ When you turn **Public** off again:
 Only the owner can edit a Bot. Saved changes apply from the Bot’s next turn.
 
 ## What you can’t do yet
+
+<Note>
+  A template adds one Bot, and it doesn’t create a Group Chat.
+
+  **Instead:** add each Bot on its own, then put them in one Group Chat — see
+  [Have several Bots work together](#have-several-bots-work-together).
+</Note>
 
 <Note>
   A Bot keeps one conversation across every chat it posts in. What it reads in

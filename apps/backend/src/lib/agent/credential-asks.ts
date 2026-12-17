@@ -54,7 +54,8 @@ export function selectedProviders(request: InputRequest, added: AddedCredentialI
 
     const matched =
       key === 'managedConnectorIds'
-        ? added.managedConnectorIds?.includes(provider)
+        ? added.managedConnectorIds?.includes(provider) ||
+          (provider === 'monid' && Boolean(added.monidIntegrationIds?.length))
         : Boolean(key && added[key]?.length)
 
     return Boolean(matched || added.personalCredentialIds?.includes(provider))

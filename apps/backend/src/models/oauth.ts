@@ -165,6 +165,8 @@ export type TrelloPendingOAuth = {
   teamId: ObjectId
   requesterUserId: string
   share?: BindingShareChoice
+  /** Set when the connecting client explicitly asked for a write-enabled binding. */
+  writeConsent?: boolean
   composioAccountId: string
   expiresAt: Date
 }
