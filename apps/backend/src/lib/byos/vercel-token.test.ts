@@ -61,8 +61,8 @@ describe('Vercel token client', () => {
 
     const tokens = await Promise.all([vercelAccessToken('icfg_a'), vercelAccessToken('icfg_a')])
 
-    expect(tokens.map((t) => t.token)).toEqual(['tok_a', 'tok_a'])
-    expect((await vercelAccessToken('icfg_a')).token).toBe('tok_a')
+    expect(tokens).toEqual(['tok_a', 'tok_a'])
+    expect(await vercelAccessToken('icfg_a')).toBe('tok_a')
     expect(calls).toHaveLength(1)
     expect(calls[0]?.get('grant_type')).toBe('client_credentials')
     expect(calls[0]?.get('installation_id')).toBe('icfg_a')
@@ -74,7 +74,7 @@ describe('Vercel token client', () => {
     await vercelAccessToken('icfg_b')
     reply = () => ({ status: 200, body: { access_token: 'fresh', expires_in: 3600 } })
 
-    expect((await vercelAccessToken('icfg_b')).token).toBe('fresh')
+    expect(await vercelAccessToken('icfg_b')).toBe('fresh')
     expect(calls).toHaveLength(2)
   })
 
@@ -83,10 +83,10 @@ describe('Vercel token client', () => {
     await vercelAccessToken('icfg_d')
     reply = () => ({ status: 500, body: {} })
 
-    expect((await vercelAccessToken('icfg_d')).token).toBe('old')
+    expect(await vercelAccessToken('icfg_d')).toBe('old')
     reply = () => ({ status: 200, body: { access_token: 'new', expires_in: 3600 } })
 
-    expect((await vercelAccessToken('icfg_d')).token).toBe('new')
+    expect(await vercelAccessToken('icfg_d')).toBe('new')
   })
 
   test('a failed first renewal is not cached', async () => {
@@ -94,7 +94,7 @@ describe('Vercel token client', () => {
     await expect(vercelAccessToken('icfg_e')).rejects.toMatchObject({ code: 'vercel_token_failed' })
     reply = () => ({ status: 200, body: { access_token: 'ok', expires_in: 3600 } })
 
-    expect((await vercelAccessToken('icfg_e')).token).toBe('ok')
+    expect(await vercelAccessToken('icfg_e')).toBe('ok')
   })
 
   test.each([
