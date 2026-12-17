@@ -40,10 +40,7 @@ export async function retireComputerVaultKeys(userId: string, deviceId: string):
       )
 
       await devices().deleteMany({ userId: owner, _id: { $in: ids } })
-      await items().updateMany(
-        { userId: owner },
-        { $pull: { keys: { deviceId: { $in: ids } } } },
-      )
+      await items().updateMany({ userId: owner }, { $pull: { keys: { deviceId: { $in: ids } } } })
     })
   }
 }
