@@ -222,8 +222,10 @@ class NuphosComponentsDeviceTest {
         val gap = 8f * rule.density.density
         assert(title.left >= back.right + gap - 1f) { "title $title runs under back $back" }
         assert(title.right <= first.left - gap + 1f) { "title $title runs under action $first" }
-        // Centred: the same room on both sides of the 360 wide bar.
-        assertEquals(title.left, 360f * rule.density.density - title.right, 1f)
+        // Centred: the same room on both sides of the bar. The bar is as wide as the root, which is
+        // narrower than 360dp on a small screen (the CI emulator is 320dp wide).
+        val bar = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals(title.left - bar.left, bar.right - title.right, 1f)
     }
 
     @Test
