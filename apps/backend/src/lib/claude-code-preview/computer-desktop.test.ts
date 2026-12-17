@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'bun:test'
 
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
+import { AppError } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useSelectedComputer } from '@/lib/test/doubles/selected-computer'
@@ -130,4 +131,23 @@ test('a computer not selected for the conversation is refused, and nothing opens
 
   expect(desktop).toContain('Computer mac-2 is not selected for this conversation')
   expect(opened).toBe(false)
+})
+
+test('a computer that refuses to open its desktop surfaces the host refusal instead of NO_DESKTOP', async () => {
+  const busy = 'This computer’s screen is open in another agent. Close it there first.'
+  const permission = 'Screen Recording is not allowed for mac-screen-host yet'
+
+  for (const reason of [busy, permission]) {
+    expect(
+      await computerDesktop('t1', 'conv-1', undefined, () =>
+        Promise.reject(new AppError(409, 'agent_instance_failed', reason)),
+      ),
+    ).toBe(reason)
+  }
+
+  expect(
+    await computerDesktop('t1', 'conv-1', undefined, () =>
+      Promise.reject(new AppError(404, 'not_found', 'Conversation desktop not found')),
+    ),
+  ).toBe(NO_DESKTOP)
 })
