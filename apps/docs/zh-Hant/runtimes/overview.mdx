@@ -34,13 +34,19 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
 
 | 執行環境 | 登入方式 | 在 Nuphos 提供的電腦上 | 在你自己的電腦上 |
 | --- | --- | --- | --- |
-| **Claude Code** | 你的 Claude 帳號，或保險庫中的權杖 | 支援 | 支援 |
-| **Codex** | 你的 ChatGPT 帳號 | 支援 | 支援 |
-| **OpenCode** | 模型供應商，或使用 OpenCode 的免費模型而不需登入 | 支援 | 支援 |
-| **Grok Build** | 你的 xAI 帳號 | 支援 | 支援 |
-| [**Antigravity**](/zh-Hant/runtimes/antigravity) | 你的 Google 帳號、Gemini API 金鑰或 Google Cloud 專案 | 支援 | 支援，需 Antigravity CLI 1.5.26 或更新版本 |
+| [**Claude Code**](/zh-Hant/runtimes/claude-code) | Claude 帳號、API 金鑰、Vault token 或自訂供應商 | 支援 | 支援（`claude` 2.1.326+） |
+| [**Codex**](/zh-Hant/runtimes/codex) | ChatGPT 帳號、OpenAI API 金鑰、Azure OpenAI 或 gateway | 支援 | 支援（`codex` 0.155.0+） |
+| [**Grok Build**](/zh-Hant/runtimes/grok) | xAI 帳號 | 支援 | 支援 |
+| [**Antigravity**](/zh-Hant/runtimes/antigravity) | 個人 Google、Workspace／Gemini Enterprise、Gemini API 金鑰或 Google Cloud | 支援 | 支援（`agy` 1.5.26+） |
+| [**OpenCode**](/zh-Hant/runtimes/opencode) | 免費模型（免登入）、模型供應商或自訂端點 | 支援 | 支援 |
+| [**Hermes Agent**](/zh-Hant/runtimes/hermes) | 模型供應商（Nous Portal、OpenAI、Anthropic、OpenRouter、Gemini 等） | 支援 | 支援 |
+| [**DeepSeek Harness**](/zh-Hant/runtimes/deepseek-harness) *（預覽）* | DeepSeek 帳號、DeepSeek API 金鑰或 OpenCode Go API 金鑰 | 支援 | 支援（Node.js 24.9+） |
+| [**Pi**](/zh-Hant/runtimes/pi) *（預覽）* | 模型供應商（API 金鑰或 OAuth） | 支援 | 支援（Node.js 22.19+） |
+| [**Cursor**](/zh-Hant/runtimes/cursor) *（預覽）* | Cursor 帳號 | 支援 | 僅限 macOS 與 Linux |
+| [**CodeBuddy**](/zh-Hant/runtimes/codebuddy) *（預覽）* | CodeBuddy 帳號 | 支援 | 僅限 macOS 與 Linux |
+| [**MiniMax Code**](/zh-Hant/runtimes/minimax) *（預覽）* | MiniMax 國際站帳號 | 支援 | 僅限 macOS 與 Linux（Node.js 22.19–22.x 或 24–26） |
 
-電腦也可以執行 **Hermes Agent**，以及預覽中的 **DeepSeek Harness**、**Pi**、**Cursor**、**CodeBuddy** 與 **MiniMax Code**。每一個都用各自供應商的帳號登入。工具缺少時 Nuphos 會自動安裝，但 Cursor、CodeBuddy 與 MiniMax Code 只會安裝在 macOS 和 Linux，不支援 Windows。想在筆電上執行其他 Agent 程式，請見[自訂 Agent](/zh-Hant/agent/custom-acp)。
+工具缺少時，Nuphos 會自動安裝上述所有內建執行環境。想在電腦上執行其他 Agent 程式（macOS 與 Linux，預覽），請見[自訂 ACP](/zh-Hant/agent/custom-acp)。
 
 任務使用的模型與推理強度，在訊息輸入框中選擇。Bot 的執行環境與模型，則在它的 **Bot 詳細資料**中的**執行環境**下設定，只有 Bot 的擁有者可以變更。
 
@@ -65,7 +71,7 @@ description: "選擇你的 Agent 在哪裡執行：Nuphos 提供的電腦、你�
   <Step title="登入">
     Nuphos 會開啟供應商的登入頁面。請核准存取；如果頁面要求，再貼上它顯示的代碼或網址。登入狀態只會保留在那台電腦上。
 
-    對 Claude Code 來說，你也可以改選**使用 Vault 裡的 token**。用 `claude setup-token` 建立權杖，存到你的[保險庫](/zh-Hant/security/vault)，再與該電腦共享。執行環境每次啟動時都會讀取這個權杖。取消共享該項目就會讓執行環境登出。權杖無法直接讀取方案用量，所以 Nuphos 會送出一則只有一個 token 的訊息，並從回覆中讀取用量。每次讀取都是一則真實訊息，因此在閒置的帳號上可能會開啟新的 5 小時用量時段。
+    對 Claude Code 來說，你也可以改選**使用 Vault 裡的 token**，詳見 [Claude Code](/zh-Hant/runtimes/claude-code#使用-vault-裡的-token)。各執行環境專屬的登入選項（API 金鑰、gateway 或雲端平台），請參閱**支援的執行環境**中對應的說明頁。
 
   </Step>
   <Step title="開始一個任務">

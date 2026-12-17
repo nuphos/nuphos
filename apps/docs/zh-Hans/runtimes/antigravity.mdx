@@ -34,13 +34,12 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 ### Nuphos 在哪里查找 `agy`
 
-Nuphos 会检查你的 `PATH` 和常见安装目录：
+Nuphos 会先检查 `PATH` 中的每个目录，再依次检查以下备用目录：
 
-- **macOS：** `/opt/homebrew/bin`、`/usr/local/bin`、`~/.local/bin`、`~/.antigravity/bin`，以及 `/Applications/Antigravity.app`（或 `~/Applications/Antigravity.app`）中的 `agy` 可执行文件。
-- **Linux：** `/usr/local/bin`、`~/.local/bin` 和 `~/.antigravity/bin`。
-- **Windows：** `%LOCALAPPDATA%\Programs\Antigravity`、`%LOCALAPPDATA%\Antigravity` 和 `%USERPROFILE%\.local\bin`。
+- **macOS 和 Linux：** `~/.local/bin`（`install.sh` 默认位置）、`~/.claude/local`、`~/.grok/bin`、`~/.opencode/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`。
+- **Windows：** `%USERPROFILE%\.local\bin`、`%USERPROFILE%\.grok\bin`、`%LOCALAPPDATA%\agy\bin`（`install.ps1` 默认位置）、`%APPDATA%\npm`、`%LOCALAPPDATA%\Microsoft\WinGet\Links` 和 `%LOCALAPPDATA%\Microsoft\WindowsApps`。
 
-如果你将 `agy` 安装在其他位置，请在设置界面的**未安装**列表中点击 Antigravity 旁的**定位…**并选择 `agy` 可执行文件，Nuphos 重启后仍会记住该路径。如果 Nuphos 将 `agy` 列在**已安装**下但无法判断是否已登录，请选择**重新检查**或**登录**。
+如果上述位置都找不到 `agy`，Antigravity 会显示**安装此运行环境以开始使用**。如果你将 `agy` 安装在其他位置，请在设置界面的**未安装**列表中点击 Antigravity 旁的**定位…**并选择 `agy` 可执行文件，Nuphos 重启后仍会记住该路径。当 `agy` 已安装但尚未登录时会显示**登录以使用你的订阅**；如果 Nuphos 将 `agy` 列在**已安装**下但无法判断是否已登录，请选择**重新检查**或**登录**。
 
 ## 选择登录方式
 
