@@ -1,6 +1,6 @@
 ---
-title: "Choose where your Bot runs"
-description: "Compare your laptop, a computer from Nuphos, and your own server, and pick where your Bot works."
+title: 'Choose where your Bot runs'
+description: 'Compare your laptop, a computer from Nuphos, and your own server, and pick where your Bot works.'
 ---
 
 Every Bot works on a **computer**. The computer runs the Bot's **runtime**, the AI
@@ -16,14 +16,14 @@ See [Core concepts](/concepts) for more about Bots, runtimes and computers.
 
 ## Compare the options
 
-| | Your laptop | A computer from Nuphos | Your own server |
-| --- | --- | --- | --- |
-| **Keeps working when your laptop is closed** | No | Yes | Yes, while the server is on |
-| **Setup** | Nothing extra. Nuphos finds the AI tools you have installed | One click. New accounts get a free one | Install the Nuphos command line and connect it |
-| **Can reach files on your laptop** | Yes | No. Clone your code onto it | Only files on that server |
-| **Who pays for the machine** | You already own it | Your team's [computer plan](/billing), or free within the free allowance | You |
-| **Who can add one** | Any member | Team Admins | Any member |
-| **Best for** | Trying Nuphos, work on local files | Work that runs for hours, shared team Bots | Private networks, special hardware, your own cloud account |
+|                                              | Your laptop                                                 | A computer from Nuphos                                                   | Your own server                                            |
+| -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| **Keeps working when your laptop is closed** | No                                                          | Yes                                                                      | Yes, while the server is on                                |
+| **Setup**                                    | Nothing extra. Nuphos finds the AI tools you have installed | One click. New accounts get a free one                                   | Install the Nuphos command line and connect it             |
+| **Can reach files on your laptop**           | Yes                                                         | No. Clone your code onto it                                              | Only files on that server                                  |
+| **Who pays for the machine**                 | You already own it                                          | Your team's [computer plan](/billing), or free within the free allowance | You                                                        |
+| **Who can add one**                          | Any member                                                  | Team Admins                                                              | Any member                                                 |
+| **Best for**                                 | Trying Nuphos, work on local files                          | Work that runs for hours, shared team Bots                               | Private networks, special hardware, your own cloud account |
 
 You can use more than one. Each Bot runs on one computer at a time, and you can
 move it later.
@@ -36,8 +36,16 @@ after you sign in. See [Install and sign in](/get-started/install) for the full 
 ### This computer's runtimes
 
 <Frame caption="Install runtimes on this computer or select Next to continue.">
-  <img className="block dark:hidden" src="/images/shots/onboarding-runtimes-light.avif" alt="The Your Bots work with runtimes screen showing This computer and the Not installed runtime list with Install buttons and Next" />
-  <img className="hidden dark:block" src="/images/shots/onboarding-runtimes-dark.avif" alt="The Your Bots work with runtimes screen showing This computer and the Not installed runtime list with Install buttons and Next" />
+  <img
+    className="block dark:hidden"
+    src="/images/shots/onboarding-runtimes-light.avif"
+    alt="The Your Bots work with runtimes screen showing This computer and the Not installed runtime list with Install buttons and Next"
+  />
+  <img
+    className="hidden dark:block"
+    src="/images/shots/onboarding-runtimes-dark.avif"
+    alt="The Your Bots work with runtimes screen showing This computer and the Not installed runtime list with Install buttons and Next"
+  />
 </Frame>
 
 The screen **Your Bots work with runtimes** shows a card for **This computer**
@@ -47,7 +55,11 @@ list shows every runtime, grouped by state:
 - **Ready to use** — installed and signed in. Your Bots can use it now.
 - **Installed, sign in needed** — choose **Sign in** to sign in with your own
   subscription, such as Claude or ChatGPT.
-- **Not installed** — choose **Install**, and Nuphos installs it for you.
+- **Installed** — Nuphos found the runtime but could not tell whether it is signed
+  in. Choose **Check again**, or **Sign in** to sign in anyway.
+- **Not installed** — choose **Install**, and Nuphos installs it for you. If the
+  runtime is already installed somewhere Nuphos does not look, choose **Locate…**
+  and pick its command, such as `agy`.
 
 You'll know an install worked when the runtime appears in the card and moves up
 the list.
@@ -58,8 +70,16 @@ see **No runtimes yet.**, that's fine. Your free computer has one ready.
 ### The free computer
 
 <Frame caption="Claim your free computer during setup.">
-  <img className="block dark:hidden" src="/images/shots/onboarding-box-gift-light.avif" alt="The Nuphos also gives you a computer dialog with the Claim computer button" />
-  <img className="hidden dark:block" src="/images/shots/onboarding-box-gift-dark.avif" alt="The Nuphos also gives you a computer dialog with the Claim computer button" />
+  <img
+    className="block dark:hidden"
+    src="/images/shots/onboarding-box-gift-light.avif"
+    alt="The Nuphos also gives you a computer dialog with the Claim computer button"
+  />
+  <img
+    className="hidden dark:block"
+    src="/images/shots/onboarding-box-gift-dark.avif"
+    alt="The Nuphos also gives you a computer dialog with the Claim computer button"
+  />
 </Frame>
 
 On Nuphos Cloud, when you choose **Next** on that screen, a window opens: **Nuphos
@@ -72,12 +92,21 @@ computer.
 
     You'll know it worked when a second card with an **Online** status appears
     next to this computer.
+
   </Step>
 </Steps>
 
 <Frame caption="Your free computer online beside this computer.">
-  <img className="block dark:hidden" src="/images/shots/onboarding-claim-computer-light.avif" alt="The Your Bots have their own computers screen showing This computer beside the online free computer card and Next" />
-  <img className="hidden dark:block" src="/images/shots/onboarding-claim-computer-dark.avif" alt="The Your Bots have their own computers screen showing This computer beside the online free computer card and Next" />
+  <img
+    className="block dark:hidden"
+    src="/images/shots/onboarding-claim-computer-light.avif"
+    alt="The Your Bots have their own computers screen showing This computer beside the online free computer card and Next"
+  />
+  <img
+    className="hidden dark:block"
+    src="/images/shots/onboarding-claim-computer-dark.avif"
+    alt="The Your Bots have their own computers screen showing This computer beside the online free computer card and Next"
+  />
 </Frame>
 
 The title changes to **Your Bots have their own computers**. The short animation

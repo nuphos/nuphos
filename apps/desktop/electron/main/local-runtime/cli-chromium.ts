@@ -96,7 +96,7 @@ export function findBrowser(env = process.env): string | undefined {
 }
 
 /** A headless Chromium on its own profile; it quits when the host does, as its pipe closes. */
-export function launchChromium(executable: string, profile: string): Browser {
+export function launchChromium(executable: string, profile: string, more: string[] = []): Browser {
   const args = [
     '--headless=new',
     '--remote-debugging-pipe',
@@ -109,6 +109,7 @@ export function launchChromium(executable: string, profile: string): Browser {
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
+    ...more,
   ]
 
   // Chromium will not start as root with its sandbox, as `nuphos agent` may run on a server.

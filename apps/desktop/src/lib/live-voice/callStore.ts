@@ -63,6 +63,10 @@ export type CallSnapshot = {
   requests: CallRequest[]
   /** The team's minutes left this month as of `at`; null when unlimited. */
   remaining: { seconds: number; at: number } | null
+  /** Message ids already in the chat when the call opened; newer ones wait until it ends. */
+  baselineMessageIds?: ReadonlySet<string>
+  /** Message ids typed manually during the call; these stay visible without expanding voice text. */
+  typedMessageIds?: ReadonlySet<string>
   end?: CallEnd
 }
 
@@ -210,6 +214,22 @@ export function hangUpCall() {
 export function setCallMuted(muted: boolean) {
   current?.voice?.setMuted(muted)
   if (current) update(current, { muted })
+}
+
+/** Records the message ids already shown before this open call started (once per call). */
+export function captureCallBaseline(sessionId: string, messageIds: readonly string[]) {
+  if (!current || !callIsOpen(snapshot) || snapshot.sessionId !== sessionId) return
+  if (snapshot.baselineMessageIds !== undefined) return
+  update(current, { baselineMessageIds: new Set(messageIds) })
+}
+
+/** Keeps a message typed in the chat visible while a live voice call is open. */
+export function keepCallMessageVisible(sessionId: string, messageId: string) {
+  if (!current || !callIsOpen(snapshot) || snapshot.sessionId !== sessionId) return
+  if (snapshot.typedMessageIds?.has(messageId)) return
+  update(current, {
+    typedMessageIds: new Set([...(snapshot.typedMessageIds ?? []), messageId]),
+  })
 }
 
 /** Takes an ended call off the bar. */

@@ -20,6 +20,8 @@ function host(delayMs) {
     let buffer = Buffer.alloc(0)
 
     socket.write('RFB 003.008\n')
+    // The probe hangs up when its run ends, often with a frame still due or in flight.
+    socket.on('error', () => {})
     socket.on('data', (chunk) => {
       buffer = Buffer.concat([buffer, chunk])
       for (;;) {

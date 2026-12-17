@@ -80,6 +80,17 @@ describe('vendored prompt files', () => {
     expect(prompt).not.toContain('Coding agents are single-player')
   })
 
+  // A greeting in a new team should not be answered with code and cloud work
+  // the team has not connected (#7515).
+  it('asks for a task without listing engineering work', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('When the person has not given a task yet, briefly ask')
+    expect(prompt).toContain('the tools connected in this conversation')
+    expect(prompt).not.toContain('cloud or infrastructure accounts')
+    expect(prompt).not.toContain('Build, fix, and review code')
+  })
+
   it('renders the memory section in place, and leaves it out on request', async () => {
     const { prompt } = await getSystemPrompt('en')
 

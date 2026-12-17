@@ -86,6 +86,7 @@ export const SHIM_SOURCES = [
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'session-home.mjs',
+  'antigravity-provider.mjs',
 ]
 const RUST_TARGETS = {
   'darwin-arm64': 'aarch64-apple-darwin',
@@ -351,6 +352,7 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'codex-login.mjs'), join(out, 'codex-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'grok-login.mjs'), join(out, 'grok-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'antigravity-login.mjs'), join(out, 'antigravity-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'antigravity-provider.mjs'), join(out, 'antigravity-provider.mjs'))
     cpSync(join(RUNTIME_DIR, 'opencode-login.mjs'), join(out, 'opencode-login.mjs'))
     // Every bash an agent runs sources it to read the current conversation token.
     cpSync(join(RUNTIME_DIR, 'runtime-guard.sh'), join(out, 'runtime-guard.sh'))

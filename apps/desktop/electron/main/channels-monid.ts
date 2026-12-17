@@ -8,8 +8,7 @@ export const monidChannels = {
     teamId: string,
     label: string,
     vaultItemName: string,
-    share?: atlas.BindingShare,
-  ) => atlas.bindMonidIntegration(teamId, label, vaultItemName, share),
+  ) => atlas.bindMonidIntegration(teamId, label, vaultItemName),
   'atlas:unbindMonidIntegration': (_e: unknown, teamId: string, integrationId: string) =>
     atlas.unbindMonidIntegration(teamId, integrationId),
 } as const

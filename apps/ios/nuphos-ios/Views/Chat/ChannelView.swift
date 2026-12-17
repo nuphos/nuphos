@@ -15,7 +15,12 @@ struct ChannelView: View {
     var openTask: (String, String) -> Void = { _, _ in }
     /// After the viewer leaves the chat from its members.
     var onLeft: () -> Void = {}
-    @State private var canOpenTask = false
+    /// Whether the viewer can open this 1:1 Bot's own Task: only once its
+    /// `botSession` read succeeded.
+    private var canOpenTask: Bool {
+        guard let bot = channel.botId else { return false }
+        return botSession?.sessionId == bot && botSession?.loaded == true && botSession?.loadError == nil
+    }
     /// The Bot whose details show, opened from its name (#2983): this chat's own,
     /// or one of yours tapped in a group chat, on its post or among the members.
     @State private var shownBot: ChatSession?
@@ -125,7 +130,8 @@ struct ChannelView: View {
                 }
             }
         }
-        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: AnyView(BotAccessCard(bot: bot))) { task in
+        let access = bot.loadDenied ? nil : AnyView(BotAccessCard(bot: bot))
+        return AgentSummaryPanel(session: bot, close: { shownBot = nil }, archive: {}, lead: AnyView(lead), access: access) { task in
             open(task.sessionId, title: task.displayTitle)
         }
         .environment(store)
@@ -144,10 +150,29 @@ struct ChannelView: View {
         openTask(task, title)
     }
 
+    private var liveVoicePartition: (visible: [ChannelPost], deferredCount: Int) {
+        LiveVoiceSession.partitionPosts(
+            channel.posts,
+            baselineIds: liveCall?.baselinePostIds ?? [],
+            callActive: liveCall?.isActive == true
+        )
+    }
+
     private var rows: [ChatRow] {
-        ChannelPost.items(posts: channel.posts, events: channel.events, typing: typing,
-                          questions: channel.questions.list, cards: cards, fallback: fallbackBot)
-            .map { ChatRow.channel(id: $0.id, item: $0.item) }
+        let activeCall = liveCall?.isActive == true
+        let partition = liveVoicePartition
+        var items = ChannelPost.items(
+            posts: partition.visible,
+            events: channel.events,
+            typing: activeCall ? [] : typing,
+            questions: channel.questions.list,
+            cards: cards,
+            fallback: activeCall ? nil : fallbackBot
+        )
+        if partition.deferredCount > 0 {
+            items.append((id: "live-voice.transcript-held", item: .voiceTranscriptHeld))
+        }
+        return items.map { ChatRow.channel(id: $0.id, item: $0.item) }
     }
 
     /// Compact fallback indicator when this 1:1 Bot's main Task or a sub-Task runs
@@ -235,22 +260,12 @@ struct ChannelView: View {
                     ToolbarItem(placement: .topBarTrailing) { more }
                 }
             }
-            .task(id: channel.botId) {
-                canOpenTask = false
+            .onChange(of: channel.botId, initial: true) { _, bot in
                 // Made before the details open: a sheet shown in the same update that
-                // sets what its content reads comes up empty.
-                botSession = channel.botId.map { session(of: $0, title: channel.title) }
-                guard let bot = channel.botId else { return }
-                await botSession?.load()
-                guard !Task.isCancelled, channel.botId == bot else { return }
-                if channel.agents.contains(where: { $0.sessionId == bot && $0.ownerId == channel.viewerId }) {
-                    canOpenTask = true
-                } else {
-                    // Channel membership alone does not grant session access.
-                    let detail = try? await NuphosAPI.conversationDetail(token: store.token, teamId: channel.teamId, sessionId: bot, tail: 1, displayed: false)
-                    guard !Task.isCancelled, channel.botId == bot else { return }
-                    canOpenTask = detail != nil
-                }
+                // sets what its content reads comes up empty. `AgentStore.session`
+                // owns the load in an unstructured task so view cancellation cannot
+                // abort it.
+                botSession = bot.map { session(of: $0, title: channel.title) }
             }
             .task(id: botPresenceState) {
                 guard channel.botId != nil, botPresenceState != nil else { return }
@@ -486,7 +501,10 @@ struct ChannelView: View {
             voiceUsage: $voiceUsage,
             liveCall: $liveCall,
             liveCallNotice: $liveCallNotice,
-            liveCallNeedsSubscription: $liveCallNeedsSubscription
+            liveCallNeedsSubscription: $liveCallNeedsSubscription,
+            onCallEnded: {
+                Task { await channel.refresh(force: true) }
+            }
         )
     }
 
@@ -670,6 +688,8 @@ struct ChannelView: View {
                 TypingRow(agents: agents, teamId: channel.teamId, fallback: fallback)
             case .card(let card):
                 ToolCardView(card: card) { openCard = card }
+            case .voiceTranscriptHeld:
+                VoiceTranscriptHeldLine()
             case .question(let question):
                 BotQuestionCard(
                     question: question,
@@ -989,6 +1009,27 @@ private struct PausedLine: View {
     }
 }
 
+/// Quiet single-line notice shown while live voice call messages wait until the call ends.
+private struct VoiceTranscriptHeldLine: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "waveform")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .accessibilityHidden(true)
+            Text("Voice call transcript will appear when the call ends")
+                .font(Theme.Text.caption)
+                .foregroundStyle(Theme.muted)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .overlay(Capsule().strokeBorder(Theme.hairline))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("live-voice.transcript-held")
+    }
+}
+
 /// One line under the chat while its agents work, as on Desktop (#5500): their
 /// faces, and — when one works alone — what it is doing in its own words, on
 /// the shimmering line a conversation's turn uses. Several at once are named
@@ -1119,6 +1160,7 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
     @Binding var liveCall: LiveVoiceSession?
     @Binding var liveCallNotice: LiveVoiceSession.EndReason?
     @Binding var liveCallNeedsSubscription: Bool
+    let onCallEnded: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -1152,6 +1194,7 @@ private struct LiveVoiceLifecycleModifier: ViewModifier {
             .onChange(of: liveCall?.phase) { _, phase in
                 guard case .ended(let reason) = phase else { return }
                 liveCall = nil
+                onCallEnded()
                 switch reason {
                 case .user:
                     break

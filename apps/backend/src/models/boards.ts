@@ -1,5 +1,7 @@
 import { db } from '@/lib/db'
 
+import type { AgentCredentialAccess } from '@/lib/agent/db'
+import type { DashboardRefreshCadence } from '@/models/dashboards'
 import type { ObjectId } from 'mongodb'
 
 export type BoardItem = {
@@ -7,6 +9,25 @@ export type BoardItem = {
   version: number
   /** Opaque JSON keeps user keys independent of BSON document semantics. */
   dataJson: string
+}
+
+/** A script that runs on a schedule or on request and writes what it emits into
+ *  the Board item with the same id. It runs like a Dashboard panel script. */
+export type BoardRunner = {
+  /** An ObjectId hex string, so the script token can carry it where a panel's carries its id. */
+  id: string
+  code: string
+  cadence: DashboardRefreshCadence | null
+  /** Set exactly when `cadence` is; the sweeper claims the runner once it is due. */
+  nextRunAt?: Date
+  /** Credentials the script may vend. Absent: a new conversation's default for `authoredBy`. */
+  credentialAccess?: AgentCredentialAccess
+  /** Whoever last saved the runner. It runs with their access. */
+  authoredBy: string
+  /** Held while a run is in flight. It expires, so a lost run never blocks the next one. */
+  runningUntil?: Date
+  createdAt: Date
+  updatedAt: Date
 }
 
 export type Board = {
@@ -21,6 +42,7 @@ export type Board = {
   /** When the board was pinned for the whole team. Absent when it is not pinned. */
   pinnedAt?: Date
   items: BoardItem[]
+  runners?: BoardRunner[]
   createdAt: Date
   updatedAt: Date
   deletedAt?: Date
@@ -31,6 +53,7 @@ export const boards = () => db().collection<Board>('boards')
 export async function ensureBoardIndexes() {
   await boards().createIndex({ teamId: 1, updatedAt: -1 })
   await boards().createIndex({ teamId: 1, folderId: 1 })
+  await boards().createIndex({ 'runners.nextRunAt': 1 }, { sparse: true })
   // Keep the owning team available to change streams when notifying readers of deletion.
   await boards().createIndex({ deletedAt: 1 }, { expireAfterSeconds: 3600 })
 }

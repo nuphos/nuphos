@@ -15,7 +15,7 @@ export function scriptedUpdates({ send, sessionId, text }) {
   if (text.includes('E2E_PLAIN_STEP')) plainStep({ send, sessionId, text })
 }
 
-const describedSteps = (text) => [...text.matchAll(/E2E_STEP:([^|]+)\|/g)]
+const describedSteps = (text) => [...text.matchAll(/E2E_(LAZY_)?STEP:([^|]+)\|/g)]
 // A chat reads its Bot's state every AGENT_SESSIONS_POLL_MS (4 s), so a step shorter
 // than that may pass between two readings and never reach the bubble. Every step here,
 // and the quiet after it, outlasts that reading.
@@ -50,6 +50,7 @@ function plainStep({ send, sessionId, text }) {
 
 // `E2E_STEP:<words>|` (#5087): MCP calls that say what they are for, one per part, each
 // running a while and ending before the next starts. Timed, so a held turn shows them pass.
+// `E2E_LAZY_STEP:<words>|` sends the call as Antigravity does, its arguments one level down.
 function workSteps({ send, sessionId, text }) {
   for (const [index, match] of describedSteps(text).entries()) {
     const toolCallId = randomUUID()
@@ -64,13 +65,19 @@ function workSteps({ send, sessionId, text }) {
       )
     const started = stepStarts(index)
 
+    const words = { description: match[2].trim() }
+
     update(
       {
         sessionUpdate: 'tool_call',
-        title: 'mcp__nuphos-tools__channel_read',
-        kind: 'other',
         status: 'in_progress',
-        rawInput: { description: match[1].trim() },
+        ...(match[1]
+          ? {
+              title: 'MCP Tool channel_read',
+              kind: 'execute',
+              rawInput: { ServerName: 'nuphos-tools', ToolName: 'channel_read', Arguments: words },
+            }
+          : { title: 'mcp__nuphos-tools__channel_read', kind: 'other', rawInput: words }),
       },
       started,
     )
