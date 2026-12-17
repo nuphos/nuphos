@@ -290,7 +290,7 @@ test('a runtime whose check gave no answer says so and checks again on request',
 
   try {
     assert.match(row.text(), /Could not tell if it is signed in/)
-    assert.equal(row.button('Sign in'), undefined, 'it is not shown as signed out')
+    assert.ok(row.button('Sign in'), 'a check that never answers must not remove Sign in')
     await act(() => row.button('Check again')?.click())
     assert.equal(refreshes, 1)
   } finally {

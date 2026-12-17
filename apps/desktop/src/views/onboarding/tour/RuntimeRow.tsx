@@ -30,12 +30,12 @@ export function RuntimeRow({
   provider: LocalAgentProvider
   status: LocalAgentStatus
 }) {
-  if (status === 'unknown') return <UnknownRow provider={provider} />
-  if (status !== 'signed-out') return <RowLayout provider={provider} status={status} />
+  if (status !== 'signed-out' && status !== 'unknown')
+    return <RowLayout provider={provider} status={status} />
   if (provider === 'claude-code' || provider === 'codex')
     return <CliSignInRow provider={provider} />
 
-  return <RuntimeSignInRow provider={provider} />
+  return <RuntimeSignInRow provider={provider} unknown={status === 'unknown'} />
 }
 
 /**
@@ -75,8 +75,8 @@ function RowLayout({
   )
 }
 
-/** An installed runtime whose own check gave no answer: ask it again. */
-function UnknownRow({ provider }: { provider: LocalAgentProvider }) {
+/** Asks the runtime again, for a check that got no answer. */
+function CheckAgainButton() {
   const [busy, setBusy] = useState(false)
   const check = () => {
     setBusy(true)
@@ -87,15 +87,9 @@ function UnknownRow({ provider }: { provider: LocalAgentProvider }) {
   }
 
   return (
-    <RowLayout
-      provider={provider}
-      status="unknown"
-      action={
-        <Button size="sm" variant="secondary" className="shrink-0" disabled={busy} onClick={check}>
-          {t('Check again')}
-        </Button>
-      }
-    />
+    <Button size="sm" variant="secondary" className="shrink-0" disabled={busy} onClick={check}>
+      {t('Check again')}
+    </Button>
   )
 }
 
@@ -156,7 +150,14 @@ function CliSignInRow({ provider }: { provider: CliLoginProvider }) {
  * needs the workspace it is registered in. A new account may not have that yet when the page
  * opens, so Sign in looks it up when pressed, and says where to go when there still is none.
  */
-function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
+function RuntimeSignInRow({
+  provider,
+  unknown = false,
+}: {
+  provider: LocalAgentProvider
+  /** The sign-in check got no answer: Sign in stays, as the check may never answer. */
+  unknown?: boolean
+}) {
   const findTarget = useSignInTarget(provider)
   const [target, setTarget] = useState<SignInTarget | null>(null)
   const [busy, setBusy] = useState(false)
@@ -176,17 +177,20 @@ function RuntimeSignInRow({ provider }: { provider: LocalAgentProvider }) {
     <>
       <RowLayout
         provider={provider}
-        status="signed-out"
+        status={unknown ? 'unknown' : 'signed-out'}
         action={
-          <Button
-            size="sm"
-            variant="secondary"
-            className="shrink-0"
-            disabled={busy}
-            onClick={() => void signIn()}
-          >
-            {missing ? t('Try again') : t('Sign in')}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            {unknown && <CheckAgainButton />}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="shrink-0"
+              disabled={busy}
+              onClick={() => void signIn()}
+            >
+              {missing ? t('Try again') : t('Sign in')}
+            </Button>
+          </div>
         }
         below={
           missing && (

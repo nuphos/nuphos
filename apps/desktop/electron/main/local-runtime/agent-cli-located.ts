@@ -3,7 +3,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { storeCli } from './agent-cli-find.ts'
+import { cmdShell } from '../../../../runtime/image/cmd-shell.mjs'
+
+import { npmShimTarget, storeCli } from './agent-cli-find.ts'
+import { LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
 
@@ -31,8 +34,13 @@ export async function locateCliByHand(
   provider: LocalAgentProvider,
   picked: string,
 ): Promise<void> {
-  await run(picked, ['--version'], { timeout: 5000 })
+  if (!LOCAL_AGENT_PROVIDERS.includes(provider)) throw new Error(`Unknown runtime ${provider}`)
+  const command = cmdShell(picked, ['--version'])
+
+  await run(command.file, command.args, { timeout: 5000, shell: command.shell })
+  const kept = npmShimTarget(picked)
+
   mkdirSync(dir, { recursive: true })
-  writeFileSync(locatedFile(dir), JSON.stringify({ ...readLocated(dir), [provider]: picked }))
-  storeCli[provider] = picked
+  writeFileSync(locatedFile(dir), JSON.stringify({ ...readLocated(dir), [provider]: kept }))
+  storeCli[provider] = kept
 }

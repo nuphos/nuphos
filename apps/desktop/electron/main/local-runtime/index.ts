@@ -192,10 +192,11 @@ export const startLocalCodexLogin = () => logins.start('codex')
 export const cancelLocalClaudeLogin = () => logins.cancel('claude-code')
 export const cancelLocalCodexLogin = () => logins.cancel('codex')
 
-/** The runtime follows the signed-in account: any change of session stops it first. */
+/** Keeps a CLI the person picked by hand as `provider`'s, when it runs. */
 export const locateAgent = (provider: LocalAgentProvider, file: string) =>
   locateCliByHand(dataDir(), provider, file)
 
+/** The runtime follows the signed-in account: any change of session stops it first. */
 export function initLocalRuntime(): void {
   loadLocatedClis(dataDir())
   sleep.initSleepPrevention(broadcastState)
