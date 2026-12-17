@@ -88,6 +88,7 @@ enum CredentialScopeTests {
         allSwitchTicksOnlyItsScope()
         anAllSelectionReachesLaterCredentials()
         robinhoodIsTickedOnlyByHand()
+        monidIsListedAndCanBeTurnedOff()
         print("Credential scope tests passed")
     }
 
@@ -291,5 +292,51 @@ enum CredentialScopeTests {
         let none = CredentialSelection(json: JSONValue.parse(#"{"githubInstallationIds":[]}"#)!)
         #expect(!github.contains(where: none.reaching(team).contains))
         #expect(CredentialSelection().reaching(team) == CredentialSelection())
+    }
+
+    /// Monid, from the plan and from the team's own key: ticked as the server reads the selection,
+    /// and an explicit empty list once turned off, since a missing key means the plan's is on.
+    private static func monidIsListedAndCanBeTurnedOff() {
+        let team = CredentialCatalog(json: JSONValue.parse(
+            #"{"awsRoles":[{"roleId":"aws","accountId":"1"}],"managedConnectors":[{"id":"monid","label":"Monid","status":"included","includedUsd":5,"spentUsd":0.42}],"monidIntegrations":[{"integrationId":"own","label":"Acme Monid","vaultItemName":"Monid key"}]}"#)!)
+        #expect(team.sections.map(\.provider.title) == ["AWS", "Monid", "Monid"])
+        guard let included = team.allItems.first(where: { $0.id == "monid" }), let own = team.allItems.first(where: { $0.id == "own" }) else {
+            Issue.record("Monid is missing from the credential list")
+            return
+        }
+        #expect(included.provider.logo == "logo-monid" && own.provider.logo == "logo-monid")
+        #expect(included.detail == "Included · \(0.42.formatted(.currency(code: "USD"))) / \(5.0.formatted(.currency(code: "USD")))")
+        #expect(own.label == "Acme Monid" && own.detail == "Vault · Monid key")
+        let spent = CredentialCatalog(json: JSONValue.parse(
+            #"{"managedConnectors":[{"id":"monid","label":"Monid","status":"exhausted","includedUsd":5,"spentUsd":5}]}"#)!)
+        #expect(spent.allItems.first?.detail == "Included · Limit reached")
+        // A question asking for Monid takes either.
+        #expect(team.answering(["monid"]).allItems.map(\.id) == ["monid", "own"])
+        #expect(team.answering(["aws"]).allItems.map(\.id) == ["aws"])
+
+        func shown(_ stored: String) -> CredentialSelection { CredentialSelection(json: JSONValue.parse(stored)!).reaching(team) }
+        func sent(_ selection: CredentialSelection) -> [String]? {
+            selection.json["managedConnectorIds"]?.arrayValue?.compactMap(\.stringValue)
+        }
+        // Only a missing key is all, and only for the plan's; null and [] are none.
+        let unset = shown(#"{"awsRoleIds":["aws"]}"#)
+        #expect(unset.contains(included) && !unset.contains(own))
+        for none in ["null", "[]"] {
+            let selection = shown(#"{"awsRoleIds":["aws"],"managedConnectorIds":\#(none)}"#)
+            #expect(!selection.contains(included), "\(none) shows Monid unticked")
+            #expect(sent(selection) == [], "\(none) stays none")
+        }
+        // Unticked or cleared, it is sent as none rather than left out.
+        var unticked = unset
+        unticked.toggle(included)
+        #expect(sent(unticked) == [])
+        var cleared = unset
+        cleared.clearAll(scope: .credentials)
+        #expect(sent(cleared) == [])
+        // A new conversation starts with both, as on the desktop.
+        var fresh = CredentialSelection()
+        fresh.selectDefaults(in: team)
+        #expect(sent(fresh) == ["monid"])
+        #expect(fresh.json["monidIntegrationIds"]?.arrayValue?.compactMap(\.stringValue) == ["own"])
     }
 }
