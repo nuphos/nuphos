@@ -88,18 +88,18 @@ export const installScenarios: Scenario[] = [
     },
   },
   {
-    // Whoever manages a computer may add an agent to it, and adding is what installs.
-    name: "a manager who is not the owner adds Claude Code to the owner's computer and it is installed there; a teammate who only uses it is refused",
+    // Whoever a computer is shared with may add an agent to it (#7535), and adding is what installs.
+    name: "a teammate the owner's computer is shared with adds Claude Code to it and it is installed there; one it is not shared with is refused",
     run: async (_page, stack) => {
       const computer = await startSecondComputer(stack, 'E2E shared mini')
 
       try {
         const { member, memberId } = await joinAsAdmin(stack, client(stack.apiUrl, stack.token))
-        const share = (managerIds: string[]) =>
+        const share = (userIds: string[]) =>
           client(stack.apiUrl, stack.token)(
             'PUT',
             `/agent/devices/${computer.deviceId}/share?teamId=${stack.teamId}`,
-            { level: 'full', everyone: false, userIds: [memberId], managerIds },
+            { level: userIds.length ? 'full' : 'off', everyone: false, userIds, managerIds: [] },
           )
         const add = () =>
           member('POST', `/agent/devices/${computer.deviceId}/agents`, {
@@ -108,14 +108,20 @@ export const installScenarios: Scenario[] = [
           })
         const installed = () => existsSync(join(computer.home, '.local', 'bin', 'claude'))
 
-        must((await share([])).status === 200, 'the computer to be shared for use')
+        must((await share([])).status === 200, 'the computer to be shared with no one')
         const refused = await add()
 
-        must(refused.status === 404, `use alone to be refused, got ${String(refused.status)}`)
-        must((await share([memberId])).status === 200, 'the teammate to be made a manager')
+        must(
+          refused.status === 404,
+          `a teammate it is not shared with to be refused, got ${String(refused.status)}`,
+        )
+        must((await share([memberId])).status === 200, 'the computer to be shared for use')
         const added = await add()
 
-        must(added.status === 201, `a manager to add it, got ${String(added.status)} ${added.text}`)
+        must(
+          added.status === 201,
+          `one who uses it to add it, got ${String(added.status)} ${added.text}`,
+        )
         await until('the computer to install Claude Code', async () => installed())
       } finally {
         await computer.stop()
