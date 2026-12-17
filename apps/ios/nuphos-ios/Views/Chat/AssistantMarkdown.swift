@@ -105,8 +105,6 @@ struct AssistantMarkdown: View {
         #if canImport(UIKit)
         theme.colors.body = .label
         theme.colors.code = .label
-        // A link, and so an `@mention` of a Bot or Task, reads in the design system's link color.
-        theme.colors.highlight = UIColor(Theme.link)
         theme.fonts.body = Theme.Text.uiFont(.body)
         theme.fonts.bold = Theme.Text.uiFont(.body, weight: .semibold)
         theme.fonts.italic = Theme.Text.italicUIFont(.body)
@@ -121,6 +119,21 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 12
         return theme
     }
+
+    #if canImport(UIKit)
+    /// An `@mention` of a Bot or Task is a link to its session; it reads in the design system's
+    /// link color, and every other link keeps the theme's.
+    static func mentionsColored(_ document: NSAttributedString) -> NSAttributedString {
+        let text = NSMutableAttributedString(attributedString: document)
+        document.enumerateAttribute(.link, in: NSRange(location: 0, length: document.length)) { value, range, _ in
+            let url = value as? URL ?? (value as? String).flatMap(URL.init(string:))
+            guard let url, SessionLink.target(in: url) != nil,
+                  document.attributedSubstring(from: range).string.hasPrefix("@") else { return }
+            text.addAttribute(.foregroundColor, value: UIColor(Theme.link), range: range)
+        }
+        return text
+    }
+    #endif
 
     /// A message in a bubble: a short gap between paragraphs, tight lists.
     static var bubbleTheme: MarkdownTheme {
@@ -396,6 +409,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
 
     /// Each `nuphos://` link becomes a chip that is still the link: a tap on it reports the link.
     override func applyDocument(_ document: NSAttributedString, newContextViews: [UIView], animated: Bool) {
+        let document = AssistantMarkdown.mentionsColored(document)
         textLabelView.accessibilityLabel = document.string
         guard let chips else { return super.applyDocument(document, newContextViews: newContextViews, animated: animated) }
         let text = NSMutableAttributedString(attributedString: document)
