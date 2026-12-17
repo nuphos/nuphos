@@ -30,22 +30,24 @@ export function PersonalAccountLines({
       <div className="t-collapse-inner px-px pb-px">
         {accounts.map((account) => (
           <div key={account.id} className="mt-1.5 flex items-center gap-2">
-            <p
-              className="min-w-0 flex-1 truncate text-[12.5px] text-secondary"
-              title={account.login}
-            >
-              {account.status === 'reconnect_required' ? (
-                <span className="font-medium text-main">{account.login}</span>
-              ) : (
-                <>
-                  {CONNECTED_AS[0]}
+            <p className="flex min-w-0 flex-1 text-[12.5px] text-secondary">
+              <span className="truncate" title={account.login}>
+                {account.status === 'reconnect_required' ? (
                   <span className="font-medium text-main">{account.login}</span>
-                  {CONNECTED_AS[1]}
-                </>
-              )}
-              {account.workspaceName && ` · ${account.workspaceName}`}
+                ) : (
+                  <>
+                    {CONNECTED_AS[0]}
+                    <span className="font-medium text-main">{account.login}</span>
+                    {CONNECTED_AS[1]}
+                  </>
+                )}
+                {account.workspaceName && ` · ${account.workspaceName}`}
+              </span>
               {account.status === 'reconnect_required' && (
-                <span className="text-warning"> · {t('Reconnect required')}</span>
+                <span className="shrink-0 whitespace-pre text-warning">
+                  {' '}
+                  · {t('Reconnect required')}
+                </span>
               )}
             </p>
             {account.status === 'reconnect_required' && (
