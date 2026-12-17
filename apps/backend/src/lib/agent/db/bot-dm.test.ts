@@ -10,7 +10,7 @@ let memory = portabilityDb()
 useDb({ db: (() => memory) as unknown as typeof dbActual.db })
 
 const { findLegacyBotDms, markBotDms } = await import('../bot-dm-backfill')
-const { findBotDm, isBotDm, isLegacyBotDm } = await import('./bot-dm')
+const { findBotDm, isBotDm, isLegacyBotDm, openBotDm } = await import('./bot-dm')
 const { agentConversations, agentMessages } = await import('./shared')
 
 const seed = (sessionId: string, extra: Record<string, unknown> = {}) =>
@@ -104,4 +104,53 @@ test('the backfill marks only legacy Bot DMs, reports without writing, and is id
   expect(await markBotDms(found.legacy)).toBe(0)
   expect((await findLegacyBotDms()).legacy).toEqual([])
   expect((await get('own-chat'))?.botToBot).toBeUndefined()
+})
+
+test('a message without a sender is a person speaking', async () => {
+  await seed('bare')
+  await agentMessages().insertOne({
+    sessionId: 'bare',
+    userId: 'owner',
+    index: 0,
+    role: 'user',
+    parts: [],
+    createdAt: new Date(),
+  } as never)
+
+  expect(await isLegacyBotDm((await get('bare'))!)).toBe(false)
+})
+
+test('opening the pair from either side gives the one record', async () => {
+  const first = await openBotDm('team', 'owner', ['a', 'b'], 'a and b')
+  const second = await openBotDm('team', 'other-owner', ['b', 'a'], 'b and a')
+
+  expect(first.created).toBe(true)
+  // Still without its Bots, so the caller adds them, whichever call made it.
+  expect(second).toEqual({ sessionId: first.sessionId, created: true })
+  expect((await get(first.sessionId))?.botToBot).toBe(true)
+})
+
+test('a record already holding the pair id, from another owner, is reused', async () => {
+  const { sessionId } = await openBotDm('team', 'owner', ['a', 'b'], 'a and b')
+
+  await agentConversations().deleteOne({ sessionId })
+  await seed(sessionId, { userId: 'other-owner', agentSessionIds: ['b'] })
+
+  expect(await openBotDm('team', 'owner', ['a', 'b'], 'a and b')).toEqual({
+    sessionId,
+    created: true,
+  })
+})
+
+test('a chat that grew at the pair id is left alone; the pair gets its own', async () => {
+  const { sessionId: derived } = await openBotDm('team', 'owner', ['a', 'b'], 'a and b')
+
+  await agentConversations().deleteOne({ sessionId: derived })
+  await seed(derived, { group: true })
+
+  const opened = await openBotDm('team', 'owner', ['a', 'b'], 'a and b')
+
+  expect(opened.created).toBe(true)
+  expect(opened.sessionId).not.toBe(derived)
+  expect((await get(derived))?.group).toBe(true)
 })

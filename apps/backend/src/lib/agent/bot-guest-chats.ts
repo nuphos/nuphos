@@ -92,9 +92,7 @@ function lastSeen(chat: AgentConversation, spans: GuestSpan[]) {
 
 /** The names of the Bots in these chats, by session. */
 async function botNames(chats: AgentConversation[]) {
-  const ids = [
-    ...new Set(chats.filter(isBotDm).flatMap((chat) => chat.agentSessionIds ?? [])),
-  ]
+  const ids = [...new Set(chats.filter(isBotDm).flatMap((chat) => chat.agentSessionIds ?? []))]
   const bots = ids.length
     ? await agentConversations()
         .find({ sessionId: { $in: ids } }, { projection: { sessionId: 1, title: 1 } })

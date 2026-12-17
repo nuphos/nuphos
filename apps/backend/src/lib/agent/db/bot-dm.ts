@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { upsertConversationShell } from './conversations'
 import { conversationParticipantIds } from './participants'
 import { agentConversations, agentMessages } from './shared'
@@ -29,10 +31,16 @@ export const isBotDm = (chat: BotDmShape & Pick<AgentConversation, 'botToBot'>) 
  * Whether the owner's own words are in the chat. A person's chat with two Bots has them; the
  * chat two Bots opened between themselves never does.
  */
-const personSpoke = async (chat: Pick<AgentConversation, 'sessionId' | 'userId'>) =>
+export const personSpoke = async (chat: Pick<AgentConversation, 'sessionId' | 'userId'>) =>
   Boolean(
     await agentMessages().findOne(
-      { sessionId: chat.sessionId, userId: chat.userId, 'metadata.sender.type': 'user' },
+      {
+        sessionId: chat.sessionId,
+        userId: chat.userId,
+        role: 'user',
+        // Any message without a sender, too, is a person's.
+        $nor: [{ 'metadata.sender.type': 'agent' }, { 'metadata.sender.type': 'system' }],
+      },
       { projection: { _id: 1 } },
     ),
   )
@@ -67,10 +75,21 @@ export async function findBotDm(teamId: string, pair: [string, string]) {
   return null
 }
 
+/** A record made for this pair, with no more than its Bots in it yet. */
+const isOfPair = (chat: AgentConversation, teamId: string, pair: [string, string]) =>
+  chat.teamId === teamId &&
+  chat.kind === 'channel' &&
+  !chat.external &&
+  !chat.group &&
+  (chat.agentSessionIds ?? []).every((id) => pair.includes(id)) &&
+  conversationParticipantIds(chat).length === 1
+
 /**
- * The Bot DM of two Bots: the one they already have, with its history, else a new record for
- * them to be added to, so a pair never has two (#7440). Its id comes from the pair, so two
- * calls at once reach the same record instead of making one each. `ownerId` only owns a new one.
+ * The Bot DM of two Bots: the one they already have, with its history, else a record for
+ * them to be added to, so a pair never has two (#7440). A new record's id comes from the pair,
+ * so two calls at once, from either Bot's owner, reach the same one. When a chat that has
+ * grown since (a person or a third Bot joined) holds that id, the new one gets its own.
+ * `ownerId` only owns a record made here.
  */
 export async function openBotDm(
   teamId: string,
@@ -90,19 +109,33 @@ export async function openBotDm(
 
     return { sessionId: existing.sessionId, created: false }
   }
-  const sessionId = Bun.randomUUIDv5(
+  const derived = Bun.randomUUIDv5(
     `${teamId}:${[...pair].toSorted((a, b) => a.localeCompare(b)).join(':')}`,
     'url',
   )
+  const held = () => agentConversations().findOne({ sessionId: derived })
+  const taken = await held()
 
-  await upsertConversationShell({
-    sessionId,
-    userId: ownerId,
-    teamId,
-    title,
-    firstMessage: '',
-    kind: 'channel',
-  })
+  if (taken && isOfPair(taken, teamId, pair)) return { sessionId: derived, created: true }
+  const sessionId = taken ? randomUUID() : derived
+
+  try {
+    await upsertConversationShell({
+      sessionId,
+      userId: ownerId,
+      teamId,
+      title,
+      firstMessage: '',
+      kind: 'channel',
+    })
+  } catch (error) {
+    // The other owner's call made it first; their record has the same id and another owner.
+    const winner = sessionId === derived && (await held())
+
+    if (!winner || !isOfPair(winner, teamId, pair)) throw error
+
+    return { sessionId: derived, created: true }
+  }
   await agentConversations().updateOne({ sessionId }, { $set: { botToBot: true } })
 
   return { sessionId, created: true }
