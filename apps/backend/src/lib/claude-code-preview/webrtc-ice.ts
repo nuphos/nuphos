@@ -22,3 +22,16 @@ export function iceServers(viewer: string, cfg: WebrtcConfig, now = Date.now()):
 
   return servers
 }
+
+/** What a viewer and a computer say to each other to set up WebRTC; the backend only passes it on. */
+const SIGNALS = new Set(['offer', 'answer', 'candidate', 'bye'])
+
+export const isSignal = (kind: string | undefined): boolean => SIGNALS.has(kind ?? '')
+
+export const signalKind = (data: string): string | undefined => {
+  try {
+    return (JSON.parse(data) as { rtc?: { kind?: string } }).rtc?.kind
+  } catch {
+    return undefined
+  }
+}

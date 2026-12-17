@@ -5,7 +5,7 @@
 import { recheckInvitation } from './desktop-invitation'
 import { SERVER_HANDSHAKE, clientInputFilter } from './rfb-client-input'
 import { runtimeDesktopTarget } from './runtime-desktop'
-import { iceServers } from './webrtc-ice'
+import { iceServers, isSignal, signalKind } from './webrtc-ice'
 
 import type { Invited } from './desktop-invitation'
 import type { RuntimeDesktopTarget } from './runtime-desktop'
@@ -23,17 +23,6 @@ import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
 const MAX_FRAME_CHARS = 64 * 1024
 /** Base64 characters that hold the server's handshake, whole groups of four. */
 const HANDSHAKE_CHARS = Math.ceil(SERVER_HANDSHAKE / 3) * 4
-
-/** What a viewer and a computer say to each other to set up WebRTC; the backend only passes it on. */
-const SIGNALS = new Set(['offer', 'answer', 'candidate', 'bye'])
-
-const signalKind = (data: string): string | undefined => {
-  try {
-    return (JSON.parse(data) as { rtc?: { kind?: string } }).rtc?.kind
-  } catch {
-    return undefined
-  }
-}
 
 /** Relays the client's frames to one `vnc` stream on the Box's tunnel and back. */
 export function runtimeDesktopEvents(
@@ -99,8 +88,10 @@ export function runtimeDesktopEvents(
 
       if (frame.rtc) {
         if (frame.rtc.kind === 'hello')
-          void hello().catch(() => { toViewer('{"rtc":{"kind":"unsupported"}}'); })
-        else if (signaling && SIGNALS.has(frame.rtc.kind ?? ''))
+          void hello().catch(() => {
+            toViewer('{"rtc":{"kind":"unsupported"}}')
+          })
+        else if (signaling && isSignal(frame.rtc.kind))
           stream.send(JSON.stringify({ t: 'rtc', rtc: frame.rtc }))
 
         return
@@ -123,7 +114,9 @@ export function runtimeDesktopEvents(
       // A viewer that asks gets the server's bytes as binary messages, a quarter fewer than base64.
       const binary = ws.url?.searchParams.get('binary') === '1'
 
-      toViewer = (data) => { ws.send(data); }
+      toViewer = (data) => {
+        ws.send(data)
+      }
 
       stream.addEventListener('open', () => {
         stream.send(
@@ -144,7 +137,7 @@ export function runtimeDesktopEvents(
           // Base64 never starts with a brace: a signal from the computer, passed on once asked for.
           const kind = signalKind(data)
 
-          if (signaling && SIGNALS.has(kind ?? '')) ws.send(data)
+          if (signaling && isSignal(kind)) ws.send(data)
         } else if (typeof data === 'string') {
           // The filter keeps only the handshake, so a frame's start is all it needs decoded.
           input.server(Buffer.from(data.slice(0, HANDSHAKE_CHARS), 'base64'))
