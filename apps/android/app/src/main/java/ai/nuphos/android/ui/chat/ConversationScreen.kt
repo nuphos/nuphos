@@ -367,6 +367,9 @@ fun ConversationScreen(
             // The transcript runs on behind what's laid over its bottom edge, down to the composer's rounded card.
             var bottomInset by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
+            // While one of its replies is read aloud, a capsule above the transcript stops it, as iOS's ReadAloudBar.
+            // It takes its own room, so it never covers a reply.
+            ReadAloudStatus(session.sessionId)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     // iOS `ProgressView().tint(Theme.muted)` (ConversationView.swift:155).
@@ -399,8 +402,6 @@ fun ConversationScreen(
                         }
                     } }
                 }
-                // While one of its replies is read aloud, a capsule at the top stops it, as iOS's ReadAloudBar.
-                ReadAloudStatus(session.sessionId, Modifier.align(Alignment.TopCenter))
                 val behindComposer = chatCanvas
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     // Rows show past the card's top and sides, but not as a cut-off line under it.

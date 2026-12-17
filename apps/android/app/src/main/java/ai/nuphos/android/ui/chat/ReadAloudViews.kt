@@ -25,6 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -93,6 +101,7 @@ private object ReadAloudMetrics {
     val button: Dp = 32.dp
     val outerHorizontal: Dp = 16.dp
     val outerTop: Dp = 8.dp
+    val outerBottom: Dp = 4.dp
 }
 
 /**
@@ -101,10 +110,27 @@ private object ReadAloudMetrics {
  */
 @Composable
 internal fun ReadAloudStatus(scopeId: String, modifier: Modifier = Modifier) {
+    val reading = ReadAloud.isReadingIn(scopeId)
     val notice = ReadAloud.notice
-    if (ReadAloud.isReadingIn(scopeId)) ReadAloudBar(modifier)
-    else if (notice != null) ReadAloudNotice(notice, modifier)
+    val visible = reading || notice != null
+    // What was shown stays put while it slides away, rather than going blank first.
+    val held = remember { HeldStatus() }
+    if (visible) { held.reading = reading; held.notice = notice }
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier.fillMaxWidth(),
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        // Its own row above the transcript, so it never covers a message.
+        Box(Modifier.fillMaxWidth().padding(bottom = ReadAloudMetrics.outerBottom), contentAlignment = Alignment.Center) {
+            val last = held.notice
+            if (held.reading) ReadAloudBar(Modifier) else if (last != null) ReadAloudNotice(last, Modifier)
+        }
+    }
 }
+
+private class HeldStatus(var reading: Boolean = false, var notice: ReadAloud.Notice? = null)
 
 @Composable
 private fun ReadAloudCapsule(modifier: Modifier, content: @Composable () -> Unit) {

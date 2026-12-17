@@ -192,11 +192,20 @@ class ReadAloudFixtureDeviceTest {
         shot("$prefix-reading")
     }
 
+    /** The capsule sits in its own row above the transcript, never over the message being read. */
+    private fun assertBarClearOf(words: String) {
+        compose.waitForIdle()
+        val bar = compose.onNodeWithTag("read-aloud-bar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithText(words, substring = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("The bar ($bar) covers the message ($text)", bar.bottom <= text.top)
+    }
+
     @Test fun aTaskReplyReadsAloudAndTheBarStopsIt() {
         renderTask()
         compose.waitUntil(5_000) { has("release checklist", substring = true) }
         readFromMenu("release checklist", "task")
         compose.onNodeWithText("Reading aloud").assertIsDisplayed()
+        assertBarClearOf("release checklist")
         compose.onNodeWithTag("read-aloud-stop", useUnmergedTree = true).performClick()
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle && !tagged("read-aloud-bar") }
     }
@@ -217,6 +226,7 @@ class ReadAloudFixtureDeviceTest {
     @Test fun cABotChatPostReadsAloud() {
         renderBotChat()
         readFromMenu("Deploy finished", "bot")
+        assertBarClearOf("Deploy finished")
         compose.onNodeWithTag("read-aloud-stop", useUnmergedTree = true).performClick()
         compose.waitUntil(3_000) { ReadAloud.state == ReadAloud.State.Idle }
     }

@@ -974,8 +974,10 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
             sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
             wakeLine = { session.showsWakeLine(it.id) })
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-        LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
+        // While one of its posts is read aloud, a capsule above the transcript stops it, as iOS's ReadAloudBar.
+        // It takes its own room, so it never covers a post.
+        ai.nuphos.android.ui.chat.ReadAloudStatus(session.channelId)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
@@ -1014,9 +1016,6 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                     }
                 }
             }
-        }
-        // While one of its posts is read aloud, a capsule at the top stops it, as iOS's ReadAloudBar.
-        ai.nuphos.android.ui.chat.ReadAloudStatus(session.channelId, Modifier.align(Alignment.TopCenter))
         }
         // A light capsule centred in the strip: a chevron, then how many posts came in below.
         // The strip opens and closes with it; the button says the count aloud.
