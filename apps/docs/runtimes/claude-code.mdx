@@ -1,0 +1,129 @@
+---
+title: "Claude Code"
+description: "Install, sign in to, and run Anthropic's Claude Code as a Nuphos runtime using a Claude account, API key, Vault token, or gateway."
+---
+
+This page helps you install, sign in to, and run **Claude Code** (`claude`) as a runtime in Nuphos.
+
+A **runtime** is one coding tool installed and signed in on a **computer** — your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where Claude Code runs
+
+| Computer | Supported | How `claude` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes | Installed for you |
+| **Your laptop or desktop** | macOS, Linux, Windows | Installed by Nuphos when missing, or install manually |
+| **Your own server** | Linux, macOS, or Docker | Installed by Nuphos, manually, or via `ghcr.io/nuphos/runtime:<tag>-claude-code` |
+
+## Requirements and installation
+
+Claude Code requires **Claude Code 2.1.326 or newer**. Older versions cannot receive Nuphos tool configuration when starting a session, so Nuphos blocks versions below `2.1.326` until you update.
+
+When you add Claude Code from **Settings** → **Computers**, Nuphos installs `claude` automatically if it is missing. To install or update it yourself, run Anthropic's installer:
+
+<CodeGroup>
+
+```bash macOS and Linux
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+```powershell Windows
+irm https://claude.ai/install.ps1 | iex
+```
+
+</CodeGroup>
+
+Nuphos checks your `PATH`, `~/.local/bin`, `~/.claude/local`, Homebrew/system folders, and the CLI bundled inside the Claude desktop app (including Microsoft Store installs on Windows). If `claude` lives elsewhere, choose **Locate…** next to Claude Code under **Not installed** during setup.
+
+## Choose how to sign in
+
+| Method | Best for | Usage tracking in Nuphos |
+| --- | --- | --- |
+| **Claude account** | Claude Pro, Max, or Team subscriptions | Yes (5-hour and weekly windows) |
+| **Anthropic API key** | Direct Anthropic Console billing | No (shows as unknown) |
+| **Token from Vault** | Sharing a long-lived setup token across computers | Indirect (see note below) |
+| **Custom provider** | An Anthropic-compatible gateway, Amazon Bedrock, Google Vertex AI, or Microsoft Foundry | No (shows as unknown) |
+
+### Sign in with your Claude account or API key
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
+  </Step>
+  <Step title="Add or open Claude Code">
+    Choose **+** → **Claude Code** (or **Sign in to Claude Code** if already added), or select the dimmed Claude Code tile and choose **Sign in**.
+  </Step>
+  <Step title="Pick a sign-in method">
+    - **Claude account:** Choose **Sign in with Claude**, approve access in your browser, and paste the code back into Nuphos if prompted.
+    - **Anthropic API key:** Choose **Sign in with an API key** and paste your `sk-ant-...` key from the Anthropic Console.
+  </Step>
+</Steps>
+
+You'll know it worked when Claude Code shows **Online** on the computer's card.
+
+Nuphos runs Claude Code with an isolated configuration folder so your personal terminal hooks, plugins, skills, and `CLAUDE.md` files do not leak into team Tasks. On macOS, your laptop's default Claude Code runtime reuses your Keychain sign-in automatically.
+
+### Use a token from Vault
+
+You can sign in Claude Code on a computer using a long-lived token stored in your [Vault](/security/vault):
+
+<Steps>
+  <Step title="Create a token">
+    Run `claude setup-token` in a terminal to generate a long-lived token.
+  </Step>
+  <Step title="Save and share in Vault">
+    Save the token in your [Vault](/security/vault) and share that Vault item with the computer running Claude Code.
+  </Step>
+  <Step title="Select the token">
+    In Claude Code's sign-in dialog, choose **Use a token from Vault** and pick the Vault item.
+  </Step>
+</Steps>
+
+You'll know it worked when Claude Code shows **Online** and lists the Vault item on its card. The runtime reads the token each time it starts, and unsharing the item signs the runtime out.
+
+<Note>
+  A Vault token cannot query Claude plan usage directly, so Nuphos sends a one-token message and reads usage from the reply. Because each read is a real message, it can start a new 5-hour usage window on an idle account.
+</Note>
+
+### Use a custom provider or cloud gateway
+
+- **On this computer (desktop app):** Open Claude Code's details under **Settings** → **Computers**, choose **Set up** under **Custom provider**, enter your gateway's **Base URL**, **API key**, and optional **Model IDs**, then choose **Test connection** and **Save**. You can also choose **Custom endpoint** in **Provider** when adding a new Claude Code runtime.
+- **On a server or Docker running `nuphos agent`:** Standard Claude Code environment variables set in the operator's environment are passed through automatically, including `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK` (with AWS variables), `CLAUDE_CODE_USE_VERTEX` (with `ANTHROPIC_VERTEX_PROJECT_ID` and `CLOUD_ML_REGION`), and `CLAUDE_CODE_USE_FOUNDRY` (with Foundry variables).
+
+### Running Claude Code in Docker
+
+Use the `ghcr.io/nuphos/runtime:<tag>-claude-code` image as described in [Use your own server](/runtimes/your-server#run-it-in-docker). Sign in through the Nuphos app or with **Use a token from Vault** — running a plain `docker exec … claude auth login` writes to the container's default home instead of the runtime's isolated directory and leaves the runtime signed out.
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model, reasoning effort, and fast mode in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage windows:** For Claude account sign-ins, Nuphos reports **5-hour**, **Weekly**, **Weekly · Opus**, and **Weekly · Sonnet** windows with reset times in **Settings** → **Computers**.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) so work continues automatically if Claude Code hits a usage limit.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Nuphos says my Claude Code version is too old">
+    Claude Code **2.1.326 or newer** is required. Run Anthropic's installer above (or update the Claude desktop app if Nuphos uses its bundled binary), then check again.
+  </Accordion>
+  <Accordion title="Docker runtime stays signed out after running claude auth login">
+    A joined container keeps Claude Code's credentials inside an isolated config directory on its data volume. Sign in from **Settings** → **Computers** in the Nuphos app (or use a Vault token) instead of `docker exec`.
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Vault" icon="lock" href="/security/vault">
+    Store and share long-lived tokens securely with your computers.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime when Claude Code runs out of usage.
+  </Card>
+</CardGroup>
