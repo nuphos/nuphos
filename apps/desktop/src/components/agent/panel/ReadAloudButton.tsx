@@ -1,15 +1,9 @@
-import { Pause, Play, Square, Volume2 } from 'lucide-react'
+import { Square, Volume2 } from 'lucide-react'
 import { useCallback, useEffect, useRef } from 'react'
 
 import { locale, t } from '../../../i18n'
 import { isMac } from '../../../lib/platform'
-import {
-  loadVoices,
-  pauseReadAloud,
-  resumeReadAloud,
-  startReadAloud,
-  stopReadAloud,
-} from '../../../lib/readAloud/player'
+import { loadVoices, startReadAloud, stopReadAloud } from '../../../lib/readAloud/player'
 import { toSpeakableText } from '../../../lib/readAloud/speakableText'
 import { detectSpeechLanguage, pickVoice } from '../../../lib/readAloud/speechLanguage'
 import { useReadAloudStatus } from '../../../lib/readAloud/useReadAloudStatus'
@@ -58,17 +52,15 @@ async function read(key: string, markdown: string) {
   startReadAloud(key, speakable.chunks, voice)
 }
 
-/** Read aloud, then pause/resume and stop while this reply is playing. */
+/** One button in one place: a speaker reads the reply, a stop square while it plays. */
 export function ReadAloudButton({ messageKey, text }: { messageKey: string; text: string }) {
-  const status = useReadAloudStatus(messageKey)
-  const onMain = useCallback(() => {
-    if (status === 'playing') pauseReadAloud()
-    else if (status === 'paused') resumeReadAloud()
+  const playing = useReadAloudStatus(messageKey) === 'playing'
+  const onClick = useCallback(() => {
+    if (playing) stopReadAloud(messageKey)
     else void read(messageKey, text)
-  }, [status, messageKey, text])
+  }, [playing, messageKey, text])
 
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const active = status !== 'idle'
 
   // Closing the conversation unmounts its replies: stop the one reading.
   useEffect(() => () => stopReadAloud(messageKey), [messageKey])
@@ -78,7 +70,7 @@ export function ReadAloudButton({ messageKey, text }: { messageKey: string; text
   useEffect(() => {
     const button = buttonRef.current
 
-    if (!active || !button) return
+    if (!playing || !button) return
     const timer = window.setInterval(() => {
       if (!button.isConnected || button.closest('[inert]') || !button.checkVisibility()) {
         stopReadAloud(messageKey)
@@ -86,42 +78,24 @@ export function ReadAloudButton({ messageKey, text }: { messageKey: string; text
     }, HIDDEN_CHECK_MS)
 
     return () => window.clearInterval(timer)
-  }, [active, messageKey])
+  }, [playing, messageKey])
 
-  let label = t('Read aloud')
-  let Icon = Volume2
-
-  if (status === 'playing') {
-    label = t('Pause reading')
-    Icon = Pause
-  } else if (status === 'paused') {
-    label = t('Resume reading')
-    Icon = Play
-  }
+  const label = playing ? t('Stop reading') : t('Read aloud')
 
   return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={onMain}
-        className={active ? `${BUTTON} bg-state-selected text-main` : BUTTON}
-        title={label}
-        aria-label={label}
-      >
-        <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
-      </button>
-      {active && (
-        <button
-          type="button"
-          onClick={() => stopReadAloud(messageKey)}
-          className={BUTTON}
-          title={t('Stop reading')}
-          aria-label={t('Stop reading')}
-        >
-          <Square className="h-3 w-3" strokeWidth={2} fill="currentColor" />
-        </button>
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={onClick}
+      className={playing ? `${BUTTON} bg-state-selected text-main` : BUTTON}
+      title={label}
+      aria-label={label}
+    >
+      {playing ? (
+        <Square className="h-3 w-3" strokeWidth={2} fill="currentColor" />
+      ) : (
+        <Volume2 className="h-3.5 w-3.5" strokeWidth={1.8} />
       )}
-    </>
+    </button>
   )
 }

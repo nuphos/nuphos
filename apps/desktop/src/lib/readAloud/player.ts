@@ -1,7 +1,7 @@
 // The one reply being read aloud, app-wide. speechSynthesis is a single queue
 // per page, so starting a reply cancels whatever was playing.
 
-export type ReadAloudStatus = 'idle' | 'playing' | 'paused'
+export type ReadAloudStatus = 'idle' | 'playing'
 export type ReadAloudState = { key: string | null; status: ReadAloudStatus }
 
 const IDLE: ReadAloudState = { key: null, status: 'idle' }
@@ -64,18 +64,6 @@ export function stopReadAloud(key?: string) {
   if (state !== IDLE) set(IDLE)
 }
 
-export function pauseReadAloud() {
-  if (state.status !== 'playing') return
-  synth()?.pause()
-  set({ ...state, status: 'paused' })
-}
-
-export function resumeReadAloud() {
-  if (state.status !== 'paused') return
-  synth()?.resume()
-  set({ ...state, status: 'playing' })
-}
-
 /** Read `chunks` for `key`, one utterance after another. */
 export function startReadAloud(
   key: string,
@@ -86,8 +74,6 @@ export function startReadAloud(
 
   if (!s || chunks.length === 0) return
   stopReadAloud()
-  // A queue cancelled while paused stays paused in Chromium.
-  if (s.paused) s.resume()
   const mine = generation
   const speakFrom = (index: number) => {
     if (mine !== generation) return

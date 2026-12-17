@@ -143,7 +143,7 @@ export function AssistantMessageActions({
     )
   }
 
-  const reading = useReadAloudStatus(messageKey ?? '') !== 'idle'
+  const reading = useReadAloudStatus(messageKey ?? '') === 'playing'
 
   return (
     <div
