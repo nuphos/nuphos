@@ -154,6 +154,8 @@ fun ChannelScreen(
     val teamId = store.selectedTeam?.id
     val session = remember(store, teamId, store.workspaceRevision, AiAccess.revision, sessionId) { store.channelSession(sessionId) }
     if (session == null) { LaunchedEffect(Unit) { onBack() }; return }
+    // Read aloud plays only while this chat is on screen and the app is in the foreground.
+    ai.nuphos.android.ui.chat.ReadAloudLifecycle(session.channelId)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Only while on screen and in the foreground: polled every 4 s like Desktop and iOS, and read
     // up to its newest activity. Coming back reads it at once and marks what arrived meanwhile.
@@ -972,7 +974,8 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
             sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
             wakeLine = { session.showsWakeLine(it.id) })
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
@@ -1011,6 +1014,9 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                     }
                 }
             }
+        }
+        // While one of its posts is read aloud, a capsule at the top stops it, as iOS's ReadAloudBar.
+        ai.nuphos.android.ui.chat.ReadAloudStatus(session.channelId, Modifier.align(Alignment.TopCenter))
         }
         // A light capsule centred in the strip: a chevron, then how many posts came in below.
         // The strip opens and closes with it; the button says the count aloud.
@@ -1107,10 +1113,18 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
+    val readAloudLabel = stringResource(R.string.read_aloud)
+    val stopReadingLabel = stringResource(R.string.read_aloud_stop)
     // Whoever may post may react, as on Desktop; a record Nuphos left is not a post to react to.
     val canReact = canReply && viewer != null
     val reactions = session.reactionDrafts.shown(post.id, post.reactions)
     var picking by remember(post.id) { mutableStateOf(false) }
+    // A Bot's stored post can be read aloud with the device's voice (#6007).
+    val postStore = LocalAgentStore.current
+    val readAloud = if (post.isAgent && !post.sending && post.text.isNotEmpty())
+        ai.nuphos.android.ui.chat.rememberReadAloudEntry(post.id, session.channelId) {
+            ai.nuphos.android.ui.chat.SessionMention.named(post.text, postStore::title)
+        } else null
     val setReaction = ai.nuphos.android.ui.chat.rememberReactionSetter { emoji, add -> viewer != null && session.react(post, emoji, viewer, add) }
     // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
     SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
@@ -1129,7 +1143,12 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             .combinedClickable(enabled = !selecting, interactionSource = null, indication = null, onClick = {},
                 onLongClickLabel = stringResource(R.string.chats_post_actions), onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
-            .semantics { if (post.text.isNotEmpty()) customActions = listOf(CustomAccessibilityAction(selectText) { selecting = true; true }) },
+            .semantics {
+                customActions = listOfNotNull(
+                    if (post.text.isNotEmpty()) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
+                    readAloud?.let { entry -> CustomAccessibilityAction(if (entry.reading) stopReadingLabel else readAloudLabel) { entry.toggle(); true } },
+                )
+            },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MenuMotion(menu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1137,6 +1156,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                         onClick = { menu = false; session.reply(post) })
                     if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                         onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
+                    readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
                     if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                         onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
                     if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
