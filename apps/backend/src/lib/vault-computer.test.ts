@@ -15,7 +15,7 @@ function deps(overrides: Partial<VaultComputerDeps> = {}) {
   const value: VaultComputerDeps = {
     computer: async (actorId) => {
       if (actorId !== 'aaaaaaaaaaaaaaaaaaaaaaaa')
-        throw new AppError(403, 'device_manage_required', 'no')
+        throw new AppError(404, 'device_not_found', 'no')
 
       return { userId: 'owner', deviceId: 'box-1', label: 'Build box' }
     },
@@ -100,12 +100,12 @@ describe('addComputerToVault', () => {
     expect(calls.commands).toEqual([])
   })
 
-  test('nothing runs for someone who may not run commands there', async () => {
+  test('nothing runs for someone the computer is not shared with', async () => {
     const denied = deps()
 
     await expect(
       addComputerToVault('bbbbbbbbbbbbbbbbbbbbbbbb', 't1', 'box-1', denied.value),
-    ).rejects.toMatchObject({ status: 403 })
+    ).rejects.toMatchObject({ status: 404 })
     expect(denied.calls.commands).toEqual([])
   })
 
