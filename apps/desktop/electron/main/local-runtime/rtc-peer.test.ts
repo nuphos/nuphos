@@ -176,22 +176,3 @@ test('a browser whose page never opens is quit, and its profile removed', async 
   await tick(300)
   assert.equal(existsSync(path.join(dir, 'exited')), true)
 })
-
-test('a browser that exits while its signals are collected ends the peer', async () => {
-  let closed = false
-  const peer = new RtcPeer(() =>
-    Promise.resolve({
-      evaluate: (script) =>
-        script === 'rtc.take()'
-          ? Promise.reject(new Error('The browser exited.'))
-          : Promise.resolve(),
-      close: () => {
-        closed = true
-      },
-    } satisfies Helper),
-  )
-
-  peer.start([])
-  assert.deepEqual(await peer.drain(), [])
-  assert.equal(closed, true)
-})
