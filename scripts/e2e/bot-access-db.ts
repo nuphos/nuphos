@@ -96,10 +96,27 @@ export function storeConversation(stack: Stack, sessionId: string, chat: object 
     const client = await new MongoClient(process.argv[1]).connect()
     const chats = client.db('nuphos_e2e').collection('agent_conversations')
     const chat = JSON.parse(process.argv[3])
-    if (chat) await chats.insertOne({ sessionId: process.argv[2], createdAt: new Date(), updatedAt: new Date(), ...chat })
+    if (chat) await chats.insertOne({ sessionId: process.argv[2], createdAt: new Date(), updatedAt: new Date(), lastActiveAt: new Date(), ...chat })
     else await chats.deleteOne({ sessionId: process.argv[2] })
     await client.close()`,
     sessionId,
     JSON.stringify(chat),
+  )
+}
+
+/** Stores messages for a conversation, or removes its messages when `messages` is null. */
+export function storeMessages(stack: Stack, sessionId: string, messages: object[] | null) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const col = client.db('nuphos_e2e').collection('agent_messages')
+    const items = JSON.parse(process.argv[3])
+    if (items) await col.insertMany(items.map((item: Record<string, unknown>) => ({ sessionId: process.argv[2], createdAt: new Date(), ...item })))
+    else await col.deleteMany({ sessionId: process.argv[2] })
+    await client.close()`,
+    sessionId,
+    JSON.stringify(messages),
   )
 }
