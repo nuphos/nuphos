@@ -2182,6 +2182,7 @@
   "Google OAuth client": "Client OAuth Google",
   "Google OAuth client removed": "Client OAuth Google supprimé",
   "Google OAuth client saved": "Client OAuth Google enregistré",
+  "Google account": "Compte Google",
   "Got it": "Compris",
   "Grafana URL": "URL Grafana",
   "Grafana URL must start with http(s)://": "L’URL Grafana doit commencer par http(s)://",

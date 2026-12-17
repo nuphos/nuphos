@@ -2182,6 +2182,7 @@
   "Google OAuth client": "Google OAuth 用戶端",
   "Google OAuth client removed": "已移除 Google OAuth 用戶端",
   "Google OAuth client saved": "已儲存 Google OAuth 用戶端",
+  "Google account": "Google 帳號",
   "Got it": "知道了",
   "Grafana URL": "Grafana 網址",
   "Grafana URL must start with http(s)://": "Grafana 網址必須以 http(s):// 開頭",

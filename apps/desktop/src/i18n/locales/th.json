@@ -2182,6 +2182,7 @@
   "Google OAuth client": "Google OAuth client",
   "Google OAuth client removed": "ลบ Google OAuth client แล้ว",
   "Google OAuth client saved": "บันทึก Google OAuth client แล้ว",
+  "Google account": "บัญชี Google",
   "Got it": "เข้าใจแล้ว",
   "Grafana URL": "URL ของ Grafana",
   "Grafana URL must start with http(s)://": "URL ของ Grafana ต้องขึ้นต้นด้วย http(s)://",

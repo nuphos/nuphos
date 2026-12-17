@@ -2182,6 +2182,7 @@
   "Google OAuth client": "Google OAuth クライアント",
   "Google OAuth client removed": "Google OAuth クライアントを削除しました",
   "Google OAuth client saved": "Google OAuth クライアントを保存しました",
+  "Google account": "Google アカウント",
   "Got it": "OK",
   "Grafana URL": "Grafana URL",
   "Grafana URL must start with http(s)://": "Grafana URL は http(s):// で始まる必要があります",

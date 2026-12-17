@@ -166,6 +166,8 @@ Antigravity 已安裝但尚未登入時，會顯示**登入以使用你的訂閱
 
 你不一定要用 Google 帳號登入。你可以提供 Antigravity 一組 Gemini API 金鑰，或使用你 Google Cloud 專案中的 Vertex AI。
 
+新增 Antigravity 執行環境時，**新的 Antigravity 執行環境**對話框就有相同的**提供者**選項。在那裡選擇**自訂端點**或 **Google Cloud** 並填寫下列欄位即可，不需要下面的步驟。要修改既有的執行環境，請使用它的詳細資料：
+
 <Note>
   在 Nuphos 桌面應用程式中，在終端機設定 `GEMINI_API_KEY` 並不會傳給 Antigravity，因此請改在 Nuphos 的**自訂供應商**中輸入金鑰。在執行 `nuphos agent` 的伺服器或 Docker 容器上，操作者環境中的 `GEMINI_API_KEY` 與 `GOOGLE_GEMINI_BASE_URL`（若設定了 `AGY_ADC_AUTH`，則是 Vertex AI 的變數）會直接傳遞。
 </Note>
