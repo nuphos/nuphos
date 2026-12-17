@@ -29,14 +29,22 @@ export function roleOptions(everyone: boolean): AccessRole[] {
   return everyone ? ['use'] : ['none', 'use']
 }
 
-/** The request that saves these roles. It names no managers; the backend has none since #7535. */
+/**
+ * The request that saves these roles. It clears `managerIds`: a backend from before #7535 keeps
+ * the managers a request leaves out, so a former manager set to No access would keep using it.
+ */
 export function shareRequest(
   roles: ReadonlyMap<string, AccessRole>,
   everyone: boolean,
 ): LocalShareInput {
   const userIds = [...roles].filter(([, role]) => role === 'use').map(([id]) => id)
 
-  return { level: everyone || userIds.length > 0 ? 'full' : 'off', everyone, userIds }
+  return {
+    level: everyone || userIds.length > 0 ? 'full' : 'off',
+    everyone,
+    userIds,
+    managerIds: [],
+  }
 }
 
 /** Someone changed who may use it since the dialog loaded; saving would undo that. */
