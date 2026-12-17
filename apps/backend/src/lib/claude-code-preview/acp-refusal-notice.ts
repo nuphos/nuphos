@@ -76,11 +76,12 @@ const CLAUDE_AUTH_FAILED =
   /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b)/u
 /**
  * Credits run out, kept apart to hold each pattern's complexity down: Codex's workspace, OpenCode's
- * newer `Free usage exceeded` and an OpenRouter balance too low for the request (`This request
- * requires more credits, or fewer max_tokens.`).
+ * newer `Free usage exceeded`, an OpenRouter balance too low for the request (`This request
+ * requires more credits, or fewer max_tokens.`) and DeepSeek's 402 as DeepSeek Harness fails the
+ * turn (`turn failed: Insufficient Balance`).
  */
 const CREDITS_EXHAUSTED =
-  /^(?:Your workspace is out of credits|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits))\b/u
+  /^(?:Your workspace is out of credits|(?:turn failed: )?Insufficient Balance|(?:The model provider refused the request: )?(?:Free usage exceeded|This request requires more credits))\b/u
 const isUsageLimitNotice = (n: string) => CLAUDE_USAGE_LIMIT.test(n) || CREDITS_EXHAUSTED.test(n)
 const isProductStateNotice = (n: string) => isUsageLimitNotice(n) || CLAUDE_AUTH_FAILED.test(n)
 
