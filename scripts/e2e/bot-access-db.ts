@@ -72,3 +72,34 @@ export function linkResource(stack: Stack, sessionId: string, resource: object |
     JSON.stringify(resource),
   )
 }
+
+/** A conversation record as stored, by its session id; null when there is none. */
+export function conversationOf(stack: Stack, sessionId: string) {
+  return mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const chat = await client.db('nuphos_e2e').collection('agent_conversations').findOne({ sessionId: process.argv[2] })
+    console.log(chat ? JSON.stringify({ userId: chat.userId, teamId: chat.teamId }) : '')
+    await client.close()`,
+    sessionId,
+  ) as { userId: string; teamId: string } | null
+}
+
+/** Stores a conversation, or removes it when `chat` is null; no route opens a chat between two Bots. */
+export function storeConversation(stack: Stack, sessionId: string, chat: object | null) {
+  mongo(
+    stack,
+    `
+    import { MongoClient } from 'mongodb'
+    const client = await new MongoClient(process.argv[1]).connect()
+    const chats = client.db('nuphos_e2e').collection('agent_conversations')
+    const chat = JSON.parse(process.argv[3])
+    if (chat) await chats.insertOne({ sessionId: process.argv[2], createdAt: new Date(), updatedAt: new Date(), ...chat })
+    else await chats.deleteOne({ sessionId: process.argv[2] })
+    await client.close()`,
+    sessionId,
+    JSON.stringify(chat),
+  )
+}

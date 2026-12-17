@@ -1,5 +1,6 @@
 // The E2E Bot and the chain of scenarios in its chat, which CI runs as a part of its own.
 import { agentEvents } from './agent-log.ts'
+import { botDmScenarios } from './bot-dm-scenarios.ts'
 import { botUnreadScenarios } from './bot-unread-scenarios.ts'
 import { botWorkingDotsScenarios } from './bot-working-dots-scenarios.ts'
 import { channelAwayScenarios } from './channel-away-scenarios.ts'
@@ -72,6 +73,7 @@ export const finishBotSetupScenario: Scenario = {
 export const botChatScenarios: Scenario[] = [
   { name: 'a reply and low disk warning remain visible together', run: replyDiskScenario },
   ...botUnreadScenarios,
+  ...botDmScenarios,
   ...channelScenarios,
   ...botWorkingDotsScenarios,
   ...channelAwayScenarios,
