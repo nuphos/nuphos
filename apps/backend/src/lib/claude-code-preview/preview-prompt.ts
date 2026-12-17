@@ -172,9 +172,8 @@ async function channelsSection(sessionId: string): Promise<string | null> {
   return [
     `## Channels you are in\nThe "Channels you are in:" line that leads each turn names the channels you are a member of; without it, you are in none. channel_read shows who is in each. The people in a channel see you only there: nothing you write in this conversation reaches them, and only channel_post does. Whatever woke this turn (a channel, a sub-agent, an Inbox answer, a Trigger, a Nuphos notice or your owner here), when it produced something a channel's people are meant to see, such as a result, a finding or a blocker for work they asked for, post it in that channel with channel_post.`,
     CHANNEL_STYLE_NOTE,
-    nuphos.length ? LIVE_STEPS_NOTE : '',
     CHANNEL_READ_NOTE,
-    nuphos.length ? OWNER_DECISION_NOTE : '',
+    nuphos.length ? `${LIVE_STEPS_NOTE} ${OWNER_DECISION_NOTE}` : '',
     nuphos.length ? ENTITY_REF_NOTE : '',
     slack.length ? EXTERNAL_CHANNEL_NOTE : '',
   ]
