@@ -65,7 +65,7 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         key.typeText("gm-fictional-key-0123456789")
         attach(app, "3-key-hidden")
 
-        next(["state": "failed", "error": "Key rejected"])
+        next(["attemptId": "attempt-1", "state": "failed", "error": "Key rejected"])
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["Key rejected"].waitForExistence(timeout: 15), "A rejected key is not reported")
         XCTAssertTrue(app.buttons["Try Again"].exists, "No way to try again")
@@ -105,7 +105,7 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         key.typeText(json)
         attach(app, "6-service-account-key-hidden")
 
-        next(["state": "connected"])
+        next(["attemptId": "attempt-1", "state": "connected"])
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["Antigravity in Mac mini is ready to use."].waitForExistence(timeout: 15), "The sign-in did not end signed in")
         attach(app, "7-signed-in")
