@@ -1,9 +1,8 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn } from 'bun:test'
+import { afterEach, beforeEach, expect } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
-import * as composioClient from '@/lib/composio'
 import { errorHandler } from '@/lib/errors'
 import { useIdentity } from '@/lib/test/doubles/identity'
 import { useModels } from '@/lib/test/doubles/models'
@@ -15,7 +14,7 @@ import type { TeamAuthVariables } from '@/middleware/auth'
 import type { VercelIntegrationBinding } from '@/models'
 
 // Shared harness for the Vercel route tests: in-memory models and a fake
-// Composio API. Each test file calls installVercelHarness() to register them.
+// Vercel API. Each test file calls installVercelHarness() to register them.
 
 export const TEAM = new ObjectId()
 export const MEMBER = new ObjectId().toHexString()
@@ -24,7 +23,6 @@ type Pending = {
   _id: string
   teamId: ObjectId
   requesterUserId: string
-  composioAccountId: string
   expiresAt: Date
 }
 type Staged = Record<string, unknown> & { _id: string; provider: string }
@@ -35,10 +33,8 @@ export const s = {
   stored: [] as VercelIntegrationBinding[],
   writes: 0,
   calls: [] as string[],
-  callbackUrls: [] as string[],
-  deleted: [] as string[],
   profileFails: false,
-  cleanupFails: false,
+  codeRejected: false,
   role: 'ADMINISTRATOR' as 'ADMINISTRATOR' | 'VIEWER',
   // An owner changed who may use the binding after its disconnect was allowed.
   accessChanged: false,
@@ -50,14 +46,8 @@ export function installVercelHarness() {
   useIdentity({ getTeamMembership: async () => null })
 
   const realFetch = globalThis.fetch
-  let authConfigSpy: { mockRestore: () => void } | undefined
-
-  beforeAll(() => {
-    authConfigSpy = spyOn(composioClient, 'composioAuthConfigId').mockResolvedValue('ac_fixture')
-  })
-  afterAll(() => authConfigSpy?.mockRestore())
   const saved = {
-    ...config.byos.composio,
+    ...config.byos.vercel,
     publicBackendUrl: config.agent.publicBackendUrl,
     backendUrl: config.agent.backendUrl,
     deferred: config.byos.connectorOAuthDeferredBind,
@@ -75,6 +65,11 @@ export function installVercelHarness() {
 
         return index < 0 ? null : s.pending.splice(index, 1)[0]
       },
+      deleteOne: async (filter: { _id: string }) => {
+        s.pending = s.pending.filter((p) => p._id !== filter._id)
+
+        return { acknowledged: true }
+      },
     }),
     connectorOAuthReady: () => ({
       insertOne: async (doc: Staged) => {
@@ -88,6 +83,11 @@ export function installVercelHarness() {
         )
 
         return index < 0 ? null : s.staged.splice(index, 1)[0]
+      },
+      deleteOne: async (filter: { _id: string; provider: string }) => {
+        s.staged = s.staged.filter((r) => r._id !== filter._id || r.provider !== filter.provider)
+
+        return { acknowledged: true }
       },
     }),
     teamByosBindings: () => ({
@@ -129,54 +129,48 @@ export function installVercelHarness() {
       deleted: [],
       callbackUrls: [],
       profileFails: false,
-      cleanupFails: false,
+      codeRejected: false,
       role: 'ADMINISTRATOR',
       accessChanged: false,
     })
-    Object.assign(config.byos.composio, { apiKey: 'fixture-key' })
+    Object.assign(config.byos.vercel, {
+      clientId: 'client-fixture',
+      clientSecret: 'secret-fixture',
+      integrationSlug: 'nuphos-fixture',
+      apiBaseUrl: 'https://vercel.example',
+    })
     config.agent.publicBackendUrl = 'https://app.example'
     config.agent.backendUrl = undefined
     config.byos.connectorOAuthDeferredBind = false
-    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = (async (url: string | URL | Request) => {
       const path = new URL(url instanceof Request ? url.url : url.toString()).pathname
 
       s.calls.push(path)
-      if (path.endsWith('/link'))
-        s.callbackUrls.push(
-          (JSON.parse(init?.body as string) as { callback_url: string }).callback_url,
-        )
-      if (init?.method === 'DELETE') {
-        s.deleted.push(path)
-        if (s.cleanupFails)
-          return new Response(JSON.stringify({ error: { message: 'fixture-secret-marker' } }), {
-            status: 503,
-          })
-      }
-      const body = path.endsWith('/link')
-        ? {
-            redirect_url: 'https://connect.composio.dev/link/fixture',
-            connected_account_id: 'ca_fixture',
-          }
-        : path.includes('/tools/execute/')
-          ? {
-              successful: !s.profileFails,
-              data: { user: { id: 'vercel-user', username: 'Fixture', email: null } },
-            }
-          : {
-              status: 'ACTIVE',
-              user_id: `${TEAM.toHexString()}:${MEMBER}`,
-              toolkit: { slug: 'vercel' },
-              auth_config: { id: 'ac_fixture' },
-            }
+      if (path === '/v2/oauth/access_token')
+        return s.codeRejected
+          ? new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })
+          : new Response(
+              JSON.stringify({
+                access_token: 'token-fixture',
+                token_type: 'Bearer',
+                installation_id: 'icfg_fixture',
+                user_id: 'vercel-user',
+                team_id: null,
+              }),
+            )
 
-      return new Response(JSON.stringify(body))
+      return s.profileFails
+        ? new Response('{}', { status: 500 })
+        : new Response(
+            JSON.stringify({ user: { id: 'vercel-user', username: 'Fixture', email: null } }),
+          )
     }) as typeof fetch
   })
   afterEach(() => {
     globalThis.fetch = realFetch
-    const { publicBackendUrl, backendUrl, deferred, ...composio } = saved
+    const { publicBackendUrl, backendUrl, deferred, ...vercel } = saved
 
-    Object.assign(config.byos.composio, composio)
+    Object.assign(config.byos.vercel, vercel)
     config.agent.publicBackendUrl = publicBackendUrl
     config.agent.backendUrl = backendUrl
     config.byos.connectorOAuthDeferredBind = deferred

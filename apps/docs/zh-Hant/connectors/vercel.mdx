@@ -5,7 +5,7 @@ description: "連接 Vercel，讓你的 Bot 可以檢視並管理專案、部署
 
 Vercel **連接器**讓你的 Bot 可以檢視並管理你的 Vercel 專案。連接器是 Nuphos 與其他服務之間的連結。本頁的其他用語請參閱[名詞表](/zh-Hant/concepts)。
 
-Vercel 透過 **OAuth** 連接：你在瀏覽器中登入 Vercel 並核准存取，完全不需要複製或貼上金鑰。Nuphos 永遠不會看到你的 Vercel 密碼或權杖；OAuth 授權由 Composio 保管，Nuphos 只會代為轉送白名單內的工具呼叫，不會把權杖交給 Bot。
+Vercel 透過 **OAuth** 連接：你在瀏覽器中登入 Vercel 並核准存取，完全不需要複製或貼上金鑰。Nuphos 永遠不會看到你的 Vercel 密碼或權杖；Nuphos 會自行續期短期權杖，只會代為轉送白名單內的工具呼叫，不會把權杖交給 Bot。
 
 從桌面應用程式建立的連線支援精選的讀取與寫入操作（受 Vercel 核准的權限範圍限制）；從其他用戶端建立的連線，或在支援寫入之前建立的既有連線，會維持**唯讀**，直到管理員從桌面應用程式重新連接 Vercel。
 
@@ -71,7 +71,7 @@ Vercel 透過 **OAuth** 連接：你在瀏覽器中登入 Vercel 並核准存取
 - **Bot 說 Vercel 拒絕了此次呼叫（`vercel_permission_denied`）。** 此連線或你的 Vercel 帳號缺少該操作所需的權限或範圍，例如列出團隊或讀取執行階段日誌。請在 Vercel 整合中開啟該範圍，或向 Vercel 團隊擁有者申請權限。除非範圍有變更，否則重新連接無法解決。
 - **某個連線上的所有請求都失敗。** 可能有人在 Vercel 中移除了 Nuphos 整合。請由管理員重新連接 Vercel，再移除舊的連線。
 - **Bot 找不到某個專案。** 該專案可能屬於這個連線未涵蓋的 Vercel 團隊。請再連接一次並選擇該團隊。
-- **你看到「無法連接 Vercel」。** 請再選擇一次 **授權 Vercel**。如果你自行架設 Nuphos 伺服器，它必須能透過 HTTPS 連線，並設定 `NUPHOS_COMPOSIO_API_KEY` 與你部署環境專屬的 Vercel OAuth 應用程式。
+- **你看到「無法連接 Vercel」。** 請再選擇一次 **授權 Vercel**。如果你自行架設 Nuphos 伺服器，它必須能透過 HTTPS 連線，並設定你部署環境專屬的 Vercel 整合。
 
 ## 移除連線
 

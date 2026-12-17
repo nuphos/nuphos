@@ -181,9 +181,9 @@ export const figmaPendingOAuth = (): Collection<TrelloPendingOAuth> =>
 export const supabasePendingOAuth = (): Collection<TrelloPendingOAuth> =>
   db().collection<TrelloPendingOAuth>('supabase_oauth_pending')
 
-// Vercel's Composio Connect Link stages the same fields as Trello's.
-export const vercelPendingOAuth = (): Collection<TrelloPendingOAuth> =>
-  db().collection<TrelloPendingOAuth>('vercel_oauth_pending')
+// A Vercel install waiting for its callback; same fields as Trello's, minus the Composio account.
+export const vercelPendingOAuth = (): Collection<Omit<TrelloPendingOAuth, 'composioAccountId'>> =>
+  db().collection<Omit<TrelloPendingOAuth, 'composioAccountId'>>('vercel_oauth_pending')
 
 // Canva's Composio Connect Link stages the same fields as Trello's.
 export const canvaPendingOAuth = (): Collection<TrelloPendingOAuth> =>
