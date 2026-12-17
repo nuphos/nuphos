@@ -87,32 +87,27 @@ export async function vercelAccessToken(installationId: string): Promise<VercelA
   if (pending) return pending
 
   const request = (async () => {
-    const body = await tokenRequest(
-      { grant_type: 'client_credentials', installation_id: installationId },
-      'Vercel installation was removed or disabled. Reconnect Vercel.',
-    ).catch((error: unknown) => {
-      // Still valid inside the refresh margin: use it rather than fail on a transient error.
-      if (
-        hit &&
-        hit.expiresAt > Date.now() &&
-        !(error instanceof AppError && error.status === 403)
-      ) {
-        return null
+    try {
+      const body = await tokenRequest(
+        { grant_type: 'client_credentials', installation_id: installationId },
+        'Vercel installation was removed or disabled. Reconnect Vercel.',
+      )
+      const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_600_000
+      const fresh = {
+        token: body.access_token as string,
+        teamId: typeof body.team_id === 'string' ? body.team_id : null,
       }
 
+      cache.set(installationId, { ...fresh, expiresAt: Date.now() + ttl })
+
+      return fresh
+    } catch (error) {
+      // Still valid inside the refresh margin: use it rather than fail on a transient error.
+      if (hit && hit.expiresAt > Date.now() && !(error instanceof AppError && error.status === 403))
+        return hit
+
       throw error
-    })
-
-    if (!body) return hit!
-
-    const token = body.access_token as string
-    const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_600_000
-
-    const teamId = typeof body.team_id === 'string' ? body.team_id : null
-
-    cache.set(installationId, { token, teamId, expiresAt: Date.now() + ttl })
-
-    return { token, teamId }
+    }
   })().finally(() => inflight.delete(installationId))
 
   inflight.set(installationId, request)

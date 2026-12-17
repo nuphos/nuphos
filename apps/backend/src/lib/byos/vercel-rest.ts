@@ -57,6 +57,9 @@ const ROUTES: Record<string, Route> = {
   VERCEL_CONNECT_BLOB_STORE: R('POST', '/v1/storage/stores/{storeId}/connections'),
 }
 
+// Argument values are validated strings, numbers and booleans, so this is their plain text.
+const plain = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value))
+
 const REQUEST_TIMEOUT_MS = 30_000
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
@@ -78,46 +81,39 @@ export function vercelRestRequest(
     return value
   }
   const path = route.path.replaceAll(/\{(\w+)\}/gu, (_, key: string) =>
-    encodeURIComponent(String(take(key))),
+    encodeURIComponent(plain(take(key))),
   )
   const scope = take('teamId') ?? take('team_id')
   const slug = take('slug')
 
   if (scope ?? slug) {
-    if (scope) query.set('teamId', String(scope))
-    if (slug) query.set('slug', String(slug))
+    if (scope) query.set('teamId', plain(scope))
+    if (slug) query.set('slug', plain(slug))
   } else if (teamId) {
     query.set('teamId', teamId)
   }
   for (const key of route.query ?? []) {
     const value = take(key)
 
-    if (value !== undefined) query.set(key, String(value))
+    if (value !== undefined) query.set(key, plain(value))
   }
   if (route.method === 'GET') {
-    for (const [key, value] of Object.entries(rest)) query.set(key, String(value))
+    for (const [key, value] of Object.entries(rest)) query.set(key, plain(value))
   }
   const body =
     route.method === 'POST' || route.method === 'PATCH' ? JSON.stringify(rest) : undefined
 
-  return { method: route.method, path: `${path}?${query}`, body }
+  return { method: route.method, path: `${path}?${query.toString()}`, body }
 }
 
 async function readCapped(response: Response) {
-  const reader = response.body?.getReader()
   const chunks: Uint8Array[] = []
   let size = 0
 
-  while (reader) {
-    const { done, value } = await reader.read()
-
-    if (done) break
-    chunks.push(value)
-    size += value.length
-    if (size > MAX_RESPONSE_BYTES) {
-      await reader.cancel()
-      break
-    }
+  for await (const chunk of (response.body ?? []) as AsyncIterable<Uint8Array>) {
+    chunks.push(chunk)
+    size += chunk.length
+    if (size > MAX_RESPONSE_BYTES) break
   }
 
   return Buffer.concat(chunks).toString('utf8')
@@ -195,6 +191,6 @@ export async function vercelRestCall(
   throw new AppError(
     response.status === 429 ? 429 : 502,
     'vercel_tool_failed',
-    `Vercel could not complete this call (${response.status} ${code}).`,
+    `Vercel could not complete this call (${String(response.status)} ${code}).`,
   )
 }
