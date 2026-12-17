@@ -232,7 +232,7 @@ test('every conversation opens the one screen, each until nobody watches through
 test('a Mac with a Chromium offers its screen over WebRTC; a Linux or Windows one stays as it was', () => {
   const saved = process.env.PATH
   const bin = mkdtempSync(path.join(tmpdir(), 'bin-'))
-  const status = (platform: string) =>
+  const status = (platform: NodeJS.Platform) =>
     macScreenDeps(
       newPool(),
       () => ({ agents: {} }) as never,
