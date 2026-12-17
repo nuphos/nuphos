@@ -62,13 +62,17 @@ export function runtimeDesktopEvents(
   let holding = false
   // The viewer asked for WebRTC and this computer can serve it: only then do signals pass.
   let signaling = false
+  let asked = false
   let toViewer = (_data: string) => {}
   /** Answers a viewer's `hello` with the ICE servers for its stream, or that WebSocket is all there is. */
   const hello = async () => {
+    if (asked) return
+    asked = true
     const servers = iceServers(viewer, deps.webrtc ?? config.webrtc)
     const status = (await deps.presence.get(device.userId, device.deviceId))?.status
 
-    signaling = !tab && servers.length > 0 && status?.webrtc === true
+    // Input over a peer connection skips this stream's checks, so an invitee stays on the stream.
+    signaling = !tab && !invited && servers.length > 0 && status?.webrtc === true
     toViewer(
       JSON.stringify({
         rtc: signaling ? { kind: 'config', iceServers: servers } : { kind: 'unsupported' },
@@ -137,7 +141,7 @@ export function runtimeDesktopEvents(
           // Base64 never starts with a brace: a signal from the computer, passed on once asked for.
           const kind = signalKind(data)
 
-          if (signaling && isSignal(kind)) ws.send(data)
+          if (signaling && isSignal(kind) && data.length <= MAX_FRAME_CHARS) ws.send(data)
         } else if (typeof data === 'string') {
           // The filter keeps only the handshake, so a frame's start is all it needs decoded.
           input.server(Buffer.from(data.slice(0, HANDSHAKE_CHARS), 'base64'))

@@ -38,7 +38,11 @@ const webrtc: WebrtcConfig = {
 const hello = '{"rtc":{"kind":"hello"}}'
 const offer = '{"rtc":{"kind":"offer","sdp":"v=0"}}'
 
-async function connect(status: Partial<LocalRuntimeStatus>, config = webrtc, asTab = false) {
+async function connect(
+  status: Partial<LocalRuntimeStatus>,
+  config = webrtc,
+  extra: Record<string, unknown> = {},
+) {
   const presence = createMemoryPresenceStore()
   const bus = createLocalTunnelBus()
   const toHost: string[] = []
@@ -61,7 +65,7 @@ async function connect(status: Partial<LocalRuntimeStatus>, config = webrtc, asT
     if (message.t === 'data') toHost.push(message.d)
   })
   const events = runtimeDesktopEvents(
-    asTab ? { ...target, tab: { id: 't', width: 1, height: 1 } } : target,
+    { ...target, ...extra },
     {
       bus,
       presence,
@@ -119,7 +123,7 @@ test('a computer that cannot serve WebRTC, or a deployment with no servers, stay
 })
 
 test('a browser view never serves WebRTC, and signals before the hello go nowhere', async () => {
-  const tab = await connect({ webrtc: true }, webrtc, true)
+  const tab = await connect({ webrtc: true }, webrtc, { tab: { id: 't', width: 1, height: 1 } })
 
   await tab.send(hello)
   expect(tab.toViewer).toEqual(['{"rtc":{"kind":"unsupported"}}'])
@@ -128,4 +132,24 @@ test('a browser view never serves WebRTC, and signals before the hello go nowher
 
   await early.send(offer)
   expect(early.toHost).toHaveLength(before)
+})
+
+test('a teammate invited to the desktop stays on the stream, so its input keeps the stream checks', async () => {
+  for (const invited of ['view', 'control']) {
+    const { send, toHost, toViewer } = await connect({ webrtc: true }, webrtc, { invited })
+    const before = toHost.length
+
+    await send(hello)
+    expect(toViewer).toEqual(['{"rtc":{"kind":"unsupported"}}'])
+    expect(toHost).toHaveLength(before)
+  }
+})
+
+test('only the first hello of a stream is answered', async () => {
+  const { send, toHost, toViewer } = await connect({ webrtc: true })
+
+  await send(hello)
+  await send(hello)
+  expect(toViewer).toHaveLength(1)
+  expect(toHost.filter((frame) => frame.includes('"config"'))).toHaveLength(1)
 })
