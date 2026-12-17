@@ -112,7 +112,7 @@ export const botDmScenarios: Scenario[] = [
           parts: [{ type: 'text', text: 'Could you verify the staging build checklist?' }],
           metadata: {
             version: 1,
-            source: 'nuphos',
+            source: 'agent.thread',
             sender: { type: 'agent', id: bot.sessionId, displayName: 'E2E Bot' },
             sentAt: now,
           },
@@ -125,7 +125,7 @@ export const botDmScenarios: Scenario[] = [
           parts: [{ type: 'text', text: 'All staging checks are green.' }],
           metadata: {
             version: 1,
-            source: 'nuphos',
+            source: 'agent.thread',
             sender: { type: 'agent', id: peerBotId, displayName: 'E2E Peer Bot' },
             sentAt: now,
           },

@@ -6,6 +6,15 @@ import type { AgentConversation } from './db/shared'
 
 const BATCH = 500
 
+export type BotDmBackfillOptions = {
+  /**
+   * Optional cutoff for misgrouped (`group: true`) candidates: only chats created before this
+   * instant are considered, since `channel_create` stopped writing `group: true` on two-Bot chats
+   * in #7473 (backend-v0.195.0). Omit on self-hosted instances that upgraded later.
+   */
+  before?: Date
+}
+
 export type BotDmBackfill = {
   /** Unmarked two-Bot chats scanned (excluding Slack or Telegram channels). */
   scanned: number
@@ -21,10 +30,11 @@ export type BotDmBackfill = {
  * A pre-#7473 (or pre-#7047) Bot DM mistakenly stored with `group: true` by `channel_create`:
  * two Bots, only its owner as a human record holder, and no human-configured group attributes.
  */
-const isMisgroupedBotDmShape = (chat: AgentConversation) =>
+const isMisgroupedBotDmShape = (chat: AgentConversation, before?: Date) =>
   chat.kind === 'channel' &&
   !chat.external &&
   chat.group === true &&
+  (!before || chat.createdAt.getTime() < before.getTime()) &&
   chat.agentSessionIds?.length === 2 &&
   conversationParticipantIds(chat).length === 1 &&
   !chat.groupPhoto &&
@@ -57,9 +67,9 @@ const agentsOnlySpoke = async (chat: Pick<AgentConversation, 'sessionId' | 'user
   return Boolean(agentPost) && !otherPost
 }
 
-async function isBackfillableBotDm(chat: AgentConversation): Promise<boolean> {
+async function isBackfillableBotDm(chat: AgentConversation, before?: Date): Promise<boolean> {
   if (isBotDmShape(chat)) return isLegacyBotDm(chat)
-  if (isMisgroupedBotDmShape(chat)) return agentsOnlySpoke(chat)
+  if (isMisgroupedBotDmShape(chat, before)) return agentsOnlySpoke(chat)
 
   return false
 }
@@ -69,7 +79,8 @@ async function isBackfillableBotDm(chat: AgentConversation): Promise<boolean> {
  * `group: true`), a batch of chats at a time. Writes nothing: `markBotDms` does, and running
  * either again changes nothing more.
  */
-export async function findLegacyBotDms(): Promise<BotDmBackfill> {
+export async function findLegacyBotDms(options: BotDmBackfillOptions = {}): Promise<BotDmBackfill> {
+  const { before } = options
   const legacy: string[] = []
   const pairs = new Map<string, number>()
   let scanned = 0
@@ -90,9 +101,9 @@ export async function findLegacyBotDms(): Promise<BotDmBackfill> {
       .toArray()
 
     for (const chat of chats) {
-      if (!isBotDmShape(chat) && !isMisgroupedBotDmShape(chat)) continue
+      if (!isBotDmShape(chat) && !isMisgroupedBotDmShape(chat, before)) continue
       scanned += 1
-      if (!(await isBackfillableBotDm(chat))) continue
+      if (!(await isBackfillableBotDm(chat, before))) continue
       legacy.push(chat.sessionId)
       if (chat.group) misgrouped += 1
       const pair = `${chat.teamId}:${[...chat.agentSessionIds!].toSorted((a, b) => a.localeCompare(b)).join(':')}`
@@ -116,23 +127,38 @@ export async function findLegacyBotDms(): Promise<BotDmBackfill> {
  * have spoken in it, or joined, since it was found. Unsets any miswritten `group: true` flag so
  * repaired chats match the canonical Bot DM shape. Returns how many it marked.
  */
-export async function markBotDms(sessionIds: string[]): Promise<number> {
+export async function markBotDms(
+  sessionIds: string[],
+  options: BotDmBackfillOptions = {},
+): Promise<number> {
+  const { before } = options
   let marked = 0
 
   for (let from = 0; from < sessionIds.length; from += BATCH) {
     const chats = await agentConversations()
       .find({ sessionId: { $in: sessionIds.slice(from, from + BATCH) }, botToBot: { $ne: true } })
       .toArray()
-    const current: string[] = []
 
-    for (const chat of chats) if (await isBackfillableBotDm(chat)) current.push(chat.sessionId)
-    if (current.length === 0) continue
-    marked += (
-      await agentConversations().updateMany(
-        { sessionId: { $in: current }, botToBot: { $ne: true } },
-        { $set: { botToBot: true }, $unset: { group: '' } },
-      )
-    ).modifiedCount
+    for (const chat of chats) {
+      if (!(await isBackfillableBotDm(chat, before))) continue
+      // Repeat the membership guard on the write so a teammate or third Bot joining in the
+      // window between check and write prevents unsetting `group`.
+      marked += (
+        await agentConversations().updateOne(
+          {
+            sessionId: chat.sessionId,
+            botToBot: { $ne: true },
+            'agentSessionIds.2': { $exists: false },
+            $or: [
+              { participantIds: { $exists: false } },
+              { 'participantIds.0': { $exists: false } },
+              { participantIds: chat.userId, 'participantIds.1': { $exists: false } },
+            ],
+          } as never,
+          { $set: { botToBot: true }, $unset: { group: '' } },
+        )
+      ).modifiedCount
+    }
   }
 
   return marked

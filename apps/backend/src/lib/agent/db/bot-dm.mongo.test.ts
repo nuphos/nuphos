@@ -8,6 +8,7 @@ import { findLegacyBotDms, markBotDms } from '@/lib/agent/bot-dm-backfill'
 import { closeDb, connectDb } from '@/lib/db'
 
 import { findBotDm, openBotDm } from './bot-dm'
+import { setupAgentIndexes } from './events'
 import { getConversations } from './conversations-list'
 import { countUnreadConversations } from './read-state'
 import { agentConversations, agentMessages } from './shared'
@@ -34,8 +35,12 @@ const addBots = (sessionId: string, pair: string[]) =>
 describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
   beforeAll(async () => {
     await connectDb()
+    await setupAgentIndexes()
   })
   afterAll(async () => {
+    const ids = await agentConversations().distinct('sessionId', { teamId })
+
+    if (ids.length > 0) await agentMessages().deleteMany({ sessionId: { $in: ids } })
     await agentConversations().deleteMany({ teamId })
     await closeDb()
   })
@@ -90,6 +95,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
     await agentMessages().insertOne({
       sessionId: spokenId,
       userId: owner,
+      messageId: randomUUID(),
       index: 0,
       role: 'user',
       parts: [],
@@ -153,12 +159,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
     await agentMessages().insertOne({
       sessionId: misgroupedId,
       userId: chatOwner,
+      messageId: randomUUID(),
       index: 0,
       role: 'user',
       parts: [{ type: 'text', text: 'Checking nightly build' }],
       metadata: {
         version: 1,
-        source: 'nuphos',
+        source: 'agent.thread',
         sender: { type: 'agent', id: pair[0], displayName: 'Bot A' },
         sentAt: new Date().toISOString(),
       },
@@ -188,6 +195,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
       {
         sessionId: realSpokenId,
         userId: chatOwner,
+        messageId: randomUUID(),
         index: 0,
         role: 'user',
         parts: [{ type: 'text', text: 'Please review this' }],
@@ -202,12 +210,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
       {
         sessionId: realSpokenId,
         userId: chatOwner,
+        messageId: randomUUID(),
         index: 1,
         role: 'user',
         parts: [{ type: 'text', text: 'On it' }],
         metadata: {
           version: 1,
-          source: 'nuphos',
+          source: 'agent.thread',
           sender: { type: 'agent', id: 'b1', displayName: 'Bot' },
           sentAt: new Date().toISOString(),
         },
@@ -227,12 +236,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
       {
         sessionId: realTriggerId,
         userId: chatOwner,
+        messageId: randomUUID(),
         index: 0,
         role: 'user',
         parts: [{ type: 'text', text: 'Nightly check' }],
         metadata: {
           version: 1,
-          source: 'nuphos',
+          source: 'agent.resource',
           sender: { type: 'system', id: 'trigger:1', displayName: 'Nightly' },
           sentAt: new Date().toISOString(),
         },
@@ -241,12 +251,13 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('the Bot DM', () => {
       {
         sessionId: realTriggerId,
         userId: chatOwner,
+        messageId: randomUUID(),
         index: 1,
         role: 'user',
         parts: [{ type: 'text', text: 'All green' }],
         metadata: {
           version: 1,
-          source: 'nuphos',
+          source: 'agent.thread',
           sender: { type: 'agent', id: 'b2', displayName: 'Bot' },
           sentAt: new Date().toISOString(),
         },

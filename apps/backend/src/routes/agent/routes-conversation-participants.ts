@@ -43,6 +43,7 @@ const MAX_INVITES_PER_REQUEST = 200
 async function serializeAccess(conversation: AgentConversation, teamId: string | undefined) {
   // A Bot DM is strictly 1:1 between its two Bots: the record owner is not a member (#7440, #7543).
   const ids = isBotDm(conversation) ? [] : conversationParticipantIds(conversation)
+  // Skip buildConversationOwnerMap when empty: it loads all team members even for [].
   const [byId, roles] = ids.length
     ? await Promise.all([
         buildConversationOwnerMap(teamId, ids),

@@ -262,3 +262,22 @@ test('the backfill repairs pre-#7473 misgrouped Bot DMs and leaves real group ch
   expect(await markBotDms(found.legacy)).toBe(0)
   expect((await findLegacyBotDms()).legacy).toEqual([])
 })
+
+test('the backfill respects an optional before cutoff for misgrouped group: true chats', async () => {
+  const cutoff = new Date('2026-12-17T06:00:00Z')
+
+  await seed('before-cutoff', { group: true, createdAt: new Date('2026-12-17T05:59:59Z') })
+  await speak('before-cutoff', 'agent')
+  await seed('after-cutoff', { group: true, createdAt: new Date('2026-12-17T06:00:00Z') })
+  await speak('after-cutoff', 'agent')
+
+  const found = await findLegacyBotDms({ before: cutoff })
+
+  expect(found.legacy).toEqual(['before-cutoff'])
+  expect(found.misgrouped).toBe(1)
+  expect(await markBotDms(['before-cutoff', 'after-cutoff'], { before: cutoff })).toBe(1)
+  expect((await get('before-cutoff'))?.botToBot).toBe(true)
+  expect((await get('before-cutoff'))?.group).toBeUndefined()
+  expect((await get('after-cutoff'))?.botToBot).toBeUndefined()
+  expect((await get('after-cutoff'))?.group).toBe(true)
+})
