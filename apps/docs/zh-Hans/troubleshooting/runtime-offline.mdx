@@ -163,7 +163,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 你不必使用 Google 账号登录。你可以给 Antigravity 提供 Gemini API 密钥，或在你的 Google Cloud 项目中使用 Vertex AI。
 
-新增 Antigravity 运行环境时，**新增 Antigravity 运行环境**对话框就有相同的**提供商**选项。在那里选择**自定义端点**或 **Google Cloud** 并填写下列字段即可，不需要下面的步骤。要修改已有的运行环境，请使用它的详细信息：
+新增 Antigravity 运行环境时，**新的 Antigravity 运行环境**对话框就有相同的**提供商**选项。在那里选择**自定义端点**或 **Google Cloud** 并填写下列字段即可，不需要下面的步骤。要修改已有的运行环境，请使用它的详细信息：
 
 <Note>
   在 Nuphos 桌面应用中，在终端里设置 `GEMINI_API_KEY` 不会传给 Antigravity，因此请改为在 Nuphos 的**自定义提供商**中输入密钥。在运行 `nuphos agent` 的服务器或 Docker 容器上，运维人员环境中的 `GEMINI_API_KEY` 和 `GOOGLE_GEMINI_BASE_URL`（设置了 `AGY_ADC_AUTH` 时则为 Vertex AI 变量）会被直接传入。
