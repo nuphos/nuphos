@@ -5,10 +5,11 @@ import { mock, test } from 'bun:test'
 import { Window } from 'happy-dom'
 import { act, createElement } from 'react'
 
-import type { BotGuestChat } from '../../api/bot-directory-types'
+import type { BotGuestChat, BotGuestMessage } from '../../api/bot-directory-types'
 
 const user = { id: 'u1', name: 'Alice', email: 'a@x.dev', avatarURL: '' }
 let chats: BotGuestChat[] = []
+let messages: BotGuestMessage[] = []
 
 mock.module('../../lib/query/team', () => ({
   botGuestChatsQuery: (teamId: string, botId: string) => ({
@@ -17,7 +18,7 @@ mock.module('../../lib/query/team', () => ({
   }),
   botGuestChatQuery: (teamId: string, botId: string, chatId: string) => ({
     queryKey: ['guest-chat', teamId, botId, chatId],
-    queryFn: () => Promise.resolve([]),
+    queryFn: () => Promise.resolve(messages),
   }),
 }))
 
@@ -36,7 +37,7 @@ for (const [key, value] of Object.entries(browser))
 const { createRoot } = await import('react-dom/client')
 const { BotGuestChatsSection } = await import('./BotGuestChatsSection')
 
-async function render(owned: boolean) {
+async function mount(owned: boolean) {
   const container = dom.document.createElement('div')
 
   dom.document.body.append(container)
@@ -56,8 +57,10 @@ async function render(owned: boolean) {
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
 
-  return container.textContent ?? ''
+  return container
 }
+
+const render = async (owned: boolean) => (await mount(owned)).textContent ?? ''
 
 test('shows teammates’ chats to the owner, group chats by title', async () => {
   chats = [
@@ -114,4 +117,43 @@ test('stays hidden for a non-owner and when there are no chats', async () => {
   assert.equal(await render(false), '')
   chats = []
   assert.equal(await render(true), '')
+})
+
+test('renders the Markdown of a message in the read-only dialog', async () => {
+  chats = [
+    {
+      sessionId: 'c4',
+      group: false,
+      title: '',
+      user,
+      lastActiveAt: '2026-01-01T00:00:00Z',
+      archived: false,
+      botToBot: false,
+      bots: [],
+      own: false,
+    },
+  ]
+  messages = [
+    {
+      index: 0,
+      text: 'Status is **green**, see `deploy.log`.',
+      sentAt: '2026-01-01T00:00:00Z',
+      sender: { id: 'bot', type: 'agent', name: 'Nova' },
+    },
+  ]
+  const container = await mount(true)
+  const row = [...container.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('Alice'),
+  )
+
+  assert.ok(row)
+  await act(async () => {
+    row.click()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
+  const dialog = dom.document.body
+
+  assert.equal(dialog.querySelector('[data-streamdown="strong"]')?.textContent, 'green')
+  assert.equal(dialog.querySelector('[data-streamdown="inline-code"]')?.textContent, 'deploy.log')
+  assert.ok(!dialog.textContent?.includes('**green**'))
 })
