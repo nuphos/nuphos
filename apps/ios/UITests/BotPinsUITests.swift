@@ -153,7 +153,6 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "The header's Task button did not open the Bot's Task")
         let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         input.tap()
-        let settings = app.buttons["Composer settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "The Bot's Task has no composer settings")
         settings.tap()
         let runtime = app.buttons["composer.setting.Runtime"]
