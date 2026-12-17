@@ -118,7 +118,13 @@ export class DesktopRtc {
  * Sends what a person does over `video` as input events while `held()`: the pointer in
  * the picture's own coordinates, the wheel as RFB buttons 4 and 5, keys as X keysyms.
  */
-export function listenInput(video: HTMLVideoElement, rtc: DesktopRtc, held: () => boolean): void {
+export function listenInput(
+  video: HTMLVideoElement,
+  rtc: DesktopRtc,
+  held: () => boolean,
+): () => void {
+  const keys = new Set<number>()
+  let last: { x: number; y: number } | undefined
   const pointer = (event: MouseEvent, extra = 0) => {
     const box = video.getBoundingClientRect()
     const at = remotePoint({ x: event.clientX - box.left, y: event.clientY - box.top }, box, {
@@ -126,13 +132,17 @@ export function listenInput(video: HTMLVideoElement, rtc: DesktopRtc, held: () =
       height: video.videoHeight,
     })
 
-    if (at) rtc.send({ k: 'p', ...at, b: rfbButtons(event.buttons) | extra })
+    if (!at) return
+    last = at
+    rtc.send({ k: 'p', ...at, b: rfbButtons(event.buttons) | extra })
   }
   const key = (event: KeyboardEvent, d: boolean) => {
     const s = keysym(event.key)
 
     if (!held() || s === undefined) return
     event.preventDefault()
+    if (d) keys.add(s)
+    else keys.delete(s)
     rtc.send({ k: 'k', d, s })
   }
 
@@ -153,4 +163,11 @@ export function listenInput(video: HTMLVideoElement, rtc: DesktopRtc, held: () =
   })
   video.addEventListener('keydown', (event) => key(event, true))
   video.addEventListener('keyup', (event) => key(event, false))
+
+  // Handing control back lets go of what is down: the computer drops input once it is not held.
+  return () => {
+    for (const s of keys) rtc.send({ k: 'k', d: false, s })
+    keys.clear()
+    if (last) rtc.send({ k: 'p', ...last, b: 0 })
+  }
 }

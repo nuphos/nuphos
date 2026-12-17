@@ -51,6 +51,7 @@ export function useLiveDesktop(
   /** Set once the picture came over WebRTC, which input then goes back on instead of noVNC. */
   const liveRef = useRef(false)
   const holdingRef = useRef(false)
+  const releaseRef = useRef<() => void>(() => {})
   /** Set when a WebRTC picture failed: the reconnect keeps to noVNC. */
   const noRtcRef = useRef(false)
   const [phase, setPhase] = useState<DesktopPhase>({ kind: 'connecting' })
@@ -109,7 +110,7 @@ export function useLiveDesktop(
               closed()
             },
           )
-          listenInput(picture, rtc, () => holdingRef.current)
+          releaseRef.current = listenInput(picture, rtc, () => holdingRef.current)
           channel.opened = () => rtc?.hello()
         }
         rfbRef.current = rfb
@@ -152,6 +153,7 @@ export function useLiveDesktop(
 
   /** Takes the desktop over, or hands it back to the agent. */
   const hold = (next: boolean) => {
+    if (!next) releaseRef.current()
     channelRef.current?.control(next ? 'human' : 'agent')
     if (rfbRef.current) rfbRef.current.viewOnly = !next || liveRef.current
     holdingRef.current = next

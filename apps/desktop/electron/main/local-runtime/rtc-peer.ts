@@ -31,6 +31,8 @@ const PAGE = `(() => {
       pc = new RTCPeerConnection({ iceServers })
       pc.onicecandidate = (e) => e.candidate && send({ kind: 'candidate', candidate: e.candidate.toJSON() })
       const [track] = canvas.captureStream(30).getVideoTracks()
+      // The viewer maps clicks into the picture's own size, so it must stay the screen's size.
+      track.contentHint = 'detail'
       const video = pc.addTransceiver(track, { direction: 'sendonly' })
       const codecs = RTCRtpSender.getCapabilities('video').codecs
       video.setCodecPreferences(codecs.filter((c) => c.mimeType === 'video/H264'))
