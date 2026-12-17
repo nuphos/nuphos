@@ -56,6 +56,21 @@ describe('Vercel bindings', () => {
     expect(second.account_name).toMatch(/^Fixture · \d{4}-\d{2}-\d{2}$/u)
   })
 
+  test('the list hides a connection allow-listed only to another member', async () => {
+    await persistVercelBinding(TEAM, draft, createBinderOnlyAccess(new ObjectId().toHexString()))
+    const own = await persistVercelBinding(
+      TEAM,
+      { ...draft, installationId: 'icfg_own' },
+      createBinderOnlyAccess(MEMBER),
+    )
+    const body = (await (await app().request('/vercel-integrations')).json()) as {
+      integrations: { id: string }[]
+    }
+
+    expect(body.integrations).toHaveLength(1)
+    expect(body.integrations[0]?.id).toBe(own.binding_id)
+  })
+
   test('public metadata does not expose the installation or credentials', () => {
     const view = publicView({
       id: new ObjectId(),

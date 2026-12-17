@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
 import { config } from '@/config'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
 import { requirePublicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
@@ -52,7 +53,9 @@ vercelIntegrationsRoutes.get('/', async (c) => {
     { projection: { vercelIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.vercelIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.vercelIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
