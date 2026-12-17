@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -144,9 +145,93 @@ class NuphosComponentsDeviceTest {
         }
     }
 
+    /** Renders the top bar with a back button and a menu, with a long title, and without a back button, in both themes, and saves the pictures. */
+    @Test
+    fun topBarRendersInBothThemes() {
+        val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)!!
+        var dark by mutableStateOf(false)
+        rule.setContent {
+            NuphosTheme(darkTheme = dark) {
+                Column(Modifier.width(360.dp).background(NuphosTheme.colors.canvas), verticalArrangement = Arrangement.spacedBy(NuphosTheme.spacing.large)) {
+                    val more: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                        NuphosIconButton(onClick = {}, contentDescription = "More") { tint ->
+                            Image(painterResource(R.drawable.chat_lucide_ellipsis), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+                        }
+                    }
+                    NuphosTopBar(title = "Plan #12", onBack = {}, backContentDescription = "Back", actions = more)
+                    NuphosTopBar(title = "A very long plan title that has to be cut off before it reaches a button", onBack = {}, backContentDescription = "Back", actions = more)
+                    NuphosTopBar(title = "A plan with two actions and a long title", onBack = {}, backContentDescription = "Back") {
+                        more()
+                        more()
+                    }
+                    NuphosTopBar(title = "Settings")
+                }
+            }
+        }
+        for (name in listOf("light", "dark")) {
+            dark = name == "dark"
+            rule.waitForIdle()
+            rule.onRoot().captureToImage().save(File(dir, "layer3-topbar-$name.png"))
+        }
+    }
+
     private fun androidx.compose.ui.graphics.ImageBitmap.save(file: File) {
         file.outputStream().use { asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    @Test
+    fun topBarShowsTitleAndBackAndActionsClick() {
+        var backs = 0
+        var actions = 0
+        rule.setContent {
+            NuphosTheme {
+                NuphosTopBar(title = "Plan #12", onBack = { backs++ }, backContentDescription = "Back") {
+                    NuphosIconButton(onClick = { actions++ }, contentDescription = "More") { tint ->
+                        Image(painterResource(R.drawable.chat_lucide_ellipsis), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Plan #12").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithContentDescription("More").performClick()
+        assertEquals(1, backs)
+        assertEquals(1, actions)
+        rule.onNodeWithText("Plan #12").assertHeightIsAtLeast(0.dp)
+        rule.onRoot().assertHeightIsAtLeast(56.dp)
+    }
+
+    @Test
+    fun topBarTitleStaysClearOfTwoActionsAndKeepsOneButtonOfRoomOtherwise() {
+        rule.setContent {
+            NuphosTheme {
+                Column(Modifier.width(360.dp)) {
+                    NuphosTopBar(title = "A very long plan title that has to be cut off before it reaches a button", onBack = {}, backContentDescription = "Back") {
+                        repeat(2) {
+                            NuphosIconButton(onClick = {}, contentDescription = "Action $it") { tint ->
+                                Image(painterResource(R.drawable.chat_lucide_ellipsis), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val title = rule.onNode(androidx.compose.ui.test.hasText("A very long", substring = true)).fetchSemanticsNode().boundsInRoot
+        val back = rule.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        val first = rule.onNodeWithContentDescription("Action 0").fetchSemanticsNode().boundsInRoot
+        val gap = 8f * rule.density.density
+        assert(title.left >= back.right + gap - 1f) { "title $title runs under back $back" }
+        assert(title.right <= first.left - gap + 1f) { "title $title runs under action $first" }
+        // Centred: the same room on both sides of the 360 wide bar.
+        assertEquals(title.left, 360f * rule.density.density - title.right, 1f)
+    }
+
+    @Test
+    fun topBarWithoutOnBackDrawsNoBackButton() {
+        rule.setContent { NuphosTheme { NuphosTopBar(title = "Settings", backContentDescription = "Back") } }
+        rule.onNodeWithContentDescription("Back").assertDoesNotExist()
+    }
+
 }
 
 @androidx.compose.runtime.Composable

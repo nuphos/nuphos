@@ -41,4 +41,25 @@ class NuphosComponentDefaultsTest {
         assertEquals(17.sp, NuphosTextFieldDefaults.TextStyle.fontSize)
         assertEquals(15.sp, NuphosTextFieldDefaults.LabelStyle.fontSize)
     }
+
+    @Test
+    fun topBarKeepsItsCircleSixteenFromTheEdgeAndFitsAButton() {
+        assertEquals(56.dp, NuphosTopBarDefaults.Height)
+        assertEquals(14.dp, NuphosTopBarDefaults.HorizontalPadding)
+    }
+
+    @Test
+    fun topBarTitleKeepsTheWiderSideAndAGapFreeOnBothEnds() {
+        assertEquals(8.dp, NuphosTopBarDefaults.TitleGap)
+        // One 48 button each side and an 8 gap: the title keeps 56 each side of a 360 bar.
+        assertEquals(248, NuphosTopBarDefaults.titleMaxWidth(360, 48, 48, 8))
+        // No back button, one action: still centred, so the same room.
+        assertEquals(248, NuphosTopBarDefaults.titleMaxWidth(360, 0, 48, 8))
+        // Two actions (96): the title shrinks to stay clear of them and stays centred.
+        assertEquals(152, NuphosTopBarDefaults.titleMaxWidth(360, 48, 96, 8))
+        // No buttons at all: the whole bar.
+        assertEquals(360, NuphosTopBarDefaults.titleMaxWidth(360, 0, 0, 8))
+        // Never negative, even when the buttons are wider than the bar.
+        assertEquals(0, NuphosTopBarDefaults.titleMaxWidth(100, 48, 96, 8))
+    }
 }
