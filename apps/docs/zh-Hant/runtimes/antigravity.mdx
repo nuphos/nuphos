@@ -1,0 +1,262 @@
+---
+title: "Antigravity"
+description: "在 Nuphos 中安裝、登入與排解 Google Antigravity 執行環境，支援 Google 帳號、Gemini API 金鑰與 Google Cloud。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **Antigravity**（Google 的寫程式 CLI，`agy`）作為執行環境。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## Antigravity 可以在哪裡執行
+
+| 電腦 | 是否支援 | `agy` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援 | 已為你預先安裝 |
+| **你的筆電或桌機** | macOS、Linux、Windows | 缺少時由 Nuphos 自動安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux、macOS 或 Docker | 由 Nuphos 安裝、手動安裝，或使用 `ghcr.io/nuphos/runtime:<tag>-antigravity` |
+
+## 系統需求與安裝
+
+Antigravity 需要 **Antigravity CLI 1.5.26 或更新版本**。較舊的版本無法延遲載入 Nuphos 工具，且會在超過宣告上限時靜默略過工具，因此 Nuphos 會阻擋低於 `1.5.26` 的版本，直到你完成更新。
+
+從**設定** → **電腦**新增 Antigravity 時，若電腦尚未安裝 `agy`，Nuphos 會自動為你安裝。若想自行安裝或更新 `agy`，請在終端機執行 Google 的安裝程式，然後重新開啟 Nuphos：
+
+<CodeGroup>
+
+```bash macOS 與 Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+
+</CodeGroup>
+
+### Nuphos 會在哪裡尋找 `agy`
+
+Nuphos 會先檢查 `PATH` 中的每個資料夾，接著檢查以下預設資料夾：
+
+<Tabs>
+  <Tab title="macOS 與 Linux">
+    - `~/.local/bin`
+    - `~/.claude/local`
+    - `~/.grok/bin`
+    - `~/.opencode/bin`
+    - `/opt/homebrew/bin`
+    - `/usr/local/bin`
+  </Tab>
+  <Tab title="Windows">
+    - `%USERPROFILE%\.local\bin`
+    - `%USERPROFILE%\.grok\bin`
+    - `%LOCALAPPDATA%\agy\bin`
+    - `%APPDATA%\npm`
+    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
+    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
+  </Tab>
+</Tabs>
+
+如果你把 `agy` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Antigravity 旁的**尋找…**並選取 `agy` 執行檔（Nuphos 重新啟動後仍會記住這個路徑），或是將它所在的資料夾加入 `PATH`。
+
+## 選擇登入方式
+
+Antigravity 在 Nuphos 中支援三種登入方式：
+
+| 方式 | 最適合 | Nuphos 用量追蹤 |
+| --- | --- | --- |
+| **Google 帳號** | 個人或企業 Google 方案 | 支援（5 小時與每週時段） |
+| **Gemini API 金鑰** | 直接使用 Gemini API 或相容的 gateway | 不支援（顯示為未知） |
+| **Google Cloud** | Google Cloud 專案中的 Vertex AI | 不支援（顯示為未知） |
+
+之後若改用 **Google 帳號**登入，Nuphos 會自動移除該執行環境先前儲存的 Gemini API 金鑰或 Google Cloud 設定。
+
+### 方式一：使用 Google 帳號登入
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**），找到執行 Antigravity 的電腦卡片。
+  </Step>
+  <Step title="開始登入">
+    在卡片上選擇 **+**，然後選擇 **Antigravity**（若已加入則選擇**登入 Antigravity**）；你也可以點選呈現灰色的 Antigravity 圖示，再選擇**登入**。
+  </Step>
+  <Step title="選擇 Google 帳號">
+    選擇 **Google 帳號**（**Google account**），接著選擇**使用 Google 登入**。瀏覽器會開啟 Google 的登入頁面。
+  </Step>
+  <Step title="核准存取">
+    選擇你的 Google 帳號並核准存取。如果 Google 顯示代碼或重新導向網址，請複製並貼回 Nuphos。
+  </Step>
+</Steps>
+
+當 Nuphos 顯示 **Antigravity 已登入。** 且 Antigravity 圖示顯示為**線上**時，就代表成功了。
+
+#### 在自己的電腦上使用企業或 Google Cloud 帳號
+
+在你自己電腦上的 Nuphos 桌面版 App 中，如果你使用的是瀏覽器登入未涵蓋的企業或 Google Cloud 帳號，請在登入對話框底部改選**在終端機中登入**。Nuphos 會使用該執行環境專屬的登入儲存位置，在內建終端機中開啟 `agy` 登入精靈。完成精靈後，選擇**檢查登入狀態**。
+
+### 方式二：使用 Gemini API 金鑰（或自訂 gateway）
+
+你可以透過**登入**流程在**任何線上的電腦**設定 Gemini API 金鑰或相容的 gateway，也可以在桌面版 App 的**這台電腦**上透過**自訂供應商**設定。
+
+<Tabs>
+  <Tab title="任何線上的電腦（登入流程）">
+    適用於你的筆電、遠端伺服器或 Nuphos 提供的電腦，可從桌面版 App、iPhone、iPad 或 Android 操作。
+
+    <Steps>
+      <Step title="開始登入">
+        開啟**設定** → **電腦**（手機版為**電腦與執行環境**），選擇 Antigravity 執行環境，然後選擇**登入**。
+      </Step>
+      <Step title="選擇 Gemini API 金鑰">
+        選擇 **Gemini API key**，接著選擇 **Google Gemini API** 或自訂 gateway（**A gateway that serves it**，並填入你的 **Base URL**）。
+      </Step>
+      <Step title="輸入 API 金鑰">
+        在隱藏欄位中貼上你的 **Gemini API key**。Nuphos 會先向端點驗證金鑰，再將它私密儲存在該台電腦上。
+      </Step>
+    </Steps>
+
+    當執行環境顯示為**線上**時，就代表成功了。
+  </Tab>
+  <Tab title="這台電腦（自訂供應商）">
+    在桌面版 App 中可用於**這台電腦**上的 Antigravity 執行環境。新增**新的 Antigravity 執行環境**時，也可以直接在**提供者**選單中選擇**自訂端點**。
+
+    <Steps>
+      <Step title="開啟執行環境的詳細資料">
+        開啟**設定** → **電腦**，並選取**這台電腦**上的 Antigravity 執行環境。
+      </Step>
+      <Step title="設定自訂供應商">
+        在**自訂供應商**下，選擇**設定**。
+      </Step>
+      <Step title="輸入端點與金鑰">
+        在**提供者**中選擇**自訂端點**。將**基礎 URL** 設為 `https://generativelanguage.googleapis.com`（或你的 gateway 網址），並在 **API 金鑰**欄位貼上金鑰。
+      </Step>
+      <Step title="測試並儲存">
+        選擇**測試連線**，再選擇**儲存**。
+      </Step>
+    </Steps>
+
+    當**自訂供應商**顯示你的端點主機，且 Antigravity 圖示顯示為**線上**時，就代表成功了。
+  </Tab>
+</Tabs>
+
+<Note>
+  在 Nuphos 桌面版 App 中，於終端機環境變數設定的 `GEMINI_API_KEY` 不會傳遞給 Antigravity，請改用**自訂供應商**或**登入**流程輸入金鑰。在執行 `nuphos agent` 的伺服器或 Docker 容器中，操作者環境中的 `GEMINI_API_KEY` 與 `GOOGLE_GEMINI_BASE_URL` 會自動傳入。
+</Note>
+
+### 方式三：使用 Google Cloud（Vertex AI）
+
+連線前，請確認你的 Google Cloud 專案已啟用 **Vertex AI API**。
+
+<Tabs>
+  <Tab title="任何線上的電腦（登入流程）">
+    適用於你的筆電、遠端伺服器或 Nuphos 提供的電腦，可從桌面版 App、iPhone、iPad 或 Android 操作。
+
+    <Steps>
+      <Step title="開始登入">
+        開啟**設定** → **電腦**（手機版為**電腦與執行環境**），選擇 Antigravity 執行環境，然後選擇**登入**。
+      </Step>
+      <Step title="輸入專案與位置">
+        選擇 **Google Cloud**，接著輸入你的 **Google Cloud project ID**（例如 `acme-project`）與 **Location**（例如 `global` 或 `us-central1`）。
+      </Step>
+      <Step title="選擇憑證">
+        - 若該台電腦已執行過 `gcloud auth application-default login`，請選擇該電腦的 `gcloud` 登入（**This computer's gcloud sign-in**，即應用程式預設憑證）或服務帳號金鑰（**A service account key**）。
+        - 否則，請將服務帳號 JSON 金鑰整理成單行，貼入隱藏欄位 **Service account key (JSON on one line)**。
+      </Step>
+    </Steps>
+
+    當執行環境顯示為**線上**時，就代表成功了。專案設定與貼上的服務帳號金鑰只會私密保存在該台電腦上。
+  </Tab>
+  <Tab title="這台電腦（自訂供應商）">
+    請先在該台電腦上執行 `gcloud auth application-default login`。新增**新的 Antigravity 執行環境**時，也可以直接在**提供者**選單中選擇 **Google Cloud**。
+
+    <Steps>
+      <Step title="開啟執行環境的詳細資料">
+        開啟**設定** → **電腦**，並選取**這台電腦**上的 Antigravity 執行環境。
+      </Step>
+      <Step title="設定自訂供應商">
+        在**自訂供應商**下，選擇**設定**。
+      </Step>
+      <Step title="輸入專案資訊">
+        在**提供者**中選擇 **Google Cloud**，輸入你的**專案 ID** 與**位置**（例如 `global` 或 `us-central1`），然後選擇**儲存**。
+      </Step>
+    </Steps>
+
+    當**自訂供應商**顯示 **Google Cloud** 與你的專案和位置，且 Antigravity 圖示顯示為**線上**時，就代表成功了。
+  </Tab>
+</Tabs>
+
+在執行 `nuphos agent` 的伺服器或 Docker 容器中，你也可以透過操作者環境變數設定 Vertex AI：設定 `AGY_ADC_AUTH=true`、`GOOGLE_CLOUD_PROJECT`、`GOOGLE_CLOUD_LOCATION`，以及 `GOOGLE_APPLICATION_CREDENTIALS`（若不使用 `gcloud` 預設憑證檔）。
+
+## 本機、遠端、Docker 與手機端的差異
+
+### 沿用終端機登入與獨立儲存
+
+Nuphos 是否會沿用你終端機中既有的 `agy` 登入，取決於執行環境與作業系統：
+
+- **你自己電腦上的預設 Antigravity 執行環境（macOS、Windows，或設有 Secret Service 鑰匙圈的 Linux）：** Nuphos 會與終端機中的 `agy` 共用作業系統的鑰匙圈。同一使用者帳號下既有的終端機登入會自動被偵測到；在 Nuphos 中改用另一個 Google 帳號重新登入時，兩者也會同步更新。
+- **另外新增的 Antigravity 執行環境、你自己的伺服器、Nuphos 提供的電腦，以及沒有作業系統鑰匙圈的 Linux：** Nuphos 會將登入資訊儲存在該執行環境專屬主資料夾內的獨立檔案，而不使用作業系統鑰匙圈。終端機中的 `agy` 登入不會被讀取或變更，因此需要為該執行環境單獨登入一次。
+
+### 從 iPhone、iPad 或 Android 登入
+
+你可以從行動版 App 為任何線上的電腦登入 Antigravity 執行環境：
+
+1. 開啟**電腦與執行環境**並點一下 Antigravity 執行環境。
+2. 點一下**登入**。
+3. 選擇 **Google account**、**Gemini API key** 或 **Google Cloud**。
+
+API 金鑰與單行服務帳號 JSON 金鑰皆在隱藏欄位中輸入。若端點拒絕金鑰或專案 ID 無效，App 會顯示執行環境回報的錯誤訊息並讓你重試。詳見[為執行環境登入](/zh-Hant/use/mobile#為執行環境登入)。
+
+### 在 Docker 中執行 Antigravity
+
+請依[使用你自己的伺服器](/zh-Hant/runtimes/your-server#在-docker-中執行)的說明，使用 Antigravity 映像檔版本（`ghcr.io/nuphos/runtime:<tag>-antigravity`）。你可以透過 Nuphos App 登入，或在主機終端機執行：
+
+```bash
+docker exec -it <container> agy acp --login
+```
+
+將 `<container>` 換成你的容器名稱，再開啟 `agy` 印出的登入連結。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型與推理強度；Bot 則在 **Bot 詳細資料**的**執行環境**中設定。
+- **自訂供應商模型清單：** Antigravity 會直接從 Gemini API 或 Vertex AI 讀取可用模型，因此**自訂供應商**不會要求手動輸入模型 ID。
+- **用量時段（Google 帳號）：** 在**設定** → **電腦**中，Nuphos 會依模型群組顯示 Antigravity 的用量時段與重設時間：
+  - **Gemini · 5-hour** 與 **Gemini · Weekly**（若方案有回報，另含 **Gemini Argon · Weekly**）
+  - 第三方模型的 **Claude & GPT · 5-hour** 與 **Claude & GPT · Weekly**
+- **使用 API 金鑰或 Vertex AI 的用量：** Nuphos 無法讀取 **Gemini API 金鑰**或 **Google Cloud** 的用量與配額，畫面會顯示為未知。
+- **備援：** 當 Antigravity 執行環境用量耗盡或離線時，可在**備援**中指定其他執行環境自動接手。詳見[用量上限與備援](/zh-Hant/runtimes/usage-and-fallback)。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="Nuphos 顯示尚未安裝 Antigravity，或顯示「安裝此 runtime 以開始使用」">
+    確認 `agy` 位於你的 `PATH` 或[Nuphos 會在哪裡尋找 `agy`](#nuphos-會在哪裡尋找-agy)所列的資料夾中。若安裝在其他位置，請在設定時的**未安裝**清單中選擇 Antigravity 旁的**尋找…**並選取 `agy` 執行檔。
+  </Accordion>
+  <Accordion title="Nuphos 提示 Antigravity 版本過舊">
+    需要 Antigravity CLI **1.5.26 或更新版本**。請執行上方 Google 的安裝指令更新 `agy`，然後重新開啟 Nuphos 或再次檢查執行環境。
+  </Accordion>
+  <Accordion title="Nuphos 沒有偵測到我原本終端機裡的 agy 登入">
+    只有 macOS、Windows，或具備作業系統鑰匙圈的 Linux 上，你自己電腦的預設 Antigravity 執行環境會共用終端機登入。額外新增的 Antigravity 執行環境、伺服器、Nuphos 提供的電腦，以及沒有鑰匙圈的 Linux 皆採獨立檔案儲存，請在 Nuphos 中登入一次。若設定時 `agy` 列在**已安裝**下但無法判斷登入狀態，請選擇**再檢查一次**或**登入**。
+  </Accordion>
+  <Accordion title="Gemini API 金鑰或 Google Cloud 專案遭拒">
+    - **Key rejected（金鑰遭拒）：** 確認金鑰有效，且與所選端點一致（Google Gemini API 為 `https://generativelanguage.googleapis.com`，或填入你 gateway 不含憑證的正確基礎 URL）。
+    - **Not a project（專案無效）：** 請使用有效的 Google Cloud 專案 ID（小寫英文字母、數字與連字號，例如 `acme-project`）與有效位置（`global` 或如 `us-central1` 等區域）。
+    - **Not a service account key（不是服務帳號金鑰）：** 請將下載的 JSON 檔案整理成單行，並確認其中包含 `"type": "service_account"`。
+    - **這台電腦尚未登入 Google Cloud：** 使用**自訂供應商** → **Google Cloud** 前，請先在該台電腦上執行 `gcloud auth application-default login`。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    這通常發生在企業代理伺服器或執行 TLS 檢查的 gateway 後方。請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    在 Antigravity 用量耗盡時設定備援執行環境。
+  </Card>
+  <Card title="執行環境離線或需要登入" icon="wrench" href="/zh-Hant/troubleshooting/runtime-offline">
+    排解離線電腦、過期登入與代理設定問題。
+  </Card>
+</CardGroup>
