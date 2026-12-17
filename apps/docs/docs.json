@@ -76,6 +76,10 @@
                 ]
               },
               {
+                "group": "Supported Runtimes",
+                "pages": ["runtimes/antigravity"]
+              },
+              {
                 "group": "Agents",
                 "pages": [
                   "agent/custom-acp",
@@ -290,6 +294,10 @@
                   "zh-Hant/runtimes/your-server",
                   "zh-Hant/runtimes/usage-and-fallback"
                 ]
+              },
+              {
+                "group": "支援的執行環境",
+                "pages": ["zh-Hant/runtimes/antigravity"]
               },
               {
                 "group": "Agent",
@@ -510,6 +518,10 @@
                   "zh-Hans/runtimes/your-server",
                   "zh-Hans/runtimes/usage-and-fallback"
                 ]
+              },
+              {
+                "group": "支持的运行环境",
+                "pages": ["zh-Hans/runtimes/antigravity"]
               },
               {
                 "group": "Agent",
