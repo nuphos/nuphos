@@ -138,7 +138,12 @@ describe('GET /agent/devices/:deviceId/access-audit', () => {
       const response = await read('b1')
 
       expect(response.status).toBe(403)
-      expect(((await response.json()) as { code?: string }).code).toBe('owner_only')
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: 'owner_only',
+          message: 'Only the owner of this computer can see who changed its access.',
+        },
+      })
       expect(queries).toEqual([])
     }
   })
