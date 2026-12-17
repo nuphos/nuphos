@@ -19,6 +19,7 @@ import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
@@ -103,7 +104,16 @@ export const PROVIDERS = {
     ],
     // Where it writes the schema of each MCP tool it loads lazily: see readsOwnToolSchema.
     toolSchemas: (env) => join(env.NUPHOS_AGENT_HOME, '.gemini', 'antigravity-cli', 'mcp'),
-    home: (runtimeHome) => ({ NUPHOS_AGENT_HOME: runtimeHome }),
+    // A Gemini API key or Google Cloud project the sign-in saved reaches only this process;
+    // what the runtime's own environment sets wins.
+    home: (runtimeHome, _session, runtimeEnv) => ({
+      NUPHOS_AGENT_HOME: runtimeHome,
+      ...Object.fromEntries(
+        Object.entries(providerEnv(runtimeHome, runtimeEnv)).filter(
+          ([key]) => runtimeEnv[key] === undefined,
+        ),
+      ),
+    }),
     // Reuse the existing first-prompt instruction path.
     instruct: null,
     // Keep separate Nuphos turns separate: native ACP treats overlapping prompts as steering.
