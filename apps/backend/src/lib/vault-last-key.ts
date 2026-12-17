@@ -52,8 +52,9 @@ export async function retireComputerVaultKeys(
 ): Promise<boolean> {
   const computer = { userId, deviceId }
   const owners: string[] = await devices().distinct('userId', { computer })
-  const held = async (next: number): Promise<boolean> => {
-    if (next < owners.length) return exclusive(owners[next], () => held(next + 1), DELETE_LOCK_MS)
+  // Takes each vault's lock in turn, then decides holding them all.
+  const held = async ([owner, ...rest]: string[]): Promise<boolean> => {
+    if (owner !== undefined) return exclusive(owner, () => held(rest), DELETE_LOCK_MS)
     for (const owner of owners) {
       if (!force && (await holdsLastKeyIn(owner, computer))) return false
     }
@@ -70,5 +71,5 @@ export async function retireComputerVaultKeys(
     return true
   }
 
-  return held(0)
+  return held(owners)
 }
