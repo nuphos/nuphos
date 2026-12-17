@@ -79,36 +79,11 @@ struct TeamBoardDetailView: View {
         }
         .task(id: "\(store.teamId):\(boardId)") {
             await reload(forceWebReload: false)
-            await followChanges()
-        }
-    }
-
-    /// Reads the Board again when the team's changes name it (an agent or a runner wrote it),
-    /// and reconnects with backoff.
-    private func followChanges() async {
-        var failures = 0
-        while !Task.isCancelled {
-            var request = URLRequest(url: NuphosAPI.baseURL(for: store.token).appending(path: "teams/\(store.teamId)/agent-changes"))
-            request.setValue("Bearer \(store.token)", forHTTPHeaderField: "authorization")
-            request.setValue("text/event-stream", forHTTPHeaderField: "accept")
-            request.setValue("identity", forHTTPHeaderField: "accept-encoding")
-            request.setValue(AgentChatAPI.clientVersion, forHTTPHeaderField: "x-atlas-client")
-            request.timeoutInterval = 60
-            let started = ContinuousClock.now
-            do {
-                // Three missed 5 s heartbeats is a dead stream.
-                for try await event in SSEClient.events(for: request, idleTimeout: .seconds(15))
-                where event.event == "board-change" && JSONValue.parse(event.data)?["boardId"]?.stringValue == boardId {
-                    await reload(forceWebReload: false)
-                }
-            } catch SSEClient.Failure.badStatus(404, _) {
-                // A backend without the stream: the Reload button still works.
-                return
-            } catch {}
-            failures = ContinuousClock.now - started > .seconds(30) ? 1 : failures + 1
-            try? await Task.sleep(for: .milliseconds(min(30_000, 500 << min(failures, 6))))
-            // Catch up on what changed while the stream was down.
-            if !Task.isCancelled { await reload(forceWebReload: false) }
+            // Read again when an agent, a person or a runner writes it. Without the stream, Reload still does.
+            for await _ in TeamChanges.wakes(token: store.token, teamId: store.teamId, matching: TeamChanges.names(board: boardId)) {
+                if deleted { return }
+                await reload(forceWebReload: false)
+            }
         }
     }
 

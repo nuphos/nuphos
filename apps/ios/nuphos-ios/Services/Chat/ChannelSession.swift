@@ -131,29 +131,11 @@ final class ChannelSession {
 
     /// Follows the team's changes, waking the chat for its own, and reconnects with backoff.
     private func followChanges(_ wake: AsyncStream<Wake>.Continuation) async {
-        var failures = 0
-        while !Task.isCancelled {
-            var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/agent-changes"))
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-            request.setValue("text/event-stream", forHTTPHeaderField: "accept")
-            request.setValue("identity", forHTTPHeaderField: "accept-encoding")
-            request.setValue(AgentChatAPI.clientVersion, forHTTPHeaderField: "x-atlas-client")
-            request.timeoutInterval = 60
-            let started = ContinuousClock.now
-            do {
-                // Three missed 5 s heartbeats is a dead stream.
-                for try await event in SSEClient.events(for: request, idleTimeout: .seconds(15), onOpen: { wake.yield(.up) })
-                where !changePending && JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId {
-                    changePending = true
-                    wake.yield(.changed)
-                }
-            } catch SSEClient.Failure.badStatus(404, _) {
-                // A backend from before the push has no such route: the chat keeps polling.
-                return
-            } catch {}
-            wake.yield(.down)
-            failures = ContinuousClock.now - started > .seconds(30) ? 1 : failures + 1
-            try? await Task.sleep(for: .milliseconds(min(30_000, 500 << min(failures, 6))))
+        // Without the stream, the chat keeps polling.
+        await TeamChanges.follow(token: token, teamId: teamId, opened: { wake.yield(.up) }, dropped: { wake.yield(.down) }) { event in
+            guard !changePending, JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId else { return }
+            changePending = true
+            wake.yield(.changed)
         }
     }
 
