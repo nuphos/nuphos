@@ -55,6 +55,11 @@ export async function resolveLocalExecDevices(
     getAgentCredentialAccess(agent, ctx.teamId),
     getAgentCredentialOptions(ctx.teamId, userId),
   ])
+  const listed = new Set(options.devices.map((device) => device.deviceId))
+  // A selected computer no longer listed was removed or unshared since it was selected.
+  const gone = access.deviceIds
+    .filter((deviceId) => !listed.has(deviceId))
+    .map((deviceId): UnavailableDevice => ({ deviceId, reason: 'not_shared' }))
   const selected = new Set(access.deviceIds)
 
   // Sharing delegates this conversation's selected devices, not computer-wide access.
@@ -67,13 +72,13 @@ export async function resolveLocalExecDevices(
           label: device.label,
           reason,
         })
-
-        if (!device.available && !device.box?.ready) return unavailable('offline')
         // A device removed or unshared since the list was read is not offered, and says so.
         const target = await requireDeviceUse(userId, ctx.teamId, device.deviceId).catch(() => null)
 
         if (!target) return unavailable('not_shared')
+        // Checked before presence: a listed computer with local exec off is never `available`.
         if (!target.allowLocalExec) return unavailable('local_exec_off')
+        if (!device.available && !device.box?.ready) return unavailable('offline')
         // Only a computer whose runtime can open a terminal is offered one; a Box's cannot.
         if (purpose === 'terminal') {
           const presence = await runtimePresenceStore().get(target.userId, device.deviceId)
@@ -101,7 +106,10 @@ export async function resolveLocalExecDevices(
 
   return {
     available: devices.filter((device): device is AvailableDevice => !('reason' in device)),
-    unavailable: devices.filter((device): device is UnavailableDevice => 'reason' in device),
+    unavailable: [
+      ...devices.filter((device): device is UnavailableDevice => 'reason' in device),
+      ...gone,
+    ],
   }
 }
 

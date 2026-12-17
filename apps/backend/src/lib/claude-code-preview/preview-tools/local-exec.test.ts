@@ -40,7 +40,8 @@ const options: AgentCredentialOptions = {
   devices: [
     { deviceId: 'mac', label: 'MacBook', platform: 'darwin', available: true },
     { deviceId: 'pc', label: 'Desktop PC', platform: 'win32', available: true },
-    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: true },
+    // Listed as unavailable, as a computer with local exec off always is.
+    { deviceId: 'locked', label: 'Locked', platform: 'darwin', available: false },
     { deviceId: 'asleep', label: 'Asleep', platform: 'darwin', available: false },
     {
       deviceId: 'box',
@@ -206,6 +207,8 @@ test('says why each other selected computer is not offered', async () => {
     { deviceId: 'locked', label: 'Locked', reason: 'local_exec_off' },
     { deviceId: 'asleep', label: 'Asleep', reason: 'offline' },
     { deviceId: 'broken', label: 'Broken box', reason: 'offline' },
+    // Selected, then unshared: no longer listed to the owner.
+    { deviceId: 'gone', reason: 'not_shared' },
   ])
 })
 
