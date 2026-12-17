@@ -159,6 +159,8 @@ export const localRuntimeStatusSchema = z.object({
   /** This computer opens a conversation's desktop on request (`method: 'desktop'`), or its own screen (#5321). */
   desktopOpen: z.boolean().optional(),
   ownScreen: z.boolean().optional(),
+  /** This computer's Desktop serves a desktop over WebRTC when a viewer asks (#7476). */
+  webrtc: z.boolean().optional(),
   /** The `nuphos` CLI running this host; a Box updates by installing a newer one. */
   cliVersion: z.string().max(50).optional(),
   /** The Nuphos Desktop running this host, and an update it found: downloading, or staged for
