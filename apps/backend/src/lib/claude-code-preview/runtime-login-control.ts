@@ -248,7 +248,9 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
+    ['antigravity', 'opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(
+      provider,
+    ),
   )
 }
 
