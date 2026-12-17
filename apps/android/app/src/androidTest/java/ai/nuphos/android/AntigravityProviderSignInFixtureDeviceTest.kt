@@ -211,6 +211,7 @@ class AntigravityProviderSignInFixtureDeviceTest {
     /** Into the run's additional test output, which CI uploads with the report. */
     private fun shot(name: String) {
         compose.waitForIdle()
+        inst.waitForIdleSync()
         Thread.sleep(500)
         val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
             ?: inst.targetContext.getExternalFilesDir(null) ?: return
