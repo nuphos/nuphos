@@ -11,6 +11,7 @@ import {
   MAX_ITEMS,
   addVaultDevice,
   approveVaultDevice,
+  computerHoldsLastKey,
   deleteVaultItem,
   getVaultItem,
   linkVaultDevice,
@@ -295,6 +296,28 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     })
     await removeVaultDevice(user, laptop.id)
     expect((await getVaultItemForComputer(user, box, 'token')).item.ciphertext).toBe('c3')
+  })
+
+  test('a computer holds the last key only while an item opens with nothing else', async () => {
+    const user = randomUUID()
+    const box = { userId: randomUUID(), deviceId: randomUUID() }
+    const laptop = await addVaultDevice(user, 'laptop', KEY)
+    const added = await addVaultDevice(user, 'box', KEY, box)
+
+    await approveVaultDevice(user, added.id)
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(false)
+    // Shared with the laptop too, the item outlives the computer.
+    await put(user, 'token', 'c1', [
+      ...keysFor(laptop.id),
+      { deviceId: added.id, wrapped: 'w-box' },
+    ])
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(false)
+    await put(user, 'token', 'c2', [{ deviceId: added.id, wrapped: 'w-box' }])
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(true)
+    // Another computer of the same person holds none of it.
+    expect(await computerHoldsLastKey(box.userId, randomUUID())).toBe(false)
+    await deleteVaultItem(user, 'token')
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(false)
   })
 
   test('a computer lists the items shared with it, and nothing more', async () => {

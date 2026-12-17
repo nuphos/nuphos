@@ -199,6 +199,7 @@ function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
       teamRunning: () => Promise.resolve(false),
       lease: (_teamId, fn) => fn(),
       kill: () => Promise.resolve(),
+      holdsLastVaultKey: () => Promise.resolve(false),
       delete: (_userId: string, deviceId: string) => {
         deleted.push(deviceId)
 
@@ -266,6 +267,30 @@ describe('free Box deletion', () => {
 
     await deleteUnstartedFreeBoxes(now, d)
     expect(deleted).toEqual(boxes.slice(0, 10).map((box) => box.deviceId))
+  })
+
+  test('keeps a Box holding the only key to a Vault item, unkilled and uncounted', async () => {
+    const boxes = Array.from({ length: 11 }, (_, i) => ({
+      teamId: `t${String(i)}`,
+      userId: 'u',
+      deviceId: `box-${String(i)}`,
+    }))
+    const killed: string[] = []
+    const { deps: d, deleted } = deleteDeps({
+      created: () => Promise.resolve(boxes),
+      ranVcpuHours: () => Promise.resolve(0),
+      kill: (_userId: string, deviceId: string) => {
+        killed.push(deviceId)
+
+        return Promise.resolve()
+      },
+      holdsLastVaultKey: (_userId: string, deviceId: string) =>
+        Promise.resolve(deviceId === 'box-0'),
+    })
+
+    await deleteUnstartedFreeBoxes(now, d)
+    expect(killed).not.toContain('box-0')
+    expect(deleted).toEqual(boxes.slice(1).map((box) => box.deviceId))
   })
 
   test('two replicas at once delete a Box once', async () => {

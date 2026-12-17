@@ -3,8 +3,9 @@ import { afterEach, expect, test } from 'bun:test'
 import { config } from '@/config'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
+import { useVault } from '@/lib/test/doubles/vault'
 
-import { deleteBox } from './box-delete'
+import { deleteBox, deleteTeamBoxes } from './box-delete'
 
 import type { AgentDevice } from './store'
 
@@ -27,7 +28,14 @@ const installStore = useAgentDeviceStore({
   },
 })
 
+const vaultHolders = new Set<string>()
+
+useVault({
+  computerHoldsLastKey: (_userId, deviceId) => Promise.resolve(vaultHolders.has(deviceId)),
+})
+
 afterEach(() => {
+  vaultHolders.clear()
   steps.length = 0
   globalThis.fetch = savedFetch
   delete config.box.openRouterManagementKey
@@ -66,5 +74,26 @@ test('a deleted Box takes the OpenRouter key Nuphos gave it along', async () => 
 test('a Box given no key revokes none', async () => {
   box()
   await deleteBox('u1', 'd1')
+  expect(steps).toEqual(['kill', 'delete row'])
+})
+
+test('a Box holding the only key to a Vault item is refused before anything goes', async () => {
+  box('h1')
+  vaultHolders.add('d1')
+  let error: unknown
+
+  try {
+    await deleteBox('u1', 'd1')
+  } catch (caught) {
+    error = caught
+  }
+  expect(error).toMatchObject({ status: 409, code: 'vault_last_device' })
+  expect(steps).toEqual([])
+})
+
+test("a deleted team's Boxes go even when one holds the only key to a Vault item", async () => {
+  box()
+  vaultHolders.add('d1')
+  await deleteTeamBoxes('t1', [{ userId: 'u1', deviceId: 'd1' } as AgentDevice])
   expect(steps).toEqual(['kill', 'delete row'])
 })

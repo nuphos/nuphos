@@ -85,6 +85,8 @@ export async function exclusive<T>(userId: string, body: () => Promise<T>): Prom
 export async function setupVaultIndexes(): Promise<void> {
   await Promise.all([
     devices().createIndex({ userId: 1 }),
+    // Matched whole when a Box is deleted, to find the vaults it holds a key in.
+    devices().createIndex({ computer: 1 }, { sparse: true }),
     items().createIndex({ userId: 1, name: 1 }, { unique: true }),
   ])
 }
@@ -220,6 +222,31 @@ export function removeVaultDevice(userId: string, deviceId: string): Promise<voi
     await devices().deleteOne({ _id: deviceId, userId })
     await items().updateMany({ userId }, { $pull: { keys: { deviceId } } })
   })
+}
+
+/** Whether some vault has an item only the computer's key opens, which deleting it would lose. */
+export async function computerHoldsLastKey(userId: string, deviceId: string): Promise<boolean> {
+  const computer: Computer = { userId, deviceId }
+
+  for (const owner of await devices().distinct('userId', { computer })) {
+    const byOwner = await enrolled(owner)
+    const mine = (doc: VaultDeviceDoc) =>
+      doc.computer?.userId === userId && doc.computer.deviceId === deviceId
+    const own = byOwner.filter(mine).map((doc) => doc._id)
+    const others = byOwner.filter((doc) => !mine(doc)).map((doc) => doc._id)
+
+    // As in removeVaultDevice, but only items the computer opens: one no device opens is lost already.
+    if (
+      own.length &&
+      (await items().countDocuments(
+        { userId: owner, 'keys.deviceId': { $in: own, $nin: others } },
+        { limit: 1 },
+      ))
+    )
+      return true
+  }
+
+  return false
 }
 
 export async function listVaultItems(userId: string) {

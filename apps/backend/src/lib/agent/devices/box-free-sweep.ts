@@ -14,6 +14,7 @@ import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update
 import { teams } from '@/lib/identity/shared'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
+import { computerHoldsLastKey } from '@/lib/vault'
 
 import { deleteBox } from './box-delete'
 import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './box-free'
@@ -136,6 +137,8 @@ export type FreeDeleteDeps = {
   lease: <T>(teamId: string, fn: () => Promise<T>) => Promise<T>
   /** Kills the Box's machine; throws when instabox refuses, so the row stays for the next run. */
   kill: (userId: string, deviceId: string) => Promise<void>
+  /** Whether the Box holds the only key to a Vault item, which deleting it would lose. */
+  holdsLastVaultKey: (userId: string, deviceId: string) => Promise<boolean>
   delete: (userId: string, deviceId: string) => Promise<unknown>
   /** Keeps that the Box was deleted, so the team's Tasks on it can say why it is gone. */
   record: (teamId: string, deviceId: string, at: Date) => Promise<unknown>
@@ -170,6 +173,7 @@ const defaultDeleteDeps: FreeDeleteDeps = {
       ? withStartLease(teamId, fn)
       : fn(),
   kill: killBox,
+  holdsLastVaultKey: computerHoldsLastKey,
   delete: deleteBox,
   record: (teamId, deviceId, at) =>
     teams().updateOne(
@@ -217,8 +221,12 @@ export async function deleteUnstartedFreeBoxes(
 
         if (!(await unused(teamId))) return
         for (const { userId, deviceId } of boxes) {
-          if (Date.now() > stopAt || left-- <= 0) return
+          if (Date.now() > stopAt || left <= 0) return
           try {
+            // Kept, and asked again next run: deleting it would lose what only it can open. It
+            // does not count against the run's deletes, so such Boxes never hold up the rest.
+            if (await deps.holdsLastVaultKey(userId, deviceId)) continue
+            left--
             // Killed first: a machine left running would still count against the team, and with
             // its row gone nothing would retry, so the team could never get a Box again.
             await deps.kill(userId, deviceId)
