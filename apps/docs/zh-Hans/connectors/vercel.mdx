@@ -68,6 +68,7 @@ Vercel 通过 **OAuth** 连接：你在浏览器中登录 Vercel 并批准访问
 - **Bot 说此连接为只读（`vercel_write_not_enabled`）。** 该连接是在支持写入之前创建的。请由管理员重新连接 Vercel 并移除旧连接。
 - **新连接读取正常，但写入失败。** Vercel OAuth 应用可能只开启了只读权限。请在 Vercel 集成中开启读写权限，再由管理员重新连接并移除旧连接。
 - **Bot 说 Vercel 需要重新连接。** Vercel 已不再接受此连接。请由管理员重新连接 Vercel，再移除旧的连接。
+- **Bot 说 Vercel 拒绝了此次调用（`vercel_permission_denied`）。** 此连接或你的 Vercel 账号缺少该操作所需的权限或范围，例如列出团队或读取运行时日志。请在 Vercel 集成中开启该范围，或向 Vercel 团队所有者申请权限。除非范围有变更，否则重新连接无法解决。
 - **某个连接上的所有请求都失败。** 可能有人在 Vercel 中移除了 Nuphos 集成。请由管理员重新连接 Vercel，再移除旧的连接。
 - **Bot 找不到某个项目。** 该项目可能属于这个连接未覆盖的 Vercel 团队。请再连接一次并选择该团队。
 - **你看到“无法连接 Vercel”。** 请再选择一次 **授权 Vercel**。如果你自行部署 Nuphos 服务器，它必须能通过 HTTPS 访问，并配置 `NUPHOS_COMPOSIO_API_KEY` 和你部署专属的 Vercel OAuth 应用。

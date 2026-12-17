@@ -7,6 +7,7 @@ import {
   VERCEL_READ_TOOLS,
   VERCEL_TOOLS,
   VERCEL_WRITE_TOOLS,
+  vercelPermissionDenied,
   vercelTokenRevoked,
   sanitizeVercelToolData,
   vercelToolArguments,
@@ -156,16 +157,36 @@ describe('Vercel tool allow-list', () => {
   })
 })
 
+const INVALID_TOKEN_ERROR =
+  'Failed to list projects (403). Response: {"error":{"code":"forbidden","message":"Not authorized","invalidToken":true}}'
+const PERMISSION_ERROR =
+  "Failed to list teams (403). Response: You don't have permission to list teams"
+
+describe('vercelPermissionDenied', () => {
+  test('recognizes a 403 permission failure', () => {
+    expect(vercelPermissionDenied(PERMISSION_ERROR)).toBe(true)
+  })
+  test.each([['{"status":404}'], ['not json'], [undefined]])('ignores %j', (error) => {
+    expect(vercelPermissionDenied(error)).toBe(false)
+  })
+})
+
 describe('vercelTokenRevoked', () => {
   test('recognizes a revoked token', () => {
     expect(vercelTokenRevoked('{"status":401,"err":"Invalid token"}')).toBe(true)
   })
-  test.each([['{"status":403,"err":"Forbidden"}'], ['{"status":404}'], ['not json'], [undefined]])(
-    'treats %j as an ordinary failed call',
-    (error) => {
-      expect(vercelTokenRevoked(error)).toBe(false)
-    },
-  )
+  test('recognizes the Composio string embedding an invalidToken 403', () => {
+    expect(vercelTokenRevoked(INVALID_TOKEN_ERROR)).toBe(true)
+  })
+  test.each([
+    ['{"status":403,"err":"Forbidden"}'],
+    [PERMISSION_ERROR],
+    ['{"status":404}'],
+    ['not json'],
+    [undefined],
+  ])('treats %j as an ordinary failed call', (error) => {
+    expect(vercelTokenRevoked(error)).toBe(false)
+  })
 })
 
 describe('vercelUser', () => {
