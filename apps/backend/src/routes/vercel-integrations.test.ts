@@ -77,7 +77,7 @@ describe('Vercel bindings', () => {
       createdAt: new Date(),
       composioAccountId: 'ca_private',
       composioUserId: 'private-user',
-    } as VercelIntegrationBinding)
+    })
 
     expect(JSON.stringify(view)).not.toContain('ca_private')
     expect(JSON.stringify(view)).not.toContain('private-user')
@@ -107,6 +107,7 @@ describe('Vercel write consent on start', () => {
 
     return s.staged[0]!.binding as { writeEnabled?: boolean }
   }
+
   test('a start request without writeConsent stages a read-only draft', async () => {
     expect((await staged()).writeEnabled).toBeUndefined()
   })
