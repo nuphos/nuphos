@@ -3,13 +3,15 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { config } from '@/config'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
-import { requirePublicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
+import { vercelConnectLink } from '@/lib/byos/vercel'
+import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
-import { deleteComposioAccount } from '@/lib/personal-credentials/composio'
+import { errorTelemetryProperties, logEvent } from '@/lib/observability'
+import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import {
   disconnectBinding,
   requireCanDisconnect,
@@ -28,10 +30,10 @@ import type { BindingAccess, VercelIntegrationBinding } from '@/models'
 
 export const vercelIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
-// Vercel connects through the deployment's own Vercel integration: installing it yields an
-// installation id, and the backend renews that installation's 1-hour tokens itself
-// (lib/byos/vercel-token.ts). The agent reaches Vercel only through the allow-listed tool
-// proxy in routes/agent-sessions/vercel.ts. No token is ever handed out.
+// Vercel connects through Composio with the deployment's own Vercel OAuth app
+// (Composio has no managed one): Composio holds the grant and the agent reaches
+// Vercel only through the allow-listed tool proxy in routes/agent-sessions/vercel.ts.
+// No token is ever handed out.
 
 export function publicView(binding: VercelIntegrationBinding) {
   return {
@@ -52,7 +54,9 @@ vercelIntegrationsRoutes.get('/', async (c) => {
     { projection: { vercelIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.vercelIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.vercelIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
@@ -60,11 +64,17 @@ vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), 
   const requesterUserId = c.get('userId')
   const state = randomBytes(24).toString('hex')
   const expiresAt = new Date(Date.now() + 10 * 60_000)
-  const { clientId, clientSecret, integrationSlug } = config.byos.vercel
+  const base = publicBackendUrl()
 
-  if (!clientId || !clientSecret || !integrationSlug)
-    throw new AppError(503, 'vercel_not_configured', 'Vercel connection is not configured here')
-  requirePublicBackendUrl()
+  if (!base?.startsWith('https://'))
+    throw new AppError(503, 'vercel_not_configured', 'A public HTTPS backend URL is required')
+  const callback = new URL('/vercel-app/setup', base)
+
+  callback.searchParams.set('state', state)
+  const link = await vercelConnectLink(
+    composioUserId(teamId.toHexString(), requesterUserId),
+    callback.href,
+  )
 
   await vercelPendingOAuth().insertOne({
     ...(await requestedBindingShare(c)),
@@ -72,14 +82,11 @@ vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), 
     _id: state,
     teamId,
     requesterUserId,
+    composioAccountId: link.accountId,
     expiresAt,
   })
 
-  const authorizeUrl = new URL(`/integrations/${integrationSlug}/new`, 'https://vercel.com')
-
-  authorizeUrl.searchParams.set('state', state)
-
-  return c.json({ state, authorizeUrl: authorizeUrl.href, expiresAt: expiresAt.toISOString() })
+  return c.json({ state, authorizeUrl: link.authorizeUrl, expiresAt: expiresAt.toISOString() })
 })
 
 vercelIntegrationsRoutes.delete(
@@ -91,11 +98,16 @@ vercelIntegrationsRoutes.delete(
       teamId: parseObjectId(c.get('teamId'), 'teamId'),
       requesterUserId: c.get('userId'),
     }
+    const pending = await vercelPendingOAuth().findOneAndDelete(owner)
+    // Once the browser step ran, the grant waits as a staged record instead. A
+    // cancel or timeout must discard that too, or its Composio connection stays
+    // behind holding a live Vercel grant that no binding lists or disconnects.
+    const staged = pending
+      ? null
+      : await connectorOAuthReady().findOneAndDelete({ ...owner, provider: 'vercel' })
+    const accountId = pending?.composioAccountId ?? staged?.binding.composioAccountId
 
-    // Once the browser step ran, the grant waits as a staged record instead; a cancel or
-    // timeout discards that too.
-    await vercelPendingOAuth().deleteOne(owner)
-    await connectorOAuthReady().deleteOne({ ...owner, provider: 'vercel' })
+    if (typeof accountId === 'string') await deleteComposioAccount(accountId)
 
     return c.body(null, 204)
   },
@@ -116,8 +128,12 @@ integrationScoped.delete(
     await disconnectBinding(c, parseObjectId(c.get('teamId'), 'teamId'), 'vercelIntegrations', {
       id: binding.id,
     })
-    if (binding.composioAccountId)
-      await deleteComposioAccount(binding.composioAccountId).catch(() => {})
+    // After the guarded pull, so a disconnect that loses to an access change never deletes the
+    // connection the binding still uses. Best effort, like the Asana and Plaud revokes: the
+    // binding is already gone, and a failure only leaves an unreferenced Composio account.
+    await deleteComposioAccount(binding.composioAccountId).catch((cause: unknown) => {
+      logEvent('warn', 'vercel.disconnect_cleanup_failed', errorTelemetryProperties(cause))
+    })
 
     return c.body(null, 204)
   },
@@ -126,7 +142,7 @@ vercelIntegrationsRoutes.route('/:integrationId', integrationScoped)
 
 type Draft = Pick<
   VercelIntegrationBinding,
-  'handle' | 'email' | 'installationId' | 'authorizedBy' | 'writeEnabled'
+  'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy' | 'writeEnabled'
 >
 
 export async function persistVercelBinding(
