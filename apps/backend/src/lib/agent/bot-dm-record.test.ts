@@ -78,6 +78,14 @@ test('a Bot sending to another Bot of its owner delivers it and keeps it in thei
   expect(appended[0]?.messages[0]?.metadata?.sender).toMatchObject({ type: 'agent', id: 'bot-a' })
 })
 
+test('the record is no news to the owner: the Bot DM is unwatched and its activity is not bumped', async () => {
+  await send('bot-a', 'bot-b', 'hello')
+  const [dm] = await dms()
+
+  expect(dm?.watcherIds).toEqual([])
+  expect(dm?.activitySeq ?? 0).toBe(0)
+})
+
 test('the other Bot answering, and a Task of the first Bot, reach the same Bot DM', async () => {
   await send('bot-a', 'bot-b', 'one')
   await send('bot-b', 'bot-a', 'two')

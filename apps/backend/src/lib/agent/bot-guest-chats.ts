@@ -63,7 +63,7 @@ const teammateChats = (botId: string, ownerId: string, teamId: string) => ({
 })
 
 /**
- * The chats the owner's own Bot opened with a teammate's Bot, which the owner is behind and
+ * The Bot DMs of the owner's own Bot, with a teammate's Bot or their own, which the owner is behind and
  * may read whole. They are not in the owner's chat list: this is where they read them.
  */
 const ownBotChats = (botId: string, ownerId: string, teamId: string) => ({
@@ -72,7 +72,6 @@ const ownBotChats = (botId: string, ownerId: string, teamId: string) => ({
   userId: ownerId,
   botToBot: true as const,
   agentSessionIds: botId,
-  'guestSpans.0': { $exists: true },
 })
 
 const chatsOf = (botId: string, ownerId: string, teamId: string) => ({

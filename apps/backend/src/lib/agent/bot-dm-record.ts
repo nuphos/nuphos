@@ -4,7 +4,6 @@ import { openBotDmOf } from './bot-dm-open'
 import { appendConversationMessages, getConversationBySessionId } from './db'
 import { speakingBot } from './db/bot-membership'
 import { isChannel } from './db/channels'
-import { bumpConversationActivity } from './db/read-state'
 
 import type { ThreadActor } from './thread-bridge'
 
@@ -60,7 +59,6 @@ export async function recordInBotDm(
       },
     ],
   })
-  await bumpConversationActivity(channelId, actor.userId)
 
   return { channelId }
 }
