@@ -1494,15 +1494,19 @@ jobs:
           working-directory: apps/android
           script: >-
             bash -c 'adb logcat -b main -b system -b events -b crash -v time < /dev/null 2>&1
-            | grep --line-buffered -E "[A-Z]/(TestRunner|ActivityTaskManager|WindowManager|AndroidRuntime|wm_|am_|configuration_changed|input_focus|screen_toggled)"'
+            | grep --line-buffered -E "[IWEF]/(TestRunner|ActivityTaskManager|WindowManager *[(]|AndroidRuntime|wm_|am_(crash|anr|wtf|proc_died)|configuration_changed|input_focus|screen_toggled)"'
             > "$RUNNER_TEMP/logcat-lifecycle.txt" &
             logcat_pid=$!; status=0;
             ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.isolatedConversationLinks=true || status=$?;
             pkill -P "$logcat_pid" 2>/dev/null || true;
             kill "$logcat_pid" 2>/dev/null || true;
             wait "$logcat_pid" 2>/dev/null || true;
-            mkdir -p app/build/outputs/connected_android_test_additional_output;
-            mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
+            if [ "$status" != 0 ]; then
+              mkdir -p app/build/outputs/connected_android_test_additional_output;
+              mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
+            else
+              rm -f "$RUNNER_TEMP/logcat-lifecycle.txt";
+            fi;
             exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         # Green runs keep the per-test report too, so a pull request can show that a test ran and passed.
