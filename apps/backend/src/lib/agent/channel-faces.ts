@@ -1,4 +1,5 @@
 import { chatName, isBotChat } from './db/archive'
+import { isBotDm } from './db/bot-dm'
 import { listChannelAgents } from './db/channel-agents'
 import { conversationParticipantIds } from './db/participants'
 import { agentMessages } from './db/shared'
@@ -28,7 +29,15 @@ const RECENT_POSTS = 20
 export async function channelMembers(
   channel: Pick<
     AgentConversation,
-    'sessionId' | 'userId' | 'teamId' | 'participantIds' | 'agentSessionIds'
+    | 'sessionId'
+    | 'userId'
+    | 'teamId'
+    | 'participantIds'
+    | 'agentSessionIds'
+    | 'kind'
+    | 'external'
+    | 'group'
+    | 'botToBot'
   >,
   viewerId: string,
   people: Map<string, Person>,
@@ -54,7 +63,7 @@ export async function channelMembers(
         provider: agent.provider,
       },
     })
-  for (const id of conversationParticipantIds(channel)) {
+  for (const id of isBotDm(channel) ? [] : conversationParticipantIds(channel)) {
     const person = people.get(id)
 
     if (person)

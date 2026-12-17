@@ -36,9 +36,8 @@ export const hasPending = (state: string) => pending.has(state)
 export async function startInstall(
   teamId: string,
   scopes?: string[],
-  share?: atlas.BindingShare,
 ): Promise<CloudflareBindResult> {
-  const { authorizeUrl, state } = await atlas.startCloudflareOAuth(teamId, scopes, share)
+  const { authorizeUrl, state } = await atlas.startCloudflareOAuth(teamId, scopes)
 
   return new Promise<CloudflareBindResult>((resolve, reject) => {
     const timeout = setTimeout(() => {

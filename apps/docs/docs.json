@@ -76,6 +76,22 @@
                 ]
               },
               {
+                "group": "Supported Runtimes",
+                "pages": [
+                  "runtimes/claude-code",
+                  "runtimes/codex",
+                  "runtimes/grok",
+                  "runtimes/antigravity",
+                  "runtimes/opencode",
+                  "runtimes/hermes",
+                  "runtimes/deepseek-harness",
+                  "runtimes/pi",
+                  "runtimes/cursor",
+                  "runtimes/codebuddy",
+                  "runtimes/minimax"
+                ]
+              },
+              {
                 "group": "Agents",
                 "pages": [
                   "agent/custom-acp",
@@ -289,6 +305,22 @@
                   "zh-Hant/runtimes/your-laptop",
                   "zh-Hant/runtimes/your-server",
                   "zh-Hant/runtimes/usage-and-fallback"
+                ]
+              },
+              {
+                "group": "支援的執行環境",
+                "pages": [
+                  "zh-Hant/runtimes/claude-code",
+                  "zh-Hant/runtimes/codex",
+                  "zh-Hant/runtimes/grok",
+                  "zh-Hant/runtimes/antigravity",
+                  "zh-Hant/runtimes/opencode",
+                  "zh-Hant/runtimes/hermes",
+                  "zh-Hant/runtimes/deepseek-harness",
+                  "zh-Hant/runtimes/pi",
+                  "zh-Hant/runtimes/cursor",
+                  "zh-Hant/runtimes/codebuddy",
+                  "zh-Hant/runtimes/minimax"
                 ]
               },
               {
@@ -509,6 +541,22 @@
                   "zh-Hans/runtimes/your-laptop",
                   "zh-Hans/runtimes/your-server",
                   "zh-Hans/runtimes/usage-and-fallback"
+                ]
+              },
+              {
+                "group": "支持的运行环境",
+                "pages": [
+                  "zh-Hans/runtimes/claude-code",
+                  "zh-Hans/runtimes/codex",
+                  "zh-Hans/runtimes/grok",
+                  "zh-Hans/runtimes/antigravity",
+                  "zh-Hans/runtimes/opencode",
+                  "zh-Hans/runtimes/hermes",
+                  "zh-Hans/runtimes/deepseek-harness",
+                  "zh-Hans/runtimes/pi",
+                  "zh-Hans/runtimes/cursor",
+                  "zh-Hans/runtimes/codebuddy",
+                  "zh-Hans/runtimes/minimax"
                 ]
               },
               {

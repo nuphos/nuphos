@@ -1,0 +1,93 @@
+---
+title: "Grok Build"
+description: "在你的电脑、服务器或 Nuphos 提供的电脑上安装、登录与运行 xAI Grok Build 运行环境。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **Grok Build**（`grok`）作为运行环境。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## Grok Build 可以在哪里运行
+
+| 电脑 | 是否支持 | `grok` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持 | 已为你预先安装 |
+| **你的笔记本电脑或台式机** | macOS、Linux、Windows | 缺失时由 Nuphos 自动安装，或自行手动安装 |
+| **你自己的服务器** | Linux、macOS 或 Docker | 由 Nuphos 安装、手动安装，或使用 `ghcr.io/nuphos/runtime:<tag>-grok` |
+
+## 安装
+
+从**设置** → **电脑**添加 Grok Build 时，如果缺少 `grok`，Nuphos 会自动安装。如需使用 xAI 的安装程序手动安装：
+
+<CodeGroup>
+
+```bash macOS 和 Linux
+curl -fsSL https://x.ai/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://x.ai/cli/install.ps1 | iex
+```
+
+</CodeGroup>
+
+Nuphos 会检查 `PATH`、`~/.grok/bin`（Windows 为 `%USERPROFILE%\.grok\bin`）和标准本地 bin 文件夹。如果 `grok` 安装在其他位置，请在首次设置的**未安装**列表中选择 Grok Build 旁的**查找…**。
+
+Grok Build 会自行更新，因此在手机端的软件更新列表中不会单列 CLI 更新项。
+
+## 登录
+
+在 Nuphos 中，Grok Build 使用 **xAI 账号**并通过设备授权（`https://accounts.x.ai/oauth2/device`）登录。
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="开始登录">
+    选择 **+** → **Grok Build**（若已添加则选择**登录 Grok Build**），或选择灰色的 Grok Build 图标并选择**登录**。
+  </Step>
+  <Step title="在 xAI 批准访问">
+    打开 xAI 验证链接，输入 Nuphos 显示的一次性代码并批准访问。
+  </Step>
+</Steps>
+
+当电脑卡片上的 Grok Build 显示为**在线**时，就说明已经成功。
+
+### 沿用终端登录
+
+在你自己的电脑上，如果终端中的 `grok` 已经登录（`~/.grok/auth.json`），Nuphos 会自动链接该登录文件，让 Grok Build 一启动即为登录状态，同时保持配置彼此隔离。在 Nuphos 中退出登录只会移除链接，不会影响你的终端登录；除非移除并重新添加该运行环境，否则不会再次自动链接。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型；Bot 则在 **Bot 详情** → **运行环境**中设置。
+- **用量：** 在电脑上运行时，只要已登录的 xAI 账号有返回，Nuphos 会显示使用量信息。
+- **自定义提供商：** Grok Build 不使用桌面版的**自定义提供商**面板，请直接使用 xAI 账号登录。
+- **备用：** 若希望在 Grok Build 用量耗尽或离线时由其他运行环境接管，请设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="安装 grok 后 Nuphos 仍找不到它">
+    xAI 的安装程序会安装到 `~/.grok/bin`（Windows 为 `%USERPROFILE%\.grok\bin`），不一定会自动更新 `PATH`。请重新打开 Nuphos，或在设置时选择**查找…**直接指定 `grok`。
+  </Accordion>
+  <Accordion title="在 Nuphos 退出登录后想再次沿用终端登录">
+    在 Nuphos 退出登录会刻意停用终端登录链接。请直接在 Nuphos 重新登录，或移除并重新添加该电脑上的 Grok Build 运行环境。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 Grok Build 用量耗尽时设置备用运行环境。
+  </Card>
+  <Card title="使用你自己的服务器" icon="server" href="/zh-Hans/runtimes/your-server">
+    在自己的服务器或 Docker 上全天候运行 Grok Build。
+  </Card>
+</CardGroup>

@@ -55,9 +55,9 @@ export function humanHolds(pool: string, now = Date.now()): boolean {
   }
 }
 
-/** What the tunnel status says about this computer's desktops: who holds which, and that it opens them on request. */
-export function desktopStatus(wrapper: string, pool: string) {
-  return { desktops: listDesktops(wrapper, pool), desktopOpen: true }
+/** What the tunnel status says about this computer's desktops: who holds which, that it opens them on request, and whether it serves them over WebRTC. */
+export function desktopStatus(wrapper: string, pool: string, webrtc = false) {
+  return { desktops: listDesktops(wrapper, pool), desktopOpen: true, webrtc }
 }
 
 /** Opens the computer's desktop for `sessionId` by hand, or for a `computer` card. */

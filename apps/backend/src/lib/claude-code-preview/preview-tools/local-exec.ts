@@ -6,7 +6,7 @@
 // does not depend on the sending client's `localTools` capability.
 import { wakeBox } from '@/lib/agent/devices/box-instabox'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
-import { requireShellAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { createLocalDownloadTool } from '@/lib/agent/tools-skilled/local-download'
 import { createLocalTerminalTool } from '@/lib/agent/tools-skilled/local-terminal'
 import { createLocalExecTool } from '@/lib/agent/tools-skilled/local-tools'
@@ -52,9 +52,7 @@ export async function resolveAvailableLocalExecDevices(
       .map(async (device): Promise<AvailableDevice | null> => {
         if (!device.available && !device.box?.ready) return null
         // A device removed or unshared since the list was read is just not offered.
-        const target = await requireShellAccess(userId, ctx.teamId, device.deviceId, purpose).catch(
-          () => null,
-        )
+        const target = await requireDeviceUse(userId, ctx.teamId, device.deviceId).catch(() => null)
 
         if (!target?.allowLocalExec) return null
         // Only a computer whose runtime can open a terminal is offered one; a Box's cannot.
@@ -72,12 +70,7 @@ export async function resolveAvailableLocalExecDevices(
           ...(!device.available
             ? {
                 wake: async () => {
-                  const current = await requireShellAccess(
-                    userId,
-                    ctx.teamId,
-                    device.deviceId,
-                    purpose,
-                  )
+                  const current = await requireDeviceUse(userId, ctx.teamId, device.deviceId)
 
                   return current.allowLocalExec && wakeBox(current.userId, current.deviceId)
                 },

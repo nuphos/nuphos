@@ -7,11 +7,9 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import { shareFromAllowList } from '../../lib/bindingShare'
 import { suggestVaultItemName } from '../../lib/managedConnectorFormat'
 import { queryKeys } from '../../lib/query/keys'
 import { vaultItemsQuery, vaultStatusQuery } from '../../lib/query/vault'
-import { BindShareField } from '../bind-account/share-field'
 
 import { VaultEnrollCard } from './MonidVaultEnrollCard'
 import { MonidVaultKeyFields } from './MonidVaultKeyFields'
@@ -49,8 +47,6 @@ export function MonidVaultBindDialog({
   const [customItemName, setCustomItemName] = useState<string | null>(null)
   const [existingItemName, setExistingItemName] = useState('')
   const [pickedDevices, setPickedDevices] = useState<string[] | null>(null)
-  const [shareList, setShareList] = useState<string[] | null>(null)
-  const [defaultShareList, setDefaultShareList] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
 
   const items: VaultItemSummary[] = itemsQuery.data ?? []
@@ -78,7 +74,6 @@ export function MonidVaultBindDialog({
     setCustomItemName(null)
     setExistingItemName('')
     setPickedDevices(null)
-    setShareList(null)
     onClose()
   }
 
@@ -100,12 +95,7 @@ export function MonidVaultBindDialog({
         await api.vaultSet(itemName, apiKey.trim(), chosenDevices, null)
         await queryClient.invalidateQueries({ queryKey: queryKeys.vaultItems(userId) })
       }
-      await api.atlasBindMonidIntegration(
-        teamId,
-        label.trim(),
-        itemName,
-        shareFromAllowList(shareList ?? defaultShareList),
-      )
+      await api.atlasBindMonidIntegration(teamId, label.trim(), itemName)
       toast.success(t('Connected {name}', { name: label.trim() }))
       onConnected()
       setSubmitting(false)
@@ -186,14 +176,6 @@ export function MonidVaultBindDialog({
               thisDeviceId={thisDeviceId}
               chosenDevices={chosenDevices}
               onChosenDevicesChange={setPickedDevices}
-            />
-
-            <BindShareField
-              teamId={teamId}
-              provider="monid"
-              value={shareList}
-              onChange={setShareList}
-              onDefaultChange={setDefaultShareList}
             />
           </form>
         )}

@@ -138,15 +138,16 @@ policy fails right away instead of later.
 
 ## Who can use the connection
 
-In the dialog, **Who can use it** decides which teammates may select this
-account for their Bots and Tasks. New connections are private to you. Once you
-share one, only Admins can manage it. See
+A new connection is a personal connector: only you can select this account
+for your Bots and Tasks. To let teammates use it, open it in **Connectors** and
+choose **Switch to shared connector**. Only you can switch it between personal
+and shared. Once you share one, any Admin can remove it. See
 [Who can use a connection](/security/access-control).
 
 Two more rules apply to cloud accounts:
 
 - Only **Admins** and **Editors** can use cloud accounts. A Viewer can't, even
-  when listed.
+  on a shared connector.
 - In a shared chat, both the person sending the message and the chat's owner
   must be allowed to use the account.
 
@@ -156,7 +157,7 @@ Two more rules apply to cloud accounts:
 | --- | --- | --- |
 | `role_not_assumable` when you click **Bind** | Nuphos couldn't borrow the role. The trust policy is wrong or still updating. | Check the provider URL is `https://nuphos.ai`, the audience is `sts.amazonaws.com`, and `sub` is `nuphos:team:<your-team-id>`. Wait a minute and try again. |
 | You can't start a new AWS connection | You're not an Admin. | Ask an Admin to connect the account. |
-| The account isn't offered to your Bot or Task | You're not on its **Who can use it** list, or you're a Viewer. | Ask an Admin to share it with you. |
+| The account isn't offered to your Bot or Task | It is someone else's personal connector, or you're a Viewer. | Ask the person who connected it to switch it to a shared connector. |
 | `AccessDenied` or `aws_role_permission_denied` during a Task | The IAM role doesn't allow that action. | Ask whoever manages the AWS account to add the narrowest missing permission to the role. |
 
 For more, see [Permission errors](/troubleshooting/permission-errors#cloud-permission-errors).

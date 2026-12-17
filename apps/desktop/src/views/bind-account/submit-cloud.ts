@@ -99,14 +99,7 @@ export async function submitTencent(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindTencentAccount(
-      env.teamId,
-      label,
-      st.tencentSite,
-      roleArn,
-      providerId,
-      env.share,
-    )
+    await api.atlasBindTencentAccount(env.teamId, label, st.tencentSite, roleArn, providerId)
     reset()
     env.onBound()
     env.onClose()
@@ -149,14 +142,7 @@ export async function submitAliyun(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindAliyunAccount(
-      env.teamId,
-      label,
-      st.aliyunSite,
-      roleArn,
-      oidcProviderArn,
-      env.share,
-    )
+    await api.atlasBindAliyunAccount(env.teamId, label, st.aliyunSite, roleArn, oidcProviderArn)
     reset()
     env.onBound()
     env.onClose()
@@ -189,7 +175,7 @@ export async function submitVolcengine(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindVolcengineAccount(env.teamId, label, roleTrn, env.share)
+    await api.atlasBindVolcengineAccount(env.teamId, label, roleTrn)
     reset()
     env.onBound()
     env.onClose()
@@ -230,7 +216,7 @@ export async function submitHuawei(st: BindState, env: SubmitEnv) {
   }
   setSubmitting(true)
   try {
-    await api.atlasBindHuaweiAccount(env.teamId, label, domainId, idpId, agencyName, env.share)
+    await api.atlasBindHuaweiAccount(env.teamId, label, domainId, idpId, agencyName)
     reset()
     env.onBound()
     env.onClose()

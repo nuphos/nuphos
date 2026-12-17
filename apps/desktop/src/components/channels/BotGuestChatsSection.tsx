@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { botGuestChatQuery, botGuestChatsQuery } from '../../lib/query/team'
+import { MessageResponse } from '../agent/MessageResponse'
 import { SummaryRow, SummarySection } from '../agent/summary/ChatSummaryRows'
 import { Avatar } from '../Avatar'
 import { Modal } from '../Modal'
@@ -70,14 +71,16 @@ function GuestChatDialog({
                   )}
                   <span>{clock(message.sentAt)}</span>
                 </div>
-                <p
+                <div
                   className={clsx(
-                    'whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-[13px]',
+                    'break-words rounded-2xl px-3 py-1.5',
                     mine ? 'bg-accent/15 text-main' : 'surface-raised bg-surface-raised text-main',
                   )}
                 >
-                  {message.text}
-                </p>
+                  <MessageResponse teamId={teamId} className="[&_p]:whitespace-pre-wrap">
+                    {message.text}
+                  </MessageResponse>
+                </div>
               </div>
             </div>
           )

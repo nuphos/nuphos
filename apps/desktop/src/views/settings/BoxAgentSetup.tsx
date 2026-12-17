@@ -19,6 +19,7 @@ import { Stepper } from './BoxAgentSetupParts'
 import { agentNameTaken, defaultAgentName } from './boxPresentation'
 import { draftIncomplete, draftValue, providerDraft } from './customProviderDraft'
 import { CustomProviderFields } from './CustomProviderFields'
+import { AntigravityTerminal } from './AntigravityTerminal'
 import { RuntimeLoginBody } from './RuntimeLoginBody'
 import { RuntimeLoginActions } from './RuntimeLoginDialog'
 import { Field } from './shared'
@@ -57,6 +58,7 @@ export function BoxAgentSetup({
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<DeviceAgentInstance | null>(null)
   const [ready, setReady] = useState(false)
+  const [terminal, setTerminal] = useState(false)
   const [draft, setDraft] = useState(() => providerDraft(undefined, 'none'))
   const [providerError, setProviderError] = useState<string | null>(null)
   const left = useRef(false)
@@ -67,6 +69,7 @@ export function BoxAgentSetup({
   const onThisComputer = isThisComputer(here, { userId: device.ownerUserId, deviceId })
   // On this computer, a provider of the runtime's own can stand in for its sign-in.
   const ownProvider = isCustomProviderAgent(provider) && onThisComputer ? provider : undefined
+  const wizard = provider === 'antigravity' && onThisComputer
   const ownable = ownSignIn(useLocalRuntimeState(), provider) && onThisComputer
   const custom = draft.kind === 'none' ? undefined : ownProvider
   const blocked = creating || !name.trim() || (custom !== undefined && draftIncomplete(draft))
@@ -187,7 +190,7 @@ export function BoxAgentSetup({
               {t('Done')}
             </Button>
           </div>
-        ) : created ? (
+        ) : terminal ? undefined : created ? (
           <RuntimeLoginActions state={login} onClose={() => void leave()} />
         ) : (
           <div className="flex justify-end gap-2 px-5 py-3">
@@ -213,6 +216,13 @@ export function BoxAgentSetup({
           </p>
           <p className="text-[13px] text-secondary">{t('Bots and tasks can now run on it.')}</p>
         </div>
+      ) : instance && terminal ? (
+        <AntigravityTerminal
+          instance={instance}
+          state={login}
+          onBack={() => setTerminal(false)}
+          onSignedIn={() => setReady(true)}
+        />
       ) : instance ? (
         <div
           ref={body}
@@ -227,6 +237,9 @@ export function BoxAgentSetup({
             state={login}
             device={device}
             onVault={() => setReady(true)}
+            {...(wizard
+              ? { onTerminal: () => void login.cancel().then((done) => done && setTerminal(true)) }
+              : {})}
             {...(ownable ? { onOwnSignIn: () => void linkOwnSignIn() } : {})}
           />
         </div>
