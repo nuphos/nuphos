@@ -199,7 +199,11 @@ function deleteDeps(over: Partial<FreeDeleteDeps> = {}) {
       teamRunning: () => Promise.resolve(false),
       lease: (_teamId, fn) => fn(),
       kill: () => Promise.resolve(),
-      retireVaultKeys: () => Promise.resolve(true),
+      retireVaultKeys: async (_userId: string, _deviceId: string, kill: () => Promise<void>) => {
+        await kill()
+
+        return true
+      },
       delete: (_userId: string, deviceId: string) => {
         deleted.push(deviceId)
 
@@ -284,7 +288,12 @@ describe('free Box deletion', () => {
 
         return Promise.resolve()
       },
-      retireVaultKeys: (_userId: string, deviceId: string) => Promise.resolve(deviceId !== 'box-0'),
+      retireVaultKeys: async (_userId: string, deviceId: string, kill: () => Promise<void>) => {
+        if (deviceId === 'box-0') return false
+        await kill()
+
+        return true
+      },
     })
 
     await deleteUnstartedFreeBoxes(now, d)

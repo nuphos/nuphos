@@ -14,8 +14,11 @@ import { deleteBox } from './box-delete'
 const KEY = Buffer.alloc(32, 1).toString('base64')
 const killed: string[] = []
 
+const pausing = new Set<string>()
+
 useBoxInstabox({
   destroyBox: (_userId: string, deviceId: string) => {
+    if (pausing.has(deviceId)) return Promise.reject(new Error('still pausing'))
     killed.push(deviceId)
 
     return Promise.resolve(true)
@@ -96,5 +99,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('deleting a Box with a Vault key'
     // One goes; the other is refused as the last holder, or as the vault being busy.
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(await holders(user)).toHaveLength(1)
+  })
+  test('a machine that cannot be deleted yet keeps its Vault keys', async () => {
+    const first = { userId: randomUUID(), deviceId: randomUUID() }
+    const second = { userId: first.userId, deviceId: randomUUID() }
+    const user = await sharedWith(first, second)
+
+    pausing.add(first.deviceId)
+    await expect(deleteBox(first.userId, first.deviceId)).rejects.toThrow('still pausing')
+    expect(await holders(user)).toHaveLength(2)
   })
 })

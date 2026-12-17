@@ -58,7 +58,11 @@ const locks = (): Collection<{ _id: string; token: string; until: Date }> =>
   db().collection('vault_locks')
 
 /** One write of a vault at a time, keyed by its owner: each checks what it writes against. */
-export async function exclusive<T>(userId: string, body: () => Promise<T>): Promise<T> {
+export async function exclusive<T>(
+  userId: string,
+  body: () => Promise<T>,
+  lockMs = LOCK_MS,
+): Promise<T> {
   const token = randomUUID()
   const now = new Date()
 
@@ -66,7 +70,7 @@ export async function exclusive<T>(userId: string, body: () => Promise<T>): Prom
     // Matches only an expired lock; a held one makes the upsert collide on _id.
     await locks().updateOne(
       { _id: userId, until: { $lt: now } },
-      { $set: { token, until: new Date(now.getTime() + LOCK_MS) } },
+      { $set: { token, until: new Date(now.getTime() + lockMs) } },
       { upsert: true },
     )
   } catch (error) {

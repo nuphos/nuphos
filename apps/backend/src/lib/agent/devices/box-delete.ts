@@ -14,10 +14,10 @@ import { retireComputerVaultKeys } from '@/lib/vault-last-key'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
 /**
- * Deletes a Box: drops its Vault keys, kills the machine, closes its tunnel, removes its row,
- * then revokes the OpenRouter key Nuphos gave it. A Box holding the only key to a Vault item
- * is refused first, unless `force`, and a machine still pausing throws before anything else is
- * revoked, so the Box stays usable. False when the machine may still run at the provider.
+ * Deletes a Box: kills the machine and drops its Vault keys, closes its tunnel, removes its
+ * row, then revokes the OpenRouter key Nuphos gave it. A Box holding the only key to a Vault
+ * item is refused first, unless `force`, and a machine still pausing throws before anything
+ * is revoked, so the Box stays usable. False when the machine may still run at the provider.
  */
 export async function deleteBox(
   userId: string,
@@ -25,18 +25,20 @@ export async function deleteBox(
   { force = false }: { force?: boolean } = {},
 ): Promise<boolean> {
   const keyHash = (await getAgentDevice(userId, deviceId))?.box?.openRouterKeyHash
+  let killed = false
 
-  // Decided under each vault's lock and before the kill, so no concurrent delete takes the
-  // other holder, and a refused Box keeps its key.
-  if (!(await retireComputerVaultKeys(userId, deviceId, { force }))) {
+  // Killed holding its vaults, so no concurrent delete takes the other holder of an item.
+  const kill = async () => {
+    killed = await destroyBox(userId, deviceId)
+  }
+
+  if (!(await retireComputerVaultKeys(userId, deviceId, kill, { force }))) {
     throw new AppError(
       409,
       'vault_last_device',
       'Share or delete the Vault items only this Box can open before deleting it',
     )
   }
-  const killed = await destroyBox(userId, deviceId)
-
   if (await revokeAgentDeviceCredential(userId, deviceId))
     await tunnelBus().publish(holderChannel(userId, deviceId), JSON.stringify({ t: 'revoke' }))
   await deleteAgentDevice(userId, deviceId)

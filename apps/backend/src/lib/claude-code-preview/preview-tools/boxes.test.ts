@@ -86,7 +86,13 @@ useAgentDeviceStore({
     return Promise.resolve(true)
   },
 })
-useVaultLastKey({ retireComputerVaultKeys: () => Promise.resolve(true) })
+useVaultLastKey({
+  retireComputerVaultKeys: async (_userId, _deviceId, remove) => {
+    await remove()
+
+    return true
+  },
+})
 useAgentDevicePresence({
   isDevicePresent: () => Promise.resolve(true),
   waitForPresence: () => Promise.resolve(true),

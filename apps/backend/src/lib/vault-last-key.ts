@@ -34,36 +34,41 @@ export async function computerHoldsLastKey(userId: string, deviceId: string): Pr
   return false
 }
 
+/** Longer than a Box's kill takes, so no other write of the vault comes in during it. */
+const DELETE_LOCK_MS = 120_000
+
 /**
- * Removes the computer from every vault it was added to, with the keys wrapped for it, so a
- * deleted Box never counts as another device that still opens an item. Unless `force`, false
- * and nothing removed when it holds the only key to an item: checked again under each vault's
- * lock, so a concurrent delete or device removal cannot take the other holder in between.
+ * Runs `remove`, which deletes the computer, then drops it from every vault it was added to,
+ * with the keys wrapped for it, so a deleted Box never counts as another device that still
+ * opens an item. Both hold the lock of each of those vaults, so a concurrent delete or device
+ * removal cannot take the other holder in between. Unless `force`, false and nothing run when
+ * the computer holds the only key to an item; when `remove` throws, it keeps its keys.
  */
 export async function retireComputerVaultKeys(
   userId: string,
   deviceId: string,
+  remove: () => Promise<unknown>,
   { force = false }: { force?: boolean } = {},
 ): Promise<boolean> {
   const computer = { userId, deviceId }
-
-  // Checked across every vault first, so a refusal rarely leaves some vaults already done.
-  if (!force && (await computerHoldsLastKey(userId, deviceId))) return false
-  for (const owner of await devices().distinct('userId', { computer })) {
-    const retired = await exclusive(owner, async () => {
+  const owners: string[] = await devices().distinct('userId', { computer })
+  const held = async (next: number): Promise<boolean> => {
+    if (next < owners.length) return exclusive(owners[next], () => held(next + 1), DELETE_LOCK_MS)
+    for (const owner of owners) {
       if (!force && (await holdsLastKeyIn(owner, computer))) return false
+    }
+    await remove()
+    for (const owner of owners) {
       const ids = (await devices().find({ userId: owner, computer }).toArray()).map(
         (doc) => doc._id,
       )
 
       await devices().deleteMany({ userId: owner, _id: { $in: ids } })
       await items().updateMany({ userId: owner }, { $pull: { keys: { deviceId: { $in: ids } } } })
+    }
 
-      return true
-    })
-
-    if (!retired) return false
+    return true
   }
 
-  return true
+  return held(0)
 }
