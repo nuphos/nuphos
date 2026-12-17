@@ -44,9 +44,18 @@ export function terminalSize(value: number, fallback: number): number {
   return Number.isFinite(value) ? Math.max(2, Math.min(500, Math.floor(value))) : fallback
 }
 
+/** What the shell for one terminal id starts with: a home to work in, extra environment, a first command. */
+export type TerminalLaunch = { cwd: string; env: Record<string, string>; input: string }
+
 /** Sessions never outlive the renderer that owns them. */
 export class LocalTerminalSessions {
   private sessions = new Map<string, TerminalSession>()
+  private launches = new Map<string, TerminalLaunch>()
+
+  /** The next shell started under `id` begins like this; the main process decides it, never a view. */
+  prepare(id: string, launch: TerminalLaunch): void {
+    this.launches.set(id, launch)
+  }
 
   /**
    * Opens the shell for `id` — the dock tab that owns it — or returns the one
@@ -69,6 +78,9 @@ export class LocalTerminalSessions {
     if (Array.from(this.sessions.values()).filter((s) => s.owner === owner).length >= 32) {
       throw new Error('Close an existing terminal before opening another one (32 maximum).')
     }
+    const launch = this.launches.get(id)
+
+    this.launches.delete(id)
     const shell = process.platform === 'win32' ? 'powershell.exe' : userShell()
     const env = Object.fromEntries(
       Object.entries(process.env).filter(
@@ -82,9 +94,17 @@ export class LocalTerminalSessions {
       name: 'xterm-256color',
       cols: terminalSize(cols, 80),
       rows: terminalSize(rows, 24),
-      cwd,
-      env: { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Nuphos' },
+      cwd: launch?.cwd ?? cwd,
+      env: {
+        ...env,
+        ...launch?.env,
+        TERM: 'xterm-256color',
+        COLORTERM: 'truecolor',
+        TERM_PROGRAM: 'Nuphos',
+      },
     })
+
+    if (launch) pty.write(launch.input)
     const session: TerminalSession = {
       owner,
       pty,

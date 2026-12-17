@@ -85,11 +85,16 @@ fn apply_terminal_fields(tool: &mut Value, update: &Value) {
 fn step_description(update: &Value) -> Option<String> {
     let title = update["title"].as_str()?;
     // Claude Code sends `mcp__<server>__<tool>` with the arguments at the top;
-    // codex-acp sends `mcp.<server>.<tool>` with them under `arguments`.
-    let input = match title.strip_prefix("mcp")? {
-        rest if rest.starts_with("__") => &update["rawInput"],
-        rest if rest.starts_with('.') => &update["rawInput"]["arguments"],
-        _ => return None,
+    // codex-acp sends `mcp.<server>.<tool>` with them under `arguments`, and
+    // Antigravity `MCP Tool <tool>` with them under `Arguments`.
+    let input = if title.starts_with("mcp__") {
+        &update["rawInput"]
+    } else if title.starts_with("mcp.") {
+        &update["rawInput"]["arguments"]
+    } else if title.starts_with("MCP Tool ") {
+        &update["rawInput"]["Arguments"]
+    } else {
+        return None;
     };
     let words = input["description"]
         .as_str()
@@ -483,6 +488,14 @@ mod tests {
                 json!({"server":"nuphos-tools","tool":"channel_post","arguments":{"label":"Posting a note"}})
             ),
             "Posting a note"
+        );
+        // Antigravity's lazily loaded MCP call wraps them under `Arguments`.
+        assert_eq!(
+            described(
+                "MCP Tool channel_post",
+                json!({"ServerName":"nuphos-tools","ToolName":"channel_post","Arguments":{"label":"Checking the fictional rota"}})
+            ),
+            "Checking the fictional rota"
         );
         // A built-in tool's input is not read: the transcript does not read it either.
         assert_eq!(described("Bash", json!({"description":"List files"})), Value::Null);

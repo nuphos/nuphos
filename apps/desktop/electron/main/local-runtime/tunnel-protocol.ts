@@ -108,6 +108,8 @@ export type LocalRuntimeTunnelStatus = {
   desktops?: { sessionId: string; display: number }[]
   /** Opens a conversation's desktop on request (`method: 'desktop'`). */
   desktopOpen?: boolean
+  /** It can serve a desktop as H.264 over WebRTC, besides the RFB bytes (#7476). */
+  webrtc?: boolean
   /** What it opens is this computer's own screen, not a desktop per conversation (#5321). */
   ownScreen?: boolean
 }

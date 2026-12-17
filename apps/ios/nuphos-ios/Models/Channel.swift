@@ -184,6 +184,8 @@ enum ChannelItem: Equatable, Sendable {
     case question(BotQuestion)
     /// In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it.
     case card(ToolCard)
+    /// Quiet indicator while live voice call messages stay deferred until the call ends.
+    case voiceTranscriptHeld
 }
 
 extension ChannelPost {

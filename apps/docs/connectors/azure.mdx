@@ -81,9 +81,10 @@ computer's already authorized local CLI. See
 - **The RBAC role you assigned** is the outer limit. Assign Reader if you only
   want the agent to look.
 - **Hard boundary — who can use it.** Only team **Administrators** can bind the
-  subscription. It starts private to the member who connected it, who can share
-  it through its [member list](/security/access-control); an Administrator
-  manages the list, or removes the subscription, once it is not private.
+  subscription. It starts as a personal connector of the member who
+  connected it, who can share it with **Switch to shared connector** (see
+  [Access control](/security/access-control)). Once it is shared, any
+  Administrator can remove the subscription.
 - **Soft boundary — what the agent may do with it.** The assigned RBAC role limits access.
   Destructive or high-risk cloud changes wait for your approval, and individual actions follow [Auto Mode and Full Access](/security/auto-mode). See [Approvals](/use/approvals).
 

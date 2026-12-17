@@ -203,8 +203,9 @@ export function SessionParticipants({
   const everyone = [...participants, ...agentPeople(agents, currentUserId, channel?.ownerId ?? '')]
   // Anyone in a group chat invites people; a Task's owner alone does.
   const canInvite = canManage || channel !== undefined
+  const listed = (id: string) => id === channel?.ownerId || participants.some((p) => p.id === id)
   const invitable: Pickable[] = [
-    ...(canInvite ? (members ?? []).filter((m) => !participants.some((p) => p.id === m.id)) : []),
+    ...(canInvite ? (members ?? []).filter((m) => !listed(m.id)) : []),
     ...addable,
   ]
   const canPick = canInvite || addable.length > 0

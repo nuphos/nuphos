@@ -10,8 +10,7 @@ export const monitoringApi = {
       password?: string | null
       authToken?: string | null
     },
-    share?: unknown,
-  ) => ipcRenderer.invoke('atlas:bindUptimeKumaInstance', teamId, input, share),
+  ) => ipcRenderer.invoke('atlas:bindUptimeKumaInstance', teamId, input),
   atlasUpdateUptimeKumaInstance: (
     teamId: string,
     instanceId: string,

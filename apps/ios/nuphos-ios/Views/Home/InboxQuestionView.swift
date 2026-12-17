@@ -148,6 +148,8 @@ struct InboxQuestionView: View {
                     AskedSecretCard(question: question, part: part, teamId: inbox.teamId) { Task { await inbox.refresh() } }
                 } else if question.connectable {
                     QuestionConnect(questions: inbox, question: question, height: wide ? 40 : 50, size: wide ? 15 : 16, fill: !wide)
+                } else if question.signsInOnDesktop {
+                    QuestionDesktopSignIn()
                 }
                 FlowLayout(spacing: 8) { setAside }.padding(.top, 12)
                 if dismissing { reasonField.padding(.top, 10) }

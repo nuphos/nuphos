@@ -90,8 +90,8 @@ export function npmShimTarget(file: string): string {
   return target && executable(target) ? target : file
 }
 
-/** The last CLI found inside a Microsoft Store app, which only an async lookup can find. */
-const storeCli: Partial<Record<LocalAgentProvider, string>> = {}
+/** The last CLI found inside a Microsoft Store app, which only an async lookup can find, or picked by hand. */
+export const storeCli: Partial<Record<LocalAgentProvider, string>> = {}
 
 /** The command each agent installs as, when it is not the provider's own id. */
 const CLI_NAME: Partial<Record<LocalAgentProvider, string>> = {

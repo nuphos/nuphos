@@ -45,8 +45,12 @@ export const deviceApi = {
   onLocalRuntimeState: (cb: (state: LocalRuntimeState) => void) =>
     window.api.onLocalRuntimeState(cb),
   localRuntimeRefresh: () => window.api.localRuntimeRefresh(),
+  localRuntimeAntigravityLoginTerminal: (id: string, instanceId?: string) =>
+    window.api.localRuntimeAntigravityLoginTerminal(id, instanceId),
   localRuntimeAdopt: (provider: LocalAgentProvider) => window.api.localRuntimeAdopt(provider),
   localRuntimeFindInstalled: () => window.api.localRuntimeFindInstalled(),
+  localRuntimeLocateAgent: (provider: LocalAgentProvider) =>
+    window.api.localRuntimeLocateAgent(provider),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     window.api.localRuntimeRefreshModels(pickerOpened),
   localRuntimeUpdateAgent: (provider: LocalAgentProvider) =>

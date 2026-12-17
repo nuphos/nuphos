@@ -91,124 +91,12 @@ Nuphos 只有在電腦開機並連上網際網路時，才能使用其上的執�
 
 ## 為什麼 Nuphos 沒有偵測到我現有的 Antigravity（`agy`）登入？
 
-**Antigravity** 是 Google 的程式開發工具，指令為 `agy`。Nuphos 是否會沿用你終端機中的 `agy` 登入，取決於執行環境與作業系統：
+Nuphos 是否會沿用你終端機中的 `agy` 登入，取決於執行環境與作業系統：
 
-- **你個人 Mac 或 Windows 電腦的預設 Antigravity 執行環境：** Nuphos 會刻意與終端機中的 `agy` 共用作業系統的鑰匙圈。同一個使用者帳號下既有的終端機登入應該會被自動偵測到；如果你在 Nuphos 中改用另一個 Google 帳號重新登入，共用的終端機登入也會跟著改變。
-- **另外新增的 Antigravity 執行環境、Nuphos 提供的電腦，以及沒有作業系統鑰匙圈的 Linux：** Nuphos 會要求 `agy` 把登入資訊存放在該執行環境專屬主資料夾內的獨立檔案，而不是作業系統鑰匙圈（在 Linux 上若沒有可用的鑰匙圈，`agy` 也會改用檔案儲存）。你終端機中的 `agy` 登入不會被讀取或變更，所以 Nuphos 會要求你為該執行環境登入一次。
+- **macOS 與 Windows 上的預設 Antigravity 執行環境：** Nuphos 會與終端機中的 `agy` 共用作業系統金鑰圈，因此同一使用者帳號下既有的終端機登入會自動被偵測到（在 Nuphos 改用另一個 Google 帳號登入也會同步更新兩者）。
+- **另外新增的 Antigravity 執行環境、所有 Linux 電腦上的 Antigravity 執行環境（Nuphos 不會在 Linux 上共用終端機金鑰圈工作階段）、你自己的伺服器與向 Nuphos 租用的電腦：** Nuphos 會將登入資訊儲存在該執行環境專屬主資料夾的獨立檔案，而不讀取或變更終端機登入，請在 Nuphos 中登入一次。
 
-{/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
-
-### Nuphos 會在哪裡尋找 `agy`
-
-Nuphos 會先在 `PATH` 中的每個資料夾尋找 `agy` 指令，再到下列資料夾尋找。
-
-<Tabs>
-  <Tab title="macOS 與 Linux">
-    - `~/.local/bin`
-    - `~/.claude/local`
-    - `~/.grok/bin`
-    - `~/.opencode/bin`
-    - `/opt/homebrew/bin`
-    - `/usr/local/bin`
-  </Tab>
-  <Tab title="Windows">
-    - `%USERPROFILE%\.local\bin`
-    - `%USERPROFILE%\.grok\bin`
-    - `%LOCALAPPDATA%\agy\bin`
-    - `%APPDATA%\npm`
-    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
-    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
-  </Tab>
-</Tabs>
-
-如果 Nuphos 在上述任何位置都找不到 `agy`，Antigravity 會顯示**安裝此執行環境以開始使用**。請使用 Google 的安裝程式安裝，然後重新開啟 Nuphos：
-
-<CodeGroup>
-```bash macOS 與 Linux
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-```powershell Windows
-irm https://antigravity.google/cli/install.ps1 | iex
-```
-</CodeGroup>
-
-如果你把 `agy` 安裝在其他位置，請將它移到上述任一資料夾，或把它所在的資料夾加入 `PATH`。
-
-### 為 Nuphos 登入 Antigravity
-
-Antigravity 已安裝但尚未登入時，會顯示**登入以使用你的訂閱**。
-
-<Steps>
-  <Step title="開啟電腦">
-    開啟 **設定** → **電腦**，找到安裝了 `agy` 的那台電腦的卡片。
-  </Step>
-  <Step title="開啟 Antigravity 登入">
-    擇一操作：
-    - 點選卡片上的 **+**，然後選擇**登入 Antigravity**。如果卡片上還沒有 Antigravity，請選擇 **Antigravity**。
-    - 或是選取呈現灰色的 Antigravity 圖示，再選擇**登入**。
-  </Step>
-  <Step title="使用 Google 登入">
-    選擇**使用 Google 登入**。瀏覽器會開啟 Google 的頁面。
-  </Step>
-  <Step title="核准存取">
-    選擇你的 Google 帳號並核准存取。如果 Google 顯示一組代碼，請複製並貼到 Nuphos。
-  </Step>
-</Steps>
-
-{/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
-
-當 Nuphos 顯示 Antigravity 已登入，且 Antigravity 圖示不再呈現灰色時，就代表已經成功。
-
-{/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
-
-### 改用 Gemini API 金鑰或 Vertex AI
-
-你不一定要用 Google 帳號登入。你可以提供 Antigravity 一組 Gemini API 金鑰，或使用你 Google Cloud 專案中的 Vertex AI。
-
-新增 Antigravity 執行環境時，**新的 Antigravity 執行環境**對話框就有相同的**提供者**選項。在那裡選擇**自訂端點**或 **Google Cloud** 並填寫下列欄位即可，不需要下面的步驟。要修改既有的執行環境，請使用它的詳細資料：
-
-<Note>
-  在 Nuphos 桌面應用程式中，在終端機設定 `GEMINI_API_KEY` 並不會傳給 Antigravity，因此請改在 Nuphos 的**自訂供應商**中輸入金鑰。在執行 `nuphos agent` 的伺服器或 Docker 容器上，操作者環境中的 `GEMINI_API_KEY` 與 `GOOGLE_GEMINI_BASE_URL`（若設定了 `AGY_ADC_AUTH`，則是 Vertex AI 的變數）會直接傳遞。
-</Note>
-
-<Steps>
-  <Step title="開啟執行環境的詳細資料">
-    在 Antigravity 所在的電腦上，開啟 **設定** → **電腦**，並選取 Antigravity 圖示。
-  </Step>
-  <Step title="設定自訂供應商">
-    在**自訂供應商**下，選擇**設定**。
-  </Step>
-  <Step title="選擇提供者">
-    在**提供者**中擇一：
-    - 使用 Gemini API 金鑰時，選擇**自訂端點**。將**基礎 URL** 設為 `https://generativelanguage.googleapis.com`，並在 **API 金鑰**中貼上你的金鑰。
-    - 使用 Vertex AI 時，選擇 **Google Cloud**。輸入你的**專案 ID** 與**位置**，例如 `global` 或 `us-central1`。請先在該電腦上執行 `gcloud auth application-default login`。
-  </Step>
-  <Step title="測試並儲存">
-    選擇**測試連線**，再選擇**儲存**。
-  </Step>
-</Steps>
-
-當**自訂供應商**區段顯示你的供應商，且 Antigravity 圖示不再呈現灰色時，就代表已經成功。
-
-<Note>
-  使用 **Google Cloud** 時，Nuphos 無法讀取你的用量與配額，因此會顯示為未知。
-</Note>
-
-### 在 Docker 中執行的執行環境登入
-
-<AccordionGroup>
-  <Accordion title="從電腦的終端機登入">
-    對於你在 Docker 中執行的執行環境，執行環境的詳細資料可能會顯示**未登入。請在這裡登入，或在執行環境的主機上登入：**，後面接著一道指令。
-    你可以改從該主機的終端機登入，而不必使用 Nuphos 應用程式：
-
-    ```bash
-    docker exec -it <container> agy acp --login
-    ```
-
-    將 `<container>` 換成該執行環境容器的名稱，然後依照 `agy` 印出的登入連結操作。
-  </Accordion>
-</AccordionGroup>
+完整的 Antigravity 設定說明——包含最低版本 `1.5.26+`、路徑尋找（**尋找…**）、**在終端機中登入**、Gemini Enterprise、**Gemini API 金鑰**、**Google Cloud**、手機登入與 Docker 指令——請見專屬的 [Antigravity 執行環境指南](/zh-Hant/runtimes/antigravity)。
 
 ## 「The Nuphos tools could not start」
 
