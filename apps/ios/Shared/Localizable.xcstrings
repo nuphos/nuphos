@@ -801,60 +801,60 @@
         }
       }
     },
-    "%@ is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %@ may need to pick another account." : {
+    "%@ is disconnected and its grant is revoked at the provider. Bots and tasks that used %@ may need to pick another account." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %2$@ may need to pick another account."
+            "value" : "%1$@ is disconnected and its grant is revoked at the provider. Bots and tasks that used %2$@ may need to pick another account."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ se desconecta y su autorización se revoca en el proveedor. Tus otras cuentas siguen conectadas. Los Bots y las tareas que usaban %2$@ quizá deban elegir otra cuenta."
+            "value" : "%1$@ se desconecta y su autorización se revoca en el proveedor. Los Bots y las tareas que usaban %2$@ quizá deban elegir otra cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ est déconnecté et son autorisation est révoquée chez le fournisseur. Vos autres comptes restent connectés. Les Bots et tâches qui utilisaient %2$@ devront peut-être choisir un autre compte."
+            "value" : "%1$@ est déconnecté et son autorisation est révoquée chez le fournisseur. Les Bots et tâches qui utilisaient %2$@ devront peut-être choisir un autre compte."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai %2$@ mungkin perlu memilih akun lain."
+            "value" : "%1$@ diputus dan otorisasinya dicabut di penyedia. Bot dan tugas yang memakai %2$@ mungkin perlu memilih akun lain."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。%2$@ を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。"
+            "value" : "%1$@ の接続を解除し、プロバイダー側で認可を取り消します。%2$@ を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 연결을 해제하고 제공업체에서 권한을 취소합니다. 다른 계정은 계속 연결됩니다. %2$@을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다."
+            "value" : "%1$@ 연결을 해제하고 제공업체에서 권한을 취소합니다. %2$@을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการ บัญชีอื่นของคุณยังเชื่อมต่ออยู่ Bot และงานที่ใช้ %2$@ อาจต้องเลือกบัญชีอื่น"
+            "value" : "%1$@ จะถูกยกเลิกการเชื่อมต่อและเพิกถอนสิทธิ์ที่ผู้ให้บริการBot และงานที่ใช้ %2$@ อาจต้องเลือกบัญชีอื่น"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 将被断开连接，并在服务提供方处撤销其授权。你的其他账号仍保持连接。使用 %2$@ 的 Bot 和任务可能需要改选其他账号。"
+            "value" : "%1$@ 将被断开连接，并在服务提供方处撤销其授权。使用 %2$@ 的 Bot 和任务可能需要改选其他账号。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 %2$@ 的 Bot 與任務可能需要改選其他帳號。"
+            "value" : "%1$@ 將被中斷連接，並在服務供應商端撤銷其授權。使用 %2$@ 的 Bot 與任務可能需要改選其他帳號。"
           }
         }
       }

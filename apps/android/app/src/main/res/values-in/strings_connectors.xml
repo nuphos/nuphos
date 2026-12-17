@@ -82,7 +82,7 @@
     <string name="connectors_personal_connect_another">Hubungkan akun lain</string>
     <string name="connectors_personal_disconnect_failed">Tidak dapat memutuskan %1$s</string>
     <string name="connectors_personal_google_client">Memerlukan klien OAuth Google di Pengaturan tim.</string>
-    <string name="connectors_personal_disconnect_account">%1$s diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai %1$s mungkin perlu memilih akun lain.</string>
+    <string name="connectors_personal_disconnect_account">%1$s diputus dan otorisasinya dicabut di penyedia. Bot dan tugas yang memakai %1$s mungkin perlu memilih akun lain.</string>
     <string name="connectors_personal_disconnect_google">Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin saat Anda memutuskan koneksi layanan Google terakhir untuk akun ini di tim ini.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s akan diputus. Bot dan tugas yang menggunakannya kehilangan akses.</string>
     <string name="connectors_category_all">Semua</string>
