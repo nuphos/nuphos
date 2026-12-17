@@ -22,9 +22,6 @@ export function bindingConversions(
   return [bindingShareStatus(memberAllowList, ownerUserId) === 'team' ? 'private' : 'team']
 }
 
-/** Who the member connecting a binding shares it with, as the bind request sends it. */
-export type BindingShare = { mode: 'private' | 'team' | 'members'; memberIds: string[] }
-
 /** A binding's type: its owner's personal connector, or shared with the team. */
 export type BindingShareStatus = 'private' | 'team'
 

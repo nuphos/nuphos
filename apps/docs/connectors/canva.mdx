@@ -24,11 +24,6 @@ the OAuth token is kept by Composio, the service Nuphos uses to talk to Canva.
     In the sidebar, choose **Connectors**. Find **Canva** under **Design** and
     choose **Add**.
   </Step>
-  <Step title="Choose who can use it">
-    The **Connect Canva** window opens. Under **Who can use it**, keep only
-    yourself, or add the Admins or Editors who need it (Viewers can't use
-    shared team connectors). New connections are private.
-  </Step>
   <Step title="Authorize Canva">
     Choose **Authorize Canva**. Your browser opens Canva. Sign in and approve the
     request. The app shows **Waiting for Canva… complete the authorization in your
@@ -70,11 +65,13 @@ Risky steps can ask for your approval first. See [Approvals](/use/approvals).
 ## Who can use it
 
 - Only Admins can add or remove a Canva connection.
-- A new connection is private: only the Admin who added it can use it. To share
-  it, edit **Who can use it**. Once it is shared, only Admins can manage it.
+- A new connection is a personal connector: only the Admin who added it can
+  use it. To share it, open it in **Connectors** and choose **Switch to shared
+  connector**.
+  Once it is shared, only Admins can manage it.
   See [Access control](/security/access-control).
-- **Viewers can't use shared team connectors**, even if they are on the
-  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+- **Viewers can't use shared team connectors.** See
+  [Members and roles](/team/members-and-roles).
 - Each person who uses it must also select the connection in the chat where
   they want the Bot to use it. In a Bot or shared chat, both the sender and
   the chat owner must be allowed to use the connection.
@@ -82,8 +79,9 @@ Risky steps can ask for your approval first. See [Approvals](/use/approvals).
 ## Fix common problems
 
 - **The Bot says it can't use Canva.** Check that your team role is Admin
-  or Editor, that you (and the chat owner in a shared chat) are on the
-  **Who can use it** list, and that the connection is selected in this chat.
+  or Editor, that you (and the chat owner in a shared chat) can use the
+  connection (it is shared, or you connected it), and that it is selected in
+  this chat.
 - **The Bot says Canva needs to reconnect.** The Canva grant was revoked or
   expired. An Admin adds Canva again, then removes the old connection.
 - **The Bot says the connection is gone.** Someone removed it. An Admin

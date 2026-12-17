@@ -11,7 +11,7 @@ change, see [Teams & members](/team/members-and-roles).
 Three checks apply, in this order:
 
 1. **Your team role** sets what you can do at all.
-2. **The connection's member list** sets who may use that account.
+2. **Whether the connection is personal or shared** sets who may use that account.
 3. **The Task's credential selection** sets what its agent can reach.
 
 ## Team roles and connections
@@ -25,32 +25,32 @@ connections that are private to them alone (except GitHub and GitLab), plus
 their own personal accounts. A Viewer can never receive cloud credentials or
 kubeconfigs; those go only to Admins and Editors.
 
-## Member lists on a connection
+## Personal and shared connections
 
-Most connections have a **member list** (Slack, Discord and Lark installations do not): the team members who can use it. A
-connection is **private** while only the member who connected it, its owner, is
-on the list, and **shared** once it is open to other members or the whole team.
+Most connections (not Slack, Discord and Lark installations) are either a
+**personal connector** or a **shared connector**. A personal connector is
+**private**: only the member who connected it, its owner, can use it. A shared
+connector is open to the whole team.
 
 - **New connections start private.** A new connection, whether made with a
-  role, key or token or by signing in with OAuth, starts private to its owner
-  unless the person connecting it picks who else can use it. No team setting
-  shares new connections by default.
+  role, key or token or by signing in with OAuth, starts as a personal
+  connector. The connect window does not ask who else can use it, and no team
+  setting shares new connections by default.
 - **The owner controls access while it is private.** While a connection is
-  private, its owner can change its member list. Removing a connector still
-  requires the **Admin** role, so a non-Admin owner cannot remove their own
+  private, its owner can share it: open it in **Connectors** and choose
+  **Switch to shared connector**. Removing a connector still requires the
+  **Admin** role, so a non-Admin owner cannot remove their own
   private connection. Once it is shared, only an Admin can change who may use
   it or remove it. An owner who is not an Admin asks an Admin, for example to
   remove a private connection or make a shared one private again.
-- **A private connection is its owner's alone.** An Admin who is not on the
-  list cannot use it, change its list or remove it.
-- **An Admin can manage any shared connection.** An Admin can use, change the
-  list of, and remove a connection that is not private, whether it is shared
-  with the whole team or with specific people, even when they are not on its
-  list.
+- **A private connection is its owner's alone.** An Admin who is not its owner
+  cannot use it, share it or remove it.
+- **An Admin can manage any shared connection.** An Admin can use and remove a
+  connection that is not private, even one they did not connect.
 
 <Tip>
-  Keep production accounts to a small group while letting the whole team work
-  with staging.
+  Keep a production account as a personal connector while letting the whole
+  team work with a shared staging account.
 </Tip>
 
 ## What an agent can reach
@@ -61,8 +61,8 @@ An agent in a Task gets credentials only when all of these are true:
   every credential you can use, including ones added later. Narrow the
   selection when a Task should reach fewer accounts. See
   [Agents](/use/tasks).
-- **Everyone it acts for is on the member list.** The person sending the
-  message and the Task's owner must each be on the list. An agent never gets
+- **Everyone it acts for may use the connection.** The person sending the
+  message and the Task's owner must each be allowed to use it. An agent never gets
   the Admin exception.
 - **For cloud credentials, everyone it acts for is an Admin or Editor.** This
   covers cloud keys, tokens and kubeconfigs.
@@ -92,9 +92,8 @@ computer's sign-ins.
 ## What you can't do yet
 
 - There are no custom roles, and you cannot give one connection different
-  permissions for different members. A member is either on its list or not.
-- A Viewer cannot be given cloud credentials, even on a connection that lists
-  them.
+  permissions for different members. A connection is either personal or shared.
+- A Viewer cannot be given cloud credentials, even on a shared connection.
 
 ## Next steps
 
