@@ -3,6 +3,10 @@ package ai.nuphos.android
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -163,6 +167,36 @@ class ToolCardFixtureDeviceTest {
     @Test fun aTasksArtifactAndChartAreCards() {
         render(task = true)
         assertCardsOpen("tool-cards-task")
+    }
+
+    /** Android may end a page's render process at any time, which ends the app too unless the page handles it. */
+    @Test fun anArtifactWhoseRenderProcessIsGoneReturnsToTheChat() {
+        render(task = true)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("artifact-card").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("artifact-card").performClick()
+        val page = loadedPage()
+        compose.runOnIdle { page.loadUrl("chrome://kill") }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tool-card-panel").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(reply).assertIsDisplayed()
+        capture("tool-cards-render-process-gone")
+
+        compose.onNodeWithTag("artifact-card").performClick()
+        loadedPage()
+        compose.onNodeWithTag("artifact-page").assertIsDisplayed()
+    }
+
+    /** The open page's WebView, once it has drawn its document. */
+    private fun loadedPage(): WebView {
+        fun find(view: View): WebView? = view as? WebView
+            ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
+        var page: WebView? = null
+        compose.waitUntil(20_000) {
+            compose.runOnIdle {
+                page = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull(::find)
+                page?.let { it.progress == 100 && it.contentHeight > 0 } == true
+            }
+        }
+        return page!!
     }
 
     @Test fun aBotsChatShowsWhatTheBotMade() {
