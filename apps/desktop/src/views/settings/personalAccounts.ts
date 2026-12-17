@@ -1,9 +1,16 @@
 import { isGoogle, isTeamScoped } from '../../types/personal-credentials.ts'
 
-import type { PersonalCredential, PersonalCredentialProvider } from '../../types'
+import type { PersonalCredential, PersonalCredentialProvider, TeamGoogleClient } from '../../types'
 
-/** Only these keep several accounts side by side; a Google grant is one per team. */
-export const MULTI_ACCOUNT_PROVIDERS: readonly PersonalCredentialProvider[] = ['github', 'linear']
+// Google supports both connection paths; Microsoft connectors remain single-account.
+export function canConnectAnotherAccount(
+  provider: PersonalCredentialProvider,
+  client: TeamGoogleClient | null,
+): boolean {
+  if (isGoogle(provider)) return Boolean(client?.clientId || client?.composio)
+
+  return provider === 'github' || provider === 'linear'
+}
 
 /** Every account that applies in this team: Google grants are per team. */
 export function credentialsFor(
@@ -30,14 +37,12 @@ export const PERSONAL_CATEGORY: Record<string, string> = {
   'outlook-calendar': 'project-management',
 }
 
-/**
- * Which confirmation text a disconnect shows: GitHub and Linear name the account, Google
- * explains its shared grant, and every other provider gets the neutral sentence.
- */
+/** Google services can share a grant for the same account in a team. */
 export function disconnectCopy(
   provider: PersonalCredentialProvider,
+  client: TeamGoogleClient | null,
 ): 'account' | 'google' | 'neutral' {
   if (provider === 'github' || provider === 'linear') return 'account'
 
-  return isGoogle(provider) ? 'google' : 'neutral'
+  return isGoogle(provider) && client?.clientId ? 'google' : 'neutral'
 }

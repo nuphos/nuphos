@@ -347,8 +347,8 @@ Every computer running local runtimes monitors host memory every five seconds by
 - **Above 90% host memory**: if memory stays above 90%, stops non-core child and orphaned
   processes spawned by runtimes largest RSS first (verifying PID identity before `SIGTERM` and
   `SIGKILL`, and keeping `openab`, agent cores, adapters, and MCP servers online). If the
-  separate **Also stop all Docker containers above 90%** switch is enabled (on by default on
-  computers from Nuphos, off by default on other computers) and memory stays above 90%, runs
+  separate **Also stop all Docker containers above 90%** switch is enabled (off by default)
+  and memory stays above 90%, runs
   `docker stop --time 5` on every running Docker container on the computer.
 - **Above 95% host memory**: if memory still stays above 95%, sends `SIGTERM` (then `SIGKILL`
   after a 5-second grace) to all `openab` runtimes so they save session state and restart clean

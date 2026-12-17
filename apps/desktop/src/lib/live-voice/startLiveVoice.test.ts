@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
+import type { OpenSocket } from './liveCall.ts'
 import type { CallRequest } from './startLiveVoice.ts'
 import type { FunctionResponse, LiveEvent } from './protocol.ts'
 
 // The call's connection and the agent link are fakes; the request tracking is real.
 let respond: (response: FunctionResponse) => void
 let onEvent: (event: LiveEvent) => void
+let openSocket: OpenSocket
 let bridgeUsed: 'task' | 'channel' | undefined
 const sent: FunctionResponse[][] = []
 
@@ -33,8 +35,9 @@ mock.module('./channelAskNuphos.ts', {
 })
 mock.module('./liveCall.ts', {
   namedExports: {
-    createLiveCall: (options: { onEvent: typeof onEvent }) => {
+    createLiveCall: (options: { onEvent: typeof onEvent; openSocket: OpenSocket }) => {
       onEvent = options.onEvent
+      openSocket = options.openSocket
 
       return { sendToolResponse: (responses: FunctionResponse[]) => sent.push(responses) }
     },
@@ -84,4 +87,35 @@ test('a 1:1 Bot chat uses the channel bridge', async () => {
     bot: { botId: 'bot-1', questionsSessionId: 'bot-1' },
   })
   assert.equal(bridgeUsed, 'channel')
+})
+
+test('a closed socket logs its close code and reason, never the token URL', async () => {
+  const sockets: { onclose?: (event: { code: number; reason: string }) => void }[] = []
+
+  mock.method(globalThis, 'WebSocket', function () {
+    const socket = {}
+
+    sockets.push(socket)
+
+    return socket
+  })
+  const warn = mock.method(console, 'warn', () => undefined)
+  let closed = false
+
+  await startLiveVoice({ teamId: 'team', sessionId: 'session' })
+  openSocket('wss://live.example/ws?access_token=secret', {
+    open: () => undefined,
+    message: () => undefined,
+    close: () => {
+      closed = true
+    },
+  })
+  sockets[0]?.onclose?.({ code: 1008, reason: 'model not found' })
+
+  assert.equal(closed, true)
+  assert.deepEqual(warn.mock.calls[0]?.arguments, [
+    '[live-voice] socket closed',
+    { code: 1008, reason: 'model not found' },
+  ])
+  mock.restoreAll()
 })

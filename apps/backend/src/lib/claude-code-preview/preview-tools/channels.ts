@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
 import { agentFileParts } from '@/lib/agent/channel-attachments'
+import { openBotDmOf } from '@/lib/agent/bot-dm-open'
 import { postAsAgent } from '@/lib/agent/channel-chat'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { UNAVAILABLE_REFS_HINT } from '@/lib/agent/db/channel-notes'
-import { openBotDm } from '@/lib/agent/db/bot-dm'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { addChannelAgent, READ_PAGE, readChannelMessages } from '@/lib/agent/db/channels'
 import { withdrawInputRequest } from '@/lib/agent/db/pending-decision'
@@ -26,7 +26,6 @@ import {
   owner,
   speakerIn,
   teammates,
-  onlyTeammatesBot,
   openGroup,
 } from './channel-members'
 import { requestOwner } from './decision-requests'
@@ -121,17 +120,15 @@ async function createChannel(ctx: PreviewToolContext, input: z.infer<typeof crea
   const speaker = await speakingBot(self)
   const agents = await addableBots(ctx, self.userId, input.agents ?? [], speaker.sessionId)
   const invitees = people.flatMap((member) => (member.id !== self.userId ? [member.id] : []))
-  // Named, it is a group: with only its owner and one Bot it would be the Bot's own chat. One
-  // teammate's Bot asked by this Bot alone is their Bot DM, which a pair of Bots has only one of (#7440).
-  const direct = invitees.length === 0 && (await onlyTeammatesBot(agents, self.userId))
+  // Named, it is a group; one Bot asked by this Bot alone, the owner's or a teammate's, is their
+  // Bot DM, which a pair of Bots has only one of (#7440).
   const bots = [speaker.sessionId, ...agents]
-  const dm = direct
-    ? await openBotDm(ctx.teamId, self.userId, [speaker.sessionId, agents[0]!], input.name)
-    : null
-  const sessionId = dm?.sessionId ?? (await openGroup(ctx.teamId, self.userId, input.name))
+  const direct = invitees.length === 0 && agents.length === 1
+  const sessionId = direct
+    ? await openBotDmOf(ctx.teamId, self.userId, [bots[0]!, bots[1]!], input.name, ctx.sessionId)
+    : await openGroup(ctx.teamId, self.userId, input.name)
 
-  // A Bot DM that already exists has both Bots in it, and nothing new to tell them.
-  if (!dm || dm.created)
+  if (!direct)
     for (const id of bots) {
       const chat = await addChannelAgent(sessionId, id, self.userId)
 

@@ -36,6 +36,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'vantaIntegrationIds',
   'secureframeIntegrationIds',
   'resendIntegrationIds',
+  'monidIntegrationIds',
   'trelloIntegrationIds',
   'githubInstallationIds',
   'gitlabBindingIds',
