@@ -190,7 +190,7 @@ export function BoxAgentSetup({
               {t('Done')}
             </Button>
           </div>
-        ) : created ? (
+        ) : terminal ? undefined : created ? (
           <RuntimeLoginActions state={login} onClose={() => void leave()} />
         ) : (
           <div className="flex justify-end gap-2 px-5 py-3">
