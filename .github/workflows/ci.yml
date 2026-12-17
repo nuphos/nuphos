@@ -1502,10 +1502,10 @@ jobs:
             kill "$logcat_pid" 2>/dev/null || true;
             wait "$logcat_pid" 2>/dev/null || true;
             if [ "$status" != 0 ]; then
-              mkdir -p app/build/outputs/connected_android_test_additional_output;
-              mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
+            mkdir -p app/build/outputs/connected_android_test_additional_output;
+            mv -f "$RUNNER_TEMP/logcat-lifecycle.txt" app/build/outputs/connected_android_test_additional_output/logcat-lifecycle.txt;
             else
-              rm -f "$RUNNER_TEMP/logcat-lifecycle.txt";
+            rm -f "$RUNNER_TEMP/logcat-lifecycle.txt";
             fi;
             exit "$status"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
