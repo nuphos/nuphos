@@ -158,6 +158,9 @@
     <string name="agent_close">关闭</string>
     <string name="agent_signin_title">登录 %1$s</string>
     <string name="agent_signin_connected">已连接</string>
+    <string name="agent_signin_signed_in">已登录</string>
+    <string name="agent_sign_in_again_title">要重新登录吗？</string>
+    <string name="agent_sign_in_again_body">%1$s 会先退出登录，它的对话会等到你完成登录后再继续。</string>
     <string name="agent_signin_own_account">使用你自己的 %1$s 账号，并适用你套餐的用量上限。</string>
     <string name="agent_signin_starting_runtime">正在启动你的运行环境…</string>
     <string name="agent_signin_new_runtime_starts">新的运行环境需要一点时间启动。</string>
