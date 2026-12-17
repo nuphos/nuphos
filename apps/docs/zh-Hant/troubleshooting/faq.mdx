@@ -54,20 +54,23 @@ description: "新團隊最常問問題的快速解答：角色、離線的 Bot�
     如果工作需要全天候持續進行，請使用伺服器或 Nuphos 提供的電腦，它們在你闔上筆電後仍會持續開機。請參閱[選擇 Bot 執行的位置](/zh-Hant/get-started/choose-where-it-runs)與 [Nuphos 提供的電腦](/zh-Hant/runtimes/cloud-computer)。
   </Accordion>
   <Accordion title="我已經在終端機登入 Antigravity，為什麼 Nuphos 還要我重新登入？">
-    這是正常的。Nuphos 以獨立的設定執行 `agy`，因此無法沿用你終端機中的登入。
+    這取決於你使用的 Antigravity 執行環境與作業系統：
 
-    請在 Nuphos 內登入一次：
+    - **macOS 或 Windows 上的預設 Antigravity 執行環境：** Nuphos 會與終端機中的 `agy` 共用作業系統的鑰匙圈，因此同一個使用者帳號下既有的終端機登入會自動沿用（在 Nuphos 改用另一個 Google 帳號登入時，兩邊也會一併更新）。
+    - **另外新增的 Antigravity 執行環境、Nuphos 提供的電腦，以及沒有作業系統鑰匙圈的 Linux：** Nuphos 會把登入資訊存在該執行環境專屬主資料夾內的獨立檔案，而不是系統鑰匙圈，因此不會沿用終端機的登入，會要求你為該執行環境登入一次。
+
+    請在 Nuphos 內登入：
 
     <Steps>
       <Step title="開啟電腦">
-        前往 **設定** → **電腦**。
+        前往 **設定** → **電腦**（在 iPhone、iPad 或 Android 上，請開啟**電腦與執行環境**）。
       </Step>
       <Step title="登入">
-        在 Antigravity 的卡片上選擇**登入**，並完成 Google 登入。
+        選取 Antigravity 執行環境並選擇**登入**，再選擇 Google 帳號、Gemini API 金鑰（可搭配自訂閘道）或 Google Cloud（使用 `gcloud` 應用程式預設憑證或貼上單行服務帳號 JSON 金鑰）。在你自己電腦的桌面版 App 中，若是瀏覽器登入未涵蓋的企業或 Google Cloud 帳號，也可以選擇**在終端機中登入**來執行 `agy` 的登入精靈，完成後再選擇**檢查登入狀態**。
       </Step>
     </Steps>
 
-    當卡片不再顯示**登入以使用你的訂閱**時，就代表已經成功。你也可以改用 Gemini API 金鑰。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
+    當該執行環境不再顯示**登入以使用你的訂閱**並顯示**線上**時，就代表已經成功。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
   </Accordion>
   <Accordion title="在我的 Mac 上，Nuphos 看得到畫面但無法點選，或是權限清單中沒有 Nuphos。">
     macOS 需要兩項權限。**螢幕錄製**讓 Nuphos 看到畫面，**輔助使用**讓它點選與輸入。

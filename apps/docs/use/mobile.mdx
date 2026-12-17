@@ -75,6 +75,10 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   such as GitHub, Gmail or Outlook, and to see what your team has connected.
   Only an Admin can connect a team connector. See
   [Connectors](/connectors/overview).
+- **Sign in a runtime.** Open **Computers & runtimes** to sign in a runtime on
+  any online computer you own (or a team runtime if you are an Admin). For
+  Antigravity, you can choose a Google account, a Gemini API key, or a Google
+  Cloud project right from your phone.
 
 ## Answer your Inbox
 
@@ -125,6 +129,45 @@ open reads **Item unavailable**.
 To learn what the Desktop app shows, and what teammates see when they chat with
 your public Bot, see
 [Check on Tasks your Bot delegates](/use/bots#check-on-tasks-your-bot-delegates).
+
+## Sign in a runtime
+
+When a runtime on an online computer asks you to sign in, you can complete the
+sign-in from iPhone, iPad, or Android.
+
+<Steps>
+  <Step title="Open Computers & runtimes">
+    Go to **Computers & runtimes**.
+  </Step>
+  <Step title="Select the runtime">
+    Tap the runtime that needs sign-in on an online computer, then tap
+    **Sign In** (on Android, **Sign in**).
+  </Step>
+  <Step title="Choose how to sign in">
+    Follow the steps shown for that runtime. For **Antigravity**, the runtime
+    asks you to choose one of three options:
+
+    - **Google account** — open Google's sign-in page in your browser and
+      approve access.
+    - **Gemini API key** — choose **Google Gemini API** or **A gateway that
+      serves it** (with your own **Base URL**), then enter your key in a hidden
+      field.
+    - **Google Cloud** — enter your **Google Cloud project ID** and
+      **Location** (such as `global` or `us-central1`), then choose that
+      computer's `gcloud` Application Default Credentials (when already set up
+      there) or paste a **Service account key (JSON on one line)** in a hidden
+      field.
+  </Step>
+</Steps>
+
+You'll know it worked when the app says the runtime is ready to use. If a key or
+project is rejected, the app shows the runtime's reason (such as **Key
+rejected**) and lets you try again. The choice is saved privately on that
+computer, and signing in with a Google account later removes a saved key or
+Google Cloud choice.
+
+See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline) for
+more on Antigravity sign-in options.
 
 ## Chat on Apple Watch
 

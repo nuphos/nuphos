@@ -133,7 +133,9 @@ irm https://antigravity.google/cli/install.ps1 | iex
 ```
 </CodeGroup>
 
-If you installed `agy` somewhere else, move it into one of the folders above, or add its folder to your `PATH`.
+If you installed `agy` somewhere else, choose **Locate…** next to Antigravity under **Not installed** during setup and pick the `agy` command (Nuphos remembers the path after a restart) — or move it into one of the folders above, or add its folder to your `PATH`.
+
+If Nuphos lists `agy` under **Installed** during setup but can't tell whether it is signed in, choose **Check again**, or choose **Sign in** to sign in anyway.
 
 ### Sign in to Antigravity for Nuphos
 
@@ -155,6 +157,10 @@ When Antigravity is installed but not signed in, it shows **Sign in to use your 
     Pick your Google account and approve access. If Google shows a code, copy it and paste it into Nuphos.
   </Step>
 </Steps>
+
+On your own computer in the Nuphos desktop app, if you use a business or Google Cloud account that the browser sign-in does not cover, choose **Sign in in a terminal** in the sign-in dialog instead. It opens the `agy` sign-in wizard in a built-in terminal using that runtime's own sign-in storage. Finish the wizard there, then choose **Check sign-in**.
+
+You can also sign in an Antigravity runtime on any online computer from iPhone, iPad, or Android: open **Computers & runtimes**, tap the Antigravity runtime, tap **Sign In** (on Android, **Sign in**), and pick **Google account**, **Gemini API key**, or **Google Cloud**. See [Sign in a runtime](/use/mobile#sign-in-a-runtime).
 
 {/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
 
@@ -182,7 +188,7 @@ When you add a new Antigravity runtime, the **New Antigravity runtime** dialog h
   <Step title="Pick the provider">
     In **Provider**, choose one:
     - **Custom endpoint** for a Gemini API key. Set **Base URL** to `https://generativelanguage.googleapis.com` and paste your key in **API key**.
-    - **Google Cloud** for Vertex AI. Enter your **Project ID** and **Location**, such as `global` or `us-central1`. First run `gcloud auth application-default login` on that computer.
+    - **Google Cloud** for Vertex AI. Enter your **Project ID** and **Location**, such as `global` or `us-central1`. First run `gcloud auth application-default login` on that computer. To paste a Google Cloud service account JSON key instead (or configure any remote computer or phone), use the **Sign in** flow below.
   </Step>
   <Step title="Test and save">
     Choose **Test connection**, then **Save**.
@@ -190,6 +196,13 @@ When you add a new Antigravity runtime, the **New Antigravity runtime** dialog h
 </Steps>
 
 You'll know it worked when the **Custom provider** section shows your provider and the Antigravity icon is no longer greyed out.
+
+You can also set up a **Gemini API key** or **Google Cloud** directly through **Sign in** (or **Sign in to Antigravity**) on any online computer — including a server or a computer from Nuphos — from the desktop app, iPhone, iPad, or Android:
+
+- **Gemini API key:** choose **Google Gemini API** or **A gateway that serves it** (with your own **Base URL**), then enter your key in the hidden field.
+- **Google Cloud:** enter your **Google Cloud project ID** and **Location** (such as `global` or `us-central1`). If `gcloud auth application-default login` is already present on that computer, choose either **This computer's gcloud sign-in** (Application Default Credentials) or **A service account key**; otherwise Nuphos asks directly for **Service account key (JSON on one line)**. Paste your service account JSON key as a single line into the hidden field.
+
+The provider choice and any pasted service account key are kept privately on that computer. Signing in with a Google account later removes them.
 
 <Note>
   With **Google Cloud**, Nuphos can't read your usage and quota, so they show as unknown.
