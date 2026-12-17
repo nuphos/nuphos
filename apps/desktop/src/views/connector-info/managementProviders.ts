@@ -33,7 +33,6 @@ export const ACCESS_EDITABLE_PROVIDERS: Partial<
   canva: 'canva',
   resend: 'resend',
   monid: 'monid',
-  'google-meet': 'google-meet',
   sonarqube: 'sonarqube',
   vanta: 'vanta',
   secureframe: 'secureframe',

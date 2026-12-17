@@ -22,7 +22,7 @@ const realMeetings = { ...config.meetings }
 const realComposio = { ...config.byos.composio }
 let memory = portabilityDb()
 
-useDb({ db: (() => memory) as typeof dbActual.db })
+useDb({ db: (() => memory) as unknown as typeof dbActual.db })
 
 const createSpy = spyOn(triggerCreate, 'createTrigger')
 const deleteSpy = spyOn(triggerDelete, 'deleteTrigger')
@@ -81,7 +81,7 @@ beforeEach(() => {
 
     return Promise.resolve()
   })
-  updateSpy.mockImplementation((triggerId, patch) => {
+  updateSpy.mockImplementation((triggerId, _actor, patch) => {
     const row = memory.rows('agent_triggers').find((item) => String(item._id) === triggerId)
 
     if (row && patch.enabled !== undefined) row.enabled = patch.enabled

@@ -86,7 +86,7 @@ export async function logJoinOutcome(
       {
         $set: {
           ...(status.joinedAt ? { 'meeting.joinedAt': status.joinedAt } : {}),
-          'meeting.durationSeconds': status.joined ? status.durationSeconds : 0,
+          'meeting.durationSeconds': status.joined ? (status.durationSeconds ?? 0) : 0,
         },
       },
     )

@@ -13,7 +13,7 @@ import { AppError } from '@/lib/errors'
 import { personalCredentials } from '@/models'
 
 import type { AgentTrigger } from '@/lib/agent/trigger-db'
-import type { NuphosTeamRole } from '@/lib/identity/shared'
+import type { NuphosTeamRole } from '@/lib/identity/types'
 
 export const GOOGLE_MEET_AUTO_JOIN_MINUTES_BEFORE_START = 2
 
@@ -272,7 +272,7 @@ export async function updateGoogleMeetAutoJoin(
     existingId &&
     sameAutoJoinBinding(existing, botSessionId, credentialId, calendar.composioAccountId)
   ) {
-    if (!existing?.enabled) await updateTrigger(existingId, { enabled: true }, callerCtx)
+    if (!existing?.enabled) await updateTrigger(existingId, callerCtx, { enabled: true })
 
     return getGoogleMeetAutoJoinState(actor.teamId, actor.userId, actor.teamRole)
   }

@@ -12,7 +12,7 @@ import type * as dbActual from '@/lib/db'
 const realMeetings = { ...config.meetings }
 let memory = portabilityDb()
 
-useDb({ db: (() => memory) as typeof dbActual.db })
+useDb({ db: (() => memory) as unknown as typeof dbActual.db })
 
 beforeEach(() => {
   memory = portabilityDb()

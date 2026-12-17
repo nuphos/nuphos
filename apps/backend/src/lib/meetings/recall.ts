@@ -193,7 +193,15 @@ export function meetingDurationFromStatusChanges(
 }
 
 /** Whether the bot ever got into its call, its last status, and in-call duration when available. */
-export async function meetingBotStatus(botId: string, endedAtFallback?: Date) {
+export async function meetingBotStatus(
+  botId: string,
+  endedAtFallback?: Date,
+): Promise<{
+  joined: boolean
+  last: RecallStatusChange | undefined
+  joinedAt?: Date
+  durationSeconds?: number
+}> {
   const bot = (await recallFetch(`/bot/${botId}/`)) as {
     status_changes?: RecallStatusChange[]
   }
