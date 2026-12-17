@@ -1,0 +1,87 @@
+---
+title: "CodeBuddy"
+description: "在 macOS 與 Linux 上安裝、登入與執行預覽中的 CodeBuddy Code（codebuddy）作為 Nuphos 執行環境。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **CodeBuddy**（`codebuddy`）作為執行環境。CodeBuddy 目前為**預覽**狀態。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## CodeBuddy 可以在哪裡執行
+
+| 電腦 | 是否支援 | `codebuddy` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援（Linux） | 加入 CodeBuddy 時由 Nuphos 自動安裝 |
+| **你的筆電或桌機** | 僅支援 macOS 與 Linux | 缺少時由 Nuphos 透過 npm 安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安裝或手動安裝（無獨立 Docker 映像檔） |
+
+<Note>
+  CodeBuddy 僅在 **macOS 與 Linux** 上作為本機執行環境運作——不支援 Windows，且 Nuphos 不提供獨立的 CodeBuddy Docker 映像檔。
+</Note>
+
+## 系統需求與安裝
+
+CodeBuddy 透過 npm 安裝，因此電腦需要 Node.js。在 macOS 或 Linux 上從**設定** → **電腦**新增 CodeBuddy 時，Nuphos 會自動安裝 `@tencent-ai/codebuddy-code`。若要手動安裝或更新：
+
+```bash
+npm install -g @tencent-ai/codebuddy-code
+```
+
+若 `codebuddy` 安裝在 `PATH` 與標準本機資料夾之外，請在首次設定的**未安裝**清單中選擇 CodeBuddy 旁的**尋找…**。
+
+## 登入
+
+CodeBuddy 使用 **CodeBuddy 帳號**在瀏覽器中登入（不需貼回代碼）。
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="開始登入">
+    選擇 **+** → **CodeBuddy**（或**登入 CodeBuddy**），或選取呈現灰色的 CodeBuddy 圖示並選擇**登入**。
+  </Step>
+  <Step title="在瀏覽器核准存取">
+    開啟 Nuphos 顯示的 CodeBuddy 登入連結並在瀏覽器中核准存取，Nuphos 會自動偵測完成狀態。
+  </Step>
+</Steps>
+
+當電腦卡片上的 CodeBuddy 顯示為**線上**，就代表成功了。
+
+### 沿用終端機登入
+
+在你自己的電腦上，如果終端機中的 `codebuddy` 已經登入（macOS 位於 `~/Library/Application Support/CodeBuddyExtension/…`，Linux 位於 `~/.local/share/CodeBuddyExtension/…`），Nuphos 會自動連結該登入檔案，同時保持設定隔離。在 Nuphos 中登出只會移除連結，不會影響你的終端機登入；除非移除並重新加入該執行環境，否則不會再次自動連結。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型；Bot 則在 **Bot 詳細資料** → **執行環境**中設定。
+- **用量：** 在電腦上執行時，Nuphos 會在**設定** → **電腦**顯示**點數（Credits）**用量百分比與訂閱方案名稱（CodeBuddy 的資源摘要不提供重設時間）。
+- **平台限制：** 不支援 Windows，亦無獨立 Docker 映像檔。
+- **備援：** 設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)，在 CodeBuddy 點數耗盡或離線時自動接手。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="Windows 電腦上沒有顯示 CodeBuddy 選項">
+    CodeBuddy 僅支援 macOS 與 Linux。請改在 macOS／Linux 電腦或 Nuphos 提供的電腦上執行 CodeBuddy。
+  </Accordion>
+  <Accordion title="新增 CodeBuddy 時 Nuphos 要求先安裝 Node.js">
+    Nuphos 透過 npm 安裝 CodeBuddy（`@tencent-ai/codebuddy-code`）。請從 `https://nodejs.org` 安裝 Node.js 後重試。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    在 CodeBuddy 點數耗盡時設定備援執行環境。
+  </Card>
+  <Card title="Nuphos 提供的電腦" icon="cloud" href="/zh-Hant/runtimes/cloud-computer">
+    在 Nuphos 提供的全天候 Linux 電腦上執行 CodeBuddy。
+  </Card>
+</CardGroup>
