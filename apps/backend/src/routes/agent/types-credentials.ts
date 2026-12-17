@@ -26,6 +26,7 @@ export type AgentCredentialSelection = {
   vantaIntegrationIds?: string[]
   secureframeIntegrationIds?: string[]
   resendIntegrationIds?: string[]
+  monidIntegrationIds?: string[]
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]
@@ -174,6 +175,12 @@ export type AgentCredentialOptions = {
     integrationId: string
     label: string
     permission: 'full_access' | 'sending_access'
+  }[]
+  monidIntegrations?: {
+    integrationId: string
+    label: string
+    vaultOwnerUserId: string
+    vaultItemName: string
   }[]
   posthogIntegrations: {
     integrationId: string

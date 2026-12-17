@@ -45,6 +45,7 @@ import { instructionsChannels } from './main/channels-instructions'
 import { integrationsChannels } from './main/channels-integrations'
 import { k8sChannels } from './main/channels-k8s'
 import { localTerminalChannels } from './main/channels-local-terminal'
+import { monidChannels } from './main/channels-monid'
 import { monitoringChannels } from './main/channels-monitoring'
 import { posthogChannels } from './main/channels-posthog'
 import { teamChannels } from './main/channels-team'
@@ -273,6 +274,7 @@ const channels = {
   ...cloudflareAppsChannels,
   ...monitoringChannels,
   ...integrationsChannels,
+  ...monidChannels,
   ...posthogChannels,
   ...connectChannels,
   ...cloudInfraChannels,

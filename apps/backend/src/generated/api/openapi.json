@@ -642,6 +642,38 @@
                         "additionalProperties": false
                       }
                     },
+                    "monidIntegrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "integrationId": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "vaultOwnerUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "vaultItemName": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "integrationId",
+                          "label",
+                          "vaultOwnerUserId",
+                          "vaultItemName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "default": []
+                    },
                     "managedConnectors": {
                       "type": "array",
                       "items": {
@@ -979,6 +1011,14 @@
                         },
                         "default": []
                       },
+                      "monidIntegrationIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "default": []
+                      },
                       "trelloIntegrationIds": {
                         "type": "array",
                         "items": {
@@ -1273,6 +1313,13 @@
                           }
                         },
                         "resendIntegrationIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          }
+                        },
+                        "monidIntegrationIds": {
                           "type": "array",
                           "items": {
                             "type": "string",
@@ -2046,6 +2093,38 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "monidIntegrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "integrationId": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "vaultOwnerUserId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "vaultItemName": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "integrationId",
+                              "label",
+                              "vaultOwnerUserId",
+                              "vaultItemName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "default": []
                         },
                         "managedConnectors": {
                           "type": "array",

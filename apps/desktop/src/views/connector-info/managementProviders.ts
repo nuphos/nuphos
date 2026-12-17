@@ -32,6 +32,7 @@ export const ACCESS_EDITABLE_PROVIDERS: Partial<
   vercel: 'vercel',
   canva: 'canva',
   resend: 'resend',
+  monid: 'monid',
   sonarqube: 'sonarqube',
   vanta: 'vanta',
   secureframe: 'secureframe',

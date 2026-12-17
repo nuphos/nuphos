@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { buildManagedConnectorCredentialSections } from '../components/agent/panel/credentialSectionsC.ts'
+import {
+  buildManagedConnectorCredentialSections,
+  buildMonidIntegrationCredentialSections,
+} from '../components/agent/panel/credentialSectionsC.ts'
 import { CATALOG } from '../views/addIntegrationCatalog.ts'
 
 import {
   formatManagedResetDate,
   formatManagedUsd,
+  managedCatalogProps,
   managedCatalogSummary,
   managedPickerSublabel,
   managedUsageBreakdown,
@@ -106,4 +110,96 @@ test('managed connector credential picker section formats included and exhausted
     managedPickerSublabel({ status: 'exhausted', spentUsd: 5, includedUsd: 5 }, 'en-US'),
     'Included · Limit reached',
   )
+})
+
+test('managedCatalogProps surfaces own Vault Monid keys cleanly across managed states', () => {
+  const noop = () => undefined
+  const managedRow = { key: 'managed:monid', account: 'Monid' }
+  const ownOne = [{ key: 'monid:1', account: 'Acme Monid' }]
+  const ownTwo = [
+    { key: 'monid:1', account: 'Acme Monid' },
+    { key: 'monid:2', account: 'Research Monid' },
+  ]
+
+  const managedOnly = managedCatalogProps(
+    [{ id: 'monid', name: 'Monid', status: 'included', usage: USAGE }],
+    'monid',
+    noop,
+    [managedRow],
+  )
+
+  assert.equal(managedOnly?.badge, 'Included')
+  assert.equal(managedOnly?.connectedSummary?.attention, false)
+  assert.equal(managedOnly?.connectedSummary?.text, 'No API key needed · $0.42 of $5.00 used')
+
+  const withIncluded = managedCatalogProps(
+    [{ id: 'monid', name: 'Monid', status: 'included', usage: USAGE }],
+    'monid',
+    noop,
+    [managedRow, ...ownOne],
+  )
+
+  assert.equal(withIncluded?.badge, 'Included')
+  assert.equal(withIncluded?.connectedSummary?.attention, false)
+  assert.equal(withIncluded?.connectedSummary?.text, 'Acme Monid · Vault · $0.42 / $5.00')
+
+  const withExhausted = managedCatalogProps(
+    [
+      {
+        id: 'monid',
+        name: 'Monid',
+        status: 'exhausted',
+        usage: { ...USAGE, spentUsd: 5, heldUsd: 0 },
+      },
+    ],
+    'monid',
+    noop,
+    [managedRow, ...ownOne],
+  )
+
+  assert.equal(withExhausted?.badge, 'Included')
+  assert.equal(withExhausted?.connectedSummary?.attention, false)
+  assert.equal(withExhausted?.connectedSummary?.text, 'Acme Monid · Vault')
+
+  const withNotConfigured = managedCatalogProps([], 'monid', noop, ownTwo)
+
+  assert.equal(withNotConfigured?.badge, undefined)
+  assert.equal(withNotConfigured?.connectedSummary?.attention, false)
+  assert.equal(withNotConfigured?.connectedSummary?.text, '2 Vault keys')
+})
+
+test('buildMonidIntegrationCredentialSections formats single and multiple Vault connections', () => {
+  assert.deepEqual(buildMonidIntegrationCredentialSections([]), [])
+
+  const single = buildMonidIntegrationCredentialSections([
+    {
+      integrationId: '507f1f77bcf86cd799439011',
+      label: 'Acme Monid',
+      vaultOwnerUserId: 'u1',
+      vaultItemName: 'monid-acme',
+    },
+  ])
+
+  assert.equal(single.length, 1)
+  assert.equal(single[0].provider, 'monid')
+  assert.equal(single[0].items[0].label, 'Acme Monid · Vault')
+
+  const multi = buildMonidIntegrationCredentialSections([
+    {
+      integrationId: '507f1f77bcf86cd799439011',
+      label: 'Acme Monid',
+      vaultOwnerUserId: 'u1',
+      vaultItemName: 'monid-acme',
+    },
+    {
+      integrationId: '507f1f77bcf86cd799439012',
+      label: 'Lab Monid',
+      vaultOwnerUserId: 'u1',
+      vaultItemName: 'monid-lab',
+    },
+  ])
+
+  assert.equal(multi[0].items.length, 2)
+  assert.equal(multi[0].items[0].label, 'Acme Monid')
+  assert.equal(multi[0].items[0].sublabel, 'Vault · monid-acme')
 })

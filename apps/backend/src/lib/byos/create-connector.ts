@@ -31,6 +31,7 @@ const BINDING_ROUTES = {
   secureframe: async () =>
     (await import('@/routes/secureframe-integrations')).secureframeIntegrationsRoutes,
   resend: async () => (await import('@/routes/resend-integrations')).resendIntegrationsRoutes,
+  monid: async () => (await import('@/routes/monid-integrations')).monidIntegrationsRoutes,
   grafana: async () => (await import('@/routes/grafana-instances')).grafanaInstancesRoutes,
   sonarqube: async () =>
     (await import('@/routes/sonarqube-integrations')).sonarqubeIntegrationsRoutes,

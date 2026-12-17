@@ -203,3 +203,15 @@ export const managedConnectorLister: Lister = (selectedIds, options) => {
 
   return result
 }
+
+export const monidIntegrationLister: Lister = lister<
+  NonNullable<AgentCredentialOptions['monidIntegrations']>[number]
+>({
+  provider: 'monid',
+  available: (o) => o.monidIntegrations ?? [],
+  idOf: (i) => i.integrationId,
+  details: (i) => ({
+    label: `${i.label} (Vault: ${i.vaultItemName})`,
+    usage: `Own Monid API key in Nuphos Vault (owner=${i.vaultOwnerUserId}, item=${i.vaultItemName}). Takes precedence over the included budget: call vault_get on a selected computer and pass MONID_KEY_FILE per skills/monid/SKILL.md. Never print the key.`,
+  }),
+})

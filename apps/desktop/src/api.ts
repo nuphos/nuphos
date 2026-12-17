@@ -20,6 +20,7 @@ import { instructionsApi } from './api/instructions-api.ts'
 import { integrationsApi } from './api/integrations-api.ts'
 import { k8sApi } from './api/k8s-api.ts'
 import { mcpServersApi } from './api/mcp-servers-api.ts'
+import { monidApi } from './api/monid-api.ts'
 import { monitoringApi } from './api/monitoring-api.ts'
 import { figmaApi } from './api/figma-api.ts'
 import { supabaseApi } from './api/supabase-api.ts'
@@ -53,6 +54,7 @@ import type { WindowInstructionsApi } from './api/window-instructions.ts'
 import type { WindowIntegrationsApi } from './api/window-integrations.ts'
 import type { WindowK8sApi } from './api/window-k8s.ts'
 import type { WindowMcpServersApi } from './api/window-mcp-servers.ts'
+import type { WindowMonidApi } from './api/window-monid.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
 import type { WindowFigmaApi } from './api/window-figma.ts'
 import type { WindowSupabaseApi } from './api/window-supabase.ts'
@@ -95,6 +97,7 @@ declare global {
       WindowProviderAccessApi &
       WindowMonitoringApi &
       WindowIntegrationsApi &
+      WindowMonidApi &
       WindowPosthogApi &
       WindowPlaudApi &
       WindowFigmaApi &
@@ -129,6 +132,7 @@ const rawApi = {
   ...providerAccessApi,
   ...monitoringApi,
   ...integrationsApi,
+  ...monidApi,
   ...posthogApi,
   ...plaudApi,
   ...figmaApi,
