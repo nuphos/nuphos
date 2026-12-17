@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { api } from '../../../api'
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { Button } from '../../../components/ui/button'
-import { toast } from '../../../components/ui/toast'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { agentProvider } from '../../../types/runtime'
@@ -12,6 +11,7 @@ import { PreviewTag } from '../../settings/PreviewTag'
 import { RuntimeLoginDialog } from '../../settings/RuntimeLoginDialog'
 import { useLocalAgentLogin } from '../../settings/useLocalAgentLogin'
 import { SignInProgress } from '../setup/LocalAgentsStep'
+import { locateAgent } from '../setup/locateAgent'
 import { rescanRuntimes } from '../setup/runtimeScan'
 import { StatusPill } from '../setup/SetupChrome'
 
@@ -95,23 +95,13 @@ function CheckAgainButton() {
 
 /** A runtime this computer does not have yet: the installer that adds it, or the file of one installed where Nuphos does not look. */
 export function MissingRuntimeRow({ provider }: { provider: LocalAgentProvider }) {
-  const locate = () =>
-    void api
-      .localRuntimeLocateAgent(provider)
-      .then(async (found) => {
-        if (found) await rescanRuntimes()
-      })
-      .catch(() =>
-        toast.error(t('Could not use that file'), t('Pick the command the runtime installs.')),
-      )
-
   return (
     <RowLayout
       provider={provider}
       status="missing"
       action={
         <div className="flex shrink-0 items-center gap-2">
-          <Button size="sm" variant="ghost" onClick={locate}>
+          <Button size="sm" variant="ghost" onClick={() => void locateAgent(provider)}>
             {t('Locate…')}
           </Button>
           <InstallButton
