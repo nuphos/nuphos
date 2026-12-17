@@ -88,28 +88,27 @@ export const botDmScenarios: Scenario[] = [
         agentSessionIds: [bot.sessionId, peer],
         participantIds: [owner.userId],
       })
-      try {
-        await setBotDetails(page, true)
-        await page
-          .getByRole('complementary', { name: 'Bot details' })
-          .getByText(/E2E Bot & /)
-          .first()
-          .click()
-        const composer = page.getByRole('dialog').getByLabel('Message')
+      await setBotDetails(page, true)
+      await page
+        .getByRole('complementary', { name: 'Bot details' })
+        .getByText(/E2E Bot & /)
+        .first()
+        .click()
+      const composer = page.getByRole('dialog').getByLabel('Message')
 
-        await composer.fill('Please agree on one plan.')
-        await page.evaluate(() => {
-          document.documentElement.classList.remove('dark')
-          document.documentElement.classList.add('light')
-        })
-        await page.waitForTimeout(600)
-        await page.screenshot({ path: `${artifacts}/bot-dm-steer-light.png` })
-        await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click()
-        await page.getByRole('dialog').getByText('Please agree on one plan.').waitFor()
-      } finally {
-        storeConversation(stack, id, null)
-        storeConversation(stack, peer, null)
-      }
+      await composer.fill('Please agree on one plan.')
+      await page.evaluate(() => {
+        document.documentElement.classList.remove('dark')
+        document.documentElement.classList.add('light')
+      })
+      await page.waitForTimeout(600)
+      await page.screenshot({ path: `${artifacts}/bot-dm-steer-light.png` })
+      await page.getByRole('dialog').getByRole('button', { name: 'Send' }).click()
+      await page.getByRole('dialog').getByText('Please agree on one plan.').waitFor()
+      // Posting woke both Bots, and their turns end after this scenario. The records stay, so those
+      // turns find their chat; the dialog closes, so it stops reading it.
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
     },
   },
 ]
