@@ -50,7 +50,9 @@ final class BotPresenceUITests: XCTestCase {
         app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "The computer running this runtime is offline")).firstMatch
     }
 
-    func testBotChatSaysItsComputerIsOffline() throws {
+    /// The computer comes back while the chat is open: nothing new is posted, so only
+    /// reading who is here again clears the strip and the status line.
+    func testBotChatSaysItsComputerIsOfflineAndClearsWhenItComesBack() throws {
         let app = try launch(botChat(offline), open: "Release notes")
         let strip = offlineStrip(in: app)
         XCTAssertTrue(strip.waitForExistence(timeout: 15), "The offline Bot's chat did not say its computer is away")
@@ -60,14 +62,6 @@ final class BotPresenceUITests: XCTestCase {
         XCTAssertTrue(switchRuntime.exists, "The owner was not offered another runtime")
         XCTAssertGreaterThanOrEqual(switchRuntime.frame.minX - app.frame.minX, 16, "The strip runs against the screen's edge")
         shot("bot-presence-ios-bot-chat")
-    }
-
-    /// The computer comes back while the chat is open: nothing new is posted, so only
-    /// reading who is here again clears the strip and the status line.
-    func testBotChatClearsWhenItsComputerComesBack() throws {
-        let app = try launch(botChat(offline), open: "Release notes")
-        let strip = offlineStrip(in: app)
-        XCTAssertTrue(strip.waitForExistence(timeout: 15), "The offline Bot's chat did not say its computer is away")
         try rewrite(botChat(["state": "online"]))
         XCTAssertTrue(strip.waitForNonExistence(timeout: 15), "The chat still says the computer is offline after it came back")
         XCTAssertFalse(app.staticTexts["Offline"].exists, "The Bot's status line still says Offline after its computer came back")
@@ -126,28 +120,21 @@ final class BotPresenceUITests: XCTestCase {
         responses["GET /agent/conversations/\(id)/participants"] = ["status": 200, "body": ["generalAccess": "none", "participants": people]]
     }
 
-    func testGroupChatNamesTheOfflineBotAndListsPresence() throws {
+    /// #7214: each Bot that cannot reply shows the backend's sentence under its name, and one plain
+    /// sentence when the backend sent none. The last shot is named for the appearance it shows, which
+    /// is the simulator's: `XCUIDevice.appearance` does not reach the app on the CI runtime.
+    func testGroupChatNamesTheOfflineBotAndSaysWhyEachBotCannotReply() throws {
         let app = try launch(groupChat, open: "Launch planning")
         XCTAssertTrue(app.staticTexts["Scribe’s computer is offline."].waitForExistence(timeout: 15),
                       "The group chat did not name the Bot whose computer is away")
         shot("bot-presence-ios-group-chat")
+        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
         app.buttons["bot-details-entry"].tap()
         let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
         XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
         XCTAssertTrue(scribe.label.contains("Offline"), scribe.label)
         XCTAssertTrue(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("Online"))
         shot("bot-presence-ios-group-bots")
-    }
-
-    /// #7214: each Bot that cannot reply shows the backend's sentence under its name, and one plain
-    /// sentence when the backend sent none. The shot is named for the appearance it shows, which
-    /// is the simulator's: `XCUIDevice.appearance` does not reach the app on the CI runtime.
-    func testGroupChatBotsSayWhyTheyCannotReply() throws {
-        let app = try launch(groupChat, open: "Launch planning")
-        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
-        app.buttons["bot-details-entry"].tap()
-        let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
-        XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
         let asleep = "The computer this Bot runs on is asleep or disconnected."
         XCTAssertTrue(waitForLabel(scribe, containing: asleep), scribe.label)
         XCTAssertTrue(app.descendants(matching: .any)["channel.bot.quill"].label.contains("This Bot is signed out on its computer."))

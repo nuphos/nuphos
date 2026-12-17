@@ -35,38 +35,11 @@ final class BotHeaderUITests: XCTestCase {
         return item
     }
 
-    func testTheCapsuleOpensBotDetails() {
-        open("Trip planner")
-        let capsule = app.buttons["bot-details-entry"]
-        XCTAssertTrue(capsule.waitForExistence(timeout: 10), "The header has no Bot capsule")
-        XCTAssertTrue(capsule.isHittable)
-        // The bar draws More as a glass circle the size of Back; its own frame is the inner hit area.
-        let back = app.navigationBars.buttons["BackButton"]
-        XCTAssertEqual(back.frame.height, 44, accuracy: 1, "Back is not a 44pt circle")
-        XCTAssertEqual(app.buttons["chat.more"].frame.midY, back.frame.midY, accuracy: 1, "More and Back are not on one line")
-        shot("bot-header-1on1")
-        capsule.tap()
-        XCTAssertTrue(app.buttons["bot-task-entry"].waitForExistence(timeout: 10), "The capsule did not open Bot details")
-    }
-
-    func testMoreReachesTheBotsTask() {
-        open("Trip planner")
-        XCTAssertFalse(app.buttons["Task"].exists, "Task is still on the bar")
-        let task = moreItem("Task")
-        shot("bot-header-more")
-        task.tap()
-        XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "More > Task did not open the Bot's Task")
-    }
-
-    func testMoreReachesTheBotsDesktop() {
-        open("Trip planner")
-        XCTAssertFalse(app.buttons["Desktop"].exists, "Desktop is still on the bar")
-        moreItem("Desktop").tap()
-        XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "More > Desktop did not open the desktop")
-    }
-
-    /// A Bot's own replies carry no avatar or name, 16pt apart.
-    func testABotsRepliesAreUnnamedAndSpaced() throws {
+    /// A Bot's own replies carry no avatar or name, 16pt apart, and rows go on
+    /// under the header while scrolling back. The replies are measured before
+    /// anything scrolls; the capsule opens the details last, after Desktop and
+    /// Task have each returned to the chat.
+    func testTheHeaderReachesDetailsTaskAndDesktop() throws {
         open("Trip planner")
         let transcript = app.collectionViews["chat.transcript"]
         XCTAssertFalse(transcript.staticTexts["Bot"].exists, "A Bot's reply in its own chat is still named")
@@ -77,6 +50,37 @@ final class BotHeaderUITests: XCTestCase {
         let last = try XCTUnwrap((0..<bubbles.count).map { bubbles.element(boundBy: $0) }.first { $0.frame.contains(first.frame) })
         let above = try XCTUnwrap((0..<bubbles.count).map { bubbles.element(boundBy: $0) }.first { $0.frame.contains(previous.frame) })
         XCTAssertEqual(last.frame.minY - above.frame.maxY, 16, accuracy: 1, "Messages are not 16pt apart")
+
+        let capsule = app.buttons["bot-details-entry"]
+        XCTAssertTrue(capsule.waitForExistence(timeout: 10), "The header has no Bot capsule")
+        XCTAssertTrue(capsule.isHittable)
+        // The bar draws More as a glass circle the size of Back; its own frame is the inner hit area.
+        let back = app.navigationBars.buttons["BackButton"]
+        XCTAssertEqual(back.frame.height, 44, accuracy: 1, "Back is not a 44pt circle")
+        XCTAssertEqual(app.buttons["chat.more"].frame.midY, back.frame.midY, accuracy: 1, "More and Back are not on one line")
+        shot("bot-header-1on1")
+        XCTAssertFalse(app.buttons["Task"].exists, "Task is still on the bar")
+        XCTAssertFalse(app.buttons["Desktop"].exists, "Desktop is still on the bar")
+
+        transcript.swipeDown(velocity: .slow)
+        shot("bot-header-scrolling")
+        XCTAssertTrue(capsule.isHittable, "The capsule is gone while scrolling")
+
+        moreItem("Desktop").tap()
+        let closeDesktop = app.buttons["Close desktop"]
+        XCTAssertTrue(closeDesktop.waitForExistence(timeout: 10), "More > Desktop did not open the desktop")
+        closeDesktop.tap()
+        XCTAssertTrue(closeDesktop.waitForNonExistence(timeout: 10))
+
+        let task = moreItem("Task")
+        shot("bot-header-more")
+        task.tap()
+        XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "More > Task did not open the Bot's Task")
+        app.navigationBars.buttons["BackButton"].tap()
+
+        XCTAssertTrue(capsule.waitForExistence(timeout: 10), "The header has no Bot capsule")
+        capsule.tap()
+        XCTAssertTrue(app.buttons["bot-task-entry"].waitForExistence(timeout: 10), "The capsule did not open Bot details")
     }
 
     func testAGroupChatKeepsItsSenders() {
@@ -88,14 +92,6 @@ final class BotHeaderUITests: XCTestCase {
         XCTAssertFalse(app.buttons["chat.more"].exists, "A group chat has a More with nothing in it")
         XCTAssertTrue(app.buttons["bot-details-entry"].exists, "A group chat lost its header capsule")
         shot("bot-header-group")
-    }
-
-    /// Rows go on under the header while scrolling back.
-    func testRowsScrollUnderTheHeader() {
-        open("Trip planner")
-        app.collectionViews["chat.transcript"].swipeDown(velocity: .slow)
-        shot("bot-header-scrolling")
-        XCTAssertTrue(app.buttons["bot-details-entry"].isHittable, "The capsule is gone while scrolling")
     }
 
     private func shot(_ name: String) {

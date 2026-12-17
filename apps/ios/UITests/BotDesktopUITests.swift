@@ -3,7 +3,8 @@ import XCTest
 /// A Bot's 1:1 chat shows a desktop button only while its runtime has a desktop,
 /// and the button opens the same viewer as the Bot's Task page. Offline fixture.
 final class BotDesktopUITests: XCTestCase {
-    func testDesktopButtonOnlyForBotWithDesktop() {
+    /// A desktop that can't connect says so below the keys, not over them (#3610).
+    func testDesktopButtonOnlyForBotWithDesktopAndItsErrorLeavesTheKeysUncovered() {
         let fixture = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "tests/fixtures/bot-desktop-responses.json")
@@ -29,25 +30,6 @@ final class BotDesktopUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10), "A Bot with a desktop has no desktop button")
         button.tap()
         XCTAssertTrue(app.buttons["Close desktop"].waitForExistence(timeout: 10), "The desktop viewer did not open")
-    }
-
-    /// A desktop that can't connect says so below the keys, not over them (#3610).
-    func testTheErrorCardLeavesTheKeysUncovered() {
-        let fixture = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "tests/fixtures/bot-desktop-responses.json")
-        let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
-        app.launch()
-
-        app.staticTexts["Sign-in helper"].firstMatch.tap()
-        let more = app.buttons["chat.more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "The Bot's chat has no More button")
-        more.tap()
-        let button = app.buttons["Desktop"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "A Bot with a desktop has no desktop button")
-        button.tap()
         let retry = app.buttons["Try again"]
         XCTAssertTrue(retry.waitForExistence(timeout: 15), "The desktop did not fail as the fixture has it")
         let card = app.otherElements["desktop.error"]

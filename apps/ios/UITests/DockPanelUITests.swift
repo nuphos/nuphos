@@ -72,7 +72,7 @@ final class DockPanelUITests: XCTestCase {
         }
     }
 
-    func testWorkToolsOpensTheMacDockAndItsNewTabPage() {
+    func testWorkToolsOpensTheMacDockWhoseBrowserTabOpensNativelyWithTheMacOneMenuAway() {
         let app = launch()
         openWorkTools(app)
 
@@ -82,11 +82,7 @@ final class DockPanelUITests: XCTestCase {
         XCTAssertTrue(app.buttons["dock-row-recent-/teams/64b5f1c2e4b0a1d2c3e4f5a6/runtimes"].exists)
         XCTAssertTrue(app.staticTexts["Sign in · Example Finance"].exists)
         XCTAssertTrue(app.staticTexts["Workspace"].exists || app.buttons["dock-row-workspace-team.files"].exists)
-    }
 
-    func testABrowserTabOpensNativelyOnThePhoneWithTheMacOneMenuAway() {
-        let app = launch()
-        openWorkTools(app)
         let tab = app.buttons["dock-tab-tab-signup"]
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
         tab.tap()
