@@ -40,6 +40,7 @@ struct AgentSetupView: View {
     @State private var signInPage: SignInPage?
     /// The one sign-in recheck running; a new one replaces it.
     @State private var recheck: Task<Void, Never>?
+    @State private var confirmingSignInAgain = false
 
     init(team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil, selectOnCompletion: Bool = true) {
         self.team = team
@@ -55,6 +56,12 @@ struct AgentSetupView: View {
     ]
 
     private var connected: Bool { login?.state == "connected" }
+    /// A computer's runtime that is signed in already. Signing in again first signs it out,
+    /// so this shows its status and asks before that (#7530).
+    private var signedIn: Bool {
+        login == nil && !agentStarting
+            && (store.runtimes.first { $0.id == runtime.id } ?? runtime).local?.signedIn == true
+    }
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
     private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -143,7 +150,7 @@ struct AgentSetupView: View {
             VStack(spacing: 12) {
                 ZStack(alignment: .bottomTrailing) {
                     ProviderIcon(provider: runtime.provider, size: 64)
-                    if connected {
+                    if connected || signedIn {
                         LucideIcon("circle-check")
                             .font(.system(size: 22))
                             .foregroundStyle(.white, .green)
@@ -152,7 +159,7 @@ struct AgentSetupView: View {
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
-                Text(connected ? "Connected" : "Sign in to \(runtime.providerName)")
+                Text(connected ? "Connected" : signedIn ? "Signed In" : "Sign in to \(runtime.providerName)")
                     .font(.title3.weight(.semibold))
                 Text(headline(runtime))
                     .font(.subheadline)
@@ -226,6 +233,17 @@ struct AgentSetupView: View {
                 } else {
                     Section { HStack { Spacer(); ProgressView("Waiting for \(runtime.providerName)…"); Spacer() } }
                 }
+            }
+        } else if signedIn {
+            Section {
+                Button("Sign In Again") { confirmingSignInAgain = true }
+                    .frame(maxWidth: .infinity)
+                    .disabled(busy)
+            }
+            .confirmationDialog("Sign in again?", isPresented: $confirmingSignInAgain, titleVisibility: .visible) {
+                Button("Sign In Again", role: .destructive) { startLogin(runtime) }
+            } message: {
+                Text("\(runtime.label) is signed out first, and its conversations wait until you finish signing in.")
             }
         } else if !connected {
             Section {
@@ -339,6 +357,7 @@ struct AgentSetupView: View {
 
     private func headline(_ runtime: RuntimeInstance) -> String {
         if agentStarting { return String(localized: "A new runtime takes a moment to start.") }
+        if signedIn { return String(localized: "\(runtime.label) is ready to use.") }
         guard let login else { return String(localized: "Use your own \(account(runtime.provider)) account. Your plan's usage limits apply.") }
         switch login.state {
         case "connected": return String(localized: "\(runtime.label) is ready to use.")
