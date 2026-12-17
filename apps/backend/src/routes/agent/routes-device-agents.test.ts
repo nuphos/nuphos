@@ -150,7 +150,7 @@ test('adding Antigravity creates an agent of its own, like any other provider', 
 })
 
 // Adding is what has the computer install a missing CLI, so whoever may add may install.
-test("one a computer is shared with adds an agent to it; without access nothing reaches it", async () => {
+test('one a computer is shared with adds an agent to it; without access nothing reaches it', async () => {
   const theirs = { ...device, userId: 'someone-else' }
   const managed = app({ requireAccess: async () => theirs })
 

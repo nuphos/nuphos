@@ -98,6 +98,7 @@ function buildApp(box: BoxDeps | null = null) {
       },
       setTeamUse: async (userId, deviceId, teamId, use) => {
         const device = devices[key(userId, deviceId)]
+
         // Like the store, a write folds any managers kept from before #7535 away.
         if (device) device.access = [{ teamId, ...use, managerIds: [] }]
 
@@ -997,7 +998,11 @@ describe('agent device routes', () => {
     })
     // A teammate's, shared with the caller as a manager before #7535.
     delete devices[key('user-1', 'b1')]
-    devices[key('host-owner', 'b1')] = { ...target, userId: 'host-owner', access: boxDevice('host-owner', 'b1').access }
+    devices[key('host-owner', 'b1')] = {
+      ...target,
+      userId: 'host-owner',
+      access: boxDevice('host-owner', 'b1').access,
+    }
     const member = await list()
 
     expect(member?.access).toBe('manage')

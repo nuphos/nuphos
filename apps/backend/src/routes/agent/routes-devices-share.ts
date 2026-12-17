@@ -137,7 +137,10 @@ export function createDeviceShareRoutes(deps: DeviceShareRouteDependencies = def
           ? { everyone: false, userIds: [] }
           : memberAccess(
               memberIds.filter((id) => id !== deviceOwner(device)).map((id) => ({ id })),
-              { everyone: input.everyone, userIds: [...input.userIds, ...(input.managerIds ?? [])] },
+              {
+                everyone: input.everyone,
+                userIds: [...input.userIds, ...(input.managerIds ?? [])],
+              },
             )
 
       const by = { actorUserId: userId, via: 'share' as const }
