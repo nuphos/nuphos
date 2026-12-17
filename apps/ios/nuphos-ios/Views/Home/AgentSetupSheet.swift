@@ -240,8 +240,9 @@ struct AgentSetupView: View {
                     .frame(maxWidth: .infinity)
                     .disabled(busy)
             }
-            .confirmationDialog("Sign in again?", isPresented: $confirmingSignInAgain, titleVisibility: .visible) {
+            .alert("Sign in again?", isPresented: $confirmingSignInAgain) {
                 Button("Sign In Again", role: .destructive) { startLogin(runtime) }
+                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("\(runtime.label) is signed out first, and its conversations wait until you finish signing in.")
             }

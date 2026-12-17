@@ -94,17 +94,16 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         let again = app.buttons["Sign In Again"].firstMatch
         XCTAssertTrue(again.exists, "A signed-in runtime cannot sign in again")
         again.tap()
-        XCTAssertTrue(app.staticTexts["Sign in again?"].waitForExistence(timeout: 5), "Signing in again does not ask first")
+        let alert = app.alerts["Sign in again?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Signing in again does not ask first")
         attach(app, "sign-in-again-confirmation")
-        app.buttons["Cancel"].firstMatch.tap()
+        alert.buttons["Cancel"].tap()
         XCTAssertFalse(app.buttons["Open Sign-In Page"].waitForExistence(timeout: 3), "Cancelling still signed in again")
         XCTAssertTrue(app.staticTexts["Signed In"].exists)
 
         again.tap()
-        XCTAssertTrue(app.staticTexts["Sign in again?"].waitForExistence(timeout: 5))
-        app.sheets.buttons["Sign In Again"].exists
-            ? app.sheets.buttons["Sign In Again"].tap()
-            : app.buttons.matching(identifier: "Sign In Again").element(boundBy: 1).tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Sign In Again"].tap()
         XCTAssertTrue(app.buttons["Open Sign-In Page"].waitForExistence(timeout: 15), "Confirming did not sign in again")
         attach(app, "sign-in-again-started")
     }
