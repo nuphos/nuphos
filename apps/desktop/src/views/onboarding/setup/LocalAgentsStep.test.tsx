@@ -78,7 +78,15 @@ async function render() {
   }
 }
 
+function reset(locatable: boolean) {
+  located = locatable
+  rescans = 0
+  pickedFor.length = 0
+  errors.length = 0
+}
+
 test('a missing command can be located from the card, then the cards look again', async () => {
+  reset(true)
   const view = await render()
 
   try {
@@ -94,8 +102,7 @@ test('a missing command can be located from the card, then the cards look again'
 })
 
 test('a file that is not the command shows the error and does not look again', async () => {
-  located = false
-  rescans = 0
+  reset(false)
   const view = await render()
 
   try {
