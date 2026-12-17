@@ -172,12 +172,13 @@ function ConnectorDetail({
   onOpenAgentChat: (prompt: string, options?: { send?: boolean }) => void
   onOpenSettingsSection: (section: string) => void
 }) {
-  if (detail.provider === 'monid') {
+  if (detail.provider === 'monid' || detail.provider === 'google-meet') {
     return (
       <ManagedConnectorInfoView
         teamId={info.scope.teamId}
         currentUserId={user.id}
-        connector={info.accounts?.managedConnectors?.find((i) => i.id === 'monid')}
+        provider={detail.provider}
+        connector={info.accounts?.managedConnectors?.find((i) => i.id === detail.provider)}
         ownIntegrations={info.accounts?.monid ?? []}
         onExit={() => onDetailChange(null)}
         onConnectionsChanged={ws.refreshConnectors}
