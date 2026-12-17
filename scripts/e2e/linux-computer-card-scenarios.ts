@@ -31,23 +31,27 @@ async function painted(page: Page) {
   }, QUESTION)
 }
 
-/** The desktop pool's Xvnc, whose pointer shows what input reached the computer. */
-function pointerOnComputer(): { x: number; y: number } {
-  const display = /Xvnc (:\d+)/u.exec(execFileSync('pgrep', ['-a', 'Xvnc']).toString())?.[1]
-  const out = execFileSync('xdotool', ['getmouselocation'], {
-    env: { ...process.env, DISPLAY: display },
+/** Runs xdotool on the desktop pool's Xvnc, whose pointer shows what input reached the computer. */
+function xdotool(...args: string[]): string {
+  const xvnc = execFileSync('pgrep', ['-a', 'Xvnc']).toString()
+
+  return execFileSync('xdotool', args, {
+    env: {
+      ...process.env,
+      DISPLAY: /Xvnc (:\d+)/u.exec(xvnc)?.[1],
+      XAUTHORITY: /-auth (\S+)/u.exec(xvnc)?.[1],
+    },
   }).toString()
-  const [, x, y] = /x:(\d+) y:(\d+)/u.exec(out) ?? []
+}
+
+function pointerOnComputer(): { x: number; y: number } {
+  const [, x, y] = /x:(\d+) y:(\d+)/u.exec(xdotool('getmouselocation')) ?? []
 
   return { x: Number(x), y: Number(y) }
 }
 
 function parkPointer(at: { x: number; y: number }) {
-  const display = /Xvnc (:\d+)/u.exec(execFileSync('pgrep', ['-a', 'Xvnc']).toString())?.[1]
-
-  execFileSync('xdotool', ['mousemove', String(at.x), String(at.y)], {
-    env: { ...process.env, DISPLAY: display },
-  })
+  xdotool('mousemove', String(at.x), String(at.y))
 }
 
 /** The card's picture over WebRTC (#7476): live once the video plays, with input going back by it. */
@@ -82,7 +86,8 @@ async function rtcChecks(page: Page, card: Locator) {
   // Not holding: the pointer over the picture reaches nothing.
   const idle = await pointAtPicture(page, card)
 
-  if (idle.x !== 5 || idle.y !== 5) throw new Error(`Input reached the computer unheld: ${JSON.stringify(idle)}`)
+  if (idle.x !== 5 || idle.y !== 5)
+    throw new Error(`Input reached the computer unheld: ${JSON.stringify(idle)}`)
   await card.getByRole('button', { name: 'Take over' }).click()
   await page.getByText('You’re in control').waitFor()
   const held = await pointAtPicture(page, card)
@@ -148,7 +153,12 @@ export const linuxComputerCardScenarios: Scenario[] = [
         }
         const card = page.locator(`[data-decision-question="${QUESTION}"]:visible`)
 
-        await until('the card to show the desktop live', () => painted(page), 120_000)
+        // With WebRTC the video may take over before noVNC has painted.
+        await until(
+          'the card to show the desktop live',
+          async () => (await painted(page)) || (await rtcLive(page)),
+          120_000,
+        )
         await card.getByText('Live', { exact: true }).waitFor({ timeout: 60_000 })
         await page.waitForTimeout(3000)
         await card.screenshot({ path: shot('1-live') })
