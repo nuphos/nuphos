@@ -210,6 +210,8 @@ type ComposioIntegrationBinding = {
   email: string | null
   composioAccountId: string
   composioUserId: string
+  /** Vercel only: icfg_… id the backend renews 1-hour tokens for. */
+  installationId?: string
   authorizedBy: string
   createdAt: Date
   access?: BindingAccess
