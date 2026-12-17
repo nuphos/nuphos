@@ -1,6 +1,6 @@
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { commitLocalAgentInstance } from '@/lib/agent/devices/local-runtime/instances'
-import { requireAgentSignInAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
 import { AppError } from '@/lib/errors'
 
@@ -48,7 +48,7 @@ async function requireLocalLoginAccess(teamId: string, runtimeId: string, userId
 
   if (ref) {
     if (!userId) throw new AppError(404, 'runtime_not_found', 'Agent is not available')
-    const device = await requireAgentSignInAccess(userId, teamId, ref.deviceId)
+    const device = await requireDeviceUse(userId, teamId, ref.deviceId)
 
     if (device.userId !== ref.userId)
       throw new AppError(404, 'runtime_not_found', 'Agent is not available')

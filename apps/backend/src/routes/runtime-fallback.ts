@@ -19,11 +19,11 @@ export const runtimeFallbackRoutes = new Hono<{ Variables: TeamAuthVariables }>(
 
 const putSchema = z.object({ fallbackRuntimeId: z.string().min(1).max(200).nullable() }).strict()
 
-/** Whoever may rename the runtime: a computer's managers, or a team administrator. */
+/** Whoever may rename the runtime: whoever uses its computer, or a team administrator. */
 async function requireManage(c: Context<{ Variables: TeamAuthVariables }>, runtimeId: string) {
   const local = parseLocalRuntimeId(runtimeId)
 
-  if (local) await requireDeviceAccess(c.get('userId'), c.get('teamId'), local.deviceId, 'manage')
+  if (local) await requireDeviceAccess(c.get('userId'), c.get('teamId'), local.deviceId, 'use')
   else if (c.get('teamRole') !== 'ADMINISTRATOR')
     throw new AppError(403, 'forbidden', 'Requires one of: ADMINISTRATOR')
 }

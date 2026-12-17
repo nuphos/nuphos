@@ -16,10 +16,10 @@ import { requireTeamRole } from '@/middleware/auth'
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Hono, MiddlewareHandler } from 'hono'
 
-/** Whether this person manages the computer; a Box's owner is whoever holds it now. */
+/** Whether this person uses the computer; a Box's owner is whoever holds it now. */
 async function managesComputer(userId: string, teamId: string, deviceId: string): Promise<boolean> {
   try {
-    await requireDeviceAccess(userId, teamId, deviceId, 'manage')
+    await requireDeviceAccess(userId, teamId, deviceId, 'use')
 
     return true
   } catch (error) {

@@ -29,14 +29,19 @@ const depsFor = (device: AgentDevice): DeviceAccessDeps => ({
 const chat = { userId: 'owner', teamId: TEAM, runtimeId: 'local_owner_mac' }
 
 describe('after removing someone from a chat, the remover is told they can still use its computer', () => {
-  test('when the remover owns or manages it and the person still uses it by name', async () => {
-    const device = mac({ userIds: ['leo', 'maya'], managerIds: ['maya'] })
+  test('when the remover owns it and the person still uses it by name', async () => {
+    const device = mac({ userIds: ['leo', 'maya'] })
 
-    for (const actor of ['owner', 'maya'])
-      expect(await computerStillShared(chat, actor, 'leo', depsFor(device))).toEqual({
-        deviceId: 'mac',
-        label: 'Owner’s Mac',
-      })
+    expect(await computerStillShared(chat, 'owner', 'leo', depsFor(device))).toEqual({
+      deviceId: 'mac',
+      label: 'Owner’s Mac',
+    })
+  })
+
+  test('a manager kept from before #7535 counts as someone who uses it', async () => {
+    expect(
+      await computerStillShared(chat, 'owner', 'maya', depsFor(mac({ managerIds: ['maya'] }))),
+    ).toEqual({ deviceId: 'mac', label: 'Owner’s Mac' })
   })
 
   test('not when the remover only uses the computer themselves', async () => {
@@ -45,12 +50,9 @@ describe('after removing someone from a chat, the remover is told they can still
     expect(await computerStillShared(chat, 'priya', 'leo', depsFor(device))).toBeNull()
   })
 
-  test('not for a computer shared with everyone, its managers, or someone it was never shared with', async () => {
+  test('not for a computer shared with everyone, or someone it was never shared with', async () => {
     expect(
       await computerStillShared(chat, 'owner', 'leo', depsFor(mac({ everyone: true }))),
-    ).toBeNull()
-    expect(
-      await computerStillShared(chat, 'owner', 'maya', depsFor(mac({ managerIds: ['maya'] }))),
     ).toBeNull()
     expect(await computerStillShared(chat, 'owner', 'leo', depsFor(mac({})))).toBeNull()
   })
