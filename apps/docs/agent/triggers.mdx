@@ -106,12 +106,6 @@ For Slack delivery, choose the exact supported channel or DM destination. A
 complete Watch needs provider-side notification setup, read-back, delivery
 verification and recorded cleanup. Creating a trigger alone is incomplete.
 
-## Database alerts
-
-A supported database connection can watch a query and fire when its result
-crosses a threshold. Configure it from the database's Monitoring page; validate
-the query, threshold, cadence and access policy before enabling it.
-
 ## Permissions for unattended work
 
 Automation conversations initially use Full Access. Events in an existing
@@ -123,6 +117,20 @@ Do not assume every automated change waits for an
 [approval](/use/approvals). A trigger may run with nobody available to answer. Restrict provider
 permissions and selected credentials, and specify investigation-only behavior
 when that is what you intend. A prompt is not an IAM restriction.
+
+## Notifications
+
+A turn that only trigger fires started sends no push notification when it
+finishes normally. Its reply stays in the conversation and marks it unread.
+Failures, approvals, plans and a turn that opened a decision card still
+notify the owner. If a person's message is in the same turn, its end notifies
+as usual. A Task under a Bot has no unread state and sends no push
+notifications at all, so nothing marks that reply; the Bot reports back in its
+chat instead, as [Bots](/use/bots#notifications) describes.
+
+To be notified about a result, ask the Bot to @mention you in a channel post or
+to ask you with a decision card. An @mention in the Bot's reply in its own
+conversation does not notify anyone.
 
 ## Verify, pause and remove
 

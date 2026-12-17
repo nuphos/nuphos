@@ -105,6 +105,55 @@ test('a Bot’s owner sees the chats teammates brought it into, direct or group 
   expect(await botGuestChats('bot', 'owner', 'other-team')).toBeNull()
 })
 
+test('the owner also reads, whole, the chats their Bot opened with a teammate’s Bot', async () => {
+  await seed('mate-bot', 'mate', { avatar: '08-ada', public: true })
+  await seed('bot-dm', 'owner', chat('bot', { messageCount: 2, botToBot: true }))
+  await addChannelAgent('bot-dm', 'mate-bot', 'owner')
+  await post('bot-dm', 'owner', 0, 'bot')
+  await post('bot-dm', 'owner', 1, 'mate-bot')
+  // A group they named, and their own chat with their Bot to which a teammate's Bot was added,
+  // are not Bot-to-Bot chats.
+  await seed('bot-group', 'owner', chat('bot', { group: true }))
+  await addChannelAgent('bot-group', 'mate-bot', 'owner')
+  await seed('bot-with-two', 'owner', chat('bot'))
+  await addChannelAgent('bot-with-two', 'mate-bot', 'owner')
+
+  const chats = await botGuestChats('bot', 'owner', 'team')
+
+  expect(chats?.find((one) => one.sessionId === 'bot-dm')).toMatchObject({
+    own: true,
+    group: false,
+    botToBot: true,
+    bots: ['bot', 'mate-bot'],
+  })
+  expect(chats?.some((one) => one.sessionId === 'bot-group')).toBe(false)
+  expect(chats?.some((one) => one.sessionId === 'bot-with-two')).toBe(false)
+  expect(chats?.some((one) => one.sessionId === 'own-chat')).toBe(false)
+  expect(await readable('bot-dm')).toEqual(['from bot', 'from mate-bot'])
+  // The teammate sees the same chat as one their Bot was brought into.
+  expect(
+    (await botGuestChats('mate-bot', 'mate', 'team'))?.find((one) => one.sessionId === 'bot-dm'),
+  ).toMatchObject({ own: false, bots: ['bot', 'mate-bot'] })
+})
+
+test('a Bot-to-Bot chat reads as one only while it holds just the two Bots (#7440)', async () => {
+  await seed('mate-bot', 'mate', { avatar: '08-ada', public: true })
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { botToBot: true, participantIds: ['mate'] } },
+  )
+  await addChannelAgent('mate-dm', 'mate-bot', 'mate')
+  const mine = async () =>
+    (await botGuestChats('bot', 'owner', 'team'))?.find((one) => one.sessionId === 'mate-dm')
+
+  expect(await mine()).toMatchObject({ botToBot: true, bots: ['bot', 'mate-bot'] })
+  await agentConversations().updateOne(
+    { sessionId: 'mate-dm' },
+    { $set: { participantIds: ['mate', 'owner2'] } },
+  )
+  expect(await mine()).toMatchObject({ botToBot: false, bots: [] })
+})
+
 test('a chat stays in the audit once others join, until its owner does', async () => {
   await agentConversations().updateOne(
     { sessionId: 'mate-dm' },

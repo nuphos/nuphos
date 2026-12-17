@@ -16,7 +16,6 @@ import type { ConnectorCategoryId } from '../lib/connectorCategories.ts'
 // the messaging keys open the workspace settings section that owns their
 // install/pairing flows.
 export type AddIntegrationKey =
-  | 'mongodb'
   | 'aws'
   | 'gcp'
   | 'cloudflare'
@@ -45,6 +44,7 @@ export type AddIntegrationKey =
   | 'asana'
   | 'trello'
   | 'plaud'
+  | 'monid'
   | 'notion'
   | 'figma'
   | 'supabase'
@@ -97,7 +97,6 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   grafana: { name: 'Grafana', description: t('Dashboards, alerts & datasources.') },
   sentry: { name: 'Sentry', description: t('Error tracking.') },
   posthog: { name: 'PostHog', description: t('Product analytics & HogQL queries.') },
-  mongodb: { name: 'MongoDB', description: t('Governed queries, schemas & changes.') },
   upstash: { name: 'Upstash', description: t('Serverless Redis & Vector databases.') },
   tailscale: { name: 'Tailscale', description: t('Private WireGuard mesh network.') },
   vanta: { name: 'Vanta', description: t('Continuous compliance monitoring.') },
@@ -110,6 +109,12 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   trello: { name: 'Trello', description: t('Boards, lists, cards and comments.') },
   asana: { name: 'Asana', description: t('Tasks & projects.') },
   plaud: { name: 'Plaud', description: t('Recordings, transcripts & summaries.') },
+  monid: {
+    name: 'Monid',
+    description: t(
+      'Web search, scraping, and data enrichment endpoints on your team’s included budget.',
+    ),
+  },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
   supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },
@@ -146,7 +151,6 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   huawei: '華為雲 华为云 hw',
   'onprem-k8s': 'on-premise self-hosted air-gapped',
   betterstack: 'logtail',
-  mongodb: 'mongo',
   tailscale: 'vpn',
   vanta: 'soc2 soc 2',
   secureframe: 'soc2 soc 2',

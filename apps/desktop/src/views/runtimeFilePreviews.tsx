@@ -3,6 +3,8 @@ import { FilePreviewFrame } from '../components/agent/artifacts/FilePreviewFrame
 import { MessageResponse } from '../components/agent/MessageResponse'
 import { filePreviewKind, filePreviewTitle } from '../lib/filePreviews'
 
+import { DocxBytesPreview } from './DocxDocument'
+
 import type { ArtifactViewMode } from '../components/agent/artifacts/ArtifactToolbar'
 import type { useRuntimeFiles } from '../hooks/useRuntimeFiles'
 import type { runtimeFilePreview } from '../lib/runtimeFileLink'
@@ -20,12 +22,20 @@ export function RuntimeContentPreview({
   fileName,
   teamId,
   view,
+  downloading,
+  onDownload,
 }: {
   preview: Preview
   fileName: string
   teamId: string
   view: ArtifactViewMode
+  downloading?: boolean
+  onDownload?: () => void
 }) {
+  if ('docx' in preview)
+    return (
+      <DocxBytesPreview bytes={preview.docx} downloading={downloading} onDownload={onDownload} />
+    )
   if ('image' in preview) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-state-selected p-6">

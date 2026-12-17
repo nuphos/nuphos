@@ -1,6 +1,8 @@
 import { runtimeProvider } from '@/lib/claude-code-preview/runtime-provider'
 import { db } from '@/lib/db'
+import { capabilities } from '@/lib/identity/encryption'
 
+import type { EncryptionState } from '@/lib/identity/encryption'
 import type { UserMfa, UserMfaPending } from '@/lib/identity/mfa'
 import type { SignupSource } from '@/lib/identity/signup-source'
 import type {
@@ -50,8 +52,6 @@ export type NuphosTeamDoc = {
   allowedEmailDomains?: string[]
   /** Stored value; the retired `nuphos` and absent both map to Claude Code. */
   agentRuntime?: string
-  /** Unset is `private`. */
-  bindingShareDefault?: string
   members: {
     userId: ObjectId
     role: NuphosTeamRole
@@ -65,10 +65,14 @@ export type NuphosTeamDoc = {
   monidMonthlyIncludedUsd?: number
   /** Minutes a month the team may spend in live voice calls; written only by the billing service. */
   voiceMinutesLimit?: number
+  /** Where the plan behind those limits is billed; written only by the billing service. */
+  planSource?: 'stripe' | 'apple'
   /** Held while a Box starts in this team, so two starts cannot both pass its limit. */
   boxStartLease?: { token: string; until: Date }
   /** The latest free Boxes the cleanup deleted (#6122), so a Task on one can say why it is gone. */
   freeBoxesDeleted?: { deviceId: string; at: Date }[]
+  /** End-to-end encryption (#7147); unset is `off`. */
+  encryption?: { state: EncryptionState; since: Date }
   createdAt: Date
   updatedAt: Date
   deletedAt?: Date
@@ -103,13 +107,17 @@ export function mapTeam(team: NuphosTeamDoc): NuphosTeam {
     contactEmails: team.contactEmails,
     allowedEmailDomains: team.allowedEmailDomains ?? [],
     agentRuntime: runtimeProvider(team.agentRuntime),
-    bindingShareDefault: team.bindingShareDefault === 'team' ? 'team' : 'private',
     createdAt: team.createdAt.toISOString(),
     billing: summarizeBilling(),
     freeBoxesDeleted: team.freeBoxesDeleted?.map(({ deviceId, at }) => ({
       deviceId,
       at: at.toISOString(),
     })),
+    encryption: {
+      state: team.encryption?.state ?? 'off',
+      since: team.encryption?.since.toISOString() ?? null,
+    },
+    capabilities: capabilities(team.encryption?.state),
   }
 }
 

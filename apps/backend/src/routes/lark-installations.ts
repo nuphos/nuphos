@@ -12,6 +12,7 @@ import {
   publicLarkInstallationView,
 } from '@/lib/lark/installations'
 import { parseObjectId } from '@/lib/objectid'
+import { withBridgesAllowed } from '@/lib/team-encryption'
 import { requireTeamRole } from '@/middleware/auth'
 import { teamByosBindings } from '@/models'
 
@@ -92,13 +93,15 @@ larkInstallationsRoutes.put('/', requireTeamRole('ADMINISTRATOR'), async (c) => 
   }
 
   // Custom-app model is one app per team: replace the array wholesale.
-  await teamByosBindings().updateOne(
-    { _id: teamId },
-    {
-      $set: { larkApps: [binding], updatedAt: new Date() },
-      $setOnInsert: { createdAt: new Date() },
-    },
-    { upsert: true },
+  await withBridgesAllowed(teamId.toHexString(), () =>
+    teamByosBindings().updateOne(
+      { _id: teamId },
+      {
+        $set: { larkApps: [binding], updatedAt: new Date() },
+        $setOnInsert: { createdAt: new Date() },
+      },
+      { upsert: true },
+    ),
   )
 
   return c.json({

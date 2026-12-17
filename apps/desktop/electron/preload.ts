@@ -11,7 +11,6 @@ import { teamOAuthApi } from './preload-parts/api-team-oauth'
 import { cloudOpsApi } from './preload-parts/api-cloud-ops'
 import { cloudflareApi } from './preload-parts/api-cloudflare'
 import { connectApi } from './preload-parts/api-connect'
-import { databasesApi } from './preload-parts/api-databases'
 import { deviceApi } from './preload-parts/api-device'
 import { githubCliApi } from './preload-parts/api-github-cli'
 import { instructionsApi } from './preload-parts/api-instructions'
@@ -20,6 +19,7 @@ import { k8sAppApi } from './preload-parts/api-k8s-app'
 import { localTerminalApi } from './preload-parts/api-local-terminal'
 import { figmaApi } from './preload-parts/api-figma'
 import { mcpServersApi } from './preload-parts/api-mcp-servers'
+import { monitoringApi } from './preload-parts/api-monitoring'
 import { supabaseApi } from './preload-parts/api-supabase'
 import { whatsappApi } from './preload-parts/api-whatsapp'
 import { vercelApi } from './preload-parts/api-vercel'
@@ -29,6 +29,7 @@ import { posthogApi } from './preload-parts/api-posthog'
 import { sessionAccessApi } from './preload-parts/api-session-access'
 import { sidebarGesturesApi } from './preload-parts/api-sidebar-gestures'
 import { signInSessionsApi } from './preload-parts/api-sign-in-sessions'
+import { teamBoardsApi } from './preload-parts/api-team-boards'
 import { teamApi } from './preload-parts/api-team'
 import { vaultApi } from './preload-parts/api-vault'
 import { voiceApi } from './preload-parts/api-voice'
@@ -41,13 +42,14 @@ const api = {
   ...localTerminalApi,
   ...k8sAppApi,
   ...teamApi,
+  ...teamBoardsApi,
   ...voiceApi,
   ...cloudflareApi,
   ...cloudAccountsApi,
-  ...databasesApi,
   ...deviceApi,
   ...awsApi,
   ...cloudOpsApi,
+  ...monitoringApi,
   ...teamOAuthApi,
   ...githubCliApi,
   ...agentApi,

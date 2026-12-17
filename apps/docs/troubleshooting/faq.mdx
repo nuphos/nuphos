@@ -14,7 +14,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     Every member has one team role (Admin is shown as **Administrator** in **Settings → Members**).
 
     - **Admin:** manages members, roles, and invitations, sets up or removes team connections, webhooks and MCP servers, and rents computers from Nuphos. Only the **team owner** can delete the team.
-    - **Editor:** changes the team name and picture, uses shared cloud credentials and kubeconfigs, manages database changes and uptime monitors, edits Boards, writes team memory and Instructions, and creates team Skills and Triggers. New members are Editors by default.
+    - **Editor:** changes the team name and picture, uses shared cloud credentials and kubeconfigs, manages uptime monitors, edits Boards, writes team memory and Instructions, and creates team Skills and Triggers. New members are Editors by default.
     - **Viewer:** views shared pages and chats with Bots, but can’t change connections, dashboards or settings, and can’t receive cloud credentials or kubeconfigs (even on a private connection). Viewers can still use other non-cloud connections that are private to them alone (except GitHub and GitLab), as well as their own personal accounts.
 
     See [Members and roles](/team/members-and-roles#what-each-role-can-do).
@@ -90,6 +90,8 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
       </Step>
     </Steps>
 
+    On macOS 27.3 and later, turning on Accessibility also opens a macOS window named **System & App Protection Override**. Choose **OK** on every card in it, then choose **Allow System & App Protection Override**. See [When macOS shows a protection override warning](/troubleshooting/macos-permissions#when-macos-shows-a-protection-override-warning).
+
     You’ll know it worked when Nuphos can click and type on your Mac. See [macOS permissions](/troubleshooting/macos-permissions).
   </Accordion>
 </AccordionGroup>
@@ -104,6 +106,13 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
   </Accordion>
   <Accordion title="Who can open the files in a chat?">
     Anyone who can read the chat can open its files. If you share a Task, its files are shared too.
+  </Accordion>
+  <Accordion title="How do I delete a Task?">
+    There’s no way in the app to delete a single Task, a Bot, or its chat history. Archive it instead: right-click it in the sidebar and select **Archive Task** (or **Archive Bot** for a Bot). By default, Nuphos also archives Tasks left idle for a week.
+
+    Archiving stops the Task, removes its Triggers, and cleans up its folder on the computer. Its messages stay, so you can bring it back from **Settings** → **Archived** with **Unarchive Task**. File cards stay in place, but the file behind each card expires 24 hours after it was posted, whether the Task is archived or not. If a teammate owns the Task, archiving it only hides it from your own lists.
+
+    See [Come back later](/use/tasks#come-back-later) and [Archived Tasks keep their history](/team/history-and-files#archived-tasks-keep-their-history).
   </Accordion>
   <Accordion title="Can I see who did what across the team?">
     Yes. Open **Settings** → **Team** → **Audit log**. Every member can open it. Private Tasks you can’t read show as **Private session**, without their content.
@@ -127,7 +136,7 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
   <Accordion title="I turned a Task into a Bot, and the new chat is empty. Where did my earlier messages go?">
     Your earlier messages aren’t lost. They stay in the Bot’s underlying session (so the Bot keeps full context), while Nuphos opens a fresh direct chat for talking to the Bot.
 
-    While the new chat is still empty, select **See earlier messages with {name}** under the Bot’s introduction to open them. Once you’ve sent a message, use **Bot details** instead:
+    While the new chat is still empty, select **See earlier messages with \{name\}** under the Bot’s introduction to open them. Once you’ve sent a message, use **Bot details** instead:
 
     <Steps>
       <Step title="Open Bot details">

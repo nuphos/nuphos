@@ -109,14 +109,20 @@ export function appendGrafanaInstanceLines(
 export function appendSonarqubeIntegrationLines(
   lines: string[],
   sonarqubeIntegrations: Options['sonarqubeIntegrations'],
+  teamId?: string,
 ) {
   if (sonarqubeIntegrations.length === 0) return
   lines.push('', 'SonarQube integrations:')
   for (const integration of sonarqubeIntegrations) {
     const label = safePromptField(integration.label)
     const baseUrl = safePromptField(withoutUrlSecrets(integration.baseUrl))
+    const proxySuffix = teamId
+      ? `; proxyBase="/teams/${teamId}/sonarqube-integrations/${integration.integrationId}/proxy"`
+      : ''
 
-    lines.push(`- integrationId=${integration.integrationId}; label=${label}; baseUrl=${baseUrl}`)
+    lines.push(
+      `- integrationId=${integration.integrationId}; label=${label}; baseUrl=${baseUrl}${proxySuffix}`,
+    )
   }
 }
 
@@ -144,10 +150,10 @@ export function appendFigmaIntegrationLines(
   teamId: string,
 ) {
   if (figmaIntegrations.length === 0) return
-  lines.push('', 'Figma integrations (reads and comments, via Composio):')
+  lines.push('', 'Figma integrations (reads, comments and Dev Resources, via Composio):')
   for (const integration of figmaIntegrations) {
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/figma/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the figma skill to read files, nodes, rendered images and comments, and to comment or react as the authorizing member — post only the comments the user asked for, and nothing here can edit the design itself. Never print credentials.`,
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/figma/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the figma skill to read projects, files, nodes, versions, components, styles, variables and rendered images, and to manage comments or Dev Resources as the authorizing member — write only what the user asked for, and nothing here can edit the design canvas itself. Never print credentials.`,
     )
   }
 }
@@ -158,10 +164,15 @@ export function appendSupabaseIntegrationLines(
   teamId: string,
 ) {
   if (supabaseIntegrations.length === 0) return
-  lines.push('', 'Supabase integrations (read-only, via Composio):')
+  lines.push('', 'Supabase integrations (via Composio):')
   for (const integration of supabaseIntegrations) {
+    const access = integration.writeEnabled ? 'read and write' : 'read-only (reconnect for writes)'
+    const capability = integration.writeEnabled
+      ? 'use the supabase skill to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings; confirm destructive SQL or deletions with the user first'
+      : 'use the supabase skill for read-only inspection (tables, read-only SQL, logs, functions, migrations and advisors); reconnect Supabase to enable writes'
+
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/supabase/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the supabase skill to read files, nodes, rendered images and comments. Never print credentials.`,
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; access=${access}; executeCommand="bash skills/supabase/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; ${capability}. Never print credentials.`,
     )
   }
 }
@@ -172,10 +183,12 @@ export function appendVercelIntegrationLines(
   teamId: string,
 ) {
   if (vercelIntegrations.length === 0) return
-  lines.push('', 'Vercel integrations (read-only, via Composio):')
+  lines.push('', 'Vercel integrations (via Composio):')
   for (const integration of vercelIntegrations) {
+    const mode = integration.writeEnabled ? 'read and write' : 'read-only (reconnect for writes)'
+
     lines.push(
-      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; executeCommand="bash skills/vercel/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the vercel skill to read files, nodes, rendered images and comments. Never print credentials.`,
+      `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; access=${mode}; executeCommand="bash skills/vercel/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the vercel skill to inspect and manage projects, deployments, logs, domains and Blob stores. Confirm high-risk writes before making them. Never print credentials.`,
     )
   }
 }

@@ -96,6 +96,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         /// A web form's details asked together in that card, and the site they are entered on.
         var fields: [FormField]? = nil
         var site: String? = nil
+        /// A secret sealed for a connector: its answer is a handle, not a file.
+        var forConnector: Bool? = nil
         /// Any number of `options` may be picked.
         var multiSelect: Bool? = nil
         /// Related questions answered together; `question` is their headline.
@@ -169,12 +171,12 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     var kind: String?
     /// Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it.
     var group: Bool?
+    /// A chat a Bot opened with a teammate's Bot: the viewer is not part of it, so Bots does not list it.
+    var botToBot: Bool?
     /// A chat's icon: up to two members other than the viewer, whoever spoke last first.
     var faces: [ChatFace]?
     /// A group chat's own photo, base64 WebP, which its icon shows in place of the faces.
     var groupPhoto: String?
-    /// A chat's agent members, all of them; a Bot in any chat needs no row of its own.
-    var agentSessionIds: [String]?
     /// A Bot's: whether it can reply now, as a chat's member list shows it.
     var presence: BotPresence? = nil
     /// The folder a Task works in; Tasks group under it as projects, as on Desktop.
@@ -270,9 +272,9 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         watching = try? c.decodeIfPresent(Bool.self, forKey: .watching)
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
+        botToBot = try? c.decodeIfPresent(Bool.self, forKey: .botToBot)
         faces = try? c.decodeIfPresent([ChatFace].self, forKey: .faces)
         groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
-        agentSessionIds = try? c.decodeIfPresent([String].self, forKey: .agentSessionIds)
         workspace = try? c.decodeIfPresent(Workspace.self, forKey: .workspace)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
         avatarBackground = try? c.decodeIfPresent(String.self, forKey: .avatarBackground)

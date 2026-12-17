@@ -58,7 +58,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
   {
     id: 'document',
     label: t('Docs & knowledge'),
-    catalog: ['notion', 'plaud'],
+    catalog: ['notion', 'plaud', 'monid'],
   },
   {
     id: 'design',
@@ -103,8 +103,7 @@ export const CONNECTOR_CATEGORIES: ConnectorCategory[] = [
     id: 'databases',
     label: t('Databases'),
     foldedAtRest: true,
-    catalog: ['mongodb', 'upstash', 'supabase'],
-    sidebarOnly: ['postgresql'],
+    catalog: ['upstash', 'supabase'],
   },
   {
     id: 'networking',

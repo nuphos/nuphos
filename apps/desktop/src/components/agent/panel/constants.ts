@@ -73,6 +73,7 @@ export const EMPTY_CREDENTIAL_ACCESS: AgentCredentialSelection = {
   upstashAccountIds: [],
   cloudflareAccountIds: [],
   instaboxAccountIds: [],
+  managedConnectorIds: [],
   deviceIds: [],
   mcpServerIds: [],
 }
@@ -114,6 +115,7 @@ export const EMPTY_CREDENTIAL_OPTIONS: AgentCredentialOptions = {
   upstashAccounts: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
+  managedConnectors: [],
   personalCredentials: [],
   devices: [],
   mcpServers: [],

@@ -1,0 +1,53 @@
+---
+title: "Linode (Akamai)"
+description: "连接 Linode / Akamai Cloud 账号，以管理实例和 LKE 集群。"
+---
+
+Nuphos 使用**个人访问令牌**向 Linode（即 **Akamai Cloud**）进行身份验证，让代理能操作你的 Linode 和托管 Kubernetes（LKE）集群。
+
+## 连接
+
+### 创建个人访问令牌
+
+在 Linode Cloud Manager 中创建**个人访问令牌**（Account → API Tokens）。仅需检查时授予读取权限，需要变更时则授予读写权限，范围包括：
+
+- **Linodes**
+- **Kubernetes (LKE)**
+
+令牌只会显示一次，请复制下来。
+
+### 在 Nuphos 中连接
+
+在**连接器** → **连接** → **Linode** 中输入：
+
+| 字段 | 说明 |
+| --- | --- |
+| **标签** | 便于识别的名称，例如“我的 Linode 账号” |
+| **个人访问令牌** | 你创建的令牌 |
+
+Nuphos 会在保存前验证令牌；无效或已撤销的令牌会被拒绝。令牌会加密保存。
+
+## 在 Nuphos 应用中
+
+- **[Kubernetes 集群](/zh-Hans/infrastructure/clusters)**：你的 LKE 集群会与 EKS、GKE 集群一起显示。Nuphos 会替你获取 kubeconfig，让你无需手动设置就能浏览工作负载、打开 Pod 终端并实时查看日志。
+- **[计算与访问](/zh-Hans/infrastructure/compute)**：你的 Linode 实例会连同状态和详情，与其他机器一起显示。
+
+## 代理能为你做什么
+
+代理可以列出你的 Linode 和 LKE 集群，并用它在其他地方使用的同一套 Kubernetes 工具操作集群。你可以这样问它：
+
+- *“为什么 LKE 上的 `worker` deployment 一直卡在 pending？”*：它会读取事件、节点状态和配置来找出原因。
+- *“我的哪台 Linode 磁盘快满了？”*：它会检查所有机器并汇报结果。
+
+## 权限与授权
+
+由团队管理员连接这个绑定。私有连接只能由所有者使用、更改或移除；其他连接也可以由管理员使用、更改和移除。请见[成员列表](/zh-Hans/security/access-control)。在让代理使用连接之前，先在对话中选中它。无论提示词或权限模式如何，云服务商本身的权限始终是最外层的限制。
+
+具有破坏性或高风险的云变更会等待你的审批，单个操作则遵循[自动模式和完全访问](/zh-Hans/security/auto-mode)。请见[审批](/zh-Hans/use/approvals)。
+
+## 注意事项
+
+- Linode 令牌可以设置**过期日期**，这是一层合理的额外保护；只需记得在过期前轮换绑定即可。
+- 若要隔离环境，请按用途分别创建令牌，并作为各自独立的绑定连接，每个绑定都有自己的允许列表。
+
+个人访问令牌在配置的过期时间或被撤销之前，都是长期有效的凭据；Nuphos 不会自动把它限制为仅一小时有效。即使 GUI 只列出实例和集群，代理操作仍可涵盖令牌权限范围内的其他 Linode API 资源。

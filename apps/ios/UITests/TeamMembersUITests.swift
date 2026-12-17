@@ -134,23 +134,18 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Invitation sent to alfred@pennyworth.example."].exists)
     }
 
-    func testTheInviteSheetAndRoleChangeSayWhatEachRoleCanDo() throws {
+    func testTheInviteSheetAndRoleChangeSayWhatEachRoleDoes() throws {
         launch()
-        // The sheet starts on Editor and shows its summary in one line, closed.
+        // The sheet starts on Editor and says what it does in one sentence, with a link to the roles docs.
         _ = openInvite()
-        let editor = summary("Edits the team’s shared work")
-        XCTAssertTrue(editor.waitForExistence(timeout: 5), "The invite sheet doesn't say what an Editor can do")
-        XCTAssertFalse(row("can.use-credentials").exists, "The list shows before the summary is opened")
-        editor.tap()
-        XCTAssertTrue(row("can.use-credentials").waitForExistence(timeout: 5), "Editor's list lacks the credentials row")
-        XCTAssertTrue(row("cannot.manage-members").exists, "Editor's list doesn't say it can't manage members")
+        XCTAssertTrue(text("Edits the team’s shared work").waitForExistence(timeout: 5), "The invite sheet doesn't say what an Editor does")
+        XCTAssertTrue(row("role-learn-more").exists, "No link to what each role can do")
+        XCTAssertFalse(row("can.use-credentials").exists, "The sheet still lists what the role can do")
 
-        // Choosing Viewer changes the summary and the list.
+        // Choosing Viewer changes the sentence.
         app.buttons["Role, Editor"].tap()
         app.buttons["Viewer"].tap()
-        XCTAssertTrue(summary("Sees the team’s work").waitForExistence(timeout: 5), "The summary didn't follow the chosen role")
-        XCTAssertTrue(row("cannot.use-credentials").waitForExistence(timeout: 5), "Viewer's list doesn't say it can't use credentials")
-        XCTAssertTrue(row("can.query-databases").exists, "Viewer's list lacks read-only queries")
+        XCTAssertTrue(text("Sees the team’s work").waitForExistence(timeout: 5), "The summary didn't follow the chosen role")
         app.navigationBars["Invite by email"].buttons["Cancel"].tap()
 
         // Picking another role for a member asks first and says in full what that role can do; tapping away keeps the old one.
@@ -189,9 +184,6 @@ final class TeamMembersUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Invitation sent again to alfred@pennyworth.example."].waitForExistence(timeout: 5))
             openInvite().typeText("barbara@gordon.example")
             shot("invite-\(style)")
-            summary("Edits the team’s shared work").tap()
-            XCTAssertTrue(row("can.use-credentials").waitForExistence(timeout: 5))
-            shot("invite-role-open-\(style)")
             app.terminate()
         }
     }
@@ -217,11 +209,6 @@ final class TeamMembersUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         if !(field.value(forKey: "hasKeyboardFocus") as? Bool ?? false) { field.tap() }
         return field
-    }
-
-    /// The role summary that starts with `text`, which opens onto the role's list.
-    private func summary(_ text: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
     /// A confirmation shows as a popover with no Cancel button; tapping outside it cancels.

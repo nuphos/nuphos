@@ -63,6 +63,8 @@ const UNFILTERABLE_PAGE_KEYS = new Set([
   'team.artifact',
   'team.agent',
   'team.home',
+  // Boards keeps the open Board's id where other pages keep their filter.
+  'team.boards',
   // Cloudflare IAM is a status panel: summary card, warnings and granted-scope
   // chips, with no list to filter.
   'cloudflare.iam',
@@ -169,7 +171,6 @@ export function useToolbarSlots() {
 
 export function useWorkspaceToolbar(a: Args) {
   const {
-    databaseConnectionsByTeam,
     grafanaInstancesByTeam,
     githubInstallationsByTeam,
     gitlabNamespacesByTeam,
@@ -195,19 +196,11 @@ export function useWorkspaceToolbar(a: Args) {
       computeRootIntegrations({
         teamId,
         accounts,
-        databaseConnectionsByTeam,
         grafanaInstancesByTeam,
         githubInstallationsByTeam,
         gitlabNamespacesByTeam,
       }),
-    [
-      accounts,
-      teamId,
-      databaseConnectionsByTeam,
-      grafanaInstancesByTeam,
-      githubInstallationsByTeam,
-      gitlabNamespacesByTeam,
-    ],
+    [accounts, teamId, grafanaInstancesByTeam, githubInstallationsByTeam, gitlabNamespacesByTeam],
   )
   const identitySegment = useMemo<BreadcrumbSegment | undefined>(
     () => computeIdentitySegment({ scope, accounts, active, updateActiveTab }),

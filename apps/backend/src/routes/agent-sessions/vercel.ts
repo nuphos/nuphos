@@ -12,9 +12,9 @@ import type { AgentVars } from '@/routes/agent-sessions/shared'
 
 type AgentVercelVars = AgentVars & VercelIntegrationVariables
 
-// The only way an agent reaches Vercel: a read-only tool allow-list executed
-// through Composio, after the binding ACL and the session's selection
-// (vercelIntegrationIds defaults to []). No token leaves the backend.
+// The only way an agent reaches Vercel: a curated tool allow-list executed
+// through Composio, after the binding ACL, session selection, and per-binding
+// write consent (`writeEnabled`). No token leaves the backend.
 export const vercelScoped = new Hono<{ Variables: AgentVercelVars }>()
 
 vercelScoped.use('*', requireVercelIntegration())
@@ -54,6 +54,7 @@ vercelScoped.post(
         binding.composioUserId,
         body.tool,
         body.arguments,
+        { writeEnabled: Boolean(binding.writeEnabled) },
       ),
     )
   },

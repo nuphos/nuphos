@@ -91,25 +91,24 @@ export function MacPermissionsPage({ onNext }: { onNext: () => void }) {
 /**
  * After Allow, while Screen Recording still reads off: Nuphos may be missing from the list
  * (an update, an old entry), and macOS applies a new grant only after a restart (#6842). The
- * restart is the page's one main action; Finder is only a helper for adding Nuphos.
+ * restart is the page's one main action. Current macOS no longer takes an app dragged into
+ * the list, so the help points to + and its file dialog, which opens on Applications.
  */
 function ScreenRecordingHelp() {
   return (
     <div className="flex max-w-[440px] flex-col items-center gap-1.5 text-[13px] text-secondary">
       <p>
         {t(
-          'Don’t see Nuphos in the list? Click + or drag Nuphos from Applications into the list, then turn it on. If an old Nuphos is listed, select it and click − to remove it.',
+          'Don’t see Nuphos in the list? Click +, confirm with Touch ID or your password, choose Nuphos in Applications, and turn it on. If an old Nuphos is listed, select it and click − to remove it.',
         )}
       </p>
-      <Button size="sm" variant="ghost" onClick={() => void api.appRevealMacApp()}>
-        {t('Show Nuphos in Finder')}
-      </Button>
       <p>{t('macOS applies Screen Recording only after you quit and reopen Nuphos.')}</p>
     </div>
   )
 }
 
-function PermissionRow({
+/** A grant: On once macOS has it, Allow until then. Settings › Point and Ask shows it too. */
+export function PermissionRow({
   icon: Icon,
   title,
   detail,
@@ -117,7 +116,7 @@ function PermissionRow({
   loading,
   onAllow,
 }: {
-  icon: LucideIcon
+  icon?: LucideIcon
   title: string
   detail: string
   granted: boolean
@@ -127,7 +126,7 @@ function PermissionRow({
 }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3.5">
-      <Icon className="size-5 shrink-0 text-secondary" strokeWidth={1.8} aria-hidden />
+      {Icon && <Icon className="size-5 shrink-0 text-secondary" strokeWidth={1.8} aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-medium text-primary">{title}</p>
         <p className="text-[12px] text-tertiary">{detail}</p>

@@ -5,47 +5,31 @@ import { errorHandler } from '@/lib/errors'
 
 import { initialBindingAccess, newBindingAccess } from './initial-access'
 
-import type { NuphosTeam } from '@/lib/identity/types'
+import type { BindingShare } from './initial-access'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
-
-const shared = { bindingShareDefault: 'team' } as const
-const closed = { bindingShareDefault: 'private' } as const
 
 describe('initialBindingAccess', () => {
   test('a new binding is private to the member who connected it', () => {
-    expect(initialBindingAccess({ userId: 'u1', team: closed })).toMatchObject({
+    expect(initialBindingAccess({ userId: 'u1' })).toMatchObject({
       memberAllowList: ['u1'],
       ownerUserId: 'u1',
       updatedBy: 'u1',
     })
-    expect(initialBindingAccess({ userId: 'u1', team: undefined }).memberAllowList).toEqual(['u1'])
   })
 
-  test('a legacy team sharing default does not publish a new binding', () => {
-    expect(initialBindingAccess({ userId: 'u1', team: shared }).memberAllowList).toEqual(['u1'])
-  })
-
-  test('a high-privilege binding stays private despite the team default', () => {
-    const access = initialBindingAccess({ userId: 'u1', team: shared, highPrivilege: true })
-
-    expect(access.memberAllowList).toEqual(['u1'])
-  })
-
-  test("the member's own choice wins over every default", () => {
-    const share = { mode: 'members' as const, memberIds: ['u2', 'u1', 'u2'] }
-
-    expect(initialBindingAccess({ userId: 'u1', team: shared, share }).memberAllowList).toEqual([
-      'u1',
-      'u2',
-    ])
+  test('the team choice lets every member use it', () => {
+    expect(initialBindingAccess({ userId: 'u1', share: { mode: 'team' } }).memberAllowList).toEqual(
+      ['*'],
+    )
     expect(
-      initialBindingAccess({
-        userId: 'u1',
-        team: closed,
-        share: { mode: 'team', memberIds: [] },
-        highPrivilege: true,
-      }).memberAllowList,
-    ).toEqual(['*'])
+      initialBindingAccess({ userId: 'u1', share: { mode: 'private' } }).memberAllowList,
+    ).toEqual(['u1'])
+  })
+
+  test('a draft stored with the retired members choice starts private', () => {
+    const share = { mode: 'members', memberIds: ['u2'] } as unknown as BindingShare
+
+    expect(initialBindingAccess({ userId: 'u1', share }).memberAllowList).toEqual(['u1'])
   })
 })
 
@@ -54,7 +38,6 @@ describe('newBindingAccess', () => {
 
   app.use('*', async (c, next) => {
     c.set('userId', 'u1')
-    c.set('team', closed as NuphosTeam)
     await next()
   })
   app.post('/', async (c) => c.json(await newBindingAccess(c)))
@@ -67,12 +50,19 @@ describe('newBindingAccess', () => {
     })
 
   test('reads the choice from the body next to the binding fields', async () => {
-    const response = await post({ label: 'x', share: { mode: 'members', memberIds: ['u2'] } })
+    const response = await post({ label: 'x', share: { mode: 'team' } })
 
-    expect(await response.json()).toMatchObject({ memberAllowList: ['u1', 'u2'] })
+    expect(await response.json()).toMatchObject({ memberAllowList: ['*'] })
   })
 
-  test('falls back to the team default without a choice', async () => {
+  test('connects the members choice of an older client as private', async () => {
+    const response = await post({ label: 'x', share: { mode: 'members', memberIds: ['u2'] } })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
+  })
+
+  test('stays private without a choice', async () => {
     expect(await (await post({ label: 'x' })).json()).toMatchObject({ memberAllowList: ['u1'] })
   })
 

@@ -101,7 +101,7 @@ export async function stopStaleOpenab(configPath: string): Promise<void> {
 }
 
 /**
- * On a Box, agents share one memory-capped cgroup apart from the host. Running out of
+ * On Linux, agents share one memory-capped cgroup apart from the host. Running out of
  * memory then OOM-kills an agent inside it, while the host keeps the tunnel alive;
  * sharing the host's cgroup, a thrashing agent starved the host of the heartbeat.
  * Only MemoryMax: without swap, MemoryHigh stalls an agent instead of killing it.
@@ -186,13 +186,6 @@ export function openabCommand(
 
 /** One openab + adapter process tree on a fresh loopback port and a fresh key. */
 export class OpenabProcess {
-  private readonly machine: Pick<LocalRuntimeLaunch, 'ownsMachine'>
-
-  /** Whether it runs on a machine Nuphos made; see `runtimeJobs`. */
-  constructor(machine: Pick<LocalRuntimeLaunch, 'ownsMachine'> = {}) {
-    this.machine = machine
-  }
-
   private child: ChildProcess | undefined
   /** Stopping the scope of the openab that last exited, which the next start waits for. */
   private reaped: Promise<void> = Promise.resolve()
@@ -209,7 +202,7 @@ export class OpenabProcess {
     await this.reaped
     const port = await freeLoopbackPort()
     const authKey = randomBytes(32).toString('hex')
-    const launch: LocalRuntimeLaunch = { ...options, ...this.machine, port, authKey }
+    const launch: LocalRuntimeLaunch = { ...options, port, authKey }
     const configPath = path.join(options.logDir, 'openab.toml')
 
     await stopStaleOpenab(configPath)
@@ -217,13 +210,13 @@ export class OpenabProcess {
       mkdirSync(dir, { recursive: true, mode: 0o700 })
     writeFileSync(configPath, openabConfigToml(launch), { mode: 0o600 })
     writeZshenv(launch)
+    const capped = process.platform === 'linux' && (await capAgentMemory())
+
+    if (capped) await stopAgentScope(configPath)
+    // No await from here until its error handler: a log that fails would exit the host.
     const log = createWriteStream(path.join(options.logDir, 'openab.log'), { flags: 'a' })
 
     log.write(`\n=== ${new Date().toISOString()} openab on 127.0.0.1:${String(port)} ===\n`)
-    const capped =
-      process.platform === 'linux' && this.machine.ownsMachine === true && (await capAgentMemory())
-
-    if (capped) await stopAgentScope(configPath)
     const [command, args] = openabCommand(options.bundle.openab, configPath, capped)
     const child = spawn(command, args, {
       env: { ...openabEnv(launch), ...(capped ? systemdUserEnv() : {}) },

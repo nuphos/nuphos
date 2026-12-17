@@ -18,7 +18,6 @@ export type ConnectorInfoContext = Pick<
   ScopeContentProps,
   | 'scope'
   | 'accounts'
-  | 'databaseConnections'
   | 'githubInstallations'
   | 'gitlabBindings'
   | 'grafanaInstances'
@@ -36,8 +35,6 @@ export type ConnectorInfoContext = Pick<
   | 'onOpenGcpProjectServiceAccounts'
   | 'onOpenCloudflareAccountResources'
   | 'onOpenCloudflareAccountIam'
-  | 'onOpenDatabaseConnectionOverview'
-  | 'onOpenDatabaseConnection'
   | 'onOpenAzureSubscriptionApps'
   | 'onOpenLinodeAccount'
   | 'onOpenHetznerAccount'
@@ -84,11 +81,6 @@ export function connectorInfoActions(
       return [
         primary(t('View resources'), () => ctx.onOpenCloudflareAccountResources(connectorId)),
         secondary(t('Access settings'), () => ctx.onOpenCloudflareAccountIam(connectorId)),
-      ]
-    case 'mongodb':
-      return [
-        primary(t('View resources'), () => ctx.onOpenDatabaseConnectionOverview(connectorId)),
-        secondary(t('Access settings'), () => ctx.onOpenDatabaseConnection(connectorId)),
       ]
     case 'onprem-k8s': {
       const cluster = ctx.accounts?.onprem.find((item) => item.id === connectorId)
@@ -202,6 +194,7 @@ export function connectorInfoActions(
     case 'sentry':
     case 'posthog':
     case 'plaud':
+    case 'monid':
     case 'vanta':
     case 'secureframe':
     case 'sonarqube':
@@ -215,7 +208,7 @@ export function connectorInfoActions(
 
 /** The connector-list row for one connection of the open detail page. */
 function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
-  const { accounts, connectorDetail, databaseConnections, scope } = ctx
+  const { accounts, connectorDetail, scope } = ctx
 
   if (!accounts || !connectorDetail || scope.kind !== 'team') return
 
@@ -230,7 +223,6 @@ function connectorInfoRow(ctx: ConnectorInfoContext, connectorId: string) {
       hetznerAccounts: accounts.hetzner,
       onpremClusters: accounts.onprem,
       betterStackIntegrations: accounts.betterstack,
-      databaseConnections: databaseConnections ?? [],
       uptimeKumaInstances: accounts.uptimeKuma,
       tailscaleClients: accounts.tailscale,
       zeaburProviders: accounts.zeabur,

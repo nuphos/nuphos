@@ -36,24 +36,18 @@ export async function nuphosFindPrSessions(
 
   if (!(await getTeamMembership(ctx.userId, teamId)))
     return toolError(`You are not a member of team ${teamId}.`)
-  const criteria = {
-    provider: 'github',
-    repository: new RegExp(`^${escapeRegExp(repository)}$`, 'i'),
-    number,
-    kind: { $ne: 'issue' },
-  }
   const ids = await resourceLinks().distinct('conversationId', {
     teamId,
     'resource.provider': 'github',
-    'resource.repository': criteria.repository,
+    'resource.repository': new RegExp(`^${escapeRegExp(repository)}$`, 'i'),
     'resource.number': number,
-    'resource.kind': criteria.kind,
+    'resource.kind': { $ne: 'issue' },
   })
   const conversations = await agentConversations()
     .find(
       readableConversationScope(
         {
-          $and: [{ $or: [{ linkedResources: { $elemMatch: criteria } }, { _id: { $in: ids } }] }],
+          $and: [{ _id: { $in: ids } }],
           ...(cursor ? { _id: { $lt: new ObjectId(cursor) } } : {}),
         },
         ctx.userId,

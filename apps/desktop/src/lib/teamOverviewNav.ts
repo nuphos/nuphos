@@ -2,6 +2,7 @@ import {
   ChartNoAxesColumn,
   FolderOpen,
   Inbox,
+  LayoutDashboard,
   Archive,
   SquarePen,
   Brain,
@@ -74,6 +75,7 @@ export const HOME_NAV_ITEM: TeamOverviewNavItem = {
 
 const MAIN_PANE_NAV_ITEMS = [
   HOME_NAV_ITEM,
+  { key: 'team.boards', label: t('Boards'), icon: LayoutDashboard },
   ARCHIVED_CHATS_NAV_ITEM,
   LEGACY_INBOX_NAV_ITEM,
   { key: 'team.plans', label: t('Plans'), icon: ClipboardList },

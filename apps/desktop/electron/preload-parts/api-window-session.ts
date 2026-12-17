@@ -20,4 +20,11 @@ export const windowSessionApi = {
       ipcRenderer.send('app:pageZoomKeysClaimed', false)
     }
   },
+  onWindowClosing: (cb: () => void) => {
+    const handler = () => cb()
+
+    ipcRenderer.on('window:closing', handler)
+
+    return () => ipcRenderer.off('window:closing', handler)
+  },
 }

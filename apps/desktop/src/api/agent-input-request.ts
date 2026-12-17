@@ -26,8 +26,12 @@ export type AgentInputRequest = {
   /** The details a `credential` request asks for in one card, and the site they are entered on. */
   fields?: { name: string; label: string }[]
   site?: string
+  /** A `credential` request whose one value is sealed for manage_connector: its answer is a handle, not a file. */
+  forConnector?: true
   providers?: string[]
-  credentials?: { provider: 'personal'; id: PersonalCredentialProvider }[]
+  credentials?: (
+    { provider: 'personal'; id: PersonalCredentialProvider } | { provider: 'mcp'; id: string }
+  )[]
   planId?: string
   /** The tool call a Desktop-listed `tool-approval` row allows or denies; the server never sends one. */
   toolCallId?: string

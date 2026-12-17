@@ -1,6 +1,5 @@
 import { isObservabilityActive } from '../../../app/navItems'
 import { CloudLogo } from '../../../components/CloudLogo'
-import { DatabaseEngineGlyph } from '../../../components/DatabaseEngineIcon'
 import { t } from '../../../i18n'
 import {
   CONNECTOR_PARENT_KINDS,
@@ -16,7 +15,7 @@ import type { BreadcrumbSegment } from '../../../components/Toolbar'
 import type { ConnectorParentKind } from '../../../lib/connectorScopeCrumb'
 
 export function pushConnectorCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegment[]): void {
-  const { scope, active, accounts, enterScope, enterCluster, databaseConnectionsByTeam } = ctx
+  const { scope, active, accounts, enterScope, enterCluster } = ctx
 
   const connectorParent = connectorParentRef(scope)
 
@@ -41,10 +40,6 @@ export function pushConnectorCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
     const awsList = accounts?.aws ?? []
     const gcpList = accounts?.gcp ?? []
     const azureList = accounts?.azure ?? []
-    // Databases arrive on their own fetch, so they have their own in-flight
-    // signal — `accounts` resolving says nothing about them.
-    const databases = databaseConnectionsByTeam[scope.teamId]
-    const databaseList = databases ?? []
     const roleCounts = countBy(awsList, (role) => role.accountId)
     const serviceAccountCounts = countBy(gcpList, (account) => account.projectId)
     const azureAppCounts = countBy(azureList, (account) => account.subscriptionId)
@@ -124,12 +119,6 @@ export function pushConnectorCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
         label: a.label,
         sublabel: a.baseUrl.replace(/^https?:\/\//, ''),
       })),
-      'database-connection': databaseList.map((a) => ({
-        id: a.id,
-        label: a.name,
-        sublabel: a.endpoint,
-        engine: a.engine,
-      })),
       'tailscale-client': (accounts?.tailscale ?? []).map((a) => ({
         id: a.id,
         label: a.label,
@@ -169,22 +158,9 @@ export function pushConnectorCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
     }
 
     // The crumb draws at 14px, its picker rows at 16px — same glyph, two sizes.
-    const crumbIcon = (
-      kind: ConnectorParentKind,
-      entry: ConnectorCrumbEntry | undefined,
-      size: 14 | 16,
-    ) => {
-      const logo = CONNECTOR_PARENT_META[kind].logo
-
-      if (logo) return <CloudLogo provider={logo} size={size} />
-
-      return (
-        <DatabaseEngineGlyph
-          engine={entry?.engine}
-          className={size === 16 ? 'h-4 w-4' : 'h-3.5 w-3.5'}
-        />
-      )
-    }
+    const crumbIcon = (kind: ConnectorParentKind, size: 14 | 16) => (
+      <CloudLogo provider={CONNECTOR_PARENT_META[kind].logo} size={size} />
+    )
 
     const current = entries[connectorParent.kind].find((e) => e.id === connectorParent.id)
     const currentLabel =
@@ -213,15 +189,15 @@ export function pushConnectorCrumbs(ctx: BreadcrumbContext, out: BreadcrumbSegme
     out.push({
       label: current?.label ?? currentLabel,
       isResource: true,
-      icon: crumbIcon(connectorParent.kind, current, 14),
-      loading: connectorParent.kind === 'database-connection' ? databases === undefined : !accounts,
+      icon: crumbIcon(connectorParent.kind, 14),
+      loading: !accounts,
       options: CONNECTOR_PARENT_KINDS.flatMap((kind) =>
         entries[kind].map((entry) => ({
           key: `${kind}/${entry.id}`,
           label: entry.label,
           sublabel: entry.sublabel,
           group: CONNECTOR_PARENT_META[kind].group,
-          icon: crumbIcon(kind, entry, 16),
+          icon: crumbIcon(kind, 16),
           selected: kind === connectorParent.kind && entry.id === connectorParent.id,
           onPick: () => pickConnector(kind, entry),
         })),

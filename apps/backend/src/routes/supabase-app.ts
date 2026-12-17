@@ -66,6 +66,7 @@ supabaseAppRoutes.get('/setup', async (c) => {
         requesterUserId: pending.requesterUserId,
         share: pending.share,
         draft: {
+          ...(pending.writeConsent && { writeEnabled: true }),
           supabaseOrgId: org.id,
           handle: org.name,
           email: null,

@@ -6,7 +6,6 @@ import { browserExtensionsApi } from './api/browser-extensions-api.ts'
 import { channelsApi } from './api/channels-api.ts'
 import { cloudflareApi } from './api/cloudflare-api.ts'
 import { cloudflarePagesApi } from './api/cloudflare-pages-api.ts'
-import { databaseApi } from './api/database-api.ts'
 import { deviceApi } from './api/device-api.ts'
 import {
   isAccountGone,
@@ -30,6 +29,7 @@ import { plaudApi } from './api/plaud-api.ts'
 import { posthogApi } from './api/posthog-api.ts'
 import { providerAccessApi } from './api/provider-access-api.ts'
 import { shellApi } from './api/shell-api.ts'
+import { teamBoardsApi } from './api/team-boards-api.ts'
 import { teamApi } from './api/team-api.ts'
 import { vaultApi } from './api/vault-api.ts'
 import { webhooksApi } from './api/webhooks-api.ts'
@@ -37,6 +37,7 @@ import { reportFrontendError } from './lib/frontendErrorReporter.ts'
 import { instrumentApi } from './lib/instrumentApi.ts'
 import { withStepUp } from './lib/stepUp.ts'
 
+import type { WindowPointHudApi } from './api/app-types.ts'
 import type { WindowAgentApi } from './api/window-agent.ts'
 import type { WindowAppApi } from './api/window-app.ts'
 import type { WindowAwsApi } from './api/window-aws.ts'
@@ -45,7 +46,6 @@ import type { WindowBrowserExtensionsApi } from './api/window-browser-extensions
 import type { WindowChannelsApi } from './api/window-channels.ts'
 import type { WindowCloudflarePagesApi } from './api/window-cloudflare-pages.ts'
 import type { WindowCloudflareApi } from './api/window-cloudflare.ts'
-import type { WindowDatabaseApi } from './api/window-database.ts'
 import type { WindowDeviceApi } from './api/window-device.ts'
 import type { WindowGcpClustersApi } from './api/window-gcp-clusters.ts'
 import type { WindowGitApi } from './api/window-git.ts'
@@ -63,6 +63,7 @@ import type { WindowPosthogApi } from './api/window-posthog.ts'
 import type { WindowProviderAccessApi } from './api/window-provider-access.ts'
 import type { WindowSessionAccessApi } from './api/window-session-access.ts'
 import type { WindowShellApi } from './api/window-shell.ts'
+import type { WindowTeamBoardsApi } from './api/window-team-boards.ts'
 import type { WindowTeamApi } from './api/window-team.ts'
 import type { WindowVaultApi } from './api/window-vault.ts'
 import type { WindowVoiceCallApi } from './api/window-voice-call.ts'
@@ -75,6 +76,7 @@ export * from './api/app-types.ts'
 export * from './api/device-types.ts'
 export * from './api/errors.ts'
 export * from './api/plan-types.ts'
+export * from './api/team-board-types.ts'
 export * from './api/watch-types.ts'
 
 declare global {
@@ -85,11 +87,12 @@ declare global {
   interface Window {
     api: WindowK8sApi &
       WindowAppApi &
+      WindowPointHudApi &
       WindowTeamApi &
+      WindowTeamBoardsApi &
       WindowCloudflareApi &
       WindowCloudflarePagesApi &
       WindowProviderAccessApi &
-      WindowDatabaseApi &
       WindowMonitoringApi &
       WindowIntegrationsApi &
       WindowPosthogApi &
@@ -120,10 +123,10 @@ const rawApi = {
   ...k8sApi,
   ...appApi,
   ...teamApi,
+  ...teamBoardsApi,
   ...cloudflareApi,
   ...cloudflarePagesApi,
   ...providerAccessApi,
-  ...databaseApi,
   ...monitoringApi,
   ...integrationsApi,
   ...posthogApi,

@@ -68,8 +68,10 @@ import { installApplicationMenu } from './main/menu'
 import { applyAppIcon, readAppIcon, setDockBadge } from './main/app-icon'
 import { teardownOnQuit } from './main/quit-teardown'
 import { readPersistedThemeSource } from './main/theme'
+import { disposePointAndAsk, initPointAndAsk } from './main/point-and-ask'
 import { initAutoUpdaterEvents, startUpdatePolling, stopUpdatePolling } from './main/updater'
 import { initBrowserSessions } from './main/browser-sessions'
+import { offerMoveIfReadOnly } from './main/move-to-applications'
 import { initWindowChannels } from './main/window-channels'
 import { markAppQuitting } from './main/window-session'
 import { focusedAppWindow, restoreWindows, showMainWindow } from './main/windows'
@@ -178,6 +180,7 @@ teardownOnQuit(app, () => {
   slackInstall.cancelAllPending()
   discordInstall.cancelAllPending()
   k8s.stopAllPortForwards()
+  disposePointAndAsk()
   terminal.closeAllSshSessions()
   localTerminals.closeAll()
   runtimeTerminals.closeAll()
@@ -230,18 +233,22 @@ app
     })
     installApplicationMenu()
     onMainLocaleChange(installApplicationMenu)
-    void initMainLocale()
+    const localeLoaded = initMainLocale()
+
     setDockBadge(0)
     registerAppProtocolHandler()
 
     restoreWindows()
     flushPendingDeepLinks()
+    initPointAndAsk()
     app.on('activate', () => {
       showMainWindow()
     })
 
     initAutoUpdaterEvents()
     startUpdatePolling()
+    // Asked in the language picked in the app, once its text has loaded.
+    void offerMoveIfReadOnly(localeLoaded)
     startChangelogPolling()
     resumeLocalSetupSync()
   })

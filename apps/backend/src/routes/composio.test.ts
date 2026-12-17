@@ -584,13 +584,17 @@ describe('agents running tools through Composio', () => {
     expect(requests).toHaveLength(0)
   })
 
-  test('Calendar runs event tools only, as a calendar.events grant would', () => {
+  test('Calendar runs event and read-only discovery/free-busy tools while refusing ACL and calendar mutations', () => {
     for (const tool of [
       'GOOGLECALENDAR_EVENTS_LIST',
       'GOOGLECALENDAR_CREATE_EVENT',
       'GOOGLECALENDAR_PATCH_EVENT',
       'GOOGLECALENDAR_DELETE_EVENT',
       'GOOGLECALENDAR_QUICK_ADD',
+      'GOOGLECALENDAR_LIST_CALENDARS',
+      'GOOGLECALENDAR_FREE_BUSY_QUERY',
+      'GOOGLECALENDAR_FIND_FREE_SLOTS',
+      'GOOGLECALENDAR_SETTINGS_LIST',
     ]) {
       expect(composioToolProvider(tool)).toBe('google-calendar')
     }
@@ -611,7 +615,6 @@ describe('agents running tools through Composio', () => {
       'GOOGLECALENDAR_CLEAR_CALENDAR',
       'GOOGLECALENDAR_CALENDAR_LIST_INSERT',
       'GOOGLECALENDAR_CALENDAR_LIST_DELETE',
-      'GOOGLECALENDAR_SETTINGS_LIST',
       'GOOGLECALENDAR_EVENTS_WATCH',
     ]) {
       expect(composioToolProvider(tool)).toBeNull()

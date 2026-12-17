@@ -10,6 +10,7 @@ import { AgentUsageSkeleton } from './AgentUsageSkeleton'
 import { tickLabel } from './billingPresentation'
 import { quotaHistoryRows } from './quotaHistoryRows'
 import { PanelHeading } from './RuntimePanel'
+import { VoiceMinutesRow } from './VoiceMinutesRow'
 import { WEEK_MS, weeklyPoints, weeklyWindow } from './weeklyPace'
 import { WeeklyUsageChart } from './WeeklyUsageChart'
 
@@ -114,6 +115,7 @@ function AgentUsageTable({
               onSelect={onSelect}
             />
           ))}
+          <VoiceMinutesRow teamId={teamId} />
         </div>
       </div>
     </section>

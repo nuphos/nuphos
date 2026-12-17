@@ -10,6 +10,7 @@ import { authSession } from '../../auth-session.ts'
 import { keychainFor, secureStorageEnabled } from '../../auth/token-store.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../../client-version.ts'
 import { resolveShellEnv } from '../../shell-env.ts'
+import { keysFor } from '../../vault/conversation.ts'
 import { leftAloneDir } from '../app-paths.ts'
 import { readAutoInstall, writeAutoInstall } from '../auto-update-electron.ts'
 import { dialDeviceTunnel, syncDeviceRegistration } from '../device-controller.ts'
@@ -41,6 +42,7 @@ import { askAccessibility, macScreenApp } from './mac-screen-app.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { runtimeSockets } from './runtime-socket.ts'
 import * as sleep from './sleep-prevention-electron.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 
@@ -52,7 +54,7 @@ import type { LocalRuntimeState, LocalRuntimeViewState } from './controller-type
 const dataDir = () => path.join(app.getPath('userData'), 'local-runtime')
 const devBuild = () => !app.isPackaged && !process.env.NUPHOS_LOCAL_RUNTIME_DIR
 
-function bundleRoot(): string {
+export function bundleRoot(): string {
   if (process.env.NUPHOS_LOCAL_RUNTIME_DIR) return process.env.NUPHOS_LOCAL_RUNTIME_DIR
   if (app.isPackaged) return path.join(process.resourcesPath, 'local-runtime')
 
@@ -150,17 +152,7 @@ const controller: LocalRuntimeController = new LocalRuntimeController({
       ...localToolStreams(bundleRoot(), askAccessibility),
       ...browserStreams,
       connectTerminal: createDockTerminalStream,
-      connectRuntime: (purpose, provider, instanceId) => {
-        const running = runtime(provider, instanceId)
-
-        if (!running) return null
-        const key = purpose === 'control' ? running.controlKey : running.authKey
-
-        return new WebSocket(`ws://127.0.0.1:${String(running.port)}/acp`, [
-          `openab.bearer.${key}`,
-          'acp.v1',
-        ])
-      },
+      connectRuntime: runtimeSockets(keysFor, runtime),
       status,
       onChange,
       ...macScreen.deps(status, () => controller.state().userId, instances),

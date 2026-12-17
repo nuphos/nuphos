@@ -1,5 +1,5 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { isBot } from '@/lib/agent/db/access'
+import { isBotOrUnderBot } from '@/lib/agent/db/read-state'
 import { logError, logEvent } from '@/lib/observability'
 
 import { apnsCredentials, isDeadToken, sendApns } from './apns'
@@ -7,7 +7,7 @@ import { beginLiveActivityStart, pushDeviceStore, takeLiveActivityPending } from
 import { isActive, liveActivityCard } from './live-activity-card'
 import { cardIcon, idleWindow, scheduleIdleEnd } from './live-activity-idle'
 import { liveActivityStore } from './live-activity-store'
-import { conversationTitle } from './turn-outcome'
+import { pushPreviews, pushTitle, shownRow } from './previews'
 import { watcherCanRead } from './watchers'
 
 import type { ApnsCredentials, ApnsRequest, ApnsResponse } from './apns'
@@ -58,6 +58,7 @@ export type LiveActivityDeps = {
   pendingRows: typeof takeLiveActivityPending
   now: () => number
   schedule: (work: () => void, delayMs: number) => void
+  previews?: (teamId: string) => Promise<boolean>
 }
 
 /** Sends each token its whole card as an update: the card stays up between
@@ -159,7 +160,8 @@ export async function registerLiveActivityToken(
   row: LiveActivityRow,
   state: SessionExecutionState | null,
 ): Promise<void> {
-  const added = await deps.liveActivities.addToken(sessionId, token, row)
+  // The phone sends the row's title: an encrypted team's is hidden, as on a card `join` starts.
+  const added = await deps.liveActivities.addToken(sessionId, token, await shownRow(deps, row))
   // A card the backend started: conversations that ran while it came up join it.
   const pending = token.deviceId
     ? (await deps.pendingRows(token.userId, token.deviceId)).filter(
@@ -181,14 +183,14 @@ export async function registerLiveActivityToken(
 /** Puts a conversation that started running on each watcher's card: the one
  *  their phone shows, or, on a phone without one, a new card started over
  *  APNs. That card's token comes back through `registerLiveActivityToken`.
- *  A Bot never joins: it runs on every message, trigger and webhook and has
- *  no Task to finish, so its turns reach the phone as chat pushes (#6539). */
+ *  A Bot or its sub-tasks never join (#6539, #7276). */
 async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promise<void> {
   const credentials = deps.credentials()
   const conversation = credentials ? await deps.conversation(session.sessionId) : null
 
-  if (!credentials || !conversation || isBot(conversation)) return
-  const row = { teamId: conversation.teamId ?? '', title: conversationTitle(conversation) }
+  if (!credentials || !conversation) return
+  if (await isBotOrUnderBot(session.sessionId, conversation, deps.conversation)) return
+  const row = { teamId: conversation.teamId ?? '', title: await pushTitle(deps, conversation) }
   const listed = new Set(session.tokens.map((t) => t.token))
   const since = deps.now() - LIVE_ACTIVITY_LIFETIME_MS
 
@@ -282,6 +284,7 @@ export const liveActivityDeps: LiveActivityDeps = {
     (await pushDeviceStore.listForUser(userId)).filter((d) => d.platform === 'ios'),
   startCard: beginLiveActivityStart,
   pendingRows: takeLiveActivityPending,
+  previews: pushPreviews,
   now: Date.now,
   schedule: (work, delayMs) => {
     setTimeout(work, delayMs).unref()

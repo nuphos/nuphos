@@ -4,6 +4,7 @@
 // so this module carries no authorization logic of its own — the routes' gate
 // is the gate.
 import { waitPastSessionCutoffs } from '@/lib/internal-token/revocation'
+import { selectedPersonalMcpServers } from '@/lib/mcp/personal-proxy'
 import { selectedConversationMcpServers } from '@/lib/mcp/session-servers'
 import { logEvent } from '@/lib/observability'
 import type { PreviewSessionAccess } from '@/lib/mcp/session-servers'
@@ -163,18 +164,37 @@ export async function previewSessionAccess(
     },
     teamId,
   ).catch(() => [])
-  const custom =
+  const [custom, personalMcp] =
     options?.includeCustomMcp === false
-      ? { servers: [], notices: [] }
-      : await selectedConversationMcpServers({
-          conversationId,
-          teamId,
-          agentRuntime: options?.agentRuntime,
-          proxy: {
-            baseUrl: `${mount}/mcp-servers`,
-            authorization: `Bearer ${token}`,
-          },
-        })
+      ? [
+          { servers: [], notices: [] },
+          { servers: [], notices: [] },
+        ]
+      : await Promise.all([
+          selectedConversationMcpServers({
+            conversationId,
+            teamId,
+            actorUserId: userId,
+            agentRuntime: options?.agentRuntime,
+            proxy: {
+              baseUrl: `${mount}/mcp-servers`,
+              authorization: `Bearer ${token}`,
+            },
+          }),
+          selectedPersonalMcpServers({
+            conversationId,
+            teamId,
+            actorUserId: userId,
+            conversationOwnerUserId,
+            humanTurn: options?.humanTurn,
+            isSubAgent: Boolean(options?.parentSessionId),
+            agentRuntime: options?.agentRuntime,
+            proxy: {
+              baseUrl: `${mount}/personal-mcp`,
+              authorization: `Bearer ${token}`,
+            },
+          }),
+        ])
 
   return {
     mcpServers: [
@@ -188,8 +208,9 @@ export async function previewSessionAccess(
         headers,
       },
       ...custom.servers,
+      ...personalMcp.servers,
     ],
-    notices: custom.notices,
+    notices: [...custom.notices, ...personalMcp.notices],
     runtimeEnv: {
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', // Nuphos memory replaces Claude Code's own
       ...connectorEnv(selected.map((entry) => entry.provider)),

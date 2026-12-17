@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +53,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -66,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -83,6 +86,7 @@ import androidx.compose.ui.semantics.Role
 import ai.nuphos.android.ui.theme.LocalAttention
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
+import ai.nuphos.android.ui.theme.MenuMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.TextStyle
 import ai.nuphos.android.ui.theme.NuphosMotion
@@ -95,6 +99,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import ai.nuphos.android.model.BotChatFallback
 import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.model.EntityRef
 import ai.nuphos.android.model.ResolvedEntity
@@ -217,9 +222,11 @@ fun ChannelScreen(
     val openBotTask: (() -> Unit)? = if (canOpenTask && onOpenTask != null && bot != null) {
         { openTask(bot.sessionId) }
     } else null
-    // What the Bot dispatched comes from the Tasks list, read again while its chat is on screen.
-    LaunchedEffect(store, botFace?.id, lifecycle) {
-        if (botFace == null) return@LaunchedEffect
+    // What the Bot dispatched, and the state of conversations its posts link, come from the Tasks list,
+    // read again while the chat is on screen; a group chat that links one reads it too.
+    val linksConversations = session.posts.any { PostLinks.linksAny(it.text) }
+    LaunchedEffect(store, botFace?.id, linksConversations, lifecycle) {
+        if (botFace == null && !linksConversations) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 store.reload()
@@ -330,7 +337,35 @@ fun ChannelScreen(
             }
         }
     } }
-    val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards)
+    val botId = botFace?.id
+    val fallbackBot = if (session.loaded && session.loadError == null && botId != null) {
+        val botRow = store.botRow(botId)
+        val descendants = BotChatFallback.descendants(botId, store.conversations)
+        val showFallback = BotChatFallback.shouldShow(
+            botId = botId,
+            channelId = session.channelId,
+            botRow = botRow,
+            botRuntime = store.agentRuntime(botId),
+            botPresenceState = botPresence,
+            descendants = descendants,
+            runtimeOf = { store.agentRuntime(it.sessionId) },
+            taskStateOf = store::taskState,
+            hasLiveTyping = typing.isNotEmpty() || inTurn.isNotEmpty(),
+            hasBottomRunningTaskCard = BotChatFallback.hasBottomRunningTaskCard(session.posts, session.entities),
+            isWaking = session.wakingPostId != null || session.wakeFailed,
+        )
+        if (showFallback) {
+            session.agents.firstOrNull { it.sessionId == botId }
+                ?: ChannelAgent(
+                    sessionId = botId,
+                    title = botRow?.displayTitle?.takeIf { it.isNotBlank() } ?: session.title,
+                    provider = botRow?.agentRuntime,
+                    avatar = botRow?.avatar ?: botFace.agent?.avatar,
+                    avatarBackground = botRow?.avatarBackground ?: botFace.agent?.avatarBackground,
+                )
+        } else null
+    } else null
+    val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards, fallback = fallbackBot)
     val switching = switchingBot
     if (switching != null && auth.token != null && auth.aiAllowed) {
         val workspaceRevision = store.workspaceRevision
@@ -857,18 +892,29 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(session.open, allowed)
-    val typing = (items.lastOrNull() as? ChannelItem.Typing)?.agents.orEmpty()
+    val typingItem = items.lastOrNull() as? ChannelItem.Typing
+    val typing = typingItem?.agents.orEmpty()
+    val typingFallback = typingItem?.fallback == true
     val reversed = items.filterNot { it is ChannelItem.Typing }.asReversed()
-    val atLatest by remember { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset < 48 } }
+    // At the end means within 3 of it; any scroll past that is reading.
+    val atEnd = with(LocalDensity.current) { AT_END_SLOP.roundToPx() }
+    val atLatest by remember(atEnd) { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset <= atEnd } }
     var wasAtLatest by remember { mutableStateOf(atLatest) }
     val newest = reversed.firstOrNull()?.key
     // Follow a new post only when the reader was already at the end.
     LaunchedEffect(newest) { if (wasAtLatest && reversed.isNotEmpty()) state.scrollToItem(0) }
-    LaunchedEffect(atLatest) { wasAtLatest = atLatest }
+    // Others' posts that land below while the reader is back in the transcript; reaching the end clears them.
+    var below by remember(session) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(atLatest) { wasAtLatest = atLatest; if (atLatest) below = emptySet() }
     // What is new to this open transcript: never a first read, or a row scrolled back into view.
     val known = remember(session) { reversed.mapTo(mutableSetOf()) { it.key } }
     val arrivals = reversed.filter { it.key !in known }.mapTo(mutableSetOf()) { it.key }
-    SideEffect { known += arrivals }
+    SideEffect {
+        known += arrivals
+        // The last layout's bottom row: what arrived ahead of it landed out of view, even behind a post still sending.
+        if (arrivals.isNotEmpty() && !wasAtLatest)
+            below = below + arrivedBelow(reversed, arrivals, state.layoutInfo.visibleItemsInfo.firstOrNull()?.key, viewerId)
+    }
     // Posts that came while the app was away are simply there on return, as on iOS. Rows from the
     // first good read must be laid out before motion resumes, hence the two frames.
     var returning by remember(session) { mutableStateOf(session.returning) }
@@ -903,7 +949,21 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         handledSubmission = session.lastSubmittedKey
     }
     val scrollToLatest = stringResource(R.string.chats_scroll_to_latest)
-    Box(Modifier.fillMaxSize()) {
+    // The jump control has its own strip between the list and the composer, so it never sits on a post.
+    // When a drag brings it in, the list scrolls by the strip's height, so the post being read stays put.
+    val dragged by state.interactionSource.collectIsDraggedAsState()
+    var strip by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state) {
+        var last = 0
+        var holdPlace = false
+        snapshotFlow { strip }.collect { height ->
+            if (last == 0) holdPlace = dragged
+            // Only while it opens: it closes at the end, where there is no place to hold.
+            if (holdPlace && height > last) state.dispatchRawDelta((height - last).toFloat())
+            last = height
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
         // 16 where the sender changes and 6 between the pieces of one sender's run, 20 and 8 on a wide screen;
         // bubbles that meet sit 2 apart (rowGap). The rows keep to a 720 reading width.
         val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_SCREEN
@@ -912,9 +972,9 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
             sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
             wakeLine = { session.showsWakeLine(it.id) })
-        LazyColumn(Modifier.fillMaxSize().testTag("channel-transcript"), state = state, reverseLayout = true,
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf) } }
+            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
                 // New rows fade in and rise a little as the rows on screen slide up to make room.
                 // The list keeps a reader's place by key, so someone reading older posts sees nothing move.
@@ -952,15 +1012,46 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
                 }
             }
         }
-        // iOS TranscriptList: a filled, neutral capsule (secondarySystemBackground, label tint) with no shadow.
-        if (!atLatest) Surface(
-            onClick = { scope.launch { state.animateScrollToItem(0) } },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp).size(40.dp)
-                .semantics { contentDescription = scrollToLatest },
-            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface,
-        ) { Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.chat_lucide_arrow_down), null, Modifier.size(18.dp)) } }
+        // A light capsule centred in the strip: a chevron, then how many posts came in below.
+        // The strip opens and closes with it; the button says the count aloud.
+        Box(Modifier.fillMaxWidth().onSizeChanged { strip = it.height }, contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(!atLatest, enter = expandVertically(jumpSpring()) + fadeIn(jumpSpring()),
+                exit = shrinkVertically(jumpSpring()) + fadeOut(jumpSpring())) {
+                val count = below.size
+                val arrived = if (count > 0) pluralStringResource(R.plurals.chats_scroll_to_latest_new, count, count) else null
+                Surface(
+                    onClick = { scope.launch { state.animateScrollToItem(0) } },
+                    modifier = Modifier.testTag("channel-jump").semantics {
+                        contentDescription = scrollToLatest
+                        if (arrived != null) stateDescription = arrived
+                    },
+                    shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)), shadowElevation = 2.dp,
+                ) {
+                    Row(Modifier.heightIn(min = 28.dp).widthIn(min = 36.dp).padding(start = 8.dp, end = if (count > 0) 10.dp else 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.home_toolbar_chevron_down), null, Modifier.size(20.dp))
+                        if (count > 0) Text(jumpCount(count), Modifier.testTag("channel-jump-count").clearAndSetSemantics { },
+                            style = IosText.footnote, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
     }
 }
+
+/** Others' posts among [arrivals] that sort ahead of [bottomRow], the newest row the reader had on screen. */
+internal fun arrivedBelow(newestFirst: List<ChannelItem>, arrivals: Set<String>, bottomRow: Any?, viewerId: String?): List<String> {
+    val end = newestFirst.indexOfFirst { it.key == bottomRow }
+    if (end <= 0) return emptyList()
+    return newestFirst.take(end).filter { it.key in arrivals && it is ChannelItem.Post && !it.post.isMine(viewerId) }.map { it.key }
+}
+
+/** The jump button's count, held to two digits. */
+internal fun jumpCount(count: Int): String = if (count > 99) "99+" else "$count"
+
+private fun <T> jumpSpring() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+private val AT_END_SLOP = 3.dp
 
 /** The space between two of one sender's bubbles that meet. */
 internal val MEETING_GAP = 2.dp
@@ -1040,15 +1131,17 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                 onLongClickLabel = stringResource(R.string.chats_post_actions), onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
             .semantics { if (post.text.isNotEmpty()) customActions = listOf(CustomAccessibilityAction(selectText) { selecting = true; true }) },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chats_reply)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null) },
-                    onClick = { menu = false; session.reply(post) })
-                if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
-                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
-                if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
-                    onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
-                if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
-                    onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
+            MenuMotion(menu) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chats_reply)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null) },
+                        onClick = { menu = false; session.reply(post) })
+                    if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
+                        onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
+                    if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
+                        onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
+                    if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                        onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
+                }
             }
             // Name 12 medium in the body color; the Bot tag 10 medium, muted, as iOS (ChannelView.swift:742-761).
             if (first && !mine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1084,11 +1177,18 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
                     if (post.text.isNotEmpty()) {
                         val store = LocalAgentStore.current
-                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
+                        // Links to other conversations on their own closing lines show as cards under the words.
+                        val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
+                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
                         val chips = rememberEntityChips(shown, session.entities, onLink)
+                        val body: @Composable () -> Unit = {
+                            if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead, chips = chips)
+                            links.forEach { ConversationLinkRow(it, onLink) }
+                        }
+                        // Selecting takes the cards' titles too, so a post of links alone still has words to select.
                         if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                            MarkdownText(shown, onLink = onLink, compact = true, chips = chips)
-                        } else MarkdownText(shown, onLink = onLink, compact = true, chips = chips)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { body() }
+                        } else body()
                     }
                 }
             }
@@ -1217,14 +1317,25 @@ private fun Modifier.arrival(new: Boolean): Modifier {
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
-internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp, workOf: (String) -> (() -> Unit)? = { null }) {
+internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp, workOf: (String) -> (() -> Unit)? = { null }, fallback: Boolean = false) {
     var last by remember { mutableStateOf(agents) }
-    SideEffect { if (agents.isNotEmpty()) last = agents }
-    // It waits WORK_LINE_SETTLE_MS before it comes and before it goes, so a turn that flickers neither flashes nor blinks.
-    // The row sees only that settled line: through a shorter gap it keeps the last agents and stays open.
+    var lastFallback by remember { mutableStateOf(fallback) }
+    SideEffect {
+        if (agents.isNotEmpty()) {
+            last = agents
+            lastFallback = fallback
+        }
+    }
+    // Live channel turns wait WORK_LINE_SETTLE_MS before opening/closing so a brief check does not flash;
+    // a fallback reflects confirmed work and shows/clears immediately.
     val working = agents.isNotEmpty()
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(working) { if (shown != working) { delay(WORK_LINE_SETTLE_MS); shown = working } }
+    var shown by remember { mutableStateOf(working && fallback) }
+    LaunchedEffect(working, fallback) {
+        if (shown != working) {
+            if (!fallback && !(lastFallback && !working)) delay(WORK_LINE_SETTLE_MS)
+            shown = working
+        }
+    }
     val rise = with(LocalDensity.current) { WORK_LINE_RISE.roundToPx() }
     val fade = tween<Float>(WORK_LINE_MOTION_MS)
     val move = tween<androidx.compose.ui.unit.IntOffset>(WORK_LINE_MOTION_MS)
@@ -1236,7 +1347,7 @@ internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.uni
                 scaleIn(fade, initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
             exit = fadeOut(fade) + slideOutVertically(move) { rise } + shrinkVertically(grow, shrinkTowards = Alignment.Top) +
                 scaleOut(fade, targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { last }, open = shown, workOf) } }
+        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { last }, open = shown, workOf, fallback = if (agents.isNotEmpty()) fallback else lastFallback) } }
     }
 }
 
@@ -1246,10 +1357,10 @@ internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.uni
  * Several at once are named instead: one step cannot speak for all of them.
  */
 @Composable
-private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String) -> (() -> Unit)?) {
+private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String) -> (() -> Unit)?, fallback: Boolean = false) {
     val store = LocalAgentStore.current
     val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
-    val crew = agents.joinToString(" ") { it.sessionId }
+    val crew = if (fallback) "" else agents.joinToString(" ") { it.sessionId }
     // The last words and whose they were, so a step that describes nothing leaves them standing.
     // A crew that changed is another speaker, and its sentence is not theirs to go on saying.
     var held by remember { mutableStateOf("" to "") }
@@ -1261,6 +1372,8 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
     val thisTurn = if (open && closed) turn + 1 else turn
     val previous = if (held.first == crew && !(open && closed)) held.second else ""
     val words = when {
+        // Guard so fallback never inherits prior live-turn step text; rendered text uses "Thinking…".
+        fallback -> ""
         names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
         names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
         else -> RuntimeObservation.heldWords(previous,
@@ -1275,9 +1388,10 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
     val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
     val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
     val alone = agents.singleOrNull()
-    val elapsed = workElapsed(alone?.let { store.runStartedAt(it.sessionId) }, live = open)
+    val elapsed = if (fallback) null else workElapsed(alone?.let { store.runStartedAt(it.sessionId) }, live = open)
     // One agent's own work, which this viewer may open, makes the line a capsule that opens it.
-    val onOpen = alone?.let { workOf(it.sessionId) }?.takeIf { open }
+    // The fallback indicator stays lightweight and borderless (avatar + subtle status line).
+    val onOpen = if (fallback) null else alone?.let { workOf(it.sessionId) }?.takeIf { open }
     val shape = CircleShape
     val opens = if (onOpen == null) Modifier else Modifier.clip(shape)
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
@@ -1288,8 +1402,9 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
         // 28 as iOS (ChannelView.swift:848-849).
         ChatIcon(faces, names.firstOrNull().orEmpty(), 28.dp)
         // Until the agent says what it is at, the line says it is thinking.
-        ActivityText(heldAtLeast(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, WORK_STEP_HOLD_MS, thisTurn),
-            live = true, modifier = Modifier.weight(1f), maxLines = 1, period = WORK_SHIMMER_MS)
+        val thinking = stringResource(R.string.convtext_phase_thinking)
+        val text = if (fallback) thinking else heldAtLeast(words.ifEmpty { thinking }, WORK_STEP_HOLD_MS, thisTurn)
+        ActivityText(text, live = true, modifier = Modifier.weight(1f), maxLines = 1, period = WORK_SHIMMER_MS)
         if (elapsed != null) Text(elapsed, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("channel-work-elapsed"))
         if (onOpen != null) Icon(painterResource(R.drawable.chats_lucide_chevron_right), null, Modifier.size(16.dp),

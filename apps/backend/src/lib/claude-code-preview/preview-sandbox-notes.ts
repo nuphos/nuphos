@@ -13,18 +13,11 @@ export const TOOL_MEMORY_BUDGET_NOTE = [
 export const CREDENTIAL_HANDLING_NOTE = [
   '## Credential handling',
   '',
-  'Cloud credential values are short-lived: fetch one right before use, and never persist it into the workspace.',
+  'Connected credential values are short-lived: fetch one right before use, and never persist them into the working directory.',
   'Credential values must NEVER appear in a command line, script argument, or anything else that lands in the visible transcript — the user sees every command you run. Write them to the standard config location instead (`~/.aws/credentials`, `~/.config/gcloud`, a `~/.netrc` entry, or an env file under `~` sourced by the command), then run the command without inlining any secret. The same goes for secrets you read from a resource, such as a Kubernetes Secret or an env file: never echo or source the file, or export its values into your shell. Extract only the one key you need into a 0600 file under `~` and have the tool read it from there. Never pass a secret-bearing value such as a connection URI as an argument, or through anything that may print it on error (URL parsers, `set -x`, an unquoted `&` that turns it into a background job). Redact any value that may contain a secret before printing it.',
   "On runtimes with session isolation, `HOME` / `NUPHOS_SESSION_HOME` and the CLI config environment variables point to this conversation's own directory, which is deleted when the conversation is archived. Keep these defaults and respect `CLOUDSDK_CONFIG`, `GH_CONFIG_DIR`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_CONFIG_FILE`, `KUBECONFIG`, and `GIT_CONFIG_GLOBAL`. Do not copy credentials or config from the runtime owner or another session. Without `NUPHOS_SESSION_HOME`, CLI defaults may use shared runtime configuration; be aware of the affected scope.",
   'Make a throwaway clone or worktree for this conversation under `~` (`~/<name>`), so it goes with the conversation. Never `git clone` or `git worktree add` into `/tmp` or any other path outside `~`, into the working directory, or next to a repository in it (`../<name>`): nothing reclaims a copy there. Keep the shared working directory for repositories several conversations reuse.',
   'Changing runtime-global settings is possible, but strongly discouraged unless the user understands the effect on other sessions and explicitly requests that scope. This includes bypassing the session paths, editing shared shell startup files, using a system credential store, or changing shared tools. Explain the affected scope before doing so. Session directories prevent accidental cross-session changes; they are not an OS security boundary. A separate `local_exec` host tool and remote SSH commands act on their target machine, not inside this session home.',
-].join('\n')
-
-export const MEMORY_SCOPE_NOTE = [
-  '## Memory scope',
-  '',
-  'When calling `save_memory`, always pass `scope` explicitly. In a team conversation, shared infrastructure state or changes, operational decisions, and reusable investigation findings belong to `scope: "team"`. Use `scope: "personal"` only for preferences or context specific to the current user. Never let omission silently turn shared team knowledge into personal memory.',
-  'For team facts, changes, or decisions, provide a self-contained `text`, `title`, and retrieval `keywords`; for a reusable team procedure, provide the required `gene` Playbook. Save only concrete, verified evidence from completed work.',
 ].join('\n')
 
 export const CODEX_WORKSPACE_NOTE = [

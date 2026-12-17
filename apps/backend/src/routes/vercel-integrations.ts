@@ -5,7 +5,7 @@ import { ObjectId } from 'mongodb'
 
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { vercelConnectLink } from '@/lib/byos/vercel'
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -31,7 +31,7 @@ export const vercelIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables 
 
 // Vercel connects through Composio with the deployment's own Vercel OAuth app
 // (Composio has no managed one): Composio holds the grant and the agent reaches
-// Vercel only through the read-only tool proxy in routes/agent-sessions/vercel.ts.
+// Vercel only through the allow-listed tool proxy in routes/agent-sessions/vercel.ts.
 // No token is ever handed out.
 
 export function publicView(binding: VercelIntegrationBinding) {
@@ -41,6 +41,7 @@ export function publicView(binding: VercelIntegrationBinding) {
     handle: binding.handle,
     email: binding.email,
     authorizedBy: binding.authorizedBy,
+    writeEnabled: Boolean(binding.writeEnabled),
     createdAt: binding.createdAt,
   }
 }
@@ -74,6 +75,7 @@ vercelIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), 
 
   await vercelPendingOAuth().insertOne({
     ...(await requestedBindingShare(c)),
+    ...((await requestedWriteConsent(c)) && { writeConsent: true }),
     _id: state,
     teamId,
     requesterUserId,
@@ -137,7 +139,7 @@ vercelIntegrationsRoutes.route('/:integrationId', integrationScoped)
 
 type Draft = Pick<
   VercelIntegrationBinding,
-  'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
+  'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy' | 'writeEnabled'
 >
 
 export async function persistVercelBinding(
@@ -153,6 +155,7 @@ export async function persistVercelBinding(
     ...draft,
     id: new ObjectId(),
     label: `${draft.handle} · ${createdAt.toISOString().slice(0, 10)}`,
+    writeEnabled: draft.writeEnabled === true,
     createdAt,
     access,
   }

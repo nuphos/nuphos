@@ -1,7 +1,7 @@
 // Stdio MCP server that forwards each JSON-RPC message to one Nuphos MCP
 // endpoint (Streamable HTTP, JSON-response mode) and authorizes every request
 // with the conversation token OpenAB keeps current in OPENAB_CREDENTIALS_DIR.
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import http from 'node:http'
 import https from 'node:https'
 import { join } from 'node:path'
@@ -18,13 +18,24 @@ export function currentAuthorization(env) {
   }
 }
 
+// Calls can be far apart, by when the backend or a proxy may have closed an idle connection,
+// and a call sent on it fails. So no connection is kept; the rest of the default agent's
+// options, the proxy among them, stay.
+const oneShot = (transport) =>
+  new transport.Agent({ ...transport.globalAgent.options, keepAlive: false })
+const agents = { 'http:': oneShot(http), 'https:': oneShot(https) }
+
 // Decision waits can hold a tool call open for many minutes, so no timeouts.
 export function postJson(url, headers, body) {
   const transport = url.protocol === 'https:' ? https : http
   return new Promise((resolve, reject) => {
     const request = transport.request(
       url,
-      { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) } },
+      {
+        method: 'POST',
+        agent: agents[url.protocol],
+        headers: { ...headers, 'content-length': Buffer.byteLength(body) },
+      },
       (response) => {
         const chunks = []
         response.on('data', (chunk) => chunks.push(chunk))
@@ -119,7 +130,17 @@ export async function tracedRelay(line, { post = postJson, write, log, ...option
   log({ event: 'end', ids, method, status, bytes, ms: Date.now() - started, outcome })
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Node resolves symlinks in the module's own path but not in argv[1], so compare real paths:
+// a bridge started through a symlink (Android's /data/user/0, a linked app folder) must not exit.
+function isMain() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) {
   const url = new URL(process.argv[2])
   const write = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
   const log = (entry) => process.stderr.write(`mcp-http-bridge: ${JSON.stringify(entry)}\n`)

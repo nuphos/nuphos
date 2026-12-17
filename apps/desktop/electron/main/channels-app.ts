@@ -27,10 +27,17 @@ import { openExternal } from './open-external'
 import { readAppIcon, setAppIcon, setDockBadge } from './app-icon'
 import { readLoginItem, writeLoginItem } from './login-item'
 import { writePersistedThemeSource } from './theme'
+import {
+  askPointMicrophone,
+  pointHudChannels,
+  pointState,
+  setPointEnabled,
+  setPointShortcut,
+} from './point-and-ask'
 import { fileTransferReadChannels } from './channels-file-transfer'
 import { updaterChannels } from './channels-updater'
 import { openNotificationSettings, requestNotifications } from './notification-permission'
-import { askMacPermission, readMacPermissions, relaunchApp, revealMacApp } from './mac-permissions'
+import { askMacPermission, readMacPermissions, relaunchApp } from './mac-permissions'
 import { mostRecentlyFocusedVisibleAppWindow } from './windows'
 
 import type { PastedAttachmentPayload } from './dialogs'
@@ -49,11 +56,15 @@ export const appChannels = {
   'app:openNotificationSettings': () => openNotificationSettings(),
   'app:macPermissions': () => readMacPermissions(),
   'app:askMacPermission': (_e: unknown, permission: unknown) =>
-    permission === 'screen' || permission === 'accessibility'
+    permission === 'screen' || permission === 'accessibility' || permission === 'microphone'
       ? askMacPermission(permission)
       : undefined,
-  'app:revealMacApp': () => revealMacApp(),
   'app:relaunch': () => relaunchApp(),
+  'point:state': () => pointState(),
+  'point:setEnabled': (_e: unknown, enabled: unknown) => setPointEnabled(enabled === true),
+  'point:setShortcut': (_e: unknown, shortcut: unknown) => setPointShortcut(String(shortcut)),
+  'point:askMicrophone': () => askPointMicrophone(),
+  ...pointHudChannels,
   'atlas:listPersonalCredentials': () => atlas.listPersonalCredentials(),
   'atlas:startPersonalCredential': (
     _e: unknown,

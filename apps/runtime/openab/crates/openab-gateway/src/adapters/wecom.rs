@@ -335,7 +335,7 @@ impl WecomAdapter {
     pub fn new(config: WecomConfig) -> Self {
         Self {
             token_cache: Arc::new(WecomTokenCache::new()),
-            client: reqwest::Client::new(),
+            client: crate::http_client::client(),
             dedupe: DedupeCache::new(),
             pending_streams: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
             config,
@@ -1606,7 +1606,7 @@ mod tests {
             .await;
 
         let cache = WecomTokenCache::with_base_url(server.uri());
-        let client = reqwest::Client::new();
+        let client = crate::http_client::client();
         let token = cache.get_token(&client, "ww_test_corp", "test_secret").await.unwrap();
         assert_eq!(token, "test_token_abc");
 

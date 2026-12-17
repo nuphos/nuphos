@@ -1,4 +1,4 @@
-import { Bot, Plus, Users } from 'lucide-react'
+import { Bot, LayoutTemplate, Plus, Upload, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { api } from '../../api'
@@ -8,15 +8,16 @@ import { usable } from '../../lib/agentName'
 import { botAvatarName, derivedBotAvatar } from '../../lib/botAvatars'
 import { LocalAgentSetupCards } from '../../views/onboarding/setup/LocalAgentsStep'
 import { BotIdentityFields } from '../agent/BotIdentityFields'
-import { useNewConversationRuntime } from '../agent/panel/useNewConversationRuntime'
+import { BotPersonaField } from '../agent/BotPersonaField'
 import { PublicBotField } from '../agent/PublicBotField'
 import { createBotChannel } from '../channels/botChannel'
 import { BotImportDialog } from '../channels/BotImportDialog'
+import { BotRuntimeField } from '../channels/BotRuntimeField'
 import { BotTemplateDialog } from '../channels/BotTemplateDialog'
 import { BotTemplatePicker } from '../channels/BotTemplatePicker'
+import { useBotRuntimeChoice } from '../channels/useBotRuntimeChoice'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
-import { Checkbox } from '../ui/checkbox'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '../ui/menu'
 import { toast } from '../ui/toast'
 
@@ -24,6 +25,7 @@ import { BotStartIntro } from './BotStartIntro'
 import { NewGroupChatDialog } from './NewGroupChatDialog'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
+import type { BotPersona } from '../agent/BotPersonaField'
 
 /** "+" on Bots: a new Bot, with the face and name picked here, or a new group chat with its members. */
 export function NewChatButton({
@@ -78,6 +80,16 @@ export function NewChatButton({
             <MenuItem icon={<Users className="size-3.5" />} onClick={() => setGroupOpen(true)}>
               {t('New Group Chat')}
             </MenuItem>
+            {/* The other ways to make a Bot, here rather than inside the New Bot form. */}
+            <MenuItem
+              icon={<LayoutTemplate className="size-3.5" />}
+              onClick={() => setPickerOpen(true)}
+            >
+              {t('Start from a template…')}
+            </MenuItem>
+            <MenuItem icon={<Upload className="size-3.5" />} onClick={() => setImportOpen(true)}>
+              {t('Import from Grok Bot…')}
+            </MenuItem>
           </MenuContent>
         </Menu>
       )}
@@ -112,26 +124,6 @@ export function NewChatButton({
                 onCreated={created}
                 onNeedRuntime={() => setConnecting(true)}
               />
-              <div className="mt-3 flex flex-wrap gap-1">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setOpen(false)
-                    setPickerOpen(true)
-                  }}
-                >
-                  {t('Start from a template…')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setOpen(false)
-                    setImportOpen(true)
-                  }}
-                >
-                  {t('Import from Grok Bot…')}
-                </Button>
-              </div>
             </div>
           </div>
         </Modal>
@@ -186,9 +178,10 @@ function NewBotForm({
   const [background, setBackground] = useState<BotAvatarBackground>('none')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [coordinate, setCoordinate] = useState(false)
   // A new Bot is private until its maker makes it public.
   const [isPublic, setIsPublic] = useState(false)
+  // Gentle by default, so a new Bot does not tease someone who has not asked for it.
+  const [persona, setPersona] = useState<BotPersona>('gentle')
   const [createdBot, setCreatedBot] = useState<{
     sessionId: string
     title: string
@@ -196,12 +189,9 @@ function NewBotForm({
   } | null>(null)
   const channel = useRef<string | null>(null)
   const creating = useRef(false)
-  // The Bot runs where a new chat would, so it is ready the moment it opens.
-  const {
-    newConversationRuntime: runtime,
-    runtimeInstancesLoading: loading,
-    runtimeInstancesError: runtimeError,
-  } = useNewConversationRuntime(teamId)
+  // The Bot runs where a new chat would, so it is ready the moment it opens, unless another is picked.
+  const runtimeChoice = useBotRuntimeChoice(teamId)
+  const { runtime, loading, error: runtimeError } = runtimeChoice
 
   async function create() {
     const title = name.trim()
@@ -226,9 +216,9 @@ function NewBotForm({
         (await api.agentCreateBot(teamId, {
           onboarding: true,
           locale,
-          ...(coordinate ? { starter: 'coordinate' as const } : {}),
           title,
           public: isPublic,
+          persona,
           avatar: botAvatarName(avatar),
           ...(background === 'none' ? {} : { background }),
           ...(runtime
@@ -252,7 +242,7 @@ function NewBotForm({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         void create()
@@ -270,28 +260,18 @@ function NewBotForm({
         disabled={loading}
         submitLabel={createdBot ? t('Retry setup') : t('Create')}
       >
-        <div className="space-y-1.5">
-          <label className="flex w-fit cursor-pointer items-center gap-2 text-[13px] text-secondary">
-            <Checkbox
-              checked={coordinate}
-              onCheckedChange={(checked) => setCoordinate(checked)}
-              disabled={busy || Boolean(createdBot)}
-              aria-describedby="bot-coordination-description"
-            />
-            {t('Help me coordinate work')}
-          </label>
-          <p
-            id="bot-coordination-description"
-            className="pl-6 text-[12px] leading-relaxed text-tertiary"
-          >
-            {t('Break down work, delegate tasks, and follow up on results.')}
-          </p>
-        </div>
+        <BotPersonaField
+          value={persona}
+          onChange={setPersona}
+          note={t('You can change this later in the Bot settings.')}
+          disabled={busy || Boolean(createdBot)}
+        />
         <PublicBotField
           checked={isPublic}
           onChange={setIsPublic}
           disabled={busy || Boolean(createdBot)}
         />
+        <BotRuntimeField control={runtimeChoice.control} disabled={busy || Boolean(createdBot)} />
       </BotIdentityFields>
     </form>
   )

@@ -39,6 +39,12 @@ private and stable across subsequent plans and redeploys; replacing Mongo's root
 password in the environment does not rotate the password in an existing database.
 The backend JWT secret must also remain stable.
 
+Voice is optional and off by default. `GEMINI_API_KEY` turns on live voice calls
+in Desktop (Google bills the key's project), with `VOICE_CALL_MONTHLY_MINUTES`
+capping each team's minutes a month (unset is unlimited). `OPENAI_API_KEY` turns
+on voice input in the mobile apps (OpenAI bills the key's account). Uncomment
+the ones you want in `.env` before planning.
+
 In this shell, load the data inputs, authenticate, and link an **empty data project**:
 
 ```sh

@@ -518,6 +518,37 @@ test('a teammate’s public Bot can be brought into a chat, a private one cannot
   })
 })
 
+test('asking the same teammate’s Bot again returns the one Bot DM (#7440)', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const open = async () =>
+    (
+      content(
+        await tools('agent-a').channel_create?.({
+          label: 'x',
+          name: 'Hi',
+          agents: ['alice-public'],
+        }),
+      ) as { channelId: string }
+    ).channelId
+  const first = await open()
+
+  expect(await open()).toBe(first)
+  expect(
+    (await agentConversations().find({ kind: 'channel', botToBot: true }).toArray()).map(
+      (chat) => chat.sessionId,
+    ),
+  ).toEqual([first])
+  // A chat from before the marker, which no person spoke in, is the pair's one too.
+  await agentConversations().updateOne({ sessionId: first }, { $unset: { botToBot: '' } })
+  expect(await open()).toBe(first)
+  expect((await agentConversations().findOne({ sessionId: first }))?.botToBot).toBe(true)
+  // Two calls at once reach the same chat.
+  await agentConversations().deleteOne({ sessionId: first })
+  const both = await Promise.all([open(), open()])
+
+  expect(both[0]).toBe(both[1])
+})
+
 async function openChat(input: Record<string, unknown>) {
   const result = await tools('agent-a').channel_create?.({ label: 'x', name: 'Chat', ...input })
 
@@ -714,6 +745,49 @@ test('an agent invites no one to a chat its owner is not in', async () => {
   ).toMatchObject({ isError: true })
   expect((await agentConversations().findOne({ sessionId: ALICE_DM }))?.agentSessionIds).toEqual([
     'agent-a',
+  ])
+})
+
+test('channel_invite refuses a 1-on-1 Bot chat and points to channel_create (#7239)', async () => {
+  const dm = '00000000-0000-4000-8000-000000000012'
+  const group = '00000000-0000-4000-8000-000000000013'
+
+  await seed(dm, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  await seed(group, { kind: 'channel', group: true, agentSessionIds: ['agent-a'] })
+  const { result: botInvite, steers } = await steered(() =>
+    tools('agent-a').channel_invite?.({
+      label: 'x',
+      channelId: dm,
+      agents: ['agent-b'],
+    }),
+  )
+  const personInvite = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: dm,
+    people: ['bob'],
+  })
+
+  expect(botInvite).toMatchObject({ isError: true })
+  expect(JSON.stringify(botInvite)).toContain('channel_create')
+  expect(personInvite).toMatchObject({ isError: true })
+  expect(JSON.stringify(personInvite)).toContain('channel_create')
+  expect(steers).toEqual([])
+  const unchanged = await agentConversations().findOne({ sessionId: dm })
+
+  expect(unchanged?.agentSessionIds).toEqual(['agent-a'])
+  expect(unchanged?.participantIds).toBeUndefined()
+
+  // A group chat with one Bot still takes invites.
+  const allowed = await tools('agent-a').channel_invite?.({
+    label: 'x',
+    channelId: group,
+    agents: ['agent-b'],
+  })
+
+  expect(content(allowed)).toEqual({ channelId: group, people: [], agents: ['agent-b'] })
+  expect((await agentConversations().findOne({ sessionId: group }))?.agentSessionIds).toEqual([
+    'agent-a',
+    'agent-b',
   ])
 })
 
@@ -1083,6 +1157,28 @@ test('a card whose post fails is withdrawn, not left pointing at nothing', async
     const self = await agentConversations().findOne({ sessionId: 'agent-a' })
 
     expect(result).toMatchObject({ isError: true })
+    expect(self?.inputRequests ?? []).toHaveLength(0)
+  } finally {
+    postAs.mockRestore()
+  }
+})
+
+test('a post the Bot can no longer make fails and withdraws its card', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  // The Bot left between the membership check and the post.
+  const postAs = spyOn(channelChat, 'postAsAgent').mockResolvedValue(undefined)
+
+  try {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+    })
+    const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(result).not.toMatchObject({ structuredContent: { posted: true } })
     expect(self?.inputRequests ?? []).toHaveLength(0)
   } finally {
     postAs.mockRestore()

@@ -26,7 +26,7 @@ struct PhoneGuide: View, Identifiable {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 5)
             }.clipped().contentShape(Rectangle())
             Button(action: back) {
-                Text("回到對話").font(.system(size: 14, weight: .medium))
+                Text("Back to chat").font(.system(size: 14, weight: .medium))
                     .frame(maxWidth: .infinity, minHeight: 35)
                     .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
             }
@@ -47,19 +47,95 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var live: LiveTarget?
     @Published private(set) var checking = true
     @Published private(set) var problem: LiveProblem?
-    @Published private(set) var items: [LiveTarget] = []
-    @Published private(set) var more: UUID?
-    @Published var position = 0
-    @Published private(set) var history = PickerHistory()
-    var section: PickerSection { history.section }
-    var canSwitch: Bool { GroupPolicy.access != .off }
+    @Published private(set) var rosters: [PickerSection: Roster] = [:]
+    @Published var page: PickerSection = LastPage.restore(in: [.inbox, .bots])
+    // The phone honours handles from the section it served last, so only that
+    // one is fresh. A stale page keeps its portraits and positions on screen.
+    private(set) var fresh: PickerSection?
+    // The pages the iPhone offers. It decides, and the watch keeps the last answer.
+    @Published private(set) var enabled = WatchSections.stored()
+    var sections: [PickerSection] { enabled.list }
 
-    func changeSection() {
-        guard canSwitch, !checking, live == nil else { return }
-        let restore = history.change(position: position, count: items.count)
-        items = []
-        more = nil
-        position = restore
+    /// Takes a new choice from the phone. Whatever a page that went off held is dropped.
+    @discardableResult
+    private func adopt(_ wire: String?) -> Bool {
+        guard let wire else { return false }
+        let next = WatchSections(wire: wire)
+        guard next != enabled else { return false }
+        enabled = next
+        next.save()
+        return true
+    }
+
+    // Inbox (nuphos/nuphos#7000). The phone sends a compact projection.
+    @Published private(set) var inbox: InboxSnapshot?
+    @Published private(set) var inboxProblem: LiveProblem?
+    @Published private(set) var inboxBusy = false
+    @Published var inboxDetail: InboxItem?
+    private var inboxTicket = UUID()
+    func refreshInbox() {
+        guard !selecting, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let token = UUID()
+        inboxTicket = token
+        inboxBusy = true
+        Task {
+            let reply = await WristTransport.call(.inbox)
+            guard inboxTicket == token else { return }
+            inboxBusy = false
+            switch reply {
+            case .inbox(let snapshot):
+                inbox = snapshot
+                inboxProblem = nil
+                if let open = inboxDetail { inboxDetail = snapshot.items.first { $0.id == open.id } }
+            case .failure(let error):
+                inbox = nil
+                inboxDetail = nil
+                inboxProblem = error
+            default:
+                inbox = nil
+                inboxProblem = .service
+            }
+        }
+    }
+
+    /// Returns nil when the phone accepted the action.
+    func actOnInbox(_ item: InboxItem, _ action: InboxAct) async -> LiveProblem? {
+        let reply = await WristTransport.call(.inboxAct(handle: item.id, check: item.check, act: action))
+        switch reply {
+        case .inboxDone(let handle) where handle == item.id:
+            if let snapshot = inbox {
+                inbox = InboxSnapshot(items: snapshot.items.filter { $0.id != item.id },
+                                      waiting: max(snapshot.waiting - 1, 0), snoozed: snapshot.snoozed)
+            }
+            return nil
+        case .failure(let error):
+            refreshInbox()
+            return error
+        default:
+            refreshInbox()
+            return .service
+        }
+    }
+
+    struct Roster {
+        var items: [LiveTarget] = []
+        var more: UUID?
+        var position = 0
+    }
+
+    func position(_ section: PickerSection) -> Binding<Int> {
+        Binding(get: { self.rosters[section]?.position ?? 0 },
+                set: { self.rosters[section, default: Roster()].position = $0 })
+    }
+
+    /// Called when the page settles on a section that is not fresh yet.
+    func showPage() {
+        // Groups may have gone away while the page was open.
+        let settled = LastPage.settle(page, in: sections)
+        if settled != page { page = settled; return }
+        LastPage.save(page)
+        if page == .inbox { refreshInbox(); return }
+        guard live == nil, !selecting, !checking, fresh != page else { return }
         load()
     }
     private var ticket = UUID()
@@ -67,6 +143,7 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     override init() {
         super.init()
+        page = LastPage.restore(in: sections)
         guard WCSession.isSupported() else { checking = false; problem = .offline; return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -74,11 +151,17 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
                              error: Error?) {
-        Task { @MainActor in self.syncSelection() }
+        let wire = session.receivedApplicationContext["companionSections"] as? String
+        Task { @MainActor in
+            if self.adopt(wire) { self.reset() }
+            self.syncSelection()
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        let wire = applicationContext["companionSections"] as? String
         Task { @MainActor in
+            self.adopt(wire)
             self.reset()
             self.syncSelection()
         }
@@ -91,10 +174,12 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     private func reset() {
         ticket = UUID()
         live = nil
-        items = []
-        position = 0
-        history = PickerHistory()
-        more = nil
+        rosters = [:]
+        page = LastPage.restore(in: sections)
+        inbox = nil
+        inboxDetail = nil
+        inboxProblem = nil
+        fresh = nil
         selecting = false
         checking = false
     }
@@ -125,6 +210,13 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
 
     func load(more next: UUID? = nil) {
         guard !selecting else { return }
+        // The Inbox page has its own refresh. The roster follows the bots page.
+        // Without the Bots page there is no roster to load for the Inbox page.
+        guard let section: PickerSection = page == .inbox ? (enabled.bots ? .bots : nil) : page else {
+            refreshInbox()
+            return
+        }
+        guard next == nil || fresh == section else { return }
         checking = true
         problem = nil
         let token = UUID()
@@ -142,10 +234,16 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
                     problem = .changed
                     return
                 }
-                if next == nil { items = [] }
-                items += choices
-                position = min(position, max(items.count - 1, 0))
-                more = continuation
+                var roster = rosters[section] ?? Roster()
+                if next == nil { roster.items = [] }
+                roster.items += choices
+                roster.position = min(roster.position, max(roster.items.count - 1, 0))
+                roster.more = continuation
+                rosters[section] = roster
+                fresh = section
+                if page == .inbox { refreshInbox() }
+                // The page changed while this one was loading.
+                else if page != section { load() }
             case .failure(let error):
                 reset()
                 problem = error
@@ -157,7 +255,9 @@ final class PhoneLink: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func choose(_ item: LiveTarget) {
-        guard !checking, live == nil, items.indices.contains(position), items[position] == item else { return }
+        let roster = rosters[page] ?? Roster()
+        guard !checking, live == nil, fresh == page, page != .inbox, roster.items.indices.contains(roster.position),
+              roster.items[roster.position] == item else { return }
         let token = UUID()
         ticket = token
         checking = true
@@ -201,6 +301,12 @@ private struct LiveDirectory: View {
                 LiveChat(link: link, target: target, active: active,
                          open: Binding(get: { link.live != nil }, set: { if !$0 { link.back() } }))
                     .id(target.id)
+            } else if let item = link.inboxDetail, link.page == .inbox {
+                InboxDetail(item: item, act: { await link.actOnInbox(item, $0) },
+                            close: { link.inboxDetail = nil; link.refreshInbox() })
+                    .id(item.id)
+            } else if link.sections.isEmpty {
+                noPages
             } else if showingSetup {
                 setup
             } else {
@@ -216,26 +322,49 @@ private struct LiveDirectory: View {
     }
 
     private var showingSetup: Bool {
-        link.items.isEmpty && link.more == nil && (link.checking || !link.canSwitch || link.problem != nil)
+        let bots = link.rosters[.bots] ?? .init()
+        let empty = !link.enabled.bots || (bots.items.isEmpty && bots.more == nil)
+        return empty && ((link.fresh == nil && link.checking) || link.sections == [.bots] || link.problem != nil)
     }
 
     private var picker: some View {
-        let change: (() -> Void)? = link.canSwitch ? { link.changeSection() } : nil
-        return BotPicker(items: link.items, more: link.more, position: $link.position,
-                         reduceMotion: reduceMotion, checking: link.checking,
-                         choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
-                         section: link.section, switchMenu: change)
-            .id(link.section)
-            .ignoresSafeArea(.container)
+        PickerPages(sections: link.sections, selection: $link.page) { section in
+            if section == .inbox {
+                InboxList(snapshot: link.inbox, problem: link.inboxProblem, busy: link.inboxBusy,
+                          open: { link.inboxDetail = $0 }, refresh: { link.refreshInbox() })
+                    .allowsHitTesting(link.page == section)
+            } else {
+            let roster = link.rosters[section] ?? .init()
+            BotPicker(items: roster.items, more: roster.more, position: link.position(section),
+                      reduceMotion: reduceMotion, checking: link.checking && link.page == section,
+                      choose: { link.choose($0) }, loadMore: { link.load(more: $0) },
+                      section: section)
+                // Neighbouring pages are for looking at. Only the settled page takes taps.
+                .allowsHitTesting(link.page == section)
+            }
+        }
+        .onChange(of: link.page) { _, _ in link.showPage() }
+        .ignoresSafeArea(.container)
     }
 
     private var instructions: String {
         switch link.problem {
-        case .login: "請先登入 iPhone 的 \(WatchAppName.display)。"
-        case .stopped: "請在 iPhone 的 \(WatchAppName.display) 點頭像 → Apple Watch → 開啟同步。"
-        case nil: "沒有可用的 Bot 私聊。"
-        default: link.problem?.rawValue ?? "請重新整理。"
+        case .login: String(localized: "Sign in on your iPhone's \(WatchAppName.display) first.")
+        case .stopped: String(localized: "On your iPhone's \(WatchAppName.display), tap your avatar → Apple Watch → turn on sync.")
+        case nil: String(localized: "No Bot chats available.")
+        default: link.problem?.text ?? String(localized: "Please refresh.")
         }
+    }
+
+    // The phone keeps at least one page on, so this only shows if an update is half way.
+    private var noPages: some View {
+        VStack(spacing: 5) {
+            Image(systemName: "iphone").font(.system(size: 22))
+            Text("Nothing to show. On your iPhone's \(WatchAppName.display), tap your avatar → Apple Watch → pick what to show.")
+                .multilineTextAlignment(.center)
+                .font(.system(size: 14)).minimumScaleFactor(0.82).foregroundStyle(Ink.secondary)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 7)
+        .accessibilityIdentifier("no-pages")
     }
 
     private var setup: some View {
@@ -243,7 +372,7 @@ private struct LiveDirectory: View {
             Text(verbatim: WatchAppName.display).font(.system(size: 13, weight: .medium))
                 .padding(.leading, 8).frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
             if link.checking {
-                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: "讀取" + link.section.title))
+                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(Text(verbatim: String(localized: "Loading \(link.page.title)")))
             } else {
                 VStack(spacing: 5) {
                     Image(systemName: "iphone").font(.system(size: 22))
@@ -251,7 +380,7 @@ private struct LiveDirectory: View {
                         .font(.system(size: 14)).minimumScaleFactor(0.82).foregroundStyle(Ink.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 Button { link.syncSelection() } label: {
-                    Label("重新整理", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+                    Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
                         .font(.system(size: 14, weight: .medium))
                         .frame(maxWidth: .infinity, minHeight: 35)
                         .background(Ink.sunken, in: Capsule()).contentShape(Rectangle())

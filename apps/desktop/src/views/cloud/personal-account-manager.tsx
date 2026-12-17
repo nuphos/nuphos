@@ -152,6 +152,13 @@ export function PersonalAccountManager({
       {needsTeamClient && (
         <GoogleClientHint teamId={teamId} onOpenTeamSettings={onOpenTeamSettings} />
       )}
+      {provider === 'robinhood' && (
+        <p className="mt-2.5 text-[12px] leading-relaxed text-secondary">
+          {t(
+            "Robinhood's Trade approvals are off by default. Turn them on in the Robinhood app so every order needs your confirmation there.",
+          )}
+        </p>
+      )}
       <ConfirmDialog
         open={disconnecting !== null}
         title={t('Disconnect {name}', { name })}

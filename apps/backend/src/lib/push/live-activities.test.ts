@@ -557,6 +557,16 @@ describe('Live Activities for watched conversations', () => {
     })
   })
 
+  test("an end-to-end encrypted team's card names no conversation", async () => {
+    devices.teammate = [phone('teammate', 'phone-t', 'start-t')]
+    await recordLiveActivityState({ ...deps, previews: async () => false }, 'session-5', RUNNING)
+
+    expect(contentOf('start-t')).toMatchObject({
+      'content-state': card([['session-5', 'Nuphos', 'running']], 1),
+      alert: { title: 'Nuphos', body: 'Running' },
+    })
+  })
+
   test("a started card shows the phone's app icon", async () => {
     devices.teammate = [{ ...phone('teammate', 'phone-t', 'start-t'), appIcon: 'C2' }]
     await record('session-5', RUNNING)
@@ -678,6 +688,36 @@ describe('Live Activities for watched conversations', () => {
     expect(await devicesShowingSession(shown, 'viewer', 'session-5')).toEqual(new Set(['phone-v']))
   })
 
+  test('a watched Bot sub-task (direct or nested) joins no card and starts none (#7276)', async () => {
+    devices.viewer = [phone('viewer', 'phone-v', 'start-v')]
+    await store.addToken('session-1', { ...token('la-v'), deviceId: 'phone-v' }, row('One'))
+    conversations['bot-1'] = {
+      ...conversations['session-5']!,
+      title: 'Ops Bot',
+      avatar: '02-leonardo',
+    }
+    conversations['sub-1'] = {
+      ...conversations['session-5']!,
+      title: 'Child task',
+      parentSessionId: 'bot-1',
+    }
+    conversations['sub-2'] = {
+      ...conversations['session-5']!,
+      title: 'Grandchild task',
+      parentSessionId: 'sub-1',
+    }
+
+    for (const id of ['sub-1', 'sub-2']) {
+      await record(id, RUNNING)
+      await record(id, APPROVAL)
+      await record(id, IDLE)
+    }
+
+    expect(sent).toEqual([])
+    expect(tokensOf('sub-1')).toEqual([])
+    expect(tokensOf('sub-2')).toEqual([])
+  })
+
   test('a conversation that stops running joins no card', async () => {
     devices.teammate = [phone('teammate', 'phone-t', 'start-t')]
     await record('session-5', IDLE)
@@ -711,6 +751,20 @@ describe('Live Activity registration', () => {
     await registerLiveActivityToken(deps, 'session-4', token('new'), row('Four'), null)
     expect(sent).toEqual([])
     expect(tokensOf('session-3')).toEqual(['new'])
+  })
+
+  test("an end-to-end encrypted team's registered row names no conversation, then or later", async () => {
+    const hidden = { ...deps, previews: () => Promise.resolve(false) }
+
+    await registerLiveActivityToken(hidden, 'session-3', token('new'), row('Three'), RUNNING)
+    expect(contentOf('new')).toMatchObject({
+      'content-state': card([['session-3', 'Nuphos', 'running']], 1),
+    })
+
+    await recordLiveActivityState(hidden, 'session-3', IDLE)
+    expect(contentOf('new')).toMatchObject({
+      'content-state': card([['session-3', 'Nuphos', 'done']], 0),
+    })
   })
 
   test('a second phone joins a conversation already waiting for approval', async () => {

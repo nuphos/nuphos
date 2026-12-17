@@ -16,7 +16,6 @@ import { offlineScenarios } from '../offline-scenarios.ts'
 import { settingsHistoryScenarios } from '../settings-history-scenarios.ts'
 import { signInScenarios } from '../sign-in-scenarios.ts'
 import { subscriptionUsageScenarios } from '../subscription-usage-scenarios.ts'
-import { teamRoleScenarios } from '../team-role-scenarios.ts'
 import { threadScenarios } from '../thread-scenarios.ts'
 import { webhookScenarios } from '../webhook-scenarios.ts'
 
@@ -35,7 +34,6 @@ chain('2', [
   ...commandScenarios,
   ...threadScenarios,
   ...settingsHistoryScenarios,
-  ...teamRoleScenarios,
   newTaskGreetingScenario,
   ...offlineScenarios,
   ...mcpNotificationScenarios,

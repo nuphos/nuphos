@@ -261,6 +261,32 @@ describe('agents in a channel', () => {
     ).toBe(403)
   })
 
+  test('a 1-on-1 Bot chat refuses another Bot (#7239)', async () => {
+    const dm = await createChannel('')
+    const group = 'group-chat'
+    const add = (channelId: string, sessionId: string) =>
+      send('POST', `/conversations/${channelId}/agents`, { sessionId })
+
+    await seedAgent(group, OWNER, { kind: 'channel', group: true, avatar: undefined })
+    await seedAgent('agent-a', OWNER)
+    await seedAgent('agent-b', OWNER)
+    expect((await add(dm, 'agent-a')).status).toBe(200)
+    // Re-adding the same Bot stays idempotent.
+    expect((await add(dm, 'agent-a')).status).toBe(200)
+    running.add('agent-b')
+    const refused = await add(dm, 'agent-b')
+
+    expect(refused.status).toBe(403)
+    expect(await refused.json()).toMatchObject({ error: { code: 'not_shareable' } })
+    expect((await agentIds(dm)).ids).toEqual(['agent-a'])
+    expect(steers).toEqual([])
+
+    // A group chat with one Bot still accepts another.
+    expect((await add(group, 'agent-a')).status).toBe(200)
+    expect((await add(group, 'agent-b')).status).toBe(200)
+    expect((await agentIds(group)).ids).toEqual(['agent-a', 'agent-b'])
+  })
+
   test('anyone who can post brings in a teammate’s public Bot (#5683)', async () => {
     const channelId = await createChannel()
 
@@ -433,6 +459,38 @@ describe('posting to a channel', () => {
         },
       ],
     })
+  })
+
+  test('a personal CLI token posts as its user, records cliTokenId, and wakes the channel', async () => {
+    const channelId = await createChannel()
+
+    token = { id: 'personal-tok-1', kind: 'personal', name: 'Laptop' }
+    woke = []
+    const response = await send('POST', `/conversations/${channelId}/channel-messages`, {
+      id: 'm-personal',
+      text: 'hello bot',
+    })
+
+    expect(response.status).toBe(201)
+    expect(appended).toHaveLength(1)
+    expect(appended[0]).toMatchObject({
+      sessionId: channelId,
+      userId: OWNER,
+      teamId: TEAM,
+      messages: [
+        {
+          id: 'm-personal',
+          role: 'user',
+          parts: [{ type: 'text', text: 'hello bot' }],
+          metadata: {
+            sender: { type: 'user', id: OWNER },
+            source: 'nuphos',
+            cliTokenId: 'personal-tok-1',
+          },
+        },
+      ],
+    })
+    expect(woke).toEqual([[channelId, undefined]])
   })
 
   test('a teammate with reply access joins by speaking', async () => {

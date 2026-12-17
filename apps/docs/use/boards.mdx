@@ -1,0 +1,157 @@
+---
+title: "Boards"
+description: "Create a shared page for your team, such as a checklist or tracker, then keep it up to date by hand or by asking a Bot. Learn how Boards differ from Stats, Designs and artifacts."
+---
+
+This page shows you what a Board is, how to create one, and how to keep it organized. You don't need any technical background.
+
+## What a Board is
+
+A **Board** is a small web page that your whole team shares, such as a checklist, a tracker or a status table. A Bot or Task builds the page for you, so you don't write any code. A Board page built for it saves what people enter, and every teammate sees the same entries. While a Board is open, changes from teammates and Bots show up right away.
+
+To open your team's Boards, click **Boards** at the top of the sidebar.
+
+### Boards or something that looks similar?
+
+Four places in Nuphos look alike. Use this table to tell them apart.
+
+| Where you see it | What it is | Shared with the team? |
+|---|---|---|
+| **Boards** (top of the sidebar) | Pages your team keeps and edits together. This page is about them. | Yes |
+| **Stats** → **Custom boards** | Panels a Bot builds from your connected accounts, such as charts and numbers. See [Dashboards and designs](/use/desktop-tour#dashboards-and-designs). | Yes |
+| **Designs** | A canvas of screens for desktop, tablet or phone, for trying out a product idea. | Yes |
+| A one-page HTML [artifact](/use/desktop-tour#artifacts-and-terminals) in a chat | A page a Bot shows you inside one chat. It keeps no data between visits. | Only if you share it |
+
+An HTML artifact becomes a Board when you save it to Boards. See [Create a Board](#create-a-board).
+
+## Create a Board
+
+There are two ways. Pick whichever fits.
+
+### Ask a Bot or Task
+
+<Steps>
+  <Step title="Describe the page">
+    In a chat with a Bot or a Task, say what you want. For example: "Make a Board for our launch checklist with a checkbox, an owner and a due date for each row."
+  </Step>
+  <Step title="Open Boards">
+    Click **Boards** at the top of the sidebar.
+  </Step>
+</Steps>
+
+You'll know it worked when the new Board shows up in the list.
+
+<Note>
+The Boards list has no **New board** button on purpose. A Board is a page that someone has to build, so you ask a Bot or Task to build it, or you save one from a chat as described below. The only thing you can create by hand in the list is a folder.
+</Note>
+
+If the Boards list is empty, it says: "Ask in a chat for a Board for your team. It shows up here."
+
+### Save an HTML artifact
+
+When a Bot shows you a one-page HTML artifact that you want to keep, save it as a Board:
+
+<Steps>
+  <Step title="Open the artifact">
+    Open the artifact in the chat's side panel.
+  </Step>
+  <Step title="Save it">
+    Choose **Save to Boards** in the artifact toolbar (it's in the artifact's menu when the toolbar is narrow).
+  </Step>
+</Steps>
+
+You'll know it worked when **Saved to Boards** appears. The new Board takes the artifact's title.
+
+<Note>
+Saving keeps the page as it is. A page that was only built to show something in one chat doesn't store entries on the Board by itself, so what people type or check may be gone when the Board is reopened. To share entries with your team, ask a Bot to change the page so that it stores its entries on the Board.
+</Note>
+
+A Board's page can be up to 500 KB. If the artifact is larger, you see "This page is too large to save to Boards". Ask the Bot to make the page smaller, for example by removing embedded images, then try again.
+
+## Work with a Board
+
+You can do some things yourself, right on the page. For bigger changes, go back to the chat.
+
+### In the Board itself
+
+- **Use the page.** Check a box, type in a field or press a button. When the page is built to store its entries on the Board, they save for the whole team and appear on teammates' screens while they have the Board open. A page saved from an artifact may not do this yet. See the note in [Save an HTML artifact](#save-an-html-artifact).
+- **Rename it.** Click the Board's title in the top bar, type a new name and confirm.
+- **Reload it.** Choose **Reload** if the page looks out of date.
+- **Go back.** Choose **All Boards** to return to the list.
+- **Delete it.** Choose **Delete Board** and confirm. The Board and its entries are removed for everyone on the team.
+
+### In the chat
+
+Ask a Bot or Task when you want to:
+
+- change the layout or the look of the page
+- add a column, a field or a new kind of entry
+- add, change or remove many entries at once
+- keep the Board up to date automatically. A Bot can do this on a schedule when you pair it with a [Trigger](/agent/triggers).
+
+## Organize Boards with folders
+
+Folders group Boards in the list. Folders have one level only, so you can't put a folder inside another folder.
+
+- **Create a folder.** Type a name in **Folder name** (up to 80 characters) at the top of the list, then choose **New folder**.
+- **Rename a folder.** Click its name and type a new one.
+- **Move a Board.** Use the **Move to folder** menu on the Board's row. Choose **No folder** to take it out of its folder.
+- **Delete a folder.** Choose **Delete folder** and confirm. A folder must be empty first. If it still holds Boards, you see "Move the boards out before deleting this folder."
+
+The desktop list is sorted by name, both for folders and for Boards inside them. Numbers sort the way you'd expect, so "Sprint 2" comes before "Sprint 10".
+
+## Boards on iPhone and iPad
+
+On iPhone and iPad, open the **Boards** tab at the bottom of the app to view your team's Boards.
+
+- **Browse in team order.** Pinned Boards appear in a **Pinned** section at the top, followed by expandable folders and unfiled Boards in your team's shared order. Pull down to refresh the list.
+- **Pin or unpin Boards.** **Editors** and **Administrators** can swipe or press and hold a Board to **Pin** or **Unpin** it for everyone on the team. **Viewers** can open and read Boards without changing pins or entries.
+- **Open and reload a Board.** Tap a Board to view and interact with it, and use **Reload** in the top bar if the page looks out of date.
+- **Same sandbox limits.** Just like on desktop, each Board runs in an isolated sandbox with no internet access, no external navigation, pop-ups or form submissions, and no access to app credentials.
+
+To create, rename, move or delete Boards or manage folders, use the desktop app or ask a Bot or Task in a chat.
+
+## Who can see and edit
+
+Every Board is visible to the whole team. There is no private Board.
+
+| Role | What it can do |
+|---|---|
+| **Viewer** | Open and read Boards. It can't change entries, rename, move or delete Boards, or create or change folders. |
+| **Editor** | Everything a Viewer can, plus change entries, rename, move and delete Boards, manage folders, and pin or unpin Boards on iPhone and iPad. Saving an artifact to Boards also needs this permission. |
+| **Administrator** | Everything an Editor can do with Boards. |
+
+See [Members and roles](/team/members-and-roles) for the full list.
+
+<Warning>
+Anyone on your team can read a Board and its entries. Don't put passwords, API keys, tokens or other secrets in a Board. Don't ask a Bot to put them there either.
+</Warning>
+
+A Board's page runs in an isolated sandbox with no internet access. It can't load images, fonts, scripts or data from the web, and it can't open pop-ups or submit forms. A page that needs live data from the web can't get it by itself. Ask a Bot to put the data into the Board's entries instead.
+
+## What you can't do yet
+
+- **Create a Board from the Boards list.** Boards come from a Bot, a Task or **Save to Boards**.
+- **Edit a Board's page by hand.** Ask a Bot to change the layout.
+- **Make a private Board.** Every Board is visible to the whole team.
+- **Nest folders.** Folders have one level.
+- **Pin Boards or set a custom order on desktop.** The desktop list is sorted by name. On iPhone and iPad, Editors and Administrators can pin or unpin Boards, and the list follows the team's shared order.
+- **Save a page larger than 500 KB.**
+- **Load content from the web inside a Board.** The page runs with no network.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Desktop app tour" icon="desktop" href="/use/desktop-tour">
+    See where Boards, Stats and Designs live in the app.
+  </Card>
+  <Card title="Members and roles" icon="users" href="/team/members-and-roles">
+    Check who on your team can edit Boards.
+  </Card>
+  <Card title="Triggers" icon="bolt" href="/agent/triggers">
+    Have a Bot update a Board on a schedule.
+  </Card>
+  <Card title="Tasks" icon="list-check" href="/use/tasks">
+    Hand a Task the job of building a Board.
+  </Card>
+</CardGroup>

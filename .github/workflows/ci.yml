@@ -347,7 +347,10 @@ jobs:
             esac
           done < "$RUNNER_TEMP/changed"
           echo "version_only=$only" | tee -a "$GITHUB_OUTPUT"
-          echo "changed=$(tr '\n' ' ' < "$RUNNER_TEMP/changed")" >> "$GITHUB_OUTPUT"
+          # Only a change inside scripts/e2e can skip an e2e shard (affected.ts); any other path runs
+          # them all, as no list does. A long-lived pull request's list outgrew the ok job's NEEDS.
+          grep -qv '^scripts/e2e/' "$RUNNER_TEMP/changed" ||
+            echo "changed=$(tr '\n' ' ' < "$RUNNER_TEMP/changed")" >> "$GITHUB_OUTPUT"
 
   ios:
     name: iOS (simulator build)
@@ -425,7 +428,7 @@ jobs:
         working-directory: apps/ios
         run: |
           bash tests/sync-strings.sh build
-          git diff --exit-code Shared/Localizable.xcstrings
+          git diff --exit-code Shared/Localizable.xcstrings WatchDevelopment/Watch/Localizable.xcstrings
 
   # The suites run.sh still compiles one by one with swiftc. They get a Mac of their own: after
   # the simulator build and tests (about 18 minutes) they ran past the 35-minute limit (run
@@ -600,10 +603,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # The runtime-state store's compare-and-set is a Lua script; its suite runs
-    # only against a real Redis (TEST_REDIS_URL below).
+    # only against a real Redis (TEST_REDIS_URL below). Images come from Google's Docker Hub
+    # mirror (mirror.gcr.io), which needs no login: the runner's own pulls from Docker Hub fail.
+    # Pulls from it retry, since it answers bursts with a per-minute quota error.
     services:
       redis:
-        image: redis:7.2-alpine@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0
+        image: mirror.gcr.io/library/redis:7.2-alpine@sha256:29e8589c3f9ba699b5f7aa4b3c7733c58852a3626439e619aa0ee78de08c6ca0
         ports:
           - 6379:6379
         options: >-
@@ -705,8 +710,9 @@ jobs:
           # The unit tests never reach it: test-preload points them at an unreachable host.
           - name: Start MongoDB
             run: |
+              for i in 1 2 3 4 5; do docker pull mirror.gcr.io/library/mongo:8.0.32 && break; sleep $((i * 15)); done
               docker run -d --name mongo -p 27017:27017 -e GLIBC_TUNABLES=glibc.pthread.rseq=1 \
-                mongo:8.0.32 --replSet rs0 --bind_ip_all
+                mirror.gcr.io/library/mongo:8.0.32 --replSet rs0 --bind_ip_all
               timeout 120 bash -c 'until docker exec mongo mongosh --quiet --eval "
                 try { rs.status() } catch (e) { rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] }) }
                 quit(db.hello().isWritablePrimary ? 0 : 1)"; do sleep 2; done'
@@ -729,8 +735,16 @@ jobs:
       - name: Check API schema is up-to-date
         working-directory: apps/backend
         run: bun run check:api
+      # setup-buildx pulls its builder image once, without retrying (see the Backend job's note).
+      - name: Pull the BuildKit image
+        run: for i in 1 2 3 4 5; do docker pull mirror.gcr.io/moby/buildkit:buildx-stable-1 && break; sleep $((i * 15)); done
       # The gha cache needs a buildx builder; the default docker driver cannot read it.
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # Layers from main's ci-cache.yml run; a pull request reads them and writes none.
       - name: Build backend image (no push)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
@@ -831,13 +845,15 @@ jobs:
         run: ./node_modules/.bin/tsc -p scripts/tsconfig.json
       # The scenarios' 60 s wait for MongoDB must not include a cold image pull (#3102).
       # Keep the tags in step with MONGO_IMAGE in scripts/e2e/stack.ts, STORAGE_IMAGE in storage.ts
-      # and REDIS_IMAGE in replicas.ts.
+      # and REDIS_IMAGE in replicas.ts. Pulled from mirror.gcr.io and tagged with the Docker Hub
+      # names the scripts run (see the Backend job).
       - name: Pull the MongoDB, file store and Redis images
         if: steps.plan.outputs.run == 'true'
         run: |
-          docker pull mongo:8.0.32
-          docker pull rustfs/rustfs:1.0.0
-          docker pull redis:7.4-alpine
+          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 library/redis:7.4-alpine; do
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
       - name: Run isolated real-disk Desktop evidence
         if: steps.plan.outputs.run == 'true' && (matrix.part == '1' && github.event_name == 'workflow_dispatch' && inputs.real_disk)
         env:
@@ -979,6 +995,14 @@ jobs:
         run: |
           mkdir -p "$E2E_ARTIFACTS"
           bun scripts/e2e/run-free-box-reissue.ts
+      # Bot internal wakes and Bot sub-tasks stay silent; direct messages, Inbox answers and sub-task reminders still push (#7276).
+      - name: Bot push suppression and sub-task reminder routing
+        if: steps.plan.outputs.run == 'true' && (matrix.part == 'standalone' && (github.event_name != 'workflow_dispatch' || !inputs.real_disk))
+        env:
+          E2E_ARTIFACTS: ${{ runner.temp }}/e2e-bot-push
+        run: |
+          mkdir -p "$E2E_ARTIFACTS"
+          bun run e2e:bot-push
       # Logs and a screenshot after each scenario; the database and the app's sign-in files are left out.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: always() && steps.plan.outputs.run == 'true'
@@ -1024,6 +1048,9 @@ jobs:
             ${{ runner.temp }}/e2e-onboarding-tour
             !${{ runner.temp }}/e2e-onboarding-tour/mongo
             !${{ runner.temp }}/e2e-onboarding-tour/sign-in
+            ${{ runner.temp }}/e2e-bot-push
+            !${{ runner.temp }}/e2e-bot-push/mongo
+            !${{ runner.temp }}/e2e-bot-push/sign-in
           retention-days: 7
 
   # Typecheck, tests and the bundles do not depend on macOS, so a PR gets them
@@ -1278,14 +1305,12 @@ jobs:
         run: node --test scripts/fill-mobile-locales.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
-      - name: Test the iOS UI suite's lane pick
-        run: node --test scripts/ios-ui-lanes.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache
         run: node --test scripts/ci-tiers.test.mjs
       - name: iOS UI results comparison tests
-        run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs
+        run: node --test scripts/compare-ios-ui-results.test.mjs scripts/ios-ui-merge-gate.test.mjs scripts/ios-ui-pr-tests.test.mjs
       # BLOCKING. The custom comment-discipline rules are only worth having if
       # they still fire; a rule that silently stops reporting is worse than no
       # rule. These suites fail if any of the three does.
@@ -1485,6 +1510,14 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+      # Docker Hub through mirror.gcr.io (see the Backend job), tagged with the names the
+      # Compose file, the backend's Dockerfile and the Railway test use.
+      - name: Pull the Docker Hub images
+        run: |
+          for image in library/mongo:8.0.32 rustfs/rustfs:1.0.0 oven/bun:1.4.3-alpine; do
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
       - parallel:
           - name: Start the Compose stack and exercise sign-in, runtime and storage
             working-directory: deploy/compose
@@ -1518,6 +1551,50 @@ jobs:
         if: always()
         working-directory: deploy/compose
         run: docker compose down -v --remove-orphans
+
+  # The Helm chart installed on a kind cluster and exercised like the Compose stack.
+  helm-install:
+    name: Self-hosting (Helm install on kind)
+    needs: changes
+    if: ${{ !cancelled() && (inputs.nightly || github.event_name != 'merge_group' && needs.changes.outputs.deploy == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Install the chart on a kind cluster
+        run: |
+          curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar -xz -C "$RUNNER_TEMP" linux-amd64/helm
+          echo "$RUNNER_TEMP/linux-amd64" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/linux-amd64:$PATH"
+          for image in library/mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0; do
+            for i in 1 2 3 4 5; do docker pull "mirror.gcr.io/$image" && break; sleep $((i * 15)); done
+            docker tag "mirror.gcr.io/$image" "${image#library/}"
+          done
+          kind create cluster --wait 120s \
+            --image mirror.gcr.io/kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          kind load docker-image mongo:8.0.32 valkey/valkey:9.2.2-alpine rustfs/rustfs:1.0.0
+          # Connectors come from a Secret the operator manages, loaded through backend.envFrom.
+          kubectl create namespace nuphos
+          kubectl -n nuphos create secret generic nuphos-connectors \
+            --from-literal=SLACK_OAUTH_CLIENT_ID=ci-placeholder \
+            --from-literal=SLACK_OAUTH_CLIENT_SECRET=ci-placeholder \
+            --from-literal=SLACK_OAUTH_SETUP_REDIRECT=https://example.com/slack \
+            --from-literal=SLACK_TOKEN_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          helm install nuphos deploy/helm/nuphos -n nuphos \
+            -f deploy/helm/kind-values.yaml --wait --timeout 10m
+      - name: Exercise sign-in, cron, runtime and storage
+        env:
+          NAMESPACE: nuphos
+        run: python3 deploy/helm/smoke.py
+      - name: Show pods and failed startup logs
+        if: failure()
+        run: |
+          kubectl -n nuphos get pods -o wide
+          kubectl -n nuphos get events --sort-by=.lastTimestamp | tail -40
+          kubectl -n nuphos logs deploy/nuphos-backend --tail 150
 
   # The Mintlify site: every page compiles as MDX 3 with frontmatter and is in the
   # navigation, and local links and redirects resolve. Nothing else runs for a docs-only PR.
@@ -1652,8 +1729,16 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # setup-buildx pulls its builder image once, without retrying (see the Backend job's note).
+      - name: Pull the BuildKit image
+        run: for i in 1 2 3 4 5; do docker pull mirror.gcr.io/moby/buildkit:buildx-stable-1 && break; sleep $((i * 15)); done
       - name: Set up Buildx
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # The gateway base is a Rust build that takes far longer than everything
       # else here, and the runtime image only copies its `openab` binary, so CI
       # borrows a published base and build.yml builds the real one. Layers come from
@@ -1885,7 +1970,7 @@ jobs:
   # The one required check. Pull requests and the merge queue need the fast checks that ran
   # to pass (a job skipped because nothing it covers changed counts as passing); full mode,
   # nightly and before a release, needs every job to pass.
-  # The queue does not run the iOS UI suite, which takes hours of a scarce Mac. It reads the
+  # The queue does not run the iOS UI suite, which takes a scarce Mac. It reads the
   # result of the run the pull request's approval started (ios-ui.yml), so a pull request whose
   # run is still going or failed does not merge. A batched group's ref names only its last pull
   # request; each earlier one is checked by the gate of its own entry, which fails it in seconds.
@@ -1955,6 +2040,7 @@ jobs:
       - android
       - android-device
       - deploy
+      - helm-install
       - docs
       - runtime-adapters
       - runtime-codex-restore
@@ -1975,7 +2061,7 @@ jobs:
           REQUIRED: >-
             ["format", "changes", "ios", "ios-suites", "cli", "backend", "desktop", "dev-scripts",
             "lint-config-integrity", "import-cycles", "backend-lint", "desktop-lint",
-            "desktop-checks", "android", "android-device", "deploy", "docs", "runtime-adapters",
+            "desktop-checks", "android", "android-device", "deploy", "helm-install", "docs", "runtime-adapters",
             "runtime-codex-restore", "runtime-image", "desktop-update", "desktop-windows"]
           # What a merge group must also pass: the e2e shards it reaches, and the pull request's
           # iOS UI run. A shard the group cannot reach skips its steps and passes; a cancelled or

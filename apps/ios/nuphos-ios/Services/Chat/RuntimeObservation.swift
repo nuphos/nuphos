@@ -29,6 +29,10 @@ struct RuntimeObservation: Equatable, Sendable {
     func typing(in channelId: String) -> Bool {
         turnActive && snapshot["channelIds"]?.arrayValue?.contains { $0.stringValue == channelId } == true
     }
+    /// True when the active turn explicitly targets one or more specific chats.
+    var hasChannelTargets: Bool {
+        snapshot["channelIds"]?.arrayValue?.isEmpty == false
+    }
     /// A turn held on a question, a tool approval or any other request runs no
     /// step: the card it put in the chat is what answers it (Desktop's `Typing`).
     var holdsRequest: Bool { snapshot["requests"]?.arrayValue?.isEmpty == false }

@@ -26,7 +26,13 @@ const table = (name: string) => {
   return rows
 }
 const matches = (doc: Doc, filter: Doc) =>
-  Object.entries(filter).every(([field, want]) => String(doc[field]) === String(want))
+  Object.entries(filter).every(([field, want]) => {
+    if (want && typeof want === 'object' && '$in' in (want as Doc)) {
+      return (want as { $in: unknown[] }).$in.map(String).includes(String(doc[field]))
+    }
+
+    return String(doc[field]) === String(want)
+  })
 
 function collection(name: string) {
   const rows = table(name)
@@ -59,18 +65,31 @@ function collection(name: string) {
       rows.push(doc)
     },
     findOne: (filter: Doc) => rows.find((row) => matches(row, filter)) ?? null,
-    findOneAndUpdate: (filter: Doc, update: { $set: Doc }) => {
+    findOneAndUpdate: (filter: Doc, update: { $set?: Doc; $unset?: Doc }) => {
       const row = rows.find((candidate) => matches(candidate, filter))
 
       if (!row) return null
-      Object.assign(row, update.$set)
+      if (update.$set) Object.assign(row, update.$set)
+      if (update.$unset) for (const k of Object.keys(update.$unset)) delete row[k]
 
       return row
+    },
+    findOneAndDelete: (filter: Doc) => {
+      const index = rows.findIndex((row) => matches(row, filter))
+
+      if (index < 0) return null
+
+      return rows.splice(index, 1)[0] ?? null
     },
     deleteOne: (filter: Doc) => {
       const index = rows.findIndex((row) => matches(row, filter))
 
       if (index >= 0) rows.splice(index, 1)
+    },
+    deleteMany: (filter: Doc) => {
+      for (let i = rows.length - 1; i >= 0; i -= 1) {
+        if (matches(rows[i]!, filter)) rows.splice(i, 1)
+      }
     },
     createIndex: async (spec: Doc, options: Doc) => {
       createdIndexes.push({ spec, options })
@@ -142,15 +161,26 @@ afterAll(() => {
 })
 
 describe('team MCP server routes', () => {
-  test('only administrators can manage MCP servers', async () => {
+  test('only administrators can create/update/delete MCP servers; members only see OAuth servers', async () => {
+    await create(valid)
+    await create({ name: 'OAuthMcp', url: 'https://oauth.example.com/mcp', authType: 'oauth' })
     for (const denied of ['VIEWER', 'EDITOR'] as const) {
       role = denied
-      expect((await call('GET', '')).status).toBe(403)
+      const listed = await call('GET', '')
+
+      expect(listed.status).toBe(200)
+      const data = JSON.parse(await bodyOf(listed)) as {
+        mcpServers: { name: string; authType: string; oauth?: unknown; oauthStatus?: string }[]
+      }
+
+      expect(data.mcpServers.map((s) => s.name)).toEqual(['OAuthMcp'])
+      expect(data.mcpServers[0]?.authType).toBe('oauth')
+      expect(data.mcpServers[0]?.oauthStatus).toBe('not_signed_in')
+      expect(data.mcpServers[0]?.oauth).toBeUndefined()
       expect((await call('POST', '', valid)).status).toBe(403)
       expect((await call('PATCH', '/abc', { name: 'x' })).status).toBe(403)
       expect((await call('DELETE', '/abc')).status).toBe(403)
     }
-    expect(table('team_mcp_servers')).toHaveLength(0)
   })
 
   test('creates, lists, updates and deletes a server without returning header values', async () => {
@@ -460,5 +490,78 @@ describe('team MCP server routes', () => {
     const selfCase = await call('PATCH', `/${first.id}`, { name: 'homelab' })
 
     expect(selfCase.status).toBe(200)
+  })
+
+  test('manages OAuth custom MCP servers, hides clientSecret, revokes grants on switch/URL change, and blocks conversation agents on OAuth routes', async () => {
+    const created = await create({
+      name: 'OAuthServer',
+      url: 'https://oauth.example.com/mcp',
+      authType: 'oauth',
+      oauth: { clientId: 'cid-1', clientSecret: 'csec-top-secret', scopes: ['read'] },
+    })
+
+    expect(created.raw).not.toContain('csec-top-secret')
+    expect(JSON.parse(created.raw)).toMatchObject({
+      mcpServer: {
+        name: 'OAuthServer',
+        authType: 'oauth',
+        oauthStatus: 'not_signed_in',
+        oauth: { clientId: 'cid-1', hasClientSecret: true, scopes: ['read'] },
+      },
+    })
+
+    table('personal_credentials').push(
+      {
+        _id: 'g1',
+        userId: 'admin-1',
+        provider: 'custom-mcp',
+        teamId: 'team-1',
+        customMcpServerId: created.id,
+        customMcpServerUrl: 'https://oauth.example.com/mcp',
+      },
+      {
+        _id: 'g2',
+        userId: 'member-2',
+        provider: 'custom-mcp',
+        teamId: 'team-1',
+        customMcpServerId: created.id,
+        customMcpServerUrl: 'https://oauth.example.com/mcp',
+      },
+    )
+    const listed = JSON.parse(await bodyOf(await call('GET', ''))) as {
+      mcpServers: { id: string; oauthStatus?: string }[]
+    }
+
+    expect(listed.mcpServers[0]?.oauthStatus).toBe('connected')
+
+    fromConversation = true
+    expect((await call('POST', '/' + created.id + '/oauth/start')).status).toBe(403)
+    expect((await call('DELETE', '/' + created.id + '/oauth')).status).toBe(403)
+    fromConversation = false
+
+    const urlPatched = await call('PATCH', '/' + created.id, {
+      url: 'https://oauth-v2.example.com/mcp',
+    })
+
+    expect(urlPatched.status).toBe(200)
+    expect(table('personal_credentials')).toHaveLength(0)
+    expect(JSON.parse(await bodyOf(urlPatched))).toMatchObject({
+      mcpServer: { oauth: { hasClientSecret: false }, oauthStatus: 'not_signed_in' },
+    })
+
+    table('personal_credentials').push({
+      _id: 'g3',
+      userId: 'admin-1',
+      provider: 'custom-mcp',
+      teamId: 'team-1',
+      customMcpServerId: created.id,
+    })
+    const switched = await call('PATCH', '/' + created.id, { authType: 'headers' })
+
+    expect(switched.status).toBe(200)
+    expect(table('personal_credentials')).toHaveLength(0)
+    expect(JSON.parse(await bodyOf(switched))).toMatchObject({
+      mcpServer: { authType: 'headers', headers: [] },
+    })
   })
 })

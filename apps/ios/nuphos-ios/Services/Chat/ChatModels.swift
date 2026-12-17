@@ -341,11 +341,15 @@ enum ChatPart: Equatable, Sendable {
         /// `credential` with a `secretName`): the secure input card. With
         /// `fields` and a `site` it asks for a website form's details
         /// together; fields it cannot read leave the one input for `secretName`.
-        var secretRequest: (name: String, reason: String, fields: [SecretField]?, site: String?)? {
+        /// With `forConnector` its one value is sealed for a connector by the
+        /// backend instead of written to a file.
+        var secretRequest: (name: String, reason: String, fields: [SecretField]?, site: String?, forConnector: Bool)? {
             guard input?["category"]?.stringValue == "credential",
                   let name = input?["secretName"]?.stringValue, Self.isSecretName(name) else { return nil }
             let fields = Self.secretFields(input?["fields"], site: input?["site"])
-            return (name, input?["question"]?.stringValue ?? "", fields, fields == nil ? nil : input?["site"]?.stringValue)
+            // Sealed for manage_connector only as the backend reads it: `true` and no `fields`.
+            let forConnector = input?["fields"] == nil && input?["forConnector"]?.boolValue == true
+            return (name, input?["question"]?.stringValue ?? "", fields, fields == nil ? nil : input?["site"]?.stringValue, forConnector)
         }
 
         private static func isSecretName(_ name: String) -> Bool {

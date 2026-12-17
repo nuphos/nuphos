@@ -1,5 +1,7 @@
 import type { ConversationMoveCheck } from '../../src/api/agent-types'
 import type { AgentProvider } from '../../src/types/runtime'
+import { openConversation, sealText } from '../vault/conversation.ts'
+
 import { AtlasHttpError, callJson, teamQuery } from './http.ts'
 import { importInChunks } from './transcript-import.ts'
 import { storedMessageCountFromDetails } from './transcript-window.ts'
@@ -39,11 +41,14 @@ export async function steerConversation(
   groupId?: string,
   queuedId?: string,
 ): Promise<{ ok: boolean; messageId: string; text?: string }> {
-  return callJson<{ ok: boolean; messageId: string; text?: string }>(
+  const sealed = await sealText(teamId, sessionId, text)
+  const sent = await callJson<{ ok: boolean; messageId: string; text?: string }>(
     'POST',
     `/agent/conversations/${encodeURIComponent(sessionId)}/steer${teamQuery(teamId)}`,
-    { text, ...(groupId ? { groupId } : {}), ...(queuedId ? { queuedId } : {}) },
+    { text: sealed, ...(groupId ? { groupId } : {}), ...(queuedId ? { queuedId } : {}) },
   )
+
+  return openConversation(teamId, sessionId, sent)
 }
 
 // The secure input card: the value goes straight to a file on the agent's
@@ -101,10 +106,12 @@ export async function getConversation(
   const q = params.toString() ? `?${String(params)}` : ''
 
   // Not found and forbidden reach the renderer as such, so it can tell a gone chat from an outage.
-  return callJson<ConversationDetail>(
+  const detail = await callJson<ConversationDetail>(
     'GET',
     `/agent/conversations/${encodeURIComponent(sessionId)}${q}`,
   )
+
+  return openConversation(detail.teamId ?? teamId, sessionId, detail)
 }
 
 export async function getConversationMessages(
@@ -118,10 +125,12 @@ export async function getConversationMessages(
   params.set('before', String(args.before))
   if (args.limit) params.set('limit', String(args.limit))
 
-  return callJson<ConversationMessagesPage>(
+  const page = await callJson<ConversationMessagesPage>(
     'GET',
     `/agent/conversations/${encodeURIComponent(sessionId)}/messages?${String(params)}`,
   )
+
+  return openConversation(teamId, sessionId, page)
 }
 
 export async function getCredentialOptions(teamId?: string): Promise<AgentCredentialOptions> {

@@ -32,7 +32,7 @@ export async function startSupabaseOAuth(
   return call<SupabaseOAuthStart>(
     'POST',
     `/teams/${teamId}/supabase-integrations/start-oauth`,
-    withShare({}, share),
+    withShare({ writeConsent: true }, share),
     { retry: false },
   )
 }

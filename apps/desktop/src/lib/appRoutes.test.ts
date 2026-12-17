@@ -632,19 +632,6 @@ const CASES: { name: string; nav: NavigationSnapshot }[] = [
     name: 'uptime-kuma monitors',
     nav: emptyNavigation({ kind: 'uptime-kuma-instance', teamId: T, instanceId: 'u1' }),
   },
-  ...[
-    'database.overview',
-    'database.collections',
-    'database.query',
-    'database.changes',
-    'database.monitoring',
-    'database.access',
-    'database.audit',
-    'database.settings',
-  ].map((active) => ({
-    name: `database ${active}`,
-    nav: emptyNavigation({ kind: 'database-connection', teamId: T, connectionId: 'db1' }, active),
-  })),
   {
     name: 'tailscale devices',
     nav: emptyNavigation({ kind: 'tailscale-client', teamId: T, clientId: 'ts1' }),
@@ -1218,4 +1205,9 @@ test('Home has a dashboard route separate from composing a task', () => {
     path,
     pageLocationForNavigation(emptyNavigation({ kind: 'team', teamId: T }, 'team.agent')).href,
   )
+})
+
+test('retired /infra/mongodb routes parse to null', () => {
+  assert.equal(navigationFromAppPath(`/teams/${T}/infra/mongodb/db1/overview`), null)
+  assert.equal(navigationFromAppPath(`/teams/${T}/infra/mongodb/db1/schema`), null)
 })

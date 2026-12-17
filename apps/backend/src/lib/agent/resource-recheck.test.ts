@@ -19,6 +19,7 @@ import type { AgentConversation } from './db'
 import type { SessionResource } from './session-resources'
 
 const teamId = new ObjectId().toHexString()
+const conversationId = new ObjectId()
 const now = Date.parse('2026-10-29T12:00:00Z')
 const pull = (id: string, overrides: Partial<SessionResource> = {}): SessionResource => ({
   id,
@@ -52,9 +53,9 @@ useObservability({
 })
 useAgentDb({
   getConversationBySessionId: () => Promise.resolve(conversation),
-  agentConversations: () => ({
+  resourceLinks: () => ({
     updateOne: (filter: Record<string, unknown>, update: Record<string, unknown>) => {
-      if ('linkedResources' in filter) {
+      if ('$or' in filter) {
         claims.push([filter, update])
 
         return Promise.resolve({ modifiedCount: claimWins ? 1 : 0 })
@@ -102,6 +103,7 @@ beforeEach(() => {
   pullFetches = 0
   fetched = []
   conversation = {
+    _id: conversationId,
     sessionId: 'session',
     userId: 'owner',
     teamId,
@@ -117,24 +119,20 @@ test('an open PR never checked is claimed, then refreshed with what GitHub says 
   expect(claims).toEqual([
     [
       {
-        sessionId: 'session',
-        linkedResources: {
-          $elemMatch: {
-            id: 'a',
-            $or: [
-              { checkedAt: { $exists: false } },
-              { checkedAt: { $lte: new Date(now - RECHECK_INTERVAL_MS).toISOString() } },
-            ],
-          },
-        },
+        conversationId,
+        'resource.id': 'a',
+        $or: [
+          { 'resource.checkedAt': { $exists: false } },
+          { 'resource.checkedAt': { $lte: new Date(now - RECHECK_INTERVAL_MS).toISOString() } },
+        ],
       },
-      { $set: { 'linkedResources.$.checkedAt': new Date(now).toISOString() } },
+      { $set: { 'resource.checkedAt': new Date(now).toISOString() } },
     ],
   ])
   expect(refreshes).toHaveLength(1)
   expect(refreshes[0]).toMatchObject([
-    { sessionId: 'session', 'linkedResources.id': 'a' },
-    { $set: { 'linkedResources.$.state': 'merged' } },
+    { sessionId: 'session', 'resource.id': 'a' },
+    { $set: { 'resource.state': 'merged' } },
   ])
 })
 test('a resource checked within the interval is left alone', async () => {

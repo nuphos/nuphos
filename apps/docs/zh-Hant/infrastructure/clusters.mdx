@@ -1,0 +1,52 @@
+---
+title: "Kubernetes 叢集"
+description: "瀏覽並操作你的代管與自建 Kubernetes 叢集：工作負載、網路、組態、儲存空間與 RBAC。"
+---
+
+連接[雲端帳號](/zh-Hant/connectors/overview)後，Nuphos 會找出其中的 Kubernetes 叢集，讓你直接瀏覽與操作，或把工作交給[代理](/zh-Hant/use/tasks)。
+
+| 服務供應商 | 服務 |
+| --- | --- |
+| AWS | **EKS** |
+| GCP | **GKE** |
+| Azure | **AKS** |
+| 騰訊雲 | **TKE** |
+| 阿里雲 | **ACK** |
+| 火山引擎 | **VKE** |
+| Linode | **LKE** |
+| 華為雲 | **CCE** |
+| 你自己的資料中心 | **自建叢集**，透過 Nuphos 中繼連線 |
+
+它們都會出現在同一個瀏覽器中，頁面也都相同；服務供應商只決定憑證的取得方式。
+
+### 自建叢集
+
+若叢集的 API 伺服器沒有 Nuphos 可路由到的位址，就會透過**中繼**連線：你在叢集內安裝一個小型代理程式，由它主動向外連線到 Nuphos，不需要開放任何對內連線。註冊流程刻意以通道為優先：你會先安裝通道並看到它連上，**之後**才交出任何憑證。
+
+## 連線到叢集
+
+從帳號中開啟叢集，Nuphos 就會為你建立存取權，不需要手動處理 `kubeconfig`。雲端存取權取決於連接的身分；叢集權杖與 kubeconfig 則有各自的有效期限與 RBAC 權限。雲端 IAM 授權不一定等於叢集內的授權。請見 [IAM 信任模型](/zh-Hant/security/iam-trust)。
+
+## 可以瀏覽的內容
+
+- **工作負載**：Deployments、Pods、ReplicaSets、StatefulSets、DaemonSets、Jobs、CronJobs 與 Helm Releases。
+- **網路**：Services、Ingresses、Endpoint Slices、Network Policies。
+- **組態與儲存空間**：ConfigMaps、Secrets、Storage Classes、Persistent Volumes 與 Claims。
+- **存取控制**：Roles、Role Bindings、Cluster Roles、Cluster Role Bindings、Service Accounts。
+- **自訂資源**：CRD 及其執行個體。
+
+你也可以查看叢集的**事件**、健康狀態**總覽**，以及每個**節點**的狀態與使用率。
+
+## 在叢集內工作
+
+- **Pod exec**：在 Pod 內開啟互動式終端機來除錯。
+- **日誌**：串流並搜尋容器日誌。
+- **批次操作**：一次選取多個資源並對它們執行操作。
+
+<Tip>
+  建議直接問代理：「為什麼 <code>checkout</code> Deployment 一直崩潰重啟？」它會讀取整個叢集的事件、日誌與組態，帶你找到原因。
+</Tip>
+
+## 連接私有或自行管理的叢集
+
+中繼精靈、叢集憑證與 RBAC 檢查，請依照[自建 Kubernetes](/zh-Hant/connectors/onprem-kubernetes)操作。這也適用於在雲端 VM 上自行管理的叢集。變更工作負載之前，請先驗證你對目標命名空間有讀取權限。停止存取時，請審慎移除中繼與不再需要的 RBAC。

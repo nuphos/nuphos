@@ -1,4 +1,4 @@
-// `bun scripts/e2e/run-free-box-delete.ts`: with BOX_FREE_DELETE_AFTER_DAYS set, the sweep deletes
+// `bun scripts/e2e/run-free-box-delete.ts`: with COMPUTER_FREE_DELETE_AFTER_DAYS set, the sweep deletes
 // a free Box nobody started for that many days, keeps one that ran (#6122), keeps the row of one
 // whose machine will not die (#6149) and one whose team is starting a Box (#6175). Data is seeded.
 import { execFileSync } from 'node:child_process'
@@ -172,7 +172,7 @@ try {
     freeBox: true,
     backendStub: {
       preload: resolve(import.meta.dirname, 'cli-release-stub.ts'),
-      env: { BOX_FREE_DELETE_AFTER_DAYS: '7' },
+      env: { COMPUTER_FREE_DELETE_AFTER_DAYS: '7' },
     },
   })
 

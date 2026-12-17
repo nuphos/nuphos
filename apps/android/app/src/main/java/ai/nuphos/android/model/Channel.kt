@@ -28,9 +28,12 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
     }
 }
 
-/** Whether a Bot can reply now (#3308): `online`, `busy`, or `offline` with a `reason`, and `resetsAt` for `usage_limit`. */
+/**
+ * Whether a Bot can reply now (#3308): `online`, `busy`, or `offline` with a `reason`, and `resetsAt` for `usage_limit`.
+ * An offline Bot also carries the backend's `message`, in the request's language (#7214).
+ */
 @Serializable
-data class BotPresence(val state: String, val reason: String? = null, val resetsAt: String? = null) {
+data class BotPresence(val state: String, val reason: String? = null, val resetsAt: String? = null, val message: String? = null) {
     /** The colour of its dot: green can reply, amber needs a person or a wait, red cannot run, as in the runtime menu. */
     enum class Tone { Ready, Waiting, Down }
 
@@ -44,40 +47,15 @@ data class BotPresence(val state: String, val reason: String? = null, val resets
         else -> Tone.Down to Words(R.string.chats_presence_unavailable)
     }
 
-    /** Who is looking: the Bot's owner fixes it; anyone else is told to ask its owner, by name when known. */
-    data class Viewer(val owner: Boolean, val ownerName: String? = null)
-
-    /** Why it cannot reply and what to do next, in Desktop's words (#6838); null while it can. */
-    fun note(viewer: Viewer, now: Instant = Instant.now()): String? {
+    /**
+     * Why it cannot reply, as the backend words it; a backend older than that gets one plain sentence. Null while it can.
+     * A Bot out of usage also says when it can reply again, worked out here so the time stays current.
+     */
+    fun note(now: Instant = Instant.now()): String? {
         if (state != "offline") return null
-        val why = when (reason) {
-            "computer_offline" -> R.string.chats_presence_why_computer
-            "sign_in_required" -> R.string.chats_presence_why_sign_in
-            "usage_limit" -> R.string.chats_presence_why_usage
-            "runtime_deleted" -> R.string.chats_presence_why_deleted
-            "runtime_disabled" -> R.string.chats_presence_why_disabled
-            "owner_removed" -> R.string.chats_presence_why_owner_left
-            else -> return null
-        }
-        return Words(R.string.chats_presence_note, Words(why), nextStep(viewer, now))
-    }
-
-    private fun nextStep(viewer: Viewer, now: Instant): String {
-        val owner = viewer.ownerName
-        return when {
-            reason == "owner_removed" -> Words(R.string.chats_presence_next_new_owner)
-            reason == "usage_limit" -> ResetsIn.of(resetsAt, now)?.let { Words(R.string.chats_presence_next_usage_in, it.duration()) }
-                ?: Words(R.string.chats_presence_next_usage)
-            viewer.owner -> Words(when (reason) {
-                "computer_offline" -> R.string.chats_presence_next_wake
-                "sign_in_required" -> R.string.chats_presence_next_sign_in
-                else -> R.string.chats_presence_next_switch
-            })
-            owner == null -> Words(R.string.chats_presence_next_ask_owner)
-            reason == "computer_offline" -> Words(R.string.chats_presence_next_ask_reconnect, owner)
-            reason == "sign_in_required" -> Words(R.string.chats_presence_next_ask_sign_in, owner)
-            else -> Words(R.string.chats_presence_next_ask_switch, owner)
-        }
+        val why = message?.takeIf { it.isNotBlank() } ?: Words(R.string.chats_presence_cannot_reply)
+        val time = ResetsIn.of(resetsAt, now)?.takeIf { reason == "usage_limit" } ?: return why
+        return Words(R.string.chats_presence_note, why, Words(R.string.chats_presence_usage_in, time.duration()))
     }
 }
 
@@ -179,7 +157,8 @@ data class ChannelPost(
         /** Posts, the loop guard's lines and the typing bubble, in the order they happened. */
         fun items(posts: List<ChannelPost>, events: List<AgentConversationDetail.TimelineEvent>,
                   typing: List<ChannelAgent>, questions: List<BotQuestion> = emptyList(),
-                  cards: List<Pair<Instant, ToolCard>> = emptyList()): List<ChannelItem> {
+                  cards: List<Pair<Instant, ToolCard>> = emptyList(),
+                  fallback: ChannelAgent? = null): List<ChannelItem> {
             data class Timed(val at: Instant, val order: Int, val item: ChannelItem)
             val rows = mutableListOf<Timed>()
             var previous: Instant? = null
@@ -215,7 +194,11 @@ data class ChannelPost(
             }
             cards.forEach { (at, card) -> rows += Timed(at, rows.size, ChannelItem.Card(card)) }
             val sorted = rows.sortedWith(compareBy<Timed>({ it.at }, { it.order })).map { it.item }
-            return if (typing.isEmpty()) sorted else sorted + ChannelItem.Typing(typing)
+            return when {
+                typing.isNotEmpty() -> sorted + ChannelItem.Typing(typing)
+                fallback != null -> sorted + ChannelItem.Typing(listOf(fallback), fallback = true)
+                else -> sorted
+            }
         }
     }
 }
@@ -233,8 +216,8 @@ sealed class ChannelItem {
     data class AnsweredInInbox(val post: ChannelPost) : ChannelItem() { override val key get() = "answered.${post.id}" }
     /** A record Nuphos left in the chat: an answer to a question, or a new owner. */
     data class Record(override val key: String, val text: String) : ChannelItem()
-    /** Agents in a turn right now. */
-    data class Typing(val agents: List<ChannelAgent>) : ChannelItem() { override val key get() = "typing" }
+    /** Agents in a turn right now, or a 1:1 Bot working without a live typing line. */
+    data class Typing(val agents: List<ChannelAgent>, val fallback: Boolean = false) : ChannelItem() { override val key get() = "typing" }
     /** In a Bot's chat: a question the Bot or an agent under it waits on. */
     data class Question(val question: BotQuestion) : ChannelItem() { override val key get() = "question.${question.id}" }
     /** In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it. */

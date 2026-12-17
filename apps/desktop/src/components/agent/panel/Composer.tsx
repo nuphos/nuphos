@@ -2,9 +2,10 @@ import clsx from 'clsx'
 import { useState } from 'react'
 
 import { runtimeAllows } from '../../../lib/runtimeExecution'
+import { CallBar } from '../../live-voice/CallBar'
 
 import { AttachmentChips } from './composerAttachments'
-import { ComposerEditor, ComposerSendControls, ComposerTools } from './composerControls'
+import { ComposerEditor, ComposerTools } from './composerControls'
 import { ComposerOverlays } from './ComposerOverlays'
 import { BypassControlMenu, ComposerAttachmentMenu } from './composerMenus'
 import { CredentialSelectorButton } from './CredentialSelectorButton'
@@ -13,6 +14,7 @@ import { runtimeSendRefusal } from './queuedAutoSend'
 import { ReadOnlyConversationNotice } from './ReadOnlyNotice'
 import { runtimeControlSendBlock, shouldSwitchAgent } from './runtimeControlSignOut'
 import { RuntimeSelector } from './RuntimeSelector'
+import { ComposerSendControls } from './ComposerSendControls'
 import { useComposerActions } from './useComposerActions'
 import { useComposerDraft } from './useComposerDraft'
 import { useComposerMentions } from './useComposerMentions'
@@ -29,6 +31,7 @@ import type { ModelSession } from './useSessionConfig'
 import type { ViewOnlyNotice } from './viewOnlyNotice'
 import type { AgentConversation, AgentSlackThread, LocalAgentSessionInfo } from '../../../api'
 import type { RuntimeExecution } from '../../../lib/runtimeExecution'
+import type { CallTarget } from '../../live-voice/CallButton'
 import type { ReactNode } from 'react'
 
 export function Composer({
@@ -46,6 +49,7 @@ export function Composer({
   credentialSelector,
   runtimeControl,
   modelSession,
+  callTarget,
   newConversationModelControl,
   bypassControl,
   pendingSeed,
@@ -79,6 +83,7 @@ export function Composer({
   credentialSelector?: CredentialSelectorControl
   runtimeControl?: RuntimeControl
   modelSession?: ModelSession
+  callTarget?: CallTarget
   /** Model settings for a conversation that does not exist yet. */
   newConversationModelControl?: ReactNode
   /** Auto Mode ↔ Bypass Permissions picker; absent while the conversation has no session. */
@@ -159,19 +164,17 @@ export function Composer({
     recall,
   })
   const { filePaths, isEmpty } = state
-
+  const call = callTarget ?? modelSession
+  const canSteer = runtimeAllows(runtimeState, 'steer') && !runtimeAllows(runtimeState, 'reply')
   const sendDisabled = sendBlocked || (isEmpty && filePaths.length === 0) || streaming || readOnly
 
+  // Its width and side clearance are the ChatColumn's it sits in. Docked, its bottom gap
+  // matches the content card's own (`pb-2` on the main pane) so the two columns end on the
+  // same line. The hero always keeps room for the agent-status banner above the greeting.
   return (
-    <div
-      className={clsx(
-        // Its width and side clearance are the ChatColumn's it sits in. Docked, its bottom gap
-        // matches the content card's own (`pb-2` on the main pane) so the two columns end on the
-        // same line. The hero always keeps room for the agent-status banner above the greeting.
-        hero ? 'pt-5' : sidebar ? 'pb-2' : 'pb-3',
-      )}
-    >
+    <div className={hero ? 'pt-5' : sidebar ? 'pb-2' : 'pb-3'}>
       <div className="relative w-full">
+        {call && <CallBar sessionId={call.sessionId} />}
         {queued}
         <ComposerOverlays
           {...{ aboveStatus, readOnly, runtimeControl, hero, switchAgent, modelControl }}
@@ -273,9 +276,7 @@ export function Composer({
             )}
             <ComposerSendControls
               runtimeCanCancel={runtimeCanCancel}
-              canSteer={
-                runtimeAllows(runtimeState, 'steer') && !runtimeAllows(runtimeState, 'reply')
-              }
+              canSteer={canSteer}
               executing={executing}
               hero={hero}
               readOnly={readOnly}
@@ -287,7 +288,7 @@ export function Composer({
               onSubmit={() => actions.submit()}
               onQueue={() => actions.submit('queue')}
               onStop={onStop}
-              voice={{ editor: state.ref, teamId: mentionScope?.teamId }}
+              voice={{ editor: state.ref, teamId: mentionScope?.teamId, call }}
             />
           </div>
         </div>

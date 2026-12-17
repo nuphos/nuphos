@@ -4,7 +4,7 @@ import { RuntimeCapabilityError } from '@/lib/claude-code-preview/team-openab-ru
 
 import { PanelExecError } from './errors'
 import {
-  boxEndpoints,
+  panelEndpoints,
   PANEL_JOB,
   NO_RUNTIME_MESSAGE,
   OUTDATED_RUNTIME_MESSAGE,
@@ -67,13 +67,14 @@ async function selectionError(promise: Promise<unknown>): Promise<PanelExecError
 }
 
 describe('selectPanelRuntime', () => {
-  test('with no agent to run it, says the own computer cannot and a computer from Nuphos can', async () => {
+  test('with no agent to run it, says which computers can', async () => {
     const err = await selectionError(selectPanelRuntime(context, inOrder, deps([], {})))
 
     expect(err.kind).toBe('no_runtime')
     expect(err.message).toBe(NO_RUNTIME_MESSAGE)
-    expect(err.message).toContain("Runtimes on your own computer can't run dashboard panels")
-    expect(err.message).toContain('A team runtime or a computer from Nuphos can.')
+    expect(err.message).toContain(
+      "Its author's own computers and the team's computers from Nuphos can.",
+    )
   })
 
   test('skips unreachable and outdated runtimes for one that runs the job', async () => {
@@ -89,7 +90,7 @@ describe('selectPanelRuntime', () => {
     expect(d.listedFor).toEqual(['team-1/user-1'])
   })
 
-  test('reports an outdated image when every reachable runtime lacks the job', async () => {
+  test('reports an outdated version when every reachable runtime lacks the job', async () => {
     const err = await selectionError(
       selectPanelRuntime(
         context,
@@ -152,15 +153,15 @@ describe('selectPanelRuntime', () => {
 const agent = (id: string, local: Partial<LocalRuntimeInstance['local']>) =>
   ({ id, local: { online: true, box: { provider: 'instabox' }, ...local } }) as LocalRuntimeInstance
 
-describe('boxEndpoints', () => {
-  test("offers the online agents of the principal's own Boxes", async () => {
+describe('panelEndpoints', () => {
+  test("offers the online agents of the principal's own computers and the team's", async () => {
     const resolved: string[] = []
-    const endpoints = await boxEndpoints(
+    const endpoints = await panelEndpoints(
       'team-1',
       'user-1',
       () =>
         Promise.resolve([
-          agent('box', {}),
+          agent('team', {}),
           agent('offline', { online: false }),
           agent('laptop', { box: undefined }),
           agent('shared', { shared: { level: 'full' } }),
@@ -175,8 +176,12 @@ describe('boxEndpoints', () => {
       },
     )
 
-    expect(endpoints.map((e) => e.runtimeId)).toEqual(['box'])
-    expect(resolved).toEqual(['team-1/box/user-1/control', 'team-1/signed-out/user-1/control'])
+    expect(endpoints.map((e) => e.runtimeId)).toEqual(['team', 'laptop'])
+    expect(resolved).toEqual([
+      'team-1/team/user-1/control',
+      'team-1/laptop/user-1/control',
+      'team-1/signed-out/user-1/control',
+    ])
   })
 })
 

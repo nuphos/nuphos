@@ -59,6 +59,30 @@ Before you cancel or downgrade, check when the change takes effect and how many
 vCPUs you will have. Changing the plan does not delete computers, and it does not
 cancel your model provider's subscription.
 
+## Subscribe from iPhone or iPad
+
+An Admin can also choose a plan in the Nuphos app on iPhone or iPad. The app
+offers the plans when your team has none, for example when you tap the
+microphone. They are the same three plans, billed monthly to your Apple ID.
+
+- The plan belongs to the team you subscribed from, on every device. You'll know
+  it worked when the app closes the plans. If Nuphos can't confirm the purchase
+  right away, the app says it is complete and the plan applies within a few
+  minutes.
+- **Restore Purchases** finds a plan your Apple ID already pays for and restores
+  it to the team it was bought for. For any other team, the app says the
+  subscription belongs to another team.
+- One Apple ID pays for one team's plan. While it pays for another team, the app
+  won't buy a plan here and says the subscription belongs to another team. To
+  pay for a second team, use a different Apple ID or subscribe on the web.
+- If your team already pays on the web, the app shows that plan with nothing to
+  buy, so the team never pays twice. Change or cancel it in **Settings →
+  Billing** on the web.
+- To change or cancel a plan bought in the app, open **Settings → Apple ID →
+  Subscriptions** on your iPhone or iPad.
+
+A self-hosted server has no billing service, so the app offers no plans there.
+
 ## When you reach the limit
 
 Computers that are already running keep running. Creating, starting or
@@ -72,6 +96,31 @@ frees its vCPUs and does not cancel the subscription.
 
 If your team's computer vCPU limit is 0, starting a computer shows **Your team's plan doesn't
 include computers from Nuphos. Choose a computer plan to start one.**
+
+## Voice minutes
+
+Voice calls with a Task or a Bot in the Desktop app, and with a Bot on iOS, use
+voice minutes, which come with the subscription each month.
+**Settings → Computers** shows them in a **Voice minutes** row under the
+runtimes: the minutes used of the month's limit, a bar of what is left, and the
+reset date. The month resets at midnight UTC on the first.
+
+A call uses minutes in blocks of up to five minutes, and each block counts in
+full when it starts. Ending a call early doesn't give the rest of its block
+back. A reconnect, for example after a dropped connection, starts a new block,
+so a one-minute call that reconnected once shows 10 minutes used. A long call
+starts each next block a few seconds before the last one ends, so it uses
+slightly more minutes than it lasts.
+
+- **Running low:** the row changes color, and an Admin sees **Manage plan**.
+- **Used up:** the row shows **Limit**, and an Admin sees **Change plan**. New
+  calls can't start until the month resets or the plan changes.
+- **No subscription:** the row shows **Needs a subscription**, with
+  **Subscribe** for Admins.
+
+Other members see the same row without the plan actions. A self-hosted server
+without billing shows the minutes used, against its monthly limit when it sets
+one, and no plan actions.
 
 ## Bill a computer to your own instabox account
 
@@ -97,7 +146,7 @@ share its runtime sign-in, so read
   documents described Free, Dev, Team and Business plans with member quotas,
   and a different Scale plan. Those plans no longer exist.
 - Self-hosted Nuphos servers can rent out computers when `INSTABOX_API_KEY` is configured,
-  and may set a custom vCPU limit or none (when `BOX_DEFAULT_VCPU_LIMIT` is unset,
+  and may set a custom vCPU limit or none (when `COMPUTER_DEFAULT_VCPU_LIMIT` is unset,
   Billing shows **Computers have no vCPU limit on this deployment.**).
 
 ## Next steps

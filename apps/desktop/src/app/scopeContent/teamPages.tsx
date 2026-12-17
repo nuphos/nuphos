@@ -1,12 +1,10 @@
-import { Bell, Database, LayoutDashboard, MessageSquare } from 'lucide-react'
+import { Bell, LayoutDashboard, MessageSquare } from 'lucide-react'
 
 import { CloudLogo } from '../../components/CloudLogo'
 import { GithubMark } from '../../components/GithubMark'
 import { LinearMark } from '../../components/LinearMark'
 import { t } from '../../i18n'
-import { DATABASE_NAV_LABELS, isDatabaseEngineReleased } from '../../lib/databaseRelease'
 import { LINEAR_PAGE_KEY, linearNavOf, linearPageTitle } from '../../lib/linearNav'
-import { DatabaseConnectionsView } from '../../views/DatabaseConnectionsView'
 import { GithubView } from '../../views/GithubView'
 import { GitlabView } from '../../views/GitlabView'
 import { GrafanaAlertListView } from '../../views/GrafanaAlertListView'
@@ -24,11 +22,8 @@ export function renderTeamPages(ctx: ScopeRenderContext): React.ReactNode | unde
   const {
     scope,
     active,
-    currentUserId,
     filter,
     refreshKey,
-    scopedDatabaseConnection,
-    databaseConnections,
     grafanaInstance,
     setGrafanaInstance,
     dashboardTarget,
@@ -49,48 +44,9 @@ export function renderTeamPages(ctx: ScopeRenderContext): React.ReactNode | unde
     onSelectActive,
     onCount,
     onLoading,
-    onExitToConnectors,
     onOpenAgentChat,
-    onOpenPlanInChat,
-    isTeamAdmin,
     renderPage,
-    renderActiveNavPage,
   } = ctx
-
-  if (scope.kind === 'database-connection') {
-    const label = DATABASE_NAV_LABELS[active] ?? t('Overview')
-
-    if (databaseConnections === undefined) {
-      return renderActiveNavPage(
-        label,
-        <Database className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-        null,
-      )
-    }
-    if (!scopedDatabaseConnection || !isDatabaseEngineReleased(scopedDatabaseConnection.engine)) {
-      return renderActiveNavPage(
-        label,
-        <Database className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-        null,
-      )
-    }
-
-    return renderActiveNavPage(
-      label,
-      <Database className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-      <DatabaseConnectionsView
-        teamId={scope.teamId}
-        currentUserId={currentUserId}
-        connectionId={scope.connectionId}
-        active={active}
-        refreshKey={refreshKey}
-        isTeamAdmin={isTeamAdmin}
-        onChanged={() => window.dispatchEvent(new Event('nuphos:databases-changed'))}
-        onLeave={onExitToConnectors}
-        onOpenPlanInChat={onOpenPlanInChat}
-      />,
-    )
-  }
 
   if (scope.kind === 'team' && active === 'team.agent') {
     return renderPage(

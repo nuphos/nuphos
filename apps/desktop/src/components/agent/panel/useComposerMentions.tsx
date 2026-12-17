@@ -66,6 +66,7 @@ export function useComposerMentions(
   const teamId = scope?.teamId ?? ''
   const only = scope?.only
   const channelId = only ? scope.sessionId : undefined
+  const chat = only !== undefined
   const team = useQuery({ ...teamMembersQuery(teamId), enabled: Boolean(scope) })
   const access = useQuery({
     ...participantsQuery(teamId, channelId ?? ''),
@@ -223,14 +224,24 @@ export function useComposerMentions(
         open={uninvited.length > 0}
         title={
           uninvited.length === 1
-            ? t('Invite {name} to this task?', { name: names[0] })
-            : t('Invite {n} people to this task?', { n: String(uninvited.length) })
+            ? chat
+              ? t('Add {name} to this chat', { name: names[0] })
+              : t('Add {name} to this task', { name: names[0] })
+            : chat
+              ? t('Add {n} people to this chat', { n: String(uninvited.length) })
+              : t('Add {n} people to this task', { n: String(uninvited.length) })
         }
-        description={t('You mentioned {names}, but they are not in this task yet.', {
-          names: names.join(', '),
-        })}
-        confirmLabel={t('Invite')}
-        cancelLabel={t("Don't invite")}
+        description={
+          chat
+            ? t('You mentioned {names}, but they are not in this chat yet.', {
+                names: names.join(', '),
+              })
+            : t('You mentioned {names}, but they are not in this task yet.', {
+                names: names.join(', '),
+              })
+        }
+        confirmLabel={t('Add')}
+        cancelLabel={t("Don't add")}
         onConfirm={async () => {
           if (!scope?.sessionId) return
           const { sessionId } = scope
