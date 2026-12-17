@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api } from '../../../api'
 import { ClaudeIcon, CodexIcon } from '../../../components/agent/panel/icons'
 import { Button } from '../../../components/ui/button'
+import { toast } from '../../../components/ui/toast'
 import { useLocalRuntimeState } from '../../../hooks/useLocalRuntimeState'
 import { t } from '../../../i18n'
 import { isMac } from '../../../lib/platform'
@@ -104,7 +105,7 @@ function MissingCli({ command }: { command: string }) {
   )
 }
 
-/** Install it from here, or look again after installing it some other way. */
+/** Install it from here, point at a copy installed where Nuphos does not look, or look again. */
 function MissingCliActions({ provider }: { provider: LocalAgentProvider }) {
   const [checking, setChecking] = useState(false)
 
@@ -119,9 +120,22 @@ function MissingCliActions({ provider }: { provider: LocalAgentProvider }) {
     }
   }
 
+  const locate = () =>
+    void api
+      .localRuntimeLocateAgent(provider)
+      .then(async (found) => {
+        if (found) await rescanRuntimes()
+      })
+      .catch(() =>
+        toast.error(t('Could not use that file'), t('Pick the command the runtime installs.')),
+      )
+
   return (
     <div className="flex items-center gap-2">
       <InstallButton provider={provider} />
+      <Button size="sm" variant="ghost" onClick={locate}>
+        {t('Locate…')}
+      </Button>
       <Button size="sm" variant="ghost" disabled={checking} onClick={() => void check()}>
         <RotateCw strokeWidth={1.5} className="mr-1.5 h-3.5 w-3.5" />
         {t('Check again')}
