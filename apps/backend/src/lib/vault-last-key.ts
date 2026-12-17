@@ -42,7 +42,8 @@ const DELETE_LOCK_MS = 120_000
  * with the keys wrapped for it, so a deleted Box never counts as another device that still
  * opens an item. Both hold the lock of each of those vaults, so a concurrent delete or device
  * removal cannot take the other holder in between. Unless `force`, false and nothing run when
- * the computer holds the only key to an item; when `remove` throws, it keeps its keys.
+ * the computer holds the only key to an item; when `remove` throws, it keeps its keys. With
+ * `force` nothing is checked, so no lock is taken and a busy vault never stops the delete.
  */
 export async function retireComputerVaultKeys(
   userId: string,
@@ -54,7 +55,7 @@ export async function retireComputerVaultKeys(
   const owners: string[] = await devices().distinct('userId', { computer })
   // Takes each vault's lock in turn, then decides holding them all.
   const held = async ([owner, ...rest]: string[]): Promise<boolean> => {
-    if (owner !== undefined) return exclusive(owner, () => held(rest), DELETE_LOCK_MS)
+    if (owner !== undefined && !force) return exclusive(owner, () => held(rest), DELETE_LOCK_MS)
     for (const owner of owners) {
       if (!force && (await holdsLastKeyIn(owner, computer))) return false
     }

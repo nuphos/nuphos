@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 
-import { closeDb, connectDb } from '@/lib/db'
+import { closeDb, connectDb, db } from '@/lib/db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
 import { addVaultDevice, approveVaultDevice, getVaultItem, putVaultItem } from '@/lib/vault'
@@ -12,6 +12,7 @@ import { addVaultDevice, approveVaultDevice, getVaultItem, putVaultItem } from '
 import { deleteBox } from './box-delete'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
+const vaultLocks = () => db().collection<{ _id: string; token: string; until: Date }>('vault_locks')
 const killed: string[] = []
 
 const pausing = new Set<string>()
@@ -100,6 +101,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('deleting a Box with a Vault key'
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(await holders(user)).toHaveLength(1)
   })
+
   test('a machine that cannot be deleted yet keeps its Vault keys', async () => {
     const first = { userId: randomUUID(), deviceId: randomUUID() }
     const second = { userId: first.userId, deviceId: randomUUID() }
@@ -108,5 +110,16 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('deleting a Box with a Vault key'
     pausing.add(first.deviceId)
     await expect(deleteBox(first.userId, first.deviceId)).rejects.toThrow('still pausing')
     expect(await holders(user)).toHaveLength(2)
+  })
+
+  test("a deleted team's Box goes even while its vault is busy", async () => {
+    const box = { userId: randomUUID(), deviceId: randomUUID() }
+    const user = await sharedWith(box)
+
+    await vaultLocks().insertOne({ _id: user, token: 'busy', until: new Date(Date.now() + 60_000) })
+    expect(await deleteBox(box.userId, box.deviceId, { force: true })).toBe(true)
+    expect(killed).toContain(box.deviceId)
+    expect(await holders(user)).toEqual([])
+    await vaultLocks().deleteOne({ _id: user })
   })
 })
