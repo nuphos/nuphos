@@ -42,9 +42,10 @@ same site updates the existing connection instead of creating a duplicate.
 There's no separate Jira browsing surface — the connector's value shows up
 inside [agents](/use/tasks), where issues the agent files or
 updates are linked in its history. The binding itself lives in
-**Connectors**, where its owner can change its
-[member list](/security/access-control) or remove it while it is
-private. Once it is shared, only an Administrator can.
+**Connectors**, where the member who connected it can switch it between a
+[personal and a shared connector](/security/access-control). While it is
+personal, only that member can remove it. Once it is shared, any Administrator
+can remove it.
 
 ## What the agent can do for you
 
@@ -62,10 +63,10 @@ makes this shine is pairing it with your infrastructure connectors:
 
 ## Permissions & authorization
 
-Team Administrators connect this binding. A private connection can only be
-used, changed or removed by its owner; any other connection can also be used,
-changed and removed by an Administrator. See
-[member lists](/security/access-control). Select the connection for the
+Team Administrators connect this binding. A new connection is a personal connector: only the member who connected it
+can use it, switch it to a shared connector or remove it. A shared connector
+can be used by every team member except Viewers, and any Administrator can
+remove it. See [Access control](/security/access-control). Select the connection for the
 conversation before asking the agent to use it. Provider permissions remain the
 outer limit, regardless of the prompt or permission mode.
 

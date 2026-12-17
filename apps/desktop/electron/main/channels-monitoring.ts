@@ -9,8 +9,7 @@ export const monitoringChannels = {
     label: string,
     uptimeApiToken: string | null,
     telemetryApiToken: string | null,
-    share?: atlas.BindingShare,
-  ) => atlas.bindBetterStackIntegration(teamId, label, uptimeApiToken, telemetryApiToken, share),
+  ) => atlas.bindBetterStackIntegration(teamId, label, uptimeApiToken, telemetryApiToken),
   'atlas:updateBetterStackIntegration': (
     _e: unknown,
     teamId: string,
@@ -47,8 +46,7 @@ export const monitoringChannels = {
       password?: string | null
       authToken?: string | null
     },
-    share?: atlas.BindingShare,
-  ) => atlas.bindUptimeKumaInstance(teamId, input, share),
+  ) => atlas.bindUptimeKumaInstance(teamId, input),
   'atlas:updateUptimeKumaInstance': (
     _e: unknown,
     teamId: string,

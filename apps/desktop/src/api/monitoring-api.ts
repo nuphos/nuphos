@@ -1,5 +1,3 @@
-import type { BindingShare } from '../lib/bindingShare.ts'
-
 export const monitoringApi = {
   atlasBindUptimeKumaInstance: (
     teamId: string,
@@ -10,8 +8,7 @@ export const monitoringApi = {
       password?: string | null
       authToken?: string | null
     },
-    share?: BindingShare,
-  ) => window.api.atlasBindUptimeKumaInstance(teamId, input, share),
+  ) => window.api.atlasBindUptimeKumaInstance(teamId, input),
   atlasUpdateUptimeKumaInstance: (
     teamId: string,
     instanceId: string,
