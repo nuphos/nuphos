@@ -66,10 +66,11 @@ export async function reportJoinTimeouts(windowMs: number, now = Date.now()): Pr
 export async function logJoinOutcome(
   task: AgentConversation,
   ended: { code?: string; sub_code?: string | null },
+  endedAt = new Date(),
 ): Promise<void> {
   const { botId, url } = task.meeting ?? { botId: '', url: '' }
   // A refused request is already logged as request_failed.
-  const status = await meetingBotStatus(botId).catch(() => null)
+  const status = await meetingBotStatus(botId, endedAt).catch(() => null)
   const details = {
     code: ended.code,
     sub_code: ended.sub_code,
@@ -79,6 +80,17 @@ export async function logJoinOutcome(
   }
 
   if (!status) return
+  await agentConversations()
+    .updateOne(
+      { sessionId: task.sessionId, 'meeting.botId': botId },
+      {
+        $set: {
+          ...(status.joinedAt ? { 'meeting.joinedAt': status.joinedAt } : {}),
+          'meeting.durationSeconds': status.joined ? status.durationSeconds : 0,
+        },
+      },
+    )
+    .catch(() => {})
   if (status.joined) logEvent('info', 'meeting_bot.joined', details)
   else if (ended.sub_code !== 'bot_received_leave_call')
     logMeetingBotFailure('failed_before_join', details)

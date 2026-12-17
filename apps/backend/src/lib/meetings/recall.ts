@@ -143,15 +143,67 @@ export async function leaveMeeting(botId: string): Promise<void> {
   await recallFetch(`/bot/${botId}/leave_call/`, {}, 'cannot_command_unstarted_bot')
 }
 
-/** Whether the bot ever got into its call, and the last status Recall gave it. */
-export async function meetingBotStatus(botId: string) {
+export type RecallStatusChange = {
+  code: string
+  sub_code?: string | null
+  created_at?: string | null
+}
+
+export const CALL_END_CODES = new Set([
+  'call_ended',
+  'done',
+  'fatal',
+  'analysis_done',
+  'analysis_failed',
+  'media_expired',
+])
+
+function parseIsoDate(value: string | null | undefined): Date | undefined {
+  if (!value) return undefined
+  const ms = Date.parse(value)
+
+  return Number.isNaN(ms) ? undefined : new Date(ms)
+}
+
+/**
+ * Derives when a bot entered its call and how long it stayed in-call from Recall's status_changes.
+ * A bot that never reached an `in_call*` status has duration 0.
+ */
+export function meetingDurationFromStatusChanges(
+  changes: readonly RecallStatusChange[],
+  endedAtFallback?: Date,
+): { joinedAt?: Date; durationSeconds: number } {
+  const joinIndex = changes.findIndex(({ code }) => code.startsWith('in_call'))
+
+  if (joinIndex < 0) return { durationSeconds: 0 }
+  const joinedAt = parseIsoDate(changes[joinIndex]?.created_at)
+
+  if (!joinedAt) return { durationSeconds: 0 }
+  const endEntry = changes
+    .slice(joinIndex + 1)
+    .find(({ code, created_at }) => CALL_END_CODES.has(code) && Boolean(parseIsoDate(created_at)))
+  const endedAt = parseIsoDate(endEntry?.created_at) ?? endedAtFallback
+
+  if (!endedAt) return { joinedAt, durationSeconds: 0 }
+
+  return {
+    joinedAt,
+    durationSeconds: Math.max(0, Math.round((endedAt.getTime() - joinedAt.getTime()) / 1000)),
+  }
+}
+
+/** Whether the bot ever got into its call, its last status, and in-call duration when available. */
+export async function meetingBotStatus(botId: string, endedAtFallback?: Date) {
   const bot = (await recallFetch(`/bot/${botId}/`)) as {
-    status_changes?: { code: string; sub_code?: string | null }[]
+    status_changes?: RecallStatusChange[]
   }
   const changes = bot.status_changes ?? []
+  const { joinedAt, durationSeconds } = meetingDurationFromStatusChanges(changes, endedAtFallback)
 
   return {
     joined: changes.some(({ code }) => code.startsWith('in_call')),
     last: changes.at(-1),
+    ...(joinedAt ? { joinedAt } : {}),
+    durationSeconds,
   }
 }
