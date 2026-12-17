@@ -258,7 +258,7 @@ function execute(token: string, body: Doc) {
   })
 }
 
-const connection = (userId: string, provider: string, id: string, teamId = TEAM): Doc => ({
+const connection = (userId: string, provider: string, id: string, teamId = TEAM) => ({
   _id: new ObjectId(),
   userId,
   provider,
