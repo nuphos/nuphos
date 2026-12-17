@@ -32,6 +32,8 @@ import ai.nuphos.android.data.RuntimeLogin
 import ai.nuphos.android.data.RuntimeLoginStep
 import ai.nuphos.android.data.runtimeHttpsUrl
 import ai.nuphos.android.data.validRuntimeAnswer
+import ai.nuphos.android.ui.components.NuphosAlert
+import ai.nuphos.android.ui.components.NuphosSecondaryButton
 import ai.nuphos.android.ui.components.RuntimeMark
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -206,19 +208,20 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
         }
         connected -> Button(onClick = onDone, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         signedIn -> {
-            OutlinedButton(onClick = { confirmingSignInAgain = true }, enabled = !state.busy && !state.attemptMismatch,
-                modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-again")) { Text(stringResource(R.string.agent_sign_in_again)) }
-            if (confirmingSignInAgain) AlertDialog(
-                onDismissRequest = { confirmingSignInAgain = false },
-                title = { Text(stringResource(R.string.agent_sign_in_again_title)) },
-                text = { Text(stringResource(R.string.agent_sign_in_again_body, runtime.label)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmingSignInAgain = false
-                        if (!selection.loginReview || selection.loginRuntimeId != runtime.id) store.startLogin() else store.retryLogin()
-                    }, modifier = Modifier.testTag("runtime-sign-in-again-confirm")) { Text(stringResource(R.string.agent_sign_in_again)) }
+            NuphosSecondaryButton(stringResource(R.string.agent_sign_in_again), onClick = { confirmingSignInAgain = true },
+                enabled = !state.busy && !state.attemptMismatch, modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-again"))
+            if (confirmingSignInAgain) NuphosAlert(
+                title = stringResource(R.string.agent_sign_in_again_title),
+                message = stringResource(R.string.agent_sign_in_again_body, runtime.label),
+                confirmText = stringResource(R.string.agent_sign_in_again),
+                dismissText = stringResource(R.string.cancel),
+                onConfirm = {
+                    confirmingSignInAgain = false
+                    if (!selection.loginReview || selection.loginRuntimeId != runtime.id) store.startLogin() else store.retryLogin()
                 },
-                dismissButton = { TextButton(onClick = { confirmingSignInAgain = false }) { Text(stringResource(R.string.cancel)) } })
+                onDismiss = { confirmingSignInAgain = false },
+                destructive = true,
+                confirmModifier = Modifier.testTag("runtime-sign-in-again-confirm"))
         }
         else -> {
             // A sign-in under review on another runtime does not hold this one back, so it starts fresh.
