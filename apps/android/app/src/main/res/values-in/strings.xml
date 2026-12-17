@@ -32,4 +32,5 @@
     <string name="auto_mode">Mode Otomatis</string>
     <string name="bypass_permissions">Akses Penuh</string>
     <string name="shell_desktop_trackpad">Seret untuk menggerakkan penunjuk. Ketuk untuk mengeklik, geser dengan dua jari untuk menggulir.</string>
+    <string name="nuphos_field_invalid_input">Input tidak valid</string>
 </resources>
