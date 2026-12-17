@@ -229,6 +229,42 @@ describe('Google Meet calendar auto-join', () => {
     expect(memory.rows('agent_triggers').map((row) => String(row._id))).toEqual([String(manualId)])
   })
 
+  test('re-enables a paused trigger for the same bot and calendar', async () => {
+    const credId = seedCalendarAndBots()
+    const triggerId = new ObjectId()
+
+    memory.rows('agent_triggers').push({
+      _id: triggerId,
+      userId: USER_ID,
+      teamId: TEAM_ID,
+      name: 'Google Meet auto-join',
+      triggerType: 'composio',
+      targetSessionId: 'bot-a',
+      dedupeKey: googleMeetAutoJoinDedupeKey(TEAM_ID, USER_ID),
+      enabled: false,
+      composio: {
+        event: 'google-calendar.event_starting_soon',
+        credentialId: credId,
+        connectedAccountId: 'ca-1',
+        config: { minutesBeforeStart: 2 },
+      },
+    })
+
+    const reenabled = await updateGoogleMeetAutoJoin(
+      { userId: USER_ID, teamId: TEAM_ID, teamRole: 'EDITOR' },
+      { enabled: true, botSessionId: 'bot-a', credentialId: credId },
+    )
+
+    expect(reenabled.enabled).toBe(true)
+    expect(reenabled.triggerId).toBe(triggerId.toHexString())
+    expect(createSpy).not.toHaveBeenCalled()
+    expect(deleteSpy).not.toHaveBeenCalled()
+    expect(updateSpy).toHaveBeenCalledTimes(1)
+    expect(updateSpy.mock.calls[0]?.[0]).toBe(triggerId.toHexString())
+    expect(updateSpy.mock.calls[0]?.[1]).toMatchObject({ userId: USER_ID, teamId: TEAM_ID })
+    expect(updateSpy.mock.calls[0]?.[2]).toEqual({ enabled: true })
+  })
+
   test('rejects Viewer role and rejects enabling without a Composio Google Calendar connection', async () => {
     memberSpy.mockResolvedValue({ role: 'VIEWER' } as never)
 
