@@ -3,6 +3,7 @@ import { useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
+import { keepCallMessageVisible } from '../../lib/live-voice/callStore'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
 import { makeAttachmentTurn } from '../agent/panel/attachments'
 import { ChatColumn } from '../agent/panel/ChatColumn'
@@ -143,6 +144,7 @@ export function ChannelPane({
       : null
 
     unsent.current = { key, id }
+    keepCallMessageVisible(channelId, id)
     stickToBottom()
     setReplying(null)
     setSending((posts) => [

@@ -83,7 +83,8 @@ for (const key of Object.getOwnPropertyNames(dom))
 for (const [key, value] of Object.entries(browser))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
 
-const { dismissCall, hangUpCall, startCall } = await import('../../lib/live-voice/callStore')
+const { dismissCall, hangUpCall, keepCallMessageVisible, startCall } =
+  await import('../../lib/live-voice/callStore')
 const { ChannelMessages } = await import('../channels/ChannelMessages')
 const { RetainedConversations } = await import('../agent/panel/Conversation')
 const { ConnectCardContext } = await import('../agent/panel/connectCardContext')
@@ -179,11 +180,20 @@ test('Bot chat drives real callStore: defers messages during call and expands on
   assert.match(container.textContent ?? '', /Earlier hiking plan/)
   assert.equal(container.querySelector('[data-live-voice-transcript-held]'), null)
 
-  // During call: spoken request + Bot reply stay hidden, notice appears, open question stays visible.
-  await draw(during, 'Should I book the trail shuttle?')
+  // During call: spoken request + Bot reply stay hidden, typed message + open question stay visible.
+  await act(() => {
+    keepCallMessageVisible('chat-1', 'typed-1')
+  })
+  const duringWithTyped = [
+    ...during,
+    makePost('typed-1', 'Also pack two headlamps in the checklist.', 2, false),
+  ]
+
+  await draw(duringWithTyped, 'Should I book the trail shuttle?')
   assert.match(container.textContent ?? '', /Earlier hiking plan/)
   assert.doesNotMatch(container.textContent ?? '', /What is the weather for Saturday/)
   assert.doesNotMatch(container.textContent ?? '', /Saturday looks sunny/)
+  assert.match(container.textContent ?? '', /Also pack two headlamps in the checklist\./)
   assert.ok(container.querySelector('[data-live-voice-transcript-held]'))
   assert.match(container.textContent ?? '', /Should I book the trail shuttle/)
 
@@ -326,11 +336,21 @@ test('Task path keeps unresolved require_auth approvals visible while holding sp
     started.at(-1)?.options.onState?.('live')
   })
 
-  // During call: spoken user prompt and text reply stay hidden, while approval button + open question stay visible.
-  await drawTask(withApproval)
+  // During call: spoken prompt and text reply stay hidden, while typed message + approval + open question stay visible.
+  await act(() => {
+    keepCallMessageVisible('task-1', 't-typed-1')
+  })
+  const typedMsg: Message = {
+    id: 't-typed-1',
+    role: 'user',
+    parts: [{ type: 'text', text: 'Keep canary traffic at 10% for now.' }],
+  }
+
+  await drawTask([...withApproval, typedMsg])
   assert.match(container.textContent ?? '', /Inspect staging pods/)
   assert.doesNotMatch(container.textContent ?? '', /Restart staging API/)
   assert.doesNotMatch(container.textContent ?? '', /Staging rollout is healthy/)
+  assert.match(container.textContent ?? '', /Keep canary traffic at 10% for now\./)
   assert.match(container.textContent ?? '', /Restarts staging API deployment/)
   assert.match(container.textContent ?? '', /Approve once/)
   assert.match(container.textContent ?? '', /Proceed to canary\?/)

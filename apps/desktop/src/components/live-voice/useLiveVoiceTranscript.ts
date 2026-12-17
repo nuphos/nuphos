@@ -16,6 +16,7 @@ export function useLiveVoiceTranscript<T extends { id: string }>(
   const call = useLiveCall()
   const callActive = callIsOpen(call) && call.sessionId === sessionId
   const baseline = callActive ? call.baselineMessageIds : undefined
+  const typed = callActive ? call.typedMessageIds : undefined
 
   useEffect(() => {
     if (callActive && ready && baseline === undefined)
@@ -26,8 +27,16 @@ export function useLiveVoiceTranscript<T extends { id: string }>(
   }, [callActive, ready, baseline, sessionId, messages])
 
   const partitioned = useMemo(
-    () => partitionCallMessages(messages, baseline, callActive, keepVisible),
-    [messages, baseline, callActive, keepVisible],
+    () =>
+      partitionCallMessages(
+        messages,
+        baseline,
+        callActive,
+        typed || keepVisible
+          ? (message) => typed?.has(message.id) === true || keepVisible?.(message) === true
+          : undefined,
+      ),
+    [messages, baseline, callActive, typed, keepVisible],
   )
 
   return { callActive, ...partitioned }
