@@ -253,6 +253,9 @@ const KUBERNETES_KEY_BY_PROVIDER: Record<keyof AgentK8sBindings, keyof SelectedA
 
 const KUBERNETES_CREDENTIAL_KEYS = Object.values(KUBERNETES_KEY_BY_PROVIDER)
 
+/** The credential providers whose selection reaches a Kubernetes cluster. */
+export const CLUSTER_PROVIDERS = Object.keys(KUBERNETES_KEY_BY_PROVIDER)
+
 const CLOUD_CREDENTIAL_KEYS: readonly (keyof SelectedAgentCredentials)[] = [
   ...KUBERNETES_CREDENTIAL_KEYS,
   'huaweiAccounts',
