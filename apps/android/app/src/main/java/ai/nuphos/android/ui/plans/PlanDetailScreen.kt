@@ -5,28 +5,23 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,12 +30,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import ai.nuphos.android.model.Plan
 import ai.nuphos.android.model.PlanChatTarget
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalPlansStore
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosTopBar
 import ai.nuphos.android.ui.components.StatusBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -49,7 +48,6 @@ import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlanDetailScreen(
     planId: String,
@@ -78,13 +76,15 @@ fun PlanDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(plan?.displayNumber ?: stringResource(R.string.plans_title_fallback)) },
-                navigationIcon = {
-                    IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.plans_back)) }
-                },
-                actions = {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.plans_actions)) }
+            NuphosTopBar(
+                title = plan?.displayNumber ?: stringResource(R.string.plans_title_fallback),
+                onBack = { nav.popBackStack() },
+                backContentDescription = stringResource(R.string.plans_back),
+            ) {
+                Box {
+                    NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.plans_actions)) { tint ->
+                        Image(painterResource(R.drawable.chat_lucide_ellipsis), contentDescription = null, colorFilter = ColorFilter.tint(tint))
+                    }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         val target = plan?.let { PlanChatTarget.from(it) }
                         if (showsChatActions && target != null) {
@@ -101,8 +101,8 @@ fun PlanDetailScreen(
                             })
                         }
                     }
-                },
-            )
+                }
+            }
         },
         bottomBar = {
             plan?.let { ActionBar(it, showsChatActions, nav) }
