@@ -149,9 +149,19 @@ test('renders the Markdown of a message in the read-only dialog', async () => {
   assert.ok(row)
   await act(async () => {
     row.click()
-    await new Promise((resolve) => setTimeout(resolve, 10))
   })
   const dialog = dom.document.body
+
+  // The dialog renders its Markdown asynchronously.
+  for (
+    let attempt = 0;
+    attempt < 100 && !dialog.querySelector('[data-streamdown="strong"]');
+    attempt++
+  ) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    })
+  }
 
   assert.equal(dialog.querySelector('[data-streamdown="strong"]')?.textContent, 'green')
   assert.equal(dialog.querySelector('[data-streamdown="inline-code"]')?.textContent, 'deploy.log')
