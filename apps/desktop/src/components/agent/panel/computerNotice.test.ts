@@ -37,13 +37,13 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'localStorage', { value: noStore(), configurable: true })
 })
 
-test('the disk banner shows only to people who can free space on the computer', () => {
+test('the disk banner shows to everyone who can free space, which is anyone it is shared with', () => {
   const banner = { kind: 'disk', label: 'Studio Mac', percent: 96, deviceId: 'd1' }
 
   assert.deepEqual(computerNotice(fullComputer('owner')), banner)
   assert.deepEqual(computerNotice(fullComputer('manage')), banner)
+  assert.deepEqual(computerNotice(fullComputer('use')), banner)
   assert.deepEqual(computerNotice(fullComputer(undefined)), banner)
-  assert.equal(computerNotice(fullComputer('use')), null)
 })
 
 test('a disk warning put away stays away until it means something new', () => {
