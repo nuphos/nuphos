@@ -887,13 +887,6 @@ private struct ChannelPostRow: View {
                     if canReact {
                         DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
                     }
-                    if canReadAloud {
-                        if reader.isReading(post.id) {
-                            DesignButton("Stop reading", image: "lucide-square") { reader.stop() }
-                        } else {
-                            DesignButton("Read aloud", image: "lucide-volume-2") { readAloud() }
-                        }
-                    }
                     #if canImport(UIKit)
                     if !post.text.isEmpty {
                         DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
@@ -921,7 +914,6 @@ private struct ChannelPostRow: View {
             if let onReply { Button("Reply", action: onReply) }
             if canReact { Button("Add reaction") { pickingReaction = true } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
-            if canReadAloud { Button(reader.isReading(post.id) ? "Stop reading" : "Read aloud") { toggleReadAloud() } }
         }
     }
 

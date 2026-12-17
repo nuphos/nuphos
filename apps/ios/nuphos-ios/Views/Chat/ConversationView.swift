@@ -583,18 +583,15 @@ struct ConversationView: View {
     }
 
     /// Reads the whole reply aloud, every text part of the message, or stops it (#6007).
-    private func readAloud(_ messageId: String) -> ReadAloudAction {
+    private func toggleReadAloud(_ messageId: String) {
         let reader = ReadAloud.shared
-        let sessionId = session.sessionId
-        return ReadAloudAction(isReading: { reader.isReading(messageId) }) { [session] in
-            if reader.isReading(messageId) { return reader.stop() }
-            guard let message = session.messages.last(where: { $0.id == messageId }) else { return }
-            let text = message.parts.compactMap { part -> String? in
-                if case .text(let p) = part { return p.text }
-                return nil
-            }.joined(separator: "\n\n")
-            reader.read(text, messageId: messageId, sessionId: sessionId)
-        }
+        if reader.isReading(messageId) { return reader.stop() }
+        guard let message = session.messages.last(where: { $0.id == messageId }) else { return }
+        let text = message.parts.compactMap { part -> String? in
+            if case .text(let p) = part { return p.text }
+            return nil
+        }.joined(separator: "\n\n")
+        reader.read(text, messageId: messageId, sessionId: session.sessionId)
     }
 
     /// A message's reactions, with a button to add one next to them.
@@ -636,12 +633,11 @@ struct ConversationView: View {
                                   resolveTransfer: { try await session.transferGroup($0) })
                     .environment(\.visualizePrompt, { draft = $0 })
                     .environment(\.addReaction, done ? addReaction(to: messageId) : nil)
-                    .environment(\.readAloud, done ? readAloud(messageId) : nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Once, under the answer's last text, as Desktop puts them under the message.
                 if done, isLastText(id, of: messageId) {
                     HStack(alignment: .center, spacing: 14) {
-                        ReadAloudButton(messageId: messageId, action: readAloud(messageId).toggle)
+                        ReadAloudButton(messageId: messageId) { toggleReadAloud(messageId) }
                         reactions(on: messageId, trailing: false)
                     }
                 }
