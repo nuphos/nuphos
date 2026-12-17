@@ -132,17 +132,6 @@ class BotPresenceLiveDeviceTest {
     private fun waitFor(text: String) =
         compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun aGroupChatNamesTheBotWhoseComputerIsOffline() {
-        open(args.getString("presenceGroupChat")!!)
-        waitFor("Scribe’s computer is offline.")
-        compose.onNodeWithTag("offline-strip").assertIsDisplayed()
-        // Only the Bot's owner moves it, from its own chat.
-        compose.onNodeWithText("Switch runtime").assertDoesNotExist()
-        // Its title opens the chat's members, as on iOS.
-        compose.onNodeWithTag("chat-title").assertIsDisplayed().assertHasClickAction()
-        shoot("presence-group")
-    }
-
     @Test fun aBotsOwnChatShowsTheTasksOfflineStrip() {
         open(args.getString("presenceBotChat")!!)
         waitFor("The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
@@ -154,15 +143,25 @@ class BotPresenceLiveDeviceTest {
         shoot("presence-bot-chat")
     }
 
+    /** A group chat says nothing above its composer about a member Bot that cannot reply: its members do. */
     @Test fun aGroupChatsMembersShowWhoCanReply() {
         open(args.getString("presenceGroupChat")!!)
-        waitFor("Scribe’s computer is offline.")
-        compose.onNodeWithTag("chat-title").performClick()
+        compose.waitUntil(30_000) { compose.onAllNodesWithTag("chat-title").fetchSemanticsNodes().isNotEmpty() }
+        // Its title opens the chat's members, as on iOS.
+        compose.onNodeWithTag("chat-title").assertIsDisplayed().assertHasClickAction().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("members-sheet").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasTestTag("member-row") and hasAnyDescendant(hasText("Scribe")) and hasAnyDescendant(hasText("Offline")))
-            .assertIsDisplayed()
-        compose.onNode(hasTestTag("member-row") and hasAnyDescendant(hasText("Atlas")) and hasAnyDescendant(hasText("Online")))
-            .assertIsDisplayed()
+        val scribe = hasTestTag("member-row") and hasAnyDescendant(hasText("Scribe")) and hasAnyDescendant(hasText("Offline"))
+        // The chat reads who can reply after it opens: once Scribe reads as offline, the strip would have shown.
+        // A row merges its texts into itself, so they are its descendants only in the unmerged tree.
+        compose.waitUntil(30_000) { compose.onAllNodes(scribe, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(scribe, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasTestTag("member-row") and hasAnyDescendant(hasText("Atlas")) and hasAnyDescendant(hasText("Online")),
+            useUnmergedTree = true).assertIsDisplayed()
         shoot("presence-members")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("members-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("offline-strip").assertDoesNotExist()
+        compose.onNodeWithText("Scribe’s computer is offline.").assertDoesNotExist()
+        shoot("presence-group")
     }
 }

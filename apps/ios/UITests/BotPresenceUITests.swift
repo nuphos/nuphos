@@ -1,6 +1,7 @@
 import XCTest
 
-/// A Bot whose computer is away says so before anyone posts to it: in its own chat and in a group chat.
+/// A Bot whose computer is away says so before anyone posts to it, in its own chat. A group chat
+/// says nothing above its composer: its Bots list shows whether each member Bot can reply.
 final class BotPresenceUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
@@ -126,17 +127,22 @@ final class BotPresenceUITests: XCTestCase {
         responses["GET /agent/conversations/\(id)/participants"] = ["status": 200, "body": ["generalAccess": "none", "participants": people]]
     }
 
-    func testGroupChatNamesTheOfflineBotAndListsPresence() throws {
+    func testGroupChatSaysNothingOfAnOfflineBotAndListsPresence() throws {
         let app = try launch(groupChat, open: "Launch planning")
-        XCTAssertTrue(app.staticTexts["Scribe’s computer is offline."].waitForExistence(timeout: 15),
-                      "The group chat did not name the Bot whose computer is away")
-        shot("bot-presence-ios-group-chat")
+        XCTAssertTrue(app.buttons["bot-details-entry"].waitForExistence(timeout: 15))
         app.buttons["bot-details-entry"].tap()
         let scribe = app.descendants(matching: .any)["channel.bot.scribe"]
         XCTAssertTrue(scribe.waitForExistence(timeout: 10), "The group chat's Bots did not open")
         XCTAssertTrue(scribe.label.contains("Offline"), scribe.label)
         XCTAssertTrue(app.descendants(matching: .any)["channel.bot.atlas"].label.contains("Online"))
         shot("bot-presence-ios-group-bots")
+        // The chat has read Scribe as offline by now, and says nothing of it above the composer.
+        app.buttons["Done"].tap()
+        XCTAssertTrue(scribe.waitForNonExistence(timeout: 10), "The group chat's Bots did not close")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label ENDSWITH %@", "’s computer is offline.")).firstMatch.exists,
+                       "The group chat named a member Bot whose computer is away")
+        XCTAssertFalse(offlineStrip(in: app).exists, "The group chat showed a Bot chat's strip")
+        shot("bot-presence-ios-group-chat")
     }
 
     /// #7214: each Bot that cannot reply shows the backend's sentence under its name, and one plain
