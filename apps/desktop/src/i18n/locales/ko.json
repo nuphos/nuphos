@@ -2170,6 +2170,7 @@
   "Google OAuth client": "Google OAuth 클라이언트",
   "Google OAuth client removed": "Google OAuth 클라이언트를 삭제했습니다",
   "Google OAuth client saved": "Google OAuth 클라이언트를 저장했습니다",
+  "Google account": "Google 계정",
   "Got it": "확인",
   "Grafana URL": "Grafana URL",
   "Grafana URL must start with http(s)://": "Grafana URL은 http(s)://로 시작해야 합니다",

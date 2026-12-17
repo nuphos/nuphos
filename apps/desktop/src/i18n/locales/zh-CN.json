@@ -2170,6 +2170,7 @@
   "Google OAuth client": "Google OAuth 客户端",
   "Google OAuth client removed": "已移除 Google OAuth 客户端",
   "Google OAuth client saved": "已保存 Google OAuth 客户端",
+  "Google account": "Google 账号",
   "Got it": "知道了",
   "Grafana URL": "Grafana 地址",
   "Grafana URL must start with http(s)://": "Grafana 地址必须以 http(s):// 开头",

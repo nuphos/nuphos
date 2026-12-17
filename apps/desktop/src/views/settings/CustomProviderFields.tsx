@@ -19,7 +19,7 @@ import type { CustomProviderAgent, CustomProviderCheck } from '../../api'
 const SIGN_IN: Partial<Record<CustomProviderAgent, string>> = {
   codex: 'OpenAI',
   'claude-code': 'Anthropic',
-  antigravity: 'Google account',
+  antigravity: t('Google account'),
 }
 
 /**
