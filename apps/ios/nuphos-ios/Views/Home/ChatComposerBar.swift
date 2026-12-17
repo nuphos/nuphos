@@ -482,6 +482,8 @@ struct ChatComposerBar<Controls: View>: View {
     private func startDictation() {
         guard dictation == nil, let token = auth.token, let teamId = voiceTeamId else { return }
         focused = false
+        // The microphone takes the audio session; a reply read aloud stops first.
+        ReadAloud.shared.stop()
         let take = VoiceDictation()
         dictation = take
         Task {

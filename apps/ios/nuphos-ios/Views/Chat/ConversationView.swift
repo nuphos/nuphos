@@ -234,6 +234,8 @@ struct ConversationView: View {
         }
         .onDisappear {
             UIEventLog.pageTransition(from: "chat", to: sourcePage)
+            // Read aloud plays only while its conversation is on screen.
+            ReadAloud.shared.stop(inSession: session.sessionId)
         }
         .alert("Rename task", isPresented: $showRename) {
             TextField("Title", text: $renamedTitle)
@@ -290,6 +292,20 @@ struct ConversationView: View {
             ReactionPicker { emoji in
                 let server = session.messages.last { $0.id == target.id }?.reactions ?? []
                 Task { await session.reactions.pick(emoji, on: target.id, server: server) }
+            }
+        }
+        .overlay(alignment: .top) {
+            if ReadAloud.shared.state != .idle, ReadAloud.shared.sessionId == session.sessionId {
+                ReadAloudBar(reader: ReadAloud.shared)
+            } else if let notice = ReadAloud.shared.notice {
+                Text(notice)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.heading)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .glass(in: Capsule())
+                    .padding(.horizontal, 16).padding(.top, 8)
+                    .accessibilityIdentifier("read-aloud.notice")
+                    .task(id: notice) { try? await Task.sleep(for: .seconds(6)); ReadAloud.shared.notice = nil }
             }
         }
         .overlay(alignment: .top) {
@@ -565,6 +581,21 @@ struct ConversationView: View {
         return { reactingTo = ReactionTarget(id: messageId) }
     }
 
+    /// Reads the whole reply aloud, every text part of the message, or stops it (#6007).
+    private func readAloud(_ messageId: String) -> ReadAloudAction {
+        let reader = ReadAloud.shared
+        let sessionId = session.sessionId
+        return ReadAloudAction(isReading: { reader.isReading(messageId) }) { [session] in
+            if reader.isReading(messageId) { return reader.stop() }
+            guard let message = session.messages.last(where: { $0.id == messageId }) else { return }
+            let text = message.parts.compactMap { part -> String? in
+                if case .text(let p) = part { return p.text }
+                return nil
+            }.joined(separator: "\n\n")
+            reader.read(text, messageId: messageId, sessionId: sessionId)
+        }
+    }
+
     /// A message's reactions, with a button to add one next to them.
     private func reactions(on messageId: String, trailing: Bool) -> some View {
         let server = session.messages.last { $0.id == messageId }?.reactions ?? []
@@ -604,6 +635,7 @@ struct ConversationView: View {
                                   resolveTransfer: { try await session.transferGroup($0) })
                     .environment(\.visualizePrompt, { draft = $0 })
                     .environment(\.addReaction, done ? addReaction(to: messageId) : nil)
+                    .environment(\.readAloud, done ? readAloud(messageId) : nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // Once, under the answer's last text, as Desktop puts them under the message.
                 if done, isLastText(id, of: messageId) { reactions(on: messageId, trailing: false) }
