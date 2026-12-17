@@ -17,7 +17,11 @@ const UNAVAILABLE: Record<UnavailableReason, string> = {
 /** Why each selected computer cannot be used, one sentence each. */
 export function explainUnavailable(devices: UnavailableDevice[]): string {
   return devices
-    .map((d) => `Device ${d.deviceId}${d.label ? ` (${d.label})` : ''} ${UNAVAILABLE[d.reason]}.`)
+    .map((d) => {
+      const name = d.label ? `${d.deviceId} (${d.label})` : d.deviceId
+
+      return `Device ${name} ${UNAVAILABLE[d.reason]}.`
+    })
     .join(' ')
 }
 
