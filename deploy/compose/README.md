@@ -194,7 +194,7 @@ docker compose up -d backend
 ```
 
 Google bills the key's project for every call. The backend also limits one call
-to 30 minutes (`VOICE_CALL_MAX_MINUTES`) and uses the model `gemini-4-live`
+to 30 minutes (`VOICE_CALL_MAX_MINUTES`) and uses the model `gemini-3.8-live`
 (`GEMINI_LIVE_MODEL`). To change either, add it to the `backend` service's
 `environment` in `docker-compose.yml`.
 

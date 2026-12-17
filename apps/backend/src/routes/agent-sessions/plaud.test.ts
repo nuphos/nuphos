@@ -127,7 +127,7 @@ describe('GET plaud-accounts/:id/credentials (session)', () => {
   })
 
   test('refuses a member outside the binding allow-list even when selected', async () => {
-    allowList = [new ObjectId().toHexString()]
+    allowList = [new ObjectId().toHexString(), new ObjectId().toHexString()]
     const res = await fetchCredentials()
 
     expect(res.status).toBe(403)

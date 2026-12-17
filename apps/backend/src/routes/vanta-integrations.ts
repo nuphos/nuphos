@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { encryptVantaSecret } from '@/lib/byos/secrets'
 import {
   getVantaAccessToken,
@@ -58,7 +59,9 @@ vantaIntegrationsRoutes.get('/', async (c) => {
     { projection: { vantaIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.vantaIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.vantaIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 vantaIntegrationsRoutes.post(
@@ -95,7 +98,7 @@ vantaIntegrationsRoutes.post(
         encryptedClientSecret: encryptVantaSecret(clientSecret),
       },
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(

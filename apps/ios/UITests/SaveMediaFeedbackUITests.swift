@@ -11,7 +11,8 @@ final class SaveMediaFeedbackUITests: XCTestCase {
         XCUIApplication().resetAuthorizationStatus(for: .photos)
     }
 
-    func testSavingAVideoAndAPhotoShowsTheOutcome() throws {
+    /// A video whose file is gone cannot be saved: the viewer says so and Save stays usable.
+    func testSavingAVideoAndAPhotoShowsTheOutcomeAndAFailedSaveCanBeTriedAgain() throws {
         let app = try launch()
         for name in ["clip.mp4", "wide.png"] {
             try save(name, in: app)
@@ -19,6 +20,11 @@ final class SaveMediaFeedbackUITests: XCTestCase {
             shot("\(name)-saved")
             app.buttons["Done"].tap()
         }
+
+        try save("gone.mp4", in: app)
+        expect("Couldn't save. Try again.", allowing: true, in: app)
+        XCTAssertTrue(app.buttons["media-save"].isEnabled, "Save cannot be tried again")
+        shot("failed")
     }
 
     func testDeniedPhotosAccessPointsToSettings() throws {
@@ -26,15 +32,6 @@ final class SaveMediaFeedbackUITests: XCTestCase {
         try save("wide.png", in: app)
         expect("Allow Photos access in Settings.", allowing: false, in: app)
         shot("denied")
-    }
-
-    /// A video whose file is gone cannot be saved: the viewer says so and Save stays usable.
-    func testAFailedSaveSaysSoAndCanBeTriedAgain() throws {
-        let app = try launch()
-        try save("gone.mp4", in: app)
-        expect("Couldn't save. Try again.", allowing: true, in: app)
-        XCTAssertTrue(app.buttons["media-save"].isEnabled, "Save cannot be tried again")
-        shot("failed")
     }
 
     /// Needs a local server that sends the clip slowly (a Mac's, never production):

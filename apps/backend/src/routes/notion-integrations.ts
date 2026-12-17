@@ -2,8 +2,9 @@ import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import {
   NOTION_VERSION,
   NotionApiError,
@@ -56,7 +57,9 @@ notionIntegrationsRoutes.get('/', async (c) => {
     { projection: { notionIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.notionIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.notionIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 notionIntegrationsRoutes.post(
@@ -92,7 +95,7 @@ notionIntegrationsRoutes.post(
       botId: info.botId,
       encryptedToken: encryptNotionSecret(token),
       createdAt: now,
-      access: await newBindingAccess(c, { now: now }),
+      access: await newBindingAccess(c, { now }),
     }
 
     await teamByosBindings().updateOne(

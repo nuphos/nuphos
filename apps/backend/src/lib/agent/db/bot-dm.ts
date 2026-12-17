@@ -136,7 +136,7 @@ export async function openBotDm(
 
     return { sessionId: derived, created: true }
   }
-  await agentConversations().updateOne({ sessionId }, { $set: { botToBot: true } })
+  await agentConversations().updateOne({ sessionId }, { $set: { botToBot: true, watcherIds: [] } })
 
   return { sessionId, created: true }
 }

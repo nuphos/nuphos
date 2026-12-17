@@ -247,6 +247,9 @@ enum CredentialScopeTests {
         #expect(github.allSatisfy(shown.contains), "An unset GitHub key reaches every installation")
         #expect(!shown.contains(aws2), "Other kinds show only what is stored")
         #expect(asked.reaching(nil) == asked, "Nothing to fill before the catalog loads")
+        // Only empty lists stored: GitHub is still unset, so still every installation.
+        let emptyAWS = CredentialSelection(json: JSONValue.parse(#"{"awsRoleIds":[]}"#)!).reaching(team)
+        #expect(github.allSatisfy(emptyAWS.contains), "An unset GitHub key beside an empty list reaches every installation")
         // Unticking one installation stores the rest as a list.
         shown.toggle(github[0])
         #expect(shown.json["githubInstallationIds"]?.arrayValue?.compactMap(\.stringValue) == ["177"])

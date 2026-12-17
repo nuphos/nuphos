@@ -109,6 +109,11 @@ removes the old connection.
 - **The Bot says Vercel needs to reconnect.** Vercel no longer accepts the
   connection. An Admin connects Vercel again, then removes the old
   connection.
+- **The Bot says Vercel denied the call (`vercel_permission_denied`).** The
+  connection or your Vercel account lacks the permission or scope for that
+  action, for example listing teams or reading runtime logs. Enable the scope on
+  the Vercel integration or ask a Vercel team owner for access. Reconnecting
+  does not help unless the scope changed.
 - **Every request on a connection fails.** Someone may have removed the Nuphos
   integration in Vercel. An Admin connects Vercel again, then removes the
   old connection.

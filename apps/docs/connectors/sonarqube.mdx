@@ -5,9 +5,11 @@ description: "Inspect and triage quality gates, issues and hotspots through a co
 
 Create a **User token** under **My Account → Security** on the intended SonarQube
 instance. Prefer a dedicated service user. With only the project read permissions
-needed for the review, the agent can read but not triage; to let it triage, also
-give that user **Administer Issues** and **Administer Security Hotspots** on those
-projects. An analysis token is not a substitute for all Web API reads.
+needed for the review, the agent can read, assign and comment on issues and
+hotspots and tag issues, but cannot mark an issue accepted, won't fix or false
+positive, change its severity or type, or change a hotspot's status. To let it do
+that, also give that user **Administer Issues** and **Administer Security Hotspots**
+on those projects. An analysis token is not a substitute for all Web API reads.
 
 Open **Connectors → Connect → SonarQube** as an Administrator. Enter a label, the
 instance URL and the user token. Nuphos validates it against that instance and

@@ -36,10 +36,15 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    func testASignedOutRuntimeOnYourComputerSignsInFromThePhone() {
+    /// The row says only that it is signed out, as Desktop's does: where it signs in is the
+    /// page it opens, from the phone on a computer you manage (#5852).
+    func testASignedOutRuntimeOnYourComputerSaysOnlySignedOutAndSignsInFromThePhone() {
         let app = launch()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30), "The signed-out runtime is not listed")
+        XCTAssertTrue(row.label.contains("Signed out"), "The row does not say it is signed out: \(row.label)")
+        XCTAssertFalse(row.label.contains("on that computer"), "The row says to sign in on that computer: \(row.label)")
+        attach(app, "signed-out-row")
         row.tap()
 
         let start = app.buttons["Sign In"]
@@ -51,17 +56,6 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         let code = app.textFields["Authorization code"]
         XCTAssertTrue(page.waitForExistence(timeout: 15) || code.exists, "The sign-in did not start")
         attach(app, "own-computer-sign-in-started")
-    }
-
-    /// The row says only that it is signed out, as Desktop's does: where it signs in is the
-    /// page it opens, from the phone on a computer you manage (#5852).
-    func testASignedOutRowDoesNotSendYouToTheComputer() {
-        let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The signed-out runtime is not listed")
-        XCTAssertTrue(row.label.contains("Signed out"), "The row does not say it is signed out: \(row.label)")
-        XCTAssertFalse(row.label.contains("on that computer"), "The row says to sign in on that computer: \(row.label)")
-        attach(app, "signed-out-row")
     }
 
     func testATeammatesComputerStillAsksItsOwner() {

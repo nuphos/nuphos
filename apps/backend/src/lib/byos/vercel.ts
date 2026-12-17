@@ -136,9 +136,14 @@ export async function verifyVercelConnection(accountId: string, userId: string) 
   }
 }
 
-/** A tool error carrying HTTP 401: the upstream token was revoked or expired. */
+/**
+ * A tool error showing the upstream token was revoked or expired: either a JSON
+ * error with HTTP 401, or Composio's plain string embedding Vercel's
+ * `"invalidToken":true` 403 body (a one-hour token that was never renewed).
+ */
 export function vercelTokenRevoked(error: unknown): boolean {
   if (typeof error !== 'string') return false
+  if (/"invalidToken"\s*:\s*true/u.test(error)) return true
   try {
     const parsed: unknown = JSON.parse(error)
 
@@ -150,6 +155,11 @@ export function vercelTokenRevoked(error: unknown): boolean {
   } catch {
     return false
   }
+}
+
+/** A tool error where Vercel accepted the token but refused the call (403, missing permission or scope). */
+export function vercelPermissionDenied(error: unknown): boolean {
+  return typeof error === 'string' && /\(403\)|don't have permission/iu.test(error)
 }
 
 export async function executeVercelTool(
@@ -182,13 +192,19 @@ export async function executeVercelTool(
     version: VERSION,
   })
 
-  // A revoked or expired Vercel token comes back as a 401 tool error while
+  // A revoked or expired Vercel token comes back as a 401 or `invalidToken` 403 tool error while
   // Composio still reports the account ACTIVE. Only reconnecting recovers from that.
   if (!result.successful && vercelTokenRevoked(result.error))
     throw new AppError(
       403,
       'vercel_reconnect_required',
       'Vercel no longer accepts this connection; connect Vercel again and remove this one',
+    )
+  if (!result.successful && vercelPermissionDenied(result.error))
+    throw new AppError(
+      403,
+      'vercel_permission_denied',
+      `Vercel denied this call: the connection or the Vercel account lacks the required permission or scope (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
     )
   if (!result.successful)
     throw new AppError(

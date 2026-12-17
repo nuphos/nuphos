@@ -1,3 +1,3 @@
-Feature: Talk to a Bot with live voice in 1:1 chats. Browse and view your team's Boards. Mermaid diagrams render inline, and Bot chats show a working indicator while a Bot is thinking.
+Feature: Talk to a Bot with live voice in 1:1 chats, with a newer default voice model. Browse and view your team's Boards. Connectors are now one catalog with a My connections list. Mermaid diagrams render inline, and Bot chats show a working indicator while a Bot is thinking.
 
-Fix: Bots without a 1:1 chat stay listed after being added to a group, and a Trigger's details no longer reopen after going back.
+Fix: Bot-to-Bot chats no longer show in the Bots list, Bots without a 1:1 chat stay listed after being added to a group, a Trigger's details no longer reopen after going back, and Board item handling is stricter.

@@ -3,8 +3,9 @@ import { createHash, randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { canSeeBinding, visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildPlaudAuthorizeUrl,
   invalidatePlaudAccessToken,
@@ -64,7 +65,7 @@ export function requirePlaudAccount(): MiddlewareHandler<{ Variables: PlaudAccou
     )
     const binding = findPlaudAccount(doc?.plaudAccounts, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'plaud_account_not_bound',
@@ -99,7 +100,7 @@ plaudAccountsRoutes.get('/', async (c) => {
     { projection: { plaudAccounts: 1 } },
   )
 
-  return c.json({ accounts: (doc?.plaudAccounts ?? []).map(publicView) })
+  return c.json({ accounts: visibleBindings(doc?.plaudAccounts, c.get('userId')).map(publicView) })
 })
 
 plaudAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {

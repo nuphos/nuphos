@@ -3,7 +3,7 @@ title: "SonarQube"
 description: "透過受控伺服器端代理檢視並分類處理品質關卡、問題與熱點。"
 ---
 
-在預定的 SonarQube 執行個體上，於 **My Account → Security** 底下建立一個 **User token**。建議使用專用的服務使用者。只給予檢閱所需的專案讀取權限時，代理只能讀取、無法分類處理；若要讓代理分類處理，請再為這個使用者在相關專案上授予 **Administer Issues** 與 **Administer Security Hotspots** 權限。分析權杖無法取代所有 Web API 讀取。
+在預定的 SonarQube 執行個體上，於 **My Account → Security** 底下建立一個 **User token**。建議使用專用的服務使用者。只給予檢閱所需的專案讀取權限時，代理可以讀取問題與熱點、指派它們並加上留言，也能為問題加上標籤，但無法把問題標為 accepted、won't fix 或 false positive，無法變更問題的嚴重程度或類型，也無法變更熱點的狀態。若要讓代理執行這些操作，請再為這個使用者在相關專案上授予 **Administer Issues** 與 **Administer Security Hotspots** 權限。分析權杖無法取代所有 Web API 讀取。
 
 以管理員身分開啟 **連接器 → 連接 → SonarQube**。輸入標籤、執行個體網址與使用者權杖。Nuphos 會向該執行個體驗證權杖，並以加密方式儲存。這個連接器不會上傳原始碼進行分析。
 

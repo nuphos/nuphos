@@ -3,22 +3,20 @@ import XCTest
 /// Desktop's Credentials and Computers pickers each lead with an All switch: everything the owner
 /// can use, ones added later included. The iOS pickers had only Select all. Synthetic accounts only.
 final class AllSwitchPickerUITests: XCTestCase {
-    func testCredentialsPickerHasAllSwitch() throws {
+    func testCredentialsAndComputersPickersHaveAllSwitch() throws {
         let app = try launch()
         open(app, "Choose Credentials")
         XCTAssertTrue(app.staticTexts["preview-org"].waitForExistence(timeout: 5))
         keep(app, "Credentials picker")
-        let all = app.switches["All credentials"]
-        XCTAssertTrue(all.exists, "The Credentials picker needs an All credentials switch")
-    }
+        let credentials = app.switches["All credentials"]
+        XCTAssertTrue(credentials.exists, "The Credentials picker needs an All credentials switch")
+        app.navigationBars.buttons["Done"].tap()
 
-    func testComputersPickerHasAllSwitch() throws {
-        let app = try launch()
         open(app, "Choose computers")
         XCTAssertTrue(app.staticTexts["Demo MacBook"].waitForExistence(timeout: 5))
         keep(app, "Computers picker")
-        let all = app.switches["All computers"]
-        XCTAssertTrue(all.exists, "The Computers picker needs an All computers switch")
+        let computers = app.switches["All computers"]
+        XCTAssertTrue(computers.exists, "The Computers picker needs an All computers switch")
     }
 
     /// A conversation stored with All shows the switch on and no list, as on the desktop.

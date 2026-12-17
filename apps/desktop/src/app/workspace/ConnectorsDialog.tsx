@@ -25,9 +25,7 @@ import type { UserInfo } from '../../types'
 import type { ConnectorHeader } from '../../views/cloud/connector-header'
 import type { ConnectorInfoContext } from '../scopeContent/connectorInfoActions'
 
-const ignoreCount = () => {
-  // The dialog has no toolbar to show the list's row count on.
-}
+const ignoreCount = () => undefined
 
 /**
  * Connectors, as a dialog over whatever the pane shows: the list, or one
@@ -178,9 +176,12 @@ function ConnectorDetail({
     return (
       <ManagedConnectorInfoView
         teamId={info.scope.teamId}
-        connector={info.accounts?.managedConnectors?.find((i) => i.id === detail.connectorId)}
+        currentUserId={user.id}
+        connector={info.accounts?.managedConnectors?.find((i) => i.id === 'monid')}
+        ownIntegrations={info.accounts?.monid ?? []}
         onExit={() => onDetailChange(null)}
         onConnectionsChanged={ws.refreshConnectors}
+        onOpenSettingsSection={onOpenSettingsSection}
       />
     )
   }
@@ -252,6 +253,7 @@ function ConnectorsList({
       onpremClusters={accounts?.onprem ?? []}
       upstashAccounts={accounts?.upstash ?? []}
       resendIntegrations={accounts?.resend ?? []}
+      monidIntegrations={accounts?.monid ?? []}
       trelloIntegrations={accounts?.trello ?? []}
       instaboxAccounts={accounts?.instabox ?? []}
       managedConnectors={accounts?.managedConnectors ?? []}

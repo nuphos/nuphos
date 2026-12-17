@@ -60,6 +60,23 @@ async function showCredentialRows(page: Page) {
   if ((await toggleAll.getAttribute('aria-checked')) === 'true') await toggleAll.click()
 }
 
+async function closeMonidDialog(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Monid', exact: true }).waitFor({ state: 'detached' })
+}
+
+async function fetchSignedInUserId(stack: Stack): Promise<string> {
+  const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
+    headers: { authorization: `Bearer ${stack.token}` },
+  })
+  const meBody = (await meRes.json()) as { user?: { id: string }; id?: string }
+  const userId = meBody.user?.id ?? meBody.id ?? ''
+
+  assert.ok(userId, 'signed-in user id from /auth/me')
+
+  return userId
+}
+
 async function fetchMonidUsage(
   stack: Stack,
   token: string,
@@ -122,17 +139,11 @@ export const managedConnectorScenarios: Scenario[] = [
         await page.getByText('$4.58', { exact: true }).waitFor()
         await page.getByText('Read-only · no API key needed', { exact: true }).waitFor()
         assert.equal(await page.getByRole('button', { name: 'Disconnect', exact: true }).count(), 0)
-        await page.keyboard.press('Escape')
-        await page.getByRole('dialog').waitFor({ state: 'detached' })
+        await closeMonidDialog(page)
 
         // 2. Start a conversation and verify real server-side enforcement when toggling Monid in picker.
-        const meRes = await fetch(`${stack.apiUrl}/auth/me`, {
-          headers: { authorization: `Bearer ${stack.token}` },
-        })
-        const meBody = (await meRes.json()) as { user?: { id: string }; id?: string }
-        const userId = meBody.user?.id ?? meBody.id ?? ''
+        const userId = await fetchSignedInUserId(stack)
 
-        assert.ok(userId, 'signed-in user id from /auth/me')
         await newTask(page)
         await send(page, 'E2E_DELIVERY:monid-picker-enforcement')
         await page.getByText('ACK E2E_DELIVERY:monid-picker-enforcement').waitFor()
@@ -196,6 +207,91 @@ export const managedConnectorScenarios: Scenario[] = [
           await db.collection('monid_spend').deleteOne({ _id: process.argv[3] })`,
           stack.teamId,
           spendId,
+        )
+      }
+    },
+  },
+  {
+    name: 'Monid own API key connects via Nuphos Vault, appears in picker, and disconnects cleanly',
+    run: async (page, stack) => {
+      const userId = await fetchSignedInUserId(stack)
+      const fakeKey = 'monid_e2e_synthetic_vault_key_98765'
+
+      try {
+        await page.getByRole('button', { name: 'Connectors', exact: true }).click()
+        const dialog = page.getByRole('dialog', { name: 'Connectors', exact: true })
+
+        await dialog.getByRole('combobox').fill('monid')
+        await page.getByRole('option', { name: /Monid/ }).click()
+
+        await page.getByRole('button', { name: 'Connect API key' }).first().click()
+        const bindDialog = page.getByRole('dialog', { name: 'Connect Monid API key', exact: true })
+
+        await bindDialog.waitFor()
+        const enrollBtn = bindDialog.getByRole('button', { name: 'Add this computer to Vault' })
+        const labelInput = bindDialog.getByPlaceholder('e.g. Acme Monid')
+
+        await enrollBtn.or(labelInput).waitFor()
+        if (await enrollBtn.isVisible()) {
+          await enrollBtn.click()
+        }
+        await labelInput.waitFor()
+        await labelInput.fill('Acme Monid')
+        await bindDialog.getByPlaceholder('Paste your Monid API key').fill(fakeKey)
+        await bindDialog.getByRole('button', { name: 'Connect', exact: true }).click()
+        await bindDialog.waitFor({ state: 'detached' })
+
+        await page.getByText('Acme Monid', { exact: true }).waitFor()
+        await page.getByText('Vault · monid-acme-monid', { exact: true }).waitFor()
+
+        // Verify MongoDB stores only ciphertext in vault_items and only a Vault reference on the team.
+        const dbCheck = inDatabase(
+          stack,
+          `const teamDoc = await db.collection('team_byos_bindings').findOne({ _id: new ObjectId(process.argv[2]) })
+          const vaultDoc = await db.collection('vault_items').findOne({ userId: process.argv[3], name: 'monid-acme-monid' })
+          console.log(JSON.stringify({ teamDoc, vaultDoc }))`,
+          stack.teamId,
+          userId,
+        )
+
+        assert.ok(!dbCheck.includes(fakeKey), 'raw Monid API key must never appear in MongoDB')
+        const parsed = JSON.parse(dbCheck) as {
+          teamDoc?: { monidIntegrations?: { label: string; vaultItemName: string }[] }
+          vaultDoc?: { ciphertext?: string }
+        }
+
+        assert.equal(parsed.teamDoc?.monidIntegrations?.[0]?.label, 'Acme Monid')
+        assert.equal(parsed.teamDoc?.monidIntegrations?.[0]?.vaultItemName, 'monid-acme-monid')
+        assert.ok(parsed.vaultDoc?.ciphertext, 'vault_items must hold encrypted ciphertext')
+
+        // Close Connectors and verify Vault-backed Monid appears in the conversation Credentials picker.
+        await closeMonidDialog(page)
+        await page.getByRole('button', { name: 'Credentials', exact: true }).last().click()
+        await showCredentialRows(page)
+        await page.getByRole('menuitemcheckbox', { name: /Acme Monid · Vault/ }).waitFor()
+        await page.keyboard.press('Escape')
+
+        // Re-open Monid detail and disconnect; Vault item remains untouched.
+        await page.getByRole('button', { name: 'Connectors', exact: true }).click()
+        await dialog.getByRole('combobox').fill('monid')
+        await page.getByRole('option', { name: /Monid/ }).click()
+        await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+        await page
+          .getByRole('alertdialog')
+          .getByRole('button', { name: 'Disconnect', exact: true })
+          .click()
+        await page.getByText('No personal or team Monid API key connected yet.').waitFor()
+        await closeMonidDialog(page)
+      } finally {
+        inDatabase(
+          stack,
+          `await db.collection('team_byos_bindings').updateOne(
+            { _id: new ObjectId(process.argv[2]) },
+            { $pull: { monidIntegrations: { vaultItemName: 'monid-acme-monid' } } },
+          )
+          await db.collection('vault_items').deleteOne({ userId: process.argv[3], name: 'monid-acme-monid' })`,
+          stack.teamId,
+          userId,
         )
       }
     },

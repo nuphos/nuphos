@@ -1,11 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  accessView,
+  canDisconnectBinding,
+  canEditAccess,
+  canSeeBinding,
   canUseAllowList,
   canUseBinding,
   createBinderOnlyAccess,
   createDefaultAccess,
   isPrivateAccess,
+  visibleBindings,
 } from './access'
 
 describe('createBinderOnlyAccess', () => {
@@ -72,5 +77,89 @@ describe('canUseBinding', () => {
   test('other roles need to be on the list', () => {
     expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u3', 'EDITOR')).toBe(false)
     expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u2', 'VIEWER')).toBe(false)
+  })
+})
+
+describe('accessView', () => {
+  test("reads a binding as its owner's personal one or shared with the team", () => {
+    expect(accessView(access(['u1'], 'u1'))).toMatchObject({
+      memberAllowList: ['u1'],
+      ownerUserId: 'u1',
+    })
+    expect(accessView(access(['*'], 'u1'))).toMatchObject({
+      memberAllowList: ['*'],
+      ownerUserId: 'u1',
+    })
+  })
+
+  test('reads an older list the way retire-binding-member-lists converts it', () => {
+    expect(accessView(access(['u1', 'u2'], 'u1')).memberAllowList).toEqual(['*'])
+    expect(accessView(access(['u1', 'u2'])).memberAllowList).toEqual(['*'])
+    expect(accessView(access(['u2'], 'u1')).memberAllowList).toEqual(['*'])
+    expect(accessView(access(['u1']))).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
+    expect(accessView(access([], 'u1'))).toMatchObject({ memberAllowList: [], ownerUserId: 'u1' })
+    expect(accessView(access([]))).toMatchObject({ memberAllowList: ['*'], ownerUserId: null })
+  })
+})
+
+describe('canSeeBinding', () => {
+  test('everyone sees a shared binding', () => {
+    expect(canSeeBinding(access(['*'], 'u1'), 'u2')).toBe(true)
+    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u3')).toBe(true)
+    expect(canSeeBinding(undefined, 'u2')).toBe(true)
+  })
+
+  test('only its owner sees a personal binding, with no exception for admins', () => {
+    expect(canSeeBinding(access(['u1'], 'u1'), 'u1')).toBe(true)
+    expect(canSeeBinding(access(['u1'], 'u1'), 'admin')).toBe(false)
+    expect(canSeeBinding(access(['u1']), 'admin')).toBe(false)
+    expect(canSeeBinding(access([], 'u1'), 'u1')).toBe(true)
+  })
+
+  test('everyone sees an emptied list with no owner, so an Admin can disconnect it', () => {
+    expect(canSeeBinding(access([]), 'admin')).toBe(true)
+    expect(canSeeBinding(access([]), 'u2')).toBe(true)
+    expect(canUseBinding(access([]), 'admin', 'ADMINISTRATOR')).toBe(false)
+  })
+
+  test('visibleBindings keeps only what the member may see', () => {
+    const items = [
+      { id: 'mine', access: access(['u1'], 'u1') },
+      { id: 'theirs', access: access(['u2'], 'u2') },
+      { id: 'shared', access: access(['*'], 'u2') },
+      { id: 'legacy' },
+    ]
+
+    expect(visibleBindings(items, 'u1').map((item) => item.id)).toEqual([
+      'mine',
+      'shared',
+      'legacy',
+    ])
+    expect(visibleBindings(undefined, 'u1')).toEqual([])
+  })
+})
+
+describe('canEditAccess', () => {
+  test('only the member who connected a binding may switch its type', () => {
+    expect(canEditAccess(access(['u1'], 'u1'), 'u1')).toBe(true)
+    expect(canEditAccess(access(['*'], 'u1'), 'u1')).toBe(true)
+    expect(canEditAccess(access(['u1']), 'u1')).toBe(true)
+    expect(canEditAccess(access(['*'], 'u1'), 'admin')).toBe(false)
+    expect(canEditAccess(access(['u1'], 'u1'), 'admin')).toBe(false)
+    expect(canEditAccess(access(['*']), 'admin')).toBe(false)
+  })
+})
+
+describe('canDisconnectBinding', () => {
+  test('its owner disconnects a personal binding, not an admin', () => {
+    expect(canDisconnectBinding(access(['u1'], 'u1'), 'u1', 'EDITOR')).toBe(true)
+    expect(canDisconnectBinding(access(['u1'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(false)
+    expect(canDisconnectBinding(access(['u1']), 'admin', 'ADMINISTRATOR')).toBe(false)
+  })
+
+  test('admins disconnect a shared binding or one with no owner, as before', () => {
+    expect(canDisconnectBinding(access(['*'], 'u1'), 'admin', 'ADMINISTRATOR')).toBe(true)
+    expect(canDisconnectBinding(access(['*'], 'u1'), 'u1', 'EDITOR')).toBe(false)
+    expect(canDisconnectBinding(access([]), 'admin', 'ADMINISTRATOR')).toBe(true)
   })
 })

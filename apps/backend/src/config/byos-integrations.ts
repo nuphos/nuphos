@@ -232,6 +232,12 @@ export function byosIntegrationsConfig() {
       // that endpoint refuses every delivery.
       webhookSecret: optional('NUPHOS_COMPOSIO_WEBHOOK_SECRET'),
     },
+    vercel: {
+      // The deployment's own Vercel integration; the backend renews 1-hour tokens with it.
+      clientId: optional('VERCEL_CLIENT_ID'),
+      clientSecret: optional('VERCEL_CLIENT_SECRET'),
+      apiBaseUrl: 'https://api.vercel.com',
+    },
     linear: {
       // OAuth2 app the team authorises against. Linear has a single hosted
       // instance, so unlike GitLab there are no per-binding client overrides.

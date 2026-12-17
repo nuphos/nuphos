@@ -158,18 +158,6 @@ export async function openGroup(teamId: string, userId: string, title: string) {
   return sessionId
 }
 
-/** Whether these Bots are one Bot, and a teammate's: asked alone, it is their direct chat. */
-export async function onlyTeammatesBot(ids: string[], userId: string) {
-  if (ids.length !== 1) return false
-
-  return Boolean(
-    await agentConversations().findOne(
-      { sessionId: ids[0], userId: { $ne: userId } },
-      { projection: { _id: 1 } },
-    ),
-  )
-}
-
 // A refusal is the answer the agent needs, so it gets the reason.
 export function answer(work: Promise<unknown>) {
   return work.then(toolResult, (error: unknown) =>

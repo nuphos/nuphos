@@ -1,12 +1,13 @@
 import { ObjectId } from 'mongodb'
 
+import { canSeeBinding } from '@/lib/byos/access'
 import { findVercelIntegration } from '@/lib/byos/vercel'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { canRequestUseBinding } from '@/middleware/auth/binding-access'
 
-import type { BindingAccess, VercelIntegrationBinding } from '@/models'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
+import type { BindingAccess, VercelIntegrationBinding } from '@/models'
 import type { MiddlewareHandler } from 'hono'
 
 export type VercelIntegrationVariables = TeamAuthVariables & {
@@ -33,7 +34,7 @@ export function requireVercelIntegration(): MiddlewareHandler<{
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const binding = await findVercelIntegration(teamId, new ObjectId(param))
 
-    if (!binding) {
+    if (!binding || !canSeeBinding(binding.access, c.get('userId'))) {
       throw new AppError(
         404,
         'vercel_integration_not_bound',

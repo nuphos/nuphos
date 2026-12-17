@@ -105,6 +105,23 @@ test('a Bot’s owner sees the chats teammates brought it into, direct or group 
   expect(await botGuestChats('bot', 'owner', 'other-team')).toBeNull()
 })
 
+test('the owner reads, on either Bot’s page, the Bot DM of their own two Bots', async () => {
+  await seed('bot-2', 'owner', { avatar: '09-ada', public: true })
+  await seed('pair-dm', 'owner', chat('bot', { messageCount: 1, botToBot: true }))
+  await addChannelAgent('pair-dm', 'bot-2', 'owner')
+  await post('pair-dm', 'owner', 0, 'bot')
+
+  const own = (await botGuestChats('bot', 'owner', 'team'))?.find(
+    (one) => one.sessionId === 'pair-dm',
+  )
+
+  expect(own).toMatchObject({ own: true, botToBot: true, bots: ['bot', 'bot-2'] })
+  expect(
+    (await botGuestChats('bot-2', 'owner', 'team'))?.some((one) => one.sessionId === 'pair-dm'),
+  ).toBe(true)
+  expect(await readable('pair-dm')).toEqual(['from bot'])
+})
+
 test('the owner also reads, whole, the chats their Bot opened with a teammate’s Bot', async () => {
   await seed('mate-bot', 'mate', { avatar: '08-ada', public: true })
   await seed('bot-dm', 'owner', chat('bot', { messageCount: 2, botToBot: true }))

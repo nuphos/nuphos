@@ -76,7 +76,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   gcp: {
     name: 'Google Cloud / Firebase',
     description: t(
-      'GKE, Compute, Cloud Run, IAM. Firebase project and app inventory through the same service account.',
+      'GKE, Compute, Cloud Run, IAM. Firebase projects, Hosting, Firestore, Auth and Remote Config through the same service account.',
     ),
   },
   cloudflare: { name: 'Cloudflare', description: t('DNS, Workers, R2, Pages, D1, KV.') },
@@ -117,7 +117,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
-  supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },
+  supabase: { name: 'Supabase', description: t('Projects, tables, logs, SQL & Edge Functions.') },
   vercel: { name: 'Vercel', description: t('Projects, deployments, logs & domains.') },
   canva: { name: 'Canva', description: t('Designs, folders, assets & comments.') },
   resend: { name: 'Resend', description: t('Send transactional email.') },

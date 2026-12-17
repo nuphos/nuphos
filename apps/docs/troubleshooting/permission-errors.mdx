@@ -86,17 +86,17 @@ open Tasks on that computer are closed.
 
 ## Connection errors
 
-Each connection has a list of members who can use it.
+Each connection is either a personal connector or a shared connector.
 
-- A new connection is **private**: only the person who connected it can use
+- A new connection is a **personal connector**: only the person who connected it can use
   it.
-- A private connection belongs to its owner alone. Even an Admin can't use
+- A personal connection belongs to its owner alone. Even an Admin can't use
   it.
-- An Admin can use any connection that is shared with the team or with
-  specific people.
+- A **shared connector** can be used by every team member except Viewers,
+  Admins included.
 - A Viewer can use a non-cloud
-  connection that is private to them alone (not lists shared with other
-  members, and never GitHub or GitLab), and use their own personal accounts.
+  connection that is personal to them (never a shared one, and never GitHub
+  or GitLab), and use their own personal accounts.
   A Viewer never receives cloud credentials, kubeconfigs, or GitHub or
   GitLab tokens.
 
@@ -106,17 +106,18 @@ Chat** or a teammate's chat with a **Bot**, the Bot runs as its own owner,
 so the Bot's owner must be allowed to use the connection (and it must be
 selected for the Bot). In both cases, the Admin exception does not apply.
 
-{/* shot: connector-access — The member list of a connection, with two members allowed */}
+{/* shot: connector-access — a connection's Connector type section, a shared connector */}
 
 <Steps>
   <Step title="Find the connection">
     Open **Connectors** and find the account the Bot or Task needs.
   </Step>
   <Step title="Ask to be added">
-    If it is private, ask its owner to share it with you. If it is shared, ask an
-    Admin. For a shared Task owned by a teammate, both you and the Task's owner
-    must be on the list; for a Bot in a group chat, the Bot's owner must be on
-    the list.
+    If it is a personal connector, ask the member who connected it to switch
+    it to a shared connector. For a
+    shared Task owned by a teammate, both you and the Task's owner must be
+    allowed to use it; for a Bot in a group chat, the Bot's owner must be
+    allowed to use it.
   </Step>
   <Step title="Send the message again">
     Ask the Bot or Task to try again.
