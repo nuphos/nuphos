@@ -127,6 +127,35 @@ fun NuphosButton(
     }
 }
 
+/**
+ * The secondary button: a sunken rounded rectangle with a primary label, for an action beside or
+ * instead of the main one, as iOS's plain form button. Pressed and disabled as [NuphosButton].
+ */
+@Composable
+fun NuphosSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    Row(
+        modifier = modifier
+            .scale(NuphosButtonDefaults.scaleFor(pressed, enabled))
+            .clip(NuphosTheme.shapes.button)
+            .background(NuphosTheme.colors.sunken)
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .defaultMinSize(minHeight = NuphosButtonDefaults.MinHeight)
+            .padding(NuphosButtonDefaults.ContentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = text,
+            style = NuphosButtonDefaults.TextStyle.copy(
+                color = if (enabled) NuphosTheme.colors.textPrimary else NuphosTheme.colors.textTertiary,
+                textAlign = TextAlign.Center,
+            ),
+        )
+    }
+}
+
 @Preview(showBackground = true, backgroundColor = 0xFFF5F4F2)
 @Composable
 private fun NuphosButtonPreview() {
@@ -134,6 +163,7 @@ private fun NuphosButtonPreview() {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NuphosButton(text = "Continue", onClick = {}, modifier = Modifier.defaultMinSize(minWidth = 280.dp))
             NuphosButton(text = "Continue", onClick = {}, enabled = false, modifier = Modifier.defaultMinSize(minWidth = 280.dp))
+            NuphosSecondaryButton(text = "Sign In Again", onClick = {}, modifier = Modifier.defaultMinSize(minWidth = 280.dp))
             NuphosButton(
                 text = "Continue with Google",
                 onClick = {},

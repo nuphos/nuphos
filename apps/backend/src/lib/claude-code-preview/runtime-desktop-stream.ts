@@ -58,6 +58,10 @@ export function runtimeDesktopEvents(
     { ...device, actorId: viewer, purpose: tab ? 'browserView' : 'vnc' },
     deps,
   )
+  // A viewer's hello can come before the computer's stream is open, and nothing can be sent until it is.
+  const opened = new Promise<void>((resolve) => {
+    stream.addEventListener('open', () => resolve())
+  })
   const input = clientInputFilter()
   let holding = false
   // The viewer asked for WebRTC and this computer can serve it: only then do signals pass.
@@ -78,8 +82,9 @@ export function runtimeDesktopEvents(
         rtc: signaling ? { kind: 'config', iceServers: servers } : { kind: 'unsupported' },
       }),
     )
-    if (signaling)
-      stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'config', iceServers: servers } }))
+    if (!signaling) return
+    await opened
+    stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'config', iceServers: servers } }))
   }
   const close = () => {
     stopRecheck()

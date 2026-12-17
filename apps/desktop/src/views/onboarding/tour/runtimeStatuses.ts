@@ -25,7 +25,7 @@ export function runtimeStatuses(
 
 /** On this computer: signed in or not, or found by a development build's look for its tool. */
 const installed = (status: LocalAgentStatus) =>
-  status === 'ready' || status === 'signed-out' || status === 'found'
+  status === 'ready' || status === 'signed-out' || status === 'unknown' || status === 'found'
 
 /** The runtimes on this computer, in the order Nuphos lists them. */
 export const installedRuntimes = (statuses: RuntimeStatuses) =>
@@ -36,6 +36,7 @@ export const STATUS_TEXT: Record<LocalAgentStatus, () => string> = {
   ready: () => t('Signed in and ready to use'),
   checking: () => t('Checking installation and sign-in…'),
   'signed-out': () => t('Sign in to use your subscription'),
+  unknown: () => t('Could not tell if it is signed in'),
   missing: () => t('Install this runtime to get started'),
   found: () => t('Installed. Development builds don’t check sign-in.'),
   unavailable: () => t('Local runtime detection is unavailable'),

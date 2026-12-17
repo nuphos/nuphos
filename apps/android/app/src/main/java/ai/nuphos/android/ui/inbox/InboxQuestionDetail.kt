@@ -14,6 +14,7 @@ import ai.nuphos.android.ui.chats.QuestionFormFooter
 import ai.nuphos.android.ui.chats.QuestionOptions
 import ai.nuphos.android.ui.chats.QuestionSourceRow
 import ai.nuphos.android.ui.chats.SetAside
+import ai.nuphos.android.ui.chats.QuestionDesktopSignIn
 import ai.nuphos.android.ui.chats.cardReplies
 import ai.nuphos.android.ui.chats.ownCredentialName
 import ai.nuphos.android.ui.chats.rememberFormEntries
@@ -126,6 +127,7 @@ internal fun InboxQuestionDetail(
                 if (form != null) QuestionFormBody(form, entries, onForm)
                 else Column {
                     if (secret != null) AskedSecretCard(question, secret)
+                    else if (question.signsInOnDesktop) QuestionDesktopSignIn()
                     else ConnectButton(question, onConnect)
                     FlowRow(Modifier.padding(top = DetailMetrics.failureTop), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) { asides() }

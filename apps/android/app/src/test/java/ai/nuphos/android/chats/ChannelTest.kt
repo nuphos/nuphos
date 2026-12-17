@@ -840,6 +840,25 @@ class ChannelTest {
         assertEquals(HomePage.Chats, HomePage.entries.first())
     }
 
+    @Test fun detailDecodesOwnerAndIsOwnerForChannelSession() = runTest {
+        val ownerDetail: AgentConversationDetail = Http.json.decodeFromString(
+            """{"kind":"channel","owner":{"id":"jordan","name":"Jordan"},"isOwner":false}"""
+        )
+        assertEquals("jordan", ownerDetail.owner?.id)
+        assertEquals(false, ownerDetail.isOwner)
+        val transport = object : ChannelSession.Transport {
+            override suspend fun detail(tail: Int) = ownerDetail
+            override suspend fun agents() = emptyList<ChannelAgent>()
+            override suspend fun attachment(groupId: String) = error("unused")
+            override suspend fun upload(attachments: List<ComposerAttachment>) = error("unused")
+            override suspend fun post(text: String, id: String, upload: String?, replyTo: String?) = error("unused")
+        }
+        val session = ChannelSession("team", "bot-dm", "Release Bot", transport)
+        assertTrue(session.refresh(force = true))
+        assertEquals("jordan", session.ownerId)
+        assertFalse(session.isOwner)
+    }
+
     @Test fun detailAndRowsDecodeKind() {
         val detail: AgentConversationDetail = Http.json.decodeFromString("""{"kind":"channel","messageCount":3,"timelineEvents":[{"kind":"agents_paused","at":"2026-11-03T09:33:00Z","text":"Paused"}]}""")
         assertTrue(detail.isChannel); assertEquals(3, detail.messageCount); assertEquals("agents_paused", detail.timelineEvents.single().kind)

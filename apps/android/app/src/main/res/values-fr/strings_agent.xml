@@ -164,6 +164,9 @@
     <string name="agent_close">Fermer</string>
     <string name="agent_signin_title">Se connecter à %1$s</string>
     <string name="agent_signin_connected">Connecté</string>
+    <string name="agent_signin_signed_in">Connecté</string>
+    <string name="agent_sign_in_again_title">Se reconnecter ?</string>
+    <string name="agent_sign_in_again_body">%1$s est d’abord déconnecté, et ses conversations attendent que vous ayez terminé de vous connecter.</string>
     <string name="agent_signin_own_account">Utilisez votre propre compte %1$s. Les limites d’utilisation de votre forfait s’appliquent.</string>
     <string name="agent_signin_starting_runtime">Démarrage de votre environnement d’exécution…</string>
     <string name="agent_signin_new_runtime_starts">Un nouvel environnement d’exécution met un moment à démarrer.</string>

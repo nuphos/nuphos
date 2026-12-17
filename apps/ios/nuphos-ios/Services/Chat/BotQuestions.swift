@@ -22,7 +22,7 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
     /// An integration question naming nothing to select, e.g. a service Nuphos cannot connect, takes words.
     /// A credential takes words only beside its options, never as its value (#4029).
     var typed: Bool {
-        guard request.planId == nil, !connectable else { return false }
+        guard request.planId == nil, !connectable, !signsInOnDesktop else { return false }
         return request.category != "credential" || (request.secretName == nil && !(request.options ?? []).isEmpty)
     }
 
@@ -57,9 +57,9 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
     }
 
     /// The one-tap answers, possibly none, beside Dismiss; nil for a form, a secret or a connection,
-    /// each answered in its own way. Every other open question is answered here, never elsewhere.
+    /// each answered in its own way, or one that signs in on Desktop. Every other open question is answered here, never elsewhere.
     var options: [String]? {
-        guard form == nil, secretPart == nil, !connectable else { return nil }
+        guard form == nil, secretPart == nil, !connectable, !signsInOnDesktop else { return nil }
         return (request.options ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
@@ -67,6 +67,12 @@ struct BotQuestion: Identifiable, Equatable, Sendable {
     var connectable: Bool {
         request.category == "integration"
             && (personalCredentials != nil || (request.credentials == nil && !(request.providers ?? []).isEmpty))
+    }
+
+    /// An integration question naming a custom MCP server. Only Desktop has that sign-in, and the server
+    /// refuses any other answer, so the card points there (#7519).
+    var signsInOnDesktop: Bool {
+        request.category == "integration" && (request.credentials ?? []).contains { $0.provider == "mcp" }
     }
 
     /// The desktop's `formQuestions`: the questions a multi-select or several-question card answers

@@ -158,6 +158,9 @@
     <string name="agent_close">Tutup</string>
     <string name="agent_signin_title">Masuk ke %1$s</string>
     <string name="agent_signin_connected">Terhubung</string>
+    <string name="agent_signin_signed_in">Sudah masuk</string>
+    <string name="agent_sign_in_again_title">Masuk lagi?</string>
+    <string name="agent_sign_in_again_body">%1$s dikeluarkan terlebih dahulu, dan percakapannya menunggu sampai Anda selesai masuk.</string>
     <string name="agent_signin_own_account">Gunakan akun %1$s Anda sendiri. Batas penggunaan paket Anda berlaku.</string>
     <string name="agent_signin_starting_runtime">Memulai runtime Anda…</string>
     <string name="agent_signin_new_runtime_starts">Runtime baru perlu waktu sebentar untuk dimulai.</string>

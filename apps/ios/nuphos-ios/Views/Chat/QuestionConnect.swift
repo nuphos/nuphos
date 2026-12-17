@@ -1,5 +1,16 @@
 import SwiftUI
 
+/// In place of `QuestionConnect` on a question that signs in to a custom MCP server, in the Inbox and a Bot's chat.
+struct QuestionDesktopSignIn: View {
+    var body: some View {
+        Text("Finish signing in on Nuphos Desktop.")
+            .font(.subheadline)
+            .foregroundStyle(Theme.body)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("question.desktopSignIn")
+    }
+}
+
 /// An integration question's "Choose credentials", the same in the Inbox and a Bot's chat: the
 /// member's own credentials are added as named, with no picker, after signing in to any not
 /// connected yet; otherwise the asking conversation's picker opens on its own selection, offering

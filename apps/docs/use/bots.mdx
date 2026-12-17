@@ -178,7 +178,7 @@ Tasks a Bot delegates in the background do not send push notifications or appear
 In the Desktop app, an empty message box in a direct chat with a Bot shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Bot out loud.
 
 - **During the call:** a bar above the message box shows the Bot’s avatar, who is talking, how long the call has run, **Mute**, and **End call**.
-- **Ask for work:** your spoken requests are posted to the chat as your messages and the Bot’s replies stay in the chat transcript. When your Bot needs a decision, answer it in the chat.
+- **Ask for work:** your spoken requests and the Bot’s full replies appear in the chat once the call ends, keeping the transcript calm while you talk. When your Bot needs a decision or approval, its card stays answerable in the chat during the call.
 - **Public and offline Bots:** you can call your own Bots and teammates’ online public Bots in direct chats. Group Chats don’t support voice calls. When a Bot is offline or its runtime cannot reply (for example, it needs to sign in), the Call button is disabled with the reason in its tooltip; if the Bot goes offline mid-call, any pending request fails cleanly with a notice in the call bar.
 - **One call per window & minutes:** live voice shares the same per-window call behavior, monthly minutes, and self-hosted `GEMINI_API_KEY` setup as [Call a Task by voice](/use/tasks#call-a-task-by-voice).
 
@@ -249,8 +249,8 @@ You’ll know it worked when teammates can find the Bot and add it to their chat
   A public Bot works with **your** access. When a teammate asks it to do
   something in a Group Chat or direct chat, it runs on your computer as you
   and can use the connections selected for it that you are allowed to use
-  (with no Admin exception) — even if that teammate isn’t on those
-  connections’ member lists. Only make a Bot public if you’re happy for
+  (with no Admin exception) — even personal connectors that
+  only you can use. Only make a Bot public if you’re happy for
   teammates to use that access, or narrow the connections selected for it.
   See [Access control](/security/access-control).
 </Warning>

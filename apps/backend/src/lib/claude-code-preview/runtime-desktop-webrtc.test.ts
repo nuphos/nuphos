@@ -42,6 +42,7 @@ async function connect(
   status: Partial<LocalRuntimeStatus>,
   config = webrtc,
   extra: Record<string, unknown> = {},
+  openAfter = 0,
 ) {
   const presence = createMemoryPresenceStore()
   const bus = createLocalTunnelBus()
@@ -61,7 +62,9 @@ async function connect(
 
     if (message.t === 'open') streamId = message.s
     if (message.t === 'open')
-      void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'opened', s: message.s }))
+      setTimeout(() => {
+        void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'opened', s: message.s }))
+      }, openAfter)
     if (message.t === 'data') toHost.push(message.d)
   })
   const events = runtimeDesktopEvents(
@@ -152,4 +155,14 @@ test('only the first hello of a stream is answered', async () => {
   await send(hello)
   expect(toViewer).toHaveLength(1)
   expect(toHost.filter((frame) => frame.includes('"config"'))).toHaveLength(1)
+})
+
+test('a hello that comes before the computer’s stream is open still gets its config to both ends', async () => {
+  const { send, toHost, toViewer } = await connect({ webrtc: true }, webrtc, {}, 100)
+  const config = { rtc: { kind: 'config', iceServers: [{ urls: webrtc.stunUrls }] } }
+
+  await send(hello)
+  await Bun.sleep(150)
+  expect(toViewer).toEqual([JSON.stringify(config)])
+  expect(toHost.at(-1)).toBe(JSON.stringify({ t: 'rtc', ...config }))
 })

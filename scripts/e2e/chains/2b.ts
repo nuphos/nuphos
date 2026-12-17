@@ -1,4 +1,5 @@
 // Chain 2b (#5893): one CI runner, on one stack and one Desktop app, in this order.
+import { antigravityTerminalSignInScenarios } from '../antigravity-terminal-sign-in-scenarios.ts'
 import { approvalInboxScenario } from '../approval-inbox-scenario.ts'
 import { approvalFeedbackScenarios } from '../approval-feedback-scenarios.ts'
 import { botImportModeScenarios } from '../bot-import-mode-scenarios.ts'
@@ -54,6 +55,7 @@ chain('2b', [
   ...whatsappScenarios,
   // Last: this computer has Claude Code from then on.
   ...installScenarios,
+  ...antigravityTerminalSignInScenarios,
   formScenario,
   // Last of all: it signs the app out.
   sessionRevokedScenario,

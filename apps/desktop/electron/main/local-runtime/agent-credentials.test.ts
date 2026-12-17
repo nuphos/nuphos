@@ -160,9 +160,11 @@ test('deleting from an empty or missing home succeeds, and so does doing it agai
   assert.equal(existsSync(path.join(root, 'missing')), false)
 })
 
-test('Antigravity loses its token file; its conversations stay', (t) => {
+test('Antigravity loses its token and saved provider files; its conversations stay', (t) => {
   const { root, left } = home(t, {
     '.gemini/antigravity-cli/antigravity-oauth-token': 'token',
+    '.nuphos/antigravity-provider.json': '{}',
+    '.nuphos/antigravity-adc.json': '{}',
     '.gemini/antigravity-cli/conversation_summaries.db': 'chat',
   })
 

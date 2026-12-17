@@ -27,16 +27,21 @@ export const LOCAL_AGENT_INFO: Record<
   },
 }
 
-/** `found`: installed, by a read-only look where local runtimes are off, so sign-in is unknown. */
+/**
+ * `found`: installed, by a read-only look where local runtimes are off, so sign-in is unknown.
+ * `unknown`: installed, but its own check gave no answer, as when it is slow to start.
+ */
 export type LocalAgentStatus =
-  'checking' | 'ready' | 'signed-out' | 'missing' | 'found' | 'unavailable'
+  'checking' | 'ready' | 'signed-out' | 'unknown' | 'missing' | 'found' | 'unavailable'
 
 /** Where one local agent stands, from its own CLI as this computer last saw it. */
 export function localAgentStatus(cli: AgentCliStatus | null | undefined): LocalAgentStatus {
   if (!cli) return 'checking'
   if (!cli.installed) return 'missing'
 
-  return cli.loggedIn === true ? 'ready' : 'signed-out'
+  if (cli.loggedIn === null) return 'unknown'
+
+  return cli.loggedIn ? 'ready' : 'signed-out'
 }
 
 export function readyLocalAgents(state: LocalRuntimeState | null): CliLoginProvider[] {
@@ -60,5 +65,10 @@ export function setupAgentStatus(
   if (state?.detectionDisabled && scanned) return scanned.includes(provider) ? 'found' : 'missing'
   if (state?.detectionDisabled || (!agent?.cli && agent?.error)) return 'unavailable'
 
-  return localAgentStatus(agent?.cli)
+  const status = localAgentStatus(agent?.cli)
+
+  // Claude Code and Codex sign in from their own row, which also settles a check with no answer.
+  return status === 'unknown' && (LOCAL_SETUP_PROVIDERS as readonly string[]).includes(provider)
+    ? 'signed-out'
+    : status
 }
