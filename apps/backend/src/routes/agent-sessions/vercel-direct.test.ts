@@ -15,6 +15,8 @@ const TEAM = new ObjectId()
 const MEMBER = new ObjectId().toHexString()
 const BINDING = new ObjectId()
 let writeEnabled: boolean | undefined
+let tokenName: string
+let rejectAuth: string | null
 let rest: { status: number; body: unknown }
 let seen: { method: string; url: string; auth: string | null; body: string }[]
 let server: ReturnType<typeof Bun.serve>
@@ -61,7 +63,7 @@ beforeAll(() => {
 
       if (url.pathname === '/v2/oauth/access_token') {
         return Response.json({
-          access_token: 'tok_direct',
+          access_token: tokenName,
           expires_in: 3600,
           team_id: 'team_direct',
         })
@@ -72,6 +74,14 @@ beforeAll(() => {
         auth: request.headers.get('authorization'),
         body,
       })
+
+      if (
+        rejectAuth &&
+        (rejectAuth === '*' || request.headers.get('authorization') === `Bearer ${rejectAuth}`)
+      ) {
+        // The literal body Vercel returned for an expired token in #7464.
+        return Response.json({ error: { code: 'forbidden', invalidToken: true } }, { status: 403 })
+      }
 
       return Response.json(rest.body, { status: rest.status })
     },
@@ -88,6 +98,8 @@ afterAll(() => {
 })
 beforeEach(() => {
   writeEnabled = false
+  tokenName = 'tok_direct'
+  rejectAuth = null
   rest = { status: 200, body: { ok: true } }
   seen = []
 })
@@ -163,5 +175,26 @@ describe('direct Vercel execution', () => {
     rest = { status: 404, body: { error: { code: 'not_found', message: 'x' } } }
 
     expect((await execute(read)).status).toBe(503)
+  })
+
+  test('renews and retries once when Vercel rejects the token with 403 invalidToken (#7464)', async () => {
+    await execute(read)
+    seen = []
+    tokenName = 'tok_renewed'
+    rejectAuth = 'tok_direct'
+    const response = await execute(read)
+
+    expect(response.status).toBe(200)
+    expect(seen.map((call) => call.auth)).toEqual(['Bearer tok_direct', 'Bearer tok_renewed'])
+  })
+
+  test('asks to reconnect when a renewed token is rejected too', async () => {
+    tokenName = 'tok_again'
+    rejectAuth = '*'
+    const response = await execute(read)
+
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain('vercel_reconnect_required')
+    expect(seen).toHaveLength(2)
   })
 })

@@ -60,9 +60,20 @@ describe('Vercel tool to REST mapping', () => {
     })
   })
 
+  test('sends rollback description in the query and leaves user and teams unscoped', () => {
+    expect(
+      vercelRestRequest(
+        'VERCEL_REQUEST_ROLLBACK',
+        { project_id: 'p', deployment_id: 'd', description: 'bad deploy' },
+        null,
+      ),
+    ).toMatchObject({ path: '/v1/projects/p/rollback/d?description=bad+deploy', body: '{}' })
+    expect(vercelRestRequest('VERCEL_LIST_TEAMS', {}, 'team_1').path).toBe('/v2/teams')
+  })
+
   test('keeps an explicit team or slug instead of the installation team', () => {
-    expect(vercelRestRequest('VERCEL_GET_AUTH_USER', {}, 'team_1').path).toBe(
-      '/v2/user?teamId=team_1',
+    expect(vercelRestRequest('VERCEL_LIST_PROJECTS', {}, 'team_1').path).toBe(
+      '/v10/projects?teamId=team_1',
     )
     expect(vercelRestRequest('VERCEL_LIST_DOMAINS', { slug: 'acme' }, 'team_1').path).toBe(
       '/v5/domains?slug=acme',
