@@ -131,17 +131,15 @@ describe('GET /agent/devices/:deviceId/access-audit', () => {
     expect(body.entries[0]?.owner).toEqual({ from: 'gone', to: 'boss' })
   })
 
-  test('anyone it is shared with reads a team computer they do not own, scoped to its stored owner', async () => {
+  test('anyone it is shared with but does not own is refused as owner-only, before any query', async () => {
     for (const grant of [{ userIds: ['user-1'] }, { everyone: true }, { managerIds: ['user-1'] }]) {
       devices = [teamBox(grant)]
       queries.length = 0
-      expect((await read('b1')).status).toBe(200)
-      expect(queries).toEqual([
-        {
-          scope: { ownerUserId: 'host', deviceId: 'b1', teamId: 'team-1' },
-          options: { limit: 20 },
-        },
-      ])
+      const response = await read('b1')
+
+      expect(response.status).toBe(403)
+      expect(((await response.json()) as { code?: string }).code).toBe('owner_only')
+      expect(queries).toEqual([])
     }
   })
 
