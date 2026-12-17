@@ -157,14 +157,9 @@ final class EntryPointReachabilityUITests: XCTestCase {
         shot("bot-details")
     }
 
-    /// A Task's chat → switch runtime, and → model settings. Both are chips in
-    /// the composer's controls row, which opens when the composer is tapped, so
+    /// A Task's chat → switch runtime, and → model settings. Both are rows of the
+    /// composer's settings popover, which the button in the composer opens, so
     /// this is the path a person takes to either of them.
-    ///
-    /// Where they sit in that row is #4194's subject, not this test's: on a
-    /// phone they start past its right edge today, and #4193 leads the row with
-    /// them. This only says both are there and that the runtime chip opens the
-    /// picker.
     func testATasksChatReachesSwitchRuntimeAndModelSettings() throws {
         launch(page: "agent")
         let row = app.staticTexts["Release ops"].firstMatch
