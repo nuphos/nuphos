@@ -11,7 +11,6 @@ import {
   MAX_ITEMS,
   addVaultDevice,
   approveVaultDevice,
-  computerHoldsLastKey,
   deleteVaultItem,
   getVaultItem,
   linkVaultDevice,
@@ -27,6 +26,7 @@ import {
   offerComputerKey,
   vaultItemsSharedWithComputer,
 } from '@/lib/vault-computer'
+import { computerHoldsLastKey } from '@/lib/vault-last-key'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
 const keysFor = (...ids: string[]) =>

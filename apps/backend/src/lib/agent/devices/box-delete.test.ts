@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'bun:test'
 import { config } from '@/config'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
-import { useVault } from '@/lib/test/doubles/vault'
+import { useVaultLastKey } from '@/lib/test/doubles/vault-last-key'
 
 import { deleteBox, deleteTeamBoxes } from './box-delete'
 
@@ -30,7 +30,7 @@ const installStore = useAgentDeviceStore({
 
 const vaultHolders = new Set<string>()
 
-useVault({
+useVaultLastKey({
   computerHoldsLastKey: (_userId, deviceId) => Promise.resolve(vaultHolders.has(deviceId)),
 })
 

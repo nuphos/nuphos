@@ -14,7 +14,7 @@ import { agentBusy, hostAgents } from '@/lib/claude-code-preview/computer-update
 import { teams } from '@/lib/identity/shared'
 import { logError, logEvent } from '@/lib/observability'
 import { claimRun } from '@/lib/redis'
-import { computerHoldsLastKey } from '@/lib/vault'
+import { computerHoldsLastKey } from '@/lib/vault-last-key'
 
 import { deleteBox } from './box-delete'
 import { IDLE_PAUSE_MS, freeAllowance, monthVcpuHours, teamVcpuHours } from './box-free'

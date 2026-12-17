@@ -9,7 +9,7 @@ import {
 } from '@/lib/agent/devices/store'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
-import { computerHoldsLastKey } from '@/lib/vault'
+import { computerHoldsLastKey } from '@/lib/vault-last-key'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 
