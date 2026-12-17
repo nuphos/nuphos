@@ -5,13 +5,21 @@ export type RfbScreen = {
   resize: (width: number, height: number) => Promise<void> | void
   /** RGBA pixels of one changed area; the screen is asked for more once what this returns is settled. */
   rect: (x: number, y: number, width: number, height: number, rgba: Buffer) => Promise<void> | void
+  /**
+   * Where set, the server may send the whole picture as H.264 (a Mac's screen host does, always):
+   * Annex B data, and `flags` bit 0 says a new stream starts. Settles once it is drawn.
+   */
+  h264?: (flags: number, data: Buffer) => Promise<void> | void
 }
 
 /** No screen, and no name of one, is larger than this; a server claiming so is not one. */
 const MAX_SIDE = 8192
 const MAX_NAME = 1024
+/** One frame of a screen's picture; a server sending more is not one. */
+const MAX_H264 = 16 << 20
 
 const RAW = 0
+const H264 = 50
 const DESKTOP_SIZE = -223
 /** SetPixelFormat for pixels as bytes R, G, B, X: 32 bits, 8 per colour at shifts 0, 8 and 16. */
 const PIXEL_FORMAT = Buffer.from([
@@ -123,12 +131,12 @@ export class RfbClient {
         if (width > MAX_SIDE || height > MAX_SIDE) throw new Error('Screen too large')
 
         this.take(24 + length)
-        const encodings = Buffer.alloc(12)
+        const list = this.screen.h264 ? [RAW, DESKTOP_SIZE, H264] : [RAW, DESKTOP_SIZE]
+        const encodings = Buffer.alloc(4 + list.length * 4)
 
         encodings.writeUInt8(2, 0)
-        encodings.writeUInt16BE(2, 2)
-        encodings.writeInt32BE(RAW, 4)
-        encodings.writeInt32BE(DESKTOP_SIZE, 8)
+        encodings.writeUInt16BE(list.length, 2)
+        list.forEach((encoding, at) => encodings.writeInt32BE(encoding, 4 + at * 4))
         this.socket.write(Buffer.concat([PIXEL_FORMAT, encodings]))
         this.state = 'messages'
         void this.screen.resize(width, height)
@@ -184,6 +192,19 @@ export class RfbClient {
 
         for (let p = 3; p < rgba.length; p += 4) rgba[p] = 255
         rects.push(() => this.screen.rect(x, y, width, height, rgba))
+        at = end
+      } else if (encoding === H264 && this.screen.h264) {
+        if (this.buffer.length < at + 8) return this.short(at + 8)
+        const length = this.buffer.readUInt32BE(at)
+        const end = at + 8 + length
+
+        if (length > MAX_H264) throw new Error('Frame too large')
+        if (this.buffer.length < end) return this.short(end)
+        const flags = this.buffer.readUInt32BE(at + 4)
+        const data = Buffer.from(this.buffer.subarray(at + 8, end))
+        const draw = this.screen.h264.bind(this.screen)
+
+        rects.push(() => draw(flags, data))
         at = end
       } else throw new Error('Unexpected encoding')
     }

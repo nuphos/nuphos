@@ -108,3 +108,58 @@ test('a screen or name larger than any real one ends the connection', async () =
     assert.equal(destroyed, true)
   }
 })
+
+const u32 = (value: number) => {
+  const bytes = Buffer.alloc(4)
+
+  bytes.writeUInt32BE(value)
+
+  return bytes
+}
+/** One framebuffer update holding a single H.264 rectangle (encoding 50): its length, flags and data. */
+const h264Update = (data: Buffer, flags: number) =>
+  Buffer.concat([
+    Buffer.from([0, 0, 0, 1, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 50]),
+    u32(data.length),
+    u32(flags),
+    data,
+  ])
+
+test('a screen that takes H.264 asks for it, gets each frame whole, and the next only once it is drawn', async () => {
+  const { duplex, writes, feed } = socket()
+  const frames: [number, string][] = []
+  const drawn: (() => void)[] = []
+
+  RfbClient.watch(duplex, {
+    resize: () => {},
+    rect: () => {},
+    h264: (flags, data) =>
+      new Promise<void>((resolve) => {
+        frames.push([flags, data.toString('hex')])
+        drawn.push(resolve)
+      }),
+  })
+  await handshake(feed)
+  // SetPixelFormat (20 bytes), then SetEncodings: Raw, DesktopSize and Open H.264.
+  const encodings = writes.find((w) => w.length === 20 + 4 + 12)
+
+  assert.equal(encodings?.readInt32BE(20 + 4 + 8), 50)
+  feed(h264Update(Buffer.from([0, 0, 0, 1, 0x65, 7]), 1))
+  await tick()
+  assert.deepEqual(frames, [[1, '000000016507']])
+  assert.equal(requests(writes).length, 1)
+  drawn[0]?.()
+  await tick()
+  assert.equal(requests(writes).length, 2)
+})
+
+test('a screen that does not take H.264 is not offered it, and a server sending it anyway is dropped', async () => {
+  const { duplex, writes, feed } = socket()
+
+  RfbClient.watch(duplex, { resize: () => {}, rect: () => {} })
+  await handshake(feed)
+  assert.ok(writes.some((w) => w.length === 20 + 4 + 8))
+  feed(h264Update(Buffer.from([1]), 0))
+  await tick()
+  assert.equal(duplex.destroyed, true)
+})

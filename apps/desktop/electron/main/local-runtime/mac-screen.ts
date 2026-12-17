@@ -25,7 +25,9 @@ import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node
 import { connect } from 'node:net'
 import path from 'node:path'
 
+import { findBrowser } from './cli-chromium.ts'
 import { onPath, sessionFile, watchDesktops, withDesktopRequests } from './desktop-pool.ts'
+import { rtcPeers } from './rtc-peer.ts'
 import { VncStream } from './vnc-stream.ts'
 import { WindowsScreen } from './windows-screen.ts'
 
@@ -270,6 +272,8 @@ export function macScreenDeps(
   // Windows serves its screen in this process: there is no host to start, and a viewer's
   // connection is that screen itself.
   const windows = platform === 'win32'
+  // A Mac's picture is already H.264: where a Chromium is, the viewer may take it over WebRTC (rtc-peer.ts).
+  const rtc = platform === 'darwin' ? rtcPeers(path.dirname(pool), findBrowser()) : undefined
 
   return {
     instances: withDesktopRequests(
@@ -287,7 +291,8 @@ export function macScreenDeps(
         () => (windows ? new WindowsScreen(host.binary()) : connect(screenSocket(pool))),
         host.handOver,
         host.owner,
+        rtc,
       ),
-    status: () => ({ ...status(), ...macScreenStatus(pool) }),
+    status: () => ({ ...status(), ...macScreenStatus(pool), webrtc: rtc !== undefined }),
   }
 }

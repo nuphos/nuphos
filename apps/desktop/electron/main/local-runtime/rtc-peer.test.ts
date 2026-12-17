@@ -223,3 +223,16 @@ test('a browser that exits while its signals are collected ends the peer', async
   assert.deepEqual(await peer.drain(), [])
   assert.equal(closed, true)
 })
+
+test('an H.264 frame goes to the page whole, in order, with its flags', async () => {
+  const fake = helper()
+  const peer = fake.peer()
+
+  peer.start([])
+  await peer.h264(1, Buffer.from([0, 0, 0, 1, 0x65]))
+  await peer.h264(0, Buffer.from([0, 0, 0, 1, 0x41]))
+  assert.deepEqual(fake.scripts.slice(-2), [
+    `rtc.h264(1,'${Buffer.from([0, 0, 0, 1, 0x65]).toString('base64')}')`,
+    `rtc.h264(0,'${Buffer.from([0, 0, 0, 1, 0x41]).toString('base64')}')`,
+  ])
+})

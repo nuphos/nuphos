@@ -20,6 +20,7 @@ const PAGE = `(() => {
   // A canvas yields a frame only when drawn on; drawing a pixel back keeps a still screen's picture coming.
   setInterval(() => ctx.putImageData(ctx.getImageData(0, 0, 1, 1), 0, 0), 1000)
   const out = []
+  let decoder, shown
   let pc
   const send = (rtc) => out.push(JSON.stringify({ rtc }))
   window.rtc = {
@@ -29,6 +30,31 @@ const PAGE = `(() => {
       const px = new Uint8ClampedArray(w * h * 4)
       for (let i = 0; i < px.length; i++) px[i] = bin.charCodeAt(i)
       ctx.putImageData(new ImageData(px, w, h), x, y)
+    },
+    // A Mac's screen arrives as H.264 frames: they are decoded onto the canvas, which is then sent as the track.
+    async h264(flags, b64) {
+      const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      // A keyframe holds an IDR slice (NAL type 5), after a start code of three or four bytes.
+      const key = data.some((byte, i) => i > 2 && byte === 1 && data[i - 1] === 0 && data[i - 2] === 0 && (data[i + 1] & 31) === 5)
+      if ((flags & 1) || !decoder || decoder.state === 'closed') {
+        decoder?.close()
+        decoder = new VideoDecoder({
+          output: (frame) => {
+            ctx.drawImage(frame, 0, 0)
+            frame.close()
+            shown?.resolve()
+          },
+          error: (e) => shown?.reject(e),
+        })
+        decoder.configure({ codec: 'avc1.640033', avc: { format: 'annexb' }, optimizeForLatency: true })
+      }
+      let timer
+      const drawn = new Promise((resolve, reject) => {
+        shown = { resolve, reject }
+        timer = setTimeout(() => reject(new Error('The picture did not decode.')), 3000)
+      })
+      decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: performance.now() * 1000, data }))
+      await drawn.finally(() => clearTimeout(timer))
     },
     async start(iceServers) {
       pc = new RTCPeerConnection({ iceServers })
@@ -140,6 +166,10 @@ export class RtcPeer implements RfbScreen {
 
   rect(x: number, y: number, width: number, height: number, rgba: Buffer): Promise<void> {
     return this.run(`rtc.rect(${[x, y, width, height].join(',')},'${rgba.toString('base64')}')`)
+  }
+
+  h264(flags: number, data: Buffer): Promise<void> {
+    return this.run(`rtc.h264(${String(flags)},'${data.toString('base64')}')`)
   }
 
   /** A signal from the viewer for the peer connection. */

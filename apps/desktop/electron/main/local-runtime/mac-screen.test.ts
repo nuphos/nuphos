@@ -228,3 +228,27 @@ test('every conversation opens the one screen, each until nobody watches through
   utimesSync(sessionFile(pool, 's1'), idle, idle)
   assert.deepEqual(macScreenStatus(pool).desktops, [{ display: 0, sessionId: 's2' }])
 })
+
+test('a Mac with a Chromium offers its screen over WebRTC; a Linux or Windows one stays as it was', () => {
+  const saved = process.env.PATH
+  const bin = mkdtempSync(path.join(tmpdir(), 'bin-'))
+  const status = (platform: string) =>
+    macScreenDeps(
+      newPool(),
+      () => ({ agents: {} }) as never,
+      { binary: () => '/x', owner: () => 'u1' },
+      undefined,
+      platform,
+    ).status().webrtc
+
+  writeFileSync(path.join(bin, 'chromium'), '')
+  chmodSync(path.join(bin, 'chromium'), 0o755)
+  process.env.PATH = bin
+  try {
+    assert.equal(status('darwin'), true)
+    assert.equal(status('linux'), false)
+    assert.equal(status('win32'), false)
+  } finally {
+    process.env.PATH = saved
+  }
+})
