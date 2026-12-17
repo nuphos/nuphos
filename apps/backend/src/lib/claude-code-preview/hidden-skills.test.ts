@@ -32,8 +32,10 @@ const CLUSTER_SKILLS = ['argocd', 'fluxcd', 'helm', 'k8s-monitoring', 'kubectl']
 test('engineering skills are listed only once a credential reaches what they operate', () => {
   const none = hiddenSkills([])
 
-  for (const skill of [...CLUSTER_SKILLS, 'loki', 'monitoring-workflow', 'git-signing'])
-    expect(none).toContain(skill)
+  for (const skill of [...CLUSTER_SKILLS, 'git-signing']) expect(none).toContain(skill)
+  // They work from any monitoring vendor or a plain VM, so no credential gates them.
+  expect(none).not.toContain('loki')
+  expect(none).not.toContain('monitoring-workflow')
 
   for (const provider of [
     'aws',
@@ -47,19 +49,9 @@ test('engineering skills are listed only once a credential reaches what they ope
   ]) {
     const cluster = hiddenSkills([{ provider, id: 'x' }])
 
-    for (const skill of [...CLUSTER_SKILLS, 'loki', 'monitoring-workflow'])
-      expect(cluster).not.toContain(skill)
+    for (const skill of CLUSTER_SKILLS) expect(cluster).not.toContain(skill)
     expect(cluster).toContain('git-signing')
   }
-
-  const grafana = hiddenSkills([{ provider: 'grafana', id: 'g' }])
-
-  expect(grafana).not.toContain('loki')
-  expect(grafana).not.toContain('monitoring-workflow')
-  for (const skill of CLUSTER_SKILLS) expect(grafana).toContain(skill)
-
-  for (const provider of ['betterstack', 'uptime-kuma'])
-    expect(hiddenSkills([{ provider, id: 'x' }])).not.toContain('monitoring-workflow')
 
   for (const github of [
     { provider: 'github', id: 'installation' },
@@ -69,11 +61,13 @@ test('engineering skills are listed only once a credential reaches what they ope
     const git = hiddenSkills([github])
 
     expect(git).not.toContain('git-signing')
-    for (const skill of [...CLUSTER_SKILLS, 'loki']) expect(git).toContain(skill)
+    for (const skill of CLUSTER_SKILLS) expect(git).toContain(skill)
   }
 
-  // Hetzner and Huawei reach no cluster through get_kubeconfig.
-  expect(hiddenSkills([{ provider: 'hetzner', id: 'h' }])).toContain('kubectl')
+  // Grafana and Hetzner reach no cluster through get_kubeconfig.
+  for (const provider of ['grafana', 'hetzner'])
+    for (const skill of CLUSTER_SKILLS)
+      expect(hiddenSkills([{ provider, id: 'x' }])).toContain(skill)
 })
 
 // A renamed skill would otherwise stay listed for everyone without anyone noticing.

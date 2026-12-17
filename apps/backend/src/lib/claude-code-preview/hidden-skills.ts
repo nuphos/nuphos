@@ -11,8 +11,6 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
   helm: CLUSTER_PROVIDERS,
   'k8s-monitoring': CLUSTER_PROVIDERS,
   kubectl: CLUSTER_PROVIDERS,
-  loki: ['grafana', ...CLUSTER_PROVIDERS],
-  'monitoring-workflow': ['grafana', 'betterstack', 'uptime-kuma', ...CLUSTER_PROVIDERS],
   'git-signing': ['github', 'gitlab'],
   aws: ['aws'],
   'aws-ec2-ssh': ['aws'],
