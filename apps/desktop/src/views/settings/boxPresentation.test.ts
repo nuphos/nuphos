@@ -219,8 +219,8 @@ test("a Box still starting past the setup timeout didn't start: Resume is offere
   assert.equal(boxPollMs([box('b', 'creating', false, '2026-10-01T00:00:00Z')], false), 0)
 })
 
-test('a member who may only use a Box gets none of the controls the backend refuses', () => {
-  assert.equal(canManage({ ...box('a', 'running'), access: 'use' }), false)
+test('anyone a Box is shared with gets its controls, whichever word the backend uses (#7535)', () => {
+  assert.equal(canManage({ ...box('a', 'running'), access: 'use' }), true)
   assert.equal(canManage({ ...box('a', 'running'), access: 'manage' }), true)
   assert.equal(canManage(box('a', 'running')), true, 'your own machine, no access field')
 })
@@ -281,7 +281,7 @@ test('a Box goes Starting, then Connecting until its host joins, then Running; b
   assert.equal(boxPollMs([box('b', 'connecting', false)], false), 1_000)
 })
 
-test('only a manager sees who may use a Box', () => {
+test('anyone a Box is shared with sees who may use it', () => {
   const shared = (access: { everyone: boolean; userIds: string[] }, level: 'use' | 'manage') =>
     ({
       deviceId: 'b1',
@@ -297,7 +297,7 @@ test('only a manager sees who may use a Box', () => {
     'Shared with 2',
   )
   assert.equal(accessHint(shared({ everyone: false, userIds: [] }, 'manage')), 'Private')
-  assert.equal(accessHint(shared({ everyone: true, userIds: [] }, 'use')), null)
+  assert.equal(accessHint(shared({ everyone: true, userIds: [] }, 'use')), 'Everyone')
   assert.equal(accessHint({ deviceId: 'c1', label: 'Mac', platform: 'darwin' }), null)
 })
 

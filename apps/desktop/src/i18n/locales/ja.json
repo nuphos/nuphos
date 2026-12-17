@@ -483,7 +483,6 @@
   "Ask to fix {n} errors": "{n} 件のエラーの修正を依頼",
   "Ask to fix: {errors}": "修正を依頼：{errors}",
   "Ask to sign in": "サインインを依頼",
-  "Ask whoever manages this computer to update it.": "このコンピュータの更新は、管理している人に依頼してください。",
   "Ask {email} to sign in to Nuphos with this address, or copy the invite link from their row and send it yourself.": "{email} にこのアドレスで Nuphos にサインインするよう伝えるか、その行から招待リンクをコピーして自分で送ってください。",
   "Ask {email} to sign in to Nuphos with this address.": "{email} にこのアドレスで Nuphos にサインインするよう伝えてください。",
   "Ask {name}": "{name} に依頼",

@@ -483,7 +483,6 @@
   "Ask to fix {n} errors": "오류 {n}개 수정 요청",
   "Ask to fix: {errors}": "수정 요청: {errors}",
   "Ask to sign in": "로그인 요청",
-  "Ask whoever manages this computer to update it.": "이 컴퓨터를 관리하는 사람에게 업데이트를 요청하세요.",
   "Ask {email} to sign in to Nuphos with this address, or copy the invite link from their row and send it yourself.": "{email}에게 이 주소로 Nuphos에 로그인하라고 알리거나, 해당 행에서 초대 링크를 복사해 직접 보내세요.",
   "Ask {email} to sign in to Nuphos with this address.": "{email}에게 이 주소로 Nuphos에 로그인하라고 알리세요.",
   "Ask {name}": "{name}에게 요청",

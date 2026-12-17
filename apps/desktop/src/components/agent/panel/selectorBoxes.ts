@@ -135,7 +135,7 @@ export function boxAgentName(agent: Pick<RuntimeInstance, 'label' | 'local' | 'p
 export function showSharedComputerDisclosure(
   group: Pick<SelectorBox, 'device' | 'agents'>,
 ): boolean {
-  if (group.device?.access) return group.device.access === 'use'
+  if (group.device?.access) return group.device.access === 'use' || group.device.access === 'manage'
 
   return group.agents.some((agent) => Boolean(agent.local?.shared))
 }

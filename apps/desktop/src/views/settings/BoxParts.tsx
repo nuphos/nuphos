@@ -106,8 +106,8 @@ export function LiveDot() {
   return <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT.online}`} />
 }
 
-/** One short line after the status: the machine's kind, and when it was last seen if it is away. For a manager the
- * tooltip adds its UID and where it last reported from; Copy UID lives in its ⋯ menu. */
+/** One short line after the status: the machine's kind, and when it was last seen if it is away. For anyone it is
+ * shared with the tooltip adds its UID and where it last reported from; Copy UID lives in its ⋯ menu. */
 /** `live`: the status beside it is this computer's own, so the backend's last sighting is left out. */
 export function MachineLine({
   device,
@@ -123,7 +123,7 @@ export function MachineLine({
     !live && device.lastSeenAt && !device.online ? relativeTimeFromNow(device.lastSeenAt) : null
   const line = away ? `${machineLine(device)} · ${away}` : machineLine(device)
   const details =
-    device.access === 'manage'
+    device.access === 'manage' || device.access === 'use'
       ? [
           line,
           `UID ${device.deviceId}`,

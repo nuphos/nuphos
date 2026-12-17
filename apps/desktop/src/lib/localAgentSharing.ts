@@ -19,7 +19,7 @@ export function localAgentMoveWarning(
   viewerUserId?: string,
 ): string | undefined {
   if (target.kind !== 'local') return undefined
-  // Since #7535 everyone it is shared with is told 'manage' and its owner still sees the work.
+  // Whether told 'use' or 'manage', anyone it is shared with works where its owner can see.
   const own =
     access === 'owner' || (viewerUserId !== undefined && target.local?.ownerUserId === viewerUserId)
 

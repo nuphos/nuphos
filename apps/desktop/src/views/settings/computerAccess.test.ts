@@ -33,18 +33,20 @@ test('with everyone allowed, no one reads as having no access or can be left out
   assert.deepEqual(ACCESS_ROLE_LABEL, { none: 'No access', use: 'Use' })
 })
 
-test('a save names those who use it and clears managers; no one chosen turns sharing off', () => {
+test('a save keeps only managers still allowed; no one chosen turns sharing off', () => {
   const roles = new Map([
     ['mate', 'use' as const],
     ['gone', 'none' as const],
   ])
 
-  assert.deepEqual(shareRequest(roles, false), {
+  assert.deepEqual(shareRequest(roles, false, ['mate', 'gone']), {
     level: 'full',
     everyone: false,
     userIds: ['mate'],
-    managerIds: [],
+    managerIds: ['mate'],
   })
+  assert.deepEqual(shareRequest(roles, true, ['gone']).managerIds, ['gone'])
+  assert.deepEqual(shareRequest(new Map(), false, ['gone']).managerIds, [])
   assert.deepEqual(shareRequest(new Map(), false), {
     level: 'off',
     everyone: false,

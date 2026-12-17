@@ -483,7 +483,6 @@
   "Ask to fix {n} errors": "请求修复 {n} 个错误",
   "Ask to fix: {errors}": "请求修复：{errors}",
   "Ask to sign in": "请求登录",
-  "Ask whoever manages this computer to update it.": "请管理这台电脑的人更新它。",
   "Ask {email} to sign in to Nuphos with this address, or copy the invite link from their row and send it yourself.": "请让 {email} 用这个地址登录 Nuphos，或从其所在行复制邀请链接自行发送。",
   "Ask {email} to sign in to Nuphos with this address.": "请让 {email} 用这个地址登录 Nuphos。",
   "Ask {name}": "请 {name} 处理",

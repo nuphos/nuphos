@@ -120,7 +120,7 @@ export function seenFrom(device: AgentDevice): string | null {
   return [place, device.lastSeen.ip].filter(Boolean).join(' · ')
 }
 
-/** Who may use a Box; null for a computer, or from an older backend that tells a user only 'use'. */
+/** Who may use a Box, for anyone it is shared with (#7535); null for a computer. */
 export function accessHint(device: AgentDevice): string | null {
   const access = device.box?.access
 

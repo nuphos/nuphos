@@ -119,7 +119,7 @@ function ShareForm({
   const save = async () => {
     setSaving(true)
     try {
-      await api.localShareSet(deviceId, teamId, shareRequest(roles, everyone))
+      await api.localShareSet(deviceId, teamId, shareRequest(roles, everyone, state.managerIds))
       onSaved()
       onClose()
     } catch (error) {

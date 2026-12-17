@@ -111,10 +111,10 @@ export function agentRunsOn(
 
 /**
  * Whether the viewer runs a machine's agents and terminals. Since #7535 everyone a machine is
- * shared with may; only an older backend still reports a plain 'use' that may not.
+ * shared with may; the backend still says 'use' or 'manage' only so released apps look the same.
  */
 export function canManage(device: Pick<AgentDevice, 'access'>): boolean {
-  return device.access !== 'use'
+  return [undefined, 'owner', 'manage', 'use'].includes(device.access)
 }
 
 /**

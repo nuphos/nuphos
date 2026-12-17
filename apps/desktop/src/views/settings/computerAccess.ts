@@ -30,20 +30,23 @@ export function roleOptions(everyone: boolean): AccessRole[] {
 }
 
 /**
- * The request that saves these roles. It clears `managerIds`: a backend from before #7535 keeps
+ * The request that saves these roles. It sends back the former managers still allowed, so their
+ * released apps keep showing what they did, and drops the rest: a backend from before #7535 keeps
  * the managers a request leaves out, so a former manager set to No access would keep using it.
  */
 export function shareRequest(
   roles: ReadonlyMap<string, AccessRole>,
   everyone: boolean,
+  managerIds: readonly string[] = [],
 ): LocalShareInput {
   const userIds = [...roles].filter(([, role]) => role === 'use').map(([id]) => id)
+  const level = everyone || userIds.length > 0 ? 'full' : 'off'
 
   return {
-    level: everyone || userIds.length > 0 ? 'full' : 'off',
+    level,
     everyone,
     userIds,
-    managerIds: [],
+    managerIds: level === 'off' ? [] : managerIds.filter((id) => everyone || userIds.includes(id)),
   }
 }
 
