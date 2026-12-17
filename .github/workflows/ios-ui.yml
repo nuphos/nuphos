@@ -132,10 +132,17 @@ jobs:
           # about 8 minutes (ci.yml's iOS job), and beside a booting simulator it took over 30.
           xcrun simctl bootstatus "$udid" -b > /dev/null
           xcrun simctl ui "$udid" appearance light
+          started=$(date '+%Y-%m-%d %H:%M:%S')
           # In English whatever the Mac's own language, which a new simulator would take.
           xcodebuild test-without-building -project nuphos-ios.xcodeproj -scheme nuphos-ios -destination "id=$udid" \
             -testLanguage en -testRegion US -parallel-testing-enabled NO "${only[@]}" \
             -resultBundlePath "$RUNNER_TEMP/ui.xcresult" >> "$RUNNER_TEMP/xcodebuild.log" 2>&1 || status=$?
+          # The app's own log, only when something failed: a recording shows a screen that stopped
+          # changing, and this shows whether the app was still answering and what it waited on.
+          if [ "$status" != 0 ]; then
+            xcrun simctl spawn "$udid" log show --start "$started" --predicate 'subsystem == "ai.nuphos.ios"' \
+              --style compact > "$RUNNER_TEMP/app.log" 2>&1 || true
+          fi
           xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/ui.xcresult" > "$RUNNER_TEMP/tests.json"
           grep -E "^Test Case .*(passed|failed)|TEST (FAILED|SUCCEEDED)" "$RUNNER_TEMP/xcodebuild.log" || true
           # On a pull request the next step decides, from which failures are new.
@@ -179,7 +186,7 @@ jobs:
           name: ios-ui-results${{ (inputs.tests != '' || github.event_name == 'pull_request_review') && '-partial' || '' }}
           path: ${{ runner.temp }}/tests.json
           retention-days: 7
-      # The full result bundle, with screen recordings, and xcodebuild's log, only when
+      # The full result bundle, with screen recordings, xcodebuild's and the app's logs, only when
       # something failed or the run timed out, so a slow run shows where the time went.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         if: failure() || cancelled()
@@ -188,6 +195,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ui.xcresult
             ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/app.log
           retention-days: 7
 
   report:
