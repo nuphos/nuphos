@@ -96,7 +96,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('device command audit', () => {
         })
       ).entries
         .map((entry) => entry.sessionId)
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
 
     expect(await read({ userId: 'mate', teamId: 'team' })).toEqual(['for-me', 'mine'])
     expect(await read()).toEqual(['elsewhere', 'for-me', 'mine', 'theirs'])
