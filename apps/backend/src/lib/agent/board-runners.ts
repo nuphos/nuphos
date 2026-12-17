@@ -1,0 +1,210 @@
+import { config } from '@/config'
+import { ITEM_DATA_BYTES, itemDataSchema, MAX_ITEMS } from '@/lib/agent/board-item-schema'
+import { PanelExecError } from '@/lib/dashboards/exec/errors'
+import { emittedJson } from '@/lib/dashboards/exec/runtime-run'
+import { authorUnavailable, runScript } from '@/lib/dashboards/exec/scheduler'
+import { DASHBOARD_REFRESH_CADENCES, nextScheduledRefresh } from '@/lib/dashboards/refresh-cadence'
+import { getTeamMembership } from '@/lib/identity'
+import { logError, logEvent } from '@/lib/observability'
+import { boards } from '@/models/boards'
+
+import type { BoardItem, BoardRunner } from '@/models/boards'
+import type { ObjectId } from 'mongodb'
+
+// A Board runner is a Dashboard panel script that writes into a Board item
+// instead of a snapshot: the same executor, runtimes, token, limits and
+// cadence slots. Its item has the runner's id, and the page reads it like any
+// other item.
+
+/** Covers both attempts `runScript` may make, plus the grace a panel run gets. */
+const LEASE_MS = 2 * config.dashboards.execTimeoutMs + 60_000
+const MAX_RUNS_PER_SWEEP = 50
+
+type Claimed = { boardId: ObjectId; teamId: string; runner: BoardRunner; previous?: BoardItem }
+
+function liveRunner(boardId: ObjectId, teamId: string, runnerId: string) {
+  return { _id: boardId, teamId, deletedAt: { $exists: false }, 'runners.id': runnerId }
+}
+
+/** Take the runner's lease. Null when it is gone or a run is already in flight. */
+async function claimRunner(
+  boardId: ObjectId,
+  teamId: string,
+  runnerId: string,
+): Promise<Claimed | null> {
+  const now = new Date()
+  const board = await boards().findOneAndUpdate(
+    {
+      _id: boardId,
+      teamId,
+      deletedAt: { $exists: false },
+      runners: {
+        $elemMatch: {
+          id: runnerId,
+          $or: [{ runningUntil: { $exists: false } }, { runningUntil: { $lte: now } }],
+        },
+      },
+    },
+    { $set: { 'runners.$.runningUntil': new Date(now.getTime() + LEASE_MS) } },
+    {
+      projection: {
+        teamId: 1,
+        items: { $elemMatch: { id: runnerId } },
+        runners: { $elemMatch: { id: runnerId } },
+      },
+      returnDocument: 'after',
+    },
+  )
+  const runner = board?.runners?.[0]
+  // An $elemMatch projection drops `items` when the runner's item was deleted.
+  const [previous] = board?.items ?? []
+
+  return runner ? { boardId, teamId, runner, previous } : null
+}
+
+function successData(output: unknown): string {
+  const data = { output, ranAt: new Date().toISOString() }
+
+  if (Buffer.byteLength(JSON.stringify(data)) > ITEM_DATA_BYTES) {
+    throw new PanelExecError('oversize', `runner output must fit a Board item (16 KiB)`)
+  }
+  const parsed = itemDataSchema.safeParse(data)
+
+  if (!parsed.success) {
+    throw new PanelExecError(
+      'invalid_output',
+      `runner output: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
+    )
+  }
+
+  return parsed.data
+}
+
+/** Keep the last good output next to the error, so the page can still show it. */
+function failureData(previous: BoardItem | undefined, err: unknown): string {
+  const error = {
+    kind: err instanceof PanelExecError ? err.kind : 'internal',
+    message: err instanceof PanelExecError ? err.message : 'Runner execution failed',
+  }
+  const ranAt = new Date().toISOString()
+  const last = previous ? (JSON.parse(previous.dataJson) as { output?: unknown }) : {}
+  const kept = itemDataSchema.safeParse({ output: last.output, ranAt, error })
+
+  return kept.success ? kept.data : JSON.stringify({ ranAt, error })
+}
+
+/** Replace the runner's item and release its lease in one write. */
+async function writeItem(boardId: ObjectId, teamId: string, runnerId: string, dataJson: string) {
+  const filter = liveRunner(boardId, teamId, runnerId)
+  const release = { 'runners.$[runner].runningUntil': '' } as const
+  const runnerFilter = { 'runner.id': runnerId }
+  const written = await boards().updateOne(
+    { ...filter, 'items.id': runnerId },
+    {
+      $set: { 'items.$[item].dataJson': dataJson },
+      $inc: { 'items.$[item].version': 1 },
+      $unset: release,
+      $currentDate: { updatedAt: true },
+    },
+    { arrayFilters: [{ 'item.id': runnerId }, runnerFilter] },
+  )
+
+  if (written.matchedCount) return
+  // Someone removed the item: put it back while the Board has room.
+  const restored = await boards().updateOne(
+    {
+      ...filter,
+      'items.id': { $ne: runnerId },
+      [`items.${String(MAX_ITEMS - 1)}`]: { $exists: false },
+    },
+    {
+      $push: { items: { id: runnerId, version: 1, dataJson } },
+      $unset: release,
+      $currentDate: { updatedAt: true },
+    },
+    { arrayFilters: [runnerFilter] },
+  )
+
+  if (restored.matchedCount) return
+  await boards().updateOne(filter, { $unset: release }, { arrayFilters: [runnerFilter] })
+  logEvent('warn', 'board.runner.item_unwritable', {
+    board_id: boardId.toHexString(),
+    runner_id: runnerId,
+  })
+}
+
+/** Never throws for a script failure: that is written into the item. */
+async function run({ boardId, teamId, runner, previous }: Claimed): Promise<void> {
+  let dataJson: string
+
+  try {
+    const membership = await getTeamMembership(runner.authoredBy, teamId)
+
+    if (membership?.role !== 'ADMINISTRATOR' && membership?.role !== 'EDITOR') {
+      throw authorUnavailable(Boolean(membership))
+    }
+    // Without a `claim`, runScript always returns a result or throws.
+    const result = await runScript({
+      teamId,
+      scriptId: runner.id,
+      userId: runner.authoredBy,
+      code: runner.code,
+      params: { teamId, boardId: boardId.toHexString(), runnerId: runner.id },
+      jobId: `board-runner-${runner.id}-${String(Date.now())}`,
+      parse: (stdout) => successData(emittedJson(stdout)),
+    })
+
+    dataJson = result?.output ?? failureData(previous, null)
+  } catch (err) {
+    logError('board.runner.exec_failed', err, {
+      board_id: boardId.toHexString(),
+      runner_id: runner.id,
+      kind: err instanceof PanelExecError ? err.kind : 'internal',
+    })
+    dataJson = failureData(previous, err)
+  }
+  await writeItem(boardId, teamId, runner.id, dataJson)
+}
+
+/** Start a run in the background. False when the runner is gone or already running. */
+export async function startBoardRunner(
+  boardId: ObjectId,
+  teamId: string,
+  runnerId: string,
+): Promise<boolean> {
+  const claimed = await claimRunner(boardId, teamId, runnerId)
+
+  if (!claimed) return false
+  void run(claimed).catch((err: unknown) => {
+    logError('board.runner.write_failed', err, { runner_id: runnerId })
+  })
+
+  return true
+}
+
+/** Claiming advances `nextRunAt` atomically, so concurrent replicas never start
+ *  the same due runner twice, and a missed slot runs once, late. */
+export async function runDueBoardRunners(now = new Date()): Promise<number> {
+  let started = 0
+
+  for (const cadence of DASHBOARD_REFRESH_CADENCES) {
+    while (started < MAX_RUNS_PER_SWEEP) {
+      const board = await boards().findOneAndUpdate(
+        {
+          deletedAt: { $exists: false },
+          runners: { $elemMatch: { cadence, nextRunAt: { $lte: now } } },
+        },
+        { $set: { 'runners.$.nextRunAt': nextScheduledRefresh(cadence, now) } },
+        { projection: { teamId: 1, 'runners.$': 1 } },
+      )
+      const runner = board?.runners?.[0]
+
+      if (!board || !runner) break
+      started += 1
+      await startBoardRunner(board._id, board.teamId, runner.id)
+    }
+  }
+  if (started > 0) logEvent('info', 'board.runner.scheduled_swept', { started })
+
+  return started
+}
