@@ -45,9 +45,9 @@ final class AntigravityProviderSignInUITests: XCTestCase {
     /// the runtime's check rejects reads as such, with a way to try again.
     func testAGeminiKeyIsChosenTypedHiddenAndSentAsTyped() throws {
         let app = launchAndStart()
-        let gemini = app.buttons["Gemini API key"]
+        let gemini = choice(app, "Gemini API key")
         XCTAssertTrue(gemini.waitForExistence(timeout: 15), "The sign-in does not offer a Gemini API key")
-        XCTAssertTrue(app.buttons["Google account"].exists && app.buttons["Google Cloud"].exists)
+        XCTAssertTrue(choice(app, "Google account").exists && choice(app, "Google Cloud").exists)
         attach(app, "1-provider-choice")
 
         next(choose("Which endpoint serves Gemini?", [("api", "Google Gemini API", nil), ("custom", "A gateway that serves it", "Your own base URL")]))
@@ -78,7 +78,7 @@ final class AntigravityProviderSignInUITests: XCTestCase {
     /// in a secure field; the sign-in ends on the runtime being ready.
     func testAGoogleCloudProjectIsTypedAndItsKeyIsHiddenAndSentAsTyped() throws {
         let app = launchAndStart()
-        let cloud = app.buttons["Google Cloud"]
+        let cloud = choice(app, "Google Cloud")
         XCTAssertTrue(cloud.waitForExistence(timeout: 15), "The sign-in does not offer Google Cloud")
 
         next(input("Google Cloud project ID", placeholder: "my-project"))
@@ -161,6 +161,11 @@ final class AntigravityProviderSignInUITests: XCTestCase {
             guard entry["request"] as? String == "POST \(path)/login/code" else { return nil }
             return (entry["body"] as? [String: Any])?["code"] as? String
         }
+    }
+
+    /// A choice is one button whose label is the option followed by its hint.
+    private func choice(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
     private func launchAndStart() -> XCUIApplication {
