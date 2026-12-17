@@ -166,6 +166,11 @@ function selectedCredentialAccess(
       options.resendIntegrations,
       byIntegrationId,
     ),
+    monidIntegrationIds: keep(
+      selection.monidIntegrationIds,
+      options.monidIntegrations ?? [],
+      byIntegrationId,
+    ),
     posthogIntegrationIds: keep(
       selection.posthogIntegrationIds,
       options.posthogIntegrations,

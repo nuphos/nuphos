@@ -301,7 +301,10 @@ final class TeamBoardHost {
     }
 
     private func requireItemId(_ value: JSONValue?) throws -> String {
-        guard let id = value?.stringValue, !id.isEmpty else {
+        // Item ids come from Board HTML and end up in a request path, so only plain id characters pass.
+        guard let id = value?.stringValue, !id.isEmpty, id.count <= 128,
+              id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+        else {
             throw HostError(code: "invalid_request", message: "id")
         }
         return id

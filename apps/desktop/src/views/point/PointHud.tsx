@@ -1,5 +1,7 @@
+import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 
+import { SURFACE } from './pointParts'
 import { cardPosition, EDGE, windowName } from './pointPlacement'
 import { PointStageCard } from './PointStageCard'
 import { usePointQuestion } from './usePointQuestion'
@@ -66,6 +68,24 @@ export function PointHud() {
   const [size, setSize] = useState({ width: 0, height: 0 })
   const shown = ask !== null
 
+  // Clicks reach the HUD only over its card, or a list the card opened (it may reach past it).
+  useEffect(() => {
+    let captures = false
+    const onMove = (event: MouseEvent) => {
+      const over =
+        event.target instanceof Element &&
+        event.target.closest('[data-point-card], [role="listbox"]') !== null
+
+      if (over === captures) return
+      captures = over
+      void window.api.pointHudCapturesMouse(over)
+    }
+
+    window.addEventListener('mousemove', onMove)
+
+    return () => window.removeEventListener('mousemove', onMove)
+  }, [])
+
   useEffect(() => {
     const node = card.current
 
@@ -91,11 +111,13 @@ export function PointHud() {
       {ask.picture && !UNMARKED.has(stage.kind) && <Marks ask={ask} />}
       <div
         ref={card}
-        className="group absolute overflow-hidden rounded-2xl border border-line-control bg-surface-raised p-4 text-main shadow-[0_16px_48px_-16px_rgba(0,0,0,0.4)] empty:hidden"
+        className={clsx(
+          'group absolute empty:hidden',
+          // The question's capsule draws its own face.
+          stage.kind !== 'confirm' && `overflow-hidden rounded-2xl p-4 ${SURFACE}`,
+        )}
         style={{ left: position.x, top: position.y, visibility: size.width ? 'visible' : 'hidden' }}
-        // Clicks reach the HUD only over its card.
-        onMouseEnter={() => void window.api.pointHudCapturesMouse(true)}
-        onMouseLeave={() => void window.api.pointHudCapturesMouse(false)}
+        data-point-card
       >
         <PointStageCard q={q} ask={ask} />
       </div>

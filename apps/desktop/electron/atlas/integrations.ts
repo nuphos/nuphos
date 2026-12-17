@@ -253,3 +253,40 @@ export async function unbindResendIntegration(
     retry: false,
   })
 }
+
+export type MonidIntegration = {
+  id: string
+  label: string
+  vaultOwnerUserId: string
+  vaultItemName: string
+  createdAt: string
+}
+
+export async function listMonidIntegrations(teamId: string): Promise<MonidIntegration[]> {
+  const data = await call<{ integrations: MonidIntegration[] }>(
+    'GET',
+    `/teams/${teamId}/monid-integrations`,
+  )
+
+  return data.integrations ?? []
+}
+
+export async function bindMonidIntegration(
+  teamId: string,
+  label: string,
+  vaultItemName: string,
+  share?: BindingShare,
+): Promise<MonidIntegration> {
+  return call<MonidIntegration>(
+    'POST',
+    `/teams/${teamId}/monid-integrations`,
+    withShare({ label, vaultItemName }, share),
+    { retry: false },
+  )
+}
+
+export async function unbindMonidIntegration(teamId: string, integrationId: string): Promise<void> {
+  await call<void>('DELETE', `/teams/${teamId}/monid-integrations/${integrationId}`, undefined, {
+    retry: false,
+  })
+}

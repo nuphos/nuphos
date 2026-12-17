@@ -42,6 +42,7 @@ const ADDED_IN_APP = new Set<ConnectorKind>([
   'supabase',
   'vercel',
   'canva',
+  'monid',
 ])
 
 /**
