@@ -2,11 +2,13 @@ import XCTest
 
 /// A signed-out runtime on a computer the viewer manages signs in from the phone, as a
 /// just-added one does and as Desktop does on any computer, not only on a Box. A teammate's
-/// computer the viewer only uses still says to ask its owner. Offline fixture.
+/// computer the viewer only uses still says to ask its owner. A signed-in one says so, and signs
+/// in again only after asking, since that signs it out first. Offline fixture.
 final class RuntimeSignInOnComputerUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
     private let ownRuntimeId = "local_507f1f77bcf86cd799439011_mac-mini_antigravity_inst-1"
     private let teammateRuntimeId = "local_507f1f77bcf86cd799439012_teammate-mac"
+    private let signedInRuntimeId = "local_507f1f77bcf86cd799439011_mac-mini_codex_inst-2"
     private var live: URL!
 
     override func setUpWithError() throws {
@@ -23,12 +25,19 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
             ["id": teammateRuntimeId, "provider": "claude-code", "label": "Claude Code in Robin's Mac", "status": "active", "kind": "local",
              "local": ["ownerUserId": "507f1f77bcf86cd799439012", "deviceId": "teammate-mac", "deviceLabel": "Robin's Mac",
                        "online": true, "signedIn": false, "shared": ["level": "full"]]],
+            ["id": signedInRuntimeId, "provider": "codex", "label": "Codex in Mac mini", "status": "active", "kind": "local",
+             "local": ["ownerUserId": "507f1f77bcf86cd799439011", "deviceId": "mac-mini", "deviceLabel": "Mac mini",
+                       "instanceId": "inst-2", "online": true, "signedIn": true]],
         ]]]
         responses["GET /teams/\(teamId)/agent-runtimes/\(ownRuntimeId)/status"] = ["status": 409, "body": ["error": [
             "code": "runtime_login_required", "message": "Sign in to Antigravity on the computer running this agent before it can run conversations."]]]
         let login: [String: Any] = ["attemptId": "attempt-1", "state": "awaiting_authorization", "authorizationUrl": "https://accounts.google.com/o/oauth2/auth"]
         responses["POST /teams/\(teamId)/agent-runtimes/\(ownRuntimeId)/login"] = ["status": 202, "body": login]
         responses["GET /teams/\(teamId)/agent-runtimes/\(ownRuntimeId)/login"] = ["status": 200, "body": login]
+        let again: [String: Any] = ["attemptId": "attempt-2", "state": "awaiting_authorization", "authorizationUrl": "https://auth.openai.com/oauth/authorize"]
+        responses["GET /teams/\(teamId)/agent-runtimes/\(signedInRuntimeId)/status"] = ["status": 200, "body": ["online": true]]
+        responses["POST /teams/\(teamId)/agent-runtimes/\(signedInRuntimeId)/login"] = ["status": 202, "body": again]
+        responses["GET /teams/\(teamId)/agent-runtimes/\(signedInRuntimeId)/login"] = ["status": 200, "body": again]
         try JSONSerialization.data(withJSONObject: responses).write(to: live, options: .atomic)
     }
 
@@ -67,6 +76,36 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ask its owner to sign in"].waitForExistence(timeout: 10),
                       "A computer you only use offers its sign-in")
         XCTAssertFalse(app.buttons["Sign In"].exists)
+    }
+
+    /// Signing in again signs the runtime out first, so a signed-in one opens on its status, and
+    /// signs in again only after asking (#7530).
+    func testASignedInRuntimeSaysSoAndAsksBeforeSigningInAgain() {
+        let app = launch()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Codex")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "The signed-in runtime is not listed")
+        XCTAssertFalse(row.label.contains("Signed out"), "A signed-in runtime says it is signed out: \(row.label)")
+        row.tap()
+
+        XCTAssertTrue(app.staticTexts["Signed In"].waitForExistence(timeout: 15), "A signed-in runtime does not say so")
+        XCTAssertFalse(app.buttons["Sign In"].exists, "A signed-in runtime offers to sign in")
+        attach(app, "signed-in-status")
+
+        let again = app.buttons["Sign In Again"].firstMatch
+        XCTAssertTrue(again.exists, "A signed-in runtime cannot sign in again")
+        again.tap()
+        let alert = app.alerts["Sign in again?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Signing in again does not ask first")
+        attach(app, "sign-in-again-confirmation")
+        alert.buttons["Cancel"].tap()
+        XCTAssertFalse(app.buttons["Open Sign-In Page"].waitForExistence(timeout: 3), "Cancelling still signed in again")
+        XCTAssertTrue(app.staticTexts["Signed In"].exists)
+
+        again.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Sign In Again"].tap()
+        XCTAssertTrue(app.buttons["Open Sign-In Page"].waitForExistence(timeout: 15), "Confirming did not sign in again")
+        attach(app, "sign-in-again-started")
     }
 
     // MARK: - Helpers
