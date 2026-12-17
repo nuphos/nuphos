@@ -56,21 +56,41 @@ export function rtcPeers(dataDir: string, executable?: string): (() => RtcPeer) 
     : undefined
 }
 
-function openRtcHelper(executable: string, profile: string): OpenHelper {
+/** A Chromium that has not shown its page by now is not going to. */
+const OPEN_MS = 15_000
+
+export function openRtcHelper(executable: string, profile: string, openMs = OPEN_MS): OpenHelper {
   return async () => {
     const browser = launchChromium(executable, profile, [HOST_ADDRESSES])
     const cdp = new Cdp(browser)
-    const page = await helperPage(cdp)
+    // Closing the pipe ends the browser; its profile goes with it.
+    const quit = () => {
+      browser.write.end()
+      void browser.exited.then(() => rmSync(profile, { recursive: true, force: true }))
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
 
     void browser.exited.then(() => cdp.end())
+    try {
+      const page = await Promise.race([
+        helperPage(cdp),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('The helper page did not open.')), openMs)
+        }),
+      ])
 
-    return {
-      evaluate: (script) => page.evaluate(script),
-      close: () => {
-        page.close()
-        browser.write.end()
-        void browser.exited.then(() => rmSync(profile, { recursive: true, force: true }))
-      },
+      return {
+        evaluate: (script) => page.evaluate(script),
+        close: () => {
+          page.close()
+          quit()
+        },
+      }
+    } catch (error) {
+      quit()
+      throw error
+    } finally {
+      clearTimeout(timer)
     }
   }
 }
@@ -100,19 +120,21 @@ export class RtcPeer implements RfbScreen {
       await helper.evaluate(PAGE)
       await helper.evaluate(`rtc.start(${JSON.stringify(iceServers)})`)
     })
+    // A page that never opened, or broke, ends the peer; the viewer stays on the RFB bytes.
+    this.ready.catch(() => this.end())
   }
 
-  resize(width: number, height: number): void {
-    this.run(`rtc.size(${String(width)},${String(height)})`)
+  resize(width: number, height: number): Promise<void> {
+    return this.run(`rtc.size(${String(width)},${String(height)})`)
   }
 
-  rect(x: number, y: number, width: number, height: number, rgba: Buffer): void {
-    this.run(`rtc.rect(${[x, y, width, height].join(',')},'${rgba.toString('base64')}')`)
+  rect(x: number, y: number, width: number, height: number, rgba: Buffer): Promise<void> {
+    return this.run(`rtc.rect(${[x, y, width, height].join(',')},'${rgba.toString('base64')}')`)
   }
 
   /** A signal from the viewer for the peer connection. */
   signal(rtc: unknown): void {
-    this.run(`rtc.signal(${JSON.stringify(rtc)})`)
+    void this.run(`rtc.signal(${JSON.stringify(rtc)})`)
   }
 
   /** The signals the peer has made since the last call, each a JSON text. */
@@ -126,13 +148,17 @@ export class RtcPeer implements RfbScreen {
   end(): void {
     this.ended = true
     this.helper?.close()
+    this.helper = undefined
   }
 
-  private run(script: string): void {
+  /** Settles once the page has run `script`, in order after the ones before it. */
+  private run(script: string): Promise<void> {
     this.queue = this.queue
       .then(() => this.ready)
       .then(() => (this.ended ? undefined : this.helper?.evaluate(script)))
       .then(() => {})
       .catch(() => this.end())
+
+    return this.queue
   }
 }

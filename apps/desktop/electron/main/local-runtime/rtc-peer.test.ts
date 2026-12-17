@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
 import { sessionFile } from './desktop-pool.ts'
-import { RtcPeer } from './rtc-peer.ts'
+import { openRtcHelper, RtcPeer } from './rtc-peer.ts'
 import { VncStream } from './vnc-stream.ts'
 
 import type { Helper } from './browser-video.ts'
@@ -131,4 +131,48 @@ test('without a peer to make signals change nothing, and before the desktop open
   plain.close()
   early.close()
   server.close()
+})
+
+test('a page that fails to open ends the peer and a later bye or signal does nothing', async () => {
+  const peer = new RtcPeer(() => Promise.reject(new Error('No browser')))
+
+  peer.start([])
+  assert.deepEqual(await peer.drain(), [])
+  await peer.rect(0, 0, 1, 1, Buffer.alloc(4))
+  peer.signal({ kind: 'bye' })
+  peer.end()
+})
+
+test('a page still opening when the peer ends is closed as soon as it opens', async () => {
+  let closed = false
+  let opened: (page: Helper) => void = () => {}
+  const peer = new RtcPeer(
+    () =>
+      new Promise<Helper>((resolve) => {
+        opened = resolve
+      }),
+  )
+
+  peer.start([])
+  peer.end()
+  opened({
+    evaluate: () => Promise.resolve(),
+    close: () => {
+      closed = true
+    },
+  })
+  await tick()
+  assert.equal(closed, true)
+})
+
+test('a browser whose page never opens is quit, and its profile removed', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'rtc-'))
+  const browser = path.join(dir, 'browser')
+
+  // Reads the debugging pipe like a browser would, and leaves a mark once it closes.
+  writeFileSync(browser, `#!/bin/sh\ncat <&3 >/dev/null\ntouch ${path.join(dir, 'exited')}\n`)
+  chmodSync(browser, 0o755)
+  await assert.rejects(openRtcHelper(browser, path.join(dir, 'profile'), 200)(), /did not open/u)
+  await tick(300)
+  assert.equal(existsSync(path.join(dir, 'exited')), true)
 })

@@ -2,10 +2,14 @@ import type { Duplex } from 'node:stream'
 
 export type RfbScreen = {
   /** The screen has this size now; every pixel is yet to be drawn. */
-  resize: (width: number, height: number) => void
-  /** RGBA pixels of one changed area. */
-  rect: (x: number, y: number, width: number, height: number, rgba: Buffer) => void
+  resize: (width: number, height: number) => Promise<void> | void
+  /** RGBA pixels of one changed area; the screen is asked for more once what this returns is settled. */
+  rect: (x: number, y: number, width: number, height: number, rgba: Buffer) => Promise<void> | void
 }
+
+/** No screen, and no name of one, is larger than this; a server claiming so is not one. */
+const MAX_SIDE = 8192
+const MAX_NAME = 1024
 
 const RAW = 0
 const DESKTOP_SIZE = -223
@@ -20,6 +24,10 @@ const PIXEL_FORMAT = Buffer.from([
  */
 export class RfbClient {
   private buffer = Buffer.alloc(0)
+  /** Chunks received since the last parse, and how many bytes the parse is waiting for. */
+  private chunks: Buffer[] = []
+  private held = 0
+  private want = 0
   private state: 'version' | 'security' | 'result' | 'init' | 'messages' = 'version'
   private readonly socket: Duplex
   private readonly screen: RfbScreen
@@ -32,13 +40,26 @@ export class RfbClient {
     this.socket = socket
     this.screen = screen
     socket.on('data', (chunk: Buffer) => {
-      this.buffer = Buffer.concat([this.buffer, chunk])
+      this.chunks.push(chunk)
+      this.held += chunk.length
+      // A large update comes in many chunks: join them once, when all of it is here.
+      if (this.buffer.length + this.held < this.want) return
+      this.buffer = Buffer.concat([this.buffer, ...this.chunks])
+      this.chunks = []
+      this.held = 0
       try {
         while (this.step());
       } catch {
         socket.destroy()
       }
     })
+  }
+
+  /** Not enough bytes yet: nothing is parsed again until `length` of them are here. */
+  private short(length: number): false {
+    this.want = length
+
+    return false
   }
 
   private take(length: number): Buffer | undefined {
@@ -63,16 +84,16 @@ export class RfbClient {
   private step(): boolean {
     switch (this.state) {
       case 'version':
-        if (!this.take(12)) return false
+        if (!this.take(12)) return this.short(12)
         this.socket.write('RFB 003.008\n')
         this.state = 'security'
 
         return true
       case 'security': {
-        if (this.buffer.length < 1) return false
+        if (this.buffer.length < 1) return this.short(1)
         const count = this.buffer[0]
 
-        if (this.buffer.length < 1 + count) return false
+        if (this.buffer.length < 1 + count) return this.short(1 + count)
         if (!this.buffer.subarray(1, 1 + count).includes(1)) throw new Error('Needs a password')
         this.take(1 + count)
         this.socket.write(Buffer.from([1]))
@@ -83,7 +104,7 @@ export class RfbClient {
       case 'result': {
         const outcome = this.take(4)
 
-        if (!outcome) return false
+        if (!outcome) return this.short(4)
         if (outcome.readUInt32BE(0) !== 0) throw new Error('Refused')
         this.socket.write(Buffer.from([1]))
         this.state = 'init'
@@ -91,12 +112,15 @@ export class RfbClient {
         return true
       }
       case 'init': {
-        if (this.buffer.length < 24) return false
+        if (this.buffer.length < 24) return this.short(24)
         const length = this.buffer.readUInt32BE(20)
 
-        if (this.buffer.length < 24 + length) return false
+        if (length > MAX_NAME) throw new Error('Name too long')
+        if (this.buffer.length < 24 + length) return this.short(24 + length)
         const width = this.buffer.readUInt16BE(0)
         const height = this.buffer.readUInt16BE(2)
+
+        if (width > MAX_SIDE || height > MAX_SIDE) throw new Error('Screen too large')
 
         this.take(24 + length)
         const encodings = Buffer.alloc(12)
@@ -107,7 +131,7 @@ export class RfbClient {
         encodings.writeInt32BE(DESKTOP_SIZE, 8)
         this.socket.write(Buffer.concat([PIXEL_FORMAT, encodings]))
         this.state = 'messages'
-        this.screen.resize(width, height)
+        void this.screen.resize(width, height)
         this.request(0, width, height)
 
         return true
@@ -118,15 +142,15 @@ export class RfbClient {
   }
 
   private message(): boolean {
-    if (this.buffer.length < 1) return false
+    if (this.buffer.length < 1) return this.short(1)
     const type = this.buffer[0]
 
     if (type === 2) return this.take(1) !== undefined
     if (type === 3) {
-      if (this.buffer.length < 8) return false
+      if (this.buffer.length < 8) return this.short(8)
       const length = this.buffer.readUInt32BE(4)
 
-      return this.take(8 + length) !== undefined
+      return this.take(8 + length) !== undefined || this.short(8 + length)
     }
     if (type !== 0) throw new Error('Unsupported message')
 
@@ -135,14 +159,14 @@ export class RfbClient {
 
   /** A framebuffer update, once all of it has come. */
   private update(): boolean {
-    if (this.buffer.length < 4) return false
+    if (this.buffer.length < 4) return this.short(4)
     const count = this.buffer.readUInt16BE(2)
     let at = 4
-    const rects: (() => void)[] = []
+    const rects: (() => Promise<void> | void)[] = []
     let size: [number, number] | undefined
 
     for (let i = 0; i < count; i++) {
-      if (this.buffer.length < at + 12) return false
+      if (this.buffer.length < at + 12) return this.short(at + 12)
       const x = this.buffer.readUInt16BE(at)
       const y = this.buffer.readUInt16BE(at + 2)
       const width = this.buffer.readUInt16BE(at + 4)
@@ -152,9 +176,10 @@ export class RfbClient {
       at += 12
       if (encoding === DESKTOP_SIZE) size = [width, height]
       else if (encoding === RAW) {
+        if (width > MAX_SIDE || height > MAX_SIDE) throw new Error('Rectangle too large')
         const end = at + width * height * 4
 
-        if (this.buffer.length < end) return false
+        if (this.buffer.length < end) return this.short(end)
         const rgba = Buffer.from(this.buffer.subarray(at, end))
 
         for (let p = 3; p < rgba.length; p += 4) rgba[p] = 255
@@ -164,12 +189,14 @@ export class RfbClient {
     }
     this.take(at)
     if (size) {
-      this.screen.resize(size[0], size[1])
+      void this.screen.resize(size[0], size[1])
       this.request(0, size[0], size[1])
     }
-    for (const paint of rects) paint()
-    // From here on only what changes.
-    if (!size) this.request(1, 0xffff, 0xffff)
+    // Only what changes from here on, and only once this update is drawn: a screen that
+    // keeps changing must not queue its pixels faster than the page takes them.
+    void Promise.all(rects.map((paint) => Promise.resolve(paint()))).then(() => {
+      if (!size && !this.socket.destroyed) this.request(1, 0xffff, 0xffff)
+    })
 
     return true
   }
