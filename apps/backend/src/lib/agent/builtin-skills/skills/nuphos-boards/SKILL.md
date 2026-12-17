@@ -32,8 +32,8 @@ A Board's HTML runs in a sandbox with no network, so it reads and writes its own
 
 ```js
 const board = window.nuphos.board
-board.id                                   // this Board's ID
-board.theme                                // 'light' or 'dark'
+board.id                                   // this Board's ID (see timing note below)
+board.theme                                // 'light' or 'dark' (see timing note below)
 await board.items.list()                   // [{ id, version, data }, ...]
 await board.items.get(id)                  // one item; error code 'not_found' if missing
 await board.items.create(data)             // returns the new item
@@ -45,8 +45,8 @@ board.onTheme((theme) => {})               // 'light' or 'dark'; each returns an
 
 - `data` must be a JSON object. The page cannot make any other call to the server.
 - A rejected call is an `Error` with a `code`: `invalid_request` for a bad argument, `rate_limited` after 60 writes in a minute, `not_found`, `board_item_conflict` when `version` is stale (re-read, merge, retry), or the server's own error code, such as `board_item_limit`.
-- The API script enforces the same limits: an item's data fits in 16 KiB and a Board holds up to 200 items. Board HTML is at most 500,000 characters.
-- The bridge is also available before the host connects: calls made at load wait until it does. The theme is mirrored in `document.documentElement.dataset.theme`.
+- The server enforces these limits: an item's data fits in 16 KiB and a Board holds up to 200 items. Board HTML is at most 500,000 characters.
+- Timing: calls made at load wait until the host connects. On Desktop `board.id` and `board.theme` start as `null` and `'light'` and take their real values only after the page's `load` event, so render from `await board.items.list()` and read `id` and `theme` after it resolves. iOS sets them up front. `onChange` and `onTheme` report only later changes, never the initial state. The theme is mirrored in `document.documentElement.dataset.theme`. A call can also reject with `bridge_unavailable` on iOS.
 - The page's CSP allows inline scripts and styles and `data:` or `blob:` images and fonts only. Forms, popups, frames and navigation are blocked.
 
 ## Folders
