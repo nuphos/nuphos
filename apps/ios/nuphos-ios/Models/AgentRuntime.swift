@@ -244,6 +244,11 @@ struct SessionConfigState: Codable, Equatable, Sendable {
         let currentValue: String
         let options: [Choice]
 
+        /// What a person can pick: the runtime's own "default" entries are not choices, except for fast.
+        var choices: [Choice] {
+            options.filter { kind == .fast || ($0.value.lowercased() != "default" && !["default", "default model", "agent default", "runtime default"].contains($0.name.lowercased())) }
+        }
+
         var currentLabel: String {
             let choice = options.first { $0.value == currentValue }
             if kind == .model && (currentValue.lowercased() == "default" || ["default", "default model", "agent default", "runtime default"].contains(choice?.name.lowercased() ?? "")) {

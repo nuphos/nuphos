@@ -11,9 +11,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 15))
         XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         create.tap()
-        let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose runtime'")).firstMatch
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        choose.tap()
+        app.openComposerSetting("Runtime")
         XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 5))
 
         let team = box(app, "runtime:rt_team"), online = box(app, "device:demo-macbook"), offline = box(app, "device:studio-mac")
