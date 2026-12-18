@@ -326,6 +326,8 @@ function buildRtcHost(out, arch) {
 
     return `${module}\n\n${texts.join('\n')}`
   })
+  const goroot = execFileSync('go', ['env', 'GOROOT'], go).toString().trim()
+  notices.push(`Go standard library\n\n${readFileSync(join(goroot, 'LICENSE'), 'utf8')}`)
 
   writeFileSync(join(out, 'rtc-host-LICENSES.txt'), notices.join(`\n${'-'.repeat(72)}\n\n`))
 }

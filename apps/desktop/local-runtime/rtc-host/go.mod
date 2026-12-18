@@ -2,6 +2,8 @@ module github.com/nuphos/nuphos/apps/desktop/rtc-host
 
 go 1.24.0
 
+toolchain go1.27.1
+
 require (
 	github.com/pion/interceptor v0.1.53
 	github.com/pion/rtcp v1.2.21

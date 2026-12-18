@@ -51,6 +51,9 @@ const (
 	// A frame that would wait longer than this behind the ones before it is dropped, and the
 	// picture restarts on a keyframe once the link has room again.
 	maxBacklog = 250 * time.Millisecond
+	// A viewer that lost its picture gets one keyframe in this long: a loss report sent before the
+	// last keyframe reached it asks for nothing new.
+	keyHold = 500 * time.Millisecond
 	// An input event is a few dozen bytes.
 	maxInput = 128
 	maxFrame = 16 << 20
@@ -119,6 +122,7 @@ type pacer struct {
 	needKey bool
 	// When what was sent so far has left, at the estimated bitrate.
 	busy     time.Time
+	keyed    time.Time
 	bitrate  int
 	level    byte
 	leveled  time.Time
@@ -141,6 +145,9 @@ func (p *pacer) frame(unit []byte) {
 		return
 	}
 	p.needKey = false
+	if key {
+		p.keyed = now
+	}
 	duration := frameSlack
 	if !p.lastSent.IsZero() {
 		duration = now.Sub(p.lastSent)
@@ -172,6 +179,18 @@ func (p *pacer) want() {
 	}
 	p.owed = false
 	p.out.send('w', nil)
+}
+
+// lost asks for a keyframe for a viewer whose picture broke, unless one is asked for and not come,
+// or was sent within keyHold.
+func (p *pacer) lost() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.connected || p.needKey || time.Since(p.keyed) < keyHold {
+		return
+	}
+	p.needKey = true
+	p.out.send('k', nil)
 }
 
 func (p *pacer) connect() {
@@ -385,7 +404,7 @@ func (p *peer) feedback(sender *webrtc.RTPSender) {
 		for _, packet := range packets {
 			switch packet.(type) {
 			case *rtcp.PictureLossIndication, *rtcp.FullIntraRequest:
-				p.out.send('k', nil)
+				p.pacer.lost()
 			}
 		}
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"io"
@@ -182,5 +183,39 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 	_ = inW.Close()
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Every loss report a viewer sends while its keyframe is on the way asks for no other.
+func TestRepeatedPictureLossAsksForOneKeyframe(t *testing.T) {
+	var sent bytes.Buffer
+	track, err := webrtc.NewTrackLocalStaticSample(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264}, "video", "screen")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &pacer{out: &out{w: &sent, quit: func() {}}, track: track, bitrate: startBitrate, connected: true}
+	asked := func() int { return bytes.Count(sent.Bytes(), []byte{0, 0, 0, 1, 'k'}) }
+	idr := []byte{0, 0, 0, 1, 0x65, 1}
+
+	p.frame(idr)
+	for range 5 {
+		p.lost()
+	}
+	if n := asked(); n != 0 {
+		t.Errorf("%d keyframes asked for right after one was sent", n)
+	}
+	p.keyed = time.Now().Add(-keyHold)
+	for range 5 {
+		p.lost()
+		p.frame([]byte{0, 0, 0, 1, 0x41, 1})
+	}
+	if n := asked(); n != 1 {
+		t.Errorf("%d keyframes asked for by five loss reports, want 1", n)
+	}
+	p.frame(idr)
+	p.keyed = time.Now().Add(-keyHold)
+	p.lost()
+	if n := asked(); n != 2 {
+		t.Errorf("%d keyframes asked for after the keyframe came, want 2", n)
 	}
 }
