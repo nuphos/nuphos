@@ -28,7 +28,7 @@ final class ReadAloud: NSObject {
     }
     private(set) var notice: Notice?
 
-    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
+    @ObservationIgnored private let synthesizer: AVSpeechSynthesizer
     @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
         findVoice: { language in
             let start = Date()
@@ -60,10 +60,16 @@ final class ReadAloud: NSObject {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     override private init() {
+        // Made on the main thread when the reader is first used, usually as a
+        // chat first shows: logged so a slow synthesizer can be told apart
+        // from a slow chat.
+        let start = Date()
+        synthesizer = AVSpeechSynthesizer()
         super.init()
         synthesizer.delegate = self
         observe()
         work.warmUp()
+        ReadAloud.log.notice("read_aloud ready in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
     }
 
     func isReading(_ messageId: String) -> Bool { state != .idle && self.messageId == messageId }
