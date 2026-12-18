@@ -1015,9 +1015,9 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp + ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateTopPadding(),
                 // The air between the newest row and the floating composer: iOS pads each row's bottom by 16 in a
-                // Bot's chat and 12 in a group chat (ChannelView.swift `transcript`).
-                bottom = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateBottomPadding() +
-                    (if (session.botId == null) 12.dp else 16.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
+                // Bot's chat and 12 in a group chat (ChannelView.swift `transcript`). The composer's own height goes
+                // under the jump strip below, so the strip stays between the list and the composer.
+                bottom = if (session.botId == null) 12.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
                 // New rows fade in and rise a little as the rows on screen slide up to make room.
@@ -1058,7 +1058,10 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         }
         // A light capsule centred in the strip: a chevron, then how many posts came in below.
         // The strip opens and closes with it; the button says the count aloud.
-        Box(Modifier.fillMaxWidth().onSizeChanged { strip = it.height }, contentAlignment = Alignment.Center) {
+        // The padding comes first: the strip's height, which the list scrolls by, leaves out the composer's room.
+        Box(Modifier.fillMaxWidth().padding(bottom = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateBottomPadding())
+            .onSizeChanged { strip = it.height },
+            contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedVisibility(!atLatest, enter = expandVertically(jumpSpring()) + fadeIn(jumpSpring()),
                 exit = shrinkVertically(jumpSpring()) + fadeOut(jumpSpring())) {
                 val count = below.size

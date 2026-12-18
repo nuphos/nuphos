@@ -882,7 +882,9 @@ class HomeNavigationFixtureDeviceTest {
         assertEquals(52f, dp(first.height), 0.5f)
         compose.onNodeWithTag("team-option-${b.id}").assertIsNotSelected()
         // The avatar: 28 square, 8 in, its initials on the placeholder.
-        val avatar = compose.onNodeWithTag("team-avatar:${a.id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        // The Account page's current-team row under the switcher has the same avatar: take the one in the row.
+        val avatar = compose.onNode(hasTestTag("team-avatar:${a.id}") and hasAnyAncestor(hasTestTag("team-option-${a.id}")), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
         assertEquals(28f, dp(avatar.width), 0.5f)
         assertEquals(28f, dp(avatar.height), 0.5f)
         assertEquals(8f, dp(avatar.left - first.left), 0.5f)
@@ -995,8 +997,9 @@ class HomeNavigationFixtureDeviceTest {
         openTeamMembersFromAccount()
         assertClosingReadsTheTeamsAgain { pressSystemBack() }
         // Back returns to the team's page, which has the new name.
-        compose.onNode(hasTestTag("team-detail-header") and hasAnyAncestor(hasTestTag("account-sheet")))
-            .assertIsDisplayed().assertTextContains("Fixture Alpha Renamed")
+        compose.onNode(hasTestTag("team-detail-header") and hasAnyAncestor(hasTestTag("account-sheet"))).assertIsDisplayed()
+        compose.onNode(hasText("Fixture Alpha Renamed") and hasAnyAncestor(hasTestTag("team-detail-header")), useUnmergedTree = true)
+            .assertIsDisplayed()
     }
 
     @Test fun teamMembersFromAccountReadsTheTeamsAgainWhenTheSheetIsDismissed() {
