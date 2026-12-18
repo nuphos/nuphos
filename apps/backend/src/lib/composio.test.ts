@@ -117,7 +117,9 @@ describe('composioRequest errors', () => {
 describe('composioRequest', () => {
   test('a call that times out is a 504 naming the timeout, not an internal error', async () => {
     globalThis.fetch = (() =>
-      Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))) as typeof fetch
+      Promise.reject(
+        new DOMException('The operation timed out.', 'TimeoutError'),
+      )) as unknown as typeof fetch
 
     const error = (await composioRequest(
       'POST',
@@ -130,7 +132,8 @@ describe('composioRequest', () => {
   })
 
   test('any other failure of the call stays as it was', async () => {
-    globalThis.fetch = (() => Promise.reject(new TypeError('fetch failed'))) as typeof fetch
+    globalThis.fetch = (() =>
+      Promise.reject(new TypeError('fetch failed'))) as unknown as typeof fetch
 
     await expect(composioRequest('GET', '/tools/X')).rejects.toThrow('fetch failed')
   })
