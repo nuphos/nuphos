@@ -11,10 +11,19 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
     private let queue = DispatchQueue(label: "ai.nuphos.ios.read-aloud", qos: .userInitiated)
     private let findVoice: @Sendable (String) -> Voice?
     private let setActive: @Sendable (Bool) -> Void
+    private let loadVoices: @Sendable () -> Void
 
-    init(findVoice: @escaping @Sendable (String) -> Voice?, setActive: @escaping @Sendable (Bool) -> Void) {
+    init(findVoice: @escaping @Sendable (String) -> Voice?, setActive: @escaping @Sendable (Bool) -> Void,
+         loadVoices: @escaping @Sendable () -> Void = {}) {
         self.findVoice = findVoice
         self.setActive = setActive
+        self.loadVoices = loadVoices
+    }
+
+    /// Loads the list of voices ahead of the first read, so a reply asked for
+    /// later finds it ready; a read asked for meanwhile waits behind it.
+    func warmUp() {
+        queue.async { [self] in loadVoices() }
     }
 
     /// Finds the voice for the language and, when there is one, turns the

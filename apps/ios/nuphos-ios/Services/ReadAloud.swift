@@ -28,8 +28,7 @@ final class ReadAloud: NSObject {
     }
     private(set) var notice: Notice?
 
-    /// Made when there is first something to say.
-    @ObservationIgnored private var synthesizer: AVSpeechSynthesizer?
+    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
         findVoice: { language in
             let start = Date()
@@ -41,6 +40,11 @@ final class ReadAloud: NSObject {
             let start = Date()
             ReadAloud.setAudioSession(active: active)
             ReadAloud.log.notice("read_aloud session active=\(active, privacy: .public) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
+        },
+        loadVoices: {
+            let start = Date()
+            let count = AVSpeechSynthesisVoice.speechVoices().count
+            ReadAloud.log.notice("read_aloud voices loaded \(count, privacy: .public) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
         }
     )
     nonisolated static let log = Logger(subsystem: "ai.nuphos.ios", category: "read-aloud")
@@ -51,7 +55,9 @@ final class ReadAloud: NSObject {
 
     override private init() {
         super.init()
+        synthesizer.delegate = self
         observe()
+        work.warmUp()
     }
 
     func isReading(_ messageId: String) -> Bool { state != .idle && self.messageId == messageId }
@@ -97,31 +103,22 @@ final class ReadAloud: NSObject {
                 self.notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
                 return
             }
-            let synthesizer = self.speaker()
             Self.log.notice("read_aloud speak \(speech.chunks.count, privacy: .public) chunks")
             for chunk in speech.chunks {
                 let utterance = AVSpeechUtterance(string: chunk)
                 utterance.voice = voice
                 utterance.postUtteranceDelay = 0.15
-                synthesizer.speak(utterance)
+                self.synthesizer.speak(utterance)
                 self.lastUtterance = utterance
             }
         }
     }
 
-    private func speaker() -> AVSpeechSynthesizer {
-        if let synthesizer { return synthesizer }
-        let made = AVSpeechSynthesizer()
-        made.delegate = self
-        synthesizer = made
-        return made
-    }
-
     func stop() {
-        guard state != .idle || synthesizer?.isSpeaking == true else { return }
+        guard state != .idle || synthesizer.isSpeaking else { return }
         pending = nil
         lastUtterance = nil
-        synthesizer?.stopSpeaking(at: .immediate)
+        synthesizer.stopSpeaking(at: .immediate)
         finish()
     }
 

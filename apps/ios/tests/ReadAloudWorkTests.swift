@@ -21,7 +21,7 @@ nonisolated private final class Log: @unchecked Sendable {
 
 /// A lookup that finds a voice for every language but "none", and can be
 /// held until the test lets it go.
-private func work(_ log: Log, gate: DispatchSemaphore? = nil) -> ReadAloudWork<String> {
+private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: DispatchSemaphore? = nil) -> ReadAloudWork<String> {
     ReadAloudWork(
         findVoice: { language in
             log.begin()
@@ -31,7 +31,11 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil) -> ReadAloudWork<S
             Thread.sleep(forTimeInterval: 0.02)
             return language == "none" ? nil : "voice \(language)"
         },
-        setActive: { log.add($0 ? "on" : "off") }
+        setActive: { log.add($0 ? "on" : "off") },
+        loadVoices: {
+            log.add(Thread.isMainThread ? "load on main" : "load")
+            loadGate?.wait()
+        }
     )
 }
 
@@ -42,6 +46,7 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil) -> ReadAloudWork<S
         await noVoiceLeavesTheSessionOff()
         await lookupsRunOneAtATimeInOrder()
         await answersComeBackOnTheMainThread()
+        await warmingUpLoadsTheVoicesOffTheMainThreadBeforeAnyLookup()
         if failures > 0 { print("\(failures) read aloud work test(s) failed"); exit(1) }
         print("Read aloud work tests passed")
     }
@@ -88,5 +93,20 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil) -> ReadAloudWork<S
         let work = work(Log())
         let onMain = await withCheckedContinuation { done in work.prepare("en") { _ in done.resume(returning: Thread.isMainThread) } }
         check(onMain, "the voice came back off the main thread")
+    }
+
+    /// The voice list loads ahead of the first read, off the main thread, and
+    /// a read asked for while it loads waits for it rather than racing it.
+    @MainActor static func warmingUpLoadsTheVoicesOffTheMainThreadBeforeAnyLookup() async {
+        let log = Log(), loadGate = DispatchSemaphore(value: 0)
+        let work = work(log, loadGate: loadGate)
+        work.warmUp()
+        let voice: String? = await withCheckedContinuation { done in
+            work.prepare("en") { done.resume(returning: $0) }
+            check(log.all.allSatisfy { $0 != "find en" }, "the lookup ran before the voices loaded: \(log.all)")
+            loadGate.signal()
+        }
+        check(voice == "voice en", "the voice after warming up was \(String(describing: voice))")
+        check(log.all == ["load", "find en", "on"], "order was \(log.all)")
     }
 }
