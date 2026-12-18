@@ -69,9 +69,7 @@ export function signInRoute({
   }
   if (!isTeamAdmin) return { kind: 'ask', name: adminName(members) }
 
-  return instance && instance.kind === 'external'
-    ? { kind: 'dialog', instance }
-    : { kind: 'none' }
+  return instance && instance.kind === 'external' ? { kind: 'dialog', instance } : { kind: 'none' }
 }
 
 function memberName(members: TeamMember[] | null, id: string): string | null {

@@ -40,8 +40,7 @@ export function selectorBoxes(
       group = {
         id,
         device,
-        label:
-          device?.label ?? agent.local?.deviceLabel ?? agent.label,
+        label: device?.label ?? agent.local?.deviceLabel ?? agent.label,
         agents: [],
         unavailable: null,
       }

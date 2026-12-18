@@ -36,7 +36,7 @@ function local(id: string, deviceId: string, signedIn: boolean | null): RuntimeI
   }
 }
 
-const teamAgent = (kind: 'external' | 'external' | 'development'): RuntimeInstance => ({
+const teamAgent = (kind: 'external' | 'development'): RuntimeInstance => ({
   id: kind,
   kind,
   provider: 'codex',

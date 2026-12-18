@@ -16,10 +16,7 @@ test('an available update points to the host that runs the runtime', () => {
   assert.equal(view.version, '0.1.3')
 })
 test('queued and rolling updates describe the actual state', () => {
-  assert.match(
-    runtimeUpdatePresentation({ ...base, state: 'waiting' }, false).detail,
-    /Enable/,
-  )
+  assert.match(runtimeUpdatePresentation({ ...base, state: 'waiting' }, false).detail, /Enable/)
   assert.equal(
     runtimeUpdatePresentation({ ...base, state: 'updating' }, true).title,
     'Updating runtime…',

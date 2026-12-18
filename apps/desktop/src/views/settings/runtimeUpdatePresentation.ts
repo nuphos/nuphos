@@ -2,10 +2,7 @@ import { t } from '../../i18n/index.ts'
 
 import type { RuntimeUpdateStatus } from '../../types/team'
 
-export function runtimeUpdatePresentation(
-  update: RuntimeUpdateStatus,
-  enabled: boolean,
-) {
+export function runtimeUpdatePresentation(update: RuntimeUpdateStatus, enabled: boolean) {
   const pending = update.state === 'waiting' || update.state === 'updating'
   const titles = {
     available: t('Update available'),

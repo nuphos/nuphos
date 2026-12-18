@@ -197,12 +197,7 @@ export function useAgentUpdates(
             localAgentUpdate(provider, local?.agents[provider].cli, latest[provider]),
           )
         : tier === 'cloud'
-          ? withResult(
-              id,
-              busy,
-              ended,
-              teamAgentUpdate(statuses.get(id), busy, id),
-            )
+          ? withResult(id, busy, ended, teamAgentUpdate(statuses.get(id), busy, id))
           : undefined
 
     if (update) updates.set(id, update)
