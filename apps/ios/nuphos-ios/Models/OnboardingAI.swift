@@ -11,10 +11,18 @@ enum OnboardingAI {
     /// A runtime on this computer that is signed in with the person's own account already. OpenCode is
     /// not listed: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
     static func connected(_ runtimes: [RuntimeInstance], deviceId: String) -> RuntimeInstance? {
-        runtimes.first {
-            providers.contains($0.provider) && $0.local?.deviceId == deviceId
-                && $0.local?.signedIn == true && $0.status == .active
-        }
+        runtimes.first { isConnected($0, deviceId: deviceId) }
+    }
+
+    /// The providers already signed in on this computer, for the \"Connected\" mark on the list's rows.
+    /// Another computer's sign-in does not count: each computer signs in on its own.
+    static func connectedProviders(_ runtimes: [RuntimeInstance], deviceId: String) -> Set<RuntimeInstance.Provider> {
+        Set(runtimes.filter { isConnected($0, deviceId: deviceId) }.map(\.provider))
+    }
+
+    private static func isConnected(_ runtime: RuntimeInstance, deviceId: String) -> Bool {
+        providers.contains(runtime.provider) && runtime.local?.deviceId == deviceId
+            && runtime.local?.signedIn == true && runtime.status == .active
     }
 
     /// The runtime to continue with after a sign-in's Done. Done is trusted, so a reload that failed (nothing

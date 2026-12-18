@@ -32,6 +32,9 @@ struct ConnectAIStep: View {
     }
 
     private var device: AgentDevice? { store?.agentDevices.first { $0.deviceId == deviceId } }
+    private var connectedProviders: Set<RuntimeInstance.Provider> {
+        OnboardingAI.connectedProviders(store?.runtimes ?? [], deviceId: deviceId)
+    }
     private var existing: [RuntimeInstance] { store?.runtimes.filter { $0.local?.deviceId == deviceId } ?? [] }
 
     var body: some View {
@@ -123,6 +126,11 @@ struct ConnectAIStep: View {
                 Text(Self.plans(provider)).font(.footnote).foregroundStyle(Theme.body)
             }
             Spacer(minLength: 0)
+            if connectedProviders.contains(provider) {
+                Label { Text("Connected").font(.footnote.weight(.medium)) } icon: { LucideIcon("circle-check") }
+                    .foregroundStyle(.green)
+                    .accessibilityIdentifier("connect-ai.\(provider.rawValue).connected")
+            }
             LucideIcon("chevron-right").foregroundStyle(Theme.muted)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)

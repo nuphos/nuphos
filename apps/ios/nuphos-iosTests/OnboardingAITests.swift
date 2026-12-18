@@ -36,6 +36,12 @@ enum OnboardingAITests {
         let found = OnboardingAI.connected([runtime(.opencode, on: box, signedIn: true), signedIn], deviceId: box)
         check(found?.id == signedIn.id, "A signed-in runtime of a listed provider is found, past OpenCode")
 
+        let marks = OnboardingAI.connectedProviders([
+            runtime(.codex, on: box, signedIn: true), runtime(.claudeCode, on: "other", signedIn: true),
+            runtime(.grok, on: box, signedIn: false), runtime(.opencode, on: box, signedIn: true),
+        ], deviceId: box)
+        check(marks == [.codex], "Only a listed provider signed in on this computer is marked connected")
+
         let done = runtime(.codex, on: box, signedIn: false)
         check(OnboardingAI.connectedAfterDone(done, reloaded: []).id == done.id,
               "A failed reload after Done still continues with the runtime that signed in")
