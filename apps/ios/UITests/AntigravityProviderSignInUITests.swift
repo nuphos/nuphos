@@ -139,6 +139,22 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         XCTAssertEqual(try codes(), ["google", "4/fictional-test-code"])
     }
 
+    /// Hermes Agent and Pi send a device page's code inside the step's instructions. The sheet shows it large,
+    /// with Copy and the page's button, as it does for a Codex device code. The step is what a phone received.
+    func testADeviceCodeInTheInstructionsShowsAsACodeWithCopy() throws {
+        let app = launchAndStart()
+        let google = choice(app, "Google account")
+        XCTAssertTrue(google.waitForExistence(timeout: 15))
+        next(step(["kind": "browser", "url": "https://auth.openai.com/codex/device", "instructions": "Enter code: 9FFK-VUL5O"]))
+        google.tap()
+        XCTAssertTrue(app.staticTexts["9FFK-VUL5O"].waitForExistence(timeout: 15), "The code is not shown as a code")
+        XCTAssertFalse(app.staticTexts["Enter code: 9FFK-VUL5O"].exists, "The code is still shown as a plain sentence")
+        XCTAssertTrue(app.buttons["Copy"].exists, "There is no Copy button")
+        XCTAssertTrue(app.buttons["Open auth.openai.com"].exists, "There is no button to open the page")
+        XCTAssertTrue(app.staticTexts["Waiting for approval…"].exists)
+        attach(app, "10-device-code-in-instructions")
+    }
+
     // MARK: - Helpers
 
     private func choose(_ message: String, _ options: [(String, String, String?)]) -> [String: Any] {

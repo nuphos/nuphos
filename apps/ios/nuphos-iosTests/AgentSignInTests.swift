@@ -36,6 +36,24 @@ enum AgentSignInTests {
         #expect(answered.needsAnswer == false)
     }
 
+    /// Hermes Agent and Pi put a device page's code in the step's instructions. The sheet shows it as a device code
+    /// only when the sentence is exactly that and the page takes no pasted answer.
+    @Test static func aDeviceCodeInTheInstructionsIsShownAsACode() throws {
+        func step(_ instructions: String, paste: String? = nil) throws -> WorkspaceAPI.Login.Step {
+            let escaped = instructions.replacingOccurrences(of: "\"", with: "\\\"")
+            let tail = paste.map { ",\"paste\":\"\($0)\"" } ?? ""
+            return try #require(login(#"{"attemptId":"a","state":"awaiting_authorization","step":{"kind":"browser","url":"https://auth.openai.com/codex/device","instructions":"\#(escaped)"\#(tail)}}"#).step)
+        }
+        // The string Hermes Agent sent on a phone.
+        #expect(try step("Enter code: 9FFK-VUL5O").deviceCode == "9FFK-VUL5O")
+        #expect(try step("Enter the code ABCD-EFGH").deviceCode == "ABCD-EFGH")
+        // Anything else stays as the text it is.
+        #expect(try step("Enter code: 9FFK-VUL5O", paste: "code").deviceCode == nil)
+        #expect(try step("Open the page, then enter code: 9FFK-VUL5O to continue").deviceCode == nil)
+        #expect(try step("Enter code:").deviceCode == nil)
+        #expect(try step("Enter code: 9F FK").deviceCode == nil)
+    }
+
     /// Every sign-in the runtimes run, as the sheet reaches it: a page or question it shows a field or buttons for
     /// is answerable, one it only waits on is not, and neither waits on a stale submitted mark.
     @Test static func eachProvidersPagesCanBeAnswered() throws {
