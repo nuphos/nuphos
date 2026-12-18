@@ -561,11 +561,18 @@ class BotsPageFixtureDeviceTest {
         Thread.sleep(800); compose.waitForIdle()
         gone(prompt)
     }
+    /** Clicks by semantics, not by pixel: the keyboard slides the grid while the name is typed, and a tap then lands on the neighbouring face. */
+    private fun pickFace(name: String) {
+        compose.onNodeWithTag("new-bot-face:$name").performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithTag("new-bot-face:$name").assertIsSelected()
+    }
+
     @Test fun aNewBotSendsItsNameAndFaceAndOpensItsChat() {
         renderSheet()
         openSheet()
         nameField().performTextInput("  Grace  ")
-        compose.onNodeWithTag("new-bot-face:07-ada").performScrollTo().performClick()
+        pickFace("07-ada")
         create().performClick()
         waitText("Opened chat-new")
         assertEquals(1, posts("/agent/bots"))
@@ -578,7 +585,7 @@ class BotsPageFixtureDeviceTest {
         renderSheet()
         openSheet()
         nameField().performTextInput("Grace")
-        compose.onNodeWithTag("new-bot-face:07-ada").performScrollTo().performClick()
+        pickFace("07-ada")
         failCreatingBot = true
         create().performClick()
         waitText("Couldn't create this Bot. Try again.")
