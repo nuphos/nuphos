@@ -20,8 +20,8 @@ class HomeCreationTest {
         assertNull(HomeCreation.botRuntime(listOf(other), cloud.id))
         assertEquals(other, HomeCreation.botRuntime(listOf(cloud, other), other.id))
     }
-    @Test fun noRememberedChoiceUsesTheCloudDefaultAndThenAnAvailableRuntime() {
-        assertEquals(cloud, HomeCreation.botRuntime(listOf(other, cloud), null))
+    @Test fun noRememberedChoiceUsesTheFirstAvailableRuntime() {
+        assertEquals(other, HomeCreation.botRuntime(listOf(other, cloud), null))
         assertEquals(other, HomeCreation.botRuntime(listOf(other), null))
     }
 }
