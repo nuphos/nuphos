@@ -130,7 +130,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         XCTAssertTrue(teammateRow.waitForExistence(timeout: 30), "Teammate runtime did not load")
         teammateRow.swipeLeft()
         XCTAssertFalse(app.buttons["Remove"].waitForExistence(timeout: 2), "Use-only computer offered swipe Remove")
-        teammateRow.tap()
+        if teammateRow.exists { teammateRow.tap() }
         XCTAssertTrue(app.staticTexts["Ask its owner to sign in"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["remove-runtime-button"].exists, "Use-only computer offered Remove Runtime")
         app.navigationBars.buttons.element(boundBy: 0).tap()
