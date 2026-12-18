@@ -99,5 +99,13 @@ final class TwoFactorUITests: XCTestCase {
         tapRow("Signed-in devices", in: app)
         XCTAssertTrue(app.navigationBars["Confirm it’s you"].waitForExistence(timeout: 5))
         capture("Step-up prompt")
+        // A recovery code does not come from the authenticator app, so the prompt says so.
+        let subtitle = app.staticTexts["mfa.subtitle"]
+        XCTAssertEqual(subtitle.label, "Enter a code from your authenticator app to continue.")
+        app.buttons["mfa.recovery-toggle"].tap()
+        XCTAssertEqual(subtitle.label, "Enter one of the recovery codes you saved when you turned on two-factor authentication.")
+        capture("Step-up prompt, recovery code")
+        app.buttons["mfa.recovery-toggle"].tap()
+        XCTAssertEqual(subtitle.label, "Enter a code from your authenticator app to continue.")
     }
 }

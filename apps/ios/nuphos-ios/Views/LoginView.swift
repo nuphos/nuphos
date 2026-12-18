@@ -29,6 +29,7 @@ struct LoginView: View {
     @State private var oidcName = "SSO"
     @State private var loadingProviders = true
     @State private var providerError = false
+    @State private var mfaRecovery = false
     @FocusState private var focused: Field?
     @ScaledMetric(relativeTo: .title2) private var codeCellHeight: CGFloat = 56
 
@@ -281,19 +282,27 @@ struct LoginView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Two-factor authentication")
                         .font(.title.bold()).foregroundStyle(Theme.heading)
-                    Text("Enter the 6-digit code from your authenticator app.").foregroundStyle(Theme.body)
+                    Group {
+                        if mfaRecovery {
+                            Text("Enter one of the recovery codes you saved when you turned on two-factor authentication.")
+                        } else {
+                            Text("Enter the 6-digit code from your authenticator app.")
+                        }
+                    }
+                    .foregroundStyle(Theme.body).accessibilityIdentifier("mfa.subtitle")
                 }
                 MfaCodeEntry(submitLabel: "Sign in", submit: { try await session.verifyMfa(code: $0) }, passkey: {
                     guard let challenge = session.mfaChallenge?.token else { return }
                     let options = try await AccountAPI.signInPasskeyOptions(mfaToken: challenge)
                     try await session.verifyMfa(passkey: try await Passkeys.answer(options))
-                })
+                }, recovery: $mfaRecovery)
             }
             .padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity)
         }
         .background(Theme.canvas)
         .navigationTitle("").navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
+        .onDisappear { mfaRecovery = false }
     }
 
     private var verificationCodeField: some View {
