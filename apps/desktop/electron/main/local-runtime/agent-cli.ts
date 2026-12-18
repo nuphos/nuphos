@@ -21,14 +21,17 @@ import type { LocalAgentProvider } from './providers.ts'
 export { LOCAL_AGENT_PROVIDERS } from './providers.ts'
 export type { LocalAgentProvider } from './providers.ts'
 
-export function probeFailure(cli: AgentCliStatus | null) {
+export function probeFailure(cli: AgentCliStatus | null, provider?: LocalAgentProvider) {
   return cli && !cli.installed && cli.error
-    ? { cli: { installed: false, loggedIn: false, probeError: cli.error } }
+    ? {
+        cli: { installed: false, loggedIn: false, probeError: cli.error },
+        ...(provider && cli.version ? { version: `${provider} ${cli.version}` } : {}),
+      }
     : undefined
 }
 
 export type AgentCliStatus =
-  | { installed: false; error?: string }
+  | { installed: false; version?: string; bundled?: true; error?: string }
   | {
       installed: true
       path: string
@@ -260,6 +263,9 @@ export async function probeAgentCli(
     runtimeEnv ? readAccountKey(provider, runtimeEnv) : undefined,
   ])
 
+  // Usage is sampled on its own timer, never here: this probe gates the agent's
+  // startup, and a provider that hangs must not hold an agent back.
+  const bundled = appManagedCli(realPath(file), env)
   const minimum = MIN_VERSIONS[provider]
 
   if (minimum && version && olderThan(version, minimum)) {
@@ -267,13 +273,11 @@ export async function probeAgentCli(
 
     return {
       installed: false,
+      version,
+      ...(bundled ? { bundled } : {}),
       error: `${name} ${version} is too old to run here. Update ${name} to ${minimum} or newer, then try again.`,
     }
   }
-
-  // Usage is sampled on its own timer, never here: this probe gates the agent's
-  // startup, and a provider that hangs must not hold an agent back.
-  const bundled = appManagedCli(realPath(file), env)
 
   return {
     installed: true,
