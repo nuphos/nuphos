@@ -343,7 +343,7 @@ struct ChannelView: View {
             .overlay(alignment: .top) {
                 if ReadAloud.shared.state != .idle, ReadAloud.shared.sessionId == channel.channelId {
                     ReadAloudBar(reader: ReadAloud.shared)
-                } else if let notice = ReadAloud.shared.notice {
+                } else if let notice = ReadAloud.shared.notice(in: channel.channelId) {
                     Text(notice)
                         .font(.subheadline)
                         .foregroundStyle(Theme.heading)
@@ -352,7 +352,7 @@ struct ChannelView: View {
                         .glass(in: Capsule())
                         .padding(.horizontal, 16).padding(.top, 8)
                         .accessibilityIdentifier("read-aloud.notice")
-                        .task(id: notice) { try? await Task.sleep(for: .seconds(6)); ReadAloud.shared.notice = nil }
+                        .task(id: notice) { try? await Task.sleep(for: .seconds(6)); ReadAloud.shared.clearNotice(notice, in: channel.channelId) }
                 }
             }
             .overlay(alignment: .top) {

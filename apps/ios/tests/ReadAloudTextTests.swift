@@ -15,6 +15,7 @@ private func expect(_ actual: String, _ expected: String, _ message: String) {
     static func main() {
         dropsMarkdownMarks()
         readsLinksAsTheirText()
+        readsLongInlineCodeAsACue()
         replacesCodeAndTables()
         removesEmoji()
         detectsLanguage()
@@ -53,9 +54,26 @@ private func expect(_ actual: String, _ expected: String, _ message: String) {
 
     static func readsLinksAsTheirText() {
         expect(ReadAloudText.speakable("See [the docs](https://example.com/a) now."), "See the docs now.", "a link reads as its text")
-        expect(ReadAloudText.speakable("Open https://example.com/x?y=1 or <https://example.com>."), "Open or .", "URLs are left out")
+        let m = ReadAloudText.Marker.self
+        expect(ReadAloudText.speakable("Open https://example.com/x?y=1 or <https://example.com>."), "Open \(m.link) or \(m.link) .",
+               "a URL becomes one link cue")
+        expect(ReadAloudText.speech(from: "Open https://example.com/x now", preferredLanguages: ["en-US"]).chunks.joined(), "Open link now",
+               "the link cue is spoken")
+        expect(ReadAloudText.speech(from: "請看 https://example.com/x 的說明", preferredLanguages: ["zh-Hant-TW"]).chunks.joined(), "請看 連結 的說明",
+               "the link cue is spoken in the reply's language")
         expect(ReadAloudText.speakable("![chart](https://example.com/c.png) Done"), "Done", "images are left out")
         expect(ReadAloudText.speakable("Hi <b>there</b>"), "Hi there", "HTML tags are dropped")
+    }
+
+    static func readsLongInlineCodeAsACue() {
+        expect(ReadAloudText.speakable("Run `kubectl get pods` now"), "Run kubectl get pods now", "short inline code keeps its words")
+        let long = "`" + String(repeating: "a", count: 41) + "`"
+        expect(ReadAloudText.speakable("Set \(long) here"), "Set \(ReadAloudText.Marker.inlineCode) here", "long inline code becomes a cue")
+        expect(ReadAloudText.speech(from: "Set \(long) here", preferredLanguages: ["en-US"]).chunks.joined(), "Set code here", "spoken as code")
+        let forty = "`" + String(repeating: "b", count: 40) + "`"
+        expect(ReadAloudText.speakable("Set \(forty) here"), "Set \(String(repeating: "b", count: 40)) here", "forty characters stay")
+        expect(ReadAloudText.speakable("Open `https://example.com/a`"), "Open \(ReadAloudText.Marker.link)",
+               "a URL in inline code is still a link")
     }
 
     static func replacesCodeAndTables() {
@@ -97,6 +115,9 @@ private func expect(_ actual: String, _ expected: String, _ message: String) {
         expect(ReadAloudText.language(of: "Run kubectl get pods in the prod cluster 一下", preferredLanguages: []), "en-US",
                "mostly English stays English")
         expect(ReadAloudText.language(of: "배포가 완료되었습니다.", preferredLanguages: []), "ko-KR", "Hangul means Korean")
+        expect(ReadAloudText.language(of: "การปรับใช้เสร็จสมบูรณ์แล้ว", preferredLanguages: []), "th-TH", "Thai script means Thai")
+        expect(ReadAloudText.language(of: "Run kubectl in the prod cluster ครับ", preferredLanguages: []), "en-US",
+               "mostly English with a Thai particle stays English")
         expect(ReadAloudText.language(of: "", preferredLanguages: []), "en-US", "empty falls back to English")
     }
 
@@ -114,6 +135,9 @@ private func expect(_ actual: String, _ expected: String, _ message: String) {
         expect(ja.chunks.joined(separator: "\n"), "結果です：\nコードは省略します。", "Japanese cue")
         let zh = ReadAloudText.speech(from: "結果如下\n| a |\n|---|", preferredLanguages: ["zh-Hant-TW"])
         expect(zh.chunks.joined(separator: "\n"), "結果如下\n此處省略表格。", "Traditional Chinese cue")
+        let th = ReadAloudText.speech(from: "ผลลัพธ์\n```\nx\n```", preferredLanguages: ["en-US"])
+        check(th.language == "th-TH", "Thai reply")
+        expect(th.chunks.joined(separator: "\n"), "ผลลัพธ์\nข้ามโค้ด", "Thai cue")
     }
 
     static func cutsLongReplies() {

@@ -19,8 +19,13 @@ final class ReadAloud: NSObject {
     /// The message being read, and the conversation it is in.
     private(set) var messageId: String?
     private(set) var sessionId: String?
-    /// Why a reply could not be read; the conversation shows it, then clears it.
-    var notice: String?
+    /// Why a reply could not be read, and the conversation it was asked in;
+    /// only that conversation shows it, then clears it.
+    struct Notice: Equatable {
+        let text: String
+        let sessionId: String
+    }
+    private(set) var notice: Notice?
 
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private var lastUtterance: AVSpeechUtterance?
@@ -34,6 +39,16 @@ final class ReadAloud: NSObject {
 
     func isReading(_ messageId: String) -> Bool { state != .idle && self.messageId == messageId }
 
+    /// The notice for this conversation, if a reply in it could not be read.
+    func notice(in sessionId: String) -> String? {
+        notice?.sessionId == sessionId ? notice?.text : nil
+    }
+
+    /// Clears the notice once it has been shown, unless a newer one replaced it.
+    func clearNotice(_ text: String, in sessionId: String) {
+        if notice == Notice(text: text, sessionId: sessionId) { notice = nil }
+    }
+
     /// The room the capsule takes at the top of the session's transcript, so it
     /// covers no message: its 32-point stop button, 6 points around it, 8 above.
     func capsuleInset(in sessionId: String) -> CGFloat {
@@ -45,12 +60,12 @@ final class ReadAloud: NSObject {
         stop()
         let speech = ReadAloudText.speech(from: markdown)
         guard !speech.chunks.isEmpty else {
-            notice = String(localized: "This reply has nothing to read aloud.")
+            notice = Notice(text: String(localized: "This reply has nothing to read aloud."), sessionId: sessionId)
             return
         }
         guard let voice = Self.voice(for: speech.language) else {
             let name = Locale.current.localizedString(forIdentifier: speech.language) ?? speech.language
-            notice = String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices.")
+            notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
             return
         }
         activateAudioSession()

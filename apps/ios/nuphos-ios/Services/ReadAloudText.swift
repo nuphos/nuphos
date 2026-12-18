@@ -27,6 +27,8 @@ enum ReadAloudText {
         var text = plain
             .replacingOccurrences(of: Marker.code, with: cues.code)
             .replacingOccurrences(of: Marker.table, with: cues.table)
+            .replacingOccurrences(of: Marker.link, with: cues.link)
+            .replacingOccurrences(of: Marker.inlineCode, with: cues.inlineCode)
         var truncated = false
         if text.count > maxCharacters {
             text = String(cut(text, at: maxCharacters)) + "\n" + cues.truncated
@@ -42,10 +44,17 @@ enum ReadAloudText {
     enum Marker {
         static let code = "\u{E000}"
         static let table = "\u{E001}"
+        static let link = "\u{E002}"
+        static let inlineCode = "\u{E003}"
     }
 
-    /// Markdown marks dropped, links read as their text, images and URLs left
-    /// out, code blocks and tables reduced to one marker each, emoji removed.
+    /// Inline code longer than this is read as one cue word instead of its
+    /// characters, as Desktop does.
+    static let maxInlineCodeCharacters = 40
+
+    /// Markdown marks dropped, links read as their text, images left out, bare
+    /// URLs, long inline code, code blocks and tables reduced to one marker
+    /// each, emoji removed.
     /// Paragraphs are separated by a newline.
     static func speakable(_ markdown: String) -> String {
         var paragraphs: [String] = []
@@ -133,15 +142,14 @@ enum ReadAloudText {
     }
 
     private static func stripInline(_ line: String) -> String {
-        var text = line
+        var text = inlineCode(line)
         let rules: [(String, String)] = [
             (#"!\[[^\]]*\]\([^)]*\)"#, ""),            // images
             (#"\[([^\]]*)\]\([^)]*\)"#, "$1"),         // links read as their text
             (#"\[([^\]]*)\]\[[^\]]*\]"#, "$1"),        // reference links
-            (#"<(https?|mailto|nuphos):[^>]*>"#, ""),  // autolinks
-            (#"</?[A-Za-z][^>]*>"#, ""),               // HTML tags
-            (#"(https?://|www\.)[^\s)>\]]+"#, ""),     // bare URLs
-            (#"`+([^`]*)`+"#, "$1"),                   // inline code keeps its words
+            (#"<(https?|mailto|nuphos):[^>]*>"#, " \(Marker.link) "),  // autolinks
+            (#"</?[A-Za-z][^>]*>"#, ""),                               // HTML tags
+            (#"(https?://|www\.)[^\s)>\]`]+"#, " \(Marker.link) "),     // bare URLs
             (#"(\*\*|__|~~)"#, ""),                    // bold, strikethrough
             (#"(?<![\w*])\*(?!\s)([^*]+)(?<!\s)\*(?![\w*])"#, "$1"), // *italic*
             (#"(?<!\w)_(?!\s)([^_]+)(?<!\s)_(?!\w)"#, "$1"),         // _italic_, not snake_case
@@ -152,6 +160,21 @@ enum ReadAloudText {
         text = removingEmoji(text)
         return text.replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Inline code keeps its words unless it is longer than
+    /// `maxInlineCodeCharacters`, which reads as one cue.
+    private static func inlineCode(_ line: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: #"(`+)([^`]*)\1"#) else { return line }
+        var text = line
+        let range = NSRange(text.startIndex..., in: text)
+        for match in regex.matches(in: text, range: range).reversed() {
+            guard let whole = Range(match.range, in: text), let body = Range(match.range(at: 2), in: text) else { continue }
+            let code = text[body].trimmingCharacters(in: .whitespaces)
+            let spoken = code.count > maxInlineCodeCharacters ? " \(Marker.inlineCode) " : code
+            text.replaceSubrange(whole, with: spoken)
+        }
+        return text
     }
 
     /// Emoji and the joiners and modifiers that build them; digits and `#`,
@@ -175,9 +198,10 @@ enum ReadAloudText {
 
     /// One language for the whole reply, from its content rather than the app's
     /// language: any kana reads it in Japanese; more Han characters than Latin
-    /// words reads it in Chinese; Hangul likewise in Korean; anything else in English.
+    /// words reads it in Chinese; Hangul likewise in Korean, and Thai in Thai;
+    /// anything else in English.
     static func language(of text: String, preferredLanguages: [String] = Locale.preferredLanguages) -> String {
-        var kana = 0, han = 0, hangul = 0, latinWords = 0
+        var kana = 0, han = 0, hangul = 0, thai = 0, latinWords = 0
         var inLatinWord = false
         for scalar in text.unicodeScalars {
             let v = scalar.value
@@ -192,12 +216,14 @@ enum ReadAloudText {
             case 0x3040...0x30FF, 0x31F0...0x31FF, 0xFF66...0xFF9F: kana += 1
             case 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x2FA1F: han += 1
             case 0xAC00...0xD7AF, 0x1100...0x11FF, 0x3130...0x318F: hangul += 1
+            case 0x0E00...0x0E7F: thai += 1
             default: break
             }
         }
         if kana > 0 { return "ja-JP" }
         if han > 0, han >= latinWords { return chinese(preferredLanguages) }
         if hangul > 0, hangul >= latinWords { return "ko-KR" }
+        if thai > 0, thai >= latinWords { return "th-TH" }
         return english(preferredLanguages)
     }
 
@@ -223,19 +249,31 @@ enum ReadAloudText {
         let code: String
         let table: String
         let truncated: String
+        /// One word in place of a URL.
+        let link: String
+        /// One word in place of long inline code.
+        let inlineCode: String
 
         init(language: String) {
             switch language {
             case "ja-JP":
                 (code, table, truncated) = ("コードは省略します。", "表は省略します。", "長いため、続きは画面でご覧ください。")
+                (link, inlineCode) = ("リンク", "コード")
             case "zh-CN":
                 (code, table, truncated) = ("此处省略代码。", "此处省略表格。", "内容较长，其余部分请在屏幕上查看。")
+                (link, inlineCode) = ("链接", "代码")
             case let tag where tag.hasPrefix("zh"):
                 (code, table, truncated) = ("此處省略程式碼。", "此處省略表格。", "內容較長，其餘部分請在畫面上查看。")
+                (link, inlineCode) = ("連結", "程式碼")
             case "ko-KR":
                 (code, table, truncated) = ("코드는 생략합니다.", "표는 생략합니다.", "내용이 길어 나머지는 화면에서 확인하세요.")
+                (link, inlineCode) = ("링크", "코드")
+            case "th-TH":
+                (code, table, truncated) = ("ข้ามโค้ด", "ข้ามตาราง", "ส่วนที่เหลือของคำตอบนี้อยู่บนหน้าจอ")
+                (link, inlineCode) = ("ลิงก์", "โค้ด")
             default:
                 (code, table, truncated) = ("Code omitted.", "Table omitted.", "The rest of this reply is on screen.")
+                (link, inlineCode) = ("link", "code")
             }
         }
     }
