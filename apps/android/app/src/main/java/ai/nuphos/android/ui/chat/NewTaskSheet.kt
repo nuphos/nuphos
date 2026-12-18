@@ -52,7 +52,7 @@ fun NewTaskLauncher(nav: NavHostController) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
+internal fun NewTaskSheet(nav: NavHostController, voiceRequest: Long = 0, onDismiss: () -> Unit) {
     val auth = LocalAuthSession.current
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
@@ -154,6 +154,6 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
             Text(if (firstName.isEmpty()) stringResource(R.string.new_task_welcome)
                 else stringResource(R.string.new_task_welcome_name, firstName), style = MaterialTheme.typography.headlineSmall)
         }
-        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest)
+        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest, voiceRequest = voiceRequest)
     }
 }
