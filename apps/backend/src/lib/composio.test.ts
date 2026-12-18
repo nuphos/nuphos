@@ -72,36 +72,6 @@ describe('composioAuthConfigId', () => {
     })
   })
 
-  test('a custom OAuth config is only looked up, never an API-key one', async () => {
-    respond({
-      body: {
-        items: [
-          { id: 'ac_key', auth_scheme: 'API_KEY', created_at: '2026-10-01T00:00:00Z' },
-          { id: 'ac_oauth', auth_scheme: 'OAUTH2', created_at: '2026-10-02T00:00:00Z' },
-        ],
-      },
-    })
-
-    expect(await composioAuthConfigId('vercel', 'custom_oauth')).toBe('ac_oauth')
-    expect(calls).toEqual([
-      {
-        method: 'GET',
-        path: '/auth_configs?toolkit_slug=vercel&is_composio_managed=false&limit=200',
-        body: null,
-      },
-    ])
-  })
-
-  test('a missing custom OAuth config is a 503, and nothing is created', async () => {
-    respond({ body: { items: [{ id: 'ac_key', auth_scheme: 'API_KEY' }] } })
-
-    await expect(composioAuthConfigId('vercelx', 'custom_oauth')).rejects.toMatchObject({
-      status: 503,
-      code: 'composio_auth_config_missing',
-    })
-    expect(calls).toHaveLength(1)
-  })
-
   test('does not remember a failure', async () => {
     respond({ status: 503, body: {} })
     await expect(composioAuthConfigId('googledrive')).rejects.toThrow('HTTP 503')

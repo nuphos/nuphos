@@ -40,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('Vercel token client', () => {
-  test('exchanges the install code and keeps only the ids', async () => {
+  test('exchanges the install code and keeps its token for the first calls', async () => {
     reply = () => ({
       status: 200,
       body: { access_token: 'x', installation_id: 'icfg_1', team_id: 'team_1', user_id: 'u1' },
@@ -48,9 +48,9 @@ describe('Vercel token client', () => {
 
     expect(await exchangeVercelCode('code1', 'https://app/cb')).toEqual({
       installationId: 'icfg_1',
-      teamId: 'team_1',
-      userId: 'u1',
     })
+    expect(await vercelAccessToken('icfg_1')).toMatchObject({ token: 'x', teamId: 'team_1' })
+    expect(calls).toHaveLength(1)
     expect(calls[0]?.get('code')).toBe('code1')
     expect(calls[0]?.get('redirect_uri')).toBe('https://app/cb')
     expect(calls[0]?.get('client_id')).toBe('oac_test')

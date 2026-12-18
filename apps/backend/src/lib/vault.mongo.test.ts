@@ -26,6 +26,7 @@ import {
   offerComputerKey,
   vaultItemsSharedWithComputer,
 } from '@/lib/vault-computer'
+import { computerHoldsLastKey, retireComputerVaultKeys } from '@/lib/vault-last-key'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
 const keysFor = (...ids: string[]) =>
@@ -36,6 +37,7 @@ const put = async (user: string, name: string, ciphertext: string, keys: VaultKe
 
   return putVaultItem(user, name, ciphertext, keys, seen?.updatedAt.toISOString() ?? null)
 }
+const noop = () => Promise.resolve()
 const fails = async (promise: Promise<unknown>) => {
   try {
     await promise
@@ -295,6 +297,58 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('vault on a real database', () =>
     })
     await removeVaultDevice(user, laptop.id)
     expect((await getVaultItemForComputer(user, box, 'token')).item.ciphertext).toBe('c3')
+  })
+
+  test('a computer holds the last key only while an item opens with nothing else', async () => {
+    const user = randomUUID()
+    const box = { userId: randomUUID(), deviceId: randomUUID() }
+    const laptop = await addVaultDevice(user, 'laptop', KEY)
+    const added = await addVaultDevice(user, 'box', KEY, box)
+
+    await approveVaultDevice(user, added.id)
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(false)
+    // Shared with the laptop too, the item outlives the computer.
+    await put(user, 'token', 'c1', [
+      ...keysFor(laptop.id),
+      { deviceId: added.id, wrapped: 'w-box' },
+    ])
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(false)
+    await put(user, 'token', 'c2', [{ deviceId: added.id, wrapped: 'w-box' }])
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(true)
+    // Another computer of the same person holds none of it.
+    expect(await computerHoldsLastKey(box.userId, randomUUID())).toBe(false)
+    await deleteVaultItem(user, 'token')
+    expect(await computerHoldsLastKey(box.userId, box.deviceId)).toBe(false)
+  })
+
+  test('a deleted computer no longer counts as another key holder', async () => {
+    const user = randomUUID()
+    const first = { userId: randomUUID(), deviceId: randomUUID() }
+    const second = { userId: first.userId, deviceId: randomUUID() }
+
+    await addVaultDevice(user, 'laptop', KEY)
+    const a = await addVaultDevice(user, 'box a', KEY, first)
+    const b = await addVaultDevice(user, 'box b', KEY, second)
+
+    await approveVaultDevice(user, a.id)
+    await approveVaultDevice(user, b.id)
+    await put(user, 'token', 'c1', [
+      { deviceId: a.id, wrapped: 'w-a' },
+      { deviceId: b.id, wrapped: 'w-b' },
+    ])
+    // Either may go while the other holds a key; once one is gone, the other is the last.
+    expect(await computerHoldsLastKey(first.userId, first.deviceId)).toBe(false)
+    await retireComputerVaultKeys(first.userId, first.deviceId, noop)
+    expect((await listVaultDevices(user)).map((device) => device.id)).not.toContain(a.id)
+    expect((await getVaultItem(user, 'token')).keys.map((key) => key.deviceId)).toEqual([b.id])
+    expect(await computerHoldsLastKey(second.userId, second.deviceId)).toBe(true)
+    // The last holder is refused, keeping its key, unless forced.
+    expect(await retireComputerVaultKeys(second.userId, second.deviceId, noop)).toBe(false)
+    expect(await getVaultItem(user, 'token')).toMatchObject({ keys: [{ deviceId: b.id }] })
+    expect(
+      await retireComputerVaultKeys(second.userId, second.deviceId, noop, { force: true }),
+    ).toBe(true)
+    expect((await getVaultItem(user, 'token')).keys).toEqual([])
   })
 
   test('a computer lists the items shared with it, and nothing more', async () => {
