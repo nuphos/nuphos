@@ -7,7 +7,10 @@
 import { config } from '@/config'
 import { db } from '@/lib/db'
 import { AppError } from '@/lib/errors'
+import { teams, users } from '@/lib/identity/shared'
 import { logEvent } from '@/lib/observability'
+
+import { ObjectId } from 'mongodb'
 
 import type { Collection } from 'mongodb'
 
@@ -75,6 +78,17 @@ function refuse(teamId: string, reason: string, message: string): never {
   throw new AppError(402, 'box_vcpu_limit', message)
 }
 
+/** Whether the team's owner is on the deployment's blocked list (COMPUTER_FREE_BLOCKED_EMAILS). */
+async function ownerBlocked(teamId: string): Promise<boolean> {
+  const { freeBlockedEmails } = config.box
+
+  if (!freeBlockedEmails.length || !ObjectId.isValid(teamId)) return false
+  const team = await teams().findOne({ _id: new ObjectId(teamId) }, { projection: { ownerID: 1 } })
+  const owner = team && (await users().findOne({ _id: team.ownerID }, { projection: { email: 1 } }))
+
+  return !!owner && freeBlockedEmails.includes(owner.email.toLowerCase())
+}
+
 /**
  * Refuses, for a team without its own plan, a second Box or a start once the month's hours
  * are used. `boxes` is how many the team has; `creating` whether this start makes a new one.
@@ -85,10 +99,19 @@ export async function assertFreeAllowance(
   creating: boolean,
   nowMs = Date.now(),
   used = monthVcpuHours,
+  blocked = ownerBlocked,
 ): Promise<void> {
   const allowance = freeAllowance()
 
   if (!allowance) return
+  if (await blocked(teamId)) {
+    logEvent('warn', 'agent.box.free_allowance_refused', { team_id: teamId, reason: 'blocked' })
+    throw new AppError(
+      403,
+      'free_box_blocked',
+      'This account cannot use a free computer from Nuphos. Choose a computer plan.',
+    )
+  }
   if (creating && boxes > 0)
     refuse(
       teamId,
