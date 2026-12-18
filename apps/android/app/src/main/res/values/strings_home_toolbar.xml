@@ -2,7 +2,6 @@
 <resources>
     <string name="home_toolbar_runtimes">Computers &amp; runtimes</string>
     <string name="home_toolbar_switch_team">Switch team</string>
-    <string name="home_toolbar_choose_team">Choose team</string>
     <string name="home_toolbar_create">Create</string>
     <string name="home_toolbar_new_bot">New Bot</string>
     <string name="home_toolbar_new_task">New Task</string>
