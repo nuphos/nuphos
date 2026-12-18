@@ -99,19 +99,16 @@ export async function assertFreeAllowance(
   creating: boolean,
   nowMs = Date.now(),
   used = monthVcpuHours,
-  blocked = ownerBlocked,
 ): Promise<void> {
   const allowance = freeAllowance()
 
   if (!allowance) return
-  if (await blocked(teamId)) {
-    logEvent('warn', 'agent.box.free_allowance_refused', { team_id: teamId, reason: 'blocked' })
-    throw new AppError(
-      403,
-      'free_box_blocked',
+  if (await ownerBlocked(teamId))
+    refuse(
+      teamId,
+      'blocked',
       'This account cannot use a free computer from Nuphos. Choose a computer plan.',
     )
-  }
   if (creating && boxes > 0)
     refuse(
       teamId,

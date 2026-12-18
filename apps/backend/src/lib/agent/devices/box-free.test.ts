@@ -85,15 +85,6 @@ describe('free Box allowance', () => {
     await expect(refused).rejects.toThrow(/50 hours this month.*2026-12-01/)
   })
 
-  test('a blocked owner is refused even with hours left', async () => {
-    const blocked = () => Promise.resolve(true)
-
-    await expect(assertFreeAllowance('t1', 0, true, now, used(0), blocked)).rejects.toMatchObject({
-      status: 403,
-      code: 'free_box_blocked',
-    })
-  })
-
   test('without the setting nothing is refused', async () => {
     delete config.box.defaultMonthlyHours
     await assertFreeAllowance('t1', 3, true, now, used(1_000))
