@@ -109,7 +109,9 @@ struct ConnectAIStep: View {
         HStack(spacing: 12) {
             ProviderIcon(provider: provider, size: 38)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: RuntimeInstance.Provider.name(provider.rawValue)).font(.body.weight(.medium))
+                Text(NewRuntime.previews.contains(provider)
+                     ? String(localized: "\(RuntimeInstance.Provider.name(provider.rawValue)) · Preview")
+                     : RuntimeInstance.Provider.name(provider.rawValue)).font(.body.weight(.medium))
                 Text(Self.plans(provider)).font(.footnote).foregroundStyle(Theme.body)
             }
             Spacer(minLength: 0)
@@ -119,14 +121,20 @@ struct ConnectAIStep: View {
         .contentShape(Rectangle())
     }
 
-    /// Which accounts work with each provider.
-    private static func plans(_ provider: RuntimeInstance.Provider) -> LocalizedStringKey {
+    /// Which accounts work with each provider, as the runtimes documentation lists them.
+    static func plans(_ provider: RuntimeInstance.Provider) -> LocalizedStringKey {
         switch provider {
-        case .claudeCode: "Claude Pro, Max or Team"
-        case .codex: "ChatGPT Plus, Pro, Team or Enterprise"
-        case .grok: "A Grok or xAI account"
-        case .antigravity: "A Google account"
-        default: "A model provider account or API key"
+        case .claudeCode: "Paid personal, Team or Enterprise plan"
+        case .codex: "A ChatGPT plan that includes Codex"
+        case .grok: "xAI account"
+        case .antigravity: "Personal Google account, Gemini API key or Google Cloud"
+        case .opencode: "Free models without signing in, or a model provider"
+        case .dsh: "DeepSeek account, DeepSeek API key or OpenCode Go key"
+        case .pi: "A model provider’s API key or sign-in"
+        case .cursor: "Cursor account"
+        case .codebuddy: "CodeBuddy account"
+        case .minimax: "MiniMax global account"
+        default: "A model provider, such as Nous Portal or OpenRouter"
         }
     }
 
@@ -215,11 +223,9 @@ private struct NoSubscriptionPage: View {
                 Text("Nuphos does not include AI usage. Your Bots use a subscription of your own, so connect one to continue. Sign up with the provider, then come back here.")
                     .font(.subheadline).foregroundStyle(Theme.body)
                 VStack(alignment: .leading, spacing: 14) {
-                    plan("Codex", "ChatGPT Plus, Pro, Team or Enterprise")
-                    plan("Claude Code", "Claude Pro, Max or Team")
-                    plan("Grok", "A Grok or xAI account")
-                    plan("Antigravity", "A Google account")
-                    plan("OpenCode and Hermes", "A model provider account or API key")
+                    ForEach(OnboardingAI.providers.filter { !NewRuntime.previews.contains($0) }, id: \.rawValue) { provider in
+                        plan(RuntimeInstance.Provider.name(provider.rawValue), ConnectAIStep.plans(provider))
+                    }
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))

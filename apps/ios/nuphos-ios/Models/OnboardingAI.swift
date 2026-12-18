@@ -4,7 +4,9 @@ import Foundation
 /// and what counts as already connected on the new cloud computer (Box).
 enum OnboardingAI {
     /// Every provider whose sign-in already works from the phone, in the order the step lists them.
-    static let providers: [RuntimeInstance.Provider] = [.claudeCode, .codex, .grok, .antigravity, .opencode, .hermes]
+    static let providers: [RuntimeInstance.Provider] = [
+        .claudeCode, .codex, .grok, .antigravity, .opencode, .hermes, .dsh, .pi, .cursor, .codebuddy, .minimax,
+    ]
 
     /// A runtime on this computer that is signed in with the person's own account already. OpenCode is
     /// left out: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
