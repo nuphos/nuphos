@@ -1,17 +1,16 @@
 // Classification of tool-execution failures for the MCP layer.
 //
-// A tool handler that throws carries no meaning for the calling agent once the
-// protocol layer turns the throw into an opaque "-32603 Internal error": the
-// agent cannot tell a rate limit (wait and retry) from a bad argument (fix the
-// call), so it either gives up on something that would have passed or retries
-// something that never will. This module turns the throw into a small, stable
-// vocabulary the agent can act on, without leaking the original message —
-// which can carry stack traces, connection strings and DB details.
+// A handler that throws otherwise reaches the agent as an opaque "-32603
+// Internal error", so it cannot tell a rate limit (wait and retry) from a bad
+// argument (fix the call). This module maps the throw to a small, stable
+// vocabulary without leaking the original message, which can carry stack
+// traces and connection strings.
 //
-// Dependency-free by design, like the rest of lib/mcp: it imports no config, no
-// DB and no agent module, so it can be unit-tested without environment setup.
-// That is also why AppError is classified structurally rather than by import —
-// lib/errors pulls in lib/posthog, which reads @/config at import time.
+// Only structured signals are read: an HTTP-ish `status` (AppError.status) and
+// a string `code` (AppError.code, or a Node errno). Messages are never parsed.
+// AppError is classified structurally because importing lib/errors for it
+// would reach @/config through lib/posthog and break this module's
+// dependency-free contract (see the note atop protocol.ts).
 
 import type { ToolResult } from './protocol-rpc'
 
@@ -39,9 +38,12 @@ export type ToolErrorPayload = {
 // Rate limited, or timed out / too early / a gateway momentarily unavailable:
 // each passes with time. Overlaps the set the turn queue retries on
 // (lib/agent/queued-turn.ts).
-const RETRYABLE_STATUS = new Set([408, 425, 429, 502, 503, 504])
-// Of those, the one the agent should back off on rather than retry at once.
-const RATE_LIMIT_STATUS = new Set([429])
+const RATE_LIMIT_STATUS = 429
+const TRANSIENT_STATUS = new Set([408, 425, 502, 503, 504])
+// An expired or insufficient credential. Terminal for this call, and never
+// read as bad arguments: a 401 carrying an `invalid_*` code or an "Invalid
+// ..." message is the caller's auth, not a call it can fix by reshuffling args.
+const AUTH_STATUS = new Set([401, 403])
 
 // Node/Bun network and DNS errno values. These arrive on `error.code` as a
 // string, the same field AppError uses for its own (differently shaped) code —
@@ -65,15 +67,6 @@ const RATE_LIMITED_CODE = /(^|_)rate_?limit(ed)?$/
 const NOT_FOUND_CODE = /(_|^)not_?found$/
 const INVALID_CODE = /^(invalid|validation)_|_invalid$/
 const TRANSIENT_CODE = /_offline$|_unavailable$|_timeout$|^timeout$/
-
-// Last resort, for a plain `throw new Error('...')` that carries no structure.
-// Word-bounded so an incidental number in a message ("session 4291") is not
-// read as a status code.
-const RATE_LIMIT_TEXT = /\brate[- ]?limit(ed|ing)?\b|\b429\b/i
-const NOT_FOUND_TEXT = /\bnot found\b|\b404\b/i
-const INVALID_TEXT = /\binvalid\b|\bvalidation\b|\bmissing required\b/i
-const TRANSIENT_TEXT =
-  /\btimed? ?out\b|\btimeout\b|\bnetwork\b|\bconnection (refused|reset)\b|\beconn\w*\b|\bsocket hang up\b/i
 
 const transient = (): ClassifiedToolError => ({
   code: 'TRANSIENT_NETWORK_ERROR',
@@ -115,19 +108,19 @@ function codeOf(err: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
-function messageOf(err: unknown): string {
-  if (err instanceof Error) return err.message
-
-  return typeof err === 'string' ? err : ''
-}
-
-/** A status code is the strongest signal, so it is read before anything else. */
+/**
+ * A status is the strongest signal, so it is read first and is final when it
+ * maps to a class. An unrecognised status (409, 500, …) yields undefined and
+ * lets a structured `code` refine it — `AppError(409, 'runtime_offline')` is
+ * retryable — before falling back to INTERNAL_SERVER_ERROR.
+ */
 function classifyStatus(status: number | undefined): ClassifiedToolError | undefined {
   if (status === undefined) return undefined
-  if (RATE_LIMIT_STATUS.has(status)) return rateLimited()
-  if (RETRYABLE_STATUS.has(status)) return transient()
+  if (status === RATE_LIMIT_STATUS) return rateLimited()
+  if (TRANSIENT_STATUS.has(status)) return transient()
   if (status === 404) return notFound()
   if (status === 400 || status === 422) return invalidArguments()
+  if (AUTH_STATUS.has(status)) return internalError()
 
   return undefined
 }
@@ -142,29 +135,13 @@ function classifyCode(code: string | undefined): ClassifiedToolError | undefined
   return undefined
 }
 
-function classifyText(message: string): ClassifiedToolError | undefined {
-  // A rate limit outranks a timeout in the text: a 429 whose body says
-  // "request timed out" is still governed by the limit.
-  if (RATE_LIMIT_TEXT.test(message)) return rateLimited()
-  if (TRANSIENT_TEXT.test(message)) return transient()
-  if (NOT_FOUND_TEXT.test(message)) return notFound()
-  if (INVALID_TEXT.test(message)) return invalidArguments()
-
-  return undefined
-}
-
 /**
  * Sorts a thrown tool error into a code the agent can act on and whether
  * another attempt could plausibly succeed. The returned message is always
  * generic: the original never reaches the agent.
  */
 export function classifyToolError(err: unknown): ClassifiedToolError {
-  return (
-    classifyStatus(statusOf(err)) ??
-    classifyCode(codeOf(err)) ??
-    classifyText(messageOf(err)) ??
-    internalError()
-  )
+  return classifyStatus(statusOf(err)) ?? classifyCode(codeOf(err)) ?? internalError()
 }
 
 export function toolErrorPayload(classified: ClassifiedToolError): ToolErrorPayload {
