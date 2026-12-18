@@ -1,16 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Bot, Loader2, MessageSquare, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { t } from '../../i18n'
 import { botGuestChatQuery, botGuestChatsQuery } from '../../lib/query/team'
 import { MessageResponse } from '../agent/MessageResponse'
-import { SummaryRow, SummarySection } from '../agent/summary/ChatSummaryRows'
+import { SummaryRow, SummarySection, focusRingClass } from '../agent/summary/ChatSummaryRows'
 import { Avatar } from '../Avatar'
 import { Modal } from '../Modal'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
+
+/** Chats listed before the rest fold behind "Show more". */
+export const GUEST_CHATS_PREVIEW_COUNT = 5
 
 /** A chat's line: the Bots when they talk to each other, its name when it is a group chat, else the teammate who talks to the Bot. */
 const chatLabel = (chat: BotGuestChat) =>
@@ -74,7 +77,9 @@ function GuestChatDialog({
                 <div
                   className={clsx(
                     'break-words rounded-2xl px-3 py-1.5',
-                    mine ? 'bg-accent/15 text-main' : 'surface-raised bg-surface-raised text-main',
+                    mine
+                      ? 'bg-state-selected text-main'
+                      : 'surface-raised bg-surface-raised text-main',
                   )}
                 >
                   <MessageResponse teamId={teamId} className="[&_p]:whitespace-pre-wrap">
@@ -93,6 +98,7 @@ function GuestChatDialog({
 /**
  * The chats teammates brought this Bot into without its owner, for the owner to audit (#5683).
  * Drawn only for the owner and only when there are any; chats stay listed after the Bot leaves.
+ * The newest few show; the rest fold behind "Show more".
  */
 export function BotGuestChatsSection({
   teamId,
@@ -103,30 +109,51 @@ export function BotGuestChatsSection({
   bot: string
   owned: boolean
 }) {
+  const id = useId()
   const { data: chats } = useQuery({ ...botGuestChatsQuery(teamId, bot), enabled: owned })
   const [open, setOpen] = useState<BotGuestChat | null>(null)
+  const [expanded, setExpanded] = useState(false)
 
   if (!owned || !chats?.length) return null
 
+  const hidden = chats.length - GUEST_CHATS_PREVIEW_COUNT
+  const shown = expanded || hidden <= 0 ? chats : chats.slice(0, GUEST_CHATS_PREVIEW_COUNT)
+  let label = t('Show less')
+
+  if (!expanded) label = hidden === 1 ? t('Show 1 more') : t('Show {count} more', { count: hidden })
+
   return (
     <SummarySection title={t('Teammates’ chats')}>
-      {chats.map((chat) => (
-        <SummaryRow
-          key={chat.sessionId}
-          icon={
-            chat.botToBot ? (
-              <Bot className="size-3.5" strokeWidth={1.8} />
-            ) : chat.group ? (
-              <Users className="size-3.5" strokeWidth={1.8} />
-            ) : (
-              <MessageSquare className="size-3.5" strokeWidth={1.8} />
-            )
-          }
-          label={chatLabel(chat)}
-          note={chat.group ? chat.user.name : undefined}
-          onClick={() => setOpen(chat)}
-        />
-      ))}
+      <div id={id} className="flex flex-col gap-0.5">
+        {shown.map((chat) => (
+          <SummaryRow
+            key={chat.sessionId}
+            icon={
+              chat.botToBot ? (
+                <Bot className="size-3.5" strokeWidth={1.8} />
+              ) : chat.group ? (
+                <Users className="size-3.5" strokeWidth={1.8} />
+              ) : (
+                <MessageSquare className="size-3.5" strokeWidth={1.8} />
+              )
+            }
+            label={chatLabel(chat)}
+            note={chat.group ? chat.user.name : undefined}
+            onClick={() => setOpen(chat)}
+          />
+        ))}
+      </div>
+      {hidden > 0 && (
+        <button
+          type="button"
+          aria-controls={id}
+          aria-expanded={expanded}
+          className={`-mx-1.5 mt-1 self-start rounded-md px-1.5 py-1 text-xs text-secondary hover:bg-state-hover ${focusRingClass}`}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {label}
+        </button>
+      )}
       {open && (
         <GuestChatDialog teamId={teamId} botId={bot} chat={open} onClose={() => setOpen(null)} />
       )}
