@@ -138,6 +138,12 @@
     <string name="agent_remove_named">Hapus %1$s?</string>
     <string name="agent_remove_managed_body">Ini menghentikan runtime dan menghapus file serta info masuknya secara permanen. Riwayat tugas Anda tetap ada di Nuphos.</string>
     <string name="agent_remove_body">Ini memutuskan sambungan runtime. Tugas Anda tetap ada di Nuphos.</string>
+    <string name="agent_remove_failed">Tidak dapat menghapus runtime</string>
+    <string name="agent_remove_local_linked_body">Ini menghapus %1$s beserta pengaturannya dari %2$s. Login CLI di %3$s adalah milik Anda dan tetap ada.</string>
+    <string name="agent_remove_local_offline_body">%1$s sedang offline. Runtime langsung dihapus dari tim ini, dan %2$s akan menghapusnya beserta info masuknya saat terhubung lagi.</string>
+    <string name="agent_remove_local_body">Ini menghapus runtime dan info masuknya dari %1$s. Riwayat percakapan Anda tetap ada di Nuphos.</string>
+    <string name="agent_remove_box_codex_body">Ini mengeluarkan %1$s di %2$s dan menghapus pengaturannya di sana. Tugas di sana berhenti bekerja; riwayatnya tetap ada di Nuphos.</string>
+    <string name="agent_remove_box_body">Ini mengeluarkan %1$s di %2$s dan menghapus riwayat CLI serta pengaturannya di sana. Tugas di sana berhenti bekerja; riwayatnya tetap ada di Nuphos.</string>
     <string name="agent_runtime_details">Detail runtime</string>
     <string name="agent_manage_runtimes">Kelola runtime</string>
     <string name="agent_for_new_tasks">Untuk tugas baru. Tugas yang ada tetap memakai runtime saat ini.</string>

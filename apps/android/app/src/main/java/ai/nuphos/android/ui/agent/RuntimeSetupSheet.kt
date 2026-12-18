@@ -28,13 +28,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import ai.nuphos.android.data.AgentRuntime
+import ai.nuphos.android.data.RuntimeHttpFailure
 import ai.nuphos.android.data.RuntimeLogin
 import ai.nuphos.android.data.RuntimeLoginStep
 import ai.nuphos.android.data.runtimeHttpsUrl
 import ai.nuphos.android.data.validRuntimeAnswer
+import ai.nuphos.android.session.RuntimeRemoval
 import ai.nuphos.android.ui.components.NuphosAlert
 import ai.nuphos.android.ui.components.NuphosSecondaryButton
 import ai.nuphos.android.ui.components.RuntimeMark
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -58,11 +62,13 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
     launchBrowser: ((String) -> Unit)? = null,
     quotas: Map<String, ai.nuphos.android.data.RuntimeQuota> = emptyMap(),
     initialManaging: Boolean = false, initialRuntimeId: String? = null, initialSignInRuntimeId: String? = null, inventoryMode: Boolean = false, devices: List<ai.nuphos.android.data.RuntimeDevice> = emptyList(),
-    dismissEnabled: Boolean = true, externalError: String? = null, onConnected: (() -> Unit)? = null) {
+    dismissEnabled: Boolean = true, externalError: String? = null, onConnected: (() -> Unit)? = null,
+    onRemove: (suspend (AgentRuntime) -> Unit)? = null, onRemoved: (() -> Unit)? = null) {
     var code by remember { mutableStateOf("") }
     var browserError by remember { mutableStateOf(false) }
     var managing by remember(store) { mutableStateOf(initialManaging) }
     var detailId by remember(store) { mutableStateOf<String?>(null) }
+    var removing by remember(store) { mutableStateOf(false) }
     val initialCatalogRevision = remember(store) { store.state.catalogRevision }
     var pendingInitial by remember(store) { mutableStateOf(initialRuntimeId) }
     var pendingSignIn by remember(store) { mutableStateOf(initialSignInRuntimeId) }
@@ -96,10 +102,11 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
         }
     }
     LaunchedEffect(store.signInRuntime?.id, state.attempt?.attemptId, state.attempt?.state, state.attempt?.step, state.attempt?.codeSubmitted, state.attemptMismatch, selection.selectedId, selection.selected?.provider, selection.selected?.status, selection.selected?.kind) { code = ""; browserError = false }
-    ModalBottomSheet(containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = { if (dismissEnabled) dismiss() }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = dismissEnabled, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
+    val canDismiss = dismissEnabled && !removing
+    ModalBottomSheet(containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), onDismissRequest = { if (canDismiss) dismiss() }, properties = ModalBottomSheetProperties(shouldDismissOnBackPress = canDismiss, securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
         Column(Modifier.fillMaxWidth().heightIn(max = 720.dp).fillMaxHeight()) {
             val signInTitle = store.signInRuntime?.takeIf { detail == null && (initialSignInRuntimeId != null || inventoryMode) }?.label
-            RuntimePickerHeader(title = signInTitle ?: stringResource(if (detail != null) R.string.agent_runtime_details else if (managing) R.string.agent_manage_runtimes else R.string.agent_choose_runtime), onClose = { if (dismissEnabled) dismiss() })
+            RuntimePickerHeader(title = signInTitle ?: stringResource(if (detail != null) R.string.agent_runtime_details else if (managing) R.string.agent_manage_runtimes else R.string.agent_choose_runtime), enabled = canDismiss, onClose = { if (canDismiss) dismiss() })
             HorizontalDivider()
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             externalError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -142,7 +149,11 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
                                 try { if (launchBrowser != null) launchBrowser(url) else CustomTabsIntent.Builder().setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, Uri.parse(url)) }
                                 catch (_: ActivityNotFoundException) { browserError = true }
                             }
-                        }, onDone = { code = ""; (latestConnected ?: onDismiss)() })
+                        }, onDone = { code = ""; (latestConnected ?: onDismiss)() },
+                            removing = removing,
+                            onRemovingChange = { removing = it },
+                            onRemove = onRemove?.let { remove -> ({ remove(signIn) }) },
+                            onRemoved = onRemoved ?: onDismiss)
                     } else {
                         if (!state.busy && initialSignInRuntimeId != null) Text(stringResource(R.string.agent_sign_in_unavailable))
                         else if (!store.canAdminister) Text(stringResource(R.string.agent_admins_only_create))
@@ -159,7 +170,9 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
 /** Signs a runtime in to the person's own provider account, laid out as iOS's AgentSetupView. */
 @Composable
 private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needsSignIn: Boolean, code: String, onCode: (String) -> Unit,
-    browserError: Boolean, onOpen: (attemptId: String, url: String) -> Unit, onDone: () -> Unit) {
+    browserError: Boolean, onOpen: (attemptId: String, url: String) -> Unit, onDone: () -> Unit,
+    removing: Boolean = false, onRemovingChange: (Boolean) -> Unit = {},
+    onRemove: (suspend () -> Unit)? = null, onRemoved: () -> Unit = {}) {
     val state = store.state
     val selection = store.selection
     val ours = selection.loginReview && selection.loginRuntimeId == runtime.id && !state.attemptMismatch
@@ -209,7 +222,7 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
         connected -> Button(onClick = onDone, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         signedIn -> {
             NuphosSecondaryButton(stringResource(R.string.agent_sign_in_again), onClick = { confirmingSignInAgain = true },
-                enabled = !state.busy && !state.attemptMismatch, modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-again"))
+                enabled = !state.busy && !removing && !state.attemptMismatch, modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-again"))
             if (confirmingSignInAgain) NuphosAlert(
                 title = stringResource(R.string.agent_sign_in_again_title),
                 message = stringResource(R.string.agent_sign_in_again_body, runtime.label),
@@ -227,9 +240,74 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
             // A sign-in under review on another runtime does not hold this one back, so it starts fresh.
             val fresh = !selection.loginReview || selection.loginRuntimeId != runtime.id
             // Another sign-in was saved meanwhile; the store refuses to restart over it, so don't offer to.
-            Button(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy && !state.attemptMismatch,
+            Button(onClick = { if (fresh) store.startLogin() else store.retryLogin() }, enabled = !state.busy && !removing && !state.attemptMismatch,
                 modifier = Modifier.fillMaxWidth().testTag("runtime-sign-in-start")) { Text(stringResource(if (fresh) R.string.agent_sign_in else R.string.try_again)) }
         }
+    }
+    if (onRemove != null && !state.waking && !pending && !connected) {
+        RemoveRuntimeAction(runtime, enabled = !state.busy, removing = removing,
+            onRemovingChange = onRemovingChange, onRemove = onRemove, onRemoved = onRemoved)
+    }
+}
+
+/** Destructive Remove runtime button, confirmation dialog and inline failure state shared by computer runtime sheets. */
+@Composable
+internal fun RemoveRuntimeAction(
+    runtime: AgentRuntime,
+    enabled: Boolean,
+    removing: Boolean,
+    onRemovingChange: (Boolean) -> Unit,
+    onRemove: suspend () -> Unit,
+    onRemoved: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var confirming by remember(runtime.id) { mutableStateOf(false) }
+    var failure by remember(runtime.id) { mutableStateOf<String?>(null) }
+
+    if (removing) LinearProgressIndicator(Modifier.fillMaxWidth())
+    TextButton(
+        onClick = { failure = null; confirming = true },
+        enabled = enabled && !removing,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier.fillMaxWidth().testTag("remove-runtime-button"),
+    ) { Text(stringResource(R.string.agent_remove_runtime)) }
+    failure?.let {
+        Text(it.ifBlank { stringResource(R.string.agent_remove_failed) }, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("remove-runtime-error"))
+    }
+
+    if (confirming) {
+        val body = RuntimeRemoval.description(runtime)
+        if (body != null) AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(stringResource(R.string.agent_remove_named, runtime.label)) },
+            text = { Text(stringResource(body.resId, *body.args.toTypedArray())) },
+            confirmButton = {
+                TextButton(
+                    enabled = !removing,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("remove-runtime-confirm"),
+                    onClick = {
+                        confirming = false
+                        onRemovingChange(true)
+                        failure = null
+                        scope.launch {
+                            try {
+                                onRemove()
+                                onRemovingChange(false)
+                                onRemoved()
+                            } catch (e: CancellationException) {
+                                onRemovingChange(false)
+                                throw e
+                            } catch (e: Exception) {
+                                onRemovingChange(false)
+                                failure = (e as? RuntimeHttpFailure)?.serverMessage?.takeIf { it.isNotBlank() } ?: ""
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.agent_remove_runtime)) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 }
 

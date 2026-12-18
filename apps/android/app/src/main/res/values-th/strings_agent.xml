@@ -138,6 +138,12 @@
     <string name="agent_remove_named">นำ %1$s ออกใช่ไหม</string>
     <string name="agent_remove_managed_body">การดำเนินการนี้จะหยุดรันไทม์และลบไฟล์และการลงชื่อเข้าใช้อย่างถาวร ประวัติงานของคุณยังคงอยู่ใน Nuphos</string>
     <string name="agent_remove_body">การดำเนินการนี้จะยกเลิกการเชื่อมต่อรันไทม์ งานของคุณยังคงอยู่ใน Nuphos</string>
+    <string name="agent_remove_failed">ไม่สามารถนำรันไทม์ออก</string>
+    <string name="agent_remove_local_linked_body">การดำเนินการนี้จะลบ %1$s และการตั้งค่าออกจาก %2$s การลงชื่อเข้าใช้ CLI บน %3$s เป็นของคุณและจะยังคงอยู่</string>
+    <string name="agent_remove_local_offline_body">%1$s ออฟไลน์อยู่ รันไทม์จะถูกนำออกจากทีมนี้ทันที และ %2$s จะลบรันไทม์และการลงชื่อเข้าใช้ในครั้งถัดไปที่เชื่อมต่อ</string>
+    <string name="agent_remove_local_body">การดำเนินการนี้จะนำรันไทม์และการลงชื่อเข้าใช้ออกจาก %1$s ประวัติบทสนทนาของคุณยังคงอยู่ใน Nuphos</string>
+    <string name="agent_remove_box_codex_body">การดำเนินการนี้จะออกจากระบบ %1$s บน %2$s และลบการตั้งค่าบนเครื่องนั้น งานบนรันไทม์นี้จะหยุดทำงาน แต่ประวัติยังคงอยู่ใน Nuphos</string>
+    <string name="agent_remove_box_body">การดำเนินการนี้จะออกจากระบบ %1$s บน %2$s และลบประวัติ CLI และการตั้งค่าบนเครื่องนั้น งานบนรันไทม์นี้จะหยุดทำงาน แต่ประวัติยังคงอยู่ใน Nuphos</string>
     <string name="agent_runtime_details">รายละเอียดรันไทม์</string>
     <string name="agent_manage_runtimes">จัดการรันไทม์</string>
     <string name="agent_for_new_tasks">สำหรับงานใหม่ งานที่มีอยู่จะใช้รันไทม์ปัจจุบันต่อไป</string>

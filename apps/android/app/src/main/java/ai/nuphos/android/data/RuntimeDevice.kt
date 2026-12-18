@@ -34,7 +34,14 @@ sealed interface ComputerPresence {
     }
 }
 
-data class RuntimeHost(val deviceId: String?, val deviceLabel: String?, val online: Boolean?, val agentLabel: String? = null)
+data class RuntimeHost(
+    val deviceId: String?,
+    val deviceLabel: String?,
+    val online: Boolean?,
+    val agentLabel: String? = null,
+    val instanceId: String? = null,
+    val box: Boolean = false,
+)
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
     val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null) {
