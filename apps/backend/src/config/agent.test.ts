@@ -21,6 +21,7 @@ test('a typo or a bad rule stops the backend rather than doing nothing', () => {
     '{"winter-grove":{"teams":[]}}',
     '{"winter-grove":{"until":"next week"}}',
     '{"winter-grove":{"team":["a"]}}',
+    '{"winter-grove":{"from":"2027-01-01T00:00:00Z","until":"2026-12-01T00:00:00Z"}}',
     '[]',
     '{not json',
   ])

@@ -8,6 +8,7 @@ import { botInstructions } from './bot-instructions'
 import { createBot } from './bots'
 import {
   credentialSourceOf,
+  getConversation,
   getConversations,
   getConversationTranscriptForAgent,
   liveTurnTranscriptLine,
@@ -205,7 +206,11 @@ export function createSessionTools(
         }
 
         if (Object.keys(update).length === 0) return { error: 'Pass at least one field to change.' }
-        if (unavailableBotAvatar(teamId, avatar))
+        // A Bot keeps the face it already wears, as the avatar route does.
+        if (
+          unavailableBotAvatar(teamId, avatar) &&
+          (await getConversation(conversationId, userId, teamId))?.avatar !== avatar
+        )
           return { error: `The face ${String(avatar)} is not available to this team.` }
         if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
           return {

@@ -72,7 +72,10 @@ const availabilityRules = z.record(
       from: z.string().datetime({ offset: true }).optional(),
       until: z.string().datetime({ offset: true }).optional(),
     })
-    .strict(),
+    .strict()
+    .refine(({ from, until }) => !from || !until || Date.parse(from) < Date.parse(until), {
+      message: '`from` must be before `until`',
+    }),
 )
 
 export type BotAvatarAvailability = z.infer<typeof availabilityRules>
