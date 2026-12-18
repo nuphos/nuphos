@@ -18,6 +18,8 @@ type Signal = {
 export class DesktopRtc {
   private pc: RTCPeerConnection | undefined
   private input: RTCDataChannel | undefined
+  /** Where the computer offers it, moves with no button down go here: never sent again, nor waited for. */
+  private hover: RTCDataChannel | undefined
   private playing = false
   private done = false
   /** Signals are applied in the order they came. */
@@ -48,10 +50,12 @@ export class DesktopRtc {
     this.channel.signal({ kind: 'hello' })
   }
 
-  /** Sends an input event as text; false while the channel is not open. */
-  send(event: object): boolean {
-    if (this.input?.readyState !== 'open') return false
-    this.input.send(JSON.stringify(event))
+  /** Sends an input event as text, a `hover` one where it may be lost; false while the channel is not open. */
+  send(event: object, hover = false): boolean {
+    const channel = hover && this.hover?.readyState === 'open' ? this.hover : this.input
+
+    if (channel?.readyState !== 'open') return false
+    channel.send(JSON.stringify(event))
 
     return true
   }
@@ -81,6 +85,11 @@ export class DesktopRtc {
         void this.video.play().catch(() => {})
       }
       pc.ondatachannel = (event) => {
+        if (event.channel.label === 'hover') {
+          this.hover = event.channel
+
+          return
+        }
         event.channel.onopen = () => this.check()
         this.input = event.channel
       }
@@ -125,7 +134,7 @@ export function listenInput(
 ): () => void {
   const keys = new Set<number>()
   let last: { x: number; y: number } | undefined
-  const pointer = (event: MouseEvent, extra = 0) => {
+  const pointer = (event: MouseEvent, extra = 0, hover = false) => {
     const box = video.getBoundingClientRect()
     const at = remotePoint({ x: event.clientX - box.left, y: event.clientY - box.top }, box, {
       width: video.videoWidth,
@@ -134,7 +143,9 @@ export function listenInput(
 
     if (!at) return
     last = at
-    rtc.send({ k: 'p', ...at, b: rfbButtons(event.buttons) | extra })
+    const b = rfbButtons(event.buttons) | extra
+
+    rtc.send({ k: 'p', ...at, b }, hover && b === 0)
   }
   const key = (event: KeyboardEvent, d: boolean) => {
     const s = keysym(event.key)
@@ -150,7 +161,7 @@ export function listenInput(
     video.addEventListener(type, (event) => {
       if (!held()) return
       if (type === 'pointerdown') video.focus()
-      pointer(event)
+      pointer(event, 0, type === 'pointermove')
     })
   video.addEventListener('wheel', (event) => {
     if (!held()) return

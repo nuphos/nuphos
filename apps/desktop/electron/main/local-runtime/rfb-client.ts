@@ -4,7 +4,12 @@ export type RfbScreen = {
   /** The screen has this size now; every pixel is yet to be drawn. */
   resize: (width: number, height: number) => Promise<void> | void
   /** RGBA pixels of one changed area; the screen is asked for more once what this returns is settled. */
-  rect: (x: number, y: number, width: number, height: number, rgba: Buffer) => Promise<void> | void
+  rect?: (x: number, y: number, width: number, height: number, rgba: Buffer) => Promise<void> | void
+  /**
+   * Where set, the screen is asked for H.264 instead of pixels (Open H.264, which a Mac's screen
+   * host sends): one access unit in Annex B, and the next is asked for once what this returns is settled.
+   */
+  h264?: (unit: Buffer) => Promise<void> | void
 }
 
 /** No screen, and no name of one, is larger than this; a server claiming so is not one. */
@@ -12,7 +17,12 @@ const MAX_SIDE = 8192
 const MAX_NAME = 1024
 
 const RAW = 0
+const OPEN_H264 = 50
 const DESKTOP_SIZE = -223
+/** QualityLevel 0 to 9 (RFB pseudo-encodings -32 to -23): what a Mac's screen host sets its bitrate by. */
+const QUALITY_0 = -32
+/** A frame's units, however large the screen; a host claiming more is not one. */
+const MAX_UNIT = 16 << 20
 /** SetPixelFormat for pixels as bytes R, G, B, X: 32 bits, 8 per colour at shifts 0, 8 and 16. */
 const PIXEL_FORMAT = Buffer.from([
   0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0,
@@ -20,7 +30,8 @@ const PIXEL_FORMAT = Buffer.from([
 
 /**
  * A viewer of an RFB screen that needs no authentication, such as a computer's own Xvnc socket,
- * asking for Raw pixels only: the socket stays on this computer, so nothing is worth compressing.
+ * asking for Raw pixels: the socket stays on this computer, so nothing is worth compressing. A
+ * screen that takes H.264 gets a Mac's screen host's own frames instead, encoded once there.
  */
 export class RfbClient {
   private buffer = Buffer.alloc(0)
@@ -29,6 +40,8 @@ export class RfbClient {
   private held = 0
   private want = 0
   private state: 'version' | 'security' | 'result' | 'init' | 'messages' = 'version'
+  private width = 0
+  private height = 0
   private readonly socket: Duplex
   private readonly screen: RfbScreen
 
@@ -69,6 +82,27 @@ export class RfbClient {
     this.buffer = this.buffer.subarray(length)
 
     return head
+  }
+
+  /** The next frame starts the picture again: the viewer lost some of it. */
+  keyframe(): void {
+    if (this.state === 'messages') this.request(0, this.width, this.height)
+  }
+
+  /** The H.264 bitrate the link has room for, as an RFB quality level from 0 to 9. */
+  quality(level: number): void {
+    if (this.state === 'messages' && this.screen.h264 && level >= 0 && level <= 9)
+      this.encodings(QUALITY_0 + level)
+  }
+
+  private encodings(...extra: number[]): void {
+    const list = [this.screen.h264 ? OPEN_H264 : RAW, DESKTOP_SIZE, ...extra]
+    const frame = Buffer.alloc(4 + list.length * 4)
+
+    frame.writeUInt8(2, 0)
+    frame.writeUInt16BE(list.length, 2)
+    list.forEach((encoding, i) => frame.writeInt32BE(encoding, 4 + i * 4))
+    this.socket.write(frame)
   }
 
   private request(incremental: number, width: number, height: number): void {
@@ -123,14 +157,11 @@ export class RfbClient {
         if (width > MAX_SIDE || height > MAX_SIDE) throw new Error('Screen too large')
 
         this.take(24 + length)
-        const encodings = Buffer.alloc(12)
-
-        encodings.writeUInt8(2, 0)
-        encodings.writeUInt16BE(2, 2)
-        encodings.writeInt32BE(RAW, 4)
-        encodings.writeInt32BE(DESKTOP_SIZE, 8)
-        this.socket.write(Buffer.concat([PIXEL_FORMAT, encodings]))
+        this.socket.write(PIXEL_FORMAT)
+        this.encodings()
         this.state = 'messages'
+        this.width = width
+        this.height = height
         void this.screen.resize(width, height)
         this.request(0, width, height)
 
@@ -174,21 +205,20 @@ export class RfbClient {
       const encoding = this.buffer.readInt32BE(at + 8)
 
       at += 12
-      if (encoding === DESKTOP_SIZE) size = [width, height]
-      else if (encoding === RAW) {
-        if (width > MAX_SIDE || height > MAX_SIDE) throw new Error('Rectangle too large')
-        const end = at + width * height * 4
+      if (encoding === DESKTOP_SIZE) {
+        size = [width, height]
+        continue
+      }
+      const [end, paint] = this.rect(at, x, y, width, height, encoding)
 
-        if (this.buffer.length < end) return this.short(end)
-        const rgba = Buffer.from(this.buffer.subarray(at, end))
-
-        for (let p = 3; p < rgba.length; p += 4) rgba[p] = 255
-        rects.push(() => this.screen.rect(x, y, width, height, rgba))
-        at = end
-      } else throw new Error('Unexpected encoding')
+      if (!paint) return this.short(end)
+      rects.push(paint)
+      at = end
     }
     this.take(at)
     if (size) {
+      this.width = size[0]
+      this.height = size[1]
       void this.screen.resize(size[0], size[1])
       this.request(0, size[0], size[1])
     }
@@ -199,5 +229,39 @@ export class RfbClient {
     })
 
     return true
+  }
+
+  /** The body of one rectangle at `at`: where it ends and what draws it, or only where it ends while it has not all come. */
+  private rect(
+    at: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    encoding: number,
+  ): [number, (() => Promise<void> | void)?] {
+    if (encoding === RAW) {
+      if (width > MAX_SIDE || height > MAX_SIDE) throw new Error('Rectangle too large')
+      const end = at + width * height * 4
+
+      if (this.buffer.length < end) return [end]
+      const rgba = Buffer.from(this.buffer.subarray(at, end))
+
+      for (let p = 3; p < rgba.length; p += 4) rgba[p] = 255
+
+      return [end, () => this.screen.rect?.(x, y, width, height, rgba)]
+    }
+    if (encoding !== OPEN_H264 || !this.screen.h264) throw new Error('Unexpected encoding')
+    // A length, flags that only say the picture starts again, which its keyframe does anyway, and the units.
+    if (this.buffer.length < at + 8) return [at + 8]
+    const length = this.buffer.readUInt32BE(at)
+
+    if (length > MAX_UNIT) throw new Error('Frame too large')
+    const end = at + 8 + length
+
+    if (this.buffer.length < end) return [end]
+    const unit = Buffer.from(this.buffer.subarray(at + 8, end))
+
+    return [end, () => this.screen.h264?.(unit)]
   }
 }

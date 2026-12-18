@@ -3,12 +3,18 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { launchChromium, Cdp, helperPage } from './cli-chromium.ts'
+import { RfbClient } from './rfb-client.ts'
 
 import type { Helper, OpenHelper } from './browser-video.ts'
 import type { RfbScreen } from './rfb-client.ts'
+import type { Peer } from './vnc-stream.ts'
+import type { Duplex } from 'node:stream'
 
 /** The page offers its host addresses as they are: a name only multicast resolves cannot cross many networks. */
 const HOST_ADDRESSES = '--disable-features=WebRtcHideLocalIpsWithMdns'
+
+/** How often what the page wants to say is collected. */
+const SIGNAL_MS = 25
 
 /** Where in the helper page a computer's screen is drawn, offered as one H.264 video track. */
 const PAGE = `(() => {
@@ -109,9 +115,10 @@ export function openRtcHelper(executable: string, profile: string, openMs = OPEN
  * One computer's screen offered to one viewer as H.264 over WebRTC. The page draws what the
  * screen sends and encodes it as a track; the signals it makes come out of `drain`.
  */
-export class RtcPeer implements RfbScreen {
+export class RtcPeer implements RfbScreen, Peer {
   private helper: Helper | undefined
   private ended = false
+  private signals: ReturnType<typeof setInterval> | undefined
   private ready: Promise<void> = Promise.resolve()
   /** Paints in the order the screen sent them. */
   private queue: Promise<void> = Promise.resolve()
@@ -123,7 +130,12 @@ export class RtcPeer implements RfbScreen {
   }
 
   /** Opens the page and offers the screen to a viewer who got `iceServers`. */
-  start(iceServers: unknown): void {
+  start(iceServers: unknown, screen?: Duplex, say?: (text: string) => void): void {
+    if (screen) RfbClient.watch(screen, this)
+    if (say)
+      this.signals = setInterval(() => {
+        void this.drain().then((texts) => texts.forEach(say))
+      }, SIGNAL_MS)
     this.ready = this.open().then(async (helper) => {
       if (this.ended) return helper.close()
       this.helper = helper
@@ -163,6 +175,7 @@ export class RtcPeer implements RfbScreen {
   }
 
   end(): void {
+    clearInterval(this.signals)
     this.ended = true
     this.helper?.close()
     this.helper = undefined
