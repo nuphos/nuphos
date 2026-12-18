@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +27,9 @@ import ai.nuphos.android.model.TeamInvitation
 import ai.nuphos.android.model.TeamMember
 import ai.nuphos.android.session.TeamMembersStore
 import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.components.NuphosMenuDivider
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 /** Builds the members store for [team] and shows its page; [onLeft] runs after the viewer has left. */
 @Composable
@@ -156,10 +158,10 @@ private fun InviteForm(store: TeamMembersStore, locked: Boolean) {
                 OutlinedButton(onClick = { picking = true }, enabled = !locked, modifier = Modifier.testTag("members-invite-role")) {
                     Text(stringResource(R.string.members_role) + ": " + teamRoleName(role))
                 }
-                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                NuphosMenu(expanded = picking, onDismissRequest = { picking = false }) {
                     ROLES.forEach { option ->
-                        DropdownMenuItem(text = { RoleOption(option) }, onClick = { role = option; picking = false },
-                            trailingIcon = { if (option == role) Icon(Icons.Outlined.Check, null) },
+                        NuphosMenuItem(text = teamRoleName(option), supportingText = teamRoleSummaryRes(option)?.let { stringResource(it) },
+                            onClick = { role = option; picking = false }, selected = option == role,
                             modifier = Modifier.testTag("invite-role:$option"))
                     }
                 }
@@ -193,15 +195,16 @@ private fun MemberRow(store: TeamMembersStore, member: TeamMember, locked: Boole
             IconButton(onClick = { menu = true }, enabled = !locked, modifier = Modifier.testTag("member-menu:${member.id}")) {
                 Icon(Icons.Outlined.MoreVert, stringResource(R.string.members_actions, member.displayName))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 ROLES.forEach { option ->
-                    DropdownMenuItem(text = { RoleOption(option) }, trailingIcon = { if (option == member.role) Icon(Icons.Outlined.Check, null) },
+                    NuphosMenuItem(text = teamRoleName(option), supportingText = teamRoleSummaryRes(option)?.let { stringResource(it) },
+                        selected = option == member.role,
                         modifier = Modifier.testTag("member-role:${member.id}:$option"),
                         // Choosing the role it already has changes nothing, so there is nothing to confirm.
                         onClick = { menu = false; if (option != member.role) onRole(option) })
                 }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.members_remove), color = MaterialTheme.colorScheme.error) },
+                NuphosMenuDivider()
+                NuphosMenuItem(text = stringResource(R.string.members_remove), destructive = true,
                     onClick = { menu = false; onRemove() })
             }
         }

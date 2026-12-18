@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -39,6 +37,8 @@ import ai.nuphos.android.model.PlanChatTarget
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalPlansStore
 import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import ai.nuphos.android.ui.components.NuphosTopBar
 import ai.nuphos.android.ui.components.StatusBadge
 import kotlinx.coroutines.delay
@@ -85,17 +85,17 @@ fun PlanDetailScreen(
                     NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.plans_actions)) { tint ->
                         Image(painterResource(R.drawable.chat_lucide_ellipsis), contentDescription = null, colorFilter = ColorFilter.tint(tint))
                     }
-                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                    NuphosMenu(menu, onDismissRequest = { menu = false }) {
                         val target = plan?.let { PlanChatTarget.from(it) }
                         if (showsChatActions && target != null) {
-                            DropdownMenuItem(text = { Text(target.buttonTitle) }, onClick = {
+                            NuphosMenuItem(text = target.buttonTitle, onClick = {
                                 menu = false
                                 store.session(target.sessionId, target.title)
                                 nav.navigate("conversation/${target.sessionId}")
                             })
                         }
                         if (plan?.isCancellable == true) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.plans_mark_unplanned)) }, onClick = {
+                            NuphosMenuItem(text = stringResource(R.string.plans_mark_unplanned), onClick = {
                                 menu = false
                                 confirmUnplan = true
                             })

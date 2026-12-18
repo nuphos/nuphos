@@ -22,8 +22,8 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -115,13 +115,13 @@ private fun AccountRow(account: SavedAccount, activeUser: ai.nuphos.android.mode
                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.profile_accounts_options, user.email),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 // As iOS: Edit profile belongs to the active account's menu only.
-                if (activeUser != null && onEditProfile != null) DropdownMenuItem(text = { Text(stringResource(R.string.profile_edit_title)) },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                if (activeUser != null && onEditProfile != null) NuphosMenuItem(text = stringResource(R.string.profile_edit_title),
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, tint = it) },
                     onClick = { menu = false; onEditProfile() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                NuphosMenuItem(text = stringResource(R.string.sign_out), destructive = true,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = it) },
                     onClick = { menu = false; onSignOut() })
             }
         }

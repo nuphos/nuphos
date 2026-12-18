@@ -7,12 +7,9 @@ import kotlinx.coroutines.CancellationException
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +21,8 @@ import kotlinx.coroutines.launch
 import ai.nuphos.android.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 @Composable
 fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> Unit, onOpenDesktop: () -> Unit, onOpenConversation: (String) -> Unit, onOpenConnectors: () -> Unit, onChooseRuntime: (() -> Unit)? = null) {
@@ -54,9 +53,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     Box {
     IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.chat_task_actions)) }
     // iOS `taskOptions` (ConversationView.swift): its order, icons and gating.
-    DropdownMenu(expanded = open, onDismissRequest = { open = false },
-        modifier = Modifier.widthIn(min = 220.dp, max = 320.dp),
-        offset = DpOffset(0.dp, 4.dp), shape = RoundedCornerShape(24.dp)) {
+    NuphosMenu(expanded = open, onDismissRequest = { open = false }) {
         val link = ConversationActions.shareUrl(session.teamId, session.sessionId)
         val items = TaskMenu.items(isNew = session.isNew, owner = session.isOwner, canManage = session.canManage,
             shareable = session.shareable && session.loaded && session.loadError == null, hasLink = link != null,
@@ -65,31 +62,31 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
         val copyId = stringResource(if (session.isBot) R.string.chat_menu_copy_bot_id else R.string.chat_menu_copy_task_id)
         for (item in items) when (item) {
             // Work tools holds the Desktop and the browser tabs, as the iOS dock does.
-            TaskMenu.Item.WorkTools -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_work_tools)) },
-                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null) }, onClick = { open = false; dock = true })
-            TaskMenu.Item.Share -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_add_people)) },
-                leadingIcon = { Icon(Icons.Outlined.PersonAdd, null) }, onClick = { open = false; share = true })
+            TaskMenu.Item.WorkTools -> NuphosMenuItem(text = stringResource(R.string.chat_menu_work_tools),
+                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null, tint = it) }, onClick = { open = false; dock = true })
+            TaskMenu.Item.Share -> NuphosMenuItem(text = stringResource(R.string.chat_share_add_people),
+                leadingIcon = { Icon(Icons.Outlined.PersonAdd, null, tint = it) }, onClick = { open = false; share = true })
             // Desktop's Copy menu: every chat has a link and an ID, shareable or not.
-            TaskMenu.Item.CopyLink -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_copy_link)) },
-                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_link), null) }, onClick = { open = false; copy(linkLabel, link!!) })
-            TaskMenu.Item.CopyId -> DropdownMenuItem(text = { Text(copyId) },
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) }, onClick = { open = false; copy(copyId, session.sessionId) })
-            TaskMenu.Item.Watch -> DropdownMenuItem(
-                text = { Text(if (session.watching == true) stringResource(R.string.chat_menu_unwatch) else stringResource(R.string.chat_menu_watch)) },
-                leadingIcon = { Icon(if (session.watching == true) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications, null) },
+            TaskMenu.Item.CopyLink -> NuphosMenuItem(text = stringResource(R.string.chat_share_copy_link),
+                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_link), null, tint = it) }, onClick = { open = false; copy(linkLabel, link!!) })
+            TaskMenu.Item.CopyId -> NuphosMenuItem(text = copyId,
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, tint = it) }, onClick = { open = false; copy(copyId, session.sessionId) })
+            TaskMenu.Item.Watch -> NuphosMenuItem(
+                text = if (session.watching == true) stringResource(R.string.chat_menu_unwatch) else stringResource(R.string.chat_menu_watch),
+                leadingIcon = { Icon(if (session.watching == true) Icons.Outlined.NotificationsOff else Icons.Outlined.Notifications, null, tint = it) },
                 enabled = !busy && !store.isChangingWatch(session.sessionId),
                 onClick = { open = false; perform { store.setWatching(session); error = store.watchError } },
             )
-            TaskMenu.Item.Rename -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_menu_rename)) },
-                leadingIcon = { Icon(Icons.Outlined.Edit, null) }, enabled = !busy, onClick = { open = false; title = session.title; rename = true })
+            TaskMenu.Item.Rename -> NuphosMenuItem(text = stringResource(R.string.chat_menu_rename),
+                leadingIcon = { Icon(Icons.Outlined.Edit, null, tint = it) }, enabled = !busy, onClick = { open = false; title = session.title; rename = true })
             // iOS disables it while the agent is answering.
-            TaskMenu.Item.SwitchRuntime -> DropdownMenuItem(text = { Text(stringResource(R.string.chat_switch_runtime)) },
-                leadingIcon = { Icon(Icons.Outlined.SwapHoriz, null) },
+            TaskMenu.Item.SwitchRuntime -> NuphosMenuItem(text = stringResource(R.string.chat_switch_runtime),
+                leadingIcon = { Icon(Icons.Outlined.SwapHoriz, null, tint = it) },
                 enabled = !busy && session.canMoveAgent && !session.isStreaming, onClick = { open = false; onChooseRuntime?.invoke() })
             // Someone else in a Task archives it for themselves alone (#3686).
-            TaskMenu.Item.Archive -> DropdownMenuItem(
-                text = { Text(if (session.isArchived) stringResource(R.string.chat_menu_restore) else stringResource(R.string.chat_menu_archive)) },
-                leadingIcon = { Icon(if (session.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null) },
+            TaskMenu.Item.Archive -> NuphosMenuItem(
+                text = if (session.isArchived) stringResource(R.string.chat_menu_restore) else stringResource(R.string.chat_menu_archive),
+                leadingIcon = { Icon(if (session.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, null, tint = it) },
                 // Restoring needs no Bot check: an archived Bot is restored like a Task.
                 enabled = !busy && (!session.isBot || session.isArchived || store.canArchiveBot(session.sessionId)), onClick = {
                     open = false

@@ -54,6 +54,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import ai.nuphos.android.ui.components.NuphosMenuItem
 
 /** Whether a chat row has posts the viewer has not read, from the same read state as agents. */
 internal object Unread {
@@ -285,7 +286,7 @@ internal fun ChatRow(chat: AgentConversation, typing: Boolean, selected: Boolean
         BotConversationPreview(chat)
         PinAction(chat, pinned, pinEnabled) { menu = false; onPin() }
         actions.forEach { action ->
-            DropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(action.icon, null) }, enabled = action.enabled,
+            NuphosMenuItem(text = action.label, leadingIcon = { Icon(action.icon, null, tint = it) }, enabled = action.enabled,
                 modifier = Modifier.testTag("bot-menu-${action.id}:${chat.sessionId}"),
                 onClick = { menu = false; action.invoke() })
         }

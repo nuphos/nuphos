@@ -47,6 +47,8 @@ import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import kotlinx.coroutines.launch
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 /**
  * The Task's Share sheet, as iOS's ShareSessionSheet: a centred title and Done over grouped cards on the
@@ -169,8 +171,7 @@ private fun TeamAccessRow(state: SharingState, access: SessionAccess, titles: Ma
         if (!state.canManage) Text(value, style = IosText.body, color = LocalMuted.current)
         else MenuBox(label = "$label: $value", value = value, color = MaterialTheme.colorScheme.onSurface, enabled = state.editable, tag = "share-team-access") { close ->
             GeneralAccess.entries.filter { it != GeneralAccess.Reply || access.generalAccess == GeneralAccess.Reply }.forEach { option ->
-                DropdownMenuItem(text = { Text(titles.getValue(option)) },
-                    trailingIcon = { if (option == access.generalAccess) Icon(painterResource(R.drawable.team_lucide_check), null, Modifier.size(16.dp)) },
+                NuphosMenuItem(text = titles.getValue(option), selected = option == access.generalAccess,
                     onClick = { close(); onSelect(option) })
             }
         }
@@ -200,11 +201,11 @@ private fun ParticipantRow(state: SharingState, person: SessionAccess.Participan
             // iOS's role menu is `Theme.body`, darker than the muted Owner beside it.
             else -> MenuBox(label = stringResource(R.string.chat_share_role_for, person.displayName, role), value = role,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, enabled = state.editable, tag = "share-role") { close ->
-                if (!person.canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_let_reply)) },
-                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_message_circle), null, Modifier.size(18.dp)) },
+                if (!person.canReply) NuphosMenuItem(text = stringResource(R.string.chat_share_let_reply),
+                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_message_circle), null, Modifier.size(18.dp), tint = it) },
                     onClick = { close(); run { state.letReply(person) } })
-                DropdownMenuItem(text = { Text(stringResource(R.string.chat_share_remove), color = IosColor.destructive) },
-                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_user_minus), null, Modifier.size(18.dp), tint = IosColor.destructive) },
+                NuphosMenuItem(text = stringResource(R.string.chat_share_remove), destructive = true,
+                    leadingIcon = { Icon(painterResource(R.drawable.share_lucide_user_minus), null, Modifier.size(18.dp), tint = it) },
                     onClick = { close(); run { state.remove(person) } })
             }
         }
@@ -222,7 +223,7 @@ private fun MenuBox(label: String, value: String, color: Color, enabled: Boolean
             Text(value, style = IosText.body, color = color)
             Icon(painterResource(R.drawable.share_lucide_chevrons_up_down), null, Modifier.size(14.dp), tint = color)
         }
-        DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }, shape = SingleRow) { items { open = false } }
+        NuphosMenu(expanded = open && enabled, onDismissRequest = { open = false }) { items { open = false } }
     }
 }
 

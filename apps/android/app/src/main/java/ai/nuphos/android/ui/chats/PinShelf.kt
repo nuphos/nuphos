@@ -55,6 +55,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
+import ai.nuphos.android.ui.components.NuphosMenuItem
 
 /** Exact iOS `PinShelf.swift` & `AgentPage.swift` pinned-shelf geometry (points -> dp). */
 internal object PinShelfMetrics {
@@ -134,8 +135,8 @@ internal fun pinActionLabel(row: AgentConversation, pinned: Boolean): String = s
 
 @Composable
 internal fun PinAction(row: AgentConversation, pinned: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(text = { Text(pinActionLabel(row, pinned)) }, enabled = enabled,
-        leadingIcon = { Icon(painterResource(if (pinned) R.drawable.bot_pin_off else R.drawable.bot_pin), null) },
+    NuphosMenuItem(text = pinActionLabel(row, pinned), enabled = enabled,
+        leadingIcon = { Icon(painterResource(if (pinned) R.drawable.bot_pin_off else R.drawable.bot_pin), null, tint = it) },
         modifier = Modifier.testTag("pin-action:${row.sessionId}"), onClick = onClick)
 }
 

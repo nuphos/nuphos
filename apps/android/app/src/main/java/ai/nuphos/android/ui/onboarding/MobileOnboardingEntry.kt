@@ -8,12 +8,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import ai.nuphos.android.ui.login.SplashScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import ai.nuphos.android.ui.components.NuphosMenuDivider
 
 private enum class EntryPhase { Checking, Onboarding, Home }
 
@@ -159,23 +161,18 @@ private fun MoreMenu(onSignOut: () -> Unit) {
         IconButton(onClick = { open = true }, modifier = Modifier.testTag("onboarding.more")) {
             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.onboarding_more))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        NuphosMenu(expanded = open, onDismissRequest = { open = false }) {
             // Back to sign-in, where another account can be used: not destructive, so not red.
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.onboarding_switch_account)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+            NuphosMenuItem(
+                text = stringResource(R.string.onboarding_switch_account),
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = it) },
                 onClick = { open = false; onSignOut() },
             )
-            HorizontalDivider()
+            NuphosMenuDivider()
             // The menu's quiet footer, for support.
-            DropdownMenuItem(
-                text = {
-                    Text(stringResource(R.string.onboarding_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                onClick = {},
-                enabled = false,
-            )
+            Text(stringResource(R.string.onboarding_version, "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
+                style = ai.nuphos.android.ui.theme.IosText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }

@@ -53,8 +53,8 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material.icons.outlined.AddReaction
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -855,18 +855,18 @@ private fun MessageActions(
         .testTag("message-actions:$messageId")) {
         content(selecting)
         MenuMotion(menu) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (canReact) DropdownMenuItem(text = { Text(add) },
-                    leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (canReact) NuphosMenuItem(text = add,
+                    leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
                     onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
                 readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
-                if (copyText != null) DropdownMenuItem(
-                    text = { Text(copy) },
-                    leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },
+                if (copyText != null) NuphosMenuItem(
+                    text = copy,
+                    leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp), tint = it) },
                     onClick = { menu = false; copyToClipboard() },
                     modifier = Modifier.testTag("message-copy-text"),
                 )
-                if (selectable) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
+                if (selectable) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
                     onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
             }
         }

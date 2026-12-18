@@ -26,6 +26,8 @@ import ai.nuphos.android.R
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.agent.NewTaskComposer
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 internal val LocalNewTaskRequest = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -116,9 +118,9 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
                     modifier = Modifier.testTag("new-task-bots")) {
                     Icon(Icons.Outlined.People, contentDescription = stringResource(R.string.chats_bots))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     bots.forEach { bot ->
-                        DropdownMenuItem(text = { Text(bot.displayTitle) }, onClick = { menu = false; openBot(bot.sessionId) },
+                        NuphosMenuItem(text = bot.displayTitle, onClick = { menu = false; openBot(bot.sessionId) },
                             modifier = Modifier.testTag("new-task-bot-${bot.sessionId}"))
                     }
                 }
