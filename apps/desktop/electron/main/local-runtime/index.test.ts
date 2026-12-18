@@ -83,6 +83,7 @@ const boundaries: Record<string, Record<string, unknown>> = {
   },
   './agent-cli-usage.ts': { readAgentUsage: noop },
   './agent-home.ts': { prepareAgentHome: noop },
+  './agent-login-terminal.ts': { antigravityLoginFor: noop },
   './agent-login.ts': { LocalAgentLogin: class {}, runLoginWrapper: async () => 'signedOut' },
   './attachment-stream.ts': { localFileConnectors: () => ({}) },
   './browser-streams.ts': { browserStreams: {} },

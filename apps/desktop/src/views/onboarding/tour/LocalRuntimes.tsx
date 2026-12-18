@@ -66,8 +66,9 @@ function runtimeGroups(statuses: RuntimeStatuses): Group[] {
   return [
     { title: () => t('Ready to use'), providers: by((s) => s === 'ready') },
     { title: () => t('Installed, sign in needed'), providers: by((s) => s === 'signed-out') },
-    // A development build only finds the tool, so it cannot tell which of the two above applies.
-    { title: () => t('Installed'), providers: by((s) => s === 'found') },
+    // A development build only finds the tool, and a slow check gives no answer, so neither can
+    // tell which of the two above applies.
+    { title: () => t('Installed'), providers: by((s) => s === 'found' || s === 'unknown') },
     {
       title: () => t('Not installed'),
       providers: by((s) => s === 'missing').filter(installable),

@@ -10,7 +10,7 @@ import { mintDashboardPanelToken } from '../panel-principal'
 
 import { PanelExecError } from './errors'
 import { panelExecutionPrincipal } from './params'
-import { runOnRuntime } from './runtime-run'
+import { parseOutput, runOnRuntime } from './runtime-run'
 import { selectPanelRuntime } from './runtime-select'
 
 import type { DashboardPanel, DashboardPanelSnapshot } from '@/models'
@@ -35,7 +35,7 @@ export function queueSnapshot(snapshotId: ObjectId): void {
 
 /** A panel runs as its script's author, so it stops when the author can no longer
  *  run scripts here; the message says why and who can take it over. */
-function authorUnavailable(stillMember: boolean): PanelExecError {
+export function authorUnavailable(stillMember: boolean): PanelExecError {
   const why = stillMember
     ? 'is now a Viewer in this team (a panel’s author must be an Administrator or Editor)'
     : 'is no longer a member of this team'
@@ -109,39 +109,62 @@ export async function scheduleSnapshot(snapshotId: ObjectId): Promise<void> {
 }
 
 async function executeWithRetry(run: Run): Promise<void> {
+  const result = await runScript({
+    teamId: run.snapshot.teamId.toHexString(),
+    scriptId: run.panel._id.toHexString(),
+    userId: run.userId,
+    code: run.code,
+    params: run.snapshot.params,
+    jobId: `panel-${run.snapshot._id.toHexString()}`,
+    parse: (stdout) => parseOutput(stdout, run.panel),
+    claim: () => holdLease(run),
+  })
+
+  if (result) await completeSnapshot(run, result)
+}
+
+/** Run a script as `userId` on one of their runtimes with a token minted for
+ *  `scriptId`, retrying once on a transient runtime failure. `claim` runs before
+ *  each attempt; when it answers false the run is abandoned and this returns null.
+ *  Shared by Dashboard panels and Board runners. */
+export async function runScript<T>(job: {
+  teamId: string
+  scriptId: string
+  userId: string
+  code: string
+  params: Record<string, unknown>
+  jobId: string
+  parse: (stdout: string) => T
+  claim?: () => Promise<boolean>
+}): Promise<{ output: T; durationMs: number; runtimeId?: string } | null> {
   for (let attempt = 0; ; attempt++) {
     try {
       const runtime = await selectPanelRuntime({
-        teamId: run.snapshot.teamId.toHexString(),
-        panelId: run.panel._id.toHexString(),
-        userId: run.userId,
+        teamId: job.teamId,
+        panelId: job.scriptId,
+        userId: job.userId,
       })
 
-      if (!(await holdLease(run))) return
+      if (job.claim && !(await job.claim())) return null
       const nuphosToken = mintDashboardPanelToken({
-        userId: run.userId,
-        teamId: run.snapshot.teamId.toHexString(),
-        panelId: run.panel._id.toHexString(),
+        userId: job.userId,
+        teamId: job.teamId,
+        panelId: job.scriptId,
         ttlSec: PANEL_TOKEN_TTL_SECONDS,
       })
       const { output, durationMs } = await runOnRuntime({
         runtime,
-        jobId: `panel-${run.snapshot._id.toHexString()}-${String(attempt)}`,
+        jobId: `${job.jobId}-${String(attempt)}`,
         nuphosToken,
-        code: run.code,
-        params: run.snapshot.params,
-        panel: run.panel,
+        code: job.code,
+        params: job.params,
+        parse: job.parse,
       })
 
-      await completeSnapshot(run, { output, durationMs, runtimeId: runtime.endpoint.runtimeId })
-
-      return
+      return { output, durationMs, runtimeId: runtime.endpoint.runtimeId }
     } catch (err) {
       if (!(err instanceof PanelExecError && err.retryable) || attempt >= 1) throw err
-      logEvent('warn', 'dashboard.panel.exec_retry', {
-        snapshot_id: run.snapshot._id.toHexString(),
-        reason: err.message,
-      })
+      logEvent('warn', 'dashboard.panel.exec_retry', { job_id: job.jobId, reason: err.message })
       await Bun.sleep(RETRY_BACKOFF_MS)
     }
   }

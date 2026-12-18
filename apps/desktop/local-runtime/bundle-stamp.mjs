@@ -43,6 +43,7 @@ export const RUNTIME_SOURCES = [
   'panel-job.mjs',
   'grok-login.mjs',
   'antigravity-login.mjs',
+  'antigravity-provider.mjs',
   'opencode-login.mjs',
   'dsh-login.mjs',
   'dsh-sign-in.mjs',

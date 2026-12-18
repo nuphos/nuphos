@@ -78,8 +78,6 @@ data class AgentConversation(
     val kind: String? = null,
     /** Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it. */
     val group: Boolean? = null,
-    /** A chat a Bot opened with a teammate's Bot: the viewer is not part of it, so Bots does not list it. */
-    val botToBot: Boolean? = null,
     /** A chat's icon: up to two members other than the viewer, whoever spoke last first. */
     val faces: List<ChatFace>? = null,
     /** A group chat's own photo, base64 WebP, which its icon shows in place of the faces. */
@@ -307,6 +305,7 @@ data class AgentConversationDetail(
     val avatar: String? = null,
     /** The Bot whose questions the backend asks in this chat, for its owner, named chat or not. */
     val questionsBotId: String? = null,
+    val owner: AgentConversation.Owner? = null,
 ) {
     val isChannel: Boolean get() = kind == "channel"
 
@@ -446,13 +445,11 @@ object PlanLink {
 }
 
 /**
- * What the Bots page lists: every chat but Bot-to-Bot ones, as on Desktop, and each Bot that has
- * no 1:1 chat yet, newest first.
+ * What the Bots page lists: every chat and each Bot that has no 1:1 chat yet, newest first.
  * [bots] is the server's Bots listing, so a Bot far back in the history is listed too.
  */
 fun botsList(channels: List<AgentConversation>, bots: List<AgentConversation>): List<AgentConversation> {
-    val listed = channels.filter { it.botToBot != true }
-    val chatted = listed.mapNotNull { it.botId }.toSet()
+    val chatted = channels.mapNotNull { it.botId }.toSet()
     val unchatted = bots.filter { it.isBot && !it.isArchived && it.sessionId !in chatted }
-    return (listed + unchatted).sortedByDescending { it.lastActiveAt }
+    return (channels + unchatted).sortedByDescending { it.lastActiveAt }
 }

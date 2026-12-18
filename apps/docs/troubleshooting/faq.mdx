@@ -20,9 +20,9 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     See [Members and roles](/team/members-and-roles#what-each-role-can-do).
   </Accordion>
   <Accordion title="I’m an Admin. Why can’t I use my teammate’s computer?">
-    Team roles don’t give access to computers. A computer belongs to the person who connected it: only the owner can grant or revoke **Manage** access, while the owner or a manager can share **Use** access with others.
+    Team roles don’t give access to computers. A computer belongs to the person who connected it: only the owner can share **Use** access with others or take it back.
 
-    In **Settings → Computers**, you see only the computers you own or that are shared with you. An Admin can remove any computer the team rents from Nuphos, whereas laptops and servers can only be removed by their owner, and no team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner or a manager to share it with you. See [Share a computer](/team/share-a-computer).
+    In **Settings → Computers**, you see only the computers you own or that are shared with you. An Admin can remove any computer the team rents from Nuphos, whereas laptops and servers can only be removed by their owner, and no team role grants access to run work on someone else’s computer unless it is shared with you. Ask the computer’s owner to share it with you. See [Share a computer](/team/share-a-computer).
   </Accordion>
   <Accordion title="I want two private projects with different people. Isn’t two Group Chats enough?">
     No. Use **two separate Bots**, one for each project.
@@ -54,20 +54,23 @@ A few words you’ll see: a **Bot** is an AI teammate that belongs to you. A **G
     For work that should keep going around the clock, use a server or a computer from Nuphos, which stays on after you close your laptop. See [Choose where it runs](/get-started/choose-where-it-runs) and [A computer from Nuphos](/runtimes/cloud-computer).
   </Accordion>
   <Accordion title="I already signed in to Antigravity (agy) in my terminal. Why does Nuphos ask me to sign in again?">
-    This is expected. Nuphos runs `agy` with its own separate settings, so it can’t reuse the sign-in from your terminal.
+    It depends on which Antigravity runtime and operating system you use:
 
-    Sign in once inside Nuphos:
+    - **Default Antigravity runtime on your own computer (macOS, Windows, or Linux with a Secret Service keyring):** Nuphos shares your operating system’s keyring with `agy` in your terminal, so an existing terminal login on the same user account is reused automatically (and signing in with another Google account in Nuphos updates both).
+    - **Added Antigravity runtimes, servers, computers from Nuphos, and Linux without an OS keyring:** Nuphos stores sign-in in a separate file inside that runtime’s own home folder instead of the OS keyring, so it does not reuse your terminal’s login and asks you to sign in once for that runtime.
+
+    Sign in inside Nuphos:
 
     <Steps>
       <Step title="Open Computers">
-        Go to **Settings** → **Computers**.
+        Go to **Settings** → **Computers** (or **Computers & runtimes** on iPhone, iPad, or Android).
       </Step>
       <Step title="Sign in">
-        On the Antigravity card, select **Sign in** and finish the Google sign-in.
+        Select the Antigravity runtime, choose **Sign in**, and pick **Google account**, **Gemini API key** (or a custom gateway), or **Google Cloud** (using `gcloud` Application Default Credentials or a pasted single-line service account JSON key). On your own computer in the desktop app, you can also choose **Sign in in a terminal** for business or Google Cloud accounts that browser sign-in does not cover, then choose **Check sign-in**.
       </Step>
     </Steps>
 
-    You’ll know it worked when the card no longer says **Sign in to use your subscription**. You can also use a Gemini API key instead. See [Runtime offline](/troubleshooting/runtime-offline).
+    You’ll know it worked when the runtime no longer says **Sign in to use your subscription** and shows **Online**. See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline).
   </Accordion>
   <Accordion title="On my Mac, Nuphos can see my screen but can’t click. Or Nuphos isn’t in the permissions list.">
     macOS needs two permissions. **Screen Recording** lets Nuphos see the screen. **Accessibility** lets it click and type.

@@ -8,7 +8,6 @@ import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 
 import type { HostDevice } from './device-agent-host'
-import type { RemovableAgent } from '@/lib/agent/devices/local-runtime/protocol'
 import type { AuthVariables } from '@/middleware/auth'
 import type { Context, Hono } from 'hono'
 
@@ -35,8 +34,7 @@ export type VaultTokenDeps = typeof vaultTokenDeps
 export function vaultTokenRoutes(
   routes: Hono<{ Variables: AuthVariables }>,
   deps: VaultTokenDeps & {
-    hostDevice: (c: Ctx, level: 'manage') => Promise<HostDevice>
-    removableBy: (c: Ctx, agent: RemovableAgent) => Promise<HostDevice>
+    hostDevice: (c: Ctx, level: 'use') => Promise<HostDevice>
   },
 ) {
   // Only the computer can open what is shared with it, so it is asked each time; `agent`
@@ -44,7 +42,7 @@ export function vaultTokenRoutes(
   // a Vault token, so nothing is shared with them.
   routes.get('/devices/:deviceId/agents/vault-tokens', async (c) => {
     const agent = z.string().uuid().optional().safeParse(c.req.query('agent'))
-    const host = await deps.hostDevice(c, 'manage').catch((error: unknown) => {
+    const host = await deps.hostDevice(c, 'use').catch((error: unknown) => {
       if (error instanceof AppError && error.code === 'agent_instances_unavailable') return null
       throw error
     })
@@ -54,18 +52,15 @@ export function vaultTokenRoutes(
     return c.json(await deps.vaultTokens(host.target, agent.success ? agent.data : undefined))
   })
 
-  // Managers, or whoever is still adding this agent, as for removal. An added agent is named by
-  // its id; without one, the computer's own Claude Code.
+  // Whoever uses the computer, as for removal. An added agent is named by its id; without one,
+  // the computer's own Claude Code.
   for (const path of [
     '/devices/:deviceId/agents/vault-token',
     '/devices/:deviceId/agents/:agent{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}}/vault-token',
   ])
     routes.put(path, zv('json', vaultTokenSchema), async (c) => {
       const instanceId = c.req.param('agent')
-      const { target } = await deps.removableBy(
-        c,
-        instanceId ? { instanceId } : { provider: 'claude-code' as const },
-      )
+      const { target } = await deps.hostDevice(c, 'use')
 
       await deps.useVaultToken(target, instanceId, c.req.valid('json').token)
 

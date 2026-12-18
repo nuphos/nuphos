@@ -8,7 +8,7 @@ import { recordDeviceExecAudit } from '@/lib/agent/devices/audit'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
-import { requireShellAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { isActiveTeamMember } from '@/lib/agent/devices/store'
 import { describeDevices, pickDevice } from '@/lib/agent/tools-skilled/local-tools'
 import { toolError } from '@/lib/mcp/protocol'
@@ -78,12 +78,7 @@ export const defaultDeviceToolDeps: DeviceToolDeps = {
   isMember: isActiveTeamMember,
   owner: (ctx, deviceId) =>
     // Driving its screen or browser reaches what a shell does.
-    requireShellAccess(
-      ctx.conversationOwnerUserId ?? ctx.userId,
-      ctx.teamId,
-      deviceId,
-      'exec',
-    ).then(
+    requireDeviceUse(ctx.conversationOwnerUserId ?? ctx.userId, ctx.teamId, deviceId).then(
       (device) => device.userId,
       () => null,
     ),

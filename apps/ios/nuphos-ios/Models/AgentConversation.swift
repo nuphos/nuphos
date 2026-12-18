@@ -171,8 +171,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     var kind: String?
     /// Started as a group chat: never a Bot's 1:1 chat, even with one Bot in it.
     var group: Bool?
-    /// A chat a Bot opened with a teammate's Bot: the viewer is not part of it, so Bots does not list it.
-    var botToBot: Bool?
     /// A chat's icon: up to two members other than the viewer, whoever spoke last first.
     var faces: [ChatFace]?
     /// A group chat's own photo, base64 WebP, which its icon shows in place of the faces.
@@ -272,7 +270,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         watching = try? c.decodeIfPresent(Bool.self, forKey: .watching)
         kind = try? c.decodeIfPresent(String.self, forKey: .kind)
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
-        botToBot = try? c.decodeIfPresent(Bool.self, forKey: .botToBot)
         faces = try? c.decodeIfPresent([ChatFace].self, forKey: .faces)
         groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
         workspace = try? c.decodeIfPresent(Workspace.self, forKey: .workspace)
@@ -418,6 +415,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     let messagesFirstIndex: Int?
     let activeRun: ActiveRun?
     let runtimeState: JSONValue?
+    let owner: AgentConversation.Owner?
     let isOwner: Bool?
     let canManage: Bool?
     let canArchive: Bool?
@@ -483,7 +481,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
+        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, owner, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
     }
 
     init(from decoder: Decoder) throws {
@@ -497,6 +495,7 @@ struct AgentConversationDetail: Decodable, Sendable {
         }
         activeRun = try? c.decodeIfPresent(ActiveRun.self, forKey: .activeRun)
         runtimeState = try c.decodeIfPresent(JSONValue.self, forKey: .runtimeState)
+        owner = try? c.decodeIfPresent(AgentConversation.Owner.self, forKey: .owner)
         isOwner = try c.decodeIfPresent(Bool.self, forKey: .isOwner)
         canManage = try c.decodeIfPresent(Bool.self, forKey: .canManage)
         canArchive = try c.decodeIfPresent(Bool.self, forKey: .canArchive)

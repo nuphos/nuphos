@@ -22,18 +22,14 @@ useAgentDeviceStore({
 
 const { computerSigners } = await import('./sign-in-signers')
 
-test("a computer's owner and managers sign its agent in; those who only use it do not", async () => {
+test("a computer's owner and everyone it is shared with sign its agent in", async () => {
   const signers = await computerSigners('team-1', 'local_bryan_mac-1')
 
   expect(signers?.owner).toBe('bryan')
-  expect(['bryan', 'dana', 'shant'].map((id) => signers?.canSignIn(id))).toEqual([
-    true,
-    true,
-    false,
-  ])
+  expect(['bryan', 'dana', 'shant'].map((id) => signers?.canSignIn(id))).toEqual([true, true, true])
 })
 
-test('managing it in another team counts for nothing here', async () => {
+test('sharing it in another team counts for nothing here', async () => {
   expect((await computerSigners('team-2', 'local_bryan_mac-1'))?.canSignIn('dana')).toBe(false)
 })
 

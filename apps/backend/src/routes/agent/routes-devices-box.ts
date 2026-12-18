@@ -8,14 +8,16 @@ import {
   memberAccess,
   requireBoxDeletion,
   requireDeviceAccess,
+  requireDeviceOwner,
 } from '@/lib/agent/devices/box-access'
 import { AppError } from '@/lib/errors'
 import { logError } from '@/lib/observability'
 import { zv } from '@/lib/validate'
 
-import { deviceView } from './device-view'
+import { clientAccess, deviceView } from './device-view'
 import { readTeamIdCandidate } from './team-scope'
 
+import type { ClientAccess } from './device-view'
 import type { AgentDeviceRouteDependencies } from './routes-devices'
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { AuthVariables } from '@/middleware/auth'
@@ -49,8 +51,8 @@ export function nextBoxLabel(labels: string[]): string {
 
 export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   const routes = new Hono<{ Variables: AuthVariables }>()
-  const viewOrGone = async (device: AgentDevice, online?: boolean) => {
-    const view = await deviceView(deps, device, 'manage', online)
+  const viewOrGone = async (device: AgentDevice, level: ClientAccess, online?: boolean) => {
+    const view = await deviceView(deps, device, level, online)
 
     if (!view) throw new AppError(404, 'not_found', 'This computer no longer exists')
 
@@ -79,7 +81,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         await Promise.all(
           devices.map(async (device) => {
             const level = deviceAccess(device, userId, teamId) ?? 'use'
-            const view = await deviceView(deps, device, level)
+            const view = await deviceView(deps, device, clientAccess(device, level, userId, teamId))
 
             return view
               ? {
@@ -89,7 +91,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
                     ? await deps.readMetrics(device.userId, device.deviceId, demand)
                     : { metrics: null, metricsStatus: 'offline', metricsReceivedAt: null }),
                   ...(await deps.ownComputer(
-                    { ...device, managesBox: Boolean(device.box) && level !== 'use' },
+                    { ...device, managesBox: Boolean(device.box) },
                     userId,
                   )),
                   // A Box's displays besides its own, for the desktop's screen switcher.
@@ -137,12 +139,12 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         { vcpus, shared, accountId: c.req.valid('json').instaboxAccountId },
       )
 
-      return c.json(await viewOrGone(device), 201)
+      return c.json(await viewOrGone(device, 'owner'), 201)
     })
   }
 
   // Desktop 0.130 and older ask here for an instabox link to a Box's desktop, which instabox
-  // no longer gives a workspace key (#4100). Whoever manages it now opens it through its host,
+  // no longer gives a workspace key (#4100). Whoever uses it now opens it through its host,
   // as the owner's computers open; these releases do that too once the device list offers it, and
   // come here only while the host is not connected, when there is nothing to show yet.
   routes.post('/devices/:deviceId/box/desktop', zv('param', deviceParam), async (c) => {
@@ -150,13 +152,13 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
       c.get('userId'),
       readTeamIdCandidate(c),
       c.req.valid('param').deviceId,
-      'manage',
+      'use',
       deps.access,
     )
     throw new AppError(409, 'box_state', 'The computer is not connected yet')
   })
 
-  // Rename any of the caller's own devices, a Box or a computer.
+  // Only the owner renames a computer, a Box or not: its name is theirs, not its users' (#7535).
   routes.patch(
     '/devices/:deviceId',
     zv('param', deviceParam),
@@ -165,11 +167,11 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
       const { deviceId } = c.req.valid('param')
       const { label } = c.req.valid('json')
 
-      const device = await requireDeviceAccess(
+      const device = await requireDeviceOwner(
         c.get('userId'),
         readTeamIdCandidate(c),
         deviceId,
-        'manage',
+        'Only the owner of this computer can rename it.',
         deps.access,
       )
 
@@ -183,39 +185,42 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
   // Only a machine Nuphos made pauses and wakes; any other computer hears so on every deployment,
   // with or without the provider. Older clients ask under `/box`.
   const pausable = async (userId: string, teamId: string | undefined, deviceId: string) => {
-    const device = await requireDeviceAccess(userId, teamId, deviceId, 'manage', deps.access)
+    const device = await requireDeviceAccess(userId, teamId, deviceId, 'use', deps.access)
 
     if (!device.box)
       throw new AppError(409, 'not_pausable', 'Only a computer from Nuphos pauses and wakes')
 
-    return device
+    return {
+      device,
+      level: clientAccess(device, deviceAccess(device, userId, teamId) ?? 'use', userId, teamId),
+    }
   }
 
   for (const prefix of ['/devices/:deviceId', '/devices/:deviceId/box']) {
     routes.post(`${prefix}/pause`, zv('param', deviceParam), async (c) => {
-      const target = await pausable(
+      const { device: target, level } = await pausable(
         c.get('userId'),
         readTeamIdCandidate(c),
         c.req.valid('param').deviceId,
       )
       const device = await requireBoxes().pause(target.userId, target.deviceId)
 
-      return c.json(await viewOrGone(device, false))
+      return c.json(await viewOrGone(device, level, false))
     })
 
     routes.post(`${prefix}/resume`, zv('param', deviceParam), async (c) => {
-      const target = await pausable(
+      const { device: target, level } = await pausable(
         c.get('userId'),
         readTeamIdCandidate(c),
         c.req.valid('param').deviceId,
       )
       const device = await requireBoxes().resume(target.userId, target.deviceId)
 
-      return c.json(await viewOrGone(device))
+      return c.json(await viewOrGone(device, level))
     })
   }
 
-  // Who may use a Box: its owner and managers decide. Whoever loses access has their open
+  // Who may use a Box: only its owner decides (#7535). Whoever loses access has their open
   // terminal, CUA and chat streams on it closed; a one-shot exec already sent finishes.
   routes.put(
     '/devices/:deviceId/box/access',
@@ -223,11 +228,11 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
     zv('json', boxAccessSchema),
     async (c) => {
       const teamId = readTeamIdCandidate(c)
-      const device = await requireDeviceAccess(
+      const device = await requireDeviceOwner(
         c.get('userId'),
         teamId,
         c.req.valid('param').deviceId,
-        'manage',
+        'Only the owner of this computer can change who it is shared with.',
         deps.access,
       )
       const boxTeam = device.box?.teamId ?? ''
@@ -239,7 +244,7 @@ export function createAgentDeviceBoxRoutes(deps: AgentDeviceRouteDependencies) {
         throw new AppError(404, 'device_not_found', 'Device is not available')
       const memberIds = members.map((member) => member.id)
 
-      await deps.revokeStreams([device], losingUse(memberIds, device, boxTeam, access))
+      await deps.revokeStreams([device], losingUse(memberIds, device, access))
 
       return c.json({ access })
     },

@@ -2,6 +2,7 @@ package ai.nuphos.android.ui.chat
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -185,8 +186,8 @@ private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (card) {
                         is ToolCard.Artifact -> when (card.kind) {
-                            "html" -> ArtifactPage(card.content)
-                            "svg" -> ArtifactPage("<body style=\"margin:0\">${card.content}</body>")
+                            "html" -> ArtifactPage(card.content, onError = onClose)
+                            "svg" -> ArtifactPage("<body style=\"margin:0\">${card.content}</body>", onError = onClose)
                             "markdown" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                                 MarkdownText(card.content, selectable = true)
                             }
@@ -216,7 +217,8 @@ private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun ArtifactPage(html: String) {
+private fun ArtifactPage(html: String, onError: () -> Unit) {
+    val latestError by rememberUpdatedState(onError)
     AndroidView(modifier = Modifier.fillMaxSize().testTag("artifact-page"), factory = { context ->
         WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -231,6 +233,11 @@ private fun ArtifactPage(html: String) {
                     val url = request.url
                     if (request.hasGesture() && !request.isRedirect && url.scheme?.lowercase() in setOf("http", "https", "mailto"))
                         runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    return true
+                }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    latestError()
                     return true
                 }
             }

@@ -32,4 +32,5 @@
     <string name="auto_mode">자동 모드</string>
     <string name="bypass_permissions">전체 권한</string>
     <string name="shell_desktop_trackpad">드래그하여 포인터를 이동하세요. 탭하여 클릭하고 두 손가락으로 스크롤하세요.</string>
+    <string name="nuphos_field_invalid_input">잘못된 입력</string>
 </resources>

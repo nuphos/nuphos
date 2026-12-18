@@ -17,8 +17,8 @@ import {
 } from '../device-identity-core.ts'
 import { readDeviceMetrics } from '../device-metrics.ts'
 
-import { LOCAL_AGENT_PROVIDERS, probeAgentCli } from './agent-cli.ts'
 import { readAgentUsage } from './agent-cli-usage.ts'
+import { LOCAL_AGENT_PROVIDERS, probeAgentCli } from './agent-cli.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { npmAgentUpdate } from './agent-update-request.ts'
 import { withE2eStagedUpdate } from './app-update-request.ts'
@@ -38,23 +38,17 @@ import { cliTeamKeys } from './cli-team-keys.ts'
 import { readBundle } from './config.ts'
 import { LocalRuntimeController } from './controller.ts'
 import { localToolStreams } from './cua-stream.ts'
-import {
-  enableDesktopPool,
-  desktopStatus,
-  openDesktop,
-  watchDesktops,
-  withDesktopRequests,
-} from './desktop-pool.ts'
+import { enableDesktopPool, watchDesktops } from './desktop-pool.ts'
 import { deviceCredentialFor, exitRevoked, ownsMachine, tunnelUrlFor } from './device-credential.ts'
 import { withHostProvider } from './host-provider.ts'
 import { cliMacScreenHost, enableMacScreen, macScreenDeps } from './mac-screen.ts'
 import { hostMemoryProtection } from './memory-protection.ts'
 import { bundledModelProbe } from './model-probe.ts'
 import { OpenabProcess } from './openab-process.ts'
+import { poolDesktops } from './pool-desktops.ts'
 import { runtimeSockets } from './runtime-socket.ts'
 import { RuntimeTunnelClient } from './tunnel-client.ts'
 import { agentHostDeps } from './vault-token.ts'
-import { VncStream } from './vnc-stream.ts'
 
 import type { DeviceIdentity } from '../device-identity-core.ts'
 import type { Instances } from './app-update-request.ts'
@@ -241,14 +235,7 @@ function desktops(status: () => LocalRuntimeTunnelStatus, instances?: Instances)
   if (macScreen) return macScreenDeps(macScreen, status, macScreenHost, instances)
   if (!desktopPool) return {}
 
-  return {
-    instances: withDesktopRequests(
-      (sessionId) => openDesktop(desktopWrapper, desktopPool, sessionId),
-      instances,
-    ),
-    connectVnc: () => new VncStream(desktopPool),
-    status: () => ({ ...status(), ...desktopStatus(desktopWrapper, desktopPool) }),
-  }
+  return poolDesktops(desktopPool, desktopWrapper, dataDir, status, instances)
 }
 
 /** One line per agent whenever what the user would see changes. */

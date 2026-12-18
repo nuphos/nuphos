@@ -1,4 +1,5 @@
 import { readableConversationScope } from './access'
+import { notBotDm } from './bot-dm-filter'
 import { agentConversations, withTeamScope } from './shared'
 
 export type ConversationReadState = { activitySeq: number; readSeq: number; unread: boolean }
@@ -245,6 +246,7 @@ export async function countUnreadConversations(userId: string, teamId?: string):
     ...(teamId ? { teamId } : {}),
     archivedAt: { $exists: false },
     watcherIds: userId,
+    ...notBotDm,
     $expr: { $gt: [{ $ifNull: ['$activitySeq', 0] }, { $ifNull: ['$readSeq', 0] }] },
   }
   const bots = await agentConversations().distinct('sessionId', {
@@ -259,7 +261,6 @@ export async function countUnreadConversations(userId: string, teamId?: string):
         kind: 'channel',
         external: { $exists: false },
         group: { $ne: true },
-        botToBot: { $ne: true },
         agentSessionIds: { $in: bots, $size: 1 },
         participantIds: { $not: { $elemMatch: { $ne: userId } } },
         archivedAt: { $exists: false },

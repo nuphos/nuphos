@@ -136,11 +136,8 @@ fun CredentialPickerSheet(
                     if (hasAny && catalog != null && !catalog.isEmpty) TextButton(onClick = {
                         onSelectionChange(when {
                             computersOnly -> selection.clearComputers()
-                            credentialsOnly -> selection.copy(
-                                ids = selection.ids.filterKeys { it == "deviceIds" },
-                                allCredentials = false,
-                            )
-                            else -> CredentialSelection()
+                            credentialsOnly -> selection.clearCredentials()
+                            else -> selection.clearCredentials().clearComputers()
                         })
                     }) { Text(stringResource(R.string.composer_clear)) }
                 }

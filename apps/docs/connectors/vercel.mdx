@@ -30,11 +30,6 @@ was read-only, stay read-only until an Admin connects Vercel again from the Desk
     In the sidebar, choose **Connectors**. Find **Vercel** under **Cloud** and
     choose **Add**.
   </Step>
-  <Step title="Choose who can use it">
-    The **Connect Vercel** window opens. Under **Who can use it**, keep only
-    yourself, or add the Admins or Editors who need it (Viewers can't use shared
-    team connectors). New connections are private.
-  </Step>
   <Step title="Authorize Vercel">
     Choose **Authorize Vercel**. Your browser opens Vercel. Sign in, choose your
     personal account or a Vercel team, and approve the request. The app shows
@@ -84,11 +79,13 @@ removes the old connection.
 ## Who can use it
 
 - Only Admins can add Vercel. Removing a private connection requires being both
-  its owner and an Admin; once shared, any Admin can manage or remove it.
-- A new connection is private: only the Admin who added it can use it. To share
-  it, edit **Who can use it**. See [Access control](/security/access-control).
-- **Viewers can't use shared team connectors**, even if they are on the
-  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+  its owner and an Admin; once shared, any Admin can remove it.
+- A new connection is a personal connector: only the Admin who added it can
+  use it. To share it, open it in **Connectors** and choose **Switch to shared
+  connector**.
+  See [Access control](/security/access-control).
+- **Viewers can't use shared team connectors.** See
+  [Members and roles](/team/members-and-roles).
 - New Tasks and Bots start on **All** (automatically including connections you
   can use), unless narrowed in **Credentials**. In a shared Task, both the
   sender and Task owner must be allowed to use it; in a Group Chat or
@@ -97,8 +94,8 @@ removes the old connection.
 
 ## Fix common problems
 
-- **The Bot says it can't use Vercel.** Check that you are on the connection's
-  **Who can use it** list and that the connection is selected in this chat.
+- **The Bot says it can't use Vercel.** Check that the connection is shared, or
+  that you connected it, and that it is selected in this chat.
 - **The Bot says the connection is read-only (`vercel_write_not_enabled`).**
   That binding was created without write access. Have an Admin connect Vercel
   again from the Desktop app and remove the old connection.
@@ -161,6 +158,6 @@ integration in Vercel if you want to revoke access there too.
     Let your Bot fix the code behind a failed deployment.
   </Card>
   <Card title="Access control" icon="lock" href="/security/access-control">
-    Choose who can use each connection.
+    Keep a connection personal or share it with the team.
   </Card>
 </CardGroup>

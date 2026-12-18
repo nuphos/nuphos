@@ -256,6 +256,19 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(refused)).toBe('usage_limit')
     expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
+
+  test('a DeepSeek balance run out, as DeepSeek Harness fails the turn, is the agent out of usage', () => {
+    // As production logged it; the request id is a stand-in.
+    const notice =
+      'turn failed: Insufficient Balance (request_id: 00000000-0000-4000-8000-000000000000)'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
 })
 
 describe('the adapter error behind the gateway', () => {

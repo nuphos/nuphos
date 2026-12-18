@@ -102,7 +102,7 @@ internal val DarkScheme = darkColorScheme(
  *
  * New UI is drawn by hand on Compose foundation from the shared components in `ui/components`,
  * not from Material components (see "Android UI" in the repository README). Take its look from
- * [NuphosTheme.colors], [NuphosTheme.shapes], and [NuphosTheme.type], and from [NuphosRadius],
+ * [NuphosTheme.colors], [NuphosTheme.shapes], [NuphosTheme.type], and [NuphosTheme.spacing], and from [NuphosRadius],
  * [NuphosMotion], [IosText], and the `Local*` values this theme provides that those don't cover
  * (`LocalAvatarGradient`, `LocalAvatarForeground`), not from [MaterialTheme]. [IosColor]'s
  * `outline` and `chartSeries` are only there. `LocalAttention`, `LocalMuted`, `LocalChatCanvas`, and
@@ -132,6 +132,7 @@ fun NuphosTheme(
                 LocalDarkTheme provides darkTheme,
                 LocalNuphosColors provides if (darkTheme) NuphosDarkColors else NuphosLightColors,
                 LocalNuphosShapes provides NuphosShapeTokens,
+                LocalNuphosSpacing provides NuphosSpacingTokens,
                 LocalNuphosType provides NuphosTypeTokens,
                 content = content,
             )
@@ -149,4 +150,7 @@ object NuphosTheme {
 
     val type: NuphosTypeScale
         @Composable @ReadOnlyComposable get() = LocalNuphosType.current
+
+    val spacing: NuphosSpacing
+        @Composable @ReadOnlyComposable get() = LocalNuphosSpacing.current
 }

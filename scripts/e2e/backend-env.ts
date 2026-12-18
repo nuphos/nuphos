@@ -14,7 +14,12 @@ export const E2E_TUNNEL = {
   backendIdleMs: LOCAL_STACK_TIMERS.tunnelIdleTimeoutMs,
 }
 
-export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
+export function backendEnv(
+  port: number,
+  apiUrl: string,
+  mongoUri: string,
+  options: { publicOrigin?: boolean } = {},
+) {
   return {
     NODE_ENV: 'development',
     PORT: String(port),
@@ -27,6 +32,8 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     NUPHOS_DEV_EMAIL_OTP_LOG: 'true',
     // Also switches on the backend's fast timers (config/local-stack-timers.ts).
     NUPHOS_LOCAL_STACK: 'true',
+    // A viewer and a computer on this machine find each other by their own addresses; no STUN answers.
+    WEBRTC_STUN_URLS: 'stun:127.0.0.1:3478',
     // Cloudflare is never reached: a scenario answers for it on this redirect.
     CLOUDFLARE_OAUTH_CLIENT_ID: 'e2e-cloudflare-client',
     CLOUDFLARE_OAUTH_CLIENT_SECRET: 'e2e-cloudflare-secret-not-a-production-credential',
@@ -45,6 +52,10 @@ export function backendEnv(port: number, apiUrl: string, mongoUri: string) {
     OPENAI_API_KEY: 'e2e-openai-key-not-a-production-credential',
     // Managed Monid connector: default monthly budget stays 0 so unrelated scenarios stay unchanged.
     MONID_API_KEY: 'e2e-monid-key-not-a-production-credential',
+    // Desktop shows an uploaded avatar only from the API origin it talks to (#7453). This wins
+    // over NUPHOS_PUBLIC_URL and over apps/backend/.env, which .env.example points at localhost.
+    // Opt-in: a public base off localhost also offers Boxes, which other stacks keep off.
+    ...(options.publicOrigin ? { NUPHOS_AUTH_BASE_URL: apiUrl } : {}),
   }
 }
 

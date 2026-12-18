@@ -62,6 +62,8 @@ class FakeConversations {
         if (a <= r) return false
         continue
       }
+      // The Bot DM exclusion needs real Mongo; bot-dm.mongo.test.ts covers it.
+      if (key === '$nor') continue
       const val = doc[key]
 
       if (cond && typeof cond === 'object' && !Array.isArray(cond)) {

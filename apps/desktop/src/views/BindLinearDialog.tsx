@@ -11,9 +11,7 @@ import { Button } from '../components/ui/button'
 import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
 
-import { BindShareField } from './bind-account/share-field'
 import { Fill } from './bind-account/shared'
 import { useOAuthAttempt } from './useOAuthAttempt'
 import { useResetOnKey } from './useResetOnKey'
@@ -29,13 +27,11 @@ type Phase = 'idle' | 'waiting'
 
 export function BindLinearDialog({ open, teamId, onClose, onBound }: Props) {
   const [phase, setPhase] = useState<Phase>('idle')
-  const [shareList, setShareList] = useState<string[] | null>(null)
   const begin = useOAuthAttempt(open, teamId, api.atlasCancelLinearOAuth)
 
   useResetOnKey(open ? teamId : '', () => {
     if (open) {
       setPhase('idle')
-      setShareList(null)
     }
   })
 
@@ -48,7 +44,7 @@ export function BindLinearDialog({ open, teamId, onClose, onBound }: Props) {
 
     setPhase('waiting')
     try {
-      await api.atlasStartLinearOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
+      await api.atlasStartLinearOAuth(teamId)
       if (!finish()) return
       setPhase('idle')
       onBound()
@@ -83,15 +79,6 @@ export function BindLinearDialog({ open, teamId, onClose, onBound }: Props) {
               )}
             </div>
           </div>
-        )}
-
-        {phase === 'idle' && (
-          <BindShareField
-            teamId={teamId}
-            provider="linear"
-            value={shareList}
-            onChange={setShareList}
-          />
         )}
 
         {phase === 'waiting' && (

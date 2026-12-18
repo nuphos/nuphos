@@ -1,6 +1,7 @@
 // Chain 1b (#5893): one CI runner, on one stack and one Desktop app, in this order.
 import { accessScenarios } from '../access-scenarios.ts'
 import { agentProviderScenarios } from '../agent-provider-scenarios.ts'
+import { antigravityFirstRunScenarios } from '../antigravity-first-run-scenarios.ts'
 import { createBotScenario, finishBotSetupScenario } from '../bot-chat-scenarios.ts'
 import { botTurnScenarios } from '../bot-turn-scenarios.ts'
 import { chain } from '../chain.ts'
@@ -45,6 +46,7 @@ chain('1b', [
   ...usageQueueScenarios,
   ...moveMidTurnScenarios,
   ...customProviderScenarios,
+  ...antigravityFirstRunScenarios,
   ...customRuntimeScenarios,
   ...opencodeProviderScenarios,
   ...agentProviderScenarios,

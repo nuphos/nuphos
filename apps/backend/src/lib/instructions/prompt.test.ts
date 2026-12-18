@@ -172,24 +172,30 @@ describe('Bot identity', () => {
     expect(plain).not.toContain('Delegate work by default')
   })
 
-  // #6535: a Bot that works for minutes before its first post looks stuck.
-  // A question is no exception, and the limit is two calls made, not a guess at the work ahead.
+  // #6535: a Bot that works for minutes before its first post looks stuck. A question is no
+  // exception. The chat already shows each step live (#7512), so the one line comes with the hand-off.
   test('a Bot says what it will do before it delegates, and answers a quick question alone', () => {
     const bot = renderInstructionsBlock([], [], { name: 'Release Helper' }) ?? ''
-    const ack = bot.indexOf('starts with one short line telling them what you will check or do')
+    const ack = bot.indexOf('after one short line telling them what you will check or do')
 
-    expect(bot).toContain(
-      'When one or two quick tool calls answer a question or request, just answer',
-    )
-    expect(ack).toBeGreaterThan(-1)
-    expect(bot.slice(ack)).toContain('`channel_post` as your first tool call')
+    expect(bot).toContain('Answer what you can answer right away')
+    expect(ack).toBeGreaterThan(bot.indexOf('goes to a sub-Task'))
     // Only a channel post gets that post; the Bot's own chat reads its text (#6725).
     expect(bot.slice(ack)).toContain(
-      'when they wrote in a channel, plain text when they wrote here',
+      'a `channel_post` when they wrote in a channel, plain text when they wrote here',
     )
     expect(ack).toBeLessThan(bot.indexOf('`create_thread`'))
     expect(bot).toContain('a question as much as a task')
-    expect(bot).toContain('when two quick calls did not settle something')
+    expect(bot).toContain('turns into digging, stop and hand it off')
+  })
+
+  // #7512: a fuzzy count of tool calls was followed unevenly; the post comes with the hand-off.
+  test("a Bot's prompt has no tool-call threshold and no posting before the work starts", async () => {
+    const block = await loadInstructionsBlock(TEAM_ID.toHexString(), 'user-a', 'bot-session')
+
+    expect(block).toContain('<nuphos_bot_identity>')
+    expect(block).not.toContain('quick tool calls')
+    expect(block).not.toContain('as your first tool call')
   })
 
   test('a Bot without instructions is told to ask for them', () => {

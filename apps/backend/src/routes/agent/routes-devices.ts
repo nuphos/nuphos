@@ -9,6 +9,7 @@ import {
 } from '@/lib/agent/devices/audit'
 import {
   deviceAccessDeps,
+  deviceOwner,
   requireDeviceAccess,
   revokeBoxStreams,
 } from '@/lib/agent/devices/box-access'
@@ -217,13 +218,20 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
     zv('query', auditQuerySchema),
     async (c) => {
       const { deviceId } = c.req.valid('param')
-      const { userId } = await requireDeviceAccess(
+      const teamId = readTeamIdCandidate(c)
+      const reached = await requireDeviceAccess(
         c.get('userId'),
-        readTeamIdCandidate(c),
+        teamId,
         deviceId,
-        'manage',
+        'use',
         deps.access,
       )
+      const { userId } = reached
+      // Its owner reads all of it; anyone else only what ran for them in this team (#7535).
+      const sharedWith =
+        deviceOwner(reached) === c.get('userId')
+          ? undefined
+          : { userId: c.get('userId'), teamId: teamId ?? '' }
       const { limit, before, includeUnfinished } = c.req.valid('query')
       const device = await deps.getAgentDevice(userId, deviceId)
 
@@ -232,6 +240,7 @@ export function createAgentDeviceRoutes(deps: AgentDeviceRouteDependencies = def
         limit,
         ...(includeUnfinished === 'true' ? { includeUnfinished: true } : {}),
         ...(before ? { cursor: before } : {}),
+        ...(sharedWith ? { sharedWith } : {}),
       })
       const titles = await deps.conversationTitlesFor([
         ...new Set(page.entries.map((entry) => entry.sessionId)),

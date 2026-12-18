@@ -36,3 +36,15 @@ Local commands run with the computer user's permissions, including existing
 cloud and repository sign-ins. Verify that identity before cloud administration.
 The credential picker for connected tools does not remove logins already on a
 local machine. See [Runtimes and computers](/runtimes/overview) before sharing one.
+
+## When a computer can't be used
+
+Anyone a computer is shared with can run commands and open terminals on it,
+the same as its owner. When a selected computer can't be used, the agent is
+told why, so it can say so instead of only calling it unavailable:
+
+- **Offline**: Nuphos Desktop or `nuphos agent` isn't running and signed in on it.
+- **No longer shared**: the computer is no longer shared with the conversation's owner.
+- **Local exec turned off**: its owner turned off local exec on it.
+- **No terminal**: its `nuphos agent` can't open a terminal. It can still run
+  `local_exec` commands.
