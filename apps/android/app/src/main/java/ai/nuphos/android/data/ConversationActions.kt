@@ -4,13 +4,17 @@ import java.nio.charset.StandardCharsets
 
 object ConversationActions {
     fun shareUrl(teamId: String, sessionId: String): String? =
-        if (teamId.isEmpty() || sessionId.isEmpty()) null else "${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/${segment(teamId)}/agent/${segment(sessionId)}"
+        if (teamId.isEmpty() || sessionId.isEmpty() || teamId == "." || teamId == ".." || sessionId == "." || sessionId == "..") null
+        else "${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/${segment(teamId)}/agent/${segment(sessionId)}"
 
-    internal fun segment(value: String): String = buildString {
-        for (byte in value.toByteArray(StandardCharsets.UTF_8)) {
-            val c = (byte.toInt() and 255).toChar()
-            if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-_.!~*'()") append(c)
-            else append("%%%02X".format(byte.toInt() and 255))
+    internal fun segment(value: String): String {
+        require(value.isNotEmpty() && value != "." && value != "..") { "Invalid path segment." }
+        return buildString {
+            for (byte in value.toByteArray(StandardCharsets.UTF_8)) {
+                val c = (byte.toInt() and 255).toChar()
+                if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-_.!~*'()") append(c)
+                else append("%%%02X".format(byte.toInt() and 255))
+            }
         }
     }
     fun validTitle(value: String): String? = value.trim().takeIf { it.length in 1..120 }

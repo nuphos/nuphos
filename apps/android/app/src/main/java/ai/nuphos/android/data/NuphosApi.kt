@@ -125,20 +125,44 @@ object NuphosApi {
 
     /** The agents brought into a chat. */
     suspend fun channelAgents(token: String, teamId: String, channelId: String, transport: OkHttpClient = Http.client): List<ChannelAgent> =
-        get<ChannelAgentsEnvelope>("agent/conversations/${requireSession(channelId)}/agents", token,
+        get<ChannelAgentsEnvelope>("agent/conversations/${requirePathId(channelId)}/agents", token,
             listOf("teamId" to teamId), timeoutSeconds = 20, forbiddenIsUnauthorized = false, transport = transport).agents
 
     /** A file group posted in a chat, readable by anyone who can read the chat. */
     suspend fun channelAttachment(token: String, teamId: String, channelId: String, groupId: String,
                                   transport: OkHttpClient = Http.client): TransferDownloadGroup {
         require(groupId.matches(Regex("[A-Za-z0-9_-]{1,64}")))
-        return get("agent/conversations/${requireSession(channelId)}/attachments/$groupId", token,
+        return get("agent/conversations/${requirePathId(channelId)}/attachments/$groupId", token,
             listOf("teamId" to teamId), timeoutSeconds = 20, forbiddenIsUnauthorized = false, transport = transport)
     }
 
-    private fun requireSession(id: String): String {
-        require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+    private val PATH_ID = Regex("[A-Za-z0-9_-]{1,128}")
+
+    internal fun isValidPathId(id: String): Boolean = PATH_ID.matches(id)
+
+    internal fun requirePathId(id: String): String {
+        require(isValidPathId(id)) { "Invalid path id." }
         return id
+    }
+
+    /**
+     * Refuses request paths with dot segments, encoded dots or slashes, backslashes, `?`, or `#`
+     * before OkHttp builds the URL. Callers pass query parameters separately.
+     */
+    internal fun isSafeRequestPath(path: String): Boolean =
+        path.isNotEmpty() && path.split('/').all { segment ->
+            val lower = segment.lowercase()
+            lower != "." &&
+                lower != ".." &&
+                !lower.contains("%2e") &&
+                !lower.contains("%2f") &&
+                !lower.contains("%5c") &&
+                segment.none { it == '\\' || it == '?' || it == '#' }
+        }
+
+    internal fun requireSafeRequestPath(path: String): String {
+        require(isSafeRequestPath(path)) { "Invalid request path." }
+        return path
     }
 
     /** `runtimeState = false` for a read that never shows the runtime: with it, a read is about 10x slower. */
@@ -192,6 +216,7 @@ object NuphosApi {
         forbiddenIsUnauthorized: Boolean = true,
         transport: OkHttpClient = Http.client,
     ): T = withContext(Dispatchers.IO) {
+        requireSafeRequestPath(path)
         val url = baseUrl(token).toHttpUrl().newBuilder().addPathSegments(path).apply {
             query.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
