@@ -144,7 +144,7 @@
     <string name="onboarding_ai_gpt_title">먼저 기기 코드 로그인을 켜세요</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT에서 한 번만 설정하면 되며 약 1분 걸립니다.</string>
     <string name="onboarding_ai_gpt_step1">웹에서 ChatGPT를 열고 오른쪽 위 프로필을 눌러 설정으로 이동하세요.</string>
-    <string name="onboarding_ai_gpt_step2">보안으로 이동해 Codex용 기기 코드 인증을 켜세요.</string>
+    <string name="onboarding_ai_gpt_step2">보안으로 이동해 기기 코드 로그인 스위치를 켜세요(이름에 Codex, Excel, PowerPoint, Word가 들어 있습니다).</string>
     <string name="onboarding_ai_gpt_step3">여기로 돌아오면 코드가 나옵니다. 복사해서 ChatGPT에서 허용하세요.</string>
     <string name="onboarding_ai_gpt_admin">Team 또는 Enterprise 계정인가요? 워크스페이스 관리자가 먼저 켜야 합니다. 옵션이 보이지 않으면 이 메모를 관리자에게 보내세요.</string>
     <string name="onboarding_ai_gpt_admin_copy">관리자용 메모 복사</string>

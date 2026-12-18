@@ -144,7 +144,7 @@
     <string name="onboarding_ai_gpt_title">Activez d’abord la connexion par code d’appareil</string>
     <string name="onboarding_ai_gpt_detail">Un réglage à faire une seule fois dans ChatGPT. Environ une minute.</string>
     <string name="onboarding_ai_gpt_step1">Ouvrez ChatGPT sur le web, touchez votre avatar, puis Paramètres.</string>
-    <string name="onboarding_ai_gpt_step2">Allez dans Sécurité et activez l’autorisation par code d’appareil pour Codex.</string>
+    <string name="onboarding_ai_gpt_step2">Allez dans Sécurité et activez l’option de connexion par code d’appareil (son nom mentionne Codex, Excel, PowerPoint et Word).</string>
     <string name="onboarding_ai_gpt_step3">Revenez ici. Vous obtiendrez un code à copier, puis à approuver dans ChatGPT.</string>
     <string name="onboarding_ai_gpt_admin">Compte Team ou Enterprise ? Un administrateur de l’espace de travail doit d’abord l’activer. Si vous ne trouvez pas l’option, envoyez-lui cette note.</string>
     <string name="onboarding_ai_gpt_admin_copy">Copier la note pour mon administrateur</string>

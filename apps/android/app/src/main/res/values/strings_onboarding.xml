@@ -156,7 +156,7 @@
     <string name="onboarding_ai_gpt_title">Turn on device code sign-in first</string>
     <string name="onboarding_ai_gpt_detail">A one-time setting in ChatGPT. It takes about a minute.</string>
     <string name="onboarding_ai_gpt_step1">Open ChatGPT on the web, tap your avatar, then Settings.</string>
-    <string name="onboarding_ai_gpt_step2">Go to Security and turn on device code authorization for Codex.</string>
+    <string name="onboarding_ai_gpt_step2">Go to Security and turn on the device code sign-in toggle (its label mentions Codex, Excel, PowerPoint and Word).</string>
     <string name="onboarding_ai_gpt_step3">Come back here. You’ll get a code to copy, then approve it in ChatGPT.</string>
     <string name="onboarding_ai_gpt_admin">On a Team or Enterprise account? A workspace admin has to turn this on first. If you can’t find the option, send them this note.</string>
     <string name="onboarding_ai_gpt_admin_copy">Copy note for my admin</string>

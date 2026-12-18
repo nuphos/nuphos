@@ -144,7 +144,7 @@
     <string name="onboarding_ai_gpt_title">เปิดการลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์ก่อน</string>
     <string name="onboarding_ai_gpt_detail">การตั้งค่าครั้งเดียวใน ChatGPT ใช้เวลาประมาณ 1 นาที</string>
     <string name="onboarding_ai_gpt_step1">เปิด ChatGPT บนเว็บ แตะรูปโปรไฟล์ แล้วไปที่การตั้งค่า</string>
-    <string name="onboarding_ai_gpt_step2">ไปที่ความปลอดภัย แล้วเปิดการอนุญาตด้วยรหัสอุปกรณ์สำหรับ Codex</string>
+    <string name="onboarding_ai_gpt_step2">ไปที่ความปลอดภัย แล้วเปิดสวิตช์การลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์ (ชื่อจะมีคำว่า Codex, Excel, PowerPoint และ Word)</string>
     <string name="onboarding_ai_gpt_step3">กลับมาที่นี่ คุณจะได้รหัสให้คัดลอก แล้วไปอนุมัติใน ChatGPT</string>
     <string name="onboarding_ai_gpt_admin">บัญชี Team หรือ Enterprise? ผู้ดูแลเวิร์กสเปซต้องเปิดก่อน หากไม่พบตัวเลือก ให้ส่งบันทึกนี้ให้ผู้ดูแล</string>
     <string name="onboarding_ai_gpt_admin_copy">คัดลอกบันทึกถึงผู้ดูแล</string>

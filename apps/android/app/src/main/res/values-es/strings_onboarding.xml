@@ -144,7 +144,7 @@
     <string name="onboarding_ai_gpt_title">Activa primero el inicio de sesión con código de dispositivo</string>
     <string name="onboarding_ai_gpt_detail">Un ajuste único en ChatGPT. Lleva alrededor de un minuto.</string>
     <string name="onboarding_ai_gpt_step1">Abre ChatGPT en la web, toca tu avatar y luego Configuración.</string>
-    <string name="onboarding_ai_gpt_step2">Ve a Seguridad y activa la autorización con código de dispositivo para Codex.</string>
+    <string name="onboarding_ai_gpt_step2">Ve a Seguridad y activa el interruptor de inicio de sesión con código de dispositivo (su nombre menciona Codex, Excel, PowerPoint y Word).</string>
     <string name="onboarding_ai_gpt_step3">Vuelve aquí. Recibirás un código para copiar y aprobarlo en ChatGPT.</string>
     <string name="onboarding_ai_gpt_admin">¿Cuenta Team o Enterprise? Un administrador del espacio de trabajo debe activarlo antes. Si no encuentras la opción, envíale esta nota.</string>
     <string name="onboarding_ai_gpt_admin_copy">Copiar nota para mi administrador</string>

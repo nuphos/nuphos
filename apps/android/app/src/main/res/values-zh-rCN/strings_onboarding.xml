@@ -144,7 +144,7 @@
     <string name="onboarding_ai_gpt_title">先开启设备代码登录</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性设置，约 1 分钟。</string>
     <string name="onboarding_ai_gpt_step1">在网页打开 ChatGPT，点右上角头像，进入“设置”。</string>
-    <string name="onboarding_ai_gpt_step2">进入“安全”，开启 Codex 的设备代码授权。</string>
+    <string name="onboarding_ai_gpt_step2">进入“安全”，开启设备代码登录的开关（名称里提到 Codex、Excel、PowerPoint 和 Word）。</string>
     <string name="onboarding_ai_gpt_step3">回到这里，你会得到一组代码，复制后到 ChatGPT 允许。</string>
     <string name="onboarding_ai_gpt_admin">Team 或 Enterprise 账号？这个选项需要工作区管理员先开启。找不到选项时，请把这段说明发给管理员。</string>
     <string name="onboarding_ai_gpt_admin_copy">复制给管理员的说明</string>

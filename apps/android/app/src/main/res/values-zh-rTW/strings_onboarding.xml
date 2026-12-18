@@ -149,7 +149,7 @@
     <string name="onboarding_ai_gpt_title">先開啟裝置代碼登入</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性設定，約 1 分鐘。</string>
     <string name="onboarding_ai_gpt_step1">在網頁開啟 ChatGPT，點右上角頭像，進入「設定」。</string>
-    <string name="onboarding_ai_gpt_step2">進入「安全性」，開啟 Codex 的裝置代碼授權。</string>
+    <string name="onboarding_ai_gpt_step2">進入「安全性」，開啟「啟用 Codex、Excel、PowerPoint 和 Word 的裝置代碼登入」。</string>
     <string name="onboarding_ai_gpt_step3">回到這裡，你會拿到一組代碼，複製後到 ChatGPT 允許。</string>
     <string name="onboarding_ai_gpt_admin">Team 或 Enterprise 帳號？這個選項要由工作區管理員先開啟。找不到選項時，請把這段說明傳給管理員。</string>
     <string name="onboarding_ai_gpt_admin_copy">複製給管理員的說明</string>

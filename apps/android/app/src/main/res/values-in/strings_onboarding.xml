@@ -144,7 +144,7 @@
     <string name="onboarding_ai_gpt_title">Aktifkan dulu masuk dengan kode perangkat</string>
     <string name="onboarding_ai_gpt_detail">Pengaturan sekali saja di ChatGPT. Sekitar satu menit.</string>
     <string name="onboarding_ai_gpt_step1">Buka ChatGPT di web, ketuk avatar Anda, lalu Pengaturan.</string>
-    <string name="onboarding_ai_gpt_step2">Buka Keamanan dan aktifkan otorisasi kode perangkat untuk Codex.</string>
+    <string name="onboarding_ai_gpt_step2">Buka Keamanan dan aktifkan sakelar masuk dengan kode perangkat (namanya menyebut Codex, Excel, PowerPoint, dan Word).</string>
     <string name="onboarding_ai_gpt_step3">Kembali ke sini. Anda akan mendapat kode untuk disalin, lalu setujui di ChatGPT.</string>
     <string name="onboarding_ai_gpt_admin">Akun Team atau Enterprise? Admin ruang kerja harus mengaktifkannya lebih dulu. Jika opsinya tidak ada, kirim catatan ini ke admin.</string>
     <string name="onboarding_ai_gpt_admin_copy">Salin catatan untuk admin</string>
