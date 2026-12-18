@@ -625,7 +625,7 @@ internal fun ClaimPage(
     val team = teamId
     if (connectingAi && token != null && team != null && boxRuntime != null) {
         Box(Modifier.fillMaxSize()) {
-            ConnectAiPage(token, team, boxRuntime) { connected ->
+            ConnectAiPage(token, team, boxRuntime, onLeave = { connectingAi = false; leave() }) { connected ->
                 aiRuntime = connected
                 connectingAi = false
                 beginNaming()

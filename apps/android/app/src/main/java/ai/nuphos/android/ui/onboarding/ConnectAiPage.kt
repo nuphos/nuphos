@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
  * Claude leads and the last five are Preview. The same list and order as iOS.
  */
 internal object OnboardingAi {
-    val providers = NewRuntime.providers
+    val providers = NewRuntime.providers - "opencode"
 
     /** What a ChatGPT workspace admin needs to be told, and the page a user turns the switch on. */
     const val CHATGPT_SETTINGS_URL = "https://chatgpt.com/#settings/Security"
@@ -74,11 +74,11 @@ internal object OnboardingAi {
     const val CLAUDE_URL = "https://claude.ai"
 
     /**
-     * A runtime of a listed provider already signed in on the Box. The free OpenCode that ships on
-     * every Box is not a connection the person made, so it never counts.
+     * A runtime of a listed provider already signed in on the Box. OpenCode is not listed: the free one
+     * that ships on every Box signs in without a subscription, so it could never be a connection.
      */
     fun connected(runtimes: List<AgentRuntime>, deviceId: String): AgentRuntime? =
-        runtimes.firstOrNull { it.provider in providers && it.provider != "opencode" && it.local?.deviceId == deviceId &&
+        runtimes.firstOrNull { it.provider in providers && it.local?.deviceId == deviceId &&
             it.signedIn == true && it.status == "active" && !it.deleting }
 
     /** The vendor plan each provider needs, as the string the row shows. */
@@ -87,7 +87,6 @@ internal object OnboardingAi {
         "claude-code" -> R.string.onboarding_ai_plan_claude
         "grok" -> R.string.onboarding_ai_plan_grok
         "antigravity" -> R.string.onboarding_ai_plan_antigravity
-        "opencode" -> R.string.onboarding_ai_plan_opencode
         "hermes" -> R.string.onboarding_ai_plan_hermes
         "dsh" -> R.string.onboarding_ai_plan_dsh
         "pi" -> R.string.onboarding_ai_plan_pi
@@ -105,7 +104,7 @@ private enum class AiStage { List, NoSubscription, ChatGptGuide }
  * receives the runtime that signed in, which the first Bot then uses.
  */
 @Composable
-internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onConnected: (AgentRuntime) -> Unit) {
+internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onLeave: () -> Unit, onConnected: (AgentRuntime) -> Unit) {
     val auth = LocalAuthSession.current
     val account = auth.user?.id ?: return
     val scope = rememberCoroutineScope()
@@ -120,6 +119,9 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
     var provider by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     var already by remember { mutableStateOf<AgentRuntime?>(null) }
+    // Why the Box cannot take a runtime after a bounded wait; null while it is still loading or fine.
+    var problem by remember { mutableStateOf<Int?>(null) }
+    var retry by remember { mutableStateOf(0) }
     var chatGptGuideSeen by rememberSaveable { mutableStateOf(false) }
     val expired = remember { { auth.signOut(NuphosApi.Failure.Unauthorized.message) } }
 
@@ -127,8 +129,10 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
         runtimes = api.catalog()
         device = api.devices(metrics = false).firstOrNull { it.id == deviceId }
     }
-    LaunchedEffect(api) {
+    LaunchedEffect(api, retry) {
+        var misses = 0
         while (true) {
+            var why = R.string.onboarding_ai_error_not_ready
             try {
                 reload()
                 if (device?.canAddRuntime == true) break
@@ -137,15 +141,22 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
             } catch (e: NuphosApi.Failure.Unauthorized) {
                 expired(); return@LaunchedEffect
             } catch (_: Exception) {
+                why = R.string.onboarding_ai_error_unreachable
             }
+            // About 15 seconds of trying, then say why instead of spinning; keep trying quietly.
+            if (++misses >= 5) problem = why
             delay(3000)
         }
+        problem = null
         loaded = true
         // Came back after connecting before: show it once, as the design's "already connected" page.
         if (deviceId != null) already = OnboardingAi.connected(runtimes, deviceId)
     }
 
-    BackHandler(enabled = true) { if (stage != AiStage.List && provider == null) stage = AiStage.List }
+    BackHandler(enabled = true) {
+        if (stage != AiStage.List && provider == null) stage = AiStage.List
+        else if (!loaded && problem != null) onLeave()
+    }
 
     Column(Modifier.fillMaxSize().background(TourColors.canvas).testTag("onboarding.ai")) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -172,7 +183,9 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
                     else -> {
                         TourHeader(stringResource(R.string.onboarding_ai_title), stringResource(R.string.onboarding_ai_detail))
                         Spacer(Modifier.size(4.dp))
-                        if (!loaded) Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
+                        val why = problem
+                        if (!loaded && why != null) Problem(why, onRetry = { problem = null; retry++ }, onLeave = onLeave)
+                        else if (!loaded) Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                         }
                         OnboardingAi.providers.forEach { id ->
@@ -196,13 +209,10 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
         val holder = remember { arrayOfNulls<NewRuntimeStore>(1) }
         val creation = remember {
             NewRuntimeStore(api, scope, dev, { runtimes.filter { it.local?.deviceId == dev.id } }, { true }, expired) {
+                // `complete` is only reached once the sheet confirmed the sign-in, so keep that result as is.
                 val made = holder[0]?.runtime
-                scope.launch {
-                    try { reload() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-                    provider = null
-                    val done = runtimes.firstOrNull { it.id == made?.id && it.signedIn == true }
-                    if (done != null) onConnected(done)
-                }
+                provider = null
+                if (made != null) onConnected(made.copy(signedIn = true))
             }.also { holder[0] = it }
         }
         LaunchedEffect(creation) {
@@ -228,6 +238,17 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
             RuntimeSetupSheet(setup, onDismiss = creation::cancel, initialManaging = true, initialSignInRuntimeId = runtime.id,
                 inventoryMode = true, devices = listOf(dev), dismissEnabled = !creation.busy, externalError = creation.error,
                 onConnected = creation::complete)
+        }
+    }
+}
+
+@Composable
+private fun Problem(message: Int, onRetry: () -> Unit, onLeave: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("onboarding.ai.problem"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(message), color = TourColors.heading, fontSize = 15.sp)
+        TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag("onboarding.ai.retry")) { Text(stringResource(R.string.onboarding_ai_retry)) }
+        TextButton(onClick = onLeave, modifier = Modifier.fillMaxWidth().testTag("onboarding.ai.leave")) {
+            Text(stringResource(R.string.onboarding_ai_leave), color = TourColors.muted)
         }
     }
 }

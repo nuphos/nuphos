@@ -126,7 +126,6 @@
     <string name="onboarding_ai_plan_claude">Paket pribadi berbayar, Team, atau Enterprise</string>
     <string name="onboarding_ai_plan_grok">Akun xAI</string>
     <string name="onboarding_ai_plan_antigravity">Akun Google pribadi, kunci API Gemini, atau Google Cloud</string>
-    <string name="onboarding_ai_plan_opencode">Model gratis tanpa masuk, atau penyedia model</string>
     <string name="onboarding_ai_plan_hermes">Penyedia model, seperti Nous Portal atau OpenRouter</string>
     <string name="onboarding_ai_plan_dsh">Akun DeepSeek, kunci API DeepSeek, atau kunci OpenCode Go</string>
     <string name="onboarding_ai_plan_pi">Kunci API atau akun penyedia model</string>
@@ -140,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos tidak menyertakan kuota AI. Bot memakai paket Anda sendiri. Berlangganan dulu di penyedia, lalu kembali ke sini. Kemajuan Anda tersimpan.</string>
     <string name="onboarding_ai_nosub_chatgpt">Buka chatgpt.com (Plus, Pro, Team, atau Enterprise)</string>
     <string name="onboarding_ai_nosub_claude">Buka claude.ai (Pro, Max, atau Team)</string>
-    <string name="onboarding_ai_nosub_other">Grok, Antigravity, OpenCode, dan Hermes memakai akun masing-masing.</string>
+    <string name="onboarding_ai_nosub_other">Penyedia lain, seperti Grok, Antigravity, dan Hermes, memakai akun masing-masing.</string>
     <string name="onboarding_ai_nosub_back">Kembali</string>
     <string name="onboarding_ai_gpt_title">Aktifkan dulu masuk dengan kode perangkat</string>
     <string name="onboarding_ai_gpt_detail">Pengaturan sekali saja di ChatGPT. Sekitar satu menit.</string>
@@ -157,5 +156,8 @@
     <string name="onboarding_ai_connected_detail">Komputer Anda sekarang punya otak AI. Lanjutkan saat siap.</string>
     <string name="onboarding_ai_continue">Lanjutkan</string>
     <string name="onboarding_ai_connect_another">Hubungkan yang lain</string>
+    <string name="onboarding_ai_error_not_ready">Komputer Anda belum siap untuk masuk. Mungkin sedang offline atau dijeda. Coba lagi, atau kembali.</string>
+    <string name="onboarding_ai_error_unreachable">Tidak dapat menjangkau Nuphos. Periksa koneksi Anda, lalu coba lagi.</string>
+    <string name="onboarding_ai_leave">Kembali</string>
     <!-- /#7651 -->
 </resources>

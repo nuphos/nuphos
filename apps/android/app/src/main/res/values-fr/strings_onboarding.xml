@@ -126,7 +126,6 @@
     <string name="onboarding_ai_plan_claude">Forfait personnel payant, Team ou Enterprise</string>
     <string name="onboarding_ai_plan_grok">Compte xAI</string>
     <string name="onboarding_ai_plan_antigravity">Compte Google personnel, clé d’API Gemini ou Google Cloud</string>
-    <string name="onboarding_ai_plan_opencode">Modèles gratuits sans connexion, ou un fournisseur de modèles</string>
     <string name="onboarding_ai_plan_hermes">Un fournisseur de modèles, comme Nous Portal ou OpenRouter</string>
     <string name="onboarding_ai_plan_dsh">Compte DeepSeek, clé d’API DeepSeek ou clé OpenCode Go</string>
     <string name="onboarding_ai_plan_pi">Clé d’API ou connexion d’un fournisseur de modèles</string>
@@ -140,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos n’inclut pas d’usage IA. Vos Bots utilisent votre propre offre. Abonnez-vous chez un fournisseur, puis revenez ici. Votre progression est conservée.</string>
     <string name="onboarding_ai_nosub_chatgpt">Aller sur chatgpt.com (Plus, Pro, Team ou Enterprise)</string>
     <string name="onboarding_ai_nosub_claude">Aller sur claude.ai (Pro, Max ou Team)</string>
-    <string name="onboarding_ai_nosub_other">Grok, Antigravity, OpenCode et Hermes fonctionnent avec leurs propres comptes.</string>
+    <string name="onboarding_ai_nosub_other">Les autres fournisseurs, comme Grok, Antigravity et Hermes, fonctionnent avec leurs propres comptes.</string>
     <string name="onboarding_ai_nosub_back">Retour</string>
     <string name="onboarding_ai_gpt_title">Activez d’abord la connexion par code d’appareil</string>
     <string name="onboarding_ai_gpt_detail">Un réglage à faire une seule fois dans ChatGPT. Environ une minute.</string>
@@ -157,5 +156,8 @@
     <string name="onboarding_ai_connected_detail">Votre ordinateur a maintenant un cerveau IA. Continuez quand vous êtes prêt.</string>
     <string name="onboarding_ai_continue">Continuer</string>
     <string name="onboarding_ai_connect_another">En connecter un autre</string>
+    <string name="onboarding_ai_error_not_ready">Votre ordinateur n’est pas encore prêt pour la connexion. Il est peut-être hors ligne ou en pause. Réessayez ou revenez en arrière.</string>
+    <string name="onboarding_ai_error_unreachable">Impossible de joindre Nuphos. Vérifiez votre connexion, puis réessayez.</string>
+    <string name="onboarding_ai_leave">Retour</string>
     <!-- /#7651 -->
 </resources>

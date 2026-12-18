@@ -131,7 +131,6 @@
     <string name="onboarding_ai_plan_claude">付費個人、Team 或 Enterprise 方案</string>
     <string name="onboarding_ai_plan_grok">xAI 帳號</string>
     <string name="onboarding_ai_plan_antigravity">個人 Google 帳號、Gemini API 金鑰或 Google Cloud</string>
-    <string name="onboarding_ai_plan_opencode">免登入的免費模型，或模型供應商</string>
     <string name="onboarding_ai_plan_hermes">模型供應商，例如 Nous Portal 或 OpenRouter</string>
     <string name="onboarding_ai_plan_dsh">DeepSeek 帳號、DeepSeek API 金鑰或 OpenCode Go 金鑰</string>
     <string name="onboarding_ai_plan_pi">模型供應商的 API 金鑰或登入</string>
@@ -145,7 +144,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos 不內含 AI 用量，Bot 會使用你自己的方案。請先到供應商網站訂閱，再回到這裡，進度會保留。</string>
     <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
     <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
-    <string name="onboarding_ai_nosub_other">Grok、Antigravity、OpenCode 與 Hermes 需使用各自的帳號。</string>
+    <string name="onboarding_ai_nosub_other">其他供應商，例如 Grok、Antigravity 與 Hermes，需使用各自的帳號。</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先開啟裝置代碼登入</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性設定，約 1 分鐘。</string>
@@ -162,5 +161,8 @@
     <string name="onboarding_ai_connected_detail">你的電腦現在有 AI 大腦了。準備好就繼續。</string>
     <string name="onboarding_ai_continue">繼續</string>
     <string name="onboarding_ai_connect_another">連接另一個</string>
+    <string name="onboarding_ai_error_not_ready">你的電腦還無法登入，可能離線或已暫停。請再試一次，或返回。</string>
+    <string name="onboarding_ai_error_unreachable">無法連上 Nuphos。請檢查網路後再試一次。</string>
+    <string name="onboarding_ai_leave">返回</string>
     <!-- /#7651 -->
 </resources>

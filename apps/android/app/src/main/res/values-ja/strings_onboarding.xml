@@ -126,7 +126,6 @@
     <string name="onboarding_ai_plan_claude">有料の個人、Team、Enterprise プラン</string>
     <string name="onboarding_ai_plan_grok">xAI アカウント</string>
     <string name="onboarding_ai_plan_antigravity">個人の Google アカウント、Gemini API キー、または Google Cloud</string>
-    <string name="onboarding_ai_plan_opencode">サインイン不要の無料モデル、またはモデルプロバイダ</string>
     <string name="onboarding_ai_plan_hermes">Nous Portal や OpenRouter などのモデルプロバイダ</string>
     <string name="onboarding_ai_plan_dsh">DeepSeek アカウント、DeepSeek API キー、または OpenCode Go キー</string>
     <string name="onboarding_ai_plan_pi">モデルプロバイダの API キーまたはサインイン</string>
@@ -140,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos には AI の利用枠は含まれません。Bot はあなたのプランを使います。先にプロバイダで契約してから、ここに戻ってください。進行状況は保たれます。</string>
     <string name="onboarding_ai_nosub_chatgpt">chatgpt.com へ（Plus、Pro、Team、Enterprise）</string>
     <string name="onboarding_ai_nosub_claude">claude.ai へ（Pro、Max、Team）</string>
-    <string name="onboarding_ai_nosub_other">Grok、Antigravity、OpenCode、Hermes はそれぞれのアカウントで利用できます。</string>
+    <string name="onboarding_ai_nosub_other">Grok、Antigravity、Hermes などのプロバイダは、それぞれのアカウントで利用できます。</string>
     <string name="onboarding_ai_nosub_back">戻る</string>
     <string name="onboarding_ai_gpt_title">まずデバイスコードでのサインインをオンにします</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT での一度きりの設定です。約 1 分で終わります。</string>
@@ -157,5 +156,8 @@
     <string name="onboarding_ai_connected_detail">コンピュータに AI の頭脳が備わりました。準備ができたら続けてください。</string>
     <string name="onboarding_ai_continue">続ける</string>
     <string name="onboarding_ai_connect_another">別のものを接続</string>
+    <string name="onboarding_ai_error_not_ready">コンピュータはまだサインインできません。オフラインか一時停止中かもしれません。もう一度試すか、戻ってください。</string>
+    <string name="onboarding_ai_error_unreachable">Nuphos に接続できません。接続を確認してからもう一度お試しください。</string>
+    <string name="onboarding_ai_leave">戻る</string>
     <!-- /#7651 -->
 </resources>
