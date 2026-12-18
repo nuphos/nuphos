@@ -164,10 +164,7 @@ func be32(_ v: Int) -> [UInt8] { [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: 
 nonisolated final class Encoder: @unchecked Sendable {
     private let session: VTCompressionSession
 
-    /// Bits a second for RFB QualityLevel 0 to 9; a viewer that sets none gets level 6, noVNC's own default.
-    static let bitRates = [500_000, 1_000_000, 1_500_000, 2_000_000, 3_000_000, 4_000_000, 6_000_000, 8_000_000, 10_000_000, 12_000_000]
-
-    init(width: Int, height: Int, bitRate: Int) {
+    init(width: Int, height: Int) {
         var made: VTCompressionSession?
         let status = VTCompressionSessionCreate(
             allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
@@ -182,15 +179,10 @@ nonisolated final class Encoder: @unchecked Sendable {
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 120 as CFNumber)
         set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 4 as CFNumber)
         set(kVTCompressionPropertyKey_ExpectedFrameRate, 30 as CFNumber)
+        set(kVTCompressionPropertyKey_AverageBitRate, 6_000_000 as CFNumber)
+        set(kVTCompressionPropertyKey_DataRateLimits, [6_000_000 / 8 * 2, 1] as CFArray)
         set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
-        rate(bitRate)
         VTCompressionSessionPrepareToEncodeFrames(made)
-    }
-
-    /// The average, with at most twice it in any one second; it applies from the next frame.
-    func rate(_ bitRate: Int) {
-        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitRate as CFNumber)
-        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_DataRateLimits, value: [bitRate / 8 * 2, 1] as CFArray)
     }
 
     /// The last reference to an encoder often goes in its own output callback: a viewer that left
@@ -549,8 +541,6 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
     private let lock = NSLock()
     private let input = Input()
     private var encoder: Encoder?
-    /// What the viewer's QualityLevel asks for: over WebRTC, what the link has room for.
-    private var bitRate = Encoder.bitRates[6]
     private var stream: SCStream?
     private var latest: (image: CVPixelBuffer, time: CMTime)?
     private var fresh = false
@@ -595,16 +585,11 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                 let encodings = stride(from: 0, to: list.count, by: 4).map { at in
                     Int32(bitPattern: list[at..<at + 4].reduce(0) { $0 << 8 | UInt32($1) })
                 }
-                let level = encodings.last(where: { (-32 ... -23).contains($0) })
                 lock.lock()
-                if let level { bitRate = Encoder.bitRates[Int(level + 32)] }
-                let (retune, rate) = (level == nil ? nil : encoder, bitRate)
                 // Fence and ContinuousUpdates: EndOfContinuousUpdates, once, says the viewer may enable them.
                 let offer = !fenced && encodings.contains(-312) && encodings.contains(-313)
                 if offer { fenced = true }
                 lock.unlock()
-                // Not under the lock: setting it waits on the encoder, whose output takes the lock.
-                retune?.rate(rate)
                 if offer { connection.send([150]) }
             case 150:
                 guard let enable = connection.read(9) else { return finish() }
@@ -691,7 +676,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         }
         lock.lock()
         self.stream = stream
-        encoder = Encoder(width: width, height: height, bitRate: bitRate)
+        encoder = Encoder(width: width, height: height)
         latest = nil
         keyframe = true
         lock.unlock()
