@@ -152,7 +152,7 @@ class ConnectAiFixtureDeviceTest {
     /** The sign-in sheet is a secure window, so the screen capture comes back empty: render its root instead. */
     private fun shotSheet(name: String) {
         compose.waitForIdle()
-        val bmp = compose.onAllNodes(isRoot())[1].captureToImage().asAndroidBitmap()
+        val bmp = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
         val dir = inst.targetContext.getExternalFilesDir("shots")!!.also { it.mkdirs() }
         val file = java.io.File(dir, "$name.png")
         file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
