@@ -121,8 +121,7 @@ struct HomeView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            // The team's name, not a control: switching teams lives at the top of Account.
-            .navigationTitle(Text(verbatim: coverHeader ? "" : store?.selectedTeam?.name ?? ""))
+            // No title: the team is shown and switched in Account.
             .toolbar(removing: canToggleSidebar ? nil : .sidebarToggle)
             .toolbar {
                 if !coverHeader, sizeClass != .regular || openChat != nil || isDuoLandscapeWithoutDesktop {
@@ -422,12 +421,6 @@ struct HomeView: View {
                 HStack(spacing: 8) {
                     accountButton.buttonStyle(.plain)
                         .glass(interactive: true, in: Circle())
-                    if let name = store?.selectedTeam?.name {
-                        Text(verbatim: name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            .padding(.horizontal, 12).frame(height: 44)
-                            .glass(in: Capsule())
-                            .accessibilityAddTraits(.isHeader)
-                    }
                     Spacer()
                     HStack(spacing: 0) { homeActions(includeAccount: false) }.buttonStyle(.plain).padding(.horizontal, 4)
                         .glass(interactive: true, in: Capsule())

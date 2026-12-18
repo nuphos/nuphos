@@ -79,7 +79,9 @@ final class LaunchCacheUITests: XCTestCase {
         for label in ["Loading tasks…", "Loading chats…"] {
             XCTAssertFalse(app.staticTexts[label].exists, "\(what) showed \(label)")
         }
-        XCTAssertTrue(app.navigationBars.staticTexts["Preview workspace"].exists, "\(what) had no team yet")
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-current"].waitForExistence(timeout: 5), "\(what) had no team yet")
+        app.buttons["Close account"].tap()
     }
 
     private func open(_ title: String, timeout: TimeInterval = 15) {
