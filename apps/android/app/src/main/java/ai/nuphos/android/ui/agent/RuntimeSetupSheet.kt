@@ -61,7 +61,7 @@ import ai.nuphos.android.session.RuntimeSetupStore
 fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
     launchBrowser: ((String) -> Unit)? = null,
     quotas: Map<String, ai.nuphos.android.data.RuntimeQuota> = emptyMap(),
-    initialManaging: Boolean = false, initialRuntimeId: String? = null, initialSignInRuntimeId: String? = null, inventoryMode: Boolean = false, devices: List<ai.nuphos.android.data.RuntimeDevice> = emptyList(),
+    initialManaging: Boolean = false, initialSignInRuntimeId: String? = null, inventoryMode: Boolean = false, devices: List<ai.nuphos.android.data.RuntimeDevice> = emptyList(),
     dismissEnabled: Boolean = true, externalError: String? = null, onConnected: (() -> Unit)? = null,
     onRemove: (suspend (AgentRuntime) -> Unit)? = null, onRemoved: (() -> Unit)? = null) {
     var code by remember { mutableStateOf("") }
@@ -70,7 +70,6 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
     var detailId by remember(store) { mutableStateOf<String?>(null) }
     var removing by remember(store) { mutableStateOf(false) }
     val initialCatalogRevision = remember(store) { store.state.catalogRevision }
-    var pendingInitial by remember(store) { mutableStateOf(initialRuntimeId) }
     var pendingSignIn by remember(store) { mutableStateOf(initialSignInRuntimeId) }
     val detail = remember(store, detailId) { detailId?.let(store::detail) }
     DisposableEffect(detail) { onDispose { detail?.close() } }
@@ -87,7 +86,6 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
             if (!store.focusSignIn(requireNotNull(pendingSignIn))) browserError = true
             pendingSignIn = null
         }
-        if (state.catalogLoaded && state.catalogRevision > initialCatalogRevision && pendingInitial != null) { detailId = pendingInitial; pendingInitial = null }
     }
     DisposableEffect(store, lifecycle) {
         store.open()
