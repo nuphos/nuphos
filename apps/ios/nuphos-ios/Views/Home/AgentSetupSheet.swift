@@ -38,6 +38,7 @@ struct AgentSetupView: View {
     /// The wait and sign-in start, which must not outlive the view: Cancel removes a just-added runtime.
     @State private var starting: Task<Void, Never>?
     @State private var copied = false
+    @State private var slowWait = false
     @State private var error: String?
     /// The sign-in page, shown inside the app when this iPhone runs the agent.
     @State private var signInPage: SignInPage?
@@ -152,6 +153,12 @@ struct AgentSetupView: View {
             starting?.cancel()
             recheck?.cancel()
         }
+        .task(id: login.flatMap { value in value.wait.map { "\(value.attemptId)-\($0.rawValue)" } }) {
+            slowWait = false
+            guard let wait = login?.wait else { return }
+            try? await Task.sleep(for: wait.slowAfter)
+            if !Task.isCancelled { slowWait = true }
+        }
         .task(id: login?.attemptId) {
             guard let token = auth.token, login?.pending == true else { return }
             while !Task.isCancelled, login?.pending == true {
@@ -201,7 +208,11 @@ struct AgentSetupView: View {
             Section { HStack { Spacer(); ProgressView("Starting your runtime…"); Spacer() } }
         } else if let login, login.pending {
             if login.state == "starting" {
-                Section { HStack { Spacer(); ProgressView("Preparing sign-in…"); Spacer() } }
+                if login.wait == .installing {
+                    Section { HStack { Spacer(); ProgressView("Installing \(runtime.providerName) on your computer…"); Spacer() } }
+                } else {
+                    Section { HStack { Spacer(); ProgressView("Preparing sign-in…"); Spacer() } }
+                }
             } else if let step = login.step {
                 stepSections(step, login: login)
             } else {
@@ -259,6 +270,7 @@ struct AgentSetupView: View {
                     Section { HStack { Spacer(); ProgressView("Waiting for \(runtime.providerName)…"); Spacer() } }
                 }
             }
+            slowWaitSection(login)
         } else if signedIn {
             Section {
                 Button("Sign In Again") { confirmingSignInAgain = true }
@@ -281,6 +293,20 @@ struct AgentSetupView: View {
                 .disabled(busy)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    /// A sign-in that has waited far longer than its stage should: the runtime may have stopped answering, and the
+    /// user has nothing to tap, so offer a new attempt, which replaces this one.
+    @ViewBuilder
+    private func slowWaitSection(_ login: WorkspaceAPI.Login) -> some View {
+        if slowWait, login.wait != nil {
+            Section {
+                Text("This is taking longer than expected. You can start over.").font(.footnote).foregroundStyle(Theme.body)
+                Button("Start Over") { slowWait = false; startLogin(runtime) }
+                    .frame(maxWidth: .infinity)
+                    .disabled(busy)
             }
         }
     }
@@ -482,6 +508,26 @@ struct ProviderIcon: View {
 }
 
 extension WorkspaceAPI.Login {
+    /// What a sign-in that shows no field is waiting on. Each can outlast a minute, and each ends only when the
+    /// runtime sends its next frame, so the sheet says which one it is and offers a restart once one runs long.
+    enum Wait: String {
+        /// The computer is installing the agent's CLI first.
+        case installing
+        /// The runtime has not sent its first page or question yet.
+        case preparing
+        /// An answer was sent, and the next page or question has not come back.
+        case continuing
+
+        /// How long it may wait before the sheet offers to start over.
+        var slowAfter: Duration { self == .installing ? .seconds(300) : .seconds(75) }
+    }
+
+    var wait: Wait? {
+        guard pending else { return nil }
+        if state == "starting" { return installing == true ? .installing : .preparing }
+        return codeSubmitted == true ? .continuing : nil
+    }
+
     /// An attempt that ended without signing in, settled by what the runtime itself reports.
     func settled(runtimeSignedIn: Bool?) -> Self {
         guard !pending, state != "connected", runtimeSignedIn == true else { return self }
