@@ -6,6 +6,7 @@ import { capabilities } from '@/lib/identity/encryption'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useBoxInstabox } from '@/lib/test/doubles/box-instabox'
 import { useIdentity } from '@/lib/test/doubles/identity'
+import { useVaultLastKey } from '@/lib/test/doubles/vault-last-key'
 
 import type { AgentDevice } from '@/lib/agent/devices/store'
 import type { TransferTeamOwnershipResult } from '@/lib/identity/team-roles'
@@ -105,6 +106,14 @@ useBoxInstabox({
     killed.push(`${userId}/${deviceId}`)
 
     return Promise.resolve(true)
+  },
+})
+
+useVaultLastKey({
+  retireComputerVaultKeys: async (_userId, _deviceId, remove) => {
+    await remove()
+
+    return true
   },
 })
 
