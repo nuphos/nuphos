@@ -204,6 +204,7 @@ class ConnectAiFixtureDeviceTest {
         shot("guide-$mode")
         tag("onboarding.ai.guide.ready").performScrollTo().performClick()
         compose.waitUntil(30_000) { created.isNotEmpty() }
+        Thread.sleep(8000); shot("debug-signin-$mode")
         compose.waitUntil(30_000) { compose.onAllNodesWithText("ABCD-EFGH", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("signin-$mode")
     }
@@ -214,6 +215,7 @@ class ConnectAiFixtureDeviceTest {
     private fun connectedScreen(dark: Boolean) {
         signedInCodex = true
         show(dark)
+        Thread.sleep(8000); shot("debug-connected-${if (dark) "dark" else "light"}")
         waitFor("onboarding.ai.connected")
         shot("connected-${if (dark) "dark" else "light"}")
         tag("onboarding.ai.continue").performClick()
