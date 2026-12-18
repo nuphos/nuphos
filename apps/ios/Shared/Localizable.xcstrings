@@ -61514,6 +61514,7 @@
       }
     },
     "This stops the runtime and permanently deletes its files and sign-in. Your tasks' history stays in Nuphos." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
