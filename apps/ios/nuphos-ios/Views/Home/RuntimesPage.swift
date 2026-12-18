@@ -373,11 +373,13 @@ private struct RuntimeDestination: View {
 
     var body: some View {
         if let team = store.selectedTeam {
+            let device = runtime.local.flatMap { local in store.agentDevices.first { $0.deviceId == local.deviceId } }
             if runtime.tier == .cloud, team.isAdministrator {
                 AgentDetailView(team: team, runtime: runtime)
-            } else if SelectorBox.grouped(store.runtimes, devices: store.agentDevices)
-                .first(where: { $0.agents.contains(runtime) })?.canSignIn(runtime, administrator: team.isAdministrator) == true {
-                AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false)
+            } else if SelectorBox.canSignIn(local: runtime.local != nil, device: device, administrator: team.isAdministrator) {
+                AgentSetupView(
+                    team: team, runtime: runtime, selectOnCompletion: false,
+                    canRemove: SelectorBox.canRemove(runtime, device: device))
             } else {
                 AgentSignInInstructions(runtime: runtime, teammate: runtime.local.map { $0.ownerUserId != store.userId } ?? false)
             }
