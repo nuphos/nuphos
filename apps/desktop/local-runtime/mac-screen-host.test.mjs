@@ -40,7 +40,7 @@ function encodeKeyframe() {
       '    CVPixelBufferGetBytesPerRowOfPlane(image!, plane) * CVPixelBufferGetHeightOfPlane(image!, plane)) }',
       'CVPixelBufferUnlockBaseAddress(image!, [])',
       'let done = DispatchSemaphore(value: 0)',
-      'Encoder(width: 320, height: 200).encode(image!, at: .zero, keyframe: true) { data in',
+      'Encoder(width: 320, height: 200, bitrate: 6_000_000).encode(image!, at: .zero, keyframe: true) { data in',
       '    print((data ?? []).map { String(format: "%02x", $0) }.joined()); done.signal()',
       '}',
       'done.wait()',
@@ -160,7 +160,7 @@ test(
         'func fail(_ message: String) -> Never { fatalError(message) }',
         ...source.split('\n').filter((line) => /^func be(16|32)/u.test(line)),
         encoder,
-        'final class Owner: @unchecked Sendable { var encoder: Encoder? = Encoder(width: 640, height: 400) }',
+        'final class Owner: @unchecked Sendable { var encoder: Encoder? = Encoder(width: 640, height: 400, bitrate: 6_000_000) }',
         'var image: CVPixelBuffer?',
         'CVPixelBufferCreate(nil, 640, 400, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,',
         '                    [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &image)',
@@ -293,5 +293,73 @@ test(
       permissionFailure([], true),
       'mac-screen-host: Screen Recording is not allowed for mac-screen-host yet. Allow it on this Mac in System Settings > Privacy & Security > Screen & System Audio Recording.',
     )
+  },
+)
+
+/** Runs `lines` after the host's cursor and round trip helpers, as they ship; what it prints. */
+function runViewerHelpers(lines) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mac-screen-host-'))
+  const program = path.join(dir, 'main.swift')
+
+  writeFileSync(
+    program,
+    [
+      'import AppKit',
+      ...source.split('\n').filter((line) => /^func be(16|32)/u.test(line)),
+      source.slice(
+        source.indexOf('// MARK: - One viewer'),
+        source.indexOf('nonisolated final class Viewer'),
+      ),
+      ...lines,
+    ].join('\n'),
+  )
+  execFileSync('xcrun', ['swiftc', '-o', path.join(dir, 'helpers'), program], { stdio: 'inherit' })
+
+  return execFileSync(path.join(dir, 'helpers'), { encoding: 'utf8' }).trim()
+}
+
+test(
+  'the screen host sends the Mac cursor as a Cursor pseudo-encoding update the viewers read',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const update = Buffer.from(
+      runViewerHelpers([
+        'print((currentCursor() ?? []).map { String(format: "%02x", $0) }.joined())',
+      ]),
+      'hex',
+    )
+    // FramebufferUpdate, one rectangle, encoding -239: x and y are the hotspot.
+    assert.deepEqual([...update.subarray(0, 4)], [0, 0, 0, 1])
+    const [x, y, w, h] = [4, 6, 8, 10].map((at) => update.readUInt16BE(at))
+
+    assert.equal(update.readInt32BE(12), -239)
+    assert.ok(w > 0 && h > 0 && x < w && y < h, `${w}×${h} at ${x},${y}`)
+    // Four bytes a pixel (blue, green, red, unused), then a mask a bit a pixel, rows whole bytes.
+    assert.equal(update.length, 16 + w * h * 4 + Math.ceil(w / 8) * h)
+    const mask = update.subarray(16 + w * h * 4)
+
+    assert.ok(
+      mask.some((byte) => byte !== 0),
+      'some of the cursor is drawn',
+    )
+    assert.ok(update.subarray(16, 16 + w * h * 4).every((byte, i) => i % 4 !== 3 || byte === 0))
+  },
+)
+
+test(
+  'the shortest round trip forgets a route after 10 to 20 seconds',
+  { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
+  () => {
+    const trips = runViewerHelpers([
+      'var shortest = Shortest()',
+      'var seen: [String] = [shortest.value.map { "\\($0)" } ?? "none"]',
+      'for (trip, at) in [(0.2, 1.0), (0.1, 2.0), (0.3, 5.0)] { shortest.add(trip, at: at) }',
+      'seen.append("\\(shortest.value!)")',
+      // A longer route from 12 s: the old minimum still counts until its window is gone.
+      'for at in stride(from: 12.0, through: 30.0, by: 1.0) { shortest.add(0.4, at: at); if [12.0, 30.0].contains(at) { seen.append("\\(shortest.value!)") } }',
+      'print(seen.joined(separator: " "))',
+    ])
+
+    assert.equal(trips, 'none 0.1 0.1 0.4')
   },
 )
