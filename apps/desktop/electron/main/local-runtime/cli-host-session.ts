@@ -6,8 +6,8 @@ import { CLI_CONFIG_PATH } from '../../cli-config-path.ts'
 import { LOCAL_AGENT_PROVIDERS, probeFailure } from './agent-cli.ts'
 import { LOCAL_AGENT_NAMES as NAMES } from './providers.ts'
 
-import type { AgentCliStatus, LocalAgentProvider } from './agent-cli.ts'
-import type { LocalRuntimeState } from './controller-types.ts'
+import type { LocalAgentProvider } from './agent-cli.ts'
+import type { LocalAgentState, LocalRuntimeState } from './controller-types.ts'
 
 /** What `nuphos login` leaves in cli.yaml: the token, or the keychain item holding it. */
 export type CliConfig = { token?: string; keychainAccount?: string } | null
@@ -70,8 +70,9 @@ export function formatRuntimeSummary(agents: LocalRuntimeState['agents']): strin
     .join('\n')
 }
 
-const needsRecheck = (cli: AgentCliStatus | null) =>
-  (cli?.installed === true && !cli.loggedIn) || Boolean(probeFailure(cli))
+const needsRecheck = ({ available, adopted, online, cli }: LocalAgentState) =>
+  (online && cli?.installed === true && !cli.loggedIn) ||
+  (available && adopted && Boolean(probeFailure(cli)))
 
 /**
  * Providers and instances `nuphos agent` re-probes periodically: signed-out installed CLIs
@@ -80,17 +81,12 @@ const needsRecheck = (cli: AgentCliStatus | null) =>
  */
 export function watchRefreshTargets(state: Pick<LocalRuntimeState, 'agents' | 'instances'>): {
   providers: LocalAgentProvider[]
-  instances: boolean
+  instanceIds: string[]
 } {
-  const providers = LOCAL_AGENT_PROVIDERS.filter((p) => {
-    const { available, adopted, online, cli } = state.agents[p]
+  const providers = LOCAL_AGENT_PROVIDERS.filter((p) => needsRecheck(state.agents[p]))
+  const instanceIds = (state.instances ?? [])
+    .filter(needsRecheck)
+    .map(({ instanceId }) => instanceId)
 
-    return (
-      (online && cli?.installed === true && !cli.loggedIn) ||
-      (available && adopted && Boolean(probeFailure(cli)))
-    )
-  })
-  const instances = (state.instances ?? []).some(({ cli }) => needsRecheck(cli))
-
-  return { providers, instances }
+  return { providers, instanceIds }
 }

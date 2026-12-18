@@ -120,7 +120,7 @@ export class LocalRuntimeController {
     return [launches]
   }
   /** Checks agents again; `signedIn` after a Nuphos sign-in, to read models without delaying its commit. */
-  async refresh(restart = false, providers = this.providers, signedIn = false) {
+  async refresh(restart = false, providers = this.providers, signedIn = false, ids?: string[]) {
     const userId = this.userId
 
     if (!userId) return this.state()
@@ -152,7 +152,7 @@ export class LocalRuntimeController {
     )
     // A read can take as long as the CLI does; a sign-in's commit waits for this check.
     for (const provider of this.providers) void this.usage.sample(provider)
-    await this.instances?.refresh(restart, providers)
+    await this.instances?.refresh(restart, providers, ids)
 
     return this.state()
   }

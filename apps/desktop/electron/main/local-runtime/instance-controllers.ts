@@ -86,17 +86,18 @@ export class InstanceControllers {
     return Promise.all([...this.entries.values()].map(({ controller }) => controller.shutdown()))
   }
 
-  async refresh(restart: boolean, providers?: readonly LocalAgentProvider[]): Promise<unknown> {
-    await Promise.all(
-      [...this.entries.values()].map(({ controller, metadata }) =>
-        controller.refresh(restart && (!providers || providers.includes(metadata.provider))),
-      ),
+  async refresh(restart: boolean, providers?: readonly LocalAgentProvider[], ids?: string[]) {
+    const entries = [...this.entries.values()].filter(
+      ({ metadata }) => !ids || ids.includes(metadata.instanceId),
     )
 
     return Promise.all(
-      [...this.entries.values()]
-        .filter((entry) => entry.metadata.state !== 'ready')
-        .map((entry) => this.settle(entry, false)),
+      entries.map(async (entry) => {
+        const { controller, metadata } = entry
+
+        await controller.refresh(restart && (!providers || providers.includes(metadata.provider)))
+        if (entry.metadata.state !== 'ready') await this.settle(entry, false)
+      }),
     )
   }
 

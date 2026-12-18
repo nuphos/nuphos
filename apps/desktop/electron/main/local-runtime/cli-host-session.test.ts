@@ -59,22 +59,22 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
   }
 
   // Absent CLIs (installed: false with no error) are skipped so hosts without optional CLIs stay quiet.
-  assert.deepEqual(watchRefreshTargets(runtimeState()), { providers: [], instances: false })
+  assert.deepEqual(watchRefreshTargets(runtimeState()), { providers: [], instanceIds: [] })
 
   // Adopted provider whose CLI failed the version/health probe is re-probed even though offline.
   assert.deepEqual(watchRefreshTargets(runtimeState({ 'claude-code': { cli: outdated } })), {
     providers: ['claude-code'],
-    instances: false,
+    instanceIds: [],
   })
 
   // Unadopted or unavailable provider with a probe error is ignored.
   assert.deepEqual(
     watchRefreshTargets(runtimeState({ 'claude-code': { adopted: false, cli: outdated } })),
-    { providers: [], instances: false },
+    { providers: [], instanceIds: [] },
   )
   assert.deepEqual(
     watchRefreshTargets(runtimeState({ 'claude-code': { available: false, cli: outdated } })),
-    { providers: [], instances: false },
+    { providers: [], instanceIds: [] },
   )
 
   // Signed-out installed providers keep their existing watch behavior.
@@ -84,10 +84,10 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
         codex: { online: true, cli: { installed: true, path: '/bin/codex', loggedIn: false } },
       }),
     ),
-    { providers: ['codex'], instances: false },
+    { providers: ['codex'], instanceIds: [] },
   )
 
-  // Added instances with a probe failure (or signed out) trigger an instance refresh; healthy or absent do not.
+  // Added instances use the same predicate and return only the affected instance IDs.
   const baseInstance = {
     instanceId: '11111111-1111-1111-1111-111111111111',
     provider: 'claude-code' as const,
@@ -98,14 +98,17 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
     online: false,
     workspace: null,
   }
+  const healthyInstance = {
+    ...baseInstance,
+    instanceId: '22222222-2222-2222-2222-222222222222',
+    label: 'Claude Healthy',
+    online: true,
+    cli: { installed: true as const, path: '/bin/claude', loggedIn: true },
+  }
 
-  assert.deepEqual(watchRefreshTargets(runtimeState({}, [{ ...baseInstance, cli: outdated }])), {
-    providers: [],
-    instances: true,
-  })
   assert.deepEqual(
-    watchRefreshTargets(runtimeState({}, [{ ...baseInstance, cli: { installed: false } }])),
-    { providers: [], instances: false },
+    watchRefreshTargets(runtimeState({}, [{ ...baseInstance, cli: outdated }, healthyInstance])),
+    { providers: [], instanceIds: [baseInstance.instanceId] },
   )
   assert.deepEqual(
     watchRefreshTargets(
@@ -113,10 +116,17 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
         {
           ...baseInstance,
           online: true,
-          cli: { installed: true, path: '/bin/claude', loggedIn: true },
+          cli: { installed: true, path: '/bin/claude', loggedIn: false },
         },
+        healthyInstance,
       ]),
     ),
-    { providers: [], instances: false },
+    { providers: [], instanceIds: [baseInstance.instanceId] },
+  )
+  assert.deepEqual(
+    watchRefreshTargets(
+      runtimeState({}, [{ ...baseInstance, cli: { installed: false } }, healthyInstance]),
+    ),
+    { providers: [], instanceIds: [] },
   )
 })

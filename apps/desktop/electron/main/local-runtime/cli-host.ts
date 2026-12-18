@@ -274,11 +274,11 @@ let refreshing = false
 
 setInterval(() => {
   if (stopping || refreshing) return
-  const { providers, instances } = watchRefreshTargets(controller.state())
+  const { providers, instanceIds } = watchRefreshTargets(controller.state())
 
-  if (!providers.length && !instances) return
+  if (!providers.length && !instanceIds.length) return
   refreshing = true
-  void controller.refresh(false, providers).finally(() => {
+  void controller.refresh(false, providers, false, instanceIds).finally(() => {
     refreshing = false
   })
 }, 30_000)
