@@ -430,3 +430,90 @@ test('Pi keeps its own login: each conversation copies it, which would spend the
 
   assert.equal(existsSync(path.join(home ?? f.dir, '.pi/agent/auth.json')), false)
 })
+
+function ownerPi(t: { after: (fn: () => void) => void }) {
+  const f = ownerLogins(t, [])
+  const pi = path.join(f.owner, '.pi', 'agent')
+
+  mkdirSync(pi, { recursive: true })
+  writeFileSync(
+    path.join(pi, 'auth.json'),
+    JSON.stringify({
+      anthropic: { type: 'oauth', refresh: 'one-time', access: 'a', expires: 1 },
+      openai: { type: 'api_key', key: 'sk-terminal' },
+    }),
+  )
+  writeFileSync(
+    path.join(pi, 'models.json'),
+    JSON.stringify({ providers: { local: { baseUrl: 'http://localhost:11434/v1' } } }),
+  )
+  writeFileSync(
+    path.join(pi, 'settings.json'),
+    JSON.stringify({ defaultProvider: 'local', defaultModel: 'qwen3', packages: ['npm:x'] }),
+  )
+
+  return { ...f, own: path.join(f.dir, 'own') }
+}
+
+const piFile = (home: string | undefined, name: string) =>
+  JSON.parse(readFileSync(path.join(home ?? '', '.pi', 'agent', name), 'utf8'))
+
+test('the computer’s own Pi starts with the terminal’s model, providers and API keys, never its OAuth login', (t) => {
+  const f = ownerPi(t)
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.deepEqual(piFile(home, 'auth.json'), { openai: { type: 'api_key', key: 'sk-terminal' } })
+  assert.deepEqual(piFile(home, 'models.json'), {
+    providers: { local: { baseUrl: 'http://localhost:11434/v1' } },
+  })
+  assert.deepEqual(piFile(home, 'settings.json'), {
+    defaultProvider: 'local',
+    defaultModel: 'qwen3',
+  })
+  const box = prepareAgentHome('pi', path.join(f.dir, 'box'), f.dir, f.env, false)
+  const added = prepareIsolatedAgentHome('pi', path.join(f.dir, 'added'), f.dir)
+
+  for (const name of ['auth.json', 'models.json', 'settings.json']) {
+    assert.equal(existsSync(path.join(box ?? '', '.pi', 'agent', name)), false)
+    assert.equal(existsSync(path.join(added ?? '', '.pi', 'agent', name)), false)
+  }
+})
+
+test('Pi’s own settings in its Nuphos home are kept over the terminal’s', (t) => {
+  const f = ownerPi(t)
+  const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
+  const nuphos = {
+    'auth.json': { deepseek: { type: 'api_key', key: 'sk-nuphos' } },
+    'models.json': { providers: {} },
+    'settings.json': { defaultProvider: 'deepseek', defaultModel: 'deepseek-chat' },
+  }
+
+  mkdirSync(agent, { recursive: true })
+  for (const [name, value] of Object.entries(nuphos))
+    writeFileSync(path.join(agent, name), JSON.stringify(value))
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  for (const [name, value] of Object.entries(nuphos)) assert.deepEqual(piFile(home, name), value)
+})
+
+test('a Pi signed out from Nuphos does not take the terminal’s API keys back', (t) => {
+  const f = ownerPi(t)
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.ok(home)
+  deleteAgentCredentials('pi', home)
+  prepareAgentHome('pi', f.own, f.dir, f.env)
+  assert.equal(existsSync(path.join(home, '.pi', 'agent', 'auth.json')), false)
+})
+
+test('Pi’s terminal directory follows PI_CODING_AGENT_DIR', (t) => {
+  const f = ownerPi(t)
+  const custom = path.join(f.dir, 'custom-pi')
+
+  mkdirSync(custom)
+  writeFileSync(path.join(custom, 'settings.json'), JSON.stringify({ defaultModel: 'other' }))
+  const home = prepareAgentHome('pi', f.own, f.dir, { ...f.env, PI_CODING_AGENT_DIR: custom })
+
+  assert.deepEqual(piFile(home, 'settings.json'), { defaultModel: 'other' })
+  assert.equal(existsSync(path.join(home ?? '', '.pi', 'agent', 'auth.json')), false)
+})
