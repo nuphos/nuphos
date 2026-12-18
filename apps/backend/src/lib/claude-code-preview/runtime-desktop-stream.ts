@@ -75,8 +75,9 @@ export function runtimeDesktopEvents(
     const servers = iceServers(viewer, deps.webrtc ?? config.webrtc)
     const status = (await deps.presence.get(device.userId, device.deviceId))?.status
 
-    // Input over a peer connection skips this stream's checks, so an invitee stays on the stream.
-    signaling = !tab && !invited && servers.length > 0 && status?.webrtc === true
+    // An invitee too: the computer takes input over the peer connection only while it holds the
+    // control this stream hands it, which a view-only invitee never gets and the card's end takes back.
+    signaling = !tab && servers.length > 0 && status?.webrtc === true
     toViewer(
       JSON.stringify({
         rtc: signaling ? { kind: 'config', iceServers: servers } : { kind: 'unsupported' },
