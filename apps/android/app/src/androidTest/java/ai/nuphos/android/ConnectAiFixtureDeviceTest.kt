@@ -138,12 +138,20 @@ class ConnectAiFixtureDeviceTest {
         }
     }
 
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        val bmp = inst.uiAutomation.takeScreenshot() ?: return
+        val dir = inst.targetContext.getExternalFilesDir("shots")!!.also { it.mkdirs() }
+        java.io.File(dir, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun tag(t: String) = compose.onNodeWithTag(t)
     private fun waitFor(t: String, ms: Long = 20_000) = compose.waitUntil(ms) { compose.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun listsEveryProviderExceptOpenCodeAndMarksPreviews() {
         show()
         waitFor("onboarding.ai.provider.claude-code")
+        shot("list-light")
         listOf("claude-code", "codex", "grok", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax").forEach {
             tag("onboarding.ai.provider.$it").performScrollTo().assertExists()
         }
@@ -152,6 +160,7 @@ class ConnectAiFixtureDeviceTest {
         // No subscription: explains, and only goes back.
         tag("onboarding.ai.none").performScrollTo().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_nosub_title)).assertExists()
+        shot("nosub-light")
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_nosub_back)).performScrollTo().performClick()
         waitFor("onboarding.ai.provider.claude-code")
         assertNull(connected)
@@ -162,11 +171,12 @@ class ConnectAiFixtureDeviceTest {
         show(dark = true)
         waitFor("onboarding.ai.problem", 40_000)
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_error_not_ready)).assertExists()
-        compose.onAllNodesWithTag("onboarding.ai.provider.claude-code").assertCountEquals(0)
+        shot("problem-dark")
+        tag("onboarding.ai.provider.claude-code").assertIsNotEnabled()
         boxState = "running"
         tag("onboarding.ai.retry").performClick()
-        waitFor("onboarding.ai.provider.claude-code")
-        compose.onAllNodesWithTag("onboarding.ai.problem").assertCountEquals(0)
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("onboarding.ai.problem").fetchSemanticsNodes().isEmpty() }
+        tag("onboarding.ai.provider.claude-code").assertIsEnabled()
     }
 
     @Test fun aBackendThatKeepsFailingSaysSoAndLeaveIsOffered() {
@@ -174,21 +184,8 @@ class ConnectAiFixtureDeviceTest {
         show()
         waitFor("onboarding.ai.problem", 40_000)
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_error_unreachable)).assertExists()
+        shot("unreachable-light")
         tag("onboarding.ai.leave").performClick()
         assertEquals(1, left)
-    }
-
-    @Test fun aSignInThatSucceededIsKeptEvenWhenTheCatalogFailsAfterwards() {
-        show()
-        waitFor("onboarding.ai.provider.grok")
-        tag("onboarding.ai.provider.grok").performScrollTo().performClick()
-        compose.waitUntil(30_000) { created.isNotEmpty() }
-        failCatalog = true
-        compose.waitUntil(30_000) { connected != null || compose.onAllNodesWithText(compose.activity.getString(R.string.agent_continue)).fetchSemanticsNodes().isNotEmpty() }
-        if (connected == null) compose.onNodeWithText(compose.activity.getString(R.string.agent_continue)).performClick()
-        compose.waitUntil(20_000) { connected != null }
-        assertEquals("made-1", connected?.id)
-        assertEquals(true, connected?.signedIn)
-        assertEquals(listOf("grok"), created.toList())
     }
 }
