@@ -85,7 +85,7 @@ class ConnectAiFixtureDeviceTest {
                     catalogCalls++
                     200 to """{"runtimes":[
                     {"id":"box-oc","provider":"opencode","label":"OpenCode","status":"active","kind":"local","signedIn":true,
-                     "local":{"deviceId":"box","deviceLabel":"My computer","online":true,"signedIn":true}}${if (signedInCodex) ""","
+                     "local":{"deviceId":"box","deviceLabel":"My computer","online":true,"signedIn":true}}${if (signedInCodex) """,
                     {"id":"box-codex","provider":"codex","label":"Codex","status":"active","kind":"local","signedIn":true,
                      "local":{"deviceId":"box","deviceLabel":"My computer","online":true,"signedIn":true}}""" else ""}]}"""
                 }
@@ -204,7 +204,7 @@ class ConnectAiFixtureDeviceTest {
         shot("guide-$mode")
         tag("onboarding.ai.guide.ready").performScrollTo().performClick()
         compose.waitUntil(30_000) { created.isNotEmpty() }
-        Thread.sleep(8000); shot("debug-signin-$mode")
+        Thread.sleep(8000); compose.onAllNodes(isRoot()).fetchSemanticsNodes().forEach { android.util.Log.w("AI7651", "root: " + it.config.toString()) }; compose.onRoot(useUnmergedTree = true).printToLog("AI7651")
         compose.waitUntil(30_000) { compose.onAllNodesWithText("ABCD-EFGH", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("signin-$mode")
     }
