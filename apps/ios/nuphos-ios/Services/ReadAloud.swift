@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Observation
+import os
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -30,9 +31,19 @@ final class ReadAloud: NSObject {
     /// Made when there is first something to say.
     @ObservationIgnored private var synthesizer: AVSpeechSynthesizer?
     @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
-        findVoice: { ReadAloud.bestVoice(for: $0) },
-        setActive: { ReadAloud.setAudioSession(active: $0) }
+        findVoice: { language in
+            let start = Date()
+            let voice = ReadAloud.bestVoice(for: language)
+            ReadAloud.log.notice("read_aloud voice \(language, privacy: .public) found=\(voice != nil, privacy: .public) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
+            return voice
+        },
+        setActive: { active in
+            let start = Date()
+            ReadAloud.setAudioSession(active: active)
+            ReadAloud.log.notice("read_aloud session active=\(active, privacy: .public) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
+        }
     )
+    nonisolated static let log = Logger(subsystem: "ai.nuphos.ios", category: "read-aloud")
     @ObservationIgnored private var lastUtterance: AVSpeechUtterance?
     /// The read waiting for its voice; cleared or replaced to cancel it.
     @ObservationIgnored private var pending: UUID?
@@ -87,6 +98,7 @@ final class ReadAloud: NSObject {
                 return
             }
             let synthesizer = self.speaker()
+            Self.log.notice("read_aloud speak \(speech.chunks.count, privacy: .public) chunks")
             for chunk in speech.chunks {
                 let utterance = AVSpeechUtterance(string: chunk)
                 utterance.voice = voice
@@ -182,7 +194,12 @@ final class ReadAloud: NSObject {
 }
 
 extension ReadAloud: AVSpeechSynthesizerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        ReadAloud.log.notice("read_aloud utterance started")
+    }
+
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        ReadAloud.log.notice("read_aloud utterance finished")
         let id = ObjectIdentifier(utterance)
         Task { @MainActor in
             guard let last = self.lastUtterance, ObjectIdentifier(last) == id else { return }
