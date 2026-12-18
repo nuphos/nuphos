@@ -168,8 +168,12 @@ export const connectorScenarios: Scenario[] = [
         .getByRole('button', { name: 'Disconnect', exact: true })
         .click()
       await until('the MCP server to be deleted', async () => (await servers()).length === 0)
-      await connectors.getByLabel('Close modal').click()
-      await connectors.waitFor({ state: 'detached' })
+      await page.getByRole('alertdialog', { name: 'Disconnect e2e-tools?' }).waitFor({ state: 'detached' })
+      // The dialog is named after the detail it still shows, not Connectors.
+      const open = page.getByRole('dialog').filter({ has: page.getByLabel('Close modal') })
+
+      await open.getByLabel('Close modal').click()
+      await open.waitFor({ state: 'detached' })
 
       // Team Settings no longer lists them.
       await page
