@@ -7,6 +7,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.RuntimeDevice
 import ai.nuphos.android.data.RuntimeHost
 import ai.nuphos.android.data.RuntimeHttpFailure
+import ai.nuphos.android.model.Words
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -98,22 +99,23 @@ class RuntimeRemovalTest {
     @Test fun permissionGatingMatchesDesktopAndFailClosedAccess() {
         val runtime = local("codex", id = "r1", deviceId = "mac")
 
-        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = true), administrator = false))
-        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "manage", online = true), administrator = false))
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = true)))
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "manage", online = true)))
         // Offline computers are still removable (queued on backend with force=true).
-        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = false), administrator = false))
-        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "manage", online = false), administrator = false))
-        // Use-only, missing access, and unlisted devices cannot remove even for team administrators.
-        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true), administrator = true))
-        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = null, online = true), administrator = true))
-        assertFalse(RuntimeRemoval.canRemove(runtime, device = null, administrator = true))
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = false)))
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "manage", online = false)))
+        // Use-only, missing access, and unlisted devices cannot remove.
+        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true)))
+        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = null, online = true)))
+        assertFalse(RuntimeRemoval.canRemove(runtime, device = null))
         // Already deleting runtimes are never removable.
-        assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true), administrator = true))
+        assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true)))
 
-        // Cloud runtimes belong to team administrators; development runtimes are never removable.
-        assertTrue(RuntimeRemoval.canRemove(teamRuntime("managed"), device = null, administrator = true))
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device = null, administrator = false))
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("development"), device = null, administrator = true))
+        // Non-local runtimes (managed/external cloud and development) are never handled by RuntimeRemoval.
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device = null))
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device(access = "owner", online = true)))
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device = null))
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("development"), device = null))
     }
 
     @Test fun shouldForceMatchesOfflineLocalRuntimes() {
@@ -124,50 +126,46 @@ class RuntimeRemovalTest {
     }
 
     @Test fun confirmationCopyMatchesDesktopBranches() {
+        fun RuntimeRemoval.Copy.text() = Words(resId, *args.toTypedArray())
+
         val linkedDefault = local("codex", label = "Codex", deviceLabel = "MacBook Air", online = true)
         assertEquals(
             "This removes Codex and its settings from MacBook Air. The CLI sign-in on MacBook Air is yours and stays.",
-            RuntimeRemoval.description(linkedDefault).format(),
+            RuntimeRemoval.description(linkedDefault)!!.text(),
         )
 
         val nonLinkedDefault = local("grok", label = "Grok Build", deviceLabel = "MacBook Air", online = true)
         assertEquals(
             "This removes the runtime and its sign-in from MacBook Air. Your conversation history stays in Nuphos.",
-            RuntimeRemoval.description(nonLinkedDefault).format(),
+            RuntimeRemoval.description(nonLinkedDefault)!!.text(),
         )
 
         val offlineAdded = local("codex", label = "Codex 2", deviceLabel = "MacBook Air", instanceId = "inst-1", online = false)
         assertEquals(
             "MacBook Air is offline. The runtime leaves this team now, and MacBook Air deletes it and its sign-in the next time it connects.",
-            RuntimeRemoval.description(offlineAdded).format(),
+            RuntimeRemoval.description(offlineAdded)!!.text(),
         )
 
         val onlineAdded = local("codex", label = "Codex 2", deviceLabel = "MacBook Air", instanceId = "inst-1", online = true)
         assertEquals(
             "This removes the runtime and its sign-in from MacBook Air. Your conversation history stays in Nuphos.",
-            RuntimeRemoval.description(onlineAdded).format(),
+            RuntimeRemoval.description(onlineAdded)!!.text(),
         )
 
         val boxCodex = local("codex", label = "Codex", deviceLabel = "Computer 1", online = true, box = true)
         assertEquals(
             "This signs Codex out on Computer 1 and deletes its settings there. Tasks on it stop working; their history stays in Nuphos.",
-            RuntimeRemoval.description(boxCodex).format(),
+            RuntimeRemoval.description(boxCodex)!!.text(),
         )
 
-        val boxClaude = local("claude-code", label = "Claude Code", deviceLabel = "Computer 1", online = true)
+        val boxClaude = local("claude-code", label = "Claude Code", deviceLabel = "Computer 1", online = true, box = true)
         assertEquals(
             "This signs Claude Code out on Computer 1 and deletes its CLI history and settings there. Tasks on it stop working; their history stays in Nuphos.",
-            RuntimeRemoval.description(boxClaude, isBox = true).format(),
+            RuntimeRemoval.description(boxClaude)!!.text(),
         )
 
-        assertEquals(
-            "This stops the runtime and permanently deletes its files and sign-in. Your task history stays in Nuphos.",
-            RuntimeRemoval.description(teamRuntime("managed")).format(),
-        )
-        assertEquals(
-            "This disconnects the runtime. Your tasks stay in Nuphos.",
-            RuntimeRemoval.description(teamRuntime("external")).format(),
-        )
+        assertNull(RuntimeRemoval.description(teamRuntime("managed")))
+        assertNull(RuntimeRemoval.description(teamRuntime("external")))
     }
 
     @Test fun removalStringsPresentAndKeepArgumentsInEveryLocale() {

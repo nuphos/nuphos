@@ -123,7 +123,7 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
             val runtime = runtimeId?.let { id -> observations.runtimes.firstOrNull { it.id == id } }
             val destination = runtime?.let { inventoryDestination(it, team.isAdministrator, observations.devices) }
             val device = runtime?.local?.deviceId?.let { id -> observations.devices.firstOrNull { it.id == id } }
-            val removable = runtime?.local != null && RuntimeRemoval.canRemove(runtime, device, team.isAdministrator) &&
+            val removable = runtime != null && RuntimeRemoval.canRemove(runtime, device) &&
                 device?.let { softwareEntry.restarting(it.id) } != true
             val close: () -> Unit = { managing = false; runtimeId = null; observations.refresh() }
             val closeAfterRemoval: () -> Unit = { managing = false; runtimeId = null; observations.refreshAfterMutation() }
@@ -153,7 +153,6 @@ fun RuntimesPage(connecting: Boolean = false, onConnectDone: () -> Unit = {}) {
             else RuntimeInventoryInstructions(runtime, destination, onClose = close,
                 // A listed computer the viewer does not manage: its owner signs it in.
                 teammate = runtime?.local?.let { local -> observations.devices.firstOrNull { it.id == local.deviceId }?.canManage == false } == true,
-                isBox = device?.box != null,
                 onRemove = if (removable && runtime != null) ({ removeLocal(runtime) }) else null,
                 onRemoved = closeAfterRemoval)
         }
@@ -404,7 +403,7 @@ internal fun inventoryProviderName(provider: String) = ai.nuphos.android.model.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RuntimeInventoryInstructions(runtime: ai.nuphos.android.data.AgentRuntime?, destination: InventoryDestination?, onClose: () -> Unit, teammate: Boolean = false,
-    isBox: Boolean = false, onRemove: (suspend () -> Unit)? = null, onRemoved: (() -> Unit)? = null) {
+    onRemove: (suspend () -> Unit)? = null, onRemoved: (() -> Unit)? = null) {
     var removing by remember(runtime?.id) { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = { if (!removing) onClose() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !removing),
@@ -425,7 +424,7 @@ internal fun RuntimeInventoryInstructions(runtime: ai.nuphos.android.data.AgentR
                 else -> stringResource(R.string.agent_admin_sign_in_body)
             }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (runtime != null && onRemove != null) {
-                RemoveRuntimeAction(runtime, isBox = isBox, enabled = true, removing = removing,
+                RemoveRuntimeAction(runtime, enabled = true, removing = removing,
                     onRemovingChange = { removing = it }, onRemove = onRemove, onRemoved = onRemoved ?: onClose)
             }
             TextButton(onClick = onClose, enabled = !removing) { Text(stringResource(R.string.done)) }

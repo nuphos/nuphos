@@ -143,7 +143,6 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
                     val signIn = store.signInRuntime
                     if (!inventoryMode && initialSignInRuntimeId == null) OutlinedButton(onClick = { code = ""; browserError = false; store.clearSignInFocus(); managing = false }) { Text(stringResource(R.string.agent_change_runtime)) }
                     if (store.canSignIn && signIn != null) {
-                        val isBox = devices.firstOrNull { it.id == signIn.local?.deviceId }?.box != null
                         RuntimeSignIn(store, signIn, quotas[signIn.id]?.needsSignIn == true, code, { code = it }, browserError, onOpen = { attemptId, url ->
                             val currentUrl = store.authorizationUrlFor(attemptId)
                             if (currentUrl != null && currentUrl == url && runtimeHttpsUrl(currentUrl)) {
@@ -151,7 +150,6 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
                                 catch (_: ActivityNotFoundException) { browserError = true }
                             }
                         }, onDone = { code = ""; (latestConnected ?: onDismiss)() },
-                            isBox = isBox,
                             removing = removing,
                             onRemovingChange = { removing = it },
                             onRemove = onRemove?.let { remove -> ({ remove(signIn) }) },
@@ -173,7 +171,7 @@ fun RuntimeSetupSheet(store: RuntimeSetupStore, onDismiss: () -> Unit,
 @Composable
 private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needsSignIn: Boolean, code: String, onCode: (String) -> Unit,
     browserError: Boolean, onOpen: (attemptId: String, url: String) -> Unit, onDone: () -> Unit,
-    isBox: Boolean = false, removing: Boolean = false, onRemovingChange: (Boolean) -> Unit = {},
+    removing: Boolean = false, onRemovingChange: (Boolean) -> Unit = {},
     onRemove: (suspend () -> Unit)? = null, onRemoved: () -> Unit = {}) {
     val state = store.state
     val selection = store.selection
@@ -247,7 +245,7 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
         }
     }
     if (onRemove != null && !state.waking && !pending && !connected) {
-        RemoveRuntimeAction(runtime, isBox = isBox, enabled = !state.busy, removing = removing,
+        RemoveRuntimeAction(runtime, enabled = !state.busy, removing = removing,
             onRemovingChange = onRemovingChange, onRemove = onRemove, onRemoved = onRemoved)
     }
 }
@@ -256,7 +254,6 @@ private fun RuntimeSignIn(store: RuntimeSetupStore, runtime: AgentRuntime, needs
 @Composable
 internal fun RemoveRuntimeAction(
     runtime: AgentRuntime,
-    isBox: Boolean,
     enabled: Boolean,
     removing: Boolean,
     onRemovingChange: (Boolean) -> Unit,
@@ -279,8 +276,8 @@ internal fun RemoveRuntimeAction(
     }
 
     if (confirming) {
-        val body = RuntimeRemoval.description(runtime, isBox)
-        AlertDialog(
+        val body = RuntimeRemoval.description(runtime)
+        if (body != null) AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.agent_remove_named, runtime.label)) },
             text = { Text(stringResource(body.resId, *body.args.toTypedArray())) },

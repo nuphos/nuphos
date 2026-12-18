@@ -88,6 +88,7 @@ class RemoveRuntimeFixtureDeviceTest {
                     } else {
                         when {
                             path.endsWith("/agents/$codexInstance") -> removedIds += codexId
+                            path.endsWith("/agents/claude-code") -> removedIds += claudeId
                             path.endsWith("/agents/$agyInstance") -> removedIds += agyId
                             path.endsWith("/agents/$offlineInstance") -> removedIds += offlineId
                         }
@@ -192,6 +193,27 @@ class RemoveRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("runtime-row-$claudeId").assertExists()
         compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-$agyId"))
         compose.onNodeWithTag("runtime-row-$agyId").assertExists()
+
+        // Removing the computer's default runtime targets its provider slug and uses linked-CLI copy.
+        compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-$claudeId"))
+        compose.onNodeWithTag("runtime-row-$claudeId").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("remove-runtime-button").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("remove-runtime-button").performScrollTo().performClick()
+        compose.onNodeWithText("Remove Claude Code in Mac Studio?").assertIsDisplayed()
+        compose.onNodeWithText("This removes Claude Code in Mac Studio and its settings from Mac Studio. The CLI sign-in on Mac Studio is yours and stays.").assertIsDisplayed()
+        compose.onNodeWithTag("remove-runtime-confirm").performClick()
+
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("remove-runtime-button").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithTag("runtime-row-$claudeId").fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(
+            listOf(
+                "/agent/devices/mac-studio/agents/$codexInstance?teamId=${team.id}",
+                "/agent/devices/mac-studio/agents/claude-code?teamId=${team.id}",
+            ),
+            deleteCalls.toList(),
+        )
     }
 
     @Test fun removeOfflineComputerRuntimeSendsForceTrue() {
