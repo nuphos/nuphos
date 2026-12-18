@@ -32,6 +32,10 @@ final class ReadAloud: NSObject {
     @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
         findVoice: { language in
             let start = Date()
+            #if DEBUG
+            // `-read-aloud-slow-voices`: a lookup slower than the bound, for UI tests.
+            if CommandLine.arguments.contains("-read-aloud-slow-voices") { Thread.sleep(forTimeInterval: ReadAloud.voiceBound + 10) }
+            #endif
             let voice = ReadAloud.bestVoice(for: language)
             ReadAloud.log.notice("read_aloud voice \(language, privacy: .public) found=\(voice != nil, privacy: .public) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
             return voice
@@ -47,6 +51,8 @@ final class ReadAloud: NSObject {
             ReadAloud.log.notice("read_aloud voices loaded \(count, privacy: .public) in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
         }
     )
+    /// How long a read waits for the voices before giving up with a notice.
+    nonisolated static let voiceBound: TimeInterval = 15
     nonisolated static let log = Logger(subsystem: "ai.nuphos.ios", category: "read-aloud")
     @ObservationIgnored private var lastUtterance: AVSpeechUtterance?
     /// The read waiting for its voice; cleared or replaced to cancel it.
@@ -92,11 +98,17 @@ final class ReadAloud: NSObject {
         state = .speaking
         let request = UUID()
         pending = request
-        work.prepare(speech.language) { voice in
+        work.prepare(speech.language, bound: Self.voiceBound) { answer in
             // Stopped, or another reply asked for, while the voice was found:
             // the stop's deactivation is queued after this activation.
             guard self.pending == request else { return }
             self.pending = nil
+            guard case .voice(let voice) = answer else {
+                Self.log.notice("read_aloud voices still loading after \(Self.voiceBound, privacy: .public)s")
+                self.finish()
+                self.notice = Notice(text: String(localized: "Voices are still loading. Try again in a moment."), sessionId: sessionId)
+                return
+            }
             guard let voice else {
                 self.finish()
                 let name = Locale.current.localizedString(forIdentifier: speech.language) ?? speech.language

@@ -26,13 +26,27 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
         queue.async { [self] in loadVoices() }
     }
 
+    /// What a read gets back: the voice, nil when none is installed, or
+    /// `timedOut` when the voices did not load within the bound.
+    enum Answer { case voice(Voice?), timedOut }
+
     /// Finds the voice for the language and, when there is one, turns the
-    /// session on; then hands the voice to `done` on the main thread.
-    func prepare(_ language: String, done: @escaping @MainActor @Sendable (Voice?) -> Void) {
+    /// session on; then hands the answer to `done` on the main thread, once.
+    /// If the lookup takes longer than `bound`, `done` gets `.timedOut`
+    /// instead and the session is left off when the lookup ends.
+    func prepare(_ language: String, bound: TimeInterval = .infinity,
+                 done: @escaping @MainActor @Sendable (Answer) -> Void) {
+        let race = Race()
         queue.async { [self] in
             let found = Found(voice: findVoice(language))
+            guard race.claim(.lookup) else { return }
             if found.voice != nil { setActive(true) }
-            DispatchQueue.main.async { MainActor.assumeIsolated { done(found.voice) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(.voice(found.voice)) } }
+        }
+        guard bound.isFinite else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + bound) {
+            guard race.claim(.bound) else { return }
+            MainActor.assumeIsolated { done(.timedOut) }
         }
     }
 
@@ -42,4 +56,18 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
     }
 
     private struct Found: @unchecked Sendable { let voice: Voice? }
+
+    /// Whichever of the lookup and the bound ends first answers the read.
+    private final class Race: @unchecked Sendable {
+        enum Side { case lookup, bound }
+        private let lock = NSLock()
+        private var winner: Side?
+        func claim(_ side: Side) -> Bool {
+            lock.withLock {
+                if winner != nil { return false }
+                winner = side
+                return true
+            }
+        }
+    }
 }

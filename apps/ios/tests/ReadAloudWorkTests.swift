@@ -39,6 +39,15 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: Dispatch
     )
 }
 
+extension ReadAloudWork where Voice == String {
+    /// A read with no bound: the voice, or nil when there is none.
+    func find(_ language: String, done: @escaping @MainActor @Sendable (String?) -> Void) {
+        prepare(language) { answer in
+            if case .voice(let voice) = answer { done(voice) } else { done("timed out") }
+        }
+    }
+}
+
 /// Read aloud's slow calls off the main thread, in order (#6007).
 @main struct ReadAloudWorkTests {
     @MainActor static func main() async {
@@ -47,6 +56,8 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: Dispatch
         await lookupsRunOneAtATimeInOrder()
         await answersComeBackOnTheMainThread()
         await warmingUpLoadsTheVoicesOffTheMainThreadBeforeAnyLookup()
+        await aLookupPastTheBoundGivesUpAndLeavesTheSessionOff()
+        await aLookupWithinTheBoundIsNotCutShort()
         if failures > 0 { print("\(failures) read aloud work test(s) failed"); exit(1) }
         print("Read aloud work tests passed")
     }
@@ -57,20 +68,20 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: Dispatch
         let log = Log(), gate = DispatchSemaphore(value: 0)
         let work = work(log, gate: gate)
         let voice: String? = await withCheckedContinuation { done in
-            work.prepare("en-US") { done.resume(returning: $0) }
+            work.find("en-US") { done.resume(returning: $0) }
             work.deactivate()
             gate.signal()
         }
         check(voice == "voice en-US", "the lookup's voice came back as \(String(describing: voice))")
         gate.signal()
-        _ = await withCheckedContinuation { done in work.prepare("none") { done.resume(returning: $0) } }
+        _ = await withCheckedContinuation { done in work.find("none") { done.resume(returning: $0) } }
         check(log.all == ["find en-US", "on", "off", "find none"], "order was \(log.all)")
     }
 
     @MainActor static func noVoiceLeavesTheSessionOff() async {
         let log = Log()
         let work = work(log)
-        let voice = await withCheckedContinuation { done in work.prepare("none") { done.resume(returning: $0) } }
+        let voice = await withCheckedContinuation { done in work.find("none") { done.resume(returning: $0) } }
         check(voice == nil, "found a voice for none")
         check(log.all == ["find none"], "with no voice the session was touched: \(log.all)")
     }
@@ -81,9 +92,9 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: Dispatch
         let work = work(log)
         var answers: [String] = []
         for language in ["en", "fr", "de"] {
-            work.prepare(language) { answers.append($0 ?? "nil") }
+            work.find(language) { answers.append($0 ?? "nil") }
         }
-        _ = await withCheckedContinuation { done in work.prepare("ja") { done.resume(returning: $0) } }
+        _ = await withCheckedContinuation { done in work.find("ja") { done.resume(returning: $0) } }
         check(answers == ["voice en", "voice fr", "voice de"], "answers were \(answers)")
         check(log.mostAtOnce == 1, "\(log.mostAtOnce) lookups ran at once")
         check(log.all == ["find en", "on", "find fr", "on", "find de", "on", "find ja", "on"], "order was \(log.all)")
@@ -91,7 +102,7 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: Dispatch
 
     @MainActor static func answersComeBackOnTheMainThread() async {
         let work = work(Log())
-        let onMain = await withCheckedContinuation { done in work.prepare("en") { _ in done.resume(returning: Thread.isMainThread) } }
+        let onMain = await withCheckedContinuation { done in work.find("en") { _ in done.resume(returning: Thread.isMainThread) } }
         check(onMain, "the voice came back off the main thread")
     }
 
@@ -102,11 +113,46 @@ private func work(_ log: Log, gate: DispatchSemaphore? = nil, loadGate: Dispatch
         let work = work(log, loadGate: loadGate)
         work.warmUp()
         let voice: String? = await withCheckedContinuation { done in
-            work.prepare("en") { done.resume(returning: $0) }
+            work.find("en") { done.resume(returning: $0) }
             check(log.all.allSatisfy { $0 != "find en" }, "the lookup ran before the voices loaded: \(log.all)")
             loadGate.signal()
         }
         check(voice == "voice en", "the voice after warming up was \(String(describing: voice))")
         check(log.all == ["load", "find en", "on"], "order was \(log.all)")
+    }
+
+    /// Voices that take longer than the bound: the read gives up once, and
+    /// the lookup finishing later neither answers again nor turns the session on.
+    @MainActor static func aLookupPastTheBoundGivesUpAndLeavesTheSessionOff() async {
+        let log = Log(), gate = DispatchSemaphore(value: 0)
+        let work = work(log, gate: gate)
+        var answers: [String] = []
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            work.prepare("en", bound: 0.1) { answer in
+                if case .voice(let voice) = answer { answers.append(voice ?? "nil") } else { answers.append("timed out") }
+                done.resume()
+            }
+        }
+        gate.signal()
+        gate.signal()
+        // The lookup ends after the bound; wait for it, then for the main thread.
+        _ = await withCheckedContinuation { done in work.find("none") { done.resume(returning: $0) } }
+        check(answers == ["timed out"], "answers were \(answers)")
+        check(log.all == ["find en", "find none"], "the session was touched after giving up: \(log.all)")
+    }
+
+    @MainActor static func aLookupWithinTheBoundIsNotCutShort() async {
+        let log = Log()
+        let work = work(log)
+        var answers: [String] = []
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            work.prepare("en", bound: 5) { answer in
+                if case .voice(let voice) = answer { answers.append(voice ?? "nil") } else { answers.append("timed out") }
+                done.resume()
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        check(answers == ["voice en"], "answers were \(answers)")
+        check(log.all == ["find en", "on"], "order was \(log.all)")
     }
 }

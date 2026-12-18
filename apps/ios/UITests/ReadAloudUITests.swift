@@ -42,7 +42,9 @@ final class ReadAloudUITests: XCTestCase {
         XCTAssertTrue(menuItem("Read aloud", on: reply).exists, "the menu did not return to Read aloud")
     }
 
-    /// Reading to the end hides the capsule, and the menu offers Read aloud again.
+    /// Reading to the end hides the capsule, and the menu offers Read aloud
+    /// again. Where the voices are still loading the read gives up after the
+    /// bound instead, which resets the same way.
     func testReadingToTheEndResets() throws {
         launch("read-en")
         let reply = text("Here is the")
@@ -50,6 +52,19 @@ final class ReadAloudUITests: XCTestCase {
         try start(reply)
         XCTAssertTrue(waitGone(bar, timeout: 180), "the reply did not finish")
         XCTAssertTrue(menuItem("Read aloud", on: reply).exists, "the menu stayed on Stop reading after the end")
+    }
+
+    /// Voices that take longer than the bound to load: the capsule gives way
+    /// to a notice saying so, and the menu offers Read aloud again.
+    func testSlowVoicesGiveUpWithANotice() throws {
+        launch("read-en", arguments: ["-read-aloud-slow-voices"])
+        let reply = text("Here is the")
+        XCTAssertTrue(reply.waitForExistence(timeout: 15))
+        try start(reply)
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "no notice after the voices took too long")
+        XCTAssertEqual(notice.label, "Voices are still loading. Try again in a moment.")
+        XCTAssertFalse(bar.exists, "still showing Reading aloud after giving up")
+        XCTAssertTrue(menuItem("Read aloud", on: reply).exists, "the menu stayed on Stop reading after giving up")
     }
 
     /// In a chat, playing another post stops the first; only the post being
@@ -102,9 +117,9 @@ final class ReadAloudUITests: XCTestCase {
 
     private func link(_ session: String) -> String { "https://nuphos.ai/teams/\(team)/agent/\(session)" }
 
-    private func launch(_ session: String, then later: [String] = []) {
+    private func launch(_ session: String, then later: [String] = [], arguments: [String] = []) {
         app.launchEnvironment["NUPHOS_PREVIEW_RESPONSES"] = fixtures.appending(path: "read-aloud-responses.json").path
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-open-links", link(session)] + later
+        app.launchArguments = arguments + ["-preview-home", "-preview-no-push", "-open-links", link(session)] + later
             + ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch()
     }
