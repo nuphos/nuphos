@@ -421,6 +421,21 @@ test('a signed-out turn still asks the client to sign in', async (t) => {
   assert.equal(h.settled[0].code, -32000)
 })
 
+test('an error result that asks to sign in fails the turn as a sign-out', async (t) => {
+  const h = harness(t)
+
+  await h.emit(
+    result('original', {
+      is_error: true,
+      result: 'Not logged in · Please run /login',
+      stop_reason: 'stop_sequence',
+      terminal_reason: 'api_error',
+    }),
+  )
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].code, -32000)
+})
+
 test('a prompt folded into a task-notification turn completes with its result', async (t) => {
   const h = harness(t)
 
