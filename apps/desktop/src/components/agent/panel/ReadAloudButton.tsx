@@ -3,15 +3,8 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import { locale, t } from '../../../i18n'
 import { isMac } from '../../../lib/platform'
-import {
-  loadVoices,
-  reservationCurrent,
-  reserveReadAloud,
-  startReadAloud,
-  stopReadAloud,
-} from '../../../lib/readAloud/player'
-import { prepareSpeech } from '../../../lib/readAloud/speechCues'
-import { pickVoice } from '../../../lib/readAloud/speechLanguage'
+import { stopReadAloud } from '../../../lib/readAloud/player'
+import { readReply } from '../../../lib/readAloud/readReply'
 import { useReadAloudStatus } from '../../../lib/readAloud/useReadAloudStatus'
 import { toast } from '../../ui/toast'
 
@@ -35,39 +28,32 @@ function noVoiceHint(): string {
   return t('Add a voice for this language in Settings > Time & language > Speech.')
 }
 
-async function read(key: string, markdown: string) {
-  const speakable = prepareSpeech(markdown, locale)
+/** Whether the button is gone or in a conversation switched away from
+ *  (kept mounted but hidden: display: none, inert). */
+function hidden(button: HTMLButtonElement | null): boolean {
+  return !button?.isConnected || button.closest('[inert]') !== null || !button.checkVisibility()
+}
 
-  if (speakable.chunks.length === 0) return
-  // Hold the place while the voice list loads: unmounting this reply or
-  // pressing another one meanwhile cancels the start below.
-  const ticket = reserveReadAloud(key)
-  const voices = await loadVoices()
-
-  if (!reservationCurrent(ticket)) return
-  const voice = pickVoice(voices, speakable.language)
-
-  if (!voice) {
-    stopReadAloud(key)
-    toast.error(
-      t('No {language} voice on this device', { language: languageName(speakable.language) }),
-      noVoiceHint(),
-    )
-
-    return
-  }
-  startReadAloud(key, speakable.chunks, voice, ticket)
+function showNoVoice(language: string) {
+  toast.error(
+    t('No {language} voice on this device', { language: languageName(language) }),
+    noVoiceHint(),
+  )
 }
 
 /** One button in one place: a speaker reads the reply, a stop square while it plays. */
 export function ReadAloudButton({ messageKey, text }: { messageKey: string; text: string }) {
   const playing = useReadAloudStatus(messageKey) === 'playing'
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const onClick = useCallback(() => {
     if (playing) stopReadAloud(messageKey)
-    else void read(messageKey, text)
+    else
+      void readReply(messageKey, text, {
+        uiLocale: locale,
+        onScreen: () => !hidden(buttonRef.current),
+        onNoVoice: showNoVoice,
+      })
   }, [playing, messageKey, text])
-
-  const buttonRef = useRef<HTMLButtonElement>(null)
 
   // Closing the conversation unmounts its replies: stop the one reading.
   useEffect(() => () => stopReadAloud(messageKey), [messageKey])
@@ -79,9 +65,7 @@ export function ReadAloudButton({ messageKey, text }: { messageKey: string; text
 
     if (!playing || !button) return
     const timer = window.setInterval(() => {
-      if (!button.isConnected || button.closest('[inert]') || !button.checkVisibility()) {
-        stopReadAloud(messageKey)
-      }
+      if (hidden(button)) stopReadAloud(messageKey)
     }, HIDDEN_CHECK_MS)
 
     return () => window.clearInterval(timer)
