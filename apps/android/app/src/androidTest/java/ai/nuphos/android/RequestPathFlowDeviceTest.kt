@@ -174,8 +174,15 @@ class RequestPathFlowDeviceTest {
                 }
             }
         }
+        val authContext = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("request_path_flow_$name", mode)
+        }
+        val tokenStore = TokenStore(authContext).also { tokens = it }
         inst.runOnMainSync {
             savedAccess = access().value
+            auth = AuthSession(app, tokenStore).also { it.signOut() }
             AiAccess.activate(token); AiAccess.grant(token)
         }
     }
@@ -197,14 +204,7 @@ class RequestPathFlowDeviceTest {
             override fun getSharedPreferences(name: String, mode: Int) =
                 super.getSharedPreferences("request-path-flow-fixture", mode)
         }
-        val authContext = object : ContextWrapper(app) {
-            override fun getApplicationContext(): Context = this
-            override fun getSharedPreferences(name: String, mode: Int) =
-                super.getSharedPreferences("request_path_flow_$name", mode)
-        }
-        val tokenStore = TokenStore(authContext).also { tokens = it }
         inst.runOnMainSync {
-            auth = AuthSession(app, tokenStore).also { it.signOut() }
             store = AgentStore(token, context).also { it.acceptMemberships(listOf(team), team.id) }
             plans = PlansStore(token)
             app.conversationLinks.clear()
