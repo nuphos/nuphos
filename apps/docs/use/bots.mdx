@@ -222,18 +222,26 @@ A Bot can wear a photo instead of a face and a background.
 
 The photo takes effect right away, without **Save**.
 
-## Limit which faces and backgrounds can be picked
+## Control which faces a team can pick
 
-Every built-in face and background can be picked by everyone. If you [run your own Nuphos server](/developers/self-host), set `NUPHOS_BOT_AVATAR_AVAILABILITY` on the backend to limit some of them, such as a seasonal set. It takes JSON that maps a face or background name to who may pick it and when:
+Faces are stored as data on the backend, so you can add one without a release. If you [run your own Nuphos server](/developers/self-host), an admin controls who can pick each face with two calls.
 
-```json
-{ "30-christmas-napoleon": { "from": "2026-12-01T00:00:00Z", "until": "2027-01-07T00:00:00Z" } }
+```bash
+# Add or update a face. It is hidden from teams unless they are listed below.
+curl -X PUT "$API/admin/bot-faces/31-example" \
+  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
+
+# Set the extra faces one team can pick.
+curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
+  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"availableFaces": ["31-example"]}'
 ```
 
-- `teams` lists the team IDs that may pick it. Leave it out for every team.
-- `from` and `until` are ISO 8601 times. Outside them, nobody can pick it.
-
-A limited face or background is hidden in the pickers, and the server refuses it. A Bot that already wears one keeps it until it is changed. With Helm, add it to `backend.extraEnv`. Docker Compose and Railway don't pass it on from `.env`, so add it to the `backend` service in `docker-compose.yml` or `.railway/railway.ts`.
+- A face with `defaultAvailableToAllTeams` set to `true` can be picked by every team.
+- Otherwise only teams whose `availableFaces` includes it can see and pick it.
+- A Bot that already wears a face keeps it, even if the team can no longer pick it.
+- Desktop loads every face from the backend. Against a backend that predates this feature, `/bot-faces` returns 404, so every Bot face is a broken image, and `/agent/bot-faces` returns 404, so the face picker is empty except for the face a Bot already wears. When you self-host, Desktop updates itself soon after a release, so upgrade the backend as soon as a new Desktop ships.
 
 ## Let teammates use your Bot
 

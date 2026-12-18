@@ -194,18 +194,26 @@ Bot 可以用相片當頭像，取代臉孔與背景。
 
 新相片會立即生效，不需選取 **儲存**。
 
-## 限制可以選用的頭像與背景
+## 控制團隊可以選用的頭像
 
-所有內建頭像與背景預設都能讓每個人選用。如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，可以在後端設定 `NUPHOS_BOT_AVATAR_AVAILABILITY` 限制其中幾款，例如季節限定款。它的值是 JSON，把頭像或背景名稱對應到誰可以選用、什麼時候可以選用：
+頭像以資料形式存放在後端，新增頭像不需要發版。如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，管理員可以用兩個 API 控制誰能選用哪個頭像。
 
-```json
-{ "30-christmas-napoleon": { "from": "2026-12-01T00:00:00Z", "until": "2027-01-07T00:00:00Z" } }
+```bash
+# 新增或更新頭像。除非列在下方團隊的清單中，否則團隊看不到它。
+curl -X PUT "$API/admin/bot-faces/31-example" \
+  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
+
+# 設定某個團隊額外可以選用的頭像。
+curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
+  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"availableFaces": ["31-example"]}'
 ```
 
-- `teams` 列出可以選用的團隊 ID。省略時所有團隊都能選用。
-- `from` 與 `until` 是 ISO 8601 時間。超出這段時間，任何人都不能選用。
-
-受限的頭像或背景不會出現在選擇器中，伺服器也會拒絕。已經在使用的 Bot 會保留，直到改成別的。使用 Helm 時，把它加到 `backend.extraEnv`。Docker Compose 和 Railway 不會從 `.env` 傳遞這個變數，請把它加到 `docker-compose.yml` 或 `.railway/railway.ts` 的 `backend` 服務。
+- `defaultAvailableToAllTeams` 為 `true` 的頭像，所有團隊都能選用。
+- 否則只有 `availableFaces` 包含它的團隊才看得到、選得到。
+- 已經使用某個頭像的 Bot 會保留它，即使團隊之後不能再選用。
+- Desktop 的所有頭像都從後端載入。如果後端早於這個功能，`/bot-faces` 會回 404，所有 Bot 的頭像都會破圖；`/agent/bot-faces` 也會回 404，頭像選擇器除了 Bot 目前戴的頭像之外是空的。自行架設時，Desktop 會在發版後不久自動更新，所以新版 Desktop 一發布，請盡快升級後端。
 
 ## 讓隊友使用你的 Bot
 

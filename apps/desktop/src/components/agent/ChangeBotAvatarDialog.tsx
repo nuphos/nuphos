@@ -10,7 +10,7 @@ import {
 } from '../../lib/agentAvatarChoices'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { botAvatarBackground, botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
-import { botAvatarFile, botAvatarName } from '../../lib/botAvatars'
+import { botAvatarFile, botAvatarName, botAvatarSrc } from '../../lib/botAvatars'
 import { closeChangeBotAvatar, useChangeBotAvatarRequest } from '../../lib/changeBotAvatar'
 import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
 import { AvatarPicker } from '../../views/settings/AvatarPicker'
@@ -20,7 +20,7 @@ import { toast } from '../ui/toast'
 
 import { AgentAvatarGrid } from './AgentAvatarGrid'
 import { AvatarBackgroundPicker } from './AvatarBackgroundPicker'
-import { useUnavailableBotAvatars } from './useUnavailableBotAvatars'
+import { usePickableBotFaces } from './usePickableBotFaces'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotAvatarFile } from '../../lib/botAvatars'
@@ -50,10 +50,7 @@ function ChangeBotAvatarDialog({
   const [background, setBackground] = useState<BotAvatarBackground>(savedBackground)
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const [busy, setBusy] = useState(false)
-  const hidden = useUnavailableBotAvatars(teamId, [
-    current && botAvatarName(current),
-    savedBackground,
-  ])
+  const faces = usePickableBotFaces(teamId, [current && botAvatarName(current)])
   const shown = preview ?? picked
 
   async function upload(image: Uint8Array) {
@@ -113,18 +110,13 @@ function ChangeBotAvatarDialog({
           }
         >
           <AvatarPicker
-            src={shown ? `/bot-avatars/${shown}` : photo}
+            src={shown ? botAvatarSrc(shown) : photo}
             name={title ?? ''}
             onUpload={upload}
           />
         </div>
-        <AgentAvatarGrid
-          value={picked}
-          onChange={setPicked}
-          onPreview={setPreview}
-          hidden={hidden}
-        />
-        <AvatarBackgroundPicker value={background} onChange={setBackground} hidden={hidden} />
+        <AgentAvatarGrid value={picked} onChange={setPicked} onPreview={setPreview} faces={faces} />
+        <AvatarBackgroundPicker value={background} onChange={setBackground} />
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-main">{title}</span>
           <Button
