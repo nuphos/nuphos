@@ -32,7 +32,6 @@ export const DERIVED_AVATARS = [
   '28-the-sleeping-gypsy',
 ]
 
-
 /** What a face's name looks like, such as `05-rembrandt`. */
 export const FACE_NAME = /^\d{2}-[a-z0-9-]{1,40}$/
 
