@@ -53,7 +53,7 @@ class RuntimeHttpFailure(val status: Int, val errorCode: String?, val serverMess
 
 interface RuntimeManagementTransport {
     suspend fun update(runtimeId: String, label: String? = null, status: String? = null): AgentRuntime
-    /** True means asynchronous managed deletion was accepted. */
+    /** True means the deletion was accepted and finishes asynchronously. */
     suspend fun remove(runtimeId: String): Boolean
 }
 

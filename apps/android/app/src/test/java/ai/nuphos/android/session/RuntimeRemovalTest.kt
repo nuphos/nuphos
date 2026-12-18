@@ -111,10 +111,9 @@ class RuntimeRemovalTest {
         // Already deleting runtimes are never removable.
         assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true)))
 
-        // Non-local runtimes (managed/external cloud and development) are never handled by RuntimeRemoval.
+        // Non-local runtimes (external and development) are never handled by RuntimeRemoval.
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device = null))
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device(access = "owner", online = true)))
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device = null))
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("development"), device = null))
     }
 
@@ -164,7 +163,6 @@ class RuntimeRemovalTest {
             RuntimeRemoval.description(boxClaude)!!.text(),
         )
 
-        assertNull(RuntimeRemoval.description(teamRuntime("external")))
         assertNull(RuntimeRemoval.description(teamRuntime("external")))
     }
 
