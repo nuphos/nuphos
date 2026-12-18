@@ -51,17 +51,18 @@ struct InboxList: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            if let problem, snapshot == nil {
-                message(icon: "iphone", text: problem.text)
-            } else if snapshot == nil {
-                WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Loading inbox")
-            } else if snapshot?.items.isEmpty == true {
-                message(icon: "tray", text: String(localized: "No questions waiting"))
-            } else {
-                list
+        WristScreen(title: String(localized: "Inbox")) {
+            VStack(spacing: 0) {
+                if let problem, snapshot == nil {
+                    message(icon: "iphone", text: problem.text)
+                } else if snapshot == nil {
+                    WristProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel("Loading inbox")
+                } else if snapshot?.items.isEmpty == true {
+                    message(icon: "tray", text: String(localized: "No questions waiting"))
+                } else {
+                    list
+                }
             }
         }
         .accessibilityElement(children: .contain)
@@ -69,61 +70,43 @@ struct InboxList: View {
 
     private var waiting: Int { snapshot?.waiting ?? 0 }
 
-    /// The title and the count sit left of the clock. The narrowest watch leaves about 90 pt, so
-    /// the row drops the icon and then the title size before it would squeeze the count.
-    private var header: some View {
-        ViewThatFits(in: .horizontal) {
-            headerRow(icon: true, titleSize: 14)
-            headerRow(icon: false, titleSize: 14)
-            headerRow(icon: false, titleSize: 12)
-            headerRow(icon: false, titleSize: 12, shrinks: true)
-        }
-        .padding(.leading, 10).padding(.trailing, 63)
-        .frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
-        .background(Ink.canvas)
-    }
-
-    private func headerRow(icon: Bool, titleSize: CGFloat, shrinks: Bool = false) -> some View {
-        HStack(spacing: 5) {
-            if icon { SectionIcon(section: .inbox, size: 16) }
-            Text("Inbox").font(.system(size: titleSize, weight: .semibold))
-                .lineLimit(1).minimumScaleFactor(shrinks ? 0.6 : 1).fixedSize(horizontal: !shrinks, vertical: false)
-                .accessibilityIdentifier("inbox-title")
-            if waiting > 0 {
-                Text(verbatim: waiting > 99 ? "99+" : String(waiting))
-                    .font(.system(size: 12, weight: .bold)).monospacedDigit().lineLimit(1).fixedSize()
-                    .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 18)
-                    .foregroundStyle(Ink.canvas).background(Ink.needsYou, in: Capsule())
-                    .accessibilityIdentifier("inbox-badge")
-                    .accessibilityLabel(Text(verbatim: String(localized: "\(waiting) waiting")))
-            }
-            Spacer(minLength: 0)
-        }
+    /// The count sits at the top of the list, under the system title, so it never has to share a
+    /// row with the clock.
+    private var badge: some View {
+        Text(verbatim: waiting > 99 ? "99+" : String(waiting))
+            .font(.caption.weight(.bold)).monospacedDigit().lineLimit(1).fixedSize()
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .foregroundStyle(Ink.canvas).background(Ink.needsYou, in: Capsule())
+            .accessibilityIdentifier("inbox-badge")
+            .accessibilityLabel(Text(verbatim: String(localized: "\(waiting) waiting")))
     }
 
     private func message(icon: String, text: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 26)).accessibilityHidden(true)
-            Text(verbatim: text).multilineTextAlignment(.center)
-                .font(.system(size: 14)).foregroundStyle(Ink.secondary).minimumScaleFactor(0.82)
-            Button(action: refresh) {
-                Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
-                    .font(.system(size: 14, weight: .medium))
-                    .frame(maxWidth: .infinity, minHeight: 35).background(Ink.sunken, in: Capsule())
-            }.disabled(busy).accessibilityIdentifier("inbox-refresh")
-        }.padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+        ScrollView {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.title2).accessibilityHidden(true)
+                Text(verbatim: text).multilineTextAlignment(.center)
+                    .font(.callout).foregroundStyle(Ink.secondary)
+                Button(action: refresh) {
+                    Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+                        .font(.callout.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 35).background(Ink.sunken, in: Capsule())
+                }.disabled(busy).accessibilityIdentifier("inbox-refresh")
+            }.padding(.horizontal, 8).frame(maxWidth: .infinity)
+        }.scrollBounceBehavior(.basedOnSize)
     }
 
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
+                if waiting > 0 { badge }
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 5) {
                             SourceFace(name: group.name, avatar: group.avatar)
-                            Text(verbatim: group.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                            Text(verbatim: group.name).font(.footnote.weight(.semibold)).lineLimit(1)
                             Spacer(minLength: 0)
-                            Text(verbatim: String(group.items.count)).font(.system(size: 12)).monospacedDigit()
+                            Text(verbatim: String(group.items.count)).font(.caption).monospacedDigit()
                                 .foregroundStyle(Ink.secondary)
                         }.accessibilityElement(children: .combine)
                         ForEach(group.items, id: \.item.id) { entry in row(entry.item, index: entry.index) }
@@ -131,11 +114,11 @@ struct InboxList: View {
                 }
                 if let snapshot, snapshot.waiting > snapshot.items.count {
                     Text(verbatim: String(localized: "\(snapshot.waiting - snapshot.items.count) more. Check your iPhone."))
-                        .font(.system(size: 12)).foregroundStyle(Ink.secondary)
+                        .font(.caption).foregroundStyle(Ink.secondary)
                 }
                 Button(action: refresh) {
                     Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
-                        .font(.system(size: 13)).frame(maxWidth: .infinity, minHeight: 33)
+                        .font(.footnote).frame(maxWidth: .infinity, minHeight: 33)
                         .background(Ink.sunken, in: Capsule())
                 }.disabled(busy).accessibilityIdentifier("inbox-refresh")
             }.padding(.horizontal, 6).padding(.bottom, 8)
@@ -145,13 +128,13 @@ struct InboxList: View {
     private func row(_ item: InboxItem, index: Int) -> some View {
         Button { open(item) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.title).font(.system(size: 14, weight: .medium)).lineLimit(2)
+                Text(verbatim: item.title).font(.callout.weight(.medium)).lineLimit(2)
                     .multilineTextAlignment(.leading)
                 HStack(spacing: 3) {
                     if item.task { Text("Task") }
                     if item.kind == .unsupported { Image(systemName: "exclamationmark.triangle") }
                     Text(verbatim: item.kindLabel)
-                }.font(.system(size: 11)).foregroundStyle(Ink.secondary)
+                }.font(.caption2).foregroundStyle(Ink.secondary)
             }
             .padding(8).frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: 39)
             .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 13)).contentShape(Rectangle())
@@ -209,33 +192,32 @@ struct InboxDetail: View {
     }
 
     var body: some View {
+        WristScreen(title: String(localized: "Inbox"), back: close, backDisabled: working) { detail }
+    }
+
+    private var detail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                Button(action: close) {
-                    Label("Back", systemImage: "chevron.left").labelStyle(.titleAndIcon)
-                        .font(.system(size: 13, weight: .medium))
-                        .frame(maxWidth: .infinity, minHeight: 33, alignment: .leading)
-                }.disabled(working).accessibilityIdentifier("inbox-back")
                 HStack(spacing: 5) {
                     SourceFace(name: item.source, avatar: item.avatar, size: 16)
                     Text(verbatim: item.task ? String(localized: "Task · \(item.source)") : item.source)
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+                        .font(.caption.weight(.medium)).foregroundStyle(Ink.secondary).lineLimit(1)
                 }
-                Text(verbatim: item.title).font(.system(size: 16, weight: .semibold))
+                Text(verbatim: item.title).font(.headline)
                 if !item.body.isEmpty {
-                    Text(verbatim: item.body + (item.cut ? "…" : "")).font(.system(size: 14))
+                    Text(verbatim: item.body + (item.cut ? "…" : "")).font(.callout)
                         .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-body")
                     if item.cut {
-                        Text("Shortened to fit here.").font(.system(size: 12)).foregroundStyle(Ink.muted)
+                        Text("Shortened to fit here.").font(.caption).foregroundStyle(Ink.muted)
                     }
                 }
                 if let done {
-                    Label(done, systemImage: "checkmark.circle").font(.system(size: 14, weight: .medium))
+                    Label(done, systemImage: "checkmark.circle").font(.callout.weight(.medium))
                         .foregroundStyle(Ink.running).accessibilityIdentifier("inbox-done")
                 } else {
                     actions
                     if let problem {
-                        Text(verbatim: problem.text).font(.system(size: 13)).foregroundStyle(Ink.needsYou)
+                        Text(verbatim: problem.text).font(.footnote).foregroundStyle(Ink.needsYou)
                             .accessibilityIdentifier("inbox-problem")
                     }
                 }
@@ -251,8 +233,8 @@ struct InboxDetail: View {
         case .unsupported:
             VStack(alignment: .leading, spacing: 3) {
                 Label(item.whyText, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 13)).foregroundStyle(Ink.secondary)
-                Text("You can snooze or skip it.").font(.system(size: 12)).foregroundStyle(Ink.muted)
+                    .font(.footnote).foregroundStyle(Ink.secondary)
+                Text("You can snooze or skip it.").font(.caption).foregroundStyle(Ink.muted)
             }.accessibilityIdentifier("inbox-unsupported")
         case .choice:
             if let draft {
@@ -291,7 +273,7 @@ struct InboxDetail: View {
                     .foregroundStyle(on ? Ink.needsYou : Ink.muted)
                 Text(verbatim: text).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }.font(.system(size: 15)).padding(8)
+            }.font(.body).padding(8)
                 .frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
                 .background(on ? Ink.needsYou.opacity(0.16) : Ink.sunken, in: RoundedRectangle(cornerRadius: 13))
         }
@@ -311,13 +293,13 @@ struct InboxDetail: View {
         if item.steps.indices.contains(step) {
             let current = item.steps[step]
             if item.steps.count > 1 {
-                Text(verbatim: String(localized: "Question \(step + 1) / \(item.steps.count)")).font(.system(size: 12, weight: .medium))
+                Text(verbatim: String(localized: "Question \(step + 1) / \(item.steps.count)")).font(.caption.weight(.medium))
                     .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-step")
             }
             if !current.text.isEmpty && current.text != item.title {
-                Text(verbatim: current.text).font(.system(size: 15, weight: .semibold))
+                Text(verbatim: current.text).font(.body.weight(.semibold))
             }
-            if current.multi { Text("Select several").font(.system(size: 12)).foregroundStyle(Ink.secondary) }
+            if current.multi { Text("Select several").font(.caption).foregroundStyle(Ink.secondary) }
             ForEach(current.options.indices, id: \.self) { index in
                 let on = picks[step].contains(index)
                 optionRow(current.options[index], on: on, multi: current.multi, id: "inbox-option-\(index)",
@@ -334,7 +316,7 @@ struct InboxDetail: View {
                 if step > 0 { small(String(localized: "Previous question"), id: "inbox-prev") { step -= 1 } }
                 if !last {
                     Button { step += 1 } label: {
-                        Text("Next question").font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                        Text("Next question").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 36)
                             .foregroundStyle(Ink.canvas).background(answered(step) ? Ink.text : Ink.muted, in: Capsule())
                     }.disabled(working || !answered(step)).doubleTap(answered(step) && !working)
                         .accessibilityIdentifier("inbox-next")
@@ -342,7 +324,7 @@ struct InboxDetail: View {
             }
             if last {
                 if unanswered > 0 && step > 0 {
-                    Text(verbatim: String(localized: "\(unanswered) unanswered")).font(.system(size: 12)).foregroundStyle(Ink.needsYou)
+                    Text(verbatim: String(localized: "\(unanswered) unanswered")).font(.caption).foregroundStyle(Ink.needsYou)
                         .accessibilityIdentifier("inbox-left")
                 }
                 send(enabled: unanswered == 0) {
@@ -373,7 +355,7 @@ struct InboxDetail: View {
         #if os(watchOS)
         TextFieldLink(prompt: Text(verbatim: String(localized: "Answer \(item.source)"))) {
             Label(title, systemImage: "mic").labelStyle(.titleAndIcon)
-                .font(.system(size: 15, weight: .medium)).frame(maxWidth: .infinity, minHeight: 36)
+                .font(.body.weight(.medium)).frame(maxWidth: .infinity, minHeight: 36)
                 .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
         } onSubmit: { submit($0) }
         .accessibilityIdentifier(id)
@@ -415,7 +397,7 @@ struct InboxDetail: View {
     private func small(_ title: String, id: String, tint: Color = Ink.sunken,
                        _ run: @escaping () async -> Void) -> some View {
         Button { Task { await run() } } label: {
-            Text(verbatim: title).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(verbatim: title).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 33).background(tint, in: Capsule())
                 .foregroundStyle(tint == Ink.sunken ? Ink.text : Ink.canvas).contentShape(Capsule())
         }.disabled(working).accessibilityIdentifier(id)

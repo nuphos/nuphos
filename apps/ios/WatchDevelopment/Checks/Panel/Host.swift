@@ -156,7 +156,7 @@ import SwiftUI
             }
             else if args.contains("groupDraft") {
                 VStack(spacing: 3) {
-                    ConversationTitle(name: "設計交流", isGroup: true)
+                    Text(verbatim: "設計交流").font(.headline)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("小林").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary)
@@ -193,7 +193,7 @@ import SwiftUI
                     .foregroundStyle(Ink.text).buttonStyle(Press()).clipped()
             } else {
                 VStack(spacing:3) {
-                    ConversationTitle(name: args.contains("inactive") ? nil : "設計助手")
+                    Text(verbatim: args.contains("inactive") ? "Nuphos" : "設計助手").font(.headline)
                     ScrollView {
                         VStack(spacing:8) {
                             ChoicePanel(card: .init(id:"first", title:"配色", body:"選擇主色", options:["綠","藍","紅"],
