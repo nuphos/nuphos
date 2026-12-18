@@ -66,10 +66,10 @@ On your own computer, if `dsh` is already signed in in your terminal (`~/.dsh/.c
 
 <AccordionGroup>
   <Accordion title="DeepSeek Harness says it needs Node.js 24.9 or newer">
-    Check `node --version` on the computer running DeepSeek Harness. Update Node.js to `24.9` or newer from `https://nodejs.org`, then try again.
+    Check `node --version` on the computer running DeepSeek Harness and update Node.js to `24.9` or newer from `https://nodejs.org`. `nuphos agent` picks up the fix automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
   </Accordion>
   <Accordion title="dsh --version failed on startup">
-    Reinstall with `npm install -g @deepseek-ai/dsh@latest` under Node.js `24.9+`, then check the runtime again.
+    Reinstall with `npm install -g @deepseek-ai/dsh@latest` under Node.js `24.9+`. `nuphos agent` picks up the fix automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
   </Accordion>
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).

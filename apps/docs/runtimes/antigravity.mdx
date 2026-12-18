@@ -240,7 +240,7 @@ docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
 
 <AccordionGroup>
   <Accordion title="agy is not found or is out of date">
-    Verify that `agy --version` reports **1.5.26 or newer** and run `agy update` to upgrade. If `agy` is installed outside the default folders listed above, choose **Locate…** during setup or add its folder to `PATH`, then choose **Check again**.
+    Verify that `agy --version` reports **1.5.26 or newer** and run `agy update` to upgrade. `nuphos agent` picks up an upgrade automatically within about 30 seconds; on Nuphos Desktop (or if `agy` is installed outside the default folders listed above), choose **Locate…** during setup or add its folder to `PATH`, then choose **Check again**.
   </Accordion>
   <Accordion title="No plan found or missing Gemini Enterprise license">
     Confirm your Google Cloud administrator enabled `discoveryengine.googleapis.com` and `businessaicode.googleapis.com` **before** purchasing seats and granted `roles/discoveryengine.agentspaceUser` to your account (`roles/discoveryengine.agentspaceAdmin` alone is not sufficient). Wait ~5 minutes after enabling APIs, or up to 15 minutes after purchasing Workspace PAYG prepaid credits.

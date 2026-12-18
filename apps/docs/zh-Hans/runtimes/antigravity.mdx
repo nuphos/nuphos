@@ -240,7 +240,7 @@ docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
 
 <AccordionGroup>
   <Accordion title="找不到 agy 或版本过旧">
-    请确认 `agy --version` 为 **1.5.26 或更高版本**，可运行 `agy update` 升级。如果 `agy` 安装在上方默认目录之外，请在设置界面选择**定位…**或将其所在目录加入 `PATH`，然后点击**重新检查**。
+    请确认 `agy --version` 为 **1.5.26 或更高版本**，可运行 `agy update` 升级。`nuphos agent` 会在约 30 秒内自动检测升级；在 Nuphos Desktop 上（或如果 `agy` 安装在上方默认目录之外），请在设置界面选择**定位…**或将其所在目录加入 `PATH`，然后点击**重新检查**。
   </Accordion>
   <Accordion title="提示 No plan found 或找不到 Gemini Enterprise 许可">
     请确认 Google Cloud 管理员已在购买席位**之前**启用 `discoveryengine.googleapis.com` 和 `businessaicode.googleapis.com`，并向你的账号授予 `roles/discoveryengine.agentspaceUser`（仅拥有 `roles/discoveryengine.agentspaceAdmin` 不足以访问）。启用 API 后请等待约 5 分钟，购买 Workspace PAYG 预付额度后最长可能需要等待 15 分钟。
