@@ -167,3 +167,25 @@ test('only a running turn carries channels, and only those its run recorded', ()
     ),
   ).toEqual({ state: 'idle' })
 })
+
+test('lastOutcome error messages strip OpenRouter workspace and key management URLs', () => {
+  const parsed = parseSessionExecutionState({
+    ...lifecycleSnapshot([]),
+    state: 'idle',
+    phase: 'failed',
+    lastOutcome: {
+      result: null,
+      error: {
+        message:
+          "Internal error: Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit",
+      },
+    },
+  })
+  const message = (parsed.lastOutcome as { error: { message: string } }).error.message
+
+  expect(message).toContain('Prompt tokens limit exceeded: 42000 > 12000.')
+  expect(message).toContain('https://openrouter.ai')
+  expect(message).not.toContain('example-workspace')
+  expect(message).not.toContain('0123456789abcdef')
+  expect(message).not.toContain('/workspaces/')
+})

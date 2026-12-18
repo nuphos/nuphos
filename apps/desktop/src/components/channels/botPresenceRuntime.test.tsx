@@ -45,6 +45,14 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'Internal error: This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1000.',
       'Usage limit reached',
     ],
+    [
+      "Internal error: Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit",
+      'Usage limit reached',
+    ],
+    [
+      'Internal error: The model provider refused the request: Prompt tokens limit exceeded: 42000 > 12000.',
+      'Usage limit reached',
+    ],
     // DeepSeek Harness failing a turn on a spent DeepSeek balance; the request id is a stand-in.
     [
       '**Internal Error** (code: -32603)\nInternal error: turn failed: Insufficient Balance (request_id: 00000000-0000-4000-8000-000000000000)',

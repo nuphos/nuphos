@@ -1,3 +1,5 @@
+import { sanitizeUpstreamErrorText } from './acp-refusal-notice'
+
 export type AgentCommand = { name: string; description: string; hint?: string }
 
 export type SessionExecutionState = {
@@ -107,6 +109,24 @@ function sanitizeCommands(value: unknown): AgentCommand[] | undefined {
   })
 }
 
+function sanitizeLastOutcome(value: Record<string, unknown>): void {
+  const outcome = value.lastOutcome
+
+  if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome)) return
+  const record = outcome as Record<string, unknown>
+  const error = record.error
+
+  if (!error || typeof error !== 'object' || Array.isArray(error)) return
+  const errorRecord = error as Record<string, unknown>
+
+  if (typeof errorRecord.message !== 'string') return
+  const message = sanitizeUpstreamErrorText(errorRecord.message)
+
+  if (message !== errorRecord.message) {
+    value.lastOutcome = { ...record, error: { ...errorRecord, message } }
+  }
+}
+
 export function parseSessionExecutionState(value: Record<string, unknown>): SessionExecutionState {
   if (value.state === 'dormant' && value.schemaVersion !== 2) return { state: 'dormant' }
   if (
@@ -136,6 +156,7 @@ export function parseSessionExecutionState(value: Record<string, unknown>): Sess
 
   if (commands) value.commands = commands
   else delete value.commands
+  sanitizeLastOutcome(value)
 
   // Validate the wire contract, but never reconstruct or own its session state here.
   return value as SessionExecutionState

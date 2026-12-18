@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { sanitizeUpstreamErrorText } from '@/lib/claude-code-preview/acp-refusal-notice'
 import { redactSecrets } from '@/lib/secrets/scan'
 
 const bounded = (max: number) => z.string().transform((value) => value.slice(0, max))
@@ -7,7 +8,9 @@ const bounded = (max: number) => z.string().transform((value) => value.slice(0, 
 // The transform is async, so parse with parseAsync / safeParseAsync.
 const text = z
   .string()
-  .transform(async (value) => (await redactSecrets(value)).redacted.slice(0, 2000))
+  .transform(async (value) =>
+    (await redactSecrets(sanitizeUpstreamErrorText(value))).redacted.slice(0, 2000),
+  )
 const timestamp = z.string().datetime()
 const duration = z.number().finite().nonnegative()
 

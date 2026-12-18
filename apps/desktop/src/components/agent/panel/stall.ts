@@ -9,6 +9,20 @@ import { SANDBOX_EXPIRED_MESSAGE } from './constants.ts'
 
 import type { Message } from './model.ts'
 
+const PROVIDER_MANAGEMENT_URL =
+  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()]+/giu
+const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':'])
+
+function sanitizeUpstreamErrorText(text: string): string {
+  return text.replace(PROVIDER_MANAGEMENT_URL, (url) => {
+    let end = url.length
+
+    while (end > 0 && TRAILING_PUNCTUATION.has(url.charAt(end - 1))) end -= 1
+
+    return `https://openrouter.ai${url.slice(end)}`
+  })
+}
+
 // Error text arrives from stream frames and stored events, which carry whatever a
 // producer sent: a string usually, but not always (#4887). Anything else is shown as JSON.
 export function normalizeAgentError(message: unknown): string {
@@ -17,7 +31,7 @@ export function normalizeAgentError(message: unknown): string {
   // (formatAgentLocalError) for logs/telemetry — it must never reach the user's
   // error banner. Strip it before anything else; the main-process logs and the
   // IPC channel still carry the full context for debugging.
-  const base = text.split('\ncontext=')[0].trim()
+  const base = sanitizeUpstreamErrorText(text.split('\ncontext=')[0].trim())
   const normalized = base.toLowerCase()
 
   // AI_MissingToolResultsError: the transcript carries a tool call with
