@@ -1,23 +1,29 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
-import { sessionsByConversation } from './agent-chat-registry'
+import { registry, sessionsByConversation } from './agent-chat-registry'
+import { openConversationSession } from './open-conversation-session'
 import { sweepHeldSessions } from './session-holder'
+import { RUNTIME_SESSION_TTL_MS } from './session-release'
 
 import type { TeamPreviewClient, TeamSession } from './team-openab-runtime'
 
 import { replicaId } from '@/lib/redis'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
+import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { agentRuns, createAgentRun, registerAgentRun } from '@/routes/agent/run-registry'
 
 const endpoint = { url: 'wss://runtime.invalid/acp', authKey: 'fixture' }
 // The conversations the store reports as archived.
 let archived: string[] = []
+// When the store last saw activity on a conversation; now unless set.
+let lastActive: Record<string, number> = {}
 // What the holder key says: this replica's id while it still holds the session.
 let holder: string | null = replicaId
 // The holder keys the sweep wrote, which for a session it releases should be none.
 const writes: string[] = []
 const closes: string[] = []
+const noop = () => {}
 
 useRedis({
   withRedis: (op) =>
@@ -37,9 +43,23 @@ useRedis({
 })
 
 useAgentDb({
-  archivedConversations: async (sessionIds: string[]) =>
-    new Set(sessionIds.filter((id) => archived.includes(id))),
+  releasableConversations: async (sessionIds: string[], _teamId: string, idleBefore?: Date) =>
+    new Map(
+      sessionIds.flatMap((id): [string, 'archived' | 'idle'][] => {
+        if (archived.includes(id)) return [[id, 'archived']]
+        if (idleBefore && (lastActive[id] ?? Date.now()) < idleBefore.getTime())
+          return [[id, 'idle']]
+
+        return []
+      }),
+    ),
+  getConversationPreviewAttachment: async (conversationId: string) => ({
+    openabSessionId: `sess-${conversationId}`,
+    runtimeUrl: endpoint.url,
+  }),
+  markConversationWorkLost: async () => {},
 })
+useDb({ db: () => ({ collection: () => ({ findOne: async () => null }) }) })
 
 const held = (conversationId: string, extra: Partial<TeamSession> = {}): TeamSession => {
   const session: TeamSession = {
@@ -68,6 +88,7 @@ const held = (conversationId: string, extra: Partial<TeamSession> = {}): TeamSes
 
 beforeEach(() => {
   archived = []
+  lastActive = {}
   holder = replicaId
   writes.length = 0
   closes.length = 0
@@ -172,4 +193,81 @@ test('releases only the archived conversations among the sessions it holds', asy
 
   expect([...sessionsByConversation.keys()]).toEqual(['team:two'])
   expect(closes).toEqual(['sess-one', 'sess-three'])
+})
+
+// #7645: a conversation that went quiet without being archived stayed in this map,
+// its system prompt and MCP declaration with it, until the backend restarted.
+test('lets go of a conversation idle past the runtime session TTL, on this replica only', async () => {
+  let observing = true
+
+  held('quiet', {
+    stopObserving: () => {
+      observing = false
+    },
+  })
+  lastActive = { quiet: Date.now() - RUNTIME_SESSION_TTL_MS - 60_000 }
+  await sweepHeldSessions()
+
+  expect(sessionsByConversation.has('team:quiet')).toBe(false)
+  expect(observing).toBe(false)
+  // A close would purge the agent's own session, which the next prompt resumes.
+  expect(closes).toEqual([])
+})
+
+// Until the runtime has ended the inner session, the agent may still have work it
+// armed — a monitor, a background shell — whose output comes back through this one.
+test('keeps a conversation idle for less than the runtime session TTL', async () => {
+  held('recent')
+  lastActive = { recent: Date.now() - RUNTIME_SESSION_TTL_MS + 60_000 }
+  await sweepHeldSessions()
+
+  expect(sessionsByConversation.has('team:recent')).toBe(true)
+})
+
+test('the next prompt of a released idle conversation resumes its stored session', async () => {
+  const loads: string[] = []
+  const creates: number[] = []
+  const acquire = spyOn(registry, 'acquire').mockImplementation(
+    async () =>
+      ({
+        loadSession: async (sessionId: string) => {
+          loads.push(sessionId)
+
+          return { alive: true }
+        },
+        createSession: async () => {
+          creates.push(1)
+
+          return { sessionId: 'sess-new' }
+        },
+        onSessionUpdate: () => noop,
+        onSessionPermission: () => noop,
+        onClosed: () => noop,
+        onRetired: () => noop,
+      }) as unknown as TeamPreviewClient,
+  )
+
+  try {
+    held('quiet')
+    lastActive = { quiet: Date.now() - RUNTIME_SESSION_TTL_MS - 60_000 }
+    await sweepHeldSessions()
+    const reopened = await openConversationSession(
+      'team',
+      'quiet',
+      'user',
+      'en-US',
+      endpoint,
+      [],
+      'context',
+      {},
+    )
+
+    expect(reopened.openabSessionId).toBe('sess-quiet')
+    expect(sessionsByConversation.get('team:quiet')).toBe(reopened)
+    expect(loads).toEqual(['sess-quiet'])
+    expect(creates).toEqual([])
+    reopened.stopObserving?.()
+  } finally {
+    acquire.mockRestore()
+  }
 })
