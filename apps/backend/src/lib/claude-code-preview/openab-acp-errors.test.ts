@@ -257,6 +257,37 @@ describe('turnFailureCause', () => {
     expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
 
+  test('an OpenRouter prompt-token limit refusal is out of usage without exposing its key management URL', () => {
+    const raw =
+      "Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit"
+
+    for (const notice of [raw, `The model provider refused the request: ${raw}`]) {
+      const refused = wrapped(notice)
+      const shown = runtimeUsageExhaustedMessage(refused)
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(outOfUsageUntilReset(refused)).toBe(true)
+      expect(shown).toContain('no usage left')
+      expect(shown).toContain('switch to another agent')
+      expect(shown).not.toContain('example-workspace')
+      expect(shown).not.toContain('0123456789abcdef')
+      expect(shown).not.toContain('/workspaces/')
+      expect(shown).not.toContain("adjust the key's total limit")
+    }
+  })
+
+  test('a spent OpenRouter key notice carrying a workspace URL falls back to the plain out-of-usage sentence', () => {
+    const refused = wrapped(
+      'Key limit exceeded (total limit). Visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef to increase.',
+    )
+    const shown = runtimeUsageExhaustedMessage(refused)
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(shown).toContain('no usage left')
+    expect(shown).not.toContain('example-workspace')
+    expect(shown).not.toContain('0123456789abcdef')
+  })
+
   test('a DeepSeek balance run out, as DeepSeek Harness fails the turn, is the agent out of usage', () => {
     // As production logged it; the request id is a stand-in.
     const notice =
