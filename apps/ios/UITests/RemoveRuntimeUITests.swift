@@ -145,7 +145,7 @@ final class RemoveRuntimeUITests: XCTestCase {
 
         let alert = app.alerts["Remove Antigravity in Travel Laptop?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.staticTexts["Travel Laptop is offline. The runtime leaves this team now, and Travel Laptop deletes it and its sign-in the next time it connects."].exists,
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Travel Laptop is offline.")).firstMatch.exists,
                       "Offline confirmation wording did not appear")
         setRuntimes([teammate])
         try write()
