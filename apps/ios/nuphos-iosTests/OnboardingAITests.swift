@@ -36,6 +36,13 @@ enum OnboardingAITests {
         let found = OnboardingAI.connected([runtime(.opencode, on: box, signedIn: true), signedIn], deviceId: box)
         check(found?.id == signedIn.id, "A signed-in runtime of a listed provider is found, past OpenCode")
 
+        let done = runtime(.codex, on: box, signedIn: false)
+        check(OnboardingAI.connectedAfterDone(done, reloaded: []).id == done.id,
+              "A failed reload after Done still continues with the runtime that signed in")
+        check(OnboardingAI.connectedAfterDone(done, reloaded: [runtime(.codex, on: box, signedIn: false)]).id == done.id,
+              "A stale reload that reads signed out after Done still continues")
+        check(OnboardingAI.connectedAfterDone(done, reloaded: [runtime(.codex, on: box, signedIn: true)]).local?.signedIn == true,
+              "A fresh reload is preferred")
         check(OnboardingAI.needsDeviceCodeGuide(.codex), "ChatGPT gets the device code guide")
         check(!OnboardingAI.needsDeviceCodeGuide(.claudeCode), "Claude Code has no device code guide")
     }

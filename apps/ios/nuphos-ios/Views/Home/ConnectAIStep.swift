@@ -22,8 +22,6 @@ struct ConnectAIStep: View {
     @State private var signingIn: RuntimeInstance.Provider?
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
-    /// A sign-in that closed without the runtime being signed in.
-    @State private var unfinished = false
 
     /// Why a runtime cannot be added now: it configures the computer, which must run and be the person's to manage.
     private var blockedReason: LocalizedStringKey? {
@@ -90,13 +88,6 @@ struct ConnectAIStep: View {
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-
-                if unfinished {
-                    Text("Sign-in did not finish. Choose a subscription to try again.")
-                        .font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("connect-ai.unfinished")
-                }
 
                 VStack(spacing: 0) {
                     ForEach(Array(OnboardingAI.providers.enumerated()), id: \.element.rawValue) { index, provider in
@@ -206,14 +197,11 @@ struct ConnectAIStep: View {
 
     // MARK: Actions
 
-    /// The sign-in closed: the runtime counts only when the account lists it signed in. A reload that
-    /// fails keeps what the sign-in reported, so a finished sign-in is never lost.
+    /// The sign-in's Done is trusted: it only appears once the login succeeded. The reload only refreshes the
+    /// list, so a reload that fails or still reads stale never turns a finished sign-in into a failure.
     private func accept(_ runtime: RuntimeInstance) async {
         await store?.loadRuntimes()
-        let fresh = store?.runtimes.first { $0.id == runtime.id }
-        if let fresh, fresh.local?.signedIn != true { unfinished = true; return }
-        unfinished = false
-        connected = fresh ?? runtime
+        connected = OnboardingAI.connectedAfterDone(runtime, reloaded: store?.runtimes ?? [])
     }
 
     private func choose(_ provider: RuntimeInstance.Provider) {

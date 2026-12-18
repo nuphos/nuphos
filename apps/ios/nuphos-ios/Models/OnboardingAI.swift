@@ -17,6 +17,13 @@ enum OnboardingAI {
         }
     }
 
+    /// The runtime to continue with after a sign-in's Done. Done is trusted, so a reload that failed (nothing
+    /// listed) or is stale (the runtime still reads signed out) keeps the runtime the sign-in reported.
+    static func connectedAfterDone(_ done: RuntimeInstance, reloaded: [RuntimeInstance]) -> RuntimeInstance {
+        if let fresh = reloaded.first(where: { $0.id == done.id }), fresh.local?.signedIn == true { return fresh }
+        return done
+    }
+
     /// ChatGPT signs Codex in with a device code, which a ChatGPT account must switch on first.
     static func needsDeviceCodeGuide(_ provider: RuntimeInstance.Provider) -> Bool { provider == .codex }
 }

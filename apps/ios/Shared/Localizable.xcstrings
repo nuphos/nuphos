@@ -74598,58 +74598,6 @@
           }
         }
       }
-    },
-    "Sign-in did not finish. Choose a subscription to try again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El inicio de sesión no terminó. Elige una suscripción para intentarlo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La connexion n’a pas abouti. Choisissez un abonnement pour réessayer."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proses masuk belum selesai. Pilih langganan untuk mencoba lagi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サインインが完了しませんでした。サブスクリプションを選んでもう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인이 완료되지 않았습니다. 구독을 선택해 다시 시도하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การลงชื่อเข้าใช้ไม่สำเร็จ เลือกการสมัครใช้งานเพื่อลองอีกครั้ง"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录未完成。请选择一个订阅重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入未完成。請選擇一個訂閱重試。"
-          }
-        }
-      }
     }
   },
   "version" : "1.0"
