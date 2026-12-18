@@ -854,7 +854,7 @@ fun ChatComposer(
                         }
                     }
                     mentionRows.forEach { row ->
-                        MentionRow(row.displayTitle, onClick = {
+                        MentionRow(row.displayTitle, detail = row.agentRuntime?.let(ai.nuphos.android.model.RuntimeIdentity::name), onClick = {
                             // Recheck the current draft; never insert a result from a replaced query.
                             if (SessionMention.query(fieldValue) == activeMention && effectiveDraftingEnabled) {
                                 val name = "@" + row.displayTitle
