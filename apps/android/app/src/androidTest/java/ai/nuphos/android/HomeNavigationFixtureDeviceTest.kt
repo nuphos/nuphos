@@ -254,6 +254,9 @@ class HomeNavigationFixtureDeviceTest {
     /** The question comes from a Bot's chat (listed under Bots) instead of a Task. */
     @Volatile private var askingBot = false
     private var homeNav: androidx.navigation.NavHostController? = null
+    /** The system assist gesture handed to Home; 0 is none. */
+    private val assistVoice = mutableStateOf(0L)
+    private var voiceServices: ai.nuphos.android.voice.VoiceServices? = null
 
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
         memberships = teams
@@ -276,7 +279,8 @@ class HomeNavigationFixtureDeviceTest {
                 CompositionLocalProvider(LocalDensity provides Density(density.density, if (compact) 2f else density.fontScale),
                     LocalLayoutDirection provides if (compact) LayoutDirection.Rtl else LayoutDirection.Ltr,
                     LocalAgentStore provides agent, LocalAuthSession provides auth,
-                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors) {
+                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors,
+                    ai.nuphos.android.voice.LocalVoiceServices provides voiceServices) {
                     NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { Box(if (compact) Modifier.width(320.dp) else Modifier) {
                         // As in the app, home leaves on sign-out and comes back fresh on the next sign-in.
                         if (auth.state !is AuthSession.State.SignedIn) return@Box
@@ -288,7 +292,8 @@ class HomeNavigationFixtureDeviceTest {
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
                                 HomeScreen(NuphosUser.preview, nav, showComposer = true,
-                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) })
+                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) },
+                                    assistVoice = assistVoice.value, onAssistVoiceOpened = { assistVoice.value = 0 })
                             }
                             composable("conversation/{id}?fresh={fresh}") {
                                 androidx.compose.material3.Text("Synthetic task destination")
@@ -468,6 +473,58 @@ class HomeNavigationFixtureDeviceTest {
         shot("new-task-shared")
         compose.onNodeWithText("TXT").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("synthetic-note.txt"), app.incomingShares.attachments(key).map { it.name }) }
+        noWrites()
+    }
+
+    private fun fixtureVoice(permission: Boolean, takes: MutableList<String>) = ai.nuphos.android.voice.VoiceServices(
+        object : ai.nuphos.android.voice.VoiceSettings { override var prompt = ai.nuphos.android.voice.DEFAULT_WHISPER_PROMPT },
+        object : ai.nuphos.android.voice.WhisperTransport {
+            override suspend fun transcribe(file: File, token: String, teamId: String, prompt: String) =
+                ai.nuphos.android.voice.Transcript("Synthetic dictated words", "english")
+        },
+        { object : ai.nuphos.android.voice.VoiceTake {
+            private var file: File? = null
+            override fun start() { takes += "start"; file = File.createTempFile("assist-fixture", ".m4a", app.cacheDir).apply { writeText("synthetic audio") } }
+            override fun level() = .5f
+            override fun stop() = requireNotNull(file)
+            override fun cancel() { file?.delete() }
+        } },
+        microphonePermissionGranted = { permission },
+    )
+
+    @Test fun assistGestureOpensNewTaskAndStartsVoiceWithoutSending() {
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(true, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-before")
+        compose.runOnIdle { assistVoice.value = 1 }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription("Cancel voice input").fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-recording-fixture")
+        assertEquals(listOf("start"), takes)
+        // A second gesture while listening does not start a second take or a second sheet.
+        compose.runOnIdle { assistVoice.value = 2 }
+        compose.waitForIdle()
+        assertEquals(listOf("start"), takes)
+        assertEquals(1, compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().size)
+        noWrites()
+    }
+
+    @Test fun assistGestureWithoutVoiceSetupLeavesTheEmptyComposer() {
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        voiceServices = null
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { assistVoice.value = 1 }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Cancel voice input").assertDoesNotExist()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsDisplayed()
         noWrites()
     }
 
