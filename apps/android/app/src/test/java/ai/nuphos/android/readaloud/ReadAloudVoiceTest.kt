@@ -46,4 +46,11 @@ class ReadAloudVoiceTest {
         val choice = choose("ja-JP", Fake("slow", "ja-JP", latency = 400), Fake("fast", "ja-JP", latency = 200))
         assertEquals("fast", (choice as VoiceChoice.Listed).voice.name)
     }
+
+    @Test fun theEnginesOwnPickReadsOnlyWhenItIsOnTheDevice() {
+        val us = Locale.forLanguageTag("en-US")
+        assertEquals(true, ReadAloud.settledOnDevice(null))
+        assertEquals(true, ReadAloud.settledOnDevice(VoiceInfo(us, onDevice = true, quality = 300, latency = 300)))
+        assertEquals(false, ReadAloud.settledOnDevice(VoiceInfo(us, onDevice = false, quality = 300, latency = 300)))
+    }
 }

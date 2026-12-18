@@ -127,8 +127,10 @@ object ReadAloud {
         val listed = runCatching { tts.voices.orEmpty() }.getOrDefault(emptySet())
         val usable = when (val choice = choose(listed, locale, ::about)) {
             is VoiceChoice.Listed -> tts.setVoice(choice.voice) == TextToSpeech.SUCCESS
-            // An engine that lists no voices still answers for its languages.
-            VoiceChoice.EngineDefault -> tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
+            // An engine that lists no voices still answers for its languages, as long as the voice it settles on,
+            // when it says which one, is on the device.
+            VoiceChoice.EngineDefault -> tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE &&
+                settledOnDevice(runCatching { tts.voice }.getOrNull()?.let(::about))
             // Only network or not-yet-downloaded voices: setLanguage would let the engine pick one of them.
             VoiceChoice.None -> false
         }
@@ -257,6 +259,9 @@ object ReadAloud {
             .maxWithOrNull(compareBy<Pair<T, VoiceInfo>> { it.second.quality }.thenByDescending { it.second.latency })
         return best?.let { VoiceChoice.Listed(it.first) } ?: VoiceChoice.None
     }
+
+    /** Whether the engine's own pick may read: not when it says the voice needs the network or is not downloaded. */
+    internal fun settledOnDevice(settled: VoiceInfo?): Boolean = settled?.onDevice != false
 
     /** The listed voice [choose] picks, if any. */
     internal fun voice(voices: Collection<Voice>, locale: Locale): Voice? =
