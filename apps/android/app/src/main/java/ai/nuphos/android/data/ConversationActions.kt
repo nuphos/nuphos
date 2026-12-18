@@ -3,9 +3,9 @@ package ai.nuphos.android.data
 import java.nio.charset.StandardCharsets
 
 object ConversationActions {
-    fun shareUrl(teamId: String, sessionId: String): String? =
-        if (teamId.isEmpty() || sessionId.isEmpty() || teamId == "." || teamId == ".." || sessionId == "." || sessionId == "..") null
-        else "${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/${segment(teamId)}/agent/${segment(sessionId)}"
+    fun shareUrl(teamId: String, sessionId: String): String? = runCatching {
+        "${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/${segment(teamId)}/agent/${segment(sessionId)}"
+    }.getOrNull()
 
     internal fun segment(value: String): String {
         require(value.isNotEmpty() && value != "." && value != "..") { "Invalid path segment." }

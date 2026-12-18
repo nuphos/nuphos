@@ -147,7 +147,8 @@ object NuphosApi {
 
     /**
      * Refuses request paths with dot segments, encoded dots or slashes, backslashes, `?`, or `#`
-     * before OkHttp builds the URL. Callers pass query parameters separately.
+     * before OkHttp builds the URL. Callers pass query parameters separately; assumes the backend
+     * decodes each path segment at most once (`%25`-prefixed forms are not decoded twice).
      */
     internal fun isSafeRequestPath(path: String): Boolean =
         path.isNotEmpty() && path.split('/').all { segment ->
