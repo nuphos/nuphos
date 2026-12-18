@@ -204,7 +204,7 @@ class ConnectAiFixtureDeviceTest {
         shot("guide-$mode")
         tag("onboarding.ai.guide.ready").performScrollTo().performClick()
         compose.waitUntil(30_000) { created.isNotEmpty() }
-        Thread.sleep(8000); compose.onAllNodes(isRoot()).fetchSemanticsNodes().forEach { android.util.Log.w("AI7651", "root: " + it.config.toString()) }; compose.onRoot(useUnmergedTree = true).printToLog("AI7651")
+        Thread.sleep(8000); compose.onAllNodes(isRoot())[1].printToLog("AI7651"); shot("debug-signin-$mode")
         compose.waitUntil(30_000) { compose.onAllNodesWithText("ABCD-EFGH", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("signin-$mode")
     }
