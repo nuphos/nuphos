@@ -462,9 +462,19 @@ class WorkspaceSetupFixtureDeviceTest {
         membershipStatus = 500
         compose.activityRule.scenario.recreate()
         release!!.countDown()
-        // The Account page's team list ends in Create or join team, which opens the setup sheet on the same review.
-        openTeamSwitcherFromAccount()
-        compose.onNodeWithTag("team-create").performClick()
+        // Create or join team opens the setup sheet on the same review: from the team list's end, or, while the
+        // failed read leaves the account without a team, from the Account page's own row (iOS #7238).
+        if (compose.onAllNodesWithTag("account-sheet").fetchSemanticsNodes().isEmpty()) compose.onNodeWithTag("home-account").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodesWithTag("account-team-switch").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("team-setup").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithTag("team-setup").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("team-setup").performScrollTo().performClick()
+        } else {
+            openTeamSwitcherFromAccount()
+            compose.onNodeWithTag("team-create").performClick()
+        }
         waitText("The request may have completed. Closing this sheet does not undo a saved team.")
         compose.onNodeWithText("Create team").assertIsNotEnabled()
         compose.onNodeWithText("I reviewed saved teams").assertIsNotEnabled()
