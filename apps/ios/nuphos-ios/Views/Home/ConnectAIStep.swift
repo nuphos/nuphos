@@ -22,6 +22,16 @@ struct ConnectAIStep: View {
     @State private var signingIn: RuntimeInstance.Provider?
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
+    /// A sign-in that closed without the runtime being signed in.
+    @State private var unfinished = false
+
+    /// Why a runtime cannot be added now: it configures the computer, which must run and be the person's to manage.
+    private var blockedReason: LocalizedStringKey? {
+        guard let device, !device.canAddRuntime else { return nil }
+        return device.canManage
+            ? "Your computer is not running yet. Try again in a moment."
+            : "You can use this computer but not change it. Ask its owner to connect an AI subscription."
+    }
 
     private var device: AgentDevice? { store?.agentDevices.first { $0.deviceId == deviceId } }
     private var existing: [RuntimeInstance] { store?.runtimes.filter { $0.local?.deviceId == deviceId } ?? [] }
@@ -32,7 +42,7 @@ struct ConnectAIStep: View {
                 if let connected {
                     connectedPage(connected)
                 } else if store?.runtimesLoaded == true, device != nil {
-                    list
+                    if let reason = blockedReason { blocked(reason) } else { list }
                 } else if loadFailed {
                     failed
                 } else {
@@ -61,7 +71,7 @@ struct ConnectAIStep: View {
         .sheet(item: $signingIn) { provider in
             if let store, let device {
                 NewRuntimeSheet(team: team, device: device, existing: existing, preselected: provider,
-                                onConnected: { connected = $0 })
+                                onConnected: { runtime in Task { await accept(runtime) } })
                     .environment(store)
                     .environment(auth)
             }
@@ -80,6 +90,13 @@ struct ConnectAIStep: View {
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
+
+                if unfinished {
+                    Text("Sign-in did not finish. Choose a subscription to try again.")
+                        .font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("connect-ai.unfinished")
+                }
 
                 VStack(spacing: 0) {
                     ForEach(Array(OnboardingAI.providers.enumerated()), id: \.element.rawValue) { index, provider in
@@ -169,6 +186,16 @@ struct ConnectAIStep: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func blocked(_ reason: LocalizedStringKey) -> some View {
+        VStack(spacing: 12) {
+            Text(reason).foregroundStyle(Theme.body).multilineTextAlignment(.center)
+                .accessibilityIdentifier("connect-ai.blocked")
+            Button("Try again") { Task { await load() } }.prominentButton()
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private var failed: some View {
         VStack(spacing: 12) {
             Text("Could not load your computer.").foregroundStyle(Theme.body)
@@ -180,7 +207,23 @@ struct ConnectAIStep: View {
 
     // MARK: Actions
 
+    /// The sign-in closed: the runtime counts only when the account lists it signed in. A reload that
+    /// fails keeps what the sign-in reported, so a finished sign-in is never lost.
+    private func accept(_ runtime: RuntimeInstance) async {
+        await store?.loadRuntimes()
+        let fresh = store?.runtimes.first { $0.id == runtime.id }
+        if let fresh, fresh.local?.signedIn != true { unfinished = true; return }
+        unfinished = false
+        connected = fresh ?? runtime
+    }
+
     private func choose(_ provider: RuntimeInstance.Provider) {
+        // One already signed in is used, not doubled. OpenCode ships signed in on free credit, so it can still add its own.
+        if provider != .opencode,
+           let done = existing.first(where: { $0.provider == provider && $0.local?.signedIn == true && $0.status == .active }) {
+            connected = done
+            return
+        }
         if OnboardingAI.needsDeviceCodeGuide(provider) { route = .chatGPTGuide } else { signingIn = provider }
     }
 
