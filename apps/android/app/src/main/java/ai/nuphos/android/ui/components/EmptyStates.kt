@@ -1,15 +1,19 @@
 package ai.nuphos.android.ui.components
 
 import ai.nuphos.android.R
+import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.NuphosRadius
+import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -86,4 +90,14 @@ private fun EmptyColumn(modifier: Modifier, content: @Composable () -> Unit) {
 private fun EmptyLines(title: String, message: String) {
     Text(title, style = EmptyTitle, color = MaterialTheme.colorScheme.primary)
     Text(message, style = EmptyMessage, color = MaterialTheme.colorScheme.secondary)
+}
+
+/** Something that could not be read, and what to do about it: one muted line over its [actions]. */
+@Composable
+internal fun PageLoadFailure(message: String, modifier: Modifier = Modifier, tag: String = "page.failed", actions: @Composable RowScope.() -> Unit = {}) {
+    Column(modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
+        Text(message, Modifier.testTag(tag), style = IosText.subheadline, color = NuphosTheme.colors.textTertiary, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), content = actions)
+    }
 }

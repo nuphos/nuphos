@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">Boards</string>
+    <string name="boards_empty">Ask in a chat for a Board for your team. It shows up here.</string>
+    <string name="boards_no_team">Your team\'s Boards will show up here once you join a team.</string>
+    <string name="boards_pinned">Pinned</string>
+    <string name="boards_all">All Boards</string>
+    <string name="boards_load_failed">Could not load Boards.</string>
+    <string name="boards_folders_failed">Could not load folders.</string>
+    <string name="boards_board_failed">Could not load this Board.</string>
+    <string name="boards_deleted">This Board was deleted.</string>
+    <string name="boards_reload">Reload</string>
+</resources>

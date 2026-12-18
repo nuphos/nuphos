@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">ボード</string>
+    <string name="boards_empty">チャットでチーム用のボードを依頼してください。ここに表示されます。</string>
+    <string name="boards_no_team">チームに参加すると、チームのボードがここに表示されます。</string>
+    <string name="boards_pinned">ピン留め</string>
+    <string name="boards_all">すべてのボード</string>
+    <string name="boards_load_failed">ボードを読み込めませんでした。</string>
+    <string name="boards_folders_failed">フォルダーを読み込めませんでした。</string>
+    <string name="boards_board_failed">このボードを読み込めませんでした。</string>
+    <string name="boards_deleted">このボードは削除されました。</string>
+    <string name="boards_reload">再読み込み</string>
+</resources>

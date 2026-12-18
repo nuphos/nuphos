@@ -309,10 +309,14 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitForIdle()
     }
     private fun select(route: String) {
-        if (route in listOf("chats", "agent", "inbox")) compose.onNodeWithTag("home-tab-$route").performClick()
+        if (route in listOf("chats", "agent", "inbox", "boards")) compose.onNodeWithTag("home-tab-$route").performClick()
         else if (route == "runtimes") compose.onNodeWithTag("home-runtimes").performClick()
         else error("Unknown home destination $route")
         compose.waitForIdle()
+    }
+    private fun selectedTabs(): List<String> = listOf("chats", "agent", "inbox", "boards").filter { route ->
+        compose.onNodeWithTag("home-tab-$route").fetchSemanticsNode().config
+            .getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
     }
     private fun assertFixedListSelectors() = assertTrue(requests.filter { it.url.encodedPath == "/agent/conversations" }.all {
         // The Archived list reads the same path: only archived rows, so it has nothing to exclude.
@@ -520,13 +524,17 @@ class HomeNavigationFixtureDeviceTest {
         render(restoration = restoration)
         select("agent")
         waitText("Synthetic active conversation")
-        for (route in listOf("chats", "agent", "inbox")) {
+        for (route in listOf("chats", "agent", "inbox", "boards")) {
             select(route)
             compose.onNodeWithTag("home-tab-$route").assertIsSelected()
             shot("bottom-tabs-$route")
         }
+        // The tab that was open comes back, whichever it was.
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
+        assertEquals("The tab selected after the restore", listOf("boards"), selectedTabs())
+        select("inbox")
+        restoration.emulateSavedInstanceStateRestore()
+        assertEquals("The tab selected after the restore", listOf("inbox"), selectedTabs())
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("inbox-badge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("inbox-badge", useUnmergedTree = true).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(
             androidx.compose.ui.semantics.SemanticsProperties.ContentDescription,
@@ -1091,7 +1099,7 @@ class HomeNavigationFixtureDeviceTest {
     }
     @Test fun compactRtlLargeFontAllEntriesRemainReachable() {
         render(compact = true)
-        for (route in listOf("chats", "agent", "inbox")) compose.onNodeWithTag("home-tab-$route").assertIsDisplayed()
+        for (route in listOf("chats", "agent", "inbox", "boards")) compose.onNodeWithTag("home-tab-$route").assertIsDisplayed()
         compose.onNodeWithTag("home-runtimes").assertIsDisplayed()
         compose.onNodeWithContentDescription("Account").assertIsDisplayed()
         shot("rtl-large-toolbar"); compose.onNodeWithTag("home-filter").assertDoesNotExist()
