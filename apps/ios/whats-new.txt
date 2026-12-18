@@ -1,3 +1,3 @@
-Feature: Talk to a Bot with live voice in 1:1 chats, with a newer default voice model. Browse and view your team's Boards. Connectors are now one catalog with a My connections list. Mermaid diagrams render inline, and Bot chats show a working indicator while a Bot is thinking.
+Feature: Remove computer runtimes directly from Computers & runtimes. Live voice calls now keep new transcript messages collapsed until the call ends. Open Boards refresh automatically when items change, composer settings are folded into one popover, @mentions are highlighted as links, and the picker shows each runtime.
 
-Fix: Bot-to-Bot chats no longer show in the Bots list, Bots without a 1:1 chat stay listed after being added to a group, a Trigger's details no longer reopen after going back, and Board item handling is stricter.
+Fix: Signed-in computer runtimes show their status before signing in again, Monid appears in the credential picker and can be turned off, Bot DM Add people excludes the record owner, custom MCP sign-in questions point to Nuphos Desktop, and failed Bot loads no longer show locked zero access.
