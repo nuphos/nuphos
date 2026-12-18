@@ -118,4 +118,46 @@
     <string name="onboarding_try_prompt_plaud">Plaud est connecté. Veuillez résumer mon enregistrement le plus récent.</string>
     <string name="onboarding_try_prompt_github">GitHub est connecté. Veuillez lister jusqu’à trois pull requests ou issues récentes qui nécessitent mon attention.</string>
     <string name="onboarding_try_prompt_sentry">Sentry est connecté. Veuillez lister jusqu’à trois erreurs récentes non résolues.</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">Connectez un abonnement IA</string>
+    <string name="onboarding_ai_detail">Vos Bots réfléchissent avec votre propre abonnement. Connectez-en un pour commencer. La connexion se fait sur l’ordinateur que vous venez de réclamer.</string>
+    <string name="onboarding_ai_none">Je n’ai pas encore d’abonnement</string>
+    <string name="onboarding_ai_plan_codex">Un forfait ChatGPT incluant Codex</string>
+    <string name="onboarding_ai_plan_claude">Forfait personnel payant, Team ou Enterprise</string>
+    <string name="onboarding_ai_plan_grok">Compte xAI</string>
+    <string name="onboarding_ai_plan_antigravity">Compte Google personnel, clé d’API Gemini ou Google Cloud</string>
+    <string name="onboarding_ai_plan_hermes">Un fournisseur de modèles, comme Nous Portal ou OpenRouter</string>
+    <string name="onboarding_ai_plan_dsh">Compte DeepSeek, clé d’API DeepSeek ou clé OpenCode Go</string>
+    <string name="onboarding_ai_plan_pi">Clé d’API ou connexion d’un fournisseur de modèles</string>
+    <string name="onboarding_ai_plan_cursor">Compte Cursor</string>
+    <string name="onboarding_ai_plan_codebuddy">Compte CodeBuddy</string>
+    <string name="onboarding_ai_plan_minimax">Compte MiniMax global</string>
+    <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
+    <string name="onboarding_ai_preparing">Préparation de votre ordinateur…</string>
+    <string name="onboarding_ai_retry">Réessayer</string>
+    <string name="onboarding_ai_nosub_title">Il vous faut un abonnement IA</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos n’inclut pas d’usage IA. Vos Bots utilisent votre propre offre. Abonnez-vous chez un fournisseur, puis revenez ici. Votre progression est conservée.</string>
+    <string name="onboarding_ai_nosub_chatgpt">Aller sur chatgpt.com (Plus, Pro, Team ou Enterprise)</string>
+    <string name="onboarding_ai_nosub_claude">Aller sur claude.ai (Pro, Max ou Team)</string>
+    <string name="onboarding_ai_nosub_other">Les autres fournisseurs, comme Grok, Antigravity et Hermes, fonctionnent avec leurs propres comptes.</string>
+    <string name="onboarding_ai_nosub_back">Retour</string>
+    <string name="onboarding_ai_gpt_title">Activez d’abord la connexion par code d’appareil</string>
+    <string name="onboarding_ai_gpt_detail">Un réglage à faire une seule fois dans ChatGPT. Environ une minute.</string>
+    <string name="onboarding_ai_gpt_step1">Ouvrez ChatGPT sur le web, touchez votre avatar, puis Paramètres.</string>
+    <string name="onboarding_ai_gpt_step2">Allez dans Sécurité et activez l’autorisation par code d’appareil pour Codex.</string>
+    <string name="onboarding_ai_gpt_step3">Revenez ici. Vous obtiendrez un code à copier, puis à approuver dans ChatGPT.</string>
+    <string name="onboarding_ai_gpt_admin">Compte Team ou Enterprise ? Un administrateur de l’espace de travail doit d’abord l’activer. Si vous ne trouvez pas l’option, envoyez-lui cette note.</string>
+    <string name="onboarding_ai_gpt_admin_copy">Copier la note pour mon administrateur</string>
+    <string name="onboarding_ai_gpt_admin_copied">Copié</string>
+    <string name="onboarding_ai_gpt_admin_note">Merci d’activer l’autorisation par code d’appareil pour Codex dans notre espace de travail ChatGPT (paramètres de l’espace, Sécurité). J’en ai besoin pour me connecter à Nuphos.</string>
+    <string name="onboarding_ai_gpt_open">Ouvrir ChatGPT</string>
+    <string name="onboarding_ai_gpt_ready">Je l’ai activé</string>
+    <string name="onboarding_ai_connected_title">Connecté à %1$s</string>
+    <string name="onboarding_ai_connected_detail">Votre ordinateur a maintenant un cerveau IA. Continuez quand vous êtes prêt.</string>
+    <string name="onboarding_ai_continue">Continuer</string>
+    <string name="onboarding_ai_connect_another">En connecter un autre</string>
+    <string name="onboarding_ai_error_not_ready">Votre ordinateur n’est pas encore prêt pour la connexion. Il est peut-être hors ligne ou en pause. Réessayez ou revenez en arrière.</string>
+    <string name="onboarding_ai_error_unreachable">Impossible de joindre Nuphos. Vérifiez votre connexion, puis réessayez.</string>
+    <string name="onboarding_ai_leave">Retour</string>
+    <!-- /#7651 -->
 </resources>

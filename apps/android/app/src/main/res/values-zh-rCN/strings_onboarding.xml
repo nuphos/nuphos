@@ -118,4 +118,46 @@
     <string name="onboarding_try_prompt_plaud">Plaud 已连接。请摘要我最近的一段录音。</string>
     <string name="onboarding_try_prompt_github">GitHub 已连接。请列出最多三个需要我关注的 PR 或 issue。</string>
     <string name="onboarding_try_prompt_sentry">Sentry 已连接。请列出最多三个最近未解决的错误。</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">连接 AI 订阅</string>
+    <string name="onboarding_ai_detail">Bot 会使用你自己的订阅来思考，连接一个就能开始。登录会在你刚领到的电脑上完成。</string>
+    <string name="onboarding_ai_none">我还没有订阅</string>
+    <string name="onboarding_ai_plan_codex">包含 Codex 的 ChatGPT 方案</string>
+    <string name="onboarding_ai_plan_claude">付费个人、Team 或 Enterprise 方案</string>
+    <string name="onboarding_ai_plan_grok">xAI 账号</string>
+    <string name="onboarding_ai_plan_antigravity">个人 Google 账号、Gemini API 密钥或 Google Cloud</string>
+    <string name="onboarding_ai_plan_hermes">模型提供商，例如 Nous Portal 或 OpenRouter</string>
+    <string name="onboarding_ai_plan_dsh">DeepSeek 账号、DeepSeek API 密钥或 OpenCode Go 密钥</string>
+    <string name="onboarding_ai_plan_pi">模型提供商的 API 密钥或登录</string>
+    <string name="onboarding_ai_plan_cursor">Cursor 账号</string>
+    <string name="onboarding_ai_plan_codebuddy">CodeBuddy 账号</string>
+    <string name="onboarding_ai_plan_minimax">MiniMax 国际版账号</string>
+    <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
+    <string name="onboarding_ai_preparing">正在准备你的电脑…</string>
+    <string name="onboarding_ai_retry">重试</string>
+    <string name="onboarding_ai_nosub_title">需要一个 AI 订阅</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos 不包含 AI 用量，Bot 会使用你自己的方案。请先到提供商网站订阅，再回到这里，进度会保留。</string>
+    <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
+    <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
+    <string name="onboarding_ai_nosub_other">其他提供商，例如 Grok、Antigravity 和 Hermes，需使用各自的账号。</string>
+    <string name="onboarding_ai_nosub_back">返回</string>
+    <string name="onboarding_ai_gpt_title">先开启设备代码登录</string>
+    <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性设置，约 1 分钟。</string>
+    <string name="onboarding_ai_gpt_step1">在网页打开 ChatGPT，点右上角头像，进入“设置”。</string>
+    <string name="onboarding_ai_gpt_step2">进入“安全”，开启 Codex 的设备代码授权。</string>
+    <string name="onboarding_ai_gpt_step3">回到这里，你会得到一组代码，复制后到 ChatGPT 允许。</string>
+    <string name="onboarding_ai_gpt_admin">Team 或 Enterprise 账号？这个选项需要工作区管理员先开启。找不到选项时，请把这段说明发给管理员。</string>
+    <string name="onboarding_ai_gpt_admin_copy">复制给管理员的说明</string>
+    <string name="onboarding_ai_gpt_admin_copied">已复制</string>
+    <string name="onboarding_ai_gpt_admin_note">请在我们的 ChatGPT 工作区（工作区设置，安全）开启 Codex 的设备代码授权。我需要它来登录 Nuphos。</string>
+    <string name="onboarding_ai_gpt_open">打开 ChatGPT</string>
+    <string name="onboarding_ai_gpt_ready">我已经开好了</string>
+    <string name="onboarding_ai_connected_title">已连接 %1$s</string>
+    <string name="onboarding_ai_connected_detail">你的电脑现在有 AI 大脑了。准备好就继续。</string>
+    <string name="onboarding_ai_continue">继续</string>
+    <string name="onboarding_ai_connect_another">连接另一个</string>
+    <string name="onboarding_ai_error_not_ready">你的电脑暂时还无法登录，可能离线或已暂停。请重试，或返回。</string>
+    <string name="onboarding_ai_error_unreachable">无法连接 Nuphos。请检查网络后重试。</string>
+    <string name="onboarding_ai_leave">返回</string>
+    <!-- /#7651 -->
 </resources>
