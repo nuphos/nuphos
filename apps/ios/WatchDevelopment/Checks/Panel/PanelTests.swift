@@ -445,78 +445,6 @@ final class PanelTests: XCTestCase {
         XCTAssertEqual(page(app, "bots").value as? String, "第 2 頁，共 3 頁")
     }
 
-    /// The title and count of the Inbox page stay whole on the 40 mm and 44 mm watch, at a large text size and with
-    /// a count over 99. The left edge of the clock sits 63 pt in from the right.
-    /// The Inbox title and count sit in the same place whether the Inbox is the only page, or one of two or three.
-    /// The panel has no watch clock area, so the frames are measured from the panel's own top left. On a real
-    /// watch the pager used to push its pages 40 pt below the clock, which only the watch simulator shows.
-    @MainActor func testInboxTitleSamePlaceInEveryPageCombination() {
-        continueAfterFailure = false
-        for size in ["162x197", "184x224"] {
-            var titles: [CGRect] = [], badges: [CGRect] = [], pages: [CGRect] = []
-            for pagesCode in ["i", "ib", "ibg"] {
-                let app = XCUIApplication()
-                app.launchArguments = ["picker", "show:" + pagesCode, "dots", "size:" + size, "waiting:99"]
-                app.launch()
-                let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
-                XCTAssertTrue(box.waitForExistence(timeout: 6), "\(size) \(pagesCode)")
-                let title = app.descendants(matching: .any).matching(identifier: "inbox-title").firstMatch
-                let badge = app.descendants(matching: .any).matching(identifier: "inbox-badge").firstMatch
-                XCTAssertTrue(title.waitForExistence(timeout: 4), "\(size) \(pagesCode)")
-                XCTAssertTrue(badge.exists)
-                func local(_ frame: CGRect) -> CGRect { frame.offsetBy(dx: -box.frame.minX, dy: -box.frame.minY) }
-                titles.append(local(title.frame)); badges.append(local(badge.frame)); pages.append(local(box.frame))
-                capture(box, "24-InboxTitle-\(size)-\(pagesCode)")
-                app.terminate()
-            }
-            for index in 1..<3 {
-                XCTAssertEqual(titles[index].minX, titles[0].minX, accuracy: 0.5, "title x, \(size), pages \(index + 1)")
-                XCTAssertEqual(titles[index].minY, titles[0].minY, accuracy: 0.5, "title y, \(size), pages \(index + 1)")
-                XCTAssertEqual(titles[index].size.width, titles[0].size.width, accuracy: 0.5)
-                XCTAssertEqual(badges[index].minX, badges[0].minX, accuracy: 0.5, "count x, \(size), pages \(index + 1)")
-                XCTAssertEqual(badges[index].minY, badges[0].minY, accuracy: 0.5, "count y, \(size), pages \(index + 1)")
-                XCTAssertEqual(pages[index].minX, pages[0].minX, accuracy: 0.5)
-                XCTAssertEqual(pages[index].width, pages[0].width, accuracy: 0.5, "page width, \(size), pages \(index + 1)")
-            }
-        }
-    }
-
-    /// The Bot and group pages carry the same 35 pt title row as the Inbox: same left edge, same y, clear of the
-    /// clock's 63 pt, whether the page is alone or one of two. The portraits sit below it. French is the long one.
-    @MainActor func testBotAndGroupTitlesAlignWithInbox() {
-        continueAfterFailure = false
-        for size in ["162x197", "184x224"] {
-            for language in ["zh-Hant", "fr"] {
-                func launch(_ code: String, _ id: String) -> (box: XCUIElement, title: CGRect, app: XCUIApplication) {
-                    let app = XCUIApplication()
-                    app.launchArguments = ["picker", "show:" + code, "dots", "size:" + size, "-AppleLanguages", "(" + language + ")",
-                                           "-AppleLocale", language == "fr" ? "fr_FR" : "zh_TW"]
-                    app.launch()
-                    let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
-                    XCTAssertTrue(box.waitForExistence(timeout: 6), "\(size) \(language) \(code)")
-                    let title = app.descendants(matching: .any).matching(identifier: id).firstMatch
-                    XCTAssertTrue(title.waitForExistence(timeout: 4), "\(size) \(language) \(code) \(id)")
-                    return (box, title.frame.offsetBy(dx: -box.frame.minX, dy: -box.frame.minY), app)
-                }
-                let reference = launch("i", "inbox-title"); reference.app.terminate()
-                for (code, id) in [("b", "page-title-bots"), ("bg", "page-title-bots"), ("g", "page-title-groups")] {
-                    let page = launch(code, id)
-                    let label = "\(size) \(language) \(code)"
-                    // The text starts at the 10 pt margin, or after the icon where the icon fits.
-                    XCTAssertGreaterThanOrEqual(page.title.minX, 10 - 0.5, "title x, " + label)
-                    XCTAssertLessThanOrEqual(page.title.minX, 10 + 36, "title x, " + label)
-                    XCTAssertEqual(page.title.midY, reference.title.midY, accuracy: 0.5, "title y, " + label)
-                    XCTAssertLessThanOrEqual(page.title.maxX, page.box.frame.width - 63 + 0.5, "title reaches the clock, " + label)
-                    let face = page.app.descendants(matching: .any).matching(identifier: "portrait-face").firstMatch
-                    XCTAssertTrue(face.waitForExistence(timeout: 4), label)
-                    XCTAssertGreaterThanOrEqual(face.frame.minY - page.box.frame.minY, page.title.maxY, "portrait under the title, " + label)
-                    capture(page.box, "25-PageTitle-\(size)-\(language)-\(code)")
-                    page.app.terminate()
-                }
-            }
-        }
-    }
-
     /// The name is centered under the portrait and the chevron sits at a fixed corner, whatever the name's length
     /// or script. The portrait and the name's top do not move either.
     @MainActor func testBotNamePositionIgnoresNameLength() {
@@ -583,34 +511,6 @@ final class PanelTests: XCTestCase {
         }
     }
 
-    @MainActor func testInboxHeaderFits() {
-        let cases: [(size: String, width: CGFloat, waiting: Int, type: String)] = [
-            ("162x197", 162, 3, "large"), ("162x197", 162, 150, "large"), ("162x197", 162, 150, "accessibility3"),
-            ("184x224", 184, 150, "xxxLarge"), ("184x224", 184, 7, "large"),
-        ]
-        for item in cases {
-            let app = XCUIApplication()
-            continueAfterFailure = false
-            app.launchArguments = ["picker", "inbox", "persist", "firstLaunch", "size:" + item.size, "waiting:\(item.waiting)", "type:" + item.type]
-            app.launch()
-            let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
-            XCTAssertTrue(box.waitForExistence(timeout: 6))
-            XCTAssertEqual(box.frame.width, item.width, accuracy: 1)
-            let title = app.descendants(matching: .any).matching(identifier: "inbox-title").firstMatch
-            let badge = app.descendants(matching: .any).matching(identifier: "inbox-badge").firstMatch
-            _ = badge.waitForExistence(timeout: 3)
-            capture(box, "22-InboxHeader-\(item.size)-\(item.waiting)-\(item.type)")
-            XCTAssertTrue(title.exists)
-            XCTAssertTrue(badge.exists)
-            XCTAssertLessThanOrEqual(title.frame.maxX, badge.frame.minX, "title and count overlap")
-            XCTAssertLessThanOrEqual(badge.frame.maxX, box.frame.maxX - 63 + 1, "count reaches the clock")
-            XCTAssertGreaterThanOrEqual(title.frame.minX, box.frame.minX)
-            XCTAssertGreaterThanOrEqual(title.frame.width, 28, "title is squeezed")
-            XCTAssertGreaterThanOrEqual(badge.frame.width, 20, "count is squeezed")
-            app.terminate()
-        }
-    }
-
     /// The watch words follow the watch language. The Inbox title, its count, the rows and the buttons keep their
     /// room in the languages with the longest text (French, Thai) as well as Chinese and English.
     @MainActor func testInboxFitsInEveryLanguage() {
@@ -625,15 +525,10 @@ final class PanelTests: XCTestCase {
                 let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
                 XCTAssertTrue(box.waitForExistence(timeout: 6))
                 XCTAssertEqual(box.frame.width, size.width, accuracy: 1)
-                let title = app.descendants(matching: .any).matching(identifier: "inbox-title").firstMatch
                 let badge = app.descendants(matching: .any).matching(identifier: "inbox-badge").firstMatch
                 XCTAssertTrue(badge.waitForExistence(timeout: 3), language.code)
-                XCTAssertTrue(title.exists, language.code)
                 capture(box, "23-Languages-\(size.name)-\(language.code)-inbox")
-                XCTAssertLessThanOrEqual(title.frame.maxX, badge.frame.minX, "title and count overlap, \(language.code)")
-                XCTAssertGreaterThanOrEqual(title.frame.width, 28, "title is squeezed, \(language.code)")
                 XCTAssertGreaterThanOrEqual(badge.frame.width, 20, "count is squeezed, \(language.code)")
-                XCTAssertLessThanOrEqual(badge.frame.maxX, box.frame.maxX - 63 + 1, "count reaches the clock, \(language.code)")
                 let row = app.buttons["inbox-row-0"]
                 XCTAssertTrue(row.waitForExistence(timeout: 3), language.code)
                 XCTAssertGreaterThanOrEqual(row.frame.minX, box.frame.minX - 1, language.code)

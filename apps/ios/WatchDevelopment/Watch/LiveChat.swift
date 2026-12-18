@@ -134,28 +134,23 @@ struct LiveChat: View {
     }
 
     private var conversation: some View {
-        VStack(spacing: 3) {
-            ConversationTitle(name: active ? target.name : nil, isGroup: active && target.isGroup)
-                .zIndex(1)
-            if active {
-                messages.clipped().contentShape(Rectangle())
-                    .overlay {
-                        if !loaded && reading != nil {
-                            WristProgress().accessibilityLabel("Loading chat")
+        WristScreen(title: active ? target.name : "Nuphos",
+                    back: { open = false }, backDisabled: sending || questions.sending) {
+            VStack(spacing: 3) {
+                if active {
+                    messages.clipped().contentShape(Rectangle())
+                        .overlay {
+                            if !loaded && reading != nil {
+                                WristProgress().accessibilityLabel("Loading chat")
+                            }
                         }
-                    }
-            } else {
-                Color.black.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            HStack(spacing: 4) {
-                Button { open = false } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold))
-                        .frame(width: 33, height: 36).background(Ink.sunken, in: Circle()).contentShape(Rectangle())
-                }.accessibilityLabel("Back to menu").disabled(sending || questions.sending)
+                } else {
+                    Color.black.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
                 if active { controls.disabled(questions.sending) }
             }
+            .padding(.horizontal, 4).padding(.bottom, 3)
         }
-        .padding(.horizontal, 4).padding(.bottom, 3).ignoresSafeArea(.container, edges: .top)
     }
 
     private var messages: some View {
@@ -173,14 +168,14 @@ struct LiveChat: View {
                     ForEach(page.items) { item in
                         VStack(alignment: .leading, spacing: 3) {
                             if target.isGroup, let name = item.senderName {
-                                Text(verbatim: name).font(.system(size: 12, weight: .medium))
+                                Text(verbatim: name).font(.caption.weight(.medium))
                                     .foregroundStyle(Ink.secondary).lineLimit(2)
                             }
                             if !item.text.isEmpty { bubble(item.text, mine: item.mine) }
                             if let hint = item.hint {
                                 Button { guide = item } label: {
                                     Label(String(localized: "\(hint.label) · iPhone"), systemImage: "iphone")
-                                        .font(.system(size: 13, weight: .medium)).labelStyle(.titleAndIcon)
+                                        .font(.footnote.weight(.medium)).labelStyle(.titleAndIcon)
                                         .frame(maxWidth: .infinity, minHeight: 36)
                                         .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 11))
                                 }.accessibilityHint("View on iPhone")
@@ -235,7 +230,7 @@ struct LiveChat: View {
     }
 
     private func bubble(_ value: String, mine: Bool) -> some View {
-        Text(verbatim: value).font(.system(size: mine ? 14 : 15))
+        Text(verbatim: value).font(mine ? .callout : .body)
             .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, mine ? 8 : 1).padding(.vertical, mine ? 5 : 1)
             .background(mine ? Ink.sunken : .clear, in: RoundedRectangle(cornerRadius: 11))
@@ -272,7 +267,7 @@ struct LiveChat: View {
             } label: {
                 let retry = questions.error != nil && ![.usePhone, .uncertain].contains(questions.error)
                 Label(questions.error?.text ?? String(localized: "Other questions · iPhone"), systemImage: retry ? "arrow.clockwise" : "iphone")
-                    .font(.system(size: 13)).labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true)
+                    .font(.footnote).labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 36).padding(.vertical, 3)
                     .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 11))
             }
@@ -280,7 +275,7 @@ struct LiveChat: View {
     }
 
     private func symbol(_ name: String, primary: Bool = false) -> some View {
-        Image(systemName: name).font(.system(size: 16, weight: .semibold))
+        Image(systemName: name).font(.headline)
             .frame(maxWidth: .infinity, minHeight: 36)
             .foregroundStyle(primary ? Ink.canvas : Ink.text)
             .background(primary ? Ink.text : Ink.sunken, in: Capsule()).contentShape(Rectangle())
@@ -291,7 +286,7 @@ struct LiveChat: View {
             if editing { symbol("pencil") }
             else {
                 Label("Message", systemImage: "bubble.left").labelStyle(.titleAndIcon)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
             }
