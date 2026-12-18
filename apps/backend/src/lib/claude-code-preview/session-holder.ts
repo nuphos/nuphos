@@ -2,7 +2,7 @@ import { logError } from '@/lib/observability'
 import { replicaId, withRedis } from '@/lib/redis'
 
 import { sessionsByConversation } from './agent-chat-registry'
-import { releaseArchivedSessions } from './session-release'
+import { releaseIdleSessions } from './session-release'
 
 import type { TeamSession } from './team-openab-runtime'
 
@@ -42,7 +42,7 @@ export function holdSession(session: TeamSession): void {
  */
 export async function sweepHeldSessions(): Promise<void> {
   try {
-    await releaseArchivedSessions(holdsSession)
+    await releaseIdleSessions(holdsSession)
   } catch (error) {
     logError('agent.openab_session.release_failed', error, {})
   }
