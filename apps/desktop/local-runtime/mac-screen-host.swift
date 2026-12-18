@@ -595,15 +595,16 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                 let encodings = stride(from: 0, to: list.count, by: 4).map { at in
                     Int32(bitPattern: list[at..<at + 4].reduce(0) { $0 << 8 | UInt32($1) })
                 }
+                let level = encodings.last(where: { (-32 ... -23).contains($0) })
                 lock.lock()
-                if let level = encodings.last(where: { (-32 ... -23).contains($0) }) {
-                    bitRate = Encoder.bitRates[Int(level + 32)]
-                    encoder?.rate(bitRate)
-                }
+                if let level { bitRate = Encoder.bitRates[Int(level + 32)] }
+                let (retune, rate) = (level == nil ? nil : encoder, bitRate)
                 // Fence and ContinuousUpdates: EndOfContinuousUpdates, once, says the viewer may enable them.
                 let offer = !fenced && encodings.contains(-312) && encodings.contains(-313)
                 if offer { fenced = true }
                 lock.unlock()
+                // Not under the lock: setting it waits on the encoder, whose output takes the lock.
+                retune?.rate(rate)
                 if offer { connection.send([150]) }
             case 150:
                 guard let enable = connection.read(9) else { return finish() }
