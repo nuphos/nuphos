@@ -15,10 +15,6 @@ struct RuntimesPage: View {
     /// The Box its owner asked to delete, until they confirm.
     @State private var deleting: AgentDevice?
     @State private var deleteFailure: String?
-    /// A computer runtime the viewer asked to remove from the list, until they confirm.
-    @State private var removingRuntime: RuntimeInstance?
-    @State private var removingRuntimeId: String?
-    @State private var removeFailure: String?
     /// Each computer's software by device, for its header's chip and its sheet.
     @State private var updates: [String: ComputerUpdate.Status.Update] = [:]
     /// The computers Nuphos restarts on for an Update asked here, by device.
@@ -136,23 +132,6 @@ struct RuntimesPage: View {
         ) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text($0) }
-        .alert(
-            "Remove \(removingRuntime?.label ?? "")?",
-            isPresented: Binding(get: { removingRuntime != nil }, set: { if !$0 { removingRuntime = nil } }),
-            presenting: removingRuntime
-        ) { runtime in
-            Button("Remove Runtime", role: .destructive) { Task { await remove(runtime) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { runtime in
-            Text(RuntimeRemoval.description(for: runtime))
-        }
-        .alert(
-            "Could not remove runtime",
-            isPresented: Binding(get: { removeFailure != nil }, set: { if !$0 { removeFailure = nil } }),
-            presenting: removeFailure
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { Text($0) }
         // A Box's runtimes join once it is up, and leave when it pauses: read them again then.
         .onChange(of: store.agentDevices.map { $0.box?.state ?? "" }) { _, _ in
             Task { await store.loadRuntimes() }
@@ -189,21 +168,6 @@ struct RuntimesPage: View {
         }
     }
 
-    private func remove(_ runtime: RuntimeInstance) async {
-        guard let team = store.selectedTeam, removingRuntimeId == nil else { return }
-        guard let request = RuntimeRemoval.request(for: runtime, teamId: team.id) else { return }
-        removingRuntimeId = runtime.id
-        defer { removingRuntimeId = nil }
-        do {
-            _ = try await AgentChatAPI.send(
-                "DELETE", request.path, query: request.query,
-                token: store.token, body: JSONValue?.none, timeout: 60)
-            await store.loadRuntimes()
-        } catch {
-            removeFailure = error.localizedDescription
-        }
-    }
-
     private var list: some View {
         List {
             #if os(iOS) && !NUPHOS_SHARE_EXTENSION
@@ -233,23 +197,12 @@ struct RuntimesPage: View {
                     // on and online they could not answer, so they stay out of sight.
                     if !waitsForThisIPhone(box) {
                         ForEach(box.agents) { runtime in
-                            let removable = box.canRemove(runtime)
-                                && box.device.map { restarts[$0.deviceId] == nil } != false
-                                && removingRuntimeId == nil
                             NavigationLink {
                                 RuntimeDestination(runtime: runtime).environment(store)
                             } label: {
                                 SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false, updating: updating(runtime, in: box))
                             }
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if removable {
-                                    Button("Remove", role: .destructive) {
-                                        removingRuntime = runtime
-                                    }
-                                    .tint(.red)
-                                }
-                            }
                         }
                         if box.agents.isEmpty, let device = box.device, device.box == nil, !device.canAddRuntime {
                             Text(device.access == "use"
