@@ -9,4 +9,5 @@
     <string name="home_toolbar_account">アカウント</string>
     <string name="home_toolbar_close_workspace">閉じる</string>
     <string name="home_toolbar_add_computer">コンピューターを追加</string>
+    <string name="account_team_create_or_join">チームを作成または参加</string>
 </resources>

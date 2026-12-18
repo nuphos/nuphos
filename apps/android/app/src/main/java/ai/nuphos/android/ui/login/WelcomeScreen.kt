@@ -186,11 +186,7 @@ internal fun OnboardingWelcome(onSignIn: () -> Unit, onUseOwnServer: () -> Unit,
         }
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = top + 8.dp, start = 24.dp + start, end = 24.dp + end),
             verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chats_back))
-                }
-            }
+            if (onBack != null) ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back))
             Spacer(Modifier.weight(1f))
             LanguageMenu()
         }

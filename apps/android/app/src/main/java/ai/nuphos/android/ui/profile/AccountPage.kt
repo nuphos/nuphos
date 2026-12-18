@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.profile
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -86,18 +90,18 @@ internal fun PushedPage(
     if (!root) BackHandler(onBack = onBack)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart).testTag(backTag)) {
-                    if (root) Icon(
-                        painterResource(R.drawable.dock_lucide_x),
-                        closeLabel,
-                        Modifier.size(16.dp),
-                    )
-                    else Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.chats_back))
-                }
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = if (actions == null) 48.dp else 120.dp).testTag(titleTag))
-                if (actions != null) Box(Modifier.align(Alignment.CenterEnd).widthIn(max = 112.dp)) { actions() }
+            // A sheet, so already below the status bar.
+            ai.nuphos.android.ui.components.NuphosTopBar(
+                background = MaterialTheme.colorScheme.background,
+                windowInsets = WindowInsets(0),
+                navigation = {
+                    if (root) ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onBack, contentDescription = closeLabel, modifier = Modifier.testTag(backTag))
+                    else ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back), modifier = Modifier.testTag(backTag))
+                },
+                actions = { if (actions != null) Box(Modifier.widthIn(max = 112.dp)) { actions() } },
+            ) {
+                Text(title, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(titleTag).semantics { heading() })
             }
             content()
         }

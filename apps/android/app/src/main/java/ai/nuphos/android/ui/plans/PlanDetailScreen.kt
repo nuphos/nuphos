@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.plans
 
+import ai.nuphos.android.ui.components.nuphosBackdropSource
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -74,12 +75,15 @@ fun PlanDetailScreen(
         }
     }
 
+    // The plan scrolls under the translucent bar, as under iOS's navigation bar.
+    val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
     Scaffold(
         topBar = {
             NuphosTopBar(
                 title = plan?.displayNumber ?: stringResource(R.string.plans_title_fallback),
                 onBack = { nav.popBackStack() },
                 backContentDescription = stringResource(R.string.plans_back),
+                backdrop = backdrop,
             ) {
                 Box {
                     NuphosIconButton(onClick = { menu = true }, contentDescription = stringResource(R.string.plans_actions)) { tint ->
@@ -111,9 +115,10 @@ fun PlanDetailScreen(
         when {
             plan != null -> Column(
                 Modifier
-                    .padding(padding)
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .nuphosBackdropSource(backdrop)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 16.dp + padding.calculateTopPadding()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CardSection {

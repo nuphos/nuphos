@@ -1,6 +1,7 @@
 package ai.nuphos.android.ui.chat
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
@@ -13,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
@@ -105,10 +105,14 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.composed {
-            imePadding().fillMaxHeight(if (WindowInsets.isImeVisible) 1f else 0.92f)
-        }.testTag("new-task-sheet"),
+        // The Account sheet's container (AccountPage.kt `AccountSheet`): it always stops 8dp under the status bar, with
+        // 38dp top corners and no grabber, so the screen behind shows above it even while the keyboard is up; the
+        // keyboard shortens the sheet rather than pushing it over the status bar.
+        modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp)
+            .imePadding().fillMaxHeight().testTag("new-task-sheet"),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
+        dragHandle = null,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.new_task_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))

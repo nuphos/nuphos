@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
@@ -126,14 +127,15 @@ private fun nextRunLabel(trigger: ConversationTrigger): String? {
 @Composable
 private fun TriggerDetails(trigger: ConversationTrigger, onBack: () -> Unit, onEdit: ((String) -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
-        TopAppBar(
-            title = { Text(trigger.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("trigger-title")) },
-            navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back)) }
-            },
+        ai.nuphos.android.ui.components.NuphosTopBar(
+            background = Color.Transparent,
             windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+            navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chat_back)) },
+        ) {
+            Text(trigger.name, style = ai.nuphos.android.ui.theme.IosText.headline, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("trigger-title").semantics { heading() })
+        }
         // Instruction, schedule and action as separate groups, like the iOS sections and Desktop cards.
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

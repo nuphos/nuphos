@@ -67,6 +67,18 @@ class NuphosComponentDefaultsTest {
     }
 
     @Test
+    fun anUncentredTopBarTitleTakesWhatTheSidesLeave() {
+        // A back button and two actions (48 and 96) with an 8 gap next to each: 360 - 48 - 96 - 16.
+        assertEquals(200, NuphosTopBarDefaults.titleMaxWidthBetween(360, 48, 96, 8))
+        // No back button: no gap on that side, so the title starts at the bar's edge.
+        assertEquals(256, NuphosTopBarDefaults.titleMaxWidthBetween(360, 0, 96, 8))
+        // No buttons at all: the whole bar.
+        assertEquals(360, NuphosTopBarDefaults.titleMaxWidthBetween(360, 0, 0, 8))
+        // Never negative.
+        assertEquals(0, NuphosTopBarDefaults.titleMaxWidthBetween(100, 48, 96, 8))
+    }
+
+    @Test
     fun menuMatchesIosMenuRows() {
         assertEquals(44.dp, NuphosMenuDefaults.RowMinHeight)
         assertEquals(200.dp, NuphosMenuDefaults.MinWidth)

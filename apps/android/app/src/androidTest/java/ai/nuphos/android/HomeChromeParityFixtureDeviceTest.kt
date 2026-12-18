@@ -44,6 +44,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -52,7 +53,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -207,7 +207,7 @@ class HomeChromeParityFixtureDeviceTest {
                 }
             }
         }
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-team-capsule", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("home-account").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("inbox-badge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -240,37 +240,33 @@ class HomeChromeParityFixtureDeviceTest {
 
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val bar = compose.onNodeWithTag("home-navigation-bar").fetchSemanticsNode().boundsInRoot
-        val picker = compose.onNodeWithTag("home-workspace-picker").fetchSemanticsNode().boundsInRoot
-        val capsule = compose.onNodeWithTag("home-team-capsule", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val avatar = compose.onNodeWithTag("home-team-avatar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val actions = compose.onNodeWithTag("home-actions-capsule", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val account = compose.onNodeWithTag("home-account").fetchSemanticsNode().boundsInRoot
         val accountAvatar = compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val teamTextNode = compose.onNode(
-            hasText(team.name) and hasAnyAncestor(hasTestTag("home-team-capsule")),
-            useUnmergedTree = true,
-        )
-        val teamText = teamTextNode.fetchSemanticsNode().boundsInRoot
+        val runtimes = compose.onNodeWithTag("home-runtimes").fetchSemanticsNode().boundsInRoot
 
-        // iOS glass capsules: both 44dp tall, team picker touch target still >= 48dp.
-        assertTrue("Team picker touch target >= 48dp", dp(picker.height) >= 48f - 0.5f)
-        assertEquals("Team capsule height == 44dp", HomeChromeMetrics.TEAM_CAPSULE_HEIGHT.toFloat(), dp(capsule.height), 0.75f)
-        assertEquals("Actions capsule height == 44dp", HomeChromeMetrics.ACTION_ITEM_HEIGHT.toFloat(), dp(actions.height), 0.75f)
-        // +, monitor and Account: 3 x 36dp frames + 4dp padding each side.
-        val actionsWidth = 3 * HomeChromeMetrics.ACTION_ITEM_WIDTH + 2 * HomeChromeMetrics.ACTIONS_CAPSULE_PADDING
-        assertEquals("Actions capsule width == 116dp", actionsWidth.toFloat(), dp(actions.width), 1f)
-        for (tag in listOf("home-create", "home-runtimes", "home-account")) {
-            val item = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-            assertEquals("$tag width == 36dp", HomeChromeMetrics.ACTION_ITEM_WIDTH.toFloat(), dp(item.width), 0.75f)
-            assertEquals("$tag height == 44dp", HomeChromeMetrics.ACTION_ITEM_HEIGHT.toFloat(), dp(item.height), 0.75f)
-        }
-        assertEquals("4dp padding after Account", HomeChromeMetrics.ACTIONS_CAPSULE_PADDING.toFloat(), dp(actions.right - account.right), 1f)
+        // As iOS (#7238): Account top-left in a 44dp glass circle; no team title and no team switcher on Home.
+        compose.onNodeWithTag("home-workspace-picker").assertDoesNotExist()
+        compose.onNodeWithTag("home-team-title", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodes(hasText(team.name), useUnmergedTree = true).assertCountEquals(0)
+        assertEquals("Account circle width == 44dp", HomeChromeMetrics.ACCOUNT_CIRCLE_SIZE.toFloat(), dp(account.width), 0.75f)
+        assertEquals("Account circle height == 44dp", HomeChromeMetrics.ACCOUNT_CIRCLE_SIZE.toFloat(), dp(account.height), 0.75f)
         assertEquals("Account avatar == 24dp", HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.toFloat(), dp(accountAvatar.width), 0.75f)
 
+        // + and monitor in one 44dp glass capsule, each a 44dp square so its pressed state is a full circle.
+        assertEquals("Actions capsule height == 44dp", HomeChromeMetrics.ACTION_ITEM_HEIGHT.toFloat(), dp(actions.height), 0.75f)
+        assertEquals("Actions capsule width == 88dp", (2 * HomeChromeMetrics.ACTION_ITEM_WIDTH).toFloat(), dp(actions.width), 1f)
+        for (tag in listOf("home-create", "home-runtimes")) {
+            val item = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertEquals("$tag width == 44dp", HomeChromeMetrics.ACTION_ITEM_WIDTH.toFloat(), dp(item.width), 0.75f)
+            assertEquals("$tag height == 44dp", HomeChromeMetrics.ACTION_ITEM_HEIGHT.toFloat(), dp(item.height), 0.75f)
+        }
+        assertEquals("Monitor ends the capsule", 0f, dp(actions.right - runtimes.right), 1f)
+
         // Symmetric 16dp outer margins and vertical alignment.
-        assertEquals("16dp leading margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(capsule.left - root.left), 1.5f)
+        assertEquals("16dp leading margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(account.left - root.left), 1.5f)
         assertEquals("16dp trailing margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(root.right - actions.right), 1.5f)
-        assertEquals("Team and actions capsules vertically aligned", capsule.center.y, actions.center.y, compose.density.density)
+        assertEquals("Account and actions vertically aligned", account.center.y, actions.center.y, compose.density.density)
 
         // Floating tab capsule: 360 x 60dp, or the screen less 12dp each side, centred, four equal tabs.
         val barWidth = minOf(HomeChromeMetrics.TAB_BAR_WIDTH.toFloat(), dp(root.width) - 2 * HomeChromeMetrics.TAB_BAR_MARGIN)
@@ -290,35 +286,27 @@ class HomeChromeParityFixtureDeviceTest {
         assertEquals(10.sp, botsLabel.textStyle().fontSize)
         compose.onNodeWithTag("home-tab-chats").assertIsSelected()
 
-        // TeamAvatar 24dp x 24dp, 8dp inside capsule leading edge, 6dp gap to 15sp semibold team name.
-        assertEquals("TeamAvatar width == 24dp", HomeChromeMetrics.TEAM_AVATAR_SIZE.toFloat(), dp(avatar.width), 0.75f)
-        assertEquals("TeamAvatar height == 24dp", HomeChromeMetrics.TEAM_AVATAR_SIZE.toFloat(), dp(avatar.height), 0.75f)
-        assertEquals("8dp start padding before TeamAvatar", HomeChromeMetrics.TEAM_CAPSULE_START_WITH_AVATAR.toFloat(), dp(avatar.left - capsule.left), 1f)
-        assertEquals("6dp gap between TeamAvatar and name", HomeChromeMetrics.TEAM_CAPSULE_SPACING.toFloat(), dp(teamText.left - avatar.right), 1f)
-        assertEquals(15.sp, teamTextNode.textStyle().fontSize)
-        assertEquals(FontWeight.SemiBold, teamTextNode.textStyle().fontWeight)
-
         capture("bots")
 
         // Verify top bar stays consistent across Tasks and Inbox.
         compose.onNodeWithTag("home-tab-agent").performClick()
         compose.onNodeWithTag("home-tab-agent").assertIsSelected()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Review accessibility").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home-team-avatar", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("home-team-title", useUnmergedTree = true).assertDoesNotExist()
         capture("tasks")
 
         compose.onNodeWithTag("home-tab-inbox").performClick()
         compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Ship the release after checks pass?").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("home-team-avatar", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithTag("home-account-avatar", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("home-team-title", useUnmergedTree = true).assertDoesNotExist()
         capture("inbox")
 
         // Opening an Inbox question hides the Home top bar so the detail's own bar takes over.
         compose.onNodeWithText("Ship the release after checks pass?").performClick()
         compose.onNodeWithTag("inbox-detail").assertIsDisplayed()
-        compose.onNodeWithTag("home-workspace-picker").assertDoesNotExist()
+        compose.onNodeWithTag("home-account").assertDoesNotExist()
     }
 
     @Test fun bottomBarShowsTasksUnreadAndInboxBadgesMatchingIosRules() {

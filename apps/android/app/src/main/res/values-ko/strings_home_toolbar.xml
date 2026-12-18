@@ -9,4 +9,5 @@
     <string name="home_toolbar_account">계정</string>
     <string name="home_toolbar_close_workspace">닫기</string>
     <string name="home_toolbar_add_computer">컴퓨터 추가</string>
+    <string name="account_team_create_or_join">팀 만들기 또는 참여</string>
 </resources>

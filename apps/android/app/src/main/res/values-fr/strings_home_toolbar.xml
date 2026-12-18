@@ -9,4 +9,5 @@
     <string name="home_toolbar_account">Compte</string>
     <string name="home_toolbar_close_workspace">Fermer</string>
     <string name="home_toolbar_add_computer">Ajouter un ordinateur</string>
+    <string name="account_team_create_or_join">Créer ou rejoindre une équipe</string>
 </resources>

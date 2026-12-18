@@ -9,4 +9,5 @@
     <string name="home_toolbar_account">Akun</string>
     <string name="home_toolbar_close_workspace">Tutup</string>
     <string name="home_toolbar_add_computer">Tambah komputer</string>
+    <string name="account_team_create_or_join">Buat atau gabung tim</string>
 </resources>

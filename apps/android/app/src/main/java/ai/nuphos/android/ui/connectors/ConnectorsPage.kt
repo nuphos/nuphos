@@ -165,8 +165,13 @@ fun ConnectorsPage(
                 onPill = { connectPersonal(row.provider) })
         }
     }
-    frame { PullToRefreshBox(isRefreshing = store.phase == ConnectorsStore.Phase.Loading && inventory != null,
-        onRefresh = { if (store.team != null && !store.busy) scope.launch { launch { store.refreshPersonal() }; store.refresh() } },
+    // As iOS's `.refreshable`: the spinner shows only for a pull, never for the quiet load as the page opens.
+    var pulled by remember(store) { mutableStateOf(false) }
+    frame { PullToRefreshBox(isRefreshing = pulled,
+        onRefresh = { if (store.team != null && !store.busy && !pulled) scope.launch {
+            pulled = true
+            try { kotlinx.coroutines.coroutineScope { launch { store.refreshPersonal() }; store.refresh() } } finally { pulled = false }
+        } },
         modifier = Modifier.fillMaxSize()) {
         val shown = ConnectorDirectory.filter(rows, category, query)
         LazyColumn(modifier = Modifier.fillMaxSize().testTag("connector-catalog-list"),
