@@ -168,8 +168,8 @@ export const connectorScenarios: Scenario[] = [
         .getByRole('button', { name: 'Disconnect', exact: true })
         .click()
       await until('the MCP server to be deleted', async () => (await servers()).length === 0)
-      await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'detached' })
+      await connectors.getByLabel('Close modal').click()
+      await connectors.waitFor({ state: 'detached' })
 
       // Team Settings no longer lists them.
       await page
