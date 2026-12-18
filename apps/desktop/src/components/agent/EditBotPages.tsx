@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { t } from '../../i18n'
 import { botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
+import { botAvatarSrc } from '../../lib/botAvatars'
 import { AvatarPicker } from '../../views/settings/AvatarPicker'
 import { Field } from '../../views/settings/shared'
 import { inputClasses } from '../../views/settings/styles'
@@ -40,7 +41,7 @@ export function GeneralPage({
   onAvatarChange,
   background,
   onBackgroundChange,
-  hidden,
+  faces,
   photo,
   onUpload,
   isPublic,
@@ -55,7 +56,7 @@ export function GeneralPage({
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
   /** Faces and backgrounds this team cannot pick. */
-  hidden?: ReadonlySet<string>
+  faces: readonly string[]
   photo?: string
   /** Uploads a photo as the Bot's face at once, not with Save. */
   onUpload: (image: Uint8Array) => Promise<void>
@@ -99,11 +100,7 @@ export function GeneralPage({
             } as CSSProperties
           }
         >
-          <AvatarPicker
-            src={shown ? `/bot-avatars/${shown}` : photo}
-            name={name}
-            onUpload={onUpload}
-          />
+          <AvatarPicker src={shown ? botAvatarSrc(shown) : photo} name={name} onUpload={onUpload} />
         </div>
       </Group>
       <Group label={t('Character')}>
@@ -113,17 +110,12 @@ export function GeneralPage({
           onPreview={setPreview}
           columns={10}
           start
-          hidden={hidden}
+          faces={faces}
         />
       </Group>
       {avatar && (
         <Group label={t('Background')}>
-          <AvatarBackgroundPicker
-            value={background}
-            onChange={onBackgroundChange}
-            start
-            hidden={hidden}
-          />
+          <AvatarBackgroundPicker value={background} onChange={onBackgroundChange} start />
         </Group>
       )}
       {persona && (
