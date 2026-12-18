@@ -145,7 +145,6 @@ struct ConnectAIStep: View {
         case .codex: "A ChatGPT plan that includes Codex"
         case .grok: "xAI account"
         case .antigravity: "Personal Google account, Gemini API key or Google Cloud"
-        case .opencode: "Free models without signing in, or a model provider"
         case .dsh: "DeepSeek account, DeepSeek API key or OpenCode Go key"
         case .pi: "A model provider’s API key or sign-in"
         case .cursor: "Cursor account"
@@ -218,9 +217,8 @@ struct ConnectAIStep: View {
     }
 
     private func choose(_ provider: RuntimeInstance.Provider) {
-        // One already signed in is used, not doubled. OpenCode ships signed in on free credit, so it can still add its own.
-        if provider != .opencode,
-           let done = existing.first(where: { $0.provider == provider && $0.local?.signedIn == true && $0.status == .active }) {
+        // One already signed in is used, not doubled.
+        if let done = existing.first(where: { $0.provider == provider && $0.local?.signedIn == true && $0.status == .active }) {
             connected = done
             return
         }

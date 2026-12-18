@@ -17,8 +17,7 @@ private func runtime(_ provider: RuntimeInstance.Provider, on deviceId: String, 
 enum OnboardingAITests {
     @Test static func run() {
         let names = OnboardingAI.providers.map(\.rawValue)
-        let expected = ["claude-code", "codex", "grok", "antigravity", "opencode", "hermes"] + NewRuntime.previews.map(\.rawValue)
-        check(Set(names) == Set(expected) && names.count == 11,
+        check(names == ["claude-code", "codex", "grok", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"],
               "The step lists every provider that signs in from the phone, got \(names)")
 
         let box = "box-1"

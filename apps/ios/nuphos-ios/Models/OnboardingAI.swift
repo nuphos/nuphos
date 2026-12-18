@@ -5,14 +5,14 @@ import Foundation
 enum OnboardingAI {
     /// Every provider whose sign-in already works from the phone, in the order the step lists them.
     static let providers: [RuntimeInstance.Provider] = [
-        .claudeCode, .codex, .grok, .antigravity, .opencode, .hermes, .dsh, .pi, .cursor, .codebuddy, .minimax,
+        .claudeCode, .codex, .grok, .antigravity, .dsh, .hermes, .pi, .cursor, .codebuddy, .minimax,
     ]
 
     /// A runtime on this computer that is signed in with the person's own account already. OpenCode is
-    /// left out: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
+    /// not listed: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
     static func connected(_ runtimes: [RuntimeInstance], deviceId: String) -> RuntimeInstance? {
         runtimes.first {
-            $0.provider != .opencode && providers.contains($0.provider) && $0.local?.deviceId == deviceId
+            providers.contains($0.provider) && $0.local?.deviceId == deviceId
                 && $0.local?.signedIn == true && $0.status == .active
         }
     }

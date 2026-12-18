@@ -74183,58 +74183,6 @@
         }
       }
     },
-    "Free models without signing in, or a model provider" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelos gratuitos sin iniciar sesión, o un proveedor de modelos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèles gratuits sans connexion, ou un fournisseur de modèles"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Model gratis tanpa masuk, atau penyedia model"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サインイン不要の無料モデル、またはモデルプロバイダー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인 없이 쓰는 무료 모델 또는 모델 제공업체"
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "โมเดลฟรีโดยไม่ต้องลงชื่อเข้าใช้ หรือผู้ให้บริการโมเดล"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无需登录的免费模型，或模型服务商"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無需登入的免費模型，或模型服務商"
-          }
-        }
-      }
-    },
     "A model provider, such as Nous Portal or OpenRouter" : {
       "localizations" : {
         "es" : {
