@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import nuphos_ios
 
-/// Removing a runtime follows Desktop's rules (`runtimeRemoval.ts`, `agentPresentation.ts`,
+/// Removing a computer runtime follows Desktop's rules (`runtimeRemoval.ts`, `agentPresentation.ts`,
 /// `runtimePresentation.ts`): who may remove, which endpoint and `force=true` query item are
-/// sent, and what each confirmation dialog explains.
+/// sent, and what each confirmation dialog explains. Cloud runtimes stay in `AgentDetailView`.
 enum RuntimeRemovalTests {
     @Test static func decodesLocalInstanceIdAndBox() throws {
         let data = Data(
@@ -28,10 +28,11 @@ enum RuntimeRemovalTests {
 
     @Test static func buildsDesktopDeleteRequests() {
         let teamId = "507f1f77bcf86cd799439011"
+        let instanceId = "11111111-1111-4111-8111-111111111111"
 
-        let onlineAdded = local(.antigravity, id: "r1", deviceId: "mac-studio", instanceId: "inst-1", online: true)
+        let onlineAdded = local(.antigravity, id: "r1", deviceId: "mac-studio", instanceId: instanceId, online: true)
         #expect(RuntimeRemoval.request(for: onlineAdded, teamId: teamId) == .init(
-            path: "agent/devices/mac-studio/agents/inst-1",
+            path: "agent/devices/mac-studio/agents/\(instanceId)",
             query: [URLQueryItem(name: "teamId", value: teamId)]
         ))
 
@@ -50,33 +51,29 @@ enum RuntimeRemovalTests {
             query: [URLQueryItem(name: "teamId", value: teamId)]
         ))
 
-        let managed = teamRuntime(kind: "managed")
-        #expect(RuntimeRemoval.request(for: managed, teamId: teamId) == .init(
-            path: "teams/\(teamId)/agent-runtimes/team-managed",
-            query: []
-        ))
-
-        let development = teamRuntime(kind: "development")
-        #expect(RuntimeRemoval.request(for: development, teamId: teamId) == nil)
+        // Cloud and development runtimes do not use local removal.
+        #expect(RuntimeRemoval.request(for: teamRuntime(kind: "managed"), teamId: teamId) == nil)
+        #expect(RuntimeRemoval.request(for: teamRuntime(kind: "external"), teamId: teamId) == nil)
+        #expect(RuntimeRemoval.request(for: teamRuntime(kind: "development"), teamId: teamId) == nil)
     }
 
-    @Test static func permissionGatingMatchesDesktop() {
+    @Test static func permissionGatingMatchesDesktopForComputerRuntimesOnly() {
         let runtime = local(.codex, id: "r1", deviceId: "mac")
 
-        #expect(SelectorBox.canRemove(runtime, device: device(access: "owner", online: true), administrator: false))
-        #expect(SelectorBox.canRemove(runtime, device: device(access: "manage", online: true), administrator: false))
-        #expect(SelectorBox.canRemove(runtime, device: device(access: nil, online: true), administrator: false))
+        #expect(SelectorBox.canRemove(runtime, device: device(access: "owner", online: true)))
+        #expect(SelectorBox.canRemove(runtime, device: device(access: "manage", online: true)))
+        #expect(SelectorBox.canRemove(runtime, device: device(access: nil, online: true)))
         // Offline computers are still removable (queued on backend with force=true).
-        #expect(SelectorBox.canRemove(runtime, device: device(access: "owner", online: false), administrator: false))
-        // Use-only access cannot remove, even for a team administrator.
-        #expect(!SelectorBox.canRemove(runtime, device: device(access: "use", online: true), administrator: true))
+        #expect(SelectorBox.canRemove(runtime, device: device(access: "owner", online: false)))
+        // Use-only access cannot remove.
+        #expect(!SelectorBox.canRemove(runtime, device: device(access: "use", online: true)))
         // Unlisted device cannot remove.
-        #expect(!SelectorBox.canRemove(runtime, device: nil, administrator: true))
+        #expect(!SelectorBox.canRemove(runtime, device: nil))
 
-        // Cloud runtimes belong to team administrators; development runtimes are never removable.
-        #expect(SelectorBox.canRemove(teamRuntime(kind: "managed"), device: nil, administrator: true))
-        #expect(!SelectorBox.canRemove(teamRuntime(kind: "managed"), device: nil, administrator: false))
-        #expect(!SelectorBox.canRemove(teamRuntime(kind: "development"), device: nil, administrator: true))
+        // Cloud and development runtimes stay out of local/swipe removal (cloud uses AgentDetailView).
+        #expect(!SelectorBox.canRemove(teamRuntime(kind: "managed"), device: nil))
+        #expect(!SelectorBox.canRemove(teamRuntime(kind: "external"), device: nil))
+        #expect(!SelectorBox.canRemove(teamRuntime(kind: "development"), device: nil))
     }
 
     @Test static func confirmationCopyMatchesDesktopBranches() {
@@ -88,11 +85,13 @@ enum RuntimeRemovalTests {
         #expect(RuntimeRemoval.description(for: nonLinkedDefault) ==
             "This removes the runtime and its sign-in from MacBook Air. Your conversation history stays in Nuphos.")
 
-        let offlineAdded = local(.codex, id: "r3", label: "Codex 2", deviceLabel: "MacBook Air", instanceId: "inst-1", online: false)
+        let offlineAdded = local(.codex, id: "r3", label: "Codex 2", deviceLabel: "MacBook Air",
+                                 instanceId: "11111111-1111-4111-8111-111111111111", online: false)
         #expect(RuntimeRemoval.description(for: offlineAdded) ==
             "MacBook Air is offline. The runtime leaves this team now, and MacBook Air deletes it and its sign-in the next time it connects.")
 
-        let onlineAdded = local(.codex, id: "r4", label: "Codex 2", deviceLabel: "MacBook Air", instanceId: "inst-1", online: true)
+        let onlineAdded = local(.codex, id: "r4", label: "Codex 2", deviceLabel: "MacBook Air",
+                                instanceId: "11111111-1111-4111-8111-111111111111", online: true)
         #expect(RuntimeRemoval.description(for: onlineAdded) ==
             "This removes the runtime and its sign-in from MacBook Air. Your conversation history stays in Nuphos.")
 
@@ -100,9 +99,11 @@ enum RuntimeRemovalTests {
         #expect(RuntimeRemoval.description(for: boxCodex) ==
             "This signs Codex out on Computer 1 and deletes its settings there. Tasks on it stop working; their history stays in Nuphos.")
 
-        let boxClaude = local(.claudeCode, id: "r6", label: "Claude Code", deviceLabel: "Computer 1", online: true)
-        #expect(RuntimeRemoval.description(for: boxClaude, isBox: true) ==
+        let boxClaude = local(.claudeCode, id: "r6", label: "Claude Code", deviceLabel: "Computer 1", online: true, boxProvider: "instabox")
+        #expect(RuntimeRemoval.description(for: boxClaude) ==
             "This signs Claude Code out on Computer 1 and deletes its CLI history and settings there. Tasks on it stop working; their history stays in Nuphos.")
+
+        #expect(RuntimeRemoval.description(for: teamRuntime(kind: "managed")) == "")
     }
 
     // MARK: - Fixtures

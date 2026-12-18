@@ -106,15 +106,15 @@ struct SelectorBox: Identifiable {
         Self.canSignIn(local: runtime.local != nil, device: device, administrator: administrator)
     }
 
-    /// Desktop's `editsRuntime(instance, managesRuntime(...))`: anyone who manages a computer
-    /// can remove its runtimes (online or offline); team runtimes require an administrator;
-    /// local development runtimes are never removable.
-    func canRemove(_ runtime: RuntimeInstance, administrator: Bool) -> Bool {
-        Self.canRemove(runtime, device: device, administrator: administrator)
+    /// Desktop's `editsRuntime(instance, managesRuntime(...))` for computer runtimes:
+    /// anyone who manages a computer can remove its runtimes (online or offline).
+    /// Team (cloud) runtimes stay in `AgentDetailView`.
+    func canRemove(_ runtime: RuntimeInstance) -> Bool {
+        Self.canRemove(runtime, device: device)
     }
 
-    static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?, administrator: Bool) -> Bool {
-        runtime.kind != "development" && canSignIn(local: runtime.local != nil, device: device, administrator: administrator)
+    static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?) -> Bool {
+        runtime.local != nil && device?.canManage == true
     }
 
     /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).

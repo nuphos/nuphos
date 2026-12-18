@@ -26,7 +26,6 @@ struct AgentSetupView: View {
     let team: Team
     private let selectOnCompletion: Bool
     private let canRemove: Bool
-    private let isBox: Bool
     private let runtime: RuntimeInstance
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
@@ -47,12 +46,11 @@ struct AgentSetupView: View {
 
     init(
         team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
-        selectOnCompletion: Bool = true, canRemove: Bool = false, isBox: Bool = false
+        selectOnCompletion: Bool = true, canRemove: Bool = false
     ) {
         self.team = team
         self.selectOnCompletion = selectOnCompletion
         self.canRemove = canRemove
-        self.isBox = isBox
         self.runtime = runtime
         _login = State(initialValue: login)
     }
@@ -123,7 +121,7 @@ struct AgentSetupView: View {
                     Button("Remove Runtime", role: .destructive) { removeRuntime() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text(RuntimeRemoval.description(for: currentRuntime, isBox: isBox))
+                    Text(RuntimeRemoval.description(for: currentRuntime))
                 }
             }
             if let error {

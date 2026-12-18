@@ -1,15 +1,20 @@
 import XCTest
 
 /// Removing a computer runtime from Computers & runtimes: confirmation dialog, cancel,
-/// live list refresh after removal, offline `force=true` removal, permission gating for
-/// use-only shared computers, and server error handling. Offline fixture only.
+/// live list refresh after removal, swipe-to-remove error handling, offline `force=true` removal,
+/// permission gating for use-only shared computers, and keeping cloud runtimes out of swipe removal.
+/// Offline fixture only.
 final class RemoveRuntimeUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
-    private let codexId = "local_507f1f77bcf86cd799439011_mac-studio_codex_inst-codex-2"
-    private let antigravityId = "local_507f1f77bcf86cd799439011_mac-studio_antigravity_inst-agy-1"
+    private let codexInstanceId = "11111111-1111-4111-8111-111111111112"
+    private let agyInstanceId = "11111111-1111-4111-8111-111111111111"
+    private let offlineInstanceId = "11111111-1111-4111-8111-111111111113"
+    private var codexId: String { "local_507f1f77bcf86cd799439011_mac-studio_codex_\(codexInstanceId)" }
+    private var antigravityId: String { "local_507f1f77bcf86cd799439011_mac-studio_antigravity_\(agyInstanceId)" }
     private let claudeId = "local_507f1f77bcf86cd799439011_mac-studio"
-    private let offlineId = "local_507f1f77bcf86cd799439011_travel-laptop_antigravity_inst-off-1"
+    private var offlineId: String { "local_507f1f77bcf86cd799439011_travel-laptop_antigravity_\(offlineInstanceId)" }
     private let teammateId = "local_507f1f77bcf86cd799439012_teammate-mac"
+    private let cloudId = "managed-cloud-1"
     private var live: URL!
     private var responses: [String: Any] = [:]
 
@@ -38,11 +43,12 @@ final class RemoveRuntimeUITests: XCTestCase {
         let claude = runtime(id: claudeId, provider: "claude-code", label: "Claude Code in Mac Studio",
                              deviceId: "mac-studio", deviceLabel: "Mac Studio", online: true, signedIn: true)
         let codex = runtime(id: codexId, provider: "codex", label: "Codex in Mac Studio",
-                            deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: "inst-codex-2", online: true, signedIn: true)
+                            deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: codexInstanceId, online: true, signedIn: true)
         let agy = runtime(id: antigravityId, provider: "antigravity", label: "Antigravity in Mac Studio",
-                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: "inst-agy-1", online: true, signedIn: false)
+                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: agyInstanceId, online: true, signedIn: false)
         setRuntimes([claude, codex, agy])
-        responses["DELETE /agent/devices/mac-studio/agents/inst-codex-2"] = ["status": 204, "body": [:]]
+        responses["DELETE /agent/devices/mac-studio/agents/\(codexInstanceId)"] = ["status": 204, "body": [:]]
+        responses["DELETE /agent/devices/mac-studio/agents/claude-code"] = ["status": 204, "body": [:]]
         try write()
 
         let app = launch()
@@ -66,7 +72,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         alert.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["Signed In"].waitForExistence(timeout: 5), "Cancel dismissed the runtime view")
 
-        // Confirming removes the runtime and refreshes Computers & runtimes live.
+        // Confirming removes the added UUID instance and refreshes Computers & runtimes live.
         setRuntimes([claude, agy])
         try write()
         removeButton.tap()
@@ -76,16 +82,32 @@ final class RemoveRuntimeUITests: XCTestCase {
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: codexRow)
         waitForExpectations(timeout: 15)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch.exists)
+        let claudeRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
+        XCTAssertTrue(claudeRow.exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Antigravity")).firstMatch.exists)
         attach(app, "after-runtimes-list")
+
+        // Removing the computer's default runtime uses its provider name (`claude-code`) and linked-CLI copy.
+        claudeRow.swipeLeft()
+        let swipeRemove = app.buttons["Remove"].firstMatch
+        XCTAssertTrue(swipeRemove.waitForExistence(timeout: 5), "Swipe Remove action is missing on default runtime")
+        attach(app, "swipe-remove-action")
+        swipeRemove.tap()
+        let defaultAlert = app.alerts["Remove Claude Code in Mac Studio?"]
+        XCTAssertTrue(defaultAlert.waitForExistence(timeout: 5))
+        XCTAssertTrue(defaultAlert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The CLI sign-in on Mac Studio is yours and stays.")).firstMatch.exists)
+        setRuntimes([agy])
+        try write()
+        defaultAlert.buttons["Remove Runtime"].tap()
+        expectation(for: gone, evaluatedWith: claudeRow)
+        waitForExpectations(timeout: 15)
     }
 
     func testRemoveRuntimeErrorShowsAlertAndKeepsRuntime() throws {
         let agy = runtime(id: antigravityId, provider: "antigravity", label: "Antigravity in Mac Studio",
-                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: "inst-agy-1", online: true, signedIn: false)
+                          deviceId: "mac-studio", deviceLabel: "Mac Studio", instanceId: agyInstanceId, online: true, signedIn: false)
         setRuntimes([agy])
-        responses["DELETE /agent/devices/mac-studio/agents/inst-agy-1"] = [
+        responses["DELETE /agent/devices/mac-studio/agents/\(agyInstanceId)"] = [
             "status": 500,
             "body": ["error": ["message": "Could not reach the computer."]],
         ]
@@ -113,21 +135,32 @@ final class RemoveRuntimeUITests: XCTestCase {
         XCTAssertTrue(row.exists, "Failed removal removed the row anyway")
     }
 
-    func testOfflineRemovalSendsForceAndUseOnlyComputerCannotRemove() throws {
+    func testOfflineRemovalSendsForceAndUseOnlyAndCloudCannotSwipeRemove() throws {
         let offlineAgy = runtime(id: offlineId, provider: "antigravity", label: "Antigravity in Travel Laptop",
-                                 deviceId: "travel-laptop", deviceLabel: "Travel Laptop", instanceId: "inst-off-1", online: false, signedIn: true)
+                                 deviceId: "travel-laptop", deviceLabel: "Travel Laptop", instanceId: offlineInstanceId, online: false, signedIn: true)
         let teammate = runtime(id: teammateId, provider: "claude-code", label: "Claude Code in Robin's Mac",
                                deviceId: "teammate-mac", deviceLabel: "Robin's Mac", online: true, signedIn: false, shared: true)
-        setRuntimes([offlineAgy, teammate])
+        let cloud: [String: Any] = [
+            "id": cloudId, "provider": "codex", "label": "Cloud Codex",
+            "status": "active", "kind": "managed",
+        ]
+        setRuntimes([offlineAgy, teammate, cloud])
         // Only answer when `force=true` is passed, verifying offline removal sends it.
-        responses["DELETE /agent/devices/travel-laptop/agents/inst-off-1?force=true"] = ["status": 204, "body": [:]]
+        responses["DELETE /agent/devices/travel-laptop/agents/\(offlineInstanceId)?force=true"] = ["status": 204, "body": [:]]
         try write()
 
         let app = launch()
 
+        // Cloud (managed) runtime stays out of swipe removal (handled in AgentDetailView).
+        let cloudRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cloud Codex")).firstMatch
+        XCTAssertTrue(cloudRow.waitForExistence(timeout: 30), "Cloud runtime did not load")
+        cloudRow.swipeLeft()
+        XCTAssertFalse(app.buttons["Remove"].waitForExistence(timeout: 2), "Cloud runtime offered swipe Remove")
+        if !cloudRow.exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+
         // Teammate computer with use-only access has no remove entry.
         let teammateRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
-        XCTAssertTrue(teammateRow.waitForExistence(timeout: 30), "Teammate runtime did not load")
+        XCTAssertTrue(teammateRow.waitForExistence(timeout: 10), "Teammate runtime did not load")
         teammateRow.swipeLeft()
         XCTAssertFalse(app.buttons["Remove"].waitForExistence(timeout: 2), "Use-only computer offered swipe Remove")
         if teammateRow.exists { teammateRow.tap() }
@@ -147,7 +180,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Travel Laptop is offline.")).firstMatch.exists,
                       "Offline confirmation wording did not appear")
-        setRuntimes([teammate])
+        setRuntimes([teammate, cloud])
         try write()
         alert.buttons["Remove Runtime"].tap()
 

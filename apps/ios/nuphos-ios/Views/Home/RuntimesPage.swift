@@ -15,8 +15,8 @@ struct RuntimesPage: View {
     /// The Box its owner asked to delete, until they confirm.
     @State private var deleting: AgentDevice?
     @State private var deleteFailure: String?
-    /// A runtime the viewer asked to remove from the list, until they confirm.
-    @State private var removingRuntime: RemovalTarget?
+    /// A computer runtime the viewer asked to remove from the list, until they confirm.
+    @State private var removingRuntime: RuntimeInstance?
     @State private var removingRuntimeId: String?
     @State private var removeFailure: String?
     /// Each computer's software by device, for its header's chip and its sheet.
@@ -25,12 +25,6 @@ struct RuntimesPage: View {
     @State private var restarts: [String: ComputerUpdate.Restart] = [:]
     /// The computer whose software sheet is open.
     @State private var software: SoftwareTarget?
-
-    struct RemovalTarget: Identifiable {
-        let runtime: RuntimeInstance
-        let isBox: Bool
-        var id: String { runtime.id }
-    }
 
     struct SoftwareTarget: Identifiable {
         let deviceId: String
@@ -143,14 +137,14 @@ struct RuntimesPage: View {
             Button("OK", role: .cancel) {}
         } message: { Text($0) }
         .alert(
-            "Remove \(removingRuntime?.runtime.label ?? "")?",
+            "Remove \(removingRuntime?.label ?? "")?",
             isPresented: Binding(get: { removingRuntime != nil }, set: { if !$0 { removingRuntime = nil } }),
             presenting: removingRuntime
-        ) { target in
-            Button("Remove Runtime", role: .destructive) { Task { await remove(target) } }
+        ) { runtime in
+            Button("Remove Runtime", role: .destructive) { Task { await remove(runtime) } }
             Button("Cancel", role: .cancel) {}
-        } message: { target in
-            Text(RuntimeRemoval.description(for: target.runtime, isBox: target.isBox))
+        } message: { runtime in
+            Text(RuntimeRemoval.description(for: runtime))
         }
         .alert(
             "Could not remove runtime",
@@ -195,10 +189,10 @@ struct RuntimesPage: View {
         }
     }
 
-    private func remove(_ target: RemovalTarget) async {
+    private func remove(_ runtime: RuntimeInstance) async {
         guard let team = store.selectedTeam, removingRuntimeId == nil else { return }
-        guard let request = RuntimeRemoval.request(for: target.runtime, teamId: team.id) else { return }
-        removingRuntimeId = target.runtime.id
+        guard let request = RuntimeRemoval.request(for: runtime, teamId: team.id) else { return }
+        removingRuntimeId = runtime.id
         defer { removingRuntimeId = nil }
         do {
             _ = try await AgentChatAPI.send(
@@ -239,7 +233,7 @@ struct RuntimesPage: View {
                     // on and online they could not answer, so they stay out of sight.
                     if !waitsForThisIPhone(box) {
                         ForEach(box.agents) { runtime in
-                            let removable = store.selectedTeam.map { box.canRemove(runtime, administrator: $0.isAdministrator) } == true
+                            let removable = box.canRemove(runtime)
                                 && box.device.map { restarts[$0.deviceId] == nil } != false
                                 && removingRuntimeId == nil
                             NavigationLink {
@@ -251,7 +245,7 @@ struct RuntimesPage: View {
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if removable {
                                     Button("Remove", role: .destructive) {
-                                        removingRuntime = .init(runtime: runtime, isBox: box.device?.box != nil)
+                                        removingRuntime = runtime
                                     }
                                     .tint(.red)
                                 }
@@ -432,8 +426,7 @@ private struct RuntimeDestination: View {
             } else if SelectorBox.canSignIn(local: runtime.local != nil, device: device, administrator: team.isAdministrator) {
                 AgentSetupView(
                     team: team, runtime: runtime, selectOnCompletion: false,
-                    canRemove: SelectorBox.canRemove(runtime, device: device, administrator: team.isAdministrator),
-                    isBox: device?.box != nil)
+                    canRemove: SelectorBox.canRemove(runtime, device: device))
             } else {
                 AgentSignInInstructions(runtime: runtime, teammate: runtime.local.map { $0.ownerUserId != store.userId } ?? false)
             }
