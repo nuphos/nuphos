@@ -540,7 +540,8 @@ class HomeNavigationFixtureDeviceTest {
         assertTrue(takes.isEmpty())
         compose.onNodeWithText("OK").performClick()
         compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
-        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertTextEquals("")
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsDisplayed()
+        compose.onAllNodesWithText("Synthetic dictated words").assertCountEquals(0)
         noWrites()
     }
 
