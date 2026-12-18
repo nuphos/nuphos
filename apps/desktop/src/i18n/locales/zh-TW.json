@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "無法檢查登入狀態，正在重試…",
   "Could not clear caches": "無法清除快取",
   "Could not complete the update. Try again.": "無法完成更新，請再試一次。",
-  "Could not connect Google Calendar": "無法連結 Google 日曆",
   "Could not connect the computer": "無法連接這台電腦",
   "Could not connect to the runtime. Reconnecting automatically.": "無法連線至執行環境，正在自動重新連線。",
   "Could not connect {name}": "無法連接 {name}",

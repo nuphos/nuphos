@@ -1,17 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calendar } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../api'
+import { AgentAvatar } from '../../components/agent/AgentAvatar'
+import { CloudLogo } from '../../components/CloudLogo'
 import { Button } from '../../components/ui/button'
 import { AppSelect } from '../../components/ui/select'
 import { Switch } from '../../components/ui/Switch'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
-import {
-  connectPersonalCredential,
-  PERSONAL_CREDENTIALS_CHANGED,
-} from '../settings/personalCredentials'
+import { PERSONAL_CREDENTIALS_CHANGED } from '../settings/personalCredentials'
 
 import type { GoogleMeetAutoJoinState, GoogleMeetCalendarAccountOption } from '../../types'
 
@@ -94,7 +92,21 @@ function AutoJoinControls({
                   value={effectiveBotId}
                   disabled={saving || !data.canManage}
                   placeholder={t('Choose a Bot')}
-                  options={data.bots.map((bot) => ({ value: bot.sessionId, label: bot.title }))}
+                  options={data.bots.map((bot) => ({
+                    value: bot.sessionId,
+                    label: (
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-2 leading-normal">
+                        <AgentAvatar
+                          agentId={bot.sessionId}
+                          avatar={bot.avatar}
+                          avatarBackground={bot.avatarBackground}
+                          size={20}
+                          showBadge={false}
+                        />
+                        <span className="truncate">{bot.title}</span>
+                      </span>
+                    ),
+                  }))}
                   onValueChange={(nextBotId) => {
                     onPickBot(nextBotId)
                     if (data.enabled && nextBotId && nextBotId !== data.botSessionId) {
@@ -114,34 +126,35 @@ function AutoJoinControls({
 
             <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-4">
               <dt className="text-[12px] leading-5 text-tertiary">{t('Google Calendar')}</dt>
-              <dd className="text-[12.5px] leading-5 text-main">
-                {eligibleCalendars.length > 1 ? (
-                  <AppSelect
-                    size="sm"
-                    ariaLabel={t('Google Calendar')}
-                    value={effectiveCredId}
-                    disabled={saving || !data.canManage}
-                    options={eligibleCalendars.map((acc) => ({
-                      value: acc.id,
-                      label: acc.login,
-                    }))}
-                    onValueChange={(nextCredId) => {
-                      onPickCred(nextCredId)
-                      if (data.enabled && nextCredId && nextCredId !== data.credentialId) {
-                        onSave(
-                          {
-                            enabled: true,
-                            botSessionId: effectiveBotId,
-                            credentialId: nextCredId,
-                          },
-                          t('Updated Google Meet auto-join'),
-                        )
-                      }
-                    }}
-                  />
-                ) : (
-                  <span>{eligibleCalendars[0]?.login}</span>
-                )}
+              <dd>
+                <AppSelect
+                  size="sm"
+                  ariaLabel={t('Google Calendar')}
+                  value={effectiveCredId}
+                  disabled={saving || !data.canManage}
+                  options={eligibleCalendars.map((acc) => ({
+                    value: acc.id,
+                    label: (
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-2 leading-normal">
+                        <CloudLogo provider="google-calendar" size={16} />
+                        <span className="truncate">{acc.login}</span>
+                      </span>
+                    ),
+                  }))}
+                  onValueChange={(nextCredId) => {
+                    onPickCred(nextCredId)
+                    if (data.enabled && nextCredId && nextCredId !== data.credentialId) {
+                      onSave(
+                        {
+                          enabled: true,
+                          botSessionId: effectiveBotId,
+                          credentialId: nextCredId,
+                        },
+                        t('Updated Google Meet auto-join'),
+                      )
+                    }
+                  }}
+                />
               </dd>
             </div>
           </dl>
@@ -157,7 +170,13 @@ function AutoJoinControls({
   )
 }
 
-export function GoogleMeetAutoJoinSection({ teamId }: { teamId: string }) {
+export function GoogleMeetAutoJoinSection({
+  teamId,
+  onOpenCalendarConnector,
+}: {
+  teamId: string
+  onOpenCalendarConnector: () => void
+}) {
   const queryClient = useQueryClient()
   const queryKey = ['google-meet-auto-join', teamId] as const
   const query = useQuery({
@@ -167,7 +186,6 @@ export function GoogleMeetAutoJoinSection({ teamId }: { teamId: string }) {
   const [pickedBotId, setPickedBotId] = useState('')
   const [pickedCredId, setPickedCredId] = useState('')
   const [saving, setSaving] = useState(false)
-  const [connecting, setConnecting] = useState(false)
 
   useEffect(() => {
     const refresh = () => void queryClient.invalidateQueries({ queryKey })
@@ -203,19 +221,6 @@ export function GoogleMeetAutoJoinSection({ teamId }: { teamId: string }) {
       toast.apiError(t('Could not update Google Meet auto-join'), err)
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function connectCalendar() {
-    if (connecting) return
-    setConnecting(true)
-    try {
-      await connectPersonalCredential('google-calendar', teamId)
-      await queryClient.invalidateQueries({ queryKey })
-    } catch (err) {
-      toast.apiError(t('Could not connect Google Calendar'), err)
-    } finally {
-      setConnecting(false)
     }
   }
 
@@ -255,7 +260,7 @@ export function GoogleMeetAutoJoinSection({ teamId }: { teamId: string }) {
         <div className="rounded-xl border border-line-control/70 bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-[12.5px] text-secondary">
-              <Calendar className="h-4 w-4 flex-none text-tertiary" />
+              <CloudLogo provider="google-calendar" size={18} />
               <span>
                 {data.calendarAccounts.length > 0
                   ? t('Calendar auto-join requires a Composio-managed Google Calendar connection.')
@@ -264,11 +269,9 @@ export function GoogleMeetAutoJoinSection({ teamId }: { teamId: string }) {
                     )}
               </span>
             </div>
-            {data.calendarAccounts.length === 0 && (
-              <Button size="sm" disabled={connecting} onClick={() => void connectCalendar()}>
-                {connecting ? t('Connecting…') : t('Connect Google Calendar')}
-              </Button>
-            )}
+            <Button size="sm" onClick={onOpenCalendarConnector}>
+              {t('Connect Google Calendar')}
+            </Button>
           </div>
         </div>
       )}

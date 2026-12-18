@@ -19,10 +19,12 @@ export function GoogleMeetInfoView({
   teamId,
   connector,
   onExit,
+  onOpenCalendarConnector,
 }: {
   teamId: string
   connector?: GoogleMeetManagedConnectorView
   onExit?: () => void
+  onOpenCalendarConnector: () => void
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
 
@@ -56,7 +58,12 @@ export function GoogleMeetInfoView({
           badge={badge}
         />
         <GoogleMeetUsageSection connector={resolved} />
-        {resolved.status !== 'not_configured' && <GoogleMeetAutoJoinSection teamId={teamId} />}
+        {resolved.status !== 'not_configured' && (
+          <GoogleMeetAutoJoinSection
+            teamId={teamId}
+            onOpenCalendarConnector={onOpenCalendarConnector}
+          />
+        )}
       </div>
     </div>
   )

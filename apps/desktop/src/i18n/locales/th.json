@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "ไม่สามารถตรวจสอบสถานะการลงชื่อเข้าใช้ กำลังลองใหม่…",
   "Could not clear caches": "ล้างแคชไม่สำเร็จ",
   "Could not complete the update. Try again.": "อัปเดตไม่เสร็จสมบูรณ์ ลองอีกครั้ง",
-  "Could not connect Google Calendar": "ไม่สามารถเชื่อมต่อ Google ปฏิทินได้",
   "Could not connect the computer": "เชื่อมต่อคอมพิวเตอร์ไม่ได้",
   "Could not connect to the runtime. Reconnecting automatically.": "ไม่สามารถเชื่อมต่อรันไทม์ กำลังเชื่อมต่อใหม่โดยอัตโนมัติ",
   "Could not connect {name}": "ไม่สามารถเชื่อมต่อ {name}",

@@ -21,6 +21,7 @@ import type {
   ManagedConnectorView,
   MonidIntegration,
   MonidManagedConnectorView,
+  PersonalCredentialProvider,
 } from '../../types'
 
 export function ManagedConnectorInfoView({
@@ -31,6 +32,7 @@ export function ManagedConnectorInfoView({
   ownIntegrations = [],
   onExit,
   onConnectionsChanged,
+  onOpenPersonalConnector,
   onOpenSettingsSection,
 }: {
   teamId: string
@@ -40,6 +42,7 @@ export function ManagedConnectorInfoView({
   ownIntegrations?: MonidIntegration[]
   onExit?: () => void
   onConnectionsChanged: () => void
+  onOpenPersonalConnector: (provider: PersonalCredentialProvider) => void
   onOpenSettingsSection?: (section: string) => void
 }) {
   if (provider === 'google-meet') {
@@ -48,6 +51,7 @@ export function ManagedConnectorInfoView({
         teamId={teamId}
         connector={connector?.id === 'google-meet' ? connector : undefined}
         onExit={onExit}
+        onOpenCalendarConnector={() => onOpenPersonalConnector('google-calendar')}
       />
     )
   }

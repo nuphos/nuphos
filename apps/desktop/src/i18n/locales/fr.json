@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "Impossible de vérifier l’état de la connexion. Nouvelle tentative…",
   "Could not clear caches": "Impossible de vider les caches",
   "Could not complete the update. Try again.": "Impossible de terminer la mise à jour. Réessayez.",
-  "Could not connect Google Calendar": "Impossible de connecter Google Agenda",
   "Could not connect the computer": "Impossible de connecter l’ordinateur",
   "Could not connect to the runtime. Reconnecting automatically.": "Impossible de se connecter à l’environnement d’exécution. Reconnexion automatique…",
   "Could not connect {name}": "Impossible de connecter {name}",

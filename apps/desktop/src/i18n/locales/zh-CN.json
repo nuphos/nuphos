@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "无法检查登录状态，正在重试…",
   "Could not clear caches": "无法清除缓存",
   "Could not complete the update. Try again.": "无法完成更新，请重试。",
-  "Could not connect Google Calendar": "无法连接 Google 日历",
   "Could not connect the computer": "无法连接这台电脑",
   "Could not connect to the runtime. Reconnecting automatically.": "无法连接运行环境，正在自动重连。",
   "Could not connect {name}": "无法连接 {name}",

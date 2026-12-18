@@ -146,6 +146,7 @@ export type GoogleMeetBotOption = {
   sessionId: string
   title: string
   avatar?: string
+  avatarBackground?: string
 }
 
 export type GoogleMeetAutoJoinState = {

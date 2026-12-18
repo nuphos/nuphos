@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "Tidak dapat memeriksa status masuk. Mencoba lagi…",
   "Could not clear caches": "Tidak dapat menghapus cache",
   "Could not complete the update. Try again.": "Tidak dapat menyelesaikan pembaruan. Coba lagi.",
-  "Could not connect Google Calendar": "Tidak dapat menghubungkan Google Kalender",
   "Could not connect the computer": "Tidak dapat menghubungkan komputer",
   "Could not connect to the runtime. Reconnecting automatically.": "Tidak dapat terhubung ke runtime. Menghubungkan ulang secara otomatis.",
   "Could not connect {name}": "Tidak dapat menghubungkan {name}",

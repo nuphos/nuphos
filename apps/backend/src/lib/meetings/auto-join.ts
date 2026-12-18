@@ -36,7 +36,12 @@ export type GoogleMeetCalendarAccountOption = {
   supportsAutoJoin: boolean
   reconnectRequired: boolean
 }
-export type GoogleMeetBotOption = { sessionId: string; title: string; avatar?: string }
+export type GoogleMeetBotOption = {
+  sessionId: string
+  title: string
+  avatar?: string
+  avatarBackground?: string
+}
 export type GoogleMeetAutoJoinState = {
   configured: boolean
   triggersConfigured: boolean
@@ -56,28 +61,15 @@ export type UpdateGoogleMeetAutoJoinInput = {
 }
 
 function triggerSummary(trigger: AgentTrigger | null, bots: GoogleMeetBotOption[]) {
-  if (!trigger)
-    return {
-      enabled: false,
-      botSessionId: null,
-      credentialId: null,
-      triggerId: null,
-      pausedReason: null,
-    }
-  const activeBot =
-    trigger.targetSessionId && bots.some((bot) => bot.sessionId === trigger.targetSessionId)
-      ? trigger.targetSessionId
-      : null
+  const target = trigger?.targetSessionId
+  const activeBot = target && bots.some((bot) => bot.sessionId === target) ? target : null
 
   return {
-    enabled: Boolean(trigger.enabled && activeBot),
+    enabled: Boolean(trigger?.enabled && activeBot),
     botSessionId: activeBot,
-    credentialId: trigger.composio?.credentialId ?? null,
-    triggerId: trigger._id ? trigger._id.toHexString() : null,
-    pausedReason:
-      !trigger.enabled && trigger.executionAuthorizationError
-        ? trigger.executionAuthorizationError
-        : null,
+    credentialId: trigger?.composio?.credentialId ?? null,
+    triggerId: trigger?._id ? trigger._id.toHexString() : null,
+    pausedReason: (trigger && !trigger.enabled && trigger.executionAuthorizationError) || null,
   }
 }
 
@@ -108,7 +100,7 @@ export async function getGoogleMeetAutoJoinState(
           kind: { $ne: 'channel' },
           avatar: { $exists: true },
         },
-        { projection: { sessionId: 1, title: 1, avatar: 1 } },
+        { projection: { sessionId: 1, title: 1, avatar: 1, avatarBackground: 1 } },
       )
       .sort({ updatedAt: -1 })
       .toArray(),
@@ -125,6 +117,7 @@ export async function getGoogleMeetAutoJoinState(
     sessionId: doc.sessionId,
     title: doc.title || 'Bot',
     ...(doc.avatar ? { avatar: doc.avatar } : {}),
+    ...(doc.avatarBackground ? { avatarBackground: doc.avatarBackground } : {}),
   }))
 
   return {

@@ -74,6 +74,7 @@ export function IntegrationCatalog({
   loading,
   filter,
   onFilterChange,
+  initialPersonalProvider = null,
   onAdd,
   onOpen,
   onOpenSettingsSection,
@@ -86,6 +87,7 @@ export function IntegrationCatalog({
   loading: boolean
   filter: string
   onFilterChange: (filter: string) => void
+  initialPersonalProvider?: PersonalCredentialProvider | null
   onAdd: (key: AddIntegrationKey) => void
   onOpen: (rows: IntegrationPlatformRow[]) => void
   onOpenSettingsSection: (section: string) => void
@@ -101,7 +103,7 @@ export function IntegrationCatalog({
     ),
   })).filter((category) => category.items.length > 0 || category.personalItems.length > 0)
   const personal = useMemo(() => matchingPersonalConnectors(searchTerms(filter)), [filter])
-  const [personalProvider, setPersonalProvider] = useState<PersonalCredentialProvider | null>(null)
+  const [personalProvider, setPersonalProvider] = useState(initialPersonalProvider)
   const credentialsQuery = useQuery({
     queryKey: ['catalog-personal-credentials', personalProvider],
     queryFn: () => api.atlasListPersonalCredentials(),

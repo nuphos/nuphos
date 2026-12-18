@@ -120,6 +120,7 @@ function seedCalendarAndBots() {
       teamId: TEAM_ID,
       title: 'NoteTaker',
       avatar: '07-ada',
+      avatarBackground: 'sky',
       updatedAt: new Date('2026-12-10T00:00:00Z'),
     },
     {
@@ -173,6 +174,12 @@ describe('Google Meet calendar auto-join', () => {
       'bot-a',
       'bot-b',
     ])
+    expect(initial.bots.find((bot) => bot.sessionId === 'bot-a')).toEqual({
+      sessionId: 'bot-a',
+      title: 'NoteTaker',
+      avatar: '07-ada',
+      avatarBackground: 'sky',
+    })
     expect(initial.calendarAccounts).toEqual([
       { id: credId, login: 'alex@acme.dev', supportsAutoJoin: true, reconnectRequired: false },
     ])

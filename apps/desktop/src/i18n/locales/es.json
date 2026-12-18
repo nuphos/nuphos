@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "No se pudo comprobar el estado del inicio de sesión. Reintentando…",
   "Could not clear caches": "No se pudieron borrar las cachés",
   "Could not complete the update. Try again.": "No se pudo completar la actualización. Vuelve a intentarlo.",
-  "Could not connect Google Calendar": "No se pudo conectar Google Calendar",
   "Could not connect the computer": "No se pudo conectar el ordenador",
   "Could not connect to the runtime. Reconnecting automatically.": "No se pudo conectar con el entorno de ejecución. Reconectando automáticamente.",
   "Could not connect {name}": "No se pudo conectar {name}",

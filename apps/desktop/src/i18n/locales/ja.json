@@ -1172,7 +1172,6 @@
   "Could not check sign-in status. Retrying…": "サインイン状態を確認できませんでした。再試行しています…",
   "Could not clear caches": "キャッシュを消去できませんでした",
   "Could not complete the update. Try again.": "アップデートを完了できませんでした。もう一度お試しください。",
-  "Could not connect Google Calendar": "Googleカレンダーを連携できませんでした",
   "Could not connect the computer": "コンピューターを接続できませんでした",
   "Could not connect to the runtime. Reconnecting automatically.": "ランタイムに接続できませんでした。自動的に再接続しています。",
   "Could not connect {name}": "{name} に接続できませんでした",
