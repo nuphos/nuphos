@@ -77,9 +77,9 @@ If `ac /teams/$TEAM/sentry-accounts` returns an empty list, tell the user a team
 admin needs to connect Sentry first (Cloud → Integrations → Add → Sentry). You
 cannot bind it for them.
 
-If `setup-credentials.sh` returns **403**, the user isn't on this binding's
-access allow-list — ask a team admin to grant them access, or enable a
-different account. **404** means the binding was deleted — re-list accounts. The
+If `setup-credentials.sh` returns **403**, this binding is another member's
+personal connector — ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different account. **404** means the binding was deleted — re-list accounts. The
 access token is refreshed by the backend; re-run `setup-credentials.sh` if a
 call later returns 401.
 

@@ -74,11 +74,11 @@ bash skills/gcloud/scripts/install.sh
 ### HTTP 403
 
 If `setup-credentials.sh` returns HTTP 403, your member account does not have
-Access to the selected service account binding, or the service account was not
-selected for this agent session. Ask a team admin to add your member account to
-the binding's Access allow list in Settings -> Connectors, or choose another
-service account already enabled for this session. Retry the setup command after
-the allow list changes.
+access to the selected service account binding: it is another member's personal
+connector, or the service account was not selected for this agent session. Ask
+the member who connected it to choose **Switch to shared connector** in
+Connectors (only they can, not a team admin), or choose another service account
+already enabled for this session. Retry the setup command after it is shared.
 
 ### Connector service account missing (`gcp_connector_missing`)
 
