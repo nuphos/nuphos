@@ -15,12 +15,22 @@ struct RuntimesPage: View {
     /// The Box its owner asked to delete, until they confirm.
     @State private var deleting: AgentDevice?
     @State private var deleteFailure: String?
+    /// A runtime the viewer asked to remove from the list, until they confirm.
+    @State private var removingRuntime: RemovalTarget?
+    @State private var removingRuntimeId: String?
+    @State private var removeFailure: String?
     /// Each computer's software by device, for its header's chip and its sheet.
     @State private var updates: [String: ComputerUpdate.Status.Update] = [:]
     /// The computers Nuphos restarts on for an Update asked here, by device.
     @State private var restarts: [String: ComputerUpdate.Restart] = [:]
     /// The computer whose software sheet is open.
     @State private var software: SoftwareTarget?
+
+    struct RemovalTarget: Identifiable {
+        let runtime: RuntimeInstance
+        let isBox: Bool
+        var id: String { runtime.id }
+    }
 
     struct SoftwareTarget: Identifiable {
         let deviceId: String
@@ -132,6 +142,23 @@ struct RuntimesPage: View {
         ) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text($0) }
+        .alert(
+            "Remove \(removingRuntime?.runtime.label ?? "")?",
+            isPresented: Binding(get: { removingRuntime != nil }, set: { if !$0 { removingRuntime = nil } }),
+            presenting: removingRuntime
+        ) { target in
+            Button("Remove Runtime", role: .destructive) { Task { await remove(target) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { target in
+            Text(RuntimeRemoval.description(for: target.runtime, isBox: target.isBox))
+        }
+        .alert(
+            "Could not remove runtime",
+            isPresented: Binding(get: { removeFailure != nil }, set: { if !$0 { removeFailure = nil } }),
+            presenting: removeFailure
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text($0) }
         // A Box's runtimes join once it is up, and leave when it pauses: read them again then.
         .onChange(of: store.agentDevices.map { $0.box?.state ?? "" }) { _, _ in
             Task { await store.loadRuntimes() }
@@ -168,6 +195,21 @@ struct RuntimesPage: View {
         }
     }
 
+    private func remove(_ target: RemovalTarget) async {
+        guard let team = store.selectedTeam, removingRuntimeId == nil else { return }
+        guard let request = RuntimeRemoval.request(for: target.runtime, teamId: team.id) else { return }
+        removingRuntimeId = target.runtime.id
+        defer { removingRuntimeId = nil }
+        do {
+            _ = try await AgentChatAPI.send(
+                "DELETE", request.path, query: request.query,
+                token: store.token, body: JSONValue?.none, timeout: 60)
+            await store.loadRuntimes()
+        } catch {
+            removeFailure = error.localizedDescription
+        }
+    }
+
     private var list: some View {
         List {
             #if os(iOS) && !NUPHOS_SHARE_EXTENSION
@@ -197,12 +239,23 @@ struct RuntimesPage: View {
                     // on and online they could not answer, so they stay out of sight.
                     if !waitsForThisIPhone(box) {
                         ForEach(box.agents) { runtime in
+                            let removable = store.selectedTeam.map { box.canRemove(runtime, administrator: $0.isAdministrator) } == true
+                                && box.device.map { restarts[$0.deviceId] == nil } != false
+                                && removingRuntimeId == nil
                             NavigationLink {
                                 RuntimeDestination(runtime: runtime).environment(store)
                             } label: {
                                 SelectorAgentRow(runtime: runtime, quota: store.quotas[runtime.id], selected: false, updating: updating(runtime, in: box))
                             }
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if removable {
+                                    Button("Remove", role: .destructive) {
+                                        removingRuntime = .init(runtime: runtime, isBox: box.device?.box != nil)
+                                    }
+                                    .tint(.red)
+                                }
+                            }
                         }
                         if box.agents.isEmpty, let device = box.device, device.box == nil, !device.canAddRuntime {
                             Text(device.access == "use"
@@ -373,11 +426,14 @@ private struct RuntimeDestination: View {
 
     var body: some View {
         if let team = store.selectedTeam {
+            let device = runtime.local.flatMap { local in store.agentDevices.first { $0.deviceId == local.deviceId } }
             if runtime.tier == .cloud, team.isAdministrator {
                 AgentDetailView(team: team, runtime: runtime)
-            } else if SelectorBox.grouped(store.runtimes, devices: store.agentDevices)
-                .first(where: { $0.agents.contains(runtime) })?.canSignIn(runtime, administrator: team.isAdministrator) == true {
-                AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false)
+            } else if SelectorBox.canSignIn(local: runtime.local != nil, device: device, administrator: team.isAdministrator) {
+                AgentSetupView(
+                    team: team, runtime: runtime, selectOnCompletion: false,
+                    canRemove: SelectorBox.canRemove(runtime, device: device, administrator: team.isAdministrator),
+                    isBox: device?.box != nil)
             } else {
                 AgentSignInInstructions(runtime: runtime, teammate: runtime.local.map { $0.ownerUserId != store.userId } ?? false)
             }

@@ -25,6 +25,8 @@ struct AgentSetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     let team: Team
     private let selectOnCompletion: Bool
+    private let canRemove: Bool
+    private let isBox: Bool
     private let runtime: RuntimeInstance
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
@@ -41,10 +43,16 @@ struct AgentSetupView: View {
     /// The one sign-in recheck running; a new one replaces it.
     @State private var recheck: Task<Void, Never>?
     @State private var confirmingSignInAgain = false
+    @State private var confirmingRemoval = false
 
-    init(team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil, selectOnCompletion: Bool = true) {
+    init(
+        team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
+        selectOnCompletion: Bool = true, canRemove: Bool = false, isBox: Bool = false
+    ) {
         self.team = team
         self.selectOnCompletion = selectOnCompletion
+        self.canRemove = canRemove
+        self.isBox = isBox
         self.runtime = runtime
         _login = State(initialValue: login)
     }
@@ -55,12 +63,13 @@ struct AgentSetupView: View {
         (.dsh, "DeepSeek"),
     ]
 
+    private var currentRuntime: RuntimeInstance { store.runtimes.first { $0.id == runtime.id } ?? runtime }
     private var connected: Bool { login?.state == "connected" }
     /// A computer's runtime that is signed in already. Signing in again first signs it out,
     /// so this shows its status and asks before that (#7530). One its quota says needs a sign-in is not.
     private var signedIn: Bool {
         login == nil && !agentStarting && store.quotas[runtime.id]?.needsSignIn != true
-            && (store.runtimes.first { $0.id == runtime.id } ?? runtime).local?.signedIn == true
+            && currentRuntime.local?.signedIn == true
     }
     private var needsCode: Bool { login?.needsAnswer == true && login?.step?.kind != "choose" }
     private var trimmedCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -102,7 +111,21 @@ struct AgentSetupView: View {
 
     var body: some View {
         Form {
-            signIn(runtime)
+            signIn(currentRuntime)
+            if canRemove, !agentStarting, login?.pending != true, !connected {
+                Section {
+                    Button("Remove Runtime", role: .destructive) { confirmingRemoval = true }
+                        .frame(maxWidth: .infinity)
+                        .disabled(busy)
+                        .accessibilityIdentifier("remove-runtime-button")
+                }
+                .alert("Remove \(currentRuntime.label)?", isPresented: $confirmingRemoval) {
+                    Button("Remove Runtime", role: .destructive) { removeRuntime() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(RuntimeRemoval.description(for: currentRuntime, isBox: isBox))
+                }
+            }
             if let error {
                 Section { Label(error, image: "lucide-triangle-alert").foregroundStyle(.red).font(.footnote) }
             }
@@ -410,6 +433,22 @@ struct AgentSetupView: View {
             do {
                 self.login = try await WorkspaceAPI.request(path(runtime) + "/login/code", token: token, method: "POST", body: .object(["attemptId": .string(login.attemptId), "code": .string(trimmedCode)]))
                 code = ""
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func removeRuntime() {
+        guard let token = auth.token, !busy else { return }
+        guard let request = RuntimeRemoval.request(for: currentRuntime, teamId: team.id) else { return }
+        busy = true; error = nil
+        Task {
+            defer { busy = false }
+            do {
+                _ = try await AgentChatAPI.send(
+                    "DELETE", request.path, query: request.query,
+                    token: token, body: JSONValue?.none, timeout: 60)
+                await store.loadRuntimes()
+                dismiss()
             } catch { self.error = error.localizedDescription }
         }
     }

@@ -1015,6 +1015,58 @@
         }
       }
     },
+    "%@ is offline. The runtime leaves this team now, and %@ deletes it and its sign-in the next time it connects." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ está sin conexión. El entorno de ejecución sale de este equipo ahora, y %2$@ lo eliminará junto con su inicio de sesión la próxima vez que se conecte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est hors ligne. L’environnement d’exécution quitte cette équipe dès maintenant, et %2$@ le supprimera avec sa connexion lors de sa prochaine connexion."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ sedang offline. Runtime langsung dihapus dari tim ini, dan %2$@ akan menghapusnya beserta info masuknya saat terhubung lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はオフラインです。ランタイムはこのチームからすぐに削除され、%2$@ が次に接続したときにランタイムとそのサインイン情報が削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 기기가 오프라인 상태입니다. 런타임은 지금 이 팀에서 제거되며, %2$@ 기기가 다음에 연결될 때 런타임과 로그인 정보가 삭제됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ออฟไลน์อยู่ รันไทม์จะถูกนำออกจากทีมนี้ทันที และ %2$@ จะลบรันไทม์และการลงชื่อเข้าใช้ในครั้งถัดไปที่เชื่อมต่อ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 目前离线。该运行环境会立即从此团队移除，%2$@ 下次连接时会删除它及其登录信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 目前離線。此執行環境會立即從這個團隊移除，%2$@ 下次連線時會刪除它及其登入資訊。"
+          }
+        }
+      }
+    },
     "%@ is paused. It resumes when you send." : {
       "localizations" : {
         "es" : {
@@ -18833,6 +18885,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法開啟瀏覽器。"
+          }
+        }
+      }
+    },
+    "Could not remove runtime" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo quitar el entorno de ejecución"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de retirer l’environnement d’exécution"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat menghapus runtime"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランタイムを削除できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "런타임을 제거할 수 없습니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถนำรันไทม์ออก"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移除运行环境"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法移除執行環境"
           }
         }
       }
@@ -60837,6 +60941,110 @@
         }
       }
     },
+    "This removes %@ and its settings from %@. The CLI sign-in on %@ is yours and stays." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto elimina %1$@ y su configuración de %2$@. El inicio de sesión de la CLI en %3$@ es tuyo y se mantiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela supprime %1$@ et ses paramètres de %2$@. La connexion de la CLI sur %3$@ vous appartient et reste en place."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini menghapus %1$@ beserta pengaturannya dari %2$@. Login CLI di %3$@ adalah milik Anda dan tetap ada."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ から %1$@ とその設定を削除します。%3$@ の CLI のサインインはあなたのものなので、そのまま残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@에서 %1$@과(와) 설정을 제거합니다. %3$@의 CLI 로그인은 사용자의 것이므로 그대로 유지됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการนี้จะลบ %1$@ และการตั้งค่าออกจาก %2$@ การลงชื่อเข้าใช้ CLI บน %3$@ เป็นของคุณและจะยังคงอยู่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会从 %2$@ 移除 %1$@ 及其设置。%3$@ 上的 CLI 登录属于你，会保持不变。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會從 %2$@ 移除 %1$@ 及其設定。%3$@ 上的 CLI 登入屬於你，會保留不變。"
+          }
+        }
+      }
+    },
+    "This removes the runtime and its sign-in from %@. Your conversation history stays in Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto quita el entorno de ejecución y su inicio de sesión de %@. Tu historial de conversaciones se conserva en Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela retire l’environnement d’exécution et sa connexion de %@. L’historique de vos conversations reste dans Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini menghapus runtime dan info masuknya dari %@. Riwayat percakapan Anda tetap ada di Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ からランタイムとそのサインイン情報を削除します。会話履歴は Nuphos に残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 기기에서 런타임과 로그인 정보가 제거됩니다. 대화 기록은 Nuphos에 유지됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการนี้จะนำรันไทม์และการลงชื่อเข้าใช้ออกจาก %@ ประวัติบทสนทนาของคุณยังคงอยู่ใน Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作将从 %@ 移除该运行环境及其登录信息。你的对话历史记录会保留在 Nuphos 中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會從 %@ 移除此執行環境及其登入資訊。你的對話記錄會保留在 Nuphos 中。"
+          }
+        }
+      }
+    },
     "This runtime is no longer available in this team. Switch to another runtime to continue." : {
       "localizations" : {
         "es" : {
@@ -61093,6 +61301,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法匯入這個分享的內容。沒有傳送任何東西。"
+          }
+        }
+      }
+    },
+    "This signs %@ out on %@ and deletes its CLI history and settings there. Tasks on it stop working; their history stays in Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto cierra la sesión de %1$@ en %2$@ y elimina allí su historial de la CLI y su configuración. Las tareas que lo usan dejan de funcionar; su historial se conserva en Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela déconnecte %1$@ sur %2$@ et y supprime son historique CLI et ses paramètres. Les tâches qui l’utilisent cessent de fonctionner ; leur historique reste dans Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini mengeluarkan %1$@ di %2$@ dan menghapus riwayat CLI serta pengaturannya di sana. Tugas di sana berhenti bekerja; riwayatnya tetap ada di Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ で %1$@ からサインアウトし、CLI の履歴と設定を削除します。そのランタイムのタスクは動作しなくなりますが、履歴は Nuphos に残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 기기의 %1$@ 런타임에서 로그아웃하고 해당 기기의 CLI 기록과 설정을 삭제합니다. 이 런타임의 작업은 작동을 멈추며, 기록은 Nuphos에 유지됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการนี้จะออกจากระบบ %1$@ บน %2$@ และลบประวัติ CLI และการตั้งค่าบนเครื่องนั้น งานบนรันไทม์นี้จะหยุดทำงาน แต่ประวัติยังคงอยู่ใน Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作将在 %2$@ 上退出 %1$@ 的登录，并删除其 CLI 历史记录和设置。其上的任务将停止工作，历史记录会保留在 Nuphos 中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會在 %2$@ 上登出 %1$@，並刪除其 CLI 歷史記錄與設定。其上的任務將停止運作，歷史記錄則會保留在 Nuphos 中。"
+          }
+        }
+      }
+    },
+    "This signs %@ out on %@ and deletes its settings there. Tasks on it stop working; their history stays in Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto cierra la sesión de %1$@ en %2$@ y elimina allí su configuración. Las tareas que lo usan dejan de funcionar; su historial se conserva en Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela déconnecte %1$@ sur %2$@ et y supprime ses paramètres. Les tâches qui l’utilisent cessent de fonctionner ; leur historique reste dans Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini mengeluarkan %1$@ di %2$@ dan menghapus pengaturannya di sana. Tugas di sana berhenti bekerja; riwayatnya tetap ada di Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ で %1$@ からサインアウトし、その設定を削除します。そのランタイムのタスクは動作しなくなりますが、履歴は Nuphos に残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 기기의 %1$@ 런타임에서 로그아웃하고 해당 기기의 설정을 삭제합니다. 이 런타임의 작업은 작동을 멈추며, 기록은 Nuphos에 유지됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการนี้จะออกจากระบบ %1$@ บน %2$@ และลบการตั้งค่าบนเครื่องนั้น งานบนรันไทม์นี้จะหยุดทำงาน แต่ประวัติยังคงอยู่ใน Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作将在 %2$@ 上退出 %1$@ 的登录并删除其设置。其上的任务将停止工作，历史记录会保留在 Nuphos 中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會在 %2$@ 上登出 %1$@ 並刪除其設定。其上的任務將停止運作，歷史記錄則會保留在 Nuphos 中。"
           }
         }
       }

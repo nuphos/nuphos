@@ -28,6 +28,10 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
     enum Status: String, Codable, Sendable { case active, disabled }
 
     struct Local: Codable, Equatable, Hashable, Sendable {
+        struct Box: Codable, Equatable, Hashable, Sendable {
+            let provider: String
+        }
+
         let ownerUserId: String
         let deviceId: String
         let deviceLabel: String
@@ -39,6 +43,10 @@ struct RuntimeInstance: Codable, Identifiable, Equatable, Hashable, Sendable {
         let signedIn: Bool?
         /// Present when it is a teammate's own computer shared with this person.
         var shared: Shared? = nil
+        /// Set for an added runtime beyond the computer's default one of its provider.
+        var instanceId: String? = nil
+        /// Set when this computer is a hosted computer (`instabox` / `k8s`).
+        var box: Box? = nil
     }
 
     /// How a teammate shares their computer: `approve` asks them before each conversation runs.
