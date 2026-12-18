@@ -173,7 +173,7 @@ export async function releasableConversations(
 
 /** Whether the conversation is archived: its runtime session is not resumed (#5002). */
 export async function isConversationArchived(sessionId: string, teamId: string): Promise<boolean> {
-  return (await releasableConversations([sessionId], teamId)).has(sessionId)
+  return (await releasableConversations([sessionId], teamId)).get(sessionId) === 'archived'
 }
 
 export async function setConversationPreviewAttachment(

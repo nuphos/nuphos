@@ -6,7 +6,10 @@ import { sessionWorking } from './team-openab-runtime'
 
 import type { TeamSession } from './team-openab-runtime'
 
-/** OpenAB ends an inner session idle this long (`session_ttl_hours`, its own default). */
+/**
+ * OpenAB ends an inner session idle this long (`session_ttl_hours`, its own default). A runtime
+ * configured with a longer TTL loses background wakeups armed between this and its own TTL.
+ */
 export const RUNTIME_SESSION_TTL_MS = 4 * 60 * 60 * 1000
 
 /**
