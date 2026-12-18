@@ -90,11 +90,11 @@ struct SelectorBox: Identifiable {
     static func grouped(_ agents: [RuntimeInstance], devices: [AgentDevice]) -> [SelectorBox] {
         var groups: [SelectorBox] = []
         for agent in agents {
-            let id = agent.local.map { "device:\($0.deviceId)" } ?? (agent.kind == "managed" ? "cloud" : "runtime:\(agent.id)")
+            let id = agent.local.map { "device:\($0.deviceId)" } ?? "runtime:\(agent.id)"
             if let index = groups.firstIndex(where: { $0.id == id }) { groups[index].agents.append(agent) }
             else {
                 let device = devices.first { $0.deviceId == agent.local?.deviceId }
-                groups.append(.init(id: id, label: device?.label ?? agent.local?.deviceLabel ?? (id == "cloud" ? "Cloud" : agent.label), device: device, agents: [agent]))
+                groups.append(.init(id: id, label: device?.label ?? agent.local?.deviceLabel ?? agent.label, device: device, agents: [agent]))
             }
         }
         return groups

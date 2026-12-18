@@ -17,7 +17,7 @@ final class UsageResetsUITests: XCTestCase {
         var listed = responses[runtimes] as! [String: Any], body = listed["body"] as! [String: Any]
         body["runtimes"] = (body["runtimes"] as! [Any]) + [[
             "id": "11111111-1111-4111-8111-111111111111", "provider": "claude-code",
-            "label": "Cloud Claude Code", "status": "active", "kind": "managed",
+            "label": "Cloud Claude Code", "status": "active", "kind": "external",
         ]]
         listed["body"] = body
         responses[runtimes] = listed

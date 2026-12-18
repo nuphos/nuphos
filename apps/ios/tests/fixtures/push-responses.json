@@ -27,7 +27,7 @@
           "provider": "codex",
           "label": "Preview Codex",
           "status": "active",
-          "kind": "managed"
+          "kind": "external"
         }
       ]
     }
