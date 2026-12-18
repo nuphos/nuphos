@@ -111,6 +111,16 @@ may talk a month. The cap counts minutes in blocks of up to five minutes, as
 [Voice minutes](/billing#voice-minutes) describes. Each guide shows the
 settings.
 
+## Remote desktops over WebRTC
+
+A computer's desktop reaches its viewers over your backend's WebSocket stream.
+With STUN or TURN servers set, the viewer and the computer connect peer to peer
+over WebRTC instead, through a TURN relay when a firewall blocks a direct path.
+Media stays encrypted end to end, also through the relay. If WebRTC cannot
+connect, the viewer stays on the WebSocket stream on its own. The Docker Compose
+guide runs a coturn relay with `--profile turn`; with Helm, run one on any host
+your viewers and computers can reach. Each guide shows the settings.
+
 ## Cloud accounts
 
 AWS, GCP and the other cloud providers must trust *your* backend's identity, not
