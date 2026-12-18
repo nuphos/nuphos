@@ -125,8 +125,8 @@ fun ArchivedSheet(onDismiss: () -> Unit, onOpen: (AgentConversation) -> Unit) {
     ) {
         // Full height whatever the row count, as iOS presents it.
         Column(Modifier.fillMaxSize().testTag("archived-sheet")) {
-            // `.navigationBarTitleDisplayMode(.inline)` in a sheet: a 70dp bar with the title, 17 semibold, centred
-            // 38 under the sheet's top, and Done as the confirmation action 20 from its end.
+            // `.navigationBarTitleDisplayMode(.inline)` in a sheet: the shared sheet header, with the title, 17 semibold,
+            // centred 38 under the sheet's top, and Done as the confirmation action at its end.
             NuphosSheetHeader(
                 title = stringResource(R.string.agent_archived),
                 titleModifier = Modifier.testTag("archived-title"),

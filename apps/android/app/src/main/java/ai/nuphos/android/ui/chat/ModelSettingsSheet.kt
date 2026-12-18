@@ -54,7 +54,6 @@ fun ModelSettingsSheet(store: ModelSettingsStore, onDismiss: () -> Unit) {
                     }
                 }
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.done)) }
         }
     }
 }

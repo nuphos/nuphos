@@ -192,7 +192,7 @@ class ChannelMembersFlowFixtureDeviceTest {
         compose.onNodeWithTag("chat-title").performClick()
         compose.waitUntil(10_000) { has("Jordan Lee (you)") }
         compose.onNodeWithText("Members").assertIsDisplayed()
-        compose.onNodeWithText("Leave chat").performClick()
+        compose.onNodeWithText("Leave chat").performScrollTo().performClick()
         compose.onNodeWithText("Riley Chen becomes the owner. You can come back only if someone adds you.").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         // Back on the Bots list, which says so; the chat is gone from it.
