@@ -28,7 +28,10 @@ final class ReadAloud: NSObject {
     }
     private(set) var notice: Notice?
 
-    @ObservationIgnored private let synthesizer: AVSpeechSynthesizer
+    /// The synthesizer, made and driven only on the work queue.
+    @ObservationIgnored private let speaker = Speaker { finished in
+        Task { @MainActor in ReadAloud.shared.finished(finished) }
+    }
     @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
         findVoice: { language in
             let start = Date()
@@ -61,13 +64,14 @@ final class ReadAloud: NSObject {
 
     override private init() {
         // Made on the main thread when the reader is first used, usually as a
-        // chat first shows: logged so a slow synthesizer can be told apart
-        // from a slow chat.
+        // chat first shows: logged so a slow start can be told apart from a
+        // slow chat. The synthesizer and the voices are made on the work
+        // queue, ahead of the first read, which waits behind them.
         let start = Date()
-        synthesizer = AVSpeechSynthesizer()
         super.init()
-        synthesizer.delegate = self
         observe()
+        let speaker = speaker
+        work.run { speaker.make() }
         work.warmUp()
         ReadAloud.log.notice("read_aloud ready in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
     }
@@ -122,21 +126,33 @@ final class ReadAloud: NSObject {
                 return
             }
             Self.log.notice("read_aloud speak \(speech.chunks.count, privacy: .public) chunks")
-            for chunk in speech.chunks {
+            let utterances = speech.chunks.map { chunk in
                 let utterance = AVSpeechUtterance(string: chunk)
                 utterance.voice = voice
                 utterance.postUtteranceDelay = 0.15
-                self.synthesizer.speak(utterance)
-                self.lastUtterance = utterance
+                return utterance
             }
+            self.lastUtterance = utterances.last
+            let speaker = self.speaker, queued = Utterances(all: utterances)
+            self.work.run { speaker.speak(queued.all) }
         }
     }
 
+    /// Stops the reading. Goes by the reader's own state, never by asking the
+    /// synthesizer, so the main thread does not wait on it.
     func stop() {
-        guard state != .idle || synthesizer.isSpeaking else { return }
+        guard state != .idle else { return }
         pending = nil
         lastUtterance = nil
-        synthesizer.stopSpeaking(at: .immediate)
+        let speaker = speaker
+        work.run { speaker.silence() }
+        finish()
+    }
+
+    /// The synthesizer finished an utterance: the last one ends the reading.
+    private func finished(_ utterance: ObjectIdentifier) {
+        guard let last = lastUtterance, ObjectIdentifier(last) == utterance else { return }
+        lastUtterance = nil
         finish()
     }
 
@@ -208,18 +224,44 @@ final class ReadAloud: NSObject {
     }
 }
 
-extension ReadAloud: AVSpeechSynthesizerDelegate {
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+/// Utterances made on the main thread and handed to the work queue, which
+/// alone speaks them; the main thread only keeps the last one's identity.
+nonisolated private struct Utterances: @unchecked Sendable { let all: [AVSpeechUtterance] }
+
+/// The synthesizer, made and used only on ReadAloudWork's queue: making it,
+/// and asking it anything, can block while the speech service starts, and
+/// that must not hold the main thread as a chat first shows.
+nonisolated private final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    private var synthesizer: AVSpeechSynthesizer?
+    private let finished: @Sendable (ObjectIdentifier) -> Void
+
+    init(finished: @escaping @Sendable (ObjectIdentifier) -> Void) {
+        self.finished = finished
+    }
+
+    /// On the work queue, before any read.
+    func make() {
+        let start = Date()
+        let synthesizer = AVSpeechSynthesizer()
+        synthesizer.delegate = self
+        self.synthesizer = synthesizer
+        ReadAloud.log.notice("read_aloud synthesizer made in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
+    }
+
+    func speak(_ utterances: [AVSpeechUtterance]) {
+        for utterance in utterances { synthesizer?.speak(utterance) }
+    }
+
+    func silence() {
+        synthesizer?.stopSpeaking(at: .immediate)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         ReadAloud.log.notice("read_aloud utterance started")
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         ReadAloud.log.notice("read_aloud utterance finished")
-        let id = ObjectIdentifier(utterance)
-        Task { @MainActor in
-            guard let last = self.lastUtterance, ObjectIdentifier(last) == id else { return }
-            self.lastUtterance = nil
-            self.finish()
-        }
+        finished(ObjectIdentifier(utterance))
     }
 }

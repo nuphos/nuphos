@@ -58,6 +58,9 @@ extension ReadAloudWork where Voice == String {
         await warmingUpLoadsTheVoicesOffTheMainThreadBeforeAnyLookup()
         await aLookupPastTheBoundGivesUpAndLeavesTheSessionOff()
         await aLookupWithinTheBoundIsNotCutShort()
+        await theSynthesizerIsMadeOffTheMainThreadBeforeTheVoicesAndAnyRead()
+        await speakingAndStoppingRunInTheOrderAskedWithTheSession()
+        await aStuckWarmUpLeavesTheMainThreadFree()
         if failures > 0 { print("\(failures) read aloud work test(s) failed"); exit(1) }
         print("Read aloud work tests passed")
     }
@@ -154,5 +157,53 @@ extension ReadAloudWork where Voice == String {
         try? await Task.sleep(for: .milliseconds(100))
         check(answers == ["voice en"], "answers were \(answers)")
         check(log.all == ["find en", "on"], "order was \(log.all)")
+    }
+
+    /// As the reader starts: the synthesizer is made on the queue, not the
+    /// main thread, then the voices load, then a read finds its voice.
+    @MainActor static func theSynthesizerIsMadeOffTheMainThreadBeforeTheVoicesAndAnyRead() async {
+        let log = Log()
+        let work = work(log)
+        work.run { log.add(Thread.isMainThread ? "make on main" : "make") }
+        work.warmUp()
+        _ = await withCheckedContinuation { done in work.find("en") { done.resume(returning: $0) } }
+        check(log.all == ["make", "load", "find en", "on"], "order was \(log.all)")
+    }
+
+    /// A reply spoken, then stopped: the speech follows the session's
+    /// turn-on, and the stop and turn-off follow the speech.
+    @MainActor static func speakingAndStoppingRunInTheOrderAskedWithTheSession() async {
+        let log = Log()
+        let work = work(log)
+        _ = await withCheckedContinuation { done in
+            work.find("en") { voice in
+                work.run { log.add("speak") }
+                done.resume(returning: voice)
+            }
+        }
+        work.run { log.add(Thread.isMainThread ? "stop on main" : "stop") }
+        work.deactivate()
+        _ = await withCheckedContinuation { done in work.find("none") { done.resume(returning: $0) } }
+        check(log.all == ["find en", "on", "speak", "stop", "off", "find none"], "order was \(log.all)")
+    }
+
+    /// The synthesizer or the voices stuck as the reader starts: the main
+    /// thread is not held, and a read still gives up at its bound.
+    @MainActor static func aStuckWarmUpLeavesTheMainThreadFree() async {
+        let log = Log(), loadGate = DispatchSemaphore(value: 0)
+        let work = work(log, loadGate: loadGate)
+        let start = Date()
+        work.run { log.add("make") }
+        work.warmUp()
+        check(Date().timeIntervalSince(start) < 0.05, "starting held the main thread for \(Date().timeIntervalSince(start))s")
+        let answer: String = await withCheckedContinuation { done in
+            work.prepare("en", bound: 0.1) { answer in
+                if case .voice = answer { done.resume(returning: "voice") } else { done.resume(returning: "timed out") }
+            }
+        }
+        check(answer == "timed out", "the read behind a stuck warm-up answered \(answer)")
+        loadGate.signal()
+        _ = await withCheckedContinuation { done in work.find("none") { done.resume(returning: $0) } }
+        check(log.all == ["make", "load", "find en", "find none"], "order was \(log.all)")
     }
 }

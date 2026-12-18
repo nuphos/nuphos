@@ -2,7 +2,7 @@ import Foundation
 
 /// Read aloud's blocking system calls, run off the main thread (#6007): the
 /// list of voices, which can take minutes to load the first time on a
-/// simulator, and turning the audio session on and off. They run one at a
+/// simulator, turning the audio session on and off, and the synthesizer. They run one at a
 /// time on their own serial queue, not in Swift's shared thread pool, whose
 /// few threads a handful of stuck lookups would hold up for the whole app.
 /// Calls run in the order they were asked for, so turning the session off
@@ -48,6 +48,12 @@ nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
             guard race.claim(.bound) else { return }
             MainActor.assumeIsolated { done(.timedOut) }
         }
+    }
+
+    /// Runs other work with the synthesizer, such as making it, speaking or
+    /// stopping, in order with the lookups and the session's turns.
+    func run(_ body: @escaping @Sendable () -> Void) {
+        queue.async(execute: body)
     }
 
     /// Turns the session off once everything asked for before it is done.
