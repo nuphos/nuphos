@@ -9,6 +9,8 @@ struct EditBotSheet: View {
     let instructions: String
     let save: (_ title: String?, _ face: (avatar: String, background: String)?, _ instructions: String?) async throws -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(AgentStore.self) private var store
+    @State private var pickable: Set<String>?
     @State private var name: String
     @State private var face: String
     @State private var tint: String
@@ -16,7 +18,11 @@ struct EditBotSheet: View {
     @State private var saving = false
     @State private var failure: String?
 
-    private let faces = BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+    /// A Bot keeps the face it already wears, even when the team can no longer pick it.
+    private var faces: [String] {
+        BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+            .filter { (pickable?.contains($0) ?? true) || $0 == avatar }
+    }
     private let tints = ["none"] + BotAvatars.backgrounds.keys.sorted { BotAvatars.backgroundHex($0) < BotAvatars.backgroundHex($1) }
 
     init(title: String, avatar: String, background: String?, instructions: String?,
@@ -92,6 +98,7 @@ struct EditBotSheet: View {
                 .padding(20)
             }
             .background(Theme.canvas)
+            .task { pickable = await store.pickableFaces() }
             .navigationTitle("Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

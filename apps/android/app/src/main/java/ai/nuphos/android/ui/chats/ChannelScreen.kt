@@ -309,6 +309,7 @@ fun ChannelScreen(
             canManage = shown.canManage)
     }
     val editing = editingBot
+    val pickableFaces by produceState<Set<String>?>(null, editing != null) { if (editing != null) value = store.pickableFaces() }
     if (editing != null && auth.token != null) {
         val editingOwn = editing === bot
         val editingAgent = session.agents.firstOrNull { it.sessionId == editing.sessionId }
@@ -322,6 +323,7 @@ fun ChannelScreen(
             avatar = editingAvatar,
             background = editingBackground,
             instructions = editingRow?.instructions,
+            pickable = pickableFaces,
             onSave = { nextTitle, nextFace, nextInstructions ->
                 store.saveBot(editing.sessionId, nextTitle, nextFace, nextInstructions)
                 session.refresh(force = true)

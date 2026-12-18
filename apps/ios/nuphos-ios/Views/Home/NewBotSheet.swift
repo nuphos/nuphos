@@ -8,6 +8,8 @@ struct NewBotSheet: View {
     let hasRuntime: () -> Bool
     let create: (_ title: String, _ avatar: String) async throws -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(AgentStore.self) private var store
+    @State private var pickable: Set<String>?
     @State private var name = ""
     @State private var face = BotAvatars.files[Int.random(in: 0..<BotAvatars.defaultCount)].replacingOccurrences(of: ".svg", with: "")
     @State private var creating = false
@@ -16,7 +18,9 @@ struct NewBotSheet: View {
     @FocusState private var nameFocused: Bool
 
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private let faces = BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }
+    private var faces: [String] {
+        BotAvatars.files.map { $0.replacingOccurrences(of: ".svg", with: "") }.filter { pickable?.contains($0) ?? true }
+    }
 
     var body: some View {
         NavigationStack {
@@ -60,6 +64,7 @@ struct NewBotSheet: View {
                 }
             }
             .onAppear { nameFocused = true }
+            .task { pickable = await store.pickableFaces() }
             .sheet(isPresented: $choosingRuntime, onDismiss: { if hasRuntime() { make() } }) {
                 RuntimePickerSheet()
             }
