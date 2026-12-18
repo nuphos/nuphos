@@ -106,7 +106,9 @@ try {
   for (const line of released(from, archived)) console.log(`  ${line}`)
   check(`released within one sweep window`, releasedIn < SWEEP_MS * 2)
 
-  // 2. The runtime freed its own entries: the pool reset the session the close named.
+  // 2. The runtime freed its own entries: the pool reset the session the close named. Its log
+  //    line can land just after the backend's, so wait for it.
+  await until('the pool to reset the session', async () => resets().length > resetsBefore, 10_000)
   const reset = resets().slice(resetsBefore)
 
   console.log('\nRuntime, from the OpenAB log:')
