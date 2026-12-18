@@ -31,11 +31,7 @@ export function selectorBoxes(
 
   for (const agent of listed) {
     const deviceId = agent.local?.deviceId
-    const id = deviceId
-      ? `device:${deviceId}`
-      : agent.kind === 'managed'
-        ? 'cloud'
-        : `runtime:${agent.id}`
+    const id = deviceId ? `device:${deviceId}` : `runtime:${agent.id}`
     let group = groups.get(id)
 
     if (!group) {
@@ -45,7 +41,7 @@ export function selectorBoxes(
         id,
         device,
         label:
-          device?.label ?? agent.local?.deviceLabel ?? (id === 'cloud' ? t('Cloud') : agent.label),
+          device?.label ?? agent.local?.deviceLabel ?? agent.label,
         agents: [],
         unavailable: null,
       }

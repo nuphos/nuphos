@@ -60,7 +60,7 @@ function context(runtime: AgentProvider) {
       provider: runtime,
       label: `${runtime} work`,
       status: 'active',
-      kind: 'managed',
+      kind: 'external',
       createdAt: '',
     },
     newConversationSessionConfig: {},

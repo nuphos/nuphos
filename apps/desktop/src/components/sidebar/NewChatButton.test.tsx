@@ -210,7 +210,7 @@ test('connect before creating, preserving the name and avatar when returning to 
       id: 'ready-runtime',
       provider: 'codex',
       label: 'Codex',
-      kind: 'managed',
+      kind: 'external',
       status: 'active',
       createdAt: '',
     }

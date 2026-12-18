@@ -12,7 +12,7 @@ const runtime = {
   kind: 'local',
   status: 'active',
 }
-const managed = { ...runtime, id: 'managed', kind: 'managed' }
+const managed = { ...runtime, id: 'managed', kind: 'external' }
 
 mock.module('react', () => ({
   useMemo: (fn: () => unknown) => fn(),

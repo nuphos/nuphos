@@ -89,7 +89,7 @@ const agent = (id: string, kind: RuntimeInstance['kind'], deviceId?: string) =>
 
 test("a Box's agents are the team's local agents on that device", () => {
   assert.deepEqual(
-    boxAgents('a', [agent('1', 'local', 'a'), agent('2', 'local', 'b'), agent('3', 'managed')]).map(
+    boxAgents('a', [agent('1', 'local', 'a'), agent('2', 'local', 'b'), agent('3', 'external')]).map(
       (instance) => instance.id,
     ),
     ['1'],

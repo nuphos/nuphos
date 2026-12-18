@@ -32,7 +32,7 @@ export function RuntimeActionsMenu({
   const enabled = instance.status === 'active'
   // Unknown authentication is not evidence that the agent cannot sign in.
   const canSignIn =
-    enabled && (instance.kind === 'managed' || instance.kind === 'external' || localSignIn === true)
+    enabled && (instance.kind === 'external' || localSignIn === true)
 
   return (
     <Menu>

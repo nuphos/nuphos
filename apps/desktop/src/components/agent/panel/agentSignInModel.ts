@@ -69,7 +69,7 @@ export function signInRoute({
   }
   if (!isTeamAdmin) return { kind: 'ask', name: adminName(members) }
 
-  return instance && (instance.kind === 'managed' || instance.kind === 'external')
+  return instance && instance.kind === 'external'
     ? { kind: 'dialog', instance }
     : { kind: 'none' }
 }
