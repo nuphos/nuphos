@@ -63,9 +63,9 @@ final class ReadAloudUITests: XCTestCase {
 
         try start(previous, at: .bottom)
         choose("Read aloud", on: last)
-        XCTAssertTrue(bar.waitForExistence(timeout: 5), "the other post did not start")
+        XCTAssertTrue(bar.waitForExistence(timeout: 15), "the other post did not start")
         choose("Read aloud", on: previous, at: .bottom)
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(bar.waitForExistence(timeout: 15))
         choose("Stop reading", on: previous, at: .bottom)
         XCTAssertTrue(waitGone(bar), "two posts were read at once, or stop missed")
     }
@@ -74,7 +74,7 @@ final class ReadAloudUITests: XCTestCase {
     /// app opens queued links two seconds apart: the long reply, links it
     /// ignores to wait, another Task, then the long reply again.
     func testLeavingTheChatStops() throws {
-        let waits = (1...8).map { "https://example.invalid/wait\($0)" }
+        let waits = (1...20).map { "https://example.invalid/wait\($0)" }
         launch("read-long", then: waits + [link("read-en"), link("read-long")])
         let reply = text("Step 1.")
         XCTAssertTrue(reply.waitForExistence(timeout: 15))
@@ -112,21 +112,23 @@ final class ReadAloudUITests: XCTestCase {
     /// A press that first scrolls the reply into view can land before the
     /// scroll settles, so it is tried a second time.
     private func menuItem(_ title: String, on reply: XCUIElement, at line: Line = .top) -> XCUIElement {
-        // The capsule's stop shares the label; it is not a menu entry.
-        let entry = NSPredicate(format: "label == %@ AND identifier != 'read-aloud.stop'", title)
-        let any = NSPredicate(format: "(label == 'Read aloud' OR label == 'Stop reading') AND identifier != 'read-aloud.stop'")
+        // Context menu entries show as buttons, selection menu entries as menu
+        // items. The capsule's stop shares the label; it is not a menu entry.
+        let kinds = "(elementType == \(XCUIElement.ElementType.button.rawValue) OR elementType == \(XCUIElement.ElementType.menuItem.rawValue)) AND identifier != 'read-aloud.stop'"
+        let entry = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "\(kinds) AND label == %@", title)).firstMatch
+        let any = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "\(kinds) AND (label == 'Read aloud' OR label == 'Stop reading')")).firstMatch
         for _ in 1...2 {
             let point = line == .top
                 ? reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
                 : reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 1)).withOffset(CGVector(dx: 0, dy: -12))
             point.press(forDuration: 1.2)
-            // Context menu entries show as buttons, selection menu entries as menu items.
-            guard app.buttons.matching(any).firstMatch.waitForExistence(timeout: 3)
-                    || app.menuItems.matching(any).firstMatch.exists else { continue }
-            let button = app.buttons.matching(entry).firstMatch
-            return button.waitForExistence(timeout: 1) ? button : app.menuItems.matching(entry).firstMatch
+            // A slow simulator can take seconds to show the menu.
+            if any.waitForExistence(timeout: 8) { break }
         }
-        return app.menuItems.matching(entry).firstMatch
+        _ = entry.waitForExistence(timeout: 2)
+        return entry
     }
 
     private func choose(_ title: String, on reply: XCUIElement, at line: Line = .top) {
@@ -138,7 +140,11 @@ final class ReadAloudUITests: XCTestCase {
     /// Chooses Read aloud and waits for the capsule; skips when the device has no voice for it.
     private func start(_ reply: XCUIElement, at line: Line = .top) throws {
         choose("Read aloud", on: reply, at: line)
-        if bar.waitForExistence(timeout: 5) { return }
+        // The capsule shows at once; it gives way to a notice when no voice is found.
+        if bar.waitForExistence(timeout: 15) {
+            if notice.waitForExistence(timeout: 1) { throw XCTSkip("No voice to read with: \(notice.label)") }
+            return
+        }
         if notice.exists { throw XCTSkip("No voice to read with: \(notice.label)") }
         XCTFail("Read aloud neither started reading nor showed a notice")
     }

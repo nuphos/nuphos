@@ -29,6 +29,8 @@ final class ReadAloud: NSObject {
 
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private var lastUtterance: AVSpeechUtterance?
+    /// The read waiting for its voice; cleared or replaced to cancel it.
+    @ObservationIgnored private var pending: UUID?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     override private init() {
@@ -55,7 +57,8 @@ final class ReadAloud: NSObject {
         state != .idle && self.sessionId == sessionId ? 52 : 0
     }
 
-    /// Reads the reply, replacing whatever was being read.
+    /// Reads the reply, replacing whatever was being read. The reply counts as
+    /// being read at once, so the capsule can stop it while the voice is found.
     func read(_ markdown: String, messageId: String, sessionId: String) {
         stop()
         let speech = ReadAloudText.speech(from: markdown)
@@ -63,26 +66,36 @@ final class ReadAloud: NSObject {
             notice = Notice(text: String(localized: "This reply has nothing to read aloud."), sessionId: sessionId)
             return
         }
-        guard let voice = Self.voice(for: speech.language) else {
-            let name = Locale.current.localizedString(forIdentifier: speech.language) ?? speech.language
-            notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
-            return
-        }
-        activateAudioSession()
-        for chunk in speech.chunks {
-            let utterance = AVSpeechUtterance(string: chunk)
-            utterance.voice = voice
-            utterance.postUtteranceDelay = 0.15
-            synthesizer.speak(utterance)
-            lastUtterance = utterance
-        }
         self.messageId = messageId
         self.sessionId = sessionId
         state = .speaking
+        let request = UUID()
+        pending = request
+        Task {
+            let found = await Self.voice(for: speech.language)
+            // Stopped, or another reply asked for, while the voice was found.
+            guard pending == request else { return }
+            pending = nil
+            guard let voice = found.voice else {
+                finish()
+                let name = Locale.current.localizedString(forIdentifier: speech.language) ?? speech.language
+                notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
+                return
+            }
+            activateAudioSession()
+            for chunk in speech.chunks {
+                let utterance = AVSpeechUtterance(string: chunk)
+                utterance.voice = voice
+                utterance.postUtteranceDelay = 0.15
+                synthesizer.speak(utterance)
+                lastUtterance = utterance
+            }
+        }
     }
 
     func stop() {
         guard state != .idle || synthesizer.isSpeaking else { return }
+        pending = nil
         lastUtterance = nil
         synthesizer.stopSpeaking(at: .immediate)
         finish()
@@ -102,9 +115,18 @@ final class ReadAloud: NSObject {
 
     // MARK: - Voices
 
+    /// A voice handed back from the background lookup.
+    struct FoundVoice: @unchecked Sendable { let voice: AVSpeechSynthesisVoice? }
+
+    /// Looks the voice up off the main thread: the first list of voices in a
+    /// process can take long to load, and the menu would freeze meanwhile.
+    static func voice(for language: String) async -> FoundVoice {
+        await Task.detached(priority: .userInitiated) { FoundVoice(voice: bestVoice(for: language)) }.value
+    }
+
     /// The best installed voice for the language, else one for the same
     /// language in another region (a zh-CN voice reads Traditional text too).
-    static func voice(for language: String) -> AVSpeechSynthesisVoice? {
+    nonisolated static func bestVoice(for language: String) -> AVSpeechSynthesisVoice? {
         let voices = AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.voiceTraits.contains(.isNoveltyVoice) == false }
         let base = language.split(separator: "-").first.map(String.init) ?? language
