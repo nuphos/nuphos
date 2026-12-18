@@ -300,7 +300,7 @@ private struct ChatGPTDeviceCodeGuide: View {
                 }
                 VStack(alignment: .leading, spacing: 16) {
                     step(1, "Open ChatGPT on the web, tap your profile picture, then Settings.")
-                    step(2, "Open Security and turn on device code authorization.")
+                    step(2, "In Settings, open Security and turn on the device code login switch (its name mentions Codex).")
                     step(3, "Come back here. You copy a code and approve it in ChatGPT.")
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -311,7 +311,7 @@ private struct ChatGPTDeviceCodeGuide: View {
                           image: "lucide-triangle-alert")
                         .font(.footnote).foregroundStyle(Theme.attention)
                     Button {
-                        UIPasteboard.general.string = String(localized: "Please turn on device code authorization in our ChatGPT workspace settings (Settings, then Security), so I can connect my account to Nuphos.")
+                        UIPasteboard.general.string = String(localized: "Please turn on device code login for Codex in our ChatGPT workspace settings (Settings, then Security), so I can connect my account to Nuphos.")
                         copied = true
                     } label: {
                         Text(copied ? "Copied" : "Copy note for your administrator").font(.footnote.weight(.medium))

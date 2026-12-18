@@ -39861,58 +39861,6 @@
         }
       }
     },
-    "Open Security and turn on device code authorization." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Seguridad y activa la autorización con código de dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Sécurité et activez l’autorisation par code d’appareil."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka Keamanan lalu aktifkan otorisasi kode perangkat."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「セキュリティ」を開き、デバイスコード認証をオンにします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보안을 열고 기기 코드 인증을 켜세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "เปิดความปลอดภัย แล้วเปิดการให้สิทธิ์ด้วยรหัสอุปกรณ์"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开“安全”，并开启设备代码授权。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟「安全性」，並開啟裝置代碼授權。"
-          }
-        }
-      }
-    },
     "Open Settings" : {
       "localizations" : {
         "es" : {
@@ -42686,58 +42634,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plaud 已連接。請摘要我最近的一段錄音。"
-          }
-        }
-      }
-    },
-    "Please turn on device code authorization in our ChatGPT workspace settings (Settings, then Security), so I can connect my account to Nuphos." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa la autorización con código de dispositivo en los ajustes de nuestro espacio de trabajo de ChatGPT (Ajustes y luego Seguridad), para que pueda conectar mi cuenta a Nuphos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merci d’activer l’autorisation par code d’appareil dans les paramètres de notre espace de travail ChatGPT (Paramètres, puis Sécurité), afin que je puisse connecter mon compte à Nuphos."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mohon aktifkan otorisasi kode perangkat di pengaturan workspace ChatGPT kita (Pengaturan, lalu Keamanan), agar saya dapat menghubungkan akun saya ke Nuphos."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT ワークスペースの設定（設定、セキュリティ）で、デバイスコード認証をオンにしてください。アカウントを Nuphos に接続するために必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT 워크스페이스 설정(설정, 보안)에서 기기 코드 인증을 켜 주세요. 제 계정을 Nuphos에 연결하는 데 필요합니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "กรุณาเปิดการให้สิทธิ์ด้วยรหัสอุปกรณ์ในการตั้งค่าเวิร์กสเปซ ChatGPT ของเรา (การตั้งค่า แล้วเลือกความปลอดภัย) เพื่อให้ฉันเชื่อมต่อบัญชีกับ Nuphos ได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在我们的 ChatGPT 工作区设置（设置，然后安全）中开启设备代码授权，这样我才能把账号连接到 Nuphos。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在我們的 ChatGPT 工作區設定（設定，然後安全性）中開啟裝置代碼授權，這樣我才能把帳號連線到 Nuphos。"
           }
         }
       }
@@ -74595,6 +74491,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你可以使用這台電腦，但無法變更它。請讓它的擁有者連線 AI 訂閱。"
+          }
+        }
+      }
+    },
+    "In Settings, open Security and turn on the device code login switch (its name mentions Codex)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes, abre Seguridad y activa el interruptor de inicio de sesión con código de dispositivo (su nombre menciona Codex)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Paramètres, ouvrez Sécurité et activez l’option de connexion par code d’appareil (son nom mentionne Codex)."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di Pengaturan, buka Keamanan lalu aktifkan sakelar masuk dengan kode perangkat (namanya menyebut Codex)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定」の「セキュリティ」を開き、デバイスコードでのログインのスイッチをオンにします（名前に Codex が含まれます）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 보안을 열고 기기 코드 로그인 스위치를 켜세요(이름에 Codex가 들어 있습니다)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ในการตั้งค่า เปิดความปลอดภัย แล้วเปิดสวิตช์เข้าสู่ระบบด้วยรหัสอุปกรณ์ (ชื่อมีคำว่า Codex)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“设置”中打开“安全”，开启设备代码登录的开关（名称里含有 Codex）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「設定」的「安全性」中，開啟「啟用 Codex、Excel、PowerPoint 和 Word 的裝置代碼登入」開關。"
+          }
+        }
+      }
+    },
+    "Please turn on device code login for Codex in our ChatGPT workspace settings (Settings, then Security), so I can connect my account to Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa el inicio de sesión con código de dispositivo para Codex en los ajustes de nuestro espacio de trabajo de ChatGPT (Ajustes y luego Seguridad), para que pueda conectar mi cuenta a Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci d’activer la connexion par code d’appareil pour Codex dans les paramètres de notre espace de travail ChatGPT (Paramètres, puis Sécurité), afin que je puisse connecter mon compte à Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mohon aktifkan masuk dengan kode perangkat untuk Codex di pengaturan workspace ChatGPT kita (Pengaturan, lalu Keamanan), agar saya dapat menghubungkan akun saya ke Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT ワークスペースの設定（設定、セキュリティ）で、Codex のデバイスコードによるログインをオンにしてください。アカウントを Nuphos に接続するために必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT 워크스페이스 설정(설정, 보안)에서 Codex용 기기 코드 로그인을 켜 주세요. 제 계정을 Nuphos에 연결하는 데 필요합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรุณาเปิดการเข้าสู่ระบบด้วยรหัสอุปกรณ์สำหรับ Codex ในการตั้งค่าเวิร์กสเปซ ChatGPT ของเรา (การตั้งค่า แล้วเลือกความปลอดภัย) เพื่อให้ฉันเชื่อมต่อบัญชีกับ Nuphos ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在我们的 ChatGPT 工作区设置（设置，然后安全）中开启 Codex 的设备代码登录，这样我才能把账号连接到 Nuphos。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在我們的 ChatGPT 工作區設定（設定，然後安全性）中開啟 Codex 的裝置代碼登入，這樣我才能把帳號連線到 Nuphos。"
           }
         }
       }
