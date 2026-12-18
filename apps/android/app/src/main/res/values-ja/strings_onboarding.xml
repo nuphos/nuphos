@@ -149,7 +149,7 @@
     <string name="onboarding_ai_gpt_admin">Team または Enterprise アカウントですか？ワークスペースの管理者が先にオンにする必要があります。項目が見つからない場合は、このメモを管理者に送ってください。</string>
     <string name="onboarding_ai_gpt_admin_copy">管理者向けのメモをコピー</string>
     <string name="onboarding_ai_gpt_admin_copied">コピーしました</string>
-    <string name="onboarding_ai_gpt_admin_note">ChatGPT ワークスペース（ワークスペース設定、セキュリティ）で Codex のデバイスコード認証をオンにしてください。Nuphos にサインインするために必要です。</string>
+    <string name="onboarding_ai_gpt_admin_note">ChatGPT ワークスペース（ワークスペース設定、セキュリティ）で Codex のデバイスコードによるサインインをオンにしてください。Nuphos にサインインするために必要です。</string>
     <string name="onboarding_ai_gpt_open">ChatGPT を開く</string>
     <string name="onboarding_ai_gpt_ready">オンにしました</string>
     <string name="onboarding_ai_connected_title">%1$s を接続しました</string>

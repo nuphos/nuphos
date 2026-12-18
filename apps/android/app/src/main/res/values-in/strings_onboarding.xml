@@ -149,7 +149,7 @@
     <string name="onboarding_ai_gpt_admin">Akun Team atau Enterprise? Admin ruang kerja harus mengaktifkannya lebih dulu. Jika opsinya tidak ada, kirim catatan ini ke admin.</string>
     <string name="onboarding_ai_gpt_admin_copy">Salin catatan untuk admin</string>
     <string name="onboarding_ai_gpt_admin_copied">Tersalin</string>
-    <string name="onboarding_ai_gpt_admin_note">Mohon aktifkan otorisasi kode perangkat untuk Codex di ruang kerja ChatGPT kita (pengaturan ruang kerja, Keamanan). Saya memerlukannya untuk masuk ke Nuphos.</string>
+    <string name="onboarding_ai_gpt_admin_note">Mohon aktifkan masuk dengan kode perangkat untuk Codex di ruang kerja ChatGPT kita (pengaturan ruang kerja, Keamanan). Saya memerlukannya untuk masuk ke Nuphos.</string>
     <string name="onboarding_ai_gpt_open">Buka ChatGPT</string>
     <string name="onboarding_ai_gpt_ready">Sudah saya aktifkan</string>
     <string name="onboarding_ai_connected_title">Terhubung ke %1$s</string>

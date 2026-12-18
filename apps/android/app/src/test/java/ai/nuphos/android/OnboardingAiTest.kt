@@ -15,9 +15,27 @@ class OnboardingAiTest {
     private fun runtime(id: String, provider: String, device: String = "box", signedIn: Boolean? = true) =
         AgentRuntime(id, provider, provider, "active", "local", signedIn = signedIn, local = RuntimeHost(device, "Box", true, provider))
 
-    @Test fun listsEveryProviderButOpenCode() {
-        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"), OnboardingAi.providers)
+    @Test fun listsOnlyTheProvidersThatSignInFromAPhone() {
+        assertEquals(listOf("claude-code", "codex", "grok", "codebuddy"), OnboardingAi.providers)
+        assertEquals(setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax"), OnboardingAi.hiddenOnMobile)
         assertFalse("opencode" in OnboardingAi.providers)
+    }
+
+    @Test fun aHiddenProviderIsNeverAConnection() {
+        assertNull(OnboardingAi.connected(listOf(runtime("a", "hermes"), runtime("b", "antigravity")), "box"))
+    }
+
+    @Test fun theListMarksEveryProviderSignedInOnThisBox() {
+        val rows = listOf(
+            runtime("a", "opencode"),
+            runtime("b", "codex", signedIn = false),
+            runtime("c", "claude-code"),
+            runtime("d", "grok", device = "other"),
+            runtime("e", "codebuddy"),
+            runtime("f", "hermes"),
+        )
+        assertEquals(setOf("claude-code", "codebuddy"), OnboardingAi.connectedProviders(rows, "box"))
+        assertEquals(emptySet<String>(), OnboardingAi.connectedProviders(listOf(runtime("a", "opencode")), "box"))
     }
 
     @Test fun theFreeOpenCodeIsNotAConnection() {

@@ -149,7 +149,7 @@
     <string name="onboarding_ai_gpt_admin">Compte Team ou Enterprise ? Un administrateur de l’espace de travail doit d’abord l’activer. Si vous ne trouvez pas l’option, envoyez-lui cette note.</string>
     <string name="onboarding_ai_gpt_admin_copy">Copier la note pour mon administrateur</string>
     <string name="onboarding_ai_gpt_admin_copied">Copié</string>
-    <string name="onboarding_ai_gpt_admin_note">Merci d’activer l’autorisation par code d’appareil pour Codex dans notre espace de travail ChatGPT (paramètres de l’espace, Sécurité). J’en ai besoin pour me connecter à Nuphos.</string>
+    <string name="onboarding_ai_gpt_admin_note">Merci d’activer la connexion par code d’appareil pour Codex dans notre espace de travail ChatGPT (paramètres de l’espace, Sécurité). J’en ai besoin pour me connecter à Nuphos.</string>
     <string name="onboarding_ai_gpt_open">Ouvrir ChatGPT</string>
     <string name="onboarding_ai_gpt_ready">Je l’ai activé</string>
     <string name="onboarding_ai_connected_title">Connecté à %1$s</string>

@@ -32,7 +32,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,10 +67,16 @@ import kotlinx.coroutines.launch
 
 /**
  * The providers whose sign-in works on a phone, in the order of the supported-runtimes docs (#7651).
- * Claude leads and the last five are Preview. The same list and order as iOS.
+ * Claude leads. The same list and order as iOS.
  */
 internal object OnboardingAi {
-    val providers = NewRuntime.providers - "opencode"
+    /**
+     * Hidden from the list until their sign-in works from a phone. Their renderers, strings and tests stay;
+     * removing a provider from this set is all it takes to list it again.
+     */
+    val hiddenOnMobile = setOf("hermes", "pi", "cursor", "dsh", "antigravity", "minimax")
+
+    val providers = NewRuntime.providers - "opencode" - hiddenOnMobile
 
     /** What a ChatGPT workspace admin needs to be told, and the page a user turns the switch on. */
     const val CHATGPT_SETTINGS_URL = "https://chatgpt.com/#settings/Security"
@@ -78,8 +88,14 @@ internal object OnboardingAi {
      * that ships on every Box signs in without a subscription, so it could never be a connection.
      */
     fun connected(runtimes: List<AgentRuntime>, deviceId: String): AgentRuntime? =
-        runtimes.firstOrNull { it.provider in providers && it.local?.deviceId == deviceId &&
-            it.signedIn == true && it.status == "active" && !it.deleting }
+        runtimes.firstOrNull { it.isConnectionOn(deviceId) }
+
+    /** Every listed provider with a signed-in runtime on the Box, for the list's Connected marker. */
+    fun connectedProviders(runtimes: List<AgentRuntime>, deviceId: String): Set<String> =
+        runtimes.filter { it.isConnectionOn(deviceId) }.map { it.provider }.toSet()
+
+    private fun AgentRuntime.isConnectionOn(deviceId: String) = provider in providers && local?.deviceId == deviceId &&
+        signedIn == true && status == "active" && !deleting
 
     /** The vendor plan each provider needs, as the string the row shows. */
     fun plan(provider: String): Int = when (provider) {
@@ -188,8 +204,9 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
                         else if (!loaded) Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                         }
+                        val signedInHere = if (deviceId != null) OnboardingAi.connectedProviders(runtimes, deviceId) else emptySet()
                         OnboardingAi.providers.forEach { id ->
-                            ProviderRow(id, enabled = loaded && provider == null) {
+                            ProviderRow(id, enabled = loaded && provider == null, connected = id in signedInHere) {
                                 if (id == "codex" && !chatGptGuideSeen) stage = AiStage.ChatGptGuide
                                 else { attempt++; provider = id }
                             }
@@ -254,7 +271,7 @@ private fun Problem(message: Int, onRetry: () -> Unit, onLeave: () -> Unit) {
 }
 
 @Composable
-private fun ProviderRow(provider: String, enabled: Boolean, onClick: () -> Unit) {
+private fun ProviderRow(provider: String, enabled: Boolean, connected: Boolean = false, onClick: () -> Unit) {
     val base = if (provider == "codex") stringResource(R.string.onboarding_ai_name_codex) else RuntimeIdentity.name(provider)
     val name = if (provider in NewRuntime.previews) stringResource(R.string.new_runtime_preview, base) else base
     Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(14.dp), color = TourColors.surface,
@@ -265,6 +282,11 @@ private fun ProviderRow(provider: String, enabled: Boolean, onClick: () -> Unit)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, color = TourColors.heading, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(OnboardingAi.plan(provider)), color = TourColors.muted, fontSize = 13.sp)
+            }
+            if (connected) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.testTag("onboarding.ai.provider.$provider.connected")) {
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp), tint = Color(0xFF2E9E5B))
+                Text(stringResource(R.string.agent_signin_connected), color = Color(0xFF2E9E5B), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

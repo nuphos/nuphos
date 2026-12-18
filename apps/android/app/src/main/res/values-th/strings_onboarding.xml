@@ -149,7 +149,7 @@
     <string name="onboarding_ai_gpt_admin">บัญชี Team หรือ Enterprise? ผู้ดูแลเวิร์กสเปซต้องเปิดก่อน หากไม่พบตัวเลือก ให้ส่งบันทึกนี้ให้ผู้ดูแล</string>
     <string name="onboarding_ai_gpt_admin_copy">คัดลอกบันทึกถึงผู้ดูแล</string>
     <string name="onboarding_ai_gpt_admin_copied">คัดลอกแล้ว</string>
-    <string name="onboarding_ai_gpt_admin_note">โปรดเปิดการอนุญาตด้วยรหัสอุปกรณ์สำหรับ Codex ในเวิร์กสเปซ ChatGPT ของเรา (การตั้งค่าเวิร์กสเปซ ความปลอดภัย) ฉันต้องใช้เพื่อลงชื่อเข้าใช้ Nuphos</string>
+    <string name="onboarding_ai_gpt_admin_note">โปรดเปิดการลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์สำหรับ Codex ในเวิร์กสเปซ ChatGPT ของเรา (การตั้งค่าเวิร์กสเปซ ความปลอดภัย) ฉันต้องใช้เพื่อลงชื่อเข้าใช้ Nuphos</string>
     <string name="onboarding_ai_gpt_open">เปิด ChatGPT</string>
     <string name="onboarding_ai_gpt_ready">ฉันเปิดแล้ว</string>
     <string name="onboarding_ai_connected_title">เชื่อมต่อ %1$s แล้ว</string>

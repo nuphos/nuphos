@@ -154,7 +154,7 @@
     <string name="onboarding_ai_gpt_admin">Team 或 Enterprise 帳號？這個選項要由工作區管理員先開啟。找不到選項時，請把這段說明傳給管理員。</string>
     <string name="onboarding_ai_gpt_admin_copy">複製給管理員的說明</string>
     <string name="onboarding_ai_gpt_admin_copied">已複製</string>
-    <string name="onboarding_ai_gpt_admin_note">請在我們的 ChatGPT 工作區（工作區設定，安全性）開啟 Codex 的裝置代碼授權。我需要它來登入 Nuphos。</string>
+    <string name="onboarding_ai_gpt_admin_note">請在我們的 ChatGPT 工作區（工作區設定，安全性）開啟 Codex 的裝置代碼登入。我需要它來登入 Nuphos。</string>
     <string name="onboarding_ai_gpt_open">開啟 ChatGPT</string>
     <string name="onboarding_ai_gpt_ready">我已經開好了</string>
     <string name="onboarding_ai_connected_title">已連接 %1$s</string>

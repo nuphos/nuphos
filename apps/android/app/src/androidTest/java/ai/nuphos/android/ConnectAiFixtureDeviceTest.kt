@@ -163,15 +163,18 @@ class ConnectAiFixtureDeviceTest {
     private fun tag(t: String) = compose.onNodeWithTag(t)
     private fun waitFor(t: String, ms: Long = 20_000) = compose.waitUntil(ms) { compose.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun listsEveryProviderExceptOpenCodeAndMarksPreviews() {
+    @Test fun listsOnlyTheProvidersThatSignInFromAPhoneAndMarksPreviews() {
         show()
         waitFor("onboarding.ai.provider.claude-code")
         shot("list-light")
-        listOf("claude-code", "codex", "grok", "antigravity", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax").forEach {
+        listOf("claude-code", "codex", "grok", "codebuddy").forEach {
             tag("onboarding.ai.provider.$it").performScrollTo().assertExists()
         }
-        compose.onAllNodesWithTag("onboarding.ai.provider.opencode").assertCountEquals(0)
-        compose.onAllNodesWithText("Pi \u00b7 Preview", substring = true).assertCountEquals(1)
+        // Opencode, and the providers hidden until their sign-in works on a phone, are not listed.
+        listOf("opencode", "antigravity", "dsh", "hermes", "pi", "cursor", "minimax").forEach {
+            compose.onAllNodesWithTag("onboarding.ai.provider.$it").assertCountEquals(0)
+        }
+        compose.onAllNodesWithText("CodeBuddy \u00b7 Preview", substring = true).assertCountEquals(1)
         // No subscription: explains, and only goes back.
         tag("onboarding.ai.none").performScrollTo().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.onboarding_ai_nosub_title)).assertExists()

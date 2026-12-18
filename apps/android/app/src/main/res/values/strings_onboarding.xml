@@ -161,7 +161,7 @@
     <string name="onboarding_ai_gpt_admin">On a Team or Enterprise account? A workspace admin has to turn this on first. If you can’t find the option, send them this note.</string>
     <string name="onboarding_ai_gpt_admin_copy">Copy note for my admin</string>
     <string name="onboarding_ai_gpt_admin_copied">Copied</string>
-    <string name="onboarding_ai_gpt_admin_note">Please turn on device code authorization for Codex in our ChatGPT workspace (workspace settings, Security). I need it to sign in to Nuphos.</string>
+    <string name="onboarding_ai_gpt_admin_note">Please turn on device code login for Codex in our ChatGPT workspace (workspace settings, Security). I need it to sign in to Nuphos.</string>
     <string name="onboarding_ai_gpt_open">Open ChatGPT</string>
     <string name="onboarding_ai_gpt_ready">I’ve turned it on</string>
     <string name="onboarding_ai_connected_title">Connected to %1$s</string>
