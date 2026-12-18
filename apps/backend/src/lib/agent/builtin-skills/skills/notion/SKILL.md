@@ -52,8 +52,9 @@ team admin needs to connect Notion first (Cloud → Integrations → Add → Not
 and **share the pages/databases** with the integration. You cannot bind it for
 them.
 
-If `setup-credentials.sh` returns **403**, the user isn't on this binding's
-access allow-list — ask a team admin to grant them access. **404** means the
+If `setup-credentials.sh` returns **403**, this binding is another member's
+personal connector — ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot). **404** means the
 binding was deleted — re-list integrations (see the fallback below).
 
 ### Fallback: discover integrations yourself
