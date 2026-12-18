@@ -177,9 +177,16 @@ services:
     image: coturn/coturn:4.19.2
     # Relayed media uses a range of UDP ports, which host networking avoids publishing one by one.
     network_mode: host
-    command: ['-c', '/etc/coturn/turnserver.conf']
+    # Without a readable config coturn would start open to anyone, so a missing
+    # file stops Compose and the flag keeps an unreadable one closed.
+    command: ['-c', '/etc/coturn/turnserver.conf', '--use-auth-secret']
     volumes:
-      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - type: bind
+        source: ./turnserver.conf
+        target: /etc/coturn/turnserver.conf
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
 
 networks:

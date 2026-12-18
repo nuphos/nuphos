@@ -17,7 +17,7 @@ static-auth-secret=REPLACE_WEBRTC_TURN_SECRET
 listening-port=3478
 # TURN over TLS on 443 gets through networks that allow only HTTPS. Uncomment
 # with a certificate for realm, and add turns:<host>:443?transport=tcp to
-# WEBRTC_TURN_URLS.
+# WEBRTC_TURN_URLS. TLS 1.0 and 1.1 stay off unless tlsv1 or tlsv1_1 is set.
 # tls-listening-port=443
 # cert=/etc/coturn/tls/fullchain.pem
 # pkey=/etc/coturn/tls/privkey.pem

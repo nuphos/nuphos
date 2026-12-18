@@ -79,7 +79,7 @@ Docker Compose 这套组合仅供开发使用。它只监听 `127.0.0.1`，并�
 
 ## 通过 WebRTC 的远程桌面
 
-电脑的桌面会通过你后端的 WebSocket 流传给观看者。配置了 STUN 或 TURN 服务器之后，观看者和电脑会改用 WebRTC 点对点连接；防火墙挡住直接连接时，则通过 TURN 中继。即使经过中继，画面也全程端到端加密。WebRTC 连不上时，观看者会自动留在 WebSocket 流上。Docker Compose 指南用 `--profile turn` 运行 coturn 中继；使用 Helm 时，请在观看者和电脑都能访问的主机上自行运行一个。各份指南都列出了相关设置。
+电脑的桌面会通过你后端的 WebSocket 流传给观看者。配置了 STUN 或 TURN 服务器之后，观看者和电脑会改用 WebRTC 点对点连接；防火墙挡住直接连接时，则通过 TURN 中继。即使经过中继，画面也全程端到端加密。WebRTC 连不上时，观看者会自动留在 WebSocket 流上。Docker Compose 指南用 `--profile turn` 运行 coturn 中继；使用 Helm 时，请在观看者和电脑都能访问的主机上自行运行一个。Docker Compose 和 Helm 指南都列出了相关设置。
 
 ## 云账号
 
