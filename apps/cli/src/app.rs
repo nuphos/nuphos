@@ -1410,8 +1410,8 @@ impl App {
         })
     }
 
-    /// `l` on Agents: signs a Cloud or self-hosted agent in to its provider
-    /// account. A just-created agent is waited for until it answers.
+    /// `l` on Agents: signs a self-hosted agent in to its provider account,
+    /// once it answers.
     fn sign_in_agent(&mut self, runtime: Value) {
         let label = shared::label(&runtime);
         if runtime["kind"] == "local" {
