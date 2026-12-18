@@ -141,6 +141,12 @@
     <string name="agent_remove_named">¿Quitar %1$s?</string>
     <string name="agent_remove_managed_body">Esto detiene el entorno de ejecución y elimina de forma permanente sus archivos y su inicio de sesión. Tu historial de tareas se conserva en Nuphos.</string>
     <string name="agent_remove_body">Esto desconecta el entorno de ejecución. Tus tareas se conservan en Nuphos.</string>
+    <string name="agent_remove_failed">No se pudo quitar el entorno de ejecución</string>
+    <string name="agent_remove_local_linked_body">Esto elimina %1$s y su configuración de %2$s. El inicio de sesión de la CLI en %3$s es tuyo y se mantiene.</string>
+    <string name="agent_remove_local_offline_body">%1$s está sin conexión. El entorno de ejecución sale de este equipo ahora, y %2$s lo eliminará junto con su inicio de sesión la próxima vez que se conecte.</string>
+    <string name="agent_remove_local_body">Esto quita el entorno de ejecución y su inicio de sesión de %1$s. Tu historial de conversaciones se conserva en Nuphos.</string>
+    <string name="agent_remove_box_codex_body">Esto cierra la sesión de %1$s en %2$s y elimina allí su configuración. Las tareas que lo usan dejan de funcionar; su historial se conserva en Nuphos.</string>
+    <string name="agent_remove_box_body">Esto cierra la sesión de %1$s en %2$s y elimina allí su historial de la CLI y su configuración. Las tareas que lo usan dejan de funcionar; su historial se conserva en Nuphos.</string>
     <string name="agent_runtime_details">Detalles del entorno de ejecución</string>
     <string name="agent_manage_runtimes">Administrar entornos de ejecución</string>
     <string name="agent_for_new_tasks">Para tareas nuevas. Las tareas existentes conservan su entorno de ejecución actual.</string>

@@ -138,6 +138,12 @@
     <string name="agent_remove_named">%1$s 런타임을 제거할까요?</string>
     <string name="agent_remove_managed_body">런타임을 중지하고 파일과 로그인 정보를 영구적으로 삭제합니다. 작업 기록은 Nuphos에 남습니다.</string>
     <string name="agent_remove_body">런타임 연결을 끊습니다. 작업은 Nuphos에 남습니다.</string>
+    <string name="agent_remove_failed">런타임을 제거할 수 없습니다</string>
+    <string name="agent_remove_local_linked_body">%2$s에서 %1$s과(와) 설정을 제거합니다. %3$s의 CLI 로그인은 사용자의 것이므로 그대로 유지됩니다.</string>
+    <string name="agent_remove_local_offline_body">%1$s 기기가 오프라인 상태입니다. 런타임은 지금 이 팀에서 제거되며, %2$s 기기가 다음에 연결될 때 런타임과 로그인 정보가 삭제됩니다.</string>
+    <string name="agent_remove_local_body">%1$s 기기에서 런타임과 로그인 정보가 제거됩니다. 대화 기록은 Nuphos에 유지됩니다.</string>
+    <string name="agent_remove_box_codex_body">%2$s 기기의 %1$s 런타임에서 로그아웃하고 해당 기기의 설정을 삭제합니다. 이 런타임의 작업은 작동을 멈추며, 기록은 Nuphos에 유지됩니다.</string>
+    <string name="agent_remove_box_body">%2$s 기기의 %1$s 런타임에서 로그아웃하고 해당 기기의 CLI 기록과 설정을 삭제합니다. 이 런타임의 작업은 작동을 멈추며, 기록은 Nuphos에 유지됩니다.</string>
     <string name="agent_runtime_details">런타임 세부 정보</string>
     <string name="agent_manage_runtimes">런타임 관리</string>
     <string name="agent_for_new_tasks">새 작업에 적용됩니다. 기존 작업은 현재 런타임을 유지합니다.</string>
