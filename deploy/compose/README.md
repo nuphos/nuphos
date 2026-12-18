@@ -235,11 +235,35 @@ docker compose --profile turn up -d turn
 docker compose up -d backend
 ```
 
-Open 3478 (UDP and TCP) and the relay ports 49160-49200 (UDP) to the internet.
+Open 3478 (UDP and TCP) and the relay ports 49160-49209 (UDP) to the internet.
 The backend mints each stream a TURN credential that expires after 10 minutes
 (`WEBRTC_TURN_TTL_SECONDS`), so the secret itself never leaves the backend. The
 example relays only to public addresses, never to this host or its private
 networks. Without any of these variables desktops use the WebSocket stream only.
+
+The example also caps each allocation at 20 Mbit/s and the whole relay at
+1 Gbit/s (`max-bps`, `bps-capacity`), so nobody can use it as a free bulk relay.
+Set `bps-capacity` to this host's uplink, and scale `total-quota` and the relay
+ports with it.
+
+Networks that allow only HTTPS can still reach the relay over TLS on 443. Put a
+certificate and key for the relay's host name in `turn-tls/fullchain.pem` and
+`turn-tls/privkey.pem`, readable by the container (it runs as `nobody`), and
+uncomment the three TLS lines in `turnserver.conf`. Mount the directory with a
+`docker-compose.override.yml` (or add the volume to the one you have), add the
+`turns:` URL, and open 443 (TCP):
+
+```sh
+cat > docker-compose.override.yml <<'EOF'
+services:
+  turn:
+    volumes:
+      - ./turn-tls:/etc/coturn/tls:ro
+EOF
+sed -i 's|^WEBRTC_TURN_URLS=.*|&,turns:turn.example.com:443?transport=tcp|' .env
+docker compose --profile turn up -d turn
+docker compose up -d backend
+```
 
 ## Health telemetry (optional, off by default)
 

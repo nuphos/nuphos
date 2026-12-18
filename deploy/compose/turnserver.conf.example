@@ -17,14 +17,15 @@ static-auth-secret=REPLACE_WEBRTC_TURN_SECRET
 listening-port=3478
 # TURN over TLS on 443 gets through networks that allow only HTTPS. Uncomment
 # with a certificate for realm, and add turns:<host>:443?transport=tcp to
-# WEBRTC_TURN_URLS. TLS 1.0 and 1.1 stay off unless tlsv1 or tlsv1_1 is set.
+# WEBRTC_TURN_URLS (see README). TLS 1.0 and 1.1 stay off unless tlsv1 or tlsv1_1 is set.
 # tls-listening-port=443
 # cert=/etc/coturn/tls/fullchain.pem
 # pkey=/etc/coturn/tls/privkey.pem
 
-# Relay ports; open them for UDP in the host's firewall.
+# One relay port per allocation, so at least total-quota of them; open them for
+# UDP in the host's firewall.
 min-port=49160
-max-port=49200
+max-port=49209
 
 # Relay only to the public internet: never to this host, its private networks,
 # cloud metadata addresses, reserved ranges, or IPv6 forms of IPv4 (mapped, NAT64).
@@ -45,9 +46,15 @@ denied-peer-ip=64:ff9b::-64:ff9b::ffff:ffff
 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 
-# A desktop stream is one or two allocations; these bound what one credential can hold.
+# A desktop stream is one or two allocations. These bound what one credential and
+# the whole relay can hold. Each allocation reserves max-bps (bytes per second,
+# each direction) out of bps-capacity and is refused once that is used up, so
+# 2.5 MB/s each (20 Mbit/s, above a stream's peak) on a 1 Gbit/s uplink fits
+# total-quota. Raise total-quota, the port range and bps-capacity together.
 user-quota=4
-total-quota=200
+total-quota=50
+max-bps=2500000
+bps-capacity=125000000
 stale-nonce=600
 fingerprint
 no-software-attribute
