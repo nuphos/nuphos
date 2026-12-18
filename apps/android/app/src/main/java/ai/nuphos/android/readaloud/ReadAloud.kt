@@ -97,7 +97,10 @@ object ReadAloud {
             else -> {
                 engineReady = false
                 engineFailed = false
-                engine = TextToSpeech(app) { status -> main.post { engineStarted(status) } }
+                var created: TextToSpeech? = null
+                // A late start-up callback from an engine already let go of by [close] does nothing.
+                created = TextToSpeech(app) { status -> main.post { if (engine === created) engineStarted(status) } }
+                engine = created
             }
         }
     }
@@ -121,10 +124,13 @@ object ReadAloud {
     private fun speak(context: Context, speech: ReadAloudText.Speech, current: Int) {
         val tts = engine ?: return finish()
         val locale = Locale.forLanguageTag(speech.language)
-        val voice = runCatching { voice(tts.voices.orEmpty(), locale) }.getOrNull()
-        val usable = if (voice != null) tts.setVoice(voice) == TextToSpeech.SUCCESS else {
+        val listed = runCatching { tts.voices.orEmpty() }.getOrDefault(emptySet())
+        val usable = when (val choice = choose(listed, locale, ::about)) {
+            is VoiceChoice.Listed -> tts.setVoice(choice.voice) == TextToSpeech.SUCCESS
             // An engine that lists no voices still answers for its languages.
-            tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
+            VoiceChoice.EngineDefault -> tts.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
+            // Only network or not-yet-downloaded voices: setLanguage would let the engine pick one of them.
+            VoiceChoice.None -> false
         }
         if (!usable) {
             val missing = runCatching { tts.isLanguageAvailable(locale) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
@@ -180,6 +186,17 @@ object ReadAloud {
         if (scopeId == inScope) stop()
     }
 
+    /** As a chat closes: stops its reading and, when nothing else is being read, lets go of the engine. */
+    fun close(inScope: String) {
+        stop(inScope)
+        if (state == State.Idle && whenReady == null) {
+            runCatching { engine?.shutdown() }
+            engine = null
+            engineReady = false
+            engineFailed = false
+        }
+    }
+
     private fun finish() {
         state = State.Idle
         messageId = null
@@ -208,18 +225,42 @@ object ReadAloud {
 
     // Voices
 
+    /** What [choose] needs to know about a voice, so the choice can be tested without an engine. */
+    internal data class VoiceInfo(val locale: Locale, val onDevice: Boolean, val quality: Int, val latency: Int)
+
+    /** The voice a read uses: a listed on-device one, the engine's own pick when it lists none, or none at all. */
+    internal sealed interface VoiceChoice<out T> {
+        data class Listed<T>(val voice: T) : VoiceChoice<T>
+        data object EngineDefault : VoiceChoice<Nothing>
+        data object None : VoiceChoice<Nothing>
+    }
+
+    private fun about(voice: Voice) = VoiceInfo(
+        voice.locale,
+        onDevice = !voice.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features.orEmpty(),
+        quality = voice.quality,
+        latency = voice.latency,
+    )
+
     /**
      * The best installed voice for the language, else one for the same language in another region (a zh-CN voice
-     * reads Traditional text too). Voices that need the network or are not downloaded yet are left out.
+     * reads Traditional text too). Voices that need the network or are not downloaded yet are left out, and when the
+     * engine lists voices but none of them qualifies, nothing is read, since the engine's default could be one of them.
      */
-    internal fun voice(voices: Collection<Voice>, locale: Locale): Voice? {
-        val local = voices.filter { !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+    internal fun <T> choose(voices: Collection<T>, locale: Locale, about: (T) -> VoiceInfo): VoiceChoice<T> {
+        if (voices.isEmpty()) return VoiceChoice.EngineDefault
         val language = sameLanguage(locale.language)
-        val sameBase = local.filter { sameLanguage(it.locale.language) == language }
-        val exact = sameBase.filter { it.locale.country.equals(locale.country, ignoreCase = true) }
-        val pool = exact.ifEmpty { sameBase }
-        return pool.maxWithOrNull(compareBy<Voice> { it.quality }.thenByDescending { it.latency })
+        val sameBase = voices.map { it to about(it) }
+            .filter { (_, info) -> info.onDevice && sameLanguage(info.locale.language) == language }
+        val exact = sameBase.filter { (_, info) -> info.locale.country.equals(locale.country, ignoreCase = true) }
+        val best = exact.ifEmpty { sameBase }
+            .maxWithOrNull(compareBy<Pair<T, VoiceInfo>> { it.second.quality }.thenByDescending { it.second.latency })
+        return best?.let { VoiceChoice.Listed(it.first) } ?: VoiceChoice.None
     }
+
+    /** The listed voice [choose] picks, if any. */
+    internal fun voice(voices: Collection<Voice>, locale: Locale): Voice? =
+        (choose(voices, locale, ::about) as? VoiceChoice.Listed)?.voice
 
     /** Engines name Mandarin `zh` or `cmn`, and three-letter codes for the rest. */
     private fun sameLanguage(code: String): String = when (code.lowercase(Locale.ROOT)) {

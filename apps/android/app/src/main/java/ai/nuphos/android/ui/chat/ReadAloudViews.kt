@@ -111,7 +111,7 @@ internal fun ReadAloudLifecycle(scopeId: String) {
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            ReadAloud.stop(scopeId)
+            ReadAloud.close(scopeId)
         }
     }
 }
