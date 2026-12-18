@@ -55,25 +55,25 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
   const outdated = {
     installed: false as const,
     error:
-      'Claude Code 2.1.310 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+      'Codex 0.120.0 is too old to run here. Update Codex to 0.155.0 or newer, then try again.',
   }
 
   // Absent CLIs (installed: false with no error) are skipped so hosts without optional CLIs stay quiet.
   assert.deepEqual(watchRefreshTargets(runtimeState()), { providers: [], instanceIds: [] })
 
   // Adopted provider whose CLI failed the version/health probe is re-probed even though offline.
-  assert.deepEqual(watchRefreshTargets(runtimeState({ 'claude-code': { cli: outdated } })), {
-    providers: ['claude-code'],
+  assert.deepEqual(watchRefreshTargets(runtimeState({ codex: { cli: outdated } })), {
+    providers: ['codex'],
     instanceIds: [],
   })
 
   // Unadopted or unavailable provider with a probe error is ignored.
   assert.deepEqual(
-    watchRefreshTargets(runtimeState({ 'claude-code': { adopted: false, cli: outdated } })),
+    watchRefreshTargets(runtimeState({ codex: { adopted: false, cli: outdated } })),
     { providers: [], instanceIds: [] },
   )
   assert.deepEqual(
-    watchRefreshTargets(runtimeState({ 'claude-code': { available: false, cli: outdated } })),
+    watchRefreshTargets(runtimeState({ codex: { available: false, cli: outdated } })),
     { providers: [], instanceIds: [] },
   )
 
@@ -90,7 +90,7 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
   // Added instances use the same predicate and return only the affected instance IDs.
   const baseInstance = {
     instanceId: '11111111-1111-1111-1111-111111111111',
-    provider: 'claude-code' as const,
+    provider: 'codex' as const,
     label: 'Claude Team',
     state: 'ready' as const,
     available: true,
