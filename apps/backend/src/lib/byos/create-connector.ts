@@ -95,14 +95,35 @@ export async function connectorRequest(
   const result = (await response.json().catch(() => ({}))) as Record<string, unknown>
 
   if (!response.ok) {
-    const error = result.error as { message?: string; code?: string } | undefined
+    const error = result.error as RouteError | undefined
 
     throw new AppError(
       response.status as AppError['status'],
       error?.code ?? (method === 'POST' ? 'connector_creation_failed' : 'connector_request_failed'),
-      error?.message ?? 'Could not change the connector',
+      refusal(error),
+      error?.details,
     )
   }
 
   return result
+}
+
+type RouteError = {
+  message?: string
+  code?: string
+  /** A refused body carries zod's flattened issues here. */
+  details?: { formErrors?: string[]; fieldErrors?: Record<string, string[] | undefined> }
+}
+
+/** The route's message, with the fields it refused: the agent reads only the message. */
+function refusal(error: RouteError | undefined): string {
+  const message = error?.message ?? 'Could not change the connector'
+  const problems = [
+    ...(error?.details?.formErrors ?? []),
+    ...Object.entries(error?.details?.fieldErrors ?? {}).map(
+      ([field, reasons]) => `${field}: ${(reasons ?? []).join(', ')}`,
+    ),
+  ]
+
+  return problems.length ? `${message} (${problems.join('; ')})` : message
 }
