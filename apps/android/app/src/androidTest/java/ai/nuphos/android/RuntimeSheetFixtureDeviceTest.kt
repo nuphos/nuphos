@@ -47,7 +47,7 @@ class RuntimeSheetFixtureDeviceTest {
 
     private var gate = java.util.concurrent.CountDownLatch(1)
     @Volatile private var catalogStatus = 200
-    @Volatile private var catalogBody = """{"runtimes":[{"id":"cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"},{"id":"local","provider":"codex","label":"Synthetic Computer","status":"active","kind":"local","local":{"online":true}}]}"""
+    @Volatile private var catalogBody = """{"runtimes":[{"id":"cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"},{"id":"local","provider":"codex","label":"Synthetic Computer","status":"active","kind":"local","local":{"online":true}}]}"""
 
     /** Served for `/agent/devices` when set; otherwise that read fails like other polling. */
     @Volatile private var devicesBody: String? = null
@@ -183,14 +183,14 @@ class RuntimeSheetFixtureDeviceTest {
         val loading = box()
         shot("runtime-sheet-loading.png")
         gate.countDown()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Cloud").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Synthetic Cloud").fetchSemanticsNodes().isNotEmpty() }
         val loaded = box()
         shot("runtime-sheet-loaded.png")
         Assert.assertEquals("Catalog changed the sheet height", loading.height, loaded.height, 2f)
         Assert.assertEquals("Catalog changed the settled sheet anchor", loading.top, loaded.top, 2f)
-        compose.onNodeWithText("Cloud").performClick()
+        compose.onAllNodesWithText("Synthetic Cloud")[0].performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Synthetic Cloud", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Cloud").performClick()
+        compose.onAllNodesWithText("Synthetic Cloud")[0].performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Synthetic Cloud", substring = true).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Close runtime picker").performClick()
         compose.onNodeWithTag("conversation-runtime-sheet").assertDoesNotExist()
@@ -237,7 +237,7 @@ class RuntimeSheetFixtureDeviceTest {
         gate.countDown()
         frames("catalog-released")
         compose.mainClock.autoAdvance=true
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Cloud").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Synthetic Cloud").fetchSemanticsNodes().isNotEmpty() }
         val after=box()
         val c=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         java.io.File(c.getExternalFilesDir(null),"runtime-sheet-frames.csv").writeText(trace.joinToString("\n"))
@@ -354,7 +354,7 @@ class RuntimeSheetFixtureDeviceTest {
             compose.onAllNodes(hasTestTag("conversation-runtime-sheet") and
                 hasAnyDescendant(hasText(app.getString(R.string.agent_choose_runtime))), useUnmergedTree = true)
         }
-        reach("The runtime picker lists no runtime") { compose.onAllNodesWithText(app.getString(R.string.agent_cloud)) }
+        reach("The runtime picker lists no runtime") { compose.onAllNodesWithText("Synthetic Cloud") }
         compose.onNodeWithContentDescription(app.getString(R.string.agent_close_runtime_picker)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-runtime-sheet").fetchSemanticsNodes().isEmpty() }
 

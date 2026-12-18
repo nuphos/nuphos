@@ -88,7 +88,7 @@ class RuntimeRemovalTest {
         val defaultCodex = local("codex", id = "local_u_mac_codex")
         val addedCodex = local("codex", id = "local_u_mac_codex_1", instanceId = "11111111-1111-4111-8111-111111111111")
         val blankInstance = local("claude-code", id = "local_u_mac_claude", instanceId = "   ")
-        val cloud = teamRuntime(kind = "managed")
+        val cloud = teamRuntime(kind = "external")
 
         assertEquals("codex", RuntimeRemoval.localRemovalId(defaultCodex))
         assertEquals("11111111-1111-4111-8111-111111111111", RuntimeRemoval.localRemovalId(addedCodex))
@@ -112,8 +112,8 @@ class RuntimeRemovalTest {
         assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true)))
 
         // Non-local runtimes (managed/external cloud and development) are never handled by RuntimeRemoval.
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device = null))
-        assertFalse(RuntimeRemoval.canRemove(teamRuntime("managed"), device(access = "owner", online = true)))
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device = null))
+        assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device(access = "owner", online = true)))
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("external"), device = null))
         assertFalse(RuntimeRemoval.canRemove(teamRuntime("development"), device = null))
     }
@@ -122,7 +122,7 @@ class RuntimeRemovalTest {
         assertTrue(RuntimeRemoval.shouldForce(local("claude-code", online = false)))
         assertFalse(RuntimeRemoval.shouldForce(local("claude-code", online = true)))
         assertFalse(RuntimeRemoval.shouldForce(local("claude-code", online = null)))
-        assertFalse(RuntimeRemoval.shouldForce(teamRuntime("managed")))
+        assertFalse(RuntimeRemoval.shouldForce(teamRuntime("external")))
     }
 
     @Test fun confirmationCopyMatchesDesktopBranches() {
@@ -164,7 +164,7 @@ class RuntimeRemovalTest {
             RuntimeRemoval.description(boxClaude)!!.text(),
         )
 
-        assertNull(RuntimeRemoval.description(teamRuntime("managed")))
+        assertNull(RuntimeRemoval.description(teamRuntime("external")))
         assertNull(RuntimeRemoval.description(teamRuntime("external")))
     }
 

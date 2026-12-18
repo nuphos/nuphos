@@ -69,7 +69,6 @@
     <string name="agent_first_runtime_body">컴퓨터에서 Nuphos를 열어 Nuphos에서 컴퓨터를 빌리거나 내 컴퓨터를 연결하세요. 또는 팀 관리자에게 연결을 요청하세요.</string>
     <string name="agent_first_runtime_starting_title">%1$s 준비 중</string>
     <string name="agent_first_runtime_starting_body">온라인이 되면 바로 여기에 표시됩니다. 1~2분 정도 걸릴 수 있습니다.</string>
-    <string name="agent_cloud">클라우드</string>
     <plurals name="agent_runtime_count">
         <item quantity="other">런타임 %1$d개</item>
     </plurals>
@@ -136,7 +135,6 @@
     <string name="agent_unreconciled">요청이 서버에 도달했을 수 있습니다. 다른 변경을 하기 전에 저장된 상태를 새로고침하세요.</string>
     <string name="agent_refresh_runtime">런타임 새로고침</string>
     <string name="agent_remove_named">%1$s 런타임을 제거할까요?</string>
-    <string name="agent_remove_managed_body">런타임을 중지하고 파일과 로그인 정보를 영구적으로 삭제합니다. 작업 기록은 Nuphos에 남습니다.</string>
     <string name="agent_remove_body">런타임 연결을 끊습니다. 작업은 Nuphos에 남습니다.</string>
     <string name="agent_remove_failed">런타임을 제거할 수 없습니다</string>
     <string name="agent_remove_local_linked_body">%2$s에서 %1$s과(와) 설정을 제거합니다. %3$s의 CLI 로그인은 사용자의 것이므로 그대로 유지됩니다.</string>

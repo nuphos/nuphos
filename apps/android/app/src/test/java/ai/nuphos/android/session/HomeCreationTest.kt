@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeCreationTest {
-    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "managed")
+    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "external")
     private val other = cloud.copy(id = "other", kind = "local")
     @Test fun unknownEmptyAndUnusableCatalogsDoNotEnableCreation() {
         assertFalse(HomeCreation.canStart(null))

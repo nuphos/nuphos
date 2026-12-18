@@ -161,7 +161,7 @@ class HomeNavigationFixtureDeviceTest {
                     history && request.url.queryParameter("sort") == "archived" -> """{"conversations":[],"hasMore":false}"""
                     runtimeCatalog -> {
                         check(runtimeCatalogHold?.await(15, TimeUnit.SECONDS) != false)
-                        if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"managed"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}"""
+                        if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"external"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}"""
                     }
                     runtimeQuotas -> """{"quotas":[]}"""
                     subscriptions -> if (subscribedComputer) """{"deviceIds":["fixture-mac"]}""" else """{"deviceIds":[]}"""
@@ -792,7 +792,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.runOnIdle {
             val selection = auth.runtimeSelections.bind(NuphosUser.preview.id, a.id)
-            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "managed")))
+            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "external")))
             assertTrue(selection.select("synthetic-cloud"))
             runtimeReplaced = true; agent.refreshRuntimes()
         }
@@ -876,7 +876,7 @@ class HomeNavigationFixtureDeviceTest {
 
     @Test fun repeatedDetailsWaitsForFreshCatalogAndDoesNotManageRemovedRuntime() {
         render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
+        waitText("Synthetic Cloud")
         compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
         waitText("Refresh runtime")
         pressSystemBack()
@@ -900,7 +900,7 @@ class HomeNavigationFixtureDeviceTest {
     }
     @Test fun runtimesDestinationAndExistingManageSheetPreserveComposerSelectionAndWorkspace() {
         render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
+        waitText("Synthetic Cloud")
         compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithText("Refresh runtime").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Save name").assertIsNotEnabled()
