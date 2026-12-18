@@ -163,6 +163,7 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
             Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val current = already
+                val adminNote = stringResource(R.string.onboarding_ai_gpt_admin_note)
                 when {
                     current != null && stage == AiStage.List -> Connected(current,
                         onContinue = { onConnected(current) },
@@ -174,9 +175,8 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onL
                     stage == AiStage.ChatGptGuide -> ChatGptGuide(
                         onOpen = { uri.openUri(OnboardingAi.CHATGPT_SETTINGS_URL) },
                         onCopyNote = {
-                            val note = context.getString(R.string.onboarding_ai_gpt_admin_note)
                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                                .setPrimaryClip(ClipData.newPlainText("note", note))
+                                .setPrimaryClip(ClipData.newPlainText("note", adminNote))
                         },
                         onReady = { chatGptGuideSeen = true; stage = AiStage.List; attempt++; provider = "codex" },
                         onBack = { stage = AiStage.List })
