@@ -213,6 +213,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 - `defaultAvailableToAllTeams` 为 `true` 的头像，所有团队都能选用。
 - 否则只有 `availableFaces` 包含它的团队才看得到、选得到。
 - 已经使用某个头像的 Bot 会保留它，即使团队之后不能再选用。
+- Desktop 的所有头像都从后端加载。自行部署时，请先升级后端再升级 Desktop，因为旧版后端没有 `/bot-faces` 路由，Desktop 会显示破图。
 
 ## 让队友使用你的 Bot
 

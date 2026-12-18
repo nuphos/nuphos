@@ -241,6 +241,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 - A face with `defaultAvailableToAllTeams` set to `true` can be picked by every team.
 - Otherwise only teams whose `availableFaces` includes it can see and pick it.
 - A Bot that already wears a face keeps it, even if the team can no longer pick it.
+- Desktop loads every face from the backend. When you self-host, upgrade the backend before Desktop, because an older backend has no `/bot-faces` route and Desktop would show broken faces.
 
 ## Let teammates use your Bot
 
