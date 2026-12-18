@@ -218,8 +218,9 @@ internal fun NuphosMenuSurface(modifier: Modifier = Modifier, content: @Composab
 /**
  * A row of a [NuphosMenu]: [text] with an optional [leadingIcon] and [trailingIcon] (each gets the
  * row's text color to tint with) and a [supportingText] line under it, as a role picker explains
- * what each role may do. A [selected] row, the current choice of a list, ends with a
- * checkmark in place of [trailingIcon] and is announced as selected. A [destructive] row is drawn
+ * what each role may do. Only a choice row passes [selected]: when true, the current choice of a list,
+ * it ends with a checkmark in place of [trailingIcon]; either way it is announced as selected or not.
+ * An action row leaves it null, so a screen reader does not call it "Not selected". A [destructive] row is drawn
  * in the danger color. A disabled row is dimmed and does not take taps.
  */
 @Composable
@@ -230,7 +231,7 @@ fun NuphosMenuItem(
     leadingIcon: (@Composable (tint: Color) -> Unit)? = null,
     trailingIcon: (@Composable (tint: Color) -> Unit)? = null,
     supportingText: String? = null,
-    selected: Boolean = false,
+    selected: Boolean? = null,
     destructive: Boolean = false,
     enabled: Boolean = true,
 ) {
@@ -244,7 +245,7 @@ fun NuphosMenuItem(
             .background(if (pressed && enabled) NuphosTheme.colors.textPrimary.copy(alpha = NuphosMenuDefaults.WashAlpha) else Color.Transparent)
             .alpha(if (enabled) 1f else NuphosMenuDefaults.DisabledAlpha)
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
             .padding(horizontal = NuphosTheme.spacing.large, vertical = NuphosTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -258,10 +259,10 @@ fun NuphosMenuItem(
                 Text(supportingText, style = IosText.caption, color = NuphosTheme.colors.textSecondary)
             }
         }
-        if (selected || trailingIcon != null) {
+        if (selected == true || trailingIcon != null) {
             Spacer(Modifier.size(NuphosTheme.spacing.medium))
             Box(Modifier.size(NuphosMenuDefaults.IconSize), contentAlignment = Alignment.Center) {
-                if (selected) {
+                if (selected == true) {
                     Image(painterResource(R.drawable.team_lucide_check), contentDescription = null, colorFilter = ColorFilter.tint(tint))
                 } else {
                     trailingIcon?.invoke(tint)

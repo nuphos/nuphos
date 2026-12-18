@@ -50,8 +50,8 @@ import coil3.compose.AsyncImage
 
 /**
  * The team switcher, as iOS's `TeamSwitchSheet` (`ProfileSheet.swift`, #7238): a plain list of teams, each with its
- * avatar and name, the current one checked, then Create or join team (and Team members when [onMembers] is given; Account's
- * Switch team leaves it to the team's own page). It has no
+ * avatar and name, the current one checked, then Create or join team. Team members is on the team's own page, as
+ * #7238 moves it there. It has no
  * header of its own: the toolbar's sheet shows it under a grabber, and the Account page's pushed page already titles it.
  * Opening or dismissing it never selects a team.
  */
@@ -61,7 +61,6 @@ internal fun WorkspacePickerContent(
     selectedId: String?,
     onSelect: (Team) -> Unit,
     onCreate: () -> Unit,
-    onMembers: (() -> Unit)?,
 ) {
     LazyColumn(
         Modifier.fillMaxWidth().heightIn(max = 520.dp).testTag("team-switcher"),
@@ -90,11 +89,6 @@ internal fun WorkspacePickerContent(
         }
         item(key = "team:create") {
             TeamPickerAction(R.drawable.team_lucide_plus, stringResource(R.string.account_team_create_or_join), "team-create", onCreate)
-        }
-        // iOS shows Team members only with a team selected, under its own divider.
-        if (onMembers != null) item(key = "team:members") {
-            TeamPickerDivider()
-            TeamPickerAction(R.drawable.home_lucide_users, stringResource(R.string.members_title), "team-members", onMembers)
         }
     }
 }

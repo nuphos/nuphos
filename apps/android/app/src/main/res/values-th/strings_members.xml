@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="members_title">สมาชิกทีม</string>
-    <string name="members_entry">สมาชิก</string>
     <string name="members_section_members">สมาชิก</string>
     <string name="members_section_invitations">คำเชิญที่รอการตอบรับ</string>
     <string name="members_invite_title">เชิญทางอีเมล</string>

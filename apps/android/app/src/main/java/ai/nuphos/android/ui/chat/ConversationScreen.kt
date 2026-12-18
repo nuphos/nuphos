@@ -29,7 +29,6 @@ import ai.nuphos.android.readaloud.ReadAloudSource
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.Fold
-import ai.nuphos.android.ui.theme.MenuMotion
 import ai.nuphos.android.ui.theme.NuphosMotion
 import ai.nuphos.android.ui.theme.chevronSpec
 import ai.nuphos.android.ui.theme.foldSize
@@ -867,21 +866,19 @@ private fun MessageActions(
         }
         .testTag("message-actions:$messageId")) {
         content(selecting)
-        MenuMotion(menu) {
-            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (canReact) NuphosMenuItem(text = add,
-                    leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
-                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
-                readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
-                if (copyText != null) NuphosMenuItem(
-                    text = copy,
-                    leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp), tint = it) },
-                    onClick = { menu = false; copyToClipboard() },
-                    modifier = Modifier.testTag("message-copy-text"),
-                )
-                if (selectable) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
-                    onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
-            }
+        NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (canReact) NuphosMenuItem(text = add,
+                leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
+                onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+            readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
+            if (copyText != null) NuphosMenuItem(
+                text = copy,
+                leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp), tint = it) },
+                onClick = { menu = false; copyToClipboard() },
+                modifier = Modifier.testTag("message-copy-text"),
+            )
+            if (selectable) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
+                onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("message-select-text"))
         }
     }
     if (picking && viewer != null) ReactionPicker(onPick = { emoji ->

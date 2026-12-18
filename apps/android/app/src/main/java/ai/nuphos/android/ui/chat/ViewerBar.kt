@@ -219,7 +219,7 @@ private fun ZoomControls(zoom: ViewerZoomState, roomy: Boolean) {
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector?, label: String, enabled: Boolean = true, checked: Boolean = false, onClick: () -> Unit) {
+private fun MenuItem(icon: ImageVector?, label: String, enabled: Boolean = true, checked: Boolean? = null, onClick: () -> Unit) {
     NuphosMenuItem(text = label, onClick = onClick, enabled = enabled, selected = checked,
         leadingIcon = icon?.let { vector -> { tint: Color -> Icon(vector, null, tint = tint) } })
 }

@@ -778,8 +778,6 @@ internal fun HomeScreen(
                 setup.close()
                 showSetup = true
             },
-            // Team members is on the team's own page now, as iOS #7238.
-            onMembers = null,
         )
     }
     if (showNewBot) CreateBotDialog(nav, requireCurrentRuntime = true) { showNewBot = false }
