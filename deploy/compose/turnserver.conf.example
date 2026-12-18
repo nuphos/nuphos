@@ -1,0 +1,52 @@
+# A TURN relay for remote desktops over WebRTC (coturn), for viewers and computers
+# that cannot reach each other directly. Copy it to turnserver.conf next to
+# docker-compose.yml, fill in the three values marked REPLACE, and start it with
+# `docker compose --profile turn up -d turn` (see README, "Remote desktops over WebRTC").
+# The Helm chart does not run a relay: run this file with coturn on any host the
+# viewers and computers can reach, and point the chart's webrtc values at it.
+
+# The public address of this host, and the name clients use for it.
+external-ip=REPLACE_PUBLIC_IP
+realm=REPLACE_TURN_HOSTNAME
+
+# Credentials are minted per stream by the backend from this shared secret
+# (WEBRTC_TURN_SECRET) and expire after WEBRTC_TURN_TTL_SECONDS. No static users.
+use-auth-secret
+static-auth-secret=REPLACE_WEBRTC_TURN_SECRET
+
+listening-port=3478
+# TURN over TLS on 443 gets through networks that allow only HTTPS. Uncomment
+# with a certificate for realm, and add turns:<host>:443?transport=tcp to
+# WEBRTC_TURN_URLS.
+# tls-listening-port=443
+# cert=/etc/coturn/tls/fullchain.pem
+# pkey=/etc/coturn/tls/privkey.pem
+no-tlsv1
+no-tlsv1_1
+
+# Relay ports; open them for UDP in the host's firewall.
+min-port=49160
+max-port=49200
+
+# Relay only to the public internet: never to this host, its private networks or
+# cloud metadata addresses.
+no-multicast-peers
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=::1
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+
+# A desktop stream is one or two allocations; these bound what one credential can hold.
+user-quota=4
+total-quota=200
+stale-nonce=600
+fingerprint
+no-cli
+no-software-attribute
+log-file=stdout

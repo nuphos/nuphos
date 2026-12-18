@@ -147,14 +147,20 @@ test('a browser view never serves WebRTC, and signals before the hello go nowher
   expect(early.toHost).toHaveLength(before)
 })
 
-test('a teammate invited to the desktop stays on the stream, so its input keeps the stream checks', async () => {
+test('a teammate invited to the desktop gets WebRTC too, and holds control only while the card lets them', async () => {
+  const rtc = { kind: 'config', iceServers: [{ urls: webrtc.stunUrls }] }
+
   for (const invited of ['view', 'control']) {
     const { send, toHost, toViewer } = await connect({ webrtc: true }, webrtc, { invited })
-    const before = toHost.length
 
     await send(hello)
-    expect(toViewer).toEqual(['{"rtc":{"kind":"unsupported"}}'])
-    expect(toHost).toHaveLength(before)
+    expect(toViewer).toEqual([JSON.stringify({ rtc })])
+    expect(toHost.at(-1)).toBe(JSON.stringify({ t: 'rtc', rtc }))
+    // The computer takes input over the data channel only while it holds this control.
+    await send('{"owner":"human"}')
+    expect(toHost.at(-1)).toBe(
+      JSON.stringify({ t: 'control', owner: invited === 'control' ? 'human' : 'agent' }),
+    )
   }
 })
 
