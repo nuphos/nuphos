@@ -13,7 +13,7 @@ test('a local agent is ready only when its CLI is installed and signed in', () =
   assert.equal(localAgentStatus(undefined), 'checking')
   assert.equal(localAgentStatus({ installed: false }), 'missing')
   assert.equal(localAgentStatus(installed(false)), 'signed-out')
-  assert.equal(localAgentStatus(installed(null)), 'signed-out')
+  assert.equal(localAgentStatus(installed(null)), 'unknown')
   assert.equal(localAgentStatus(installed(true)), 'ready')
 })
 
@@ -61,4 +61,13 @@ test('disabled dev detection and runtime failures never stay checking', () => {
     ),
     'unavailable',
   )
+})
+
+test('a check with no answer is unknown, except where signing in from the row settles it', () => {
+  const state = {
+    agents: { antigravity: { cli: installed(null) }, codex: { cli: installed(null) } },
+  } as unknown as LocalRuntimeState
+
+  assert.equal(setupAgentStatus(state, 'antigravity'), 'unknown')
+  assert.equal(setupAgentStatus(state, 'codex'), 'signed-out')
 })

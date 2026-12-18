@@ -11,9 +11,6 @@ import { Button } from '../components/ui/button'
 import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
-
-import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
 import { useOAuthAttempt } from './useOAuthAttempt'
@@ -29,12 +26,10 @@ type Props = {
 type Phase = 'idle' | 'waiting'
 
 export function BindSupabaseDialog({ open, teamId, onClose, onBound }: Props) {
-  const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const begin = useOAuthAttempt(open, teamId, api.atlasCancelSupabaseOAuth)
 
   useResetOnKey(open ? teamId : '', () => {
-    if (open) setShareList(null)
     if (open) setPhase('idle')
   })
 
@@ -47,10 +42,7 @@ export function BindSupabaseDialog({ open, teamId, onClose, onBound }: Props) {
 
     setPhase('waiting')
     try {
-      await api.atlasStartSupabaseOAuth(
-        teamId,
-        shareList ? shareFromAllowList(shareList) : undefined,
-      )
+      await api.atlasStartSupabaseOAuth(teamId)
       if (!finish()) return
       setPhase('idle')
       onBound()
@@ -89,15 +81,6 @@ export function BindSupabaseDialog({ open, teamId, onClose, onBound }: Props) {
               )}
             </div>
           </div>
-        )}
-
-        {phase !== 'waiting' && (
-          <BindShareField
-            teamId={teamId}
-            provider="supabase"
-            value={shareList}
-            onChange={setShareList}
-          />
         )}
 
         {phase === 'waiting' && (

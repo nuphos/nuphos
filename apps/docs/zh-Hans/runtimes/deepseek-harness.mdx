@@ -1,0 +1,91 @@
+---
+title: "DeepSeek Harness"
+description: "在 Nuphos 中安装、登录与运行预览中的 DeepSeek Harness（dsh），支持 DeepSeek 账号、API 密钥与 OpenCode Go。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **DeepSeek Harness**（`dsh`）作为运行环境。DeepSeek Harness 目前处于**预览**状态。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## DeepSeek Harness 可以在哪里运行
+
+| 电脑 | 是否支持 | `dsh` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持 | 已为你预先安装 |
+| **你的笔记本电脑或台式机** | macOS、Linux、Windows | 缺失时由 Nuphos 通过 npm 安装，或自行手动安装 |
+| **你自己的服务器** | Linux、macOS 或 Docker | 由 Nuphos 安装、手动安装，或使用 `ghcr.io/nuphos/runtime:<tag>-dsh` |
+
+## 系统要求与安装
+
+在 Nuphos 中运行 DeepSeek Harness 需要在该电脑上安装 **Node.js 24.9 或更新版本**。
+
+从**设置** → **电脑**添加 DeepSeek Harness 时，Nuphos 会通过 npm 自动安装 `@deepseek-ai/dsh@latest`。如需手动安装或更新：
+
+```bash
+npm install -g @deepseek-ai/dsh@latest
+```
+
+如果 `dsh` 安装在 `PATH` 和标准本地文件夹之外，请在首次设置的**未安装**列表中选择 DeepSeek Harness 旁的**查找…**。
+
+## 选择登录方式
+
+DeepSeek Harness 在 Nuphos 中支持三种登录方式：
+
+| 方式 | Nuphos 用量追踪 |
+| --- | --- |
+| **DeepSeek account（DeepSeek 账号）** | 不支持（显示为未知） |
+| **DeepSeek API key（DeepSeek API 密钥）** | 不支持（显示为未知） |
+| **OpenCode Go API key（OpenCode Go API 密钥）** | 支持（显示 OpenCode Go 返回的使用量窗口与重置时间） |
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="开始登录">
+    选择 **+** → **DeepSeek Harness**（或**登录 DeepSeek Harness**），或选择灰色的 DeepSeek Harness 图标并选择**登录**。
+  </Step>
+  <Step title="选择登录方式">
+    选择 **DeepSeek account**、**DeepSeek API key** 或 **OpenCode Go API key**，并完成浏览器授权或输入密钥。
+  </Step>
+</Steps>
+
+当电脑卡片上的 DeepSeek Harness 显示为**在线**时，就说明已经成功。
+
+### 沿用终端登录
+
+在你自己的电脑上，如果终端中的 `dsh` 已经登录（`~/.dsh/.credentials.yaml`），Nuphos 会自动链接该登录文件，同时保持配置彼此隔离。在 Nuphos 中退出登录只会移除链接，不会影响你的终端登录；除非移除并重新添加该运行环境，否则不会再次自动链接。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型；Bot 则在 **Bot 详情** → **运行环境**中设置。
+- **用量：** 在电脑上使用 **OpenCode Go API key** 登录时，Nuphos 会显示 OpenCode Go 返回的使用量窗口与重置时间；使用 DeepSeek 账号或 DeepSeek API 密钥则不报告用量。
+- **自定义提供商：** DeepSeek Harness 不使用桌面版的**自定义提供商**面板，请直接在**登录**流程中选择登录方式。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 DeepSeek Harness 用量耗尽或离线时自动接管。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="DeepSeek Harness 提示需要 Node.js 24.9 或更新版本">
+    在运行 DeepSeek Harness 的电脑上检查 `node --version`，并从 `https://nodejs.org` 更新到 Node.js `24.9` 或更新版本后重试。
+  </Accordion>
+  <Accordion title="启动时 dsh --version 失败">
+    请在 Node.js `24.9+` 环境下运行 `npm install -g @deepseek-ai/dsh@latest` 重新安装，再检查一次。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 DeepSeek Harness 用量耗尽时设置备用运行环境。
+  </Card>
+  <Card title="使用你自己的服务器" icon="server" href="/zh-Hans/runtimes/your-server">
+    在自己的服务器或 Docker 上全天候运行 DeepSeek Harness。
+  </Card>
+</CardGroup>

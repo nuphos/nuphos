@@ -197,7 +197,7 @@ struct ChannelMembersSheet: View {
                 if let membersError {
                     Text(membersError).foregroundStyle(Theme.muted)
                 } else if let members {
-                    InviteRows(members: members, joined: Set((access?.participants ?? []).map(\.id)), search: search, pending: pending) {
+                    InviteRows(members: members, joined: Self.addPeopleJoined(participants: access?.participants ?? [], ownerId: channel.ownerId), search: search, pending: pending) {
                         invite($0.id, name: $0.displayName)
                     }
                 } else {
@@ -216,8 +216,17 @@ struct ChannelMembersSheet: View {
         }
     }
 
+    /// People already in the chat plus its record owner: a Bot DM returns `participants: []`,
+    /// so without `ownerId` the record owner would appear under Add people (#7549).
+    static func addPeopleJoined(participants: [SessionAccess.Participant], ownerId: String?) -> Set<String> {
+        var ids = Set(participants.map(\.id))
+        if let ownerId, !ownerId.isEmpty { ids.insert(ownerId) }
+        return ids
+    }
+
     /// Always says whether to give use of the computer, as the Share sheet does.
     private func invite(_ id: String, name: String = "", grantComputerUse: Bool = false) {
+        guard id != channel.ownerId else { return }
         struct Body: Encodable { let userIds: [String]; let grantComputerUse: Bool }
         pending = id
         Task {

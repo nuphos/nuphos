@@ -178,11 +178,13 @@ struct AgentSummaryPanel: View {
                     }
                 }
             }
-            .refreshable { await refresh() }
+            .refreshable { await refresh(reloadSession: !session.loadDenied) }
             .task {
                 questions = OpenQuestions(token: store.token, teamId: session.teamId)
+                var retryFailed = true
                 while !Task.isCancelled {
-                    await refresh()
+                    await refresh(reloadSession: !session.loaded || (retryFailed && session.loadError != nil && !session.loadDenied))
+                    retryFailed = false
                     do { try await Task.sleep(for: .seconds(20)) } catch { return }
                 }
             }
@@ -239,7 +241,11 @@ struct AgentSummaryPanel: View {
         else { close() }
     }
 
-    private func refresh() async {
+    private func refresh(reloadSession: Bool = false) async {
+        if reloadSession {
+            await Task { await session.revalidate() }.value
+            guard !Task.isCancelled else { return }
+        }
         await questions?.refresh()
         guard !Task.isCancelled else { return }
         await session.refreshResources()

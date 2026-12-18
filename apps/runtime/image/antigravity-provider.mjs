@@ -1,0 +1,111 @@
+// What Antigravity runs on when it is not a Google account: the Gemini API (or a gateway
+// serving it) with a key, or a Google Cloud project with Application Default Credentials.
+// antigravity-login.mjs writes it, the shim and the sign-in status read it, so every computer
+// behaves the same whichever client signed the runtime in.
+//
+// The choice is one 0600 file in the agent's own home. `agy` takes the key and the project
+// from its environment, so they reach only that process, never a frame, a log or a command line.
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+export const agentHome = (env) => env.NUPHOS_AGENT_HOME || env.HOME || '/home/node'
+const providerFile = (home) => join(home, '.nuphos', 'antigravity-provider.json')
+/** A service account key the user pasted, kept beside the choice. */
+export const keyFile = (home) => join(home, '.nuphos', 'antigravity-adc.json')
+/** Where `agy acp --gemini-dir <home>/.gemini` reads its settings. */
+const settingsFile = (home) => join(home, '.gemini', 'antigravity-cli', 'settings.json')
+
+export function writePrivate(file, text) {
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const temporary = `${file}.${process.pid}.tmp`
+  writeFileSync(temporary, text, { mode: 0o600 })
+  renameSync(temporary, file)
+}
+
+/** `agy` ignores GEMINI_API_KEY unless its settings select the Gemini API. Other settings stay. */
+function switchGemini(home, on) {
+  const file = settingsFile(home)
+  let settings = {}
+  try {
+    settings = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    // A file that is not plain JSON is not ours to rewrite.
+    if (error.code !== 'ENOENT' || !on) return
+  }
+  if ((settings.modelProvider === 'gemini') === on) return
+  const { modelProvider: _previous, ...rest } = settings
+  writePrivate(
+    file,
+    `${JSON.stringify(on ? { ...rest, modelProvider: 'gemini' } : rest, null, 2)}\n`,
+  )
+}
+
+export function readProvider(home) {
+  try {
+    const provider = JSON.parse(readFileSync(providerFile(home), 'utf8'))
+    if (provider?.type === 'gemini' && typeof provider.apiKey === 'string') return provider
+    if (
+      provider?.type === 'google-cloud' &&
+      [provider.project, provider.location, provider.credentials].every(
+        (value) => typeof value === 'string',
+      )
+    )
+      return provider
+  } catch {
+    /* None saved. */
+  }
+  return undefined
+}
+
+/**
+ * The variables `agy` needs for the saved provider; none when there is none. A Gemini key also
+ * re-asserts the settings switch, since a host that prepares the home on every start (Desktop,
+ * a Box) may have cleared it.
+ */
+export function providerEnv(home, env = {}) {
+  // The runtime's own Gemini key or Google Cloud choice (Desktop's custom provider) wins whole.
+  if (env.GEMINI_API_KEY || env.AGY_ADC_AUTH) return {}
+  const provider = readProvider(home)
+  if (provider?.type === 'gemini') switchGemini(home, true)
+  if (provider?.type === 'gemini')
+    return {
+      GEMINI_API_KEY: provider.apiKey,
+      ...(provider.baseUrl ? { GOOGLE_GEMINI_BASE_URL: provider.baseUrl } : {}),
+    }
+  if (provider)
+    return {
+      AGY_ADC_AUTH: 'true',
+      GOOGLE_CLOUD_PROJECT: provider.project,
+      GOOGLE_CLOUD_LOCATION: provider.location,
+      GOOGLE_APPLICATION_CREDENTIALS: provider.credentials,
+    }
+  return {}
+}
+
+/** `env` plus the saved provider's variables; anything `env` already sets wins. */
+export const withProvider = (env) => ({ ...providerEnv(agentHome(env), env), ...env })
+
+export function saveProvider(home, provider) {
+  if (provider.credentials !== keyFile(home)) rmSync(keyFile(home), { force: true })
+  writePrivate(providerFile(home), `${JSON.stringify(provider)}\n`)
+  switchGemini(home, provider.type === 'gemini')
+}
+
+/** Drops the provider, and a pasted key with it, so a Google account sign-in stands alone. */
+export function removeProvider(home) {
+  rmSync(providerFile(home), { force: true })
+  rmSync(keyFile(home), { force: true })
+  switchGemini(home, false)
+}
+
+/** gcloud's own ADC file, from `gcloud auth application-default login`. */
+export function gcloudCredentials(env) {
+  const config =
+    env.CLOUDSDK_CONFIG?.trim() ||
+    (process.platform === 'win32'
+      ? join(env.APPDATA ?? '', 'gcloud')
+      : join(env.HOME ?? homedir(), '.config', 'gcloud'))
+  const file = join(config, 'application_default_credentials.json')
+  return existsSync(file) ? file : undefined
+}

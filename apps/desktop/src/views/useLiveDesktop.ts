@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { keepDesktopConnected, refusalMessage } from '../lib/desktopConnection'
+import { DesktopRtc, listenInput } from '../lib/desktopRtc'
 import { IpcVncChannel } from '../lib/ipcVncChannel'
 
 import type { DesktopAttach, DesktopPhase } from '../lib/desktopConnection'
@@ -47,6 +48,12 @@ export function useLiveDesktop(
   const rfbRef = useRef<RFB | null>(null)
   const channelRef = useRef<IpcVncChannel | null>(null)
   const retryRef = useRef<() => void>(() => {})
+  /** Set once the picture came over WebRTC, which input then goes back on instead of noVNC. */
+  const liveRef = useRef(false)
+  const holdingRef = useRef(false)
+  const releaseRef = useRef<() => void>(() => {})
+  /** Set when a WebRTC picture failed: the reconnect keeps to noVNC. */
+  const noRtcRef = useRef(false)
   const [phase, setPhase] = useState<DesktopPhase>({ kind: 'connecting' })
   const [holding, setHolding] = useState(false)
 
@@ -75,11 +82,47 @@ export function useLiveDesktop(
         }
 
         rfb.addEventListener('disconnect', disconnected)
+        // Asked for once the stream is open; noVNC shows the desktop until the picture arrives.
+        let rtc: DesktopRtc | undefined
+        let video: HTMLVideoElement | undefined
+
+        if (!noRtcRef.current && typeof RTCPeerConnection === 'function') {
+          const picture = document.createElement('video')
+
+          picture.muted = true
+          picture.tabIndex = 0
+          picture.style.cssText =
+            'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;outline:none;visibility:hidden'
+          if (getComputedStyle(element).position === 'static') element.style.position = 'relative'
+          element.append(picture)
+          video = picture
+          rtc = new DesktopRtc(
+            channel,
+            picture,
+            () => {
+              channel.paused = true
+              liveRef.current = true
+              rfb.viewOnly = true
+              picture.style.visibility = 'visible'
+            },
+            () => {
+              noRtcRef.current = true
+              closed()
+            },
+          )
+          releaseRef.current = listenInput(picture, rtc, () => holdingRef.current)
+          channel.opened = () => rtc?.hello()
+        }
         rfbRef.current = rfb
         channelRef.current = channel
         setHolding(false)
+        holdingRef.current = false
+        liveRef.current = false
 
         return () => {
+          rtc?.stop()
+          video?.remove()
+          liveRef.current = false
           stopWaiting()
           rfb.removeEventListener('disconnect', disconnected)
           rfb.disconnect()
@@ -110,8 +153,10 @@ export function useLiveDesktop(
 
   /** Takes the desktop over, or hands it back to the agent. */
   const hold = (next: boolean) => {
+    if (!next) releaseRef.current()
     channelRef.current?.control(next ? 'human' : 'agent')
-    if (rfbRef.current) rfbRef.current.viewOnly = !next
+    if (rfbRef.current) rfbRef.current.viewOnly = !next || liveRef.current
+    holdingRef.current = next
     setHolding(next)
   }
 

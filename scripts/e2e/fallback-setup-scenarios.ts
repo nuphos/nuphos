@@ -125,11 +125,12 @@ export const fallbackSetupScenarios: Scenario[] = [
     },
   },
   {
-    name: 'a member who does not manage the runtime cannot change its fallback',
+    name: 'a teammate the computer is shared with changes its fallback too',
     run: async (_page, stack) => {
       const ids = await runtimeIds(stack)
       const member = await joinTeam(stack, 'fallback-member')
-      const refused = await call(
+      // Since #7535 whoever the computer is shared with, here the whole team, may set it.
+      const changed = await call(
         stack,
         'PUT',
         `/runtime-fallbacks/${ids[FIXTURE]}`,
@@ -137,13 +138,11 @@ export const fallbackSetupScenarios: Scenario[] = [
         member.token,
       )
 
-      // A member without manage access to the computer cannot see it, so it answers 404.
-      if (refused.status !== 404)
-        throw new Error(`A member changed a team runtime's fallback: ${String(refused.status)}`)
-      if ((await fallbacks(stack))[ids[FIXTURE]!] !== ids[SECOND])
-        throw new Error('The refused change cleared the fallback')
-      // Later scenarios expect a refused turn to wait for a person.
-      await call(stack, 'PUT', `/runtime-fallbacks/${ids[FIXTURE]}`, { fallbackRuntimeId: null })
+      if (changed.status !== 200)
+        throw new Error(`A teammate could not change the fallback: ${String(changed.status)}`)
+      // Later scenarios expect a refused turn to wait for a person, so it stays cleared.
+      if ((await fallbacks(stack))[ids[FIXTURE]!])
+        throw new Error("The teammate's change did not clear the fallback")
     },
   },
 ]

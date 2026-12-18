@@ -2,6 +2,7 @@
     <string name="chats_question_credentials_and">%1$s and %2$s</string>
     <string name="chats_question_use_own">Use your own %1$s</string>
     <string name="chats_question_choose_credentials">Choose credentials</string>
+    <string name="chats_question_desktop_sign_in">Finish signing in on Nuphos Desktop.</string>
     <string name="chats_question_other">Other…</string>
     <string name="chats_question_reply">Reply…</string>
     <string name="chats_question_send_failed">Couldn\'t send the message · %1$s</string>
@@ -64,7 +65,6 @@
     <string name="chats_question_dismiss_reason">Reason (optional)</string>
     <string name="chats_empty_bot_body">This is where you and %1$s get things done. Talk about what you want help with, and shape how you work together.</string>
     <string name="chats_empty_bot_start">You can start by telling %1$s what you would like to do.</string>
-    <string name="chats_bot_computer_offline">%1$s’s computer is offline.</string>
     <string name="chats_presence_online">Online</string>
     <string name="chats_presence_busy">Busy</string>
     <string name="chats_presence_offline">Offline</string>

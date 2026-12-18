@@ -5,6 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * [NuphosTheme]'s own color tokens, named after `packages/design-tokens/src/tokens.mjs`
@@ -127,6 +129,25 @@ internal val NuphosTypeTokens = NuphosTypeScale(
     labelSmall = NuphosTypography.labelSmall,
 )
 
+/**
+ * [NuphosTheme]'s spacing scale: the gaps and margins iOS draws with `Theme.Space`
+ * (`apps/ios/Shared/Theme.swift`), at the same sizes. Read it as [NuphosTheme.spacing].
+ */
+@Immutable
+class NuphosSpacing(
+    /** `Theme.Space.small`: the gap between a label and its control, or between icons. */
+    val small: Dp,
+    /** `Theme.Space.medium`: the gap between cards or rows in a list. */
+    val medium: Dp,
+    /** `Theme.Space.large`: the padding inside a card, and the margin of a toolbar. */
+    val large: Dp,
+    /** `Theme.Space.page`: the margin between a page's content and the screen's edge. */
+    val page: Dp,
+)
+
+internal val NuphosSpacingTokens = NuphosSpacing(small = 8.dp, medium = 12.dp, large = 16.dp, page = 20.dp)
+
 internal val LocalNuphosColors = staticCompositionLocalOf { NuphosLightColors }
 internal val LocalNuphosShapes = staticCompositionLocalOf { NuphosShapeTokens }
 internal val LocalNuphosType = staticCompositionLocalOf { NuphosTypeTokens }
+internal val LocalNuphosSpacing = staticCompositionLocalOf { NuphosSpacingTokens }

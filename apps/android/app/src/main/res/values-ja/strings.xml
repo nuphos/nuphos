@@ -32,4 +32,5 @@
     <string name="auto_mode">自動モード</string>
     <string name="bypass_permissions">フルアクセス</string>
     <string name="shell_desktop_trackpad">ドラッグでポインタを移動。タップでクリック、2本指でスクロール。</string>
+    <string name="nuphos_field_invalid_input">入力が正しくありません</string>
 </resources>

@@ -87,7 +87,21 @@ Ask a Bot or Task when you want to:
 - change the layout or the look of the page
 - add a column, a field or a new kind of entry
 - add, change or remove many entries at once
-- keep the Board up to date automatically. A Bot can do this on a schedule when you pair it with a [Trigger](/agent/triggers).
+- keep the Board up to date automatically, with a [runner](#keep-a-board-up-to-date-with-a-runner) or by pairing a Bot with a [Trigger](/agent/triggers)
+
+## Keep a Board up to date with a runner
+
+A **runner** is a small script that a Bot attaches to a Board. Each time it runs, it reads data, for example from one of your team's connected accounts, and writes the result into one entry on the Board. The Bot also changes the page so that it shows that entry. Runners work like the panels in **Stats** → **Custom boards**.
+
+To add one, ask in a chat. For example: "Add a runner to the Launch Board that counts open incidents every day."
+
+- **When it runs.** Daily, weekly or monthly, or only when someone asks a Bot to run it now. Scheduled runs start at the beginning of the day in UTC. If a run is still going, asking again does nothing until it finishes.
+- **Where it runs.** On a computer of the person who last saved the runner: one of their own computers or one of the team's computers from Nuphos. If none of them is online, the run fails and the entry says so.
+- **What it can reach.** Only the connected accounts chosen for that runner. The runner runs as the person who last saved it, so it stops working if that person leaves the team or becomes a Viewer.
+- **When a run fails.** The entry keeps the last good result and shows what went wrong, such as an error in the script or a result that is too large.
+- **Limits.** A result must fit in 16 KB. A Board can have up to 20 runners.
+
+Anyone on the team sees a runner's results. Only Editors and Administrators see its script.
 
 ## Organize Boards with folders
 
@@ -106,7 +120,7 @@ On iPhone and iPad, open the **Boards** tab at the bottom of the app to view you
 
 - **Browse in team order.** Pinned Boards appear in a **Pinned** section at the top, followed by expandable folders and unfiled Boards in your team's shared order. Pull down to refresh the list.
 - **Pin or unpin Boards.** **Editors** and **Administrators** can swipe or press and hold a Board to **Pin** or **Unpin** it for everyone on the team. **Viewers** can open and read Boards without changing pins or entries.
-- **Open and reload a Board.** Tap a Board to view and interact with it, and use **Reload** in the top bar if the page looks out of date.
+- **Open and reload a Board.** Tap a Board to view and interact with it. An open Board updates by itself when a person, a Bot or a runner changes it. If the page still looks out of date, use **Reload** in the top bar.
 - **Same sandbox limits.** Just like on desktop, each Board runs in an isolated sandbox with no internet access, no external navigation, pop-ups or form submissions, and no access to app credentials.
 
 To create, rename, move or delete Boards or manage folders, use the desktop app or ask a Bot or Task in a chat.
@@ -117,8 +131,8 @@ Every Board is visible to the whole team. There is no private Board.
 
 | Role | What it can do |
 |---|---|
-| **Viewer** | Open and read Boards. It can't change entries, rename, move or delete Boards, or create or change folders. |
-| **Editor** | Everything a Viewer can, plus change entries, rename, move and delete Boards, manage folders, and pin or unpin Boards on iPhone and iPad. Saving an artifact to Boards also needs this permission. |
+| **Viewer** | Open and read Boards and runner results. It can't change entries, rename, move or delete Boards, create or change folders, see a runner's script, or change or run runners. |
+| **Editor** | Everything a Viewer can, plus change entries, rename, move and delete Boards, manage folders, add, change, run and delete runners, and pin or unpin Boards on iPhone and iPad. Saving an artifact to Boards also needs this permission. |
 | **Administrator** | Everything an Editor can do with Boards. |
 
 See [Members and roles](/team/members-and-roles) for the full list.
@@ -138,6 +152,7 @@ A Board's page runs in an isolated sandbox with no internet access. It can't loa
 - **Pin Boards or set a custom order on desktop.** The desktop list is sorted by name. On iPhone and iPad, Editors and Administrators can pin or unpin Boards, and the list follows the team's shared order.
 - **Save a page larger than 500 KB.**
 - **Load content from the web inside a Board.** The page runs with no network.
+- **Manage runners in the app.** There's no runner screen yet. Ask a Bot or Task to add, change, run or delete one.
 
 ## Next steps
 

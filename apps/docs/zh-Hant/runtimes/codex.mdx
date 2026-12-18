@@ -1,0 +1,101 @@
+---
+title: "Codex"
+description: "在 Nuphos 中安裝、登入與執行 OpenAI Codex，支援 ChatGPT 帳號、OpenAI API 金鑰、Azure OpenAI 與自訂 gateway。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **Codex**（`codex`）作為執行環境。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## Codex 可以在哪裡執行
+
+| 電腦 | 是否支援 | `codex` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援 | 已為你預先安裝 |
+| **你的筆電或桌機** | macOS、Linux、Windows | 缺少時由 Nuphos 自動安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux、macOS 或 Docker | 由 Nuphos 安裝、手動安裝，或使用 `ghcr.io/nuphos/runtime:<tag>-codex` |
+
+## 系統需求與安裝
+
+在 Nuphos 中使用 Codex 需要 **Codex CLI 0.155.0 或更新版本**。較舊的版本會列出 ChatGPT 登入已停用的模型，因此 Nuphos 會阻擋低於 `0.155.0` 的版本，直到你完成更新。
+
+從**設定** → **電腦**新增 Codex 時，若已安裝 Node.js，Nuphos 會透過 npm 自動安裝 `@openai/codex`（在沒有 Node.js 的 Windows 上，Nuphos 可透過 `winget` 安裝內含 `codex.exe` 的 ChatGPT Microsoft Store App）。若要手動安裝或更新：
+
+```bash
+npm install -g @openai/codex
+```
+
+OpenAI 也提供獨立安裝腳本（`curl -fsSL https://chatgpt.com/codex/install.sh | sh`）與 Homebrew（`brew install codex`）。Nuphos 會檢查 `PATH`，並自動偵測 macOS 上 `ChatGPT.app` 與 Windows 上 Microsoft Store 版 ChatGPT／Codex App 內附的 CLI。若 `codex` 安裝在其他位置，請在首次設定的**未安裝**清單中選擇 Codex 旁的**尋找…**。
+
+## 選擇登入方式
+
+| 方式 | 最適合 | Nuphos 用量追蹤 |
+| --- | --- | --- |
+| **ChatGPT 帳號** | 包含 Codex 的 ChatGPT 方案 | 支援（顯示你的 ChatGPT 帳號回報的使用量時段與重設時間） |
+| **OpenAI API 金鑰** | 直接使用 OpenAI Platform 按用量計費 | 不支援（顯示為未知） |
+| **自訂供應商／Azure OpenAI** | Azure OpenAI 部署或相容 OpenAI 的 gateway | 不支援（顯示為未知） |
+
+### 使用 ChatGPT 帳號或 OpenAI API 金鑰登入
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="新增或開啟 Codex">
+    選擇 **+** → **Codex**（若已加入則選擇**登入 Codex**），或選取呈現灰色的 Codex 圖示並選擇**登入**。
+  </Step>
+  <Step title="完成登入">
+    - **ChatGPT 帳號：** 依照一次性裝置代碼提示前往 `https://auth.openai.com/codex/device` 並在瀏覽器中核准存取。請確認已在 ChatGPT 安全性設定中啟用裝置代碼登入。
+    - **OpenAI API 金鑰：** 選擇**以 API 金鑰登入**，並貼上來自 OpenAI Platform 的 `sk-...` 金鑰。
+  </Step>
+</Steps>
+
+當電腦卡片上的 Codex 顯示為**線上**，就代表成功了。
+
+在你自己的電腦上，預設的 Codex 執行環境會自動連結終端機的 `~/.codex/auth.json` 登入檔案，同時將 `config.toml` 與設定和個人終端機保持隔離。在預設執行環境重新登入會同步更新共用的登入狀態。
+
+### 使用 Azure OpenAI 或自訂 gateway
+
+- **在這台電腦上（桌面版 App）：** 在**設定** → **電腦**開啟 Codex 的詳細資料，在**自訂供應商**下選擇**設定**，接著擇一：
+  - **自訂端點：** 輸入 gateway 的**基礎 URL**、**API 金鑰**與選填的模型 ID。
+  - **Azure OpenAI：** 僅輸入 Azure 資源名稱（`https://<resource>.openai.azure.com` 中的 `<resource>`）、**API 金鑰**，以及至少一個部署名稱。
+  選擇**測試連線**，再選擇**儲存**。新增 Codex 執行環境時也可以直接選擇提供者。
+- **在執行 `nuphos agent` 的伺服器或 Docker 上：** 在操作者環境中設定 `OPENAI_API_KEY`（以及選填的 `OPENAI_BASE_URL`，包含 Azure OpenAI 的 `/openai/v1` 端點）即可自動設定 Codex。
+
+### 在 Docker 中執行 Codex
+
+請依[使用你自己的伺服器](/zh-Hant/runtimes/your-server#在-docker-中執行)的說明使用 `ghcr.io/nuphos/runtime:<tag>-codex` 映像檔，再從 Nuphos App 的**設定** → **電腦**登入。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型、推理強度與快速模式；Bot 則在 **Bot 詳細資料** → **執行環境**中設定。
+- **用量時段：** 使用 ChatGPT 帳號登入時，Nuphos 會在**設定** → **電腦**顯示你的 ChatGPT 帳號回報的速率限制時段與重設時間；實際時段結構與共享額度規則依你的 ChatGPT 方案而定。
+- **備援：** 設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)，在 Codex 用量耗盡時自動轉移工作。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="Nuphos 提示 Codex 版本過舊">
+    Nuphos 需要 Codex **0.155.0 或更新版本**。請執行 `npm install -g @openai/codex`（若使用 ChatGPT 桌面版內附 CLI，請更新 ChatGPT App），然後再檢查一次。
+  </Accordion>
+  <Accordion title="ChatGPT 裝置代碼登入遭到阻擋">
+    請開啟 ChatGPT 安全性設定並確認已啟用**裝置代碼登入**，然後回到 Nuphos 選擇**重新登入**。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    在 Codex 用量耗盡時設定備援執行環境。
+  </Card>
+  <Card title="執行環境離線或需要登入" icon="wrench" href="/zh-Hant/troubleshooting/runtime-offline">
+    排解離線電腦、過期登入與代理設定問題。
+  </Card>
+</CardGroup>

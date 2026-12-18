@@ -38,14 +38,14 @@ const collection = {
 
 useDb({ db: () => ({ collection: () => collection }) })
 
-const { addTeamUse, dropFromTeamGrants, setTeamUse, teamGrant, transferTeamComputers } =
+const { addTeamUse, dropFromTeamGrants, setTeamUse, teamGrant, teamUse, transferTeamComputers } =
   await import('./device-grants')
 
 const { dropOwnerTeamGrants, removeTeamGrant } = await import('./owner-grants')
 
-const by = { actorUserId: 'lead', via: 'share' as const }
+const by = { actorUserId: 'owner', via: 'share' as const }
 
-test('replacing a team’s use list is one update that keeps its managers', async () => {
+test('replacing a team’s use list is one update that keeps former managers still named (#7535)', async () => {
   calls.length = 0
 
   expect(await setTeamUse('owner', 'mac', 'team', { everyone: false, userIds: ['mate'] }, by)).toBe(
@@ -61,8 +61,15 @@ test('replacing a team’s use list is one update that keeps its managers', asyn
   expect(others).toEqual({
     $filter: { input: { $ifNull: ['$access', []] }, cond: { $ne: ['$$this.teamId', 'team'] } },
   })
-  expect(JSON.stringify(mine)).toContain('"$$current.managerIds"')
   expect((mine as Record<string, unknown>[])[0]?.userIds).toEqual({ $literal: ['mate'] })
+  // Released apps show those a release before #7535 let manage it as managing it: kept while named.
+  expect((mine as Record<string, unknown>[])[0]?.managerIds).toMatchObject({
+    $let: {
+      in: { $filter: { cond: { $in: ['$$id', { $literal: ['mate'] }] } } },
+    },
+  })
+  // Nothing guards the write: only the owner saves, and no list follows from a read.
+  expect(calls[0]?.filter).toEqual({ userId: 'owner', deviceId: 'mac' })
   // The fields an older release reads get the same list, so a rollback still sees it.
   expect(Object.keys(update[0]?.$set ?? {})).toEqual(['access', 'box', 'shares', 'updatedAt'])
   expect(JSON.stringify(update[0]?.$set)).toContain(
@@ -70,7 +77,18 @@ test('replacing a team’s use list is one update that keeps its managers', asyn
   )
 })
 
-test('adding use keeps who already uses it and leaves an everyone grant alone', async () => {
+test('managers given are kept only while they are named', async () => {
+  calls.length = 0
+  const use = { everyone: false, userIds: ['mate'] }
+
+  expect(await setTeamUse('owner', 'mac', 'team', use, by, ['mate', 'gone'])).toBe(true)
+  const update = calls[0]?.update as { $set: { access: { $concatArrays: unknown[] } } }[]
+  const [, mine] = update[0]?.$set.access.$concatArrays ?? []
+
+  expect((mine as Record<string, unknown>[])[0]?.managerIds).toEqual({ $literal: ['mate'] })
+})
+
+test('adding use keeps who already uses it, former managers too, and leaves everyone alone', async () => {
   calls.length = 0
   const device = {
     userId: 'owner',
@@ -82,9 +100,9 @@ test('adding use keeps who already uses it and leaves an everyone grant alone', 
   const update = calls[0]?.update as { $set: { access: { $concatArrays: unknown[] } } }[]
   const [, mine] = update[0]?.$set.access.$concatArrays ?? []
 
-  expect((mine as Record<string, unknown>[])[0]?.userIds).toEqual({ $literal: ['mate', 'new'] })
-  // Managers are not named, so the write keeps the stored ones.
-  expect(JSON.stringify(mine)).toContain('"$$current.managerIds"')
+  expect((mine as Record<string, unknown>[])[0]?.userIds).toEqual({
+    $literal: ['mate', 'lead', 'new'],
+  })
   calls.length = 0
   const everyone = {
     userId: 'owner',
@@ -94,42 +112,6 @@ test('adding use keeps who already uses it and leaves an everyone grant alone', 
 
   expect(await addTeamUse(everyone, 'team', ['new'], by)).toBe(true)
   expect(calls).toHaveLength(0)
-})
-
-test('managers that followed from a read are written only while they still hold', async () => {
-  calls.length = 0
-  const use = { everyone: false, userIds: ['mate'] }
-
-  expect(
-    await setTeamUse('owner', 'mac', 'team', use, by, { ids: ['mate'], read: ['mate', 'lead'] }),
-  ).toBe(true)
-  expect(calls[0]?.filter).toEqual({
-    userId: 'owner',
-    deviceId: 'mac',
-    access: { $elemMatch: { teamId: 'team', managerIds: ['mate', 'lead'] } },
-  })
-  // None read also matches a team with no grant yet.
-  await setTeamUse('owner', 'mac', 'team', use, by, { ids: [], read: [] })
-  expect(calls[1]?.filter).toEqual({
-    userId: 'owner',
-    deviceId: 'mac',
-    $or: [
-      { access: { $elemMatch: { teamId: 'team', managerIds: [] } } },
-      { access: { $not: { $elemMatch: { teamId: 'team' } } } },
-    ],
-  })
-  db.matched = 0
-  const error = await setTeamUse('owner', 'mac', 'team', use, by, {
-    ids: [],
-    read: ['lead'],
-  }).catch((e: unknown) => e)
-
-  expect(error).toMatchObject({ status: 409, code: 'access_changed' })
-  // A computer that is gone is still just not found.
-  db.exists = false
-  expect(await setTeamUse('owner', 'mac', 'team', use, by, { ids: [], read: ['lead'] })).toBe(false)
-  db.matched = 1
-  db.exists = true
 })
 
 test('every change is audited with who made it, their authority and the grant it replaced', async () => {
@@ -142,12 +124,11 @@ test('every change is audited with who made it, their authority and the grant it
       ownerUserId: 'owner',
       deviceId: 'mac',
       teamId: 'team',
-      actorUserId: 'lead',
-      actorAuthority: 'manage',
+      actorUserId: 'owner',
+      actorAuthority: 'owner',
       via: 'share',
       previous: { everyone: false, userIds: ['old'], managerIds: ['lead'] },
-      // Managers not named are kept, and the record says so.
-      next: { everyone: false, userIds: ['mate'], managerIds: ['lead'] },
+      next: { everyone: false, userIds: ['mate'], managerIds: [] },
       changedAt: expect.any(Date),
     },
   ])
@@ -166,6 +147,17 @@ test('teamGrant reads only the asked team', () => {
 
   expect(teamGrant(device, 'a')).toBe(grant)
   expect(teamGrant(device, 'b')).toBeUndefined()
+})
+
+test('those a grant once let manage the computer are among those who use it', () => {
+  const device = {
+    access: [
+      { teamId: 'a', everyone: false, userIds: ['mate', 'lead'], managerIds: ['lead', 'x'] },
+    ],
+  } as unknown as Parameters<typeof teamUse>[0]
+
+  expect(teamUse(device, 'a')).toEqual({ everyone: false, userIds: ['mate', 'lead', 'x'] })
+  expect(teamUse(device, 'b')).toEqual({ everyone: false, userIds: [] })
 })
 
 test('leaving a team drops the person from its grants and their own grants, one audited computer at a time', async () => {

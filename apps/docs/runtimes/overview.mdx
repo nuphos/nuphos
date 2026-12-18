@@ -45,17 +45,21 @@ replace that account.
 
 | Runtime | Signs in with | On a computer from Nuphos | On your own computer |
 | --- | --- | --- | --- |
-| **Claude Code** | Your Claude account, or a token from Vault | Yes | Yes |
-| **Codex** | Your ChatGPT account | Yes | Yes |
-| **OpenCode** | A model provider, or no sign-in on OpenCode's free models | Yes | Yes |
-| **Grok Build** | Your xAI account | Yes | Yes |
-| **Antigravity** | Your Google account | Yes | Yes, with Antigravity CLI 1.5.26 or newer |
+| [**Claude Code**](/runtimes/claude-code) | Claude account, API key, Vault token, or custom provider | Yes | Yes (`claude` 2.1.326+) |
+| [**Codex**](/runtimes/codex) | ChatGPT account, OpenAI API key, Azure OpenAI, or gateway | Yes | Yes (`codex` 0.155.0+) |
+| [**Grok Build**](/runtimes/grok) | xAI account | Yes | Yes |
+| [**Antigravity**](/runtimes/antigravity) | Personal Google, Workspace / Gemini Enterprise, Gemini API key, or Google Cloud | Yes | Yes (`agy` 1.5.26+) |
+| [**OpenCode**](/runtimes/opencode) | Free models (no sign-in), a model provider, or custom endpoint | Yes | Yes |
+| [**Hermes Agent**](/runtimes/hermes) | A model provider (Nous Portal, OpenAI, Anthropic, OpenRouter, Gemini, and more) | Yes | Yes |
+| [**DeepSeek Harness**](/runtimes/deepseek-harness) *(Preview)* | DeepSeek account, DeepSeek API key, or OpenCode Go API key | Yes | Yes (Node.js 24.9+) |
+| [**Pi**](/runtimes/pi) *(Preview)* | A model provider (API key or OAuth) | Yes | Yes (Node.js 22.19+) |
+| [**Cursor**](/runtimes/cursor) *(Preview)* | Cursor account | Yes | macOS and Linux only |
+| [**CodeBuddy**](/runtimes/codebuddy) *(Preview)* | CodeBuddy account | Yes | macOS and Linux only |
+| [**MiniMax Code**](/runtimes/minimax) *(Preview)* | MiniMax account (global) | Yes | macOS and Linux only (Node.js 22.19–22.x or 24–26) |
 
-A computer can also run **Hermes Agent**, and in preview **DeepSeek Harness**,
-**Pi**, **Cursor**, **CodeBuddy** and **MiniMax Code**. Each signs in with its
-own provider account. Nuphos installs the tool when it is missing. It installs
-Cursor, CodeBuddy and MiniMax Code on macOS and Linux only, not on Windows. To
-run another agent program on your laptop, see [Custom agents](/agent/custom-acp).
+Nuphos installs any built-in runtime automatically when it is missing. To run
+another agent program on your computer (macOS and Linux, preview), see
+[Custom ACP](/agent/custom-acp).
 
 You pick the model and reasoning effort for a Task in the message box. A Bot's
 runtime and model are set in its **Bot details**, under **Runtime**. Only the
@@ -64,7 +68,7 @@ Bot's owner can change them.
 ## Add a runtime
 
 You need an account with the runtime's provider, such as Claude or ChatGPT.
-Anyone can add a runtime to a computer they manage. Only an **Admin** can rent
+Anyone can add a runtime to a computer they own or that is shared with them. Only an **Admin** can rent
 a computer from Nuphos.
 
 <Steps>
@@ -92,13 +96,10 @@ a computer from Nuphos.
     Nuphos opens the provider's sign-in page. Approve access, then paste the
     code or address it shows if it asks. The sign-in stays on that computer.
 
-    For Claude Code you can instead choose **Use a token from Vault**. Create a
-    token with `claude setup-token`, save it in your [Vault](/security/vault),
-    and share it with the computer. The runtime reads the token each time it
-    starts. Unsharing the item signs the runtime out. The token cannot read
-    plan usage directly, so Nuphos sends a one-token message and reads the
-    usage from the reply. Each read is a real message, so it can start a new
-    5-hour usage window on an idle account.
+    For Claude Code you can also choose **Use a token from Vault** — see
+    [Claude Code](/runtimes/claude-code#use-a-token-from-vault). For provider-specific
+    sign-in options (API keys, gateways, or cloud platforms), see that runtime's page
+    under **Supported Runtimes**.
 
   </Step>
   <Step title="Start a Task">
@@ -120,16 +121,16 @@ their own Bots and Tasks on it.
 <Steps>
   <Step title="Open the computer's access settings">
     In **Settings → Computers**, open the computer card's **⋯** menu and choose
-    **Manage access…**.
+    **Manage access…**. Only the computer's owner sees it.
   </Step>
   <Step title="Pick who can use it">
     Turn on **Everyone in this team, including people who join later** to include
     everyone. Or pick a level for each person:
 
     - **No access**: they cannot see or use the computer.
-    - **Use**: their Bots and Tasks can run on it.
-    - **Manage**: they can also add runtimes, rename the computer and share it
-      with others. Only the owner can choose who manages it.
+    - **Use**: their Bots and Tasks can run on it. They can also run commands
+      and open terminals on it, sign its agents in or out, and add runtimes.
+      Only the owner can rename the computer or change who it is shared with.
 
   </Step>
   <Step title="Save">
@@ -159,7 +160,7 @@ removed by their owner).
 Each runtime can name another runtime to take over when it is out of usage,
 unreachable, or fails a turn. Set it in the **Fallback** section of the
 runtime's card in **Settings → Computers**. The choice applies to the whole
-team. A computer's managers set it for that computer's runtimes, and an Admin
+team. Anyone the computer is shared with sets it for that computer's runtimes, and an Admin
 sets it for the others. The Task's transcript says when and why it moved.
 
 ## What Nuphos adds to a runtime

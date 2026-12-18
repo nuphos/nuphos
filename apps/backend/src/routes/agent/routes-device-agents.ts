@@ -26,7 +26,7 @@ import { AppError } from '@/lib/errors'
 import { isTeamIdShape } from '@/lib/team-id'
 import { zv } from '@/lib/validate'
 
-import { existingAgent, ownPendingAgent } from './device-agent-host'
+import { existingAgent } from './device-agent-host'
 import { vaultTokenDeps, vaultTokenRoutes } from './routes-device-vault-tokens'
 import { readTeamIdCandidate } from './team-scope'
 
@@ -66,9 +66,6 @@ export type DeviceAgentRouteDeps = {
   settle: typeof settleIfConnected
 } & VaultTokenDeps
 
-const isNotFound = (error: unknown) =>
-  error instanceof Error && 'status' in error && error.status === 404
-
 export function createDeviceAgentRoutes(
   deps: DeviceAgentRouteDeps = {
     requireAccess: requireDeviceAccess,
@@ -107,7 +104,7 @@ export function createDeviceAgentRoutes(
     }
   }
 
-  /** Adding or removing an agent configures the computer, so it is for its managers;
+  /** Adding or removing an agent configures the computer, which whoever uses it may do;
    *  both need a host that supports it. */
   const hostDevice = async (
     c: Context<{ Variables: AuthVariables }>,
@@ -133,7 +130,7 @@ export function createDeviceAgentRoutes(
 
   routes.post('/devices/:deviceId/agents', zv('json', createSchema), async (c) => {
     const body = c.req.valid('json')
-    const host = await hostDevice(c, 'manage', body.teamId)
+    const host = await hostDevice(c, 'use', body.teamId)
     const { target, device } = host
 
     if (tooOldFor(host.presence, body.provider))
@@ -181,27 +178,13 @@ export function createDeviceAgentRoutes(
   // `:agent` is an added agent's instance id, or the provider for the computer's own.
   routes.patch('/devices/:deviceId/agents/:agent', zv('json', renameSchema), async (c) => {
     const { teamId, label } = c.req.valid('json')
-    const { device, deviceId } = await authorized(c, 'manage', teamId)
+    const { device, deviceId } = await authorized(c, 'use', teamId)
 
     if (!(await deps.renameAgent(device.userId, deviceId, c.req.param('agent'), label)))
       throw new AppError(404, 'agent_not_found', 'This agent is not registered on that computer.')
 
     return c.json({ ok: true })
   })
-
-  /** Managers remove any agent; whoever added one may remove it until it has signed in. */
-  const removableBy = async (c: Context<{ Variables: AuthVariables }>, agent: RemovableAgent) => {
-    try {
-      return await hostDevice(c, 'manage')
-    } catch (error) {
-      if (!('instanceId' in agent) || !isNotFound(error)) throw error
-      const host = await hostDevice(c, 'use')
-
-      if (!ownPendingAgent(host, agent.instanceId)) throw error
-
-      return host
-    }
-  }
 
   /**
    * A computer that cannot delete its agent now: offline (with `force`), or a person's own
@@ -213,7 +196,7 @@ export function createDeviceAgentRoutes(
     const force = c.req.query('force') === 'true'
 
     if (!force && 'instanceId' in agent) return undefined
-    const { userId, deviceId, teamId, device } = await authorized(c, 'manage')
+    const { userId, deviceId, teamId, device } = await authorized(c, 'use')
     const presence = await deps.getPresence(device.userId, deviceId)
     const removesOwn = 'instanceId' in agent || device.box || presence?.status?.agentInventory
 
@@ -247,7 +230,7 @@ export function createDeviceAgentRoutes(
     const queued = await queuedRemoval(c, agent)
 
     if (queued) return queued
-    const { target } = await removableBy(c, agent)
+    const { target } = await hostDevice(c, 'use')
 
     await deps.removeInstance(target, agent)
     // Removing is the only way an agent leaves the list once it has been signed in.
@@ -256,7 +239,7 @@ export function createDeviceAgentRoutes(
     return c.body(null, 204)
   })
 
-  vaultTokenRoutes(routes, { hostDevice, removableBy, ...deps })
+  vaultTokenRoutes(routes, { hostDevice, ...deps })
 
   return routes
 }

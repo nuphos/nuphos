@@ -104,11 +104,11 @@ async function ownedDesktopHost(
     const device = await getAgentDevice(ref.userId, ref.deviceId)
 
     // Someone's own computer opens only for them. A Box opens only in its own team, for
-    // whoever manages it there, as its desktop always did; its other members open theirs
+    // whoever uses it there, as its desktop always did; its other members open theirs
     // through a conversation.
     if (
       !device ||
-      !(device.box ? allows(deviceAccess(device, userId, teamId), 'manage') : ref.userId === userId)
+      !(device.box ? allows(deviceAccess(device, userId, teamId), 'use') : ref.userId === userId)
     )
       throw notFound()
 

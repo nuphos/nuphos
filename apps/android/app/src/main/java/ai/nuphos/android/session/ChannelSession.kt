@@ -148,6 +148,11 @@ class ChannelSession(
         private set
     var agents by mutableStateOf<List<ChannelAgent>>(emptyList())
         private set
+    /** The conversation record owner (`detail.owner.id`), excluded from Add people in a Bot DM (#7549). */
+    var ownerId by mutableStateOf<String?>(null)
+        private set
+    var isOwner by mutableStateOf(false)
+        private set
     var readOnly by mutableStateOf(false)
         private set
     var loaded by mutableStateOf(false)
@@ -570,6 +575,8 @@ class ChannelSession(
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
         listed.forEach { BotFaces.learn(it.sessionId, it.avatar, it.avatarBackground) }
+        ownerId = detail.owner?.id
+        isOwner = detail.isOwner == true
         readOnly = detail.readOnly == true
         detail.title?.takeIf { it.isNotBlank() }?.let { title = it }
         faces = detail.faces

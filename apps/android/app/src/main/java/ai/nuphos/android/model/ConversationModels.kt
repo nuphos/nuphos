@@ -305,6 +305,7 @@ data class AgentConversationDetail(
     val avatar: String? = null,
     /** The Bot whose questions the backend asks in this chat, for its owner, named chat or not. */
     val questionsBotId: String? = null,
+    val owner: AgentConversation.Owner? = null,
 ) {
     val isChannel: Boolean get() = kind == "channel"
 

@@ -176,6 +176,8 @@ test('lists the requests made during the call', async () => {
         status: 'question',
       },
       { id: '3', text: 'Old answer', startedAt: 0, changedAt: 0, status: 'done' },
+      { id: '4', text: 'Check logs', startedAt: now, changedAt: now, status: 'done' },
+      { id: '5', text: 'Deploy staging', startedAt: now, changedAt: now, status: 'failed' },
     ],
   })
 
@@ -185,6 +187,8 @@ test('lists the requests made during the call', async () => {
   assert.match(bar.text, /Release notes needs your answer/)
   assert.match(bar.text, /Draft the notes/)
   assert.match(bar.text, /Which week\? · answer it in the chat/)
+  assert.match(bar.text, /Check logs · full answer appears after the call/)
+  assert.match(bar.text, /Deploy staging didn't finish · details after the call/)
   assert.doesNotMatch(bar.text, /Old answer/)
   await bar.unmount()
 

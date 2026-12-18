@@ -20,7 +20,7 @@ const box: AgentDevice = {
   updatedAt: new Date(0),
 }
 
-/** `actor` may use the Box; only `admin` manages it, so only `admin` adds agents. */
+/** Everyone but `stranger` uses the Box, which is all adding or removing its agents takes. */
 function app(
   actor: string,
   { device = box, status = {} }: { device?: AgentDevice; status?: Partial<LocalRuntimeStatus> },
@@ -29,7 +29,7 @@ function app(
   const log: unknown[] = []
   const deps: DeviceAgentRouteDeps = {
     requireAccess: (actorId, _teamId, _deviceId, level) =>
-      level === 'manage' && actorId !== 'admin'
+      level !== 'use' || actorId === 'stranger'
         ? Promise.reject(Object.assign(new Error('Unavailable'), { status: 404 }))
         : Promise.resolve(device),
     isMember: () => Promise.resolve(true),
@@ -103,11 +103,15 @@ const onHost = (state?: 'pending' | 'ready') => ({
   ],
 })
 
-test('adding an agent configures the computer: someone who only uses it cannot', async () => {
-  const { create, log } = app('member', {})
+test('whoever uses the computer adds an agent to it; someone it is not shared with cannot', async () => {
+  const member = app('member', {})
 
-  expect((await create({ instanceId: id })).status).toBe(404)
-  expect(log).toEqual([])
+  expect((await member.create({ instanceId: id })).status).toBe(201)
+  expect(member.log.at(-1)).toEqual(['created', id])
+  const stranger = app('stranger', {})
+
+  expect((await stranger.create({ instanceId: id })).status).toBe(404)
+  expect(stranger.log).toEqual([])
 })
 
 test('a new agent notes its adder under the transport owner before the host makes it', async () => {
@@ -162,7 +166,7 @@ test('a create the host refuses forgets its note; one refused up front notes not
   expect(offline.log).toEqual([])
 })
 
-test('whoever added an agent may remove it until it signs in; nobody else who only uses the Box may', async () => {
+test('whoever uses the Box removes any of its agents, signed in or not; a stranger none', async () => {
   const added = { ...box, addedAgents: [{ instanceId: id, userId: 'member', at: new Date() }] }
   const signedIn = {
     ...added,
@@ -170,14 +174,10 @@ test('whoever added an agent may remove it until it signs in; nobody else who on
   }
   const cases: [string, Parameters<typeof app>[1], number][] = [
     ['member', { device: added, status: onHost('pending') }, 204],
-    ['member', { device: added }, 204],
-    ['other', { device: added, status: onHost('pending') }, 404],
-    ['member', { device: added, status: onHost('ready') }, 404],
-    // An older host reports no state: that may be a signed-in agent.
-    ['member', { device: added, status: onHost() }, 404],
-    ['member', { device: signedIn }, 404],
-    ['member', { device: box, status: onHost('pending') }, 404],
-    ['admin', { device: signedIn }, 204],
+    ['other', { device: added, status: onHost('pending') }, 204],
+    ['member', { device: signedIn }, 204],
+    ['admin', { device: box, status: onHost('ready') }, 204],
+    ['stranger', { device: added, status: onHost('pending') }, 404],
   ]
 
   for (const [actor, setup, status] of cases) {
