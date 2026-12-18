@@ -109,10 +109,7 @@ test('a cluster face (no badge) keeps the disc within its slot and insets the ar
   assert.doesNotMatch(html, /data-runtime-badge/)
 })
 
-const GROVE =
-  '<svg viewBox="0 0 256 256"><clipPath id="groveDisc"/><g clip-path="url(#groveDisc)">' +
-  '<g class="shine" opacity="0"/>'.repeat(3) +
-  '</g></svg>'
+const GROVE = `<svg viewBox="0 0 256 256"><clipPath id="groveDisc"/><g clip-path="url(#groveDisc)">${'<g class="shine" opacity="0"/>'.repeat(3)}</g></svg>`
 
 test('each Winter grove face inlines its scene with its own clip, and pointing lights it once a round', async () => {
   const blinks: { delay: number; cancelled: boolean }[] = []
@@ -128,7 +125,11 @@ test('each Winter grove face inlines its scene with its own clip, and pointing l
 
       blinks.push(blink)
 
-      return { cancel: () => (blink.cancelled = true) }
+      return {
+        cancel: () => {
+          blink.cancelled = true
+        },
+      }
     },
   })
   const container = dom.document.createElement('div')
