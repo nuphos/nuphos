@@ -263,12 +263,15 @@ class NuphosComponentsDeviceTest {
             NuphosTheme {
                 NuphosMenuSurface {
                     NuphosMenuItem("English", onClick = {}, selected = true)
-                    NuphosMenuItem("Español", onClick = {})
+                    NuphosMenuItem("Español", onClick = {}, selected = false)
+                    NuphosMenuItem("Copy", onClick = {})
                 }
             }
         }
         rule.onNodeWithText("English").assertIsSelected()
         rule.onNodeWithText("Español").assertIsNotSelected()
+        // An action row is not a choice, so it carries no selected state for a screen reader to read.
+        rule.onNodeWithText("Copy").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 
     @Test

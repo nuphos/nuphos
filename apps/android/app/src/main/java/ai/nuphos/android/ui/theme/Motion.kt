@@ -16,8 +16,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -81,28 +79,4 @@ fun Fold(open: Boolean, modifier: Modifier = Modifier, instant: Boolean = false,
         exit = if (instant) ExitTransition.None else shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(NuphosMotion.settle(NuphosMotion.CONTENT)),
         label = "fold",
     ) { content() }
-}
-
-/**
- * Times a Material menu's own fade and scale from its anchor: [NuphosMotion.MENU] ms, easing out as it opens
- * and in as it closes. The menu takes its timing from the motion scheme, so the scheme around it follows suit.
- */
-@Composable
-fun MenuMotion(expanded: Boolean, content: @Composable () -> Unit) {
-    val scheme = remember(expanded) { menuMotionScheme(expanded) }
-    MaterialTheme(MaterialTheme.colorScheme, scheme, MaterialTheme.shapes, MaterialTheme.typography, content)
-}
-
-/** Every spec of the scheme is the menu's timing for that direction. */
-internal fun menuMotionScheme(expanded: Boolean): MotionScheme =
-    TimedMotionScheme(NuphosMotion.MENU, if (expanded) NuphosMotion.easeOut else NuphosMotion.easeIn)
-
-private class TimedMotionScheme(private val millis: Int, private val easing: Easing) : MotionScheme {
-    private fun <T> timed(): FiniteAnimationSpec<T> = tween(millis, easing = easing)
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = timed()
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = timed()
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = timed()
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = timed()
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = timed()
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = timed()
 }
