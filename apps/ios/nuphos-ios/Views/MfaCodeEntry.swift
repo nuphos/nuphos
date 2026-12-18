@@ -8,35 +8,48 @@ struct MfaCodeEntry: View {
     let submit: (String) async throws -> Void
     /// Offered when the account may answer with a passkey instead.
     var passkey: (() async throws -> Void)? = nil
+    /// Off while two-factor is being turned on: no recovery codes exist yet.
+    var allowsRecovery = true
+    /// Whether a recovery code is being entered, so the caller can explain it.
+    var recovery: Binding<Bool>? = nil
 
     @State private var code = ""
-    @State private var recovery = false
+    @State private var localRecovery = false
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focused: Bool
 
+    private var usingRecovery: Bool {
+        get { recovery?.wrappedValue ?? localRecovery }
+        nonmutating set { if let recovery { recovery.wrappedValue = newValue } else { localRecovery = newValue } }
+    }
+
     private var complete: Bool {
-        recovery ? !code.trimmingCharacters(in: .whitespaces).isEmpty : code.count == 6
+        usingRecovery ? !code.trimmingCharacters(in: .whitespaces).isEmpty : code.count == 6
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField(recovery ? "xxxx-xxxx-xxxx-xxxx" : "000000", text: $code)
+            TextField(usingRecovery ? "xxxx-xxxx-xxxx-xxxx" : "000000", text: $code)
                 .font(.title3.monospaced())
                 .multilineTextAlignment(.center)
                 #if os(iOS)
-                .keyboardType(recovery ? .asciiCapable : .numberPad)
+                .keyboardType(usingRecovery ? .asciiCapable : .numberPad)
                 .textInputAutocapitalization(.never)
-                .textContentType(recovery ? nil : .oneTimeCode)
+                .textContentType(usingRecovery ? nil : .oneTimeCode)
                 #endif
                 .autocorrectionDisabled()
                 .focused($focused)
+                // A focused field keeps its keyboard, so swap in a new field
+                // when the mode changes: recovery codes need letters.
+                .id(usingRecovery)
                 .padding(.horizontal, 16).frame(minHeight: 52)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("mfa.code")
                 .onChange(of: code) { old, new in
-                    error = nil
-                    guard !recovery else { return }
+                    // A refused code empties the field; only typing again clears its reason.
+                    if !new.isEmpty { error = nil }
+                    guard !usingRecovery else { return }
                     let digits = String(new.filter(\.isNumber).prefix(6))
                     if digits != new { code = digits; return }
                     if digits.count == 6, old.count != 6 { Task { await send() } }
@@ -65,10 +78,16 @@ struct MfaCodeEntry: View {
                 .font(.subheadline).buttonStyle(.plain).foregroundStyle(Theme.body).frame(minHeight: 44)
                 .disabled(busy).accessibilityIdentifier("mfa.passkey")
             }
-            Button(recovery ? "Use your authenticator app" : "Use a recovery code") {
-                recovery.toggle(); code = ""; error = nil; focused = true
+            if allowsRecovery {
+                Button(usingRecovery ? "Use your authenticator app" : "Use a recovery code") {
+                    usingRecovery.toggle(); code = ""; error = nil
+                    // Focus the new field once it is on screen.
+                    focused = false
+                    Task { try? await Task.sleep(for: .milliseconds(150)); focused = true }
+                }
+                .font(.subheadline).buttonStyle(.plain).foregroundStyle(Theme.body).frame(minHeight: 44)
+                .accessibilityIdentifier("mfa.recovery-toggle")
             }
-            .font(.subheadline).buttonStyle(.plain).foregroundStyle(Theme.body).frame(minHeight: 44)
         }
         .onAppear { focused = true }
     }
@@ -80,8 +99,8 @@ struct MfaCodeEntry: View {
         do {
             try await submit(code)
         } catch {
-            self.error = error.localizedDescription
             code = ""
+            self.error = error.localizedDescription
         }
     }
 }
@@ -90,14 +109,22 @@ struct MfaCodeEntry: View {
 struct StepUpSheet: View {
     @Bindable var prompt: StepUpPrompt
     @Environment(\.dismiss) private var dismiss
+    @State private var recovery = false
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Enter a code from your authenticator app to continue.")
-                    .foregroundStyle(Theme.body)
+                Group {
+                    if recovery {
+                        Text("Enter one of the recovery codes you saved when you turned on two-factor authentication.")
+                    } else {
+                        Text("Enter a code from your authenticator app to continue.")
+                    }
+                }
+                .foregroundStyle(Theme.body)
+                .accessibilityIdentifier("mfa.subtitle")
                 MfaCodeEntry(submitLabel: "Continue", submit: { try await prompt.submit(code: $0) },
-                             passkey: { try await prompt.submitPasskey() })
+                             passkey: { try await prompt.submitPasskey() }, recovery: $recovery)
                 Spacer()
             }
             .padding(24)
