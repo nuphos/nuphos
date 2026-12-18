@@ -54,6 +54,9 @@ class ConnectAiFixtureDeviceTest {
     @Volatile private var boxState = "running"
     @Volatile private var failCatalog = false
     @Volatile private var catalogCalls = 0
+    @Volatile private var loginState = "connected"
+    @Volatile private var loginExtra = ""
+    @Volatile private var signedInCodex = false
     private val created = CopyOnWriteArrayList<String>()
 
     @Suppress("UNCHECKED_CAST") private fun access() = AiAccess::class.java.getDeclaredField("state")
@@ -77,12 +80,14 @@ class ConnectAiFixtureDeviceTest {
                     201 to """{"instanceId":"$instance","runtimeId":"made-${created.size}","label":"Made"}"""
                 }
                 path.endsWith("/made-1/login") -> (if (request.method == "POST") 202 else 200) to
-                    """{"attemptId":"00000000-0000-4000-8000-000000000001","state":"connected","expiresAt":"2100-01-01T00:00:00Z"}"""
+                    """{"attemptId":"00000000-0000-4000-8000-000000000001","state":"$loginState","expiresAt":"2100-01-01T00:00:00Z"$loginExtra}"""
                 path.endsWith("/agent-runtimes") -> if (failCatalog) 503 to "{}" else {
                     catalogCalls++
                     200 to """{"runtimes":[
                     {"id":"box-oc","provider":"opencode","label":"OpenCode","status":"active","kind":"local","signedIn":true,
-                     "local":{"deviceId":"box","deviceLabel":"My computer","online":true,"signedIn":true}}]}"""
+                     "local":{"deviceId":"box","deviceLabel":"My computer","online":true,"signedIn":true}}${if (signedInCodex) ""","
+                    {"id":"box-codex","provider":"codex","label":"Codex","status":"active","kind":"local","signedIn":true,
+                     "local":{"deviceId":"box","deviceLabel":"My computer","online":true,"signedIn":true}}""" else ""}]}"""
                 }
                 path.endsWith("/agent-runtimes/quota") -> 200 to """{"quotas":[]}"""
                 path.endsWith("/agent/devices") -> 200 to """{"devices":[{"deviceId":"box","label":"My computer","online":true,"access":"owner","box":{"state":"$boxState"}}]}"""
@@ -186,4 +191,35 @@ class ConnectAiFixtureDeviceTest {
         tag("onboarding.ai.leave").performClick()
         assertEquals(1, left)
     }
+
+    private fun screens(dark: Boolean) {
+        val mode = if (dark) "dark" else "light"
+        loginState = "awaiting_authorization"
+        loginExtra = ""","verificationUri":"https://example.com/device","userCode":"ABCD-EFGH""""
+        show(dark)
+        waitFor("onboarding.ai.provider.codex")
+        shot("list-$mode")
+        tag("onboarding.ai.provider.codex").performScrollTo().performClick()
+        waitFor("onboarding.ai.guide")
+        shot("guide-$mode")
+        tag("onboarding.ai.guide.ready").performScrollTo().performClick()
+        compose.waitUntil(30_000) { created.isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("ABCD-EFGH", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("signin-$mode")
+    }
+
+    @Test fun lightGuideAndSignInScreens() = screens(false)
+    @Test fun darkGuideAndSignInScreens() = screens(true)
+
+    private fun connectedScreen(dark: Boolean) {
+        signedInCodex = true
+        show(dark)
+        waitFor("onboarding.ai.connected")
+        shot("connected-${if (dark) "dark" else "light"}")
+        tag("onboarding.ai.continue").performClick()
+        assertEquals("box-codex", connected?.id)
+    }
+
+    @Test fun lightAlreadyConnectedReturn() = connectedScreen(false)
+    @Test fun darkAlreadyConnectedReturn() = connectedScreen(true)
 }
