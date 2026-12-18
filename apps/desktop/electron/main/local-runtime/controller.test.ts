@@ -699,3 +699,54 @@ test('a running agent reports which account it spends beside its usage, not in i
     accountKey: '359cc9796000792b',
   })
 })
+
+test('a provider that failed its version probe re-probes once while outdated and starts once upgraded', async () => {
+  let claudeCli: AgentCliStatus = {
+    installed: false,
+    error:
+      'Claude Code 2.1.310 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+  }
+  const probed: LocalAgentProvider[] = []
+  const { controller, events } = harness(
+    {},
+    true,
+    {},
+    { current: true },
+    {
+      probeCli: (provider) => {
+        probed.push(provider)
+
+        return Promise.resolve(
+          provider === 'claude-code'
+            ? claudeCli
+            : { installed: true, path: `/bin/${provider}`, loggedIn: true },
+        )
+      },
+    },
+  )
+
+  await controller.setUser('alice')
+  assert.equal(controller.state().agents['claude-code'].online, false)
+  assert.match(controller.state().agents['claude-code'].error ?? '', /2\.1\.310/)
+
+  // Still outdated on a periodic check: probes once (not twice via launch) and updates the error.
+  events.length = 0
+  probed.length = 0
+  claudeCli = {
+    installed: false,
+    error:
+      'Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+  }
+  await controller.refresh(false, ['claude-code'])
+  assert.deepEqual(probed, ['claude-code'])
+  assert.equal(events.length, 0)
+  assert.match(controller.state().agents['claude-code'].error ?? '', /2\.1\.318/)
+
+  // Upgraded on the host: the next refresh starts the agent and clears the stale error.
+  probed.length = 0
+  claudeCli = { installed: true, path: '/bin/claude', version: '2.1.326', loggedIn: true }
+  await controller.refresh(false, ['claude-code'])
+  assert.deepEqual(events, [started('claude-code')])
+  assert.equal(controller.state().agents['claude-code'].error, undefined)
+  await controller.shutdown()
+})

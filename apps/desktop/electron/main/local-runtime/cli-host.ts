@@ -18,7 +18,7 @@ import {
 import { readDeviceMetrics } from '../device-metrics.ts'
 
 import { readAgentUsage } from './agent-cli-usage.ts'
-import { LOCAL_AGENT_PROVIDERS, probeAgentCli } from './agent-cli.ts'
+import { probeAgentCli } from './agent-cli.ts'
 import { prepareAgentHome } from './agent-home.ts'
 import { npmAgentUpdate } from './agent-update-request.ts'
 import { withE2eStagedUpdate } from './app-update-request.ts'
@@ -32,6 +32,7 @@ import {
   formatRuntimeSummary,
   hostOwner,
   readCliConfig,
+  watchRefreshTargets,
 } from './cli-host-session.ts'
 import { signInClaude } from './cli-sign-in.ts'
 import { cliTeamKeys } from './cli-team-keys.ts'
@@ -269,18 +270,16 @@ console.log(
   'Agents you move onto this computer can be continued by anyone in that team, and their messages run commands here.',
 )
 await controller.setUser(owner)
+let refreshing = false
+
 setInterval(() => {
-  const { agents, instances = [] } = controller.state()
-  const signedOut = LOCAL_AGENT_PROVIDERS.filter((p) => {
-    const { online, cli } = agents[p]
+  if (stopping || refreshing) return
+  const { providers, instances } = watchRefreshTargets(controller.state())
 
-    return online && cli?.installed === true && !cli.loggedIn
+  if (!providers.length && !instances) return
+  refreshing = true
+  void controller.refresh(false, providers).finally(() => {
+    refreshing = false
   })
-
-  // Added agents follow their own provider's refresh, which also probes every instance.
-  const instanceSignedOut = instances.some(({ cli }) => cli?.installed === true && !cli.loggedIn)
-
-  if (!stopping && (signedOut.length || instanceSignedOut))
-    void controller.refresh(false, signedOut)
 }, 30_000)
 await signInClaude(controller, dataDir, owner, prepareAgentHome)
