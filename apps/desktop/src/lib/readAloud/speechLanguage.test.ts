@@ -49,13 +49,19 @@ test('Traditional Chinese falls back to Hong Kong, then Simplified', () => {
   assert.equal(pickVoice([tw, cn], 'zh-CN'), cn)
 })
 
-test('an on-device voice wins over a network one, then the default', () => {
+test('network voices are never picked; among on-device ones the default wins', () => {
   const network = voice('en-US', 'Google US English', false, true)
   const local = voice('en-US', 'Samantha')
   const localDefault = voice('en-US', 'Alex', true, true)
 
+  assert.equal(pickVoice([network], 'en'), null)
   assert.equal(pickVoice([network, local], 'en'), local)
   assert.equal(pickVoice([network, local, localDefault], 'en'), localDefault)
+  // A network zh-TW voice does not stop the fall back to an on-device zh-CN one.
+  assert.equal(
+    pickVoice([voice('zh-TW', 'Google 國語', false), voice('zh-CN', 'Tingting')], 'zh-TW')?.name,
+    'Tingting',
+  )
 })
 
 test('on macOS, a regular voice wins over novelty and Eloquence ones', () => {

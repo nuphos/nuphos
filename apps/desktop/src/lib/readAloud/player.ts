@@ -8,6 +8,9 @@ const IDLE: ReadAloudState = { key: null, status: 'idle' }
 
 let state: ReadAloudState = IDLE
 let generation = 0
+// The reply pressed but still waiting for the voice list, so stopping it by key
+// (unmount, another reply) also cancels its late start.
+let pendingKey: string | null = null
 const listeners = new Set<() => void>()
 
 function set(next: ReadAloudState) {
@@ -58,21 +61,39 @@ export function loadVoices(timeoutMs = 1500): Promise<SpeechSynthesisVoice[]> {
 }
 
 export function stopReadAloud(key?: string) {
-  if (key !== undefined && state.key !== key) return
+  if (key !== undefined && state.key !== key && pendingKey !== key) return
   generation += 1
+  pendingKey = null
   synth()?.cancel()
   if (state !== IDLE) set(IDLE)
 }
 
-/** Read `chunks` for `key`, one utterance after another. */
+/** Stop whatever is reading and hold the place for `key` while its voice loads.
+ *  The returned ticket goes to startReadAloud; any stop in between voids it. */
+export function reserveReadAloud(key: string): number {
+  stopReadAloud()
+  pendingKey = key
+
+  return generation
+}
+
+/** Whether a reserved read is still wanted: not stopped, unmounted or replaced. */
+export function reservationCurrent(ticket: number): boolean {
+  return ticket === generation && pendingKey !== null
+}
+
+/** Read `chunks` for `key`, one utterance after another. With a ticket from
+ *  reserveReadAloud, does nothing once that reservation was cancelled. */
 export function startReadAloud(
   key: string,
   chunks: readonly string[],
   voice: SpeechSynthesisVoice,
+  ticket?: number,
 ) {
   const s = synth()
 
   if (!s || chunks.length === 0) return
+  if (ticket !== undefined && !(reservationCurrent(ticket) && pendingKey === key)) return
   stopReadAloud()
   const mine = generation
   const speakFrom = (index: number) => {

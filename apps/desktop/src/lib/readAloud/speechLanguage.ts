@@ -76,7 +76,7 @@ const LEGACY_VOICES = new Set(['Fred', 'Junior', 'Kathy', 'Ralph'])
 const ELOQUENCE_VOICE = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley) \(/
 
 function rank(v: VoiceLike): number {
-  let score = (v.localService ? 4 : 0) + (v.default ? 1 : 0)
+  let score = v.default ? 1 : 0
 
   if (NOVELTY_VOICES.has(v.name)) score -= 8
   else if (LEGACY_VOICES.has(v.name) || ELOQUENCE_VOICE.test(v.name)) score -= 2
@@ -84,14 +84,15 @@ function rank(v: VoiceLike): number {
   return score
 }
 
-/** An installed voice for `language`, or null when the device has none. On-device
- *  voices win over network ones, then the system default; novelty voices come last. */
+/** An on-device voice for `language`, or null when the device has none. Network
+ *  voices are never used, so the reply's text stays on the device. The system
+ *  default wins; novelty voices come last. */
 export function pickVoice<V extends VoiceLike>(
   voices: readonly V[],
   language: SpeechLanguage,
 ): V | null {
   for (const candidate of CANDIDATES[language]) {
-    const found = voices.filter((v) => matches(v, candidate))
+    const found = voices.filter((v) => v.localService && matches(v, candidate))
 
     if (found.length === 0) continue
 

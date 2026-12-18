@@ -3,9 +3,15 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import { locale, t } from '../../../i18n'
 import { isMac } from '../../../lib/platform'
-import { loadVoices, startReadAloud, stopReadAloud } from '../../../lib/readAloud/player'
-import { toSpeakableText } from '../../../lib/readAloud/speakableText'
-import { detectSpeechLanguage, pickVoice } from '../../../lib/readAloud/speechLanguage'
+import {
+  loadVoices,
+  reservationCurrent,
+  reserveReadAloud,
+  startReadAloud,
+  stopReadAloud,
+} from '../../../lib/readAloud/player'
+import { prepareSpeech } from '../../../lib/readAloud/speechCues'
+import { pickVoice } from '../../../lib/readAloud/speechLanguage'
 import { useReadAloudStatus } from '../../../lib/readAloud/useReadAloudStatus'
 import { toast } from '../../ui/toast'
 
@@ -23,33 +29,34 @@ function languageName(language: string): string {
 }
 
 function noVoiceHint(): string {
-  if (isMac) return t('Add a voice for this language in System Settings > Accessibility.')
+  if (isMac)
+    return t('Add a voice for this language in System Settings > Accessibility > Spoken Content.')
 
   return t('Add a voice for this language in Settings > Time & language > Speech.')
 }
 
 async function read(key: string, markdown: string) {
-  const speakable = toSpeakableText(markdown, {
-    codeBlock: t('Code block skipped.'),
-    table: t('Table skipped.'),
-    code: t('code'),
-    link: t('link'),
-    truncated: t('The rest of this reply is on screen.'),
-  })
+  const speakable = prepareSpeech(markdown, locale)
 
   if (speakable.chunks.length === 0) return
-  const language = detectSpeechLanguage(speakable.plain, locale)
-  const voice = pickVoice(await loadVoices(), language)
+  // Hold the place while the voice list loads: unmounting this reply or
+  // pressing another one meanwhile cancels the start below.
+  const ticket = reserveReadAloud(key)
+  const voices = await loadVoices()
+
+  if (!reservationCurrent(ticket)) return
+  const voice = pickVoice(voices, speakable.language)
 
   if (!voice) {
+    stopReadAloud(key)
     toast.error(
-      t('No {language} voice on this device', { language: languageName(language) }),
+      t('No {language} voice on this device', { language: languageName(speakable.language) }),
       noVoiceHint(),
     )
 
     return
   }
-  startReadAloud(key, speakable.chunks, voice)
+  startReadAloud(key, speakable.chunks, voice, ticket)
 }
 
 /** One button in one place: a speaker reads the reply, a stop square while it plays. */

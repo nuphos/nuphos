@@ -40,7 +40,8 @@ Object.assign(globalThis, {
   },
 })
 
-const { readAloudStore, startReadAloud, stopReadAloud } = await import('./player.ts')
+const { readAloudStore, reservationCurrent, reserveReadAloud, startReadAloud, stopReadAloud } =
+  await import('./player.ts')
 
 const voice = { lang: 'en-US', name: 'Samantha' } as SpeechSynthesisVoice
 
@@ -73,4 +74,45 @@ test('starting another reply stops the one playing', () => {
   stopReadAloud('a')
   assert.equal(readAloudStore.get().key, 'b')
   stopReadAloud()
+})
+
+// A press waits for the voice list before it can start; these are the cases
+// where the reply is gone or replaced by the time the voices arrive.
+test('a read cancelled while its voice loads never starts', () => {
+  const ticket = reserveReadAloud('a')
+
+  // The reply unmounts: its cleanup stops it by key before playback began.
+  stopReadAloud('a')
+  assert.equal(reservationCurrent(ticket), false)
+  startReadAloud('a', ['Late.'], voice, ticket)
+  assert.deepEqual(readAloudStore.get(), { key: null, status: 'idle' })
+  assert.equal(queue.length, 0)
+})
+
+test('pressing another reply while the first loads keeps the second', () => {
+  const first = reserveReadAloud('a')
+  const second = reserveReadAloud('b')
+
+  startReadAloud('b', ['Second.'], voice, second)
+  // The first reply's voices arrive late; it must not replace the second.
+  startReadAloud('a', ['First.'], voice, first)
+  assert.deepEqual(readAloudStore.get(), { key: 'b', status: 'playing' })
+  assert.deepEqual(
+    queue.map((u) => u.text),
+    ['Second.'],
+  )
+  stopReadAloud()
+})
+
+test('pressing a reply stops the one playing right away', () => {
+  startReadAloud('a', ['One.'], voice)
+  const ticket = reserveReadAloud('b')
+
+  assert.deepEqual(readAloudStore.get(), { key: null, status: 'idle' })
+  assert.equal(reservationCurrent(ticket), true)
+  // Stopping the old reply by key no longer touches the reservation.
+  stopReadAloud('a')
+  assert.equal(reservationCurrent(ticket), true)
+  stopReadAloud('b')
+  assert.equal(reservationCurrent(ticket), false)
 })
