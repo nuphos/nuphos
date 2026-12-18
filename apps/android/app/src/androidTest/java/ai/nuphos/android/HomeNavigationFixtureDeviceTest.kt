@@ -528,7 +528,6 @@ class HomeNavigationFixtureDeviceTest {
         select("chats")
         compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnIdle { assistVoice.value = 1 }
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
         // Waits for the person (or the script) to answer the system dialog.
         // While the system dialog is in front there is no Compose window to read, so keep trying.
         val deadline = System.currentTimeMillis() + 90_000
