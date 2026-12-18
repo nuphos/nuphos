@@ -114,7 +114,7 @@ final class ComputerSoftwareUITests: XCTestCase {
         XCTAssertTrue(chip.images["Software"].waitForExistence(timeout: 10), "The header still offers Update")
     }
 
-    func testOneWhoOnlyUsesItIsToldWhoUpdatesIt() throws {
+    func testOneItIsSharedWithUpdatesIt() throws {
         computer(access: "use")
         versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.176.0")
         try write()
@@ -123,10 +123,11 @@ final class ComputerSoftwareUITests: XCTestCase {
         let chip = app.buttons["software-device:pc-1"]
         XCTAssertTrue(chip.waitForExistence(timeout: 30), "A computer has no Update chip")
         chip.tap()
-        XCTAssertTrue(text(app, "Ask whoever manages this computer to update it.").waitForExistence(timeout: 10), "It does not say who updates it")
-        XCTAssertFalse(app.buttons["update-codex"].exists, "One who only uses it is offered Update")
-        XCTAssertFalse(app.buttons["update-runtime"].exists, "One who only uses it is offered Update")
-        attach(app, "Use only")
+        // Whoever the computer is shared with updates it (#7535).
+        XCTAssertTrue(app.buttons["update-runtime"].waitForExistence(timeout: 10), "One it is shared with is not offered Update")
+        XCTAssertTrue(app.buttons["update-codex"].exists, "One it is shared with is not offered Update")
+        XCTAssertFalse(text(app, "Ask whoever manages this computer to update it.").exists, "It still sends them to someone else")
+        attach(app, "Shared with you")
     }
 
     private func launch() -> XCUIApplication {

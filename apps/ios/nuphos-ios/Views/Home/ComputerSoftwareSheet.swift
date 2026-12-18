@@ -177,10 +177,6 @@ struct ComputerSoftwareSheet: View {
             return AnyView(StateLine(icon: .image("lucide-circle-check", Theme.success), title: String(localized: "Up to date"),
                                      text: String(localized: "Nuphos and its CLIs are on the latest version.")))
         }
-        if !mayUpdate, !outdated.isEmpty {
-            return AnyView(StateLine(icon: .image("lucide-rotate-cw", Theme.link), title: String(localized: "Updates available"),
-                                     text: String(localized: "Ask whoever manages this computer to update it.")))
-        }
         return nil
     }
 

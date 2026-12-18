@@ -67,12 +67,15 @@ struct NewBoxTests {
         #expect(NewBox.stateLabel("error") == "Didn't start")
         #expect(NewBox.stateLabel("running") == nil, "a running Box shows no state")
 
-        #expect(NewBox.resumable(state: "paused", access: "owner"))
-        #expect(NewBox.resumable(state: "paused", access: "manage"))
-        #expect(NewBox.resumable(state: "paused", access: nil))
-        #expect(!NewBox.resumable(state: "paused", access: "use"), "a teammate who may only use it cannot resume it")
-        #expect(!NewBox.resumable(state: "running", access: "owner"))
-        #expect(!NewBox.resumable(state: "creating", access: "owner"))
+        func box(_ access: String?) -> AgentDevice {
+            AgentDevice(deviceId: "box-1", label: "Box", access: access, box: nil, metricsStatus: nil, metrics: nil)
+        }
+        #expect(NewBox.resumable(state: "paused", device: box("owner")))
+        #expect(NewBox.resumable(state: "paused", device: box("manage")))
+        #expect(NewBox.resumable(state: "paused", device: box(nil)))
+        #expect(NewBox.resumable(state: "paused", device: box("use")), "everyone the Box is shared with resumes it (#7535)")
+        #expect(!NewBox.resumable(state: "running", device: box("owner")))
+        #expect(!NewBox.resumable(state: "creating", device: box("owner")))
 
         #expect(NewBox.deletePath(deviceId: "box-1") == "agent/devices/box-1")
         #expect(NewBox.deletable(isBox: true, access: "owner"))

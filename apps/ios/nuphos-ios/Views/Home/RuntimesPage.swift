@@ -205,9 +205,7 @@ struct RuntimesPage: View {
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
                         if box.agents.isEmpty, let device = box.device, device.box == nil, !device.canAddRuntime {
-                            Text(device.access == "use"
-                                ? "No runtime yet. Ask its owner to add one."
-                                : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
+                            Text("No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
                                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
                                 .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
@@ -435,7 +433,7 @@ private struct BoxStateRow: View {
             if state == "creating" || state == "connecting" { ProgressView().controlSize(.small).tint(Theme.muted) }
             if let label = NewBox.stateLabel(state) { Text(label).font(.system(size: 13)).foregroundStyle(Theme.muted) }
             Spacer(minLength: 0)
-            if NewBox.resumable(state: state, access: device.access) {
+            if NewBox.resumable(state: state, device: device) {
                 Button(resuming ? "Resuming…" : "Resume") { Task { await resume() } }
                     .buttonStyle(.bordered).controlSize(.small).disabled(resuming)
             }

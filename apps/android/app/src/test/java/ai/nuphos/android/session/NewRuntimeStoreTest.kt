@@ -37,11 +37,11 @@ class NewRuntimeStoreTest {
         assertEquals("Codex 3", NewRuntime.defaultName(listOf(runtime(), runtime("codex 2")), "codex"))
         assertTrue(NewRuntime.nameTaken(listOf(runtime()), " codEX "))
     }
-    @Test fun onlyExplicitManagersOfRunningComputersCanAddAndEmptyHostsAreListed() {
+    @Test fun anyoneARunningComputerIsListedForCanAddAndEmptyHostsAreListed() {
         assertTrue(host.canAddRuntime)
         assertTrue(host.copy(access = "owner").canAddRuntime)
-        assertFalse(host.copy(access = "use").canAddRuntime)
-        assertFalse(host.copy(access = null).canAddRuntime)
+        assertTrue("Whoever it is shared with adds runtimes (#7535)", host.copy(access = "use").canAddRuntime)
+        assertTrue("An older backend names no access level; a listed computer is enough", host.copy(access = null).canAddRuntime)
         assertFalse(host.copy(online = false).canAddRuntime)
         assertFalse(host.copy(box = RuntimeDevice.Box("paused")).canAddRuntime)
         assertTrue(host.copy(box = RuntimeDevice.Box("running")).canAddRuntime)

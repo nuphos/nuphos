@@ -35,8 +35,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * A signed-out runtime on a computer the viewer manages signs in from the phone, Box or not,
- * as on Desktop and iOS (#5852). A teammate's computer the viewer only uses still asks its owner.
+ * A signed-out runtime on a computer listed for the viewer, theirs or shared with them, signs in from
+ * the phone, Box or not, as on Desktop and iOS (#5852, #7535). One on a computer not listed asks its owner.
  * A signed-in one says so, and signs in again only after asking, since that signs it out first (#7530).
  * Synthetic HTTP only: never touches a live API.
  */
@@ -73,6 +73,10 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
             val (code, body) = when {
                 path.endsWith("/own-runtime/login") && request.method == "POST" -> { starts.incrementAndGet(); 202 to login }
                 path.endsWith("/own-runtime/status") -> 200 to """{"online":true}"""
+                path.endsWith("/teammate-runtime/login") && request.method == "POST" -> { starts.incrementAndGet(); 202 to login }
+                path.endsWith("/teammate-runtime/status") -> 200 to """{"online":true}"""
+                path.endsWith("/unknown-runtime/login") && request.method == "POST" -> { starts.incrementAndGet(); 202 to login }
+                path.endsWith("/unknown-runtime/status") -> 200 to """{"online":true}"""
                 path.endsWith("/signed-in-runtime/login") && request.method == "POST" -> { starts.incrementAndGet(); 202 to login }
                 path.endsWith("/signed-in-runtime/status") -> 200 to """{"online":true}"""
                 path.endsWith("/login") && starts.get() == 0 -> 404 to """{"error":{"code":"runtime_login_not_found","message":"none"}}"""
@@ -84,10 +88,13 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                      "local":{"deviceId":"teammate-mac","deviceLabel":"Teammate Mac","online":true,"signedIn":false}},
                     {"id":"unknown-runtime","provider":"codex","label":"Codex in Unknown Mac","status":"active","kind":"local",
                      "local":{"deviceId":"unknown-mac","deviceLabel":"Unknown Mac","online":true,"signedIn":false}},
+                    {"id":"unlisted-runtime","provider":"codex","label":"Codex in Unlisted Mac","status":"active","kind":"local",
+                     "local":{"deviceId":"unlisted-mac","deviceLabel":"Unlisted Mac","online":true,"signedIn":false}},
                     {"id":"signed-in-runtime","provider":"grok","label":"Grok in Synthetic Mac","status":"active","kind":"local",
                      "local":{"deviceId":"own-mac","deviceLabel":"Synthetic Mac","online":true,"signedIn":true}}]}"""
                 path.endsWith("/agent-runtimes/quota") -> 200 to quotas
-                // No computer is a Box: one the viewer owns, one a teammate lets them use, one whose access is not given.
+                // No computer is a Box: one the viewer owns, one a teammate shares with them, one whose access is not given.
+                // The catalog's Unlisted Mac is not here: it is not shared with the viewer.
                 path.endsWith("/agent/devices") -> 200 to """{"devices":[
                     {"deviceId":"own-mac","label":"Synthetic Mac","online":true,"access":"owner"},
                     {"deviceId":"teammate-mac","label":"Teammate Mac","online":true,"access":"use"},
@@ -183,13 +190,20 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         assertEquals(1, starts.get())
     }
 
-    @Test fun aTeammatesComputerStillAsksItsOwner() {
+    /** Whoever a computer is shared with signs its runtime in (#7535). */
+    @Test fun aComputerSharedWithYouSignsInFromThePhone() {
         openRuntime("teammate-runtime")
-        val owner = compose.activity.getString(R.string.agent_ask_owner_sign_in)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(owner).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()
-        shot("teammate-computer-asks-owner")
-        assertEquals(0, starts.get())
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-sign-in-start").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            shot("shared-computer-no-sign-in")
+            fail("A runtime on a computer shared with you does not sign in from the phone")
+        }
+        compose.onNodeWithText(compose.activity.getString(R.string.agent_ask_owner_sign_in)).assertDoesNotExist()
+        shot("shared-computer-sign-in")
+        compose.onNodeWithTag("runtime-sign-in-start").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Synthetic method").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, starts.get())
     }
 
     /** Signing in again signs the runtime out first, so a signed-in one opens on its status and asks first (#7530). */
@@ -217,9 +231,16 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
         assertEquals(1, starts.get())
     }
 
-    /** A computer whose access is not given is not one the viewer manages, as RuntimeDevice.canManage reads it. */
-    @Test fun aComputerWithoutAccessAsksItsOwner() {
+    /** An older backend names no access level: a listed computer is enough, as on Desktop and iOS. */
+    @Test fun aComputerWithoutAccessSignsInFromThePhone() {
         openRuntime("unknown-runtime")
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-sign-in-start").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(compose.activity.getString(R.string.agent_ask_owner_sign_in)).assertDoesNotExist()
+    }
+
+    /** A computer the device list does not have is not shared with the viewer: its owner signs it in. */
+    @Test fun aComputerNotSharedWithYouAsksItsOwner() {
+        openRuntime("unlisted-runtime")
         val owner = compose.activity.getString(R.string.agent_ask_owner_sign_in)
         compose.waitUntil(10_000) { compose.onAllNodesWithText(owner).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("runtime-sign-in-start").assertDoesNotExist()

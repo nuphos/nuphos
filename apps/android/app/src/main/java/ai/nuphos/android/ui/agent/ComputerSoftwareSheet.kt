@@ -220,8 +220,6 @@ internal fun ComputerSoftwareSheet(
                     stringResource(R.string.software_cli_updated_body, name(done.id), done.current ?: "—"))
                 update != null && outdated.isEmpty() -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success,
                     stringResource(R.string.software_up_to_date), stringResource(R.string.software_up_to_date_body))
-                !mayUpdate && outdated.isNotEmpty() -> SoftwareState(Icons.Outlined.Refresh to IosColor.link,
-                    stringResource(R.string.software_available), stringResource(R.string.software_ask_manager))
                 // Which Tasks an Update stops, while there is one to choose.
                 mayUpdate && update?.targets != null -> {
                     val only = outdated.singleOrNull()?.takeIf { it.id != ComputerUpdate.RUNTIME }

@@ -45,9 +45,10 @@ struct AgentDevice: Decodable, Sendable {
     /// running whatever its host says, so its own state alone decides for it.
     var running: Bool { online == true && (box.map { $0.state == "running" } ?? true) }
 
-    /// Desktop's `canManage`: a member who may only use a computer sees it without the
-    /// controls the backend would refuse. A team role grants nothing here (box-access.ts).
-    var canManage: Bool { access != "use" }
+    /// Desktop's `managesRuntime`: a computer in the viewer's device list is theirs or shared
+    /// with them, and since #7535 everyone it is shared with operates it, whatever `access`
+    /// says, `"use"` and a missing one included. A team role grants nothing here (box-access.ts).
+    var canManage: Bool { true }
 
     /// Desktop's `canAddAgent`: a new runtime goes on a running computer the viewer
     /// manages, since adding one configures that computer.
