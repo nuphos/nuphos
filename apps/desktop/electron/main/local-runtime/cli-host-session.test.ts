@@ -91,7 +91,7 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
   const baseInstance = {
     instanceId: '11111111-1111-1111-1111-111111111111',
     provider: 'codex' as const,
-    label: 'Claude Team',
+    label: 'Codex Team',
     state: 'ready' as const,
     available: true,
     adopted: true,
@@ -101,9 +101,9 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
   const healthyInstance = {
     ...baseInstance,
     instanceId: '22222222-2222-2222-2222-222222222222',
-    label: 'Claude Healthy',
+    label: 'Codex Healthy',
     online: true,
-    cli: { installed: true as const, path: '/bin/claude', loggedIn: true },
+    cli: { installed: true as const, path: '/bin/codex', loggedIn: true },
   }
 
   assert.deepEqual(
@@ -116,7 +116,7 @@ test('watchRefreshTargets re-probes outdated or probe-failed CLIs and instances,
         {
           ...baseInstance,
           online: true,
-          cli: { installed: true, path: '/bin/claude', loggedIn: false },
+          cli: { installed: true, path: '/bin/codex', loggedIn: false },
         },
         healthyInstance,
       ]),

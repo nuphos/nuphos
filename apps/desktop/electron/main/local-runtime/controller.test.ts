@@ -170,8 +170,8 @@ test('signing in connects the tunnel and starts every installed agent, with no s
 })
 
 test('the last known sign-in shows at once after a restart, then the fresh probe replaces it', async () => {
-  const signedOut: AgentCliStatus = { installed: true, path: '/bin/codex-code', loggedIn: false }
-  const cached: AgentCliStatus = { installed: true, path: '/bin/codex-code', loggedIn: true }
+  const signedOut: AgentCliStatus = { installed: true, path: '/bin/claude-code', loggedIn: false }
+  const cached: AgentCliStatus = { installed: true, path: '/bin/claude-code', loggedIn: true }
   const { controller, seenCli, cliCache } = harness({ 'claude-code': signedOut }, true, {
     alice: { 'claude-code': cached },
   })
@@ -673,7 +673,7 @@ test('a running agent reports which account it spends beside its usage, not in i
   const { tunnelStatusOf } = await import('./controller-status.ts')
   const signedIn = {
     installed: true,
-    path: '/bin/codex',
+    path: '/bin/claude',
     loggedIn: true,
     accountKey: '359cc9796000792b',
   }

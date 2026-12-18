@@ -283,7 +283,7 @@ test(
 
     assert.equal(cli.installed, true)
     assert.equal(cli.version, '2.1.310')
-    assert.equal(cli.error, undefined)
+    assert.equal('error' in cli, false)
   },
 )
 
