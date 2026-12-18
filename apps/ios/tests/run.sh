@@ -15,6 +15,9 @@ swiftc -parse-as-library ShareSupport/ShareSendGate.swift tests/ShareSendGateTes
 # Read aloud's speakable text and its language (#6007).
 swiftc nuphos-ios/Services/ReadAloudText.swift tests/ReadAloudTextTests.swift -o "$test_dir/read-aloud-text-tests"
 "$test_dir/read-aloud-text-tests"
+# Its slow system calls, off the main thread and in order.
+swiftc -parse-as-library nuphos-ios/Services/ReadAloudWork.swift tests/ReadAloudWorkTests.swift -o "$test_dir/read-aloud-work-tests"
+"$test_dir/read-aloud-work-tests"
 swiftc tests/StringCatalogTests.swift -o "$test_dir/string-catalog-tests"
 "$test_dir/string-catalog-tests" Shared/Localizable.xcstrings
 "$test_dir/string-catalog-tests" WatchDevelopment/Watch/Localizable.xcstrings

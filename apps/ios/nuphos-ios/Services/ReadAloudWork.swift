@@ -1,0 +1,36 @@
+import Foundation
+
+/// Read aloud's blocking system calls, run off the main thread (#6007): the
+/// list of voices, which can take minutes to load the first time on a
+/// simulator, and turning the audio session on and off. They run one at a
+/// time on their own serial queue, not in Swift's shared thread pool, whose
+/// few threads a handful of stuck lookups would hold up for the whole app.
+/// Calls run in the order they were asked for, so turning the session off
+/// after a stop always follows a turn-on asked for before it.
+nonisolated final class ReadAloudWork<Voice>: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "ai.nuphos.ios.read-aloud", qos: .userInitiated)
+    private let findVoice: @Sendable (String) -> Voice?
+    private let setActive: @Sendable (Bool) -> Void
+
+    init(findVoice: @escaping @Sendable (String) -> Voice?, setActive: @escaping @Sendable (Bool) -> Void) {
+        self.findVoice = findVoice
+        self.setActive = setActive
+    }
+
+    /// Finds the voice for the language and, when there is one, turns the
+    /// session on; then hands the voice to `done` on the main thread.
+    func prepare(_ language: String, done: @escaping @MainActor @Sendable (Voice?) -> Void) {
+        queue.async { [self] in
+            let found = Found(voice: findVoice(language))
+            if found.voice != nil { setActive(true) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(found.voice) } }
+        }
+    }
+
+    /// Turns the session off once everything asked for before it is done.
+    func deactivate() {
+        queue.async { [self] in setActive(false) }
+    }
+
+    private struct Found: @unchecked Sendable { let voice: Voice? }
+}

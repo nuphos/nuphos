@@ -63,19 +63,20 @@ final class ReadAloudUITests: XCTestCase {
 
         try start(previous, at: .bottom)
         choose("Read aloud", on: last)
-        XCTAssertTrue(bar.waitForExistence(timeout: 15), "the other post did not start")
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "the other post did not start")
         choose("Read aloud", on: previous, at: .bottom)
-        XCTAssertTrue(bar.waitForExistence(timeout: 15))
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
         choose("Stop reading", on: previous, at: .bottom)
         XCTAssertTrue(waitGone(bar), "two posts were read at once, or stop missed")
     }
 
     /// Leaving the chat stops it, and coming back shows nothing playing. The
     /// app opens queued links two seconds apart: the long reply, links it
-    /// ignores to wait, another Task, then the long reply again.
+    /// ignores to wait (about 40 s, as a slow simulator can take 35 s to start
+    /// reading), another Task that stays open about 10 s, then the long reply again.
     func testLeavingTheChatStops() throws {
-        let waits = (1...20).map { "https://example.invalid/wait\($0)" }
-        launch("read-long", then: waits + [link("read-en"), link("read-long")])
+        let waits = { (range: ClosedRange<Int>) in range.map { "https://example.invalid/wait\($0)" } }
+        launch("read-long", then: waits(1...20) + [link("read-en")] + waits(21...25) + [link("read-long")])
         let reply = text("Step 1.")
         XCTAssertTrue(reply.waitForExistence(timeout: 15))
         try start(reply)
@@ -124,10 +125,9 @@ final class ReadAloudUITests: XCTestCase {
                 ? reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
                 : reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 1)).withOffset(CGVector(dx: 0, dy: -12))
             point.press(forDuration: 1.2)
-            // A slow simulator can take seconds to show the menu.
-            if any.waitForExistence(timeout: 8) { break }
+            if any.waitForExistence(timeout: 3) { break }
         }
-        _ = entry.waitForExistence(timeout: 2)
+        _ = entry.waitForExistence(timeout: 1)
         return entry
     }
 
@@ -141,7 +141,7 @@ final class ReadAloudUITests: XCTestCase {
     private func start(_ reply: XCUIElement, at line: Line = .top) throws {
         choose("Read aloud", on: reply, at: line)
         // The capsule shows at once; it gives way to a notice when no voice is found.
-        if bar.waitForExistence(timeout: 15) {
+        if bar.waitForExistence(timeout: 5) {
             if notice.waitForExistence(timeout: 1) { throw XCTSkip("No voice to read with: \(notice.label)") }
             return
         }

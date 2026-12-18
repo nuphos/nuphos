@@ -27,7 +27,12 @@ final class ReadAloud: NSObject {
     }
     private(set) var notice: Notice?
 
-    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
+    /// Made when there is first something to say.
+    @ObservationIgnored private var synthesizer: AVSpeechSynthesizer?
+    @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
+        findVoice: { ReadAloud.bestVoice(for: $0) },
+        setActive: { ReadAloud.setAudioSession(active: $0) }
+    )
     @ObservationIgnored private var lastUtterance: AVSpeechUtterance?
     /// The read waiting for its voice; cleared or replaced to cancel it.
     @ObservationIgnored private var pending: UUID?
@@ -35,7 +40,6 @@ final class ReadAloud: NSObject {
 
     override private init() {
         super.init()
-        synthesizer.delegate = self
         observe()
     }
 
@@ -71,33 +75,41 @@ final class ReadAloud: NSObject {
         state = .speaking
         let request = UUID()
         pending = request
-        Task {
-            let found = await Self.voice(for: speech.language)
-            // Stopped, or another reply asked for, while the voice was found.
-            guard pending == request else { return }
-            pending = nil
-            guard let voice = found.voice else {
-                finish()
+        work.prepare(speech.language) { voice in
+            // Stopped, or another reply asked for, while the voice was found:
+            // the stop's deactivation is queued after this activation.
+            guard self.pending == request else { return }
+            self.pending = nil
+            guard let voice else {
+                self.finish()
                 let name = Locale.current.localizedString(forIdentifier: speech.language) ?? speech.language
-                notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
+                self.notice = Notice(text: String(localized: "No \(name) voice is installed. Add one in Settings > Accessibility > Spoken Content > Voices."), sessionId: sessionId)
                 return
             }
-            activateAudioSession()
+            let synthesizer = self.speaker()
             for chunk in speech.chunks {
                 let utterance = AVSpeechUtterance(string: chunk)
                 utterance.voice = voice
                 utterance.postUtteranceDelay = 0.15
                 synthesizer.speak(utterance)
-                lastUtterance = utterance
+                self.lastUtterance = utterance
             }
         }
     }
 
+    private func speaker() -> AVSpeechSynthesizer {
+        if let synthesizer { return synthesizer }
+        let made = AVSpeechSynthesizer()
+        made.delegate = self
+        synthesizer = made
+        return made
+    }
+
     func stop() {
-        guard state != .idle || synthesizer.isSpeaking else { return }
+        guard state != .idle || synthesizer?.isSpeaking == true else { return }
         pending = nil
         lastUtterance = nil
-        synthesizer.stopSpeaking(at: .immediate)
+        synthesizer?.stopSpeaking(at: .immediate)
         finish()
     }
 
@@ -110,19 +122,10 @@ final class ReadAloud: NSObject {
         state = .idle
         messageId = nil
         sessionId = nil
-        deactivateAudioSession()
+        work.deactivate()
     }
 
     // MARK: - Voices
-
-    /// A voice handed back from the background lookup.
-    struct FoundVoice: @unchecked Sendable { let voice: AVSpeechSynthesisVoice? }
-
-    /// Looks the voice up off the main thread: the first list of voices in a
-    /// process can take long to load, and the menu would freeze meanwhile.
-    static func voice(for language: String) async -> FoundVoice {
-        await Task.detached(priority: .userInitiated) { FoundVoice(voice: bestVoice(for: language)) }.value
-    }
 
     /// The best installed voice for the language, else one for the same
     /// language in another region (a zh-CN voice reads Traditional text too).
@@ -139,18 +142,17 @@ final class ReadAloud: NSObject {
     // MARK: - Audio session
 
     /// Spoken audio that plays with the ring/silent switch on and lowers other
-    /// apps' audio meanwhile; set only while reading.
-    private func activateAudioSession() {
+    /// apps' audio meanwhile; set only while reading. Blocks, so it runs on
+    /// ReadAloudWork's queue.
+    nonisolated static func setAudioSession(active: Bool) {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-        try? session.setActive(true)
-        #endif
-    }
-
-    private func deactivateAudioSession() {
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if active {
+            try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            try? session.setActive(true)
+        } else {
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
         #endif
     }
 
