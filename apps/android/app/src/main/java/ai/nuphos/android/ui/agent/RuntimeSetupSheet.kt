@@ -264,7 +264,6 @@ internal fun RemoveRuntimeAction(
     onRemoved: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var confirming by remember(runtime.id) { mutableStateOf(false) }
     var failure by remember(runtime.id) { mutableStateOf<String?>(null) }
 
@@ -275,7 +274,9 @@ internal fun RemoveRuntimeAction(
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         modifier = Modifier.fillMaxWidth().testTag("remove-runtime-button"),
     ) { Text(stringResource(R.string.agent_remove_runtime)) }
-    failure?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("remove-runtime-error")) }
+    failure?.let {
+        Text(it.ifBlank { stringResource(R.string.agent_remove_failed) }, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("remove-runtime-error"))
+    }
 
     if (confirming) {
         val body = RuntimeRemoval.description(runtime, isBox)
@@ -302,8 +303,7 @@ internal fun RemoveRuntimeAction(
                                 throw e
                             } catch (e: Exception) {
                                 onRemovingChange(false)
-                                failure = (e as? RuntimeHttpFailure)?.serverMessage?.takeIf { it.isNotBlank() }
-                                    ?: context.getString(R.string.agent_remove_failed)
+                                failure = (e as? RuntimeHttpFailure)?.serverMessage?.takeIf { it.isNotBlank() } ?: ""
                             }
                         }
                     },
