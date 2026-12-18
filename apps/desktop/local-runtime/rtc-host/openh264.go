@@ -71,10 +71,6 @@ func fetchOpenH264(dir, site string) (string, error) {
 		if err := download(site+build.name+".bz2", path); err != nil {
 			return "", err
 		}
-		if err := verified(path); err != nil {
-			_ = os.Remove(path)
-			return "", err
-		}
 	}
 	e, err := newEncoder(path)
 	if err != nil {
@@ -84,6 +80,7 @@ func fetchOpenH264(dir, site string) (string, error) {
 	return path, nil
 }
 
+// download puts Cisco's library at path only once it has the expected SHA-256.
 func download(url, path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -108,6 +105,9 @@ func download(url, path string) error {
 		return err
 	}
 	if err := temp.Close(); err != nil {
+		return err
+	}
+	if err := verified(temp.Name()); err != nil {
 		return err
 	}
 	return os.Rename(temp.Name(), path)
@@ -264,7 +264,8 @@ func (e *encoder) rate(bitrate int) error {
 // encode makes one access unit in Annex B from a picture, or nothing where the encoder skipped it.
 func (e *encoder) encode(p *picture, key bool) ([]byte, error) {
 	if key {
-		e.call(vForceIntraFrame, 1)
+		// ForceIntraFrame(bIDR true, iLayerId -1 for every layer); -1 is all ones in the register.
+		e.call(vForceIntraFrame, 1, ^uintptr(0))
 	}
 	source := &sourcePicture{
 		colorFormat: videoFormatI420,

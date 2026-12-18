@@ -246,6 +246,7 @@ sudo loginctl enable-linger "$USER"
 | `NUPHOS_API_URL` | 如果你的團隊[執行自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，填入該伺服器的位址 |
 | `NUPHOS_JOIN_TOKEN` | 供 `nuphos agent` 使用、只能使用一次的加入權杖 |
 | `NUPHOS_NO_UPDATE_CHECK` | 設為 `1` 可在啟動時略過更新檢查 |
+| `NUPHOS_OPENH264` | 設為 `off`，`nuphos agent` 在有桌面池的 Linux 電腦上就永遠不會下載或使用 OpenH264，改用 WebSocket 串流桌面。否則它會用 OpenH264 Video Codec provided by Cisco Systems, Inc. 編碼畫面，從 Cisco 下載一次並比對固定的 SHA-256 |
 
 ## 在指令碼中使用 CLI
 
