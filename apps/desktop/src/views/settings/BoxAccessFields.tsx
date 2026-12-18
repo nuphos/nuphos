@@ -112,7 +112,7 @@ export function BoxAccessFields({
   const loaded = members.length > 0
 
   const descriptions: Record<AccessMode, string> = {
-    private: t('Owner and managers only'),
+    private: t('Only the owner'),
     everyone: loaded ? t('All {n} in the team', { n: members.length }) : t('The whole team'),
     members: t('Pick who can use it'),
   }

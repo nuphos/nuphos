@@ -202,7 +202,7 @@ export function SelectorBoxMenu({
   const metrics = metricsUnavailable ? null : selectorMetrics(group.device)
   const BoxIcon = group.device?.box || !group.agents[0]?.local ? Box : Laptop
   const sharedBy = sharedBoxOwner(group, fixes.viewer.members)
-  const diskHint = diskMeterHint(group, fixes.viewer.members)
+  const diskHint = diskMeterHint(group)
   const { listed, signIn } = signInChoices(group.agents, quotas, selectedId)
   // A model-scoped row needs a wider name column, so every runtime in the menu shares it.
   const wide = group.agents.some((agent) =>

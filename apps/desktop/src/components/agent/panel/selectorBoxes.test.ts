@@ -195,7 +195,7 @@ test('inside its computer a runtime shows its own name, or its provider', () => 
   )
 })
 
-test('shared-host disclosure follows use grants, without warning owners or managers', async () => {
+test('shared-host disclosure follows grants, without warning owners', async () => {
   const { showSharedComputerDisclosure } = await import('./selectorBoxes.ts')
   const agents = [{ local: { shared: { level: 'full' } } }] as unknown as Parameters<
     typeof selectorBoxes
@@ -204,7 +204,7 @@ test('shared-host disclosure follows use grants, without warning owners or manag
   for (const access of ['owner', 'manage', 'use'] as const) {
     assert.equal(
       showSharedComputerDisclosure({ device: device('fixture', { access }), agents }),
-      access === 'use',
+      access !== 'owner',
     )
   }
   assert.equal(showSharedComputerDisclosure({ agents }), true)
@@ -246,7 +246,7 @@ test("a teammate's computer names its owner; the viewer's own, a cloud one and t
   assert.equal(sharedBoxOwner({}, members), null)
 })
 
-test('the disk meter tells someone who cannot free space who can', () => {
+test('the disk meter tells anyone a computer is shared with that it is almost full', () => {
   const shared = (access: AgentDevice['access']) => ({
     label: 'Studio Mac',
     device: device('m5', {
@@ -260,16 +260,9 @@ test('the disk meter tells someone who cannot free space who can', () => {
       },
     }),
   })
-  const members = [{ id: 'u1', email: 'ana@example.com' }] as never
 
-  assert.equal(
-    diskMeterHint(shared('use'), members),
-    'Studio Mac’s disk is almost full (96%). Ask ana@example.com to free space.',
-  )
-  assert.equal(
-    diskMeterHint(shared('use'), null),
-    'Studio Mac’s disk is almost full (96%). Ask the computer’s owner to free space.',
-  )
-  assert.equal(diskMeterHint(shared('manage'), members), 'Studio Mac’s disk is almost full (96%).')
-  assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }, members), null)
+  // #7535: whoever it is shared with may free space, whichever word the backend uses.
+  assert.equal(diskMeterHint(shared('use')), 'Studio Mac’s disk is almost full (96%).')
+  assert.equal(diskMeterHint(shared('manage')), 'Studio Mac’s disk is almost full (96%).')
+  assert.equal(diskMeterHint({ label: 'm5', device: device('m5') }), null)
 })
