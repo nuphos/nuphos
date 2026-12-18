@@ -246,7 +246,7 @@ export function BotDetailsPanel({
         requestsFailed={inputQueue.failed}
         teammates={
           owned && guestChats?.length ? (
-            <BotGuestChatsSection teamId={teamId} bot={bot} owned={owned} />
+            <BotGuestChatsSection teamId={teamId} bot={bot} chats={guestChats} />
           ) : undefined
         }
         access={

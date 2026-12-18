@@ -53,7 +53,6 @@ export const botGuestChatsQuery = (teamId: string, botId: string) =>
   queryOptions({
     queryKey: queryKeys.botGuestChats(teamId, botId),
     queryFn: async () => (await api.agentListBotGuestChats(botId, teamId)).chats,
-    staleTime: 30_000,
     // Other Bots talk on their own; poll so new chats and replies show without reopening.
     refetchInterval: GUEST_CHATS_POLL_MS,
   })
@@ -63,6 +62,5 @@ export const botGuestChatQuery = (teamId: string, botId: string, chatId: string)
   queryOptions({
     queryKey: queryKeys.botGuestChat(teamId, botId, chatId),
     queryFn: async () => (await api.agentReadBotGuestChat(botId, chatId, teamId)).messages,
-    staleTime: 30_000,
     refetchInterval: GUEST_CHATS_POLL_MS,
   })
