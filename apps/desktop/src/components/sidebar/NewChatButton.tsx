@@ -10,6 +10,7 @@ import { LocalAgentSetupCards } from '../../views/onboarding/setup/LocalAgentsSt
 import { BotIdentityFields } from '../agent/BotIdentityFields'
 import { BotPersonaField } from '../agent/BotPersonaField'
 import { PublicBotField } from '../agent/PublicBotField'
+import { useUnavailableBotAvatars } from '../agent/useUnavailableBotAvatars'
 import { createBotChannel } from '../channels/botChannel'
 import { BotImportDialog } from '../channels/BotImportDialog'
 import { BotRuntimeField } from '../channels/BotRuntimeField'
@@ -176,6 +177,7 @@ function NewBotForm({
   // The face a new Bot would get anyway, until another is picked.
   const [avatar, setAvatar] = useState(() => derivedBotAvatar(crypto.randomUUID()))
   const [background, setBackground] = useState<BotAvatarBackground>('none')
+  const hiddenFaces = useUnavailableBotAvatars(teamId)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   // A new Bot is private until its maker makes it public.
@@ -255,6 +257,7 @@ function NewBotForm({
         onAvatarChange={setAvatar}
         background={background}
         onBackgroundChange={setBackground}
+        hidden={hiddenFaces}
         busy={busy}
         identityLocked={Boolean(createdBot)}
         disabled={loading}

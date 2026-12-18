@@ -47,7 +47,7 @@ internal fun NewBotSheet(
     creationAllowed: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var face by rememberSaveable { mutableStateOf(BotAvatars.files.random()) }
+    var face by rememberSaveable { mutableStateOf(BotAvatars.files.take(BotAvatars.DEFAULT_COUNT).random()) }
     val valid = ConversationActions.validTitle(name) != null
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { nameFocus.requestFocus() }

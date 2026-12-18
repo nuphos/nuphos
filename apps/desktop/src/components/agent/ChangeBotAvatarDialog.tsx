@@ -20,6 +20,7 @@ import { toast } from '../ui/toast'
 
 import { AgentAvatarGrid } from './AgentAvatarGrid'
 import { AvatarBackgroundPicker } from './AvatarBackgroundPicker'
+import { useUnavailableBotAvatars } from './useUnavailableBotAvatars'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type { BotAvatarFile } from '../../lib/botAvatars'
@@ -49,6 +50,10 @@ function ChangeBotAvatarDialog({
   const [background, setBackground] = useState<BotAvatarBackground>(savedBackground)
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
   const [busy, setBusy] = useState(false)
+  const hidden = useUnavailableBotAvatars(teamId, [
+    current && botAvatarName(current),
+    savedBackground,
+  ])
   const shown = preview ?? picked
 
   async function upload(image: Uint8Array) {
@@ -113,8 +118,13 @@ function ChangeBotAvatarDialog({
             onUpload={upload}
           />
         </div>
-        <AgentAvatarGrid value={picked} onChange={setPicked} onPreview={setPreview} />
-        <AvatarBackgroundPicker value={background} onChange={setBackground} />
+        <AgentAvatarGrid
+          value={picked}
+          onChange={setPicked}
+          onPreview={setPreview}
+          hidden={hidden}
+        />
+        <AvatarBackgroundPicker value={background} onChange={setBackground} hidden={hidden} />
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-main">{title}</span>
           <Button

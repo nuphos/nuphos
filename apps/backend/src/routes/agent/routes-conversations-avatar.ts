@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { unavailableBotAvatar } from '@/lib/agent/bot-avatar-availability'
 import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
 import { botInstructions } from '@/lib/agent/bot-instructions'
 import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
@@ -56,6 +57,13 @@ agent.patch('/conversations/:sessionId/avatar', async (c) => {
   if (!conversation || conversation.userId !== userId)
     throw new AppError(404, 'not_found', 'Conversation not found')
   const { avatar, background } = body.data
+
+  // What the Bot already wears stays: only a new pick must be available.
+  const wearing = new Set([conversation.avatar, conversation.avatarBackground])
+  const picks = [avatar, background].filter((name) => !wearing.has(name ?? undefined))
+
+  if (unavailableBotAvatar(teamId, ...picks))
+    throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
   if (!(await setConversationAvatar(sessionId, avatar, userId, background))) {
     if (body.data.avatar !== null && !conversation.avatar)
@@ -191,6 +199,8 @@ agent.post('/bots', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
+  if (unavailableBotAvatar(teamId, body.data.avatar, body.data.background))
+    throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
   // That is its person's to give: one a task or agent token makes starts without.
