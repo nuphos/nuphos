@@ -140,9 +140,7 @@ class ConnectAiFixtureDeviceTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        val bmp = inst.uiAutomation.takeScreenshot() ?: return
-        val dir = inst.targetContext.getExternalFilesDir("shots")!!.also { it.mkdirs() }
-        java.io.File(dir, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        inst.uiAutomation.executeShellCommand("screencap -p /sdcard/Download/ai7651-$name.png").use { it.readBytes() }
     }
 
     private fun tag(t: String) = compose.onNodeWithTag(t)
