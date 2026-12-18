@@ -27,6 +27,8 @@ struct AgentSetupView: View {
     private let selectOnCompletion: Bool
     private let canRemove: Bool
     private let runtime: RuntimeInstance
+    /// Called once the sign-in has finished and its Done was tapped, with the runtime as the store now lists it.
+    private let onConnected: ((RuntimeInstance) -> Void)?
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
     @State private var search = ""
@@ -46,8 +48,10 @@ struct AgentSetupView: View {
 
     init(
         team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
-        selectOnCompletion: Bool = true, canRemove: Bool = false
+        selectOnCompletion: Bool = true, canRemove: Bool = false,
+        onConnected: ((RuntimeInstance) -> Void)? = nil
     ) {
+        self.onConnected = onConnected
         self.team = team
         self.selectOnCompletion = selectOnCompletion
         self.canRemove = canRemove
@@ -457,6 +461,7 @@ struct AgentSetupView: View {
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }
+            onConnected?(currentRuntime)
             dismiss()
         }
     }
