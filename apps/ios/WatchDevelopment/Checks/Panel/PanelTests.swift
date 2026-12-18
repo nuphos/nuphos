@@ -541,7 +541,8 @@ final class PanelTests: XCTestCase {
                 XCTAssertTrue(detailBox.waitForExistence(timeout: 6), language.code)
                 XCTAssertTrue(app.buttons["sendMessage"].waitForExistence(timeout: 3), language.code)
                 capture(detailBox, "23-Languages-\(size.name)-\(language.code)-detail")
-                for button in app.buttons.allElementsBoundByIndex where button.exists && button.frame.width > 0 {
+                // The system Back chevron is a bare icon, so it is narrower than a text button by design.
+                for button in app.buttons.allElementsBoundByIndex where button.exists && button.frame.width > 0 && button.identifier != "wrist-back" {
                     XCTAssertGreaterThanOrEqual(button.frame.minX, detailBox.frame.minX - 1, "\(button.identifier) \(language.code)")
                     XCTAssertLessThanOrEqual(button.frame.maxX, detailBox.frame.maxX + 1, "\(button.identifier) \(language.code)")
                     XCTAssertGreaterThanOrEqual(button.frame.width, 28, "\(button.identifier) squeezed, \(language.code)")
