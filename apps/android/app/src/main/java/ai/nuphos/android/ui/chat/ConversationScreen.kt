@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosScaffold
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
@@ -84,7 +88,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -312,7 +315,7 @@ fun ConversationScreen(
     ai.nuphos.android.desktop.ConversationDesktopLayout(session, store, desktop, onClose = { desktop = false }) {
     // The transcript runs under the translucent bar, as it does under iOS's navigation bar.
     val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
-    Scaffold(
+    NuphosScaffold(
         containerColor = chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -1404,10 +1407,7 @@ private fun ToolDetailDialog(part: ChatPart.Tool, onDismiss: () -> Unit) {
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(part.displayLabel, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
-            }
+            NuphosSheetHeader(part.displayLabel, actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             Text(when (part.state) {
                 ChatPart.Tool.State.OutputAvailable -> stringResource(R.string.chat_tool_state_completed)
                 ChatPart.Tool.State.OutputError -> stringResource(R.string.chat_tool_state_failed)

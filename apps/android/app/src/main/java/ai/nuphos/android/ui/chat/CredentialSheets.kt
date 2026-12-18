@@ -1,5 +1,12 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosCheckbox
+import ai.nuphos.android.ui.components.NuphosListRow
+import ai.nuphos.android.ui.components.NuphosSwitch
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,13 +33,10 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,68 +92,48 @@ fun CredentialPickerSheet(
             val allSelected = catalog?.let(selection::containsAllComputers) == true
             // All has nothing to pick: the list and Select all show once the switch is off.
             val listHidden = allSwitches && selection.allDevices
-            val actionFontScale = maxOf(androidx.compose.ui.platform.LocalDensity.current.fontScale,
-                androidx.compose.ui.platform.LocalConfiguration.current.fontScale)
-            val compactActions = actionFontScale >= 1.5f
             val bulkLabel = if (allSelected) stringResource(R.string.composer_clear_all) else stringResource(R.string.composer_select_all)
             val bulkAction = {
                 catalog?.let { onSelectionChange(if (allSelected) selection.clearComputers() else selection.selectAllComputers(it)) }
                 Unit
             }
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.composer_computers), style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("credential-picker-title")) },
-                navigationIcon = {
-                    if (!listHidden && catalog != null && !catalog.isEmpty) {
-                        if (compactActions) androidx.compose.material3.IconButton(onClick = bulkAction,
-                            modifier = Modifier.testTag("computer-picker-bulk")) {
-                            Icon(if (allSelected) Icons.Outlined.ClearAll else Icons.Outlined.SelectAll, bulkLabel)
-                        } else TextButton(onClick = bulkAction,
-                            modifier = Modifier.testTag("computer-picker-bulk")) { Text(bulkLabel, maxLines = 1) }
-                    }
-                },
+            NuphosSheetHeader(
+                title = stringResource(R.string.composer_computers),
+                titleModifier = Modifier.testTag("credential-picker-title"),
+                leading = if (!listHidden && catalog != null && !catalog.isEmpty) ({
+                    NuphosSheetTextAction(bulkLabel, bulkAction, Modifier.testTag("computer-picker-bulk"))
+                }) else null,
                 actions = {
-                    if (compactActions) androidx.compose.material3.IconButton(onClick = onConfirm ?: onDismiss,
-                        modifier = Modifier.testTag("computer-picker-done")) { Icon(Icons.Outlined.Check, stringResource(R.string.done)) }
-                    else TextButton(onClick = onConfirm ?: onDismiss, modifier = Modifier.testTag("computer-picker-done")) { Text(stringResource(R.string.done), maxLines = 1) }
+                    NuphosSheetTextAction(stringResource(R.string.done), onConfirm ?: onDismiss, Modifier.testTag("computer-picker-done"), emphasized = true)
                 },
-                expandedHeight = maxOf(64f, 48f * actionFontScale).dp,
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         } else {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            // Keep the readable title out of the action buttons' measurement.
-            Text(when {
+        NuphosSheetHeader(
+            title = when {
                 computersOnly -> stringResource(R.string.composer_choose_computers)
                 credentialsOnly -> stringResource(R.string.composer_credentials)
                 else -> stringResource(R.string.iam)
             },
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.fillMaxWidth().testTag("credential-picker-title"))
-            Row(Modifier.fillMaxWidth().testTag("credential-picker-actions"),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    val hasAny = if (credentialsOnly) selection.allCredentials || selection.count(devices = false) > 0 else !selection.isEmpty
-                    if (hasAny && catalog != null && !catalog.isEmpty) TextButton(onClick = {
-                        onSelectionChange(when {
-                            computersOnly -> selection.clearComputers()
-                            credentialsOnly -> selection.clearCredentials()
-                            else -> selection.clearCredentials().clearComputers()
-                        })
-                    }) { Text(stringResource(R.string.composer_clear)) }
-                }
-                if (onConfirm != null) TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = onConfirm ?: onDismiss) { Text(stringResource(R.string.done)) }
-            }
+            titleModifier = Modifier.testTag("credential-picker-title"),
+            modifier = Modifier.testTag("credential-picker-actions"),
+            leading = if (onConfirm != null) ({ NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss) }) else null,
+            actions = { NuphosSheetTextAction(stringResource(R.string.done), onConfirm ?: onDismiss, emphasized = true) },
+        )
+        run {
+            val hasAny = if (credentialsOnly) selection.allCredentials || selection.count(devices = false) > 0 else !selection.isEmpty
+            if (hasAny && catalog != null && !catalog.isEmpty) TextButton(modifier = Modifier.padding(horizontal = 8.dp), onClick = {
+                onSelectionChange(when {
+                    computersOnly -> selection.clearComputers()
+                    credentialsOnly -> selection.clearCredentials()
+                    else -> selection.clearCredentials().clearComputers()
+                })
+            }) { Text(stringResource(R.string.composer_clear)) }
         }
         }
         when {
             catalog == null && error != null -> Column(Modifier.padding(24.dp)) {
                 Text(error, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { scope.launch { store.loadCredentialOptions(force = true) } }) { Text(stringResource(R.string.composer_retry)) }
+                NuphosButton(text = stringResource(R.string.composer_retry), onClick = { scope.launch { store.loadCredentialOptions(force = true) } })
             }
             catalog == null -> Column(
                 Modifier.fillMaxWidth().heightIn(min = 216.dp).padding(24.dp),
@@ -221,9 +205,10 @@ fun CredentialPickerSheet(
                             }, style = MaterialTheme.typography.titleSmall, color = if (computersOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                             if (!computersOnly && devices && !hidden) {
                                 val allSelected = selection.containsAllComputers(catalog)
-                                TextButton(onClick = {
-                                    onSelectionChange(if (allSelected) selection.clearComputers() else selection.selectAllComputers(catalog))
-                                }) { Text(if (allSelected) stringResource(R.string.composer_clear_all) else stringResource(R.string.composer_select_all)) }
+                                NuphosButton(
+                                    text = if (allSelected) stringResource(R.string.composer_clear_all) else stringResource(R.string.composer_select_all),
+                                    onClick = { onSelectionChange(if (allSelected) selection.clearComputers() else selection.selectAllComputers(catalog)) },
+                                )
                             }
                         }
                     }
@@ -268,7 +253,7 @@ private fun AllSwitch(devices: Boolean, selection: CredentialSelection, catalog:
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(if (devices) R.string.composer_all_computers else R.string.composer_all_credentials),
                     style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = on, onCheckedChange = null)
+                NuphosSwitch(checked = on, onCheckedChange = null)
             }
         }
         Text(stringResource(if (devices) R.string.composer_all_computers_footer else R.string.composer_all_credentials_footer),
@@ -293,7 +278,7 @@ private fun CredentialOptionRow(item: CredentialCatalog.Item, selection: Credent
         Box(Modifier.width(48.dp).heightIn(min = 48.dp).testTag("credential-control-${item.id}"), contentAlignment = Alignment.Center) {
             if (circles) Icon(if (selection.contains(item)) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                 null, Modifier.size(22.dp), tint = if (selection.contains(item)) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (computer) Checkbox(checked = selection.contains(item), onCheckedChange = null)
+            else if (computer) NuphosCheckbox(checked = selection.contains(item), onCheckedChange = null)
             else if (selection.contains(item)) Icon(Icons.Outlined.Check, contentDescription = null)
         }
     }
@@ -307,9 +292,12 @@ fun PermissionModeSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(stringResource(R.string.composer_permission_mode), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
+        NuphosSheetHeader(
+            title = stringResource(R.string.composer_permission_mode),
+            actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) },
+        )
         PermissionMode.entries.forEach { option ->
-            ListItem(
+            NuphosListRow(
                 headlineContent = { Text(option.title) },
                 supportingContent = { Text(option.subtitle) },
                 leadingContent = { Icon(if (option == PermissionMode.Bypass) Icons.Rounded.VerifiedUser else Icons.Outlined.Key, contentDescription = null) },

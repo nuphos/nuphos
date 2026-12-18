@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
@@ -22,8 +24,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 
 import android.Manifest
 import androidx.lifecycle.Lifecycle
@@ -95,7 +95,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -429,16 +428,16 @@ fun ChatComposer(
     LaunchedEffect(effectiveDraftingEnabled) { if (!effectiveDraftingEnabled) voice.cancel() }
     BackHandler(enabled = voice.active) { voice.cancel() }
     voice.error?.let { message ->
-        AlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
+        NuphosAlertDialog(onDismissRequest = { voice.error = null }, title = { Text(stringResource(R.string.composer_voice_failed)) },
             text = { Column {
                 Text(message)
                 voice.pendingText?.let { words -> androidx.compose.foundation.text.selection.SelectionContainer { Text(words) } }
             } },
             confirmButton = {
-                if (voice.pendingText != null) TextButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
-                else TextButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
+                if (voice.pendingText != null) NuphosDialogButton(onClick = voice::retryText) { Text(stringResource(R.string.composer_add_to_draft)) }
+                else NuphosDialogButton(onClick = { voice.error = null }) { Text(stringResource(R.string.composer_ok)) }
             },
-            dismissButton = { if (voice.pendingText != null) TextButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } })
+            dismissButton = if (voice.pendingText != null) ({ NuphosDialogButton(onClick = voice::discardText) { Text(stringResource(R.string.composer_discard_transcript)) } }) else null)
     }
     val hasText = text.isNotBlank()
     val hasPayload = hasText || attachments.isNotEmpty()
@@ -1054,10 +1053,10 @@ fun ChatComposer(
         }
     }
     if (showAgentUsage) {
-        AlertDialog(onDismissRequest = { showAgentUsage = false },
+        NuphosAlertDialog(onDismissRequest = { showAgentUsage = false },
             title = { Text(agentLabel ?: stringResource(R.string.composer_runtime_usage)) },
             text = { ai.nuphos.android.ui.agent.RuntimeUsage(agentQuota) },
-            confirmButton = { TextButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
+            confirmButton = { NuphosDialogButton(onClick = { showAgentUsage = false }) { Text(stringResource(R.string.done)) } })
     }
     if (showModel && modelSettings != null) ModelSettingsSheet(modelSettings, onDismiss = { showModel = false })
     if (showComputers && store != null) {
@@ -1296,7 +1295,7 @@ private fun AttachmentTile(attachment: ComposerAttachment, taskComposer: Boolean
                 .size(RemoveBadgeHitSize)
                 .clickable(
                     interactionSource = null,
-                    indication = ripple(bounded = false, radius = RemoveBadgeHitSize / 2),
+                    indication = null,
                     role = Role.Button,
                     onClick = onRemove,
                 ),

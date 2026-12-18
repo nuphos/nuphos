@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.vault
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.VaultApi
@@ -197,12 +199,12 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
             is Ask.Delete -> Triple(stringResource(R.string.vault_delete_title, pending.name),
                 stringResource(R.string.vault_delete_body), stringResource(R.string.vault_delete))
         }
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { ask = null },
             title = { Text(title) },
             text = { SecureWindow(); Text(body) },
             confirmButton = {
-                TextButton(onClick = {
+                NuphosDialogButton(onClick = {
                     ask = null
                     run {
                         when (pending) {
@@ -222,7 +224,7 @@ fun VaultPage(onDismiss: () -> Unit, newApi: (String) -> VaultApi = { VaultApi(i
                     }
                 }) { Text(confirm, color = if (pending is Ask.Approve) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { ask = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(onClick = { ask = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -417,7 +419,7 @@ private fun DraftDialog(draft: Draft, busy: Boolean, onChange: (Draft) -> Unit, 
     var visible by remember { mutableStateOf(false) }
     val nameOk = VaultCrypto.validName(draft.name)
     val tooLong = draft.value.encodeToByteArray().size > VaultCrypto.MAX_VALUE
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (draft.seen == null) R.string.vault_add else R.string.vault_edit)) },
         text = {
@@ -444,7 +446,7 @@ private fun DraftDialog(draft: Draft, busy: Boolean, onChange: (Draft) -> Unit, 
                 TextButton(onClick = { visible = !visible }) { Text(stringResource(if (visible) R.string.vault_hide else R.string.vault_show)) }
             }
         },
-        confirmButton = { TextButton(onClick = onSave, enabled = nameOk && draft.value.isNotEmpty() && !tooLong && !busy) { Text(stringResource(R.string.vault_save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { NuphosDialogButton(onClick = onSave, enabled = nameOk && draft.value.isNotEmpty() && !tooLong && !busy) { Text(stringResource(R.string.vault_save)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

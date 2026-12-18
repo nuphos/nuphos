@@ -3,6 +3,9 @@ package ai.nuphos.android.ui.chats
 import ai.nuphos.android.ui.components.NuphosFadeEdge
 import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
 import ai.nuphos.android.ui.components.nuphosBackdropSource
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosScaffold
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -387,7 +390,7 @@ fun ChannelScreen(
     val canvas = LocalChatCanvas.current
     // The transcript runs under the translucent bar, as it does under iOS's navigation bar.
     val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
-    Scaffold(
+    NuphosScaffold(
         // The inbox panel floats over the chat in the same window, so the chat leaves the accessibility tree while it is open.
         modifier = if (inboxOpen) Modifier.clearAndSetSemantics {} else Modifier,
         containerColor = canvas,
@@ -1533,8 +1536,8 @@ private fun ChannelComposer(session: ChannelSession, writable: Boolean, waking: 
             AiAccess.bind(auth.token.orEmpty())) }
     }
     session.sendError?.let { message ->
-        AlertDialog(onDismissRequest = { session.sendError = null }, title = { Text(stringResource(R.string.chats_send_failed_title)) },
-            text = { Text(message) }, confirmButton = { TextButton(onClick = { session.sendError = null }) { Text(stringResource(R.string.chats_ok)) } })
+        NuphosAlertDialog(onDismissRequest = { session.sendError = null }, title = { Text(stringResource(R.string.chats_send_failed_title)) },
+            text = { Text(message) }, confirmButton = { NuphosDialogButton(onClick = { session.sendError = null }) { Text(stringResource(R.string.chats_ok)) } })
     }
     ai.nuphos.android.ui.chat.ChatComposer(
         isStreaming = false,

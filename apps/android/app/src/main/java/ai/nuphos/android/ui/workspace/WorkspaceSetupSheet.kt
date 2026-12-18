@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.workspace
 
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,7 +33,7 @@ fun WorkspaceSetupSheet(store: WorkspaceSetupStore, invitations: InvitationsStor
     // Fully expanded, so Create is never left under the navigation bar of a half-open sheet.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.shell_set_up_workspace), style = MaterialTheme.typography.headlineSmall)
+            NuphosSheetHeader(stringResource(R.string.shell_set_up_workspace), modifier = Modifier.outsetHorizontally(20.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             Text(stringResource(R.string.shell_workspace_setup_body))
             if (invitations != null && (invitations.pendingCount > 0 || invitations.state.error != null)) {
                 Text(stringResource(R.string.invitations_title), style = MaterialTheme.typography.titleMedium)

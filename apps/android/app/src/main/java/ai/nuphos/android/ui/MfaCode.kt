@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.data.StepUp
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.login.LoginMetrics
@@ -30,12 +32,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -162,7 +162,7 @@ fun MfaCodeDialog(
     onDismiss: () -> Unit,
     passkey: (suspend () -> Unit)? = null,
 ) {
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -171,8 +171,8 @@ fun MfaCodeDialog(
                 MfaCodeForm(submitLabel, onSubmit, passkey = passkey)
             }
         },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        // The form submits itself, so Cancel is the only button at the foot.
+        confirmButton = { NuphosDialogButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 

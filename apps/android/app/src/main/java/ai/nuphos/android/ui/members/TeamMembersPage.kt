@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.members
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -123,15 +125,15 @@ fun TeamMembersPage(store: TeamMembersStore) {
 
 @Composable
 private fun ConfirmDialog(message: String, action: String, destructive: Boolean = true, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); onConfirm() }, modifier = Modifier.testTag("confirm-action")) {
+            NuphosDialogButton(onClick = { onDismiss(); onConfirm() }, modifier = Modifier.testTag("confirm-action")) {
                 Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
