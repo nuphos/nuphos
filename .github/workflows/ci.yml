@@ -1103,7 +1103,7 @@ jobs:
         with:
           go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
           cache: false
-      # The Mac screen's WebRTC peer, which prepare.mjs builds for the Mac.
+      # The screen's WebRTC peer, which prepare.mjs builds for a Mac and for Linux.
       - name: Test rtc-host
         working-directory: apps/desktop/local-runtime/rtc-host
         run: |

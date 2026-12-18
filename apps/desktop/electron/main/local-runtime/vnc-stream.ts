@@ -10,7 +10,7 @@ import type { Duplex } from 'node:stream'
 
 type Listener = (event: SocketEvent) => void
 
-/** One viewer's WebRTC peer for the screen: Chromium's on a Box (rtc-peer.ts), Pion's on a Mac (rtc-host.ts). */
+/** One viewer's WebRTC peer for the screen: rtc-host's (rtc-host.ts). */
 export type Peer = {
   /**
    * Offers the screen read from its own RFB connection `screen` to a viewer who got `iceServers`.

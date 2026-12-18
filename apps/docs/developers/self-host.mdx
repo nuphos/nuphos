@@ -122,6 +122,14 @@ guide runs a coturn relay with `--profile turn`; with Helm, run one on any host
 your viewers and computers can reach. The Docker Compose and Helm guides show
 the settings.
 
+On a Linux computer with a desktop pool, `nuphos agent` encodes the screen with
+OpenH264 Video Codec provided by Cisco Systems, Inc. It downloads Cisco's own
+build of OpenH264 2.7.0 from Cisco once, into its data directory, and checks it
+against a fixed SHA-256 before every use. Until it has a build that matches, the
+desktop stays on the WebSocket stream. Set `NUPHOS_OPENH264=off` in its
+environment to never download or use it. Cisco's licence for the build ships in
+`rtc-host-LICENSES.txt`, next to the `rtc-host` program.
+
 ## Cloud accounts
 
 AWS, GCP and the other cloud providers must trust *your* backend's identity, not
