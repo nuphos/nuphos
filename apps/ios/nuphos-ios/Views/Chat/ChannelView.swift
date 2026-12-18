@@ -878,6 +878,9 @@ private struct ChannelPostRow: View {
     }
 
     var body: some View {
+        // Read here, not in the menu, so the row redraws and its menu offers
+        // Stop reading while this post is read.
+        let reading = reader.isReading(post.id)
         HStack(spacing: 0) {
             if mine { Spacer(minLength: 48) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
@@ -907,6 +910,13 @@ private struct ChannelPostRow: View {
                     if canReact {
                         DesignButton("Add reaction", image: "lucide-smile-plus") { pickingReaction = true }
                     }
+                    if canReadAloud {
+                        if reading {
+                            DesignButton("Stop reading", image: "lucide-square") { reader.stop() }
+                        } else {
+                            DesignButton("Read aloud", image: "lucide-volume-2") { readAloud() }
+                        }
+                    }
                     #if canImport(UIKit)
                     if !post.text.isEmpty {
                         DesignButton("Select Text", image: "lucide-text-cursor") { selectionRequest += 1 }
@@ -914,14 +924,8 @@ private struct ChannelPostRow: View {
                     }
                     #endif
                 }
-                if canReadAloud {
-                    HStack(alignment: .center, spacing: 14) {
-                        ReadAloudButton(messageId: post.id, action: toggleReadAloud)
-                        reactions
-                    }
-                } else {
-                    reactions
-                }
+                MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
+                                     onAdd: canReact ? { pickingReaction = true } : nil)
             }
             if !mine { Spacer(minLength: 48) }
         }
@@ -933,18 +937,15 @@ private struct ChannelPostRow: View {
         .accessibilityActions {
             if let onReply { Button("Reply", action: onReply) }
             if canReact { Button("Add reaction") { pickingReaction = true } }
+            if canReadAloud { Button(reading ? "Stop reading" : "Read aloud") { toggleReadAloud() } }
             if !post.text.isEmpty { Button("Select Text") { selectionRequest += 1 } }
         }
     }
 
-    private var reactions: some View {
-        MessageReactionsView(reactions: channel.reactions, messageId: post.id, server: post.reactions, trailing: mine,
-                             onAdd: canReact ? { pickingReaction = true } : nil)
-    }
-
     private var reader: ReadAloud { ReadAloud.shared }
 
-    /// A Bot's stored post can be read aloud with the device's voice (#6007).
+    /// A Bot's stored post can be read aloud with the device's voice, from its
+    /// long-press menu (#6007).
     private var canReadAloud: Bool { post.isAgent && !post.sending && !post.text.isEmpty }
 
     private func readAloud() {
