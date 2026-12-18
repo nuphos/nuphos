@@ -3,10 +3,18 @@ import Foundation
 /// The "Connect an AI subscription" step of the mobile onboarding (#7651): which providers it lists,
 /// and what counts as already connected on the new cloud computer (Box).
 enum OnboardingAI {
-    /// Every provider whose sign-in already works from the phone, in the order the step lists them.
-    static let providers: [RuntimeInstance.Provider] = [
+    /// Every provider whose sign-in the phone can render, in the order the step lists them.
+    static let allProviders: [RuntimeInstance.Provider] = [
         .claudeCode, .codex, .grok, .antigravity, .dsh, .hermes, .pi, .cursor, .codebuddy, .minimax,
     ]
+
+    /// Providers kept off the list until their sign-in works end to end from the phone: Antigravity waits
+    /// on the backend fix in #7669, the others hung or signed in without a Bot that could run. Their
+    /// screens and strings stay in the app. To list one again, delete it from this set.
+    static let hiddenForNow: Set<RuntimeInstance.Provider> = [.antigravity, .dsh, .hermes, .pi, .cursor]
+
+    /// The providers the step lists.
+    static let providers: [RuntimeInstance.Provider] = allProviders.filter { !hiddenForNow.contains($0) }
 
     /// A runtime on this computer that is signed in with the person's own account already. OpenCode is
     /// not listed: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
