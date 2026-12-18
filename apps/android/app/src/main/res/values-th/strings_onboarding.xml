@@ -118,4 +118,38 @@
     <string name="onboarding_try_prompt_plaud">เชื่อมต่อ Plaud แล้ว ช่วยสรุปการบันทึกเสียงล่าสุดของฉัน</string>
     <string name="onboarding_try_prompt_github">เชื่อมต่อ GitHub แล้ว ช่วยแสดง pull request หรือ issue ล่าสุดที่ต้องให้ฉันดูไม่เกิน 3 รายการ</string>
     <string name="onboarding_try_prompt_sentry">เชื่อมต่อ Sentry แล้ว ช่วยแสดงข้อผิดพลาดล่าสุดที่ยังไม่ได้แก้ไม่เกิน 3 รายการ</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">เชื่อมต่อการสมัครสมาชิก AI</string>
+    <string name="onboarding_ai_detail">Bot ใช้การสมัครสมาชิกของคุณเองในการคิด เชื่อมต่อหนึ่งรายการก็เริ่มได้เลย การลงชื่อเข้าใช้จะทำบนคอมพิวเตอร์ที่คุณเพิ่งรับมา</string>
+    <string name="onboarding_ai_none">ฉันยังไม่มีการสมัครสมาชิก</string>
+    <string name="onboarding_ai_plan_codex">Plus, Pro, Team หรือ Enterprise</string>
+    <string name="onboarding_ai_plan_claude">Pro, Max หรือ Team</string>
+    <string name="onboarding_ai_plan_grok">บัญชี Grok (xAI)</string>
+    <string name="onboarding_ai_plan_antigravity">บัญชี Google</string>
+    <string name="onboarding_ai_plan_model_provider">ลงชื่อเข้าใช้ผู้ให้บริการโมเดลที่คุณใช้อยู่แล้ว</string>
+    <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
+    <string name="onboarding_ai_preparing">กำลังเตรียมคอมพิวเตอร์ของคุณ…</string>
+    <string name="onboarding_ai_retry">ลองอีกครั้ง</string>
+    <string name="onboarding_ai_nosub_title">ต้องมีการสมัครสมาชิก AI</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos ไม่รวมโควตา AI Bot จะใช้แพ็กเกจของคุณเอง โปรดสมัครกับผู้ให้บริการก่อน แล้วกลับมาที่นี่ ความคืบหน้าของคุณจะถูกเก็บไว้</string>
+    <string name="onboarding_ai_nosub_chatgpt">ไปที่ chatgpt.com (Plus, Pro, Team หรือ Enterprise)</string>
+    <string name="onboarding_ai_nosub_claude">ไปที่ claude.ai (Pro, Max หรือ Team)</string>
+    <string name="onboarding_ai_nosub_other">Grok, Antigravity, OpenCode และ Hermes ใช้บัญชีของแต่ละราย</string>
+    <string name="onboarding_ai_nosub_back">กลับ</string>
+    <string name="onboarding_ai_gpt_title">เปิดการลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์ก่อน</string>
+    <string name="onboarding_ai_gpt_detail">การตั้งค่าครั้งเดียวใน ChatGPT ใช้เวลาประมาณ 1 นาที</string>
+    <string name="onboarding_ai_gpt_step1">เปิด ChatGPT บนเว็บ แตะรูปโปรไฟล์ แล้วไปที่การตั้งค่า</string>
+    <string name="onboarding_ai_gpt_step2">ไปที่ความปลอดภัย แล้วเปิดการอนุญาตด้วยรหัสอุปกรณ์สำหรับ Codex</string>
+    <string name="onboarding_ai_gpt_step3">กลับมาที่นี่ คุณจะได้รหัสให้คัดลอก แล้วไปอนุมัติใน ChatGPT</string>
+    <string name="onboarding_ai_gpt_admin">บัญชี Team หรือ Enterprise? ผู้ดูแลเวิร์กสเปซต้องเปิดก่อน หากไม่พบตัวเลือก ให้ส่งบันทึกนี้ให้ผู้ดูแล</string>
+    <string name="onboarding_ai_gpt_admin_copy">คัดลอกบันทึกถึงผู้ดูแล</string>
+    <string name="onboarding_ai_gpt_admin_copied">คัดลอกแล้ว</string>
+    <string name="onboarding_ai_gpt_admin_note">โปรดเปิดการอนุญาตด้วยรหัสอุปกรณ์สำหรับ Codex ในเวิร์กสเปซ ChatGPT ของเรา (การตั้งค่าเวิร์กสเปซ ความปลอดภัย) ฉันต้องใช้เพื่อลงชื่อเข้าใช้ Nuphos</string>
+    <string name="onboarding_ai_gpt_open">เปิด ChatGPT</string>
+    <string name="onboarding_ai_gpt_ready">ฉันเปิดแล้ว</string>
+    <string name="onboarding_ai_connected_title">เชื่อมต่อ %1$s แล้ว</string>
+    <string name="onboarding_ai_connected_detail">ตอนนี้คอมพิวเตอร์ของคุณมีสมอง AI แล้ว ไปต่อได้เมื่อพร้อม</string>
+    <string name="onboarding_ai_continue">ต่อไป</string>
+    <string name="onboarding_ai_connect_another">เชื่อมต่ออีกรายการ</string>
+    <!-- /#7651 -->
 </resources>

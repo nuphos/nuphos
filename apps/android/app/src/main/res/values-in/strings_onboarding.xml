@@ -118,4 +118,38 @@
     <string name="onboarding_try_prompt_plaud">Plaud sudah terhubung. Tolong ringkas rekaman terbaru saya.</string>
     <string name="onboarding_try_prompt_github">GitHub sudah terhubung. Tolong tampilkan hingga tiga pull request atau issue terbaru yang perlu saya perhatikan.</string>
     <string name="onboarding_try_prompt_sentry">Sentry sudah terhubung. Tolong tampilkan hingga tiga error terbaru yang belum diselesaikan.</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">Hubungkan langganan AI</string>
+    <string name="onboarding_ai_detail">Bot berpikir dengan langganan Anda sendiri. Hubungkan satu untuk mulai. Proses masuk dilakukan di komputer yang baru Anda klaim.</string>
+    <string name="onboarding_ai_none">Saya belum punya langganan</string>
+    <string name="onboarding_ai_plan_codex">Plus, Pro, Team, atau Enterprise</string>
+    <string name="onboarding_ai_plan_claude">Pro, Max, atau Team</string>
+    <string name="onboarding_ai_plan_grok">Akun Grok (xAI)</string>
+    <string name="onboarding_ai_plan_antigravity">Akun Google</string>
+    <string name="onboarding_ai_plan_model_provider">Masuk ke penyedia model yang sudah Anda gunakan</string>
+    <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
+    <string name="onboarding_ai_preparing">Menyiapkan komputer Anda…</string>
+    <string name="onboarding_ai_retry">Coba lagi</string>
+    <string name="onboarding_ai_nosub_title">Anda memerlukan langganan AI</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos tidak menyertakan kuota AI. Bot memakai paket Anda sendiri. Berlangganan dulu di penyedia, lalu kembali ke sini. Kemajuan Anda tersimpan.</string>
+    <string name="onboarding_ai_nosub_chatgpt">Buka chatgpt.com (Plus, Pro, Team, atau Enterprise)</string>
+    <string name="onboarding_ai_nosub_claude">Buka claude.ai (Pro, Max, atau Team)</string>
+    <string name="onboarding_ai_nosub_other">Grok, Antigravity, OpenCode, dan Hermes memakai akun masing-masing.</string>
+    <string name="onboarding_ai_nosub_back">Kembali</string>
+    <string name="onboarding_ai_gpt_title">Aktifkan dulu masuk dengan kode perangkat</string>
+    <string name="onboarding_ai_gpt_detail">Pengaturan sekali saja di ChatGPT. Sekitar satu menit.</string>
+    <string name="onboarding_ai_gpt_step1">Buka ChatGPT di web, ketuk avatar Anda, lalu Pengaturan.</string>
+    <string name="onboarding_ai_gpt_step2">Buka Keamanan dan aktifkan otorisasi kode perangkat untuk Codex.</string>
+    <string name="onboarding_ai_gpt_step3">Kembali ke sini. Anda akan mendapat kode untuk disalin, lalu setujui di ChatGPT.</string>
+    <string name="onboarding_ai_gpt_admin">Akun Team atau Enterprise? Admin ruang kerja harus mengaktifkannya lebih dulu. Jika opsinya tidak ada, kirim catatan ini ke admin.</string>
+    <string name="onboarding_ai_gpt_admin_copy">Salin catatan untuk admin</string>
+    <string name="onboarding_ai_gpt_admin_copied">Tersalin</string>
+    <string name="onboarding_ai_gpt_admin_note">Mohon aktifkan otorisasi kode perangkat untuk Codex di ruang kerja ChatGPT kita (pengaturan ruang kerja, Keamanan). Saya memerlukannya untuk masuk ke Nuphos.</string>
+    <string name="onboarding_ai_gpt_open">Buka ChatGPT</string>
+    <string name="onboarding_ai_gpt_ready">Sudah saya aktifkan</string>
+    <string name="onboarding_ai_connected_title">Terhubung ke %1$s</string>
+    <string name="onboarding_ai_connected_detail">Komputer Anda sekarang punya otak AI. Lanjutkan saat siap.</string>
+    <string name="onboarding_ai_continue">Lanjutkan</string>
+    <string name="onboarding_ai_connect_another">Hubungkan yang lain</string>
+    <!-- /#7651 -->
 </resources>

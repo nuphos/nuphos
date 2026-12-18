@@ -118,4 +118,38 @@
     <string name="onboarding_try_prompt_plaud">Plaud を接続しました。最新の録音を要約してください。</string>
     <string name="onboarding_try_prompt_github">GitHub を接続しました。対応が必要な最近の pull request か issue を最大 3 件挙げてください。</string>
     <string name="onboarding_try_prompt_sentry">Sentry を接続しました。最近の未解決エラーを最大 3 件挙げてください。</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">AI サブスクリプションを接続</string>
+    <string name="onboarding_ai_detail">Bot はあなた自身のサブスクリプションで考えます。1 つ接続すれば始められます。サインインは、受け取ったばかりのコンピュータで行います。</string>
+    <string name="onboarding_ai_none">サブスクリプションがまだない</string>
+    <string name="onboarding_ai_plan_codex">Plus、Pro、Team、Enterprise</string>
+    <string name="onboarding_ai_plan_claude">Pro、Max、Team</string>
+    <string name="onboarding_ai_plan_grok">Grok（xAI）アカウント</string>
+    <string name="onboarding_ai_plan_antigravity">Google アカウント</string>
+    <string name="onboarding_ai_plan_model_provider">すでに使っているモデルプロバイダにサインイン</string>
+    <string name="onboarding_ai_name_codex">ChatGPT（Codex）</string>
+    <string name="onboarding_ai_preparing">コンピュータを準備しています…</string>
+    <string name="onboarding_ai_retry">もう一度試す</string>
+    <string name="onboarding_ai_nosub_title">AI サブスクリプションが必要です</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos には AI の利用枠は含まれません。Bot はあなたのプランを使います。先にプロバイダで契約してから、ここに戻ってください。進行状況は保たれます。</string>
+    <string name="onboarding_ai_nosub_chatgpt">chatgpt.com へ（Plus、Pro、Team、Enterprise）</string>
+    <string name="onboarding_ai_nosub_claude">claude.ai へ（Pro、Max、Team）</string>
+    <string name="onboarding_ai_nosub_other">Grok、Antigravity、OpenCode、Hermes はそれぞれのアカウントで利用できます。</string>
+    <string name="onboarding_ai_nosub_back">戻る</string>
+    <string name="onboarding_ai_gpt_title">まずデバイスコードでのサインインをオンにします</string>
+    <string name="onboarding_ai_gpt_detail">ChatGPT での一度きりの設定です。約 1 分で終わります。</string>
+    <string name="onboarding_ai_gpt_step1">ブラウザで ChatGPT を開き、右上のアバターから「設定」を開きます。</string>
+    <string name="onboarding_ai_gpt_step2">「セキュリティ」で、Codex のデバイスコード認証をオンにします。</string>
+    <string name="onboarding_ai_gpt_step3">ここに戻るとコードが表示されます。コピーして ChatGPT で許可してください。</string>
+    <string name="onboarding_ai_gpt_admin">Team または Enterprise アカウントですか？ワークスペースの管理者が先にオンにする必要があります。項目が見つからない場合は、このメモを管理者に送ってください。</string>
+    <string name="onboarding_ai_gpt_admin_copy">管理者向けのメモをコピー</string>
+    <string name="onboarding_ai_gpt_admin_copied">コピーしました</string>
+    <string name="onboarding_ai_gpt_admin_note">ChatGPT ワークスペース（ワークスペース設定、セキュリティ）で Codex のデバイスコード認証をオンにしてください。Nuphos にサインインするために必要です。</string>
+    <string name="onboarding_ai_gpt_open">ChatGPT を開く</string>
+    <string name="onboarding_ai_gpt_ready">オンにしました</string>
+    <string name="onboarding_ai_connected_title">%1$s を接続しました</string>
+    <string name="onboarding_ai_connected_detail">コンピュータに AI の頭脳が備わりました。準備ができたら続けてください。</string>
+    <string name="onboarding_ai_continue">続ける</string>
+    <string name="onboarding_ai_connect_another">別のものを接続</string>
+    <!-- /#7651 -->
 </resources>

@@ -194,6 +194,9 @@ internal fun ClaimPage(
     var peel by remember { mutableFloatStateOf(0f) }
     var leaving by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    // The AI subscription connected after the computer is ready (#7651); the first Bot runs on its runtime.
+    var connectingAi by remember { mutableStateOf(false) }
+    var aiRuntime by remember { mutableStateOf<AgentRuntime?>(null) }
     val jobs = remember { arrayOfNulls<Job>(2) } // provisioning, picking
 
     // The animation each kind of change is made with, as iOS's `withAnimation` and `.animation(_:value:)`.
@@ -253,7 +256,7 @@ internal fun ClaimPage(
             return
         }
         val team = teamId
-        val runtimeNow = runtime
+        val runtimeNow = aiRuntime ?: runtime
         if (creating || created || team == null || runtimeNow == null) return
         val avatar = selectedAvatar()
         creating = true
@@ -279,6 +282,13 @@ internal fun ClaimPage(
         skip()
     }
 
+    fun beginNaming() {
+        jobs[1]?.cancel()
+        val spring = m(TourMotion.Spring(0.55, 0.82))
+        stickerMotion = spring; namingMotion = spring; phase = spring
+        leaving = false; slapped = true; peel = 0f; naming = true
+    }
+
     fun primaryAction() {
         when {
             created -> onFinish()
@@ -287,10 +297,9 @@ internal fun ClaimPage(
                 if (claimError != null) return
                 // Still starting: into the app, and the computer keeps starting there.
                 if (slow && !ready) { leave(); return }
-                jobs[1]?.cancel()
-                val spring = m(TourMotion.Spring(0.55, 0.82))
-                stickerMotion = spring; namingMotion = spring; phase = spring
-                leaving = false; slapped = true; peel = 0f; naming = true
+                // Connecting an AI subscription comes before naming, and cannot be skipped.
+                if (token != null && teamId != null && runtime != null && aiRuntime == null) { connectingAi = true; return }
+                beginNaming()
             }
             else -> claim(
                 token, scope, jobs, m(TourMotion.easeInOut(0.3)), animate,
@@ -611,6 +620,18 @@ internal fun ClaimPage(
     }
 
     if (showInfo) InstaBoxInfo { showInfo = false }
+
+    val boxRuntime = runtime
+    val team = teamId
+    if (connectingAi && token != null && team != null && boxRuntime != null) {
+        Box(Modifier.fillMaxSize()) {
+            ConnectAiPage(token, team, boxRuntime) { connected ->
+                aiRuntime = connected
+                connectingAi = false
+                beginNaming()
+            }
+        }
+    }
 }
 
 /**

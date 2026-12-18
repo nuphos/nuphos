@@ -130,4 +130,38 @@
     <string name="onboarding_try_prompt_plaud">Plaud is connected. Please sum up my most recent recording.</string>
     <string name="onboarding_try_prompt_github">GitHub is connected. Please list up to three recent pull requests or issues that need my attention.</string>
     <string name="onboarding_try_prompt_sentry">Sentry is connected. Please list up to three recent unresolved errors.</string>
+    <!-- #7651 AI subscription step -->
+    <string name="onboarding_ai_title">Connect an AI subscription</string>
+    <string name="onboarding_ai_detail">Your Bots think with your own subscription. Connect one to start. Sign-in happens on the computer you just claimed.</string>
+    <string name="onboarding_ai_none">I don’t have a subscription yet</string>
+    <string name="onboarding_ai_plan_codex">Plus, Pro, Team or Enterprise</string>
+    <string name="onboarding_ai_plan_claude">Pro, Max or Team</string>
+    <string name="onboarding_ai_plan_grok">A Grok (xAI) account</string>
+    <string name="onboarding_ai_plan_antigravity">A Google account</string>
+    <string name="onboarding_ai_plan_model_provider">Sign in to a model provider you already use</string>
+    <string name="onboarding_ai_name_codex">ChatGPT (Codex)</string>
+    <string name="onboarding_ai_preparing">Getting your computer ready…</string>
+    <string name="onboarding_ai_retry">Try again</string>
+    <string name="onboarding_ai_nosub_title">You need an AI subscription</string>
+    <string name="onboarding_ai_nosub_detail">Nuphos doesn’t include AI usage. Your Bots use your own plan. Subscribe with a provider, then come back. Your progress is kept.</string>
+    <string name="onboarding_ai_nosub_chatgpt">Go to chatgpt.com (Plus, Pro, Team or Enterprise)</string>
+    <string name="onboarding_ai_nosub_claude">Go to claude.ai (Pro, Max or Team)</string>
+    <string name="onboarding_ai_nosub_other">Grok, Antigravity, OpenCode and Hermes work with their own accounts.</string>
+    <string name="onboarding_ai_nosub_back">Back</string>
+    <string name="onboarding_ai_gpt_title">Turn on device code sign-in first</string>
+    <string name="onboarding_ai_gpt_detail">A one-time setting in ChatGPT. It takes about a minute.</string>
+    <string name="onboarding_ai_gpt_step1">Open ChatGPT on the web, tap your avatar, then Settings.</string>
+    <string name="onboarding_ai_gpt_step2">Go to Security and turn on device code authorization for Codex.</string>
+    <string name="onboarding_ai_gpt_step3">Come back here. You’ll get a code to copy, then approve it in ChatGPT.</string>
+    <string name="onboarding_ai_gpt_admin">On a Team or Enterprise account? A workspace admin has to turn this on first. If you can’t find the option, send them this note.</string>
+    <string name="onboarding_ai_gpt_admin_copy">Copy note for my admin</string>
+    <string name="onboarding_ai_gpt_admin_copied">Copied</string>
+    <string name="onboarding_ai_gpt_admin_note">Please turn on device code authorization for Codex in our ChatGPT workspace (workspace settings, Security). I need it to sign in to Nuphos.</string>
+    <string name="onboarding_ai_gpt_open">Open ChatGPT</string>
+    <string name="onboarding_ai_gpt_ready">I’ve turned it on</string>
+    <string name="onboarding_ai_connected_title">Connected to %1$s</string>
+    <string name="onboarding_ai_connected_detail">Your computer has an AI brain now. Continue when you’re ready.</string>
+    <string name="onboarding_ai_continue">Continue</string>
+    <string name="onboarding_ai_connect_another">Connect another</string>
+    <!-- /#7651 -->
 </resources>
