@@ -204,9 +204,13 @@ class ConnectAiFixtureDeviceTest {
         shot("guide-$mode")
         tag("onboarding.ai.guide.ready").performScrollTo().performClick()
         compose.waitUntil(30_000) { created.isNotEmpty() }
-        Thread.sleep(8000); compose.onAllNodes(isRoot())[1].printToLog("AI7651"); shot("debug-signin-$mode")
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("ABCD-EFGH", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("runtime-sign-in-start", 30_000)
+        Thread.sleep(1500)
         shot("signin-$mode")
+        tag("runtime-sign-in-start").performClick()
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("ABCD-EFGH", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1000)
+        shot("signin-code-$mode")
     }
 
     @Test fun lightGuideAndSignInScreens() = screens(false)
