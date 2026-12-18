@@ -10,6 +10,8 @@ export const PROVIDER_UNREACHABLE_MESSAGE =
   "This computer couldn't reach the model provider's API. Check its network, proxy or VPN, then resend your message."
 export const AGENT_CLI_UNSTARTABLE_MESSAGE =
   "This runtime couldn't start on its computer. Switch this Bot to another runtime, or reinstall it there from its official installer, then resend your message."
+const OPENCODE_START_COLLISION_MESSAGE =
+  "OpenCode couldn't start, usually because several OpenCode sessions on this computer started at once and collided while preparing its local data. Resend your message; it usually works the second time. If it keeps failing, update OpenCode on that computer or switch this Bot to another runtime."
 
 /**
  * How each provider words a prompt over its model's context, through any adapter. DeepSeek
@@ -36,6 +38,14 @@ const PROVIDER_UNREACHABLE = /\bUnable to connect to API \((?:EPROTO|ECONNRESET|
  */
 const AGENT_CLI_UNSTARTABLE =
   /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u
+/**
+ * OpenCode 2.x's `opencode acp` when the server it starts first exits before it is ready. Its
+ * stderr, the real cause, is dropped; the usual one is several OpenCode processes on one data
+ * directory racing its database migration on their first start after an update, which a
+ * resend gets past. Unlike a CLI that cannot start, the install is not broken, so this is not
+ * a lasting setup failure.
+ */
+const OPENCODE_START_COLLISION = /\bStandalone server exited before reporting readiness\b/u
 
 /** The sentence for each failure the user's own setup caused. */
 export const USER_SETUP_MESSAGE = {
@@ -74,6 +84,7 @@ export function plainTurnFailure(error: unknown): string | undefined {
   const setup = userSetupFailure(error)
 
   if (setup) return USER_SETUP_MESSAGE[setup]
+  if (said(error, OPENCODE_START_COLLISION)) return OPENCODE_START_COLLISION_MESSAGE
 
   // attachmentFailure's message already names the file and what to change.
   return error instanceof AppError && error.code === 'attachment_failed'

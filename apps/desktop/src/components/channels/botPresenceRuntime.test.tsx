@@ -31,6 +31,10 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The model isn’t available',
     ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
+    [
+      '**Agent Output**\nError: Standalone server exited before reporting readiness\n    at <anonymous> (B:/~BUN/root/chunk-6ba1690c.js:2:1020)',
+      'The runtime couldn’t start',
+    ],
     ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
     // As production relayed them: OpenCode's free tier, Codex's workspace and an OpenRouter balance.
     [
