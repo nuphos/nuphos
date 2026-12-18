@@ -16,7 +16,7 @@ class OnboardingAiTest {
         AgentRuntime(id, provider, provider, "active", "local", signedIn = signedIn, local = RuntimeHost(device, "Box", true, provider))
 
     @Test fun listsEveryProviderTheSameWayAsIos() {
-        assertEquals(listOf("codex", "claude-code", "grok", "antigravity", "opencode", "hermes"), OnboardingAi.providers)
+        assertEquals(listOf("claude-code", "codex", "grok", "antigravity", "opencode", "dsh", "hermes", "pi", "cursor", "codebuddy", "minimax"), OnboardingAi.providers)
     }
 
     @Test fun theFreeOpenCodeIsNotAConnection() {

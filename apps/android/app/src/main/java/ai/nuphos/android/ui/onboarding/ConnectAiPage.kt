@@ -7,6 +7,7 @@ import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.RuntimeDevice
 import ai.nuphos.android.data.RuntimeTransport
 import ai.nuphos.android.model.RuntimeIdentity
+import ai.nuphos.android.session.NewRuntime
 import ai.nuphos.android.session.NewRuntimeStore
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.session.RuntimeSetupStore
@@ -61,11 +62,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The providers whose sign-in works on a phone, in the order the tour lists them (#7651). ChatGPT and
- * Claude lead; the rest follow. The same list and order as iOS.
+ * The providers whose sign-in works on a phone, in the order of the supported-runtimes docs (#7651).
+ * Claude leads and the last five are Preview. The same list and order as iOS.
  */
 internal object OnboardingAi {
-    val providers = listOf("codex", "claude-code", "grok", "antigravity", "opencode", "hermes")
+    val providers = NewRuntime.providers
 
     /** What a ChatGPT workspace admin needs to be told, and the page a user turns the switch on. */
     const val CHATGPT_SETTINGS_URL = "https://chatgpt.com/#settings/Security"
@@ -86,7 +87,13 @@ internal object OnboardingAi {
         "claude-code" -> R.string.onboarding_ai_plan_claude
         "grok" -> R.string.onboarding_ai_plan_grok
         "antigravity" -> R.string.onboarding_ai_plan_antigravity
-        else -> R.string.onboarding_ai_plan_model_provider
+        "opencode" -> R.string.onboarding_ai_plan_opencode
+        "hermes" -> R.string.onboarding_ai_plan_hermes
+        "dsh" -> R.string.onboarding_ai_plan_dsh
+        "pi" -> R.string.onboarding_ai_plan_pi
+        "cursor" -> R.string.onboarding_ai_plan_cursor
+        "codebuddy" -> R.string.onboarding_ai_plan_codebuddy
+        else -> R.string.onboarding_ai_plan_minimax
     }
 }
 
@@ -227,7 +234,8 @@ internal fun ConnectAiPage(token: String, teamId: String, box: AgentRuntime, onC
 
 @Composable
 private fun ProviderRow(provider: String, enabled: Boolean, onClick: () -> Unit) {
-    val name = if (provider == "codex") stringResource(R.string.onboarding_ai_name_codex) else RuntimeIdentity.name(provider)
+    val base = if (provider == "codex") stringResource(R.string.onboarding_ai_name_codex) else RuntimeIdentity.name(provider)
+    val name = if (provider in NewRuntime.previews) stringResource(R.string.new_runtime_preview, base) else base
     Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(14.dp), color = TourColors.surface,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("onboarding.ai.provider.$provider")) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
