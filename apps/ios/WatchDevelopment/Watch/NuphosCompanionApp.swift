@@ -352,12 +352,14 @@ private struct LiveDirectory: View {
 
     // The phone keeps at least one page on, so this only shows if an update is half way.
     private var noPages: some View {
-        VStack(spacing: 5) {
-            Image(systemName: "iphone").font(.title2)
-            Text("Nothing to show. On your iPhone's \(WatchAppName.display), tap your avatar → Apple Watch → pick what to show.")
-                .multilineTextAlignment(.center)
-                .font(.callout).foregroundStyle(Ink.secondary)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, 7)
+        ScrollView {
+            VStack(spacing: 5) {
+                Image(systemName: "iphone").font(.title2)
+                Text("Nothing to show. On your iPhone's \(WatchAppName.display), tap your avatar → Apple Watch → pick what to show.")
+                    .multilineTextAlignment(.center)
+                    .font(.callout).foregroundStyle(Ink.secondary)
+            }.frame(maxWidth: .infinity).padding(.horizontal, 7)
+        }.scrollBounceBehavior(.basedOnSize)
         .accessibilityIdentifier("no-pages")
     }
 

@@ -82,16 +82,18 @@ struct InboxList: View {
     }
 
     private func message(icon: String, text: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.title2).accessibilityHidden(true)
-            Text(verbatim: text).multilineTextAlignment(.center)
-                .font(.callout).foregroundStyle(Ink.secondary)
-            Button(action: refresh) {
-                Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
-                    .font(.callout.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: 35).background(Ink.sunken, in: Capsule())
-            }.disabled(busy).accessibilityIdentifier("inbox-refresh")
-        }.padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+        ScrollView {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.title2).accessibilityHidden(true)
+                Text(verbatim: text).multilineTextAlignment(.center)
+                    .font(.callout).foregroundStyle(Ink.secondary)
+                Button(action: refresh) {
+                    Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+                        .font(.callout.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 35).background(Ink.sunken, in: Capsule())
+                }.disabled(busy).accessibilityIdentifier("inbox-refresh")
+            }.padding(.horizontal, 8).frame(maxWidth: .infinity)
+        }.scrollBounceBehavior(.basedOnSize)
     }
 
     private var list: some View {

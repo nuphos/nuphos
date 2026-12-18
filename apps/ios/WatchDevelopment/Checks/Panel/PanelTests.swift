@@ -511,7 +511,7 @@ final class PanelTests: XCTestCase {
         }
     }
 
-    /// The watch words follow the watch language. The Inbox title, its count, the rows and the buttons keep their
+    /// The watch words follow the watch language. The Inbox count, the rows and the buttons keep their
     /// room in the languages with the longest text (French, Thai) as well as Chinese and English.
     @MainActor func testInboxFitsInEveryLanguage() {
         let languages: [(code: String, locale: String)] = [("zh-Hant", "zh_TW"), ("en", "en_US"), ("fr", "fr_FR"), ("th", "th_TH")]
@@ -576,6 +576,21 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 3))
         row.tap()
         XCTAssertTrue(app.staticTexts["open-新頁面要叫什麼名稱？-calls-0"].waitForExistence(timeout: 3))
+    }
+
+    /// A long message with Refresh scrolls instead of clipping or pushing Refresh off a small watch at a large text size.
+    @MainActor func testInboxMessageScrollsToRefreshAtLargeText() {
+        let app = XCUIApplication()
+        continueAfterFailure = false
+        app.launchArguments = ["picker", "inboxError", "persist", "firstLaunch", "size:162x197", "type:accessibility3"]
+        app.launch()
+        let box = app.descendants(matching: .any).matching(identifier: "picker").firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 6))
+        let refresh = app.buttons["inbox-refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 3))
+        for _ in 0..<6 where !refresh.isHittable { box.swipeUp() }
+        XCTAssertTrue(refresh.isHittable, "Refresh cannot be reached at the largest text size")
+        capture(box, "24-InboxErrorLargeText")
     }
 
     @MainActor func testInboxEmptyAndError() {
