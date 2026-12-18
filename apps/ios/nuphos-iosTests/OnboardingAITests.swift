@@ -17,10 +17,10 @@ private func runtime(_ provider: RuntimeInstance.Provider, on deviceId: String, 
 enum OnboardingAITests {
     @Test static func run() {
         let names = OnboardingAI.providers.map(\.rawValue)
-        check(names == ["claude-code", "codex", "grok", "codebuddy", "minimax"],
+        check(names == ["claude-code", "codex", "grok", "codebuddy"],
               "The step lists the providers whose sign-in works from the phone, got \(names)")
         let hidden = OnboardingAI.hiddenForNow.map(\.rawValue).sorted()
-        check(hidden == ["antigravity", "cursor", "dsh", "hermes", "pi"], "Hidden for now: \(hidden)")
+        check(hidden == ["antigravity", "cursor", "dsh", "hermes", "minimax", "pi"], "Hidden for now: \(hidden)")
         check(OnboardingAI.allProviders.count == OnboardingAI.providers.count + OnboardingAI.hiddenForNow.count,
               "Every provider is either listed or hidden")
         check(OnboardingAI.connectedProviders([runtime(.hermes, on: "b", signedIn: true)], deviceId: "b").isEmpty,

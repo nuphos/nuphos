@@ -11,7 +11,7 @@ enum OnboardingAI {
     /// Providers kept off the list until their sign-in works end to end from the phone: Antigravity waits
     /// on the backend fix in #7669, the others hung or signed in without a Bot that could run. Their
     /// screens and strings stay in the app. To list one again, delete it from this set.
-    static let hiddenForNow: Set<RuntimeInstance.Provider> = [.antigravity, .dsh, .hermes, .pi, .cursor]
+    static let hiddenForNow: Set<RuntimeInstance.Provider> = [.antigravity, .dsh, .hermes, .pi, .cursor, .minimax]
 
     /// The providers the step lists.
     static let providers: [RuntimeInstance.Provider] = allProviders.filter { !hiddenForNow.contains($0) }
