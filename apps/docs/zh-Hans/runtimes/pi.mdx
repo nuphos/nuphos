@@ -61,6 +61,22 @@ Pi 支持多家提供商的 API 密钥和 OAuth 登录——包括 Anthropic、O
 
 当电脑卡片上的 Pi 显示为**在线**时，就说明已经成功。Nuphos 会将 Pi 的凭据保存在该电脑上独立的主目录中，不与个人终端配置混用。
 
+### 沿用终端的 Pi 配置
+
+在你自己的笔记本电脑或台式机上，这台电脑本身的 Pi 会直接沿用你终端 Pi 目录（`~/.pi/agent`，设置了 `PI_CODING_AGENT_DIR` 时则为该目录）中已有的配置，你可能不必再登录或重选模型：
+
+- `models.json` 中的**自定义提供商与端点**
+- `settings.json` 中的**默认模型**（`defaultProvider` 和 `defaultModel`）
+- `auth.json` 中的 **API 密钥**
+
+每个文件只在 Pi 的 Nuphos 主目录还没有该文件时复制，所以你在 Nuphos 中的配置不会被替换，之后在终端做的更改也不会再复制过来。**OAuth 登录不会沿用**：每个对话都会复制 Pi 的登录，这会用掉终端的一次性 refresh token，因此 OAuth 请在 Nuphos 中登录一次。Pi packages 同样不会沿用。在 Nuphos 中退出 Pi 登录后，也不会再复制回来。
+
+Nuphos 提供的电脑、你自己的服务器，以及另外添加的 Pi 都不会复制任何配置。
+
+<Warning>
+  如果队友也会在这台电脑上运行任务，他们使用这个 Pi 的对话会用到你的 API 密钥和你 `models.json` 中的端点（Pi 从环境变量或 `!command` 读取的密钥会照原样复制，所以也会在这台电脑上替他们执行），费用也会计入你的提供商账号。若不希望如此，请在 Nuphos 中退出 Pi 登录，改用给团队使用的密钥登录。
+</Warning>
+
 ## 模型、用量与限制
 
 - **选择模型：** 登录后 Pi 会以你所登录提供商的默认模型启动；你可以在任务的消息输入框（或 Bot 的 **Bot 详情** → **运行环境**）切换模型。
@@ -75,7 +91,7 @@ Pi 支持多家提供商的 API 密钥和 OAuth 登录——包括 Anthropic、O
     Pi 需要 **Node.js 22.19 或更新版本**。请从 `https://nodejs.org` 安装或更新 Node.js 后重试。
   </Accordion>
   <Accordion title="Pi 没有自动沿用我的终端登录">
-    Nuphos 会将 Pi 的登录保存在独立主目录中，避免影响终端的 refresh token，因此请在 Nuphos 中登录一次。
+    Nuphos 会沿用终端的 API 密钥、自定义提供商与默认模型，但不沿用 OAuth 登录，避免对话用掉终端的 refresh token，因此请在 Nuphos 中登录一次。Pi 的 Nuphos 主目录已有的配置，或已在 Nuphos 中退出登录的 Pi，都不会被替换。请参阅[沿用终端的 Pi 配置](#沿用终端的-pi-配置)。
   </Accordion>
   <Accordion title="出现“The Nuphos tools could not start”">
     请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
