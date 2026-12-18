@@ -2,6 +2,7 @@ package ai.nuphos.android
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,6 +21,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.model.NuphosUser
 import ai.nuphos.android.session.AiAccess
+import ai.nuphos.android.session.AuthSession
+import ai.nuphos.android.data.TokenStore
+import ai.nuphos.android.ui.LocalAuthSession
+import android.content.Context
+import android.content.ContextWrapper
 import ai.nuphos.android.session.MobileOnboardingSwitch
 import ai.nuphos.android.ui.onboarding.MobileOnboardingEntry
 import ai.nuphos.android.ui.theme.NuphosTheme
@@ -134,10 +140,10 @@ class MobileOnboardingReleaseDeviceTest {
         // The Box is listed first while it starts, then with OpenCode on it.
         "GET agent/devices" -> 200 to (++devicePolls).let { poll ->
             val state = if (boxState == "running" && poll == 1) "starting" else boxState
-            """{"devices":[{"deviceId":"box-1","label":"Computer 1","online":true,"box":{"state":"$state"}}]}"""
+            """{"devices":[{"deviceId":"box-1","label":"Computer 1","online":true,"access":"owner","box":{"state":"$state"}}]}"""
         }
         "GET teams/$NEW_TEAM/agent-runtimes" -> 200 to (if (boxState == "running" && devicePolls >= 2)
-            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}}]}"""
+            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}},{"id":"rt-codex","provider":"codex","label":"Codex","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}}]}"""
         else """{"runtimes":[]}""")
         "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
         "POST agent/bot-imports/batch-1/apply" -> 200 to applied
@@ -163,8 +169,15 @@ class MobileOnboardingReleaseDeviceTest {
 
     private fun show(user: NuphosUser, token: String) {
         account = user to token
+        // The Connect AI step reads the signed-in session, as the app provides it.
+        val auth = AuthSession(app.applicationContext as NuphosApplication, TokenStore(object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+            override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("release_fixture_$name", mode)
+        }))
+        compose.runOnUiThread { auth.adoptSynthetic(token, user) }
         compose.setContent {
             NuphosTheme {
+              CompositionLocalProvider(LocalAuthSession provides auth) {
                 key(launch) {
                     account?.let { (shownUser, shownToken) ->
                         MobileOnboardingEntry(shownUser, shownToken, currentToken = { account?.second }, onSignOut = {}) { chat ->
@@ -173,6 +186,7 @@ class MobileOnboardingReleaseDeviceTest {
                         }
                     }
                 }
+              }
             }
         }
     }
@@ -280,6 +294,9 @@ class MobileOnboardingReleaseDeviceTest {
         // The play takes about fourteen seconds; the computer is polled meanwhile.
         compose.waitUntil(60_000) { enabledButton(app.getString(R.string.onboarding_continue)) }
         compose.onNodeWithTag("onboarding.next").performClick()
+        // The Box already has a signed-in runtime, so the required AI step shows it as connected.
+        compose.waitUntil(30_000) { count("onboarding.ai.continue") > 0 }
+        compose.onNodeWithTag("onboarding.ai.continue").performClick()
         compose.waitUntil(5_000) { enabledButton(app.getString(R.string.onboarding_claim_create)) }
         compose.onNodeWithTag("onboarding.claim.name").performClick().performTextInput("Ada")
     }
@@ -307,7 +324,7 @@ class MobileOnboardingReleaseDeviceTest {
         assertEquals("My workspace", JSONObject(sent.getValue("POST teams").second).getString("name"))
         for (route in listOf("POST agent/bot-imports/preview", "POST agent/bot-imports/batch-1/apply")) {
             val query = sent.getValue(route).first
-            for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-opencode", "agentRuntime=opencode")) assertTrue("$route lacks $item: $query", item in query)
+            for (item in listOf("teamId=$NEW_TEAM", "runtimeId=rt-codex", "agentRuntime=codex")) assertTrue("$route lacks $item: $query", item in query)
         }
         assertTrue(sent.getValue("POST agent/bot-imports/preview").second.startsWith("<zip "))
         // Apply starts the Bot's first turn, which introduces it by the previewed name (#7009).
