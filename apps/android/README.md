@@ -105,6 +105,15 @@ No backend or iOS changes are needed for this contribution. The public backend
 contains the API contracts used by the app. Managed cloud operations remain
 service-dependent and are not added to the self-hosted backend by this client.
 
+### Default digital assistant
+
+`AssistActivity` answers `ACTION_ASSIST`, so Nuphos can be chosen under Settings > Apps > Default apps >
+Digital assistant app (Android's assistant role needs no extra permission). The gesture (for example a power
+button long-press) opens a new task and starts voice input. Dictation lands in the text box and nothing is
+sent until the person presses Send. If the microphone is denied, the composer stays open and empty with the
+usual error. The request waits up to 30 seconds for sign-in, the lock screen or consent, then expires, and
+repeated gestures never create a second conversation. The screen contents the system offers are not read.
+
 ### Composer drafts and Agent usage
 
 Text drafts are kept in memory while the app runs, like iOS, separately for each account, workspace,

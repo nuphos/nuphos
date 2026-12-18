@@ -228,6 +228,8 @@ fun ChatComposer(
     bottomPadding: Dp = 8.dp,
     /** Each change raises the keyboard, as choosing to reply does. */
     focusRequest: Int = 0,
+    /** Each new nonzero value starts voice input once, as the system assist gesture asks for. */
+    voiceRequest: Long = 0,
     autoFocus: Boolean = false,
     /**
      * Each new request hands what is in the composer to its own handler, through the same
@@ -409,6 +411,13 @@ fun ChatComposer(
         focusManager.clearFocus()
         keyboard?.hide()
         voice.checkAccess(::recordVoice)
+    }
+    var answeredVoiceRequest by remember { mutableStateOf(0L) }
+    LaunchedEffect(voiceRequest, effectiveDraftingEnabled) {
+        if (voiceRequest != 0L && voiceRequest != answeredVoiceRequest && effectiveDraftingEnabled) {
+            answeredVoiceRequest = voiceRequest
+            startVoice()
+        }
     }
     val voiceView = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(voice.phase == VoiceInput.Phase.Recording, voiceView) {
