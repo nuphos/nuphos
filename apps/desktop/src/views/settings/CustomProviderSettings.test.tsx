@@ -258,7 +258,7 @@ test('only a runtime this computer lists has one', async () => {
     codex({ ownerUserId: 'someone-else' }),
     codex({ instanceId: 'second' }),
     { ...codex({}), provider: 'opencode' } as RuntimeInstance,
-    { ...codex({}), local: undefined, kind: 'managed' } as RuntimeInstance,
+    { ...codex({}), local: undefined, kind: 'external' } as RuntimeInstance,
   ]) {
     const { container, unmount } = await render(instance)
 

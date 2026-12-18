@@ -10,7 +10,7 @@ const instance = {
   id: 'rt-1',
   label: 'Claude Code',
   provider: 'claude-code',
-  kind: 'managed',
+  kind: 'external',
   status: 'active',
 } as RuntimeInstance
 let quotas = new Map<string, RuntimeQuota>()

@@ -32,7 +32,7 @@ test('your own computers and hosted agents need no host-trust notice', () => {
   assert.equal(localAgentMoveWarning({ kind: 'local', local }, 'owner', 'viewer'), undefined)
   assert.equal(localAgentMoveWarning({ kind: 'local', local }, undefined, 'mate'), undefined)
   assert.equal(localAgentMoveWarning({ kind: 'local' }), undefined)
-  assert.equal(localAgentMoveWarning({ kind: 'managed' }), undefined)
+  assert.equal(localAgentMoveWarning({ kind: 'external' }), undefined)
   assert.equal(localAgentMoveWarning({ kind: 'external' }), undefined)
 })
 

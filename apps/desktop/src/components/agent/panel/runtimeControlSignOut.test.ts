@@ -22,7 +22,7 @@ const noop = (_id: string) => {
 function control(
   local: Partial<NonNullable<RuntimeInstance['local']>> | undefined,
   quota?: Partial<RuntimeQuota>,
-  kind: RuntimeInstance['kind'] = local ? 'local' : 'managed',
+  kind: RuntimeInstance['kind'] = local ? 'local' : 'external',
 ): RuntimeControl {
   return {
     value: { id, provider: 'claude-code', label: 'Claude Code' },
@@ -83,7 +83,7 @@ test('the usage probe sign-in guess never makes an agent yellow or blocks it', (
 
   for (const agent of [
     control(undefined, probeOnly, 'external'),
-    control(undefined, probeOnly, 'managed'),
+    control(undefined, probeOnly, 'external'),
     control({ online: true }, probeOnly),
   ]) {
     assert.notEqual(selectedAgentReachability(agent), 'signIn')
@@ -122,7 +122,7 @@ const agent = (over: Partial<RuntimeInstance> = {}): RuntimeInstance => ({
   provider: 'claude-code',
   label: 'Claude Code',
   status: 'active',
-  kind: 'managed',
+  kind: 'external',
   createdAt: '2026-11-05T00:00:00Z',
   ...over,
 })

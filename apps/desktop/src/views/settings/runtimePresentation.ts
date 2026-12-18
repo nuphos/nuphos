@@ -31,11 +31,7 @@ export function runtimeStatusView(
   if (runtime?.credentialRevoked) return { label: t('Connection revoked'), tone: 'error' }
   if (statusError) return { label: t('Status unavailable'), tone: 'error' }
   if (runtime?.online) return { label: t('Online'), tone: 'online' }
-  // Nuphos runs a managed agent, so not answering yet means its pod is still starting.
-  if (runtime?.configured)
-    return instance.kind === 'managed'
-      ? { label: t('Starting…'), tone: 'pending' }
-      : { label: t('Unreachable'), tone: 'error' }
+  if (runtime?.configured) return { label: t('Unreachable'), tone: 'error' }
 
   return runtime
     ? { label: t('Starting…'), tone: 'pending' }
@@ -89,10 +85,6 @@ export const QUOTA_LABEL_CLASS: Record<QuotaTone, string> = {
 
 /** What removing a runtime takes with it, for the confirmation. */
 export function runtimeRemovalDescription(instance: RuntimeInstance): string {
-  if (instance.kind === 'managed')
-    return t(
-      'This permanently deletes the runtime, its disks, workspaces, and sign-in, and stops tasks running on it. Your task history stays in Nuphos. Move any workspace you want to keep to another runtime before removing this one.',
-    )
   const local = instance.local
 
   if (!local)

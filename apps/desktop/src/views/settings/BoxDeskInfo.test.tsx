@@ -45,7 +45,7 @@ const agents = (count: number) =>
     (_, i) =>
       ({
         id: `rt-${String(i)}`,
-        kind: 'managed',
+        kind: 'external',
         provider: PROVIDERS[i % PROVIDERS.length],
         label: `Runtime ${String(i)}`,
       }) as RuntimeInstance,
