@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -202,6 +203,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 private fun MfaLoginContent(auth: ai.nuphos.android.session.AuthSession) {
     androidx.activity.compose.BackHandler { auth.cancelMfa() }
     val palette = loginPalette()
+    var recovery by remember { mutableStateOf(false) }
     // As iOS `mfaScreen`: a 24 point padded column of title, subtitle and the code entry under the navigation bar's back button.
     Box(Modifier.fillMaxSize().background(palette.canvas), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.systemBarsPadding().imePadding().widthIn(max = LoginMetrics.ContentMaxWidth).fillMaxWidth()
@@ -209,7 +211,8 @@ private fun MfaLoginContent(auth: ai.nuphos.android.session.AuthSession) {
         verticalArrangement = Arrangement.spacedBy(LoginMetrics.SectionSpacing)) {
         Column(verticalArrangement = Arrangement.spacedBy(LoginMetrics.LabelSpacing)) {
             Text(stringResource(R.string.shell_two_factor_title), style = LoginText.Title, color = palette.heading)
-            Text(stringResource(R.string.shell_two_factor_body), style = LoginText.Body, color = palette.body)
+            Text(stringResource(if (recovery) R.string.shell_two_factor_recovery_body else R.string.shell_two_factor_body),
+                style = LoginText.Body, color = palette.body, modifier = Modifier.testTag("mfa.subtitle"))
         }
         val activity = androidx.activity.compose.LocalActivity.current
         val expiredMessage = stringResource(R.string.shell_sign_in_expired)
@@ -226,7 +229,7 @@ private fun MfaLoginContent(auth: ai.nuphos.android.session.AuthSession) {
             kotlinx.coroutines.suspendCancellableCoroutine<Unit> { done ->
                 auth.verifyMfaPasskey(answer) { message -> done.resumeWith(Result.failure(Exception(message))) }
             }
-        }))
+        }), onRecoveryChange = { recovery = it })
     }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = LoginMetrics.ToolbarMargin)) {
         LoginToolbarButton(R.drawable.login_chevron_left, stringResource(R.string.chats_back), true, auth::cancelMfa)

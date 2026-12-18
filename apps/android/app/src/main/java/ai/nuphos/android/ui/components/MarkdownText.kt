@@ -115,9 +115,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import ai.nuphos.android.R
+import ai.nuphos.android.session.ConversationLink
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
+import ai.nuphos.android.ui.theme.NuphosTheme
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
@@ -337,8 +339,12 @@ private fun NuphosMarkdown(compact: Boolean, bodyStyle: TextStyle?, linkLead: Li
     // Links take the accent colour without an underline, as on iOS; where links lead with a mark they are medium and dotted underneath.
     val linkStyles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = if (linkLead != null) FontWeight.Medium else null))
     val density = LocalDensity.current
+    // An @mention of a Bot or Task reads in the link colour, as on iOS (#7492); every other link keeps its own.
+    val mentionColor = NuphosTheme.colors.textLink
     val extendedSpans = if (linkLead != null) markdownExtendedSpans {
-        remember(density, textColor, linkLead) { ExtendedSpans(DottedLinks(density, textColor, linkLead.marks)) }
+        remember(density, textColor, linkLead, mentionColor) { ExtendedSpans(MentionLinks(mentionColor), DottedLinks(density, textColor, linkLead.marks)) }
+    } else if (MENTION_LABEL in text) markdownExtendedSpans {
+        remember(mentionColor) { ExtendedSpans(MentionLinks(mentionColor)) }
     } else markdownExtendedSpans()
     // One slot for each marked link, named by its URL, so a mark knows its link and the words keep their text.
     val inlineContent = markdownInlineContent(remember(linkLead, text, chips) {
@@ -457,6 +463,26 @@ private fun linkTarget(node: ASTNode, content: String): String? = when (node.typ
     MarkdownElementTypes.AUTOLINK -> node.getUnescapedTextInNode(content).removeSurrounding("<", ">")
     GFMTokenTypes.GFM_AUTOLINK -> node.getUnescapedTextInNode(content).let { it.take(bareUrlEnd(it)) }
     else -> null
+}
+
+/** Where an @mention's words start in the Markdown: a link whose words begin with `@`. */
+private const val MENTION_LABEL = "[@"
+
+/** An @mention is a link to a conversation whose words start with `@`, as SessionMention.named writes it. */
+internal fun isMention(url: String, label: String) = label.startsWith("@") && ConversationLink.parse(url) != null
+
+/** Draws each @mention in [color]; other links, and how any link is drawn, stay as they are. */
+internal class MentionLinks(private val color: Color) : ExtendedSpanPainter() {
+    override fun decorate(span: SpanStyle, start: Int, end: Int, text: AnnotatedString, builder: AnnotatedString.Builder) = span
+
+    override fun decorate(link: LinkAnnotation, start: Int, end: Int, text: AnnotatedString, builder: AnnotatedString.Builder): LinkAnnotation {
+        val url = (link as? LinkAnnotation.Url)?.url ?: return link
+        if (!isMention(url, text.text.substring(start, end.coerceAtMost(text.length)))) return link
+        val style = (link.styles?.style ?: SpanStyle()).copy(color = color)
+        return LinkAnnotation.Url(url, TextLinkStyles(style), link.linkInteractionListener)
+    }
+
+    override fun drawInstructionsFor(layoutResult: TextLayoutResult, color: Color?) = SpanDrawInstructions {}
 }
 
 /**

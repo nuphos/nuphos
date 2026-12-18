@@ -167,4 +167,10 @@
     <string name="shell_use_recovery_code">リカバリーコードを使う</string>
     <string name="shell_use_authenticator">認証アプリを使う</string>
     <string name="shell_verifying">確認中…</string>
+    <string name="shell_auth_mfa_invalid">このコードは無効です。確認して、もう一度お試しください。</string>
+    <string name="shell_auth_mfa_too_many">誤ったコードが多すぎます。しばらく待ってから、もう一度お試しください。</string>
+    <string name="shell_two_factor_recovery_body">2 要素認証をオンにしたときに保存したリカバリーコードを 1 つ入力してください。</string>
+    <string name="shell_step_up_title">本人確認</string>
+    <string name="shell_step_up_body">続行するには認証アプリのコードを入力してください。</string>
+    <string name="shell_step_up_continue">続行</string>
 </resources>

@@ -206,12 +206,12 @@ final class HomeTabsUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 10))
         let window = app.windows.firstMatch.frame
-        let team = app.buttons["Switch team"].firstMatch.frame
+        let account = app.buttons["Account"].firstMatch.frame
         for name in ["New Task", "Computers & runtimes", "Account"] {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(button.isHittable, "\(name) must be tappable")
             XCTAssertTrue(window.contains(button.frame), "\(name) at \(button.frame) must be inside \(window)")
-            XCTAssertLessThan(abs(button.frame.midY - team.midY), 8, "\(name) at \(button.frame) must sit in the header beside the team at \(team)")
+            XCTAssertLessThan(abs(button.frame.midY - account.midY), 8, "\(name) at \(button.frame) must sit in the header row with Account at \(account)")
         }
         shot("home-actions-in-top-header")
     }

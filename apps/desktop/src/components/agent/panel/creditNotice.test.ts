@@ -132,12 +132,15 @@ test('used up outranks a full disk, which outranks low credit', () => {
   assert.equal(computerNotice(box('owner', 480), low)?.kind, 'creditLow')
 })
 
-test('only people who can manage the Box see either', () => {
+test('anyone the Box is shared with sees either, whether reported as use or manage', () => {
   const out = { remainingUsd: 0, usedPercent: 100 }
 
   assert.equal(computerNotice(box('manage'), out)?.kind, 'creditOut')
-  assert.equal(computerNotice(box('use'), out), null)
-  assert.equal(computerNotice(box('use'), { remainingUsd: 0.1, usedPercent: 90 }), null)
+  assert.equal(computerNotice(box('use'), out)?.kind, 'creditOut')
+  assert.equal(
+    computerNotice(box('use'), { remainingUsd: 0.1, usedPercent: 90 })?.kind,
+    'creditLow',
+  )
 })
 
 test('low credit put away stays away for a day per Box, or until 10 more points are spent', () => {

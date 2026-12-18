@@ -12,9 +12,14 @@
 // present rather than a queue. Unlike Sill it uses H.264, which noVNC in the
 // Desktop app also decodes. It encodes a frame when the viewer asks for one,
 // or, once a viewer that answers fences enables continuous updates, whenever
-// the screen changes: a fence follows each pushed frame, and no more than
-// UNANSWERED pushed frames wait for the viewer's answer, so pushing never
-// builds a queue on a slow link either.
+// the screen changes: a fence follows each pushed frame, and its answer times
+// the round trip. A frame goes out only while the oldest unanswered one is
+// younger than the shortest recent round trip plus QUEUED, and the bit rate
+// falls when round trips grow, so pushing never builds a queue on a slow link
+// either, however far away the viewer is. While the viewer moves the pointer
+// it draws the cursor itself (the Cursor pseudo-encoding), so the cursor
+// follows the hand with no round trip; otherwise the cursor is in the picture,
+// where a viewer that only watches still sees it move.
 //
 // Needs Screen Recording (capture) and Accessibility (input) for the app that
 // launches it, or for this host itself with --own-permissions.
@@ -164,12 +169,20 @@ func be32(_ v: Int) -> [UInt8] { [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: 
 nonisolated final class Encoder: @unchecked Sendable {
     private let session: VTCompressionSession
 
-    init(width: Int, height: Int) {
+    init(width: Int, height: Int, bitrate: Int) {
         var made: VTCompressionSession?
-        let status = VTCompressionSessionCreate(
-            allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
-            encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil,
-            outputCallback: nil, refcon: nil, compressionSessionOut: &made)
+        func create(_ specification: CFDictionary?) -> OSStatus {
+            VTCompressionSessionCreate(
+                allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
+                encoderSpecification: specification, imageBufferAttributes: nil, compressedDataAllocator: nil,
+                outputCallback: nil, refcon: nil, compressionSessionOut: &made)
+        }
+        // Low-latency rate control: no frame is held back, and each frame keeps to the bit rate.
+        var status = create([kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary)
+        if status != noErr {
+            fputs("mac-screen-host: no low-latency H.264 encoder (\(status)), using the standard one\n", stderr)
+            status = create(nil)
+        }
         guard status == noErr, let made else { fail("no H.264 encoder (\(status))") }
         session = made
         func set(_ key: CFString, _ value: CFTypeRef) { VTSessionSetProperty(made, key: key, value: value) }
@@ -179,10 +192,14 @@ nonisolated final class Encoder: @unchecked Sendable {
         set(kVTCompressionPropertyKey_MaxKeyFrameInterval, 120 as CFNumber)
         set(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, 4 as CFNumber)
         set(kVTCompressionPropertyKey_ExpectedFrameRate, 30 as CFNumber)
-        set(kVTCompressionPropertyKey_AverageBitRate, 6_000_000 as CFNumber)
-        set(kVTCompressionPropertyKey_DataRateLimits, [6_000_000 / 8 * 2, 1] as CFArray)
-        set(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue)
+        self.bitrate(bitrate)
         VTCompressionSessionPrepareToEncodeFrames(made)
+    }
+
+    /// Bits a second, taken from the next frame on.
+    func bitrate(_ rate: Int) {
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: rate as CFNumber)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_DataRateLimits, value: [rate / 8 * 2, 1] as CFArray)
     }
 
     /// The last reference to an encoder often goes in its own output callback: a viewer that left
@@ -529,6 +546,51 @@ nonisolated final class FittedWindow: @unchecked Sendable {
 
 // MARK: - One viewer
 
+/// The shortest round trip in the last 10 to 20 seconds: the link with nothing queued on it,
+/// learned again when the route changes or after 20 quiet seconds.
+struct Shortest {
+    private var current = Double.infinity, previous = Double.infinity, since: TimeInterval = 0
+
+    var value: TimeInterval? { min(current, previous).isFinite ? min(current, previous) : nil }
+
+    mutating func add(_ trip: TimeInterval, at now: TimeInterval) {
+        if now - since > 10 { (previous, current, since) = (now - since > 20 ? .infinity : current, .infinity, now) }
+        current = min(current, trip)
+    }
+}
+
+/// A FramebufferUpdate with one Cursor pseudo-encoding rectangle: colours in the pixel format the
+/// handshake declared (blue, green, red, unused), then a bit mask of the pixels that are drawn.
+func cursorUpdate(hotspot: (x: Int, y: Int), width: Int, height: Int, pixels: [UInt8], mask: [UInt8]) -> [UInt8] {
+    [0, 0] + be16(1) + be16(hotspot.x) + be16(hotspot.y) + be16(width) + be16(height) + be32(-239) + pixels + mask
+}
+
+/// The Mac's cursor as it looks now, at its size in points, as the picture is.
+func currentCursor() -> [UInt8]? {
+    guard let cursor = NSCursor.currentSystem else { return nil }
+    let w = Int(cursor.image.size.width.rounded(.up)), h = Int(cursor.image.size.height.rounded(.up))
+    guard (1...256).contains(w), (1...256).contains(h),
+          let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
+                                        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: w * 4, bitsPerPixel: 32),
+          let context = NSGraphicsContext(bitmapImageRep: bitmap), let data = bitmap.bitmapData else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    cursor.image.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
+    NSGraphicsContext.restoreGraphicsState()
+    let row = (w + 7) / 8
+    var pixels: [UInt8] = [], mask = [UInt8](repeating: 0, count: row * h)
+    pixels.reserveCapacity(w * h * 4)
+    for y in 0..<h {
+        for x in 0..<w {
+            let rgba = data + (y * w + x) * 4
+            pixels += [rgba[2], rgba[1], rgba[0], 0]
+            if rgba[3] > 127 { mask[y * row + x / 8] |= 0x80 >> UInt8(x & 7) }
+        }
+    }
+    let hotspot = (x: min(Int(cursor.hotSpot.x), w - 1), y: min(Int(cursor.hotSpot.y), h - 1))
+    return cursorUpdate(hotspot: hotspot, width: w, height: h, pixels: pixels, mask: mask)
+}
+
 nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
     private let connection: Connection
     private let display: SCDisplay
@@ -551,10 +613,21 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
     private var fenced = false
     /// It enabled them: frames are pushed as the screen changes.
     private var continuous = false
-    /// Pushed frames whose fence the viewer has not answered yet.
-    private var unanswered = 0
-    /// Enough for 30 frames a second over a round trip of about 130 ms.
-    private static let UNANSWERED = 4
+    /// When each pushed frame went out, and whether it was a keyframe, oldest first: the viewer
+    /// answers their fences in order.
+    private var unanswered: [(sent: TimeInterval, key: Bool)] = []
+    private var shortest = Shortest()
+    /// The most a pushed frame may wait in queues on the way, beyond the shortest round trip.
+    private static let QUEUED = 0.1
+    private static let BITRATES = 1_000_000...6_000_000
+    private var bitrate = BITRATES.upperBound
+    private var lastCut: TimeInterval = 0
+    /// The viewer can draw the cursor itself (it asked for the Cursor pseudo-encoding).
+    private var drawsCursor = false
+    /// When the viewer last pointed, while it draws the cursor; nil while the cursor is in the picture.
+    private var pointing: TimeInterval?
+    /// Keeps the viewer's cursor in the Mac's shape while it draws it.
+    private var cursorWatch: DispatchSourceTimer?
     private let queue = DispatchQueue(label: "mac-screen-host.capture")
 
     init(connection: Connection, display: SCDisplay) {
@@ -589,13 +662,14 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                 // Fence and ContinuousUpdates: EndOfContinuousUpdates, once, says the viewer may enable them.
                 let offer = !fenced && encodings.contains(-312) && encodings.contains(-313)
                 if offer { fenced = true }
+                drawsCursor = encodings.contains(-239)
                 lock.unlock()
                 if offer { connection.send([150]) }
             case 150:
                 guard let enable = connection.read(9) else { return finish() }
                 lock.lock()
                 continuous = fenced && enable[0] != 0
-                if !continuous { unanswered = 0 }
+                if !continuous { unanswered = [] }
                 let stopped = !continuous
                 lock.unlock()
                 if stopped { connection.send([150]) }
@@ -608,8 +682,11 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                     connection.send([248, 0, 0, 0] + be32(Int(flags & 3)) + [head[7]] + payload)
                 } else {
                     lock.lock()
-                    unanswered = max(unanswered - 1, 0)
+                    let rate = unanswered.isEmpty ? nil : answered(unanswered.removeFirst())
+                    let encoder = encoder
                     lock.unlock()
+                    // Not under the lock: setting it waits on the encoder, whose output takes the lock.
+                    if let rate { encoder?.bitrate(rate) }
                     pump()
                 }
             case 3:
@@ -624,6 +701,11 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                 input.key(UInt32(event[3]) << 24 | UInt32(event[4]) << 16 | UInt32(event[5]) << 8 | UInt32(event[6]), down: event[0] != 0)
             case 5:
                 guard let event = connection.read(5) else { return finish() }
+                lock.lock()
+                let handing = drawsCursor && pointing == nil
+                if drawsCursor { pointing = ProcessInfo.processInfo.systemUptime }
+                lock.unlock()
+                if handing { handCursor() }
                 input.pointer(mask: event[0], x: Int(event[1]) << 8 | Int(event[2]), y: Int(event[3]) << 8 | Int(event[4]))
             case 251:
                 // SetDesktopSize: screen 1 at w×h fits the frontmost window to it; anything else shows the display.
@@ -657,15 +739,23 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         return true
     }
 
-    private func startCapture(window: SCWindow? = nil) {
+    /// Called with the lock held.
+    private func configuration() -> SCStreamConfiguration {
         let config = SCStreamConfiguration()
         config.width = width
         config.height = height
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
         config.queueDepth = 5
-        config.showsCursor = true
+        config.showsCursor = pointing == nil
         config.colorSpaceName = CGColorSpace.sRGB
+        return config
+    }
+
+    private func startCapture(window: SCWindow? = nil) {
+        lock.lock()
+        let config = configuration()
+        lock.unlock()
         let filter = window.map { SCContentFilter(desktopIndependentWindow: $0) } ?? SCContentFilter(display: display, excludingWindows: [])
         let stream = SCStream(filter: filter, configuration: config, delegate: nil)
         do {
@@ -676,7 +766,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         }
         lock.lock()
         self.stream = stream
-        encoder = Encoder(width: width, height: height)
+        encoder = Encoder(width: width, height: height, bitrate: bitrate)
         latest = nil
         keyframe = true
         lock.unlock()
@@ -727,10 +817,82 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         pump()
     }
 
+    /// The viewer pointed for the first time in a while: the cursor leaves the picture and the
+    /// viewer draws it, in the Mac's shape, until it has not pointed for 3 s and the cursor goes
+    /// back into the picture, where a viewer that only watches sees it.
+    private func handCursor() {
+        restream()
+        var shape: [UInt8] = []
+        let watch = DispatchSource.makeTimerSource(queue: .main)
+        watch.schedule(deadline: .now(), repeating: 0.05)
+        watch.setEventHandler { [weak self] in
+            guard let self else { return }
+            lock.lock()
+            let done = !drawsCursor || ProcessInfo.processInfo.systemUptime - (pointing ?? 0) > 3
+            if done { pointing = nil; cursorWatch?.cancel(); cursorWatch = nil }
+            lock.unlock()
+            if done {
+                restream()
+                // Nothing for the viewer to draw: 1×1 and transparent, as some viewers ignore 0×0.
+                connection.send(cursorUpdate(hotspot: (0, 0), width: 1, height: 1, pixels: [0, 0, 0, 0], mask: [0]))
+            } else if let now = currentCursor(), now != shape {
+                shape = now
+                connection.send(now)
+            }
+        }
+        lock.lock()
+        cursorWatch?.cancel()
+        cursorWatch = watch
+        lock.unlock()
+        watch.resume()
+    }
+
+    /// The capture takes whether the cursor is in the picture now.
+    private func restream() {
+        lock.lock()
+        let (stream, config) = (stream, configuration())
+        lock.unlock()
+        stream?.updateConfiguration(config) { error in
+            if let error { fputs("mac-screen-host: capture update failed: \(error)\n", stderr) }
+        }
+    }
+
+    /// A fence came back. Its round trip, beyond the shortest lately, is time spent queued on the
+    /// way: the bit rate falls when that grows and creeps back up while it is small. Returns a new
+    /// bit rate for the encoder, if any. Called with the lock held.
+    private func answered(_ frame: (sent: TimeInterval, key: Bool)) -> Int? {
+        let now = ProcessInfo.processInfo.systemUptime
+        let trip = now - frame.sent
+        shortest.add(trip, at: now)
+        // A keyframe is many frames' worth of bytes: the wait it makes is its own, not the link's.
+        guard !frame.key, let floor = shortest.value else { return nil }
+        let queued = trip - floor
+        var rate = bitrate
+        if queued > Self.QUEUED / 2, now - lastCut > trip {
+            rate = rate * 4 / 5
+            lastCut = now
+        } else if queued < Self.QUEUED / 4 {
+            rate += rate / 50
+        }
+        rate = min(max(rate, Self.BITRATES.lowerBound), Self.BITRATES.upperBound)
+        guard rate != bitrate else { return nil }
+        bitrate = rate
+        return rate
+    }
+
+    /// Whether another frame may be pushed: none waits, or the oldest waiting has not been queued
+    /// for longer than QUEUED. Called with the lock held.
+    private var roomToPush: Bool {
+        guard continuous else { return false }
+        guard let oldest = unanswered.first else { return true }
+        guard let floor = shortest.value else { return false }
+        return ProcessInfo.processInfo.systemUptime - oldest.sent < floor + Self.QUEUED
+    }
+
     /// Encodes the newest frame when the viewer wants one, or takes pushed ones, and none is being encoded.
     private func pump() {
         lock.lock()
-        guard wanted || continuous && unanswered < Self.UNANSWERED, fresh, !encoding, let frame = latest, let encoder else { return lock.unlock() }
+        guard wanted || roomToPush, fresh, !encoding, let frame = latest, let encoder else { return lock.unlock() }
         let fence = continuous
         wanted = false
         fresh = false
@@ -749,7 +911,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                 let size: [UInt8] = announce ? be16(0) + be16(0) + be16(w) + be16(h) + be32(-223) : []
                 if fence {
                     lock.lock()
-                    unanswered += 1
+                    unanswered.append((ProcessInfo.processInfo.systemUptime, key))
                     lock.unlock()
                 }
                 // A pushed frame is followed by a fence the viewer answers once it has read the frame.
@@ -771,6 +933,8 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
     private func finish() {
         stream?.stopCapture { _ in }
         lock.lock()
+        cursorWatch?.cancel()
+        cursorWatch = nil
         let window = fitted
         fitted = nil
         lock.unlock()

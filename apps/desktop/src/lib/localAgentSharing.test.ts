@@ -12,10 +12,11 @@ const local = {
 }
 
 test('moving onto a borrowed computer says its owner can see the work', () => {
-  assert.equal(
-    localAgentMoveWarning({ kind: 'local', local }, 'use', 'viewer'),
-    'Its owner can see this work.',
-  )
+  for (const access of ['use', 'manage'] as const)
+    assert.equal(
+      localAgentMoveWarning({ kind: 'local', local }, access, 'viewer'),
+      'Its owner can see this work.',
+    )
   // Older catalogs that report only the share.
   assert.ok(localAgentMoveWarning({ kind: 'local', local }, undefined, 'viewer'))
   assert.ok(
@@ -27,9 +28,8 @@ test('moving onto a borrowed computer says its owner can see the work', () => {
   )
 })
 
-test('your own or managed computers, and hosted agents, need no host-trust notice', () => {
-  for (const access of ['owner', 'manage'] as const)
-    assert.equal(localAgentMoveWarning({ kind: 'local', local }, access, 'viewer'), undefined)
+test('your own computers and hosted agents need no host-trust notice', () => {
+  assert.equal(localAgentMoveWarning({ kind: 'local', local }, 'owner', 'viewer'), undefined)
   assert.equal(localAgentMoveWarning({ kind: 'local', local }, undefined, 'mate'), undefined)
   assert.equal(localAgentMoveWarning({ kind: 'local' }), undefined)
   assert.equal(localAgentMoveWarning({ kind: 'managed' }), undefined)

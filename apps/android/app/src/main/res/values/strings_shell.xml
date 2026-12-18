@@ -192,4 +192,10 @@
     <string name="shell_use_recovery_code">Use a recovery code</string>
     <string name="shell_use_authenticator">Use your authenticator app</string>
     <string name="shell_verifying">Verifying…</string>
+    <string name="shell_auth_mfa_invalid">That code is not valid. Check it and try again.</string>
+    <string name="shell_auth_mfa_too_many">Too many wrong codes. Wait a while, then try again.</string>
+    <string name="shell_two_factor_recovery_body">Enter one of the recovery codes you saved when you turned on two-factor authentication.</string>
+    <string name="shell_step_up_title">Confirm it’s you</string>
+    <string name="shell_step_up_body">Enter a code from your authenticator app to continue.</string>
+    <string name="shell_step_up_continue">Continue</string>
 </resources>
