@@ -514,17 +514,28 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun assistGestureWithoutVoiceSetupLeavesTheEmptyComposer() {
+    /**
+     * Run by hand, passing `-e assistMicrophoneDenied true` with the microphone not yet granted: the system
+     * permission dialog appears, "Don't allow" is chosen, and the new task stays as an empty, usable composer.
+     */
+    @Test fun assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("assistMicrophoneDenied") == "true")
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
-        voiceServices = null
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(false, takes)
         render(newTask = true)
         select("chats")
         compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnIdle { assistVoice.value = 1 }
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription("Cancel voice input").assertDoesNotExist()
-        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsDisplayed()
+        // Waits for the person (or the script) to answer the system dialog.
+        compose.waitUntil(60_000) { compose.onAllNodesWithText("Voice input failed").fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-microphone-denied")
+        assertTrue(takes.isEmpty())
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertTextEquals("")
         noWrites()
     }
 
