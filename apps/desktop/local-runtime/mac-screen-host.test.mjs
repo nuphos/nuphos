@@ -347,7 +347,7 @@ test(
 )
 
 test(
-  'the shortest round trip forgets a route after 10 to 20 seconds',
+  'the shortest round trip forgets a route after 10 to 20 seconds, or after a quiet spell',
   { skip: process.platform !== 'darwin' && 'the host is macOS only', timeout: 120_000 },
   () => {
     const trips = runViewerHelpers([
@@ -357,9 +357,11 @@ test(
       'seen.append("\\(shortest.value!)")',
       // A longer route from 12 s: the old minimum still counts until its window is gone.
       'for at in stride(from: 12.0, through: 30.0, by: 1.0) { shortest.add(0.4, at: at); if [12.0, 30.0].contains(at) { seen.append("\\(shortest.value!)") } }',
+      // After a quiet spell longer than both windows, an old minimum no longer counts.
+      'var quiet = Shortest(); quiet.add(0.1, at: 1); quiet.add(0.4, at: 40); seen.append("\\(quiet.value!)")',
       'print(seen.joined(separator: " "))',
     ])
 
-    assert.equal(trips, 'none 0.1 0.1 0.4')
+    assert.equal(trips, 'none 0.1 0.1 0.4 0.4')
   },
 )

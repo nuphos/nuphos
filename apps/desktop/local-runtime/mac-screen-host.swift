@@ -171,12 +171,18 @@ nonisolated final class Encoder: @unchecked Sendable {
 
     init(width: Int, height: Int, bitrate: Int) {
         var made: VTCompressionSession?
+        func create(_ specification: CFDictionary?) -> OSStatus {
+            VTCompressionSessionCreate(
+                allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
+                encoderSpecification: specification, imageBufferAttributes: nil, compressedDataAllocator: nil,
+                outputCallback: nil, refcon: nil, compressionSessionOut: &made)
+        }
         // Low-latency rate control: no frame is held back, and each frame keeps to the bit rate.
-        let low = [kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary
-        let status = VTCompressionSessionCreate(
-            allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
-            encoderSpecification: low, imageBufferAttributes: nil, compressedDataAllocator: nil,
-            outputCallback: nil, refcon: nil, compressionSessionOut: &made)
+        var status = create([kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true] as CFDictionary)
+        if status != noErr {
+            fputs("mac-screen-host: no low-latency H.264 encoder (\(status)), using the standard one\n", stderr)
+            status = create(nil)
+        }
         guard status == noErr, let made else { fail("no H.264 encoder (\(status))") }
         session = made
         func set(_ key: CFString, _ value: CFTypeRef) { VTSessionSetProperty(made, key: key, value: value) }
@@ -541,14 +547,14 @@ nonisolated final class FittedWindow: @unchecked Sendable {
 // MARK: - One viewer
 
 /// The shortest round trip in the last 10 to 20 seconds: the link with nothing queued on it,
-/// learned again when the route changes.
+/// learned again when the route changes or after 20 quiet seconds.
 struct Shortest {
     private var current = Double.infinity, previous = Double.infinity, since: TimeInterval = 0
 
     var value: TimeInterval? { min(current, previous).isFinite ? min(current, previous) : nil }
 
     mutating func add(_ trip: TimeInterval, at now: TimeInterval) {
-        if now - since > 10 { (previous, current, since) = (current, .infinity, now) }
+        if now - since > 10 { (previous, current, since) = (now - since > 20 ? .infinity : current, .infinity, now) }
         current = min(current, trip)
     }
 }
