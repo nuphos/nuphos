@@ -357,6 +357,22 @@ test('a sign-in restarts only agents of its provider, so other turns keep runnin
   assert.deepEqual(fakeOf(codexAgent.instanceId).restarts, [false, true])
 })
 
+test('a targeted instance refresh probes only the named instances', async (t) => {
+  const { instances, fakeOf } = setup(t)
+
+  await instances.load('alice')
+  const outdated = claude()
+  const healthy = { instanceId: randomUUID(), provider: 'codex' as const, label: 'Codex' }
+
+  await instances.request({ method: 'create', ...outdated }, 'alice')
+  await instances.request({ method: 'create', ...healthy }, 'alice')
+  fakeOf(outdated.instanceId).restarts.length = 0
+  fakeOf(healthy.instanceId).restarts.length = 0
+  await instances.refresh(false, [], [outdated.instanceId])
+  assert.deepEqual(fakeOf(outdated.instanceId).restarts, [false])
+  assert.deepEqual(fakeOf(healthy.instanceId).restarts, [])
+})
+
 test("an instance's state carries its own workspace, never the default agent's", async (t) => {
   const { instances, dirOf } = setup(t)
 

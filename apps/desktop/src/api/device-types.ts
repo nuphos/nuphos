@@ -63,7 +63,7 @@ export type DeviceAgentInstance = {
 }
 
 export type AgentCliStatus =
-  | { installed: false }
+  | { installed: false; version?: string; bundled?: true; error?: string }
   | {
       installed: true
       path: string

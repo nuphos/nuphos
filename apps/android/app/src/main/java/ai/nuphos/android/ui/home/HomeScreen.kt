@@ -72,6 +72,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
@@ -116,9 +117,11 @@ import ai.nuphos.android.session.AiAccess
 import ai.nuphos.android.ui.workspace.CreateTeamSheet
 import ai.nuphos.android.ui.workspace.WorkspaceSetupSheet
 import ai.nuphos.android.data.NuphosApi
+import ai.nuphos.android.data.TeamBoardsApi
 import ai.nuphos.android.session.AgentStore
 import ai.nuphos.android.session.AuthSession
 import ai.nuphos.android.session.PlansStore
+import ai.nuphos.android.session.TeamBoardsStore
 import ai.nuphos.android.session.ConnectorsStore
 import ai.nuphos.android.session.ConnectorIntents
 import ai.nuphos.android.session.PersonalCredentialReturns
@@ -134,11 +137,14 @@ import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.LocalPlansStore
 import ai.nuphos.android.ui.agent.AgentPage
+import ai.nuphos.android.ui.boards.TeamBoardScreen
+import ai.nuphos.android.ui.boards.TeamBoardsPage
 import ai.nuphos.android.ui.chat.ConversationScreen
 import ai.nuphos.android.ui.chat.NewTaskSheet
 import ai.nuphos.android.ui.chat.LocalNewTaskRequest
 import ai.nuphos.android.session.HomeCreation
 import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.components.SetupEmptyState
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
 import ai.nuphos.android.ui.profile.AccountSheet
@@ -327,6 +333,10 @@ fun HomeRoute(
         val showingDetail = entry?.destination?.route?.let { it != "home" } == true
         val info = currentWindowAdaptiveInfoV2()
         val wide = info.windowSizeClass.isWidthAtLeastBreakpoint(600)
+        // Shared by the Boards tab and the open Board; another team or account starts over.
+        val boards = remember(token, agentStore.selectedTeam?.id) {
+            agentStore.selectedTeam?.let { TeamBoardsStore(TeamBoardsApi(token, it.id)) }
+        }
         LaunchedEffect(showingDetail) {
             if (!showingDetail && !membershipsLoading) agentStore.refreshOnResume()
         }
@@ -341,7 +351,9 @@ fun HomeRoute(
                             showComposer = !wide,
                             // On a phone the list pane stays composed behind an open chat; it must not poll there.
                             listVisible = wide || !showingDetail,
-                            selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer)
+                            selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer,
+                            boards = boards, wide = wide, detailEmpty = !showingDetail,
+                            selectedBoardId = entry?.arguments?.getString("boardId"))
                     }
                 },
                 detailPane = {
@@ -402,6 +414,11 @@ fun HomeRoute(
                             if (membershipsLoading) SplashScreen()
                             else PlanDetailScreen(planId = id, nav = nav, teamId = agentStore.selectedTeam?.id)
                         }
+                        composable(BOARD_ROUTE) { entry ->
+                            val id = entry.arguments?.getString("boardId").orEmpty()
+                            if (boards == null) SplashScreen()
+                            else key(id) { TeamBoardScreen(boards, id, wide, onBack = { nav.popBackStack() }) }
+                        }
                     }
                 },
             )
@@ -413,7 +430,7 @@ fun HomeRoute(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
+internal fun HomeScreen(
     user: NuphosUser,
     nav: NavHostController,
     showComposer: Boolean = true,
@@ -421,6 +438,10 @@ fun HomeScreen(
     newChatComposer: @Composable () -> Unit = { NewChatComposer(nav) },
     listVisible: Boolean = true,
     startOnChats: Boolean = true,
+    boards: TeamBoardsStore? = null,
+    wide: Boolean = false,
+    detailEmpty: Boolean = true,
+    selectedBoardId: String? = null,
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -544,7 +565,12 @@ fun HomeScreen(
         // a click handler across recompositions where `current` would be stale.
         if (destination == HomePage.fromRoute(page)) return
         page = destination.route
+        // As iOS, an open Board belongs to its tab.
+        if (nav.currentDestination?.route == BOARD_ROUTE) nav.popBackStack("home", false)
     }
+
+    val readsBoards = current == HomePage.Boards && listVisible
+    LaunchedEffect(boards, readsBoards) { if (readsBoards) boards?.refresh() }
 
     val unreadTasks = remember(store.conversations, store.bots, store.selectedTeam?.id, selectedSessionId) {
         store.unreadTaskCount(readingSessionId = selectedSessionId)
@@ -584,7 +610,7 @@ fun HomeScreen(
                 ),
                 actions = {
                     // "+" follows its tab (#5825), as on iOS: Tasks makes a Task at once; elsewhere a menu,
-                    // with New Group Chat once there is a chat or a Bot, and New Task only on Inbox.
+                    // with New Group Chat once there is a chat or a Bot, and New Task only on Inbox and Boards.
                     val createsTask = current == HomePage.Agent
                     // iOS groups the three in one 44pt glass capsule, each a 36 by 44 frame (HomeView.swift `homeActions`).
                     HomeActionsCapsule {
@@ -612,7 +638,7 @@ fun HomeScreen(
                                     onClick = { if (canCreate) { showCreateMenu = false; showNewGroupChat = true } },
                                     enabled = canCreate,
                                 )
-                                if (current == HomePage.Inbox) DropdownMenuItem(
+                                if (current == HomePage.Inbox || current == HomePage.Boards) DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_toolbar_new_task)) },
                                     leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null) },
                                     onClick = { if (canCreate) { showCreateMenu = false; showNewTask = true } },
@@ -655,10 +681,15 @@ fun HomeScreen(
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
                 }
+            } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Boards) {
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    SetupEmptyState(stringResource(R.string.shell_inbox_no_team_title), stringResource(R.string.boards_no_team),
+                        stringResource(R.string.shell_set_up_workspace), { showSetup = true }, tag = "boards.no-team")
+                }
             } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
                 // As iOS's AgentPage: the shared setup empty state, centred on the canvas.
                 Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)) {
-                    ai.nuphos.android.ui.components.SetupEmptyState(stringResource(R.string.shell_no_team_title),
+                    SetupEmptyState(stringResource(R.string.shell_no_team_title),
                         stringResource(R.string.shell_no_team_body), stringResource(R.string.shell_set_up_workspace),
                         { showSetup = true }, tag = "home.no-team")
                 }
@@ -680,6 +711,11 @@ fun HomeScreen(
                             ai.nuphos.android.ui.inbox.InboxPage(inbox, nav, allowed = {
                                 AiAccess.revision == consent && store.selectedTeam?.id == team && auth.aiAllowed
                             }, onDetail = { inboxDetail = it })
+                        }
+                        HomePage.Boards -> TeamBoardsPage(boards, canEdit = store.selectedTeam?.canEdit == true, wide = wide,
+                            selectedId = selectedBoardId, detailEmpty = detailEmpty) { id ->
+                            // Beside the list, another Board takes the open one's place.
+                            nav.navigate("board/${android.net.Uri.encode(id)}") { popUpTo("home"); launchSingleTop = true }
                         }
                     }
                 }
@@ -801,11 +837,11 @@ internal object HomeChromeMetrics {
     const val ACTION_ITEM_HEIGHT = 44
     /** `.padding(.horizontal, 4)` inside the actions capsule. */
     const val ACTIONS_CAPSULE_PADDING = 4
-    /** The floating tab capsule: 3 tabs of 88 + 4dp padding each side = 272dp wide, 60dp tall. */
-    const val TAB_BAR_WIDTH = 272
+    /** The floating tab capsule: 4 tabs of 88 + 4dp padding each side = 360dp wide, 60dp tall; narrower screens share what there is. */
+    const val TAB_BAR_WIDTH = 360
+    const val TAB_BAR_MARGIN = 12
     const val TAB_BAR_HEIGHT = 60
     const val TAB_BAR_PADDING = 4
-    const val TAB_ITEM_WIDTH = 88
     /** Tab labels are 10pt on the iOS 26 tab bar. */
     const val TAB_LABEL_SIZE = 10
     const val TAB_ICON_LABEL_SPACING = 2
@@ -820,7 +856,10 @@ internal object HomeChromeMetrics {
     const val TAB_ICON_SIZE = 24
 }
 
-private val HOME_TABS = listOf(HomePage.Chats, HomePage.Agent, HomePage.Inbox)
+/** Its argument is not "id", which names the open conversation to the lists. */
+private const val BOARD_ROUTE = "board/{boardId}"
+
+private val HOME_TABS = listOf(HomePage.Chats, HomePage.Agent, HomePage.Inbox, HomePage.Boards)
 
 @get:DrawableRes
 private val HomePage.tabIconRes: Int
@@ -828,6 +867,7 @@ private val HomePage.tabIconRes: Int
         HomePage.Chats -> R.drawable.home_tab_bots
         HomePage.Agent -> R.drawable.home_tab_tasks
         HomePage.Inbox -> R.drawable.home_tab_inbox
+        HomePage.Boards -> R.drawable.home_tab_boards
     }
 
 @Composable
@@ -969,7 +1009,7 @@ private fun HomeTabIcon(
     val count = when (destination) {
         HomePage.Agent -> unreadTasks
         HomePage.Inbox -> inboxCount
-        HomePage.Chats -> 0
+        HomePage.Chats, HomePage.Boards -> 0
     }
     val badgeTag = if (destination == HomePage.Agent) "tasks-badge" else "inbox-badge"
     val badgeDescription = when {
@@ -1021,8 +1061,8 @@ private fun HomeTabLabel(destination: HomePage, selected: Boolean) {
 }
 
 /**
- * iOS 26's floating tab bar: a 272 by 60 raised capsule centred above the system navigation bar,
- * each tab 88dp wide, the selected one on a full-height pill.
+ * iOS 26's floating tab bar: a raised capsule up to 360 by 60 centred above the system navigation bar,
+ * its tabs equally wide, the selected one on a full-height pill.
  */
 @Composable
 private fun HomeNavigationBar(
@@ -1041,7 +1081,10 @@ private fun HomeNavigationBar(
     ) {
         Surface(
             modifier = Modifier
-                .size(HomeChromeMetrics.TAB_BAR_WIDTH.dp, HomeChromeMetrics.TAB_BAR_HEIGHT.dp)
+                .padding(horizontal = HomeChromeMetrics.TAB_BAR_MARGIN.dp)
+                .widthIn(max = HomeChromeMetrics.TAB_BAR_WIDTH.dp)
+                .fillMaxWidth()
+                .height(HomeChromeMetrics.TAB_BAR_HEIGHT.dp)
                 .homeGlassShadow()
                 .testTag("home-navigation-bar"),
             shape = CircleShape,
@@ -1057,7 +1100,7 @@ private fun HomeNavigationBar(
                     val selected = current == destination
                     Column(
                         modifier = Modifier
-                            .width(HomeChromeMetrics.TAB_ITEM_WIDTH.dp)
+                            .weight(1f)
                             .fillMaxHeight()
                             .clip(CircleShape)
                             .background(if (selected) selectedPill else Color.Transparent)
@@ -1084,6 +1127,7 @@ internal val HomePage.label: Int get() = when (this) {
     HomePage.Chats -> R.string.shell_page_bots
     HomePage.Agent -> R.string.page_agent
     HomePage.Inbox -> R.string.shell_page_inbox
+    HomePage.Boards -> R.string.boards_title
 }
 
 @OptIn(androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)

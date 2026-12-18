@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">Tableaux</string>
+    <string name="boards_empty">Demandez un tableau pour votre équipe dans une conversation. Il apparaîtra ici.</string>
+    <string name="boards_no_team">Les tableaux de votre équipe apparaîtront ici dès que vous en rejoindrez une.</string>
+    <string name="boards_pinned">Épinglés</string>
+    <string name="boards_all">Tous les tableaux</string>
+    <string name="boards_load_failed">Impossible de charger les tableaux.</string>
+    <string name="boards_folders_failed">Impossible de charger les dossiers.</string>
+    <string name="boards_board_failed">Impossible de charger ce tableau.</string>
+    <string name="boards_deleted">Ce tableau a été supprimé.</string>
+    <string name="boards_reload">Recharger</string>
+</resources>

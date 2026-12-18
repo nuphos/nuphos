@@ -87,10 +87,10 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google 
 
 在加入过滤器和联系人功能之前建立的 Gmail 连接仍可继续使用。若要让任务管理过滤器并查找联系人，管理员必须先按照上方的配置步骤，在你的 Google Cloud 项目中启用 **People API**，并在客户端中添加 `gmail.settings.basic` 和 `contacts.readonly`。然后每位成员重新连接 Gmail 一次。在客户端添加这些范围之前重新连接不会有任何改变；重新连接不是通过你团队自己的客户端建立的 Gmail 连接也一样，因为 Google 不允许在那种连接上使用过滤器。
 
-任务在发送邮件、共享文件或把任何内容移到回收站之前，都会先询问。断开连接会将授权从 Nuphos 中移除。使用你团队自己的客户端时，一旦 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google Slides 都不再连接，Google 就会撤销该授权。
+任务在发送邮件、共享文件或把任何内容移到回收站之前，都会先询问。若要移除一个连接，请在该服务的账号旁点击**断开连接**。使用你团队自己的客户端时，只有在你断开这个账号在此团队中的最后一个 Google 服务后，Google 才会撤销授权。
 
 <Note>
-  在每个 Nuphos 团队中，**Gmail**、**Google Drive** 和 **Google Calendar** 各自可以连接一个账号。若要在同一个团队中改用其他 Google 账号，请在**连接器 → 管理连接 → 我的连接**下点击**断开连接**，再连接另一个账号。如果你属于多个 Nuphos 团队，可以在每个团队中分别连接。如果工具支持同时连接多个个人账号，请见[同一工具的多个账号](/zh-Hans/connectors/overview#同一工具的多个账号)。
+  通过 Composio 或你团队自己的 Google OAuth 客户端，你可以在桌面版中为同一个服务连接多个 Google 账号。打开**连接器 → 管理连接 → 我的连接**，选择该服务，然后点击**再连接一个账号**。请见[同一工具的多个账号](/zh-Hans/connectors/overview#同一工具的多个账号)。
 </Note>
 
 ## 其他个人连接

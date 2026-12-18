@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">บอร์ด</string>
+    <string name="boards_empty">ขอบอร์ดสำหรับทีมของคุณในแชต แล้วบอร์ดจะแสดงที่นี่</string>
+    <string name="boards_no_team">บอร์ดของทีมคุณจะแสดงที่นี่เมื่อคุณเข้าร่วมทีม</string>
+    <string name="boards_pinned">ปักหมุดแล้ว</string>
+    <string name="boards_all">บอร์ดทั้งหมด</string>
+    <string name="boards_load_failed">ไม่สามารถโหลดบอร์ดได้</string>
+    <string name="boards_folders_failed">โหลดโฟลเดอร์ไม่ได้</string>
+    <string name="boards_board_failed">ไม่สามารถโหลดบอร์ดนี้ได้</string>
+    <string name="boards_deleted">บอร์ดนี้ถูกลบแล้ว</string>
+    <string name="boards_reload">โหลดใหม่</string>
+</resources>

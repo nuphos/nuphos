@@ -1,9 +1,14 @@
 import { expect, test } from 'bun:test'
 
+import { failureLine } from '@/lib/agent/waiting-answers'
 import { CodexTurnFailedError } from '@/lib/claude-code-preview/codex-turn-failure'
 import { OpenAbRpcError } from '@/lib/claude-code-preview/openab-acp-errors'
+import {
+  classifyPreviewInterruption,
+  turnInterruptedPart,
+} from '@/lib/claude-code-preview/preview-transcript'
 
-import { agentStreamErrorFrame } from './errors'
+import { agentStreamErrorFrame, formatAgentStreamError } from './errors'
 
 test('the ACP sign-out refusal reaches clients as a named product state', () => {
   const frame = agentStreamErrorFrame(
@@ -196,4 +201,58 @@ test('a provider-failed turn keeps its own notice even when it names a disk erro
 
   expect(frame.errorCode).not.toBe('runtime_disk_full')
   expect(frame.errorText).toContain('upstream ENOSPC')
+})
+
+test('OpenRouter prompt-token limit reaches clients as usage exhausted without exposing workspace URLs', () => {
+  const error = new OpenAbRpcError(
+    "**Internal Error** (code: -32603)\nInternal error: Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit",
+    -32603,
+  )
+  const frame = agentStreamErrorFrame(error, undefined)
+  const interruption = classifyPreviewInterruption(error, false)
+  const threadLine = failureLine(error)
+
+  expect(frame.errorCode).toBe('runtime_usage_exhausted')
+  expect(interruption.cause).toBe('usage_limit')
+  for (const surface of [
+    String(frame.errorText),
+    JSON.stringify(frame.details),
+    interruption.message,
+    threadLine,
+  ]) {
+    expect(surface).not.toContain('example-workspace')
+    expect(surface).not.toContain('0123456789abcdef')
+    expect(surface).not.toContain('/workspaces/')
+  }
+  expect(frame.errorText).toContain('no usage left')
+  expect(interruption.message).toContain('no usage left')
+})
+
+test('unrecognized upstream errors strip OpenRouter workspace/key management URLs across user-facing surfaces', () => {
+  const error = new OpenAbRpcError(
+    '**Internal Error** (code: -32603)\nInternal error: Key quota check failed. Visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef to review settings (docs: https://openrouter.ai/docs/limits).',
+    -32603,
+  )
+  const frame = agentStreamErrorFrame(error, undefined)
+  const interruption = classifyPreviewInterruption(error, false)
+  const part = turnInterruptedPart('run:interrupted', {
+    reason: 'error',
+    message:
+      'Upstream failed at https://openrouter.ai/settings/keys/0123456789abcdef for this request.',
+  })
+  const threadLine = failureLine(error)
+
+  expect(frame.errorCode).toBeUndefined()
+  expect(formatAgentStreamError(error)).toBe(
+    'Key quota check failed. Visit https://openrouter.ai to review settings (docs: https://openrouter.ai/docs/limits).',
+  )
+  expect(interruption.message).toBe(
+    'Key quota check failed. Visit https://openrouter.ai to review settings (docs: https://openrouter.ai/docs/limits).',
+  )
+  expect(part.message).toBe('Upstream failed at https://openrouter.ai for this request.')
+  expect(threadLine).toBe(
+    'Key quota check failed. Visit https://openrouter.ai to review settings (docs: https://openrouter.ai/docs/limits).',
+  )
+  expect(JSON.stringify(frame.details)).not.toContain('example-workspace')
+  expect(JSON.stringify(frame.details)).not.toContain('0123456789abcdef')
 })

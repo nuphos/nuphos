@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 class HomePageParityTest {
     @Test fun onlyIosPagesAppearInTheSameOrder() {
-        assertEquals(listOf("Bots", "Tasks", "Inbox"), HomePage.entries.map { it.title })
+        assertEquals(listOf("Bots", "Tasks", "Inbox", "Boards"), HomePage.entries.map { it.title })
     }
     @Test fun retiredAndUnknownSavedRoutesHaveAnExplicitUnavailableState() {
         listOf("monitoring", "triggers", "plans", "runtimes", "connectors", "unknown").forEach { assertTrue(HomePage.unavailableRoute(it)) }

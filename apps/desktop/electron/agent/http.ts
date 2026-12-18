@@ -1,5 +1,6 @@
 import { accountFailure, accountSignal, signedIn, stillCurrent } from '../account-request.ts'
 import { buildAtlasError } from '../atlas/error.ts'
+import { assertSafeRequestRoute } from '../atlas/request-path.ts'
 import { requestContext } from '../auth/request-context.ts'
 import { authSession } from '../auth-session.ts'
 import { CLIENT_VERSION_HEADER, CLIENT_VERSION_VALUE } from '../client-version.ts'
@@ -58,6 +59,7 @@ export async function callJson<T>(
   body?: unknown,
   timeoutMs?: number,
 ): Promise<T> {
+  assertSafeRequestRoute(route)
   const account = await agentAccount()
   const headers: Record<string, string> = {
     authorization: `Bearer ${account.token}`,

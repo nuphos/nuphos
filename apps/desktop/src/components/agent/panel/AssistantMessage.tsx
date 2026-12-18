@@ -279,6 +279,7 @@ export const AssistantMessage = memo(
           <AssistantMessageActions
             reactTo={reactTo && { target: reactTo, message }}
             text={copyableText}
+            messageKey={message.id}
             createdAt={message.createdAt}
             feedback={message.feedback}
             alwaysVisible={isLatestReply}

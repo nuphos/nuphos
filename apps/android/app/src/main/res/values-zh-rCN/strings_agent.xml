@@ -138,6 +138,12 @@
     <string name="agent_remove_named">移除 %1$s？</string>
     <string name="agent_remove_managed_body">这会停止运行环境，并永久删除其文件和登录信息。你的任务记录会保留在 Nuphos 中。</string>
     <string name="agent_remove_body">这会断开运行环境的连接。你的任务会保留在 Nuphos 中。</string>
+    <string name="agent_remove_failed">无法移除运行环境</string>
+    <string name="agent_remove_local_linked_body">这会从 %2$s 移除 %1$s 及其设置。%3$s 上的 CLI 登录属于你，会保持不变。</string>
+    <string name="agent_remove_local_offline_body">%1$s 目前离线。该运行环境会立即从此团队移除，%2$s 下次连接时会删除它及其登录信息。</string>
+    <string name="agent_remove_local_body">此操作将从 %1$s 移除该运行环境及其登录信息。你的对话历史记录会保留在 Nuphos 中。</string>
+    <string name="agent_remove_box_codex_body">此操作将在 %2$s 上退出 %1$s 的登录并删除其设置。其上的任务将停止工作，历史记录会保留在 Nuphos 中。</string>
+    <string name="agent_remove_box_body">此操作将在 %2$s 上退出 %1$s 的登录，并删除其 CLI 历史记录和设置。其上的任务将停止工作，历史记录会保留在 Nuphos 中。</string>
     <string name="agent_runtime_details">运行环境详情</string>
     <string name="agent_manage_runtimes">管理运行环境</string>
     <string name="agent_for_new_tasks">用于新任务。现有任务会保留当前的运行环境。</string>

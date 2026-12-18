@@ -96,7 +96,17 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     }
     override suspend fun discard(deviceId: String, instanceId: String) {
         attempt(instanceId)
-        execute("${devicePath(deviceId)}/$instanceId?teamId=${path.split("/")[1]}", "DELETE", expected = 204)
+        removeLocal(deviceId, instanceId)
+    }
+    /**
+     * Removes a computer runtime via `DELETE /agent/devices/:deviceId/agents/:agent?teamId=...[&force=true]`.
+     * [agent] is an added runtime's `instanceId`, or the provider slug for the computer's default runtime.
+     */
+    suspend fun removeLocal(deviceId: String, agent: String, force: Boolean = false) {
+        require(agent.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        val segment = java.net.URLEncoder.encode(agent, "UTF-8").replace("+", "%20")
+        val query = "teamId=${path.split("/")[1]}${if (force) "&force=true" else ""}"
+        executeResponse("${devicePath(deviceId)}/$segment?$query", "DELETE", expected = 204, readTimeoutSeconds = 60)
     }
     override suspend fun catalog(): List<AgentRuntime> {
         val list = execute(path, "GET", expected = 200)["runtimes"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse
@@ -165,7 +175,9 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
             (obj["local"] as? JsonObject)?.let { local -> RuntimeHost(
                 local["deviceId"]?.jsonPrimitive?.contentOrNull, local["deviceLabel"]?.jsonPrimitive?.contentOrNull,
                 local["online"]?.jsonPrimitive?.booleanOrNull,
-                (local["agentLabel"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }) })
+                (local["agentLabel"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
+                (local["instanceId"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
+                local["box"] is JsonObject) })
             .also { if (!it.id.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse }
     } catch (_: Exception) { throw NuphosApi.Failure.InvalidResponse }
     private fun decodeLogin(obj: JsonObject): RuntimeLogin = try {
@@ -200,11 +212,12 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     }
     private suspend fun execute(path: String, method: String, body: String? = null, expected: Int): JsonObject =
         executeResponse(path, method, body, expected).second
-    private suspend fun executeResponse(path: String, method: String, body: String? = null, expected: Int, alternate: Int? = null): Pair<Int, JsonObject> = withContext(Dispatchers.IO) {
+    private suspend fun executeResponse(path: String, method: String, body: String? = null, expected: Int, alternate: Int? = null, readTimeoutSeconds: Long? = null): Pair<Int, JsonObject> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("${NuphosApi.baseUrl(token)}/$path")
             .header("Authorization", "Bearer $token").header("Accept", "application/json")
             .header("x-atlas-client", Http.clientHeader()).method(method, body?.toRequestBody(Http.jsonMedia)).build()
-        client.newCall(request).execute().use { response ->
+        val callClient = readTimeoutSeconds?.let { client.newBuilder().readTimeout(it, java.util.concurrent.TimeUnit.SECONDS).build() } ?: client
+        callClient.newCall(request).execute().use { response ->
             val text = response.body.string()
             if (response.code == 401) throw NuphosApi.Failure.Unauthorized
             if (!response.isSuccessful) {

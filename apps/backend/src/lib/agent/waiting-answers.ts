@@ -2,7 +2,11 @@
 // not dropped: the question stays answered, and the answer reaches the agent
 // once it can run, or the agent the conversation moves to. Delivery is in
 // deliver-waiting-answers.ts.
-import { claudeNotice, turnFailureCause } from '@/lib/claude-code-preview/openab-acp-errors'
+import {
+  claudeNotice,
+  sanitizeUpstreamErrorText,
+  turnFailureCause,
+} from '@/lib/claude-code-preview/openab-acp-errors'
 import { plainTurnFailure } from '@/lib/claude-code-preview/plain-failure'
 import { logError } from '@/lib/observability'
 
@@ -107,10 +111,10 @@ export async function keepAnswersThatWait(
 
 /** Why a turn failed, on one line: a plain sentence when the user can act on it, else the agent's words. */
 export const failureLine = (error: unknown) =>
-  (
+  sanitizeUpstreamErrorText(
     plainTurnFailure(error) ??
-    claudeNotice(error) ??
-    (error instanceof Error ? error.message : String(error))
+      claudeNotice(error) ??
+      (error instanceof Error ? error.message : String(error)),
   ).replace(/\s+/g, ' ')
 
 /** The line a client shows under the question: answered, and what it waits for. */

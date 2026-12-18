@@ -144,6 +144,12 @@
     <string name="agent_remove_named">Retirer %1$s ?</string>
     <string name="agent_remove_managed_body">Cette action arrête l’environnement d’exécution et supprime définitivement ses fichiers et sa connexion. Votre historique de tâches reste dans Nuphos.</string>
     <string name="agent_remove_body">Cette action déconnecte l’environnement d’exécution. Vos tâches restent dans Nuphos.</string>
+    <string name="agent_remove_failed">Impossible de retirer l’environnement d’exécution</string>
+    <string name="agent_remove_local_linked_body">Cela supprime %1$s et ses paramètres de %2$s. La connexion de la CLI sur %3$s vous appartient et reste en place.</string>
+    <string name="agent_remove_local_offline_body">%1$s est hors ligne. L’environnement d’exécution quitte cette équipe dès maintenant, et %2$s le supprimera avec sa connexion lors de sa prochaine connexion.</string>
+    <string name="agent_remove_local_body">Cela retire l’environnement d’exécution et sa connexion de %1$s. L’historique de vos conversations reste dans Nuphos.</string>
+    <string name="agent_remove_box_codex_body">Cela déconnecte %1$s sur %2$s et y supprime ses paramètres. Les tâches qui l’utilisent cessent de fonctionner ; leur historique reste dans Nuphos.</string>
+    <string name="agent_remove_box_body">Cela déconnecte %1$s sur %2$s et y supprime son historique CLI et ses paramètres. Les tâches qui l’utilisent cessent de fonctionner ; leur historique reste dans Nuphos.</string>
     <string name="agent_runtime_details">Détails de l’environnement d’exécution</string>
     <string name="agent_manage_runtimes">Gérer les environnements d’exécution</string>
     <string name="agent_for_new_tasks">Pour les nouvelles tâches. Les tâches existantes conservent leur environnement d’exécution actuel.</string>

@@ -87,10 +87,10 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google 
 
 在加入篩選器與聯絡人功能之前建立的 Gmail 連線仍可繼續使用。若要讓任務管理篩選器並查詢聯絡人，管理員必須先依照上方的設定步驟，在你的 Google Cloud 專案中啟用 **People API**，並在用戶端中加入 `gmail.settings.basic` 與 `contacts.readonly`。接著每位成員重新連接 Gmail 一次。在用戶端加入這些範圍之前重新連接不會有任何改變；重新連接不是透過你團隊自己的用戶端建立的 Gmail 連線也一樣，因為 Google 不允許在那種連線上使用篩選器。
 
-任務在傳送郵件、分享檔案或把任何東西移到垃圾桶之前，都會先詢問。中斷連接會將授權從 Nuphos 中移除。使用你團隊自己的用戶端時，一旦 Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 與 Google Slides 都不再連接，Google 就會撤銷該授權。
+任務在傳送郵件、分享檔案或把任何東西移到垃圾桶之前，都會先詢問。若要移除一個連線，請在該服務的帳號旁按一下**中斷連接**。使用你團隊自己的用戶端時，只有在你中斷這個帳號在此團隊中的最後一項 Google 服務後，Google 才會撤銷授權。
 
 <Note>
-  在每個 Nuphos 團隊中，**Gmail**、**Google Drive** 與 **Google Calendar** 各自可以連接一個帳號。若要在同一個團隊中改用其他 Google 帳號，請在**連接器 → 管理連線 → 我的連線**底下按一下**中斷連接**，再連接另一個帳號。如果你屬於多個 Nuphos 團隊，可以在每個團隊中分別連接。若工具支援同時連接多個個人帳號，請見[同一工具的多個帳號](/zh-Hant/connectors/overview#同一工具的多個帳號)。
+  透過 Composio 或你團隊自己的 Google OAuth 用戶端，你可以在桌面版中為同一項服務連接多個 Google 帳號。開啟**連接器 → 管理連線 → 我的連線**，選取該服務，然後按一下**再連接一個帳號**。請見[同一工具的多個帳號](/zh-Hant/connectors/overview#同一工具的多個帳號)。
 </Note>
 
 ## 其他個人連線

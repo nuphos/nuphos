@@ -3,6 +3,7 @@ import { cliPath, LOCAL_AGENT_PROVIDERS } from './agent-cli.ts'
 import { discoverModels, rereadModels } from './agent-models.ts'
 import { runtimeStateOf, tunnelStatusOf } from './controller-status.ts'
 import {
+  applyProbedCli,
   freshAgent,
   HEALTHY_AFTER_MS,
   pauseAgent,
@@ -119,12 +120,13 @@ export class LocalRuntimeController {
     return [launches]
   }
   /** Checks agents again; `signedIn` after a Nuphos sign-in, to read models without delaying its commit. */
-  async refresh(restart = false, providers = this.providers, signedIn = false) {
+  async refresh(restart = false, providers = this.providers, signedIn = false, ids?: string[]) {
     const userId = this.userId
 
     if (!userId) return this.state()
     const env = await this.deps.userEnv()
-    const moved = new Set<LocalAgentProvider>()
+    const relaunch = new Set<LocalAgentProvider>()
+    const adapters = this.deps.bundle()?.adapters
 
     await Promise.all(
       providers.map(async (provider) => {
@@ -132,8 +134,9 @@ export class LocalRuntimeController {
         const cli = await this.deps.probeCli(provider, env, agentHome)
 
         if (userId !== this.userId) return
-        if (cliPath(this.agents[provider].cli) !== cliPath(cli)) moved.add(provider)
-        this.agents[provider].cli = cli
+        const hint = this.own.has(provider) && adapters?.[provider] ? INSTALL_HINT[provider] : ''
+
+        if (applyProbedCli(this.agents[provider], cli, hint)) relaunch.add(provider)
       }),
     )
     if (userId !== this.userId) return this.state()
@@ -143,14 +146,13 @@ export class LocalRuntimeController {
     await Promise.all(
       providers.map(async (provider) => {
         if (!this.own.has(provider)) return
-        if (restart || !this.agents[provider].process || moved.has(provider))
-          await this.launch(provider)
+        if (restart || relaunch.has(provider)) await this.launch(provider)
         else if (signedIn) void rereadModels(this.agents[provider])
       }),
     )
     // A read can take as long as the CLI does; a sign-in's commit waits for this check.
     for (const provider of this.providers) void this.usage.sample(provider)
-    await this.instances?.refresh(restart, providers)
+    await this.instances?.refresh(restart, providers, ids)
 
     return this.state()
   }

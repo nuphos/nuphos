@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">Papan</string>
+    <string name="boards_empty">Minta papan untuk tim Anda di obrolan. Papan akan muncul di sini.</string>
+    <string name="boards_no_team">Papan tim Anda akan muncul di sini setelah Anda bergabung dengan tim.</string>
+    <string name="boards_pinned">Disematkan</string>
+    <string name="boards_all">Semua papan</string>
+    <string name="boards_load_failed">Tidak dapat memuat papan.</string>
+    <string name="boards_folders_failed">Folder tidak dapat dimuat.</string>
+    <string name="boards_board_failed">Tidak dapat memuat papan ini.</string>
+    <string name="boards_deleted">Papan ini telah dihapus.</string>
+    <string name="boards_reload">Muat ulang</string>
+</resources>

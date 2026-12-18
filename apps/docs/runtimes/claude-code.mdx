@@ -112,7 +112,7 @@ Use the `ghcr.io/nuphos/runtime:<tag>-claude-code` image as described in [Use yo
 
 <AccordionGroup>
   <Accordion title="Nuphos says my Claude Code version is too old">
-    Nuphos requires Claude Code **2.1.326 or newer**. Run Anthropic's installer above (or update the Claude desktop app if Nuphos uses its bundled binary), then check again.
+    Nuphos requires Claude Code **2.1.326 or newer**. Run Anthropic's installer above (or update the Claude desktop app if Nuphos uses its bundled binary). `nuphos agent` picks up the update automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
   </Accordion>
   <Accordion title="Docker runtime stays signed out after running claude auth login">
     A joined container keeps Claude Code's credentials inside an isolated config directory on its data volume. Sign in from **Settings** → **Computers** in the Nuphos app (or use a Vault token) instead of `docker exec`.
