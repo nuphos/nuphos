@@ -163,6 +163,17 @@ test('a failure before the picture says nothing, after it the viewer is told', a
   last().connectionState = 'failed'
   last().onconnectionstatechange?.()
   assert.deepEqual(late.events, ['live', 'lost'])
+
+  // The computer's peer ending says bye; the viewer does not wait for ICE to notice.
+  const told = setUp()
+
+  await connect(told)
+  last().ondatachannel?.({ channel: { ...input } })
+  told.video.dispatchEvent(new Event('playing'))
+  told.channel.onsignal?.({ kind: 'bye' })
+  await tick()
+  assert.deepEqual(told.events, ['live', 'lost'])
+  assert.equal(last().closed, true)
 })
 
 test('a backend without WebRTC leaves the desktop alone', async () => {

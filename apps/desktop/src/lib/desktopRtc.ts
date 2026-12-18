@@ -72,6 +72,8 @@ export class DesktopRtc {
 
   private async handle(rtc: Signal): Promise<void> {
     if (this.done) return
+    // The computer's peer ended, perhaps killed: no need to wait for ICE to notice.
+    if (rtc.kind === 'bye') return this.fail()
     if (rtc.kind === 'config') {
       const pc = new RTCPeerConnection({ iceServers: rtc.iceServers })
 

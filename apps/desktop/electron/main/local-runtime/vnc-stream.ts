@@ -194,7 +194,9 @@ export class VncStream implements SocketLike {
     if (input) this.screen?.write(input)
   }
 
+  /** Ends the peer and says so: a viewer still here goes back to the RFB bytes at once, not after ICE gives up. */
   private stopPeer(): void {
+    if (this.peer && this.readyState !== 3) this.emit('message', { data: '{"rtc":{"kind":"bye"}}' })
     this.peer?.end()
     this.peer = undefined
     this.screen?.destroy()

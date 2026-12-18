@@ -113,6 +113,31 @@ test('a viewer who sends the config gets the screen as an offered track, and its
   server.close()
 })
 
+test('a peer that ends on its own tells the viewer, who goes back to the RFB bytes at once', async () => {
+  const { pool, clients, server } = await screen()
+  const fake = helper()
+  const stream = new VncStream(pool, undefined, undefined, undefined, fake.peer)
+  const messages: string[] = []
+
+  stream.addEventListener('message', (event) => {
+    if (String(event.data).startsWith('{')) messages.push(String(event.data))
+  })
+  await tick()
+  stream.send(open)
+  stream.send(config)
+  await tick(200)
+  // What a Mac's rtc-host does when it dies: its connection to the screen closes.
+  clients[1]?.destroy()
+  await tick()
+  assert.deepEqual(messages, ['{"rtc":{"kind":"bye"}}'])
+  assert.equal(fake.state.closed, true)
+  // The viewer's own RFB connection stays.
+  assert.equal(stream.readyState, 1)
+  stream.close()
+  assert.deepEqual(messages, ['{"rtc":{"kind":"bye"}}'])
+  server.close()
+})
+
 test('without a peer to make signals change nothing, and before the desktop opens they end the stream', async () => {
   const { pool, clients, server } = await screen()
   const plain = new VncStream(pool)
