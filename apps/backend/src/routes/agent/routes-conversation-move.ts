@@ -75,7 +75,7 @@ agent.post('/conversations/:sessionId/runtime', async (c) => {
     throw new AppError(
       403,
       'computer_manage_required',
-      'Only the owner or a manager of that computer can give teammates use of it.',
+      'Only the owner of that computer can give teammates use of it.',
       { userIds: gap.needing },
     )
   const moved = await moveConversationRuntime(conversation, body.runtimeId, userId, {
