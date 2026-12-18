@@ -62,12 +62,17 @@ const defaultDeps: ComputerUpdateDeps = {
 const isAgent = (target: string): target is UpdatableAgent =>
   (UPDATABLE_AGENTS as readonly string[]).includes(target)
 
+// Hosts before the probe-version fix (CLI 0.41.2 / Desktop 0.175.0) omitted `version` when
+// rejecting a CLI below its minimum version, naming the version only in `cli.probeError`.
+const probeErrorVersion = (cli?: { probeError?: string }) =>
+  /\b(\d+\.\d+\.\d+)\s+is too old to run here\./u.exec(cli?.probeError ?? '')?.[1]
+
 function reportedAgentVersions(status: LocalRuntimeStatus): Map<LocalAgentProvider, string> {
   const versions = new Map<LocalAgentProvider, string>()
 
   for (const agent of statusAgents(status)) {
     // The host reports "<provider> <version>".
-    const version = agent.version?.trim().split(/\s+/u).at(-1)
+    const version = agent.version?.trim().split(/\s+/u).at(-1) ?? probeErrorVersion(agent.cli)
 
     if (version && !versions.has(agent.provider)) versions.set(agent.provider, version)
   }

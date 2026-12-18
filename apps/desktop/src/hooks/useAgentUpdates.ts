@@ -70,7 +70,7 @@ async function updateLocal(provider: CliLoginProvider, before?: string) {
   try {
     const state = await api.localRuntimeUpdateAgent(provider)
     const cli = state.agents[provider].cli
-    const version = cli?.installed ? cli.version : undefined
+    const version = cli?.version
 
     if (version && version === before) {
       const reason = t('It may be installed by a package manager that updates it separately.')
@@ -149,7 +149,7 @@ function localAgentUpdate(
   const version = localUpdateVersion(cli, latest)
 
   if (!version) return
-  const before = cli?.installed ? cli.version : undefined
+  const before = cli?.version
 
   return { state: 'available', version, start: () => void updateLocal(provider, before) }
 }

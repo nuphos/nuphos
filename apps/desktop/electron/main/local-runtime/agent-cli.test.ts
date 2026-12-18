@@ -285,6 +285,7 @@ test(
 
     assert.deepEqual(await probe('2.1.318'), {
       installed: false,
+      version: '2.1.318',
       error:
         'Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
     })
@@ -313,6 +314,7 @@ test(
 
     assert.deepEqual(await probe('0.120.0'), {
       installed: false,
+      version: '0.120.0',
       error:
         'Codex 0.120.0 is too old to run here. Update Codex to 0.155.0 or newer, then try again.',
     })
@@ -341,6 +343,7 @@ test(
 
     assert.deepEqual(await probe('1.5.25'), {
       installed: false,
+      version: '1.5.25',
       error:
         'Antigravity 1.5.25 is too old to run here. Update Antigravity to 1.5.26 or newer, then try again.',
     })
