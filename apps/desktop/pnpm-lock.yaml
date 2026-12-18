@@ -41,8 +41,8 @@ importers:
         specifier: ^5.35.2
         version: 5.35.2
       undici:
-        specifier: ^7.30.5
-        version: 7.30.5
+        specifier: ^8.0.0
+        version: 8.14.1
     devDependencies:
       '@base-ui/react':
         specifier: ^1.5.0
@@ -9230,7 +9230,8 @@ snapshots:
 
   undici@6.29.1: {}
 
-  undici@7.30.5: {}
+  undici@7.30.5:
+    optional: true
 
   undici@8.14.1: {}
 
