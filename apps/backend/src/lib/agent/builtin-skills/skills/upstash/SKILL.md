@@ -95,8 +95,9 @@ If the credential section lists no Upstash accounts, tell the user a
 team admin needs to connect Upstash first (Cloud → Integrations → Add →
 Upstash). You cannot bind it for them.
 
-If `setup-credentials.sh` returns **403**, the user isn't on this binding's
-access allow-list — ask a team admin to grant them access. **404** means the
+If `setup-credentials.sh` returns **403**, this binding is another member's
+personal connector — ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot). **404** means the
 binding was deleted — re-list accounts (see the fallback below).
 
 ### Fallback: discover accounts yourself

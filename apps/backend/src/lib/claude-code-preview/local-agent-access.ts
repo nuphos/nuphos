@@ -29,7 +29,7 @@ export async function requireLocalAgentAccess(
     throw new AppError(
       409,
       'runtime_login_required',
-      `Whoever signed in ${runtimeLabel(ref.provider)} on this computer no longer has access to it. Someone who manages the computer needs to sign it in again.`,
+      `Whoever signed in ${runtimeLabel(ref.provider)} on this computer no longer has access to it. Anyone who can use the computer can sign it in again.`,
     )
 
   return device

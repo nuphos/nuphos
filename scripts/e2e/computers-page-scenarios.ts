@@ -109,11 +109,13 @@ export const computersPageScenarios: Scenario[] = [
         await openComputers(page)
         // Theirs: four agents, +4 and + fill the two rows.
         await overflowOpens(page, 'E2E Box seven', '+4', 'computers-seven-runtimes')
-        // A teammate's, which this person may only use: five agents and +3, then whom to ask.
-        const shared = await overflowOpens(page, 'E2E Box shared', '+3', 'computers-seven-shared')
+        // A teammate's: since #7535 whoever it is shared with adds agents too, so +4 and + as well.
+        const shared = await overflowOpens(page, 'E2E Box shared', '+4', 'computers-seven-shared')
 
-        if (!shared.note.startsWith('Ask '))
-          throw new Error(`The shared Box says ${JSON.stringify(shared.note)}, not whom to ask`)
+        if (shared.note)
+          throw new Error(
+            `The shared Box says ${JSON.stringify(shared.note)} instead of offering +`,
+          )
         await page.getByText('Back to app', { exact: true }).click()
       } finally {
         for (const goOffline of offline) goOffline()

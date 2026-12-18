@@ -235,14 +235,13 @@ test('every signed-out agent can sign in, by the runtime sign-in or Codex’s ow
   assert.equal(localSignIn(teamAgent('managed'), here), undefined)
 })
 
-test("a computer's owner and managers rename, remove and sign in its agents; its users do not", () => {
+test("a computer's owner and anyone it is shared with rename, remove and sign in its agents", () => {
   const agent = local('a', 'box1', false)
 
   assert.equal(managesRuntime(agent, { access: 'owner' }, false), true)
+  // #7535: 'use' and 'manage' are only the words released apps show; both may.
   assert.equal(managesRuntime(agent, { access: 'manage' }, false), true)
-  assert.equal(managesRuntime(agent, { access: 'use' }, false), false)
-  // Team roles confer nothing on a computer (box-access.ts).
-  assert.equal(managesRuntime(agent, { access: 'use' }, true), false)
+  assert.equal(managesRuntime(agent, { access: 'use' }, false), true)
   // The viewer's own computer, listed without an access field.
   assert.equal(managesRuntime(agent, {}, false), true)
   // Not in the computer list yet: no controls the backend could refuse.

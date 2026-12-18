@@ -17,6 +17,7 @@ type Grant = {
   teamId: string
   provider: string
   userId: string
+  providerUserId?: string
   encryptedAccessToken?: EncryptedSecret
   composioAccountId?: string
 }
@@ -146,11 +147,13 @@ function grant(
   provider: string,
   teamId = TEAM,
   token = `${userId}-${provider}`,
+  providerUserId = `${userId}-google`,
 ): Grant {
   return {
     teamId,
     provider,
     userId,
+    providerUserId,
     encryptedAccessToken: { sealed: token } as unknown as EncryptedSecret,
   }
 }
@@ -210,7 +213,7 @@ describe('team Google OAuth client', () => {
     expect(await (await app.request('/')).json()).toEqual({ clientId: null, composio: false })
   })
 
-  test('a different client revokes the team’s grants once per member, and drops them', async () => {
+  test('a different client revokes the team’s grants once per Google account, and drops them', async () => {
     await put('ADMINISTRATOR', CLIENT)
     // The first save had no client before it, so it ended nothing.
     expect(revoked).toEqual([])
@@ -252,6 +255,23 @@ describe('team Google OAuth client', () => {
     // The refresh tokens still work with the same client, so nothing ends.
     expect(revoked).toEqual([])
     expect(grants).toHaveLength(5)
+  })
+
+  test('each of a member’s Google accounts is revoked, not just the first', async () => {
+    grants = [
+      grant('alice', 'gmail', TEAM, 'alice-work-gmail', 'alice-work'),
+      grant('alice', 'google-drive', TEAM, 'alice-work-drive', 'alice-work'),
+      grant('alice', 'gmail', TEAM, 'alice-home-gmail', 'alice-home'),
+    ]
+    await put('ADMINISTRATOR', CLIENT)
+    expect((await remove()).status).toBe(204)
+
+    // Each Google account has its own grant; its two providers still share one revoke.
+    expect([...revoked].sort((a, b) => a.localeCompare(b))).toEqual([
+      'alice-home-gmail',
+      'alice-work-gmail',
+    ])
+    expect(remaining()).toEqual([])
   })
 
   test('removing the client revokes its grants too', async () => {

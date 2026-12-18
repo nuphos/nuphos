@@ -7,7 +7,6 @@ import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 
-import { canManage } from './agentPresentation'
 import { diskWarning, memoryWarning } from './boxMetricsPresentation'
 import { providerPause } from './boxPresentation'
 import { outdatedNotice } from './computerOutdated'
@@ -50,18 +49,14 @@ export function ComputerNotices({
             </div>
           ),
       )}
-      <DiskWarning
-        teamId={teamId}
-        device={device}
-        clearable={Boolean(device.box) && canManage(device) && running}
-      />
+      <DiskWarning teamId={teamId} device={device} clearable={Boolean(device.box) && running} />
     </>
   )
 }
 
 /**
- * A disk that is almost full: how little is left and what fills it, and for whoever manages a
- * running Box, the one fix that loses nothing.
+ * A disk that is almost full: how little is left and what fills it, and for a running Box, the
+ * one fix that loses nothing.
  */
 function DiskWarning({
   teamId,
@@ -70,7 +65,7 @@ function DiskWarning({
 }: {
   teamId: string
   device: AgentDevice
-  /** A running Box the viewer manages; anyone's own computer is theirs to tidy. */
+  /** A running Box; anyone's own computer is theirs to tidy. */
   clearable: boolean
 }) {
   const warning = diskWarning(device)
