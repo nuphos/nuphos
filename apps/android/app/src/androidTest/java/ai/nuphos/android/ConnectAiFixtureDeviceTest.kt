@@ -140,7 +140,7 @@ class ConnectAiFixtureDeviceTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        inst.uiAutomation.executeShellCommand("screencap -p /sdcard/Download/ai7651-$name.png").use { it.readBytes() }
+        inst.uiAutomation.executeShellCommand("screencap -p /sdcard/Download/ai7651-$name.png").let { fd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() } }
     }
 
     private fun tag(t: String) = compose.onNodeWithTag(t)
