@@ -188,15 +188,17 @@ final class TeamMembersUITests: XCTestCase {
         }
     }
 
-    /// Opens the members from the switcher.
+    /// Opens the members from Account's Team section.
     private func launch() {
         try? write()
         app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-preview-home", "-preview-no-push", "-page", "chats"] + (XCUIDevice.shared.appearance == .dark ? ["-AppleInterfaceStyle", "Dark"] : [])
         app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
         app.launch()
-        XCTAssertTrue(app.buttons["Switch team"].waitForExistence(timeout: 10))
-        app.buttons["Switch team"].tap()
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 10))
+        app.buttons["Account"].tap()
+        XCTAssertTrue(app.buttons["team-current"].waitForExistence(timeout: 5))
+        app.buttons["team-current"].tap()
         XCTAssertTrue(app.buttons["team-members"].waitForExistence(timeout: 5))
         app.buttons["team-members"].tap()
         XCTAssertTrue(app.staticTexts["Bruce Wayne (you)"].waitForExistence(timeout: 5), "The members are not listed")

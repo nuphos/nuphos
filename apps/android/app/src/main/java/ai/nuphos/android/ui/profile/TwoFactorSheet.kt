@@ -165,7 +165,7 @@ fun TwoFactorSheet(onDismiss: () -> Unit) {
                     Text(stringResource(R.string.profile_two_factor_setup_step_code), style = MaterialTheme.typography.titleSmall)
                     MfaCodeForm(stringResource(R.string.profile_two_factor_turn_on), onSubmit = { code ->
                         load = TwoFactorLoad.Codes(AccountApi(token).confirmMfaSetup(code))
-                    })
+                    }, allowsRecovery = false)
                     TextButton(onClick = { scope.launch { refresh() } }) { Text(stringResource(R.string.cancel)) }
                 }
                 is TwoFactorLoad.Codes -> Card {

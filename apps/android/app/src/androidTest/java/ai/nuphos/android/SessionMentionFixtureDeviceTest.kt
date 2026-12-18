@@ -100,6 +100,41 @@ class SessionMentionFixtureDeviceTest {
         assertEquals(0, sends)
     }
 
+    /** Each row names the runtime it runs on, as on iOS (#7492); a row without one shows only its title (#7586). */
+    @Test fun eachRowNamesItsRuntime() {
+        var dark by mutableStateOf(false)
+        val source = SessionMentionSource(team, "current") {
+            listOf(AgentConversation("synthetic-codex", teamId = team, title = "Synthetic release bot", agentRuntime = "codex"),
+                AgentConversation("synthetic-unknown", teamId = team, title = "Synthetic triage bot", agentRuntime = "synthetic-runtime"),
+                AgentConversation("synthetic-none", teamId = team, title = "Synthetic plain notes"))
+        }
+        compose.setContent {
+            NuphosTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalAgentStore provides store, ai.nuphos.android.ui.LocalAuthSession provides (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ai.nuphos.android.NuphosApplication).authSession) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().padding(top = 48.dp)) {
+                            Text("Synthetic fixture · no real service data", Modifier.padding(16.dp))
+                            Spacer(Modifier.weight(1f))
+                            ChatComposer(isStreaming = false, showControls = true, mentions = source, onSend = { sends++; true })
+                        }
+                    }
+                }
+            }
+        }
+        field().performClick().performTextInput("@")
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Synthetic release bot").fetchSemanticsNodes().isNotEmpty() }
+        // The row reads as one item: its title, then its runtime.
+        compose.onNode(hasText("Synthetic release bot") and hasText("Codex")).assertIsDisplayed()
+        compose.onNode(hasText("Synthetic triage bot") and hasText("Unknown runtime")).assertIsDisplayed()
+        compose.onNodeWithText("Synthetic plain notes").assertIsDisplayed()
+        compose.onNode(hasText("Synthetic plain notes") and hasText("Runtime", substring = true, ignoreCase = true)).assertDoesNotExist()
+        compose.onNodeWithText("synthetic-runtime", substring = true).assertDoesNotExist()
+        snap("synthetic-mention-runtime-light")
+        compose.runOnIdle { dark = true }
+        snap("synthetic-mention-runtime-dark")
+        assertEquals(0, sends)
+    }
+
     @Test fun selectionCancelEmailMultilineAndThemesNeverSend() {
         var dark by mutableStateOf(false)
         val calls = CopyOnWriteArrayList<String>()
