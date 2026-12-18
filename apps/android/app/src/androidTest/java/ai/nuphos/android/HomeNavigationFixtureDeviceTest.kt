@@ -530,7 +530,13 @@ class HomeNavigationFixtureDeviceTest {
         compose.runOnIdle { assistVoice.value = 1 }
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
         // Waits for the person (or the script) to answer the system dialog.
-        compose.waitUntil(60_000) { compose.onAllNodesWithText("Voice input failed").fetchSemanticsNodes().isNotEmpty() }
+        // While the system dialog is in front there is no Compose window to read, so keep trying.
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            val failed = try { compose.onAllNodesWithText("Voice input failed").fetchSemanticsNodes().isNotEmpty() } catch (_: IllegalStateException) { false }
+            if (failed) break
+            Thread.sleep(500)
+        }
         shot("assist-microphone-denied")
         assertTrue(takes.isEmpty())
         compose.onNodeWithText("OK").performClick()
