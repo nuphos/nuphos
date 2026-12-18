@@ -122,7 +122,7 @@ const agent = (over: Partial<RuntimeInstance> = {}): RuntimeInstance => ({
   provider: 'claude-code',
   label: 'Claude Code',
   status: 'active',
-  kind: 'external',
+  kind: 'development',
   createdAt: '2026-11-05T00:00:00Z',
   ...over,
 })

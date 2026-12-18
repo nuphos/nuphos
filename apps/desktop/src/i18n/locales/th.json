@@ -963,7 +963,6 @@
   "Configure alert": "กำหนดค่าการแจ้งเตือน",
   "Configure the access needed for your tasks.": "กำหนดค่าการเข้าถึงที่งานของคุณต้องใช้",
   "Configured": "กำหนดค่าแล้ว",
-  "Configured image": "อิมเมจที่กำหนดค่าไว้",
   "Configured values": "ค่าที่กำหนดไว้",
   "Configured. Connect {tools} in Connectors.": "ตั้งค่าแล้ว เชื่อมต่อ {tools}ได้ในตัวเชื่อมต่อ",
   "Confirm": "ยืนยัน",

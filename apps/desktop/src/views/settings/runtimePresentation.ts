@@ -38,15 +38,6 @@ export function runtimeStatusView(
     : { label: t('Connecting…'), tone: 'pending' }
 }
 
-/** `…/nuphos-openab-runtime:0d6d5c8-1@sha256:8324d1…` → `0d6d5c8-1 (8324d13)`. */
-export function imageVersion(image: string): string {
-  const [ref, digest] = image.split('@sha256:')
-  const name = ref?.slice(ref.lastIndexOf('/') + 1) ?? ''
-  const tag = name.includes(':') ? name.slice(name.indexOf(':') + 1) : name
-
-  return digest ? `${tag} (${digest.slice(0, 7)})` : tag
-}
-
 export function formatUptime(totalSeconds: number): string {
   const days = Math.floor(totalSeconds / 86_400)
   const hours = Math.floor((totalSeconds % 86_400) / 3_600)
