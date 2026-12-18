@@ -19,7 +19,7 @@ enum RuntimeRemovalTests {
     @Test static func localRemovalIdUsesInstanceIdOrProvider() {
         let defaultCodex = local(.codex, id: "local_u_mac_codex")
         let addedCodex = local(.codex, id: "local_u_mac_codex_1", instanceId: "11111111-1111-4111-8111-111111111111")
-        let cloud = teamRuntime(kind: "external")
+        let cloud = teamRuntime(kind: "development")
 
         #expect(RuntimeRemoval.localRemovalId(for: defaultCodex) == "codex")
         #expect(RuntimeRemoval.localRemovalId(for: addedCodex) == "11111111-1111-4111-8111-111111111111")
@@ -52,8 +52,6 @@ enum RuntimeRemovalTests {
         ))
 
         // Cloud and development runtimes do not use local removal.
-        #expect(RuntimeRemoval.request(for: teamRuntime(kind: "external"), teamId: teamId) == nil)
-        #expect(RuntimeRemoval.request(for: teamRuntime(kind: "external"), teamId: teamId) == nil)
         #expect(RuntimeRemoval.request(for: teamRuntime(kind: "development"), teamId: teamId) == nil)
     }
 
@@ -71,8 +69,6 @@ enum RuntimeRemovalTests {
         #expect(!SelectorBox.canRemove(runtime, device: nil))
 
         // Cloud and development runtimes stay out of local/swipe removal (cloud uses AgentDetailView).
-        #expect(!SelectorBox.canRemove(teamRuntime(kind: "external"), device: nil))
-        #expect(!SelectorBox.canRemove(teamRuntime(kind: "external"), device: nil))
         #expect(!SelectorBox.canRemove(teamRuntime(kind: "development"), device: nil))
     }
 
@@ -103,7 +99,7 @@ enum RuntimeRemovalTests {
         #expect(RuntimeRemoval.description(for: boxClaude) ==
             "This signs Claude Code out on Computer 1 and deletes its CLI history and settings there. Tasks on it stop working; their history stays in Nuphos.")
 
-        #expect(RuntimeRemoval.description(for: teamRuntime(kind: "external")) == "")
+        #expect(RuntimeRemoval.description(for: teamRuntime(kind: "development")) == "")
     }
 
     // MARK: - Fixtures

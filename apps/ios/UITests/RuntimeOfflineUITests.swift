@@ -59,7 +59,7 @@ final class RuntimeOfflineUITests: XCTestCase {
     private func launch(online: Bool) throws {
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
-            ["id": "11111111-1111-4111-8111-111111111111", "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "external"],
+            ["id": "11111111-1111-4111-8111-111111111111", "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "development"],
             [
                 "id": runtimeId, "provider": "claude-code", "label": "Claude Code in Preview Mac", "status": "active", "kind": "local",
                 "local": ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac", "online": online, "signedIn": true],

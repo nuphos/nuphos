@@ -72,7 +72,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
         ]]
         // Its computer is off; the cloud runtime is the one to move to.
         responses["GET /teams/\(teamId)/agent-runtimes"] = ["status": 200, "body": ["runtimes": [
-            ["id": cloudRuntime, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "external"],
+            ["id": cloudRuntime, "provider": "codex", "label": "Preview Codex", "status": "active", "kind": "development"],
             ["id": laptop, "provider": "claude-code", "label": "Claude Code in Preview Mac", "status": "active",
              "kind": "local",
              "local": ["ownerUserId": "preview", "deviceId": "preview-mac", "deviceLabel": "Preview Mac",
