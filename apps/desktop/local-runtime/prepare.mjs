@@ -17,9 +17,11 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
@@ -280,6 +282,56 @@ function stageCuaDriverNotices(dir, out) {
   cpSync(join(dir, 'THIRD_PARTY_NOTICES.md'), join(out, 'cua-driver-THIRD_PARTY_NOTICES.md'))
 }
 
+/**
+ * The Mac screen's WebRTC peer (rtc-host.ts), a static Go program with no C in it. Without Go the
+ * build has none, and viewers get the screen over the tunnel as before.
+ */
+function buildRtcHost(out, arch) {
+  try {
+    execFileSync('go', ['version'], { stdio: 'ignore' })
+  } catch {
+    console.warn('[local-runtime] no Go toolchain: this build offers the Mac screen without WebRTC')
+
+    return
+  }
+  const go = {
+    cwd: join(desktopDir, 'local-runtime', 'rtc-host'),
+    env: { ...process.env, GOOS: 'darwin', GOARCH: arch, CGO_ENABLED: '0' },
+  }
+
+  execFileSync('go', ['build', '-trimpath', '-ldflags=-s -w', '-o', join(out, 'rtc-host'), '.'], {
+    ...go,
+    stdio: 'inherit',
+  })
+  // Pion and the rest are MIT or BSD: their licences ship beside the binary they are built into.
+  const modules = execFileSync(
+    'go',
+    [
+      'list',
+      '-deps',
+      '-f',
+      '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}',
+      '.',
+    ],
+    go,
+  )
+  const notices = [...new Set(modules.toString().split('\n').filter(Boolean))].map((line) => {
+    const [module, dir] = line.split(' ')
+    const texts = readdirSync(dir)
+      .filter((name) => /^(licen[cs]e|copying|notice|patents)/i.test(name))
+      .filter((name) => statSync(join(dir, name)).isFile())
+      .map((name) => readFileSync(join(dir, name), 'utf8'))
+
+    if (texts.length === 0) throw new Error(`rtc-host: ${module} has no licence file`)
+
+    return `${module}\n\n${texts.join('\n')}`
+  })
+  const goroot = execFileSync('go', ['env', 'GOROOT'], go).toString().trim()
+  notices.push(`Go standard library\n\n${readFileSync(join(goroot, 'LICENSE'), 'utf8')}`)
+
+  writeFileSync(join(out, 'rtc-host-LICENSES.txt'), notices.join(`\n${'-'.repeat(72)}\n\n`))
+}
+
 function buildOpenab(target, revision) {
   const triple = RUST_TARGETS[target]
 
@@ -420,6 +472,7 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
+      buildRtcHost(out, target.endsWith('arm64') ? 'arm64' : 'amd64')
       stageCuaDriver(out, target)
     }
     if (target.startsWith('win32')) stageCuaDriver(out, target)

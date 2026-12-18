@@ -169,6 +169,9 @@ func be32(_ v: Int) -> [UInt8] { [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: 
 nonisolated final class Encoder: @unchecked Sendable {
     private let session: VTCompressionSession
 
+    /// Bits a second for RFB QualityLevel 0 to 9, the most the bit rate climbs to; a viewer that sets none gets level 6, noVNC's own default.
+    static let bitrates = [500_000, 1_000_000, 1_500_000, 2_000_000, 3_000_000, 4_000_000, 6_000_000, 8_000_000, 10_000_000, 12_000_000]
+
     init(width: Int, height: Int, bitrate: Int) {
         var made: VTCompressionSession?
         func create(_ specification: CFDictionary?) -> OSStatus {
@@ -619,8 +622,10 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
     private var shortest = Shortest()
     /// The most a pushed frame may wait in queues on the way, beyond the shortest round trip.
     private static let QUEUED = 0.1
-    private static let BITRATES = 1_000_000...6_000_000
-    private var bitrate = BITRATES.upperBound
+    private static let LOWEST = 1_000_000
+    /// The most the bit rate climbs to, from the viewer's QualityLevel: over WebRTC, what the link has room for.
+    private var highest = Encoder.bitrates[6]
+    private var bitrate = Encoder.bitrates[6]
     private var lastCut: TimeInterval = 0
     /// The viewer can draw the cursor itself (it asked for the Cursor pseudo-encoding).
     private var drawsCursor = false
@@ -658,12 +663,18 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
                 let encodings = stride(from: 0, to: list.count, by: 4).map { at in
                     Int32(bitPattern: list[at..<at + 4].reduce(0) { $0 << 8 | UInt32($1) })
                 }
+                let level = encodings.last(where: { (-32 ... -23).contains($0) })
                 lock.lock()
+                // The bit rate starts again there: a viewer that answers no fences, as over WebRTC, has no other way up.
+                if let level { highest = Encoder.bitrates[Int(level + 32)]; bitrate = highest }
+                let (retune, rate) = (level == nil ? nil : encoder, bitrate)
                 // Fence and ContinuousUpdates: EndOfContinuousUpdates, once, says the viewer may enable them.
                 let offer = !fenced && encodings.contains(-312) && encodings.contains(-313)
                 if offer { fenced = true }
                 drawsCursor = encodings.contains(-239)
                 lock.unlock()
+                // Not under the lock: setting it waits on the encoder, whose output takes the lock.
+                retune?.bitrate(rate)
                 if offer { connection.send([150]) }
             case 150:
                 guard let enable = connection.read(9) else { return finish() }
@@ -874,7 +885,7 @@ nonisolated final class Viewer: NSObject, SCStreamOutput, @unchecked Sendable {
         } else if queued < Self.QUEUED / 4 {
             rate += rate / 50
         }
-        rate = min(max(rate, Self.BITRATES.lowerBound), Self.BITRATES.upperBound)
+        rate = min(max(rate, Self.LOWEST), highest)
         guard rate != bitrate else { return nil }
         bitrate = rate
         return rate

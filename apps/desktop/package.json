@@ -162,7 +162,8 @@
         "Contents/Resources/local-runtime/cua-driver",
         "Contents/Resources/local-runtime/cua-permission",
         "Contents/Resources/local-runtime/mac-screen-host",
-        "Contents/Resources/local-runtime/point-helper"
+        "Contents/Resources/local-runtime/point-helper",
+        "Contents/Resources/local-runtime/rtc-host"
       ]
     },
     "win": {
