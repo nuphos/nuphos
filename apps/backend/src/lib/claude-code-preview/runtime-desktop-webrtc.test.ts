@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'bun:test'
 
 import { runtimeDesktopEvents } from './runtime-desktop-stream'
 
@@ -37,6 +37,11 @@ const webrtc: WebrtcConfig = {
 }
 const hello = '{"rtc":{"kind":"hello"}}'
 const offer = '{"rtc":{"kind":"offer","sdp":"v=0"}}'
+const closers: (() => void)[] = []
+
+afterEach(() => {
+  while (closers.length > 0) closers.pop()?.()
+})
 
 async function connect(
   status: Partial<LocalRuntimeStatus>,
@@ -49,6 +54,7 @@ async function connect(
   const toHost: string[] = []
   const toViewer: unknown[] = []
   let streamId = ''
+  let openTimer: ReturnType<typeof setTimeout> | undefined
   const ws = { send: (data: unknown) => toViewer.push(data), close() {} } as unknown as WSContext
 
   await presence.claim('owner', 'pc', 'conn')
@@ -62,7 +68,7 @@ async function connect(
 
     if (message.t === 'open') streamId = message.s
     if (message.t === 'open')
-      setTimeout(() => {
+      openTimer = setTimeout(() => {
         void bus.publish(streamChannel(message.s), JSON.stringify({ t: 'opened', s: message.s }))
       }, openAfter)
     if (message.t === 'data') toHost.push(message.d)
@@ -86,6 +92,10 @@ async function connect(
   }
 
   events.onOpen(new Event('open'), ws)
+  closers.push(() => {
+    clearTimeout(openTimer)
+    events.onClose(new CloseEvent('close'), ws)
+  })
   await Bun.sleep(20)
 
   return { send, fromHost, toHost, toViewer }
