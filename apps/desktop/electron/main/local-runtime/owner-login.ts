@@ -1,5 +1,4 @@
 import {
-  existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -119,12 +118,12 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
   for (const [name, value] of Object.entries(files)) {
     const file = path.join(to, name)
 
-    if (!Object.keys(value).length || existsSync(file)) continue
+    if (!Object.keys(value).length) continue
     try {
       mkdirSync(to, { recursive: true, mode: 0o700 })
       writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
     } catch {
-      // Pi still runs, asking for a sign-in.
+      // Already in this home (wx), or not writable: Pi still runs, asking for a sign-in.
     }
   }
 }
