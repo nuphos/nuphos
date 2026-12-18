@@ -491,7 +491,7 @@
           "parts": [
             {
               "type": "text",
-              "text": "The last `release-ios` run passed and build 412 is processing in App Store Connect. The checklist is in [the release agent](https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops)."
+              "text": "The last `release-ios` run passed and build 412 is processing in App Store Connect. Processing usually takes between ten and thirty minutes, and Apple sends an email once the build can be tested. While it waits, I will draft the release notes from the merged pull requests, check that every screenshot matches the current design, and confirm that the privacy answers have not changed since the previous version. If anything looks wrong I will stop and ask before going further. The checklist is in [the release agent](https://nuphos.ai/teams/64b5f1c2e4b0a1d2c3e4f5a6/agent/agent-ops)."
             }
           ],
           "metadata": {

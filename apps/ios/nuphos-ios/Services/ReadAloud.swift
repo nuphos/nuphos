@@ -30,7 +30,7 @@ final class ReadAloud: NSObject {
 
     /// The synthesizer, made and driven only on the work queue.
     @ObservationIgnored private let speaker = Speaker { finished in
-        Task { @MainActor in ReadAloud.shared.finished(finished) }
+        Task { @MainActor in ReadAloud.shared.finished(finished.utterance) }
     }
     @ObservationIgnored private let work = ReadAloudWork<AVSpeechSynthesisVoice>(
         findVoice: { language in
@@ -150,8 +150,11 @@ final class ReadAloud: NSObject {
     }
 
     /// The synthesizer finished an utterance: the last one ends the reading.
-    private func finished(_ utterance: ObjectIdentifier) {
-        guard let last = lastUtterance, ObjectIdentifier(last) == utterance else { return }
+    /// Compared as the object itself, not its address: a stopped reading's
+    /// utterance can finish after the next reading began, and once freed its
+    /// address can be reused by the next reading's utterance.
+    private func finished(_ utterance: AVSpeechUtterance) {
+        guard let last = lastUtterance, last === utterance else { return }
         lastUtterance = nil
         finish()
     }
@@ -228,14 +231,18 @@ final class ReadAloud: NSObject {
 /// alone speaks them; the main thread only keeps the last one's identity.
 nonisolated private struct Utterances: @unchecked Sendable { let all: [AVSpeechUtterance] }
 
+/// An utterance the synthesizer finished, held until the main thread
+/// compares it with the reading's last one.
+nonisolated private struct Finished: @unchecked Sendable { let utterance: AVSpeechUtterance }
+
 /// The synthesizer, made and used only on ReadAloudWork's queue: making it,
 /// and asking it anything, can block while the speech service starts, and
 /// that must not hold the main thread as a chat first shows.
 nonisolated private final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private var synthesizer: AVSpeechSynthesizer?
-    private let finished: @Sendable (ObjectIdentifier) -> Void
+    private let finished: @Sendable (Finished) -> Void
 
-    init(finished: @escaping @Sendable (ObjectIdentifier) -> Void) {
+    init(finished: @escaping @Sendable (Finished) -> Void) {
         self.finished = finished
     }
 
@@ -262,6 +269,6 @@ nonisolated private final class Speaker: NSObject, AVSpeechSynthesizerDelegate, 
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         ReadAloud.log.notice("read_aloud utterance finished")
-        finished(ObjectIdentifier(utterance))
+        finished(Finished(utterance: utterance))
     }
 }
