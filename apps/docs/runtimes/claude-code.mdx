@@ -17,7 +17,7 @@ A **runtime** is one coding tool installed and signed in on a **computer** — y
 
 ## Requirements and installation
 
-In Nuphos, Claude Code requires **Claude Code 2.1.326 or newer**. Older versions cannot receive Nuphos tool configuration when starting a session, so Nuphos blocks versions below `2.1.326` until you update.
+Nuphos works best with the latest Claude Code. Older versions still run, and Nuphos offers the update when a newer release is available.
 
 When you add Claude Code from **Settings** → **Computers**, Nuphos installs `claude` automatically if it is missing. To install or update it manually with Anthropic's native installer:
 
@@ -111,8 +111,8 @@ Use the `ghcr.io/nuphos/runtime:<tag>-claude-code` image as described in [Use yo
 ## Troubleshooting
 
 <AccordionGroup>
-  <Accordion title="Nuphos says my Claude Code version is too old">
-    Nuphos requires Claude Code **2.1.326 or newer**. Run Anthropic's installer above (or update the Claude desktop app if Nuphos uses its bundled binary). `nuphos agent` picks up the update automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
+  <Accordion title="Nuphos offers a Claude Code update">
+    An older Claude Code keeps running. To update, run Anthropic's installer above (or update the Claude desktop app if Nuphos uses its bundled binary). `nuphos agent` picks up the update automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
   </Accordion>
   <Accordion title="Docker runtime stays signed out after running claude auth login">
     A joined container keeps Claude Code's credentials inside an isolated config directory on its data volume. Sign in from **Settings** → **Computers** in the Nuphos app (or use a Vault token) instead of `docker exec`.
