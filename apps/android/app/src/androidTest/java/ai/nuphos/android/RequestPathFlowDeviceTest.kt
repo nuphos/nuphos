@@ -174,6 +174,10 @@ class RequestPathFlowDeviceTest {
                 }
             }
         }
+        inst.runOnMainSync {
+            savedAccess = access().value
+            AiAccess.activate(token); AiAccess.grant(token)
+        }
     }
 
     @After fun after() {
@@ -182,7 +186,7 @@ class RequestPathFlowDeviceTest {
             app.conversationLinks.clear()
             store?.disposeForConsent()
             auth?.signOut()
-            if (store != null) access().value = savedAccess
+            access().value = savedAccess
         }
         tokens?.clear()
     }
@@ -200,9 +204,7 @@ class RequestPathFlowDeviceTest {
         }
         val tokenStore = TokenStore(authContext).also { tokens = it }
         inst.runOnMainSync {
-            savedAccess = access().value
             auth = AuthSession(app, tokenStore).also { it.signOut() }
-            AiAccess.activate(token); AiAccess.grant(token)
             store = AgentStore(token, context).also { it.acceptMemberships(listOf(team), team.id) }
             plans = PlansStore(token)
             app.conversationLinks.clear()
