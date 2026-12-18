@@ -144,7 +144,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos 不內含 AI 用量，Bot 會使用你自己的方案。請先到供應商網站訂閱，再回到這裡，進度會保留。</string>
     <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
     <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
-    <string name="onboarding_ai_nosub_other">其他供應商，例如 Grok、Antigravity 與 Hermes，需使用各自的帳號。</string>
+    <string name="onboarding_ai_nosub_other">其他供應商，例如 Grok 與 CodeBuddy，需使用各自的帳號。</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先開啟裝置代碼登入</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性設定，約 1 分鐘。</string>

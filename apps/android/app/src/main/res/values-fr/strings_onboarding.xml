@@ -139,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos n’inclut pas d’usage IA. Vos Bots utilisent votre propre offre. Abonnez-vous chez un fournisseur, puis revenez ici. Votre progression est conservée.</string>
     <string name="onboarding_ai_nosub_chatgpt">Aller sur chatgpt.com (Plus, Pro, Team ou Enterprise)</string>
     <string name="onboarding_ai_nosub_claude">Aller sur claude.ai (Pro, Max ou Team)</string>
-    <string name="onboarding_ai_nosub_other">Les autres fournisseurs, comme Grok, Antigravity et Hermes, fonctionnent avec leurs propres comptes.</string>
+    <string name="onboarding_ai_nosub_other">Les autres fournisseurs, comme Grok et CodeBuddy, fonctionnent avec leurs propres comptes.</string>
     <string name="onboarding_ai_nosub_back">Retour</string>
     <string name="onboarding_ai_gpt_title">Activez d’abord la connexion par code d’appareil</string>
     <string name="onboarding_ai_gpt_detail">Un réglage à faire une seule fois dans ChatGPT. Environ une minute.</string>

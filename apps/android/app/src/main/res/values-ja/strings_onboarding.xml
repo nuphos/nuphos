@@ -139,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos には AI の利用枠は含まれません。Bot はあなたのプランを使います。先にプロバイダで契約してから、ここに戻ってください。進行状況は保たれます。</string>
     <string name="onboarding_ai_nosub_chatgpt">chatgpt.com へ（Plus、Pro、Team、Enterprise）</string>
     <string name="onboarding_ai_nosub_claude">claude.ai へ（Pro、Max、Team）</string>
-    <string name="onboarding_ai_nosub_other">Grok、Antigravity、Hermes などのプロバイダは、それぞれのアカウントで利用できます。</string>
+    <string name="onboarding_ai_nosub_other">Grok や CodeBuddy などのプロバイダは、それぞれのアカウントで利用できます。</string>
     <string name="onboarding_ai_nosub_back">戻る</string>
     <string name="onboarding_ai_gpt_title">まずデバイスコードでのサインインをオンにします</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT での一度きりの設定です。約 1 分で終わります。</string>

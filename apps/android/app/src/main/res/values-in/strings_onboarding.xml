@@ -139,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos tidak menyertakan kuota AI. Bot memakai paket Anda sendiri. Berlangganan dulu di penyedia, lalu kembali ke sini. Kemajuan Anda tersimpan.</string>
     <string name="onboarding_ai_nosub_chatgpt">Buka chatgpt.com (Plus, Pro, Team, atau Enterprise)</string>
     <string name="onboarding_ai_nosub_claude">Buka claude.ai (Pro, Max, atau Team)</string>
-    <string name="onboarding_ai_nosub_other">Penyedia lain, seperti Grok, Antigravity, dan Hermes, memakai akun masing-masing.</string>
+    <string name="onboarding_ai_nosub_other">Penyedia lain, seperti Grok dan CodeBuddy, memakai akun masing-masing.</string>
     <string name="onboarding_ai_nosub_back">Kembali</string>
     <string name="onboarding_ai_gpt_title">Aktifkan dulu masuk dengan kode perangkat</string>
     <string name="onboarding_ai_gpt_detail">Pengaturan sekali saja di ChatGPT. Sekitar satu menit.</string>

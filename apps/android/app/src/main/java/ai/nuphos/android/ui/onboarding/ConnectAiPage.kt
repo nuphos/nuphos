@@ -14,6 +14,7 @@ import ai.nuphos.android.session.RuntimeSetupStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.agent.RuntimeSetupSheet
 import ai.nuphos.android.ui.components.RuntimeMark
+import ai.nuphos.android.ui.theme.IosColor
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -55,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -283,10 +283,11 @@ private fun ProviderRow(provider: String, enabled: Boolean, connected: Boolean =
                 Text(name, color = TourColors.heading, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(OnboardingAi.plan(provider)), color = TourColors.muted, fontSize = 13.sp)
             }
+            val green = IosColor.success
             if (connected) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.testTag("onboarding.ai.provider.$provider.connected")) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp), tint = Color(0xFF2E9E5B))
-                Text(stringResource(R.string.agent_signin_connected), color = Color(0xFF2E9E5B), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp), tint = green)
+                Text(stringResource(R.string.agent_signin_connected), color = green, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

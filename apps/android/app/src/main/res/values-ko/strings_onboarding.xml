@@ -139,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos에는 AI 사용량이 포함되어 있지 않습니다. Bot은 내 요금제를 사용합니다. 먼저 제공업체에서 구독한 뒤 돌아오세요. 진행 상황은 유지됩니다.</string>
     <string name="onboarding_ai_nosub_chatgpt">chatgpt.com으로 이동(Plus, Pro, Team, Enterprise)</string>
     <string name="onboarding_ai_nosub_claude">claude.ai로 이동(Pro, Max, Team)</string>
-    <string name="onboarding_ai_nosub_other">Grok, Antigravity, Hermes 같은 다른 제공업체는 각자의 계정으로 사용할 수 있어요.</string>
+    <string name="onboarding_ai_nosub_other">Grok, CodeBuddy 같은 다른 제공업체는 각자의 계정으로 사용할 수 있어요.</string>
     <string name="onboarding_ai_nosub_back">뒤로</string>
     <string name="onboarding_ai_gpt_title">먼저 기기 코드 로그인을 켜세요</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT에서 한 번만 설정하면 되며 약 1분 걸립니다.</string>

@@ -139,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos 不包含 AI 用量，Bot 会使用你自己的方案。请先到提供商网站订阅，再回到这里，进度会保留。</string>
     <string name="onboarding_ai_nosub_chatgpt">前往 chatgpt.com（Plus、Pro、Team 或 Enterprise）</string>
     <string name="onboarding_ai_nosub_claude">前往 claude.ai（Pro、Max 或 Team）</string>
-    <string name="onboarding_ai_nosub_other">其他提供商，例如 Grok、Antigravity 和 Hermes，需使用各自的账号。</string>
+    <string name="onboarding_ai_nosub_other">其他提供商，例如 Grok 和 CodeBuddy，需使用各自的账号。</string>
     <string name="onboarding_ai_nosub_back">返回</string>
     <string name="onboarding_ai_gpt_title">先开启设备代码登录</string>
     <string name="onboarding_ai_gpt_detail">ChatGPT 的一次性设置，约 1 分钟。</string>

@@ -139,7 +139,7 @@
     <string name="onboarding_ai_nosub_detail">Nuphos ไม่รวมโควตา AI Bot จะใช้แพ็กเกจของคุณเอง โปรดสมัครกับผู้ให้บริการก่อน แล้วกลับมาที่นี่ ความคืบหน้าของคุณจะถูกเก็บไว้</string>
     <string name="onboarding_ai_nosub_chatgpt">ไปที่ chatgpt.com (Plus, Pro, Team หรือ Enterprise)</string>
     <string name="onboarding_ai_nosub_claude">ไปที่ claude.ai (Pro, Max หรือ Team)</string>
-    <string name="onboarding_ai_nosub_other">ผู้ให้บริการอื่น เช่น Grok, Antigravity และ Hermes ใช้บัญชีของแต่ละราย</string>
+    <string name="onboarding_ai_nosub_other">ผู้ให้บริการอื่น เช่น Grok และ CodeBuddy ใช้บัญชีของแต่ละราย</string>
     <string name="onboarding_ai_nosub_back">กลับ</string>
     <string name="onboarding_ai_gpt_title">เปิดการลงชื่อเข้าใช้ด้วยรหัสอุปกรณ์ก่อน</string>
     <string name="onboarding_ai_gpt_detail">การตั้งค่าครั้งเดียวใน ChatGPT ใช้เวลาประมาณ 1 นาที</string>
