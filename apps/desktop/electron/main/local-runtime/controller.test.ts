@@ -701,10 +701,10 @@ test('a running agent reports which account it spends beside its usage, not in i
 })
 
 test('a provider that failed its version probe re-probes once while outdated and starts once upgraded', async () => {
-  let claudeCli: AgentCliStatus = {
+  let codexCli: AgentCliStatus = {
     installed: false,
     error:
-      'Claude Code 2.1.310 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+      'Codex 0.120.0 is too old to run here. Update Codex to 0.155.0 or newer, then try again.',
   }
   const probed: LocalAgentProvider[] = []
   const { controller, events } = harness(
@@ -717,8 +717,8 @@ test('a provider that failed its version probe re-probes once while outdated and
         probed.push(provider)
 
         return Promise.resolve(
-          provider === 'claude-code'
-            ? claudeCli
+          provider === 'codex'
+            ? codexCli
             : { installed: true, path: `/bin/${provider}`, loggedIn: true },
         )
       },
@@ -726,27 +726,27 @@ test('a provider that failed its version probe re-probes once while outdated and
   )
 
   await controller.setUser('alice')
-  assert.equal(controller.state().agents['claude-code'].online, false)
-  assert.match(controller.state().agents['claude-code'].error ?? '', /2\.1\.310/)
+  assert.equal(controller.state().agents['codex'].online, false)
+  assert.match(controller.state().agents['codex'].error ?? '', /0\.120\.0/)
 
   // Still outdated on a periodic check: probes once (not twice via launch) and updates the error.
   events.length = 0
   probed.length = 0
-  claudeCli = {
+  codexCli = {
     installed: false,
     error:
-      'Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+      'Codex 0.130.0 is too old to run here. Update Codex to 0.155.0 or newer, then try again.',
   }
-  await controller.refresh(false, ['claude-code'])
-  assert.deepEqual(probed, ['claude-code'])
+  await controller.refresh(false, ['codex'])
+  assert.deepEqual(probed, ['codex'])
   assert.equal(events.length, 0)
-  assert.match(controller.state().agents['claude-code'].error ?? '', /2\.1\.318/)
+  assert.match(controller.state().agents['codex'].error ?? '', /0\.130\.0/)
 
   // Upgraded on the host: the next refresh starts the agent and clears the stale error.
   probed.length = 0
-  claudeCli = { installed: true, path: '/bin/claude', version: '2.1.326', loggedIn: true }
-  await controller.refresh(false, ['claude-code'])
-  assert.deepEqual(events, [started('claude-code')])
-  assert.equal(controller.state().agents['claude-code'].error, undefined)
+  codexCli = { installed: true, path: '/bin/codex', version: '0.155.0', loggedIn: true }
+  await controller.refresh(false, ['codex'])
+  assert.deepEqual(events, [started('codex')])
+  assert.equal(controller.state().agents['codex'].error, undefined)
   await controller.shutdown()
 })

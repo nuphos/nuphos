@@ -17,7 +17,7 @@ description: "在 Nuphos 中安装、登录与运行 Anthropic Claude Code，支
 
 ## 系统要求与安装
 
-在 Nuphos 中使用 Claude Code 需要 **Claude Code 2.1.326 或更新版本**。较旧的版本无法在启动会话时接收 Nuphos 工具配置，因此 Nuphos 会阻止低于 `2.1.326` 的版本，直到你完成更新。
+Nuphos 搭配最新版 Claude Code 效果最佳。较旧的版本仍可运行，有新版本时 Nuphos 会提示你更新。
 
 从**设置** → **电脑**添加 Claude Code 时，如果缺少 `claude`，Nuphos 会自动安装。如需使用 Anthropic 原生安装程序手动安装或更新：
 
@@ -111,8 +111,8 @@ Nuphos 会在独立的配置文件夹中运行 Claude Code，因此你个人终�
 ## 故障排查
 
 <AccordionGroup>
-  <Accordion title="Nuphos 提示 Claude Code 版本过旧">
-    Nuphos 需要 Claude Code **2.1.326 或更新版本**。请运行上方 Anthropic 的安装命令（若使用 Claude 桌面版内置 CLI，请更新 Claude App）。`nuphos agent` 会在约 30 秒内自动检测更新；在 Nuphos Desktop 上请点击**重新检查**。
+  <Accordion title="Nuphos 提示更新 Claude Code">
+    较旧的 Claude Code 仍会继续运行。要更新时，请运行上方 Anthropic 的安装命令（若使用 Claude 桌面版内置 CLI，请更新 Claude App）。`nuphos agent` 会在约 30 秒内自动检测更新；在 Nuphos Desktop 上请点击**重新检查**。
   </Accordion>
   <Accordion title="在 Docker 运行 claude auth login 后仍显示未登录">
     容器内的 Claude Code 凭据保存在数据卷的独立配置目录中。请改从 Nuphos App 的**设置** → **电脑**登录，或使用 Vault token。

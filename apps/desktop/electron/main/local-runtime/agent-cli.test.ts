@@ -270,27 +270,20 @@ test(
 )
 
 test(
-  'a Claude Code CLI too old to read MCP servers over stdin asks for an update instead of starting',
+  'an older Claude Code still starts, so the update stays an offer',
   { skip: process.platform === 'win32' },
   async (t) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'nuphos-claude-version-'))
-    const file = path.join(dir, 'claude')
 
     t.after(() => rmSync(dir, { recursive: true, force: true }))
-    const probe = (version: string) => {
-      writeFileSync(file, `#!/bin/sh\necho "${version} (Claude Code)"\n`, { mode: 0o700 })
-
-      return probeAgentCli('claude-code', { HOME: dir, PATH: dir }, path.join(dir, 'home'))
-    }
-
-    assert.deepEqual(await probe('2.1.318'), {
-      installed: false,
-      version: '2.1.318',
-      error:
-        'Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+    writeFileSync(path.join(dir, 'claude'), '#!/bin/sh\necho "2.1.310 (Claude Code)"\n', {
+      mode: 0o700,
     })
-    assert.equal((await probe('2.1.326')).installed, true)
-    assert.equal((await probe('2.2.0')).installed, true)
+    const cli = await probeAgentCli('claude-code', { HOME: dir, PATH: dir }, path.join(dir, 'home'))
+
+    assert.equal(cli.installed, true)
+    assert.equal(cli.version, '2.1.310')
+    assert.equal('error' in cli, false)
   },
 )
 
