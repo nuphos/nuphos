@@ -92,7 +92,6 @@ import androidx.compose.ui.semantics.Role
 import ai.nuphos.android.ui.theme.LocalAttention
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
-import ai.nuphos.android.ui.theme.MenuMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.TextStyle
 import ai.nuphos.android.ui.theme.NuphosMotion
@@ -1191,18 +1190,16 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                 )
             },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MenuMotion(menu) {
-                NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (canReply) NuphosMenuItem(text = stringResource(R.string.chats_reply), leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null, tint = it) },
-                        onClick = { menu = false; session.reply(post) })
-                    if (canReact) NuphosMenuItem(text = stringResource(R.string.reactions_add), leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
-                        onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
-                    readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
-                    if (post.text.isNotEmpty()) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
-                        onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
-                    if (post.text.isNotEmpty()) NuphosMenuItem(text = stringResource(R.string.chats_copy), leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, tint = it) },
-                        onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
-                }
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (canReply) NuphosMenuItem(text = stringResource(R.string.chats_reply), leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null, tint = it) },
+                    onClick = { menu = false; session.reply(post) })
+                if (canReact) NuphosMenuItem(text = stringResource(R.string.reactions_add), leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
+                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
+                readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
+                if (post.text.isNotEmpty()) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
+                    onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
+                if (post.text.isNotEmpty()) NuphosMenuItem(text = stringResource(R.string.chats_copy), leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, tint = it) },
+                    onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
             }
             // Name 12 medium in the body color; the Bot tag 10 medium, muted, as iOS (ChannelView.swift:742-761).
             if (first && !mine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
