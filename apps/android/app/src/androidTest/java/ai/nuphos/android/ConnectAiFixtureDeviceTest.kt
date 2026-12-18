@@ -8,6 +8,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -148,6 +149,17 @@ class ConnectAiFixtureDeviceTest {
         inst.uiAutomation.executeShellCommand("screencap -p /sdcard/Download/ai7651-$name.png").let { fd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() } }
     }
 
+    /** The sign-in sheet is a secure window, so the screen capture comes back empty: render its root instead. */
+    private fun shotSheet(name: String) {
+        compose.waitForIdle()
+        val bmp = compose.onAllNodes(isRoot())[1].captureToImage().asAndroidBitmap()
+        val dir = inst.targetContext.getExternalFilesDir("shots")!!.also { it.mkdirs() }
+        val file = java.io.File(dir, "$name.png")
+        file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        inst.uiAutomation.executeShellCommand("cp ${file.absolutePath} /sdcard/Download/ai7651-$name.png")
+            .let { fd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() } }
+    }
+
     private fun tag(t: String) = compose.onNodeWithTag(t)
     private fun waitFor(t: String, ms: Long = 20_000) = compose.waitUntil(ms) { compose.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty() }
 
@@ -206,10 +218,10 @@ class ConnectAiFixtureDeviceTest {
         compose.waitUntil(30_000) { created.isNotEmpty() }
         waitFor("runtime-sign-in-start", 30_000)
         Thread.sleep(1500)
-        shot("signin-$mode")
+        shotSheet("signin-$mode")
         tag("runtime-sign-in-start").performClick()
         Thread.sleep(4000)
-        shot("signin-after-$mode")
+        shotSheet("signin-after-$mode")
     }
 
     @Test fun lightGuideAndSignInScreens() = screens(false)
