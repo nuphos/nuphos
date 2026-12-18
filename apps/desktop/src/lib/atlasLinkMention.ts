@@ -7,6 +7,7 @@
 // instead of a raw URL or a path segment.
 
 import { agentAvatarPick } from './agentAvatarChoices'
+import { hasRawDotSegment, isPlainRouteId } from './app-routes/parseShared.ts'
 import { AGENT_SUBPAGE_SEGMENTS } from './appRoutes'
 import { iconNameForType, svg } from './atlas-link-mention/icons.ts'
 import { initialLabel } from './atlas-link-mention/label.ts'
@@ -33,6 +34,7 @@ export function isAtlasUrl(s: string): boolean {
 }
 
 export function parseAtlasLink(rawUrl: string): MentionTarget | null {
+  if (hasRawDotSegment(rawUrl)) return null
   let url: URL
 
   try {
@@ -45,8 +47,10 @@ export function parseAtlasLink(rawUrl: string): MentionTarget | null {
   const trailingSlash = url.pathname.length > 1 && url.pathname.endsWith('/')
   const segs = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
 
+  if (segs.some((seg) => seg === '.' || seg === '..')) return null
+
   // `/teams/<T>/...`
-  if (segs[0] !== 'teams' || !segs[1]) return null
+  if (segs[0] !== 'teams' || !isPlainRouteId(segs[1])) return null
   const teamId = segs[1]
   const rest = segs.slice(2)
 
@@ -187,7 +191,7 @@ export function parseAtlasLink(rawUrl: string): MentionTarget | null {
   }
 
   // /teams/T/plans/<planId>
-  if (rest[0] === 'plans' && rest[1]) {
+  if (rest[0] === 'plans' && isPlainRouteId(rest[1])) {
     return { type: 'plan', teamId, planId: rest[1] }
   }
 

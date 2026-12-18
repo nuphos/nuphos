@@ -1,12 +1,13 @@
 // Team Boards (#5413): a team's HTML pages and the JSON items they work on, under
 // /teams/:teamId/boards. Viewers read; Editors and Administrators write.
-import { call } from './client'
+import { call } from './client.ts'
+import { requirePathId } from './request-path.ts'
 
-const boards = (teamId: string) => `/teams/${encodeURIComponent(teamId)}/boards`
+const boards = (teamId: string) => `/teams/${requirePathId(teamId, 'teamId')}/boards`
 const board = (teamId: string, boardId: string) =>
-  `${boards(teamId)}/${encodeURIComponent(boardId)}`
+  `${boards(teamId)}/${requirePathId(boardId, 'boardId')}`
 const item = (teamId: string, boardId: string, itemId: string) =>
-  `${board(teamId, boardId)}/items/${encodeURIComponent(itemId)}`
+  `${board(teamId, boardId)}/items/${requirePathId(itemId, 'itemId')}`
 
 export async function teamBoardsList(teamId: string): Promise<unknown> {
   const data = await call<{ boards?: unknown[] }>('GET', boards(teamId))
@@ -64,9 +65,9 @@ export async function teamBoardItemDelete(
   await call('DELETE', item(teamId, boardId, itemId), { version }, { retry: false })
 }
 
-const folders = (teamId: string) => `/teams/${encodeURIComponent(teamId)}/board-folders`
+const folders = (teamId: string) => `/teams/${requirePathId(teamId, 'teamId')}/board-folders`
 const folder = (teamId: string, folderId: string) =>
-  `${folders(teamId)}/${encodeURIComponent(folderId)}`
+  `${folders(teamId)}/${requirePathId(folderId, 'folderId')}`
 
 export async function teamBoardFolders(teamId: string) {
   const data = await call<{ folders: unknown[] }>('GET', folders(teamId))
