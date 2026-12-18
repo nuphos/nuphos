@@ -987,7 +987,7 @@
   "Connect Slack in Settings to enable private notifications.": "请在“设置”中连接 Slack 以启用私信通知。",
   "Connect Supabase through Composio to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings. Write-enabled connections run SQL and Edge Functions with project-level privileges. Access starts with the authorizing member only.": "通过 Composio 连接 Supabase，以读取并更新项目、SQL 迁移、Edge Functions、Storage 与非机密设置。已启用写入的连接会以项目级权限运行 SQL 与 Edge Functions。初始只有授权的成员可以访问。",
   "Connect Trello through Composio to manage boards, lists, cards, labels, checklists, card members and link attachments. Access starts with the authorizing member only.": "通过 Composio 连接 Trello，管理看板、列表、卡片、标签、清单、卡片成员和链接附件。初始仅限授权成员访问。",
-  "Connect Vercel through Composio with Vercel OAuth to inspect and manage projects, deployments, logs, domains and Blob stores. Environment variable read APIs, auth tokens, team membership changes, domain purchases and project deletions stay blocked. Access starts with the authorizing member only.": "通过 Composio 使用 Vercel OAuth 连接 Vercel，以查看和管理项目、部署、日志、域名与 Blob 存储空间。环境变量读取 API、认证令牌、团队成员变更、域名购买与项目删除仍会被阻止。初始只有授权的成员可以访问。",
+  "Connect Vercel with OAuth to inspect and manage projects, deployments, logs, domains and Blob stores. Environment variable read APIs, auth tokens, team membership changes, domain purchases and project deletions stay blocked. Access starts with the authorizing member only.": "使用 OAuth 连接 Vercel，以查看和管理项目、部署、日志、域名与 Blob 存储空间。环境变量读取 API、认证令牌、团队成员变更、域名购买与项目删除仍会被阻止。初始只有授权的成员可以访问。",
   "Connect a Kubernetes cluster": "连接 Kubernetes 集群",
   "Connect a Kubernetes cluster through an outbound-only tunnel.": "通过仅出站连接的隧道连接 Kubernetes 集群。",
   "Connect a channel": "连接频道",
