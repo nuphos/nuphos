@@ -20,8 +20,6 @@ enum WorkspaceAPI {
         let codeSubmitted: Bool?
         /// One step of a sign-in that asks before it authorizes (OpenCode).
         var step: Step? = nil
-        /// The computer is installing the agent's CLI before the sign-in can start.
-        var installing: Bool? = nil
         var pending: Bool { state == "starting" || state == "awaiting_authorization" }
         var url: URL? {
             guard let raw = step?.url ?? authorizationUrl ?? verificationUri, let url = URL(string: raw), url.scheme == "https" else { return nil }
