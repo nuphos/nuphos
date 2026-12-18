@@ -91,7 +91,7 @@ const isProductStateNotice = (n: string) => isUsageLimitNotice(n) || CLAUDE_AUTH
  * so end users are not shown unactionable dashboard paths.
  */
 const PROVIDER_MANAGEMENT_URL =
-  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()]+/giu
+  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()`*\]]+/giu
 const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':'])
 
 export function sanitizeUpstreamErrorText(text: string): string {
@@ -133,15 +133,18 @@ export function isRuntimeAuthRequired(error: unknown): boolean {
 
 export const RUNTIME_USAGE_EXHAUSTED_CODE = 'runtime_usage_exhausted'
 
-const USAGE_EXHAUSTED_NOTICE =
-  'This agent’s provider account has no usage left. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.'
+function usageExhaustedNotice(reason?: string): string {
+  const detail = reason ? ` (${reason})` : ''
+
+  return `This agent’s provider account has no usage left${detail}. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.`
+}
 
 /** The sentence a client shows for a provider that refuses to bill, or undefined. */
 export function runtimeUsageExhaustedMessage(error: unknown): string | undefined {
   const notice = claudeNotice(error)
 
   if (notice && isUsageLimitNotice(notice)) {
-    return sanitizeUpstreamErrorText(notice) === notice ? notice : USAGE_EXHAUSTED_NOTICE
+    return sanitizeUpstreamErrorText(notice) === notice ? notice : usageExhaustedNotice()
   }
   // A caller may wrap the gateway's refusal, so its causes are read too.
   let match: RegExpExecArray | null = null
@@ -154,9 +157,8 @@ export function runtimeUsageExhaustedMessage(error: unknown): string | undefined
   if (!match) return undefined
   // The gateway appends its request id, which means nothing to the user.
   const reason = sanitizeUpstreamErrorText(match[1]?.split(' requestId=')[0]?.trim() ?? '')
-  const detail = reason ? ` (${reason})` : ''
 
-  return `This agent’s provider account has no usage left${detail}. Add credits or wait for its allowance to reset, or switch to another agent, then resend your message.`
+  return usageExhaustedNotice(reason)
 }
 
 /**

@@ -9,8 +9,9 @@ import { SANDBOX_EXPIRED_MESSAGE } from './constants.ts'
 
 import type { Message } from './model.ts'
 
+// Mirrors backend acp-refusal-notice.ts so Desktop also trims URLs in events stored before that fix.
 const PROVIDER_MANAGEMENT_URL =
-  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()]+/giu
+  /https?:\/\/(?:www\.)?openrouter\.ai\/(?:workspaces|keys|settings\/keys)\/[^\s"'<>()`*\]]+/giu
 const TRAILING_PUNCTUATION = new Set(['.', ',', ';', ':'])
 
 function sanitizeUpstreamErrorText(text: string): string {

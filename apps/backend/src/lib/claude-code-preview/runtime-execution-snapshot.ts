@@ -109,22 +109,21 @@ function sanitizeCommands(value: unknown): AgentCommand[] | undefined {
   })
 }
 
+function sanitizeOutcomeValue(value: unknown): unknown {
+  if (typeof value === 'string') return sanitizeUpstreamErrorText(value)
+  if (Array.isArray(value)) return value.map(sanitizeOutcomeValue)
+  if (!value || typeof value !== 'object') return value
+
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, child]) => [
+      key,
+      sanitizeOutcomeValue(child),
+    ]),
+  )
+}
+
 function sanitizeLastOutcome(value: Record<string, unknown>): void {
-  const outcome = value.lastOutcome
-
-  if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome)) return
-  const record = outcome as Record<string, unknown>
-  const error = record.error
-
-  if (!error || typeof error !== 'object' || Array.isArray(error)) return
-  const errorRecord = error as Record<string, unknown>
-
-  if (typeof errorRecord.message !== 'string') return
-  const message = sanitizeUpstreamErrorText(errorRecord.message)
-
-  if (message !== errorRecord.message) {
-    value.lastOutcome = { ...record, error: { ...errorRecord, message } }
-  }
+  if (value.lastOutcome !== undefined) value.lastOutcome = sanitizeOutcomeValue(value.lastOutcome)
 }
 
 export function parseSessionExecutionState(value: Record<string, unknown>): SessionExecutionState {
