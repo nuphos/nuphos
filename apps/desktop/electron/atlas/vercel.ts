@@ -3,7 +3,7 @@ import { call } from './client'
 
 import type { BindingShare } from './binding-access'
 
-// A Vercel account connected through the Vercel integration. No token ever
+// A Vercel account connected through Composio-managed OAuth. No token ever
 // comes back from the backend; the view carries the Vercel account it reached.
 export type VercelIntegration = {
   id: string
