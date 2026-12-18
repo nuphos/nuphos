@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">看板</string>
+    <string name="boards_empty">在聊天中请求为团队制作看板，它会显示在这里。</string>
+    <string name="boards_no_team">加入团队后，团队的看板会显示在这里。</string>
+    <string name="boards_pinned">已置顶</string>
+    <string name="boards_all">所有看板</string>
+    <string name="boards_load_failed">无法加载看板。</string>
+    <string name="boards_folders_failed">无法加载文件夹。</string>
+    <string name="boards_board_failed">无法加载此看板。</string>
+    <string name="boards_deleted">此看板已删除。</string>
+    <string name="boards_reload">重新加载</string>
+</resources>

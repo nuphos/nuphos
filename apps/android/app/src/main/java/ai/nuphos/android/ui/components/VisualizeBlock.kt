@@ -85,7 +85,7 @@ internal object Visualize {
     /** A link the page may hand the app to open. */
     fun acceptLink(url: String?): String? = url?.takeIf { it.length <= LINK_MAX && LINK.containsMatchIn(it) }
 
-    private fun cssVars(vars: Map<String, String>) = vars
+    internal fun cssVars(vars: Map<String, String>) = vars
         .filter { (name, value) -> CSS_NAME.matches(name) && value.none { it in ";{}<>" } }
         .entries.joinToString(";") { (name, value) -> "$name:$value" }
 
@@ -178,7 +178,7 @@ root.setAttribute('data-theme',api.theme);
             themeStyle(dark, vars) + "<script>$SANDBOX_HARDENING</script><script>${BRIDGE.replace("__THEME__", if (dark) "dark" else "light")}</script></head>" +
             stripResourceHints(html)
 
-    private val VIEWPORT = Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE)
+    internal val VIEWPORT = Regex("<meta[^>]*name\\s*=\\s*[\"']?viewport", RegexOption.IGNORE_CASE)
     private val LINK_TAG = Regex("<link\\b(?:\"[^\"]*\"|'[^']*'|[^>\"'])*>", RegexOption.IGNORE_CASE)
     private val HINT = Regex("(?<![\\w-])rel\\s*=\\s*(?:\"[^\"]*|'[^']*|[^\\s\"'>]*)(?<![\\w-])(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)(?![\\w-])", RegexOption.IGNORE_CASE)
 
