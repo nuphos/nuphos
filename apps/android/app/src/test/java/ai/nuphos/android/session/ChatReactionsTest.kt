@@ -30,8 +30,7 @@ class ChatReactionsTest {
 
     @Test fun aMessageWithoutReactionsHasNoRowButOffersOneOnALongPress() {
         val rows = ChatRow.rows(listOf(user("u1"), reply("a1")), reactable = true)
-        // Only the reply's read-aloud button (#6007) has a row; there are no emoji in it.
-        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false, readAloud = true)), rows.filterIsInstance<ChatRow.Reactions>())
+        assertEquals(emptyList<ChatRow.Reactions>(), rows.filterIsInstance<ChatRow.Reactions>())
         assertEquals(listOf("u1", "a1"), offered(rows))
         // A read-only viewer is offered nothing.
         assertEquals(emptyList<String>(), offered(ChatRow.rows(listOf(user("u1"), reply("a1")))))
@@ -42,7 +41,7 @@ class ChatReactionsTest {
         val theirs = reply("a1").copy(reactions = listOf(MessageReaction("🎉", listOf(ann))))
         val rows = ChatRow.rows(listOf(mine, theirs), reactable = true).filterIsInstance<ChatRow.Reactions>()
         assertEquals(listOf(ChatRow.Reactions("reactions.u1", "u1", mine.reactions, mine = true),
-            ChatRow.Reactions("reactions.a1", "a1", theirs.reactions, mine = false, readAloud = true)), rows)
+            ChatRow.Reactions("reactions.a1", "a1", theirs.reactions, mine = false)), rows)
     }
 
     @Test fun theViewersReactionShowsARowBeforeTheServerHasIt() = runTest {
@@ -52,7 +51,7 @@ class ChatReactionsTest {
         runCurrent()
         val rows = ChatRow.rows(messages, reactable = true, shownReactions = { drafts.shown(it.id, it.reactions) })
         // The row keeps the server's copy; the viewer's change is laid over it when shown.
-        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false, readAloud = true)), rows.filterIsInstance<ChatRow.Reactions>())
+        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false)), rows.filterIsInstance<ChatRow.Reactions>())
         saving.cancel()
     }
 
@@ -84,20 +83,7 @@ class ChatReactionsTest {
     @Test fun aReadOnlyViewerSeesOnlyReactionsThatExist() {
         val reacted = reply("a1").copy(reactions = listOf(MessageReaction("👍", listOf(ann))))
         val rows = ChatRow.rows(listOf(user("u1"), reacted)).filterIsInstance<ChatRow.Reactions>()
-        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", reacted.reactions, mine = false, readAloud = true)), rows)
-    }
-
-    /** #6007: every finished reply with words gets the read-aloud button under it, whoever views it; others get none. */
-    @Test fun onlyAFinishedReplyWithWordsGetsTheReadAloudButton() {
-        val readOnly = ChatRow.rows(listOf(user("u1"), reply("a1"))).filterIsInstance<ChatRow.Reactions>()
-        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", emptyList(), mine = false, readAloud = true)), readOnly)
-        // A reply of only a tool call has nothing to read.
-        val call = ChatPart.Tool(toolCallId = "ls", toolName = "terminal", isDynamic = false, state = ChatPart.Tool.State.OutputAvailable)
-        val tools = ChatRow.rows(listOf(user("u1"), ChatMessage(id = "a1", parts = listOf(call))), reactable = true)
-        assertEquals(emptyList<ChatRow.Reactions>(), tools.filterIsInstance<ChatRow.Reactions>().filter { it.readAloud })
-        // A person's message never gets one.
-        val mine = user("u1").copy(reactions = listOf(MessageReaction("👍", listOf(ann))))
-        assertFalse(ChatRow.rows(listOf(mine), reactable = true).filterIsInstance<ChatRow.Reactions>().single().readAloud)
+        assertEquals(listOf(ChatRow.Reactions("reactions.a1", "a1", reacted.reactions, mine = false)), rows)
     }
 
     @Test fun aReactionFromElsewhereShowsWithoutANewMessage() = runTest {
