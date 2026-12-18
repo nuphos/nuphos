@@ -9,7 +9,7 @@ A connector is a link between Nuphos and another service. See
 
 Vercel connects with **OAuth**: you sign in to Vercel in your browser and approve
 access. You never copy or paste a key. Nuphos never sees your Vercel password or
-token; Composio holds the OAuth grant and Nuphos proxies allow-listed tool calls
+token; Nuphos renews short-lived tokens itself and proxies allow-listed tool calls
 without handing tokens to the Bot.
 
 Connections added from the Desktop app support curated read and write actions within
@@ -104,7 +104,8 @@ removes the old connection.
   integration, then have an Admin reconnect Vercel and remove the old
   connection.
 - **The Bot says Vercel needs to reconnect.** Vercel no longer accepts the
-  connection. An Admin connects Vercel again, then removes the old
+  connection, or the connection was made before Nuphos renewed Vercel tokens
+  itself. An Admin connects Vercel again, then removes the old
   connection.
 - **The Bot says Vercel denied the call (`vercel_permission_denied`).** The
   connection or your Vercel account lacks the permission or scope for that
@@ -118,7 +119,8 @@ removes the old connection.
   connection doesn't cover. Connect again and pick that team.
 - **You see "Could not connect Vercel".** Choose **Authorize Vercel** again. If
   you run your own Nuphos server, it must be reachable over HTTPS with
-  `NUPHOS_COMPOSIO_API_KEY` and your deployment's own Vercel OAuth app configured.
+  your deployment's own Vercel integration configured (see
+  [Helm](/developers/helm)).
 
 ## Remove the connection
 

@@ -9,12 +9,16 @@ import { useModels } from '@/lib/test/doubles/models'
 
 import type { AgentVars } from '@/routes/agent-sessions/shared'
 
-// A binding with an installation id runs against Vercel directly. The Vercel
-// API here is a local stand-in; no Composio fetch is stubbed because none may happen.
+// The session route against a local stand-in for the Vercel API.
 const TEAM = new ObjectId()
+const OTHER_TEAM = new ObjectId()
 const MEMBER = new ObjectId().toHexString()
 const BINDING = new ObjectId()
 let writeEnabled: boolean | undefined
+let selected: string[] | undefined
+let allowList: string[] | undefined
+let currentTeam = TEAM
+let legacy = false
 let tokenName: string
 let rejectAuth: string | null
 let rest: { status: number; body: unknown }
@@ -29,28 +33,29 @@ const saved = { ...vercel }
 
 useModels({
   teamByosBindings: () => ({
-    findOne: async () => ({
-      _id: TEAM,
-      vercelIntegrations: [
-        {
-          id: BINDING,
-          label: 'Direct account',
-          handle: 'direct',
-          email: null,
-          authorizedBy: MEMBER,
-          composioAccountId: '',
-          composioUserId: '',
-          installationId: 'icfg_direct',
-          ...(writeEnabled === undefined ? {} : { writeEnabled }),
-          createdAt: new Date(),
-          access: { memberAllowList: [MEMBER], updatedAt: new Date(), updatedBy: MEMBER },
-        },
-      ],
-    }),
+    findOne: async (filter: { _id: ObjectId }) =>
+      !filter._id.equals(TEAM)
+        ? null
+        : {
+            _id: TEAM,
+            vercelIntegrations: [
+              {
+                id: BINDING,
+                label: 'Direct account',
+                handle: 'direct',
+                email: null,
+                authorizedBy: MEMBER,
+                ...(legacy ? {} : { installationId: 'icfg_direct' }),
+                ...(writeEnabled === undefined ? {} : { writeEnabled }),
+                createdAt: new Date(),
+                access: { memberAllowList: allowList, updatedAt: new Date(), updatedBy: MEMBER },
+              },
+            ],
+          },
   }),
 })
 useAgentSessionsShared({
-  getAgentCredentialAccess: async () => ({ vercelIntegrationIds: [BINDING.toHexString()] }),
+  getAgentCredentialAccess: async () => ({ vercelIntegrationIds: selected }),
 })
 const { vercelScoped } = await import('./vercel')
 
@@ -98,6 +103,10 @@ afterAll(() => {
 })
 beforeEach(() => {
   writeEnabled = false
+  selected = [BINDING.toHexString()]
+  allowList = [MEMBER]
+  currentTeam = TEAM
+  legacy = false
   tokenName = 'tok_direct'
   rejectAuth = null
   rest = { status: 200, body: { ok: true } }
@@ -109,7 +118,7 @@ function execute(body: unknown) {
 
   app.onError(errorHandler)
   app.use('*', async (c, next) => {
-    c.set('teamId' as never, TEAM.toHexString() as never)
+    c.set('teamId' as never, currentTeam.toHexString() as never)
     c.set('userId', MEMBER)
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
@@ -124,6 +133,60 @@ function execute(body: unknown) {
 }
 
 const read = { tool: 'VERCEL_GET_DEPLOYMENT', arguments: { idOrUrl: 'dpl_1' } }
+
+describe('session-scoped access', () => {
+  test.each([[[]], [undefined]])('denies missing and empty selection (%j)', async (value) => {
+    selected = value
+    expect((await execute(read)).status).toBe(403)
+    expect(seen).toHaveLength(0)
+  })
+  test('denies member access removed after selection, or a missing allow-list', async () => {
+    allowList = []
+    expect((await execute(read)).status).toBe(403)
+    allowList = undefined
+    expect((await execute(read)).status).toBe(403)
+    expect(seen).toHaveLength(0)
+  })
+  test('does not look up a binding in another team', async () => {
+    currentTeam = OTHER_TEAM
+    expect((await execute(read)).status).toBe(404)
+    expect(seen).toHaveLength(0)
+  })
+  test('refuses a caller-chosen installation or a URL in place of an id', async () => {
+    expect((await execute({ ...read, installationId: 'icfg_other' })).status).toBe(400)
+    const url = await execute({
+      tool: 'VERCEL_GET_DEPLOYMENT',
+      arguments: { idOrUrl: 'https://evil.example/v1/env' },
+    })
+
+    expect(url.status).toBe(400)
+    expect(await url.text()).toContain('vercel_arguments_not_allowed')
+    expect(seen).toHaveLength(0)
+  })
+  test.each([
+    'VERCEL_GET_PROJECT_ENV',
+    'VERCEL_LIST_ENV_VARIABLES',
+    'VERCEL_CREATE_AUTH_TOKEN',
+    'VERCEL_EXECUTE_SANDBOX_COMMAND',
+    'VERCEL_INVITE_USER_TO_TEAM',
+    'VERCEL_DELETE_PROJECT',
+    'VERCEL_DELETE_CONFIGURATION',
+  ])('refuses unapproved tool %s with 400 before any Vercel request', async (tool) => {
+    const response = await execute({ tool, arguments: {} })
+
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain('vercel_tool_not_allowed')
+    expect(seen).toHaveLength(0)
+  })
+  test('a binding saved before direct calls must reconnect', async () => {
+    legacy = true
+    const response = await execute(read)
+
+    expect(response.status).toBe(403)
+    expect(await response.text()).toContain('vercel_reconnect_required')
+    expect(seen).toHaveLength(0)
+  })
+})
 
 describe('direct Vercel execution', () => {
   test('calls Vercel with the renewed token and the installation team', async () => {

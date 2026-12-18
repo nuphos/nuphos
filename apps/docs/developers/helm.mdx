@@ -548,14 +548,26 @@ every key and its fallback.
 
 ### Microsoft 365, Figma, Trello and others through Composio
 
-Outlook, Outlook Calendar, OneDrive, Microsoft Teams, Figma, Trello, Supabase,
-Vercel and Canva connect through [Composio](https://composio.dev). There is no
+Outlook, Outlook Calendar, OneDrive, Microsoft Teams, Figma, Trello, Supabase
+and Canva connect through [Composio](https://composio.dev). There is no
 Microsoft app to create.
 
 | Variable | Needed | Value |
 | --- | --- | --- |
 | `NUPHOS_COMPOSIO_API_KEY` | Yes | Your Composio API key. It turns all of these connectors on. |
 | `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | For triggers | The `whsec_...` secret Composio shows for a webhook sent to `https://api.example.com/webhooks/composio` |
+
+### Vercel
+
+Vercel connects through your own Vercel integration. Create it in the Vercel
+Integrations Console with the Redirect URL `https://api.example.com/vercel-app/setup`
+and keep its **Access Tokens** setting on.
+
+| Variable | Needed | Value |
+| --- | --- | --- |
+| `VERCEL_CLIENT_ID` | Yes | The integration's client ID |
+| `VERCEL_CLIENT_SECRET` | Yes | The integration's client secret |
+| `VERCEL_INTEGRATION_SLUG` | Yes | The slug in `vercel.com/integrations/<slug>` |
 
 ### Meetings
 
