@@ -96,7 +96,7 @@ class RuntimeRemovalTest {
         assertNull(RuntimeRemoval.localRemovalId(cloud))
     }
 
-    @Test fun permissionGatingMatchesDesktopAndFailClosedAccess() {
+    @Test fun permissionGatingMatchesDesktop() {
         val runtime = local("codex", id = "r1", deviceId = "mac")
 
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = true)))
@@ -104,9 +104,9 @@ class RuntimeRemovalTest {
         // Offline computers are still removable (queued on backend with force=true).
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "owner", online = false)))
         assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "manage", online = false)))
-        // Use-only, missing access, and unlisted devices cannot remove.
-        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true)))
-        assertFalse(RuntimeRemoval.canRemove(runtime, device(access = null, online = true)))
+        // Everyone a listed computer is shared with removes its runtimes, as on Desktop (#7593); an unlisted one cannot.
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = "use", online = true)))
+        assertTrue(RuntimeRemoval.canRemove(runtime, device(access = null, online = true)))
         assertFalse(RuntimeRemoval.canRemove(runtime, device = null))
         // Already deleting runtimes are never removable.
         assertFalse(RuntimeRemoval.canRemove(runtime.copy(deleting = true), device(access = "owner", online = true)))

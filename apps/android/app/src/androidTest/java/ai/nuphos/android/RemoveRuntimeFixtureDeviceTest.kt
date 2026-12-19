@@ -33,8 +33,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Removing a computer (`local`) runtime from Computers & runtimes: confirmation dialog,
- * cancellation, live list refresh after removal, offline `force=true` removal, permission
- * gating for use-only/unknown computers, and inline error handling. Synthetic HTTP only.
+ * cancellation, live list refresh after removal, offline `force=true` removal, removal on
+ * computers shared with the viewer, and inline error handling. Synthetic HTTP only.
  */
 @RunWith(AndroidJUnit4::class)
 class RemoveRuntimeFixtureDeviceTest {
@@ -87,6 +87,8 @@ class RemoveRuntimeFixtureDeviceTest {
                         500 to """{"error":{"message":"$err"}}"""
                     } else {
                         when {
+                            path.contains("/teammate-mac/") -> removedIds += teammateId
+                            path.contains("/unknown-mac/") -> removedIds += unknownId
                             path.endsWith("/agents/$codexInstance") -> removedIds += codexId
                             path.endsWith("/agents/claude-code") -> removedIds += claudeId
                             path.endsWith("/agents/$agyInstance") -> removedIds += agyId
@@ -252,24 +254,36 @@ class RemoveRuntimeFixtureDeviceTest {
         compose.onNodeWithTag("runtime-row-$agyId").assertExists()
     }
 
-    @Test fun useOnlyAndUnknownAccessComputersDoNotOfferRemove() {
+    /** Everyone a listed computer is shared with removes its runtimes, as on Desktop (#7593): `use` and an unnamed access level. */
+    @Test fun sharedAndUnknownAccessComputersOfferRemove() {
         showRuntimes("runtime-row-$teammateId")
         compose.onNodeWithTag("runtime-row-$teammateId").performClick()
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(compose.activity.getString(R.string.agent_ask_owner_sign_in)).fetchSemanticsNodes().isNotEmpty()
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("remove-runtime-button").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: ComposeTimeoutException) {
+            fail("A computer shared with you at use does not offer Remove runtime")
         }
-        compose.onNodeWithTag("remove-runtime-button").assertDoesNotExist()
-        compose.onNodeWithText(compose.activity.getString(R.string.done)).performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.agent_ask_owner_sign_in)).assertDoesNotExist()
+        compose.onNodeWithTag("remove-runtime-button").performScrollTo().performClick()
+        compose.onNodeWithText("Remove Claude Code in Robin's Mac?").assertIsDisplayed()
+        compose.onNodeWithTag("remove-runtime-confirm").performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(compose.activity.getString(R.string.agent_ask_owner_sign_in)).fetchSemanticsNodes().isEmpty()
+            compose.onAllNodesWithTag("remove-runtime-button").fetchSemanticsNodes().isEmpty() &&
+                compose.onAllNodesWithTag("runtime-row-$teammateId").fetchSemanticsNodes().isEmpty()
         }
 
         compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-$unknownId"))
         compose.onNodeWithTag("runtime-row-$unknownId").performClick()
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(compose.activity.getString(R.string.agent_ask_owner_sign_in)).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("remove-runtime-button").assertDoesNotExist()
-        assertTrue(deleteCalls.isEmpty())
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("remove-runtime-button").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("remove-runtime-button").performScrollTo().performClick()
+        compose.onNodeWithTag("remove-runtime-confirm").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-row-$unknownId").fetchSemanticsNodes().isEmpty() }
+        assertEquals(
+            listOf(
+                "/agent/devices/teammate-mac/agents/claude-code?teamId=${team.id}",
+                "/agent/devices/unknown-mac/agents/codex?teamId=${team.id}",
+            ),
+            deleteCalls.toList(),
+        )
     }
 }

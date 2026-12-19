@@ -19,8 +19,6 @@
     <string name="software_cli_updated">อัปเดต %1$s แล้ว</string>
     <string name="software_cli_updated_body">ส่งข้อความเพื่อทำงาน %1$s ที่หยุดไปต่อ งานใหม่จะใช้ %2$s</string>
     <string name="software_up_to_date_body">Nuphos และ CLI เป็นเวอร์ชันล่าสุดแล้ว</string>
-    <string name="software_available">มีอัปเดต</string>
-    <string name="software_ask_manager">ขอให้ผู้ที่จัดการคอมพิวเตอร์เครื่องนี้อัปเดต</string>
     <string name="software_restarts_only">รีสตาร์ตเฉพาะ %1$s</string>
     <string name="software_restarts_only_others">รีสตาร์ตเฉพาะ %1$s %2$s และงานของพวกมันยังทำต่อ</string>
     <string name="software_footnote">การอัปเดต CLI หนึ่งตัวจะรีสตาร์ตเฉพาะ CLI นั้น และหยุดเฉพาะงานที่ทำอยู่ของมัน รันไทม์ Nuphos จะรีสตาร์ต Nuphos และหยุดงานทั้งหมดที่ทำอยู่บน %1$s</string>

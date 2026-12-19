@@ -14,9 +14,11 @@ class RuntimeInventoryParityTest {
     @Test fun destinationsRespectExplicitBoxAccessAndWorkspaceRole() {
         assertEquals(InventoryDestination.ProviderSignIn, inventoryDestination(cloud,true,emptyList()))
         assertEquals(InventoryDestination.AdministratorInstructions, inventoryDestination(cloud,false,emptyList()))
-        for (h in listOf(host,host.copy(box=null),host.copy(box=null,access="owner")))
+        // Whoever a running computer is listed for signs its runtime in (#7535).
+        for (h in listOf(host,host.copy(box=null),host.copy(box=null,access="owner"),host.copy(access="use"),host.copy(access=null),host.copy(box=null,access="use")))
             assertEquals(InventoryDestination.ProviderSignIn, inventoryDestination(local,false,listOf(h)))
-        for (h in listOf(host.copy(access="use"),host.copy(access=null),host.copy(box=null,access="use"),host.copy(online=false),host.copy(box=null,online=false),host.copy(box=RuntimeDevice.Box("paused"))))
+        assertEquals(InventoryDestination.HostInstructions, inventoryDestination(local,true,emptyList()))
+        for (h in listOf(host.copy(online=false),host.copy(box=null,online=false),host.copy(box=RuntimeDevice.Box("paused"))))
             assertEquals(InventoryDestination.HostInstructions,inventoryDestination(local,true,listOf(h)))
         assertEquals(InventoryDestination.Unavailable,inventoryDestination(cloud.copy(deleting=true),true,emptyList()))
     }

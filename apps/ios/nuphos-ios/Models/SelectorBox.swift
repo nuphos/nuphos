@@ -45,13 +45,9 @@ struct AgentDevice: Decodable, Sendable {
     /// running whatever its host says, so its own state alone decides for it.
     var running: Bool { online == true && (box.map { $0.state == "running" } ?? true) }
 
-    /// Desktop's `canManage`: a member who may only use a computer sees it without the
-    /// controls the backend would refuse. A team role grants nothing here (box-access.ts).
-    var canManage: Bool { access != "use" }
-
-    /// Desktop's `canAddAgent`: a new runtime goes on a running computer the viewer
-    /// manages, since adding one configures that computer.
-    var canAddRuntime: Bool { running && canManage }
+    /// Desktop's `canAddAgent`: a new runtime goes on a running computer in the viewer's
+    /// device list, theirs or shared with them (#7535).
+    var canAddRuntime: Bool { running }
 }
 
 /// How the conversation's computer stands right now, as its chat tells it.
@@ -100,26 +96,26 @@ struct SelectorBox: Identifiable {
         return groups
     }
 
-    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by those who
-    /// manage the computer, from wherever they are; a team runtime by an administrator.
+    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by anyone the
+    /// computer is listed for, from wherever they are; a team runtime by an administrator.
     func canSignIn(_ runtime: RuntimeInstance, administrator: Bool) -> Bool {
         Self.canSignIn(local: runtime.local != nil, device: device, administrator: administrator)
     }
 
     /// Desktop's `editsRuntime(instance, managesRuntime(...))` for computer runtimes:
-    /// anyone who manages a computer can remove its runtimes (online or offline).
+    /// anyone the computer is listed for can remove its runtimes (online or offline).
     /// Team (cloud) runtimes stay in `AgentDetailView`.
     func canRemove(_ runtime: RuntimeInstance) -> Bool {
         Self.canRemove(runtime, device: device)
     }
 
     static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?) -> Bool {
-        runtime.local != nil && device?.canManage == true
+        runtime.local != nil && device != nil
     }
 
     /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).
     static func canSignIn(local: Bool, device: AgentDevice?, administrator: Bool) -> Bool {
-        if local { return device?.canManage == true }
+        if local { return device != nil }
         return administrator
     }
 

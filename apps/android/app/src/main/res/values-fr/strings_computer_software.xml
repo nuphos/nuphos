@@ -19,8 +19,6 @@
     <string name="software_cli_updated">%1$s mis à jour</string>
     <string name="software_cli_updated_body">Envoyez un message pour reprendre une Tâche %1$s arrêtée. Les nouvelles Tâches utilisent %2$s.</string>
     <string name="software_up_to_date_body">Nuphos et ses CLI sont à jour.</string>
-    <string name="software_available">Mises à jour disponibles</string>
-    <string name="software_ask_manager">Demandez à la personne qui gère cet ordinateur de le mettre à jour.</string>
     <string name="software_restarts_only">Redémarre uniquement %1$s.</string>
     <string name="software_restarts_only_others">Redémarre uniquement %1$s. %2$s et leurs Tâches continuent.</string>
     <string name="software_footnote">Mettre à jour une CLI ne redémarre que cette CLI : seules ses Tâches en cours s’arrêtent. Runtime Nuphos redémarre Nuphos et arrête chaque Tâche en cours sur %1$s.</string>
