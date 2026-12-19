@@ -60,6 +60,8 @@ final class DesktopSession {
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var ready = false
+    /// The desktop has shown a picture on this connection.
+    @ObservationIgnored private var shown = false
     @ObservationIgnored private var buttons: UInt8 = 0
     @ObservationIgnored private var movePending = false
     @ObservationIgnored private var wheel = CGSize.zero
@@ -123,25 +125,40 @@ final class DesktopSession {
         latched = []
     }
 
+    /// How long a connection has to show its first picture. A computer that is off, or whose host
+    /// is gone, accepts the socket and then says nothing, so waiting longer only spins.
+    static let firstPicture = Duration.seconds(8)
+
+    struct Unreachable: LocalizedError {
+        var errorDescription: String? { "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again." }
+    }
+
+    /// Reconnects while the desktop has shown a picture; a connection that never shows one is a failure.
     private func run() async {
-        var failures = 0
         while !Task.isCancelled {
             phase = .connecting
-            let started = Date()
+            shown = false
+            var failure: Error = Unreachable()
             do {
-                try await connect()
+                try await withThrowingTaskGroup(of: Void.self) { group in
+                    group.addTask { try await self.connect() }
+                    group.addTask {
+                        try await Task.sleep(for: Self.firstPicture)
+                        if await !MainActor.run(body: { self.shown }) { throw Unreachable() }
+                    }
+                    while try await group.next() != nil {}
+                }
             } catch {
                 if Task.isCancelled || error is CancellationError { return }
-                if Date().timeIntervalSince(started) > 10 { failures = 0 }
-                failures += 1
-                if failures > 6 || error is RFBClient.Failure || error is OpenFailure {
-                    phase = .failed(error.localizedDescription)
-                    return
-                }
+                failure = error
             }
             ready = false
             controlling = false
-            try? await Task.sleep(for: .seconds(min(15, 1 << max(0, failures - 1))))
+            if !shown {
+                phase = .failed((failure is RFBClient.Failure || failure is OpenFailure ? failure : Unreachable()).localizedDescription)
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
         }
     }
 
@@ -274,6 +291,7 @@ final class DesktopSession {
         ready = true
         screenSize = CGSize(width: width, height: height)
         if pointer == .zero { pointer = CGPoint(x: width / 2, y: height / 2) }
+        shown = true
         phase = .live
         sendFit()
         if takesOver {
