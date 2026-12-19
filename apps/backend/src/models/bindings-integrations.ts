@@ -273,7 +273,7 @@ export type PosthogIntegrationBinding = {
 export type PlaudAccountBinding = {
   id: ObjectId
   label: string
-  // Plaud's stable user id from /open/third-party/users/current.
+  // Plaud's stable user id from the get_current_user MCP tool.
   plaudUserId: string
   userName: string | null
   userEmail: string | null
