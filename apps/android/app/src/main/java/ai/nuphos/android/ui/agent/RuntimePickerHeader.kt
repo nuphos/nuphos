@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.agent
 
+import androidx.compose.ui.res.painterResource
+import ai.nuphos.android.ui.components.NuphosCloseButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
@@ -11,9 +16,10 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun RuntimePickerHeader(title: String = stringResource(R.string.agent_choose_runtime), enabled: Boolean = true, onClose: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 56.dp), style = MaterialTheme.typography.titleMedium)
-        ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.agent_close_runtime_picker), enabled = enabled,
-            modifier = Modifier.align(Alignment.CenterStart))
-    }
+    NuphosSheetHeader(
+        title = title,
+        leading = {
+            NuphosCloseButton(onClick = onClose, enabled = enabled, contentDescription = stringResource(R.string.agent_close_runtime_picker))
+        },
+    )
 }
