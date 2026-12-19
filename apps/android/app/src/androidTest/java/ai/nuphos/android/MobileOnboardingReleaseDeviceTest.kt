@@ -143,7 +143,7 @@ class MobileOnboardingReleaseDeviceTest {
             """{"devices":[{"deviceId":"box-1","label":"Computer 1","online":true,"access":"owner","box":{"state":"$state"}}]}"""
         }
         "GET teams/$NEW_TEAM/agent-runtimes" -> 200 to (if (boxState == "running" && devicePolls >= 2)
-            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}},{"id":"rt-codex","provider":"codex","label":"Codex","status":"active","kind":"managed","local":{"deviceId":"box-1","signedIn":true}}]}"""
+            """{"runtimes":[{"id":"rt-opencode","provider":"opencode","label":"OpenCode","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}},{"id":"rt-codex","provider":"codex","label":"Codex","status":"active","kind":"external","local":{"deviceId":"box-1","signedIn":true}}]}"""
         else """{"runtimes":[]}""")
         "POST agent/bot-imports/preview" -> 200 to """{"id":"batch-1","items":[{"key":"nuphos-guide","sessionId":"bot-1","state":"staged"}]}"""
         "POST agent/bot-imports/batch-1/apply" -> 200 to applied
