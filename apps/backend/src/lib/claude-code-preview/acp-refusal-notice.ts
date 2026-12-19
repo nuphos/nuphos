@@ -172,6 +172,9 @@ const PROVIDER_THROTTLED = [
   /\b429 Too Many Requests\b/iu,
   /\brate[_ -]?limit(?:ed|_error| exceeded| reached)?\b/iu,
   /\boverloaded_error\b/iu,
+  // A runtime relaying the provider's bare status: OpenCode's `turn failed: 429: {…}`, a gateway's
+  // `The model provider refused the request: 429: {…}`.
+  /\b(?:turn failed|refused the request): 429\b/u,
 ]
 
 export function isUpstreamRateLimit(error: unknown): boolean {
