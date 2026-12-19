@@ -2,20 +2,21 @@ import clsx from 'clsx'
 import { useRef, useState } from 'react'
 
 import { t } from '../../i18n'
-import { BOT_AVATARS, botAvatarLabel } from '../../lib/botAvatars'
+import { BOT_AVATARS, botAvatarLabel, botAvatarName } from '../../lib/botAvatars'
 
 import { BotAvatarImage } from './BotAvatarImage'
 
 import type { BotAvatarFile } from '../../lib/botAvatars'
 import type React from 'react'
 
-/** Every bot avatar as one radio group; arrow keys move through the grid. */
+/** Every bot avatar this team may pick as one radio group; arrow keys move through the grid. */
 export function AgentAvatarGrid({
   value,
   onChange,
   onPreview,
   columns = 7,
   start = false,
+  hidden,
 }: {
   /** Absent when no character is picked, as for a Bot wearing a photo. */
   value?: BotAvatarFile
@@ -25,12 +26,15 @@ export function AgentAvatarGrid({
   columns?: number
   /** Lines the grid up with the fields above it instead of centring it. */
   start?: boolean
+  /** Names this team cannot pick, left out of the grid. */
+  hidden?: ReadonlySet<string>
 }) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
-  const [focused, setFocused] = useState(value ? BOT_AVATARS.indexOf(value) : 0)
+  const files = BOT_AVATARS.filter((file) => !hidden?.has(botAvatarName(file)))
+  const [focused, setFocused] = useState(value ? Math.max(files.indexOf(value), 0) : 0)
 
   function move(event: React.KeyboardEvent) {
-    const last = BOT_AVATARS.length - 1
+    const last = files.length - 1
     const steps: Partial<Record<string, number>> = {
       ArrowRight: focused + 1,
       ArrowLeft: focused - 1,
@@ -47,7 +51,7 @@ export function AgentAvatarGrid({
 
     // Radio groups select as focus moves, so the preview follows the keys.
     setFocused(index)
-    onChange(BOT_AVATARS[index])
+    onChange(files[index])
     tiles.current[index]?.focus()
   }
 
@@ -60,7 +64,7 @@ export function AgentAvatarGrid({
       className={clsx('grid gap-1', !start && 'justify-center')}
       style={{ gridTemplateColumns: `repeat(${String(columns)}, 2.5rem)` }}
     >
-      {BOT_AVATARS.map((file, index) => {
+      {files.map((file, index) => {
         const selected = file === value
 
         return (

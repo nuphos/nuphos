@@ -21,11 +21,14 @@ export function BotAvatarImage({
   looping = false,
   className,
   style,
+  onPointerEnter,
 }: {
   file: BotAvatarFile
   looping?: boolean
   className?: string
   style?: React.CSSProperties
+  /** Called with the same pointing that plays the loop, e.g. to light its scene. */
+  onPointerEnter?: (event: React.PointerEvent) => void
 }) {
   const reduceMotion = useReducedMotion() ?? false
   const loop = looping && !reduceMotion
@@ -92,7 +95,10 @@ export function BotAvatarImage({
       src={moving ?? `/bot-avatars/${file}`}
       alt=""
       draggable={false}
-      onPointerEnter={() => void playOnce()}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event)
+        void playOnce()
+      }}
       className={className}
       style={style}
     />

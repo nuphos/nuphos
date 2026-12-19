@@ -186,6 +186,7 @@ class BotsTest {
     }
     @Test fun aFaceThisBuildDoesNotShipIsNotNamed() {
         assertEquals("05-rembrandt.svg", BotAvatars.named("05-rembrandt"))
+        assertEquals("30-christmas-napoleon.svg", BotAvatars.named("30-christmas-napoleon"))
         assertNull(BotAvatars.named("99-unknown"))
     }
 }

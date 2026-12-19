@@ -194,6 +194,19 @@ Bot 可以用照片当头像，取代脸孔和背景。
 
 新照片会立即生效，无需选择 **保存**。
 
+## 限制可以选用的头像与背景
+
+所有内置头像与背景默认都能让每个人选用。如果你[部署自己的 Nuphos 服务器](/zh-Hans/developers/self-host)，可以在后端设置 `NUPHOS_BOT_AVATAR_AVAILABILITY` 限制其中几款，例如季节限定款。它的值是 JSON，把头像或背景名称对应到谁可以选用、什么时候可以选用：
+
+```json
+{ "30-christmas-napoleon": { "from": "2026-12-01T00:00:00Z", "until": "2027-01-07T00:00:00Z" } }
+```
+
+- `teams` 列出可以选用的团队 ID。省略时所有团队都能选用。
+- `from` 与 `until` 是 ISO 8601 时间。超出这段时间，任何人都不能选用。
+
+受限的头像或背景不会出现在选择器中，服务器也会拒绝。已经在使用的 Bot 会保留，直到改成别的。使用 Helm 时，把它加到 `backend.extraEnv`。Docker Compose 和 Railway 不会从 `.env` 传递这个变量，请把它加到 `docker-compose.yml` 或 `.railway/railway.ts` 的 `backend` 服务。
+
 ## 让队友使用你的 Bot
 
 新的 Bot 默认是私有的：只有你能和它对话。打开 **公开** 后，队友就能找到它，并把它加入他们的群聊。**群聊**是多位队友和 Bot 一起交谈的聊天。
