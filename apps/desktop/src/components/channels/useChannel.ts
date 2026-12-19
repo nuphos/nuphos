@@ -15,7 +15,7 @@ import { listedConversation } from './channelShared.ts'
 import type { AgentConversation, AgentConversationDetail, ChannelAgent } from '../../api'
 import type { QueryClient, QueryState } from '@tanstack/react-query'
 
-// Only for a backend that predates the push of changes (agentChanges.ts, #3914).
+// While the push of changes is not up (agentChanges.ts).
 const POLL_MS = 4_000
 // With the push up, a chat with Bots in it still reads who is here this often: no push says
 // that a Bot's computer came back, only the presence its agents list carries (#6843).

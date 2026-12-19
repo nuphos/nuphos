@@ -15,7 +15,7 @@ type Change = {
 }
 
 // Teams whose push stream is up. Any other team's chats poll: before the first connect, while
-// it is down (an error, a proxy that blocks it), or on a backend without it (#3914).
+// it is down (an error, a proxy that blocks it).
 const connected = new Set<string>()
 
 /** Whether a team's chats hear of their changes now, so they need no poll. */

@@ -90,3 +90,18 @@ test('the team stream relays Boards events and preserves conversation changes', 
     fetched.mock.restore()
   }
 })
+
+test('a backend without the push is asked again, so its chats keep polling', async () => {
+  const fetched = mock.method(globalThis, 'fetch', async () =>
+    Response.json({ error: { code: 'not_found' } }, { status: 404 }),
+  )
+
+  try {
+    followAgentChanges('old')
+    await until(() => fetched.mock.callCount() > 1)
+    assert.ok(fetched.mock.callCount() > 1)
+  } finally {
+    unfollowAgentChanges('old')
+    fetched.mock.restore()
+  }
+})
