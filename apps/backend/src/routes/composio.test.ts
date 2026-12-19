@@ -560,6 +560,7 @@ describe('agents running tools through Composio', () => {
     })
 
     expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ code: 'tool_schema_unavailable' })
     expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
   })
 

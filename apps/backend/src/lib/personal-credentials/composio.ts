@@ -111,14 +111,31 @@ function toolArguments(tool: string): Promise<Set<string>> {
     known = call<{ input_parameters?: { properties?: Record<string, unknown> } }>(
       'GET',
       `/tools/${tool}`,
-    ).then((res) => new Set(Object.keys(res.input_parameters?.properties ?? {})))
+    ).then((res) => {
+      const properties = res.input_parameters?.properties
+
+      if (!properties) throw new AppError(502, 'tool_schema_unavailable', unavailable(tool))
+
+      return new Set(Object.keys(properties))
+    })
     // A failed lookup is not remembered, and it stops the run: arguments that cannot be checked are not sent.
     known.catch(() => declaredArguments.delete(tool))
     declaredArguments.set(tool, known)
   }
 
-  return known
+  return known.catch((error: unknown) => {
+    // A refusal of the tool itself (unknown tool) keeps Composio's reason; any other failure says nothing ran.
+    if (
+      error instanceof AppError &&
+      (error.status < 500 || error.code === 'tool_schema_unavailable')
+    )
+      throw error
+    throw new AppError(502, 'tool_schema_unavailable', unavailable(tool))
+  })
 }
+
+const unavailable = (tool: string) =>
+  `Could not fetch the arguments ${tool} takes; nothing was run, so it is safe to retry`
 
 // Outgoing mail with no text in its body field is never sent as a success. Every Composio tool that
 // sends or replies with text of its own is listed (docs.composio.dev/toolkits/gmail and /outlook);
