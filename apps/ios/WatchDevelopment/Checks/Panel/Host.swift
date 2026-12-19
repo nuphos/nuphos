@@ -60,7 +60,7 @@ import SwiftUI
                     Button("返回") { self.result = nil }.accessibilityIdentifier("return")
                 }
             }
-            else if let detailIndex = ["detailChoice", "detailText", "detailUnsupported", "detailForm", "detailMulti", "detailLegacyPlan", "detailDecision"].firstIndex(where: args.contains) {
+            else if let detailIndex = ["detailChoice", "detailText", "detailUnsupported", "detailForm", "detailMulti", "detailLegacyPlan", "detailDecision", "detailFormLong"].firstIndex(where: args.contains) {
                 let item = sample[detailIndex]
                 InboxDetail(item: item, act: { @MainActor action in
                     count += 1
@@ -250,7 +250,10 @@ import SwiftUI
                          .init(text: "形狀（可複選）", options: ["圓", "方", "扁"], multi: true, free: true)], free: true),
             item("要啟用哪些功能？", .form, steps: [.init(text: "要啟用哪些功能？", options: ["深色模式", "通知", "同步"], multi: true, free: false)]),
             item("Review old plan?", .unsupported, why: .plan, source: "Bot", avatar: nil),
-            item("Accept sample?", .choice, options: ["Accept", "Decline"], free: true, source: "Bot", avatar: nil)]
+            item("Accept sample?", .choice, options: ["Accept", "Decline"], free: true, source: "Bot", avatar: nil),
+            item("設計偏好", .form, body: "首頁改版需要先決定主色與形狀。兩個小問題，答完一起送出，我會依照你的選擇更新設計稿並在發版前通知你。",
+                 steps: [.init(text: "主色要用哪一個比較合適？", options: ["綠", "藍"], multi: false, free: true),
+                         .init(text: "形狀（可複選）", options: ["圓", "方", "扁"], multi: true, free: true)], free: true)]
     }
     private func describe(_ action: InboxAct) -> String {
         switch action {
