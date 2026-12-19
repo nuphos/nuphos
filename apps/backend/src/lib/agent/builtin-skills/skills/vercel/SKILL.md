@@ -12,8 +12,10 @@ ownership before each call. Nuphos holds the Vercel installation and renews its
 short-lived tokens itself; no Vercel token is handed to the agent.
 
 Nuphos enforces a strict, pinned tool allow-list with typed argument
-schemas, and Vercel enforces the scopes granted on the integration. Legacy bindings created before write support
-stay read-only until an administrator reconnects Vercel.
+schemas, and Vercel enforces the scopes granted on the integration. Only the
+Desktop app's connect flow grants writes: a binding connected anywhere else, or
+created before write support, stays read-only until Vercel is reconnected from
+the Desktop app.
 
 ## Allowed tools (version `20261118_00`)
 
@@ -119,12 +121,12 @@ with a store-scoped `BLOB_READ_WRITE_TOKEN` rather than the Vercel OAuth API:
 - **400 `vercel_tool_not_allowed` / `vercel_arguments_not_allowed`**: the tool
   is not on the allow-list or an argument does not match its schema. Do not look
   for a workaround.
-- **403 `vercel_write_not_enabled`**: this binding was created when Vercel was
-  read-only; an administrator must reconnect Vercel (and remove the old binding)
-  to authorize writes.
-- **403**: the binding is not selected for this session, you are not on its
-  access list, or (`vercel_reconnect_required`) Vercel no longer accepts the
-  grant. Stop and tell the user; do not try another identity.
+- **403 `vercel_write_not_enabled`**: this binding is read-only. It was
+  connected outside the Desktop app or when Vercel was read-only; reconnect
+  Vercel from the Desktop app (and remove the old binding) for writes.
+- **403**: the binding is another member's personal connector, it was not
+  selected for this agent session, or (`vercel_reconnect_required`) Vercel no
+  longer accepts the grant. Stop and tell the user; do not try another identity.
 - **403 `vercel_permission_denied`**: Vercel accepted the connection but the
   Vercel app or account lacks the permission or scope for this call
   (insufficient OAuth scope on the Vercel app, or no access to that team).
