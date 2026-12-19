@@ -164,3 +164,14 @@ test('Board runners are managed canonically but never from a script token', () =
   expect(conversationTeamApiRoute('PATCH', '/boards/board/runners')).toBeNull()
   expect(conversationTeamApiRoute('POST', '/boards/board/runners/runner/stop')).toBeNull()
 })
+
+test('an agent cannot wake a Bot from a Board, which takes a person confirming it', () => {
+  for (const [method, path] of [
+    ['GET', '/boards/board-1/wake'],
+    ['POST', '/boards/board-1/wake'],
+    ['GET', '/boards/board-1/wake/request-1'],
+  ] as const) {
+    expect(conversationTeamApiRoute(method, path)).toBeNull()
+    expect(dashboardPanelTeamApiRoute(method, path)).toBeNull()
+  }
+})

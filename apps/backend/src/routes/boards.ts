@@ -23,6 +23,7 @@ import { requireTeamRole } from '@/middleware/auth'
 import { boards } from '@/models/boards'
 
 import { boardRunnersRoutes } from './board-runners'
+import { boardWakesRoutes } from './board-wakes'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Board } from '@/models/boards'
@@ -54,6 +55,7 @@ export const boardsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 boardsRoutes.use('*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
 boardsRoutes.route('/:boardId/runners', boardRunnersRoutes)
+boardsRoutes.route('/:boardId/wake', boardWakesRoutes)
 
 function boardFilter(c: BoardContext) {
   return {

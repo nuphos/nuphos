@@ -57,6 +57,7 @@ import { setupWebhookIndexes } from '@/lib/webhooks/store'
 import { setupTelegramIndexes } from '@/lib/telegram/store'
 import { setupWhatsAppIndexes } from '@/lib/whatsapp/store'
 import { ensureBoardFolderIndexes } from '@/models/board-folders'
+import { ensureBoardWakeIndexes } from '@/models/board-wakes'
 import { ensureBoardIndexes } from '@/models/boards'
 import { setupCoreIndexes } from '@/models/indexes-core'
 import { agentInstructions } from '@/models/instructions'
@@ -94,6 +95,7 @@ export async function setupIndexes(): Promise<void> {
   const groups: [string, () => Promise<unknown>][] = [
     ['core', setupCoreIndexes],
     ['boards', ensureBoardIndexes],
+    ['board-wakes', ensureBoardWakeIndexes],
     ['board-folders', ensureBoardFolderIndexes],
     ['monid', ensureMonidIndexes],
     ['identity', setupIdentityIndexes],

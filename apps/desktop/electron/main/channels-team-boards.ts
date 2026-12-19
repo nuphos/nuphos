@@ -34,4 +34,10 @@ export const teamBoardChannels = {
     itemId: string,
     version: number,
   ) => atlas.teamBoardItemDelete(teamId, boardId, itemId, version),
+  'teamBoards:wakeTarget': (_e: unknown, teamId: string, boardId: string) =>
+    atlas.teamBoardWakeTarget(teamId, boardId),
+  'teamBoards:wake': (_e: unknown, teamId: string, boardId: string, input: unknown) =>
+    atlas.teamBoardWake(teamId, boardId, input),
+  'teamBoards:wakeStatus': (_e: unknown, teamId: string, boardId: string, requestId: string) =>
+    atlas.teamBoardWakeStatus(teamId, boardId, requestId),
 }

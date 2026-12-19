@@ -101,7 +101,6 @@ async function deliverToTargetSession(
   delivery: { fireId?: string; trigger: ConversationTriggerRun },
 ): Promise<{ run: Promise<unknown> }> {
   const triggerId = trigger._id!.toHexString()
-  const { sessionId } = target
 
   const messageId = delivery.fireId
     ? createHash('sha256').update(`${triggerId}:${delivery.fireId}`).digest('hex')
@@ -114,23 +113,44 @@ async function deliverToTargetSession(
     return { run: Promise.resolve() }
   }
 
-  // The turn records the run once it has run (runTurn), which may be later, from the queue.
-  // A Redis op that fails during it names this session and route.
-  return withRedisLogContext({ session_id: sessionId, route: 'agent.resource' }, () =>
+  return startTriggerTargetTurn(
+    target,
+    // resolveExecutionAuthorization paused the Trigger unless this is its team.
+    target.teamId!,
+    messageId,
+    text,
+    triggerMetadata(trigger),
+    delivery.trigger,
+  )
+}
+
+/**
+ * Wakes a conversation the caller has already authorized, for a Trigger or a Board. The turn
+ * records its outcome once it has run (runTurn), which may be later, from the queue.
+ * A Redis op that fails during it names this session and route.
+ */
+export function startTriggerTargetTurn(
+  target: AgentConversation,
+  teamId: string,
+  messageId: string,
+  text: string,
+  metadata: MessageMetadata,
+  trigger?: ConversationTriggerRun,
+) {
+  return withRedisLogContext({ session_id: target.sessionId, route: 'agent.resource' }, () =>
     startConversationTurn(
       {
         userId: target.userId,
-        // resolveExecutionAuthorization paused the Trigger unless this is its team.
-        teamId: target.teamId!,
-        targetSessionId: sessionId,
+        teamId,
+        targetSessionId: target.sessionId,
         messageId,
         locale: target.metadata?.locale ?? 'en-US',
-        trigger: delivery.trigger,
+        ...(trigger ? { trigger } : {}),
       },
       target,
       text,
       'agent.resource',
-      triggerMetadata(trigger),
+      metadata,
     ),
   )
 }

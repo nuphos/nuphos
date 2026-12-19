@@ -64,6 +64,8 @@ export const queryKeys = {
   teamBoards: (teamId: string) => [...queryKeys.team(teamId), 'boards'] as const,
   teamBoard: (teamId: string, boardId: string) =>
     [...queryKeys.teamBoards(teamId), boardId] as const,
+  teamBoardWake: (teamId: string, boardId: string, requestId: string) =>
+    [...queryKeys.teamBoard(teamId, boardId), 'wake', requestId] as const,
   teamBoardItems: (teamId: string, boardId: string) =>
     [...queryKeys.teamBoard(teamId, boardId), 'items'] as const,
   webhooks: (teamId: string) => [...queryKeys.team(teamId), 'webhooks'] as const,

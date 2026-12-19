@@ -35,7 +35,7 @@ test('only known calls are read', () => {
     op: 'update',
     args: ['a', 1, {}],
   })
-  assert.equal(readTeamBoardRequest({ id: 3, op: 'wake' }), null)
+  assert.equal(readTeamBoardRequest({ id: 3, op: 'confirmWake' }), null)
   assert.equal(readTeamBoardRequest({ id: '4', op: 'list' }), null)
   assert.equal(readTeamBoardRequest(null), null)
 })
@@ -72,6 +72,7 @@ test('the bridge queues calls until the port arrives, then resolves and rejects 
   }
   const listed = board.items.list()
   const updated = board.items.update('i1', 1, { a: 1 })
+  const woken = (window.nuphos as { wake(...a: unknown[]): Promise<unknown> }).wake('Go', ['i1'])
 
   assert.equal(sent.length, 0)
   // A message from anything but the parent, or with another nonce, is ignored.
@@ -86,8 +87,9 @@ test('the bridge queues calls until the port arrives, then resolves and rejects 
   assert.equal(board.id, 'b1')
   assert.deepEqual(
     sent.map((m) => m.op),
-    ['list', 'update'],
+    ['list', 'update', 'wake'],
   )
+  assert.deepEqual([...sent[2].args], ['Go', ['i1']])
   let changed: unknown = null
 
   board.onChange((items) => {
@@ -98,8 +100,10 @@ test('the bridge queues calls until the port arrives, then resolves and rejects 
     type: 'x',
     data: { type: 'result', id: sent[1].id, ok: false, error: { code: 'c', message: 'm' } },
   } as never)
+  port.onmessage?.({ data: { type: 'result', id: sent[2].id, ok: true, value: 'receipt' } })
   port.onmessage?.({ data: { type: 'change', items: [1] } })
   assert.deepEqual(await listed, [])
+  assert.equal(await woken, 'receipt')
   await assert.rejects(updated, (e: { code?: string }) => e.code === 'c')
   assert.deepEqual(changed, [1])
 })
