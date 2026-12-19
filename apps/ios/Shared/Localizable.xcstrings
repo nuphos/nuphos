@@ -59985,106 +59985,54 @@
         }
       }
     },
-    "This computer isn’t shared with you, so you can’t open a terminal on it." : {
+    "This conversation has no computer you can open a terminal on." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta computadora no está compartida contigo, así que no puedes abrir una terminal en ella."
+            "value" : "Esta conversación no tiene ninguna computadora en la que puedas abrir una terminal."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet ordinateur n’est pas partagé avec vous, vous ne pouvez donc pas y ouvrir de terminal."
+            "value" : "Cette conversation n’a aucun ordinateur sur lequel vous pouvez ouvrir un terminal."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Komputer ini tidak dibagikan dengan Anda, jadi Anda tidak dapat membuka terminal di dalamnya."
+            "value" : "Percakapan ini tidak memiliki komputer tempat Anda dapat membuka terminal."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このコンピュータはあなたと共有されていないため、ターミナルを開けません。"
+            "value" : "この会話には、あなたがターミナルを開けるコンピュータがありません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 컴퓨터는 공유되지 않았으므로 터미널을 열 수 없습니다."
+            "value" : "이 대화에는 터미널을 열 수 있는 컴퓨터가 없습니다."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "คอมพิวเตอร์เครื่องนี้ไม่ได้แชร์กับคุณ จึงเปิดเทอร์มินัลบนเครื่องนี้ไม่ได้"
+            "value" : "การสนทนานี้ไม่มีคอมพิวเตอร์ที่คุณเปิดเทอร์มินัลได้"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台电脑未与你共享，所以你无法在上面打开终端。"
+            "value" : "这个对话没有你可以打开终端的电脑。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦未與你共用，所以你無法在上面開啟終端機。"
-          }
-        }
-      }
-    },
-    "This conversation has no computer to open a terminal on." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta conversación no tiene ninguna computadora donde abrir una terminal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette conversation n’a aucun ordinateur sur lequel ouvrir un terminal."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percakapan ini tidak memiliki komputer untuk membuka terminal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この会話にはターミナルを開けるコンピュータがありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 대화에는 터미널을 열 컴퓨터가 없습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "การสนทนานี้ไม่มีคอมพิวเตอร์ให้เปิดเทอร์มินัล"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个对话没有可打开终端的电脑。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個對話沒有可開啟終端機的電腦。"
+            "value" : "這個對話沒有你可以開啟終端機的電腦。"
           }
         }
       }
@@ -70463,6 +70411,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你不能變更自己的角色。"
+          }
+        }
+      }
+    },
+    "You can't open a terminal on this computer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedes abrir una terminal en esta computadora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne pouvez pas ouvrir de terminal sur cet ordinateur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda tidak dapat membuka terminal di komputer ini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータではターミナルを開けません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터에서는 터미널을 열 수 없습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณเปิดเทอร์มินัลบนคอมพิวเตอร์เครื่องนี้ไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你无法在这台电脑上打开终端。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你無法在這台電腦上開啟終端機。"
           }
         }
       }

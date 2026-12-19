@@ -80,9 +80,6 @@ enum NewRuntimeTests {
         #expect(taken.nameTaken("spare") && taken.nameTaken("  Spare  ") && !taken.nameTaken("Spare 2"))
     }
 
-    /// Home says a Box that brings its runtime by itself is getting ready, rather than asking for a
-    /// computer. A host goes online before its runtime is listed (#4839), so a running Box with its
-    /// host up counts; one whose host is down never lists a runtime by itself, so it does not.
     private static func aComputerSharedWithUseOrManageIsUsable() {
         // #7625: onboarding picks a computer by `usable`. A share made after #7535 answers `use`,
         // one from before it may still answer `manage`, and both mean the same level.
@@ -94,6 +91,9 @@ enum NewRuntimeTests {
         #expect(!device(access: nil, online: true).usable)
     }
 
+    /// Home says a Box that brings its runtime by itself is getting ready, rather than asking for a
+    /// computer. A host goes online before its runtime is listed (#4839), so a running Box with its
+    /// host up counts; one whose host is down never lists a runtime by itself, so it does not.
     private static func aBoxThatBringsItsRuntimeIsStarting() {
         for state in ["creating", "connecting"] {
             for online in [true, false, nil] as [Bool?] {

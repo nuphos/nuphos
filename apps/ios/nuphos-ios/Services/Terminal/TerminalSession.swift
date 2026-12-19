@@ -93,7 +93,7 @@ final class TerminalSession {
             if case .live = phase {
                 phase = .ended
             } else {
-                phase = .failed((error as? Failure)?.message ?? Self.refusal(socket?.response))
+                phase = .failed((error as? Failure)?.message ?? Self.refusal(status: (socket?.response as? HTTPURLResponse)?.statusCode))
             }
         }
     }
@@ -144,11 +144,13 @@ final class TerminalSession {
         socket.send(.string(String(decoding: data, as: UTF8.self))) { _ in }
     }
 
-    /// Why the backend refused the socket before it opened.
-    private static func refusal(_ response: URLResponse?) -> String {
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case 403: String(localized: "This computer isn’t shared with you, so you can’t open a terminal on it.")
-        case 404: String(localized: "This conversation has no computer to open a terminal on.")
+    /// Why the backend refused the socket before it opened. A computer not shared with you is a 404
+    /// on a current backend, like a conversation with no computer. A 403 is any other refusal, or
+    /// a backend from before #7535 that kept terminals to those who managed the computer.
+    static func refusal(status: Int?) -> String {
+        switch status {
+        case 403: String(localized: "You can't open a terminal on this computer.")
+        case 404: String(localized: "This conversation has no computer you can open a terminal on.")
         case 503: String(localized: "This conversation's computer is offline.")
         default: String(localized: "Could not connect to the runtime terminal.")
         }
