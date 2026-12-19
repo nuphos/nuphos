@@ -5843,7 +5843,7 @@
   "ok": "สำเร็จ",
   "on resources": "บนทรัพยากร",
   "one claim per Pod": "หนึ่ง claim ต่อ Pod",
-  "on|policy resource": "บน",
+  "on|policyResource": "บน",
   "open · changes requested": "เปิดอยู่ · ขอให้แก้ไข",
   "open · checks failing": "เปิดอยู่ · การตรวจสอบไม่ผ่าน",
   "open · merge conflict": "เปิดอยู่ · มีข้อขัดแย้งในการผสาน",
