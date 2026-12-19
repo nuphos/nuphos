@@ -16,10 +16,11 @@ import type { Locator, Page } from 'playwright-core'
 const LABEL = 'E2E Linux server'
 const QUESTION = 'Sign in to the example dashboard'
 const POOL = process.env.E2E_LINUX_POOL === '1'
-const SCREEN = process.env.E2E_LINUX_SCREEN === '1'
+const SCREEN_MODE = process.env.E2E_LINUX_SCREEN === '1' ? 'screen' : 'none'
 // A directory with a `chromium` in it: the computer then sends its desktop over WebRTC (#7476).
 const CHROMIUM = process.env.E2E_CHROMIUM_DIR
-const MODE = POOL ? 'pool' : SCREEN ? 'screen' : 'none'
+const MODE = POOL ? 'pool' : SCREEN_MODE
+const shot = (name: string) => join(artifacts, `linux-card-${MODE}-${name}.png`)
 
 async function painted(page: Page) {
   return page.evaluate((question) => {
@@ -81,8 +82,26 @@ async function pointAtPicture(page: Page, card: Locator) {
   return pointerOnComputer()
 }
 
+async function rtcIceDiagnostics(page: Page) {
+  return page.evaluate((question) => {
+    const video = document.querySelector(`[data-decision-question="${question}"] video`)
+
+    if (!(video instanceof HTMLVideoElement) || !video.dataset.rtcIcePath) return null
+
+    return {
+      path: video.dataset.rtcIcePath,
+      localType: video.dataset.rtcLocalCandidateType ?? null,
+      remoteType: video.dataset.rtcRemoteCandidateType ?? null,
+      relayProtocol: video.dataset.rtcRelayProtocol ?? null,
+      rttMs: video.dataset.rtcRttMs ? Number(video.dataset.rtcRttMs) : null,
+    }
+  }, QUESTION)
+}
+
 async function rtcChecks(page: Page, card: Locator) {
   await until('the picture to come over WebRTC', () => rtcLive(page), 60_000)
+  await until('the WebRTC ICE path', () => rtcIceDiagnostics(page), 5_000).catch(() => null)
+
   // Not holding: the pointer over the picture reaches nothing.
   const idle = await pointAtPicture(page, card)
 
@@ -91,7 +110,10 @@ async function rtcChecks(page: Page, card: Locator) {
   await card.getByRole('button', { name: 'Take over' }).click()
   await page.getByText('You’re in control').waitFor()
   const held = await pointAtPicture(page, card)
+  // The first input refreshes the RTT, which may be missing when playback starts.
+  const icePath = await rtcIceDiagnostics(page)
 
+  console.log(`WebRTC ICE path: ${JSON.stringify(icePath)}`)
   console.log(`WebRTC pointer while holding: ${JSON.stringify(held)}`)
   if (Math.abs(held.x - 5) < 20 && Math.abs(held.y - 5) < 20)
     throw new Error('The pointer did not reach the computer while held')
@@ -116,7 +138,6 @@ export const linuxComputerCardScenarios: Scenario[] = [
         runtimeDir: fixtureBundle(stack, 'linux-card'),
         env: CHROMIUM ? { PATH: `${CHROMIUM}:${process.env.PATH ?? ''}` } : {},
       })
-      const shot = (name: string) => join(artifacts, `linux-card-${MODE}-${name}.png`)
 
       try {
         await newTaskOn(page, LABEL)
