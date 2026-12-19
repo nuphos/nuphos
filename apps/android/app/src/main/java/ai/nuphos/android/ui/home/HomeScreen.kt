@@ -1,5 +1,13 @@
 package ai.nuphos.android.ui.home
 
+import ai.nuphos.android.ui.components.NuphosCloseButton
+import ai.nuphos.android.ui.components.NuphosAddButton
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosScaffold
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,8 +23,6 @@ import androidx.compose.ui.unit.sp
 import ai.nuphos.android.ui.theme.IosColor
 import ai.nuphos.android.ui.theme.LocalDarkTheme
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,14 +33,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -45,8 +49,8 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,15 +58,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +87,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,7 +117,6 @@ import ai.nuphos.android.session.WorkspaceSetupStore
 import ai.nuphos.android.ui.invitations.InvitationsBanner
 import ai.nuphos.android.ui.invitations.InvitationsSheet
 import ai.nuphos.android.session.AiAccess
-import ai.nuphos.android.ui.workspace.CreateTeamSheet
 import ai.nuphos.android.ui.workspace.WorkspaceSetupSheet
 import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.TeamBoardsApi
@@ -144,13 +146,23 @@ import ai.nuphos.android.ui.chat.NewTaskSheet
 import ai.nuphos.android.ui.chat.LocalNewTaskRequest
 import ai.nuphos.android.session.HomeCreation
 import ai.nuphos.android.ui.components.NuphosAvatar
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
+import ai.nuphos.android.ui.components.NuphosBackdropState
+import ai.nuphos.android.ui.components.NuphosFadeEdge
+import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
+import ai.nuphos.android.ui.components.nuphosBackdropGlass
+import ai.nuphos.android.ui.components.nuphosBackdropSource
+import ai.nuphos.android.ui.components.rememberNuphosBackdropState
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.calculateEndPadding
 import ai.nuphos.android.ui.components.SetupEmptyState
 import ai.nuphos.android.ui.plans.PlanDetailScreen
 import ai.nuphos.android.ui.chats.CreateBotDialog
-import ai.nuphos.android.ui.profile.AccountSheet
 import ai.nuphos.android.ui.profile.ProfileSheet
-import ai.nuphos.android.ui.profile.PushedPage
-import ai.nuphos.android.ui.profile.TeamAvatar
 import ai.nuphos.android.ui.profile.TwoFactorResume
 import ai.nuphos.android.ui.profile.WorkspacePickerContent
 import ai.nuphos.android.ui.theme.IosText
@@ -293,8 +305,8 @@ fun HomeRoute(
             }
         }
         linkError?.let { message ->
-            AlertDialog(onDismissRequest = { linkError = null }, title = { Text(stringResource(R.string.shell_link_error_title)) },
-                text = { Text(message) }, confirmButton = { TextButton(onClick = { linkError = null }) { Text(stringResource(R.string.shell_ok)) } })
+            NuphosAlertDialog(onDismissRequest = { linkError = null }, title = { Text(stringResource(R.string.shell_link_error_title)) },
+                text = { Text(message) }, confirmButton = { NuphosDialogButton(onClick = { linkError = null }) { Text(stringResource(R.string.shell_ok)) } })
         }
         val notifications = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).localNotifications
         val notificationAuth = LocalAuthSession.current
@@ -483,11 +495,8 @@ internal fun HomeScreen(
     var showProfile by remember { mutableStateOf(TwoFactorResume.pending(context)) }
     var showSetup by remember { mutableStateOf(false) }
     var showInvitations by remember { mutableStateOf(false) }
-    // The switcher's Create team and Team members, as iOS's `TeamSwitcherPopover` sheets.
-    var showCreateTeam by remember { mutableStateOf(false) }
+    // Create team, as iOS's sheet of that name.
     val auth = LocalAuthSession.current
-    var showTeamMembers by remember(user.id, auth.generation, store.workspaceRevision) { mutableStateOf(false) }
-    var showWorkspacePicker by remember(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showRuntimes by rememberSaveable(user.id, auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewBot by remember(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
     var showNewTask by rememberSaveable(auth.generation, store.workspaceRevision, AiAccess.revision) { mutableStateOf(false) }
@@ -496,14 +505,14 @@ internal fun HomeScreen(
     LaunchedEffect(shared?.id, shared?.destination) {
         if (shared?.destination?.destination == ai.nuphos.android.session.ComposerDrafts.Destination.NewChat) {
             page = HomePage.Agent.route
-            showRuntimes = false; showWorkspacePicker = false; showProfile = false; showCreateMenu = false
+            showRuntimes = false; showProfile = false; showCreateMenu = false
         }
     }
     var sheetVoice by remember { mutableStateOf(0L) }
     LaunchedEffect(assistVoice) {
         if (assistVoice == 0L) return@LaunchedEffect
         page = HomePage.Agent.route
-        showRuntimes = false; showWorkspacePicker = false; showProfile = false; showCreateMenu = false
+        showRuntimes = false; showProfile = false; showCreateMenu = false
         showNewBot = false; showNewGroupChat = false
         sheetVoice = assistVoice
         showNewTask = true
@@ -527,7 +536,7 @@ internal fun HomeScreen(
                     val accepted = store.acceptMemberships(saved, selected?.id)
                     if (accepted) workspaceRevision = store.workspaceRevision
                     // A verified workspace is now selected, so the sheet has done its job.
-                    if (accepted && selected != null) { showSetup = false; showCreateTeam = false }
+                    if (accepted && selected != null) { showSetup = false }
                     accepted
                 }
             }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, auth.workspaceWriteReview, setupStrings)
@@ -544,7 +553,7 @@ internal fun HomeScreen(
             { saved, selected ->
                 if (!current()) false else {
                     val accepted = store.acceptMemberships(saved, selected?.id)
-                    if (accepted && selected != null) { showInvitations = false; showSetup = false; showCreateTeam = false }
+                    if (accepted && selected != null) { showInvitations = false; showSetup = false }
                     accepted
                 }
             }, { if (current()) auth.signOut(NuphosApi.Failure.Unauthorized.message) }, setupStrings)
@@ -554,7 +563,6 @@ internal fun HomeScreen(
         if (!setup.isSourceCurrent()) {
             setup.close()
             showSetup = false
-            showCreateTeam = false
             if (auth.aiAllowed && auth.user?.id == user.id) setupEpoch++
         }
     }
@@ -606,34 +614,42 @@ internal fun HomeScreen(
     }
     val inboxCount = inbox?.waiting?.size ?: 0
     val profileLabel = stringResource(R.string.home_toolbar_account)
-    val switchTeamLabel = stringResource(R.string.home_toolbar_switch_team)
     // The Bots and Tasks lists sit on the surface, as on iOS.
     val canvas = if (current == HomePage.Chats || current == HomePage.Agent) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
-    Scaffold(
+    // The lists run under the top bar and the tab bar, which blur them, as iOS's navigation bar and floating tab
+    // bar do (NuphosScrollUnder.kt carries the basis).
+    val backdrop = rememberNuphosBackdropState()
+    NuphosScaffold(
         containerColor = canvas,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            HomeNavigationBar(current, unreadTasks, inboxCount, ::selectPage)
+            HomeNavigationBar(current, unreadTasks, inboxCount, backdrop, canvas, ::selectPage)
         },
         topBar = {
             // The Inbox's question is a page of its own, with its own bar, as iOS pushes it over this one.
-            if (!(current == HomePage.Inbox && inboxDetail)) TopAppBar(
-                title = {
-                    if (store.teams.isNotEmpty()) {
-                        HomeTeamSwitcherCapsule(
-                            team = store.selectedTeam,
-                            contentDescription = switchTeamLabel,
-                            onClick = { toolbarFocus.clearFocus(); showWorkspacePicker = true },
-                        )
-                    } else if (unavailablePage) {
-                        Text(stringResource(R.string.shell_page_unavailable))
+            if (!(current == HomePage.Inbox && inboxDetail)) CenterAlignedTopAppBar(
+                modifier = Modifier.nuphosBackdropEdgeFade(backdrop, canvas, NuphosFadeEdge.Top),
+                // As iOS (HomeView.swift, #7238): Account sits top-left in its own glass circle and Home has no team
+                // title. The current team is shown and switched in the Account sheet's Team section.
+                navigationIcon = {
+                    // TopAppBar keeps a 4dp start inset; 12dp more makes the 16dp outer margin.
+                    Box(Modifier.padding(start = (HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN - 4).dp)) {
+                        HomeAccountCircle(
+                            onClick = { toolbarFocus.clearFocus(); showProfile = true },
+                            contentDescription = profileLabel,
+                        ) {
+                            NuphosAvatar(user, size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp,
+                                modifier = Modifier.testTag("home-account-avatar"))
+                        }
                     }
-                    // Without a team, no title: iOS names no tab above its list (HomeView.swift `.navigationTitle("")`).
+                },
+                title = {
+                    if (unavailablePage) Text(stringResource(R.string.shell_page_unavailable))
                 },
                 expandedHeight = HomeChromeMetrics.TOP_BAR_HEIGHT.dp,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = canvas,
-                    scrolledContainerColor = canvas,
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
@@ -641,7 +657,7 @@ internal fun HomeScreen(
                     // "+" follows its tab (#5825), as on iOS: Tasks makes a Task at once; elsewhere a menu,
                     // with New Group Chat once there is a chat or a Bot, and New Task only on Inbox and Boards.
                     val createsTask = current == HomePage.Agent
-                    // iOS groups the three in one 44pt glass capsule, each a 36 by 44 frame (HomeView.swift `homeActions`).
+                    // + and monitor share one glass capsule, as iOS's `homeActions` (Account moved top-left in #7238).
                     HomeActionsCapsule {
                         Box {
                             HomeActionItem(
@@ -653,23 +669,23 @@ internal fun HomeScreen(
                                 Icon(painterResource(R.drawable.home_toolbar_plus), contentDescription = null,
                                     modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
                             }
-                            DropdownMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_toolbar_new_bot)) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null) },
+                            NuphosMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
+                                NuphosMenuItem(
+                                    text = stringResource(R.string.home_toolbar_new_bot),
+                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null, tint = it) },
                                     // Like New Task, it asks for a runtime when the remembered one is unavailable (#3947).
                                     onClick = { if (canCreate && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
                                     enabled = canCreate && !store.creatingBot,
                                 )
-                                if (store.botsList.isNotEmpty()) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chats_new_group_chat)) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null) },
+                                if (store.botsList.isNotEmpty()) NuphosMenuItem(
+                                    text = stringResource(R.string.chats_new_group_chat),
+                                    leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null, tint = it) },
                                     onClick = { if (canCreate) { showCreateMenu = false; showNewGroupChat = true } },
                                     enabled = canCreate,
                                 )
-                                if (current == HomePage.Inbox || current == HomePage.Boards) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_toolbar_new_task)) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null) },
+                                if (current == HomePage.Inbox || current == HomePage.Boards) NuphosMenuItem(
+                                    text = stringResource(R.string.home_toolbar_new_task),
+                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null, tint = it) },
                                     onClick = { if (canCreate) { showCreateMenu = false; showNewTask = true } },
                                     enabled = canCreate,
                                 )
@@ -683,14 +699,6 @@ internal fun HomeScreen(
                             Icon(painterResource(R.drawable.home_toolbar_monitor), contentDescription = null,
                                 modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
                         }
-                        HomeActionItem(
-                            onClick = { toolbarFocus.clearFocus(); showProfile = true },
-                            contentDescription = profileLabel,
-                            tag = "home-account",
-                        ) {
-                            NuphosAvatar(user, size = HomeChromeMetrics.ACCOUNT_AVATAR_SIZE.dp,
-                                modifier = Modifier.testTag("home-account-avatar"))
-                        }
                     }
                     // TopAppBar keeps a 4dp end inset; 12dp more makes the 16dp outer margin.
                     Spacer(Modifier.width((HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN - 4).dp))
@@ -698,16 +706,28 @@ internal fun HomeScreen(
             )
         },
     ) { padding ->
-        Column(
+        val layoutDirection = LocalLayoutDirection.current
+        var bannerHeight by remember { mutableStateOf(0.dp) }
+        val density = LocalDensity.current
+        // Pages pad their lists by the bars (and a banner over the top) and still scroll under them.
+        val chrome = PaddingValues(
+            top = padding.calculateTopPadding() + bannerHeight,
+            bottom = padding.calculateBottomPadding(),
+        )
+        Box(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .padding(
+                    start = padding.calculateStartPadding(layoutDirection),
+                    end = padding.calculateEndPadding(layoutDirection),
+                )
                 .consumeWindowInsets(padding),
         ) {
-            InvitationsBanner(invitations) { showInvitations = true }
+        CompositionLocalProvider(LocalNuphosChromeInsets provides chrome) {
+        Column(Modifier.fillMaxSize().nuphosBackdropSource(backdrop)) {
             if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Inbox) {
                 // As iOS's Inbox: its own setup page, not the shared prompt.
-                Box(Modifier.fillMaxWidth().weight(1f)) {
+                Box(Modifier.fillMaxWidth().weight(1f).padding(chrome)) {
                     ai.nuphos.android.ui.inbox.InboxNoTeam(onSetup = { showSetup = true })
                 }
             } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded && current == HomePage.Boards) {
@@ -717,13 +737,13 @@ internal fun HomeScreen(
                 }
             } else if (store.selectedTeam == null && store.teamsPhase == AgentStore.Phase.Loaded) {
                 // As iOS's AgentPage: the shared setup empty state, centred on the canvas.
-                Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background)) {
+                Box(Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.background).padding(chrome)) {
                     SetupEmptyState(stringResource(R.string.shell_no_team_title),
                         stringResource(R.string.shell_no_team_body), stringResource(R.string.shell_set_up_workspace),
                         { showSetup = true }, tag = "home.no-team")
                 }
             } else if (unavailablePage) {
-                Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.weight(1f).fillMaxWidth().padding(chrome).padding(24.dp), verticalArrangement = Arrangement.Center) {
                     Text(stringResource(R.string.shell_page_gone), style = MaterialTheme.typography.titleMedium)
                     Button(onClick = { page = HomePage.Agent.route }, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.shell_back_to_tasks)) }
                 }
@@ -750,6 +770,14 @@ internal fun HomeScreen(
                 }
             }
         }
+        }
+        // Above the lists, below the top bar; the lists pad past it.
+        Box(
+            Modifier
+                .padding(top = padding.calculateTopPadding())
+                .onSizeChanged { bannerHeight = with(density) { it.height.toDp() } },
+        ) { InvitationsBanner(invitations) { showInvitations = true } }
+        }
     }
     // The Account page's Members row and the switcher's Team members open this page, with the same rule.
     val membersTeam = store.selectedTeam?.takeIf { auth.aiAllowed }
@@ -759,7 +787,7 @@ internal fun HomeScreen(
     // Closing the members page reads the teams again, as iOS's `onDismiss: { await store.loadTeams() }`, so a rename
     // or role change reaches the switcher.
     val reloadTeams: () -> Unit = { store.workScope.launch { store.loadTeamsOrSignOut(auth) } }
-    val workspacePicker: @Composable (back: () -> Unit, onMembers: (() -> Unit)?) -> Unit = { back, onMembers ->
+    val teamSwitcher: @Composable (back: () -> Unit) -> Unit = { back ->
         WorkspacePickerContent(
             teams = store.teams,
             selectedId = store.selectedTeam?.id,
@@ -768,16 +796,17 @@ internal fun HomeScreen(
                 showSetup = false
                 if (store.selectedTeam?.id != team.id) nav.popBackStack("home", false)
                 store.select(team)
+                // As iOS #7238: the switcher and Account close together, back on Home.
                 back()
+                showProfile = false
             },
+            // As iOS #7238: Create or join team closes the switcher and Account and opens setup, as a team-less Account does.
             onCreate = {
                 back()
                 showProfile = false
                 setup.close()
-                showSetup = false
-                showCreateTeam = true
+                showSetup = true
             },
-            onMembers = onMembers,
         )
     }
     if (showNewBot) CreateBotDialog(nav, requireCurrentRuntime = true) { showNewBot = false }
@@ -788,17 +817,6 @@ internal fun HomeScreen(
         nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
     }) { showNewGroupChat = false }
     if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
-    if (showWorkspacePicker) {
-        // iOS's `.presentationDragIndicator(.visible)`: a 36 by 5 grabber, its middle 7dp under the sheet's edge.
-        ModalBottomSheet(onDismissRequest = { showWorkspacePicker = false }, dragHandle = {
-            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) { BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp) }
-        }) {
-            workspacePicker({ showWorkspacePicker = false }, if (membersPage != null) ({
-                showWorkspacePicker = false
-                showTeamMembers = true
-            }) else null)
-        }
-    }
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.
@@ -806,45 +824,36 @@ internal fun HomeScreen(
             modifier = Modifier.statusBarsPadding(), dragHandle = null, containerColor = MaterialTheme.colorScheme.background) {
             // The inline bar (HomeView.swift, RuntimesPage.swift): the title centred, 17 semibold, Close (`x`) as the
             // cancellation action and Add computer (`plus`) as the primary action, both 16dp Lucide glyphs.
-            Box(Modifier.fillMaxWidth().height(ai.nuphos.android.ui.agent.ArchivedListMetrics.BAR.dp)
-                .padding(top = ai.nuphos.android.ui.agent.ArchivedListMetrics.BAR_TOP.dp).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center) {
-                IconButton(onClick = { showRuntimes = false; store.refreshRuntimes() }, modifier = Modifier.align(Alignment.CenterStart).testTag("home-runtimes-close")) {
-                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.home_toolbar_close_workspace), Modifier.size(16.dp))
-                }
-                Text(stringResource(R.string.home_toolbar_runtimes), style = IosText.headline, color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = ai.nuphos.android.ui.agent.ArchivedListMetrics.TITLE_CLEARANCE.dp))
-                // As iOS: only with a team, and here only where the connect flow can open.
-                if (store.selectedTeam != null && auth.aiAllowed) {
-                    IconButton(onClick = { addingComputer = true }, modifier = Modifier.align(Alignment.CenterEnd).testTag("home-runtimes-add")) {
-                        Icon(painterResource(R.drawable.dock_lucide_plus), stringResource(R.string.home_toolbar_add_computer), Modifier.size(16.dp))
+            NuphosSheetHeader(
+                title = stringResource(R.string.home_toolbar_runtimes),
+                leading = {
+                    NuphosCloseButton(onClick = { showRuntimes = false; store.refreshRuntimes() }, contentDescription = stringResource(R.string.home_toolbar_close_workspace),
+                        modifier = Modifier.testTag("home-runtimes-close"))
+                },
+                actions = {
+                    // As iOS: only with a team, and here only where the connect flow can open.
+                    if (store.selectedTeam != null && auth.aiAllowed) {
+                        NuphosAddButton(onClick = { addingComputer = true }, contentDescription = stringResource(R.string.home_toolbar_add_computer),
+                            modifier = Modifier.testTag("home-runtimes-add"))
                     }
-                }
-            }
+                },
+            )
             ai.nuphos.android.ui.agent.RuntimesPage(connecting = addingComputer, onConnectDone = { addingComputer = false })
         }
     }
     if (showInvitations) InvitationsSheet(invitations) { showInvitations = false }
     if (showSetup) WorkspaceSetupSheet(setup, invitations) { showSetup = false }
-    if (showCreateTeam) CreateTeamSheet(setup) { showCreateTeam = false }
-    if (showTeamMembers && membersPage != null) {
-        // From the toolbar's switcher: the Account page's Team members page, in its own sheet.
-        AccountSheet({ showTeamMembers = false; reloadTeams() }) { close ->
-            PushedPage(stringResource(R.string.members_title), close, root = true,
-                titleTag = "members-title", backTag = "members-close", closeLabel = stringResource(R.string.shell_close)) {
-                membersPage(close)
-            }
-        }
-    }
     if (showProfile) {
         ProfileSheet(
             user = user,
             onDismiss = { showProfile = false },
             showIntegrations = true,
-            workspaceName = store.selectedTeam?.name,
+            team = store.selectedTeam,
             teamId = store.selectedTeam?.id,
-            workspacePicker = workspacePicker,
+            teamSwitcher = teamSwitcher,
+            // A team-less account: Create or join team closes Account and opens the setup sheet, as Home's own entry does.
+            onTeamSetup = { showProfile = false; setup.close(); showSetup = true },
+            hasTeams = store.teams.isNotEmpty(),
             membersPage = membersPage,
             onMembersClosed = reloadTeams,
         )
@@ -859,27 +868,21 @@ internal object HomeChromeMetrics {
     const val TOP_BAR_HORIZONTAL_MARGIN = 16
     /** The 44pt glass capsules plus a 4dp gap above and below, so they sit right under the status bar as on iOS. */
     const val TOP_BAR_HEIGHT = 52
-    /** iOS sizes the glass capsules by their 44pt content frames. */
-    const val TEAM_CAPSULE_HEIGHT = 44
-    /** `homeActions`: each of +, monitor and Account is a 36 by 44 frame. */
-    const val ACTION_ITEM_WIDTH = 36
+    /** + and monitor in the actions capsule: 44 square, so each pressed state is a full circle. */
+    const val ACTION_ITEM_WIDTH = 44
     const val ACTION_ITEM_HEIGHT = 44
-    /** `.padding(.horizontal, 4)` inside the actions capsule. */
-    const val ACTIONS_CAPSULE_PADDING = 4
+    /** Account's glass circle, top-left. */
+    const val ACCOUNT_CIRCLE_SIZE = 44
     /** The floating tab capsule: 4 tabs of 88 + 4dp padding each side = 360dp wide, 60dp tall; narrower screens share what there is. */
     const val TAB_BAR_WIDTH = 360
     const val TAB_BAR_MARGIN = 12
     const val TAB_BAR_HEIGHT = 60
     const val TAB_BAR_PADDING = 4
+    /** How much of the canvas washes over the blurred content behind the bars (`.regularMaterial` is about this opaque). */
+    const val BAR_TINT_ALPHA = 0.72f
     /** Tab labels are 10pt on the iOS 26 tab bar. */
     const val TAB_LABEL_SIZE = 10
     const val TAB_ICON_LABEL_SPACING = 2
-    const val TEAM_CAPSULE_START_WITH_AVATAR = 8
-    const val TEAM_CAPSULE_START_NO_AVATAR = 12
-    const val TEAM_CAPSULE_END_PADDING = 12
-    const val TEAM_AVATAR_SIZE = 24
-    const val TEAM_CAPSULE_SPACING = 6
-    const val TEAM_CHEVRON_SIZE = 14
     const val ACTION_ICON_SIZE = 16
     const val ACCOUNT_AVATAR_SIZE = 24
     const val TAB_ICON_SIZE = 24
@@ -899,75 +902,30 @@ private val HomePage.tabIconRes: Int
         HomePage.Boards -> R.drawable.home_tab_boards
     }
 
+/** Account top-left: a 44 glass circle, as iOS's `accountButton` in `.glass(in: Circle())`. */
 @Composable
-private fun HomeTeamSwitcherCapsule(
-    team: Team?,
-    contentDescription: String,
+private fun HomeAccountCircle(
     onClick: () -> Unit,
+    contentDescription: String,
+    content: @Composable () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    // Keep a 48dp minimum touch target around the 44dp capsule, matching iOS's 24pt TeamAvatar + 6pt spacing + 15pt semibold + 14pt chevron.
-    Box(
+    Surface(
         modifier = Modifier
-            .padding(end = 8.dp)
-            .heightIn(min = 48.dp)
-            .testTag("home-workspace-picker")
-            .semantics { this.contentDescription = contentDescription }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+            .size(HomeChromeMetrics.ACCOUNT_CIRCLE_SIZE.dp)
+            .homeGlassShadow(),
+        shape = CircleShape,
+        color = IosColor.raised,
+        border = homeGlassRim(),
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .height(HomeChromeMetrics.TEAM_CAPSULE_HEIGHT.dp)
-                .homeGlassShadow()
+                .fillMaxSize()
                 .clip(CircleShape)
-                .indication(interactionSource, ripple())
-                .testTag("home-team-capsule"),
-            shape = CircleShape,
-            color = IosColor.raised,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = homeGlassRim(),
-        ) {
-            Row(
-                modifier = Modifier.padding(
-                    start = if (team != null) HomeChromeMetrics.TEAM_CAPSULE_START_WITH_AVATAR.dp
-                        else HomeChromeMetrics.TEAM_CAPSULE_START_NO_AVATAR.dp,
-                    end = HomeChromeMetrics.TEAM_CAPSULE_END_PADDING.dp,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(HomeChromeMetrics.TEAM_CAPSULE_SPACING.dp),
-            ) {
-                if (team != null) {
-                    TeamAvatar(team, HomeChromeMetrics.TEAM_AVATAR_SIZE.dp, tag = "home-team-avatar")
-                } else {
-                    Icon(
-                        painterResource(R.drawable.home_lucide_users),
-                        contentDescription = null,
-                        modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Text(
-                    text = team?.name ?: stringResource(R.string.home_toolbar_choose_team),
-                    maxLines = 1,
-                    style = IosText.subheadline,
-                    fontWeight = FontWeight.SemiBold,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(
-                    painterResource(R.drawable.home_toolbar_chevron_down),
-                    contentDescription = null,
-                    modifier = Modifier.size(HomeChromeMetrics.TEAM_CHEVRON_SIZE.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
+                .testTag("home-account")
+                .semantics { this.contentDescription = contentDescription }
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 
@@ -984,7 +942,7 @@ private fun Modifier.homeGlassShadow(): Modifier = shadow(
     spotColor = Color.Black.copy(alpha = 0.12f),
 )
 
-/** iOS `homeActions` in one glass capsule: 44dp tall, 4dp horizontal padding. */
+/** iOS `homeActions` in one glass capsule, 44dp tall: + and monitor side by side. */
 @Composable
 private fun HomeActionsCapsule(content: @Composable () -> Unit) {
     Surface(
@@ -997,14 +955,11 @@ private fun HomeActionsCapsule(content: @Composable () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = homeGlassRim(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = HomeChromeMetrics.ACTIONS_CAPSULE_PADDING.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { content() }
+        Row(verticalAlignment = Alignment.CenterVertically) { content() }
     }
 }
 
-/** One 36 by 44 frame in the actions capsule, as iOS `.frame(width: 36, height: 44)`. */
+/** One 44 square in the actions capsule, so its pressed state is a full circle. */
 @Composable
 private fun HomeActionItem(
     onClick: () -> Unit,
@@ -1098,12 +1053,20 @@ private fun HomeNavigationBar(
     current: HomePage,
     unreadTasks: Int,
     inboxCount: Int,
+    backdrop: NuphosBackdropState,
+    canvas: Color,
     onSelect: (HomePage) -> Unit,
 ) {
-    val selectedPill = MaterialTheme.colorScheme.onSurface.copy(alpha = if (LocalDarkTheme.current) 0.16f else 0.08f)
+    // On the iOS 26 dark tab bar the selected pill is darker than the capsule (measured on a simulator capture:
+    // about #242422 on #3a3a38), not lighter; light mode keeps the 8% label-colour wash.
+    val selectedPill = if (LocalDarkTheme.current) Color.Black.copy(alpha = 0.38f)
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     Box(
         Modifier
             .fillMaxWidth()
+            // The content is blurred and fades out towards the bottom edge under the floating capsule, as iOS's
+            // bottom scroll edge effect does.
+            .nuphosBackdropEdgeFade(backdrop, canvas, NuphosFadeEdge.Bottom)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(top = 8.dp),
         contentAlignment = Alignment.Center,
@@ -1115,9 +1078,10 @@ private fun HomeNavigationBar(
                 .fillMaxWidth()
                 .height(HomeChromeMetrics.TAB_BAR_HEIGHT.dp)
                 .homeGlassShadow()
+                .nuphosBackdropGlass(backdrop, IosColor.raised.copy(alpha = HomeChromeMetrics.BAR_TINT_ALPHA), CircleShape)
                 .testTag("home-navigation-bar"),
             shape = CircleShape,
-            color = IosColor.raised,
+            color = Color.Transparent,
             border = homeGlassRim(),
         ) {
             Row(
