@@ -29,10 +29,6 @@
 	<string>Nuphos uses your microphone while you dictate a message, sent to OpenAI to transcribe, or during a live voice call with a Bot, streamed to Google Gemini.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Nuphos saves the images and videos you choose to share from an agent to your photo library.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>audio</string>
-	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
