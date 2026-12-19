@@ -59,7 +59,7 @@ function AccountRows({
         <div className="min-w-0">
           <RuntimeUsageRows quota={quotas.get(account.id)} fluid />
         </div>
-        {away && account.local?.signedIn === false && onSignIn ? (
+        {away === t('Signed out') && onSignIn ? (
           <Button size="sm" variant="secondary" onClick={() => onSignIn(account.id)}>
             {t('Sign in')}
           </Button>
