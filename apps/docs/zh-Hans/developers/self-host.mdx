@@ -81,6 +81,8 @@ Docker Compose 这套组合仅供开发使用。它只监听 `127.0.0.1`，并�
 
 电脑的桌面会通过你后端的 WebSocket 流传给观看者。配置了 STUN 或 TURN 服务器之后，观看者和电脑会改用 WebRTC 点对点连接；防火墙挡住直接连接时，则通过 TURN 中继。即使经过中继，画面也全程端到端加密。WebRTC 连不上时，观看者会自动留在 WebSocket 流上。Docker Compose 指南用 `--profile turn` 运行 coturn 中继；使用 Helm 时，请在观看者和电脑都能访问的主机上自行运行一个。Docker Compose 和 Helm 指南都列出了相关设置。
 
+要观察发布情况时，后端会把每条流的信令计入 OpenTelemetry 计数器 `desktop.webrtc.signals`（需设置 `OTEL_ENABLED`），按 `kind` 和 `from` 区分。`backend` 的 `config` 与 `unsupported` 相比，可看出有多少流能使用 WebRTC；`viewer` 的 `answer` 则显示其中有多少真正建立了连接。画面之后是否真的通过 WebRTC 传来，或观看者退回了 WebSocket 流，只有观看者知道。
+
 在有桌面池的 Linux 电脑上，`nuphos agent` 用 OpenH264 Video Codec provided by Cisco Systems, Inc. 编码画面。它会从 Cisco 下载一次 Cisco 自己构建的 OpenH264 2.7.0，存进它的数据目录，并在每次使用前比对固定的 SHA-256。还没有相符的版本之前，桌面会留在 WebSocket 流上。在它的环境中设置 `NUPHOS_OPENH264=off`，就永远不会下载或使用它。Cisco 对这个版本的许可条款附在 `rtc-host` 程序旁的 `rtc-host-LICENSES.txt`。
 
 ## 云账号
