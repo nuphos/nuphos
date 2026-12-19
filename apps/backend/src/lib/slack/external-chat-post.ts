@@ -1,9 +1,13 @@
+import { ObjectId } from 'mongodb'
+
 import { agentMessages, getConversationBySessionId } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { parseMessageMetadata } from '@/lib/agent/message-metadata'
 import { AppError } from '@/lib/errors'
+import { resolveDownloads } from '@/lib/file-transfer/service'
 import { getSlackChannelMapping, getSlackChannelMappingByExternalChat } from '@/lib/slack/agent-bot'
 import { postAgentSlackMessage } from '@/lib/slack/agent-message'
+import { shareTransferGroupsToSlackThread } from '@/lib/slack/files'
 import { resolveSlackBotForWorkspace } from '@/lib/slack/installations'
 
 import type { AgentConversation } from '@/lib/agent/db'
@@ -25,21 +29,41 @@ export async function postToSlack(
   text: string,
   replyTo: MessageMetadata['replyTo'],
   inThread = false,
+  /** Parts of the finished transfer groups to upload under the post. */
+  files: object[] = [],
 ): Promise<string> {
   const mapping = await getSlackChannelMappingByExternalChat(record.sessionId)
   const installed = mapping && (await resolveSlackBotForWorkspace(mapping.slackWorkspaceId))
 
   if (!mapping || !installed)
     throw new AppError(409, 'slack_channel_unavailable', 'This chat is no longer in Slack.')
+  const threadTs = await threadRoot(record, mapping.slackChannelId, replyTo?.id, inThread)
   const { ts } = await postAgentSlackMessage({
     token: installed.botToken,
     channel: mapping.slackChannelId,
     text,
-    threadTs: await threadRoot(record, mapping.slackChannelId, replyTo?.id, inThread),
+    threadTs,
     from: { sessionId: bot.sessionId, slackWorkspaceId: mapping.slackWorkspaceId },
   })
 
   if (!ts) throw new AppError(502, 'slack_api_error', 'Slack returned no message id')
+
+  // The files go under the post, in its thread: Slack has no message that holds both.
+  const scope = { teamId: new ObjectId(mapping.teamId), userId: record.userId }
+  const groups = await Promise.all(
+    files.flatMap((part) => {
+      const { type, groupId } = part as { type?: string; groupId?: string }
+
+      return type === 'transfer-download' && groupId ? [resolveDownloads(scope, groupId)] : []
+    }),
+  )
+
+  await shareTransferGroupsToSlackThread({
+    token: installed.botToken,
+    channel: mapping.slackChannelId,
+    threadTs: threadTs ?? ts,
+    groups,
+  })
 
   return slackPostId(mapping.slackChannelId, ts)
 }
