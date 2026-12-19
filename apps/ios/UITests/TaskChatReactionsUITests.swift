@@ -120,7 +120,10 @@ final class TaskChatReactionsUITests: XCTestCase {
         } else {
             element.press(forDuration: 1.2)
         }
-        XCTAssertTrue(menuItem("Copy").waitForExistence(timeout: 5), "The long press showed no text menu")
+        let found = menuItem("Copy").waitForExistence(timeout: 5)
+        shot(app, "menu-after-hold")
+        print("DIAG7743 menuItems=\(app.menuItems.allElementsBoundByIndex.map(\.label)) found=\(found)")
+        XCTAssertTrue(found, "The long press showed no text menu")
     }
 
     private func shot(_ app: XCUIApplication, _ name: String) {
