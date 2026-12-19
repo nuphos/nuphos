@@ -36,7 +36,7 @@ beforeEach(() => {
   pushed = undefined
 })
 
-async function connect(share: unknown) {
+async function request(share: unknown) {
   const app = new Hono<{ Variables: TeamAuthVariables }>()
 
   app.use('*', async (c, next) => {
@@ -46,11 +46,16 @@ async function connect(share: unknown) {
     await next()
   })
   app.route('/', notionIntegrationsRoutes)
-  const response = await app.onError(errorHandler).request('/', {
+
+  return app.onError(errorHandler).request('/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ label: 'Docs', token: 'ntn_x', ...(share ? { share } : {}) }),
   })
+}
+
+async function connect(share: unknown) {
+  const response = await request(share)
 
   expect(response.status).toBeLessThan(300)
 
@@ -68,11 +73,19 @@ test('the whole team: everyone may use it', async () => {
   expect(await connect({ mode: 'team' })).toMatchObject({ memberAllowList: ['*'] })
 })
 
-test('chosen members from an older client: private to the member who connects it', async () => {
-  expect(await connect({ mode: 'members', memberIds: ['u2', 'u3'] })).toMatchObject({
+test('an older client sending only me as chosen members: private to me', async () => {
+  expect(await connect({ mode: 'members', memberIds: ['u1'] })).toMatchObject({
     memberAllowList: ['u1'],
     ownerUserId: 'u1',
   })
+})
+
+test('chosen members naming anyone else: refused, and nothing is stored', async () => {
+  const response = await request({ mode: 'members', memberIds: ['u2', 'u3'] })
+
+  expect(response.status).toBe(400)
+  expect(await response.json()).toMatchObject({ error: { code: 'binding_members_retired' } })
+  expect(pushed).toBeUndefined()
 })
 
 test('no choice: private to the member who connects it', async () => {
