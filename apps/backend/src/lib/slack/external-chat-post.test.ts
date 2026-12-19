@@ -74,7 +74,11 @@ useSlackApi({
   slackApiGet: (_token: string, method: string, params: Record<string, unknown>) => {
     uploads.push({ method, ...params })
 
-    return Promise.resolve({ ok: true, upload_url: 'https://slack.test/up', file_id: 'F1' } as never)
+    return Promise.resolve({
+      ok: true,
+      upload_url: 'https://slack.test/up',
+      file_id: 'F1',
+    } as never)
   },
   slackApi: (_token: string, method: string, body: Record<string, unknown>) => {
     if (slackFails) return Promise.reject(new Error('channel_not_found'))
