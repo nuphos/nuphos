@@ -1,4 +1,5 @@
-// A reply preview and a runtime warning must occupy separate space in a real Desktop chat.
+// A reply preview and a runtime warning must occupy separate space in a real Desktop chat: the
+// warning above the composer, the preview its first line above the text (#7286).
 import { join } from 'node:path'
 
 import { fixtureRuntimeId } from './backend-log.ts'
@@ -87,10 +88,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
       await editor.fill('A fictional reply')
       await page.waitForTimeout(500)
       await page.screenshot({ path: join(artifacts, `reply-disk-${name}.png`) })
-      const preview = page
-        .getByText(/^Replying to /)
-        .locator('..')
-        .locator('..')
+      const preview = page.getByRole('button', { name: /^Replying to / }).last()
       const [p, w, e, c] = await Promise.all([
         preview.boundingBox(),
         warning.boundingBox(),
@@ -99,7 +97,7 @@ export async function replyDiskScenario(page: Page, stack: Stack) {
       ])
 
       if (!p || !w || !e || !c) throw new Error('A required control has no visible box')
-      if (p.y + p.height > w.y + 1 || w.y + w.height > e.y + 1)
+      if (w.y + w.height > p.y + 1 || p.y + p.height > e.y + 1)
         throw new Error(
           `Overlapping reply, warning or editor at ${name}: ${JSON.stringify({ p, w, e })}`,
         )
