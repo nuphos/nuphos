@@ -37,6 +37,16 @@ export async function postToSlack(
 
   if (!mapping || !installed)
     throw new AppError(409, 'slack_channel_unavailable', 'This chat is no longer in Slack.')
+  // Resolved before the post, so a missing group fails the call with nothing posted to re-post.
+  const scope = { teamId: new ObjectId(mapping.teamId), userId: record.userId }
+  const groups = await Promise.all(
+    files.flatMap((part) => {
+      const { type, groupId } = part as { type?: string; groupId?: string }
+
+      return type === 'transfer-download' && groupId ? [resolveDownloads(scope, groupId)] : []
+    }),
+  )
+
   const threadTs = await threadRoot(record, mapping.slackChannelId, replyTo?.id, inThread)
   const { ts } = await postAgentSlackMessage({
     token: installed.botToken,
@@ -49,15 +59,6 @@ export async function postToSlack(
   if (!ts) throw new AppError(502, 'slack_api_error', 'Slack returned no message id')
 
   // The files go under the post, in its thread: Slack has no message that holds both.
-  const scope = { teamId: new ObjectId(mapping.teamId), userId: record.userId }
-  const groups = await Promise.all(
-    files.flatMap((part) => {
-      const { type, groupId } = part as { type?: string; groupId?: string }
-
-      return type === 'transfer-download' && groupId ? [resolveDownloads(scope, groupId)] : []
-    }),
-  )
-
   await shareTransferGroupsToSlackThread({
     token: installed.botToken,
     channel: mapping.slackChannelId,

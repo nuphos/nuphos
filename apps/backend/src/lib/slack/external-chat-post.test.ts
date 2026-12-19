@@ -323,6 +323,25 @@ describe("a Bot's post in a Slack channel's external chat", () => {
     }
   })
 
+  test('files that cannot be found fail the call before anything is posted', async () => {
+    const ready = spyOn(transfers, 'getTransferGroup').mockResolvedValue({
+      groupId: 'g1',
+      status: 'ready',
+      direction: 'download',
+    } as Awaited<ReturnType<typeof transfers.getTransferGroup>>)
+    const gone = spyOn(transfers, 'resolveDownloads').mockRejectedValue(new Error('expired'))
+
+    try {
+      expect(await post({ channelId: RECORD, text: 'See file.', files: ['g1'] })).toMatchObject({
+        isError: true,
+      })
+      expect(posted).toEqual([])
+    } finally {
+      gone.mockRestore()
+      ready.mockRestore()
+    }
+  })
+
   test('a post in an ordinary Nuphos chat never reaches Slack', async () => {
     await post({ channelId: CHAT, text: 'Hello.' })
 
