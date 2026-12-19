@@ -16,6 +16,13 @@ Nuphos CLI bundle Cua Driver from trycua/cua, under the MIT License, Copyright
 (c) 2025 Cua AI, Inc. Its LICENSE and THIRD_PARTY_NOTICES.md ship beside the
 binary as cua-driver-LICENSE and cua-driver-THIRD_PARTY_NOTICES.md.
 
+The macOS builds of Nuphos Desktop and the Nuphos CLI bundle rtc-host
+(apps/desktop/local-runtime/rtc-host), built with Pion WebRTC (pion/webrtc and
+the other pion/* modules, MIT License, Copyright (c) The Pion community) and
+modules under the MIT or BSD licenses (google/uuid, wlynxg/anet, golang.org/x,
+and the Go standard library).
+Their license texts ship beside the binary as rtc-host-LICENSES.txt.
+
 The Apple Watch companion draws its Inbox and Group chats section icons from
 the Lucide inbox and messages-square icons (lucide-icons/lucide), under the ISC
 License, Copyright (c) 2026 Lucide Icons and Contributors. Permission to use,

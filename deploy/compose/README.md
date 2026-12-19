@@ -36,7 +36,7 @@ Without `init-env.sh`, copy `.env.example` to `.env` and fill each value with th
 
 The runtime stays unjoined until you give it a token (see [Connect the runtime](#connect-the-runtime)).
 
-To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.113-claude-code`), then run `docker compose up -d runtime`.
+To change the runtime version, edit `RUNTIME_TAG` in `.env` (for example `0.1.114-claude-code`), then run `docker compose up -d runtime`.
 
 ## First sign-in
 
@@ -86,6 +86,8 @@ The runtime no longer serves a console on `RUNTIME_PORT` or takes a pairing code
 ## Point Nuphos Desktop at the stack
 
 Desktop accepts plain http on localhost, so no TLS or self-signed CA is needed.
+
+Desktop expects backend v0.145.5 or later, the first release that pushes conversation changes. With an older backend, Desktop keeps asking it for changes (at most every 30 seconds) and a Bot chat falls back to polling.
 
 The simplest way is on the sign-in screen: click **Self-hosted? Set API endpoint**, enter `http://localhost:3000` and save; the app switches to the stack immediately and remembers it until you choose **Use Nuphos Cloud**. Alternatively, set the variable at launch:
 

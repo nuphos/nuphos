@@ -10,6 +10,7 @@ import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
 import { developmentRuntimeEndpoint, requireRuntimeInstance } from './runtime-catalog'
 import { RECLAIM_SESSION_HOME_PROGRAM, reclaimed } from './runtime-session-home-program'
 import { conversationExecutionState } from './session-execution-state'
+import { RUNTIME_SESSION_TTL_MS } from './session-release'
 
 import type { AgentConversation } from '@/lib/agent/db/shared'
 import type { Filter } from 'mongodb'
@@ -17,8 +18,6 @@ import type { Filter } from 'mongodb'
 export { RECLAIM_SESSION_HOME_PROGRAM }
 
 const RETRY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
-// OpenAB ends an inner session idle this long (also its own default).
-const SESSION_TTL_HOURS = 4
 
 // Conversations whose home is no longer needed: archived ones, and trigger runs
 // nobody archives once the runtime has ended their inner session for idleness. A
@@ -30,7 +29,7 @@ function reclaimableFilter(now: Date, since = new Date(0)): Filter<AgentConversa
       {
         'metadata.trigger.id': { $exists: true },
         lastActiveAt: {
-          $lte: new Date(now.getTime() - SESSION_TTL_HOURS * 60 * 60 * 1000),
+          $lte: new Date(now.getTime() - RUNTIME_SESSION_TTL_MS),
           $gt: since,
         },
       },

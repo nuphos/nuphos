@@ -126,6 +126,24 @@ test('input goes only over an open channel, as text', async () => {
   assert.deepEqual(sent, ['{"k":"p","x":1,"y":2,"b":0}'])
 })
 
+test('a move goes over the hover channel where the computer offers one, and anything else stays in order', async () => {
+  const env = setUp()
+  const reliable: string[] = []
+  const lossy: string[] = []
+  const input = { label: 'input', readyState: 'open', send: (text: string) => reliable.push(text) }
+  const hover = { label: 'hover', readyState: 'open', send: (text: string) => lossy.push(text) }
+
+  await connect(env)
+  last().ondatachannel?.({ channel: input })
+  // A computer without one: the move goes over the input channel.
+  env.rtc.send({ k: 'p', x: 1, y: 1, b: 0 }, true)
+  last().ondatachannel?.({ channel: hover })
+  env.rtc.send({ k: 'p', x: 2, y: 2, b: 0 }, true)
+  env.rtc.send({ k: 'p', x: 2, y: 2, b: 1 })
+  assert.deepEqual(reliable, ['{"k":"p","x":1,"y":1,"b":0}', '{"k":"p","x":2,"y":2,"b":1}'])
+  assert.deepEqual(lossy, ['{"k":"p","x":2,"y":2,"b":0}'])
+})
+
 test('a failure before the picture says nothing, after it the viewer is told', async () => {
   const early = setUp()
 
@@ -145,6 +163,17 @@ test('a failure before the picture says nothing, after it the viewer is told', a
   last().connectionState = 'failed'
   last().onconnectionstatechange?.()
   assert.deepEqual(late.events, ['live', 'lost'])
+
+  // The computer's peer ending says bye; the viewer does not wait for ICE to notice.
+  const told = setUp()
+
+  await connect(told)
+  last().ondatachannel?.({ channel: { ...input } })
+  told.video.dispatchEvent(new Event('playing'))
+  told.channel.onsignal?.({ kind: 'bye' })
+  await tick()
+  assert.deepEqual(told.events, ['live', 'lost'])
+  assert.equal(last().closed, true)
 })
 
 test('a backend without WebRTC leaves the desktop alone', async () => {

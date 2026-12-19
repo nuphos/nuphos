@@ -143,7 +143,7 @@ export function RuntimeSelector({
     : loading
       ? t('Loading runtimes…')
       : (emptyLabel ?? t('Choose runtime'))
-  const updates = useAgentUpdates(teamId, options, canUpdateTeamAgents)
+  const updates = useAgentUpdates(teamId, options)
   const { fixes, dialogs } = usePickerFixes({
     teamId,
     isTeamAdmin: Boolean(canUpdateTeamAgents),

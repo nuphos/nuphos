@@ -139,7 +139,8 @@ class ModelSettingsFixtureDeviceTest {
         compose.runOnIdle { hasSettings = true }
         compose.onNodeWithText("Alpha").assertExists()
         capture("model-composer-after-light.png")
-        compose.onNodeWithText("Alpha").performClick()
+        compose.openComposerSettings("composer-setting-model")
+        compose.onNodeWithTag("composer-setting-model").assert(hasText("Alpha")).performClick()
         compose.onNodeWithText("Beta").assertExists()
     }
 

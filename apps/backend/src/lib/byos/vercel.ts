@@ -75,7 +75,7 @@ function checkedToolArguments(
     throw new AppError(
       403,
       'vercel_write_not_enabled',
-      'This Vercel connection is read-only. Reconnect Vercel to authorize write access.',
+      'This Vercel connection is read-only. Reconnect Vercel from the Desktop app to authorize write access.',
     )
 
   return vercelToolArguments(tool, args)

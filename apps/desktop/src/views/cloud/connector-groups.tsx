@@ -51,7 +51,7 @@ export function ConnectorGroups({
                 {CONNECTOR_INFO_LABELS[provider]}
               </span>
               <span className="block text-[12px] text-secondary">
-                {provider === 'monid'
+                {provider === 'monid' || provider === 'google-meet'
                   ? (connections[0]?.status ?? t('Included'))
                   : t('{n} connections', { n: connections.length })}
               </span>

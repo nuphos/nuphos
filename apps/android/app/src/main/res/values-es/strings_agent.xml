@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">Elige un entorno de ejecución disponible</string>
     <string name="agent_choose_runtime">Elegir entorno de ejecución</string>
-    <string name="agent_runtime_for_new_tasks">Entorno de ejecución para tareas nuevas: %1$s</string>
-    <string name="agent_runtime_for_this_task">Entorno de ejecución de esta tarea: %1$s</string>
     <string name="agent_close_runtime_picker">Cerrar el selector de entorno de ejecución</string>
     <string name="agent_action_failed">La acción falló</string>
     <string name="agent_refresh">Actualizar</string>
@@ -71,7 +69,6 @@
     <string name="agent_first_runtime_body">Abre Nuphos en tu computadora para alquilar una computadora de Nuphos o conectar la tuya, o pide a un administrador del equipo que conecte una.</string>
     <string name="agent_first_runtime_starting_title">%1$s se está preparando</string>
     <string name="agent_first_runtime_starting_body">Aparecerá aquí en cuanto esté en línea. Puede tardar uno o dos minutos.</string>
-    <string name="agent_cloud">Nube</string>
     <plurals name="agent_runtime_count">
         <item quantity="one">%1$d entorno de ejecución</item>
         <item quantity="other">%1$d entornos de ejecución</item>
@@ -139,7 +136,6 @@
     <string name="agent_unreconciled">Es posible que una solicitud haya llegado al servidor. Actualiza el estado guardado antes de hacer otro cambio.</string>
     <string name="agent_refresh_runtime">Actualizar entorno de ejecución</string>
     <string name="agent_remove_named">¿Quitar %1$s?</string>
-    <string name="agent_remove_managed_body">Esto detiene el entorno de ejecución y elimina de forma permanente sus archivos y su inicio de sesión. Tu historial de tareas se conserva en Nuphos.</string>
     <string name="agent_remove_body">Esto desconecta el entorno de ejecución. Tus tareas se conservan en Nuphos.</string>
     <string name="agent_remove_failed">No se pudo quitar el entorno de ejecución</string>
     <string name="agent_remove_local_linked_body">Esto elimina %1$s y su configuración de %2$s. El inicio de sesión de la CLI en %3$s es tuyo y se mantiene.</string>

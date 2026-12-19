@@ -240,6 +240,7 @@
               {
                 "group": "Messaging",
                 "pages": [
+                  "connectors/google-meet",
                   "connectors/slack",
                   "connectors/discord",
                   "connectors/lark",
@@ -472,6 +473,7 @@
               {
                 "group": "訊息工具",
                 "pages": [
+                  "zh-Hant/connectors/google-meet",
                   "zh-Hant/connectors/slack",
                   "zh-Hant/connectors/discord",
                   "zh-Hant/connectors/lark",
@@ -708,6 +710,7 @@
               {
                 "group": "消息工具",
                 "pages": [
+                  "zh-Hans/connectors/google-meet",
                   "zh-Hans/connectors/slack",
                   "zh-Hans/connectors/discord",
                   "zh-Hans/connectors/lark",

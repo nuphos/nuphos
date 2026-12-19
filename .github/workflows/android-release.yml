@@ -60,6 +60,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Validate release inputs
         working-directory: apps/android
         run: python3 scripts/release_metadata.py --version-code "$VERSION_CODE" --version-name "$VERSION_NAME"

@@ -100,7 +100,7 @@ class ChannelMembersFlowFixtureDeviceTest {
                     """{"agents":[{"sessionId":"bot-planner","title":"Launch planner","ownerId":"jordan","avatar":"01-vermeer-girl","presence":{"state":"online"}},""" +
                         """{"sessionId":"bot-critic","title":"Design Critic","ownerId":"riley","avatar":"07-ada","presence":{"state":"online"}}]}"""
                 path.endsWith("/agent/conversations/chat-launch") -> detail
-                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"jordan","email":"jordan@acme.example","name":"Jordan Lee"}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("kind") == "channel" ->

@@ -66,7 +66,8 @@ const definition = {
     'It needs the same access to the device as local_exec. ' +
     'On a Mac, macOS asks the user once to grant Nuphos Screen Recording and Accessibility; an approval the user denies returns an error. ' +
     'A Nuphos too old to bundle the Cua Driver answers a `tool` call as if no code was given (usually that Computer Use is not installed) or cannot serve it at all; then ask the user to update Nuphos. ' +
-    'Prefer local_exec, a CLI, or an API when one can do the job, and your own native Computer Use tool when you have one; use this only for work that needs the GUI.',
+    'Prefer local_exec, a CLI, or an API when one can do the job, and your own native Computer Use tool when you have one; use this only for work that needs the GUI. ' +
+    "When the GUI stops at a sign-in, QR code or human check only the user can do, raise request_user_decision with category computer and this call's device, not report_task: the card lets them take over from wherever they are.",
   inputSchema: {
     type: 'object',
     properties: {

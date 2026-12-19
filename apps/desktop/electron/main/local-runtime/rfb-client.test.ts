@@ -108,3 +108,35 @@ test('a screen or name larger than any real one ends the connection', async () =
     assert.equal(destroyed, true)
   }
 })
+
+test('a screen that takes H.264 gets the host’s units, its bitrate level and a keyframe when asked', async () => {
+  const { duplex, writes, feed } = socket()
+  const units: Buffer[] = []
+  const client = RfbClient.watch(duplex, {
+    resize: () => {},
+    h264: (unit) => void units.push(unit),
+  })
+
+  await handshake(feed, 4, 2)
+  const encodings = (frame: Buffer | undefined) =>
+    frame && Array.from({ length: frame.readUInt16BE(2) }, (_, i) => frame.readInt32BE(4 + i * 4))
+  const asked = writes.filter((w) => w[0] === 2)
+
+  assert.deepEqual(encodings(asked[0]), [50, -223])
+  const unit = Buffer.from([0, 0, 0, 1, 0x65, 1, 2, 3])
+  const header = Buffer.alloc(8)
+
+  header.writeUInt32BE(unit.length, 0)
+  feed(
+    Buffer.concat([Buffer.from([0, 0, 0, 1, 0, 0, 0, 0, 0, 4, 0, 2, 0, 0, 0, 50]), header, unit]),
+  )
+  await tick()
+  assert.deepEqual(units, [unit])
+  assert.equal(requests(writes).at(-1)?.[1], 1)
+  client.quality(6)
+  client.quality(10)
+  client.keyframe()
+  assert.deepEqual(encodings(writes.filter((w) => w[0] === 2)[1]), [50, -223, -26])
+  assert.equal(writes.filter((w) => w[0] === 2).length, 2)
+  assert.deepEqual([...(requests(writes).at(-1) ?? [])], [3, 0, 0, 0, 0, 0, 0, 4, 0, 2])
+})

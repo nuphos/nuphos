@@ -158,6 +158,9 @@ export function appendFigmaIntegrationLines(
   }
 }
 
+// Write consent is only granted from the Desktop app's connect flow.
+const READ_ONLY_RECONNECT_FROM_DESKTOP = 'read-only (reconnect from the Desktop app for writes)'
+
 export function appendSupabaseIntegrationLines(
   lines: string[],
   supabaseIntegrations: Options['supabaseIntegrations'] = [],
@@ -166,10 +169,10 @@ export function appendSupabaseIntegrationLines(
   if (supabaseIntegrations.length === 0) return
   lines.push('', 'Supabase integrations (via Composio):')
   for (const integration of supabaseIntegrations) {
-    const access = integration.writeEnabled ? 'read and write' : 'read-only (reconnect for writes)'
+    const access = integration.writeEnabled ? 'read and write' : READ_ONLY_RECONNECT_FROM_DESKTOP
     const capability = integration.writeEnabled
       ? 'use the supabase skill to read and update projects, SQL migrations, Edge Functions, Storage and non-secret settings; confirm destructive SQL or deletions with the user first'
-      : 'use the supabase skill for read-only inspection (tables, read-only SQL, logs, functions, migrations and advisors); reconnect Supabase to enable writes'
+      : 'use the supabase skill for read-only inspection (tables, read-only SQL, logs, functions, migrations and advisors); reconnect Supabase from the Desktop app to enable writes'
 
     lines.push(
       `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; access=${access}; executeCommand="bash skills/supabase/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; ${capability}. Never print credentials.`,
@@ -183,9 +186,9 @@ export function appendVercelIntegrationLines(
   teamId: string,
 ) {
   if (vercelIntegrations.length === 0) return
-  lines.push('', 'Vercel integrations (via Composio):')
+  lines.push('', 'Vercel integrations:')
   for (const integration of vercelIntegrations) {
-    const mode = integration.writeEnabled ? 'read and write' : 'read-only (reconnect for writes)'
+    const mode = integration.writeEnabled ? 'read and write' : READ_ONLY_RECONNECT_FROM_DESKTOP
 
     lines.push(
       `- integrationId=${integration.integrationId}; label=${safePromptField(integration.label)}; handle=${safePromptField(integration.handle)}; access=${mode}; executeCommand="bash skills/vercel/scripts/composio.sh ${teamId} ${integration.integrationId} TOOL"; use the vercel skill to inspect and manage projects, deployments, logs, domains and Blob stores. Confirm high-risk writes before making them. Never print credentials.`,

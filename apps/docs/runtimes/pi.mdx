@@ -61,6 +61,22 @@ Pi supports API keys and OAuth sign-ins across many providers — including Anth
 
 You'll know it worked when Pi shows **Online** on the computer's card. Nuphos stores Pi's credentials in an isolated home folder on that computer so it stays separate from your personal terminal setup.
 
+### Reusing your terminal's Pi setup
+
+On your own laptop or desktop, the computer's own Pi starts with the setup you already have in your terminal's Pi directory (`~/.pi/agent`, or `PI_CODING_AGENT_DIR` when set), so you may not need to sign in or pick a model again:
+
+- **Custom providers and endpoints** from `models.json`
+- **Default model** (`defaultProvider` and `defaultModel`) from `settings.json`
+- **API keys** from `auth.json`
+
+Each file is copied only while Pi's Nuphos home does not have it yet, so anything you set up in Nuphos is never replaced, and later changes in your terminal are not copied over. **OAuth sign-ins are not reused**: each conversation copies Pi's login, which would spend your terminal's one-time refresh token, so sign in with OAuth once through Nuphos. Pi packages are not reused either. After you sign Pi out in Nuphos, nothing is copied back.
+
+Nothing is copied on a computer from Nuphos, on your own server, or for an added Pi.
+
+<Warning>
+  On a computer your teammates also run Tasks on, their conversations with this Pi use your API keys and the endpoints in your `models.json` (a key Pi reads from an environment variable or a `!command` is copied as written, so it runs on this computer for them too), and usage is billed to your provider accounts. If that is not what you want, sign Pi out in Nuphos and sign in with a key meant for the team.
+</Warning>
+
 ## Models, usage, and limits
 
 - **Model selection:** After sign-in, Pi starts on the default model for the provider you signed in to. You can switch models in the Task message box (or in **Bot details** → **Runtime** for a Bot).
@@ -75,7 +91,7 @@ You'll know it worked when Pi shows **Online** on the computer's card. Nuphos st
     Pi requires **Node.js 22.19 or newer**. Install or update Node.js from `https://nodejs.org`, then try again.
   </Accordion>
   <Accordion title="Pi did not pick up my terminal sign-in">
-    Nuphos keeps Pi's login inside its own isolated home directory so conversations do not interfere with your terminal's refresh tokens. Sign in once through Nuphos.
+    Nuphos reuses your terminal's API keys, custom providers and default model, but not OAuth sign-ins, so conversations do not spend your terminal's refresh tokens. Sign in once through Nuphos. A setup already in Pi's Nuphos home, or a Pi signed out in Nuphos, is not replaced. See [Reusing your terminal's Pi setup](#reusing-your-terminals-pi-setup).
   </Accordion>
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).

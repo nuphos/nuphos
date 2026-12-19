@@ -24,7 +24,6 @@ export {
   upsertConversationShell,
 } from './db/conversations'
 export {
-  archivedConversations,
   clearConversationPreviewLocalTools,
   clearConversationPreviewTurn,
   consumeConversationRetracted,
@@ -34,6 +33,7 @@ export {
   isConversationArchived,
   markConversationWorkLost,
   openConversationPromptSuggestion,
+  releasableConversations,
   setConversationPreviewAttachment,
   setConversationPromptSuggestion,
   stampConversationAgentRuntime,

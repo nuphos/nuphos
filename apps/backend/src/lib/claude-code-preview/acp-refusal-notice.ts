@@ -71,9 +71,13 @@ const DETAIL_NOTICE = /(?:^|\n)Internal error\n> (?:Error running remote compact
  */
 const CLAUDE_USAGE_LIMIT =
   /^(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?(?:Free usage limit reached|Key limit exceeded)\b)/u
-/** A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and 401s, a provider key disabled or revoked (403). */
+/**
+ * A credential the CLI can no longer use: Claude's `Failed to authenticate: …`, Codex's refusals and
+ * 401s, a provider key disabled or revoked (403), and DeepSeek Harness with no key for the provider
+ * route it was set to use (`turn failed: llm-deepseek: no API key for provider route "…"`).
+ */
 const CLAUDE_AUTH_FAILED =
-  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b)/u
+  /^(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|(?:turn failed: )?(?:[\w-]+: )?no API key for provider route\b)/u
 /**
  * Credits run out, kept apart to hold each pattern's complexity down: Codex's workspace, OpenCode's
  * newer `Free usage exceeded`, an OpenRouter balance too low for the request (`This request
@@ -172,6 +176,9 @@ const PROVIDER_THROTTLED = [
   /\b429 Too Many Requests\b/iu,
   /\brate[_ -]?limit(?:ed|_error| exceeded| reached)?\b/iu,
   /\boverloaded_error\b/iu,
+  // A runtime relaying the provider's bare status: OpenCode's `turn failed: 429: {…}`, a gateway's
+  // `The model provider refused the request: 429: {…}`.
+  /\b(?:turn failed|refused the request): 429\b/u,
 ]
 
 export function isUpstreamRateLimit(error: unknown): boolean {

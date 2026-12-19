@@ -157,7 +157,7 @@ internal fun ComputerSoftwareSheet(
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
-    val mayUpdate = device?.canManage == true
+    val mayUpdate = device != null
     val outdated = rows.filter { it.newer }
     val runtimeName = stringResource(R.string.software_runtime)
     fun name(id: String) = if (id == ComputerUpdate.RUNTIME) runtimeName else inventoryProviderName(id)
@@ -226,8 +226,6 @@ internal fun ComputerSoftwareSheet(
                     stringResource(R.string.software_cli_updated_body, name(done.id), done.current ?: "—"))
                 update != null && outdated.isEmpty() -> SoftwareState(Icons.Outlined.CheckCircle to IosColor.success,
                     stringResource(R.string.software_up_to_date), stringResource(R.string.software_up_to_date_body))
-                !mayUpdate && outdated.isNotEmpty() -> SoftwareState(Icons.Outlined.Refresh to IosColor.link,
-                    stringResource(R.string.software_available), stringResource(R.string.software_ask_manager))
                 // Which Tasks an Update stops, while there is one to choose.
                 mayUpdate && update?.targets != null -> {
                     val only = outdated.singleOrNull()?.takeIf { it.id != ComputerUpdate.RUNTIME }

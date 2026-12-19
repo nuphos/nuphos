@@ -22,8 +22,9 @@
     <string name="composer_reading_files">กำลังอ่านไฟล์…</string>
     <string name="composer_model">โมเดล</string>
     <string name="composer_credentials">ข้อมูลรับรอง</string>
-    <string name="composer_credentials_count">ข้อมูลรับรอง · %1$d</string>
-    <string name="composer_computers_count">คอมพิวเตอร์ · %1$d</string>
+    <string name="composer_settings">การตั้งค่าข้อความ</string>
+    <string name="composer_permissions">สิทธิ์</string>
+    <string name="composer_none">ไม่มี</string>
     <string name="composer_queue_a_message">เพิ่มข้อความเข้าคิว</string>
     <string name="composer_send_a_message">ส่งข้อความ</string>
     <string name="composer_send_a_message_hint">ส่งข้อความ…</string>

@@ -78,8 +78,8 @@ admin needs to connect Sentry first (Cloud → Integrations → Add → Sentry).
 cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot), or enable a different account. **404** means the binding was deleted — re-list accounts. The
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different account. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the binding was deleted — re-list accounts. The
 access token is refreshed by the backend; re-run `setup-credentials.sh` if a
 call later returns 401.
 
@@ -208,7 +208,7 @@ sentry "/projects/$ORG/<projectSlug>/rules/" | python3 -m json.tool
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors.
 - `404` from `setup-credentials.sh` — account binding was removed; re-list.
 - `401` from a Sentry call — the access token lapsed mid-session; re-run
   `setup-credentials.sh` (the backend refreshes it) and `source` the env again.

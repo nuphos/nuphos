@@ -446,6 +446,16 @@ Outlook、Outlook Calendar、OneDrive、Microsoft Teams、Figma、Trello、Supab
 | `NUPHOS_COMPOSIO_API_KEY` | 是 | 你的 Composio API 金鑰。它會開啟以上所有連接器。 |
 | `NUPHOS_COMPOSIO_WEBHOOK_SECRET` | 使用觸發條件時 | Composio 為傳送到 `https://api.example.com/webhooks/composio` 之 Webhook 顯示的 `whsec_...` secret |
 
+### Vercel
+
+Vercel 透過你自己的 Vercel 整合連接。請在 Vercel Integrations Console 建立整合，Redirect URL 設為 `https://api.example.com/vercel-app/setup`，並讓它的 **Access Tokens** 設定保持開啟。
+
+| 變數 | 是否需要 | 值 |
+| --- | --- | --- |
+| `VERCEL_CLIENT_ID` | 是 | 整合的 client ID |
+| `VERCEL_CLIENT_SECRET` | 是 | 整合的 client secret |
+| `VERCEL_INTEGRATION_SLUG` | 是 | `vercel.com/integrations/<slug>` 中的 slug |
+
 ### 會議
 
 若要讓 Agent 加入會議，請設定來自 [Recall.ai](https://www.recall.ai) 的 `RECALL_API_KEY` 與 `RECALL_WEBHOOK_SECRET`。把它的 Webhook 傳送到 `https://api.example.com/meetings/recall/webhook`。

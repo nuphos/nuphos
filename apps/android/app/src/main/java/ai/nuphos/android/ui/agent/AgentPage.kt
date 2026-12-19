@@ -939,6 +939,7 @@ fun NewTaskComposer(
     bottomPadding: Dp,
     onSubmitted: () -> Unit,
     sendRequest: ai.nuphos.android.ui.chat.SendRequest? = null,
+    voiceRequest: Long = 0,
 ) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
@@ -973,6 +974,7 @@ fun NewTaskComposer(
     LaunchedEffect(modelSettings) { modelSettings?.refresh() }
     ChatComposer(
         autoFocus = true,
+        voiceRequest = voiceRequest,
         bottomPadding = bottomPadding,
         modelSettings = modelSettings,
         mentions = draftTeam?.let { team ->
