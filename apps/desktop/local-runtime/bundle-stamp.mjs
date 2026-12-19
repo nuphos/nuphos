@@ -48,6 +48,7 @@ export const RUNTIME_SOURCES = [
   'antigravity-login.mjs',
   'antigravity-provider.mjs',
   'opencode-login.mjs',
+  'dsh-auth.mjs',
   'dsh-login.mjs',
   'dsh-sign-in.mjs',
   'hermes-login.mjs',

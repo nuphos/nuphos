@@ -408,6 +408,7 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'opencode-login.mjs'), join(out, 'opencode-login.mjs'))
     // Every bash an agent runs sources it to read the current conversation token.
     cpSync(join(RUNTIME_DIR, 'runtime-guard.sh'), join(out, 'runtime-guard.sh'))
+    cpSync(join(RUNTIME_DIR, 'dsh-auth.mjs'), join(out, 'dsh-auth.mjs'))
     cpSync(join(RUNTIME_DIR, 'dsh-login.mjs'), join(out, 'dsh-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'dsh-sign-in.mjs'), join(out, 'dsh-sign-in.mjs'))
     cpSync(join(RUNTIME_DIR, 'hermes-login.mjs'), join(out, 'hermes-login.mjs'))
