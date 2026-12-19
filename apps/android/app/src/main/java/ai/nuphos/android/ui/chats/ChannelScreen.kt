@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosFadeEdge
+import ai.nuphos.android.ui.components.nuphosBackdropEdgeFade
+import ai.nuphos.android.ui.components.nuphosBackdropSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -43,6 +46,9 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.AddReaction
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -378,31 +384,24 @@ fun ChannelScreen(
     }
     ai.nuphos.android.desktop.ConversationDesktopLayout(desktopBot ?: bot, store, desktopBot != null, onClose = { desktopBot = null }) {
     val canvas = LocalChatCanvas.current
+    // The transcript runs under the translucent bar, as it does under iOS's navigation bar.
+    val backdrop = ai.nuphos.android.ui.components.rememberNuphosBackdropState()
     Scaffold(
         // The inbox panel floats over the chat in the same window, so the chat leaves the accessibility tree while it is open.
         modifier = if (inboxOpen) Modifier.clearAndSetSemantics {} else Modifier,
         containerColor = canvas,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    // A Bot's chat opens its details; a group chat, its Members, once it has loaded.
-                    val group = botFace == null
-                    // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
-                    ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
-                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry",
-                        pending = pending, onPlaced = { pill = it }, onInbox = { inboxOpen = true }) {
-                        if (group) showMembers = true else detailsOpen = true
-                    }
-                },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.chats_back)) } },
+            ai.nuphos.android.ui.components.NuphosTopBar(
+                background = canvas,
+                backdrop = backdrop,
+                navigation = { ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back)) },
                 actions = {
                     // One ⋯ for the Bot's own Task and its desktop, as on iOS. The Dock opens from Work tools in the Task's own menu.
                     val canDesktop = bot?.canOpenDesktop == true
                     if (openBotTask != null || canDesktop) Box {
                         var more by remember { mutableStateOf(false) }
-                        IconButton(onClick = { more = true }, modifier = Modifier.testTag("chat-more")) {
-                            Icon(painterResource(R.drawable.chat_lucide_ellipsis), stringResource(R.string.chats_more_actions))
-                        }
+                        ai.nuphos.android.ui.components.NuphosMoreButton(onClick = { more = true }, contentDescription = stringResource(R.string.chats_more_actions),
+                            modifier = Modifier.testTag("chat-more"))
                         NuphosMenu(expanded = more, onDismissRequest = { more = false }) {
                             if (openBotTask != null) NuphosMenuItem(text = stringResource(R.string.chat_task_fallback_title),
                                 leadingIcon = { Icon(painterResource(R.drawable.bot_task), null, Modifier.size(18.dp), tint = it) },
@@ -413,13 +412,29 @@ fun ChannelScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
-            )
+            ) {
+                    // A Bot's chat opens its details; a group chat, its Members, once it has loaded.
+                    val group = botFace == null
+                    // Only "Starting computer…", "Paused" or the Bot's Offline tag goes under the name (ChannelWake.stateWord, ChannelView.swift).
+                    ChatTitleCapsule(session.faces, session.groupPhoto, session.title, ChannelWake.stateWord(session, pausedBox != null),
+                        enabled = if (group) session.loaded else bot != null, tag = if (group) "chat-title" else "bot-details-entry",
+                        pending = pending, onPlaced = { pill = it }, onInbox = { inboxOpen = true }) {
+                        if (group) showMembers = true else detailsOpen = true
+                    }
+            }
         },
     ) { padding ->
         // The keyboard inset replaces, rather than adds to, the bar inset the scaffold already applied.
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+        ai.nuphos.android.ui.components.NuphosScrollUnderColumn(padding, Modifier.imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            // The composer floats over the transcript, as iOS's `safeAreaInset` composer does, so the transcript
+            // takes its height as bottom padding and runs on under it.
+            var composerInset by remember { mutableStateOf(0.dp) }
+            val chrome = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current
+            CompositionLocalProvider(ai.nuphos.android.ui.components.LocalNuphosChromeInsets provides
+                androidx.compose.foundation.layout.PaddingValues(top = chrome.calculateTopPadding(), bottom = composerInset)) {
+            // Only the transcript is recorded for the bars to blur: the composer laid over it must not blur itself.
+            Box(Modifier.fillMaxSize().nuphosBackdropSource(backdrop)) {
             when {
                 !session.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LocalMuted.current)
                 session.loadError != null && items.isEmpty() -> {
@@ -439,22 +454,38 @@ fun ChannelScreen(
                         workOf = { id -> openBotTask?.takeIf { id == botFace?.id } })
                 }
             }
+            } }
             // A word as the chat opens, as when a new group chat couldn't bring everyone in; gone after 5 s.
             session.notice?.let { notice ->
                 LaunchedEffect(session, notice) { delay(5_000); session.notice = null }
                 // A light capsule over the chat, as iOS's glass one.
-                Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 8.dp).testTag("channel-notice"),
+                Surface(Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = 8.dp + ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateTopPadding()).testTag("channel-notice"),
                     shape = CircleShape, color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)), shadowElevation = 2.dp) {
                     Text(notice, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = IosText.subheadline,
                         color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                 }
             }
-        }
         // Keyed by session: a new workspace, account or consent gets a new composer scope, and the
         // old one's in-flight upload is cancelled with it.
         // The composer is always there, as on iOS (ChannelView.swift:383-395, 461): while the chat loads,
         // or when it is read-only, it is shown with Send turned off rather than hidden.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            // The messages fade out into the canvas above the floating card, as iOS's bottom scroll edge effect,
+            // and the canvas fills in under the band (the fade band draws the band itself).
+            .drawBehind {
+                val band = ai.nuphos.android.ui.components.NuphosEdgeFadeDefaults.ComposerFadeBand.toPx()
+                if (size.height > band) drawRect(canvas, Offset(0f, band), Size(size.width, size.height - band))
+            }
+            .onSizeChanged {
+                // The fade band lies over the messages and takes no room: leave it out of the inset.
+                composerInset = with(density) {
+                    (it.height.toDp() - ai.nuphos.android.ui.components.NuphosEdgeFadeDefaults.ComposerFadeBand).coerceAtLeast(0.dp)
+                }
+            }) {
+        // A band over the card: the messages fade out into it rather than meeting the card's top edge.
+        ai.nuphos.android.ui.components.NuphosComposerFadeBand(canvas)
         key(session) {
             val writable = session.loaded && session.loadError == null && !session.readOnly
             // A Bot whose computer is offline: the strip a Task shows, with its Switch for the Bot's owner.
@@ -485,6 +516,8 @@ fun ChannelScreen(
             }
             ChannelComposer(session, writable && session.wakingPostId == null && !session.wakeFailed,
                 waking = bot?.runtimeId?.takeIf { pausedBox != null }?.let { ChannelSession.BoxWake(it) })
+        }
+        }
         }
         }
     }
@@ -979,7 +1012,11 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         // It takes its own room, so it never covers a post.
         ai.nuphos.android.ui.chat.ReadAloudStatus(session.channelId)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp + ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateTopPadding(),
+                // The air between the newest row and the floating composer: iOS pads each row's bottom by 16 in a
+                // Bot's chat and 12 in a group chat (ChannelView.swift `transcript`). The composer's own height goes
+                // under the jump strip below, so the strip stays between the list and the composer.
+                bottom = if (session.botId == null) 12.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
                 // New rows fade in and rise a little as the rows on screen slide up to make room.
@@ -1020,7 +1057,10 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         }
         // A light capsule centred in the strip: a chevron, then how many posts came in below.
         // The strip opens and closes with it; the button says the count aloud.
-        Box(Modifier.fillMaxWidth().onSizeChanged { strip = it.height }, contentAlignment = Alignment.Center) {
+        // The padding comes first: the strip's height, which the list scrolls by, leaves out the composer's room.
+        Box(Modifier.fillMaxWidth().padding(bottom = ai.nuphos.android.ui.components.LocalNuphosChromeInsets.current.calculateBottomPadding())
+            .onSizeChanged { strip = it.height },
+            contentAlignment = Alignment.Center) {
             androidx.compose.animation.AnimatedVisibility(!atLatest, enter = expandVertically(jumpSpring()) + fadeIn(jumpSpring()),
                 exit = shrinkVertically(jumpSpring()) + fadeOut(jumpSpring())) {
                 val count = below.size
@@ -1568,3 +1608,4 @@ private fun quoted(name: String, text: String): AnnotatedString = buildAnnotated
     append(" ")
     append(text)
 }
+
