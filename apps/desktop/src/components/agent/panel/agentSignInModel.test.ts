@@ -20,7 +20,7 @@ const managed: RuntimeInstance = {
   provider: 'claude-code',
   label: 'runtime-production-4733',
   status: 'active',
-  kind: 'managed',
+  kind: 'external',
   createdAt: '2026-01-01T00:00:00Z',
 }
 
