@@ -87,7 +87,7 @@ Authorization: Bearer <your Nuphos token>
 | --- | --- |
 | `nuphos_list_teams` | 列出你的团队与它们的 `team_id`。请先调用这个工具。 |
 | `nuphos_list_runtimes` | 列出你在某个团队中可以用来启动任务的[运行环境](/zh-Hans/runtimes/overview)，以及每个运行环境目前是否可用。 |
-| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。 |
+| `nuphos_ask` | 发送提示词，需要 `team_id`。传入 `runtime_id` 可启动新任务，并可选择搭配 `model` 与 `effort`；或传入 `session_id` 以继续现有任务。除非你传入 `wait: false`，否则会等待答案。新任务也可以接受 `full_access`、在你的某个 Bot 下启动它的 `parent_session_id`，以及把事件（`session.started`、`session.turn.completed`、`session.turn.failed`、`session.input_required`、`task.reported`）发送到团队 webhook 的 `webhook_id`。传入 `request_id` 可回答 `nuphos_check` 中的问题或批准工具调用。 |
 | `nuphos_check` | 显示任务目前的状态：`running`、`waiting_for_input`、附带答案的 `completed` 或 `failed`，以及任何等待你处理的问题或批准。`from_index` 会返回部分历史记录。 |
 | `nuphos_events` | 以流式返回目前运行中的回合：在某个 `cursor` 之后的文字、推理与工具调用。 |
 | `nuphos_files` | 列出任务发布的文件，例如截图、录屏与日志，并附上短期有效的下载链接。 |
