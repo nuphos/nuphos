@@ -112,8 +112,9 @@ with access to the file sees them. Write or delete them only when requested:
 - **400 `figma_tool_not_allowed` / `figma_arguments_not_allowed`**: the tool is
   not on the curated allow-list, or an argument is outside the strict schema.
   Webhooks and variable mutations stay refused.
-- **403**: not selected, not on the access list, or (`figma_reconnect_required`)
-  Figma no longer accepts the connection. Stop and tell the user; do not retry a write.
+- **403**: the binding is another member's personal connector, or it was not
+  selected for this agent session; or (`figma_reconnect_required`) Figma no
+  longer accepts the connection. Stop and tell the user; do not retry a write.
 - **404**: the binding was disconnected.
 - **502 `figma_tool_failed`**: Figma refused the call (wrong key, missing plan
   entitlement such as Enterprise for Variables API, or render too large). On a

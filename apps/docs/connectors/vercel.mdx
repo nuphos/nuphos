@@ -72,7 +72,8 @@ For example:
 
 ## Existing read-only connections
 
-Connections created before write support remain **read-only** so existing grants
+Only connections added from the Desktop app can write. Connections added from another
+client, or created before write support, remain **read-only** so existing grants
 never widen silently. To enable writes, an Admin connects Vercel again from the Desktop app and
 removes the old connection.
 
@@ -101,8 +102,8 @@ removes the old connection.
   again from the Desktop app and remove the old connection.
 - **Reads work, but writes fail on a new connection.** Your Vercel OAuth app may
   only have Read scopes enabled. Enable Read & Write scopes on the Vercel
-  integration, then have an Admin reconnect Vercel and remove the old
-  connection.
+  integration, then have an Admin reconnect Vercel from the Desktop app and remove
+  the old connection.
 - **The Bot says Vercel needs to reconnect.** Vercel no longer accepts the
   connection, or the connection was made before Nuphos renewed Vercel tokens
   itself. An Admin connects Vercel again, then removes the old

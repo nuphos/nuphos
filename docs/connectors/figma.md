@@ -54,8 +54,9 @@ Cancelling or timing out an attempt deletes its Composio connection, including
 one whose browser step already finished.
 
 The grant can open every file the authorizing member can open, so the binding
-starts with an allow-list containing only that member. Administrators can change
-the list in the connector's access editor. An allowed member must also select
+starts as that member's personal connector, unless the connect request shares it
+with the team. Only that member can switch it between personal and shared. A
+member who can use it must also select
 the binding in the agent's credential picker; new sessions leave Figma
 unselected.
 
@@ -93,10 +94,10 @@ comment is bounded to 10,000 characters, and only point pins are forwarded, not
 region pins.
 
 Comments are written as the authorizing member, and the same gate applies as to
-a read: access list, session selection, then the saved connected account. Adding
-a member to the access list therefore lets their agents post and delete comments
-under the authorizing member's name, so widen it the way a shared Trello board
-is widened.
+a read: access list, session selection, then the saved connected account. Switching
+the binding to shared therefore lets every team member's agents post and delete
+comments under the authorizing member's name, so share it the way a shared Trello
+board is shared.
 Composio's Figma app is Composio-managed, so Nuphos does not choose its OAuth
 scopes. That app asks for `file_comments:write` alongside the read scopes, so a
 connection made under the earlier read-only release already carries it and needs

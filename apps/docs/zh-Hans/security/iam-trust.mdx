@@ -82,6 +82,6 @@ principal://iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentity
 
 - 一开始让角色／连接器保持**只读**，再按代理的需要逐步扩大权限。
 - 保留 AWS 的 **`sub` 条件**，它就是让角色范围限定在你团队的关键。
-- 使用[成员允许列表](/zh-Hans/security/access-control)，限制哪些人可以使用敏感账号。
+- 将敏感账号保留为[个人连接器](/zh-Hans/security/access-control)，只有连接它的那位成员可以使用。
 - 通过[审批](/zh-Hans/use/approvals)查看高风险的云变更；若要对代理能做的事设置硬性上限，请使用提供商的 IAM 权限。
 - 遇到[权限错误](/zh-Hans/troubleshooting/permission-errors#云权限错误)时，请交由有权限的管理员处理，不要让运维用的连接器拥有自行提升权限的能力。

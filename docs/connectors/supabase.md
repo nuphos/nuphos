@@ -31,19 +31,21 @@ one organization; connect again to add another. Composio's managed Supabase app
 requests the `all` scope, which cannot be narrowed, so the curated tool
 allow-list and per-binding `writeEnabled` flag control what an agent can call.
 Reconnecting the same organization as the same member updates the existing
-binding and preserves its member list. A binding is read-only unless the
+binding and keeps its personal or shared setting. A binding is read-only unless the
 start request sends `writeConsent: true`; a reconnect without it keeps the
 binding's current `writeEnabled` value.
 
-**Existing read-only connections:** bindings created before write support do not
-carry `writeEnabled: true` and stay read-only (`403 supabase_write_not_enabled`
-on write calls) so existing grants never widen silently. To enable writes, an
-administrator reconnects Supabase under the updated consent dialog.
+**Existing read-only connections:** only the Desktop app's connect flow grants
+writes. A binding connected anywhere else, or created before write support, does
+not carry `writeEnabled: true` and stays read-only
+(`403 supabase_write_not_enabled` on write calls), so existing grants never
+widen silently. To enable writes, an administrator reconnects Supabase from the
+Desktop app under the updated consent dialog.
 
-The binding starts with an allow-list containing only the authorizing member.
-Administrators can change the list in the connector's access editor. An allowed
-member must also select the binding in the agent's credential picker; new
-sessions leave Supabase unselected.
+The binding starts as the authorizing member's personal connector, unless the
+connect request shares it with the team. Only that member can switch it between
+personal and shared. A member who can use it must also select the binding in the
+agent's credential picker; new sessions leave Supabase unselected.
 
 The built-in `supabase` skill calls the session-scoped execute route
 `POST /agent-sessions/:sessionId/teams/:teamId/supabase-integrations/:id/execute`
