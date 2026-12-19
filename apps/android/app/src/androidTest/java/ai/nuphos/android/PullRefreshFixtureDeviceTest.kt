@@ -143,9 +143,21 @@ class PullRefreshFixtureDeviceTest {
             originals.forEach { (name, client) -> Http::class.java.getDeclaredField(name).also { it.isAccessible = true }.set(null, client) }
         }
     }
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(network).around(compose)
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(RepeatRule(8)).around(network).around(compose)
+
+    /** DIAGNOSTIC (#7319): on ComposeNotIdleException, fail with request counts, the main-thread stack and the semantics tree. */
+    private fun idleOrDump() {
+        try { compose.waitForIdle() } catch (e: Throwable) {
+            if (e.javaClass.simpleName != "ComposeNotIdleException") throw e
+            val counts = requests.groupingBy { it.method + " " + it.url.encodedPath }.eachCount()
+            val tree = try { compose.mainClock.autoAdvance = false; compose.onRoot(useUnmergedTree = true).printToString(60) } catch (t: Throwable) { "tree failed: $t" }
+            val stack = android.os.Looper.getMainLooper().thread.stackTrace.take(40).joinToString("\n  ")
+            throw AssertionError("DIAG7319 not idle. teamsReads=${counts.filterKeys { it.endsWith("/teams") }.values.sum()} counts=$counts\nmain stack:\n  $stack\ntree:\n${tree.take(6000)}", e)
+        }
+    }
 
     private fun render() {
+        idleOrDump()
         compose.runOnIdle {
             AiAccess.grant(token)
             store = AgentStore(token, compose.activity)
@@ -433,4 +445,15 @@ class PullRefreshFixtureDeviceTest {
         assertEquals(listOf("recent", "created"), store.conversations.map { it.sessionId })
     }
 
+}
+
+/** DIAGNOSTIC (#7319): runs the wrapped test several times and reports every failure. */
+class RepeatRule(private val times: Int) : org.junit.rules.TestRule {
+    override fun apply(base: org.junit.runners.model.Statement, description: org.junit.runner.Description) = object : org.junit.runners.model.Statement() {
+        override fun evaluate() {
+            val failures = mutableListOf<Throwable>()
+            repeat(times) { try { base.evaluate() } catch (t: Throwable) { failures += t } }
+            if (failures.isNotEmpty()) throw AssertionError("DIAG7319 ${failures.size}/$times failed; first: ${failures.first().message}", failures.first())
+        }
+    }
 }
