@@ -1,4 +1,4 @@
-import { logError } from '@/lib/observability'
+import { logError, logEvent } from '@/lib/observability'
 
 import { openBotDmOf } from './bot-dm-open'
 import { appendConversationMessages, getConversationBySessionId } from './db'
@@ -32,6 +32,13 @@ export async function recordInBotDm(
   const speaker = await speakingBot(source).catch(() => null)
 
   if (!speaker || speaker.sessionId === target.sessionId) return null
+  // What retiring this path (#7440) has to count: who still sends to a Bot, and as what.
+  logEvent('info', 'agent.thread.bot_to_bot', {
+    caller_session_id: source.sessionId,
+    caller_kind: speaker.sessionId === source.sessionId ? 'bot' : 'task',
+    speaker_session_id: speaker.sessionId,
+    target_session_id: target.sessionId,
+  })
   const channelId = await openBotDmOf(
     actor.teamId,
     actor.userId,
