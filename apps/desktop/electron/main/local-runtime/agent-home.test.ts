@@ -25,6 +25,7 @@ import {
   prepareIsolatedAgentHome,
 } from './agent-home.ts'
 import { linkOwnerFile } from './owner-file-link.ts'
+import { OWNER_LOGIN_OFF } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
 const CUA_CACHE = path.join('plugins', 'cache', 'openai-bundled', 'unified-computer-use')
@@ -385,6 +386,83 @@ for (const [provider, files] of Object.entries(OWNER_LOGINS)) {
     }
   })
 }
+
+const DSH_PROFILE = '.dsh/profiles/acp/cordis.patch.yml'
+const DSH_TERMINAL_LOGINS = {
+  'api-key': 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-test\n',
+  'opencode-go': 'version: 1\nrefs:\n  OPENCODE_API_KEY: oc-test\n',
+  account:
+    'version: 1\nrecords:\n  deepseek-account-platform/default:\n    kind: grant\n    payload:\n      version: 1\n      token: at-test\n      issuer: https://platform.deepseek.com\n  deepseek-account-platform/device:\n    kind: grant\n    payload:\n      id: 00000000-0000-4000-8000-000000000000\n',
+}
+
+function dshTerminalLogin(owner: string, login: string) {
+  mkdirSync(path.join(owner, '.dsh'), { recursive: true })
+  writeFileSync(path.join(owner, '.dsh', '.credentials.yaml'), login)
+}
+
+test('the computer’s own DSH takes the route of the terminal’s login, as a sign-in from Nuphos does', (t) => {
+  const f = ownerLogins(t, [])
+  const dir = path.join(f.dir, 'own')
+  const profile = path.join(dir, 'dsh-home', DSH_PROFILE)
+  const route = () => (existsSync(profile) ? readFileSync(profile, 'utf8') : undefined)
+
+  // An API key is the `acp` profile's shipped route: nothing to write.
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS['api-key'])
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(route(), undefined)
+
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS['opencode-go'])
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.match(
+    route() ?? '',
+    /^- id: llm-pi-ai\n {2}config:\n {4}providers:\n {6}opencode-go:\n {8}apiKeyEnv: OPENCODE_API_KEY\n/m,
+  )
+  assert.match(route() ?? '', /^ {4}provider: opencode-go\n {4}model: kimi-k3\n/m)
+
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS.account)
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.match(route() ?? '', /^ {4}provider: deepseek-account\n {4}model: deepseek-v4-pro\n/m)
+
+  // Back on an API key, the route Nuphos wrote goes back to the shipped one.
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS['api-key'])
+  prepareAgentHome('dsh', dir, f.dir, f.env)
+  assert.equal(route(), '[]\n')
+  assert.equal(
+    readlinkSync(path.join(dir, 'dsh-home', '.dsh/.credentials.yaml')),
+    path.join(f.owner, '.dsh/.credentials.yaml'),
+  )
+})
+
+test('DSH keeps the route of its own sign-in, of a profile Nuphos did not write, and of a sign-out', (t) => {
+  const f = ownerLogins(t, [])
+
+  dshTerminalLogin(f.owner, DSH_TERMINAL_LOGINS['opencode-go'])
+
+  // Its own login, from a sign-in made in Nuphos.
+  const own = path.join(f.dir, 'own', 'dsh-home')
+
+  mkdirSync(path.join(own, '.dsh'), { recursive: true })
+  writeFileSync(path.join(own, '.dsh/.credentials.yaml'), DSH_TERMINAL_LOGINS['opencode-go'])
+  prepareAgentHome('dsh', path.join(f.dir, 'own'), f.dir, f.env)
+  assert.equal(existsSync(path.join(own, DSH_PROFILE)), false)
+
+  // A profile someone wrote by hand.
+  const custom = path.join(f.dir, 'custom', 'dsh-home', DSH_PROFILE)
+  const mine = '- id: acp\n  config:\n    model: deepseek-v4-pro\n'
+
+  mkdirSync(path.dirname(custom), { recursive: true })
+  writeFileSync(custom, mine)
+  prepareAgentHome('dsh', path.join(f.dir, 'custom'), f.dir, f.env)
+  assert.equal(readFileSync(custom, 'utf8'), mine)
+
+  // Signed out from Nuphos: no link, so no route.
+  const out = path.join(f.dir, 'out', 'dsh-home')
+
+  mkdirSync(out, { recursive: true })
+  writeFileSync(path.join(out, OWNER_LOGIN_OFF), '')
+  prepareAgentHome('dsh', path.join(f.dir, 'out'), f.dir, f.env)
+  assert.equal(existsSync(path.join(out, DSH_PROFILE)), false)
+})
 
 test('a terminal login made later is linked, and one removed later drops the link', (t) => {
   const f = ownerLogins(t, [])

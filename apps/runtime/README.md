@@ -745,7 +745,10 @@ Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
 elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
 MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/en/mcode-public`.
 Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
-the runtime's home. Signing out from Nuphos removes the link, never the terminal's file, and
+the runtime's home. DeepSeek Harness takes its route from the `acp` profile, not the login, so a
+linked OpenCode Go or DeepSeek account login gets the profile overlay a sign-in from Nuphos
+writes (`dsh-auth.mjs`); a home's own login or an overlay Nuphos did not write is left as it is,
+and the runtime counts as signed in only when its login fits that route. Signing out from Nuphos removes the link, never the terminal's file, and
 leaves `.nuphos-no-terminal-login` in the home so the next refresh does not link it back; a
 sign-in made from Nuphos is then the runtime's own. Windows needs permission to create file
 symlinks (Developer Mode or an administrator); without it the runtime starts signed out.
