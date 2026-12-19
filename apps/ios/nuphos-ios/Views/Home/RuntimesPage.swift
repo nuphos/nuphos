@@ -205,9 +205,7 @@ struct RuntimesPage: View {
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
                         if box.agents.isEmpty, let device = box.device, device.box == nil, !device.canAddRuntime {
-                            Text(device.access == "use"
-                                ? "No runtime yet. Ask its owner to add one."
-                                : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
+                            Text("No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
                                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
                                 .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
@@ -304,7 +302,7 @@ struct RuntimesPage: View {
         if let device = box.device {
             // The backend names it only for a computer the viewer may open; it needs no runtime.
             let desktopRuntimeId = waitsForThisIPhone(box) ? nil : device.desktopRuntimeId
-            // Adding a runtime configures the computer, so it is for its managers, exactly as Desktop's + is.
+            // Everyone the computer is shared with may add a runtime to it (#7535), exactly as Desktop's + is.
             let addsRuntime = device.canAddRuntime && !waitsForThisIPhone(box)
             let deletable = NewBox.deletable(isBox: device.box != nil, access: device.access)
             if desktopRuntimeId != nil || addsRuntime || deletable {
@@ -389,7 +387,7 @@ private struct RuntimeDestination: View {
 
 struct AgentSignInInstructions: View {
     let runtime: RuntimeInstance
-    /// A teammate's computer: only its owner can sign it in.
+    /// A teammate's computer not shared with the viewer: only its owner can sign it in.
     var teammate = false
 
     var body: some View {
@@ -435,7 +433,7 @@ private struct BoxStateRow: View {
             if state == "creating" || state == "connecting" { ProgressView().controlSize(.small).tint(Theme.muted) }
             if let label = NewBox.stateLabel(state) { Text(label).font(.system(size: 13)).foregroundStyle(Theme.muted) }
             Spacer(minLength: 0)
-            if NewBox.resumable(state: state, access: device.access) {
+            if NewBox.resumable(state: state) {
                 Button(resuming ? "Resuming…" : "Resume") { Task { await resume() } }
                     .buttonStyle(.bordered).controlSize(.small).disabled(resuming)
             }

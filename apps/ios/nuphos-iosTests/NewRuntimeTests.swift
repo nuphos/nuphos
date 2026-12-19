@@ -3,17 +3,18 @@ import Testing
 @testable import nuphos_ios
 
 /// Adding a runtime to a computer follows Desktop's rules, not a second set:
-/// who may add (`canAddAgent`), which providers in which order
+/// who may add (`canAdd`, a running computer), which providers in which order
 /// (`LOCAL_AGENT_PROVIDERS`), what a provider does (`newAgentAction`) and the name a
 /// new runtime starts with (`defaultAgentName`).
 enum NewRuntimeTests {
     @Test static func run() {
         offersTheSameProvidersInTheSameOrder()
         listsANewBoxsRuntimesInAFixedOrder()
-        onlyManagersOfARunningComputerMayAdd()
+        anyoneItIsSharedWithMayAddToARunningComputer()
         signsInASignedOutRuntimeInsteadOfAddingASecond()
         namesANewRuntimePastTheOnesAlreadyThere()
         aBoxThatBringsItsRuntimeIsStarting()
+        aComputerSharedWithUseOrManageIsUsable()
         print("New runtime passed")
     }
 
@@ -30,13 +31,15 @@ enum NewRuntimeTests {
         #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax])
     }
 
-    private static func onlyManagersOfARunningComputerMayAdd() {
+    private static func anyoneItIsSharedWithMayAddToARunningComputer() {
         // A computer of one's own: its host being connected is the whole of "running".
         #expect(device(access: "owner", online: true).canAddRuntime)
+        // #7535: `use` and `manage` are one level, so both add, as on Desktop.
         #expect(device(access: "manage", online: true).canAddRuntime)
-        #expect(!device(access: "use", online: true).canAddRuntime, "Use access must not add runtimes")
+        #expect(device(access: "use", online: true).canAddRuntime, "Use access must add runtimes, as on Desktop")
         #expect(!device(access: "owner", online: false).canAddRuntime, "An offline computer takes no runtime")
-        // An older backend names no access level; Desktop reads that as manageable.
+        #expect(!device(access: "use", online: false).canAddRuntime, "An offline computer takes no runtime")
+        // An older backend names no access level; Desktop reads that as usable.
         #expect(device(access: nil, online: true).canAddRuntime)
         #expect(!device(access: nil, online: nil).canAddRuntime)
         // A Box: running and connected, and nothing else.
@@ -80,6 +83,17 @@ enum NewRuntimeTests {
     /// Home says a Box that brings its runtime by itself is getting ready, rather than asking for a
     /// computer. A host goes online before its runtime is listed (#4839), so a running Box with its
     /// host up counts; one whose host is down never lists a runtime by itself, so it does not.
+    private static func aComputerSharedWithUseOrManageIsUsable() {
+        // #7625: onboarding picks a computer by `usable`. A share made after #7535 answers `use`,
+        // one from before it may still answer `manage`, and both mean the same level.
+        #expect(device(access: "owner", online: true).usable)
+        #expect(device(access: "manage", online: true).usable)
+        #expect(device(access: "use", online: true).usable, "A computer shared after #7535 must count")
+        #expect(device(access: "use", online: true, box: "running").usable)
+        // An older backend that names no access level counts as none, as onboarding read it before.
+        #expect(!device(access: nil, online: true).usable)
+    }
+
     private static func aBoxThatBringsItsRuntimeIsStarting() {
         for state in ["creating", "connecting"] {
             for online in [true, false, nil] as [Bool?] {

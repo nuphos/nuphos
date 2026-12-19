@@ -1,8 +1,8 @@
 import XCTest
 
-/// A signed-out runtime on a computer the viewer manages signs in from the phone, as a
-/// just-added one does and as Desktop does on any computer, not only on a Box. A teammate's
-/// computer the viewer only uses still says to ask its owner. A signed-in one says so, and signs
+/// A signed-out runtime on a computer the viewer owns or that is shared with them signs in from
+/// the phone, as a just-added one does and as Desktop does on any computer, not only on a Box.
+/// Since #7535 a teammate's computer shared with `use` signs in too. A signed-in one says so, and signs
 /// in again only after asking, since that signs it out first. Offline fixture.
 final class RuntimeSignInOnComputerUITests: XCTestCase {
     private let teamId = "64b5f1c2e4b0a1d2c3e4f5a6"
@@ -67,15 +67,18 @@ final class RuntimeSignInOnComputerUITests: XCTestCase {
         attach(app, "own-computer-sign-in-started")
     }
 
-    func testATeammatesComputerStillAsksItsOwner() {
+    /// #7625: `use` is the same level as `manage`, so a teammate's computer shared with you
+    /// offers its sign-in as Desktop does, rather than sending you to its owner.
+    func testATeammatesComputerSharedWithYouSignsInFromThePhone() {
         let app = launch()
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30), "The teammate's runtime is not listed")
         row.tap()
 
-        XCTAssertTrue(app.staticTexts["Ask its owner to sign in"].waitForExistence(timeout: 10),
-                      "A computer you only use offers its sign-in")
-        XCTAssertFalse(app.buttons["Sign In"].exists)
+        XCTAssertTrue(app.buttons["Sign In"].waitForExistence(timeout: 15),
+                      "A computer shared with `use` does not offer its sign-in")
+        XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists, "A computer shared with you still asks its owner")
+        attach(app, "shared-computer-sign-in")
     }
 
     /// Signing in again signs the runtime out first, so a signed-in one opens on its status, and

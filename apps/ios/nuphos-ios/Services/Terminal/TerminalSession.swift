@@ -147,7 +147,7 @@ final class TerminalSession {
     /// Why the backend refused the socket before it opened.
     private static func refusal(_ response: URLResponse?) -> String {
         switch (response as? HTTPURLResponse)?.statusCode {
-        case 403: String(localized: "Only people who manage this computer can open a terminal on it.")
+        case 403: String(localized: "This computer isn’t shared with you, so you can’t open a terminal on it.")
         case 404: String(localized: "This conversation has no computer to open a terminal on.")
         case 503: String(localized: "This conversation's computer is offline.")
         default: String(localized: "Could not connect to the runtime terminal.")

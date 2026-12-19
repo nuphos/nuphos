@@ -111,8 +111,8 @@ enum LocalAgentTests {
                                      devices: [AgentDevice(deviceId: "dev1", label: "Studio Mac", access: access, box: nil, metricsStatus: nil, metrics: nil)],
                                      isAdministrator: false)
         }
-        #expect(ask("manage") == nil, "Someone who manages the computer signs it in")
-        #expect(ask("use") == "Ask owner", "Someone who only uses it asks")
+        #expect(ask("manage") == nil, "Someone the computer is shared with signs it in")
+        #expect(ask("use") == nil, "Use is the same level as manage since #7535, so they sign it in too")
         #expect(ask("use", error: "Busy.") == nil, "Refused for another reason")
     }
 
@@ -128,9 +128,10 @@ enum LocalAgentTests {
             RuntimeInstance.signInAsk(runtime, runtimes: catalog ?? runtimes, devices: devices, isAdministrator: administrator)
         }
         #expect(ask(devices("owner")) == nil)
-        #expect(ask(devices("manage")) == nil, "Someone who manages the computer signs it in, though its id names the owner")
-        #expect(ask(devices("use"), administrator: true) == "Ask owner", "A team role grants nothing on a computer")
-        #expect(ask(nil) == "Ask owner", "Devices not loaded yet: not manageable")
+        #expect(ask(devices("manage")) == nil, "Someone the computer is shared with signs it in, though its id names the owner")
+        #expect(ask(devices("use")) == nil, "Use is the same level as manage since #7535")
+        #expect(ask([], administrator: true) == "Ask owner", "A team role grants nothing on a computer")
+        #expect(ask(nil) == "Ask owner", "Devices not loaded yet: not shared as far as it knows")
         #expect(ask([]) == "Ask owner", "A computer the device list does not have")
         #expect(ask(devices("manage"), in: []) == "Ask owner", "A runtime the catalog does not list")
         #expect(RuntimeInstance.signInAsk("rt_team", runtimes: runtimes, devices: nil, isAdministrator: false) == "Ask an administrator")

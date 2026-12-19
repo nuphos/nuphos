@@ -285,7 +285,7 @@ struct MobileOnboardingPreview: View {
                 )
                 try Task.checkCancellation()
                 cloudAvailable = devices.boxAvailable == true && devices.canCreateBox == true
-                cloudBox = devices.devices.first { $0.box != nil && $0.access == "manage" }
+                cloudBox = devices.devices.first { $0.box != nil && $0.usable }
                 let usage: BoxUsage = try await WorkspaceAPI.request("teams/\(teamID)/computer-usage", token: token)
                 try Task.checkCancellation()
                 boxUsage = usage
@@ -305,7 +305,7 @@ struct MobileOnboardingPreview: View {
 
     private var personalDevices: [AgentDevice] {
         guard workspaceDraft == nil else { return [] }
-        return store?.agentDevices.filter { $0.box == nil && $0.access == "manage" } ?? []
+        return store?.agentDevices.filter { $0.box == nil && $0.usable } ?? []
     }
 
     private var personalRuntimes: [RuntimeInstance] {

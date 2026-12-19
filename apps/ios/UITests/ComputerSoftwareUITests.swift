@@ -1,6 +1,6 @@
 import XCTest
 
-/// #6794: whoever manages a computer opens its software from the header's Update chip, updates
+/// #6794: whoever a computer is shared with opens its software from the header's Update chip, updates
 /// one CLI while the rest keep running, then the Nuphos runtime, watches Nuphos restart and sees
 /// it up to date. Any computer works the same way. Uses a copy of the offline Runtimes fixture,
 /// rewritten while the app runs as the backend would answer.
@@ -114,7 +114,9 @@ final class ComputerSoftwareUITests: XCTestCase {
         XCTAssertTrue(chip.images["Software"].waitForExistence(timeout: 10), "The header still offers Update")
     }
 
-    func testOneWhoOnlyUsesItIsToldWhoUpdatesIt() throws {
+    /// #7625: `use` is the same level as `manage` since #7535, and the backend lets it update,
+    /// so a computer shared with `use` offers Update rather than sending them to someone else.
+    func testOneItIsSharedWithAsUseMayUpdateIt() throws {
         computer(access: "use")
         versions(runtime: "0.30.2", claude: "2.1.310", codex: "0.176.0")
         try write()
@@ -123,10 +125,9 @@ final class ComputerSoftwareUITests: XCTestCase {
         let chip = app.buttons["software-device:pc-1"]
         XCTAssertTrue(chip.waitForExistence(timeout: 30), "A computer has no Update chip")
         chip.tap()
-        XCTAssertTrue(text(app, "Ask whoever manages this computer to update it.").waitForExistence(timeout: 10), "It does not say who updates it")
-        XCTAssertFalse(app.buttons["update-codex"].exists, "One who only uses it is offered Update")
-        XCTAssertFalse(app.buttons["update-runtime"].exists, "One who only uses it is offered Update")
-        attach(app, "Use only")
+        XCTAssertTrue(app.buttons["update-codex"].waitForExistence(timeout: 10), "One it is shared with as use is not offered Update")
+        XCTAssertTrue(app.buttons["update-runtime"].exists, "One it is shared with as use is not offered Update")
+        attach(app, "Use")
     }
 
     private func launch() -> XCUIApplication {

@@ -73,8 +73,6 @@ enum NewBox {
         }
     }
 
-    /// Only its owner and managers may resume it, as on Desktop and the backend.
-    static func resumable(state: String, access: String?) -> Bool {
-        state == "paused" && access != "use"
-    }
+    /// Everyone it is shared with may resume it, as on Desktop and the backend (#7535).
+    static func resumable(state: String) -> Bool { state == "paused" }
 }

@@ -65,8 +65,8 @@ enum RuntimeRemovalTests {
         #expect(SelectorBox.canRemove(runtime, device: device(access: nil, online: true)))
         // Offline computers are still removable (queued on backend with force=true).
         #expect(SelectorBox.canRemove(runtime, device: device(access: "owner", online: false)))
-        // Use-only access cannot remove.
-        #expect(!SelectorBox.canRemove(runtime, device: device(access: "use", online: true)))
+        // #7535: `use` is the same level as `manage`, so it removes too, as on Desktop.
+        #expect(SelectorBox.canRemove(runtime, device: device(access: "use", online: true)))
         // Unlisted device cannot remove.
         #expect(!SelectorBox.canRemove(runtime, device: nil))
 

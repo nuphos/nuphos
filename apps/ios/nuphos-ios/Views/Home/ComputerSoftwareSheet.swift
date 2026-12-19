@@ -31,7 +31,8 @@ struct ComputerSoftwareSheet: View {
     private var rows: [ComputerUpdate.Row] { update.map { ComputerUpdate.rows($0) } ?? [] }
     private var running: ComputerUpdate.Row? { ComputerUpdate.updating(update) }
     private var busy: Bool { requesting != nil || restarting || running != nil }
-    private var mayUpdate: Bool { device?.canManage == true }
+    /// Everyone the computer is shared with may update it (#7535), as the backend allows.
+    private var mayUpdate: Bool { device != nil }
     private var outdated: [ComputerUpdate.Row] { rows.filter(\.newer) }
     private var path: String { ComputerUpdate.path(teamId: team.id, runtimeId: runtimeId) }
 
@@ -176,10 +177,6 @@ struct ComputerSoftwareSheet: View {
         if update != nil && outdated.isEmpty {
             return AnyView(StateLine(icon: .image("lucide-circle-check", Theme.success), title: String(localized: "Up to date"),
                                      text: String(localized: "Nuphos and its CLIs are on the latest version.")))
-        }
-        if !mayUpdate, !outdated.isEmpty {
-            return AnyView(StateLine(icon: .image("lucide-rotate-cw", Theme.link), title: String(localized: "Updates available"),
-                                     text: String(localized: "Ask whoever manages this computer to update it.")))
         }
         return nil
     }
