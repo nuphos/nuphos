@@ -18,6 +18,7 @@ import { markDesktopTakenOver } from '@/lib/agent/db/desktop-takeover'
 import { tunnelBus } from '@/lib/agent/devices/local-runtime/bus'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { DeviceRuntimeSocket } from '@/lib/agent/devices/local-runtime/socket'
+import { metricsRegistry } from '@/otel/metrics'
 
 /** A client-to-server RFB message in base64 (a few bytes; a clipboard paste at most), or a control frame. */
 const MAX_FRAME_CHARS = 64 * 1024
@@ -68,6 +69,14 @@ export function runtimeDesktopEvents(
   let signaling = false
   let asked = false
   let toViewer = (_data: string) => {}
+  /** Counted so a deployment sees how many streams set WebRTC up, and how many of those it served. */
+  const counted = (kind: string, from: 'backend' | 'viewer' | 'computer') => {
+    metricsRegistry().desktopWebrtcSignals.add(1, { kind, from })
+  }
+  const unsupported = () => {
+    counted('unsupported', 'backend')
+    toViewer('{"rtc":{"kind":"unsupported"}}')
+  }
   /** Answers a viewer's `hello` with the ICE servers for its stream, or that WebSocket is all there is. */
   const hello = async () => {
     if (asked) return
@@ -78,12 +87,13 @@ export function runtimeDesktopEvents(
     // An invitee too: the computer takes input over the peer connection only while it holds the
     // control this stream hands it, which a view-only invitee never gets and the card's end takes back.
     signaling = !tab && servers.length > 0 && status?.webrtc === true
-    toViewer(
-      JSON.stringify({
-        rtc: signaling ? { kind: 'config', iceServers: servers } : { kind: 'unsupported' },
-      }),
-    )
-    if (!signaling) return
+    if (!signaling) {
+      unsupported()
+
+      return
+    }
+    counted('config', 'backend')
+    toViewer(JSON.stringify({ rtc: { kind: 'config', iceServers: servers } }))
     await opened
     stream.send(JSON.stringify({ t: 'rtc', rtc: { kind: 'config', iceServers: servers } }))
   }
@@ -97,12 +107,11 @@ export function runtimeDesktopEvents(
       const frame = JSON.parse(data) as { owner?: string; rtc?: { kind?: string } }
 
       if (frame.rtc) {
-        if (frame.rtc.kind === 'hello')
-          void hello().catch(() => {
-            toViewer('{"rtc":{"kind":"unsupported"}}')
-          })
-        else if (signaling && isSignal(frame.rtc.kind))
+        if (frame.rtc.kind === 'hello') void hello().catch(unsupported)
+        else if (signaling && isSignal(frame.rtc.kind)) {
+          counted(frame.rtc.kind!, 'viewer')
           stream.send(JSON.stringify({ t: 'rtc', rtc: frame.rtc }))
+        }
 
         return
       }
@@ -147,7 +156,10 @@ export function runtimeDesktopEvents(
           // Base64 never starts with a brace: a signal from the computer, passed on once asked for.
           const kind = signalKind(data)
 
-          if (signaling && isSignal(kind) && data.length <= MAX_FRAME_CHARS) ws.send(data)
+          if (signaling && isSignal(kind) && data.length <= MAX_FRAME_CHARS) {
+            counted(kind!, 'computer')
+            ws.send(data)
+          }
         } else if (typeof data === 'string') {
           // The filter keeps only the handshake, so a frame's start is all it needs decoded.
           input.server(Buffer.from(data.slice(0, HANDSHAKE_CHARS), 'base64'))
