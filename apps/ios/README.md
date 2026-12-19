@@ -4,7 +4,8 @@ SwiftUI client for api.nuphos.ai. Open `nuphos-ios.xcodeproj` in Xcode 26.2 or l
 
 The build also needs Go, at the version in `../android/rtcview/go.mod`: the app's first build phase binds the
 desktop's WebRTC viewer there into `Rtcview.framework` with gomobile (`scripts/bind-rtcview.sh`), as the
-Android app does. Without the framework (visionOS) the desktop stays on its WebSocket.
+Android app does. An older Go downloads that version on the first build (Go's toolchain switching), so that
+build needs the network. Without the framework (visionOS) the desktop stays on its WebSocket.
 
 ## Apple Watch
 

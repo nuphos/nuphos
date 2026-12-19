@@ -7,7 +7,7 @@ import Rtcview
 /// scripts/bind-rtcview.sh binds into the app, answers the computer's offer and hands over H.264
 /// access units for `H264Stream`. Its signals go over the desktop's WebSocket. A build without the
 /// framework (visionOS, or the swiftc test builds) has no viewer, and the WebSocket keeps the desktop.
-nonisolated final class DesktopRtc: @unchecked Sendable {
+nonisolated final class DesktopRtc: RtcViewer, @unchecked Sendable {
     /// What the viewer has for the session, on the viewer's own threads.
     struct Events: Sendable {
         /// A signal for the computer, the JSON that goes in {"rtc":…}.
@@ -44,6 +44,12 @@ nonisolated final class DesktopRtc: @unchecked Sendable {
     func keyframe() {}
     func close() {}
     #endif
+
+    /// Whether an RFB event may go on the lossy hover channel: only a pointer move with no button
+    /// held, before (`held`) or now, as the next move says where the pointer is.
+    static func lossy(_ bytes: [UInt8], held: UInt8) -> Bool {
+        bytes.count == 6 && bytes[0] == 5 && bytes[1] | held == 0
+    }
 
     /// An RFB pointer or key event as the computer's data channels take it, as Nuphos Desktop
     /// sends it; nil for any other message, which stays on the WebSocket.

@@ -190,7 +190,7 @@ final class DesktopSession {
         let (chunks, input) = AsyncThrowingStream<[UInt8], Error>.makeStream()
         let received = ByteCount()
         let videoState = video
-        let link = RtcLink()
+        let link = RtcLink<DesktopRtc>()
         defer {
             rtc = nil
             link.close()
@@ -204,7 +204,8 @@ final class DesktopSession {
             },
             open: { link.viewer?.keyframe() },
             lost: {
-                guard link.live else { return }
+                // Before its picture shows, the WebSocket still has the desktop: only the viewer goes.
+                guard link.live else { return link.close() }
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { self.noRtc = true }
                     socket.cancel(with: .goingAway, reason: nil)
@@ -225,8 +226,6 @@ final class DesktopSession {
                         data = bytes
                     @unknown default: continue
                     }
-                    // The picture comes over WebRTC: the stream stops once its updates are no longer asked for.
-                    if link.live { continue }
                     received.add(data.count)
                     input.yield(Array(data))
                 }
@@ -240,7 +239,7 @@ final class DesktopSession {
             ready: { width, height in
                 Task { @MainActor in self.began(width: width, height: height) }
             },
-            frame: { mailbox.post($0) },
+            frame: { if !link.live { mailbox.post($0) } },
             cursor: { cursor in
                 Task { @MainActor in
                     self.lastCursor = cursor
@@ -267,8 +266,11 @@ final class DesktopSession {
         handlers.video = { data, flags in
             guard !link.live, let sample = videoState.sample(data, reset: flags & 3 != 0) else { return }
             // H.264 deltas must reach the layer in order; the main queue keeps it, a Task per sample does not promise to.
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.onVideo?(sample) } }
+            // A sample that WebRTC's first keyframe overtook on the way is not shown.
+            DispatchQueue.main.async { MainActor.assumeIsolated { if !link.live { self.onVideo?(sample) } } }
         }
+        // Once WebRTC shows the picture, the stream stops sending pictures but still carries the clipboard, for Copy to phone.
+        handlers.quiet = { link.live }
         #if DEBUG
         handlers.update = { bytes, waited, took, consumed in
             let line = String(
@@ -306,7 +308,7 @@ final class DesktopSession {
     #endif
 
     /// A picture over WebRTC. Nothing else tells its size, and input is in its pixels.
-    private func showRtc(_ sample: CMSampleBuffer, from viewer: DesktopRtc, link: RtcLink) {
+    private func showRtc(_ sample: CMSampleBuffer, from viewer: DesktopRtc, link: RtcLink<DesktopRtc>) {
         guard link.viewer === viewer else { return } // The connection has ended.
         rtc = viewer
         if let format = CMSampleBufferGetFormatDescription(sample) {
@@ -366,10 +368,8 @@ final class DesktopSession {
     private func send(_ bytes: [UInt8]) {
         guard ready, controlling, let socket else { return }
         if let rtc, let text = DesktopRtc.input(bytes) {
-            let pointer = bytes[0] == 5
-            // Only a move with no button held, before or now, may be dropped: the next one says where the pointer is.
-            let lossy = pointer && bytes[1] | rtcButtons == 0
-            if pointer { rtcButtons = bytes[1] }
+            let lossy = DesktopRtc.lossy(bytes, held: rtcButtons)
+            if bytes[0] == 5 { rtcButtons = bytes[1] }
             if rtc.send(text, lossy: lossy) { return }
         }
         Self.transmit(bytes, on: socket)
@@ -637,19 +637,25 @@ nonisolated extension RFBCursor {
     }
 }
 
+/// What `RtcLink` needs of a viewer: `DesktopRtc`, or a test's stand-in.
+nonisolated protocol RtcViewer: AnyObject, Sendable {
+    func signal(_ json: String)
+    func close()
+}
+
 /// One connection's WebRTC viewer: made on the backend's config, fed the computer's signals, and
-/// live once its first keyframe shows, after which the WebSocket's pictures are dropped.
-nonisolated private final class RtcLink: @unchecked Sendable {
+/// live once its first keyframe shows, after which the WebSocket's pictures stop.
+nonisolated final class RtcLink<Viewer: RtcViewer>: @unchecked Sendable {
     private let lock = NSLock()
-    private var made: DesktopRtc?
+    private var made: Viewer?
     private var isLive = false
     private var closed = false
 
-    var viewer: DesktopRtc? { lock.withLock { made } }
+    var viewer: Viewer? { lock.withLock { made } }
     var live: Bool { lock.withLock { isLive } }
 
     /// The WebSocket's JSON text: the backend's config makes the viewer, and the rest goes to it.
-    func signaled(_ text: String, make: (String) -> DesktopRtc?) {
+    func signaled(_ text: String, make: (String) -> Viewer?) {
         guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
               let message = object["rtc"] as? [String: Any] else { return }
         guard message["kind"] as? String == "config" else {
