@@ -1,5 +1,6 @@
 import { until } from './processes.ts'
-import { slackFileUrl } from './slack-stub.ts'
+import { pushed } from './media-viewer-scenarios.ts'
+import { slackFileUrl, slackPosts, slackUploads } from './slack-stub.ts'
 
 import type { Stack } from './stack.ts'
 
@@ -48,4 +49,40 @@ export async function verifySlackFileShare(
   if (unshared.uploads.length > 0 || !unshared.text.includes('Slack did not share 1 attached'))
     throw new Error(`The unshared file reached the Bot as ${JSON.stringify(unshared)}`)
   await until('the Bot to answer the file-only messages', async () => botPosts() > before)
+}
+
+// #7731: a Bot's channel_post with files sends them to the Slack channel as uploads in the thread
+// of its message, and the chat's record keeps the post.
+export async function verifySlackFilePost(
+  stack: Stack,
+  channel: string,
+  message: (stack: Stack, user: string, text: string, extra: object) => Promise<string>,
+  botPosts: () => number,
+) {
+  const bytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')
+  const groupId = await pushed(stack, 'chart.svg', bytes, 'image/svg+xml')
+  const before = botPosts()
+
+  await message(
+    stack,
+    'UNEW',
+    `Send the chart E2E_POST_FILE:${groupId} E2E_DELIVERY:slack-post-file`,
+    {},
+  )
+  await until('the Bot to post the file', async () => slackUploads().length > 0)
+  const [upload] = slackUploads()
+  const posts = slackPosts()
+  const index = posts.findIndex((post) =>
+    post.text?.includes('POSTED E2E_DELIVERY:slack-post-file'),
+  )
+
+  if (
+    upload?.fileName !== 'chart.svg' ||
+    upload.bytes !== bytes.length ||
+    upload.channel !== channel ||
+    // The stub numbers a message's ts by its place among the posts.
+    upload.threadTs !== `1900000000.${String(index + 1).padStart(6, '0')}`
+  )
+    throw new Error(`The file reached Slack as ${JSON.stringify({ upload, index })}`)
+  await until('the Bot post to be recorded', async () => botPosts() > before)
 }
