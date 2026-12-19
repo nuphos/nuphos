@@ -68,6 +68,12 @@ final class DesktopSession {
     /// Until when the remote's next clipboard goes to the phone: Copy to phone asked for it.
     @ObservationIgnored private var copyUntil = Date.distantPast
     @ObservationIgnored private let frames = FrameMailbox()
+    /// The WebRTC viewer once its picture shows (#7718): input and keyframes go to it.
+    @ObservationIgnored private var rtc: DesktopRtc?
+    /// The buttons in the last pointer event over WebRTC, for which moves may be dropped.
+    @ObservationIgnored private var rtcButtons: UInt8 = 0
+    /// WebRTC showed the desktop and then dropped: as Nuphos Desktop does, the WebSocket keeps it from then on.
+    @ObservationIgnored private var noRtc = false
 
 
     /// A computer's own desktop, opened from the Runtimes page without a conversation.
@@ -178,15 +184,43 @@ final class DesktopSession {
         self.socket = socket
         socket.resume()
         defer { socket.cancel(with: .goingAway, reason: nil) }
+        // Asked for as Nuphos Desktop does; a backend or computer without WebRTC answers unsupported or not at all.
+        if browserTab == nil, !noRtc, DesktopRtc.available { socket.send(.string(#"{"rtc":{"kind":"hello"}}"#)) { _ in } }
 
         let (chunks, input) = AsyncThrowingStream<[UInt8], Error>.makeStream()
         let received = ByteCount()
+        let videoState = video
+        let link = RtcLink<DesktopRtc>()
+        defer {
+            rtc = nil
+            link.close()
+        }
+        let rtcEvents = DesktopRtc.Events(
+            signal: { json in socket.send(.string(#"{"rtc":"# + json + "}")) { _ in } },
+            frame: { unit, key in
+                guard let viewer = link.viewer, let first = link.show(key: key),
+                      let sample = videoState.sample(unit, reset: first) else { return }
+                DispatchQueue.main.async { MainActor.assumeIsolated { self.showRtc(sample, from: viewer, link: link) } }
+            },
+            open: { link.viewer?.keyframe() },
+            lost: {
+                // Before its picture shows, the WebSocket still has the desktop: only the viewer goes.
+                guard link.live else { return link.close() }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self.noRtc = true }
+                    socket.cancel(with: .goingAway, reason: nil)
+                }
+            }
+        )
         let receiver = Task.detached {
             do {
                 while true {
                     let data: Data
                     switch try await socket.receive() {
                     case .data(let bytes): data = bytes
+                    case .string(let text) where text.hasPrefix("{"):
+                        link.signaled(text) { DesktopRtc(iceServers: $0, events: rtcEvents) }
+                        continue
                     case .string(let text):
                         guard let bytes = Data(base64Encoded: text) else { throw RFBClient.Failure.unexpected("frame") }
                         data = bytes
@@ -205,7 +239,7 @@ final class DesktopSession {
             ready: { width, height in
                 Task { @MainActor in self.began(width: width, height: height) }
             },
-            frame: { mailbox.post($0) },
+            frame: { if !link.live { mailbox.post($0) } },
             cursor: { cursor in
                 Task { @MainActor in
                     self.lastCursor = cursor
@@ -229,12 +263,14 @@ final class DesktopSession {
         handlers.resized = { width, height in
             Task { @MainActor in self.screenSize = CGSize(width: width, height: height) }
         }
-        let videoState = video
         handlers.video = { data, flags in
-            guard let sample = videoState.sample(data, reset: flags & 3 != 0) else { return }
+            guard !link.live, let sample = videoState.sample(data, reset: flags & 3 != 0) else { return }
             // H.264 deltas must reach the layer in order; the main queue keeps it, a Task per sample does not promise to.
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.onVideo?(sample) } }
+            // A sample that WebRTC's first keyframe overtook on the way is not shown.
+            DispatchQueue.main.async { MainActor.assumeIsolated { if !link.live { self.onVideo?(sample) } } }
         }
+        // Once WebRTC shows the picture, the stream stops sending pictures but still carries the clipboard, for Copy to phone.
+        handlers.quiet = { link.live }
         #if DEBUG
         handlers.update = { bytes, waited, took, consumed in
             let line = String(
@@ -259,6 +295,7 @@ final class DesktopSession {
     /// any delta: drop deltas until one comes, and ask the computer for it.
     func requestKeyframe() {
         video.waitForKeyframe()
+        if let rtc { return rtc.keyframe() }
         guard ready, let socket else { return }
         Self.transmit(RFBClient.updateRequest(incremental: false, width: Int(screenSize.width), height: Int(screenSize.height)), on: socket)
     }
@@ -269,6 +306,18 @@ final class DesktopSession {
     /// much has arrived unread. `log stream --predicate 'subsystem == "ai.nuphos.ios"'`.
     private static let log = Logger(subsystem: "ai.nuphos.ios", category: "desktop")
     #endif
+
+    /// A picture over WebRTC. Nothing else tells its size, and input is in its pixels.
+    private func showRtc(_ sample: CMSampleBuffer, from viewer: DesktopRtc, link: RtcLink<DesktopRtc>) {
+        guard link.viewer === viewer else { return } // The connection has ended.
+        rtc = viewer
+        if let format = CMSampleBufferGetFormatDescription(sample) {
+            let size = CMVideoFormatDescriptionGetDimensions(format)
+            if !ready { began(width: Int(size.width), height: Int(size.height)) }
+            else if screenSize != CGSize(width: Int(size.width), height: Int(size.height)) { screenSize = CGSize(width: Int(size.width), height: Int(size.height)) }
+        }
+        onVideo?(sample)
+    }
 
     private func began(width: Int, height: Int) {
         ready = true
@@ -318,6 +367,11 @@ final class DesktopSession {
 
     private func send(_ bytes: [UInt8]) {
         guard ready, controlling, let socket else { return }
+        if let rtc, let text = DesktopRtc.input(bytes) {
+            let lossy = DesktopRtc.lossy(bytes, held: rtcButtons)
+            if bytes[0] == 5 { rtcButtons = bytes[1] }
+            if rtc.send(text, lossy: lossy) { return }
+        }
         Self.transmit(bytes, on: socket)
     }
 
@@ -580,6 +634,63 @@ nonisolated extension RFBCursor {
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
             provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
         )
+    }
+}
+
+/// What `RtcLink` needs of a viewer: `DesktopRtc`, or a test's stand-in.
+nonisolated protocol RtcViewer: AnyObject, Sendable {
+    func signal(_ json: String)
+    func close()
+}
+
+/// One connection's WebRTC viewer: made on the backend's config, fed the computer's signals, and
+/// live once its first keyframe shows, after which the WebSocket's pictures stop.
+nonisolated final class RtcLink<Viewer: RtcViewer>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var made: Viewer?
+    private var isLive = false
+    private var closed = false
+
+    var viewer: Viewer? { lock.withLock { made } }
+    var live: Bool { lock.withLock { isLive } }
+
+    /// The WebSocket's JSON text: the backend's config makes the viewer, and the rest goes to it.
+    func signaled(_ text: String, make: (String) -> Viewer?) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              let message = object["rtc"] as? [String: Any] else { return }
+        guard message["kind"] as? String == "config" else {
+            if let data = try? JSONSerialization.data(withJSONObject: message) { viewer?.signal(String(decoding: data, as: UTF8.self)) }
+            return
+        }
+        guard lock.withLock({ made == nil && !closed }) else { return }
+        let servers = (message["iceServers"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+        // Without servers it can use, the WebSocket keeps the desktop.
+        guard let viewer = make(servers.map { String(decoding: $0, as: UTF8.self) } ?? "[]") else { return }
+        let kept = lock.withLock {
+            if closed { return false }
+            made = viewer
+            return true
+        }
+        if !kept { viewer.close() }
+    }
+
+    /// Whether a unit starts the decoder over, or nil to drop it: until the first keyframe shows, no other does.
+    func show(key: Bool) -> Bool? {
+        lock.withLock {
+            if isLive { return false }
+            guard key else { return nil }
+            isLive = true
+            return true
+        }
+    }
+
+    func close() {
+        let viewer = lock.withLock {
+            closed = true
+            defer { made = nil }
+            return made
+        }
+        viewer?.close()
     }
 }
 

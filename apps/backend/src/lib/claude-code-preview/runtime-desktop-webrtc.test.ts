@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 
 import { runtimeDesktopEvents } from './runtime-desktop-stream'
 
@@ -12,6 +12,7 @@ import { holderChannel, streamChannel } from '@/lib/agent/devices/local-runtime/
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { metricsRegistry } from '@/otel/metrics'
 
 // Run with: cd apps/backend && bun test src/lib/claude-code-preview/runtime-desktop-webrtc.test.ts
 
@@ -181,4 +182,30 @@ test('a hello that comes before the computer’s stream is open still gets its c
   await Bun.sleep(150)
   expect(toViewer).toEqual([JSON.stringify(config)])
   expect(toHost.at(-1)).toBe(JSON.stringify({ t: 'rtc', ...config }))
+})
+
+test('each stream counts what the backend answered and the signals it passed on, by sender', async () => {
+  const add = spyOn(metricsRegistry().desktopWebrtcSignals, 'add')
+  const counts = () =>
+    add.mock.calls.map(
+      ([, attributes]) => `${String(attributes?.from)}:${String(attributes?.kind)}`,
+    )
+
+  try {
+    const served = await connect({ webrtc: true })
+
+    await served.send(hello)
+    await served.fromHost('{"rtc":{"kind":"offer","sdp":"v=0"}}')
+    await served.send('{"rtc":{"kind":"answer","sdp":"v=0"}}')
+    await served.send('{"rtc":{"kind":"bye"}}')
+    expect(counts()).toEqual(['backend:config', 'computer:offer', 'viewer:answer', 'viewer:bye'])
+    add.mockClear()
+    const refused = await connect({})
+
+    await refused.send(hello)
+    await refused.send(offer)
+    expect(counts()).toEqual(['backend:unsupported'])
+  } finally {
+    add.mockRestore()
+  }
 })

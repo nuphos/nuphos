@@ -85,7 +85,7 @@ function MemberRow({
   )
 }
 
-/** Who may use a Box besides its owner and managers: no one, the whole team, or people picked here. */
+/** Who may use a Box besides its owner: no one, the whole team, or people picked here. */
 export function BoxAccessFields({
   teamId,
   ownerUserId,
@@ -163,7 +163,7 @@ export function BoxAccessFields({
           <span className="text-[12px] text-secondary">
             {choice.mode === 'everyone'
               ? t('Everyone can use it, including people who join later.')
-              : t('Its owner and managers can always use it.')}
+              : t('Its owner can always use it.')}
           </span>
           {choice.mode === 'everyone' && <AvatarStack members={members} />}
         </div>
