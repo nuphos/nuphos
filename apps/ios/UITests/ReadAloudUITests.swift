@@ -145,8 +145,7 @@ final class ReadAloudUITests: XCTestCase {
         // The selection menu lists Read aloud after the system's entries, so it
         // can be on a later page of the menu; page on until it shows.
         let next = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "elementType == %d AND label IN %@", XCUIElement.ElementType.button.rawValue,
-                                  ["Show more items", "More", "Next", "Show Next Items", "Next page", "Show more"])).firstMatch
+            .matching(NSPredicate(format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Next Page")).firstMatch
         for _ in 1...3 where !entry.waitForExistence(timeout: 1) && next.exists {
             next.tap()
         }
