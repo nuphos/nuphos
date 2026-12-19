@@ -205,6 +205,7 @@ jobs:
             # jobs through the nightly run or workflow_dispatch with `macos`.
             ios:
               - 'apps/ios/**'
+              - 'apps/android/rtcview/**'
               - 'apps/android/app/src/test/resources/stream-rows.json'
               - 'apps/android/app/src/test/resources/message-reactions.json'
             cli:
@@ -369,6 +370,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The app binds the desktop's WebRTC viewer, a Go package, as it builds (#7718).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The simulator boots after the build, not beside it: beside a booting simulator the build
       # took 25 minutes (runs 47081333286, 47087424302), where it alone takes about 8.
       # Only the arch this Mac's simulator runs: a generic destination builds x86_64 too.
@@ -1439,6 +1445,11 @@ jobs:
           # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
           # read what it saves: nothing runs this job on main.
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      # The desktop's WebRTC viewer is Go, bound for the app by gomobile (rtcview).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Accept SDK licenses and install platform
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
@@ -1453,6 +1464,7 @@ jobs:
         working-directory: apps/android
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
+          (cd rtcview && go vet ./... && go test -race ./...)
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
@@ -1481,6 +1493,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
       - name: Enable KVM
         run: |

@@ -51,6 +51,14 @@ test('a bubble borrows free neighbours in its row and never a marked one', () =>
   })
 })
 
+test('a bubble may use the free room either side of a grid narrower than the shelf', () => {
+  // Two pins centred on a three-column shelf: 36px free on each side.
+  assert.deepEqual(bubbleSpan(['bubble', undefined], 0, 2, 68, 36), { before: 36, width: 176 })
+  assert.deepEqual(bubbleSpan([undefined, 'bubble'], 1, 2, 68, 36), { before: 72, width: 176 })
+  // A marked neighbour still keeps its column.
+  assert.deepEqual(bubbleSpan(['bubble', 'mark'], 0, 2, 68, 36), { before: 36, width: 104 })
+})
+
 test('two bubbles share the free column between them half and half', () => {
   const faces = ['bubble', undefined, 'bubble'] as const
 

@@ -96,8 +96,8 @@ team admin needs to connect Upstash first (Cloud → Integrations → Add →
 Upstash). You cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot). **404** means the
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot). If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the
 binding was deleted — re-list accounts (see the fallback below).
 
 ### Fallback: discover accounts yourself
@@ -290,7 +290,7 @@ confirm first.
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors.
 - `404` from `setup-credentials.sh` — binding was removed; re-list accounts.
 - Upstash `401 Unauthorized` — the stored key was revoked (or the email doesn't
   match it); tell the user a team admin needs to re-connect Upstash.

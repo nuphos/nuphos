@@ -147,11 +147,18 @@ struct LiveChat: View {
                 } else {
                     Color.black.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                if active { controls.disabled(questions.sending) }
+                if active && !barScrolls { controls.disabled(questions.sending) }
             }
             .padding(.horizontal, 4).padding(.bottom, 3)
         }
     }
+
+    /// Whether the conversation shows its choice cards.
+    private var showsChoices: Bool { !target.isGroup && allowSend && draft == nil && !sending && problem == nil }
+
+    /// While a choice card waits, the bar scrolls under it instead of pinning below it, so the
+    /// options get the whole screen on a 40 mm watch.
+    private var barScrolls: Bool { active && showsChoices && questions.batch?.cards.isEmpty == false }
 
     private var messages: some View {
         ScrollViewReader { reader in
@@ -182,12 +189,13 @@ struct LiveChat: View {
                             }
                         }.id(item.id)
                     }
-                    if !target.isGroup && allowSend && draft == nil && !sending && problem == nil {
+                    if showsChoices {
                         if questions.batch == nil && questions.busy && page.items.contains(where: { $0.requestsChoices == true }) {
                             WristProgress().frame(maxWidth: .infinity).accessibilityLabel("Loading choices")
                         }
                         choiceRow
                     }
+                    if barScrolls { controls.disabled(questions.sending) }
                     if let draft { DraftPreview(recipient: (target.isGroup ? String(localized: "Group · \(target.name)") : target.name), text: draft.text) }
                     if awaiting != nil && problem == nil && draft == nil {
                         Label("Sent", systemImage: "checkmark").font(.caption2).foregroundStyle(Ink.secondary)

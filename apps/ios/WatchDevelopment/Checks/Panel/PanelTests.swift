@@ -713,6 +713,22 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["inbox-form-p1|p0,1-calls-1"].waitForExistence(timeout: 3))
     }
 
+    @MainActor func testDetailFormShowsItsQuestionOnFirstScreen() {
+        let app = XCUIApplication()
+        let box = detail(app, "detailFormLong")
+        capture(box, "33-DetailFormLong")
+        // Nothing is scrolled: the first screen holds the whole question, not the description above it.
+        XCTAssertTrue(app.staticTexts["inbox-step"].isHittable)
+        XCTAssertTrue(app.staticTexts["主色要用哪一個比較合適？"].isHittable)
+        // The long description follows the options.
+        let body = app.staticTexts["inbox-body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(body.frame.minY, app.buttons["inbox-option-1"].frame.maxY)
+        app.buttons["inbox-option-1"].tap()
+        app.buttons["inbox-next"].tap()
+        XCTAssertFalse(app.staticTexts["inbox-body"].exists)
+    }
+
     @MainActor func testDetailMultiSelectSendsEveryPick() {
         let app = XCUIApplication()
         let box = detail(app, "detailMulti")

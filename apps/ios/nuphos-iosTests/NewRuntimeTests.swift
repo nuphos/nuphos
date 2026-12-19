@@ -3,7 +3,7 @@ import Testing
 @testable import nuphos_ios
 
 /// Adding a runtime to a computer follows Desktop's rules, not a second set:
-/// who may add (`canAddAgent`), which providers in which order
+/// who may add (`canAdd`, a running computer), which providers in which order
 /// (`LOCAL_AGENT_PROVIDERS`), what a provider does (`newAgentAction`) and the name a
 /// new runtime starts with (`defaultAgentName`).
 enum NewRuntimeTests {

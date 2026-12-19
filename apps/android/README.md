@@ -19,6 +19,8 @@ never in the repository.
 - JDK 21 to run Gradle.
 - Android SDK platform 37 and platform-tools. Accept the SDK licenses first.
 - Android 14 (API 34) or later on a device or emulator.
+- Go, at the version in `rtcview/go.mod`, and the Android NDK (the newest under the SDK, or `ANDROID_NDK_HOME`).
+  The build binds the desktop's WebRTC viewer in `rtcview` with gomobile; `cd rtcview && go test ./...` tests it.
 - Python 3.10 or later for the optional live-test runner.
 
 Set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to the Android SDK directory.

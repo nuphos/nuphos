@@ -4,13 +4,17 @@ import { Bot, Loader2, MessageSquare, Users } from 'lucide-react'
 import { useState } from 'react'
 
 import { t } from '../../i18n'
-import { botGuestChatQuery, botGuestChatsQuery } from '../../lib/query/team'
+import { botGuestChatQuery } from '../../lib/query/team'
 import { MessageResponse } from '../agent/MessageResponse'
 import { SummaryRow, SummarySection } from '../agent/summary/ChatSummaryRows'
+import { FoldedList } from '../agent/summary/FoldedList'
 import { Avatar } from '../Avatar'
 import { Modal } from '../Modal'
 
 import type { BotGuestChat } from '../../api/bot-directory-types'
+
+/** Chats listed before the rest fold behind "Show more". */
+export const GUEST_CHATS_PREVIEW_COUNT = 5
 
 /** A chat's line: the Bots when they talk to each other, its name when it is a group chat, else the teammate who talks to the Bot. */
 const chatLabel = (chat: BotGuestChat) =>
@@ -74,7 +78,9 @@ function GuestChatDialog({
                 <div
                   className={clsx(
                     'break-words rounded-2xl px-3 py-1.5',
-                    mine ? 'bg-accent/15 text-main' : 'surface-raised bg-surface-raised text-main',
+                    mine
+                      ? 'bg-state-selected text-main'
+                      : 'surface-raised bg-surface-raised text-main',
                   )}
                 >
                   <MessageResponse teamId={teamId} className="[&_p]:whitespace-pre-wrap">
@@ -92,41 +98,43 @@ function GuestChatDialog({
 
 /**
  * The chats teammates brought this Bot into without its owner, for the owner to audit (#5683).
- * Drawn only for the owner and only when there are any; chats stay listed after the Bot leaves.
+ * The Bot's details draw it only for the owner and only when there are any; chats stay listed
+ * after the Bot leaves. The newest few show; the rest fold behind "Show more".
  */
 export function BotGuestChatsSection({
   teamId,
   bot,
-  owned,
+  chats,
 }: {
   teamId: string
   bot: string
-  owned: boolean
+  chats: BotGuestChat[]
 }) {
-  const { data: chats } = useQuery({ ...botGuestChatsQuery(teamId, bot), enabled: owned })
   const [open, setOpen] = useState<BotGuestChat | null>(null)
-
-  if (!owned || !chats?.length) return null
 
   return (
     <SummarySection title={t('Teammates’ chats')}>
-      {chats.map((chat) => (
-        <SummaryRow
-          key={chat.sessionId}
-          icon={
-            chat.botToBot ? (
-              <Bot className="size-3.5" strokeWidth={1.8} />
-            ) : chat.group ? (
-              <Users className="size-3.5" strokeWidth={1.8} />
-            ) : (
-              <MessageSquare className="size-3.5" strokeWidth={1.8} />
-            )
-          }
-          label={chatLabel(chat)}
-          note={chat.group ? chat.user.name : undefined}
-          onClick={() => setOpen(chat)}
-        />
-      ))}
+      <FoldedList
+        items={chats}
+        previewCount={GUEST_CHATS_PREVIEW_COUNT}
+        renderRow={(chat) => (
+          <SummaryRow
+            key={chat.sessionId}
+            icon={
+              chat.botToBot ? (
+                <Bot className="size-3.5" strokeWidth={1.8} />
+              ) : chat.group ? (
+                <Users className="size-3.5" strokeWidth={1.8} />
+              ) : (
+                <MessageSquare className="size-3.5" strokeWidth={1.8} />
+              )
+            }
+            label={chatLabel(chat)}
+            note={chat.group ? chat.user.name : undefined}
+            onClick={() => setOpen(chat)}
+          />
+        )}
+      />
       {open && (
         <GuestChatDialog teamId={teamId} botId={bot} chat={open} onClose={() => setOpen(null)} />
       )}

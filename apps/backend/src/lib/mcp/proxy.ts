@@ -194,7 +194,13 @@ export async function forwardMcpHttpRequest(
     if (err instanceof OutboundBlockedError) {
       throw new AppError(err.status, 'outbound_blocked', err.message)
     }
-    throw new AppError(502, 'mcp_upstream_error', 'Remote MCP server request failed.')
+    // The runtime's MCP client closed this request (its own timeout or a cancel), which
+    // aborted the dial. That is not an upstream fault and nobody reads the answer.
+    if (req.signal.aborted) return new Response(null, { status: 499 })
+    // The cause is logged (normalizeError), never sent to the client.
+    throw new AppError(502, 'mcp_upstream_error', 'Remote MCP server request failed.', undefined, {
+      cause: err,
+    })
   }
 
   if (upstream.status >= 300 && upstream.status < 400) {

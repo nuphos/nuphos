@@ -1,50 +1,67 @@
 import { config } from '@/config'
+import { meetingUsage } from '@/lib/meetings/usage'
 import { monidUsage } from '@/lib/monid/ledger'
 
-import { managedConnectorStatus } from './managed-connector-types'
+import { managedConnectorStatus, meetingConnectorStatus } from './managed-connector-types'
 
 import type {
+  GoogleMeetManagedConnectorView,
   ManagedConnectorCredentialOption,
   ManagedConnectorView,
+  MonidManagedConnectorView,
 } from './managed-connector-types'
 
 export * from './managed-connector-types'
 
-export async function teamManagedConnectors(teamId: string): Promise<ManagedConnectorView[]> {
+async function monidManagedConnector(teamId: string): Promise<MonidManagedConnectorView> {
   if (!config.monid.apiKey) {
-    return [{ id: 'monid', name: 'Monid', status: 'not_configured' }]
+    return { id: 'monid', name: 'Monid', status: 'not_configured' }
   }
   const usage = await monidUsage(teamId)
 
-  return [
-    {
-      id: 'monid',
-      name: 'Monid',
-      status: managedConnectorStatus(true, usage),
-      usage,
-    },
-  ]
+  return {
+    id: 'monid',
+    name: 'Monid',
+    status: managedConnectorStatus(true, usage),
+    usage,
+  }
+}
+
+async function googleMeetManagedConnector(teamId: string): Promise<GoogleMeetManagedConnectorView> {
+  if (!config.meetings.recall) {
+    return { id: 'google-meet', name: 'Google Meet', status: 'not_configured' }
+  }
+  const usage = await meetingUsage(teamId)
+
+  return {
+    id: 'google-meet',
+    name: 'Google Meet',
+    status: meetingConnectorStatus(true, usage),
+    meetingUsage: usage,
+  }
+}
+
+export async function teamManagedConnectors(teamId: string): Promise<ManagedConnectorView[]> {
+  return Promise.all([monidManagedConnector(teamId), googleMeetManagedConnector(teamId)])
 }
 
 export async function resolveManagedConnectorOptions(
   teamId: string | undefined,
 ): Promise<ManagedConnectorCredentialOption[]> {
   if (!teamId || !config.monid.apiKey) return []
-  const connectors = await teamManagedConnectors(teamId)
+  const monid = await monidManagedConnector(teamId)
 
-  return connectors.flatMap((connector) =>
-    (connector.status === 'included' || connector.status === 'exhausted') && connector.usage
-      ? [
-          {
-            id: connector.id,
-            label: connector.name,
-            status: connector.status,
-            includedUsd: connector.usage.includedUsd,
-            spentUsd: connector.usage.spentUsd,
-            heldUsd: connector.usage.heldUsd,
-            resetsAt: connector.usage.resetsAt,
-          },
-        ]
-      : [],
-  )
+  if ((monid.status !== 'included' && monid.status !== 'exhausted') || !monid.usage) return []
+
+  return [
+    {
+      id: monid.id,
+      label: monid.name,
+      status: monid.status,
+      includedUsd: monid.usage.includedUsd,
+      spentUsd: monid.usage.spentUsd,
+      heldUsd: monid.usage.heldUsd,
+      resetsAt: monid.usage.resetsAt,
+    },
+  ]
 }

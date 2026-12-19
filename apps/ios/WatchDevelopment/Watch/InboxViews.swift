@@ -204,13 +204,9 @@ struct InboxDetail: View {
                         .font(.caption.weight(.medium)).foregroundStyle(Ink.secondary).lineLimit(1)
                 }
                 Text(verbatim: item.title).font(.headline)
-                if !item.body.isEmpty {
-                    Text(verbatim: item.body + (item.cut ? "…" : "")).font(.callout)
-                        .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-body")
-                    if item.cut {
-                        Text("Shortened to fit here.").font(.caption).foregroundStyle(Ink.muted)
-                    }
-                }
+                // A form puts its questions first. Its description follows the options, on the
+                // first question only, so a long one does not push the questions off the screen.
+                if !item.body.isEmpty && !isForm { description }
                 if let done {
                     Label(done, systemImage: "checkmark.circle").font(.callout.weight(.medium))
                         .foregroundStyle(Ink.running).accessibilityIdentifier("inbox-done")
@@ -226,6 +222,16 @@ struct InboxDetail: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Ink.text).buttonStyle(Press()).privacySensitive()
+    }
+
+    private var isForm: Bool { item.kind == .form && !item.steps.isEmpty }
+
+    @ViewBuilder private var description: some View {
+        Text(verbatim: item.body + (item.cut ? "…" : "")).font(.callout)
+            .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-body")
+        if item.cut {
+            Text("Shortened to fit here.").font(.caption).foregroundStyle(Ink.muted)
+        }
     }
 
     @ViewBuilder private var actions: some View {
@@ -260,6 +266,7 @@ struct InboxDetail: View {
             }
         case .form:
             form
+            if isForm && step == 0 && !item.body.isEmpty { description }
         }
         if !working { later }
         if working { WristProgress().frame(maxWidth: .infinity, minHeight: 30).accessibilityLabel("Sending") }
