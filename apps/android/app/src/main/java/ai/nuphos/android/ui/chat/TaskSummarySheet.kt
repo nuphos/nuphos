@@ -203,11 +203,9 @@ internal fun TaskSummarySheet(
                 )
                 if (lead != null && selected == null) TextButton(onClick = onDismiss, Modifier.align(Alignment.CenterEnd).testTag("bot-details-done")) {
                     Text(stringResource(R.string.done), style = IosText.headline)
-                } else IconButton(onClick = ::closePane, Modifier.align(Alignment.CenterEnd)) {
-                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(
-                        if (selected == null) R.string.chat_summary_close else R.string.chat_summary_close_question,
-                    ), Modifier.size(16.dp))
-                }
+                } else ai.nuphos.android.ui.components.NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(
+                    if (selected == null) R.string.chat_summary_close else R.string.chat_summary_close_question,
+                ), modifier = Modifier.align(Alignment.CenterEnd))
             }
             if (selected != null) {
                 key(selected.id) {
