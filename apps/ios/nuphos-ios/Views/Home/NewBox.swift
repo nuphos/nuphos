@@ -74,7 +74,7 @@ enum NewBox {
     }
 
     /// Whoever may operate the Box resumes it, as on Desktop and the backend (#7535).
-    static func resumable(state: String, device: AgentDevice) -> Bool {
-        state == "paused" && device.canManage
+    static func resumable(state: String) -> Bool {
+        state == "paused"
     }
 }

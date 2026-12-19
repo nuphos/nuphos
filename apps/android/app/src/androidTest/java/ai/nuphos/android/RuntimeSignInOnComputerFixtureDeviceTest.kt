@@ -144,7 +144,15 @@ class RuntimeSignInOnComputerFixtureDeviceTest {
                 CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides auth) { RuntimesPage() }
             }
         }
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("runtime-row-$id").fetchSemanticsNodes().isNotEmpty() }
+        // The list is lazy: on a small screen a row below the fold is not composed until scrolled to.
+        compose.waitUntil(10_000) {
+            try {
+                compose.onNodeWithTag("runtime-inventory").performScrollToNode(hasTestTag("runtime-row-$id"))
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
     }
 
     private fun openRuntime(id: String) {

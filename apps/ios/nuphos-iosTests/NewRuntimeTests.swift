@@ -34,7 +34,6 @@ enum NewRuntimeTests {
         // A computer of one's own: its host being connected is the whole of "running".
         #expect(device(access: "owner", online: true).canAddRuntime)
         #expect(device(access: "manage", online: true).canAddRuntime)
-        #expect(device(access: "use", online: true).canAddRuntime, "Whoever it is shared with adds runtimes (#7535)")
         #expect(!device(access: "owner", online: false).canAddRuntime, "An offline computer takes no runtime")
         // An older backend names no access level; a listed computer is enough, as on Desktop.
         #expect(device(access: nil, online: true).canAddRuntime)

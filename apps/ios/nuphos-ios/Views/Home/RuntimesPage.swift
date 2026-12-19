@@ -433,7 +433,7 @@ private struct BoxStateRow: View {
             if state == "creating" || state == "connecting" { ProgressView().controlSize(.small).tint(Theme.muted) }
             if let label = NewBox.stateLabel(state) { Text(label).font(.system(size: 13)).foregroundStyle(Theme.muted) }
             Spacer(minLength: 0)
-            if NewBox.resumable(state: state, device: device) {
+            if NewBox.resumable(state: state) {
                 Button(resuming ? "Resuming…" : "Resume") { Task { await resume() } }
                     .buttonStyle(.bordered).controlSize(.small).disabled(resuming)
             }

@@ -45,11 +45,9 @@ data class RuntimeHost(
 /** `box`: present only for a Box. */
 data class RuntimeDevice(val id: String, val label: String, val online: Boolean, val box: Box?,
     val metricsStatus: String, val cpuPercent: Double?, val memory: Capacity?, val disk: Capacity?, val access: String? = null, val desktopRuntimeId: String? = null) {
-    /** Desktop's `managesRuntime`: a listed computer is the viewer's or shared with them, and since #7535 everyone it is shared with operates it, whatever [access] says, `"use"` and a missing one included. */
-    val canManage get() = true
     /** Connected, and running when it is a Box: what Desktop calls `boxState(device) == "running"`. */
     val running get() = online && (box == null || box.state == "running")
-    val canAddRuntime get() = running && canManage
+    val canAddRuntime get() = running
     /** `state`: what instabox says of its machine, such as `paused`. */
     data class Box(val state: String?)
     data class Capacity(val used: Double, val total: Double) {

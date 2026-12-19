@@ -151,7 +151,7 @@ internal fun ComputerSoftwareSheet(
     val running = ComputerUpdate.updating(update)
     val restarting = restart != null || requesting == ComputerUpdate.RUNTIME
     val busy = requesting != null || restarting || running != null
-    val mayUpdate = device?.canManage == true
+    val mayUpdate = device != null
     val outdated = rows.filter { it.newer }
     val runtimeName = stringResource(R.string.software_runtime)
     fun name(id: String) = if (id == ComputerUpdate.RUNTIME) runtimeName else inventoryProviderName(id)

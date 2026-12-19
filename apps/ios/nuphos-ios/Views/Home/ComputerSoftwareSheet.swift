@@ -31,7 +31,7 @@ struct ComputerSoftwareSheet: View {
     private var rows: [ComputerUpdate.Row] { update.map { ComputerUpdate.rows($0) } ?? [] }
     private var running: ComputerUpdate.Row? { ComputerUpdate.updating(update) }
     private var busy: Bool { requesting != nil || restarting || running != nil }
-    private var mayUpdate: Bool { device?.canManage == true }
+    private var mayUpdate: Bool { device != nil }
     private var outdated: [ComputerUpdate.Row] { rows.filter(\.newer) }
     private var path: String { ComputerUpdate.path(teamId: team.id, runtimeId: runtimeId) }
 

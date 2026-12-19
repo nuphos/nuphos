@@ -26,8 +26,6 @@ class NewBoxStoreTest {
         assertEquals(NewBox.Phase.Timeout, NewBox.phase(0, 300_001, null, 0))
         assertEquals(NewBox.Phase.Ready, NewBox.phase(0, 300_001, "running", 1))
         assertTrue(NewBox.resumable(device.copy(box = RuntimeDevice.Box("paused"))))
-        assertTrue(NewBox.resumable(device.copy(box = RuntimeDevice.Box("paused"), access = null)))
-        assertTrue("Whoever the Box is shared with resumes it (#7535)", NewBox.resumable(device.copy(box = RuntimeDevice.Box("paused"), access = "use")))
         assertFalse(NewBox.resumable(device.copy(box = RuntimeDevice.Box("running"))))
     }
     @Test fun orderRechecksFlagsAndOnlyOnlineCreatedComputerRuntimesAreReady() = runTest {
