@@ -159,7 +159,7 @@ final class DesktopSession {
                 phase = .failed((known ? failure : Unreachable()).localizedDescription)
                 return
             }
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: .seconds(1 << misses))
         }
     }
 
