@@ -73,6 +73,9 @@ nonisolated final class RFBClient {
         var named: (@Sendable (String) -> Void)? = nil
         /// The screen changed size (DesktopSize), as a fitted window does.
         var resized: (@Sendable (_ width: Int, _ height: Int) -> Void)? = nil
+        /// True while the picture comes another way, over WebRTC: no update is asked for and no fence
+        /// answered, so the server stops sending pictures, while the clipboard still arrives.
+        var quiet: (@Sendable () -> Bool)? = nil
     }
 
     /// A Mac's Nuphos host names itself so: it shows one window fitted to a size it is sent (`setDesktopSize`).
@@ -116,7 +119,7 @@ nonisolated final class RFBClient {
                 handlers.update?(input.consumed - consumedBefore, arrived.timeIntervalSince(requested), Date().timeIntervalSince(arrived), input.consumed)
                 consumedBefore = input.consumed
                 requested = Date()
-                if !pushed { send(Self.updateRequest(incremental: true, width: framebuffer.width, height: framebuffer.height)) }
+                if !pushed, handlers.quiet?() != true { send(Self.updateRequest(incremental: true, width: framebuffer.width, height: framebuffer.height)) }
             case 1:
                 _ = try await input.read(3)
                 _ = try await input.read(try await input.u16() * 6)
@@ -137,7 +140,7 @@ nonisolated final class RFBClient {
                 _ = try await input.read(3)
                 let flags = try await input.u32()
                 let payload = try await input.read(try await input.u8())
-                if flags & 1 << 31 != 0 { send(Self.fence(flags: flags & 3, payload: payload)) }
+                if flags & 1 << 31 != 0, handlers.quiet?() != true { send(Self.fence(flags: flags & 3, payload: payload)) }
             case let type:
                 throw Failure.unexpected("message \(type)")
             }

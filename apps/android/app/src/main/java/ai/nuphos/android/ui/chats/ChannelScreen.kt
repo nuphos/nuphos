@@ -86,7 +86,6 @@ import androidx.compose.ui.semantics.Role
 import ai.nuphos.android.ui.theme.LocalAttention
 import ai.nuphos.android.ui.theme.LocalChatCanvas
 import ai.nuphos.android.ui.theme.LocalMuted
-import ai.nuphos.android.ui.theme.MenuMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.TextStyle
 import ai.nuphos.android.ui.theme.NuphosMotion
@@ -135,6 +134,8 @@ import kotlin.math.abs
 import ai.nuphos.android.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import ai.nuphos.android.ui.components.NuphosMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
 
 /**
  * A chat opened from the list, a link or a notification. It never runs an agent turn. [onboarding]: this
@@ -402,12 +403,12 @@ fun ChannelScreen(
                         IconButton(onClick = { more = true }, modifier = Modifier.testTag("chat-more")) {
                             Icon(painterResource(R.drawable.chat_lucide_ellipsis), stringResource(R.string.chats_more_actions))
                         }
-                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                            if (openBotTask != null) DropdownMenuItem(text = { Text(stringResource(R.string.chat_task_fallback_title)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.bot_task), null, Modifier.size(18.dp)) },
+                        NuphosMenu(expanded = more, onDismissRequest = { more = false }) {
+                            if (openBotTask != null) NuphosMenuItem(text = stringResource(R.string.chat_task_fallback_title),
+                                leadingIcon = { Icon(painterResource(R.drawable.bot_task), null, Modifier.size(18.dp), tint = it) },
                                 onClick = { more = false; openBotTask() }, modifier = Modifier.testTag("chat-bot-task"))
-                            if (canDesktop) DropdownMenuItem(text = { Text(stringResource(R.string.chats_desktop)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null, Modifier.size(18.dp)) },
+                            if (canDesktop) NuphosMenuItem(text = stringResource(R.string.chats_desktop),
+                                leadingIcon = { Icon(painterResource(R.drawable.dock_lucide_monitor), null, Modifier.size(18.dp), tint = it) },
                                 onClick = { more = false; desktopBot = bot }, modifier = Modifier.testTag("chat-desktop"))
                         }
                     }
@@ -1149,18 +1150,16 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                 )
             },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MenuMotion(menu) {
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (canReply) DropdownMenuItem(text = { Text(stringResource(R.string.chats_reply)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null) },
-                        onClick = { menu = false; session.reply(post) })
-                    if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
-                        onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
-                    readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
-                    if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
-                        onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
-                    if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
-                        onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
-                }
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (canReply) NuphosMenuItem(text = stringResource(R.string.chats_reply), leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Reply, null, tint = it) },
+                    onClick = { menu = false; session.reply(post) })
+                if (canReact) NuphosMenuItem(text = stringResource(R.string.reactions_add), leadingIcon = { Icon(Icons.Outlined.AddReaction, null, tint = it) },
+                    onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
+                readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
+                if (post.text.isNotEmpty()) NuphosMenuItem(text = selectText, leadingIcon = { Icon(Icons.Outlined.TextFields, null, tint = it) },
+                    onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
+                if (post.text.isNotEmpty()) NuphosMenuItem(text = stringResource(R.string.chats_copy), leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, tint = it) },
+                    onClick = { menu = false; clipboard.setText(AnnotatedString(post.text)) })
             }
             // Name 12 medium in the body color; the Bot tag 10 medium, muted, as iOS (ChannelView.swift:742-761).
             if (first && !mine) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
