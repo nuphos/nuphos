@@ -26,8 +26,7 @@ export async function externalPost(
       channel.agentReadIndex?.[agent.sessionId],
     )
   }
-  if (files.length > 0) throw new Error('Files cannot be posted to a Slack channel yet.')
   const { postToSlack } = await import('@/lib/slack/external-chat-post')
 
-  return { id: await postToSlack(channel, agent, text, quote, inThread) }
+  return { id: await postToSlack(channel, agent, text, quote, inThread, files) }
 }
