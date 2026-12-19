@@ -9188,6 +9188,58 @@
         }
       }
     },
+    "Ask whoever manages this computer to update it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a quien administra esta computadora que la actualice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à la personne qui gère cet ordinateur de le mettre à jour."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta orang yang mengelola komputer ini untuk memperbaruinya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータの更新は、管理している人に依頼してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터를 관리하는 사람에게 업데이트를 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอให้ผู้ที่จัดการคอมพิวเตอร์เครื่องนี้อัปเดต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请管理这台电脑的人更新它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請管理這台電腦的人更新它。"
+          }
+        }
+      }
+    },
     "Asked %@ · Answered %@ from the Inbox" : {
       "comment" : "Answered question: when it was asked and answered",
       "localizations" : {
@@ -36084,6 +36136,58 @@
         }
       }
     },
+    "No runtime yet. Ask its owner to add one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay entorno de ejecución. Pide a su propietario que añada uno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun environnement d’exécution pour l’instant. Demandez à son propriétaire d’en ajouter un."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belum ada runtime. Minta pemiliknya untuk menambahkan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランタイムはまだありません。所有者に追加を依頼してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 런타임이 없습니다. 소유자에게 추가를 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่มีรันไทม์ ขอให้เจ้าของเพิ่ม"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚无运行环境。请所有者添加一个。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚無執行環境。請擁有者新增一個。"
+          }
+        }
+      }
+    },
     "No runtime yet. Install Claude Code or Codex on %@ and sign in." : {
       "localizations" : {
         "es" : {
@@ -38488,6 +38592,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅限已加入的人"
+          }
+        }
+      }
+    },
+    "Only people who manage this computer can open a terminal on it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo quienes administran esta computadora pueden abrir una terminal en ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seules les personnes qui gèrent cet ordinateur peuvent y ouvrir un terminal."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya orang yang mengelola komputer ini yang dapat membuka terminal di dalamnya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータでターミナルを開けるのは、管理者だけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터를 관리하는 사람만 터미널을 열 수 있습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เฉพาะผู้ที่จัดการคอมพิวเตอร์เครื่องนี้เท่านั้นที่เปิดเทอร์มินัลได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有管理这台电脑的人可以在上面打开终端。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有管理這台電腦的人可以在上面開啟終端機。"
           }
         }
       }
@@ -61617,6 +61773,58 @@
         }
       }
     },
+    "This stops the runtime and permanently deletes its files and sign-in. Your tasks' history stays in Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto detiene el entorno de ejecución y elimina de forma permanente sus archivos y su inicio de sesión. El historial de tus tareas se queda en Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela arrête l’environnement d’exécution et supprime définitivement ses fichiers et sa connexion. L’historique de vos tâches reste dans Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini menghentikan runtime dan menghapus file serta info masuknya secara permanen. Riwayat tugas Anda tetap di Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランタイムを停止し、そのファイルとサインイン情報を完全に削除します。タスクの履歴は Nuphos に残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "런타임을 중지하고 파일과 로그인 정보를 영구적으로 삭제합니다. 태스크 기록은 Nuphos에 남습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดำเนินการนี้จะหยุดรันไทม์และลบไฟล์และการลงชื่อเข้าใช้ของรันไทม์อย่างถาวร ประวัติงานของคุณยังอยู่ใน Nuphos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会停止运行环境，并永久删除它的文件和登录信息。你的任务记录会保留在 Nuphos 中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會停止執行環境，並永久刪除它的檔案與登入資訊。你的任務紀錄會保留在 Nuphos 中。"
+          }
+        }
+      }
+    },
     "This submits a deletion request; it does not instantly erase your account. You can continue using your account while the request is processed. Signing in again does not cancel the request." : {
       "comment" : "Legal text",
       "localizations" : {
@@ -64710,6 +64918,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新並重新啟動"
+          }
+        }
+      }
+    },
+    "Updates available" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizaciones disponibles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mises à jour disponibles"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembaruan tersedia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートがあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 있음"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีอัปเดต"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用的更新"
           }
         }
       }
@@ -70363,58 +70623,6 @@
         }
       }
     },
-    "You can't open a terminal on this computer." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No puedes abrir una terminal en esta computadora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous ne pouvez pas ouvrir de terminal sur cet ordinateur."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anda tidak dapat membuka terminal di komputer ini."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコンピュータではターミナルを開けません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 컴퓨터에서는 터미널을 열 수 없습니다."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คุณเปิดเทอร์มินัลบนคอมพิวเตอร์เครื่องนี้ไม่ได้"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你无法在这台电脑上打开终端。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你無法在這台電腦上開啟終端機。"
-          }
-        }
-      }
-    },
     "You can't remove yourself. Leave the team instead." : {
       "localizations" : {
         "es" : {
@@ -73035,6 +73243,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "· %lld 次呼叫"
+          }
+        }
+      }
+    },
+    "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta computadora no responde. Puede estar sin conexión. Enciéndela o vuelve a conectarla y inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet ordinateur ne répond pas. Il est peut-être hors ligne. Allumez-le ou reconnectez-le, puis réessayez."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer ini tidak merespons. Mungkin sedang offline. Nyalakan atau sambungkan kembali, lalu coba lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピューターが応答していません。オフラインの可能性があります。電源を入れるか再接続してから、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터가 응답하지 않습니다. 오프라인일 수 있습니다. 전원을 켜거나 다시 연결한 뒤 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์เครื่องนี้ไม่ตอบสนอง อาจออฟไลน์อยู่ โปรดเปิดเครื่องหรือเชื่อมต่อใหม่ แล้วลองอีกครั้ง"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台电脑没有响应，可能已离线。请开机或重新连接后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦沒有回應，可能已離線。請開機或重新連線後再試。"
           }
         }
       }
