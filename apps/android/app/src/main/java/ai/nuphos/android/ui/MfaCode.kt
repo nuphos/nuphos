@@ -1,10 +1,12 @@
 package ai.nuphos.android.ui
 
+import ai.nuphos.android.data.NuphosApi
 import ai.nuphos.android.data.StepUp
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.login.LoginMetrics
 import ai.nuphos.android.ui.login.LoginText
 import ai.nuphos.android.ui.login.loginPalette
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -46,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -65,8 +68,13 @@ fun MfaCodeForm(
     modifier: Modifier = Modifier,
     /** Offered when the account may answer with a passkey instead. */
     passkey: (suspend () -> Unit)? = null,
+    /** Turning two-factor on has no recovery codes yet, so it does not offer them. */
+    allowsRecovery: Boolean = true,
+    /** Hears when the form switches between the authenticator and a recovery code. */
+    onRecoveryChange: (Boolean) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var code by remember { mutableStateOf("") }
     var recovery by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -79,7 +87,7 @@ fun MfaCodeForm(
         scope.launch {
             try { onSubmit(value) }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.message; code = "" }
+            catch (e: Exception) { error = mfaErrorText(context, e); code = "" }
             finally { busy = false }
         }
     }
@@ -132,9 +140,10 @@ fun MfaCodeForm(
                 finally { busy = false }
             }
         }
-        MfaLink(stringResource(if (recovery) R.string.shell_use_authenticator else R.string.shell_use_recovery_code), enabled = true) {
+        if (allowsRecovery) MfaLink(stringResource(if (recovery) R.string.shell_use_authenticator else R.string.shell_use_recovery_code), enabled = true) {
             recovery = !recovery; code = ""; error = null
             runCatching { focus.requestFocus() }
+            onRecoveryChange(recovery)
         }
     }
     DisposableEffect(Unit) { runCatching { focus.requestFocus() }; onDispose {} }
@@ -161,18 +170,21 @@ fun MfaCodeDialog(
     onSubmit: suspend (String) -> Unit,
     onDismiss: () -> Unit,
     passkey: (suspend () -> Unit)? = null,
+    /** Replaces [text] while a recovery code is being entered, when [text] names the authenticator. */
+    recoveryText: String? = null,
 ) {
+    var recovery by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(text)
-                MfaCodeForm(submitLabel, onSubmit, passkey = passkey)
+                Text(if (recovery && recoveryText != null) recoveryText else text, modifier = Modifier.testTag("mfa.subtitle"))
+                MfaCodeForm(submitLabel, onSubmit, passkey = passkey, onRecoveryChange = { recovery = it })
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -186,12 +198,20 @@ fun StepUpDialogHost() {
     val activity = androidx.activity.compose.LocalActivity.current
     if (StepUp.token != null) {
         MfaCodeDialog(
-            title = "Confirm it’s you",
-            text = "Enter a code from your authenticator app to continue.",
-            submitLabel = "Continue",
+            title = stringResource(R.string.shell_step_up_title),
+            text = stringResource(R.string.shell_step_up_body),
+            submitLabel = stringResource(R.string.shell_step_up_continue),
             onSubmit = { StepUp.submit(it) },
             onDismiss = { StepUp.cancel() },
             passkey = if (activity != null) ({ StepUp.submitPasskey(activity) }) else null,
+            recoveryText = stringResource(R.string.shell_two_factor_recovery_body),
         )
     }
+}
+
+/** A refused code, in the app's language. Other failures keep their own message. */
+private fun mfaErrorText(context: Context, e: Exception): String? = when ((e as? NuphosApi.Failure.Http)?.errorCode) {
+    "invalid_mfa_code" -> context.getString(R.string.shell_auth_mfa_invalid)
+    "mfa_too_many_attempts" -> context.getString(R.string.shell_auth_mfa_too_many)
+    else -> e.message
 }

@@ -317,6 +317,7 @@ Add these to any command:
 | `NUPHOS_API_URL` | Your server's address, if your team [runs its own Nuphos server](/developers/self-host) |
 | `NUPHOS_JOIN_TOKEN` | One-time join token for `nuphos agent` |
 | `NUPHOS_NO_UPDATE_CHECK` | Set to `1` to skip the update check on start |
+| `NUPHOS_OPENH264` | Set to `off` so `nuphos agent` never downloads or uses OpenH264 on a Linux computer with a desktop pool, and streams the desktop over WebSocket instead. Otherwise it encodes the screen with OpenH264 Video Codec provided by Cisco Systems, Inc., which it downloads once from Cisco and checks against a fixed SHA-256 |
 
 ## Use the CLI from scripts
 

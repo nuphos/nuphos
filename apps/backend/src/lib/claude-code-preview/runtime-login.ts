@@ -161,8 +161,9 @@ export async function performRuntimeLogin<Target>(
                         ? { authorizationUrl: frame.url }
                         : { verificationUri: frame.verificationUri, userCode: frame.userCode }),
                     },
-                    // A page after a question (Antigravity asks how to sign in first) replaces it.
-                    $unset: { step: '' as const },
+                    // A page after a question (Antigravity asks how to sign in first) replaces it
+                    // and takes a fresh answer, so the question's answer no longer counts as sent.
+                    $unset: { step: '' as const, codeSubmitted: '' as const },
                   }
 
           updates = updates

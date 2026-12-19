@@ -30,6 +30,8 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
     'agent_cli_unstartable',
     /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u,
   ],
+  // OpenCode's server exiting before it was ready (the backend's OPENCODE_START_COLLISION).
+  ['agent_cli_unstartable', /\bStandalone server exited before reporting readiness\b/u],
   ['provider_unreachable', /\bUnable to connect to API \((?:EPROTO|ECONNRESET|ETIMEDOUT)\)/u],
   [
     'usage_limit',
@@ -41,7 +43,7 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
   [
     'auth',
     new RegExp(
-      String.raw`${LEAD}(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|Authentication required\b)`,
+      String.raw`${LEAD}(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|Authentication required\b|(?:turn failed: )?(?:[\w-]+: )?no API key for provider route\b)`,
       'u',
     ),
   ],

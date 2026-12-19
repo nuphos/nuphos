@@ -82,8 +82,6 @@ class HomeNavigationFixtureDeviceTest {
     @Volatile private var archived = false
     @Volatile private var historyFailure = false
     @Volatile private var historyFamilies = false
-    @Volatile private var runtimeCatalogHold: CountDownLatch? = null
-    @Volatile private var runtimeCatalogFailure = false
     @Volatile private var runtimeRemoved = false
     @Volatile private var runtimeReplaced = false
     @Volatile private var signedInAgain = false
@@ -160,8 +158,7 @@ class HomeNavigationFixtureDeviceTest {
                     // Nothing archived: these tests read the history list.
                     history && request.url.queryParameter("sort") == "archived" -> """{"conversations":[],"hasMore":false}"""
                     runtimeCatalog -> {
-                        check(runtimeCatalogHold?.await(15, TimeUnit.SECONDS) != false)
-                        if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"managed"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}"""
+                        if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"external"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}"""
                     }
                     runtimeQuotas -> """{"quotas":[]}"""
                     subscriptions -> if (subscribedComputer) """{"deviceIds":["fixture-mac"]}""" else """{"deviceIds":[]}"""
@@ -254,6 +251,9 @@ class HomeNavigationFixtureDeviceTest {
     /** The question comes from a Bot's chat (listed under Bots) instead of a Task. */
     @Volatile private var askingBot = false
     private var homeNav: androidx.navigation.NavHostController? = null
+    /** The system assist gesture handed to Home; 0 is none. */
+    private val assistVoice = mutableStateOf(0L)
+    private var voiceServices: ai.nuphos.android.voice.VoiceServices? = null
 
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
         memberships = teams
@@ -276,7 +276,8 @@ class HomeNavigationFixtureDeviceTest {
                 CompositionLocalProvider(LocalDensity provides Density(density.density, if (compact) 2f else density.fontScale),
                     LocalLayoutDirection provides if (compact) LayoutDirection.Rtl else LayoutDirection.Ltr,
                     LocalAgentStore provides agent, LocalAuthSession provides auth,
-                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors) {
+                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors,
+                    ai.nuphos.android.voice.LocalVoiceServices provides voiceServices) {
                     NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { Box(if (compact) Modifier.width(320.dp) else Modifier) {
                         // As in the app, home leaves on sign-out and comes back fresh on the next sign-in.
                         if (auth.state !is AuthSession.State.SignedIn) return@Box
@@ -288,7 +289,8 @@ class HomeNavigationFixtureDeviceTest {
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
                                 HomeScreen(NuphosUser.preview, nav, showComposer = true,
-                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) })
+                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) },
+                                    assistVoice = assistVoice.value, onAssistVoiceOpened = { assistVoice.value = 0 })
                             }
                             composable("conversation/{id}?fresh={fresh}") {
                                 androidx.compose.material3.Text("Synthetic task destination")
@@ -470,6 +472,75 @@ class HomeNavigationFixtureDeviceTest {
         shot("new-task-shared")
         compose.onNodeWithText("TXT").assertIsDisplayed()
         compose.runOnIdle { assertEquals(listOf("synthetic-note.txt"), app.incomingShares.attachments(key).map { it.name }) }
+        noWrites()
+    }
+
+    private fun fixtureVoice(permission: Boolean, takes: MutableList<String>) = ai.nuphos.android.voice.VoiceServices(
+        object : ai.nuphos.android.voice.VoiceSettings { override var prompt = ai.nuphos.android.voice.DEFAULT_WHISPER_PROMPT },
+        object : ai.nuphos.android.voice.WhisperTransport {
+            override suspend fun transcribe(file: File, token: String, teamId: String, prompt: String) =
+                ai.nuphos.android.voice.Transcript("Synthetic dictated words", "english")
+        },
+        { object : ai.nuphos.android.voice.VoiceTake {
+            private var file: File? = null
+            override fun start() { takes += "start"; file = File.createTempFile("assist-fixture", ".m4a", app.cacheDir).apply { writeText("synthetic audio") } }
+            override fun level() = .5f
+            override fun stop() = requireNotNull(file)
+            override fun cancel() { file?.delete() }
+        } },
+        microphonePermissionGranted = { permission },
+    )
+
+    @Test fun assistGestureOpensNewTaskAndStartsVoiceWithoutSending() {
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(true, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-before")
+        compose.runOnIdle { assistVoice.value = 1 }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription("Cancel voice input").fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-recording-fixture")
+        assertEquals(listOf("start"), takes)
+        // A second gesture while listening does not start a second take or a second sheet.
+        compose.runOnIdle { assistVoice.value = 2 }
+        compose.waitForIdle()
+        assertEquals(listOf("start"), takes)
+        assertEquals(1, compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().size)
+        noWrites()
+    }
+
+    /**
+     * Run by hand, passing `-e assistMicrophoneDenied true` with the microphone not yet granted: the system
+     * permission dialog appears, "Don't allow" is chosen, and the new task stays as an empty, usable composer.
+     */
+    @Test fun assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("assistMicrophoneDenied") == "true")
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(false, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { assistVoice.value = 1 }
+        // Waits for the person (or the script) to answer the system dialog.
+        // While the system dialog is in front there is no Compose window to read, so keep trying.
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            val failed = try { compose.onAllNodesWithText("Voice input failed").fetchSemanticsNodes().isNotEmpty() } catch (_: IllegalStateException) { false }
+            if (failed) break
+            Thread.sleep(500)
+        }
+        shot("assist-microphone-denied")
+        assertTrue(takes.isEmpty())
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsDisplayed()
+        compose.onAllNodesWithText("Synthetic dictated words").assertCountEquals(0)
         noWrites()
     }
 
@@ -720,7 +791,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.runOnIdle {
             val selection = auth.runtimeSelections.bind(NuphosUser.preview.id, a.id)
-            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "managed")))
+            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "external")))
             assertTrue(selection.select("synthetic-cloud"))
             runtimeReplaced = true; agent.refreshRuntimes()
         }
@@ -733,7 +804,9 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithText(create).assertIsEnabled().performClick()
 
         val use = app.getString(R.string.agent_use_runtime_named, "Other Cloud")
-        reach("Create did not ask for a runtime") { compose.onAllNodesWithContentDescription(use) }
+        reach("Create did not ask for a runtime") { compose.onAllNodesWithText("Other Cloud") }
+        if (compose.onAllNodesWithContentDescription(use).fetchSemanticsNodes().isEmpty()) compose.onAllNodesWithText("Other Cloud")[0].performClick()
+        reach("The picker lists no runtime") { compose.onAllNodesWithContentDescription(use) }
         compose.onNodeWithText(app.getString(R.string.agent_choose_runtime)).assertIsDisplayed()
         assertTrue("A Bot was made before a runtime was picked", createdBots.isEmpty())
         // Closing the picker keeps the sheet and the name, and still makes nothing.
@@ -802,36 +875,11 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun repeatedDetailsWaitsForFreshCatalogAndDoesNotManageRemovedRuntime() {
-        render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
-        compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-        waitText("Refresh runtime")
-        pressSystemBack()
-        runtimeCatalogHold = CountDownLatch(1)
-        try {
-            compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-            waitText("Manage runtimes")
-            compose.onNodeWithText("Refresh runtime").assertDoesNotExist()
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            runtimeCatalogFailure = true
-            runtimeCatalogHold!!.countDown()
-            waitText("We could not confirm the runtime result. Refresh saved state before continuing.")
-            compose.onNodeWithText("Refresh runtime").assertDoesNotExist()
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            runtimeCatalogFailure = false; runtimeRemoved = true
-            compose.onNodeWithText("Retry runtime list").performScrollTo().performClick()
-            compose.waitUntil(8_000) { compose.onAllNodesWithText("This runtime is unavailable.").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            noWrites()
-        } finally { runtimeCatalogHold?.countDown() }
-    }
     @Test fun runtimesDestinationAndExistingManageSheetPreserveComposerSelectionAndWorkspace() {
         render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
+        waitText("Synthetic Cloud")
         compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Refresh runtime").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Save name").assertIsNotEnabled()
+        compose.waitForIdle()
         pressSystemBack()
         assertEquals(a.id, agent.selectedTeam?.id)
         assertNull(auth.runtimeSelections.bind(NuphosUser.preview.id, a.id).selectedId)

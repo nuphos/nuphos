@@ -89,7 +89,7 @@ class BotOpenReadFixtureDeviceTest {
                 path == "/agent/channels" && request.method == "POST" -> """{"sessionId":"chat-${chats.incrementAndGet()}"}"""
                 path.endsWith("/agents") && request.method == "POST" -> "{}"
                 path.endsWith("/favorites") -> """{"entries":[{"label":"Beacon","href":"/teams/${team.id}/agent/bot-b"}],"revision":1}"""
-                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Fixture","status":"active","kind":"managed"}]}"""
+                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Fixture","status":"active","kind":"external"}]}"""
                 path == "/agent/conversations" && request.url.queryParameter("bots") == "true" -> bots()
                 path == "/agent/conversations" -> """{"conversations":[],"hasMore":false}"""
                 else -> "{}"

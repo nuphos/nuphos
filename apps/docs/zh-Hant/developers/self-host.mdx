@@ -77,6 +77,12 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 
 只要你的後端設定了 Gemini API 金鑰，桌面版和 iOS App 就能和對話中的 Agent 進行即時語音通話。你的後端會用這把金鑰簽發短效的 Gemini Live API 權杖，通話音訊從 App 直接傳到 Google，並由 Google 向這把金鑰所屬的專案計費。你可以限制每個團隊每月可通話的分鐘數。這個上限以最多五分鐘為一個區塊來計算分鐘數，詳見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。各份指南都列出了相關設定。
 
+## 透過 WebRTC 的遠端桌面
+
+電腦的桌面會經由你後端的 WebSocket 串流傳給觀看者。設定了 STUN 或 TURN 伺服器之後，觀看者和電腦會改用 WebRTC 點對點連線；防火牆擋住直接連線時，則經由 TURN 中繼。即使經過中繼，畫面也全程端對端加密。WebRTC 連不上時，觀看者會自動留在 WebSocket 串流上。Docker Compose 指南用 `--profile turn` 執行 coturn 中繼；使用 Helm 時，請在觀看者和電腦都連得到的主機上自行執行一個。Docker Compose 和 Helm 指南都列出了相關設定。
+
+在有桌面池的 Linux 電腦上，`nuphos agent` 用 OpenH264 Video Codec provided by Cisco Systems, Inc. 編碼畫面。它會從 Cisco 下載一次 Cisco 自己建置的 OpenH264 2.7.0，存進它的資料目錄，並在每次使用前比對固定的 SHA-256。還沒有相符的版本之前，桌面會留在 WebSocket 串流上。在它的環境中設定 `NUPHOS_OPENH264=off`，就永遠不會下載或使用它。Cisco 對這個版本的授權條款附在 `rtc-host` 程式旁的 `rtc-host-LICENSES.txt`。
+
 ## 雲端帳號
 
 AWS、GCP 與其他雲端供應商必須信任*你自己*後端的身分，而不是 nuphos.ai 的身分。請設定你後端的簽發者，並使用其綁定對話框中顯示的值。OAuth 回呼與你的公開後端位址必須和你的部署相符。請見[IAM 信任模型](/zh-Hant/security/iam-trust)。

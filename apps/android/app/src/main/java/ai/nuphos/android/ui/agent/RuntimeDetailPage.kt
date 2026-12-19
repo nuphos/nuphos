@@ -64,8 +64,7 @@ fun RuntimeDetailPage(store: RuntimeDetailStore, quota: RuntimeQuota?, onBack: (
     if (confirmRemoval && runtime != null && store.editable) AlertDialog(
         onDismissRequest = { confirmRemoval = false },
         title = { Text(stringResource(R.string.agent_remove_named, runtime.label)) },
-        text = { Text(stringResource(if (runtime.kind == "managed") R.string.agent_remove_managed_body
-            else R.string.agent_remove_body)) },
+        text = { Text(stringResource(R.string.agent_remove_body)) },
         confirmButton = { TextButton(onClick = { confirmRemoval = false; store.remove() },
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.agent_remove_runtime)) } },
         dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text(stringResource(R.string.cancel)) } },

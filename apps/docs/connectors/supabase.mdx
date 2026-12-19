@@ -93,8 +93,9 @@ don't need individual rows, and review destructive SQL or deletions before appro
   connection (it is shared, or you connected it), and that it is selected in
   this chat.
 - **The Bot says this Supabase connection is read-only (`supabase_write_not_enabled`).**
-  Connections created before write support stay read-only so permissions never
-  widen automatically. Have an Admin reconnect Supabase from the Desktop app to enable writes.
+  Connections added from another client, or created before write support, stay
+  read-only so permissions never widen automatically. Have an Admin reconnect
+  Supabase from the Desktop app to enable writes.
 - **The Bot says Supabase needs to reconnect.** Supabase no longer accepts the
   connection. An Admin connects Supabase again.
 - **A query or project lookup fails.** Check the project address and the SQL.

@@ -14,7 +14,7 @@ import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
-import { linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
+import { importOwnerPi, linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -210,6 +210,7 @@ export function prepareAgentHome(
   if (home && provider === 'antigravity') linkKeychains(home, env)
   if (home && shareLogin && OWNER_LOGIN_PROVIDERS.includes(provider))
     linkOwnerLogin(provider, home, env)
+  if (home && shareLogin && provider === 'pi') importOwnerPi(home, env)
 
   return home
 }

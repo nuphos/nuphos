@@ -35,6 +35,19 @@
         android:theme="@style/Theme.Nuphos"
         android:usesCleartextTraffic="false"
         tools:targetApi="36">
+        <!-- Lets Nuphos be chosen as the default digital assistant; it only forwards to MainActivity. -->
+        <activity
+            android:name=".AssistActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"

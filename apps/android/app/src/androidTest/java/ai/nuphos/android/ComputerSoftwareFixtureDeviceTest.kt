@@ -153,14 +153,14 @@ class ComputerSoftwareFixtureDeviceTest {
         compose.onNodeWithTag("update-claude-code").assertIsEnabled()
     }
 
-    @Test fun aMemberAsksWhoeverManagesIt() {
+    /** Whoever the computer is shared with updates it (#7535). */
+    @Test fun aMemberItIsSharedWithUpdatesIt() {
         access = "use"
         render()
         open()
-        compose.onNodeWithTag("update-runtime").assertDoesNotExist()
-        compose.onNodeWithTag("update-claude-code").assertDoesNotExist()
-        state("Updates available")
-        compose.onNodeWithText("Ask whoever manages this computer to update it.").assertIsDisplayed()
+        compose.onNodeWithTag("update-runtime").assertExists()
+        compose.onNodeWithTag("update-claude-code").assertIsEnabled()
+        compose.onNodeWithText("Ask whoever manages this computer to update it.").assertDoesNotExist()
         shot("software-member.png")
     }
 

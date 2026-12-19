@@ -75,3 +75,25 @@ export function patchClaudeTurnCompletion(source) {
   }
   return source
 }
+
+// Claude Code reports a sign-out as an error result whose text says to run
+// /login. A successful answer that only quotes those words is not one, as
+// upstream 0.118 also reads it: let the error flag decide.
+export function patchClaudeLoginResult(source) {
+  const patches = [
+    [
+      'if (message.result.includes("Please run /login")) {',
+      'if (message.is_error && message.result.includes("Please run /login")) {',
+    ],
+    [
+      ' ||\n                                        ("result" in message && message.result.includes("Please run /login"));',
+      ';',
+    ],
+  ]
+  for (const [anchor, replacement] of patches) {
+    if (source.split(anchor).length !== 2)
+      throw new Error('Expected one Claude sign-in result check.')
+    source = source.replace(anchor, replacement)
+  }
+  return source
+}

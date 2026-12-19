@@ -19,8 +19,6 @@
     <string name="software_cli_updated">%1$s 업데이트됨</string>
     <string name="software_cli_updated_body">멈춘 %1$s 작업을 이어가려면 메시지를 보내세요. 새 작업은 %2$s을(를) 사용합니다.</string>
     <string name="software_up_to_date_body">Nuphos와 CLI가 최신 버전입니다.</string>
-    <string name="software_available">업데이트 있음</string>
-    <string name="software_ask_manager">이 컴퓨터를 관리하는 사람에게 업데이트를 요청하세요.</string>
     <string name="software_restarts_only">%1$s만 다시 시작합니다.</string>
     <string name="software_restarts_only_others">%1$s만 다시 시작합니다. %2$s와(과) 그 작업은 계속 실행됩니다.</string>
     <string name="software_footnote">CLI 하나를 업데이트하면 그 CLI만 다시 시작되며 그 CLI의 실행 중인 작업만 멈춥니다. Nuphos 런타임은 Nuphos를 다시 시작하고 %1$s에서 실행 중인 모든 작업을 멈춥니다.</string>

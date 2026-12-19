@@ -355,11 +355,17 @@ test('an authorize page replaces the question before it, and takes the code as a
   const login = performRuntimeLogin(doc, deps)
 
   while (docs[0]?.step?.kind !== 'choose') await Bun.sleep(5)
+  // The answer to the question marks it submitted, as the app's pick does.
+  await submitLoginCode(docs[0]!, 'google')
+  expect(docs[0]?.codeSubmitted).toBe(true)
   answered.resolve()
   while (!docs[0]?.authorizationUrl) await Bun.sleep(5)
 
   expect(docs[0]?.step).toBeUndefined()
   expect(publicLogin(docs[0]!)).toMatchObject({ authorizationUrl: url })
+  // The page waits for its own answer; a leftover mark would show "waiting" with no field.
+  expect(publicLogin(docs[0]!).codeSubmitted).toBeUndefined()
+  expect(docs[0]?.codeSubmitted).toBeUndefined()
   expect(acceptsAnswer(docs[0]!, '4/test-code')).toBe(true)
   finish.resolve()
   await login

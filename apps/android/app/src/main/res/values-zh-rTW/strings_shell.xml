@@ -171,4 +171,10 @@
     <string name="shell_use_recovery_code">改用復原碼</string>
     <string name="shell_use_authenticator">改用驗證器 App</string>
     <string name="shell_verifying">正在驗證…</string>
+    <string name="shell_auth_mfa_invalid">此驗證碼無效。請檢查後再試一次。</string>
+    <string name="shell_auth_mfa_too_many">錯誤驗證碼過多。請稍後再試。</string>
+    <string name="shell_two_factor_recovery_body">輸入你在開啟兩步驟驗證時儲存的任一組復原碼。</string>
+    <string name="shell_step_up_title">確認是你本人</string>
+    <string name="shell_step_up_body">請輸入驗證器 App 中的驗證碼以繼續。</string>
+    <string name="shell_step_up_continue">繼續</string>
 </resources>
