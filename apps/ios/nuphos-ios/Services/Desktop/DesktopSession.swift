@@ -127,6 +127,12 @@ final class DesktopSession {
         runTask?.cancel()
         runTask = nil
         socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        ready = false
+        controlling = false
+        latched = []
+    }
+
     /// How long a connection has to show its first picture once the desktop is open. A computer that
     /// is off, or whose host is gone, accepts the socket and then says nothing, so waiting longer only spins.
     static let firstPicture = Duration.seconds(8)
@@ -135,12 +141,6 @@ final class DesktopSession {
 
     struct Unreachable: LocalizedError {
         var errorDescription: String? { String(localized: "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again.") }
-    }
-
-        socket = nil
-        ready = false
-        controlling = false
-        latched = []
     }
 
     private func run() async {
