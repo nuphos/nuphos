@@ -98,7 +98,8 @@ test('a backend without the push is asked again, so its chats keep polling', asy
 
   try {
     followAgentChanges('old')
-    await until(() => fetched.mock.callCount() > 1)
+    // Long enough for the first retry, which comes after 1 s.
+    await new Promise((r) => setTimeout(r, 1_200))
     assert.ok(fetched.mock.callCount() > 1)
   } finally {
     unfollowAgentChanges('old')
