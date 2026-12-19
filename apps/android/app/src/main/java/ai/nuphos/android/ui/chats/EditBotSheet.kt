@@ -75,6 +75,7 @@ internal fun EditBotSheet(
     avatar: String,
     background: String?,
     instructions: String?,
+    pickable: Set<String>?,
     onSave: suspend (title: String?, face: Pair<String, String>?, instructions: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -89,7 +90,10 @@ internal fun EditBotSheet(
     var failure by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    val faces = remember { BotAvatars.files.map { it.removeSuffix(".svg") } }
+    // A Bot keeps the face it already wears, even when the team can no longer pick it.
+    val faces = remember(pickable, avatar) {
+        BotAvatars.files.map { it.removeSuffix(".svg") }.filter { pickable == null || it in pickable || it == avatar }
+    }
     val trimmed = name.trim()
     val canSave = trimmed.isNotEmpty() && trimmed.length <= 120 && !saving
     val fieldShape = RoundedCornerShape(12.dp)

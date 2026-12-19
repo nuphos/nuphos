@@ -42,12 +42,19 @@ internal fun NewBotSheet(
     creating: Boolean,
     error: String?,
     botExists: Boolean,
+    pickable: Set<String>?,
     onCreate: (title: String, avatar: String) -> Unit,
     onDismiss: () -> Unit,
     creationAllowed: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var face by rememberSaveable { mutableStateOf(BotAvatars.files.take(BotAvatars.DEFAULT_COUNT).random()) }
+    // The face drawn at random may be one the team can't pick, and the backend would refuse it.
+    LaunchedEffect(pickable) {
+        if (pickable != null && face.removeSuffix(".svg") !in pickable) {
+            BotAvatars.files.filter { it.removeSuffix(".svg") in pickable }.randomOrNull()?.let { face = it }
+        }
+    }
     val valid = ConversationActions.validTitle(name) != null
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { nameFocus.requestFocus() }
@@ -74,7 +81,7 @@ internal fun NewBotSheet(
             error?.let { Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotAvatars.files.forEach { option ->
+                BotAvatars.files.filter { pickable == null || it.removeSuffix(".svg") in pickable }.forEach { option ->
                     val selected = option == face
                     Box(Modifier.size(48.dp).clip(CircleShape)
                         .border(2.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
@@ -114,7 +121,8 @@ internal fun CreateBotDialog(nav: NavHostController, requireCurrentRuntime: Bool
             nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
         }
     }
-    NewBotSheet(store.creatingBot, store.newBotError, store.newBotWaitingForChat != null,
+    val pickable by produceState<Set<String>?>(null) { value = store.pickableFaces() }
+    NewBotSheet(store.creatingBot, store.newBotError, store.newBotWaitingForChat != null, pickable,
         onCreate = { title, avatar ->
             if (requireCurrentRuntime && target() == null && store.newBotWaitingForChat == null) waitingForRuntime = title to avatar
             else create(title, avatar)
