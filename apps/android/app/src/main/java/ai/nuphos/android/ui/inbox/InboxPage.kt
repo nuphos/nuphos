@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +42,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +95,7 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
     LaunchedEffect(detail) { onDetail(detail) }
     DisposableEffect(Unit) { onDispose { onDetail(false) } }
 
+    var refreshing by remember(inbox) { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("inbox")) {
         when {
@@ -147,16 +149,17 @@ fun InboxPage(inbox: OpenQuestions?, nav: NavHostController, allowed: () -> Bool
                     } },
                 )
             }
-            // No pull to refresh, as iOS's Inbox: it reloads quietly whenever Home comes back, 16 under the bar.
-            else -> Box(Modifier.fillMaxSize()) {
-                val chrome = LocalNuphosChromeInsets.current
+            // As iOS: pull to refresh over the list and the empty page alike, 16 under the bar.
+            else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
+                scope.launch { refreshing = true; try { inbox.refresh() } finally { refreshing = false } }
+            }, modifier = Modifier.fillMaxSize().padding(top = InboxMetrics.top)) {
                 // The empty page is a list too, so it can still be pulled.
-                if (groups.isEmpty() && inbox.snoozed.isEmpty()) LazyColumn(Modifier.fillMaxSize(), contentPadding = chrome) {
+                if (groups.isEmpty() && inbox.snoozed.isEmpty()) LazyColumn(Modifier.fillMaxSize()) {
                     item(key = "caught-up") { CaughtUp(Modifier.fillParentMaxSize()) }
                 } else LazyColumn(
                     Modifier.fillMaxSize().testTag("inbox-list"),
                     state = listState,
-                    contentPadding = PaddingValues(top = chrome.calculateTopPadding() + InboxMetrics.top, bottom = chrome.calculateBottomPadding() + InboxMetrics.groupGap),
+                    contentPadding = PaddingValues(bottom = InboxMetrics.groupGap),
                 ) {
                     if (groups.isEmpty()) item(key = "caught-up") { CaughtUp(Modifier.fillMaxWidth().padding(vertical = 32.dp)) }
                     groups.forEachIndexed { index, group ->
