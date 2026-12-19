@@ -51,7 +51,7 @@ Always run `tccli sts GetCallerIdentity --region <region>` first to confirm whic
 
 ## When you hit AuthFailure / HTTP 403
 
-If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Tencent binding: it is another member's personal connector, or it was not selected for this agent session. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session.
+If `setup-credentials.sh` returns HTTP 403, the current member account does not have access to that Tencent binding: it is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors. Do not try to request access from inside the sandbox. Ask the member who connected it to choose **Switch to shared connector** in Connectors (only they can, not a team admin), or use another account already enabled for this session.
 
 If a `tccli` call returns `AuthFailure.UnauthorizedOperation` or `CamNoAuth*`, the bound CAM role is missing a permission — report exactly which action/resource failed so the user can widen the role's policy. Do not attempt to escalate from inside the sandbox.
 

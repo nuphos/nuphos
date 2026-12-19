@@ -83,7 +83,7 @@ if [ "$http_code" != "200" ]; then
   case "$http_code" in
     403)
       echo "Nuphos refused cluster credentials for ${provider}/${account}/${cluster} (HTTP 403)." >&2
-      echo "The backing credential is another member's personal connector, or it was not selected for this agent session." >&2
+      echo "The backing credential is another member's personal connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors." >&2
       echo "Do NOT retry and do NOT request access from inside the sandbox — ask the member who connected it to choose Switch to shared connector in Connectors, or the user to update the session credential selection." >&2
       ;;
     401)

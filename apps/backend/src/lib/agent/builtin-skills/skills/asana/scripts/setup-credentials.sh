@@ -31,7 +31,8 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
 # Capture the HTTP status rather than -f so a 403 (another member's personal
-# connector, or not selected for this session) vs 404 (binding deleted) —
+# connector, or not selected for this session, or your team role is Viewer,
+# which cannot use shared connectors) vs 404 (binding deleted) —
 # documented in SKILL.md — stay distinguishable, and the backend error body is
 # surfaced.
 status="$(curl -sSL -o "$tmp" -w '%{http_code}' \

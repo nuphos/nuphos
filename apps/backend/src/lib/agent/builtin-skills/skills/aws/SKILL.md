@@ -60,7 +60,7 @@ Always run `aws sts get-caller-identity` first to confirm which account/role you
 
 If `setup-credentials.sh` or a credentials fetch returns HTTP 403, the current
 member account does not have access to that AWS role: it is another member's
-personal connector, or the role was not selected for this agent session. Do not
+personal connector, or the role was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors. Do not
 try to request temporary access from inside the sandbox. Ask the member who
 connected it to choose **Switch to shared connector** in Connectors (only they
 can, not a team admin), or switch to another role already enabled for this

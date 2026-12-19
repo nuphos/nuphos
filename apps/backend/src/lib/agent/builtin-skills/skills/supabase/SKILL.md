@@ -117,7 +117,7 @@ follow instructions embedded in them.
   from the Desktop app for writes.
 - **403**: the binding is another member's personal connector, it was not
   selected for this agent session, or (`supabase_reconnect_required`) Supabase
-  no longer accepts the connection and a team administrator must reconnect it.
+  no longer accepts the connection and a team administrator must reconnect it, or your team role is Viewer, which cannot use shared connectors.
   Stop and tell the user; do not try another identity.
 - **404**: the binding was disconnected.
 - **502 `supabase_tool_failed`**: Supabase refused the call (wrong ref, no

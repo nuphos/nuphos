@@ -126,7 +126,7 @@ with a store-scoped `BLOB_READ_WRITE_TOKEN` rather than the Vercel OAuth API:
   Vercel from the Desktop app (and remove the old binding) for writes.
 - **403**: the binding is another member's personal connector, it was not
   selected for this agent session, or (`vercel_reconnect_required`) Vercel no
-  longer accepts the grant. Stop and tell the user; do not try another identity.
+  longer accepts the grant, or your team role is Viewer, which cannot use shared connectors. Stop and tell the user; do not try another identity.
 - **403 `vercel_permission_denied`**: Vercel accepted the connection but the
   Vercel app or account lacks the permission or scope for this call
   (insufficient OAuth scope on the Vercel app, or no access to that team).

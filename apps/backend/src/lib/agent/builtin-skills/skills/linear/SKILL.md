@@ -143,7 +143,7 @@ JSON
   change unless the user already explicitly requested it.
 - Match a named team or assignee; do not silently substitute a different one.
 - Never echo `LINEAR_ACCESS_TOKEN` or include it in an issue/comment.
-- A setup 403 means the binding is another member's personal connector; ask
+- A setup 403 means the binding is another member's personal connector, or your team role is Viewer, which cannot use shared connectors; ask
   the member who connected it to choose **Switch to shared connector** (an
   admin cannot), or enable a different workspace.
 - A setup 404 means the binding was removed; ask the user to update the
