@@ -102,32 +102,33 @@ export type ComposioResult = { successful: boolean; data: unknown; error: string
 // Composio drops an argument a tool does not declare and still reports success, so a
 // misnamed field (`body` for GMAIL_REPLY_TO_THREAD, which takes `message_body`) sent an empty mail.
 // Every tool's declared arguments come from its own schema, fetched once per process.
-const declaredArguments = new Map<string, Promise<Set<string> | null>>()
+const declaredArguments = new Map<string, Promise<Set<string>>>()
 
-function toolArguments(tool: string): Promise<Set<string> | null> {
+function toolArguments(tool: string): Promise<Set<string>> {
   let known = declaredArguments.get(tool)
 
   if (!known) {
     known = call<{ input_parameters?: { properties?: Record<string, unknown> } }>(
       'GET',
       `/tools/${tool}`,
-    ).then((res) =>
-      res.input_parameters?.properties
-        ? new Set(Object.keys(res.input_parameters.properties))
-        : null,
-    )
-    // A failed lookup is not remembered, and does not block the run: execute reports its own error.
+    ).then((res) => new Set(Object.keys(res.input_parameters?.properties ?? {})))
+    // A failed lookup is not remembered, and it stops the run: arguments that cannot be checked are not sent.
     known.catch(() => declaredArguments.delete(tool))
     declaredArguments.set(tool, known)
   }
 
-  return known.catch(() => null)
+  return known
 }
 
-// Outgoing mail with no text in its body field is never sent as a success.
+// Outgoing mail with no text in its body field is never sent as a success. Every Composio tool that
+// sends or replies with text of its own is listed (docs.composio.dev/toolkits/gmail and /outlook);
+// forwarding takes an optional comment and sending a draft has no body, so neither is here.
 const MAIL_BODY: Record<string, string> = {
   GMAIL_SEND_EMAIL: 'body',
   GMAIL_REPLY_TO_THREAD: 'message_body',
+  OUTLOOK_SEND_EMAIL: 'body',
+  OUTLOOK_REPLY_EMAIL: 'comment',
+  OUTLOOK_REPLY_ALL: 'comment',
 }
 
 export async function executeComposioTool(args: {
@@ -137,9 +138,9 @@ export async function executeComposioTool(args: {
   arguments: Record<string, unknown>
 }): Promise<ComposioResult> {
   const declared = await toolArguments(args.tool)
-  const unknown = declared ? Object.keys(args.arguments).filter((k) => !declared.has(k)) : []
+  const unknown = Object.keys(args.arguments).filter((k) => !declared.has(k))
 
-  if (declared && unknown.length > 0) {
+  if (unknown.length > 0) {
     throw new AppError(
       400,
       'unknown_tool_arguments',
