@@ -112,7 +112,7 @@ Use the `ghcr.io/nuphos/runtime:<tag>-claude-code` image as described in [Use yo
 
 <AccordionGroup>
   <Accordion title="Nuphos offers a Claude Code update">
-    An older Claude Code keeps running. To update, run Anthropic's installer above (or update the Claude desktop app if Nuphos uses its bundled binary). `nuphos agent` picks up the update automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
+    An older Claude Code keeps running. On Nuphos Desktop, when a newer release exists, the Claude Code runtime in the message box's runtime menu shows **Update available**; choose it to update. You can also run Anthropic's installer above, or update the Claude desktop app if Nuphos uses its bundled binary.
   </Accordion>
   <Accordion title="Docker runtime stays signed out after running claude auth login">
     A joined container keeps Claude Code's credentials inside an isolated config directory on its data volume. Sign in from **Settings** → **Computers** in the Nuphos app (or use a Vault token) instead of `docker exec`.
