@@ -50,8 +50,8 @@ admin needs to connect Jira first (Cloud → Integrations → Add → Jira). You
 cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector, or your team role is Viewer, which cannot use shared connectors — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot), or enable a different site. **404** means the binding was deleted — re-list sites. The
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different site. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the binding was deleted — re-list sites. The
 access token is short-lived; re-run `setup-credentials.sh` if a call later
 returns 401 (the backend mints a fresh one).
 

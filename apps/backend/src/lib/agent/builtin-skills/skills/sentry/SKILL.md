@@ -78,8 +78,8 @@ admin needs to connect Sentry first (Cloud → Integrations → Add → Sentry).
 cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector, or your team role is Viewer, which cannot use shared connectors — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot), or enable a different account. **404** means the binding was deleted — re-list accounts. The
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different account. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the binding was deleted — re-list accounts. The
 access token is refreshed by the backend; re-run `setup-credentials.sh` if a
 call later returns 401.
 

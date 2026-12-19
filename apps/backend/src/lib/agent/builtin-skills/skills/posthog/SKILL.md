@@ -41,7 +41,7 @@ It writes `~/.posthog/nuphos.env` (mode 600) and prints the enabled projects:
 this conversation or it is another member's personal connector, or your team role is Viewer, which cannot use shared connectors (ask the user to
 enable it in the credential selector, or the member who connected it to choose
 **Switch to shared connector**) and **404** when
-the binding was removed.
+the binding was removed. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 ## Querying with HogQL
 

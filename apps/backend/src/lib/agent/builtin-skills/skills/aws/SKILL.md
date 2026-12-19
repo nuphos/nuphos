@@ -64,7 +64,7 @@ personal connector, or the role was not selected for this agent session, or your
 try to request temporary access from inside the sandbox. Ask the member who
 connected it to choose **Switch to shared connector** in Connectors (only they
 can, not a team admin), or switch to another role already enabled for this
-session.
+session. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 ## Common operations
 

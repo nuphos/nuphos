@@ -96,8 +96,8 @@ team admin needs to connect Upstash first (Cloud → Integrations → Add →
 Upstash). You cannot bind it for them.
 
 If `setup-credentials.sh` returns **403**, this binding is another member's
-personal connector, or your team role is Viewer, which cannot use shared connectors — ask the member who connected it to choose **Switch to
-shared connector** (a team admin cannot). **404** means the
+personal connector, or your team role is Viewer, which cannot use shared connectors. Ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot). If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **404** means the
 binding was deleted — re-list accounts (see the fallback below).
 
 ### Fallback: discover accounts yourself
