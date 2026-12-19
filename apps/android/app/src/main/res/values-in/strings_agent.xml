@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">Pilih runtime yang tersedia</string>
     <string name="agent_choose_runtime">Pilih runtime</string>
-    <string name="agent_runtime_for_new_tasks">Runtime untuk tugas baru: %1$s</string>
-    <string name="agent_runtime_for_this_task">Runtime untuk tugas ini: %1$s</string>
     <string name="agent_close_runtime_picker">Tutup pemilih runtime</string>
     <string name="agent_action_failed">Tindakan gagal</string>
     <string name="agent_refresh">Muat ulang</string>

@@ -148,7 +148,11 @@ import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.ui.components.AgentAvatar
 import ai.nuphos.android.session.RuntimeSelections
 import ai.nuphos.android.ui.LocalAgentStore
-import ai.nuphos.android.ui.agent.AgentChip
+import ai.nuphos.android.ui.agent.ComposerSettingsChip
+import ai.nuphos.android.ui.agent.agentRuntimeLabel
+import ai.nuphos.android.ui.components.NuphosPopover
+import ai.nuphos.android.ui.components.NuphosPopoverPickerRow
+import ai.nuphos.android.ui.components.NuphosPopoverRow
 import java.io.ByteArrayOutputStream
 import ai.nuphos.android.ui.chats.VideoFrames
 import kotlinx.coroutines.Dispatchers
@@ -258,6 +262,7 @@ fun ChatComposer(
     val latestOnSend by rememberUpdatedState(onSend)
     var showComputers by remember(draft, store?.workspaceRevision) { mutableStateOf(false) }
     var showModel by remember(modelSettings) { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var picking by remember(draft) { mutableStateOf(false) }
     var pickerError by remember(draft) { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -345,7 +350,6 @@ fun ChatComposer(
     var menu by remember { mutableStateOf(false) }
     var showAgentUsage by remember { mutableStateOf(false) }
     var showIam by remember { mutableStateOf(false) }
-    var showMode by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     // Only a new request focuses: a chat reopened after a reply starts with a nonzero one.
@@ -763,8 +767,8 @@ fun ChatComposer(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    // iOS `ComposerControls` (CredentialPickerSheet.swift:135-246): Runtime and Model first,
-                    // followed by Credentials, Computers and Permission Mode when not under a Bot.
+                    // iOS `ComposerControls` (#7494): one chip for runtime and model; its popover holds Runtime,
+                    // Model with Effort and Fast, then Permissions, Credentials and Computers when not under a Bot.
                     Row(
                         Modifier
                             .horizontalScroll(rememberScrollState())
@@ -773,70 +777,89 @@ fun ChatComposer(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (onChooseAgent != null || agentLabel != null) {
-                            AgentChip(
-                                selection = agent,
-                                enabled = agentEnabled,
-                                onClick = onChooseAgent ?: { showAgentUsage = true },
-                                labelOverride = agentLabel,
-                                provider = agentProvider,
-                                contentDescriptionOverride = agentDescription,
-                            )
-                        }
-                        if (modelSettings != null && modelSettings.config?.status != "unsupported") {
-                            val fast = modelSettings.config?.isFast == true
-                            ComposerChip(
-                                title = modelSettings.config?.modelTitle ?: stringResource(R.string.composer_model),
-                                onClick = { showModel = true },
-                                modifier = Modifier.testTag("composer-chip-model"),
-                                leadingIcon = if (!modelSettings.isPreview) ({
-                                    Icon(
-                                        painterResource(if (fast) R.drawable.composer_lucide_zap else R.drawable.bot_runtime_cpu),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }) else null,
-                            )
-                        }
-                        if (!followsBot) {
-                            val credentialCount = resolvedSelection.count(devices = false)
-                            val computerCount = resolvedSelection.count(devices = true)
-                            ComposerChip(
-                                title = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
-                                    else if (credentialCount == 0) stringResource(R.string.composer_credentials)
-                                    else stringResource(R.string.composer_credentials_count, credentialCount),
-                                onClick = { showIam = true },
-                                isActive = credentialCount > 0,
-                                modifier = Modifier.testTag("composer-chip-credentials"),
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.composer_lucide_key_round),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                },
-                            )
-                            ComposerChip(
-                                title = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
-                                    else if (computerCount == 0) stringResource(R.string.composer_computers)
-                                    else stringResource(R.string.composer_computers_count, computerCount),
-                                onClick = { showComputers = true },
-                                isActive = computerCount > 0,
-                                modifier = Modifier.testTag("composer-chip-computers"),
-                                leadingIcon = {
-                                    Icon(
-                                        painterResource(R.drawable.bot_access_laptop),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                },
-                            )
-                            ComposerChip(
-                                title = resolvedMode.title,
-                                onClick = { showMode = true },
-                                isActive = resolvedMode == PermissionMode.Bypass,
-                                modifier = Modifier.testTag("composer-chip-mode"),
-                            )
+                        val hasRuntime = onChooseAgent != null || agentLabel != null
+                        val hasModel = modelSettings != null && modelSettings.config?.status != "unsupported"
+                        if (hasRuntime || hasModel || !followsBot) {
+                            val runtimeTitle = agentRuntimeLabel(agent, agentLabel)
+                            val modelTitle = modelSettings?.config?.modelTitle ?: stringResource(R.string.composer_model)
+                            // iOS `ComposerControls.summary`: the runtime, and the model once there is one.
+                            val summary = when {
+                                hasRuntime && hasModel -> "$runtimeTitle · $modelTitle"
+                                hasRuntime -> runtimeTitle
+                                hasModel -> modelTitle
+                                else -> stringResource(R.string.composer_settings)
+                            }
+                            // The popover closes before the sheet of a row opens.
+                            fun open(action: () -> Unit) { showSettings = false; action() }
+                            Box {
+                                ComposerSettingsChip(
+                                    selection = agent,
+                                    summary = summary,
+                                    onClick = { showSettings = true },
+                                    provider = agentProvider,
+                                )
+                                if (showSettings) NuphosPopover(onDismissRequest = { showSettings = false }) {
+                                    if (hasRuntime) {
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.agent_runtime),
+                                            value = runtimeTitle,
+                                            onClick = { open(onChooseAgent ?: { showAgentUsage = true }) },
+                                            enabled = agentEnabled,
+                                            contentDescription = agentDescription,
+                                            modifier = Modifier.testTag("composer-setting-runtime"),
+                                        )
+                                    }
+                                    if (hasModel) {
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.composer_model),
+                                            value = modelTitle,
+                                            onClick = { open { showModel = true } },
+                                            modifier = Modifier.testTag("composer-setting-model"),
+                                        )
+                                        // Effort and fast: the choices the runtime reports, set in place.
+                                        modelSettings.config?.options.orEmpty().filter { it.kind != "model" }.forEach { option ->
+                                            NuphosPopoverPickerRow(
+                                                title = option.name,
+                                                choices = option.visibleChoices.map { it.value to it.name },
+                                                selected = modelSettings.pending[option.id] ?: option.currentValue,
+                                                onSelect = { value -> scope.launch { modelSettings.select(option.id, value) } },
+                                                enabled = modelSettings.canEdit,
+                                                modifier = Modifier.testTag("composer-setting-${option.kind}"),
+                                            )
+                                        }
+                                    }
+                                    if (!followsBot) {
+                                        val credentialCount = resolvedSelection.count(devices = false)
+                                        val computerCount = resolvedSelection.count(devices = true)
+                                        NuphosPopoverPickerRow(
+                                            title = stringResource(R.string.composer_permissions),
+                                            choices = PermissionMode.entries.map { it.raw to it.title },
+                                            selected = resolvedMode.raw,
+                                            onSelect = { raw ->
+                                                val picked = PermissionMode.entries.first { it.raw == raw }
+                                                onModeChange?.invoke(picked) ?: store.updatePermissionMode(picked)
+                                            },
+                                            modifier = Modifier.testTag("composer-setting-permissions"),
+                                        )
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.composer_credentials),
+                                            value = if (resolvedSelection.allCredentials) stringResource(R.string.composer_all_credentials)
+                                                else if (credentialCount == 0) stringResource(R.string.composer_none)
+                                                else credentialCount.toString(),
+                                            onClick = { open { showIam = true } },
+                                            modifier = Modifier.testTag("composer-setting-credentials"),
+                                        )
+                                        NuphosPopoverRow(
+                                            title = stringResource(R.string.composer_computers),
+                                            value = if (resolvedSelection.allDevices) stringResource(R.string.composer_all_computers)
+                                                else if (computerCount == 0) stringResource(R.string.composer_none)
+                                                else computerCount.toString(),
+                                            onClick = { open { showComputers = true } },
+                                            modifier = Modifier.testTag("composer-setting-computers"),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1090,16 +1113,6 @@ fun ChatComposer(
                 onSelectionChange?.invoke(it) ?: store.updateCredentialSelection(it)
             },
             onDismiss = { showIam = false },
-        )
-    }
-    if (showMode) {
-        PermissionModeSheet(
-            mode = resolvedMode,
-            onSelect = {
-                onModeChange?.invoke(it) ?: store.updatePermissionMode(it)
-                showMode = false
-            },
-            onDismiss = { showMode = false },
         )
     }
     }

@@ -14,42 +14,41 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
-/**
- * The current runtime pill in the composer's top row, matching iOS `ComposerControls.runtimeChip`
- * (`CredentialPickerSheet.swift:203-226`). Tapping opens the runtime switcher or usage details.
- */
+/** The runtime's name as the composer shows it: [labelOverride] for an open task, else the runtime picked for new tasks. */
 @Composable
-fun AgentChip(
-    selection: RuntimeSelections.Selection?,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    labelOverride: String? = null,
-    provider: String? = null,
-    contentDescriptionOverride: String? = null,
-    modifier: Modifier = Modifier,
-) {
+fun agentRuntimeLabel(selection: RuntimeSelections.Selection?, labelOverride: String? = null): String {
     val selected = selection?.selected
-    val resolvedProvider = selected?.provider ?: provider
-    val label = labelOverride ?: when {
+    return labelOverride ?: when {
         selection?.reselectionRequired == true -> stringResource(R.string.agent_choose_available_runtime)
         selected != null -> ai.nuphos.android.model.RuntimeIdentity.detail(selected.provider, selected.label)
         else -> stringResource(R.string.agent_choose_runtime)
     }
-    val description = contentDescriptionOverride ?: if (labelOverride == null) {
-        stringResource(R.string.agent_runtime_for_new_tasks, label)
-    } else {
-        stringResource(R.string.agent_runtime_for_this_task, label)
-    }
+}
+
+/**
+ * The composer's one settings pill, matching iOS `ComposerControls` (#7494): the runtime's mark and
+ * [summary] ("Claude Code · Sonnet"). Tapping opens the popover that holds every composer setting.
+ */
+@Composable
+fun ComposerSettingsChip(
+    selection: RuntimeSelections.Selection?,
+    summary: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    provider: String? = null,
+) {
+    val resolvedProvider = selection?.selected?.provider ?: provider
+    val description = stringResource(R.string.composer_settings)
     ComposerChip(
-        title = label,
+        title = summary,
         onClick = onClick,
-        isActive = labelOverride != null || selected != null,
-        enabled = enabled,
+        isActive = true,
         modifier = modifier
-            .testTag("composer-chip-runtime")
-            .semantics { contentDescription = description },
+            .testTag("composer-settings")
+            .semantics { contentDescription = description; stateDescription = summary },
         labelModifier = Modifier.widthIn(max = 160.dp),
         leadingIcon = {
             // Keep the control row the same height when the first runtime is selected.

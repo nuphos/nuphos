@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">請選擇可用的執行環境</string>
     <string name="agent_choose_runtime">選擇執行環境</string>
-    <string name="agent_runtime_for_new_tasks">新任務的執行環境：%1$s</string>
-    <string name="agent_runtime_for_this_task">此任務的執行環境：%1$s</string>
     <string name="agent_close_runtime_picker">關閉執行環境選擇器</string>
     <string name="agent_action_failed">操作失敗</string>
     <string name="agent_refresh">重新整理</string>

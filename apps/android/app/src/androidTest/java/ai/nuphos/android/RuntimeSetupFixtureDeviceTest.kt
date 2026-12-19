@@ -10,7 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import ai.nuphos.android.data.*
 import ai.nuphos.android.session.*
 import ai.nuphos.android.ui.agent.RuntimeSetupSheet
-import ai.nuphos.android.ui.agent.AgentChip
+import ai.nuphos.android.ui.agent.ComposerSettingsChip
+import ai.nuphos.android.ui.agent.agentRuntimeLabel
 import ai.nuphos.android.ui.theme.NuphosTheme
 import kotlinx.coroutines.*
 import okhttp3.*
@@ -131,9 +132,9 @@ class RuntimeSetupFixtureDeviceTest {
     }
     @Test fun homeSelectionLabelUpdatesAndDoesNotShowUnavailableAgent() {
         selection.saveCatalog(listOf(AgentRuntime("computer", "codex", "My laptop", "active", "local")))
-        compose.setContent { NuphosTheme { AgentChip(selection, true, {}) } }
+        compose.setContent { NuphosTheme { ComposerSettingsChip(selection, agentRuntimeLabel(selection), {}) } }
         compose.onNodeWithText("Choose runtime").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Runtime for new tasks: Choose runtime").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Composer settings").assertIsDisplayed()
         compose.runOnIdle { assertTrue(selection.select("computer")) }
         compose.onNodeWithText("Codex · My laptop").assertIsDisplayed()
         compose.runOnIdle { selection.saveCatalog(emptyList()) }
