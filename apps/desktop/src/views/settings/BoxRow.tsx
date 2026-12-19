@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one machine's card keeps its state, menu and dialogs together. */
 import { Ellipsis, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -13,26 +14,27 @@ import { t } from '../../i18n'
 import { useAddToVault } from './AddToVault'
 import { newAgentAction } from './agentPresentation'
 import { BoxAccessDialog } from './BoxAccessDialog'
-import { useComputerSettings } from './useComputerSettings'
 import { BoxAgentSetup } from './BoxAgentSetup'
+import { copyUid } from './boxCopyUid'
+import { deleteBox } from './boxDelete'
 import { DeskArt } from './BoxDesk'
 import { DeskAgents, DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
 import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton } from './BoxParts'
-import { copyUid } from './boxCopyUid'
-import { deleteBox } from './boxDelete'
 import { openBoxPaywall } from './boxPaywallStore'
 import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
 import { boxRestarts, useBoxRestart } from './boxRestartStore'
 import { openDesktop } from './computerDesktop'
+import { ComputerDetailDialog } from './ComputerDetailDialog'
 import { ComputerNotices } from './ComputerNotices'
 import { LocalAgentShareDialog } from './LocalAgentShareDialog'
 import { removal } from './removalPresentation'
 import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { computerBadge } from './thisComputerPresentation'
 import { useComputerOwner } from './useComputerOwner'
+import { useComputerSettings } from './useComputerSettings'
 import { useComputerUpdate } from './useComputerUpdate'
 
 import type { AgentDevice } from '../../api'
@@ -63,6 +65,7 @@ export function BoxRow({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [detail, setDetail] = useState(false)
   const state = boxState(device)
   // A host restarting at the user's request is away on purpose: follow it, not offer Resume.
   const restart = boxRestartOf(useBoxRestart(device.deviceId), device)
@@ -131,7 +134,19 @@ export function BoxRow({
     })
 
   return (
-    <li className="flex w-[300px] shrink-0 flex-col">
+    <li
+      className="flex w-[300px] shrink-0 cursor-pointer flex-col"
+      // A click on the card itself, not on a control or a dialog portalled out of it.
+      onClick={(event) => {
+        const target = event.target as HTMLElement
+
+        if (
+          event.currentTarget.contains(target) &&
+          !target.closest('button,input,a,[role=menuitem]')
+        )
+          setDetail(true)
+      }}
+    >
       <DeskArt model={deskModel(device)} on={!away && !dim}>
         <DeskReadings device={device} metricsStatus={restart ? 'connecting' : metricsStatus} />
         <DeskAgents
@@ -195,6 +210,7 @@ export function BoxRow({
                 {hostUpdate.label}
               </MenuItem>
             )}
+            <MenuItem onClick={() => setDetail(true)}>{t('Details')}</MenuItem>
             {computerSettings.menuItem}
             {!thisComputer && addToVault.menuItem}
             {own && <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>}
@@ -267,6 +283,29 @@ export function BoxRow({
             setSigningIn(null)
             changed()
           }}
+        />
+      )}
+      {detail && (
+        <ComputerDetailDialog
+          teamId={teamId}
+          device={device}
+          agents={agents}
+          on={!away && !dim}
+          metricsStatus={restart ? 'connecting' : metricsStatus}
+          {...(updateVersion !== undefined && {
+            hostUpdate: {
+              confirm: hostUpdate.confirm(updateVersion, device.label),
+              version: updateVersion,
+              busy,
+              onUpdate: update,
+            },
+          })}
+          onSelect={(runtimeId) => {
+            setDetail(false)
+            onSelect(runtimeId)
+          }}
+          {...(own && { onSignIn: setSigningIn })}
+          onClose={() => setDetail(false)}
         />
       )}
       {computerSettings.dialog}

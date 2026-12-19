@@ -22,6 +22,9 @@ mock.module('./LocalAgentShareDialog', () => ({
 mock.module('./BoxAccessDialog', () => ({
   BoxAccessDialog: () => createElement('div', { 'data-share-dialog': 'cloud' }),
 }))
+mock.module('./ComputerDetailDialog', () => ({
+  ComputerDetailDialog: () => createElement('div', { 'data-detail': '' }),
+}))
 mock.module('./useComputerSettings', () => ({
   useComputerSettings: () => ({ menuItem: null, dialog: null }),
 }))
@@ -106,6 +109,20 @@ test('the owner shares a computer from its row in one click', async () => {
         (item) => item.textContent === 'Manage access…',
       ),
     )
+  } finally {
+    await unmount()
+  }
+})
+
+test('clicking the card opens its details, but clicking a control on it does not', async () => {
+  const { container, unmount } = await mount('owner')
+  const detail = () => container.querySelector('[data-detail]')
+
+  try {
+    await act(() => shareButton(container)?.click())
+    assert.equal(detail(), null)
+    await act(() => container.querySelector('li')?.click())
+    assert.ok(detail(), 'the card opens its details')
   } finally {
     await unmount()
   }
