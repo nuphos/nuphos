@@ -17,6 +17,7 @@ struct DesktopTests {
         try await pushed()
         h264()
         keysyms()
+        rtcInput()
         print("Desktop viewer tests passed")
     }
 
@@ -277,5 +278,13 @@ struct DesktopTests {
         #expect(RFBClient.clipboard(String(repeating: "a", count: 256 * 1024 - 8))?.count == 256 * 1024)
         #expect(RFBKeysym.shortcut(mac: true) == RFBKeysym.command && RFBKeysym.shortcut(mac: false) == RFBKeysym.control)
         #expect(RFBClient.pointer(buttons: 0xFF, x: -3, y: 9) == [5, 0x7F, 0, 0, 0, 9], "Bit 7 would make the relay read an extended pointer event")
+    }
+
+    /// Pointer and key events go on WebRTC's data channels as Nuphos Desktop sends them (#7718).
+    static func rtcInput() {
+        #expect(DesktopRtc.input(RFBClient.pointer(buttons: 1, x: 1280, y: 700)) == #"{"k":"p","x":1280,"y":700,"b":1}"#)
+        #expect(DesktopRtc.input(RFBClient.key(0x0100_4E2D, down: true)) == #"{"k":"k","d":true,"s":16797229}"#)
+        #expect(DesktopRtc.input(RFBClient.key(RFBKeysym.return, down: false)) == #"{"k":"k","d":false,"s":65293}"#)
+        #expect(DesktopRtc.input(RFBClient.clipboard("hi")!) == nil, "The clipboard stays on the WebSocket")
     }
 }

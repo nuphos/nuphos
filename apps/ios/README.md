@@ -2,6 +2,10 @@
 
 SwiftUI client for api.nuphos.ai. Open `nuphos-ios.xcodeproj` in Xcode 26.2 or later.
 
+The build also needs Go, at the version in `../android/rtcview/go.mod`: the app's first build phase binds the
+desktop's WebRTC viewer there into `Rtcview.framework` with gomobile (`scripts/bind-rtcview.sh`), as the
+Android app does. Without the framework (visionOS) the desktop stays on its WebSocket.
+
 ## Apple Watch
 
 The iPhone target embeds the [watchOS companion](WatchDevelopment/README.md). On iPhone, open Account → Apple Watch to enable sync. Choose the conversation on the paired watch.
