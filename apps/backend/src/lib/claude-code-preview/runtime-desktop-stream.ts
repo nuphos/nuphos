@@ -74,7 +74,8 @@ export function runtimeDesktopEvents(
     metricsRegistry().desktopWebrtcSignals.add(1, { kind, from })
   }
   const unsupported = () => {
-    counted('unsupported', 'backend')
+    // A stream already counted as served stays served, even when telling the computer failed.
+    if (!signaling) counted('unsupported', 'backend')
     toViewer('{"rtc":{"kind":"unsupported"}}')
   }
   /** Answers a viewer's `hello` with the ICE servers for its stream, or that WebSocket is all there is. */

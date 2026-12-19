@@ -154,13 +154,6 @@ With `secrets.existingSecret`, put `WEBRTC_TURN_SECRET` in that Secret instead.
 The backend mints each stream a TURN credential that expires after
 `webrtc.turnTtlSeconds` (600), so the secret never leaves the backend.
 
-To watch a rollout, the backend counts each stream's signals in the
-OpenTelemetry counter `desktop.webrtc.signals` (with `OTEL_ENABLED`), by `kind`
-and `from`. `backend` `config` against `unsupported` shows how many streams could
-use WebRTC, and `viewer` `answer` how many of those set it up. Whether the
-picture then came over it, or the viewer went back to the WebSocket stream, only
-the viewer knows.
-
 ## Secrets
 
 The chart generates the JWT secret, Mongo password and storage secret key

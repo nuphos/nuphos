@@ -187,7 +187,9 @@ test('a hello that comes before the computer’s stream is open still gets its c
 test('each stream counts what the backend answered and the signals it passed on, by sender', async () => {
   const add = spyOn(metricsRegistry().desktopWebrtcSignals, 'add')
   const counts = () =>
-    add.mock.calls.map(([, attributes]) => `${String(attributes?.from)}:${String(attributes?.kind)}`)
+    add.mock.calls.map(
+      ([, attributes]) => `${String(attributes?.from)}:${String(attributes?.kind)}`,
+    )
 
   try {
     const served = await connect({ webrtc: true })
