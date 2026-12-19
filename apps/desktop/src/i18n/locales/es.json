@@ -5843,7 +5843,7 @@
   "ok": "ok",
   "on resources": "sobre recursos",
   "one claim per Pod": "un claim por pod",
-  "on|policy resource": "sobre",
+  "on|policyResource": "sobre",
   "open · changes requested": "abierto · cambios solicitados",
   "open · checks failing": "abierto · comprobaciones con errores",
   "open · merge conflict": "abierto · conflicto de fusión",

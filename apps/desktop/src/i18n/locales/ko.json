@@ -5843,7 +5843,7 @@
   "ok": "성공",
   "on resources": "대상 리소스",
   "one claim per Pod": "Pod당 클레임 1개",
-  "on|policy resource": "대상",
+  "on|policyResource": "대상",
   "open · changes requested": "열림 · 변경 요청됨",
   "open · checks failing": "열림 · 검사 실패",
   "open · merge conflict": "열림 · 병합 충돌",

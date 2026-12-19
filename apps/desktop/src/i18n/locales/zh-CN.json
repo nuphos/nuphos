@@ -5843,7 +5843,7 @@
   "ok": "成功",
   "on resources": "作用于资源",
   "one claim per Pod": "每个 Pod 一个声明",
-  "on|policy resource": "作用于",
+  "on|policyResource": "作用于",
   "open · changes requested": "打开 · 需要修改",
   "open · checks failing": "打开 · 检查未通过",
   "open · merge conflict": "打开 · 存在合并冲突",
