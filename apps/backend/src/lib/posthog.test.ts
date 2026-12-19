@@ -5,7 +5,7 @@ import { PostHog } from 'posthog-node'
 
 import { config } from '@/config'
 import { CodexTurnFailedError } from '@/lib/claude-code-preview/codex-turn-failure'
-import { captureException, redactedException } from '@/lib/posthog'
+import { captureException } from '@/lib/posthog'
 
 const sent: unknown[] = []
 const apiKey = config.posthog.apiKey
@@ -53,6 +53,16 @@ function lastSent(): Error {
   return error as Error
 }
 
+/** Everything the SDK could turn into `$exception_list`, whatever was sent. */
+function sentText(): string {
+  expect(sent).toHaveLength(1)
+  const [value] = sent
+
+  if (value instanceof Error) return `${value.name}\n${value.message}\n${value.stack ?? ''}`
+
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
 for (const [shape, key] of Object.entries(keys)) {
   test(`a ${shape} key in an error message reaches PostHog masked`, () => {
     captureException(new CodexTurnFailedError(`Missing environment variable: \`${key}\`.\n\n`), {
@@ -87,35 +97,44 @@ test('the cause chain is redacted too', () => {
 
 test('a non-Error value is described and redacted', () => {
   captureException(`plain rejection ${keys.serviceAccount}`, { source: 'http.request' })
-  expect(lastSent().message).not.toContain(keys.serviceAccount)
+  expect(sentText()).not.toContain(keys.serviceAccount)
 
   sent.length = 0
   captureException({ detail: `object rejection ${keys.project}` }, { source: 'http.request' })
-  expect(lastSent().message).not.toContain(keys.project)
+  expect(sentText()).not.toContain(keys.project)
 })
 
 test('the original error is left untouched', () => {
   const original = new Error(`kept for the caller ${keys.legacy}`)
 
-  redactedException(original)
+  captureException(original, { source: 'http.request' })
+  expect(lastSent().message).not.toContain(keys.legacy)
   expect(original.message).toContain(keys.legacy)
 })
 
 test('ordinary messages keep their text and name', () => {
-  const original = new TypeError('socket hang up')
-  const copy = redactedException(original)
+  captureException(new TypeError('socket hang up'), { source: 'http.request' })
 
-  expect(copy.name).toBe('TypeError')
-  expect(copy.message).toBe('socket hang up')
+  const error = lastSent()
+
+  expect(error.name).toBe('TypeError')
+  expect(error.message).toBe('socket hang up')
 })
 
-test('a cyclic cause chain stops at a bounded depth', () => {
-  const a = new Error('a')
+test('a cyclic cause chain reaches PostHog bounded', () => {
+  const a = new Error(`a ${keys.legacy}`)
   const b = new Error('b', { cause: a })
 
   a.cause = b
-  let depth = 0
+  captureException(a, { source: 'http.request' })
 
-  for (let cause = redactedException(a).cause; cause instanceof Error; cause = cause.cause) depth++
-  expect(depth).toBe(5)
+  // Walk at most 50 links so an unbounded chain fails instead of hanging.
+  const chain: Error[] = []
+
+  for (let error: unknown = lastSent(); error instanceof Error && chain.length < 50;) {
+    chain.push(error)
+    error = error.cause
+  }
+  expect(chain).toHaveLength(6)
+  for (const error of chain) expect(error.message).not.toContain(keys.legacy)
 })
