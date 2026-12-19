@@ -45,8 +45,8 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -653,23 +653,23 @@ internal fun HomeScreen(
                                 Icon(painterResource(R.drawable.home_toolbar_plus), contentDescription = null,
                                     modifier = Modifier.size(HomeChromeMetrics.ACTION_ICON_SIZE.dp))
                             }
-                            DropdownMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_toolbar_new_bot)) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null) },
+                            NuphosMenu(expanded = showCreateMenu && canCreate && !createsTask, onDismissRequest = { showCreateMenu = false }) {
+                                NuphosMenuItem(
+                                    text = stringResource(R.string.home_toolbar_new_bot),
+                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_bots), null, tint = it) },
                                     // Like New Task, it asks for a runtime when the remembered one is unavailable (#3947).
                                     onClick = { if (canCreate && !store.creatingBot) { showCreateMenu = false; showNewBot = true } },
                                     enabled = canCreate && !store.creatingBot,
                                 )
-                                if (store.botsList.isNotEmpty()) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.chats_new_group_chat)) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null) },
+                                if (store.botsList.isNotEmpty()) NuphosMenuItem(
+                                    text = stringResource(R.string.chats_new_group_chat),
+                                    leadingIcon = { Icon(painterResource(R.drawable.home_lucide_users), null, tint = it) },
                                     onClick = { if (canCreate) { showCreateMenu = false; showNewGroupChat = true } },
                                     enabled = canCreate,
                                 )
-                                if (current == HomePage.Inbox || current == HomePage.Boards) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_toolbar_new_task)) },
-                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null) },
+                                if (current == HomePage.Inbox || current == HomePage.Boards) NuphosMenuItem(
+                                    text = stringResource(R.string.home_toolbar_new_task),
+                                    leadingIcon = { Icon(painterResource(R.drawable.home_tab_tasks), null, tint = it) },
                                     onClick = { if (canCreate) { showCreateMenu = false; showNewTask = true } },
                                     enabled = canCreate,
                                 )

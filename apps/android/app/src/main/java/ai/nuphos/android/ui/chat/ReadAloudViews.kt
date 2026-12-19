@@ -15,7 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -67,9 +67,9 @@ internal fun rememberReadAloudEntry(messageId: String, scopeId: String, text: ()
 /** "Read aloud", or "Stop reading" while this reply is read, in a message's long-press menu. */
 @Composable
 internal fun ReadAloudMenuItem(entry: ReadAloudEntry, closeMenu: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(if (entry.reading) R.string.read_aloud_stop else R.string.read_aloud)) },
-        leadingIcon = { Icon(if (entry.reading) Icons.Outlined.Stop else Icons.AutoMirrored.Outlined.VolumeUp, null) },
+    NuphosMenuItem(
+        text = stringResource(if (entry.reading) R.string.read_aloud_stop else R.string.read_aloud),
+        leadingIcon = { Icon(if (entry.reading) Icons.Outlined.Stop else Icons.AutoMirrored.Outlined.VolumeUp, null, tint = it) },
         onClick = { closeMenu(); entry.toggle() },
         modifier = Modifier.testTag("message-read-aloud"),
     )
