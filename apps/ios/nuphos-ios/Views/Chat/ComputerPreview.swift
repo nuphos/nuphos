@@ -126,6 +126,7 @@ struct ComputerPreview: View {
                     }
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(16)
+                    .environment(\.colorScheme, .dark)
                 }
             }
         }
