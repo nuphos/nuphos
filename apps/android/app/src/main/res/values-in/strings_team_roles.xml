@@ -5,7 +5,7 @@
     <string name="team_role_viewer">Peninjau</string>
     <string name="team_role_summary_administrator">Semua yang bisa dilakukan Editor, ditambah mengelola anggota, integrasi, dan pengaturan tim.</string>
     <string name="team_role_summary_editor">Mengedit pekerjaan bersama tim dan memakai kredensialnya, tetapi tidak bisa menghubungkan integrasi atau mengelola anggota.</string>
-    <string name="team_role_summary_viewer">Melihat pekerjaan tim, mengobrol dengan Bot, dan menjalankan kueri database hanya-baca, tetapi tidak bisa mengedit pekerjaan bersama atau memakai kredensial cloud, Kubernetes, atau Git.</string>
+    <string name="team_role_summary_viewer">Melihat pekerjaan tim dan mengobrol dengan Bot, tetapi tidak bisa mengedit pekerjaan bersama atau memakai kredensial cloud, Kubernetes, atau Git.</string>
     <string name="team_role_learn_more">Pelajari lebih lanjut</string>
     <string name="team_role_change_confirm">Ubah %1$s menjadi %2$s? %3$s</string>
 </resources>

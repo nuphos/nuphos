@@ -6,7 +6,8 @@ let reviewedLegal: Set = ["zh-Hant", "zh-Hans"]
 let file = URL(filePath: CommandLine.arguments[1])
 let catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
 let strings = catalog["strings"] as! [String: [String: Any]]
-if file.lastPathComponent == "Localizable.xcstrings" {
+// The device wording check is for the iPhone catalog; the watch has its own.
+if file.lastPathComponent == "Localizable.xcstrings" && file.path.contains("/Shared/") {
     let deviceKeys = [
         "This iPhone", "Use this iPhone", "Stop using this iPhone",
         "Works only while Nuphos is open on this iPhone.",
@@ -14,17 +15,26 @@ if file.lastPathComponent == "Localizable.xcstrings" {
         "Close and reopen Nuphos to use this iPhone with this account.",
         "This iPhone's runtime could not start."
     ]
-    for key in deviceKeys {
+    // These name the iPad on an iPad and say "phone", not "iPhone", elsewhere.
+    let phoneKeys = [
+        "A free computer from us, or your own Mac or PC. Either way they keep working when your phone is locked, and you can open the Dock anytime to see what they’re doing.",
+        "InstaBox runs computers. Your Nuphos computer is one of them, so your Bots keep their files and tools in one place and keep working when your phone is locked.",
+        "Paste from phone", "Copy to phone"
+    ]
+    for key in deviceKeys + phoneKeys {
         let locales = strings[key]?["localizations"] as? [String: Any]
         for language in languages.union(["en"]) {
             let locale = locales?[language] as? [String: Any]
             let variations = locale?["variations"] as? [String: Any]
             let devices = variations?["device"] as? [String: Any]
-            for (variant, name) in [("ipad", "iPad"), ("other", "iPhone")] {
-                let entry = devices?[variant] as? [String: Any]
-                let unit = entry?["stringUnit"] as? [String: String]
-                precondition(unit?["value"]?.contains(name) == true, "\(key) needs \(name) wording in \(language)")
+            let text = { (variant: String) in
+                ((devices?[variant] as? [String: Any])?["stringUnit"] as? [String: String])?["value"] ?? ""
             }
+            precondition(text("ipad").contains("iPad"), "\(key) needs iPad wording in \(language)")
+            let other = text("other")
+            precondition(
+                phoneKeys.contains(key) ? !other.isEmpty && !other.contains("iPad") : other.contains("iPhone"),
+                "\(key) needs iPhone wording in \(language)")
         }
     }
 }

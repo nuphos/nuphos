@@ -168,7 +168,7 @@ struct DirectSelection: Equatable, Codable {
                       sender.type == "user" || sender.type == "agent", sender.id?.isEmpty == false else { return nil }
                 if !mine {
                     let name = (sender.displayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    byline = name.isEmpty ? (sender.type == "agent" ? "Bot" : "成員") : String(name.prefix(50))
+                    byline = name.isEmpty ? (sender.type == "agent" ? "Bot" : String(localized: "Member")) : String(name.prefix(50))
                 }
             } else {
                 guard mine || (sender.type == "agent" && sender.id == bot) else { return nil }

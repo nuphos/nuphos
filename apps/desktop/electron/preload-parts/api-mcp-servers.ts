@@ -10,4 +10,8 @@ export const mcpServersApi = {
     ipcRenderer.invoke('atlas:updateMcpServer', teamId, serverId, input),
   atlasDeleteMcpServer: (teamId: string, serverId: string) =>
     ipcRenderer.invoke('atlas:deleteMcpServer', teamId, serverId),
+  atlasStartMcpServerOAuth: (teamId: string, serverId: string) =>
+    ipcRenderer.invoke('atlas:startMcpServerOAuth', teamId, serverId),
+  atlasDisconnectMcpServerOAuth: (teamId: string, serverId: string) =>
+    ipcRenderer.invoke('atlas:disconnectMcpServerOAuth', teamId, serverId),
 }

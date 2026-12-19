@@ -1,6 +1,40 @@
 // E2E_VISUALIZE:<port>: the reply has an inline visualization with an Insert button,
 // and visualizations that try to reach 127.0.0.1:<port> without a click (#5394).
+// E2E_MERMAID: the reply has a Mermaid diagram surrounded by tall paragraphs plus a broken fence.
 export function visualize({ send, sessionId, text }) {
+  if (text.includes('E2E_MERMAID')) {
+    const filler = (prefix) =>
+      Array.from(
+        { length: 12 },
+        (_, i) =>
+          `${prefix} note ${i + 1}: Fictional service status summary for scrolling past inline diagrams without interruption.`,
+      ).join('\n\n')
+    const mermaidReply = [
+      filler('Opening'),
+      [
+        '```mermaid',
+        'flowchart LR',
+        '  Client[Web Client] --> Gateway[API Gateway]',
+        '  Gateway --> Auth[Auth Service]',
+        '  Gateway --> Worker[Queue Worker]',
+        '  Worker --> Store[(Primary DB)]',
+        '```',
+      ].join('\n'),
+      '```mermaid\ngraph TD\n  Broken -->\n```',
+      filler('Closing'),
+    ].join('\n\n')
+
+    send({
+      method: 'session/update',
+      params: {
+        sessionId,
+        update: {
+          sessionUpdate: 'agent_message_chunk',
+          content: { type: 'text', text: mermaidReply },
+        },
+      },
+    })
+  }
   const port = /E2E_VISUALIZE:(\d+)/.exec(text)?.[1]
 
   if (!port) return

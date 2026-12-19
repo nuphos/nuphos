@@ -70,7 +70,8 @@ class ChannelEntityRefsFixtureDeviceTest {
             post(2, "On it. I added [Ship the 0.25 release notes](nuphos://todo/todo-notes), asked " +
                 "[Release ops](nuphos://thread/agent-ops) to watch the build, and paused " +
                 "[Nightly build check](nuphos://trigger/trigger-nightly). It needs " +
-                "[your sign-off on the 0.25 release](nuphos://decision/call-signoff) first.",
+                "[your sign-off on the 0.25 release](nuphos://decision/call-signoff) first. " +
+                "See [the discussion](${ai.nuphos.android.data.NuphosWeb.SITE_URL}/teams/${team.id}/agent/other-chat) for context.",
                 listOf("todo/todo-notes", "thread/agent-ops", "trigger/trigger-nightly")),
             post(3, "This one was removed: [Old checklist](nuphos://todo/todo-gone).", listOf("todo/todo-gone")),
             post(4, "Everything for the release:",
@@ -157,6 +158,7 @@ class ChannelEntityRefsFixtureDeviceTest {
         compose.onAllNodesWithText("Item unavailable", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("Unavailable", useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithTag("entity.chip.todo-notes", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("conversation-link-mark:other-chat", useUnmergedTree = true).assertExists()
         // The fourth and fifth of the last post wait behind "+2 more", which lists all five.
         compose.onAllNodesWithTag("entity.thread.task-build", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithTag("entity.more").performClick()

@@ -205,9 +205,7 @@ struct RuntimesPage: View {
                             .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
                         if box.agents.isEmpty, let device = box.device, device.box == nil, !device.canAddRuntime {
-                            Text(device.access == "use"
-                                ? "No runtime yet. Ask its owner to add one."
-                                : "No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
+                            Text("No runtime yet. Install Claude Code or Codex on \(device.label) and sign in.")
                                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
                                 .listRowInsets(EdgeInsets(top: 12, leading: 44, bottom: 12, trailing: 20))
                         }
@@ -373,11 +371,13 @@ private struct RuntimeDestination: View {
 
     var body: some View {
         if let team = store.selectedTeam {
+            let device = runtime.local.flatMap { local in store.agentDevices.first { $0.deviceId == local.deviceId } }
             if runtime.tier == .cloud, team.isAdministrator {
                 AgentDetailView(team: team, runtime: runtime)
-            } else if SelectorBox.grouped(store.runtimes, devices: store.agentDevices)
-                .first(where: { $0.agents.contains(runtime) })?.canSignIn(runtime, administrator: team.isAdministrator) == true {
-                AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false)
+            } else if SelectorBox.canSignIn(local: runtime.local != nil, device: device, administrator: team.isAdministrator) {
+                AgentSetupView(
+                    team: team, runtime: runtime, selectOnCompletion: false,
+                    canRemove: SelectorBox.canRemove(runtime, device: device))
             } else {
                 AgentSignInInstructions(runtime: runtime, teammate: runtime.local.map { $0.ownerUserId != store.userId } ?? false)
             }
@@ -433,7 +433,7 @@ private struct BoxStateRow: View {
             if state == "creating" || state == "connecting" { ProgressView().controlSize(.small).tint(Theme.muted) }
             if let label = NewBox.stateLabel(state) { Text(label).font(.system(size: 13)).foregroundStyle(Theme.muted) }
             Spacer(minLength: 0)
-            if NewBox.resumable(state: state, access: device.access) {
+            if NewBox.resumable(state: state) {
                 Button(resuming ? "Resuming…" : "Resume") { Task { await resume() } }
                     .buttonStyle(.bordered).controlSize(.small).disabled(resuming)
             }

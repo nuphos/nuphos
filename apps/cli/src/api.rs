@@ -258,6 +258,12 @@ impl Api {
         self.call(Method::GET, &format!("/vault/computer/items/{}", name), &[("user", user)], None).await
     }
 
+    /// The team key as a computer reads it with its device credential: `{ userId, deviceId,
+    /// recipients, versions }`, with only the wraps for that device.
+    pub async fn vault_computer_team_key(&self, team: &str) -> Result<Value, ApiError> {
+        self.call(Method::GET, "/vault/computer/team-key", &[("team", team)], None).await
+    }
+
     /// `keys` wraps the item key for each device it is shared with: `[{ deviceId, wrapped }]`.
     /// `updated_at` is the item's as last read (None for a new one); a changed item is refused.
     pub async fn vault_put_item(

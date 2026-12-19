@@ -34,12 +34,12 @@ Each prints `{"successful":…,"data":…,"error":…}`. Composio's argument nam
 
 Only a fixed list of tools runs, and anything else answers 400 `tool_not_allowed`:
 
-- Outlook mail: read, search, draft, reply, forward, send, move and update messages, contacts and folders. No mailbox rules, no permanent deletion.
-- Outlook Calendar: events only (list, read, create, update, cancel, delete, respond). No calendar sharing, permissions or groups.
+- Outlook mail: read, count, search, draft, reply, forward, send, copy, move and update messages, folders, categories and contacts (non-permanent). No mailbox rules, no permanent deletion.
+- Outlook Calendar: list calendars, read/create/update/cancel/delete/respond to events, find meeting times (`OUTLOOK_FIND_MEETING_TIMES`), read event attachments, and snooze/dismiss reminders. No calendar creation, deletion, sharing or permissions.
 
-Outlook and Outlook Calendar connect through the same Microsoft grant, which covers mail and calendar. Only the tool lists above keep Outlook Calendar to events: its connection does not grant calendar access alone, and it never runs a mail tool.
-- OneDrive: browse, find, read, upload, create, copy, move and delete files and folders (to the recycle bin). No sharing links, invitations or permanent deletion.
-- Microsoft Teams: read chats, channels and meetings, post messages and replies, create meetings. No creating or deleting teams, channels or members.
+Outlook and Outlook Calendar connect through the same Microsoft grant, which covers mail and calendar. Only the tool lists above keep Outlook Calendar scoped to events and availability: its connection does not grant calendar access alone, and it never runs a mail tool.
+- OneDrive: browse, search, read, upload, create, update file content/metadata, read/write Excel workbook ranges and worksheets, inspect/restore item versions, copy, move and delete files and folders (to the recycle bin). No sharing links, invitations or permanent deletion.
+- Microsoft Teams: read chats, channels, team/channel member lists, online meetings and attendance reports, and list meeting transcripts (metadata only); post/edit/react/pin messages and replies; mark chats read/unread; create online meetings. No modifying online meeting access settings, and no creating or deleting teams, channels or members.
 
 ## Accounts and consent
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">보드</string>
+    <string name="boards_empty">채팅에서 팀용 보드를 요청하세요. 여기에 표시됩니다.</string>
+    <string name="boards_no_team">팀에 참여하면 팀의 보드가 여기에 표시됩니다.</string>
+    <string name="boards_pinned">고정됨</string>
+    <string name="boards_all">모든 보드</string>
+    <string name="boards_load_failed">보드를 불러올 수 없습니다.</string>
+    <string name="boards_folders_failed">폴더를 불러오지 못했습니다.</string>
+    <string name="boards_board_failed">이 보드를 불러올 수 없습니다.</string>
+    <string name="boards_deleted">이 보드는 삭제되었습니다.</string>
+    <string name="boards_reload">새로고침</string>
+</resources>

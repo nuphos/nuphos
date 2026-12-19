@@ -17,9 +17,11 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
@@ -86,6 +88,7 @@ export const SHIM_SOURCES = [
   'reply-images.mjs',
   'reply-image-stream.mjs',
   'session-home.mjs',
+  'antigravity-provider.mjs',
 ]
 const RUST_TARGETS = {
   'darwin-arm64': 'aarch64-apple-darwin',
@@ -279,6 +282,65 @@ function stageCuaDriverNotices(dir, out) {
   cpSync(join(dir, 'THIRD_PARTY_NOTICES.md'), join(out, 'cua-driver-THIRD_PARTY_NOTICES.md'))
 }
 
+/**
+ * The screen's WebRTC peer (rtc-host.ts) for a Mac or a Linux desktop pool, a static Go program
+ * with no C in it. Without Go the build has none, and viewers get the screen over the tunnel as before.
+ */
+function buildRtcHost(out, target) {
+  try {
+    execFileSync('go', ['version'], { stdio: 'ignore' })
+  } catch {
+    console.warn('[local-runtime] no Go toolchain: this build offers screens without WebRTC')
+
+    return
+  }
+  const [os, arch] = target.split('-')
+  const go = {
+    cwd: join(desktopDir, 'local-runtime', 'rtc-host'),
+    env: {
+      ...process.env,
+      GOOS: os,
+      GOARCH: arch === 'arm64' ? 'arm64' : 'amd64',
+      CGO_ENABLED: '0',
+    },
+  }
+
+  execFileSync('go', ['build', '-trimpath', '-ldflags=-s -w', '-o', join(out, 'rtc-host'), '.'], {
+    ...go,
+    stdio: 'inherit',
+  })
+  // Pion and the rest are MIT or BSD: their licences ship beside the binary they are built into.
+  const modules = execFileSync(
+    'go',
+    [
+      'list',
+      '-deps',
+      '-f',
+      '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}',
+      '.',
+    ],
+    go,
+  )
+  const notices = [...new Set(modules.toString().split('\n').filter(Boolean))].map((line) => {
+    const [module, dir] = line.split(' ')
+    const texts = readdirSync(dir)
+      .filter((name) => /^(licen[cs]e|copying|notice|patents)/i.test(name))
+      .filter((name) => statSync(join(dir, name)).isFile())
+      .map((name) => readFileSync(join(dir, name), 'utf8'))
+
+    if (texts.length === 0) throw new Error(`rtc-host: ${module} has no licence file`)
+
+    return `${module}\n\n${texts.join('\n')}`
+  })
+  const goroot = execFileSync('go', ['env', 'GOROOT'], go).toString().trim()
+  notices.push(`Go standard library\n\n${readFileSync(join(goroot, 'LICENSE'), 'utf8')}`)
+  // Not built in: the OpenH264 a Linux computer downloads from Cisco, whose terms ask for this.
+  if (os === 'linux')
+    notices.push(readFileSync(join(go.cwd, 'OPENH264-BINARY-LICENSE.txt'), 'utf8'))
+
+  writeFileSync(join(out, 'rtc-host-LICENSES.txt'), notices.join(`\n${'-'.repeat(72)}\n\n`))
+}
+
 function buildOpenab(target, revision) {
   const triple = RUST_TARGETS[target]
 
@@ -351,9 +413,11 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
     cpSync(join(RUNTIME_DIR, 'codex-login.mjs'), join(out, 'codex-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'grok-login.mjs'), join(out, 'grok-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'antigravity-login.mjs'), join(out, 'antigravity-login.mjs'))
+    cpSync(join(RUNTIME_DIR, 'antigravity-provider.mjs'), join(out, 'antigravity-provider.mjs'))
     cpSync(join(RUNTIME_DIR, 'opencode-login.mjs'), join(out, 'opencode-login.mjs'))
     // Every bash an agent runs sources it to read the current conversation token.
     cpSync(join(RUNTIME_DIR, 'runtime-guard.sh'), join(out, 'runtime-guard.sh'))
+    cpSync(join(RUNTIME_DIR, 'dsh-auth.mjs'), join(out, 'dsh-auth.mjs'))
     cpSync(join(RUNTIME_DIR, 'dsh-login.mjs'), join(out, 'dsh-login.mjs'))
     cpSync(join(RUNTIME_DIR, 'dsh-sign-in.mjs'), join(out, 'dsh-sign-in.mjs'))
     cpSync(join(RUNTIME_DIR, 'hermes-login.mjs'), join(out, 'hermes-login.mjs'))
@@ -418,8 +482,10 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
+      buildRtcHost(out, target)
       stageCuaDriver(out, target)
     }
+    if (target.startsWith('linux')) buildRtcHost(out, target)
     if (target.startsWith('win32')) stageCuaDriver(out, target)
     const binary = skipOpenab ? null : (openab ?? buildOpenab(target, revision))
 

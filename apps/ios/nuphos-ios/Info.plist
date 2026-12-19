@@ -26,7 +26,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Nuphos asks for Face ID or your passcode before it opens a Vault item.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Nuphos records your voice only while you dictate a message, then sends it to OpenAI to transcribe.</string>
+	<string>Nuphos uses your microphone while you dictate a message, sent to OpenAI to transcribe, or during a live voice call with a Bot, streamed to Google Gemini.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Nuphos saves the images and videos you choose to share from an agent to your photo library.</string>
 	<key>UILaunchScreen</key>

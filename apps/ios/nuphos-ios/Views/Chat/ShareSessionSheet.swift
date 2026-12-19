@@ -51,7 +51,7 @@ struct ShareSessionSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
-            .navigationTitle("Share")
+            .navigationTitle("Add people")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -195,7 +195,7 @@ struct ShareSessionSheet: View {
 }
 
 /// The team's people not yet in, matching a search, each invited with a tap:
-/// a Task's Share sheet and a chat's Add people list. New Group Chat
+/// a Task's Add people sheet and a chat's Add people list. New Group Chat
 /// passes `picked`: a tap there picks or unpicks, and each row says which.
 struct InviteRows: View {
     let members: [TeamMember]
@@ -206,12 +206,16 @@ struct InviteRows: View {
     var picked: Set<String>? = nil
     let invite: (TeamMember) -> Void
 
-    var body: some View {
+    static func invitable(members: [TeamMember], joined: Set<String>, search: String) -> [TeamMember] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        ForEach(members.filter { member in
+        return members.filter { member in
             !joined.contains(member.id) && !member.isRemoved
                 && (query.isEmpty || member.displayName.localizedCaseInsensitiveContains(query) || member.email.localizedCaseInsensitiveContains(query))
-        }) { member in
+        }
+    }
+
+    var body: some View {
+        ForEach(Self.invitable(members: members, joined: joined, search: search)) { member in
             Button {
                 invite(member)
             } label: {

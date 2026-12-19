@@ -4,9 +4,9 @@ Share a spare computer with trusted teammates to keep team work running. Choose
 who may use it from its access settings. A shared computer is a trusted working
 environment, not a private sandbox for mutually untrusted members.
 
-## Shared computers and Boxes trust boundary
+## Shared computers trust boundary
 
-Giving someone `use` of a computer or Box shares one trust boundary with them.
+Giving someone `use` of a computer shares one trust boundary with them.
 Everyone who can use it shares the same OS account on that host, which includes:
 
 - the computer's files and the desktop environment running on it
@@ -14,9 +14,9 @@ Everyone who can use it shares the same OS account on that host, which includes:
 - the conversations running on it, including other members' conversations
 
 Session-level separation on the host is not a security boundary between members.
-Share a computer or Box only with people in the same trust group. When teams or
+Share a computer only with people in the same trust group. When teams or
 members need to be isolated from each other, give each of them their own
-computer or Box.
+computer.
 
 ## What sharing grants
 
@@ -27,12 +27,13 @@ computer's OS account: through their own tools they can read the files and run
 the commands that account can. Share a dedicated team machine rather than a
 personal environment containing unrelated private data.
 
-`manage` also permits Nuphos's own device tools (local exec, file upload and
+`use` also permits Nuphos's own device tools (local exec, file upload and
 browser/computer control), opening a terminal, signing the computer's agents in
-or out, computer management, and changing who may use it. A terminal always takes
-`manage`, so to let a teammate open one, give them `manage`. The owner retains
-ownership actions. Team membership or team-administrator status does not by
-itself grant access to another member's personal computer.
+or out, and opening a cloud computer's desktop or pausing and resuming it. There
+is no separate `manage` level. Only the owner can change who may use the
+computer, rename it, see when and from where it was last online, read its access
+history and revoke its credentials. Team membership or team-administrator status
+does not by itself grant access to another member's personal computer.
 
 Inviting someone to a conversation that runs on a computer they cannot use asks
 whether to give them `use` of that whole computer. Removing them from the
@@ -64,8 +65,9 @@ messages, even when the computer is shared.
 
 ## Device-operation records
 
-Computer owners and managers may inspect supported device-operation records.
-Ordinary `use` permission does not grant audit access. Records include the
+A computer's owner may inspect all of its supported device-operation records.
+Someone with `use` sees only the records, in the team they ask from, that they
+started or that ran in their own conversations. Records include the
 requesting participant, conversation owner and title, session, source, command
 summary, timestamps and outcome. They do not grant access to the full transcript.
 

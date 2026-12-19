@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">转写并编辑</string>
     <string name="shell_voice_transcribe_send">转写并发送</string>
     <string name="shell_voice_subscription">语音输入包含在 Nuphos 订阅方案中。</string>
+    <string name="shell_voice_not_on_server">此服务器未提供语音输入。</string>
     <string name="shell_voice_prompt_save_failed">无法保存提示词。</string>
     <string name="shell_voice_prompt">转写提示词</string>
     <string name="shell_voice_reset_prompt">重置提示词</string>
@@ -170,4 +171,10 @@
     <string name="shell_use_recovery_code">改用恢复码</string>
     <string name="shell_use_authenticator">改用验证器 App</string>
     <string name="shell_verifying">正在验证…</string>
+    <string name="shell_auth_mfa_invalid">该验证码无效。请检查后重试。</string>
+    <string name="shell_auth_mfa_too_many">错误验证码过多。请稍后再试。</string>
+    <string name="shell_two_factor_recovery_body">输入你在开启两步验证时保存的任一恢复码。</string>
+    <string name="shell_step_up_title">确认是你本人</string>
+    <string name="shell_step_up_body">请输入验证器 App 中的验证码以继续。</string>
+    <string name="shell_step_up_continue">继续</string>
 </resources>

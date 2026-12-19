@@ -14,7 +14,6 @@ import type { WorkspaceController } from './useWorkspaceController'
 export function WorkspaceTabStrip({ ws, userId }: { ws: WorkspaceController; userId: string }) {
   const pane = useWorkspacePane()
   const {
-    databaseConnectionsByTeam,
     tabs,
     activeTabId,
     workspaceActions,
@@ -38,7 +37,6 @@ export function WorkspaceTabStrip({ ws, userId }: { ws: WorkspaceController; use
         tabs={tabs}
         activeTabId={activeTabId}
         accounts={accounts}
-        databaseConnectionsByTeam={databaseConnectionsByTeam}
         onSelect={workspaceActions.activateTab}
         onNew={newTab}
         onClose={closeTab}

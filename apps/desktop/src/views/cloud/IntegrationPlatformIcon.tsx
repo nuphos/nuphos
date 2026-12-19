@@ -1,5 +1,4 @@
 import { CloudLogo } from '../../components/CloudLogo'
-import { DatabaseEngineGlyph } from '../../components/DatabaseEngineIcon'
 import { GithubMark } from '../../components/GithubMark'
 import { LinearMark } from '../../components/LinearMark'
 
@@ -12,9 +11,6 @@ export function IntegrationPlatformIcon({
   provider: IntegrationPlatformRow['provider']
   size?: number
 }) {
-  if (provider === 'mongodb') {
-    return <DatabaseEngineGlyph engine="mongodb" className={size === 20 ? 'h-5 w-5' : 'h-4 w-4'} />
-  }
   if (provider === 'github') {
     return <GithubMark size={size} className="text-secondary" />
   }

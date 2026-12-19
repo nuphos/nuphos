@@ -65,4 +65,9 @@ export type WindowSessionAccessApi = {
     instructions: string,
     teamId?: string,
   ): Promise<{ instructions: string }>
+  agentResolveBotPersona(
+    instructions: string,
+    persona?: string,
+    teamId?: string,
+  ): Promise<{ current: string | null; instructions?: string }>
 }

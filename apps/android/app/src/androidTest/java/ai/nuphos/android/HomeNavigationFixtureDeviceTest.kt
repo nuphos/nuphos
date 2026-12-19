@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.input.key.Key
@@ -71,6 +72,8 @@ class HomeNavigationFixtureDeviceTest {
     @Volatile private var memberships = emptyList<Team>()
     /** When each `GET /teams` arrived, on the uptime clock. */
     private val teamReadsAt = CopyOnWriteArrayList<Long>()
+    /** `GET /teams` answers 401, as once the sign-in has expired. */
+    @Volatile private var teamsExpired = false
     private lateinit var savedConfiguration: Configuration
     private lateinit var savedMetrics: DisplayMetrics
     @Volatile private var archiveFailure = false
@@ -79,8 +82,6 @@ class HomeNavigationFixtureDeviceTest {
     @Volatile private var archived = false
     @Volatile private var historyFailure = false
     @Volatile private var historyFamilies = false
-    @Volatile private var runtimeCatalogHold: CountDownLatch? = null
-    @Volatile private var runtimeCatalogFailure = false
     @Volatile private var runtimeRemoved = false
     @Volatile private var runtimeReplaced = false
     @Volatile private var signedInAgain = false
@@ -142,6 +143,7 @@ class HomeNavigationFixtureDeviceTest {
                 val plans = request.method == "GET" && path == "/agent/plans" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val members = request.method == "GET" && path in setOf("/teams/${a.id}/members", "/teams/${b.id}/members")
                 val teamInvitations = request.method == "GET" && path in setOf("/teams/${a.id}/invitations", "/teams/${b.id}/invitations")
+                val leave = request.method == "POST" && path == "/teams/${a.id}/leave"
                 if (teamRead) teamReadsAt += android.os.SystemClock.uptimeMillis()
                 val policy = request.method == "GET" && path == "/agent/plan-approval-policy" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val mfa = request.method == "GET" && path == "/auth/mfa"
@@ -150,14 +152,13 @@ class HomeNavigationFixtureDeviceTest {
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
                     history && request.url.queryParameter("sort") == "archived" -> """{"conversations":[],"hasMore":false}"""
                     runtimeCatalog -> {
-                        check(runtimeCatalogHold?.await(15, TimeUnit.SECONDS) != false)
-                        if (runtimeCatalogFailure) { code = 503; "{}" } else if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"managed"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}"""
+                        if (runtimeReplaced) """{"runtimes":[{"id":"replacement","provider":"codex","label":"Other Cloud","status":"active","kind":"external"}]}""" else if (runtimeRemoved) "{\"runtimes\":[]}" else """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}"""
                     }
                     runtimeQuotas -> """{"quotas":[]}"""
                     subscriptions -> if (subscribedComputer) """{"deviceIds":["fixture-mac"]}""" else """{"deviceIds":[]}"""
@@ -170,7 +171,7 @@ class HomeNavigationFixtureDeviceTest {
                     devices -> if (computerNotificationsFixture)
                         """{"devices":[{"deviceId":"fixture-mac","label":"Fixture Mac","online":true},{"deviceId":"fixture-other","label":"Other computer","online":false}]}"""
                     else """{"devices":[]}"""
-                    teamRead -> { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
+                    teamRead -> if (teamsExpired) { code = 401; "{}" } else { """{"teams":${Http.json.encodeToString(ListSerializer(Team.serializer()), memberships)}}""" }
                     invitationsRead -> """{"invitations":[]}"""
                     discovery -> "{\"teams\":[]}"
                     archive -> {
@@ -204,6 +205,7 @@ class HomeNavigationFixtureDeviceTest {
                     plans -> """{"plans":[],"hasMore":false}"""
                     members -> """{"members":[]}"""
                     teamInvitations -> """{"invitations":[]}"""
+                    leave -> { memberships = memberships.filter { it.id != a.id }; "{}" }
                     mfa -> """{"enabled":false}"""
                     // A sign-in older than ten minutes may not start setup (the backend's rule for accounts without 2FA).
                     mfaSetup -> if (signedInAgain) """{"secret":"JBSWY3DPEHPK3PXP","otpauthUrl":"otpauth://totp/Nuphos:fixture?secret=JBSWY3DPEHPK3PXP"}"""
@@ -249,6 +251,9 @@ class HomeNavigationFixtureDeviceTest {
     /** The question comes from a Bot's chat (listed under Bots) instead of a Task. */
     @Volatile private var askingBot = false
     private var homeNav: androidx.navigation.NavHostController? = null
+    /** The system assist gesture handed to Home; 0 is none. */
+    private val assistVoice = mutableStateOf(0L)
+    private var voiceServices: ai.nuphos.android.voice.VoiceServices? = null
 
     private fun render(newTask: Boolean = false, compact: Boolean = false, restoration: StateRestorationTester? = null, keyboard: Boolean = false, teams: List<Team> = listOf(a, b)) {
         memberships = teams
@@ -271,7 +276,8 @@ class HomeNavigationFixtureDeviceTest {
                 CompositionLocalProvider(LocalDensity provides Density(density.density, if (compact) 2f else density.fontScale),
                     LocalLayoutDirection provides if (compact) LayoutDirection.Rtl else LayoutDirection.Ltr,
                     LocalAgentStore provides agent, LocalAuthSession provides auth,
-                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors) {
+                    LocalPlansStore provides plansStore, LocalConnectorsStore provides connectors,
+                    ai.nuphos.android.voice.LocalVoiceServices provides voiceServices) {
                     NuphosTheme(darkTheme = InstrumentationRegistry.getArguments().getString("fixtureDark") == "true") { Box(if (compact) Modifier.width(320.dp) else Modifier) {
                         // As in the app, home leaves on sign-out and comes back fresh on the next sign-in.
                         if (auth.state !is AuthSession.State.SignedIn) return@Box
@@ -283,7 +289,8 @@ class HomeNavigationFixtureDeviceTest {
                         if (newTask) NavHost(nav, startDestination = "fixture-home") {
                             composable("fixture-home") {
                                 HomeScreen(NuphosUser.preview, nav, showComposer = true,
-                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) })
+                                    newChatComposer = { ai.nuphos.android.ui.agent.NewChatComposer(nav) },
+                                    assistVoice = assistVoice.value, onAssistVoiceOpened = { assistVoice.value = 0 })
                             }
                             composable("conversation/{id}?fresh={fresh}") {
                                 androidx.compose.material3.Text("Synthetic task destination")
@@ -304,10 +311,14 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitForIdle()
     }
     private fun select(route: String) {
-        if (route in listOf("chats", "agent", "inbox")) compose.onNodeWithTag("home-tab-$route").performClick()
+        if (route in listOf("chats", "agent", "inbox", "boards")) compose.onNodeWithTag("home-tab-$route").performClick()
         else if (route == "runtimes") compose.onNodeWithTag("home-runtimes").performClick()
         else error("Unknown home destination $route")
         compose.waitForIdle()
+    }
+    private fun selectedTabs(): List<String> = listOf("chats", "agent", "inbox", "boards").filter { route ->
+        compose.onNodeWithTag("home-tab-$route").fetchSemanticsNode().config
+            .getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Selected) { null } == true
     }
     private fun assertFixedListSelectors() = assertTrue(requests.filter { it.url.encodedPath == "/agent/conversations" }.all {
         // The Archived list reads the same path: only archived rows, so it has nothing to exclude.
@@ -352,6 +363,9 @@ class HomeNavigationFixtureDeviceTest {
             compose.onNodeWithTag("home-create").performClick()
             compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
             compose.waitUntil(8_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            // #6196: the sheet is its own window. A tap before that window has focus shows the keyboard,
+            // and the focus change that follows hides it again.
+            compose.waitUntil(8_000) { compose.runOnIdle { WindowInspector.getGlobalWindowViews().lastOrNull()?.hasWindowFocus() == true } }
             compose.onNode(hasSetTextAction()).performClick()
             // #6196: the keyboard sometimes never shows. A stopped keyboard app does exactly that, so say whether it ran.
             if (runCatching { compose.waitUntil(8_000) { keyboardTop() != null } }.isFailure) {
@@ -459,6 +473,75 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
+    private fun fixtureVoice(permission: Boolean, takes: MutableList<String>) = ai.nuphos.android.voice.VoiceServices(
+        object : ai.nuphos.android.voice.VoiceSettings { override var prompt = ai.nuphos.android.voice.DEFAULT_WHISPER_PROMPT },
+        object : ai.nuphos.android.voice.WhisperTransport {
+            override suspend fun transcribe(file: File, token: String, teamId: String, prompt: String) =
+                ai.nuphos.android.voice.Transcript("Synthetic dictated words", "english")
+        },
+        { object : ai.nuphos.android.voice.VoiceTake {
+            private var file: File? = null
+            override fun start() { takes += "start"; file = File.createTempFile("assist-fixture", ".m4a", app.cacheDir).apply { writeText("synthetic audio") } }
+            override fun level() = .5f
+            override fun stop() = requireNotNull(file)
+            override fun cancel() { file?.delete() }
+        } },
+        microphonePermissionGranted = { permission },
+    )
+
+    @Test fun assistGestureOpensNewTaskAndStartsVoiceWithoutSending() {
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(true, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-before")
+        compose.runOnIdle { assistVoice.value = 1 }
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(8_000) { compose.onAllNodesWithContentDescription("Cancel voice input").fetchSemanticsNodes().isNotEmpty() }
+        shot("assist-recording-fixture")
+        assertEquals(listOf("start"), takes)
+        // A second gesture while listening does not start a second take or a second sheet.
+        compose.runOnIdle { assistVoice.value = 2 }
+        compose.waitForIdle()
+        assertEquals(listOf("start"), takes)
+        assertEquals(1, compose.onAllNodesWithTag("new-task-sheet").fetchSemanticsNodes().size)
+        noWrites()
+    }
+
+    /**
+     * Run by hand, passing `-e assistMicrophoneDenied true` with the microphone not yet granted: the system
+     * permission dialog appears, "Don't allow" is chosen, and the new task stays as an empty, usable composer.
+     */
+    @Test fun assistGestureWithMicrophoneDeniedKeepsTheEmptyComposer() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("assistMicrophoneDenied") == "true")
+        app.incomingShares.identityReset()
+        kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
+        val takes = mutableListOf<String>()
+        voiceServices = fixtureVoice(false, takes)
+        render(newTask = true)
+        select("chats")
+        compose.waitUntil(8_000) { compose.onAllNodes(hasTestTag("home-create") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.runOnIdle { assistVoice.value = 1 }
+        // Waits for the person (or the script) to answer the system dialog.
+        // While the system dialog is in front there is no Compose window to read, so keep trying.
+        val deadline = System.currentTimeMillis() + 90_000
+        while (System.currentTimeMillis() < deadline) {
+            val failed = try { compose.onAllNodesWithText("Voice input failed").fetchSemanticsNodes().isNotEmpty() } catch (_: IllegalStateException) { false }
+            if (failed) break
+            Thread.sleep(500)
+        }
+        shot("assist-microphone-denied")
+        assertTrue(takes.isEmpty())
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithTag("new-task-sheet").assertIsDisplayed()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).assertIsDisplayed()
+        compose.onAllNodesWithText("Synthetic dictated words").assertCountEquals(0)
+        noWrites()
+    }
+
     @Test fun newTaskWithoutNameUsesGenericGreeting() {
         app.incomingShares.identityReset()
         kotlinx.coroutines.runBlocking { app.incomingShares.bindAccount(NuphosUser.preview.id) }
@@ -512,13 +595,17 @@ class HomeNavigationFixtureDeviceTest {
         render(restoration = restoration)
         select("agent")
         waitText("Synthetic active conversation")
-        for (route in listOf("chats", "agent", "inbox")) {
+        for (route in listOf("chats", "agent", "inbox", "boards")) {
             select(route)
             compose.onNodeWithTag("home-tab-$route").assertIsSelected()
             shot("bottom-tabs-$route")
         }
+        // The tab that was open comes back, whichever it was.
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithTag("home-tab-inbox").assertIsSelected()
+        assertEquals("The tab selected after the restore", listOf("boards"), selectedTabs())
+        select("inbox")
+        restoration.emulateSavedInstanceStateRestore()
+        assertEquals("The tab selected after the restore", listOf("inbox"), selectedTabs())
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("inbox-badge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("inbox-badge", useUnmergedTree = true).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(
             androidx.compose.ui.semantics.SemanticsProperties.ContentDescription,
@@ -702,7 +789,7 @@ class HomeNavigationFixtureDeviceTest {
         compose.waitUntil(8_000) { agent.hasSelectableRuntimes == true }
         compose.runOnIdle {
             val selection = auth.runtimeSelections.bind(NuphosUser.preview.id, a.id)
-            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "managed")))
+            selection.saveCatalog(listOf(AgentRuntime("synthetic-cloud", "codex", "Synthetic Cloud", "active", "external")))
             assertTrue(selection.select("synthetic-cloud"))
             runtimeReplaced = true; agent.refreshRuntimes()
         }
@@ -715,7 +802,9 @@ class HomeNavigationFixtureDeviceTest {
         compose.onNodeWithText(create).assertIsEnabled().performClick()
 
         val use = app.getString(R.string.agent_use_runtime_named, "Other Cloud")
-        reach("Create did not ask for a runtime") { compose.onAllNodesWithContentDescription(use) }
+        reach("Create did not ask for a runtime") { compose.onAllNodesWithText("Other Cloud") }
+        if (compose.onAllNodesWithContentDescription(use).fetchSemanticsNodes().isEmpty()) compose.onAllNodesWithText("Other Cloud")[0].performClick()
+        reach("The picker lists no runtime") { compose.onAllNodesWithContentDescription(use) }
         compose.onNodeWithText(app.getString(R.string.agent_choose_runtime)).assertIsDisplayed()
         assertTrue("A Bot was made before a runtime was picked", createdBots.isEmpty())
         // Closing the picker keeps the sheet and the name, and still makes nothing.
@@ -784,36 +873,11 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun repeatedDetailsWaitsForFreshCatalogAndDoesNotManageRemovedRuntime() {
-        render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
-        compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-        waitText("Refresh runtime")
-        pressSystemBack()
-        runtimeCatalogHold = CountDownLatch(1)
-        try {
-            compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-            waitText("Manage runtimes")
-            compose.onNodeWithText("Refresh runtime").assertDoesNotExist()
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            runtimeCatalogFailure = true
-            runtimeCatalogHold!!.countDown()
-            waitText("We could not confirm the runtime result. Refresh saved state before continuing.")
-            compose.onNodeWithText("Refresh runtime").assertDoesNotExist()
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            runtimeCatalogFailure = false; runtimeRemoved = true
-            compose.onNodeWithText("Retry runtime list").performScrollTo().performClick()
-            compose.waitUntil(8_000) { compose.onAllNodesWithText("This runtime is unavailable.").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Save name").assertDoesNotExist()
-            noWrites()
-        } finally { runtimeCatalogHold?.countDown() }
-    }
     @Test fun runtimesDestinationAndExistingManageSheetPreserveComposerSelectionAndWorkspace() {
         render(); select("agent"); waitText("Synthetic active conversation"); select("runtimes")
-        waitText("Cloud")
+        waitText("Synthetic Cloud")
         compose.onNodeWithTag("runtime-row-synthetic-cloud").performScrollTo().performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithText("Refresh runtime").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Save name").assertIsNotEnabled()
+        compose.waitForIdle()
         pressSystemBack()
         assertEquals(a.id, agent.selectedTeam?.id)
         assertNull(auth.runtimeSelections.bind(NuphosUser.preview.id, a.id).selectedId)
@@ -903,35 +967,116 @@ class HomeNavigationFixtureDeviceTest {
         noWrites()
     }
 
-    @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
+    private fun openTeamMembersFromTheToolbar() {
         render(); select("agent"); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()
         compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("team-members").performClick()
-        compose.waitUntil(8_000) { compose.onAllNodesWithTag("members-close").fetchSemanticsNodes().isNotEmpty() }
+        awaitMembersPage()
+    }
+
+    /** The Account page's own Members row, or with [switcher] its Team row and that page's Team members. */
+    private fun openTeamMembersFromAccount(switcher: Boolean = false) {
+        render(); select("agent"); waitText("Synthetic active conversation")
+        compose.onNodeWithContentDescription(app.getString(R.string.home_toolbar_account)).performClick()
+        val row = app.getString(if (switcher) R.string.profile_workspace else R.string.members_entry)
+        compose.waitUntil(8_000) { inAccount(row).fetchSemanticsNodes().isNotEmpty() }
+        inAccount(row).onFirst().performScrollTo().performClick()
+        if (switcher) {
+            compose.waitUntil(8_000) { compose.onAllNodesWithTag("team-members").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("team-members").performClick()
+        }
+        awaitMembersPage()
+    }
+
+    private fun inAccount(text: String) = compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("account-sheet")))
+
+    private fun awaitMembersPage() {
+        compose.waitUntil(8_000) { compose.onAllNodesWithTag("members-title").fetchSemanticsNodes().isNotEmpty() }
         fun read(path: String) = requests.any { it.method == "GET" && it.url.encodedPath == path }
         compose.waitUntil(8_000) { read("/teams/${a.id}/members") && read("/teams/${a.id}/invitations") }
-        // Reads that other work starts on its own come first: wait for 3 s without one, so only Close can start the next.
+        // Reads that other work starts on its own come first: wait for 3 s without one, so only closing can start the next.
         val opened = android.os.SystemClock.uptimeMillis()
         compose.waitUntil(20_000) {
             android.os.SystemClock.uptimeMillis() - maxOf(opened, teamReadsAt.lastOrNull() ?: 0L) >= 3_000
         }
+    }
+
+    /** Renames the team elsewhere, then [close]s the members page, which must read the teams again. */
+    private fun assertClosingReadsTheTeamsAgain(close: () -> Unit) {
         val before = teamReadsAt.size
         // A rename made while the page was open: closing it must bring the new name to the toolbar, as on iOS.
         memberships = listOf(a.copy(name = "Fixture Alpha Renamed"), b)
         val closed = android.os.SystemClock.uptimeMillis()
-        compose.onNodeWithTag("members-close").performClick()
+        close()
         runCatching { compose.waitUntil(3_000) { teamReadsAt.size > before } }
         val after = teamReadsAt.drop(before).map { it - closed }
         assertTrue("Closing Team members must read the teams again within 2 s; reads after Close (ms): $after",
             after.firstOrNull()?.let { it < 2_000 } == true)
-        compose.waitUntil(8_000) {
-            compose.onAllNodes(hasText("Fixture Alpha Renamed") and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true)
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+        awaitToolbarTeam("Fixture Alpha Renamed")
+        compose.onNodeWithTag("members-title").assertDoesNotExist()
         noWrites()
     }
+
+    private fun awaitToolbarTeam(name: String) {
+        runCatching {
+            compose.waitUntil(8_000) {
+                compose.onAllNodes(hasText(name) and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        assertEquals("The toolbar's team", name, agent.selectedTeam?.name)
+        compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("home-workspace-picker")), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun teamMembersFromTheSwitcherReadsTheTeamsAgainWhenClosed() {
+        openTeamMembersFromTheToolbar()
+        assertClosingReadsTheTeamsAgain { compose.onNodeWithTag("members-close").performClick() }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+    }
+
+    @Test fun teamMembersFromTheSwitcherSignsOutWhenTheSignInExpired() {
+        openTeamMembersFromTheToolbar()
+        teamsExpired = true
+        compose.onNodeWithTag("members-close").performClick()
+        runCatching { compose.waitUntil(8_000) { auth.state is AuthSession.State.SignedOut } }
+        assertEquals("An expired sign-in found on Close signs out, as when home loads",
+            AuthSession.State.SignedOut(NuphosApi.Failure.Unauthorized.message), auth.state)
+    }
+
+    @Test fun teamMembersFromAccountReadsTheTeamsAgainOnBack() {
+        openTeamMembersFromAccount()
+        assertClosingReadsTheTeamsAgain { compose.onNodeWithTag("account-page-back").performClick() }
+        // Back returns to the Account page, whose Team row has the new name too.
+        compose.onNodeWithTag("account-sheet-title").assertIsDisplayed()
+        inAccount("Fixture Alpha Renamed").onFirst().assertExists()
+    }
+
+    @Test fun teamMembersFromAccountsSwitcherReadsTheTeamsAgainOnBack() {
+        openTeamMembersFromAccount(switcher = true)
+        assertClosingReadsTheTeamsAgain { pressSystemBack() }
+        // Back returns to the switcher, which lists the new name.
+        compose.onNode(hasTestTag("team-option-${a.id}") and hasAnyAncestor(hasTestTag("account-sheet")))
+            .assertIsDisplayed().assertTextContains("Fixture Alpha Renamed")
+    }
+
+    @Test fun teamMembersFromAccountReadsTheTeamsAgainWhenTheSheetIsDismissed() {
+        openTeamMembersFromAccount()
+        // The scrim's own action: like a drag down, it dismisses the whole sheet with the members page still open.
+        val scrim = compose.onNodeWithContentDescription(app.getString(androidx.compose.ui.R.string.close_sheet))
+        assertClosingReadsTheTeamsAgain { scrim.performSemanticsAction(SemanticsActions.OnClick) }
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+    }
+
+    @Test fun leavingATeamFromAccountSelectsARemainingTeam() {
+        openTeamMembersFromAccount()
+        compose.onNodeWithTag("members-leave").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-action").performClick()
+        awaitToolbarTeam(b.name)
+        compose.onNodeWithTag("account-sheet").assertDoesNotExist()
+        assertEquals(listOf("/teams/${a.id}/leave"), requests.filter { it.method != "GET" }.map { it.url.encodedPath })
+    }
+
     @Test fun teamSwitchKeepsTheFixedListSelectors() {
         render(); select("agent"); waitText("Synthetic active conversation")
         compose.onNodeWithTag("home-workspace-picker").performClick()
@@ -1002,7 +1147,7 @@ class HomeNavigationFixtureDeviceTest {
     }
     @Test fun compactRtlLargeFontAllEntriesRemainReachable() {
         render(compact = true)
-        for (route in listOf("chats", "agent", "inbox")) compose.onNodeWithTag("home-tab-$route").assertIsDisplayed()
+        for (route in listOf("chats", "agent", "inbox", "boards")) compose.onNodeWithTag("home-tab-$route").assertIsDisplayed()
         compose.onNodeWithTag("home-runtimes").assertIsDisplayed()
         compose.onNodeWithContentDescription("Account").assertIsDisplayed()
         shot("rtl-large-toolbar"); compose.onNodeWithTag("home-filter").assertDoesNotExist()

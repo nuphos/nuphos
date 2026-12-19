@@ -10,9 +10,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -56,6 +58,7 @@ class ChannelLinksFixtureDeviceTest {
     private val web = "https://example.test/release-notes"
     private val plan = "https://nuphos.ai/teams/${team.id}/plans/plan-1"
     private val conversation get() = "${NuphosWeb.SITE_URL}/teams/${team.id}/agent/other-chat"
+    private val elsewhere get() = "${NuphosWeb.SITE_URL}/teams/bbbbbbbbbbbbbbbbbbbbbbbb/agent/locked-chat"
     private val opened = CopyOnWriteArrayList<String>()
     private lateinit var store: AgentStore
     private lateinit var auth: AuthSession
@@ -73,8 +76,10 @@ class ChannelLinksFixtureDeviceTest {
             post(1, "Read [the release notes]($web) first."),
             post(2, "The rollout follows [the plan]($plan)."),
             post(3, "It came up in [the other chat]($conversation)."),
+            post(4, "Both reviews are running:\\n[Accuracy review]($conversation)"),
+            post(5, "The audit is in another team:\\n[**Billing** audit]($elsewhere)"),
         ).joinToString(",")
-        return """{"kind":"channel","title":"chat-a","transcriptUpdatedAt":"t3","messageCount":3,"activitySeq":3,"messages":[$posts]}"""
+        return """{"kind":"channel","title":"chat-a","transcriptUpdatedAt":"t5","messageCount":5,"activitySeq":5,"messages":[$posts]}"""
     }
 
     @Before fun before() {
@@ -92,7 +97,7 @@ class ChannelLinksFixtureDeviceTest {
                 path.endsWith("/agent/conversations/agent-ops") -> """{"sessionId":"agent-ops","title":"Release ops","isOwner":true,"messages":[]}"""
                 path.endsWith("/agents") -> """{"agents":[{"sessionId":"agent-ops","title":"Release ops"}]}"""
                 path.endsWith("/agent/conversations") -> """{"conversations":[],"hasMore":false}"""
-                path.endsWith("/read") -> """{"activitySeq":3,"readSeq":3,"unread":false}"""
+                path.endsWith("/read") -> """{"activitySeq":5,"readSeq":5,"unread":false}"""
                 else -> "{}"
             }
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("fixture")
@@ -172,6 +177,45 @@ class ChannelLinksFixtureDeviceTest {
         tap("the other chat")
         compose.waitUntil(5_000) { app.conversationLinks.value.value != null }
         assertEquals(ConversationLink.parse(conversation), app.conversationLinks.value.value?.destination)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test fun aConversationLinkInASentenceKeepsItsPlaceBehindAMarkAndOneOnItsOwnLineIsACard() {
+        render()
+        compose.onNodeWithTag("conversation-link-mark:other-chat", useUnmergedTree = true).assertExists()
+        // The mark holds its place without the link's address, so TalkBack and a copy read the words alone.
+        val said = compose.onNodeWithText("the other chat", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsProperties.Text].joinToString { it.text }
+        assertFalse(said, said.contains("://"))
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("the other chat", substring = true, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        val words = layouts.single().layoutInput.style.color
+        val inSentence = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
+        layouts.clear()
+        compose.onNodeWithText("the release notes", substring = true, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        val web = layouts.single().layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item.styles?.style
+        // Both are medium; the conversation link takes the words' colour, since its mark says what it is.
+        assertEquals(FontWeight.Medium, inSentence?.fontWeight)
+        assertEquals(FontWeight.Medium, web?.fontWeight)
+        assertEquals(words, inSentence?.color)
+        compose.onNodeWithTag("conversation-link-row:other-chat").assertExists()
+        compose.onNodeWithText("Accuracy review").assertExists()
+        compose.onNodeWithText("Both reviews are running:", substring = true).assertExists()
+        compose.onNodeWithTag("conversation-link-row:other-chat").performClick()
+        compose.waitUntil(5_000) { app.conversationLinks.value.value != null }
+        assertEquals(ConversationLink.parse(conversation), app.conversationLinks.value.value?.destination)
+    }
+
+    @Test fun aCardInATeamTheViewerIsNotInShowsALockAndStillAsksTheLinkCheck() {
+        render()
+        compose.onNodeWithTag("conversation-link-lock", useUnmergedTree = true).assertExists()
+        // The card shows its words without their Markdown.
+        compose.onNodeWithText("Billing audit").assertExists()
+        compose.onNodeWithTag("conversation-link-row:locked-chat").performClick()
+        compose.waitUntil(5_000) { app.conversationLinks.value.value != null }
+        assertEquals(ConversationLink.parse(elsewhere), app.conversationLinks.value.value?.destination)
         assertTrue(opened.isEmpty())
     }
 }

@@ -89,6 +89,60 @@ test('a usage limit the queue waits out is a warning, not a failed turn', () => 
   expect(captured).toHaveLength(0)
 })
 
+test('a provider that throttled the turn is not reported, in each form a runtime relays it', () => {
+  // Each provider words its 429 its own way; none is a fault of ours.
+  recordTriggerRunFailure(
+    notice(
+      'The model provider refused the request: 429: {"code":"insufficient_quota","message":"Example AI: usage exceeds frequency limit, your usage will reset at 2026-12-19 14:19:16 UTC+8.","param":null,"type":"rate_limit_error"}',
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    notice(
+      'turn failed: 429: {"type":"GoUsageLimitError","message":"OpenCode Go usage limit reached (monthly, resets in 9h 3m)."}',
+    ),
+    trace,
+    'agent.thread',
+  )
+  recordTriggerRunFailure(
+    notice(
+      'turn failed: 429: {"message":"you (example_user) have reached your weekly usage limit, upgrade for higher limits: https://ollama.com/upgrade","type":"api_error","param":null,"code":null}',
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    notice(
+      'API Error: Request rejected (429) · OpenCode Go: OpenCode Go usage limit reached (5-hour, resets in 29m).\n> {"errorKind":"rate_limit"}',
+    ),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new OpenAbRpcError(
+      "**Server Error** (code: -32003)\nRate limited\n> API error (status 429 Too Many Requests): subscription:free-usage-exhausted: You've used all the included free usage for model example-model for now.",
+      -32003,
+    ),
+    trace,
+    'agent.thread',
+  )
+
+  expect(captured).toHaveLength(0)
+})
+
+test('a provider subscription that has ended is not reported', () => {
+  recordTriggerRunFailure(
+    notice(
+      'The OpenCode Go subscription for this API key\'s workspace has ended. An owner or admin can get it back at https://opencode.ai/console.\n> {"errorName":"provider.go-access","service":"session","status":403}',
+    ),
+    trace,
+    'agent.resource',
+  )
+
+  expect(captured).toHaveLength(0)
+})
+
 test('a busy runtime is not reported: the message waits and runs after the turn ahead', () => {
   // The runtime names what it is busy with; the refusal carries that label.
   for (const label of ['Running tools…', 'Responding…', 'Reading or updating session settings…'])

@@ -3,28 +3,26 @@ import XCTest
 /// Desktop's Credentials and Computers pickers each lead with an All switch: everything the owner
 /// can use, ones added later included. The iOS pickers had only Select all. Synthetic accounts only.
 final class AllSwitchPickerUITests: XCTestCase {
-    func testCredentialsPickerHasAllSwitch() throws {
+    func testCredentialsAndComputersPickersHaveAllSwitch() throws {
         let app = try launch()
-        open(app, "Choose Credentials")
+        open(app, "Credentials")
         XCTAssertTrue(app.staticTexts["preview-org"].waitForExistence(timeout: 5))
         keep(app, "Credentials picker")
-        let all = app.switches["All credentials"]
-        XCTAssertTrue(all.exists, "The Credentials picker needs an All credentials switch")
-    }
+        let credentials = app.switches["All credentials"]
+        XCTAssertTrue(credentials.exists, "The Credentials picker needs an All credentials switch")
+        app.navigationBars.buttons["Done"].tap()
 
-    func testComputersPickerHasAllSwitch() throws {
-        let app = try launch()
-        open(app, "Choose computers")
+        open(app, "Computers")
         XCTAssertTrue(app.staticTexts["Demo MacBook"].waitForExistence(timeout: 5))
         keep(app, "Computers picker")
-        let all = app.switches["All computers"]
-        XCTAssertTrue(all.exists, "The Computers picker needs an All computers switch")
+        let computers = app.switches["All computers"]
+        XCTAssertTrue(computers.exists, "The Computers picker needs an All computers switch")
     }
 
     /// A conversation stored with All shows the switch on and no list, as on the desktop.
     func testStoredAllHidesTheList() throws {
         let app = try launch(stored: ["githubInstallationIds": [], "allCredentials": true])
-        open(app, "Choose Credentials")
+        open(app, "Credentials")
         let all = app.switches["All credentials"]
         XCTAssertTrue(all.waitForExistence(timeout: 5), "The Credentials picker needs an All credentials switch")
         XCTAssertEqual(all.value as? String, "1", "A stored All shows on")
@@ -33,13 +31,11 @@ final class AllSwitchPickerUITests: XCTestCase {
         keep(app, "Credentials picker, stored All")
     }
 
-    private func open(_ app: XCUIApplication, _ chip: String) {
+    private func open(_ app: XCUIApplication, _ row: String) {
         let composer = app.textViews.firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
-        let button = app.buttons[chip]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.tap()
+        app.openComposerSetting(row)
     }
 
     private func keep(_ app: XCUIApplication, _ name: String) {

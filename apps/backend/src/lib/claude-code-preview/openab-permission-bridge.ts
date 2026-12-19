@@ -201,7 +201,7 @@ export async function handleOpenAbPermissionRequest(
   // Nobody is there to answer, so asking would only time out; a reject lets the turn reply.
   // The owner's own Bot chat, and a sub-Task's sidebar, still ask.
   if (unattended.failFast && !(await askableInOwnerBotChat(args, deps.inOwnerBotChat)))
-    return settleDenied(unattendedDeniedText(request.toolCall.title), 'reject')
+    return settleDenied(unattendedDeniedText(request.toolCall), 'reject')
 
   const wait = await deps.registerWait({
     userId: args.userId,

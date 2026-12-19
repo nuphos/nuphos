@@ -70,7 +70,6 @@ export const TeamHomeBindFlow = forwardRef<
   const [bindGrafanaOpen, setBindGrafanaOpen] = useState(false)
   const [bindSonarqubeOpen, setBindSonarqubeOpen] = useState(false)
   const [bindOnpremOpen, setBindOnpremOpen] = useState(false)
-  const [bindDatabaseOpen, setBindDatabaseOpen] = useState(false)
   const [bindSlackOpen, setBindSlackOpen] = useState(slackBindRequested ?? false)
   const [bindDiscordOpen, setBindDiscordOpen] = useState(false)
   const [bindLarkOpen, setBindLarkOpen] = useState(false)
@@ -92,17 +91,13 @@ export const TeamHomeBindFlow = forwardRef<
     if (!slackBindRequested) return
     onSlackBindHandled?.()
   }, [slackBindRequested, onSlackBindHandled])
-  // Linear/Jira/Asana/Slack arrive with the aggregated connectors bundle,
   // Linear/Jira/Trello/Slack arrive with the aggregated connectors bundle,
   // threaded from App like every other provider — no local fetches here.
   // The "Add integration" marketplace modal. Prefer the URL-driven prop when the
   // parent supplies it; otherwise keep purely local state.
   const [localAddOpen, setLocalAddOpen] = useState(false)
   const addOpen = addIntegrationOpen ?? localAddOpen
-  const setAddOpen = (open: boolean) => {
-    if (onAddIntegrationOpenChange) onAddIntegrationOpenChange(open)
-    else setLocalAddOpen(open)
-  }
+  const setAddOpen = onAddIntegrationOpenChange ?? setLocalAddOpen
 
   function handlePickIntegration(key: AddIntegrationKey, mode: BindMode = 'install') {
     setAddOpen(false)
@@ -152,6 +147,16 @@ export const TeamHomeBindFlow = forwardRef<
       case 'plaud':
         setBindPlaudOpen(true)
         break
+      case 'monid':
+        onFocusConnector?.({ provider: 'monid', connectorId: 'monid', name: 'Monid' })
+        break
+      case 'google-meet':
+        onFocusConnector?.({
+          provider: 'google-meet',
+          connectorId: 'google-meet',
+          name: 'Google Meet',
+        })
+        break
       case 'grafana':
         setBindGrafanaOpen(true)
         break
@@ -172,9 +177,6 @@ export const TeamHomeBindFlow = forwardRef<
         break
       case 'whatsapp':
         setBindWhatsAppOpen(true)
-        break
-      case 'mongodb':
-        setBindDatabaseOpen(true)
         break
       case 'mcp':
         setMcpEditorOpen(true)
@@ -219,8 +221,6 @@ export const TeamHomeBindFlow = forwardRef<
         setBindSonarqubeOpen={setBindSonarqubeOpen}
         bindOnpremOpen={bindOnpremOpen}
         setBindOnpremOpen={setBindOnpremOpen}
-        bindDatabaseOpen={bindDatabaseOpen}
-        setBindDatabaseOpen={setBindDatabaseOpen}
         bindSlackOpen={bindSlackOpen}
         setBindSlackOpen={setBindSlackOpen}
         bindDiscordOpen={bindDiscordOpen}

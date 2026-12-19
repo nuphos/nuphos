@@ -88,6 +88,23 @@ mock.module('../channels/botChannel', () => ({
   createBotChannel: () => Promise.resolve('made-chat'),
   openChatWithBot: () => Promise.resolve('made-dm'),
 }))
+// The select itself is covered by BotPersonaField.test; here buttons stand in for its options.
+mock.module('../agent/BotPersonaField', () => ({
+  BotPersonaField: ({ value, onChange }: { value: string; onChange: (value: string) => void }) =>
+    createElement(
+      'div',
+      null,
+      ['gentle', 'cheeky'].map((persona) =>
+        createElement('button', {
+          key: persona,
+          type: 'button',
+          'data-persona': persona,
+          'aria-checked': String(persona === value),
+          onClick: () => onChange(persona),
+        }),
+      ),
+    ),
+}))
 mock.module('../agent/useTeamDirectory', () => ({ useTeamDirectory: () => [] }))
 mock.module('../channels/BotImportDialog', () => ({ BotImportDialog: () => null }))
 mock.module('../channels/BotTemplateDialog', () => ({ BotTemplateDialog: () => null }))
@@ -193,7 +210,7 @@ test('connect before creating, preserving the name and avatar when returning to 
       id: 'ready-runtime',
       provider: 'codex',
       label: 'Codex',
-      kind: 'managed',
+      kind: 'development',
       status: 'active',
       createdAt: '',
     }
@@ -216,6 +233,12 @@ test('connect before creating, preserving the name and avatar when returning to 
       container.querySelector('[data-runtime-shown]')!.getAttribute('data-runtime-shown'),
       'other-runtime',
     )
+    // A new Bot starts gentle; picking Cheeky sends that instead.
+    assert.equal(
+      container.querySelector('[data-persona][aria-checked="true"]')!.getAttribute('data-persona'),
+      'gentle',
+    )
+    await click('[data-persona="cheeky"]')
     await submit()
     assert.deepEqual(created, [
       {
@@ -223,6 +246,7 @@ test('connect before creating, preserving the name and avatar when returning to 
         locale,
         title: 'Helper',
         public: false,
+        persona: 'cheeky',
         avatar: '03-mona-lisa',
         runtimeId: 'other-runtime',
         agentRuntime: 'claude-code',

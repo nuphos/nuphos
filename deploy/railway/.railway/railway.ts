@@ -52,7 +52,7 @@ export default defineRailway(() => {
     },
   })
   const backend = service('backend', {
-    source: image('ghcr.io/nuphos/backend:v0.193.0'),
+    source: image('ghcr.io/nuphos/backend:v0.198.1'),
     replicas: { 'us-west2': 1 },
     deploy: { restartPolicyType: 'ALWAYS' },
     healthcheck: '/health/ready',
@@ -82,6 +82,8 @@ export default defineRailway(() => {
       ...(optional('VOICE_CALL_MONTHLY_MINUTES') && {
         VOICE_CALL_MONTHLY_MINUTES: required('VOICE_CALL_MONTHLY_MINUTES'),
       }),
+      // Optional: without a key, voice input in the mobile apps is off.
+      ...(optional('OPENAI_API_KEY') && { OPENAI_API_KEY: required('OPENAI_API_KEY') }),
       NUPHOS_FILE_TRANSFER_S3_BUCKET: 'nuphos-file-transfers',
       NUPHOS_FILE_TRANSFER_S3_REGION: 'us-east-1',
       NUPHOS_FILE_TRANSFER_S3_ENDPOINT: `https://${storageDomain}`,

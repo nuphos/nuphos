@@ -26,10 +26,11 @@ const BOT_TOOLS = new Set([
 // 8h window — long enough to outlive a slow run, short enough to stay bounded.
 const NUPHOS_TOKEN_TTL_SECONDS = 60 * 60 * 8
 
-/** What a run started over MCP calls Nuphos with. A Bot-bound token reaches channels only, so its Task gets a run token, as a Bot's Tasks do in the app. */
+/** What a run started over MCP calls Nuphos with. Only an unbound agent token passes through to keep its team limit; personal and Bot-bound tokens get a scoped runtime JWT. */
 export const runToken = (ctx: McpCallContext) =>
-  (ctx.cliToken?.principal.botSessionId ? undefined : ctx.cliToken?.token) ??
-  signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS)
+  (ctx.cliToken?.principal.kind === 'agent' && !ctx.cliToken.principal.botSessionId
+    ? ctx.cliToken.token
+    : undefined) ?? signNuphosToken(ctx.userId, NUPHOS_TOKEN_TTL_SECONDS)
 
 // What a Task runs on and how it is triggered comes from its Bot.
 const BOT_FIXED = ['full_access', 'webhook_id', 'runtime_id', 'model', 'effort']

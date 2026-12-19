@@ -30,18 +30,20 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
     'agent_cli_unstartable',
     /\bspawn (?:[^\n]*[\\/](?:codex|claude)(?:\.exe)? )?(?:EINVAL|ENOENT|EACCES|UNKNOWN)\b|\bMissing optional dependency @openai\/codex-|\bClaude Code native binary\b/u,
   ],
+  // OpenCode's server exiting before it was ready (the backend's OPENCODE_START_COLLISION).
+  ['agent_cli_unstartable', /\bStandalone server exited before reporting readiness\b/u],
   ['provider_unreachable', /\bUnable to connect to API \((?:EPROTO|ECONNRESET|ETIMEDOUT)\)/u],
   [
     'usage_limit',
     new RegExp(
-      String.raw`\(status 402 Payment Required\)|${LEAD}(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|(?:The model provider refused the request: )?(?:Free usage limit reached|Key limit exceeded)\b)`,
+      String.raw`\(status 402 Payment Required\)|${LEAD}(?:You['’]ve hit your|You['’]ve reached your|You['’]re out of usage credits|[^\n]+? requires usage credits\.|Your org is out of usage|(?:API Error: )?Your account can['’]t receive replies from Claude|Your workspace is out of credits\b|(?:turn failed: )?Insufficient Balance\b|(?:The model provider refused the request: )?(?:Free usage (?:limit reached|exceeded)|Key limit exceeded|This request requires more credits|Prompt tokens limit exceeded)\b)`,
       'u',
     ),
   ],
   [
     'auth',
     new RegExp(
-      String.raw`${LEAD}(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|Authentication required\b)`,
+      String.raw`${LEAD}(?:Failed to authenticate\b|Invalid API key\b|unexpected status 401 Unauthorized\b|.*Please run \/login\b|workspace routing discovery unauthorized\b|Your access token could not be refreshed\b|(?:The model provider refused the request: )?403 Forbidden, Authorization failed\b|Authentication required\b|(?:turn failed: )?(?:[\w-]+: )?no API key for provider route\b)`,
       'u',
     ),
   ],

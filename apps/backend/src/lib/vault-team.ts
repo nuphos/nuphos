@@ -99,7 +99,7 @@ function needsRotation(latest: TeamKeyDoc | undefined, approved: RecipientDoc[])
   return latest?.wraps.some((w) => !ids.has(w.recipientId)) ?? false
 }
 
-const recipientView = (doc: RecipientDoc) => ({
+export const recipientView = (doc: RecipientDoc) => ({
   id: doc._id,
   userId: doc.userId,
   deviceId: doc.deviceId,

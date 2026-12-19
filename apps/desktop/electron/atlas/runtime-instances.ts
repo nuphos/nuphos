@@ -131,11 +131,12 @@ export function transferRuntimeFile(
   runtimeId: string,
   sessionId: string,
   filePath: string,
+  maxBytes?: number,
 ): Promise<{ groupId: string; fileId: string; fileName: string; size: number; url: string }> {
   return call(
     'POST',
     `${path(teamId, runtimeId)}/files/transfer`,
-    { sessionId, path: filePath },
+    { sessionId, path: filePath, ...(maxBytes === undefined ? {} : { maxBytes }) },
     { retry: false, timeoutMs: 130_000 },
   )
 }

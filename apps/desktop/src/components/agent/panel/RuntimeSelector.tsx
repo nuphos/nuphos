@@ -52,12 +52,9 @@ export type RuntimeControl = {
   selectDisabled?: boolean
   /** The runtime this conversation is bound to is disabled or gone. */
   unavailable?: boolean
-  /**
-   * A group chat's member Bots that cannot reply (#3308, #6838), or a Bot's own last reply that
-   * failed (#7045).
-   */
+  /** A Bot's own last reply that failed (#7045). */
   offlineAgent?: {
-    kind: 'offline' | 'signIn' | 'gone' | 'failed'
+    kind: 'failed'
     text: string
     action: { label: string; run: () => void } | null
   }
@@ -146,7 +143,7 @@ export function RuntimeSelector({
     : loading
       ? t('Loading runtimes…')
       : (emptyLabel ?? t('Choose runtime'))
-  const updates = useAgentUpdates(teamId, options, canUpdateTeamAgents)
+  const updates = useAgentUpdates(teamId, options)
   const { fixes, dialogs } = usePickerFixes({
     teamId,
     isTeamAdmin: Boolean(canUpdateTeamAgents),

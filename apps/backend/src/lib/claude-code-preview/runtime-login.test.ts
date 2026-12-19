@@ -329,6 +329,48 @@ test('an Antigravity callback address fits the 4096-character line the runtime r
   expect(acceptsAnswer(doc, callback + 'c'.repeat(4097 - callback.length))).toBe(false)
 })
 
+test('an authorize page replaces the question before it, and takes the code as a plain sign-in does', async () => {
+  const { acceptsAnswer } = await import('./runtime-login-step')
+  const doc = await claimRuntimeLogin('team', 'runtime', 'admin')
+  const { deps } = dependencies()
+  const url = 'https://accounts.google.com/o/oauth2/auth?state=s'
+  const answered = Promise.withResolvers<void>()
+  const finish = Promise.withResolvers<void>()
+
+  deps.exec = async (_target, emit) => {
+    emit({
+      type: 'step',
+      step: {
+        kind: 'choose',
+        message: 'How should it sign in?',
+        options: [{ value: 'google', label: 'Google' }],
+      },
+    })
+    await answered.promise
+    emit({ type: 'authorize', url })
+    await finish.promise
+    emit({ type: 'authenticated' })
+  }
+  deps.input = () => Promise.resolve()
+  const login = performRuntimeLogin(doc, deps)
+
+  while (docs[0]?.step?.kind !== 'choose') await Bun.sleep(5)
+  // The answer to the question marks it submitted, as the app's pick does.
+  await submitLoginCode(docs[0]!, 'google')
+  expect(docs[0]?.codeSubmitted).toBe(true)
+  answered.resolve()
+  while (!docs[0]?.authorizationUrl) await Bun.sleep(5)
+
+  expect(docs[0]?.step).toBeUndefined()
+  expect(publicLogin(docs[0]!)).toMatchObject({ authorizationUrl: url })
+  // The page waits for its own answer; a leftover mark would show "waiting" with no field.
+  expect(publicLogin(docs[0]!).codeSubmitted).toBeUndefined()
+  expect(docs[0]?.codeSubmitted).toBeUndefined()
+  expect(acceptsAnswer(docs[0]!, '4/test-code')).toBe(true)
+  finish.resolve()
+  await login
+})
+
 test('a stepped sign-in takes one answer per step, each checked against that step', async () => {
   const { acceptsAnswer } = await import('./runtime-login-step')
   const doc = await claimRuntimeLogin('team', 'runtime', 'admin')

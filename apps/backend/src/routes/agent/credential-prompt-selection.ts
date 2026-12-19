@@ -25,6 +25,7 @@ export type AgentCredentialAccessSelection = Pick<
   | 'vantaIntegrationIds'
   | 'secureframeIntegrationIds'
   | 'resendIntegrationIds'
+  | 'monidIntegrationIds'
   | 'trelloIntegrationIds'
   | 'figmaIntegrationIds'
   | 'supabaseIntegrationIds'
@@ -40,6 +41,7 @@ export type AgentCredentialAccessSelection = Pick<
   | 'upstashAccountIds'
   | 'cloudflareAccountIds'
   | 'instaboxAccountIds'
+  | 'managedConnectorIds'
   | 'deviceIds'
 >
 
@@ -61,12 +63,10 @@ export function selectAgentCredentials(
 ) {
   const access: Partial<AgentCredentialAccessSelection> = rawAccess ?? {}
 
+  const byInt = (i: { integrationId: string }) => i.integrationId
+
   return {
-    trelloIntegrations: pick(
-      options.trelloIntegrations,
-      access.trelloIntegrationIds,
-      (i) => i.integrationId,
-    ),
+    trelloIntegrations: pick(options.trelloIntegrations, access.trelloIntegrationIds, byInt),
     awsRoles: pick(options.awsRoles, access.awsRoleIds, (role) => role.roleId),
     gcpServiceAccounts: pick(
       options.gcpServiceAccounts,
@@ -159,26 +159,11 @@ export function selectAgentCredentials(
       access.secureframeIntegrationIds,
       (integration) => integration.integrationId,
     ),
-    resendIntegrations: pick(
-      options.resendIntegrations,
-      access.resendIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
-    figmaIntegrations: pick(
-      options.figmaIntegrations,
-      access.figmaIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
-    supabaseIntegrations: pick(
-      options.supabaseIntegrations,
-      access.supabaseIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
-    vercelIntegrations: pick(
-      options.vercelIntegrations,
-      access.vercelIntegrationIds,
-      (integration) => integration.integrationId,
-    ),
+    resendIntegrations: pick(options.resendIntegrations, access.resendIntegrationIds, byInt),
+    monidIntegrations: pick(options.monidIntegrations, access.monidIntegrationIds, byInt),
+    figmaIntegrations: pick(options.figmaIntegrations, access.figmaIntegrationIds, byInt),
+    supabaseIntegrations: pick(options.supabaseIntegrations, access.supabaseIntegrationIds, byInt),
+    vercelIntegrations: pick(options.vercelIntegrations, access.vercelIntegrationIds, byInt),
     canvaIntegrations: pick(
       options.canvaIntegrations,
       access.canvaIntegrationIds,
@@ -234,6 +219,10 @@ export function selectAgentCredentials(
       access.instaboxAccountIds,
       (account) => account.accountId,
     ),
+    managedConnectors:
+      access.managedConnectorIds === undefined
+        ? (options.managedConnectors ?? [])
+        : pick(options.managedConnectors, access.managedConnectorIds, (connector) => connector.id),
     // Only devices usable now are offered to the model; a selected offline one waits.
     devices: pick(options.devices, access.deviceIds, (device) => device.deviceId).filter(
       (device) => device.available,
@@ -263,6 +252,9 @@ const KUBERNETES_KEY_BY_PROVIDER: Record<keyof AgentK8sBindings, keyof SelectedA
 }
 
 const KUBERNETES_CREDENTIAL_KEYS = Object.values(KUBERNETES_KEY_BY_PROVIDER)
+
+/** The credential providers whose selection reaches a Kubernetes cluster. */
+export const CLUSTER_PROVIDERS = Object.keys(KUBERNETES_KEY_BY_PROVIDER)
 
 const CLOUD_CREDENTIAL_KEYS: readonly (keyof SelectedAgentCredentials)[] = [
   ...KUBERNETES_CREDENTIAL_KEYS,

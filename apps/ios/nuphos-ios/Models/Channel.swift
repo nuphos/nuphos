@@ -51,14 +51,13 @@ struct BotPresence: Codable, Hashable, Sendable {
         return String(localized: "bot.presence.note", defaultValue: "\(why) \(next)")
     }
 
-    /// The line above the composer while an agent's computer is away: a Bot's own
-    /// chat says it as its Task does; a group chat names the agent.
+    /// The line above the composer while a Bot's own chat has its computer away, said as its
+    /// Task does. A group chat says nothing: its Bots list shows whether each can reply, and
+    /// only a Bot's owner can bring it back.
     static func offlineStrip(_ agents: [ChannelAgent], botId: String?) -> String? {
-        guard let away = agents.first(where: { $0.presence?.state == "offline" && $0.presence?.reason == "computer_offline" })
+        guard agents.contains(where: { $0.sessionId == botId && $0.presence?.state == "offline" && $0.presence?.reason == "computer_offline" })
         else { return nil }
-        return away.sessionId == botId
-            ? String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
-            : String(localized: "\(away.title)’s computer is offline.")
+        return String(localized: "The computer running this runtime is offline. Open Nuphos on it, or switch to another runtime.")
     }
 }
 
@@ -179,12 +178,14 @@ enum ChannelItem: Equatable, Sendable {
     case record(String)
     /// "Answered in Inbox", under the last answer of a question card.
     case answeredInInbox(ChannelPost)
-    /// Agents in a turn right now.
-    case typing([ChannelAgent])
+    /// Agents in a turn right now, or a 1:1 Bot's compact fallback working line.
+    case typing([ChannelAgent], fallback: Bool = false)
     /// In a Bot's chat: a question the Bot or an agent under it waits on (#1848).
     case question(BotQuestion)
     /// In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it.
     case card(ToolCard)
+    /// Quiet indicator while live voice call messages stay deferred until the call ends.
+    case voiceTranscriptHeld
 }
 
 extension ChannelPost {
@@ -197,7 +198,8 @@ extension ChannelPost {
     /// Posts, the loop guard's lines and the typing bubble, as rows.
     static func items(posts: [ChannelPost], events: [AgentConversationDetail.TimelineEvent],
                       typing: [ChannelAgent], questions: [BotQuestion] = [],
-                      cards: [(at: Date, card: ToolCard)] = []) -> [(id: String, item: ChannelItem)] {
+                      cards: [(at: Date, card: ToolCard)] = [],
+                      fallback: ChannelAgent? = nil) -> [(id: String, item: ChannelItem)] {
         var rows: [(at: Date, id: String, item: ChannelItem)] = []
         var previous: Date?
         for (index, post) in posts.enumerated() {
@@ -231,6 +233,7 @@ extension ChannelPost {
             a.element.at == b.element.at ? a.offset < b.offset : a.element.at < b.element.at
         }.map { (id: $0.element.id, item: $0.element.item) }
         if !typing.isEmpty { sorted.append((id: "typing", item: ChannelItem.typing(typing))) }
+        else if let fallback { sorted.append((id: "typing", item: ChannelItem.typing([fallback], fallback: true))) }
         return sorted
     }
 }

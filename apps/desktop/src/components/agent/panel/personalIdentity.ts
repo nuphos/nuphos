@@ -1,4 +1,5 @@
 import { t } from '../../../i18n/index.ts'
+import { isExplicitOptInPersonal } from '../../../types/personal-credentials.ts'
 
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
 import type { PersonalCredential, PersonalCredentialProvider } from '../../../types'
@@ -109,7 +110,9 @@ export function setAllPersonal(
   return {
     teamIdentity: select ? others : [...others, ...bound],
     personalCredentialIds: select
-      ? rows.filter((row) => !row.identity).map((row) => row.provider)
+      ? rows
+          .filter((row) => !row.identity && !isExplicitOptInPersonal(row.provider))
+          .map((row) => row.provider)
       : [],
   }
 }

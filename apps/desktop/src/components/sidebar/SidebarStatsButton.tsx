@@ -44,7 +44,7 @@ export function SidebarStatsButton({
             onSelect('team.home')
           }
         }}
-        className={`titlebar-no-drag flex size-8 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-[var(--sidebar-overlay-hover)] hover:text-secondary ${selected ? 'bg-[var(--sidebar-overlay-active)] text-secondary' : ''}`}
+        className={`titlebar-no-drag flex size-7 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-[var(--sidebar-overlay-hover)] hover:text-secondary ${selected ? 'bg-[var(--sidebar-overlay-active)] text-secondary' : ''}`}
       >
         <ChartNoAxesColumn className="size-[15px]" strokeWidth={1.5} />
       </button>

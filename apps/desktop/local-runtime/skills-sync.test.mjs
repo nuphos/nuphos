@@ -431,7 +431,6 @@ test('the adapter patch points the bridge and skills sync at the desktop bundle'
 
   assert.ok(patched.startsWith('#!/usr/bin/env node\nasync function nuphosLocalSyncSkills('))
   assert.match(patched, /env\.NUPHOS_MCP_BRIDGE/u)
-  assert.match(patched, /ELECTRON_RUN_AS_NODE/u)
   assert.match(patched, /await nuphosLocalSyncSkills\(params\);/u)
   assert.throws(() => patchDesktopAdapter('nothing to patch'))
 })

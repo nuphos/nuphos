@@ -15,6 +15,7 @@ export {
   verifySonarqubeCredentials,
 } from './sonarqube-request'
 export type { SonarqubeCredentials, SonarqubeRequestDependencies } from './sonarqube-request'
+export { blockedSonarqubeProxyPathReason, proxySonarqubeRequest } from './sonarqube-proxy'
 
 function pageQuery(page: number, pageSize: number): URLSearchParams {
   return new URLSearchParams({ p: String(page), ps: String(pageSize) })

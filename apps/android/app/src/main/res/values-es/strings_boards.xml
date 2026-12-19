@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boards_title">Tableros</string>
+    <string name="boards_empty">Pide en un chat un tablero para tu equipo. Aparecerá aquí.</string>
+    <string name="boards_no_team">Los tableros de tu equipo aparecerán aquí cuando te unas a uno.</string>
+    <string name="boards_pinned">Fijados</string>
+    <string name="boards_all">Todos los tableros</string>
+    <string name="boards_load_failed">No se pudieron cargar los tableros.</string>
+    <string name="boards_folders_failed">No se pudieron cargar las carpetas.</string>
+    <string name="boards_board_failed">No se pudo cargar este tablero.</string>
+    <string name="boards_deleted">Este tablero se eliminó.</string>
+    <string name="boards_reload">Recargar</string>
+</resources>

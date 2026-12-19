@@ -1,4 +1,5 @@
 import { pruneSelectionToAvailable } from '../../../lib/credentialSelection.ts'
+import { isExplicitOptInPersonal } from '../../../types/personal-credentials.ts'
 
 import { EMPTY_CREDENTIAL_ACCESS, EMPTY_CREDENTIAL_OPTIONS } from './constants.ts'
 import { usableDeviceIds } from './credentialSections.ts'
@@ -37,6 +38,7 @@ export function normalizeCredentialAccess(
     vantaIntegrationIds: value?.vantaIntegrationIds ?? [],
     secureframeIntegrationIds: value?.secureframeIntegrationIds ?? [],
     resendIntegrationIds: value?.resendIntegrationIds ?? [],
+    monidIntegrationIds: value?.monidIntegrationIds ?? [],
     trelloIntegrationIds: value?.trelloIntegrationIds ?? [],
     githubInstallationIds: value?.githubInstallationIds ?? [],
     gitlabBindingIds: value?.gitlabBindingIds ?? [],
@@ -50,6 +52,7 @@ export function normalizeCredentialAccess(
     upstashAccountIds: value?.upstashAccountIds ?? [],
     cloudflareAccountIds: value?.cloudflareAccountIds ?? [],
     instaboxAccountIds: value?.instaboxAccountIds ?? [],
+    managedConnectorIds: value?.managedConnectorIds ?? [],
     deviceIds: value?.deviceIds ?? [],
     mcpServerIds: value?.mcpServerIds ?? [],
     ...teamIdentityOf(value),
@@ -83,6 +86,7 @@ export function normalizeCredentialOptions(
     vantaIntegrations: value?.vantaIntegrations ?? [],
     secureframeIntegrations: value?.secureframeIntegrations ?? [],
     resendIntegrations: value?.resendIntegrations ?? [],
+    monidIntegrations: value?.monidIntegrations ?? [],
     trelloIntegrations: value?.trelloIntegrations ?? [],
     githubInstallations: value?.githubInstallations ?? [],
     gitlabBindings: value?.gitlabBindings ?? [],
@@ -96,6 +100,7 @@ export function normalizeCredentialOptions(
     upstashAccounts: value?.upstashAccounts ?? [],
     cloudflareAccounts: value?.cloudflareAccounts ?? [],
     instaboxAccounts: value?.instaboxAccounts ?? [],
+    managedConnectors: value?.managedConnectors ?? [],
     personalCredentials: value?.personalCredentials ?? [],
     devices: value?.devices ?? [],
     mcpServers: value?.mcpServers ?? [],
@@ -131,6 +136,7 @@ export function credentialSelectionSignature(value: AgentCredentialSelection): s
     vantaIntegrationIds: sortedIds(value.vantaIntegrationIds),
     secureframeIntegrationIds: sortedIds(value.secureframeIntegrationIds),
     resendIntegrationIds: sortedIds(value.resendIntegrationIds),
+    monidIntegrationIds: sortedIds(value.monidIntegrationIds ?? []),
     trelloIntegrationIds: sortedIds(value.trelloIntegrationIds),
     githubInstallationIds: sortedIds(value.githubInstallationIds),
     gitlabBindingIds: sortedIds(value.gitlabBindingIds),
@@ -144,6 +150,7 @@ export function credentialSelectionSignature(value: AgentCredentialSelection): s
     upstashAccountIds: sortedIds(value.upstashAccountIds),
     cloudflareAccountIds: sortedIds(value.cloudflareAccountIds),
     instaboxAccountIds: sortedIds(value.instaboxAccountIds),
+    managedConnectorIds: sortedIds(value.managedConnectorIds),
     deviceIds: sortedIds(value.deviceIds),
     mcpServerIds: sortedIds(value.mcpServerIds),
     teamIdentity: sortedIds(value.teamIdentity ?? []),
@@ -192,6 +199,7 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     resendIntegrationIds: (options.resendIntegrations ?? []).map(
       (integration) => integration.integrationId,
     ),
+    monidIntegrationIds: (options.monidIntegrations ?? []).map((i) => i.integrationId),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map(
       (integration) => integration.integrationId,
     ),
@@ -211,11 +219,23 @@ export function allCredentialAccess(options: AgentCredentialOptions): AgentCrede
     upstashAccountIds: (options.upstashAccounts ?? []).map((account) => account.accountId),
     cloudflareAccountIds: (options.cloudflareAccounts ?? []).map((account) => account.accountId),
     instaboxAccountIds: (options.instaboxAccounts ?? []).map((account) => account.accountId),
+    managedConnectorIds: (options.managedConnectors ?? []).map((connector) => connector.id),
     deviceIds: (options.devices ?? []).map((device) => device.deviceId),
-    // Offered to team administrators only.
+    // Static-header servers are admin-only; OAuth servers are visible to all members.
     mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
-    personalCredentialIds: (options.personalCredentials ?? []).map((own) => own.provider),
+    personalCredentialIds: (options.personalCredentials ?? [])
+      .filter((own) => !isExplicitOptInPersonal(own.provider))
+      .map((own) => own.provider),
   }
+}
+
+/** MCP servers that can be used right now: static-header servers plus OAuth servers the caller signed in to. */
+export function usableMcpServerIds(
+  servers: AgentCredentialOptions['mcpServers'] | undefined,
+): string[] {
+  return (servers ?? [])
+    .filter((server) => server.authType !== 'oauth' || server.oauthStatus === 'connected')
+    .map((server) => server.id)
 }
 
 // What a conversation starts with when the user hasn't chosen: All, so ones
@@ -224,6 +244,7 @@ export function defaultCredentialAccess(options: AgentCredentialOptions): AgentC
   return {
     ...allCredentialAccess(options),
     deviceIds: usableDeviceIds(options.devices),
+    mcpServerIds: usableMcpServerIds(options.mcpServers),
     allCredentials: true,
     allDevices: true,
   }

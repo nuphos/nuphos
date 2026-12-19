@@ -26,6 +26,7 @@ export type AgentCredentialSelection = {
   vantaIntegrationIds: string[]
   secureframeIntegrationIds: string[]
   resendIntegrationIds: string[]
+  monidIntegrationIds: string[]
   trelloIntegrationIds: string[]
   githubInstallationIds: string[]
   gitlabBindingIds: string[]
@@ -39,6 +40,7 @@ export type AgentCredentialSelection = {
   upstashAccountIds: string[]
   cloudflareAccountIds: string[]
   instaboxAccountIds: string[]
+  managedConnectorIds: string[]
   deviceIds: string[]
   mcpServerIds: string[]
   /** Providers this conversation acts as the team on, despite the member's Personal Credential. */
@@ -110,6 +112,8 @@ export type AgentCredentialOptions = {
     id: string
     name: string
     url?: string
+    authType?: 'headers' | 'oauth'
+    oauthStatus?: 'not_signed_in' | 'connected' | 'expired'
   }[]
   betterStackIntegrations: {
     integrationId: string
@@ -178,6 +182,12 @@ export type AgentCredentialOptions = {
     label: string
     permission: 'full_access' | 'sending_access'
   }[]
+  monidIntegrations?: {
+    integrationId: string
+    label: string
+    vaultOwnerUserId: string
+    vaultItemName: string
+  }[]
   trelloIntegrations: { integrationId: string; label: string; username: string }[]
   githubInstallations: {
     installationId: string
@@ -220,6 +230,15 @@ export type AgentCredentialOptions = {
   instaboxAccounts: {
     accountId: string
     label: string
+  }[]
+  managedConnectors?: {
+    id: 'monid'
+    label: string
+    status: 'included' | 'exhausted'
+    includedUsd: number
+    spentUsd: number
+    heldUsd: number
+    resetsAt: string
   }[]
   /** The requesting member's own Personal Credentials. */
   personalCredentials: {

@@ -479,7 +479,7 @@ describe('local runtime catalog', () => {
 })
 
 describe('team Box runtime authorization before transport', () => {
-  test('uses the persistent owner, lets only a manager sign in, and denies revoked use, missing membership and forged owner', async () => {
+  test('uses the persistent owner, lets whoever it is shared with sign in, and denies revoked use, missing membership and forged owner', async () => {
     const box = {
       ...device('host', 'box', 'Shared'),
       box: {
@@ -507,15 +507,10 @@ describe('team Box runtime authorization before transport', () => {
       (await resolveLocalRuntimeEndpoint('t1', id, 'teammate', 'transport', shared)).local,
     ).toEqual({ userId: 'host', deviceId: 'box' })
     expect(calls).toEqual(['presence:host'])
-    // An agent acts as whoever signed it in, so one who only uses the Box cannot.
-    await expect(
-      resolveLocalRuntimeEndpoint('t1', id, 'teammate', 'login', shared),
-    ).rejects.toMatchObject({ status: 403, code: 'device_manage_required' })
-    box.access[0]!.managerIds = ['teammate']
+    // Anyone the Box is shared with may sign its agent in.
     expect((await resolveLocalRuntimeEndpoint('t1', id, 'teammate', 'login', shared)).authKey).toBe(
       'control',
     )
-    box.access[0]!.managerIds = []
     calls.length = 0
     await expect(
       resolveLocalRuntimeEndpoint('t2', id, 'teammate', 'transport', shared),
@@ -603,6 +598,8 @@ describe('team Box runtime authorization before transport', () => {
     expect(listed[0]?.local.ownerUserId).toBe('heir')
     expect(listed[0]?.id.startsWith('local_host_box')).toBe(true)
     expect(listed[0]?.label).not.toContain('(shared)')
+    // The team's, not someone else's: run on as one's own.
+    expect(listed[0]?.local.shared).toBeUndefined()
     box.box.teamId = 't2'
     expect(await listOwnLocalRuntimes('t1', 'teammate', shared)).toEqual([])
   })

@@ -88,3 +88,13 @@ test('searching for what the Privacy switch turns off finds Privacy', () => {
   assert.deepEqual(keys('two-factor'), ['account.mfa'])
   assert.deepEqual(keys('no such setting'), [])
 })
+
+const pointAndAskListed = (supported: boolean) =>
+  settingsNavGroups('user', supported)
+    .flatMap((group) => group.items)
+    .some((item) => item.key === 'device.pointAndAsk')
+
+test('Point and Ask is listed only where it runs', () => {
+  assert.equal(pointAndAskListed(false), false)
+  assert.equal(pointAndAskListed(true), true)
+})

@@ -9,6 +9,7 @@ import { MAX_REMINDERS, remindUnanswered } from './channel-unanswered'
 import { agentConversations, agentMessages } from './db/shared'
 import { channelNoticeSender } from './channel-wake'
 import { channelNotice } from './db/channel-notes'
+import { taskReports } from './task-reports'
 
 import type { AgentConversation } from './db'
 
@@ -108,7 +109,8 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('reminders against a real MongoDB
   })
 
   afterAll(async () => {
-    await agentMessages().deleteMany({ sessionId: { $in: channels } })
+    await taskReports().deleteMany({ sessionId: { $in: bots } })
+    await agentMessages().deleteMany({ sessionId: { $in: [...channels, ...bots] } })
     await agentConversations().deleteMany({ sessionId: { $in: [...channels, ...bots] } })
     await closeDb()
   })
@@ -172,6 +174,74 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('reminders against a real MongoDB
       await silentTurnsFrom((await agentConversations().findOne({ sessionId: id }))!, [
         await wakeNotice(channels[1]!),
       ])
+    expect(started).toEqual([])
+  })
+
+  test('child Task: failed report_task reminds once, then notifies parent with read_conversation', async () => {
+    const [parentId, childId] = bots as [string, string]
+    const wakeAt = new Date()
+
+    await agentConversations().updateOne(
+      { sessionId: childId },
+      { $set: { parentSessionId: parentId } },
+    )
+    const wakeMetadata = {
+      version: 1 as const,
+      sender: { type: 'agent' as const, id: parentId, displayName: parentId },
+      source: 'agent.thread' as const,
+      sourceSessionId: parentId,
+      sentAt: wakeAt.toISOString(),
+    }
+
+    await agentMessages().insertMany([
+      {
+        sessionId: childId,
+        userId: owner,
+        index: 0,
+        messageId: 'deleg-1',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Run task.' }],
+        metadata: wakeMetadata,
+        createdAt: wakeAt,
+      },
+      {
+        sessionId: childId,
+        userId: owner,
+        index: 1,
+        messageId: 'deleg-1-reply',
+        role: 'assistant',
+        parts: [
+          { type: 'tool-report_task', state: 'output-error', errorText: 'Failed', input: {} },
+        ],
+        createdAt: new Date(wakeAt.getTime() + 100),
+      },
+    ] as never)
+
+    started = []
+    const child = (await agentConversations().findOne({ sessionId: childId }))!
+
+    await silentTurnsFrom(child, [
+      { id: 'deleg-1', source: 'agent.thread', metadata: wakeMetadata },
+    ])
+    expect(started.map((s) => s.to)).toEqual([childId, parentId])
+    expect(started[1]!.text).toContain('read_conversation')
+
+    // Once a TaskReport is persisted in MongoDB at or after wakeAt, neither reminder nor fallback fires.
+    await taskReports().insertOne({
+      _id: `tr-${run}`,
+      userId: owner,
+      teamId: 'team',
+      sessionId: childId,
+      parentSessionId: parentId,
+      reportId: 'ok-1',
+      status: 'done',
+      summary: 'All set.',
+      createdAt: new Date(wakeAt.getTime() + 500),
+    })
+    started = []
+    await silentTurnsFrom(child, [
+      { id: 'deleg-1', source: 'agent.thread', metadata: wakeMetadata },
+    ])
     expect(started).toEqual([])
   })
 })

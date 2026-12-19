@@ -34,6 +34,8 @@ type AutonomousTurn = {
   finish: () => void
   handleTool: (update: Extract<PreviewAgentUpdate, { kind: 'tool' }>) => void
   toolSteps: () => PreviewToolStep[]
+  /** A steer into the turn: its end notifies even if only Triggers began it. */
+  personJoined?: () => void
   text: string
   reasoning: string
   orderedParts: ReturnType<typeof createPreviewAssistantPartAccumulator>
@@ -203,6 +205,8 @@ export function createClaudeCodeAutonomousUpdateHandler(deps: AutonomousTurnDeps
         turn.reasoning += update.update.update.text
         turn.orderedParts.appendReasoning(update.update.update.text)
         turn.emit({ type: 'reasoning-delta', delta: update.update.update.text })
+      } else if (update.update.update.kind === 'steering') {
+        turn.personJoined?.()
       } else if (update.update.update.kind === 'tool') {
         const toolUpdate = update.update.update
 

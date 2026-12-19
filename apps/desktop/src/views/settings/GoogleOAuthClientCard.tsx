@@ -4,10 +4,12 @@ import { useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { toast } from '../../components/ui/toast'
-import { t } from '../../i18n'
+import { locale, t } from '../../i18n'
 import { useTeamGoogleClientQuery } from '../../lib/query/account'
 import { queryKeys } from '../../lib/query/keys'
+import { GOOGLE_PROVIDERS } from '../../types'
 
+import { nameOf } from './personalCredentials'
 import { LoadFailed } from './shared'
 import { inputClasses } from './styles'
 import { useAdminName } from './useAdminName'
@@ -16,8 +18,12 @@ import type { AtlasTeam, TeamGoogleClient } from '../../types'
 
 export const GOOGLE_CLIENT_GUIDE_URL = 'https://docs.nuphos.ai/connectors/google-workspace'
 
-// The team's own Google OAuth client, which members' Gmail and Google Drive
-// Personal Credentials connect through. The secret is write-only. Where the
+/** Every Google tool members connect through the client, named as Connectors lists them. */
+const googleTools = (type: Intl.ListFormatType) =>
+  new Intl.ListFormat(locale, { type }).format(GOOGLE_PROVIDERS.map(nameOf))
+
+// The team's own Google OAuth client, which members' Google Personal
+// Credentials connect through. The secret is write-only. Where the
 // deployment offers Composio (Nuphos Cloud), members can connect without one,
 // so the client is optional until the team saves it.
 export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
@@ -71,11 +77,12 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
         <p className="mt-1 text-[13px] text-tertiary">
           {optional
             ? t(
-                'Members can connect Gmail, Google Drive and Google Calendar in Connectors through Composio. Add your own Google Cloud OAuth client to connect through it instead.',
+                'Members can connect {tools} in Connectors through Composio. Add your own Google Cloud OAuth client to connect through it instead.',
+                { tools: googleTools('conjunction') },
               )
-            : t(
-                'Members connect Gmail, Google Drive and Google Calendar through your own Google Cloud OAuth client.',
-              )}{' '}
+            : t('Members connect {tools} through your own Google Cloud OAuth client.', {
+                tools: googleTools('conjunction'),
+              })}{' '}
           <button
             type="button"
             className="text-link hover:underline"
@@ -146,9 +153,13 @@ export function GoogleOAuthClientCard({ team }: { team: AtlasTeam }) {
           {savedClientId === undefined
             ? '—'
             : savedClientId
-              ? t('Configured. Connect Gmail, Google Drive or Google Calendar in Connectors.')
+              ? t('Configured. Connect {tools} in Connectors.', {
+                  tools: googleTools('disjunction'),
+                })
               : composio
-                ? t('Not required. Connect Gmail, Google Drive or Google Calendar in Connectors.')
+                ? t('Not required. Connect {tools} in Connectors.', {
+                    tools: googleTools('disjunction'),
+                  })
                 : admin
                   ? t('Not configured. Ask {name} to add one.', { name: admin })
                   : t('Not configured. Ask a team administrator to add one.')}

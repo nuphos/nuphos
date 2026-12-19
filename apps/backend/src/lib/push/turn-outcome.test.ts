@@ -71,6 +71,21 @@ describe('classifyTurn', () => {
     })
   })
 
+  test('a turn its runtime failed under is a failure, though the turn completes', () => {
+    const interrupted = frame({
+      type: 'turn-interrupted',
+      reason: 'error',
+      message: 'Runtime gone',
+    })
+
+    expect(
+      classifyTurn({ frames: [text('Working'), interrupted, complete, done], aborted: false }),
+    ).toEqual({
+      kind: 'failed',
+      cause: 'Runtime gone',
+    })
+  })
+
   test('stalls and non-recoverable pauses fail; recoverable ones stay silent', () => {
     expect(classifyTurn({ frames: [paused('producer-stalled'), done], aborted: true })).toEqual({
       kind: 'failed',

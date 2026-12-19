@@ -43,8 +43,8 @@ description: "邀請隊友、為每個人選擇角色，並清楚了解管理員
 當隊友出現在清單中，且電子郵件下方顯示**已邀請**時，就表示成功了。
 
 <Frame caption="邀請隊友並選擇他們的角色。">
-  <img className="block dark:hidden" src="/zh-Hant/images/shots/members-invite-roles-light.avif" alt="邀請成員對話框，已填入 dana@example.com，加入身分下有編輯者、檢視者與管理員選項，下方是權限清單" />
-  <img className="hidden dark:block" src="/zh-Hant/images/shots/members-invite-roles-dark.avif" alt="邀請成員對話框，已填入 dana@example.com，加入身分下有編輯者、檢視者與管理員選項，下方是權限清單" />
+  <img className="block dark:hidden" src="/zh-Hant/images/shots/members-invite-roles-light.avif" alt="邀請成員對話框，已填入 dana@example.com，加入身分下有編輯者、檢視者與管理員選項" />
+  <img className="hidden dark:block" src="/zh-Hant/images/shots/members-invite-roles-dark.avif" alt="邀請成員對話框，已填入 dana@example.com，加入身分下有編輯者、檢視者與管理員選項" />
 </Frame>
 
 如果沒有收到郵件，請在邀請上按右鍵，選擇**重新寄送郵件**或**複製邀請連結**。此連結只適用於被邀請的電子郵件地址。
@@ -62,10 +62,9 @@ description: "邀請隊友、為每個人選擇角色，並清楚了解管理員
 | 變更團隊名稱與圖片 | 可以 | 可以 | 不可以 |
 | 連接或移除團隊連線、Webhook 與 MCP 伺服器 | 可以 | 不可以 | 不可以 |
 | 使用雲端憑證與 kubeconfig | 可以 | 可以 | 不可以 |
-| 對團隊資料庫執行唯讀查詢 | 可以 | 可以 | 可以 |
-| 管理資料庫變更提案與運作監控 | 可以 | 可以 | 不可以 |
+| 管理運作監控 | 可以 | 可以 | 不可以 |
 | 向 Nuphos 租一台電腦 | 可以 | 不可以 | 不可以 |
-| 編輯看板 | 可以 | 可以 | 不可以 |
+| [編輯看板](/zh-Hant/use/boards) | 可以 | 可以 | 不可以 |
 | 建立與編輯團隊技能 | 可以 | 可以 | 不可以 |
 | 刪除團隊技能 | 可以 | 不可以 | 不可以 |
 | 寫入團隊記憶與團隊指示 | 可以 | 可以 | 不可以 |
@@ -76,8 +75,8 @@ description: "邀請隊友、為每個人選擇角色，並清楚了解管理員
 簡單來說：
 
 - **管理員**可以做編輯者能做的所有事，還能新增或移除團隊連線、管理成員與角色，以及變更團隊設定。只有**團隊擁有者**可以刪除團隊。
-- **編輯者**負責與 Bot 和任務互動，可使用共用的雲端憑證與權杖，管理已連接工具上的資料庫變更與運作監控，並編輯儀表板與看板。
-- **檢視者**可以查看團隊的頁面，並對團隊資料庫執行唯讀查詢，但不能變更連線、儀表板或設定。即使連線僅限自己使用，檢視者也無法取得雲端憑證、kubeconfig 或 GitHub／GitLab 權杖。不過，他們仍可使用其他僅限自己的非雲端連線（例如 Linear 或 Jira），以及自己的個人帳號。
+- **編輯者**負責與 Bot 和任務互動，可使用共用的雲端憑證與權杖，管理已連接工具上的運作監控，並編輯儀表板與看板。
+- **檢視者**可以查看團隊的頁面並與 Bot 對話，但不能變更連線、儀表板或設定。即使連線僅限自己使用，檢視者也無法取得雲端憑證、kubeconfig 或 GitHub／GitLab 權杖。不過，他們仍可使用其他僅限自己的非雲端連線（例如 Linear 或 Jira），以及自己的個人帳號。
 
 <Warning>
   身為管理員，並不代表你能使用其他人的電腦。電腦的存取權只來自該電腦上的分享設定。管理員可以移除團隊向 Nuphos 租用的任何電腦，但除非該電腦已分享給他，否則無法在上面執行工作。請參閱[分享電腦](/zh-Hant/team/share-a-computer)。
@@ -122,7 +121,7 @@ description: "邀請隊友、為每個人選擇角色，並清楚了解管理員
 
 ## 目前還做不到的事
 
-- **自訂角色。** 目前只有三種角色，無法透過勾選個別權限來建立自己的角色。若要限制誰能使用某個連線，請改用該連線的成員清單。請參閱[存取控制](/zh-Hant/security/access-control)。
+- **自訂角色。** 目前只有三種角色，無法透過勾選個別權限來建立自己的角色。若要限制誰能使用某個連線，請讓它維持為個人連接器。請參閱[存取控制](/zh-Hant/security/access-control)。
 - **依 Bot 設定歷史記錄存取權。** 你無法只讓某人存取某個 Bot 的過往聊天。若要將工作分開，請為每個專案使用不同的 Bot。
 
 ## 你的團隊 ID
@@ -136,7 +135,7 @@ description: "邀請隊友、為每個人選擇角色，並清楚了解管理員
     讓隊友在你的電腦上執行他們的任務。
   </Card>
   <Card title="存取控制" icon="lock" href="/zh-Hant/security/access-control">
-    選擇誰可以使用每個連線。
+    讓連線保持個人使用，或分享給團隊。
   </Card>
   <Card title="連接器" icon="plug" href="/zh-Hant/connectors/overview">
     連接團隊已在使用的工具。

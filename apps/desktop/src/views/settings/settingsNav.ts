@@ -8,6 +8,7 @@ import {
   LockKeyhole,
   Monitor,
   MonitorSmartphone,
+  MousePointerClick,
   NotebookPen,
   RefreshCw,
   ScrollText,
@@ -114,6 +115,7 @@ const USER_GROUPS: SettingsNavGroup[] = [
       { key: 'device.appearance', label: t('Appearance'), icon: SunMedium },
       { key: 'device.updates', label: t('Updates'), icon: Download },
       { key: 'device.localExec', label: t('Local exec'), icon: SquareTerminal },
+      { key: 'device.pointAndAsk', label: t('Point and Ask'), icon: MousePointerClick },
       {
         key: 'device.privacy',
         label: t('Privacy'),
@@ -135,8 +137,15 @@ export function settingsScopeOf(section: string): SettingsScope {
   return section.startsWith('account.') || section.startsWith('device.') ? 'user' : 'team'
 }
 
-export function settingsNavGroups(scope: SettingsScope): SettingsNavGroup[] {
-  return scope === 'user' ? USER_GROUPS : TEAM_GROUPS
+/** Point and Ask is listed only where it runs (macOS 14 or later). */
+export function settingsNavGroups(scope: SettingsScope, pointAndAsk = false): SettingsNavGroup[] {
+  if (scope === 'team') return TEAM_GROUPS
+  if (pointAndAsk) return USER_GROUPS
+
+  return USER_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.key !== 'device.pointAndAsk'),
+  }))
 }
 
 export function filterSettingsNavGroups(

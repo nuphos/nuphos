@@ -155,7 +155,7 @@ describe('decision tool module', () => {
     ) as { inputSchema: { properties: { providers: { items: unknown } } } }
     const items = JSON.stringify(definition.inputSchema.properties.providers.items)
 
-    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's Gmail/)
+    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's own Google account/)
     expect(items).toContain('"aws"')
     expect(items).not.toMatch(/"enum":\[[^\]]*"gcp"/)
   })

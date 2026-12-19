@@ -69,6 +69,32 @@ class WhisperTransportTest {
             }
         } finally { file.delete() }
     }
+    @Test fun accessCheckAsksTheTeamsRouteAndAcceptsNoContent() = runTest {
+        val calls = SyntheticCalls(204, "")
+        NuphosWhisperTransport(calls).checkAccess("fixture-nuphos-token", "team-A")
+        val request = calls.requests.single()
+        assertEquals("GET", request.method)
+        assertEquals("/teams/team-A/voice-transcriptions/access", request.url.encodedPath)
+        assertEquals("Bearer fixture-nuphos-token", request.header("Authorization"))
+        assertNotNull(request.header("x-atlas-client"))
+    }
+    @Test fun onlyARefusalOfTheTeamOrServerStopsTheRecording() = runTest {
+        for ((status, code, refuses) in listOf(
+            Triple(402, "subscription_required", true), Triple(503, "voice_unavailable", true),
+            Triple(503, "overloaded", false), Triple(404, "not_found", false), Triple(401, "unauthorized", false),
+        )) {
+            val calls = SyntheticCalls(status, """{"error":{"code":"$code","message":"echo secret-token"}}""")
+            val e = runCatching { NuphosWhisperTransport(calls).checkAccess("secret-token", "A") }.exceptionOrNull() as VoiceFailure
+            assertEquals("$status $code", refuses, e.refusesTeam)
+            assertFalse(e.message!!.contains("secret-token"))
+        }
+    }
+    @Test fun slowAccessCheckStopsWaitingAndEndsTheRequest() = runTest {
+        val calls = SyntheticCalls().apply { delay = true }
+        NuphosWhisperTransport(calls).checkAccess("fixture", "A")
+        assertEquals(NuphosWhisperTransport.ACCESS_TIMEOUT_MS, testScheduler.currentTime)
+        assertTrue(calls.canceled)
+    }
     @Test fun cancelStopsUnderlyingUpload() = runTest {
         val calls = SyntheticCalls().apply { delay = true }
         val file = File.createTempFile("synthetic", ".m4a").apply { writeText("audio") }

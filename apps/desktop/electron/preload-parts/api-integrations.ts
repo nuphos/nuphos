@@ -1,4 +1,3 @@
-import type { BindingShare } from '../../src/lib/bindingShare'
 import { ipcRenderer } from 'electron'
 
 import type { BindingAccess } from '../../src/types/k8s-core.ts'
@@ -6,8 +5,7 @@ import type { BindingAccess } from '../../src/types/k8s-core.ts'
 let appShortcutsSuspended = false
 
 export const integrationsApi = {
-  atlasStartTrelloOAuth: (teamId: string, share?: BindingShare) =>
-    ipcRenderer.invoke('atlas:startTrelloOAuth', teamId, share),
+  atlasStartTrelloOAuth: (teamId: string) => ipcRenderer.invoke('atlas:startTrelloOAuth', teamId),
   atlasCancelTrelloOAuth: (teamId: string) => ipcRenderer.invoke('atlas:cancelTrelloOAuth', teamId),
 
   onAgentPlanUpdated: (cb: (payload: { plan: unknown }) => void) => {
@@ -60,9 +58,7 @@ export const integrationsApi = {
     label: string,
     clientId: string,
     clientSecret: string,
-    share?: unknown,
-  ) =>
-    ipcRenderer.invoke('atlas:bindVantaIntegration', teamId, label, clientId, clientSecret, share),
+  ) => ipcRenderer.invoke('atlas:bindVantaIntegration', teamId, label, clientId, clientSecret),
   atlasUnbindVantaIntegration: (teamId: string, integrationId: string) =>
     ipcRenderer.invoke('atlas:unbindVantaIntegration', teamId, integrationId),
   atlasListSecureframeIntegrations: (teamId: string) =>
@@ -73,7 +69,6 @@ export const integrationsApi = {
     region: 'us' | 'uk',
     apiKey: string,
     apiSecret: string,
-    share?: unknown,
   ) =>
     ipcRenderer.invoke(
       'atlas:bindSecureframeIntegration',
@@ -82,7 +77,6 @@ export const integrationsApi = {
       region,
       apiKey,
       apiSecret,
-      share,
     ),
   atlasUnbindSecureframeIntegration: (teamId: string, integrationId: string) =>
     ipcRenderer.invoke('atlas:unbindSecureframeIntegration', teamId, integrationId),
@@ -102,19 +96,14 @@ export const integrationsApi = {
     ipcRenderer.invoke('atlas:listSecureframeTests', teamId, integrationId, failingOnly),
   atlasListNotionIntegrations: (teamId: string) =>
     ipcRenderer.invoke('atlas:listNotionIntegrations', teamId),
-  atlasBindNotionIntegration: (teamId: string, label: string, token: string, share?: unknown) =>
-    ipcRenderer.invoke('atlas:bindNotionIntegration', teamId, label, token, share),
+  atlasBindNotionIntegration: (teamId: string, label: string, token: string) =>
+    ipcRenderer.invoke('atlas:bindNotionIntegration', teamId, label, token),
   atlasUnbindNotionIntegration: (teamId: string, integrationId: string) =>
     ipcRenderer.invoke('atlas:unbindNotionIntegration', teamId, integrationId),
   atlasListUpstashAccounts: (teamId: string) =>
     ipcRenderer.invoke('atlas:listUpstashAccounts', teamId),
-  atlasBindUpstashAccount: (
-    teamId: string,
-    label: string,
-    email: string,
-    apiKey: string,
-    share?: unknown,
-  ) => ipcRenderer.invoke('atlas:bindUpstashAccount', teamId, label, email, apiKey, share),
+  atlasBindUpstashAccount: (teamId: string, label: string, email: string, apiKey: string) =>
+    ipcRenderer.invoke('atlas:bindUpstashAccount', teamId, label, email, apiKey),
   atlasUnbindUpstashAccount: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('atlas:unbindUpstashAccount', teamId, accountId),
   atlasGetUpstashAccountAccess: (teamId: string, accountId: string) =>
@@ -156,8 +145,8 @@ export const integrationsApi = {
     ipcRenderer.invoke('atlas:listResendIntegrations', teamId),
   atlasListTrelloIntegrations: (teamId: string) =>
     ipcRenderer.invoke('atlas:listTrelloIntegrations', teamId),
-  atlasBindResendIntegration: (teamId: string, label: string, apiKey: string, share?: unknown) =>
-    ipcRenderer.invoke('atlas:bindResendIntegration', teamId, label, apiKey, share),
+  atlasBindResendIntegration: (teamId: string, label: string, apiKey: string) =>
+    ipcRenderer.invoke('atlas:bindResendIntegration', teamId, label, apiKey),
   atlasUnbindResendIntegration: (teamId: string, integrationId: string) =>
     ipcRenderer.invoke('atlas:unbindResendIntegration', teamId, integrationId),
   atlasUnbindTrelloIntegration: (teamId: string, integrationId: string) =>
@@ -177,9 +166,7 @@ export const integrationsApi = {
     site: string,
     roleArn: string,
     providerId: string,
-    share?: unknown,
-  ) =>
-    ipcRenderer.invoke('atlas:bindTencentAccount', teamId, label, site, roleArn, providerId, share),
+  ) => ipcRenderer.invoke('atlas:bindTencentAccount', teamId, label, site, roleArn, providerId),
   atlasUnbindTencentAccount: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('atlas:unbindTencentAccount', teamId, accountId),
   atlasListTencentClusters: (teamId: string, accountId: string) =>
@@ -227,17 +214,7 @@ export const integrationsApi = {
     site: string,
     roleArn: string,
     oidcProviderArn: string,
-    share?: unknown,
-  ) =>
-    ipcRenderer.invoke(
-      'atlas:bindAliyunAccount',
-      teamId,
-      label,
-      site,
-      roleArn,
-      oidcProviderArn,
-      share,
-    ),
+  ) => ipcRenderer.invoke('atlas:bindAliyunAccount', teamId, label, site, roleArn, oidcProviderArn),
   atlasUnbindAliyunAccount: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('atlas:unbindAliyunAccount', teamId, accountId),
   atlasListAliyunClusters: (teamId: string, accountId: string) =>
@@ -252,8 +229,8 @@ export const integrationsApi = {
     ipcRenderer.invoke('atlas:listVolcengineAccounts', teamId),
   atlasGetVolcengineOidcInfo: (teamId: string) =>
     ipcRenderer.invoke('atlas:getVolcengineOidcInfo', teamId),
-  atlasBindVolcengineAccount: (teamId: string, label: string, roleTrn: string, share?: unknown) =>
-    ipcRenderer.invoke('atlas:bindVolcengineAccount', teamId, label, roleTrn, share),
+  atlasBindVolcengineAccount: (teamId: string, label: string, roleTrn: string) =>
+    ipcRenderer.invoke('atlas:bindVolcengineAccount', teamId, label, roleTrn),
   atlasUnbindVolcengineAccount: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('atlas:unbindVolcengineAccount', teamId, accountId),
   atlasListHuaweiAccounts: (teamId: string) =>
@@ -265,17 +242,7 @@ export const integrationsApi = {
     domainId: string,
     idpId: string,
     agencyName: string,
-    share?: unknown,
-  ) =>
-    ipcRenderer.invoke(
-      'atlas:bindHuaweiAccount',
-      teamId,
-      label,
-      domainId,
-      idpId,
-      agencyName,
-      share,
-    ),
+  ) => ipcRenderer.invoke('atlas:bindHuaweiAccount', teamId, label, domainId, idpId, agencyName),
   atlasUnbindHuaweiAccount: (teamId: string, accountId: string) =>
     ipcRenderer.invoke('atlas:unbindHuaweiAccount', teamId, accountId),
   atlasListVolcengineClusters: (teamId: string, accountId: string) =>

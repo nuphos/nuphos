@@ -39,7 +39,6 @@ export function WorkspaceMainPane({
 }) {
   const {
     teams,
-    databaseConnectionsByTeam,
     tabs,
     tabBuckets,
     activeTabId,
@@ -164,7 +163,6 @@ export function WorkspaceMainPane({
                           mounted={mountedIds.has(tab.id)}
                           accounts={accounts}
                           firstRunDevForced={firstRunDevForced}
-                          databaseConnections={databaseConnectionsByTeam[tab.scope.teamId]}
                           githubInstallations={
                             githubInstallationsByTeam[tab.scope.teamId] ?? EMPTY_LIST
                           }

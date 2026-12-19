@@ -13,7 +13,7 @@ test('Firebase discovery reuses the Google Cloud connection entry and selection'
   assert.equal(matches.length, 1)
   assert.equal(matches[0].key, 'gcp')
   assert.match(matches[0].name, /Firebase/)
-  assert.match(matches[0].description, /project and app inventory/)
+  assert.match(matches[0].description, /Firebase projects, Hosting/)
 })
 
 test('Firebase credential discovery keeps the existing GCP binding identifiers', () => {
@@ -50,6 +50,11 @@ test('Supabase appears in the Databases catalog only', () => {
     ['databases'],
   )
   assert.equal(groups[0].title, 'Databases')
+
+  const supabase = groups[0].items.find((item) => item.key === 'supabase')
+
+  assert.ok(supabase)
+  assert.doesNotMatch(supabase.description, /read-only/i)
 })
 
 test('Vercel appears in the Cloud catalog only', () => {
@@ -105,4 +110,18 @@ test('stale install callbacks can only reopen known provider keys, never their l
     assert.equal(isAddIntegrationKey(key), true)
   for (const key of [undefined, null, 'GitHub', 'unknown', 'constructor', '__proto__'])
     assert.equal(isAddIntegrationKey(key), false)
+})
+
+test('Databases catalog contains only Upstash and Supabase, never mongodb', () => {
+  const databases = CATALOG.find((category) => category.id === 'databases')
+
+  assert.ok(databases)
+  assert.deepEqual(
+    databases.items.map((item) => item.key),
+    ['upstash', 'supabase'],
+  )
+  assert.equal(
+    CATALOG.flatMap((category) => category.items).some((item) => String(item.key) === 'mongodb'),
+    false,
+  )
 })

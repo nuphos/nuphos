@@ -1,28 +1,58 @@
 ---
 title: "Sentry"
-description: "Connect read-only error investigation without sharing an account password."
+description: "Connect Sentry error investigation with optional write scopes for issue triage, releases, and alerts."
 ---
 
-An Administrator opens **Connectors → Connect → Sentry**, authorizes the requested
-OAuth access for the intended Sentry organization, and returns to Nuphos.
-Select that binding in the conversation that will investigate errors.
+An Administrator opens **Connectors → Connect → Sentry**, chooses whether to
+keep the default read-only grant or enable optional write scopes, authorizes the
+OAuth request for the intended Sentry account, and returns to Nuphos. Select
+that binding in the conversation that will investigate or triage errors.
 
-## Investigation
+## Scopes and blast radius
 
-The Nuphos agent grant is read-only. Ask it to list unresolved issues, inspect
-stack traces and relevant events, or correlate an error with a release and
-repository changes. Do not ask this connection to resolve, delete or otherwise
-mutate Sentry issues.
+New bindings default to read-only scopes (`org:read`, `project:read`,
+`team:read`, `member:read`, `event:read`). Existing read-only bindings stay
+read-only until an Administrator explicitly reconnects Sentry with write scopes
+enabled. `org:admin` and other `*:admin` scopes are never requested.
+
+When an Administrator opts in to write scopes during setup or reconnect, be
+aware of what each scope permits:
+
+- **`event:write`** — resolve, ignore, assign, comment on, and merge issues,
+  including org-wide bulk `PUT /organizations/{org}/issues/` updates that can
+  change many issues in one call. Deleting issues requires `event:admin`, which
+  is never requested.
+- **`project:releases`** — create, update, and delete releases, deploys, and
+  uploaded artifacts such as source maps (which affect regression and
+  "resolved in next release" tracking).
+- **`alerts:write`** (paired with **`alerts:read`**) — create, edit, and delete
+  issue and metric alert rules. This can silence monitoring, and it can attach
+  alert actions that send event data to any integration already installed in the
+  Sentry organization (such as Slack, PagerDuty, webhooks, or Sentry apps).
+
+Important boundaries:
+
+- **No server-side path filter:** Nuphos hands the OAuth access token to the
+  sandbox, and agents call `sentry.io/api/0` directly. Any endpoint within the
+  granted scopes and the connecting user's Sentry role is reachable; confirmation
+  rules in the skill are guidance to the model, not a server-enforced gate.
+- **Shared with everyone who can use the binding:** Optional write scopes apply
+  to every team member who can use the binding (the whole team once it is a
+  shared connector), not only the Administrator who connected it.
 
 Verify access with a bounded read of the expected organization and project.
 Event payloads can contain private application data; restrict the query to the
 incident window and consider who can read the transcript before sharing results.
 
-## Access failures and revocation
+## Access failures, downgrading, and revocation
 
-Check the organization, project permissions and the OAuth account after an
-access error. Reauthorize through the connection flow when needed. Removing
-the binding does not remove Sentry events or copies already in a transcript;
-revoke the provider-side app grant when access should end.
+Check the organization, project permissions, and OAuth account after an access
+error, and reauthorize through **Connectors → Connect → Sentry** when needed.
+Reconnecting the same Sentry account replaces the stored tokens and scopes in
+place, **but does not revoke tokens already handed out**: Sentry exposes no
+OAuth revocation endpoint, so a previously issued write token remains valid
+until it expires (about 30 days) unless you revoke the app grant under
+**Sentry → Settings → Account → Authorized Applications**. Removing the binding
+does not remove Sentry events or copies already in a transcript.
 
 See [Sentry API authentication](https://docs.sentry.io/api/auth/).

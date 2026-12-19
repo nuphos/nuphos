@@ -8,4 +8,8 @@ export const mcpServersApi = {
     window.api.atlasUpdateMcpServer(teamId, serverId, input),
   atlasDeleteMcpServer: (teamId: string, serverId: string) =>
     window.api.atlasDeleteMcpServer(teamId, serverId),
+  atlasStartMcpServerOAuth: (teamId: string, serverId: string) =>
+    window.api.atlasStartMcpServerOAuth(teamId, serverId),
+  atlasDisconnectMcpServerOAuth: (teamId: string, serverId: string) =>
+    window.api.atlasDisconnectMcpServerOAuth(teamId, serverId),
 }

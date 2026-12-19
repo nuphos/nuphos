@@ -68,9 +68,9 @@ test('the whole team: everyone may use it', async () => {
   expect(await connect({ mode: 'team' })).toMatchObject({ memberAllowList: ['*'] })
 })
 
-test('chosen members: they and the member who connects it', async () => {
+test('chosen members from an older client: private to the member who connects it', async () => {
   expect(await connect({ mode: 'members', memberIds: ['u2', 'u3'] })).toMatchObject({
-    memberAllowList: ['u1', 'u2', 'u3'],
+    memberAllowList: ['u1'],
     ownerUserId: 'u1',
   })
 })

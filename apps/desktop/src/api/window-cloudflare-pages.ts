@@ -10,7 +10,6 @@ import type {
   CloudflarePagesLogLine,
   CloudflarePagesProject,
 } from '../types/cloudflare.ts'
-import type { DatabaseConnection } from '../types/database.ts'
 
 export type WindowCloudflarePagesApi = {
   atlasListCloudflarePagesProjects(
@@ -84,11 +83,6 @@ export type WindowCloudflarePagesApi = {
     accountId: string,
     databaseId: string,
   ): Promise<CloudflareD1Database>
-  atlasOpenCloudflareD1InDatabases(
-    teamId: string,
-    accountId: string,
-    databaseId: string,
-  ): Promise<DatabaseConnection>
   atlasDeleteCloudflareD1Database(
     teamId: string,
     accountId: string,

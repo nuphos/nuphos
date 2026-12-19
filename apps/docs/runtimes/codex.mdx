@@ -1,0 +1,101 @@
+---
+title: "Codex"
+description: "Install, sign in to, and run OpenAI's Codex as a Nuphos runtime with ChatGPT, an OpenAI API key, Azure OpenAI, or a custom gateway."
+---
+
+This page helps you install, sign in to, and run **Codex** (`codex`) as a runtime in Nuphos.
+
+A **runtime** is one coding tool installed and signed in on a **computer** — your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where Codex runs
+
+| Computer | Supported | How `codex` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes | Installed for you |
+| **Your laptop or desktop** | macOS, Linux, Windows | Installed by Nuphos when missing, or install manually |
+| **Your own server** | Linux, macOS, or Docker | Installed by Nuphos, manually, or via `ghcr.io/nuphos/runtime:<tag>-codex` |
+
+## Requirements and installation
+
+In Nuphos, Codex requires **Codex CLI 0.155.0 or newer**. Older versions list retired models that ChatGPT sign-ins reject, so Nuphos blocks versions below `0.155.0` until you update.
+
+When you add Codex from **Settings** → **Computers**, Nuphos installs `@openai/codex` via npm when Node.js is available (on Windows without Node.js, Nuphos can install the ChatGPT Microsoft Store app via `winget`, which includes `codex.exe`). To install or update manually:
+
+```bash
+npm install -g @openai/codex
+```
+
+OpenAI also offers a standalone installer script (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`) and Homebrew (`brew install codex`). Nuphos checks your `PATH` and also detects the Codex binary bundled inside `ChatGPT.app` on macOS and Microsoft Store ChatGPT/Codex apps on Windows. If `codex` is installed elsewhere, choose **Locate…** next to Codex under **Not installed** during setup.
+
+## Choose how to sign in
+
+| Method | Best for | Usage tracking in Nuphos |
+| --- | --- | --- |
+| **ChatGPT account** | ChatGPT plans that include Codex | Yes (reports the usage windows and reset times returned by your ChatGPT account) |
+| **OpenAI API key** | Direct OpenAI Platform usage-based billing | No (shows as unknown) |
+| **Custom provider / Azure OpenAI** | Azure OpenAI deployments or an OpenAI-compatible gateway | No (shows as unknown) |
+
+### Sign in with ChatGPT or an OpenAI API key
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
+  </Step>
+  <Step title="Add or open Codex">
+    Choose **+** → **Codex** (or **Sign in to Codex** if already added), or select the dimmed Codex tile and choose **Sign in**.
+  </Step>
+  <Step title="Complete sign-in">
+    - **ChatGPT account:** Follow the one-time device code prompt at `https://auth.openai.com/codex/device` and approve access in your browser. Device-code login must be enabled in your ChatGPT security settings.
+    - **OpenAI API key:** Choose **Sign in with an API key** and paste your `sk-...` key from the OpenAI Platform.
+  </Step>
+</Steps>
+
+You'll know it worked when Codex shows **Online** on the computer's card.
+
+On your own computer, the default Codex runtime links your terminal's `~/.codex/auth.json` login file automatically while keeping its `config.toml` and settings separate from your personal terminal setup. Signing in again on that default runtime updates your shared login.
+
+### Use Azure OpenAI or a custom gateway
+
+- **On this computer (desktop app):** Open Codex's details under **Settings** → **Computers**, choose **Set up** under **Custom provider**, then pick:
+  - **Custom endpoint:** Enter your gateway's **Base URL**, **API key**, and optional **Model IDs**.
+  - **Azure OpenAI:** Enter only your Azure **Resource name** (the part in `https://<resource>.openai.azure.com`), **API key**, and at least one **Deployment name**.
+  Choose **Test connection**, then **Save**. You can also choose the provider directly when adding a new Codex runtime.
+- **On a server or Docker running `nuphos agent`:** Setting `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL`, including an Azure OpenAI `/openai/v1` endpoint) in the operator's environment configures Codex automatically.
+
+### Running Codex in Docker
+
+Use the `ghcr.io/nuphos/runtime:<tag>-codex` image as described in [Use your own server](/runtimes/your-server#run-it-in-docker), then sign in from **Settings** → **Computers** in the Nuphos app.
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model, reasoning effort, and fast mode in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage windows:** For ChatGPT sign-ins, Nuphos displays the rate-limit windows and reset times reported by your ChatGPT account in **Settings** → **Computers**. Exact window structure and shared allowance rules depend on your ChatGPT plan.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) so work moves automatically if Codex runs out of usage.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Nuphos says my Codex version is too old">
+    Nuphos requires Codex **0.155.0 or newer**. Run `npm install -g @openai/codex` (or update the ChatGPT desktop app if Nuphos uses its bundled CLI). `nuphos agent` picks up the update automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
+  </Accordion>
+  <Accordion title="ChatGPT device-code login is blocked">
+    Open your ChatGPT security settings and make sure **device-code login** is enabled, then choose **Sign in again** in Nuphos.
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime when Codex runs out of usage.
+  </Card>
+  <Card title="Runtime offline or needs sign-in" icon="wrench" href="/troubleshooting/runtime-offline">
+    Fix offline computers, expired sign-ins, and proxy settings.
+  </Card>
+</CardGroup>

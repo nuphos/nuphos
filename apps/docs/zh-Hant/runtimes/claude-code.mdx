@@ -1,0 +1,137 @@
+---
+title: "Claude Code"
+description: "在 Nuphos 中安裝、登入與執行 Anthropic Claude Code，支援 Claude 帳號、API 金鑰、Vault token 與自訂供應商。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **Claude Code**（`claude`）作為執行環境。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## Claude Code 可以在哪裡執行
+
+| 電腦 | 是否支援 | `claude` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援 | 已為你預先安裝 |
+| **你的筆電或桌機** | macOS、Linux、Windows | 缺少時由 Nuphos 自動安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux、macOS 或 Docker | 由 Nuphos 安裝、手動安裝，或使用 `ghcr.io/nuphos/runtime:<tag>-claude-code` |
+
+## 系統需求與安裝
+
+Nuphos 搭配最新版 Claude Code 效果最佳。較舊的版本仍可執行，有新版本時 Nuphos 會提示你更新。
+
+從**設定** → **電腦**新增 Claude Code 時，若缺少 `claude`，Nuphos 會自動安裝。若想使用 Anthropic 原生安裝程式手動安裝或更新：
+
+<CodeGroup>
+
+```bash macOS 與 Linux
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+```powershell Windows
+irm https://claude.ai/install.ps1 | iex
+```
+
+</CodeGroup>
+
+Anthropic 也提供 Homebrew（`brew install --cask claude-code`）與 npm（`npm install -g @anthropic-ai/claude-code`）安裝方式。Nuphos 會檢查 `PATH`、`~/.local/bin`、`~/.claude/local`、標準 Homebrew／系統資料夾，以及 Claude 桌面版 App 內附的 CLI（包含 Windows 上的 Microsoft Store 版本）。如果 `claude` 位於其他位置，請在首次設定的**未安裝**清單中選擇 Claude Code 旁的**尋找…**。
+
+## 選擇登入方式
+
+| 方式 | 最適合 | Nuphos 用量追蹤 |
+| --- | --- | --- |
+| **Claude 帳號** | 包含 Claude Code 的個人付費、Team 或 Enterprise Claude 訂閱方案 | 支援（顯示你的 Claude 帳號回報的使用量時段與重設時間） |
+| **Anthropic API 金鑰** | 直接使用 Anthropic Console 按用量計費 | 不支援（顯示為未知） |
+| **Vault token** | 在多台電腦之間共享長效權杖 | 間接讀取（見下方說明） |
+| **自訂供應商** | 相容 Anthropic 的 gateway、Amazon Bedrock、Google Cloud Vertex AI 或 Microsoft Foundry | 不支援（顯示為未知） |
+
+### 使用 Claude 帳號或 API 金鑰登入
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="新增或開啟 Claude Code">
+    選擇 **+** → **Claude Code**（若已加入則選擇**登入 Claude Code**），或選取呈現灰色的 Claude Code 圖示並選擇**登入**。
+  </Step>
+  <Step title="選擇登入方式">
+    - **Claude 帳號：** 選擇**使用 Claude 登入**，在瀏覽器中核准存取；若頁面顯示代碼，請貼回 Nuphos。
+    - **Anthropic API 金鑰：** 選擇**以 API 金鑰登入**，貼上來自 Anthropic Console 的 `sk-ant-...` 金鑰。
+  </Step>
+</Steps>
+
+當電腦卡片上的 Claude Code 顯示為**線上**，就代表成功了。
+
+Nuphos 會在獨立的設定資料夾中執行 Claude Code，因此你個人終端機的 hook、外掛、技能與 `CLAUDE.md` 不會帶入團隊任務。在 macOS 上，筆電預設的 Claude Code 執行環境會自動沿用鑰匙圈中的登入狀態。
+
+<Note>
+  直接在終端機執行 Claude Code 時，若環境變數設定了 `ANTHROPIC_API_KEY`，會優先改走 API 計費而非訂閱方案。在 Nuphos 桌面版 App 中，終端機環境變數不會覆寫執行環境登入，請改透過**登入**或**自訂供應商**管理金鑰。
+</Note>
+
+### 使用 Vault 裡的 token
+
+你可以用儲存在[保險庫](/zh-Hant/security/vault)中的長效權杖登入電腦上的 Claude Code：
+
+<Steps>
+  <Step title="建立權杖">
+    在終端機執行 `claude setup-token` 產生長效權杖。
+  </Step>
+  <Step title="儲存並共享到保險庫">
+    將權杖存到你的[保險庫](/zh-Hant/security/vault)，並將該項目共享給執行 Claude Code 的電腦。
+  </Step>
+  <Step title="選擇權杖">
+    在 Claude Code 的登入對話框中選擇**使用 Vault 裡的 token**，再挑選該保險庫項目。
+  </Step>
+</Steps>
+
+當 Claude Code 顯示為**線上**並在卡片上列出該保險庫項目時，就代表成功了。執行環境每次啟動都會重新讀取該權杖；取消共享項目就會讓執行環境登出。
+
+<Note>
+  Vault token 無法直接查詢 Claude 方案用量，因此 Nuphos 會送出一則只有一個 token 的訊息並從回覆中讀取用量。每次讀取都是真實訊息，因此在閒置的帳號上可能會開啟新的用量時段。
+</Note>
+
+### 使用自訂供應商或雲端平台
+
+- **在這台電腦上（桌面版 App）：** 在**設定** → **電腦**開啟 Claude Code 的詳細資料，在**自訂供應商**下選擇**設定**，輸入 gateway 的**基礎 URL**、**API 金鑰**與選填的模型 ID，接著選擇**測試連線**與**儲存**。新增 Claude Code 執行環境時，也可以直接在**提供者**選擇**自訂端點**。
+- **在執行 `nuphos agent` 的伺服器或 Docker 上：** 操作者環境中的標準 Claude Code 環境變數會自動傳遞，包括：
+  - Anthropic API／gateway：`ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_BASE_URL`
+  - Amazon Bedrock：`CLAUDE_CODE_USE_BEDROCK=1` 搭配 `AWS_REGION` 與 AWS 憑證或 profile
+  - Google Cloud Vertex AI：`CLAUDE_CODE_USE_VERTEX=1` 搭配 `ANTHROPIC_VERTEX_PROJECT_ID`、`CLOUD_ML_REGION` 與 `GOOGLE_APPLICATION_CREDENTIALS`
+  - Microsoft Foundry：`CLAUDE_CODE_USE_FOUNDRY=1` 搭配 `ANTHROPIC_FOUNDRY_RESOURCE` 與 `ANTHROPIC_FOUNDRY_API_KEY`（或 Entra ID 憑證）
+
+### 在 Docker 中執行 Claude Code
+
+請依[使用你自己的伺服器](/zh-Hant/runtimes/your-server#在-docker-中執行)的說明使用 `ghcr.io/nuphos/runtime:<tag>-claude-code` 映像檔。請從 Nuphos App 登入，或改用**使用 Vault 裡的 token**——直接執行 `docker exec … claude auth login` 會把登入寫到容器預設主目錄，而不是執行環境的獨立資料夾，導致執行環境仍處於未登入狀態。
+
+## 模型、用量與限制
+
+- **選擇模型：** 在任務的訊息輸入框選擇模型、推理強度與快速模式；Bot 則在 **Bot 詳細資料** → **執行環境**中設定。
+- **用量時段：** 使用 Claude 帳號登入時，Nuphos 會在**設定** → **電腦**顯示你的 Claude 帳號回報的使用量時段與重設時間。Claude 網頁版、桌面版、行動版與 Claude Code 會依你的 Anthropic 方案共享帳號額度。
+- **備援：** 設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)，在 Claude Code 用量耗盡時自動接手工作。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="Nuphos 提示更新 Claude Code">
+    較舊的 Claude Code 仍會繼續執行。在 Nuphos Desktop 上，有新版本時，訊息輸入框執行環境選單中的 Claude Code 執行環境會顯示**有可用的更新**，選擇它即可更新。你也可以執行上方 Anthropic 的安裝指令（若使用 Claude 桌面版內附 CLI，請更新 Claude App）。
+  </Accordion>
+  <Accordion title="在 Docker 執行 claude auth login 後仍顯示未登入">
+    容器內的 Claude Code 憑證存放在資料磁碟區的獨立設定目錄中。請改從 Nuphos App 的**設定** → **電腦**登入，或使用 Vault token。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="保險庫" icon="lock" href="/zh-Hant/security/vault">
+    安全儲存長效權杖並共享給你的電腦。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    在 Claude Code 用量耗盡時設定備援執行環境。
+  </Card>
+</CardGroup>

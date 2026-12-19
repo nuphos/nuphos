@@ -4,6 +4,7 @@ import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../../api'
 import { Button } from '../../components/ui/button'
 import { t } from '../../i18n'
+import { managedCatalogProps } from '../../lib/managedConnectorFormat'
 import { CATALOG } from '../addIntegrationCatalog'
 import { PERSONAL_CATEGORY, credentialsFor } from '../settings/personalAccounts'
 import { matchingPersonalConnectors, nameOf } from '../settings/personalCredentials'
@@ -20,7 +21,11 @@ import { PersonalConnectors } from './personal-connectors'
 import { InstalledList } from './team-home-installed'
 
 import type { IntegrationPlatformRow } from './team-home-bind'
-import type { PersonalCredentialProvider, GithubInstallation } from '../../types'
+import type {
+  GithubInstallation,
+  ManagedConnectorView,
+  PersonalCredentialProvider,
+} from '../../types'
 import type { AddIntegrationKey, CatalogItem } from '../addIntegrationCatalog'
 
 function summarizeConnection(
@@ -50,6 +55,8 @@ function summarizeConnection(
 
     if (github.length > 0) return { text: githubConnectedSummary(github), attention: false }
   }
+  if (item.key === 'mcp' && installed.length === 1)
+    return { text: `${installed[0].account} · ${installed[0].status}`, attention: false }
 
   return {
     text:
@@ -62,10 +69,12 @@ export function IntegrationCatalog({
   teamId,
   rows,
   visibleRows,
+  managedConnectors = [],
   githubInstallations,
   loading,
   filter,
   onFilterChange,
+  initialPersonalProvider = null,
   onAdd,
   onOpen,
   onOpenSettingsSection,
@@ -73,10 +82,12 @@ export function IntegrationCatalog({
   teamId: string
   rows: IntegrationPlatformRow[]
   visibleRows: IntegrationPlatformRow[]
+  managedConnectors?: ManagedConnectorView[]
   githubInstallations: GithubInstallation[]
   loading: boolean
   filter: string
   onFilterChange: (filter: string) => void
+  initialPersonalProvider?: PersonalCredentialProvider | null
   onAdd: (key: AddIntegrationKey) => void
   onOpen: (rows: IntegrationPlatformRow[]) => void
   onOpenSettingsSection: (section: string) => void
@@ -92,7 +103,7 @@ export function IntegrationCatalog({
     ),
   })).filter((category) => category.items.length > 0 || category.personalItems.length > 0)
   const personal = useMemo(() => matchingPersonalConnectors(searchTerms(filter)), [filter])
-  const [personalProvider, setPersonalProvider] = useState<PersonalCredentialProvider | null>(null)
+  const [personalProvider, setPersonalProvider] = useState(initialPersonalProvider)
   const credentialsQuery = useQuery({
     queryKey: ['catalog-personal-credentials', personalProvider],
     queryFn: () => api.atlasListPersonalCredentials(),
@@ -134,8 +145,6 @@ export function IntegrationCatalog({
 
     return () => setHeader?.(null)
   }, [setHeader, catalogTab, personalProvider])
-  const openPersonalCredentials = (provider: PersonalCredentialProvider) =>
-    setPersonalProvider(provider)
 
   if (personalProvider)
     return (
@@ -174,11 +183,11 @@ export function IntegrationCatalog({
             onFilterChange={onFilterChange}
             installed={installedKeys}
             personal={personal.filter((item) => item.provider in PERSONAL_CATEGORY)}
-            onPickPersonal={openPersonalCredentials}
+            onPickPersonal={setPersonalProvider}
             onPick={(item) => {
               const installed = rows.filter((row) => row.provider === item.key)
 
-              if (item.key === 'github' || item.key === 'linear') openPersonalCredentials(item.key)
+              if (item.key === 'github' || item.key === 'linear') setPersonalProvider(item.key)
               else if (installed.length > 0) onOpen(installed)
               else onAdd(item.key)
             }}
@@ -203,7 +212,7 @@ export function IntegrationCatalog({
           <PersonalConnectors
             teamId={teamId}
             items={personal}
-            onOpenAccount={openPersonalCredentials}
+            onOpenAccount={setPersonalProvider}
             connectedOnly
             hideHeading
           />
@@ -235,7 +244,7 @@ export function IntegrationCatalog({
                 <div className="-mx-2 grid grid-cols-1 gap-x-5 gap-y-0.5 sm:grid-cols-2">
                   {category.items.map((item) => {
                     const installed = rows.filter((row) => row.provider === item.key)
-
+                    const open = () => onAdd(item.key)
                     const personalProvider =
                       item.key === 'github' || item.key === 'linear' ? item.key : null
                     const own =
@@ -260,10 +269,9 @@ export function IntegrationCatalog({
                         }
                         sharingSummary={connectionOwnership(installed, sharing, own ? 1 : 0)}
                         onActivate={
-                          personalProvider
-                            ? () => openPersonalCredentials(personalProvider)
-                            : undefined
+                          personalProvider ? () => setPersonalProvider(personalProvider) : undefined
                         }
+                        {...managedCatalogProps(managedConnectors, item.key, open, installed)}
                         onAdd={onAdd}
                         onOpen={onOpen}
                       />
@@ -275,7 +283,7 @@ export function IntegrationCatalog({
                     hideHeading
                     teamId={teamId}
                     items={category.personalItems}
-                    onOpenAccount={openPersonalCredentials}
+                    onOpenAccount={setPersonalProvider}
                   />
                 )}
               </section>

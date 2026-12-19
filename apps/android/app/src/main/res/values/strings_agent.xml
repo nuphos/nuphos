@@ -2,8 +2,6 @@
     <!-- Runtime chip and picker -->
     <string name="agent_choose_available_runtime">Choose an available runtime</string>
     <string name="agent_choose_runtime">Choose runtime</string>
-    <string name="agent_runtime_for_new_tasks">Runtime for new tasks: %1$s</string>
-    <string name="agent_runtime_for_this_task">Runtime for this task: %1$s</string>
     <string name="agent_close_runtime_picker">Close runtime picker</string>
 
     <!-- Task list -->
@@ -80,7 +78,6 @@
     <string name="agent_first_runtime_starting_body">It will show up here as soon as it is online. This can take a minute or two.</string>
 
     <!-- Runtime list and inventory -->
-    <string name="agent_cloud">Cloud</string>
     <plurals name="agent_runtime_count">
         <item quantity="one">%1$d runtime</item>
         <item quantity="other">%1$d runtimes</item>
@@ -153,8 +150,13 @@
     <string name="agent_unreconciled">A request may have reached the server. Refresh saved state before another change.</string>
     <string name="agent_refresh_runtime">Refresh runtime</string>
     <string name="agent_remove_named">Remove %1$s?</string>
-    <string name="agent_remove_managed_body">This stops the runtime and permanently deletes its files and sign-in. Your task history stays in Nuphos.</string>
     <string name="agent_remove_body">This disconnects the runtime. Your tasks stay in Nuphos.</string>
+    <string name="agent_remove_failed">Could not remove runtime</string>
+    <string name="agent_remove_local_linked_body">This removes %1$s and its settings from %2$s. The CLI sign-in on %3$s is yours and stays.</string>
+    <string name="agent_remove_local_offline_body">%1$s is offline. The runtime leaves this team now, and %2$s deletes it and its sign-in the next time it connects.</string>
+    <string name="agent_remove_local_body">This removes the runtime and its sign-in from %1$s. Your conversation history stays in Nuphos.</string>
+    <string name="agent_remove_box_codex_body">This signs %1$s out on %2$s and deletes its settings there. Tasks on it stop working; their history stays in Nuphos.</string>
+    <string name="agent_remove_box_body">This signs %1$s out on %2$s and deletes its CLI history and settings there. Tasks on it stop working; their history stays in Nuphos.</string>
 
     <!-- Runtime setup sheet -->
     <string name="agent_runtime_details">Runtime details</string>
@@ -177,6 +179,9 @@
     <string name="agent_close">Close</string>
     <string name="agent_signin_title">Sign in to %1$s</string>
     <string name="agent_signin_connected">Connected</string>
+    <string name="agent_signin_signed_in">Signed in</string>
+    <string name="agent_sign_in_again_title">Sign in again?</string>
+    <string name="agent_sign_in_again_body">%1$s is signed out first, and its conversations wait until you finish signing in.</string>
     <string name="agent_signin_own_account">Use your own %1$s account. Your plan\'s usage limits apply.</string>
     <string name="agent_signin_starting_runtime">Starting your runtime…</string>
     <string name="agent_signin_new_runtime_starts">A new runtime takes a moment to start.</string>

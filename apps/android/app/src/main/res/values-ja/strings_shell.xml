@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">文字起こしして編集</string>
     <string name="shell_voice_transcribe_send">文字起こしして送信</string>
     <string name="shell_voice_subscription">音声入力は Nuphos のサブスクリプションに含まれています。</string>
+    <string name="shell_voice_not_on_server">このサーバーでは音声入力を利用できません。</string>
     <string name="shell_voice_prompt_save_failed">プロンプトを保存できませんでした。</string>
     <string name="shell_voice_prompt">文字起こしのプロンプト</string>
     <string name="shell_voice_reset_prompt">プロンプトをリセット</string>
@@ -166,4 +167,10 @@
     <string name="shell_use_recovery_code">リカバリーコードを使う</string>
     <string name="shell_use_authenticator">認証アプリを使う</string>
     <string name="shell_verifying">確認中…</string>
+    <string name="shell_auth_mfa_invalid">このコードは無効です。確認して、もう一度お試しください。</string>
+    <string name="shell_auth_mfa_too_many">誤ったコードが多すぎます。しばらく待ってから、もう一度お試しください。</string>
+    <string name="shell_two_factor_recovery_body">2 要素認証をオンにしたときに保存したリカバリーコードを 1 つ入力してください。</string>
+    <string name="shell_step_up_title">本人確認</string>
+    <string name="shell_step_up_body">続行するには認証アプリのコードを入力してください。</string>
+    <string name="shell_step_up_continue">続行</string>
 </resources>

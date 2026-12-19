@@ -1,10 +1,8 @@
-import { X as XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../../api'
 import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
-import { IconButton } from '../../components/ui/icon-button'
 import { toast } from '../../components/ui/toast'
 import { t } from '../../i18n'
 import { refreshMcpServers } from '../../lib/query/mcp-servers'
@@ -12,73 +10,13 @@ import { Field } from '../settings/shared'
 import { inputClasses } from '../settings/styles'
 
 import { draftOf, inputOf, updateDraftUrl } from './mcpServerEditorDraft'
+import { HeaderFields, OAuthAdvancedFields } from './McpServerEditorFields'
+import { mcpServerAuthType } from './mcpServerStatus'
 
-import type { Draft, HeaderRow, McpServerEditorTarget } from './mcpServerEditorDraft'
+import type { McpServerAuthType } from '../../types/mcp-servers'
+import type { Draft, McpServerEditorTarget } from './mcpServerEditorDraft'
 
 export type { McpServerEditorTarget }
-
-function HeaderFields({
-  headers,
-  onChange,
-}: {
-  headers: HeaderRow[]
-  onChange: (headers: HeaderRow[]) => void
-}) {
-  const setHeader = (index: number, patch: Partial<HeaderRow>) =>
-    onChange(headers.map((h, i) => (i === index ? { ...h, ...patch } : h)))
-
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-[12.5px] font-medium text-secondary">{t('Headers')}</legend>
-      <p className="mb-2 text-[12px] text-tertiary">
-        {t(
-          'Sent with every request, e.g. Authorization: Bearer <key>. Values are stored encrypted and never shown again.',
-        )}
-      </p>
-      <div className="space-y-2">
-        {headers.map((header, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <div className="w-2/5 shrink-0">
-              <input
-                value={header.name}
-                onChange={(e) => setHeader(index, { name: e.target.value, saved: false })}
-                placeholder="Authorization"
-                aria-label={t('Header name')}
-                className={inputClasses}
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <input
-                type="password"
-                value={header.value}
-                onChange={(e) => setHeader(index, { value: e.target.value })}
-                placeholder={header.saved ? t('Saved. Leave blank to keep it.') : 'Bearer …'}
-                aria-label={t('Header value')}
-                className={inputClasses}
-              />
-            </div>
-            <IconButton
-              label={t('Remove header')}
-              icon={<XIcon />}
-              onClick={() => onChange(headers.filter((_, i) => i !== index))}
-            />
-          </div>
-        ))}
-      </div>
-      {headers.length < 10 && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="mt-2"
-          onClick={() => onChange([...headers, { name: '', value: '', saved: false }])}
-        >
-          + {t('Add header')}
-        </Button>
-      )}
-    </fieldset>
-  )
-}
 
 export function McpServerEditorDialog({
   teamId,
@@ -93,15 +31,20 @@ export function McpServerEditorDialog({
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(target))
   const [saving, setSaving] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [openedFor, setOpenedFor] = useState<McpServerEditorTarget>(target)
 
   if (target !== openedFor) {
     setOpenedFor(target)
     setDraft(draftOf(target))
     setSaving(false)
+    setAdvancedOpen(false)
   }
 
   const originalUrl = target && target !== 'new' ? target.url : undefined
+  const originalAuthType: McpServerAuthType | undefined =
+    target && target !== 'new' ? mcpServerAuthType(target) : undefined
+  const switchingAuthType = originalAuthType !== undefined && draft.authType !== originalAuthType
 
   async function save() {
     const input = inputOf(draft, originalUrl)
@@ -172,10 +115,68 @@ export function McpServerEditorDialog({
             className={inputClasses}
           />
         </Field>
-        <HeaderFields
-          headers={draft.headers}
-          onChange={(headers) => setDraft({ ...draft, headers })}
-        />
+        <div>
+          <div className="mb-1.5 text-[12.5px] font-medium text-secondary">
+            {t('Authentication')}
+          </div>
+          <div
+            role="radiogroup"
+            aria-label={t('Authentication')}
+            className="grid grid-cols-2 gap-1 rounded-lg border border-line-control/70 bg-surface-sunken p-1"
+          >
+            {(
+              [
+                ['headers', t('Static headers')],
+                ['oauth', t('Browser sign-in')],
+              ] as const
+            ).map(([value, label]) => {
+              const selected = draft.authType === value
+
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setDraft({ ...draft, authType: value })
+                    if (value !== 'oauth') setAdvancedOpen(false)
+                  }}
+                  className={`rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
+                    selected ? 'bg-surface text-main shadow-sm' : 'text-secondary hover:text-main'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-1.5 text-[12px] text-tertiary">
+            {draft.authType === 'oauth'
+              ? t('Each person signs in with their own account.')
+              : t('Managed by team admins; shared across team conversations.')}
+          </p>
+          {switchingAuthType && (
+            <p className="mt-1.5 text-[12px] text-warning">
+              {draft.authType === 'oauth'
+                ? t('Switching removes the saved headers.')
+                : t("Switching removes everyone's sign-ins.")}
+            </p>
+          )}
+        </div>
+        {draft.authType === 'headers' ? (
+          <HeaderFields
+            headers={draft.headers}
+            onChange={(headers) => setDraft({ ...draft, headers })}
+          />
+        ) : (
+          <OAuthAdvancedFields
+            draft={draft}
+            expanded={advancedOpen}
+            onToggle={() => setAdvancedOpen((open) => !open)}
+            onChange={(patch) => setDraft({ ...draft, ...patch })}
+          />
+        )}
       </div>
     </Modal>
   )

@@ -136,6 +136,7 @@ describe('"All credentials" and custom MCP servers', () => {
     const loaded = await selectedConversationMcpServers({
       conversationId: 'admin-conv',
       teamId: 'team-1',
+      actorUserId: 'admin-1',
       agentRuntime: 'codex',
     })
 
@@ -154,6 +155,7 @@ describe('"All credentials" and custom MCP servers', () => {
     const loaded = await selectedConversationMcpServers({
       conversationId: 'member-conv',
       teamId: 'team-1',
+      actorUserId: 'member-1',
       agentRuntime: 'codex',
     })
 

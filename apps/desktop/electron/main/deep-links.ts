@@ -209,9 +209,21 @@ export function handleDeepLink(url: string) {
   }
 }
 
-/** Opens a new task with the prompt and files in its composer, as an agent-chat link would. */
-export function openAgentChat(payload: agentChatDeepLink.AgentChatDeepLinkPayload) {
-  queueDeepLink('deep-link:agent-chat', payload)
+/**
+ * Opens a new task with the prompt and files in its composer, as an agent-chat link would.
+ * `quiet` leaves the window where it is, for a question asked from another app; a window
+ * opens only when there is none.
+ */
+export function openAgentChat(payload: agentChatDeepLink.AgentChatDeepLinkPayload, quiet = false) {
+  if (!quiet) {
+    queueDeepLink('deep-link:agent-chat', payload)
+
+    return
+  }
+  const hooks = app.isReady() ? windowHooks : null
+  const win = hooks && (hooks.focusedAppWindow() ?? hooks.showMainWindow())
+
+  delivery.enqueue('deep-link:agent-chat', payload, deepLinkTarget(win))
 }
 
 /**

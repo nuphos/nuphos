@@ -51,10 +51,10 @@ the same Kubernetes tooling it uses everywhere else. Ask it things like:
 
 ## Permissions & authorization
 
-Team Administrators connect this binding. A private connection can only be
-used, changed or removed by its owner; any other connection can also be used,
-changed and removed by an Administrator. See
-[member lists](/security/access-control). Select the connection for the
+Team Administrators connect this binding. A new connection is a personal connector: only the member who connected it
+can use it, switch it to a shared connector or remove it. A shared connector
+can be used by every team member except Viewers, and any Administrator can
+remove it. See [Access control](/security/access-control). Select the connection for the
 conversation before asking the agent to use it. Provider permissions remain the
 outer limit, regardless of the prompt or permission mode.
 
@@ -65,7 +65,7 @@ Destructive or high-risk cloud changes wait for your approval, and individual ac
 - Linode tokens can carry an **expiry date** — a reasonable extra safety net;
   just remember to rotate the binding before it lapses.
 - To keep environments separate, create one token per purpose and connect them
-  as separate bindings, each with its own allow-list.
+  as separate bindings, so each can be a personal or shared connector on its own.
 
 A personal access token is a long-lived credential until its configured expiry
 or revocation; it is not automatically made one-hour-only by Nuphos. Agent

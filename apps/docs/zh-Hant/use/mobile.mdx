@@ -1,6 +1,6 @@
 ---
 title: "手機 App"
-description: "在 iPhone 或 Android 上使用 Nuphos：登入、追蹤你的 Bot、回覆收件匣，並管理你登入的裝置。"
+description: "在 iPhone 或 Android 上使用 Nuphos：登入、追蹤你的 Bot、瀏覽看板、回覆收件匣，並管理你登入的裝置。"
 ---
 
 Nuphos 手機 App 讓你在離開辦公桌時，也能跟上你的 Bot。你的 Bot 會繼續在它們的電腦上工作，而你用手機回覆它們。
@@ -32,16 +32,43 @@ Nuphos 手機 App 讓你在離開辦公桌時，也能跟上你的 Bot。你的 
 
 當你看到與電腦上相同的團隊、[Bot](/zh-Hant/concepts#bot) 與[任務](/zh-Hant/concepts#任務)時，就代表成功了。
 
-{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks and Inbox pages */}
+{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks, Inbox and Boards pages */}
 
 ## 你可以在手機上做什麼
 
 - **與你的 Bot 對話。** 開啟 Bot 的聊天並傳送訊息，就像在電腦上一樣。
+- **用說的代替打字。** 在聊天中點一下麥克風，你說的話就會變成文字。語音輸入隨 Nuphos 訂閱提供。如果你的團隊還沒有訂閱，App 會在錄音前告訴你。在 iPhone 與 iPad 上，App 也會顯示方案，管理員可以[直接在那裡訂閱](/zh-Hant/billing#在-iphone-或-ipad-上訂閱)。在[自架伺服器](/zh-Hant/developers/self-host#維運與升級)上，伺服器管理員開啟後即可使用。
+- **聆聽回覆。** 長按已完成的回覆，再點一下 **朗讀**，即可用手機內建的語音朗讀。點聊天室上方的停止按鈕，或再次長按該回覆並點一下 **停止朗讀**，即可停止。內容不會傳送到伺服器；離開聊天室或拔除耳機時會自動停止。
+- **與 Bot 即時語音通話（iOS）。** 在 1:1 Bot 聊天室中，輸入框為空時點一下聲波按鈕即可開始即時語音通話。口說請求與 Bot 的完整回覆會在通話結束後展開顯示在聊天紀錄中，待回答的問題卡在通話期間仍可操作。即時語音通話隨 Nuphos 訂閱提供，並共用團隊的每月語音分鐘數（管理員可[在 iPhone 或 iPad 上訂閱](/zh-Hant/billing#在-iphone-或-ipad-上訂閱)）。在[自架伺服器](/zh-Hant/developers/self-host#維運與升級)上，伺服器管理員設定好即時語音後才會顯示通話按鈕。
 - **開始新的工作。** 建立新的 Bot、任務或[群組聊天](/zh-Hant/concepts#群組聊天)。
 - **追蹤任務。** 查看它的進度，並在它工作時傳送更正。
+- **瀏覽團隊看板。** 開啟 **看板** 分頁，即可依團隊共用順序查看已釘選的看板與資料夾，在隔離的沙盒中開啟並重新載入看板。編輯者與管理員也可以為團隊釘選或取消釘選看板。請見[看板](/zh-Hant/use/boards#在手機-app-中使用看板)。
 - **查看桌面。** 觀看並操控 Nuphos 提供的[電腦](/zh-Hant/concepts#電腦)的桌面，或在 Nuphos 開著時查看你的 Mac 自己的螢幕。
   只有你本人能從手機或登入同一個帳號的另一台電腦開啟你 Mac 的螢幕，而且不需要 Mac 密碼。
   macOS 會一次性詢問螢幕錄製與輔助使用權限，且在你的手機取得控制期間，你的 Mac 會顯示提示。
+- **管理連接器。** 開啟 **連接器**，連接你自己的帳號（例如 GitHub、Gmail 或 Outlook），並查看團隊已連接的服務。
+  只有管理員能連接團隊的連接器。請參閱[連接器](/zh-Hant/connectors/overview)。
+- **為執行環境登入。** 開啟 **電腦與執行環境**，即可為你擁有的任何線上電腦登入執行環境（如果你是管理員，也可登入團隊執行環境）。登入 Antigravity 時，可以直接在手機上選擇 Google 帳號、Gemini API 金鑰或 Google Cloud 專案。
+
+## 將 Nuphos 設為預設助理（Android）
+
+在 Android 上，你可以把 Nuphos 設為手機的預設數位助理。這樣使用系統的助理手勢（例如長按電源鍵）時，就會開啟 Nuphos 並直接開始語音輸入。
+
+<Steps>
+  <Step title="開啟助理設定">
+    在手機上開啟 **設定**，再依序進入 **應用程式**、**預設應用程式** 與 **數位助理應用程式**。部分手機的名稱不同，或放在手勢或側鍵設定底下。
+  </Step>
+  <Step title="選擇 Nuphos">
+    在清單中點一下 **Nuphos**。
+  </Step>
+  <Step title="喚起助理">
+    使用手機的助理手勢。Nuphos 會開啟新的任務並開始聆聽。Android 第一次詢問時，請允許使用麥克風。
+  </Step>
+</Steps>
+
+看到新任務開啟並正在錄音時，就代表成功了。你說的話會變成訊息框中的文字，在你點一下 **傳送** 之前不會送出，所以你可以先修正聽錯的字。如果你不允許使用麥克風，訊息框會以空白開啟，你可以改用打字。
+
+你必須已登入 Nuphos，並已選擇團隊、同意 AI 告知事項。如果尚未完成，或螢幕處於鎖定狀態，Nuphos 會等你登入或解鎖。它最多等待 30 秒，之後就會捨棄這次請求，因此語音輸入不會在稍後自行開始。逾時後請再喚起一次助理。任務正在開啟時再次喚起，不會建立第二個任務。Nuphos 不會讀取你螢幕上的內容。
 
 ## 回覆你的收件匣
 
@@ -63,6 +90,52 @@ Nuphos 手機 App 讓你在離開辦公桌時，也能跟上你的 Bot。你的 
 
 {/* manual-shot: mobile-android-inbox — the Android app Inbox page with one open question and its Snooze and Dismiss buttons */}
 
+## 在手機上查看 Bot 委派的任務
+
+Bot 把比較大的工作交給任務後，這個任務會在背景執行，不會發送推播通知。你可以從手機查看它的進度。
+
+<Steps>
+  <Step title="開啟 Bot 的聊天">
+    開啟你和 Bot 的聊天。
+  </Step>
+  <Step title="開啟 Bot 詳細資料">
+    點一下聊天最上方的 Bot 名稱，開啟 **Bot 詳細資料**。
+  </Step>
+  <Step title="開啟任務">
+    在 **子任務** 底下點一下任務即可開啟。
+  </Step>
+</Steps>
+
+任務的聊天開啟並顯示最新進度時，就代表成功了。
+
+Bot 在訊息中提到某個任務時，訊息會以卡片顯示該任務目前的狀態。點一下卡片即可開啟任務。你無法開啟的任務，卡片會顯示 **項目無法使用**。
+
+想了解桌面版會顯示什麼，以及隊友和你的公開 Bot 聊天時會看到什麼，請見[查看 Bot 委派的任務](/zh-Hant/use/bots#查看-bot-委派的任務)。
+
+## 為執行環境登入
+
+當線上電腦上的執行環境要求你登入時，你可以直接從 iPhone、iPad 或 Android 完成登入。
+
+<Steps>
+  <Step title="開啟電腦與執行環境">
+    前往 **電腦與執行環境**。
+  </Step>
+  <Step title="選取執行環境">
+    點一下線上電腦上需要登入的執行環境，再點一下 **登入**。
+  </Step>
+  <Step title="選擇登入方式">
+    依照該執行環境顯示的步驟操作。針對 **Antigravity**，執行環境會讓你三選一：
+
+    - **Google 帳號**（**Google account**）：在瀏覽器開啟 Google 登入頁面並核准存取。
+    - **Gemini API 金鑰**（**Gemini API key**）：選擇 **Google Gemini API** 或自訂閘道（**A gateway that serves it**，並填入 **Base URL**），再於隱藏輸入框中輸入金鑰。
+    - **Google Cloud**：輸入 **Google Cloud project ID** 與 **Location**（例如 `global` 或 `us-central1`），接著選擇該電腦上既有的 `gcloud` 應用程式預設憑證（Application Default Credentials），或在隱藏輸入框中貼上單行 JSON 格式的服務帳號金鑰（**Service account key (JSON on one line)**）。
+  </Step>
+</Steps>
+
+當 App 顯示該執行環境已就緒，就代表成功了。如果金鑰或專案遭到拒絕，登入流程會停止並讓你再試一次。你的選擇會私密保存在該台電腦上；之後改用 Google 帳號登入會移除先前儲存的金鑰或 Google Cloud 設定。
+
+關於 Antigravity 的所有登入方式，請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
+
 ## 在 Apple Watch 上聊天
 
 你可以在已配對、執行 watchOS 11 或更新版本的 Apple Watch 上閱讀並傳送訊息。你需要包含手錶 App 的 iPhone 版 Nuphos。
@@ -70,14 +143,18 @@ Nuphos 手機 App 讓你在離開辦公桌時，也能跟上你的 Bot。你的 
 
 1. 如果手錶上沒有 Nuphos，請在 iPhone 上開啟 **Watch**。點一下 **My Watch**，若看到 **Apps** 就開啟它。在 **Available Apps** 下找到 Nuphos，然後點一下 **Install**。
 2. 在 iPhone 的 Nuphos 中登入並選擇你的團隊。點一下你的大頭貼，開啟 **Apple Watch**，然後點一下 **Enable sync**。同步預設為關閉。
-3. 在手錶上開啟 Nuphos。轉動 Digital Crown 瀏覽 Bot，點一下頭像即可閱讀聊天。用最後一頁在群組聊天與 Bot 之間切換。
+3. 在 iPhone 的 **Show on watch** 選擇是否顯示收件匣、Bot 和群組聊天。在手錶上左右滑動即可切換已開啟的頁面。轉動數位錶冠瀏覽，點一下名稱開啟聊天。
 4. 輸入訊息，並在傳送前確認收件對象與內容。群組中的每個人都看得到你在那裡傳送的內容。離開聊天會清除你的草稿。
 
-在 Bot 聊天中，你也可以用一個或多個選項回答簡單的問題。核准、附件與其他類型的問題請使用手機。
+請至少保留一個頁面。在收件匣中，你可以回答問題、填寫表單、回覆核准請求，也可以稍後再處理或跳過問題。涉及機密、連線、附件或手錶無法完整顯示的內容時，請使用手機。
 手錶上的群組聊天只會顯示文字與傳送者名稱。
 
 若要停止分享，請在 iPhone 的 Nuphos 中開啟 **Apple Watch**，然後點一下 **Stop sync**。
 切換團隊、重新登入或重新啟動手機 App 之後，請再次開啟同步。如果你自行架設 Nuphos，請使用 HTTPS 伺服器位址。變更位址後，請先重新登入該伺服器，再啟用同步。
+
+## 切換團隊
+
+在手機上，點一下你的大頭貼以開啟 **帳號**。在 **團隊** 下選擇 **切換團隊**，然後點選你要的團隊，或選擇 **建立或加入團隊**。如果你還沒有加入任何團隊，這裡只會有 **建立或加入團隊**。點一下目前的團隊，可以查看它的詳細資料與成員。
 
 ## 查看你登入的裝置
 

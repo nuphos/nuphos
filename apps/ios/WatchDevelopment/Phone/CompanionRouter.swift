@@ -25,7 +25,7 @@ final class CompanionRouter {
         let write: Write?
         let payload: Data
         switch query.live {
-        case .directory, .groups, .choose: return .failure(.changed)
+        case .directory, .groups, .choose, .inbox, .inboxAct: return .failure(.changed)
         case .status:
             return .target(destination.target)
         case .read, .questions:

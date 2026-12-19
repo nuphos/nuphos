@@ -1,16 +1,24 @@
 import SwiftUI
 
-/// The team's connectors: what is bound, grouped the way the desktop's
-/// catalog groups it, plus the "Add connector" entry point. Administrators
-/// can connect from here; everyone else reads.
+/// Connectors, as #6415 lays them out: one catalog of the member's own accounts and the team's
+/// connectors, filtered by category chips and search, each row with a capsule that says where it
+/// stands. "N connected" opens what is connected; a row opens the service's own page, where its
+/// accounts are managed. Administrators connect team connectors from here; everyone else reads
+/// who can on the team rows they cannot connect.
 struct ConnectorsPage: View {
     @Environment(AgentStore.self) private var store
     @Environment(ConnectorsStore.self) private var connectors
 
-    @State private var adding = false
+    @State private var search = ""
+    @State private var category: Connector.Category?
+    @State private var formTarget: Connector?
 
     private var team: Team? { store.selectedTeam }
-    private var canConnect: Bool { team?.isAdministrator == true }
+    private var teamId: String { team?.id ?? "" }
+
+    private var rows: [ConnectorCatalog.Row] {
+        ConnectorCatalog.rows(personal: connectors.personal ?? [], inventory: connectors.inventory, teamId: teamId)
+    }
 
     var body: some View {
         @Bindable var connectors = connectors
@@ -18,9 +26,29 @@ struct ConnectorsPage: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.canvas)
-            .sheet(isPresented: $adding) {
-                AddConnectorSheet(teamId: team?.id ?? "")
-                    .environment(connectors)
+            .searchable(text: $search, prompt: "Search connectors")
+            .toolbar {
+                if isLoaded {
+                    ToolbarItem(placement: .primaryAction) {
+                        NavigationLink(value: ConnectorRoute.connections) {
+                            Text("\(ConnectorCatalog.connectedCount(rows)) connected")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.heading)
+                                .lineLimit(1)
+                        }
+                        .accessibilityIdentifier("connectors-connected")
+                    }
+                }
+            }
+            .navigationDestination(for: ConnectorRoute.self) { route in
+                switch route {
+                case .connections: ConnectionsPage(teamId: teamId)
+                case .personal(let key): PersonalConnectorPage(key: key, teamId: teamId)
+                case .team(let key): TeamConnectorPage(key: key, teamId: teamId)
+                }
+            }
+            .navigationDestination(item: $formTarget) { connector in
+                ConnectorFormSheet(connector: connector, teamId: teamId) {}
             }
             .alert(
                 "Couldn't connect",
@@ -32,107 +60,93 @@ struct ConnectorsPage: View {
             }
             // As the page appears and when the team changes, re-read only if the
             // last reading is older than `ConnectorsStore.freshFor`.
-            .task(id: team?.id) {
-                if let id = team?.id { await connectors.load(teamId: id) }
-            }
+            .task(id: team?.id) { await load(force: false) }
+    }
+
+    private func load(force: Bool) async {
+        guard let id = team?.id else { return }
+        await connectors.loadCatalog(teamId: id, force: force)
+    }
+
+    private var isLoaded: Bool { connectors.inventory != nil && connectors.personal != nil }
+
+    private var failure: String? {
+        if connectors.inventory == nil, case .failed(let message) = connectors.phase { return message }
+        if connectors.personal == nil, case .failed(let message) = connectors.personalPhase { return message }
+        return nil
     }
 
     /// A reload failure with a list already on screen keeps the list: the
     /// rows are still true.
     @ViewBuilder
     private var content: some View {
-        if connectors.inventory != nil {
-            list
-        } else if case .failed(let message) = connectors.phase {
+        if isLoaded {
+            catalog
+        } else if let failure {
             ContentUnavailableView {
                 Label("Couldn't load connectors", image: "lucide-wifi-off")
             } description: {
-                Text(message)
+                Text(failure)
             } actions: {
-                Button("Try again") {
-                    if let id = team?.id { Task { await connectors.load(teamId: id, force: true) } }
-                }
-                .buttonStyle(.bordered)
+                Button("Try again") { Task { await load(force: true) } }
+                    .buttonStyle(.bordered)
             }
         } else {
             ProgressView().tint(Theme.muted)
         }
     }
 
-    private var sections: [(category: Connector.Category, connectors: [Connector])] {
-        connectors.inventory?.boundSections ?? []
-    }
-
-    @ViewBuilder
-    private var list: some View {
-        if sections.isEmpty {
-            // A scroll view, so the empty state can be pulled to refresh.
-            ScrollView {
-                ContentUnavailableView {
-                    Label("No connectors yet", image: "lucide-blocks")
-                } description: {
-                    Text(canConnect
-                         ? "Connect a cloud account or an integration so Bots and tasks can work in it."
-                         : "A team administrator can connect cloud accounts and integrations.")
-                } actions: {
-                    if canConnect {
-                        Button("Add connector") { adding = true }
-                            .prominentButton()
-                    }
-                }
-                .containerRelativeFrame(.vertical) { height, _ in height * 0.8 }
-            }
-        } else {
-            List {
-                ForEach(sections, id: \.category) { section in
-                    Section(section.category.title) {
-                        ForEach(section.connectors) { connector in
-                            ForEach(connectors.inventory?.bindings(for: connector) ?? []) { binding in
-                                BindingRow(connector: connector, binding: binding)
+    private var catalog: some View {
+        let sections = ConnectorCatalog.sections(rows, category: category, search: search)
+        // The chips sit in the list's top inset, not above it: the list stays the page's scroll
+        // view, so the navigation bar's scroll edge treats it, not the chips' own scroll view.
+        return Group {
+            if sections.isEmpty {
+                ContentUnavailableView.search(text: search)
+            } else {
+                List {
+                    ForEach(sections, id: \.category) { section in
+                        Section(section.category.title) {
+                            ForEach(section.rows) { row in
+                                NavigationLink(value: row.source == .personal ? ConnectorRoute.personal(row.key) : .team(row.key)) {
+                                    CatalogRowView(row: row, teamId: teamId) { start($0) }
+                                }
                             }
                         }
+                        .listRowBackground(Theme.surface)
                     }
-                    .listRowBackground(Theme.surface)
                 }
-
-                if canConnect {
-                    Section {
-                        Button {
-                            adding = true
-                        } label: {
-                            Label("Add connector", image: "lucide-plus")
-                                .font(.system(size: 15))
-                                .foregroundStyle(Theme.brandText)
-                        }
-                    }
-                    .listRowBackground(Theme.surface)
-                }
+                .scrollContentBackground(.hidden)
             }
-            .scrollContentBackground(.hidden)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            chips.background(Theme.canvas)
         }
     }
-}
 
-private struct BindingRow: View {
-    let connector: Connector
-    let binding: ConnectorBinding
-
-    var body: some View {
-        HStack(spacing: 12) {
-            BrandLogo(name: connector.logo, size: 20)
-                .foregroundStyle(Theme.heading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(binding.label)
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.heading)
-                Text(binding.detail ?? connector.title)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+    /// All, then every category the catalog has rows in. A second tap on a chip goes back to All.
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip(String(localized: "All"), selected: category == nil, id: "all") { category = nil }
+                ForEach(ConnectorCatalog.categories(rows), id: \.self) { item in
+                    chip(item.title, selected: category == item, id: item.rawValue) {
+                        category = category == item ? nil : item
+                    }
+                }
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
         }
-        .padding(.vertical, 2)
+    }
+
+    private func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
+        InboxOption(title: title, primary: selected, height: 32, size: 14, action: action)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("connector-chip-\(id)")
+    }
+
+    private func start(_ connector: Connector) {
+        connectors.start(connector, teamId: teamId) { formTarget = $0 }
     }
 }

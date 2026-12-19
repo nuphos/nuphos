@@ -214,7 +214,7 @@ test('the session-homes job removes a home where the adapter made it', (t) => {
   assert.equal(readdirSync(homes).length, 1)
 })
 
-test('only a machine Nuphos made also runs the panel scripts the backend sends', () => {
+test('every computer runs the panel scripts the backend sends, with their budget', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'bundle-'))
   const bundled = { ...launch, bundle: { ...launch.bundle, root } }
   const node = ['/usr/bin/env', 'ELECTRON_RUN_AS_NODE=1', launch.nodeExecPath]
@@ -224,14 +224,10 @@ test('only a machine Nuphos made also runs the panel scripts the backend sends',
     writeFileSync(path.join(root, 'panel-job.mjs'), '')
     if (process.platform === 'win32') return
 
-    const attachments = [...node, path.join(root, 'attachment-job.mjs')]
-
-    assert.deepEqual(jobsOf(openabEnv(bundled)), { attachments })
-    assert.equal(openabEnv(bundled).OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS, undefined)
-    const env = openabEnv({ ...bundled, ownsMachine: true })
+    const env = openabEnv(bundled)
 
     assert.deepEqual(jobsOf(env), {
-      attachments,
+      attachments: [...node, path.join(root, 'attachment-job.mjs')],
       panel: [...node, '--max-old-space-size=512', path.join(root, 'panel-job.mjs')],
     })
     assert.equal(env.OPENAB_RUNTIME_JOB_MAX_TIMEOUT_MS, '300000')
@@ -425,4 +421,19 @@ test('Antigravity keeps its token where its environment says: the OS keyring, or
   // An added one, or one on a Box, is started with the file its own home keeps.
   assert.equal(env('antigravity', fileLogin).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, '1')
   assert.equal(env('grok', {}).AGY_CLI_FORCE_FILE_TOKEN_STORAGE, undefined)
+})
+
+test('shim agents keep host HOME for session homes while keeping NUPHOS_AGENT_HOME isolated', () => {
+  const agyLaunch = {
+    ...launch,
+    provider: 'antigravity' as const,
+    cliPath: '/usr/local/bin/agy',
+    agentHome: '/data/users/u1/antigravity-home',
+  }
+  const running = agentEnv(agyLaunch)
+  const probing = agentCliEnv(agyLaunch)
+
+  assert.equal(running.HOME, '/Users/me')
+  assert.equal(running.NUPHOS_AGENT_HOME, '/data/users/u1/antigravity-home')
+  assert.equal(probing.HOME, '/data/users/u1/antigravity-home')
 })

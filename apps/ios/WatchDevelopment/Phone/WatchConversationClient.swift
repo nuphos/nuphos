@@ -46,6 +46,12 @@ final class WatchConversationClient: DirectAPI {
         self.session = URLSession(configuration: configuration)
     }
     func stop() { session.invalidateAndCancel() }
+    var teamId: String { tenant.team }
+    func get(_ path: String, query: [String: String]) async throws -> Data { try await call(path, query: query) }
+    func post(_ path: String, body: [String: Any]) async throws -> Data {
+        try await call(path, method: "POST", query: ["teamId": tenant.team],
+                       body: try JSONSerialization.data(withJSONObject: body))
+    }
     deinit { session.invalidateAndCancel() }
 
     private func call(_ path: String, method: String = "GET", query: [String: String] = [:],

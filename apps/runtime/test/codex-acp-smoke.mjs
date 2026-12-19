@@ -237,7 +237,7 @@ try {
     const { nuphos } = request.params.config.mcp_servers
 
     assert.equal(nuphos.args[1], 'http://fixture.invalid/mcp')
-    assert.deepEqual(nuphos.env, { OPENAB_CREDENTIALS_DIR: base })
+    assert.deepEqual(nuphos.env, { OPENAB_CREDENTIALS_DIR: base, NODE_USE_ENV_PROXY: '1' })
     assert.equal(nuphos.tool_timeout_sec, 1800)
     assert.equal(request.params.config.shell_environment_policy.set.OPENAB_CREDENTIALS_DIR, base)
     assert.equal(request.params.config.shell_environment_policy.set.GOMEMLIMIT, '6GiB')

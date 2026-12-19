@@ -117,7 +117,7 @@ class HomeChromeParityFixtureDeviceTest {
                 val path = request.url.encodedPath
                 val body = when {
                     path == "/teams/${team.id}/agent-runtimes" ->
-                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"managed"}]}"""
+                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"external"}]}"""
                     path == "/teams/${team.id}/agent-runtimes/quota" -> """{"quotas":[]}"""
                     path == "/agent/devices" -> """{"devices":[]}"""
                     path == "/teams/${team.id}/favorites" -> """{"entries":[],"revision":0}"""
@@ -272,13 +272,15 @@ class HomeChromeParityFixtureDeviceTest {
         assertEquals("16dp trailing margin", HomeChromeMetrics.TOP_BAR_HORIZONTAL_MARGIN.toFloat(), dp(root.right - actions.right), 1.5f)
         assertEquals("Team and actions capsules vertically aligned", capsule.center.y, actions.center.y, compose.density.density)
 
-        // Floating tab capsule: 272 x 60dp, centred, three 88dp tabs.
-        assertEquals("Tab capsule width == 272dp", HomeChromeMetrics.TAB_BAR_WIDTH.toFloat(), dp(bar.width), 0.75f)
+        // Floating tab capsule: 360 x 60dp, or the screen less 12dp each side, centred, four equal tabs.
+        val barWidth = minOf(HomeChromeMetrics.TAB_BAR_WIDTH.toFloat(), dp(root.width) - 2 * HomeChromeMetrics.TAB_BAR_MARGIN)
+        assertEquals("Tab capsule width", barWidth, dp(bar.width), 0.75f)
         assertEquals("Tab capsule height == 60dp", HomeChromeMetrics.TAB_BAR_HEIGHT.toFloat(), dp(bar.height), 0.75f)
         assertEquals("Tab capsule centred", root.center.x, bar.center.x, compose.density.density)
-        for (route in listOf("chats", "agent", "inbox")) {
+        val tabWidth = (barWidth - 2 * HomeChromeMetrics.TAB_BAR_PADDING) / 4
+        for (route in listOf("chats", "agent", "inbox", "boards")) {
             val tab = compose.onNodeWithTag("home-tab-$route").fetchSemanticsNode().boundsInRoot
-            assertEquals("$route tab width == 88dp", HomeChromeMetrics.TAB_ITEM_WIDTH.toFloat(), dp(tab.width), 0.75f)
+            assertEquals("$route tab width", tabWidth, dp(tab.width), 0.75f)
             assertEquals("$route tab inset 4dp", HomeChromeMetrics.TAB_BAR_PADDING.toFloat(), dp(tab.top - bar.top), 0.75f)
         }
         val botsLabel = compose.onNode(

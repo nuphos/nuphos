@@ -2,23 +2,28 @@ import { useEffect, useState } from 'react'
 
 import { parseAtlasError } from '../api/errors.ts'
 import { api } from '../api.ts'
-import { PDF_PREVIEW_BYTES_MAX } from '../components/agent/panel/transferDownloads.ts'
 import { botOfChannel } from '../components/channels/botChats.ts'
 import { toast } from '../components/ui/toast.ts'
 import { t } from '../i18n/index.ts'
-import { runtimeFilePreview } from '../lib/runtimeFileLink.ts'
+import { runtimeFilePreview, runtimeFilePreviewFromBytes } from '../lib/runtimeFileLink.ts'
 
-type Source = {
-  teamId: string
-  sessionId: string
-  runtimeId: string
-  label: string
-  /** The open file was read from this computer rather than the agent's workspace. */
-  local?: boolean
-}
+import {
+  isThisComputerError,
+  mediaKind,
+  readFile,
+  shownSource,
+  tooLargeError,
+  transferMedia,
+  transferPreviewBytes,
+} from './runtimeFileTransport.ts'
+
+import type {
+  RuntimeFileSource as Source,
+  RuntimeFileTransfer as Transfer,
+  RuntimeMediaKind as MediaKind,
+} from './runtimeFileTransport.ts'
+
 type Directory = { entries: { name: string; kind: 'directory' | 'file' }[]; truncated: boolean }
-type Transfer = Awaited<ReturnType<typeof api.atlasTransferRuntimeFile>>
-type MediaKind = 'image' | 'video' | 'audio' | 'pdf'
 type Result = {
   source: Source | null
   directory: Directory | null
@@ -26,66 +31,14 @@ type Result = {
   loading: boolean
   /** Played or rendered from the transfer store; saved from there too. */
   media?: { kind: MediaKind; url: string; transfer: Transfer }
-  /** Over the inline limit and not media: offered as a download instead. */
+  /** Transfer created for a >750 KiB preview; reused if the user clicks Download. */
+  transfer?: Transfer
+  /** Over the preview limit and not media: offered as a download instead. */
   tooLarge?: boolean
   /** Over the transfer store's limit as well: nothing to offer. */
   overLimit?: boolean
   error?: string
   errorCode?: string
-}
-
-const MEDIA: [MediaKind, RegExp][] = [
-  ['image', /\.(png|jpe?g|gif|webp|bmp|svg)$/i],
-  ['video', /\.(mp4|mov|m4v|webm)$/i],
-  ['audio', /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i],
-  ['pdf', /\.pdf$/i],
-]
-const mediaKind = (name: string) => MEDIA.find(([, pattern]) => pattern.test(name))?.[0]
-const tooLargeError = (error: unknown) => parseAtlasError(error).code === 'file_too_large'
-
-// The inline read caps at 750 KiB, so media goes through the transfer store:
-// the runtime uploads it once, and it plays (with seeking) from a presigned
-// URL. A PDF is read whole by the main process, since the viewer needs its
-// type and the store sends no CORS headers for a renderer fetch.
-async function transferMedia(target: Source, path: string, kind: MediaKind, linkedPath: string) {
-  const transfer = await (
-    path === linkedPath ? api.atlasTransferLinkedFile : api.atlasTransferRuntimeFile
-  )(target.teamId, target.runtimeId, target.sessionId, path)
-
-  if (kind !== 'pdf') return { kind, url: transfer.url, transfer }
-  const { groupId, fileId } = transfer
-  const bytes = await api.fileTransferReadOne({
-    teamId: target.teamId,
-    groupId,
-    fileId,
-    maxBytes: PDF_PREVIEW_BYTES_MAX,
-  })
-
-  if (!bytes) throw new Error(t('Preview unavailable'))
-
-  return {
-    kind,
-    url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
-    transfer,
-  }
-}
-
-// The file a chat link named may be on this computer or the agent's, and the
-// pane says which: a local copy can differ from the agent's. Anything browsed
-// from there on is the agent's workspace.
-async function readFile(target: Source, path: string, linkedPath: string) {
-  const args = [target.teamId, target.runtimeId, target.sessionId, path] as const
-
-  if (path !== linkedPath) return { file: await api.atlasReadRuntimeFile(...args), shown: target }
-  const file = await api.atlasReadLinkedFile(...args)
-
-  return {
-    file,
-    shown:
-      file.origin === 'this-computer'
-        ? { ...target, label: t('This computer'), local: true }
-        : target,
-  }
 }
 
 export function useRuntimeFiles(
@@ -144,13 +97,15 @@ export function useRuntimeFiles(
         }
         // Exactly one request owns the visible pane.
         if (fileName) {
+          const fullPath = `${path}/${fileName}`
           const kind = mediaKind(fileName)
-          // Images small enough still come inline; other media always streams.
+          // Small files and local files <=5 MiB come inline; larger remote files use file transfer.
           const inline =
             kind && kind !== 'image'
               ? null
-              : await readFile(target, `${path}/${fileName}`, linked).catch((error: unknown) => {
-                  if (kind && tooLargeError(error)) return null
+              : await readFile(target, fullPath, linked).catch((error: unknown) => {
+                  if (!tooLargeError(error)) throw error
+                  if (kind || !isThisComputerError(error)) return null
                   throw error
                 })
 
@@ -162,7 +117,7 @@ export function useRuntimeFiles(
               toast.error(t('Preview unavailable'), t('This file format cannot be previewed.'))
             setResult({ source: inline.shown, directory: null, preview, loading: false })
           } else if (kind) {
-            const media = await transferMedia(target, `${path}/${fileName}`, kind, linked)
+            const media = await transferMedia(target, fullPath, kind, linked)
 
             // The load owns a PDF's blob URL; one that lands after cleanup is let go here.
             if (cancelled) {
@@ -171,12 +126,29 @@ export function useRuntimeFiles(
               return
             }
             if (kind === 'pdf') blob = media.url
-            const shown =
-              'origin' in media.transfer && media.transfer.origin === 'this-computer'
-                ? { ...target, label: t('This computer'), local: true }
-                : target
+            const shown = shownSource(
+              target,
+              'origin' in media.transfer ? media.transfer.origin : undefined,
+            )
 
             setResult({ source: shown, directory: null, preview: null, loading: false, media })
+          } else {
+            const transferred = await transferPreviewBytes(target, fullPath, linked)
+
+            if (cancelled) return
+            const preview = transferred.bytes
+              ? runtimeFilePreviewFromBytes(transferred.bytes, undefined, fileName)
+              : null
+
+            if (!preview)
+              toast.error(t('Preview unavailable'), t('This file format cannot be previewed.'))
+            setResult({
+              source: transferred.shown,
+              directory: null,
+              preview,
+              transfer: transferred.transfer,
+              loading: false,
+            })
           }
         } else {
           const directory = await api.atlasListRuntimeFiles(
@@ -192,12 +164,7 @@ export function useRuntimeFiles(
         if (cancelled) return
         const tooLarge = tooLargeError(error)
         const failure = parseAtlasError(error)
-        const details = failure.details
-        const local =
-          details &&
-          typeof details === 'object' &&
-          'origin' in details &&
-          details.origin === 'this-computer'
+        const local = isThisComputerError(error)
         // Media reached the transfer store, which refused it too.
         const overLimit = tooLarge && Boolean(mediaKind(fileName))
 
@@ -238,6 +205,7 @@ export function useRuntimeFiles(
     try {
       const file =
         result.media?.transfer ??
+        result.transfer ??
         (await (
           linked === `${path}/${fileName}`
             ? api.atlasTransferLinkedFile

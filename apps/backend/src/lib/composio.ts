@@ -10,6 +10,11 @@ export async function composioRequest<T>(method: string, path: string, body?: un
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     redirect: 'error',
     signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => {
+    // A call that ran out of time is not a server fault: say so, rather than answer a bare 500.
+    if (error instanceof Error && error.name === 'TimeoutError')
+      throw new AppError(504, 'composio_timeout', 'Composio did not answer within 30 seconds')
+    throw error
   })
   const json = (await res.json().catch(() => ({}))) as T & { error?: { message?: string } }
 
@@ -41,30 +46,15 @@ const oldest = (items: AuthConfig[]) =>
     (a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id),
   )[0]?.id
 
-// Composio-managed OAuth, or, for a toolkit Composio does not manage (Vercel), a
-// custom OAuth config an operator created in the Composio dashboard with the
-// deployment's own OAuth app. Nuphos only looks that one up: it holds the client secret.
-type AuthKind = 'managed' | 'custom_oauth'
-
-async function resolveAuthConfigId(toolkitSlug: string, kind: AuthKind): Promise<string> {
-  const managed = kind === 'managed'
+async function resolveAuthConfigId(toolkitSlug: string): Promise<string> {
   const list = () =>
     composioRequest<{ items: AuthConfig[] }>(
       'GET',
-      `/auth_configs?toolkit_slug=${encodeURIComponent(toolkitSlug)}&is_composio_managed=${String(managed)}&limit=200`,
-    ).then((res) =>
-      oldest(managed ? res.items : res.items.filter((i) => i.auth_scheme === 'OAUTH2')),
-    )
+      `/auth_configs?toolkit_slug=${encodeURIComponent(toolkitSlug)}&is_composio_managed=true&limit=200`,
+    ).then((res) => oldest(res.items))
   const existing = await list()
 
   if (existing) return existing
-  if (!managed) {
-    throw new AppError(
-      503,
-      'composio_auth_config_missing',
-      `The Composio project has no custom OAuth auth config for ${toolkitSlug}`,
-    )
-  }
   await composioRequest('POST', '/auth_configs', {
     toolkit: { slug: toolkitSlug },
     auth_config: { type: 'use_composio_managed_auth' },
@@ -82,20 +72,16 @@ async function resolveAuthConfigId(toolkitSlug: string, kind: AuthKind): Promise
 const authConfigIds = new Map<string, Promise<string>>()
 
 /**
- * The project's auth config for a toolkit: the oldest one of that kind, a managed
- * one created when there is none. Every connection is made and checked against it.
+ * The project's Composio-managed auth config for a toolkit: the oldest one, created when
+ * there is none. Every connection is made and checked against it.
  */
-export function composioAuthConfigId(
-  toolkitSlug: string,
-  kind: AuthKind = 'managed',
-): Promise<string> {
-  const key = `${toolkitSlug}:${kind}`
-  let id = authConfigIds.get(key)
+export function composioAuthConfigId(toolkitSlug: string): Promise<string> {
+  let id = authConfigIds.get(toolkitSlug)
 
   if (!id) {
-    id = resolveAuthConfigId(toolkitSlug, kind)
-    id.catch(() => authConfigIds.delete(key))
-    authConfigIds.set(key, id)
+    id = resolveAuthConfigId(toolkitSlug)
+    id.catch(() => authConfigIds.delete(toolkitSlug))
+    authConfigIds.set(toolkitSlug, id)
   }
 
   return id

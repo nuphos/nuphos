@@ -53,7 +53,8 @@ enum DirectService {
             try await api.respond(to: entry, selection: s, indices: indices)
             guard current() == s else { throw LiveProblem.changed }
             return .answered(card)
-        case .directory, .groups, .choose: throw LiveProblem.changed
+        // The bridge answers these before the router sees them.
+        case .directory, .groups, .choose, .inbox, .inboxAct: throw LiveProblem.changed
         case .status:
             return .target(current()?.target)
         case .read(let key, let before, let known):

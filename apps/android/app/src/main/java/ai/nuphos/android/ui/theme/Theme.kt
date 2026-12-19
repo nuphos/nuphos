@@ -1,24 +1,22 @@
 package ai.nuphos.android.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
+/** The chat canvas. An older name for [NuphosTheme.colors]'s `sheet`. */
 val LocalChatCanvas = staticCompositionLocalOf { ChatCanvasLight }
-/** iOS `Theme.attention`: what waits on the reader, as a Bot's Task that needs input. */
+/** iOS `Theme.attention`: what waits on the reader, as a Bot's Task that needs input. An older name for [NuphosTheme.colors]'s `attention`. */
 val LocalAttention = staticCompositionLocalOf { AttentionLight }
 
 val LocalAvatarForeground = staticCompositionLocalOf { Color.White }
-/** iOS `Theme.muted`: secondary words and marks, a step softer than `Theme.body` (the scheme's secondary). */
+/** iOS `Theme.muted`: secondary words and marks, a step softer than `Theme.body` (the scheme's secondary). An older name for [NuphosTheme.colors]'s `textTertiary`. */
 val LocalMuted = staticCompositionLocalOf { MutedLight }
 val LocalAvatarGradient = staticCompositionLocalOf { AvatarGradientLight }
 /** Whether `NuphosTheme` is dark, for the few colours that differ by theme without a scheme role. */
@@ -102,28 +100,26 @@ internal val DarkScheme = darkColorScheme(
 /**
  * Single Android app theme aligned with `packages/design-tokens` and iOS `Theme`.
  *
- * New screens should style directly with [MaterialTheme.colorScheme], [MaterialTheme.shapes], and
- * [MaterialTheme.typography] so they automatically inherit the warm palette, corner radii, and
- * typography scale. [dynamicColor] (Material You wallpaper colors) remains opt-in so Android
- * stays visually consistent with iOS and Desktop by default.
+ * New UI is drawn by hand on Compose foundation from the shared components in `ui/components`,
+ * not from Material components (see "Android UI" in the repository README). Take its look from
+ * [NuphosTheme.colors], [NuphosTheme.shapes], [NuphosTheme.type], and [NuphosTheme.spacing], and from [NuphosRadius],
+ * [NuphosMotion], [IosText], and the `Local*` values this theme provides that those don't cover
+ * (`LocalAvatarGradient`, `LocalAvatarForeground`), not from [MaterialTheme]. [IosColor]'s
+ * `outline` and `chartSeries` are only there. `LocalAttention`, `LocalMuted`, `LocalChatCanvas`, and
+ * the other [IosColor] members are older names for [NuphosTheme.colors]. Don't rely on a Material
+ * component's own defaults.
+ *
+ * [MaterialTheme] stays underneath only for the Material components existing screens still use,
+ * and carries the same palette, corner radii, and type scale, until those screens move over
+ * (nuphos/nuphos#7372).
  */
 @Composable
 fun NuphosTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkScheme
-        else -> LightScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkScheme else LightScheme,
         typography = NuphosTypography,
         shapes = NuphosShapes,
         content = {
@@ -134,8 +130,27 @@ fun NuphosTheme(
                 LocalAvatarForeground provides if (darkTheme) BrandLight else Color.White,
                 LocalMuted provides if (darkTheme) MutedDark else MutedLight,
                 LocalDarkTheme provides darkTheme,
+                LocalNuphosColors provides if (darkTheme) NuphosDarkColors else NuphosLightColors,
+                LocalNuphosShapes provides NuphosShapeTokens,
+                LocalNuphosSpacing provides NuphosSpacingTokens,
+                LocalNuphosType provides NuphosTypeTokens,
                 content = content,
             )
         },
     )
+}
+
+/** [NuphosTheme]'s own tokens, read from any composable inside it. New code takes its look from these. */
+object NuphosTheme {
+    val colors: NuphosColors
+        @Composable @ReadOnlyComposable get() = LocalNuphosColors.current
+
+    val shapes: NuphosShapeSet
+        @Composable @ReadOnlyComposable get() = LocalNuphosShapes.current
+
+    val type: NuphosTypeScale
+        @Composable @ReadOnlyComposable get() = LocalNuphosType.current
+
+    val spacing: NuphosSpacing
+        @Composable @ReadOnlyComposable get() = LocalNuphosSpacing.current
 }

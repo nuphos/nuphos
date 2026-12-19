@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb'
 
 import { discordInstallations } from '@/lib/discord/store'
 import { AppError } from '@/lib/errors'
-import { capabilities } from '@/lib/identity/encryption'
+import { capabilities, isEnvelope } from '@/lib/identity/encryption'
 import { mapTeam, teams } from '@/lib/identity/shared'
 import { slackChannelMappings } from '@/lib/slack/agent-bot/collections'
 import { telegramBots } from '@/lib/telegram/store'
@@ -67,6 +67,22 @@ export async function encryptedTurn({
   conversationId,
 }: EncryptedTurn): Promise<EncryptedTurn | undefined> {
   return (await teamCapabilities(teamId)).plaintextTurns ? undefined : { teamId, conversationId }
+}
+
+/**
+ * In an end-to-end encrypted team an agent's messaging tools take only what its computer sealed
+ * (nuphos/nuphos#7259), so a computer that cannot seal fails closed instead of leaking it. A
+ * value left out is fine; anything else given must be an envelope.
+ */
+export async function plaintextRefused(
+  teamId: string,
+  ...values: unknown[]
+): Promise<string | undefined> {
+  const sealed = values.every((value) => value === undefined || isEnvelope(value))
+
+  if (sealed || (await teamCapabilities(teamId)).plaintextTurns) return undefined
+
+  return 'This team is end-to-end encrypted, so this tool takes only text sealed on the agent’s computer. What was sent was not sealed.'
 }
 
 /** Chat bridges post plaintext to a third party, so an end-to-end encrypted team connects none. */

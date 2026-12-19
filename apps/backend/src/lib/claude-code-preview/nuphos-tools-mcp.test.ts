@@ -30,10 +30,10 @@ describe('nuphos-tools surface', () => {
     ])
   })
 
-  test('tells Claude to choose memory scope explicitly', () => {
-    expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('always pass `scope` explicitly')
-    expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('use `team` for shared infrastructure')
-    expect(NUPHOS_TOOLS_INSTRUCTIONS).toContain('use `personal` only for user-specific')
+  // The memory tools carry their own rules, and an encrypted team's agents have none (#7292).
+  test('names no memory tool', () => {
+    expect(NUPHOS_TOOLS_INSTRUCTIONS).not.toContain('save_memory')
+    expect(NUPHOS_TOOLS_INSTRUCTIONS).not.toContain('memory_get')
   })
 
   test('routes sub-agent requests to create_thread', () => {

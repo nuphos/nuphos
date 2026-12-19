@@ -63,7 +63,7 @@ export type DeviceAgentInstance = {
 }
 
 export type AgentCliStatus =
-  | { installed: false }
+  | { installed: false; version?: string; bundled?: true; error?: string }
   | {
       installed: true
       path: string
@@ -134,8 +134,8 @@ export type BoxState = 'creating' | 'connecting' | 'running' | 'paused' | 'error
 /** How far an owner lets teammates use their own computer's Local Agent. */
 export type LocalShareLevel = 'off' | 'approve' | 'full'
 
-/** Who a computer is shared with in one team, and how far. `managerIds` also manage it; only its
- *  owner sends them, and leaving them out keeps them. */
+/** Who a computer is shared with in one team, and how far. `managerIds` is from before #7535,
+ *  when some users also managed it; the backend now adds any sent to the users. */
 export type LocalShareInput = {
   level: LocalShareLevel
   everyone: boolean
@@ -143,10 +143,10 @@ export type LocalShareInput = {
   managerIds?: string[]
 }
 
-/** A computer's share in one team and its managers. */
+/** A computer's share in one team. */
 export type LocalAgentShareState = {
   share: LocalShareInput
-  /** Absent from older backends. */
+  /** From before #7535: the same people as the users now, or absent from older backends. */
   managerIds?: string[]
 }
 
@@ -183,11 +183,13 @@ export type AgentDevice = {
   createdAt?: string
   allowLocalExec?: boolean
   online?: boolean
-  /** What the viewer may do: 'use' runs its agents; 'manage' also changes it; 'owner' also removes it. */
+  /** The viewer's access: 'owner' also renames it and chooses who it is shared with. Since #7535
+   *  everyone else it is shared with may do the same: the backend still sends 'manage' to former
+   *  managers and 'use' to the rest only so released apps behave as before. */
   access?: 'use' | 'manage' | 'owner'
   /** Who owns it: whoever added a person's computer or created a cloud computer. */
   ownerUserId?: string
-  /** For managers: when and from where the host last reported in. */
+  /** For the owner: when and from where the host last reported in. */
   lastSeenAt?: string
   lastSeen?: { ip: string; city?: string; country?: string } | null
   box?: BoxStatus

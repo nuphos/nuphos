@@ -62,10 +62,7 @@ async function importRuntime(teamId: string, userId: string) {
       (!instance.local?.shared &&
         (instance.local?.addedBy?.userId ?? instance.local?.ownerUserId) === userId),
   )
-  const instance =
-    own.find((c) => c.kind !== 'local' && c.provider === teamProvider) ??
-    own.find((c) => c.local?.box) ??
-    own[0]
+  const instance = own.find((c) => c.kind !== 'local' && c.provider === teamProvider) ?? own[0]
 
   // A workspace with no runtime of its own still says so, as a new Bot does.
   if (!instance && refusal) throw refusal

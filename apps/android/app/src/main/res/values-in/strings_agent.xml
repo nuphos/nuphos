@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">Pilih runtime yang tersedia</string>
     <string name="agent_choose_runtime">Pilih runtime</string>
-    <string name="agent_runtime_for_new_tasks">Runtime untuk tugas baru: %1$s</string>
-    <string name="agent_runtime_for_this_task">Runtime untuk tugas ini: %1$s</string>
     <string name="agent_close_runtime_picker">Tutup pemilih runtime</string>
     <string name="agent_action_failed">Tindakan gagal</string>
     <string name="agent_refresh">Muat ulang</string>
@@ -69,7 +67,6 @@
     <string name="agent_first_runtime_body">Buka Nuphos di komputer Anda untuk menyewa komputer dari Nuphos atau menghubungkan komputer Anda sendiri, atau minta administrator tim untuk menghubungkannya.</string>
     <string name="agent_first_runtime_starting_title">%1$s sedang disiapkan</string>
     <string name="agent_first_runtime_starting_body">Akan muncul di sini segera setelah online. Ini bisa memakan waktu satu atau dua menit.</string>
-    <string name="agent_cloud">Cloud</string>
     <plurals name="agent_runtime_count">
         <item quantity="other">%1$d runtime</item>
     </plurals>
@@ -136,8 +133,13 @@
     <string name="agent_unreconciled">Permintaan mungkin sudah sampai ke server. Muat ulang status tersimpan sebelum melakukan perubahan lain.</string>
     <string name="agent_refresh_runtime">Muat ulang runtime</string>
     <string name="agent_remove_named">Hapus %1$s?</string>
-    <string name="agent_remove_managed_body">Ini menghentikan runtime dan menghapus file serta info masuknya secara permanen. Riwayat tugas Anda tetap ada di Nuphos.</string>
     <string name="agent_remove_body">Ini memutuskan sambungan runtime. Tugas Anda tetap ada di Nuphos.</string>
+    <string name="agent_remove_failed">Tidak dapat menghapus runtime</string>
+    <string name="agent_remove_local_linked_body">Ini menghapus %1$s beserta pengaturannya dari %2$s. Login CLI di %3$s adalah milik Anda dan tetap ada.</string>
+    <string name="agent_remove_local_offline_body">%1$s sedang offline. Runtime langsung dihapus dari tim ini, dan %2$s akan menghapusnya beserta info masuknya saat terhubung lagi.</string>
+    <string name="agent_remove_local_body">Ini menghapus runtime dan info masuknya dari %1$s. Riwayat percakapan Anda tetap ada di Nuphos.</string>
+    <string name="agent_remove_box_codex_body">Ini mengeluarkan %1$s di %2$s dan menghapus pengaturannya di sana. Tugas di sana berhenti bekerja; riwayatnya tetap ada di Nuphos.</string>
+    <string name="agent_remove_box_body">Ini mengeluarkan %1$s di %2$s dan menghapus riwayat CLI serta pengaturannya di sana. Tugas di sana berhenti bekerja; riwayatnya tetap ada di Nuphos.</string>
     <string name="agent_runtime_details">Detail runtime</string>
     <string name="agent_manage_runtimes">Kelola runtime</string>
     <string name="agent_for_new_tasks">Untuk tugas baru. Tugas yang ada tetap memakai runtime saat ini.</string>
@@ -158,6 +160,9 @@
     <string name="agent_close">Tutup</string>
     <string name="agent_signin_title">Masuk ke %1$s</string>
     <string name="agent_signin_connected">Terhubung</string>
+    <string name="agent_signin_signed_in">Sudah masuk</string>
+    <string name="agent_sign_in_again_title">Masuk lagi?</string>
+    <string name="agent_sign_in_again_body">%1$s dikeluarkan terlebih dahulu, dan percakapannya menunggu sampai Anda selesai masuk.</string>
     <string name="agent_signin_own_account">Gunakan akun %1$s Anda sendiri. Batas penggunaan paket Anda berlaku.</string>
     <string name="agent_signin_starting_runtime">Memulai runtime Anda…</string>
     <string name="agent_signin_new_runtime_starts">Runtime baru perlu waktu sebentar untuk dimulai.</string>

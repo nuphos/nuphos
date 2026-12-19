@@ -94,6 +94,26 @@ Order matters: $(VAR) references only see variables listed before them.
       optional: true
 - name: VOICE_CALL_MONTHLY_MINUTES
   value: {{ .Values.voice.monthlyMinutes | toString | quote }}
+# Optional: without a key, voice input in the mobile apps is off.
+- name: OPENAI_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret }}
+      key: OPENAI_API_KEY
+      optional: true
+# Optional: without STUN or TURN servers, desktops stay on the WebSocket stream.
+- name: WEBRTC_STUN_URLS
+  value: {{ join "," .Values.webrtc.stunUrls | quote }}
+- name: WEBRTC_TURN_URLS
+  value: {{ join "," .Values.webrtc.turnUrls | quote }}
+- name: WEBRTC_TURN_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secret }}
+      key: WEBRTC_TURN_SECRET
+      optional: true
+- name: WEBRTC_TURN_TTL_SECONDS
+  value: {{ .Values.webrtc.turnTtlSeconds | toString | quote }}
 # Cron triggers, background thread queues, journal sealing and more than one
 # replica need Redis, which ATLAS_REDIS_URL turns on; without it they are off.
 {{- if eq $redis "valkey" }}

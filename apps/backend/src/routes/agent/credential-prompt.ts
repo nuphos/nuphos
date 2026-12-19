@@ -110,10 +110,34 @@ export function renderAgentCredentialPrompt(
   appendGithubInstallationLines(lines, selected.githubInstallations, teamId)
   appendGitlabBindingLines(lines, selected.gitlabBindings, teamId)
   appendGrafanaInstanceLines(lines, selected.grafanaInstances, teamId)
-  appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations)
+  appendSonarqubeIntegrationLines(lines, selected.sonarqubeIntegrations, teamId)
   appendNotionIntegrationLines(lines, selected.notionIntegrations, teamId)
   appendUpstashAccountLines(lines, selected.upstashAccounts, teamId)
   appendCloudflareAccountLines(lines, selected.cloudflareAccounts, teamId)
+  if (selected.monidIntegrations.length > 0) {
+    lines.push(
+      '',
+      'Monid accounts (your own API key in Nuphos Vault; use this instead of the included budget when selected):',
+    )
+    for (const integration of selected.monidIntegrations) {
+      lines.push(
+        `- ${integration.label} (integrationId=${integration.integrationId}; vaultOwner=${integration.vaultOwnerUserId}; vaultItem=${integration.vaultItemName}); call vault_get on a selected computer and pass MONID_KEY_FILE per skills/monid/SKILL.md. Never print the key.`,
+      )
+    }
+  }
+  if (selected.managedConnectors.length > 0) {
+    lines.push('', 'Managed connectors (included with your team plan; no API key needed):')
+    for (const connector of selected.managedConnectors) {
+      const budget =
+        connector.status === 'exhausted'
+          ? `monthly limit reached ($${connector.includedUsd.toFixed(2)}); resets ${connector.resetsAt.slice(0, 10)} UTC`
+          : `$${connector.spentUsd.toFixed(2)} of $${connector.includedUsd.toFixed(2)} used; resets ${connector.resetsAt.slice(0, 10)} UTC`
+
+      lines.push(
+        `- ${connector.label} (id=${connector.id}; read-only endpoints; ${budget}); follow skills/${connector.id}/SKILL.md.`,
+      )
+    }
+  }
   appendDeviceLines(lines, selected.devices)
 
   return lines.join('\n')
@@ -135,7 +159,7 @@ const CLOUD_BYOC_GUIDANCE = [
 const KUBERNETES_GUIDANCE = [
   '## Kubernetes access',
   '',
-  'Kubernetes: `~/.kube/config` starts empty. Before the first kubectl/helm/flux/argocd call, call `get_kubeconfig` (in `nuphos-tools`) and write the returned YAML to `~/.kube/config` with mode 0600. It holds one context per cluster the selected credentials reach — EKS, GKE, on-prem, and the other providers — and no current-context, so pass `--context <name>` (helm: `--kube-context`) on every call. Call it again and rewrite the file when kubectl reports an authentication error, a connection timeout, connection refused or no such host (the cluster’s API endpoint may have moved), or when a cluster the user just connected is missing. Re-fetch once; if the same error persists, report it instead of fetching again. Do not use `gcloud container clusters get-credentials`, other provider kubeconfig commands, or the kubectl skill’s `sync-clusters.sh`.',
+  'Kubernetes: `~/.kube/config` starts empty. Before the first kubectl/helm/flux/argocd call, call `get_kubeconfig` (in `nuphos-tools`) and write the returned YAML to `~/.kube/config` with mode 0600. It holds one context per cluster the selected credentials reach — EKS, GKE, on-prem, and the other providers — and no current-context, so pass `--context <name>` (helm: `--kube-context`) on every call. Call it again and rewrite the file when kubectl reports an authentication error, a connection timeout, connection refused or no such host (the cluster’s API endpoint may have moved), or when a cluster the user just connected is missing. Re-fetch once; if the same error persists, report it instead of fetching again. Do not use `gcloud container clusters get-credentials`, other provider kubeconfig commands, or the kubectl skill’s `sync-clusters.sh`. When a cluster credential selected mid-conversation left the kubectl, helm, fluxcd, argocd or k8s-monitoring skill out of your list, read it at `skills/<name>/SKILL.md`.',
 ].join('\n')
 
 const NUPHOS_ZEABUR_GUIDANCE = [

@@ -272,6 +272,7 @@ channelRoutes.post('/conversations/:sessionId/channel-messages', async (c) => {
       userId,
       'nuphos',
       c.req.header('X-Nuphos-Device-Id')?.trim() || undefined,
+      token,
     ),
     resolveMentions(teamId, body.mentions, userId),
   ])

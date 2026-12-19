@@ -34,19 +34,25 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 
 | 运行环境 | 登录方式 | 在 Nuphos 提供的电脑上 | 在你自己的电脑上 |
 | --- | --- | --- | --- |
-| **Claude Code** | 你的 Claude 账号，或保险库中的令牌 | 支持 | 支持 |
-| **Codex** | 你的 ChatGPT 账号 | 支持 | 支持 |
-| **OpenCode** | 模型提供商，或使用 OpenCode 的免费模型而无需登录 | 支持 | 支持 |
-| **Grok Build** | 你的 xAI 账号 | 支持 | 支持 |
-| **Antigravity** | 你的 Google 账号 | 支持 | 支持，需 Antigravity CLI 1.5.0 或更新版本 |
+| [**Claude Code**](/zh-Hans/runtimes/claude-code) | Claude 账号、API 密钥、Vault token 或自定义提供商 | 支持 | 支持（`claude`） |
+| [**Codex**](/zh-Hans/runtimes/codex) | ChatGPT 账号、OpenAI API 密钥、Azure OpenAI 或 gateway | 支持 | 支持（`codex` 0.155.0+） |
+| [**Grok Build**](/zh-Hans/runtimes/grok) | xAI 账号 | 支持 | 支持 |
+| [**Antigravity**](/zh-Hans/runtimes/antigravity) | 个人 Google、Workspace／Gemini Enterprise、Gemini API 密钥或 Google Cloud | 支持 | 支持（`agy` 1.5.26+） |
+| [**OpenCode**](/zh-Hans/runtimes/opencode) | 免费模型（免登录）、模型提供商或自定义端点 | 支持 | 支持 |
+| [**Hermes Agent**](/zh-Hans/runtimes/hermes) | 模型提供商（Nous Portal、OpenAI、Anthropic、OpenRouter、Gemini 等） | 支持 | 支持 |
+| [**DeepSeek Harness**](/zh-Hans/runtimes/deepseek-harness) *（预览）* | DeepSeek 账号、DeepSeek API 密钥或 OpenCode Go API 密钥 | 支持 | 支持（Node.js 24.9+） |
+| [**Pi**](/zh-Hans/runtimes/pi) *（预览）* | 模型提供商（API 密钥或 OAuth） | 支持 | 支持（Node.js 22.19+） |
+| [**Cursor**](/zh-Hans/runtimes/cursor) *（预览）* | Cursor 账号 | 支持 | 仅限 macOS 和 Linux |
+| [**CodeBuddy**](/zh-Hans/runtimes/codebuddy) *（预览）* | CodeBuddy 账号 | 支持 | 仅限 macOS 和 Linux |
+| [**MiniMax Code**](/zh-Hans/runtimes/minimax) *（预览）* | MiniMax 国际站账号 | 支持 | 仅限 macOS 和 Linux（Node.js 22.19–22.x 或 24–26） |
 
-电脑也可以运行 **Hermes Agent**，以及预览中的 **DeepSeek Harness**、**Pi**、**Cursor**、**CodeBuddy** 和 **MiniMax Code**。每一个都用各自提供商的账号登录。工具缺失时 Nuphos 会自动安装，但 Cursor、CodeBuddy 和 MiniMax Code 只会安装在 macOS 和 Linux 上，不支持 Windows。想在笔记本电脑上运行其他 Agent 程序，请见[自定义 Agent](/zh-Hans/agent/custom-acp)。
+工具缺失时，Nuphos 会自动安装上述所有内置运行环境。想在电脑上运行其他 Agent 程序（macOS 和 Linux，预览），请见[自定义 ACP](/zh-Hans/agent/custom-acp)。
 
 任务使用的模型与推理强度，在消息输入框中选择。Bot 的运行环境与模型，则在它的 **Bot 详情**中的**运行环境**下设置，只有 Bot 的所有者可以更改。
 
 ## 添加运行环境
 
-你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己管理的电脑添加运行环境，只有**管理员**可以向 Nuphos 租用电脑。
+你需要在该运行环境的提供商（例如 Claude 或 ChatGPT）有账号。任何人都可以为自己拥有或与自己共享的电脑添加运行环境，只有**管理员**可以向 Nuphos 租用电脑。
 
 <Steps>
   <Step title="打开你的电脑">
@@ -65,7 +71,7 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
   <Step title="登录">
     Nuphos 会打开提供商的登录页面。请批准访问；如果页面要求，再粘贴它显示的代码或网址。登录状态只会保留在那台电脑上。
 
-    对 Claude Code 来说，你也可以改选**使用 Vault 中的 token**。用 `claude setup-token` 创建令牌，保存到你的[保险库](/zh-Hans/security/vault)，再与该电脑共享。运行环境每次启动时都会读取这个令牌。取消共享该项目就会让运行环境退出登录。令牌无法直接读取套餐用量，所以 Nuphos 会发送一条只有一个 token 的消息，并从回复中读取用量。每次读取都是一条真实消息，因此在闲置的账号上可能会开启新的 5 小时用量窗口。
+    对 Claude Code 来说，你也可以改选**使用 Vault 中的 token**，详见 [Claude Code](/zh-Hans/runtimes/claude-code#使用-vault-中的-token)。各运行环境专属的登录选项（API 密钥、gateway 或云平台），请参阅**支持的运行环境**中对应的说明页。
 
   </Step>
   <Step title="开始一个任务">
@@ -83,14 +89,13 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 
 <Steps>
   <Step title="打开电脑的访问设置">
-    在**设置 → 电脑**中，打开该电脑卡片的 **⋯** 菜单，选择**管理访问权限…**。
+    在**设置 → 电脑**中，打开该电脑卡片的 **⋯** 菜单，选择**管理访问权限…**。只有电脑的所有者能看到这个选项。
   </Step>
   <Step title="选择谁可以使用">
     打开**此团队所有成员，包括之后加入的成员**即可包含所有人。或者为每个人选择一个级别：
 
     - **无访问权限**：看不到也无法使用这台电脑。
-    - **使用**：他们的 Bot 和任务可以在上面运行。
-    - **管理**：他们还可以添加运行环境、重命名电脑，并与他人共享。只有所有者可以决定谁能管理。
+    - **使用**：他们的 Bot 和任务可以在上面运行。他们也可以在上面运行命令、打开终端、登录或退出登录它的 Agent，以及添加运行环境。只有所有者可以重命名电脑或更改共享对象。
 
   </Step>
   <Step title="保存">
@@ -108,7 +113,7 @@ description: "选择你的 Agent 在哪里运行：Nuphos 提供的电脑、你�
 
 ## 当运行环境用量耗尽时
 
-每个运行环境都可以指定另一个运行环境，在它用量耗尽、无法连接或某一轮失败时接手。请在**设置 → 电脑**中，该运行环境卡片的**备用**部分设置。这个选择适用于整个团队。电脑的管理者可为该电脑的运行环境设置，其余的由管理员设置。任务的对话记录会说明何时、为何切换。
+每个运行环境都可以指定另一个运行环境，在它用量耗尽、无法连接或某一轮失败时接手。请在**设置 → 电脑**中，该运行环境卡片的**备用**部分设置。这个选择适用于整个团队。与电脑共享的人都可为该电脑的运行环境设置，其余的由管理员设置。任务的对话记录会说明何时、为何切换。
 
 ## Nuphos 为运行环境增加什么
 

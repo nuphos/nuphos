@@ -10,7 +10,11 @@ import type { NavigationSnapshot } from '../../../lib/appRoutes'
 const SURFACE_HISTORY_LIMIT = 50
 
 function sameSurfacePlace(a: WorkspaceSurface, b: WorkspaceSurface): boolean {
-  return a.sessionId === b.sessionId && a.mainPageOpen === b.mainPageOpen
+  return (
+    a.sessionId === b.sessionId &&
+    a.botTaskSessionId === b.botTaskSessionId &&
+    a.mainPageOpen === b.mainPageOpen
+  )
 }
 
 function samePage(a: SurfaceEntry, b: SurfaceEntry): boolean {
@@ -115,10 +119,33 @@ export function retainSurfaces(
 
 /** A chat the pane could not show: leave it, and drop it from Back/Forward. */
 export function forgetSession(state: WorkspaceState, sessionId: string): WorkspaceState {
-  const left =
-    state.sessionId === sessionId ? { ...state, sessionId: null, sessionReadOnly: false } : state
+  let left = state
 
-  return retainSurfaces(left, (surface) => surface.sessionId !== sessionId)
+  if (state.sessionId === sessionId)
+    left = { ...state, sessionId: null, botTaskSessionId: null, sessionReadOnly: false }
+  else if (state.botTaskSessionId === sessionId) left = { ...state, botTaskSessionId: null }
+
+  return retainSurfaces(
+    left,
+    (surface) => surface.sessionId !== sessionId && surface.botTaskSessionId !== sessionId,
+  )
+}
+
+/** Opens a Bot Task over its chat, or closes it (stepping back if Back already points to the chat). */
+export function setBotTaskSurface(state: WorkspaceState, sessionId: string | null): WorkspaceState {
+  if (sessionId === state.botTaskSessionId && (!sessionId || !state.mainPageOpen)) return state
+  if (sessionId === null && state.surfaceHistoryIndex > 0) {
+    const prev = state.surfaceHistory.at(state.surfaceHistoryIndex - 1)
+
+    if (prev?.sessionId === state.sessionId && !prev.mainPageOpen && prev.botTaskSessionId === null)
+      return stepSurface(state, -1)
+  }
+
+  return {
+    ...state,
+    botTaskSessionId: sessionId,
+    ...(sessionId ? { mainPageOpen: false } : {}),
+  }
 }
 
 /** Back/Forward, or a pick from the history menu: show the entry at `index`. */

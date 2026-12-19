@@ -34,6 +34,26 @@ test('a stream that is no longer resumable is not a backend failure', () => {
   assert.deepEqual(backendFailures(0), [])
 })
 
+// #7402: a first request that never reached the backend leaves no conversation to resume, so the
+// resume is a 404, which Desktop also starts afresh from. A 404 on any other route still counts.
+test('a resume with no conversation to resume is not a backend failure', () => {
+  const chat = { level: 'info', event: 'http.request', method: 'POST', path: '/agent/chat' }
+
+  log([
+    { ...chat, status: 404, error_code: 'not_found' },
+    {
+      level: 'warn',
+      event: 'agent.chat.client_breadcrumb',
+      status: 404,
+      code: 'not_found',
+      client_phase: 'fresh_start_fallback',
+    },
+  ])
+  assert.deepEqual(backendFailures(0), [])
+  log([{ ...chat, path: '/agent/conversations/c', status: 404, error_code: 'not_found' }])
+  assert.equal(backendFailures(0).length, 1)
+})
+
 test('any other refused request still is', () => {
   log([{ level: 'info', event: 'http.request', status: 409, error_code: 'conflict' }])
   assert.equal(backendFailures(0).length, 1)

@@ -41,6 +41,107 @@ final class ChannelWorkLineUITests: XCTestCase {
         shot("work-line-two-bots")
     }
 
+    func testFallbackThinkingShowsWhenSubTaskRuns() throws {
+        let app = try launchWithSubTask(attachRunningTaskCard: false)
+        let line = app.otherElements["channel.workLine"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        XCTAssertEqual(line.label, "Release notes is thinking")
+        XCTAssertEqual(line.value as? String, "Thinking…")
+        shot("ios-fallback-thinking-light")
+    }
+
+    func testFallbackHiddenWhenIdle() throws {
+        let app = try launch(working: [:])
+        let line = app.otherElements["channel.workLine"].firstMatch
+        XCTAssertFalse(line.waitForExistence(timeout: 3))
+        shot("ios-fallback-idle-light")
+    }
+
+    func testFallbackSuppressedWhenBottomRunningTaskCardExists() throws {
+        let app = try launchWithSubTask(attachRunningTaskCard: true)
+        XCTAssertTrue(app.staticTexts["Draft 0.26 notes"].waitForExistence(timeout: 10))
+        let line = app.otherElements["channel.workLine"].firstMatch
+        XCTAssertFalse(line.waitForExistence(timeout: 3))
+        shot("ios-fallback-suppressed-card-light")
+    }
+
+    private func launchWithSubTask(attachRunningTaskCard: Bool) throws -> XCUIApplication {
+        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "tests/fixtures/bot-desktop-responses.json")
+        let file = fixture.deletingLastPathComponent().appending(path: "work-line-fallback-\(UUID().uuidString).json")
+        live = file
+        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let sessionsKey = "GET /agent/conversations"
+        var entry = try XCTUnwrap(responses[sessionsKey] as? [String: Any])
+        var list = try XCTUnwrap(entry["body"] as? [String: Any])
+        var sessions = try XCTUnwrap(list["conversations"] as? [[String: Any]])
+        sessions.append([
+            "sessionId": "kid-release-notes",
+            "teamId": "64b5f1c2e4b0a1d2c3e4f5a6",
+            "parentSessionId": "bot-plain",
+            "title": "Draft 0.26 notes",
+            "firstMessage": "Draft 0.26 release notes",
+            "messageCount": 1,
+            "createdAt": "2026-11-08T09:39:05Z",
+            "lastActiveAt": "2026-11-08T09:39:05Z",
+            "isOwner": true,
+            "readOnly": false,
+            "agentRuntime": "claude-code",
+            "runtimeState": [
+                "schemaVersion": 2,
+                "epoch": "fallback-fixture",
+                "revision": 1,
+                "state": "active",
+                "phase": "working",
+            ],
+            "activitySeq": 1,
+            "readSeq": 1,
+        ])
+        list["conversations"] = sessions
+        entry["body"] = list
+        responses[sessionsKey] = entry
+
+        if attachRunningTaskCard {
+            let chatKey = "GET /agent/conversations/chat-bot-plain"
+            var chatEntry = try XCTUnwrap(responses[chatKey] as? [String: Any])
+            var chatBody = try XCTUnwrap(chatEntry["body"] as? [String: Any])
+            var messages = try XCTUnwrap(chatBody["messages"] as? [[String: Any]])
+            if var last = messages.popLast(), var parts = last["parts"] as? [[String: Any]] {
+                parts.append(["type": "entity-ref", "kind": "thread", "id": "kid-release-notes"])
+                last["parts"] = parts
+                messages.append(last)
+            }
+            chatBody["messages"] = messages
+            chatEntry["body"] = chatBody
+            responses[chatKey] = chatEntry
+            responses["POST /teams/64b5f1c2e4b0a1d2c3e4f5a6/entity-refs/resolve"] = [
+                "status": 200,
+                "body": [
+                    "refs": [[
+                        "kind": "thread",
+                        "id": "kid-release-notes",
+                        "accessible": true,
+                        "title": "Draft 0.26 notes",
+                        "status": "running",
+                        "bot": false,
+                        "agentRuntime": "claude-code",
+                    ]],
+                ],
+            ]
+        }
+
+        try JSONSerialization.data(withJSONObject: responses).write(to: file, options: .atomic)
+        let app = XCUIApplication()
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": file.path]
+        app.launch()
+        let row = app.staticTexts["Release notes"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(app.collectionViews["chat.transcript"].waitForExistence(timeout: 10))
+        return app
+    }
+
     /// Opens the Release notes chat with the given Bots at work in it, each with its runtime state.
     private func launch(working: [String: [String: Any]]) throws -> XCUIApplication {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

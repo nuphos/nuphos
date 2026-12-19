@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
-test('starting team OAuth forwards the selected sharing scope through IPC', async () => {
+test('starting team OAuth forwards its arguments through IPC', async () => {
   const calls: unknown[][] = []
 
   mock.module('electron', {
@@ -15,15 +15,14 @@ test('starting team OAuth forwards the selected sharing scope through IPC', asyn
   })
 
   const { teamOAuthApi } = await import('./api-team-oauth.ts')
-  const share = { mode: 'members' as const, memberIds: ['member-a'] }
 
-  await teamOAuthApi.atlasStartLinearOAuth('team-a', share)
-  await teamOAuthApi.atlasStartGithubInstall('team-a', share)
-  await teamOAuthApi.atlasStartCloudflareConnect('team-a', ['dns.read'], share)
+  await teamOAuthApi.atlasStartLinearOAuth('team-a')
+  await teamOAuthApi.atlasStartGithubInstall('team-a')
+  await teamOAuthApi.atlasStartCloudflareConnect('team-a', ['dns.read'])
 
   assert.deepEqual(calls, [
-    ['atlas:startLinearOAuth', 'team-a', share],
-    ['atlas:startGithubInstall', 'team-a', share],
-    ['atlas:startCloudflareConnect', 'team-a', ['dns.read'], share],
+    ['atlas:startLinearOAuth', 'team-a'],
+    ['atlas:startGithubInstall', 'team-a'],
+    ['atlas:startCloudflareConnect', 'team-a', ['dns.read']],
   ])
 })

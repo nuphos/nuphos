@@ -3,6 +3,7 @@ import { useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '../../api'
 import { t } from '../../i18n'
 import { runtimeStateOf, subscribeRuntimeStates } from '../../lib/agentRuntimeStates'
+import { keepCallMessageVisible } from '../../lib/live-voice/callStore'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
 import { makeAttachmentTurn } from '../agent/panel/attachments'
 import { ChatColumn } from '../agent/panel/ChatColumn'
@@ -14,6 +15,7 @@ import {
   VisualizePromptContext,
   useLocalPromptSeed,
 } from '../agent/visualize/visualizePromptContext'
+import { useLiveVoiceTranscript } from '../live-voice/useLiveVoiceTranscript'
 import { HeaderEdge } from '../ui/header-edge'
 import { toast } from '../ui/toast'
 
@@ -33,6 +35,7 @@ import { useBotChatQuestions } from './useBotChatQuestions'
 import { useBotComposerControls } from './useBotComposerControls'
 import { useBotDesktops } from './useBotDesktops'
 import { useBotTaskEntry } from './useBotTaskEntry'
+import { useBotChatFallback } from './useBotWork'
 import { useChannel } from './useChannel'
 import { useNamedBot } from './useNamedBot'
 import { useStickToBottom } from './useStickToBottom'
@@ -87,7 +90,7 @@ export function ChannelPane({
   const botState = useSyncExternalStore(subscribeRuntimeStates, () => runtimeStateOf(bot))
   const preparingFirstReply = runtimeTurnActive(botState)
   const botOwned = ownsBot(teamId, bot, user.id, detail && agents)
-  const lent = { manage: onOpenAgentSettings, agents, id: channelId }
+  const lent = { manage: onOpenAgentSettings, agents, id: channelId, title, detail, chat }
   const controls = useBotComposerControls([teamId, bot, botOwned, user, refresh, lent], openBot)
   // An agent's visualizations and follow-up chips seed this chat's composer.
   // So does a page that opens this chat to ask something, such as a dashboard panel.
@@ -104,7 +107,9 @@ export function ChannelPane({
   const pending = stillSending(stored, sending)
 
   if (pending !== sending) setSending(pending)
-  const messages = [...stored, ...pending]
+  const allMessages = [...stored, ...pending]
+  const liveVoice = useLiveVoiceTranscript(channelId, allMessages, Boolean(detail))
+  const messages = liveVoice.visible
   const stickToBottom = useStickToBottom(scrollRef, composer)
   const questions = useBotChatQuestions(
     teamId,
@@ -112,12 +117,13 @@ export function ChannelPane({
     botOwned,
     detail?.questionsBotId ?? bot,
     onOpenSession,
-    !messages.length,
+    !allMessages.length,
   )
   const approvals = toolApprovalRows(teamId, bot, botOwned, botState)
   const cards = useBotChatCards(teamId, channelId, bot, canOpenTask, onOpenNuphosLink)
-  const send: ComposerSend = (text, filePaths, mentions, options) => {
-    void postDraft(text, filePaths, mentions, options)
+  const fallbackBot = useBotChatFallback(teamId, channelId, bot, detail && agents, allMessages)
+  const send: ComposerSend = (...args) => {
+    void postDraft(...args)
 
     return true
   }
@@ -138,6 +144,7 @@ export function ChannelPane({
       : null
 
     unsent.current = { key, id }
+    keepCallMessageVisible(channelId, id)
     stickToBottom()
     setReplying(null)
     setSending((posts) => [
@@ -171,18 +178,10 @@ export function ChannelPane({
   return (
     <FileDropZone target={dropRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ChannelTitlebar
-        teamId={teamId}
-        channelId={channelId}
-        user={user}
+        {...{ teamId, channelId, user, title, bot, visible, dockOpen, grip, scrollRef }}
         channel={{ detail, chat, agents, refresh }}
-        title={title}
-        bot={bot}
-        visible={visible}
-        dockOpen={dockOpen}
-        grip={grip}
         leading={titlebarLeading}
         className={titlebarClassName}
-        scrollRef={scrollRef}
         onOpenTask={canOpenTask ? (onOpenTask ?? onOpenSession) : undefined}
         onOpenNuphosLink={onOpenNuphosLink}
         onOpenComputers={onOpenAgentSettings}
@@ -193,33 +192,33 @@ export function ChannelPane({
             ref={scrollRef}
             className="min-h-0 flex-1 overflow-y-auto scrollbar-thin pt-8 selectable"
           >
-            {/* The column: one box, so its height says when anything below grows, and
-            the one width every row takes, the composer's own. */}
             <ChatColumn>
               {/* A Bot already writing its first message needs no introduction. */}
-              {detail && messages.length === 0 && !preparingFirstReply && (
-                <ChannelEmptyState
-                  faces={detail.faces}
-                  title={title}
-                  bot={Boolean(bot)}
-                  banner={questions.banner}
-                  onOpenEarlier={
-                    earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
-                  }
-                />
-              )}
+              {detail &&
+                messages.length === 0 &&
+                !liveVoice.deferredCount &&
+                !preparingFirstReply &&
+                !fallbackBot && (
+                  <ChannelEmptyState
+                    faces={detail.faces}
+                    title={title}
+                    bot={Boolean(bot)}
+                    banner={questions.banner}
+                    onOpenEarlier={
+                      earlier && bot ? () => (onOpenTask ?? onOpenSession)(bot) : undefined
+                    }
+                  />
+                )}
               {detail && (
                 <VisualizePromptContext.Provider value={prompt.actions}>
                   <ChannelMessages
-                    messages={messages}
-                    events={detail?.timelineEvents ?? []}
-                    agents={agents}
+                    {...{ messages, agents, teamId, channelId, onOpenNuphosLink, fallbackBot }}
+                    events={detail.timelineEvents ?? []}
                     viewerId={user.id}
-                    teamId={teamId}
                     onOpenBot={openBot}
-                    onOpenNuphosLink={onOpenNuphosLink}
-                    channelId={channelId}
                     extraRows={[...questions.rows, ...approvals, ...cards]}
+                    hideTyping={liveVoice.callActive}
+                    voiceTranscriptHeld={liveVoice.deferredCount > 0}
                     onReply={
                       detail.readOnly
                         ? undefined
@@ -265,22 +264,18 @@ export function ChannelPane({
                 }}
                 placeholder={t('Message {name}', { name: title })}
                 runtimeControl={controls.runtimeControl}
+                callTarget={controls.callTarget}
               />
             </div>
           </ChatColumn>
         </div>
         {bot && (
           <BotDetailsPanel
-            teamId={teamId}
-            bot={bot}
-            title={title}
-            agents={agents}
+            {...{ teamId, bot, title, agents, botState, onOpenSession }}
             loading={!detail}
             owned={botOwned}
-            botState={botState}
             onOpenTask={canOpenTask ? (onOpenTask ?? onOpenSession) : undefined}
             onEdited={refresh}
-            onOpenSession={onOpenSession}
             onOpenLink={onOpenNuphosLink}
             onEditTrigger={(text) => setRestore({ text, nonce: Date.now() })}
             credentials={questions.credentials}

@@ -19,12 +19,14 @@ const CODEX_LOGIN_FAILED =
   'Sign-in did not complete. Retry and check device-code login in ChatGPT security settings.'
 const CLAUDE_LOGIN_FAILED =
   'Sign-in did not complete. Start again and paste the whole code Claude shows you.'
-const LOGIN_FAILED: Record<OpenAbProvider, string> = {
+
+/** Each provider's own advice when its sign-in fails without a reason of its own. */
+export const LOGIN_FAILED: Record<OpenAbProvider, string> = {
   'claude-code': CLAUDE_LOGIN_FAILED,
   codex: CODEX_LOGIN_FAILED,
   grok: 'Sign-in did not complete. Start again and confirm the code on the xAI page.',
   antigravity:
-    'Sign-in did not complete. Start again and paste the code or full callback address Google shows you.',
+    'Sign-in did not complete. Start again and paste the code or full callback address Google shows you, or check the key or project details you entered.',
   opencode: 'Sign-in did not complete. Start again and check the details you entered.',
   hermes: 'Sign-in did not complete. Start again and check the details you entered.',
   dsh: 'Sign-in did not complete. Start again and paste the full address the browser ends on.',
@@ -248,7 +250,9 @@ async function execControlRuntimeLogin(
     signal,
     doc,
     LOGIN_FAILED[provider],
-    ['opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(provider),
+    ['antigravity', 'opencode', 'hermes', 'dsh', 'pi', 'cursor', 'codebuddy', 'minimax'].includes(
+      provider,
+    ),
   )
 }
 

@@ -76,7 +76,6 @@ export function useMainPageConnectorInfo(
     enterCluster,
     scope,
     accounts: ws.accounts,
-    databaseConnections: ws.databaseConnectionsByTeam[teamId],
     githubInstallations: ws.githubInstallationsByTeam[teamId] ?? EMPTY_LIST,
     gitlabBindings: ws.gitlabBindingsByTeam[teamId] ?? EMPTY_LIST,
     grafanaInstances: ws.grafanaInstancesByTeam[teamId] ?? EMPTY_LIST,

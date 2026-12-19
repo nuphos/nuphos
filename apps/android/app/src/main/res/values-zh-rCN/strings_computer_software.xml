@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">更新</string>
+    <string name="software_updating">正在更新…</string>
+    <string name="software_entry">软件</string>
+    <string name="software_on_this_computer">这台电脑上的软件</string>
+    <string name="software_runtime">Nuphos 运行环境</string>
+    <string name="software_installing">正在安装 %1$s…</string>
+    <string name="software_couldnt_update">无法更新</string>
+    <string name="software_updated_version">%1$s · 已更新</string>
+    <string name="software_up_to_date">已是最新</string>
+    <string name="software_retry">重试</string>
+    <string name="software_restarting_nuphos">正在更新并重启…</string>
+    <string name="software_restarting_nuphos_body">%1$s 上的任务会等它重新连接。</string>
+    <string name="software_restarting_cli">正在重启 %1$s…</string>
+    <string name="software_restarting_cli_body">%2$s 上的 %1$s 任务会等它恢复。其他任务不会中断。</string>
+    <string name="software_failed">无法更新 %1$s</string>
+    <string name="software_failed_body">%1$s 仍是 %2$s。其他 CLI、Nuphos 和其他 CLI 上的任务都不受影响。请重试。</string>
+    <string name="software_cli_updated">%1$s 已更新</string>
+    <string name="software_cli_updated_body">发送消息即可继续已停止的 %1$s 任务。新任务使用 %2$s。</string>
+    <string name="software_up_to_date_body">Nuphos 及其 CLI 都是最新版本。</string>
+    <string name="software_restarts_only">只会重启 %1$s。</string>
+    <string name="software_restarts_only_others">只会重启 %1$s。%2$s 及其任务会继续运行。</string>
+    <string name="software_footnote">更新一个 CLI 只会重启该 CLI，只有它正在运行的任务会停止。Nuphos 运行环境会重启 Nuphos，并停止 %1$s 上所有正在运行的任务。</string>
+    <string name="software_confirm_runtime_title">更新 Nuphos 运行环境？</string>
+    <string name="software_confirm_title">更新 %1$s？</string>
+    <string name="software_confirm_runtime">立即重启 %1$s 上的 Nuphos 以安装 %2$s。它上面正在运行的任务都会停在原处。发送消息即可继续已停止的任务。CLI 不会变更。</string>
+    <string name="software_confirm_cli">立即重启 %2$s 上的 %1$s 以安装 %3$s。正在运行的 %4$s 任务会停在原处，其他任务继续运行。发送消息即可继续已停止的任务。</string>
+    <string name="software_update_and_restart">更新并重启</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">更新</string>
+    <string name="software_updating">正在更新…</string>
+    <string name="software_entry">軟體</string>
+    <string name="software_on_this_computer">這台電腦上的軟體</string>
+    <string name="software_runtime">Nuphos 執行環境</string>
+    <string name="software_installing">正在安裝 %1$s…</string>
+    <string name="software_couldnt_update">無法更新</string>
+    <string name="software_updated_version">%1$s · 已更新</string>
+    <string name="software_up_to_date">已是最新</string>
+    <string name="software_retry">重試</string>
+    <string name="software_restarting_nuphos">正在更新並重新啟動…</string>
+    <string name="software_restarting_nuphos_body">%1$s 上的任務會等它重新連線。</string>
+    <string name="software_restarting_cli">正在重新啟動 %1$s…</string>
+    <string name="software_restarting_cli_body">%2$s 上的 %1$s 任務會等它回來。其他任務不會中斷。</string>
+    <string name="software_failed">無法更新 %1$s</string>
+    <string name="software_failed_body">%1$s 仍是 %2$s。其他 CLI、Nuphos 和其他 CLI 上的任務都沒有受到影響。請再試一次。</string>
+    <string name="software_cli_updated">%1$s 已更新</string>
+    <string name="software_cli_updated_body">傳送訊息即可繼續已停止的 %1$s 任務。新任務使用 %2$s。</string>
+    <string name="software_up_to_date_body">Nuphos 和它的 CLI 都是最新版本。</string>
+    <string name="software_restarts_only">只會重新啟動 %1$s。</string>
+    <string name="software_restarts_only_others">只會重新啟動 %1$s。%2$s 和它們的任務會繼續執行。</string>
+    <string name="software_footnote">更新一個 CLI 只會重新啟動該 CLI，只有它執行中的任務會停止。Nuphos 執行環境會重新啟動 Nuphos，並停止 %1$s 上所有執行中的任務。</string>
+    <string name="software_confirm_runtime_title">要更新 Nuphos 執行環境嗎？</string>
+    <string name="software_confirm_title">要更新 %1$s 嗎？</string>
+    <string name="software_confirm_runtime">立即重新啟動 %1$s 上的 Nuphos 以安裝 %2$s。它上面執行中的任務都會停在原處。傳送訊息即可繼續已停止的任務。CLI 不會變更。</string>
+    <string name="software_confirm_cli">立即重新啟動 %2$s 上的 %1$s 以安裝 %3$s。執行中的 %4$s 任務會停在原處，其他任務繼續執行。傳送訊息即可繼續已停止的任務。</string>
+    <string name="software_update_and_restart">更新並重新啟動</string>
+</resources>

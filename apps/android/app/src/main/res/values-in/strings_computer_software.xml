@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">Perbarui</string>
+    <string name="software_updating">Memperbarui…</string>
+    <string name="software_entry">Perangkat lunak</string>
+    <string name="software_on_this_computer">Perangkat lunak di komputer ini</string>
+    <string name="software_runtime">Runtime Nuphos</string>
+    <string name="software_installing">Memasang %1$s…</string>
+    <string name="software_couldnt_update">Tidak dapat memperbarui</string>
+    <string name="software_updated_version">%1$s · Diperbarui</string>
+    <string name="software_up_to_date">Terbaru</string>
+    <string name="software_retry">Coba lagi</string>
+    <string name="software_restarting_nuphos">Memperbarui, memulai ulang…</string>
+    <string name="software_restarting_nuphos_body">Task di %1$s menunggu sampai terhubung kembali.</string>
+    <string name="software_restarting_cli">Memulai ulang %1$s…</string>
+    <string name="software_restarting_cli_body">Task %1$s di %2$s menunggu sampai kembali. Task lain tidak terganggu.</string>
+    <string name="software_failed">Tidak dapat memperbarui %1$s</string>
+    <string name="software_failed_body">%1$s masih %2$s. CLI lain, Nuphos, dan Task di CLI lain tidak terpengaruh. Coba lagi.</string>
+    <string name="software_cli_updated">%1$s diperbarui</string>
+    <string name="software_cli_updated_body">Kirim pesan untuk melanjutkan Task %1$s yang berhenti. Task baru memakai %2$s.</string>
+    <string name="software_up_to_date_body">Nuphos dan CLI-nya sudah versi terbaru.</string>
+    <string name="software_restarts_only">Hanya memulai ulang %1$s.</string>
+    <string name="software_restarts_only_others">Hanya memulai ulang %1$s. %2$s dan Task-nya tetap berjalan.</string>
+    <string name="software_footnote">Memperbarui satu CLI hanya memulai ulang CLI itu: hanya Task-nya yang berjalan yang berhenti. Runtime Nuphos memulai ulang Nuphos dan menghentikan setiap Task yang berjalan di %1$s.</string>
+    <string name="software_confirm_runtime_title">Perbarui runtime Nuphos?</string>
+    <string name="software_confirm_title">Perbarui %1$s?</string>
+    <string name="software_confirm_runtime">Memulai ulang Nuphos di %1$s sekarang untuk memasang %2$s. Setiap Task yang berjalan di sana berhenti di tempatnya. Kirim pesan untuk melanjutkan Task yang berhenti. CLI tidak diubah.</string>
+    <string name="software_confirm_cli">Memulai ulang %1$s di %2$s sekarang untuk memasang %3$s. Task %4$s yang sedang berjalan berhenti di tempatnya; Task lain tetap berjalan. Kirim pesan untuk melanjutkan Task yang berhenti.</string>
+    <string name="software_update_and_restart">Perbarui dan mulai ulang</string>
+</resources>

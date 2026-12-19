@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 
 /** One take at a time; cancellation invalidates permission and late network results. */
 class VoiceInput(private val services: VoiceServices, private val scope: CoroutineScope, private val access: VoiceAccess, private val onText: (String) -> Boolean) {
-    enum class Phase { Idle, Permission, Recording, Transcribing }
+    enum class Phase { Idle, Checking, Permission, Recording, Transcribing }
     var phase by mutableStateOf(Phase.Idle); private set
     var levels by mutableStateOf<List<Float>>(emptyList()); private set
     var seconds by mutableStateOf(0); private set
@@ -26,10 +26,29 @@ class VoiceInput(private val services: VoiceServices, private val scope: Corouti
     private var generation = 0
     val available get() = access.current()
     val active get() = phase != Phase.Idle
-    fun awaitingPermission() {
-        if (pendingText != null) { error = "Add or copy your retained transcript before recording again."; return }
-        if (!active && access.current()) { error = null; phase = Phase.Permission }
+    private fun begin(next: Phase): Boolean {
+        if (pendingText != null) { error = "Add or copy your retained transcript before recording again."; return false }
+        if (active || !access.current()) return false
+        error = null; phase = next
+        return true
     }
+    /** Explains a refusal instead of calling [allowed]; any other answer leaves the decision to the send request. */
+    fun checkAccess(allowed: () -> Unit) {
+        if (!begin(Phase.Checking)) return // Set synchronously so a double tap cannot check twice.
+        val current = generation
+        job = scope.launch {
+            val refusal = try {
+                services.transport.checkAccess(access.token, access.teamId)
+                null
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { (e as? VoiceFailure)?.takeIf { it.refusesTeam } }
+            if (current != generation) return@launch
+            phase = Phase.Idle
+            if (!access.current()) return@launch
+            if (refusal != null) error = refusal.message else allowed()
+        }
+    }
+    fun awaitingPermission() { begin(Phase.Permission) }
     fun retryText() {
         val words = pendingText ?: return
         if (!active && access.current() && runCatching { onText(words) }.getOrDefault(false)) {
@@ -42,6 +61,8 @@ class VoiceInput(private val services: VoiceServices, private val scope: Corouti
         if (!access.current()) { cancel(); return }
         if (!granted) { cancel(); error = "Allow microphone access for Nuphos in Android Settings to use voice input."; return }
         try {
+            // The microphone takes the audio; a reply read aloud stops first.
+            ai.nuphos.android.readaloud.ReadAloud.stop()
             val recording = services.newTake()
             take = recording
             recording.start()

@@ -1,0 +1,10 @@
+<resources>
+    <string name="read_aloud">소리 내어 읽기</string>
+    <string name="read_aloud_stop">읽기 중지</string>
+    <string name="read_aloud_status">읽는 중</string>
+    <string name="read_aloud_nothing">이 답장에는 읽을 내용이 없습니다.</string>
+    <string name="read_aloud_no_voice">이 기기에 %1$s 음성이 설치되어 있지 않습니다.</string>
+    <string name="read_aloud_get_voices">음성 받기</string>
+    <string name="read_aloud_no_engine">이 기기에서 사용할 수 있는 텍스트 음성 변환 엔진이 없습니다.</string>
+    <string name="read_aloud_failed">이 답장을 소리 내어 읽을 수 없습니다.</string>
+</resources>

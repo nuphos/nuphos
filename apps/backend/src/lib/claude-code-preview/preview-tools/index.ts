@@ -15,10 +15,10 @@ import { createChartTool } from '@/lib/agent/tools-skilled/chart-tool'
 import { createTeamSkillTools } from '@/lib/agent/tools-team-skills'
 import { teamCapabilities } from '@/lib/team-encryption'
 
+import { channelsOf } from '../preview-prompt-channels'
 import { publishPreviewFrame } from '../run-frame-bridge'
 
 import { toolModuleFromAiSdkTools } from './ai-sdk-adapter'
-import { dispatcherModule } from './antigravity-dispatcher'
 import { boxToolModule } from './boxes'
 import { connectorToolModule } from './connectors'
 import { decisionToolModule } from './decisions'
@@ -186,7 +186,7 @@ type ModuleFactory = (ctx: PreviewToolContext) => Promise<PreviewToolModule>
 const EXTRA_MODULES: ModuleFactory[] = [
   () => Promise.resolve(sessionResourceToolModule()),
   () => Promise.resolve(threadToolModule()),
-  () => Promise.resolve(channelToolModule()),
+  async (ctx) => channelToolModule((await channelsOf(ctx.sessionId)).length > 0),
   () => Promise.resolve(channelInviteToolModule()),
   () => Promise.resolve(reactionToolModule()),
   () => Promise.resolve(meetingToolModule()),
@@ -200,30 +200,16 @@ const EXTRA_MODULES: ModuleFactory[] = [
   () => Promise.resolve(localBrowserToolModule),
 ]
 
-/**
- * The modules as the conversation's agent should see them: Antigravity reaches all of
- * them through one dispatcher tool, since it cannot declare them all at once (#5108).
- */
-export function toolModulesForRuntime(
-  modules: PreviewToolModule[],
-  agentRuntime?: string,
-): PreviewToolModule[] {
-  return agentRuntime === 'antigravity' ? [dispatcherModule(modules)] : modules
-}
-
 export async function previewToolModules(ctx: PreviewToolContext): Promise<PreviewToolModule[]> {
   const [sets, extras] = await Promise.all([
     previewAiSdkToolSets(ctx),
     Promise.all(EXTRA_MODULES.map((factory) => factory(ctx))),
   ])
 
-  return toolModulesForRuntime(
-    [
-      ...Object.values(sets)
-        .filter((tools) => Object.keys(tools).length > 0)
-        .map((tools) => toolModuleFromAiSdkTools(tools)),
-      ...extras,
-    ],
-    ctx.agentRuntime,
-  )
+  return [
+    ...Object.values(sets)
+      .filter((tools) => Object.keys(tools).length > 0)
+      .map((tools) => toolModuleFromAiSdkTools(tools)),
+    ...extras,
+  ]
 }

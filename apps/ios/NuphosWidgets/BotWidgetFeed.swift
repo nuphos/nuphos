@@ -33,7 +33,6 @@ enum BotWidgetFeed {
         let activitySeq: Int?
         let readSeq: Int?
         let parentSessionId: String?
-        let agentSessionIds: [String]?
 
         var isChannel: Bool { kind == "channel" }
         var isBot: Bool { avatar != nil && !isChannel }
@@ -57,7 +56,7 @@ enum BotWidgetFeed {
 
     /// `channels` are the viewer's chats, `bots` their Bots, `asking` the rows with an open question.
     static func bots(team: String, channels: [Row], bots: [Row], asking: [Row]) -> [BotWidgetSnapshot.Bot] {
-        let chatted = Set(channels.flatMap { $0.agentSessionIds ?? $0.botId.map { [$0] } ?? [] })
+        let chatted = Set(channels.compactMap(\.botId))
         let rows = (channels + bots.filter { $0.isBot && !chatted.contains($0.sessionId) })
             .sorted { ($0.lastActiveAt ?? .distantPast) > ($1.lastActiveAt ?? .distantPast) }
         return rows.compactMap { row in

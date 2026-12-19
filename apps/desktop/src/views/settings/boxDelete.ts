@@ -7,7 +7,7 @@ import { deletedBoxIds } from './boxPresentation'
 /** Delete, from a Box's ⋯ menu: always deleted, and the owner hears when its machine may still run. */
 export const deleteBox = (name: string) => async (deviceId: string, teamId: string) => {
   deletedBoxIds.add(deviceId)
-  const { machineLeft } = await api.boxDelete(deviceId, teamId)
+  const { machineLeft } = await api.deviceRemove(deviceId, teamId)
 
   if (machineLeft)
     toast.info(

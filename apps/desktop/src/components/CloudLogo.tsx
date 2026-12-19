@@ -4,11 +4,10 @@ import { Laptop as LaptopIcon, Plug } from 'lucide-react'
 
 import { t } from '../i18n'
 
-import { DatabaseEngineGlyph } from './DatabaseEngineIcon'
 import { UiIcon } from './ui/ui-icon'
 
 type Props = {
-  provider: keyof typeof SRC | 'onprem-k8s' | 'mongodb' | 'device' | 'mcp'
+  provider: keyof typeof SRC | 'onprem-k8s' | 'device' | 'mcp'
   size?: number
   className?: string
 }
@@ -32,6 +31,7 @@ const SRC = {
   sentry: '/sentry.svg',
   posthog: '/posthog-dark.svg',
   plaud: '/plaud-dark.svg',
+  monid: '/monid-dark.svg',
   tailscale: '/tailscale-dark.svg',
   grafana: '/grafana.svg',
   github: '/github-dark.svg',
@@ -40,6 +40,7 @@ const SRC = {
   gmail: '/gmail.svg',
   'google-drive': '/google-drive.svg',
   'google-calendar': '/google-calendar.svg',
+  'google-meet': '/google-meet.svg',
   'google-sheets': '/google-sheets.svg',
   'google-docs': '/google-docs.svg',
   'google-slides': '/google-slides.svg',
@@ -73,6 +74,7 @@ const SRC = {
   discord: 'https://cdn.simpleicons.org/discord/5865F2',
   lark: '/lark.svg',
   whatsapp: '/whatsapp.svg',
+  robinhood: '/robinhood.svg',
 } as const
 
 const AWS_DARK_SRC = '/aws-dark.svg'
@@ -87,6 +89,7 @@ const THEMED_SRC = {
   trello: { alt: 'Trello', dark: SRC.trello, light: 'https://cdn.simpleicons.org/trello/181717' },
   posthog: { alt: 'PostHog', dark: SRC.posthog, light: '/posthog-light.svg' },
   plaud: { alt: 'Plaud', dark: SRC.plaud, light: '/plaud-light.svg' },
+  monid: { alt: 'Monid', dark: SRC.monid, light: '/monid-light.svg' },
   vercel: { alt: 'Vercel', dark: SRC.vercel, light: '/vercel-light.svg' },
 } as const
 
@@ -100,17 +103,6 @@ export function CloudLogo({ provider, size = 14, className = '' }: Props) {
         <Plug size={size} strokeWidth={1.75} />
       </span>
     )
-
-  if (provider === 'mongodb') {
-    return (
-      <span
-        className={`flex flex-shrink-0 items-center justify-center ${className}`}
-        style={{ width: size, height: size }}
-      >
-        <DatabaseEngineGlyph engine="mongodb" className="h-full w-full" />
-      </span>
-    )
-  }
 
   if (provider === 'aws') {
     return (

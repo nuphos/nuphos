@@ -47,6 +47,39 @@ test('reports the backend error code of a failed claim', async () => {
   assert.deepEqual(result, { provider: 'github', error: 'oauth_not_ready' })
 })
 
+test('claims a custom-mcp grant and returns serverId and teamId', async () => {
+  const calls: string[][] = []
+  const result = await completePersonalCredentialUrl(
+    'nuphos://personal-credential?provider=custom-mcp&state=s1&code=c1&serverId=65f000000000000000000001',
+    (provider, state, code) => {
+      calls.push([provider, state, code])
+
+      return Promise.resolve({
+        id: 'g1',
+        provider: 'custom-mcp',
+        serverId: '65f000000000000000000001',
+        teamId: 'team-1',
+      })
+    },
+  )
+
+  assert.deepEqual(calls, [['custom-mcp', 's1', 'c1']])
+  assert.deepEqual(result, {
+    provider: 'custom-mcp',
+    serverId: '65f000000000000000000001',
+    teamId: 'team-1',
+  })
+})
+
+test('passes custom-mcp browser errors through without calling complete', async () => {
+  const result = await completePersonalCredentialUrl(
+    'nuphos://personal-credential?provider=custom-mcp&error=access_denied',
+    never,
+  )
+
+  assert.deepEqual(result, { provider: 'custom-mcp', error: 'access_denied' })
+})
+
 test('ignores unknown providers and other links', async () => {
   assert.equal(
     await completePersonalCredentialUrl('nuphos://personal-credential?provider=x', never),

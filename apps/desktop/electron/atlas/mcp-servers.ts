@@ -40,3 +40,14 @@ export async function updateMcpServer(
 export async function deleteMcpServer(teamId: string, serverId: string): Promise<void> {
   await call('DELETE', path(teamId, serverId), undefined, { retry: false })
 }
+
+export function startMcpServerOAuth(
+  teamId: string,
+  serverId: string,
+): Promise<{ authorizeUrl: string; state: string }> {
+  return call('POST', `${path(teamId, serverId)}/oauth/start`, undefined, { retry: false })
+}
+
+export async function disconnectMcpServerOAuth(teamId: string, serverId: string): Promise<void> {
+  await call('DELETE', `${path(teamId, serverId)}/oauth`, undefined, { retry: false })
+}

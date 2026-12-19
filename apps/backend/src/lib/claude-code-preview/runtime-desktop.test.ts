@@ -1,13 +1,16 @@
-import { beforeEach, expect, test } from 'bun:test'
+import { beforeEach, expect, spyOn, test } from 'bun:test'
+import { Hono } from 'hono'
 
 import { localRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { createLocalTunnelBus, sendHere } from '@/lib/agent/devices/local-runtime/bus'
+import { openLocalDesktop } from '@/lib/agent/devices/local-runtime/instances'
 import { createMemoryPresenceStore } from '@/lib/agent/devices/local-runtime/presence'
 import { holderChannel, streamChannel } from '@/lib/agent/devices/local-runtime/protocol'
-import { AppError } from '@/lib/errors'
+import { AppError, errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { requestLog } from '@/middleware/request-log'
 
 import {
   openRuntimeDesktop,
@@ -209,6 +212,86 @@ test('a host that refuses to open on connecting says why instead of answering no
   ).toMatchObject({ sessionId: 'chat', display: 2 })
 })
 
+test('a host that refuses a second agent desktop open logs the refusal alongside the 409 response', async () => {
+  const replica = createLocalTunnelBus()
+  const refusal = 'This computer’s screen is open in another agent. Close it there first.'
+  const requestLines: Record<string, unknown>[] = []
+  const warn = spyOn(console, 'warn').mockImplementation(() => null)
+
+  await presence.put('owner', 'box', {
+    conn: 'conn',
+    status: {
+      agents: {},
+      agentInstances: true,
+      desktops: [{ display: 0, sessionId: 'first-agent' }],
+      desktopOpen: true,
+    },
+    seenAt: Date.now(),
+  })
+
+  let stream = ''
+
+  await replica.subscribe(holderChannel('owner', 'box'), (raw) => {
+    const frame = JSON.parse(raw) as HolderMessage
+
+    if (frame.t === 'open') {
+      stream = frame.s
+      void replica.publish(streamChannel(stream), JSON.stringify({ t: 'opened' }))
+    } else if (frame.t === 'data') {
+      void replica.publish(
+        streamChannel(stream),
+        JSON.stringify({ t: 'data', d: JSON.stringify({ ok: false, error: refusal }) }),
+      )
+    }
+  })
+
+  const app = new Hono()
+
+  app.use(
+    '*',
+    requestLog((_level, _event, properties) => {
+      requestLines.push(properties ?? {})
+    }),
+  )
+  app.post('/teams/:teamId/runtime-desktop/:sessionId', async (c) =>
+    c.json(
+      await openRuntimeDesktop(c.req.param('teamId'), 'owner', c.req.param('sessionId'), {
+        presence,
+        open: (target, sessionId) =>
+          openLocalDesktop(target, sessionId, { deps: { bus: replica, presence } }),
+      }),
+    ),
+  )
+  app.onError(errorHandler)
+
+  try {
+    const res = await app.request('/teams/team/runtime-desktop/second-agent', { method: 'POST' })
+
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({
+      error: { code: 'agent_instance_failed', message: refusal },
+    })
+    expect(requestLines[0]).toMatchObject({
+      status: 409,
+      error_code: 'agent_instance_failed',
+    })
+    const logged = warn.mock.calls
+      .map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
+      .find((line) => line.event === 'agent.local_runtime.instance_request_failed')
+
+    expect(logged).toMatchObject({
+      level: 'warn',
+      event: 'agent.local_runtime.instance_request_failed',
+      device_id: 'box',
+      method: 'desktop',
+      error_code: 'agent_instance_failed',
+      reason: refusal,
+    })
+  } finally {
+    warn.mockRestore()
+  }
+})
+
 test('a computer’s own desktop opens from its runtime, for its owner alone', async () => {
   const lock = 'runtime:local_owner_box'
   const codex = {
@@ -340,7 +423,7 @@ test('a computer with no agent still opens its own desktop, for its owner in its
   expect(opened).toEqual(['owner', 'owner'])
 })
 
-test("a team Box's own desktop opens for whoever manages it there; anyone's own computer only for them", async () => {
+test("a team Box's own desktop opens for everyone it is shared with there; anyone's own computer only for them", async () => {
   const mac = { runtimeId: 'local_owner_mac' }
   const opened: string[] = []
   const open = async (target: { actorId: string }) => {
@@ -365,18 +448,22 @@ test("a team Box's own desktop opens for whoever manages it there; anyone's own 
   await refused('boss')
   await refused('member')
   expect(await openRuntimeDesktop('team', 'owner', mac, { presence, open })).toEqual({ display: 2 })
-  // A team Box: also whoever manages it, never someone who only uses it, nor in another team.
+  // A team Box: also everyone it is shared with, never a stranger, nor in another team.
   box = { teamId: 'team', createdBy: 'owner' }
   expect(await openRuntimeDesktop('team', 'boss', mac, { presence, open })).toEqual({ display: 2 })
-  await refused('member')
+  expect(await openRuntimeDesktop('team', 'member', mac, { presence, open })).toEqual({
+    display: 2,
+  })
+  await refused('stranger')
   await refused('boss', 'other')
-  expect(opened).toEqual(['owner', 'boss'])
+  expect(opened).toEqual(['owner', 'boss', 'member'])
   // The device list offers its runtime id to whoever it opens for.
   const device = { userId: 'owner', deviceId: 'mac', box }
 
-  expect(
-    (await ownComputer({ ...device, managesBox: true }, 'boss', presence)).desktopRuntimeId,
-  ).toBe(mac.runtimeId)
+  for (const viewer of ['boss', 'member'])
+    expect(
+      (await ownComputer({ ...device, managesBox: true }, viewer, presence)).desktopRuntimeId,
+    ).toBe(mac.runtimeId)
   expect((await ownComputer(device, 'member', presence)).desktopRuntimeId).toBeUndefined()
 })
 

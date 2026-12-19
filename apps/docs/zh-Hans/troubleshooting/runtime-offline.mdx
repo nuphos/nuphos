@@ -82,123 +82,54 @@ description: "当运行环境所在的电脑离线，或提示需要登录时，
   托管或外部的团队运行环境（不绑定在某一台电脑上）可能会显示**未登录。请让团队管理员登录。**只有管理员才能登录该运行环境。请把本页链接发给他们。
 </Note>
 
+<Note>
+  如果 Bot 的对话提示**API 密钥或登录被拒绝**，请先打开**Bot 详情**，在**运行环境**部分确认 Bot 使用的是哪个运行环境。它可能在队友共享的电脑上运行，而不是你的电脑。请参见[Bot 没有回应](/zh-Hans/troubleshooting/bot-not-responding)。
+</Note>
+
 ## 为什么 Nuphos 没有检测到我现有的 Antigravity 的 `agy` 登录？
 
-**Antigravity** 是 Google 的编程工具，它的命令是 `agy`。Nuphos 是否会沿用你终端里 `agy` 的登录，取决于运行环境和操作系统：
+Nuphos 是否会沿用你终端中的 `agy` 登录，取决于运行环境和操作系统：
 
-- **你个人 Mac 或 Windows 电脑上默认的 Antigravity 运行环境：**Nuphos 有意与你终端里的 `agy` 共用操作系统的钥匙串。同一用户账号下已有的终端登录应该会被自动检测到，而在 Nuphos 中用另一个 Google 账号重新登录，也会改变这个共用的终端登录。
-- **后来添加的 Antigravity 运行环境、Nuphos 提供的电脑，以及没有系统钥匙串的 Linux：**Nuphos 会让 `agy` 把登录信息保存在该运行环境自己主目录下的单独文件中，而不是系统钥匙串（在 Linux 上没有可用的钥匙串时，`agy` 也会退回到文件存储）。你终端里 `agy` 的登录既不会被读取，也不会被更改，因此 Nuphos 会要求你为该运行环境登录一次。
+- **macOS 和 Windows 本机上的默认 Antigravity 运行环境：** Nuphos 会与终端中的 `agy` 共用操作系统钥匙串，因此同一用户账号下已有的终端登录会被自动检测到（在 Nuphos 中换用另一个 Google 账号登录也会同步更新两者）。
+- **后来添加的 Antigravity 运行环境、所有 Linux 电脑上的 Antigravity 运行环境（Nuphos 不会在 Linux 上共用终端钥匙串会话）、你自己的服务器以及向 Nuphos 租用的电脑：** Nuphos 会将登录信息保存在该运行环境专属主目录的单独文件中，不会读取或更改终端登录，请在 Nuphos 中登录一次。
 
-{/* shot: runtime-antigravity-signed-out — A computer card with a greyed-out Antigravity icon that reads Antigravity · Sign in */}
+完整的 Antigravity 设置说明——包括最低版本 `1.5.26+`、路径查找（**定位…**）、**在终端中登录**、Google Workspace、Gemini Enterprise、**Gemini API 密钥**、**Google Cloud**、手机登录与 Docker 命令——请见专属的 [Antigravity 运行环境指南](/zh-Hans/runtimes/antigravity)。
 
-### Nuphos 在哪里查找 `agy`
+## “The Nuphos tools could not start”
 
-Nuphos 会在 `PATH` 中的每个文件夹里查找 `agy` 命令，然后再查找以下文件夹。
+开始对话前，运行环境会先确认能连到 Nuphos 并列出它的工具。
+连不上时，对话不会开始，并显示 **The Nuphos tools could not start** 及原因。
 
-<Tabs>
-  <Tab title="macOS 和 Linux">
-    - `~/.local/bin`
-    - `~/.claude/local`
-    - `~/.grok/bin`
-    - `~/.opencode/bin`
-    - `/opt/homebrew/bin`
-    - `/usr/local/bin`
-  </Tab>
-  <Tab title="Windows">
-    - `%USERPROFILE%\.local\bin`
-    - `%USERPROFILE%\.grok\bin`
-    - `%LOCALAPPDATA%\agy\bin`
-    - `%APPDATA%\npm`
-    - `%LOCALAPPDATA%\Microsoft\WinGet\Links`
-    - `%LOCALAPPDATA%\Microsoft\WindowsApps`
-  </Tab>
-</Tabs>
+这通常表示这台电脑通过代理上网，或经过会用自己的证书检查 TLS 的网关。
+Nuphos 工具使用的设置和运行环境的其他部分相同：
 
-如果 Nuphos 在这些位置都找不到 `agy`，Antigravity 会显示**安装此运行环境以开始使用**。请使用 Google 的安装程序安装，然后重新打开 Nuphos：
-
-<CodeGroup>
-```bash macOS 和 Linux
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
-
-```powershell Windows
-irm https://antigravity.google/cli/install.ps1 | iex
-```
-</CodeGroup>
-
-如果你把 `agy` 安装在了别处，请把它移到上面的某个文件夹，或把它所在的文件夹加入 `PATH`。
-
-### 为 Nuphos 登录 Antigravity
-
-当 Antigravity 已安装但尚未登录时，它会显示**登录以使用你的订阅**。
-
-<Steps>
-  <Step title="打开电脑">
-    打开**设置** → **电脑**，找到安装了 `agy` 的那台电脑的卡片。
-  </Step>
-  <Step title="打开 Antigravity 登录">
-    任选其一：
-    - 点击卡片上的 **+**，然后选择**登录 Antigravity**。如果卡片上还没有 Antigravity，请选择 **Antigravity**。
-    - 或者选择灰色的 Antigravity 图标，然后选择**登录**。
-  </Step>
-  <Step title="使用 Google 登录">
-    选择**使用 Google 登录**。浏览器中会打开一个 Google 页面。
-  </Step>
-  <Step title="批准访问">
-    选择你的 Google 账号并批准访问。如果 Google 显示验证码，请复制它并粘贴到 Nuphos 中。
-  </Step>
-</Steps>
-
-{/* manual-shot: runtime-antigravity-google-sign-in — Google's sign-in page asking to approve access for Antigravity */}
-
-当 Nuphos 提示 **Antigravity 已登录**，并且 Antigravity 图标不再是灰色时，就说明已经生效。
-
-{/* shot: runtime-antigravity-ready — A computer card with Antigravity signed in and ready */}
-
-### 改用 Gemini API 密钥或 Vertex AI
-
-你不必使用 Google 账号登录。你可以给 Antigravity 提供 Gemini API 密钥，或在你的 Google Cloud 项目中使用 Vertex AI。
-
-<Note>
-  在 Nuphos 桌面应用中，在终端里设置 `GEMINI_API_KEY` 不会传给 Antigravity，因此请改为在 Nuphos 的**自定义提供商**中输入密钥。在运行 `nuphos agent` 的服务器或 Docker 容器上，运维人员环境中的 `GEMINI_API_KEY` 和 `GOOGLE_GEMINI_BASE_URL`（设置了 `AGY_ADC_AUTH` 时则为 Vertex AI 变量）会被直接传入。
-</Note>
-
-<Steps>
-  <Step title="打开运行环境的详情">
-    在运行 Antigravity 的电脑上，打开**设置** → **电脑**，然后选择 Antigravity 图标。
-  </Step>
-  <Step title="设置自定义提供商">
-    在**自定义提供商**下，选择**设置**。
-  </Step>
-  <Step title="选择提供商">
-    在**提供商**中任选其一：
-    - 使用 Gemini API 密钥时选择**自定义端点**。将**基础 URL** 设为 `https://generativelanguage.googleapis.com`，并把你的密钥粘贴到 **API 密钥**。
-    - 使用 Vertex AI 时选择 **Google Cloud**。输入你的**项目 ID** 和**位置**，例如 `global` 或 `us-central1`。请先在那台电脑上运行 `gcloud auth application-default login`。
-  </Step>
-  <Step title="测试并保存">
-    选择**测试连接**，然后选择**保存**。
-  </Step>
-</Steps>
-
-当**自定义提供商**部分显示你的提供商，并且 Antigravity 图标不再是灰色时，就说明已经生效。
-
-<Note>
-  使用 **Google Cloud** 时，Nuphos 无法读取你的用量和配额，因此它们会显示为未知。
-</Note>
-
-### 在 Docker 中运行的运行环境上登录
+- 代理用 `HTTPS_PROXY`、`HTTP_PROXY` 和 `NO_PROXY`。代理要写出协议，例如 `http://proxy.example.com:3128`；没有 `http://` 或 `https://` 的值会被忽略。没设置前两者时会改用 `ALL_PROXY`，但同样只接受 `http://` 或 `https://`，这里不支持 `socks5://` 代理。
+- `NODE_EXTRA_CA_CERTS` 填网关 CA 证书（PEM 文件）的路径。
 
 <AccordionGroup>
-  <Accordion title="从电脑的终端登录">
-    对于在 Docker 中运行的运行环境，详情中可能会显示**未登录。请在此处登录，或在运行环境所在主机上登录：**，后面跟着一条命令。你可以改为在该主机的终端中登录，而不用 Nuphos 应用：
+  <Accordion title="在你的笔记本电脑上">
+    Nuphos 应用会从你终端的 shell 读取这些设置。把它们加进 shell 的启动文件，例如 `~/.zshrc`：
 
     ```bash
-    docker exec -it <container> agy acp --login
+    export HTTPS_PROXY=http://proxy.example.com:3128
+    export NODE_EXTRA_CA_CERTS=/path/to/gateway-ca.pem
     ```
 
-    把 `<container>` 替换成该运行环境所在容器的名称。然后按照 `agy` 打印出的登录链接操作。
+    然后退出并重新打开 Nuphos 应用。
+  </Accordion>
+  <Accordion title="在 Docker 中运行的运行环境">
+    把它们加进启动容器时用的 `nuphos.env`，并让容器内能读到证书：
+
+    ```bash nuphos.env
+    HTTPS_PROXY=http://proxy.example.com:3128
+    NODE_EXTRA_CA_CERTS=/certs/gateway-ca.pem
+    ```
+
+    在 `docker run` 命令中加上 `-v /path/to/gateway-ca.pem:/certs/gateway-ca.pem:ro`，再重新启动容器。
   </Accordion>
 </AccordionGroup>
+
+在这个运行环境开新对话，并且 agent 能使用 Nuphos 工具，就说明成功了。
 
 ## 还是解决不了？
 

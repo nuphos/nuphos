@@ -383,16 +383,47 @@ fn computer_key(saved: Option<Device>) -> Result<(PrivateKey, bool)> {
 /// credential, so it needs no sign-in, and only once it was approved.
 pub async fn get_on_computer(name: &str, user: Option<String>) -> Result<()> {
     let name = check_name(name)?;
+    let (api, owner) = computer_api()?;
+    let user = user.unwrap_or(owner);
+    let device = computer_device(&user)?;
+    let found = api.vault_computer_item(name, &user).await?;
+    std::io::stdout().write_all(&open_computer_item(&found, name, device.key)?)?;
+    Ok(())
+}
+
+/// Nuphos as this computer, with its own device credential, and the computer's owner.
+fn computer_api() -> Result<(crate::api::Api, String)> {
     let path = crate::agent::agent_home()?.join("device-credential.json");
     let text = std::fs::read_to_string(&path).context("this computer has no device credential")?;
     let credential: Value = serde_json::from_str(&text).context("reading this computer's device credential")?;
     let field = |key: &str| credential[key].as_str().unwrap_or_default().to_string();
-    let user = user.unwrap_or_else(|| field("userId"));
-    let device = load_device(&user)?
-        .ok_or_else(|| anyhow!("this computer has no vault key: add it to the vault from Desktop"))?;
-    let found = crate::api::Api::new(field("apiUrl"), field("credential")).vault_computer_item(name, &user).await?;
-    std::io::stdout().write_all(&open_computer_item(&found, name, device.key)?)?;
+    Ok((crate::api::Api::new(field("apiUrl"), field("credential")), field("userId")))
+}
+
+/// The key `keygen` kept on this computer for `user`'s vault.
+fn computer_device(user: &str) -> Result<Device> {
+    load_device(user)?.ok_or_else(|| anyhow!("this computer has no vault key: add it to the vault from Desktop"))
+}
+
+/// `nuphos vault team keys --team TEAM`, on a computer: every version of the team key it was
+/// approved for, read with its device credential. `nuphos agent` opens and seals an encrypted
+/// team's turns with them (nuphos/nuphos#7150).
+pub async fn team_keys_on_computer(team: &str) -> Result<()> {
+    let (api, _) = computer_api()?;
+    let found = api.vault_computer_team_key(team).await?;
+    let device = computer_device(found["userId"].as_str().unwrap_or_default())?;
+    println!("{}", computer_team_keys(&found, team, device.key)?);
     Ok(())
+}
+
+/// The value from `GET /vault/computer/team-key`, opened with the key `keygen` kept for the
+/// approved device linked to this computer: `[{ version, key }]`, oldest first.
+fn computer_team_keys(found: &Value, team: &str, key: PrivateKey) -> Result<Value> {
+    let device = Device { id: found["deviceId"].as_str().unwrap_or_default().to_string(), key };
+    Ok(team_keys(found, team, &device)?
+        .into_iter()
+        .map(|(version, key)| json!({ "version": version, "key": B64.encode(key) }))
+        .collect())
 }
 
 /// The value from `GET /vault/computer/items/NAME`: the key wrapped for the
@@ -613,6 +644,22 @@ mod tests {
         assert!(team_keys(&state, TEAM, &device("d2")).is_err());
         assert!(team_keys(&state, TEAM, &device("d3")).is_err());
         assert!(team_keys(&state, "64b5f1c2e4b0a1d2c3e4f502", &device("d1")).is_err());
+    }
+
+    #[test]
+    fn a_computer_opens_the_team_key_wrapped_for_its_linked_device() {
+        let (key, public) = X25519HkdfSha256::gen_keypair();
+        let found = json!({
+            "userId": "u1",
+            "deviceId": "d1",
+            "recipients": [{ "id": "r1", "deviceId": "d1", "state": "approved" }],
+            "versions": [{ "version": 1, "wraps": [{ "recipientId": "r1", "wrapped": wrap(&[7; 32], &team_bound(TEAM, 1), &public).unwrap() }] }],
+        });
+        assert_eq!(
+            computer_team_keys(&found, TEAM, key.clone()).unwrap(),
+            json!([{ "version": 1, "key": B64.encode([7u8; 32]) }])
+        );
+        assert!(computer_team_keys(&found, "64b5f1c2e4b0a1d2c3e4f502", key).is_err());
     }
 
     #[test]

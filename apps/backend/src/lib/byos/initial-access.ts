@@ -1,33 +1,53 @@
 import { z } from 'zod'
 
 import { AppError } from '@/lib/errors'
+import { logEvent } from '@/lib/observability'
 
 import type { TeamAuthVariables } from '@/middleware/auth/types'
-import type { BindingAccess } from '@/models'
+import type { BindingAccess, BindingShareChoice } from '@/models'
 import type { Context } from 'hono'
 
-/** Who the member connecting a binding shares it with. */
+/**
+ * Who the member connecting a binding shares it with: only them, or the team.
+ * Clients released before #7212 still send `members` with a member list, and
+ * send only the connecting member's own id for a private binding. The choice
+ * is retired: such a binding connects as private, and a list naming anyone
+ * else is logged so the remaining use can be seen before `members` is refused.
+ */
 export const bindingShareSchema = z.object({
   mode: z.enum(['private', 'team', 'members']),
-  memberIds: z.array(z.string().min(1).max(128)).max(500).default([]),
+  memberIds: z.array(z.string().min(1).max(128)).max(500).optional(),
 })
 
-export type BindingShare = z.infer<typeof bindingShareSchema>
+export type BindingShare = BindingShareChoice
+
+/** The share to store for a parsed choice, turning a retired `members` choice into private. */
+export function bindingShareOf(
+  share: z.infer<typeof bindingShareSchema>,
+  c: Context<{ Variables: TeamAuthVariables }>,
+): BindingShare {
+  if (share.mode !== 'members') return { mode: share.mode }
+  const userId = c.get('userId')
+
+  if (share.memberIds?.some((id) => id !== userId)) {
+    logEvent('warn', 'byos.binding.share_members_retired', { teamId: c.get('teamId'), userId })
+  }
+
+  return { mode: 'private' }
+}
 
 /**
  * The member list a new binding starts with. It is private to the member who
- * connected it unless sharing is explicitly selected.
+ * connected it unless it is shared with the team. A draft stored before
+ * #7212 may still name `members`, which starts private too.
  */
 export function initialBindingAccess(input: {
   userId: string
   share?: BindingShare
   now?: Date
 }): BindingAccess {
-  const mode = input.share?.mode ?? 'private'
-  const members = mode === 'members' ? (input.share?.memberIds ?? []) : []
-
   return {
-    memberAllowList: mode === 'team' ? ['*'] : [...new Set([input.userId, ...members])],
+    memberAllowList: input.share?.mode === 'team' ? ['*'] : [input.userId],
     ownerUserId: input.userId,
     updatedAt: input.now ?? new Date(),
     updatedBy: input.userId,
@@ -43,7 +63,16 @@ export async function requestedBindingShare(
 
   if (!parsed.success) throw new AppError(400, 'invalid_share', 'share is not a valid choice')
 
-  return parsed.data.share ? { share: parsed.data.share } : {}
+  return parsed.data.share ? { share: bindingShareOf(parsed.data.share, c) } : {}
+}
+
+/** Whether the body of a start-oauth request explicitly consents to a write-enabled binding. */
+export async function requestedWriteConsent(
+  c: Context<{ Variables: TeamAuthVariables }>,
+): Promise<boolean> {
+  const body = (await c.req.json().catch(() => null)) as { writeConsent?: unknown } | null
+
+  return body?.writeConsent === true
 }
 
 /** The access for a binding this request connects, from the body's optional `share`. */

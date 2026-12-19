@@ -13,9 +13,8 @@ export type McpToolDeclaration = {
 export const ANTIGRAVITY_DECLARATION_BUDGET = 32 * 1024
 
 /**
- * Ceiling for the nuphos servers on Antigravity. They reach their tools through one
- * dispatcher (#5108), so they declare about 6 KiB; the rest of the budget is left to
- * custom servers. The budget test fails when the real declaration grows past this ceiling.
+ * The part of the budget the custom-server check sets aside for the nuphos servers on
+ * Antigravity; the rest is left to custom servers.
  */
 export const ANTIGRAVITY_NUPHOS_RESERVE = 8 * 1024
 

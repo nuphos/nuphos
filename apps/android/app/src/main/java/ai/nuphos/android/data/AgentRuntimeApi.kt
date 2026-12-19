@@ -12,7 +12,7 @@ import java.util.UUID
 /** Only catalog identity and admission fields are retained, never connection defaults. */
 data class AgentRuntime(val id: String, val provider: String, val label: String, val status: String, val kind: String, val deleting: Boolean = false, val signedIn: Boolean? = null, val local: RuntimeHost? = null) {
     val selectable get() = id.matches(Regex("[A-Za-z0-9_-]{1,200}")) && provider in setOf("claude-code", "codex", "grok", "antigravity", "opencode", "hermes", "dsh", "pi", "cursor", "codebuddy", "minimax", "custom") &&
-        signedIn != false && status == "active" && kind in setOf("managed", "external", "development", "local") && !deleting
+        signedIn != false && status == "active" && kind in setOf("external", "development", "local") && !deleting
 }
 
 data class RuntimeBinding(val runtimeId: String, val agentRuntime: String, val displayLabel: String? = null)
@@ -20,7 +20,9 @@ data class RuntimeBinding(val runtimeId: String, val agentRuntime: String, val d
 /** Authorization fields are memory-only and are removed outside the awaiting state. */
 data class RuntimeLogin(val attemptId: String, val state: String, val expiresAt: Long,
     val verificationUri: String? = null, val userCode: String? = null,
-    val authorizationUrl: String? = null, val codeSubmitted: Boolean = false, val step: RuntimeLoginStep? = null) {
+    val authorizationUrl: String? = null, val codeSubmitted: Boolean = false, val step: RuntimeLoginStep? = null,
+    /** Why a failed sign-in failed, as the runtime words it ("Key rejected"). */
+    val error: String? = null) {
     val pending get() = state in setOf("starting", "awaiting_authorization")
     fun valid(now: Long) = now < expiresAt
     val browserUrl get() = (step?.url ?: authorizationUrl ?: verificationUri)?.takeIf(::runtimeHttpsUrl)
@@ -46,12 +48,27 @@ fun runtimeHttpsUrl(value: String): Boolean = runCatching {
 // Mirrors the backend's AUTHORIZATION_CODE and ANTIGRAVITY_CALLBACK: Claude's `code#state`, Google's bare `4/…` code, or the loopback or callback address.
 // The callback address stays within the runtime's 4096-character line: 42 for the prefix, 4054 for the query.
 fun validRuntimeCode(value: String) = value.matches(Regex("^(?:[A-Za-z0-9_.~-]{1,2048}#[A-Za-z0-9_.~-]{1,512}|4/[A-Za-z0-9_-]{1,2048}|http://(?:127\\.0\\.0\\.1|localhost):\\d{1,5}/\\?[A-Za-z0-9_.~%&=/+:-]{1,4096}|https://antigravity\\.google/oauth-callback\\?[A-Za-z0-9_.~%&=/+:-]{1,4054})$"))
+/**
+ * Whether the page the sign-in lands on is a loopback address the person copies (`redirect_uri` starts with
+ * `http://`), as Desktop's BrowserCodeEntry decides. Google's Antigravity page ends on an `https://` callback that
+ * shows a code instead, so asking for an address there leaves Continue stuck (#5735). With no URL to read, the
+ * step's own word stands.
+ */
+fun runtimeAsksForAddress(authorizeUrl: String?): Boolean {
+    val redirect = authorizeUrl?.let { url ->
+        runCatching {
+            java.net.URI(url).rawQuery.orEmpty().split('&').map { it.split('=', limit = 2) }
+                .firstOrNull { it[0] == "redirect_uri" }?.getOrNull(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+        }.getOrNull()
+    }
+    return redirect == null || redirect.startsWith("http://")
+}
 class RuntimeLoginAbsent : Exception("No sign-in is in progress for this account.")
 class RuntimeHttpFailure(val status: Int, val errorCode: String?, val serverMessage: String? = null) : Exception(serverMessage ?: "Runtime request was rejected ($status).")
 
 interface RuntimeManagementTransport {
     suspend fun update(runtimeId: String, label: String? = null, status: String? = null): AgentRuntime
-    /** True means asynchronous managed deletion was accepted. */
+    /** True means the deletion was accepted and finishes asynchronously. */
     suspend fun remove(runtimeId: String): Boolean
 }
 
@@ -94,7 +111,17 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     }
     override suspend fun discard(deviceId: String, instanceId: String) {
         attempt(instanceId)
-        execute("${devicePath(deviceId)}/$instanceId?teamId=${path.split("/")[1]}", "DELETE", expected = 204)
+        removeLocal(deviceId, instanceId)
+    }
+    /**
+     * Removes a computer runtime via `DELETE /agent/devices/:deviceId/agents/:agent?teamId=...[&force=true]`.
+     * [agent] is an added runtime's `instanceId`, or the provider slug for the computer's default runtime.
+     */
+    suspend fun removeLocal(deviceId: String, agent: String, force: Boolean = false) {
+        require(agent.matches(Regex("[A-Za-z0-9_-]{1,200}")))
+        val segment = java.net.URLEncoder.encode(agent, "UTF-8").replace("+", "%20")
+        val query = "teamId=${path.split("/")[1]}${if (force) "&force=true" else ""}"
+        executeResponse("${devicePath(deviceId)}/$segment?$query", "DELETE", expected = 204, readTimeoutSeconds = 60)
     }
     override suspend fun catalog(): List<AgentRuntime> {
         val list = execute(path, "GET", expected = 200)["runtimes"] as? JsonArray ?: throw NuphosApi.Failure.InvalidResponse
@@ -133,6 +160,14 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     override suspend fun online(runtimeId: String, wake: Boolean): Boolean =
         execute("${runtimePath(runtimeId)}/status${if (wake) "?wake=1" else ""}", "GET", expected = 200)["online"]
             ?.let { it as? JsonPrimitive }?.booleanOrNull ?: throw NuphosApi.Failure.InvalidResponse
+    /** The software on the runtime's computer, which every runtime on it reports alike; null while the computer reports none. */
+    suspend fun computerUpdate(runtimeId: String): ComputerUpdate.Update? =
+        ComputerUpdate.decode(execute("${runtimePath(runtimeId)}/status", "GET", expected = 200))
+    /** Installs one [target] from `runtimeUpdate.targets`: the runtime restarts Nuphos on the computer, a CLI only that CLI. */
+    suspend fun updateComputer(runtimeId: String, target: String) {
+        require(target.matches(Regex("[a-z0-9-]{1,64}")))
+        execute("${runtimePath(runtimeId)}/update", "POST", buildJsonObject { put("target", target) }.toString(), 202)
+    }
     override suspend fun start(runtimeId: String) = decodeLogin(execute(loginPath(runtimeId), "POST", "", 202))
     override suspend fun login(runtimeId: String) = decodeLogin(execute(loginPath(runtimeId), "GET", expected = 200))
     override suspend fun code(runtimeId: String, attemptId: String, code: String): RuntimeLogin {
@@ -155,7 +190,9 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
             (obj["local"] as? JsonObject)?.let { local -> RuntimeHost(
                 local["deviceId"]?.jsonPrimitive?.contentOrNull, local["deviceLabel"]?.jsonPrimitive?.contentOrNull,
                 local["online"]?.jsonPrimitive?.booleanOrNull,
-                (local["agentLabel"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }) })
+                (local["agentLabel"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
+                (local["instanceId"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() },
+                local["box"] is JsonObject) })
             .also { if (!it.id.matches(Regex("[A-Za-z0-9_-]{1,200}"))) throw NuphosApi.Failure.InvalidResponse }
     } catch (_: Exception) { throw NuphosApi.Failure.InvalidResponse }
     private fun decodeLogin(obj: JsonObject): RuntimeLogin = try {
@@ -169,7 +206,8 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
             if (state == "awaiting_authorization") field("userCode") else null,
             if (state == "awaiting_authorization") field("authorizationUrl") else null,
             state == "awaiting_authorization" && obj["codeSubmitted"]?.jsonPrimitive?.booleanOrNull == true,
-            if (state == "awaiting_authorization") decodeStep(obj["step"]) else null)
+            if (state == "awaiting_authorization") decodeStep(obj["step"]) else null,
+            if (state == "failed") field("error")?.takeIf { it.length <= 500 } else null)
     } catch (_: Exception) { throw NuphosApi.Failure.InvalidResponse }
     private fun decodeStep(value: JsonElement?): RuntimeLoginStep? {
         if (value == null || value is JsonNull) return null
@@ -189,11 +227,12 @@ class AgentRuntimeApi internal constructor(private val token: String, teamId: St
     }
     private suspend fun execute(path: String, method: String, body: String? = null, expected: Int): JsonObject =
         executeResponse(path, method, body, expected).second
-    private suspend fun executeResponse(path: String, method: String, body: String? = null, expected: Int, alternate: Int? = null): Pair<Int, JsonObject> = withContext(Dispatchers.IO) {
+    private suspend fun executeResponse(path: String, method: String, body: String? = null, expected: Int, alternate: Int? = null, readTimeoutSeconds: Long? = null): Pair<Int, JsonObject> = withContext(Dispatchers.IO) {
         val request = Request.Builder().url("${NuphosApi.baseUrl(token)}/$path")
             .header("Authorization", "Bearer $token").header("Accept", "application/json")
             .header("x-atlas-client", Http.clientHeader()).method(method, body?.toRequestBody(Http.jsonMedia)).build()
-        client.newCall(request).execute().use { response ->
+        val callClient = readTimeoutSeconds?.let { client.newBuilder().readTimeout(it, java.util.concurrent.TimeUnit.SECONDS).build() } ?: client
+        callClient.newCall(request).execute().use { response ->
             val text = response.body.string()
             if (response.code == 401) throw NuphosApi.Failure.Unauthorized
             if (!response.isSuccessful) {

@@ -1,0 +1,91 @@
+---
+title: "DeepSeek Harness"
+description: "Install, sign in to, and run DeepSeek Harness (dsh) in preview as a Nuphos runtime with a DeepSeek account, API key, or OpenCode Go."
+---
+
+This page helps you install, sign in to, and run **DeepSeek Harness** (`dsh`) as a runtime in Nuphos. DeepSeek Harness is currently in **preview**.
+
+A **runtime** is one coding tool installed and signed in on a **computer** — your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where DeepSeek Harness runs
+
+| Computer | Supported | How `dsh` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes | Installed for you |
+| **Your laptop or desktop** | macOS, Linux, Windows | Installed by Nuphos via npm when missing, or install manually |
+| **Your own server** | Linux, macOS, or Docker | Installed by Nuphos, manually, or via `ghcr.io/nuphos/runtime:<tag>-dsh` |
+
+## Requirements and installation
+
+In Nuphos, DeepSeek Harness requires **Node.js 24.9 or newer** on the computer running it.
+
+When you add DeepSeek Harness from **Settings** → **Computers**, Nuphos installs `@deepseek-ai/dsh@latest` automatically via npm. To install or update manually:
+
+```bash
+npm install -g @deepseek-ai/dsh@latest
+```
+
+If `dsh` is installed outside your `PATH` and standard local bin folders, choose **Locate…** next to DeepSeek Harness under **Not installed** during setup.
+
+## Choose how to sign in
+
+DeepSeek Harness supports three sign-in methods in Nuphos:
+
+| Method | Usage tracking in Nuphos |
+| --- | --- |
+| **DeepSeek account** | No (shows as unknown) |
+| **DeepSeek API key** | No (shows as unknown) |
+| **OpenCode Go API key** | Yes (reports the usage windows and reset times returned by OpenCode Go) |
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
+  </Step>
+  <Step title="Start the sign-in">
+    Choose **+** → **DeepSeek Harness** (or **Sign in to DeepSeek Harness**), or select the dimmed DeepSeek Harness tile and choose **Sign in**.
+  </Step>
+  <Step title="Pick a sign-in method">
+    Choose **DeepSeek account**, **DeepSeek API key**, or **OpenCode Go API key**, then follow the browser or hidden key input prompt.
+  </Step>
+</Steps>
+
+You'll know it worked when DeepSeek Harness shows **Online** on the computer's card.
+
+### Reusing your terminal sign-in
+
+On your own computer, if `dsh` is already signed in in your terminal (`~/.dsh/.credentials.yaml`), Nuphos links that login file automatically while keeping its configuration separate. Signing out in Nuphos removes only the link and never touches your terminal login; Nuphos will not link it again until you remove and re-add the runtime.
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage:** When signed in with an **OpenCode Go API key** on a computer, Nuphos displays the usage windows and reset times reported by OpenCode Go. DeepSeek account and DeepSeek API key sign-ins do not report usage.
+- **Custom providers:** DeepSeek Harness does not use Desktop's **Custom provider** panel — pick your sign-in option directly during **Sign in**.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) if you want another runtime to take over when DeepSeek Harness hits a limit or goes offline.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="DeepSeek Harness says it needs Node.js 24.9 or newer">
+    Check `node --version` on the computer running DeepSeek Harness and update Node.js to `24.9` or newer from `https://nodejs.org`. `nuphos agent` picks up the fix automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
+  </Accordion>
+  <Accordion title="dsh --version failed on startup">
+    Reinstall with `npm install -g @deepseek-ai/dsh@latest` under Node.js `24.9+`. `nuphos agent` picks up the fix automatically within about 30 seconds; on Nuphos Desktop, choose **Check again**.
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime when DeepSeek Harness runs out of usage.
+  </Card>
+  <Card title="Use your own server" icon="server" href="/runtimes/your-server">
+    Run DeepSeek Harness 24/7 on your own server or Docker host.
+  </Card>
+</CardGroup>

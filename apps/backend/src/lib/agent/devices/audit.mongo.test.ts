@@ -6,7 +6,7 @@ import { ObjectId } from 'mongodb'
 
 import { closeDb, connectDb, db } from '@/lib/db'
 
-import { recordDeviceExecAudit, setupDeviceExecAuditIndexes } from './audit'
+import { listDeviceExecAudit, recordDeviceExecAudit, setupDeviceExecAuditIndexes } from './audit'
 
 const OWNER = new ObjectId().toHexString()
 const audit = () => db().collection('agent_device_exec_audit')
@@ -63,5 +63,42 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('device command audit', () => {
     expect(await audit().find({ operationId }).toArray()).toMatchObject([
       { outcome: 'ok', durationMs: 2000 },
     ])
+  })
+
+  test('one it is shared with reads only what ran in this team for them or in their conversations', async () => {
+    const row = (sessionId: string, teamId: string, actor: string, conversationOwner: string) => ({
+      operationId: `${OWNER}-${sessionId}`,
+      ownerUserId: OWNER,
+      deviceId: 'shared',
+      actorUserId: actor,
+      conversationOwnerUserId: conversationOwner,
+      origin: 'user' as const,
+      teamId,
+      sessionId,
+      command: `echo ${sessionId}`,
+      requestedAt: new Date('2026-11-04T00:00:00Z'),
+      finishedAt: new Date('2026-11-04T00:00:01Z'),
+      outcome: 'ok' as const,
+    })
+
+    for (const input of [
+      row('mine', 'team', 'mate', 'mate'),
+      row('for-me', 'team', 'bot', 'mate'),
+      row('theirs', 'team', OWNER, OWNER),
+      row('elsewhere', 'other', 'mate', 'mate'),
+    ])
+      await recordDeviceExecAudit(input)
+    const read = async (sharedWith?: { userId: string; teamId: string }) =>
+      (
+        await listDeviceExecAudit(OWNER, 'shared', {
+          limit: 10,
+          ...(sharedWith ? { sharedWith } : {}),
+        })
+      ).entries
+        .map((entry) => entry.sessionId)
+        .sort((a, b) => a.localeCompare(b))
+
+    expect(await read({ userId: 'mate', teamId: 'team' })).toEqual(['for-me', 'mine'])
+    expect(await read()).toEqual(['elsewhere', 'for-me', 'mine', 'theirs'])
   })
 })

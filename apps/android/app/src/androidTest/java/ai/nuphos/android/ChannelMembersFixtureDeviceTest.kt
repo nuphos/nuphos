@@ -80,10 +80,10 @@ class ChannelMembersFixtureDeviceTest {
     @Volatile private var dismissed = 0
     private val opened = CopyOnWriteArrayList<String>()
 
-    private fun show(fake: Fake, viewer: String, dark: Boolean = false): ChannelMembers {
+    private fun show(fake: Fake, viewer: String, dark: Boolean = false, ownerId: () -> String? = { null }): ChannelMembers {
         agents.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
         yourBots.forEach { ai.nuphos.android.model.BotFaces.learn(it.sessionId, it.avatar) }
-        val members = ChannelMembers(fake, viewer)
+        val members = ChannelMembers(fake, viewer, ownerId)
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 ChannelMembersSheet(members, "Launch review", agents, viewer, yourBots, teamName = "Acme Inc.", onLeft = { left++ },
@@ -239,5 +239,16 @@ class ChannelMembersFixtureDeviceTest {
         show(Fake(listOf(jordan, riley, sam)), "jordan", dark = true)
         compose.onNodeWithText("Leave chat").assertIsDisplayed()
         capture("A2-dark")
+    }
+
+    @Test fun aBotDmExcludesTheRecordOwnerFromAddPeople() {
+        val ownerMember = TeamMember("jordan", "Jordan Lee", "jordan@acme.example")
+        val fake = Fake(emptyList(), listOf(ownerMember) + team)
+        show(fake, "jordan") { "jordan" }
+        waitFor("Add people")
+        compose.onNodeWithText("Add people").performClick()
+        waitFor("taylor@acme.example")
+        compose.onNodeWithText("Taylor Kim").assertIsDisplayed()
+        compose.onNodeWithText("Jordan Lee").assertDoesNotExist()
     }
 }

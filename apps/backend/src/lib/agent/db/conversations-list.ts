@@ -1,6 +1,8 @@
 import { readableByFilter } from './access'
+import { notBotDm } from './bot-dm-filter'
 import { withoutBotWork } from './bot-work'
 import { after, decodeCursor, encodeCursor } from './conversations-cursor'
+import { UNLISTED_FIELDS } from './conversations-unlisted'
 import { attentionRows } from './one-card-per-desktop'
 import { OPEN_INPUT_REQUEST_FILTER } from './pending-decision'
 import { linkSearch, loadLinks } from './resource-links'
@@ -92,7 +94,7 @@ export async function getConversations(
   const query: Record<string, unknown> = {
     teamId: options.teamId,
     // Kept apart from the search $or below, which would otherwise replace it.
-    $and: [readableByFilter(viewerUserId)],
+    $and: [readableByFilter(viewerUserId), ...(options.channels ? [notBotDm] : [])],
     kind: options.channels ? 'channel' : { $ne: 'channel' },
     // A Slack channel's record is the Bots' alone: no listing shows it to anyone.
     external: { $exists: false },
@@ -141,7 +143,7 @@ export async function getConversations(
 
     if (options.sort !== 'archived')
       return agentConversations()
-        .find(match)
+        .find(match, { projection: UNLISTED_FIELDS })
         .sort({ [field]: -1, _id: -1 })
         .limit(limit + 1)
         .toArray()
@@ -152,6 +154,7 @@ export async function getConversations(
         { $sort: { [field]: -1, _id: -1 } },
         ...withoutBotWork(options.teamId),
         { $limit: limit + 1 },
+        { $project: UNLISTED_FIELDS },
       ])
       .toArray()
   }
@@ -279,7 +282,7 @@ async function listedParents(
     if (ids.length === 0) break
     for (const id of ids) seen.add(id)
     level = await agentConversations()
-      .find({ ...query, sessionId: { $in: ids } })
+      .find({ ...query, sessionId: { $in: ids } }, { projection: UNLISTED_FIELDS })
       .toArray()
     parents.push(...level)
   }

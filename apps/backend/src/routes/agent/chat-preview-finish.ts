@@ -14,6 +14,7 @@ import {
   previewAssistantMessageParts,
   turnInterruptedPart,
 } from '@/lib/claude-code-preview/preview-transcript'
+import { noteAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 
 import { finishPreviewTurnMemory } from './chat-preview-memory'
 import { traceAgentChatError } from './trace'
@@ -217,6 +218,13 @@ export async function persistHandedOffPreviewTurn(args: {
   orderedParts: UIMessage['parts']
   steered: UIMessage[]
 }): Promise<void> {
+  const { run } = args
+
+  // The session reattached here or adopted elsewhere carries the rest; a Trigger-only turn stays quiet.
+  noteAdoptedTriggerTurn({
+    conversationId: args.sessionId,
+    triggerTurnSince: run.triggerWoken ? (run.turnStartedAt ?? run.createdAt) : undefined,
+  })
   const transcriptMessages = uiMessagesToTranscript([
     ...args.messages,
     ...args.steered,

@@ -1,0 +1,63 @@
+---
+title: "Google Meet"
+description: "讓 Bot 加入 Google Meet 即時會議、檢視團隊本月會議分鐘數，並依 Google 日曆自動入會。"
+---
+
+Google Meet 讓 Bot 可以加入即時視訊會議、讀取即時逐字稿、在會議聊天室回覆，並在會議結束後將完整紀錄保留在對應的 Task 中。當你的 Nuphos 伺服器已啟用 Google Meet 時，不需自行輸入 API 金鑰，可直接於 **Connectors → Communication** 檢視與設定。
+
+## 隨時派 Bot 加入會議
+
+在對話中直接請 Bot 加入會議連結即可（例如：「加入 `https://meet.google.com/abc-defg-hij` 並幫我整理待辦事項」）。Bot 會建立該場會議專屬的 Task、以自己的名稱與頭像入會、在會議聊天室置頂說明自己是 AI 助理，並在被要求離場或所有人都離開後自動離場。
+
+## 本月使用分鐘數
+
+團隊的 Google Meet 卡片與詳情頁會顯示當月（UTC 日曆月）已使用的會議分鐘數，以及重設日期（下個月 1 日 UTC）。
+
+- 時長以會議 Bot 實際進入通話到離場的時間計算；停在等候室未被允許進入的場次計為 0 分鐘。
+- 當伺服器或方案設定了每月內含分鐘上限時，詳情頁會顯示進度條與剩餘分鐘數，用完後會暫停新入會直到下個 UTC 月重設。
+- 未設定月上限時，頁面上仍會顯示本月累計分鐘數供團隊掌握用量，並維持原有的每 24 小時入會次數保護。
+
+## 依 Google 日曆自動加入會議
+
+每位成員都可以為自己指定一個 Bot，自動加入 Google 日曆上即將開始的 Google Meet 會議：
+
+1. 開啟 **Connectors → Communication → Google Meet**。
+2. 若尚未連結個人 Google 日曆，點擊 **Connect Google Calendar**，會開啟 Google Calendar connector 頁面，在那裡完成連結後再回到 Google Meet。
+3. 從下拉選單選擇要派入會議的 **Bot**，以及要監看的 **Google Calendar** 帳號。
+4. 開啟 **Auto-join upcoming calls** 開關。
+
+### 自動入會規則
+
+自動入會直接複用 Nuphos 既有的 `google-calendar.event_starting_soon` 事件觸發器（於會議開始前 2 分鐘觸發）。僅在**同時符合**以下條件時，Bot 才會加入通話：
+
+- 該活動未被取消。
+- 活動內容包含 `https://meet.google.com/...` 會議連結。
+- 你是該場會議的**主辦人**，或已**接受（accepted）**邀請；已拒絕、暫定或尚未回覆的活動都會自動略過。
+
+自動入會底層對應單一受管觸發器，因此關閉開關或切換 Bot 時會自動清理舊觸發器，不會影響你在 Bot 內手動建立的其他行事曆觸發器。
+
+## 自架伺服器設定
+
+自架環境需在後端設定 Recall.ai 參數才會啟用 Google Meet：
+
+| 環境變數 | 用途 |
+| --- | --- |
+| `RECALL_API_KEY` | Recall.ai 工作區 API 金鑰，需與 `RECALL_WEBHOOK_SECRET` 一併設定。 |
+| `RECALL_WEBHOOK_SECRET` | 指向 `<your backend>/meetings/recall/webhook` 的 Recall.ai webhook 簽章密鑰（`whsec_...`，訂閱 `bot.call_ended`、`bot.fatal`、`transcript.failed`）。 |
+| `RECALL_REGION` | Recall.ai 區域前綴，預設為 `us-west-2`。 |
+| `RECALL_TRANSCRIPT_PROVIDER` | 選用的 `transcript.provider` JSON（例如多語系串流語音辨識），未設定時預設為英文低延遲串流辨識。 |
+| `RECALL_MAX_BOTS_PER_TEAM_PER_DAY` | 單一團隊每 24 小時最多可派出入會的 Bot 次數，預設為 `20`。 |
+| `MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES` | 選用的團隊每月內含會議分鐘上限（當團隊未個別覆寫時套用）。預設 `0` 表示不設硬上限，仍照常統計每月用量。 |
+
+若要使用行事曆自動入會，伺服器亦需設定 Composio 事件觸發器（`COMPOSIO_API_KEY` 與 `COMPOSIO_WEBHOOK_SECRET`）。
+
+## 下一步
+
+<CardGroup cols={2}>
+  <Card title="Google Workspace" icon="calendar" href="/zh-Hant/connectors/google-workspace">
+    連結你的個人 Gmail、Google 雲端硬碟與 Google 日曆帳號。
+  </Card>
+  <Card title="觸發器與自動化" icon="bolt" href="/zh-Hant/agent/triggers">
+    了解郵件與行事曆事件觸發器如何喚醒你的 Bot。
+  </Card>
+</CardGroup>

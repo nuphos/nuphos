@@ -1,6 +1,22 @@
-import { lstatSync, mkdirSync, readlinkSync, statSync, symlinkSync, unlinkSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+
+import {
+  DSH_PROFILE_PATCH,
+  dshLoginMethod,
+  dshProfileMethod,
+  setDefaultProvider,
+} from '../../../../runtime/image/dsh-auth.mjs'
 
 import { LOGIN_FILE } from './providers.ts'
 
@@ -35,7 +51,7 @@ export function ownerLoginFiles(provider: LocalAgentProvider): string[] {
  * this home (or is the terminal's own write through the link) and never overwrites theirs.
  * A link whose file is gone is dropped. A login file already here is never replaced, and a home
  * signed out from Nuphos stays unlinked. Where Windows allows no file link, the agent runs
- * signed out.
+ * signed out. DSH's profile then takes the route of the linked login.
  */
 export function linkOwnerLogin(
   provider: LocalAgentProvider,
@@ -62,6 +78,85 @@ export function linkOwnerLogin(
       symlinkSync(target, link, 'file')
     } catch {
       // The agent still runs, signed out or with its own login.
+    }
+  }
+  if (provider === 'dsh') routeOwnerDsh(home)
+}
+
+/**
+ * DSH takes its route from the `acp` profile, never from the login, and starts on the DeepSeek
+ * API-key route: a linked OpenCode Go or account login would fail every prompt. Points the
+ * profile at the linked login's route as a sign-in from Nuphos does. A home's own login keeps
+ * its profile, and so does a profile Nuphos did not write.
+ */
+function routeOwnerDsh(home: string): void {
+  try {
+    const dshHome = path.join(home, '.dsh')
+    const login = path.join(dshHome, '.credentials.yaml')
+
+    if (!lstatSync(login, { throwIfNoEntry: false })?.isSymbolicLink()) return
+    const method = dshLoginMethod(readFileSync(login, 'utf8'))
+    const profile = path.join(dshHome, DSH_PROFILE_PATCH)
+    const patch = statSync(profile, { throwIfNoEntry: false })
+      ? readFileSync(profile, 'utf8')
+      : undefined
+    const current = dshProfileMethod(patch)
+
+    if (method && current && method !== current) setDefaultProvider(dshHome, method)
+  } catch {
+    // The agent still runs, on the route it had.
+  }
+}
+
+const readJson = (file: string): Record<string, unknown> => {
+  try {
+    const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
+
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Starts the computer's own Pi with what the user set up in their terminal's Pi: its custom
+ * providers (models.json), its default model, and its API keys. Pi's OAuth logins stay out:
+ * each conversation copies this home's auth.json, which would spend their refresh token. Each
+ * file is written only when this home has none, so nothing set up in Nuphos is replaced, and a
+ * home signed out from Nuphos takes nothing back.
+ */
+export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
+  const from = env.PI_CODING_AGENT_DIR ?? path.join(env.HOME ?? os.homedir(), '.pi', 'agent')
+  const to = path.join(home, '.pi', 'agent')
+
+  if (path.resolve(from) === path.resolve(to)) return
+  if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return
+  const settings = readJson(path.join(from, 'settings.json'))
+  const files: Record<string, Record<string, unknown>> = {
+    'models.json': readJson(path.join(from, 'models.json')),
+    'settings.json': Object.fromEntries(
+      ['defaultProvider', 'defaultModel']
+        .filter((key) => typeof settings[key] === 'string')
+        .map((key) => [key, settings[key]]),
+    ),
+    'auth.json': Object.fromEntries(
+      Object.entries(readJson(path.join(from, 'auth.json'))).filter(
+        ([, entry]) => (entry as { type?: unknown } | null)?.type === 'api_key',
+      ),
+    ),
+  }
+
+  for (const [name, value] of Object.entries(files)) {
+    const file = path.join(to, name)
+
+    if (!Object.keys(value).length) continue
+    try {
+      mkdirSync(to, { recursive: true, mode: 0o700 })
+      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+    } catch {
+      // Already in this home (wx), or not writable: Pi still runs, asking for a sign-in.
     }
   }
 }

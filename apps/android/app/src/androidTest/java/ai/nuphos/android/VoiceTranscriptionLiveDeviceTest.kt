@@ -110,6 +110,8 @@ class VoiceTranscriptionLiveDeviceTest {
         }
         compose.onNodeWithContentDescription("Ask Nuphos anything").performTextInput("Draft")
         compose.onNodeWithContentDescription("Voice input").performClick()
+        // The backend answers the access check first.
+        compose.waitUntil(10_000) { takeFile != null }
         compose.onNodeWithContentDescription("Transcribe and edit").performClick()
         compose.waitUntil(30_000) {
             compose.onAllNodesWithText("Heard", substring = true).fetchSemanticsNodes().isNotEmpty()

@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { requestedBindingShare, requestedWriteConsent } from '@/lib/byos/initial-access'
 import { supabaseConnectLink } from '@/lib/byos/supabase'
-import { requestedBindingShare } from '@/lib/byos/initial-access'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -30,7 +31,7 @@ import type { BindingAccess, SupabaseIntegrationBinding } from '@/models'
 export const supabaseIntegrationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 // Supabase connects through a Composio-managed OAuth app, like Trello: Composio
-// holds the grant and the agent reaches Supabase only through the read-only tool
+// holds the grant and the agent reaches Supabase only through the tool allow-list
 // proxy in routes/agent-sessions/supabase.ts. No token is ever handed out.
 
 export function publicView(binding: SupabaseIntegrationBinding) {
@@ -40,6 +41,7 @@ export function publicView(binding: SupabaseIntegrationBinding) {
     handle: binding.handle,
     email: binding.email,
     authorizedBy: binding.authorizedBy,
+    writeEnabled: Boolean(binding.writeEnabled),
     createdAt: binding.createdAt,
   }
 }
@@ -51,7 +53,9 @@ supabaseIntegrationsRoutes.get('/', async (c) => {
     { projection: { supabaseIntegrations: 1 } },
   )
 
-  return c.json({ integrations: (doc?.supabaseIntegrations ?? []).map(publicView) })
+  return c.json({
+    integrations: visibleBindings(doc?.supabaseIntegrations, c.get('userId')).map(publicView),
+  })
 })
 
 supabaseIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), async (c) => {
@@ -73,6 +77,7 @@ supabaseIntegrationsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR')
 
   await supabasePendingOAuth().insertOne({
     ...(await requestedBindingShare(c)),
+    ...((await requestedWriteConsent(c)) && { writeConsent: true }),
     _id: state,
     teamId,
     requesterUserId,
@@ -134,7 +139,13 @@ supabaseIntegrationsRoutes.route('/:integrationId', integrationScoped)
 
 type Draft = Pick<
   SupabaseIntegrationBinding,
-  'supabaseOrgId' | 'handle' | 'email' | 'composioAccountId' | 'composioUserId' | 'authorizedBy'
+  | 'supabaseOrgId'
+  | 'handle'
+  | 'email'
+  | 'composioAccountId'
+  | 'composioUserId'
+  | 'authorizedBy'
+  | 'writeEnabled'
 >
 
 export async function persistSupabaseBinding(
@@ -156,6 +167,8 @@ export async function persistSupabaseBinding(
     label: existing?.label ?? draft.handle,
     createdAt: existing?.createdAt ?? new Date(),
     access: existing?.access ?? access,
+    // Only an explicit consent changes the flag; a reconnect otherwise keeps what the binding had.
+    writeEnabled: draft.writeEnabled === true || existing?.writeEnabled === true,
   }
 
   if (existing) {

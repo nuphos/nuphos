@@ -11,7 +11,6 @@ import { teamOAuthApi } from './preload-parts/api-team-oauth'
 import { cloudOpsApi } from './preload-parts/api-cloud-ops'
 import { cloudflareApi } from './preload-parts/api-cloudflare'
 import { connectApi } from './preload-parts/api-connect'
-import { databasesApi } from './preload-parts/api-databases'
 import { deviceApi } from './preload-parts/api-device'
 import { githubCliApi } from './preload-parts/api-github-cli'
 import { instructionsApi } from './preload-parts/api-instructions'
@@ -20,6 +19,8 @@ import { k8sAppApi } from './preload-parts/api-k8s-app'
 import { localTerminalApi } from './preload-parts/api-local-terminal'
 import { figmaApi } from './preload-parts/api-figma'
 import { mcpServersApi } from './preload-parts/api-mcp-servers'
+import { monidApi } from './preload-parts/api-monid'
+import { monitoringApi } from './preload-parts/api-monitoring'
 import { supabaseApi } from './preload-parts/api-supabase'
 import { whatsappApi } from './preload-parts/api-whatsapp'
 import { vercelApi } from './preload-parts/api-vercel'
@@ -46,14 +47,15 @@ const api = {
   ...voiceApi,
   ...cloudflareApi,
   ...cloudAccountsApi,
-  ...databasesApi,
   ...deviceApi,
   ...awsApi,
   ...cloudOpsApi,
+  ...monitoringApi,
   ...teamOAuthApi,
   ...githubCliApi,
   ...agentApi,
   ...integrationsApi,
+  ...monidApi,
   ...posthogApi,
   ...plaudApi,
   ...figmaApi,

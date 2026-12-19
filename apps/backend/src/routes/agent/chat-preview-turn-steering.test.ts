@@ -243,4 +243,23 @@ describe('runClaudeCodePreviewChatTurn steering', () => {
       ['no-args', undefined],
     ])
   })
+
+  test('a steer makes a Trigger turn notify before its sender is read back', async () => {
+    const run = createAgentRun(USER, SESSION, 'stream-steer-trigger', undefined, {
+      triggerWoken: true,
+    })
+    let whenSteered: boolean | undefined
+
+    onPrompt = () => {
+      // No sender on record: the read resolves only after the turn, or finds nothing.
+      prompting.onAgentUpdate?.({ kind: 'steering', id: 'steer-unread', text: 'check prod too' })
+      whenSteered = run.triggerWoken
+
+      return Promise.resolve()
+    }
+    await runClaudeCodePreviewChatTurn(turnArgs(run))
+
+    expect(whenSteered).toBeUndefined()
+    expect(run.triggerWoken).toBeUndefined()
+  })
 })

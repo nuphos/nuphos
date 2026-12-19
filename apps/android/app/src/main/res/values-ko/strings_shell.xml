@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">받아쓰고 편집</string>
     <string name="shell_voice_transcribe_send">받아쓰고 보내기</string>
     <string name="shell_voice_subscription">음성 입력은 Nuphos 구독에 포함되어 있습니다.</string>
+    <string name="shell_voice_not_on_server">이 서버에서는 음성 입력을 사용할 수 없습니다.</string>
     <string name="shell_voice_prompt_save_failed">프롬프트를 저장할 수 없습니다.</string>
     <string name="shell_voice_prompt">받아쓰기 프롬프트</string>
     <string name="shell_voice_reset_prompt">프롬프트 초기화</string>
@@ -166,4 +167,10 @@
     <string name="shell_use_recovery_code">복구 코드 사용</string>
     <string name="shell_use_authenticator">인증 앱 사용</string>
     <string name="shell_verifying">확인 중…</string>
+    <string name="shell_auth_mfa_invalid">유효하지 않은 코드입니다. 확인하고 다시 시도하세요.</string>
+    <string name="shell_auth_mfa_too_many">잘못된 코드가 너무 많습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="shell_two_factor_recovery_body">2단계 인증을 켤 때 저장한 복구 코드 중 하나를 입력하세요.</string>
+    <string name="shell_step_up_title">본인 확인</string>
+    <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
+    <string name="shell_step_up_continue">계속</string>
 </resources>

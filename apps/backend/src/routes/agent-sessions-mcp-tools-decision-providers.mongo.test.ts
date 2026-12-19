@@ -78,7 +78,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('request_user_decision over /mcp-
     const tool = tools.find((t) => t.name === 'request_user_decision')!
     const items = JSON.stringify(tool.inputSchema.properties.providers.items)
 
-    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's Gmail/)
+    expect(items).toMatch(/"const":"gcp"[^}]*Never the member's own Google account/)
   })
 
   test('still accepts gcp and aws, and refuses an unknown provider', async () => {

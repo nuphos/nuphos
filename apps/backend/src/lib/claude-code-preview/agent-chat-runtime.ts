@@ -2,7 +2,6 @@ import { getConversationPreviewAttachment } from '@/lib/agent/db'
 import { sameRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { instructionsUpdate } from '@/lib/instructions/prompt'
 import { RunHandoff } from '@/lib/lifecycle'
-import { encryptedTurn } from '@/lib/team-encryption'
 
 import { registry } from './agent-chat-registry'
 import {
@@ -10,6 +9,7 @@ import {
   setClaudeCodeAutonomousUpdateHandler,
 } from './autonomous-session-observer'
 import { backgroundWorkPrompt, markBackgroundWorkLost } from './background-work'
+import { e2eTurn } from './e2e-turn'
 import { openConversationSession } from './open-conversation-session'
 import { pendingTurnDefaults } from './own-session-config'
 import { promptFailure } from './prompt-failure'
@@ -278,7 +278,7 @@ async function promptTurn(args: {
           session.activeTurn = activeTurn
           if (activeTurn.cancelled) client.cancel(session.openabSessionId)
         },
-        { ...nextContext, instructionsUpdate: update.text, e2e: await encryptedTurn(target) },
+        { ...nextContext, instructionsUpdate: update.text, e2e: await e2eTurn(target) },
         attachments,
         lead,
       )

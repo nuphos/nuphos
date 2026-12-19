@@ -1,0 +1,25 @@
+---
+title: Robinhood Trading MCP
+description: Connect your own Robinhood Trading MCP account with personal OAuth 2.1, per-conversation opt-in, and interactive owner-only execution.
+---
+
+Connect your personal **Robinhood Trading MCP** account (`https://agent.robinhood.com/mcp/trading`) in **Connectors → Personal → Robinhood**.
+
+## Availability and kill switch
+
+- **Off by default everywhere:** The Robinhood connector is disabled by default across all deployments (Helm, Docker Compose, Railway, and local development). Enable it explicitly with `NUPHOS_ROBINHOOD_MCP_ENABLED=true` on the backend and `VITE_ROBINHOOD_MCP_ENABLED=true` on Desktop.
+- **Immediate kill switch:** Turning `NUPHOS_ROBINHOOD_MCP_ENABLED` off immediately disables OAuth start, hides Robinhood from credential options, stops attaching it to sessions, and returns `404` on `/personal-mcp/robinhood`—even for users who already connected earlier.
+- **Pre-enable gate (#7356):** Do not enable until #7356 ships; without it orders are guarded only by the skill prompt and Robinhood's Trade approvals.
+- **Local development (`localhost`):** When enabled off-cluster, the backend accepts `http://localhost:<port>/personal-credentials/robinhood/callback`. In-cluster deployments require an HTTPS `NUPHOS_PUBLIC_BACKEND_URL` and Robinhood callback domain approval.
+
+## Isolation and access
+
+- **Personal only:** Grants are stored per user and never shared with teammates or teams.
+- **Explicit opt-in:** Robinhood is unchecked by default and is never included by **All** in the conversation credential picker. Select it explicitly on each conversation where you want to use it.
+- **Interactive owner turns only:** Teammates in shared conversations and automated turns (Triggers, webhooks, email/calendar events, Bot runs, and sub-agent Tasks) never receive the `robinhood` MCP server and are refused server-side (`403`) by the proxy.
+- **Server-side token proxy:** OAuth 2.1 access and refresh tokens stay encrypted on the Nuphos backend and are injected server-side over the personal MCP proxy—no raw token is passed to the runtime or vended to the sandbox.
+
+## Trade safety
+
+- **Enable Robinhood in-app Trade approvals:** Robinhood's **Trade approvals** setting is off by default. Turn it on in the Robinhood mobile app so every order requires your confirmation directly on Robinhood's side—this is the independent enforcement layer.
+- **Skill-guided order confirmation:** The built-in `robinhood` skill instructs the model to run read-only queries directly and open a fixed-format approval card (`Action`, `Symbol`, `Side`, `Quantity / Amount`, `Order type & price`, `Time in force`, `Account`) before placing, modifying, or canceling any order. Note that this card is skill/prompt-guided rather than a server-side cryptographic gate; server-side argument-bound order gating is tracked in #7356, and the feature flag remains off by default until #7356 ships.

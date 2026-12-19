@@ -1,0 +1,101 @@
+---
+title: "Codex"
+description: "在 Nuphos 中安装、登录与运行 OpenAI Codex，支持 ChatGPT 账号、OpenAI API 密钥、Azure OpenAI 与自定义 gateway。"
+---
+
+这一页帮助你在 Nuphos 中安装、登录并运行 **Codex**（`codex`）作为运行环境。
+
+**运行环境**是安装并登录在某台**电脑**上的一个编程工具——这台电脑可以是你的笔记本电脑、你自己的服务器，或是 Nuphos 提供的电脑。其他术语请见[词汇表](/zh-Hans/concepts)。
+
+## Codex 可以在哪里运行
+
+| 电脑 | 是否支持 | `codex` 的安装方式 |
+| --- | --- | --- |
+| **Nuphos 提供的电脑** | 支持 | 已为你预先安装 |
+| **你的笔记本电脑或台式机** | macOS、Linux、Windows | 缺失时由 Nuphos 自动安装，或自行手动安装 |
+| **你自己的服务器** | Linux、macOS 或 Docker | 由 Nuphos 安装、手动安装，或使用 `ghcr.io/nuphos/runtime:<tag>-codex` |
+
+## 系统要求与安装
+
+在 Nuphos 中使用 Codex 需要 **Codex CLI 0.155.0 或更新版本**。较旧的版本会列出 ChatGPT 登录已停用的模型，因此 Nuphos 会阻止低于 `0.155.0` 的版本，直到你完成更新。
+
+从**设置** → **电脑**添加 Codex 时，如果已安装 Node.js，Nuphos 会通过 npm 自动安装 `@openai/codex`（在没有 Node.js 的 Windows 上，Nuphos 可通过 `winget` 安装内置 `codex.exe` 的 ChatGPT Microsoft Store App）。如需手动安装或更新：
+
+```bash
+npm install -g @openai/codex
+```
+
+OpenAI 也提供独立安装脚本（`curl -fsSL https://chatgpt.com/codex/install.sh | sh`）和 Homebrew（`brew install codex`）。Nuphos 会检查 `PATH`，并自动检测 macOS 上 `ChatGPT.app` 与 Windows 上 Microsoft Store 版 ChatGPT／Codex App 内置的 CLI。如果 `codex` 安装在其他位置，请在首次设置的**未安装**列表中选择 Codex 旁的**查找…**。
+
+## 选择登录方式
+
+| 方式 | 最适合 | Nuphos 用量追踪 |
+| --- | --- | --- |
+| **ChatGPT 账号** | 包含 Codex 的 ChatGPT 套餐 | 支持（显示你的 ChatGPT 账号返回的使用量窗口与重置时间） |
+| **OpenAI API 密钥** | 直接使用 OpenAI Platform 按用量计费 | 不支持（显示为未知） |
+| **自定义提供商／Azure OpenAI** | Azure OpenAI 部署或兼容 OpenAI 的 gateway | 不支持（显示为未知） |
+
+### 使用 ChatGPT 账号或 OpenAI API 密钥登录
+
+<Steps>
+  <Step title="打开电脑">
+    打开**设置** → **电脑**（**⌘⇧E**，Windows 和 Linux 为 **Ctrl+Shift+E**）并找到电脑卡片。
+  </Step>
+  <Step title="添加或打开 Codex">
+    选择 **+** → **Codex**（若已添加则选择**登录 Codex**），或选择灰色的 Codex 图标并选择**登录**。
+  </Step>
+  <Step title="完成登录">
+    - **ChatGPT 账号：** 按一次性设备代码提示前往 `https://auth.openai.com/codex/device` 并在浏览器中批准访问。请确认已在 ChatGPT 安全设置中启用设备代码登录。
+    - **OpenAI API 密钥：** 选择**用 API 密钥登录**，并粘贴来自 OpenAI Platform 的 `sk-...` 密钥。
+  </Step>
+</Steps>
+
+当电脑卡片上的 Codex 显示为**在线**时，就说明已经成功。
+
+在你自己的电脑上，默认的 Codex 运行环境会自动链接终端的 `~/.codex/auth.json` 登录文件，同时将 `config.toml` 和配置与个人终端保持隔离。在默认运行环境重新登录会同步更新共用的登录状态。
+
+### 使用 Azure OpenAI 或自定义 gateway
+
+- **在这台电脑上（桌面版 App）：** 在**设置** → **电脑**打开 Codex 的详情，在**自定义提供商**下选择**设置**，然后任选其一：
+  - **自定义端点：** 输入 gateway 的**基础 URL**、**API 密钥**和可选的模型 ID。
+  - **Azure OpenAI：** 仅输入 Azure 资源名称（`https://<resource>.openai.azure.com` 中的 `<resource>`）、**API 密钥**，以及至少一个部署名称。
+  选择**测试连接**，再选择**保存**。添加 Codex 运行环境时也可以直接选择提供商。
+- **在运行 `nuphos agent` 的服务器或 Docker 上：** 在运维人员环境中设置 `OPENAI_API_KEY`（以及可选的 `OPENAI_BASE_URL`，包含 Azure OpenAI 的 `/openai/v1` 端点）即可自动配置 Codex。
+
+### 在 Docker 中运行 Codex
+
+请按[使用你自己的服务器](/zh-Hans/runtimes/your-server#在-docker-中运行)的说明使用 `ghcr.io/nuphos/runtime:<tag>-codex` 镜像，再从 Nuphos App 的**设置** → **电脑**登录。
+
+## 模型、用量与限制
+
+- **选择模型：** 在任务的消息输入框中选择模型、推理强度和快速模式；Bot 则在 **Bot 详情** → **运行环境**中设置。
+- **用量窗口：** 使用 ChatGPT 账号登录时，Nuphos 会在**设置** → **电脑**显示你的 ChatGPT 账号返回的速率限制窗口与重置时间；实际窗口结构与共享额度规则取决于你的 ChatGPT 套餐。
+- **备用：** 设置[备用运行环境](/zh-Hans/runtimes/usage-and-fallback)，在 Codex 用量耗尽时自动接管工作。
+
+## 故障排查
+
+<AccordionGroup>
+  <Accordion title="Nuphos 提示 Codex 版本过旧">
+    Nuphos 需要 Codex **0.155.0 或更新版本**。请运行 `npm install -g @openai/codex`（若使用 ChatGPT 桌面版内置 CLI，请更新 ChatGPT App）。`nuphos agent` 会在约 30 秒内自动检测更新；在 Nuphos Desktop 上请点击**重新检查**。
+  </Accordion>
+  <Accordion title="ChatGPT 设备代码登录被阻止">
+    请打开 ChatGPT 安全设置并确认已启用**设备代码登录**，然后回到 Nuphos 选择**重新登录**。
+  </Accordion>
+  <Accordion title="出现“The Nuphos tools could not start”">
+    请按[运行环境离线或需要登录](/zh-Hans/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的说明配置 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 和 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="计算机与运行时" icon="microchip" href="/zh-Hans/runtimes/overview">
+    对比所有支持的运行环境及其运行位置。
+  </Card>
+  <Card title="用量限制与备用" icon="gauge-high" href="/zh-Hans/runtimes/usage-and-fallback">
+    在 Codex 用量耗尽时设置备用运行环境。
+  </Card>
+  <Card title="运行环境离线或需要登录" icon="wrench" href="/zh-Hans/troubleshooting/runtime-offline">
+    排查离线电脑、过期登录与代理配置问题。
+  </Card>
+</CardGroup>

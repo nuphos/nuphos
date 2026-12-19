@@ -3,9 +3,11 @@
 // preview tests).
 import '@/routes/agent'
 
-import { beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { ObjectId } from 'mongodb'
 
+import { capabilities } from '@/lib/identity/encryption'
+import * as teamEncryption from '@/lib/team-encryption'
 import { useAgentSessionsShared } from '@/lib/test/doubles/agent-sessions-shared'
 import { useCredentialOptions } from '@/lib/test/doubles/credential-options'
 
@@ -21,6 +23,12 @@ useAgentSessionsShared({
 })
 useCredentialOptions({
   getAgentCredentialOptions: async () => optionsState as never,
+})
+
+const encryption = spyOn(teamEncryption, 'teamCapabilities').mockResolvedValue(capabilities())
+
+afterAll(() => {
+  encryption.mockRestore()
 })
 
 const { buildPreviewSystemPrompt } = await import('./preview-prompt')

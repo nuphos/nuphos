@@ -72,7 +72,6 @@ function grantAccess(grant: DeviceGrant | undefined): TeamAccess | null {
 
 function authorityOf(
   before: AgentDevice,
-  previous: TeamAccess | null,
   by: DeviceAccessChanger,
 ): DeviceAccessAuditEntry['actorAuthority'] {
   if (MEMBERSHIP_VIAS.has(by.via)) return 'team_membership'
@@ -80,7 +79,8 @@ function authorityOf(
   // As deviceOwner in box-access, which imports this module's caller; a test keeps them in step.
   if ((before.box?.createdBy ?? before.userId) === by.actorUserId) return 'owner'
 
-  return previous?.managerIds.includes(by.actorUserId) ? 'manage' : null
+  // Only the owner changes access since #7535; `manage` stays for older rows.
+  return null
 }
 
 /** This team's grant on the computer, if any. */
@@ -103,7 +103,7 @@ export function buildDeviceAccessAuditEntry(
     deviceId: before.deviceId,
     teamId,
     actorUserId: by.actorUserId,
-    actorAuthority: authorityOf(before, previous, by),
+    actorAuthority: authorityOf(before, by),
     via: by.via,
     previous,
     next,

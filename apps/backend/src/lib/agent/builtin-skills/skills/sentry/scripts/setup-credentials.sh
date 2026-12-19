@@ -68,6 +68,7 @@ with open(dst, "w") as f:
     f.write(f"export SENTRY_USER_NAME={shlex.quote(str(data.get('userName') or ''))}\n")
     f.write(f"export SENTRY_USER_EMAIL={shlex.quote(str(data.get('userEmail') or ''))}\n")
     f.write(f"export SENTRY_BINDING_ID={shlex.quote(str(data.get('bindingId', '')))}\n")
+    f.write(f"export SENTRY_SCOPES={shlex.quote(str(data.get('scope') or ''))}\n")
 PY
 
 chmod 600 "$HOME/.sentry/nuphos.env"

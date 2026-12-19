@@ -10,6 +10,7 @@ struct Team: Codable, Identifiable, Equatable, Hashable, Sendable {
     let role: String?
 
     var isAdministrator: Bool { role == "ADMINISTRATOR" || isOwner == true }
+    var canEdit: Bool { role == "ADMINISTRATOR" || role == "EDITOR" || isOwner == true }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

@@ -55,12 +55,17 @@ type ListerSpec<T> = {
   details: (item: T, id: string) => EntryDetails
   /** The connector treats an absent selection as team-wide reach. */
   unsetMeansAll?: boolean
+  /** Ids that require explicit opt-in even when `unsetMeansAll` is true. */
+  excludeFromUnsetAll?: (id: string) => boolean
 }
 
 export function lister<T>(spec: ListerSpec<T>): Lister {
   return (selectedIds, options) => {
     const items = spec.available(options)
-    const chosen = new Set(selectedIds ?? (spec.unsetMeansAll ? items.map(spec.idOf) : []))
+    const defaultIds = spec.unsetMeansAll
+      ? items.map(spec.idOf).filter((id) => !spec.excludeFromUnsetAll?.(id))
+      : []
+    const chosen = new Set(selectedIds ?? defaultIds)
     const result: SessionCredentials = { selected: [], unselected: [] }
 
     for (const item of items) {
@@ -171,3 +176,42 @@ export function composioLister(
       viaTeamApi(`${i.label} (${i.handle})`, `POST /${provider}-integrations/${id}/execute`),
   })
 }
+
+export const managedConnectorLister: Lister = (selectedIds, options) => {
+  const items = options.managedConnectors ?? []
+  const chosen = new Set(selectedIds ?? items.map((item) => item.id))
+  const result: SessionCredentials = { selected: [], unselected: [] }
+
+  for (const item of items) {
+    const budgetNote =
+      item.status === 'exhausted'
+        ? 'Included · Limit reached'
+        : `Included · $${item.spentUsd.toFixed(2)} / $${item.includedUsd.toFixed(2)}`
+    const label = `${item.label} (${budgetNote})`
+
+    if (chosen.has(item.id)) {
+      result.selected.push({
+        provider: item.id,
+        id: item.id,
+        label,
+        usage: `Included with your team plan (no API key needed; read-only endpoints only). Follow skills/${item.id}/SKILL.md.`,
+      })
+    } else {
+      result.unselected.push(unselectedEntry(item.id, item.id, label))
+    }
+  }
+
+  return result
+}
+
+export const monidIntegrationLister: Lister = lister<
+  NonNullable<AgentCredentialOptions['monidIntegrations']>[number]
+>({
+  provider: 'monid',
+  available: (o) => o.monidIntegrations ?? [],
+  idOf: (i) => i.integrationId,
+  details: (i) => ({
+    label: `${i.label} (Vault: ${i.vaultItemName})`,
+    usage: `Own Monid API key in Nuphos Vault (owner=${i.vaultOwnerUserId}, item=${i.vaultItemName}). Takes precedence over the included budget: call vault_get on a selected computer and pass MONID_KEY_FILE per skills/monid/SKILL.md. Never print the key.`,
+  }),
+})

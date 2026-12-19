@@ -7,8 +7,13 @@ import type { AgentConversation } from '../../api/agent-types'
 import type { SurfaceEntry } from '../../app/workspace/store/workspaceState'
 import type { NavigationSnapshot } from '../../lib/appRoutes'
 
-const chat = (sessionId: string | null, at = 0): SurfaceEntry => ({
+const chat = (
+  sessionId: string | null,
+  at = 0,
+  botTaskSessionId: string | null = null,
+): SurfaceEntry => ({
   sessionId,
+  botTaskSessionId,
   sessionReadOnly: false,
   teamScope: null,
   mainPageOpen: false,
@@ -73,4 +78,19 @@ test('ages read like a browser history', () => {
   assert.equal(historyAge(now - 5 * 60_000, now), '5m ago')
   assert.equal(historyAge(now - 3 * 3_600_000, now), '3h ago')
   assert.equal(historyAge(now - 2 * 86_400_000, now), '2d ago')
+})
+
+test('a Bot Task surface entry labels itself distinctly from its Bot chat', () => {
+  const entries = [chat('a'), chat('a', 1, 'bot-task-1')]
+  const backRows = historyMenuRows({ entries, index: 1 }, -1, title)
+  const forwardRows = historyMenuRows({ entries, index: 0 }, 1, title)
+
+  assert.deepEqual(
+    backRows.map((row) => row.label),
+    ['Fix login'],
+  )
+  assert.deepEqual(
+    forwardRows.map((row) => row.label),
+    ['Fix login · Task'],
+  )
 })

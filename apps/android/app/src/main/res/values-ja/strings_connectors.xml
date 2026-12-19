@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">自分のメールを読み、下書きし、送信します。</string>
     <string name="connectors_personal_summary_google_drive">自分のファイルを検索、閲覧、保存します。</string>
     <string name="connectors_personal_summary_google_calendar">予定を確認し、イベントを設定します。</string>
+    <string name="connectors_personal_summary_google_sheets">スプレッドシートを読み取り、編集します。</string>
+    <string name="connectors_personal_summary_google_docs">ドキュメントを読み取り、編集します。</string>
+    <string name="connectors_personal_summary_google_slides">スライドを読み取り、編集します。</string>
     <string name="connectors_personal_summary_outlook">Outlook のメールを読み、下書きし、送信します。</string>
     <string name="connectors_personal_summary_outlook_calendar">Outlook の予定を確認し、イベントを設定します。</string>
     <string name="connectors_personal_summary_onedrive">自分の OneDrive のファイルを検索、読み取り、保存します。</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">別のアカウントを接続</string>
     <string name="connectors_personal_disconnect_failed">%1$s の接続を解除できませんでした</string>
     <string name="connectors_personal_google_client">チーム設定で Google OAuth クライアントを追加する必要があります。</string>
-    <string name="connectors_personal_disconnect_account">%1$s の接続を解除し、プロバイダー側で認可を取り消します。他のアカウントは接続されたままです。%1$s を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。</string>
-    <string name="connectors_personal_disconnect_google">ボットやタスクはアクセスできなくなります。Gmail と Google ドライブの両方の接続を解除すると、Google が許可を取り消します。</string>
+    <string name="connectors_personal_disconnect_account">%1$s の接続を解除し、プロバイダー側で認可を取り消します。%1$s を使っていた Bot とタスクは、別のアカウントを選び直す必要がある場合があります。</string>
+    <string name="connectors_personal_disconnect_google">ボットやタスクはアクセスできなくなります。このチームでこのアカウントに接続された最後の Google サービスの接続を解除すると、Google が認可を取り消します。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s の接続を解除します。これを使用していたボットとタスクはアクセスできなくなります。</string>
     <string name="connectors_category_all">すべて</string>
     <string name="connectors_status_connected">接続済み</string>

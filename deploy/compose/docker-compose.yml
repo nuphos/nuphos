@@ -118,6 +118,13 @@ services:
       # Live voice calls in Desktop, off when unset (see README).
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       VOICE_CALL_MONTHLY_MINUTES: ${VOICE_CALL_MONTHLY_MINUTES:-}
+      # Voice input in the mobile apps, off when unset (see README).
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Remote desktops over WebRTC, off when unset (see README).
+      WEBRTC_STUN_URLS: ${WEBRTC_STUN_URLS:-}
+      WEBRTC_TURN_URLS: ${WEBRTC_TURN_URLS:-}
+      WEBRTC_TURN_SECRET: ${WEBRTC_TURN_SECRET:-}
+      WEBRTC_TURN_TTL_SECONDS: ${WEBRTC_TURN_TTL_SECONDS:-}
       # Which hop of X-Forwarded-For is the client, counting from the right, so
       # it is what the per-IP rate limits key on. `socket` reads the TCP peer and
       # ignores forwarding headers, which is right until you put a proxy in front
@@ -151,7 +158,7 @@ services:
     restart: unless-stopped
 
   runtime:
-    image: ghcr.io/nuphos/runtime:${RUNTIME_TAG:-0.1.107-claude-code}
+    image: ghcr.io/nuphos/runtime:${RUNTIME_TAG:-0.1.114-claude-code}
     environment:
       OPENAB_STREAM_EDIT_INTERVAL_MS: '300'
       # The runtime joins the backend as a computer (see README). Until a token is
@@ -161,6 +168,25 @@ services:
     volumes:
       - runtime-home:/home/node
       - runtime-workspace:/workspace
+    restart: unless-stopped
+
+  # A TURN relay for remote desktops over WebRTC, started only with
+  # `--profile turn` once turnserver.conf exists (see README).
+  turn:
+    profiles: [turn]
+    image: coturn/coturn:4.19.2
+    # Relayed media uses a range of UDP ports, which host networking avoids publishing one by one.
+    network_mode: host
+    # Without a readable config coturn would start open to anyone, so a missing
+    # file stops Compose and the flag keeps an unreadable one closed.
+    command: ['-c', '/etc/coturn/turnserver.conf', '--use-auth-secret']
+    volumes:
+      - type: bind
+        source: ./turnserver.conf
+        target: /etc/coturn/turnserver.conf
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
 
 networks:

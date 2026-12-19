@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
@@ -57,7 +57,10 @@ function serverDoc(overrides: Partial<TeamMcpServer> = {}): TeamMcpServer {
 
 function makeApp(options: {
   selectedIds: string[]
-  fetch: NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['fetch']
+  fetch?: NonNullable<NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['fetch']>
+  resolveOAuthToken?: NonNullable<
+    NonNullable<Parameters<typeof createTeamMcpProxyHandler>[0]>['resolveOAuthToken']
+  >
 }) {
   const app = new Hono()
 
@@ -70,6 +73,7 @@ function makeApp(options: {
   })
   const handler = createTeamMcpProxyHandler({
     fetch: options.fetch,
+    resolveOAuthToken: options.resolveOAuthToken,
     getAccess: async () =>
       ({
         mcpServerIds: options.selectedIds,
@@ -225,6 +229,87 @@ describe('createTeamMcpProxyHandler', () => {
     expect(text).not.toContain(SECRET)
   })
 
+  test('logs why the upstream dial failed, without sending it to the client', async () => {
+    const server = serverDoc()
+
+    rows.push(server as unknown as Doc)
+    const app = makeApp({
+      selectedIds: [server._id.toHexString()],
+      fetch: async () => {
+        throw Object.assign(new Error('connect ECONNREFUSED 203.0.113.7:443'), {
+          code: 'ECONNREFUSED',
+        })
+      },
+    })
+    const lines: string[] = []
+    const error = spyOn(console, 'error').mockImplementation((line: unknown) => {
+      lines.push(String(line))
+    })
+    let res: Response
+
+    try {
+      res = await app.request(`/mcp-servers/${server._id.toHexString()}`, {
+        method: 'POST',
+        body: '{}',
+      })
+    } finally {
+      error.mockRestore()
+    }
+    const text = await res.text()
+    const logged = lines
+      .map((line) => {
+        try {
+          return JSON.parse(line) as Record<string, unknown>
+        } catch {
+          return {}
+        }
+      })
+      .find((entry) => entry.event === 'http.request.error')
+
+    expect(res.status).toBe(503)
+    expect(text).toContain('mcp_upstream_error')
+    expect(text).not.toContain('ECONNREFUSED')
+    expect(logged).toMatchObject({
+      error_code: 'mcp_upstream_error',
+      cause_name: 'Error',
+      cause_code: 'ECONNREFUSED',
+    })
+    expect(String(logged?.cause_message)).toContain('ECONNREFUSED')
+    expect(lines.join('\n')).not.toContain(SECRET)
+  })
+
+  test('answers 499 and reports nothing when the runtime closes the request mid-dial', async () => {
+    const server = serverDoc()
+
+    rows.push(server as unknown as Doc)
+    const client = new AbortController()
+    const app = makeApp({
+      selectedIds: [server._id.toHexString()],
+      fetch: async () => {
+        client.abort()
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      },
+    })
+    const lines: string[] = []
+    const error = spyOn(console, 'error').mockImplementation((line: unknown) => {
+      lines.push(String(line))
+    })
+    let res: Response
+
+    try {
+      res = await app.request(`/mcp-servers/${server._id.toHexString()}`, {
+        method: 'POST',
+        body: '{}',
+        signal: client.signal,
+      })
+    } finally {
+      error.mockRestore()
+    }
+
+    expect(res.status).toBe(499)
+    expect(lines).toEqual([])
+  })
+
   test('returns 503 when stored headers cannot be decrypted', async () => {
     const server = serverDoc({ headers: [{ name: 'Authorization', value: BROKEN }] })
 
@@ -263,5 +348,63 @@ describe('createTeamMcpProxyHandler', () => {
 
     expect(res.status).toBe(413)
     expect(await res.text()).toContain('payload_too_large')
+  })
+
+  test('injects the active actor personal OAuth token server-side via pinnedFetch and refuses unsigned/expired/unavailable', async () => {
+    const server = { ...serverDoc(), authType: 'oauth' as const, headers: [] }
+
+    rows.push(server as unknown as Doc)
+    let seenAuth = ''
+    let seenActor = ''
+    const appOk = makeApp({
+      selectedIds: [server._id.toHexString()],
+      resolveOAuthToken: async (userId, _teamId, _serverId, expectedUrl) => {
+        seenActor = userId
+        expect(expectedUrl).toBe(server.url)
+
+        return { status: 'connected', token: 'actor-personal-token' }
+      },
+      fetch: async (_url, init) => {
+        seenAuth = new Headers(init?.headers).get('authorization') ?? ''
+
+        return new Response('{"ok":true}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      },
+    })
+
+    const okRes = await appOk.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(okRes.status).toBe(200)
+    expect(seenActor).toBe('admin-1')
+    expect(seenAuth).toBe('Bearer actor-personal-token')
+
+    const appUnsigned = makeApp({
+      selectedIds: [server._id.toHexString()],
+      resolveOAuthToken: async () => ({ status: 'not_signed_in' }),
+    })
+    const res401 = await appUnsigned.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(res401.status).toBe(401)
+    expect(await res401.text()).toContain('mcp_oauth_sign_in_required')
+
+    const appUnavailable = makeApp({
+      selectedIds: [server._id.toHexString()],
+      resolveOAuthToken: async () => ({ status: 'unavailable' }),
+    })
+    const res503 = await appUnavailable.request('/mcp-servers/' + server._id.toHexString(), {
+      method: 'POST',
+      body: '{}',
+    })
+
+    expect(res503.status).toBe(503)
+    expect(await res503.text()).toContain('mcp_oauth_refresh_unavailable')
   })
 })

@@ -1,0 +1,106 @@
+---
+title: "Point and Ask"
+description: "Point at something on your Mac's screen, say your question and send it, with a screenshot, to a Task or a Bot."
+---
+
+Point and Ask lets you ask a [Bot](/concepts#bot) about anything on your Mac's
+screen without switching apps. You point at a window, press a shortcut and say
+your question. Nuphos sends the question and a screenshot of that screen to a
+[Task](/concepts#task), or to a Bot in its chat.
+
+<Note>
+  Point and Ask needs the Nuphos desktop app on macOS 14 or later. It is off
+  until you turn it on.
+</Note>
+
+## Turn it on
+
+<Steps>
+  <Step title="Open the setting">
+    Go to **Settings** → **Point and Ask**, under **This computer**.
+  </Step>
+  <Step title="Turn on the switch">
+    Turn on **Point and Ask**. The first time, a short guide shows the three
+    steps. Choose **Got it**.
+  </Step>
+  <Step title="Allow Screen Recording">
+    Next to **Screen Recording**, choose **Allow** and allow Nuphos in macOS
+    System Settings. If Nuphos asks, choose **Quit and reopen Nuphos**, because
+    macOS applies Screen Recording only after a restart.
+  </Step>
+  <Step title="Allow the microphone">
+    Next to **Microphone**, choose **Allow**. Without it you can still type your
+    question.
+  </Step>
+</Steps>
+
+You'll know it worked when both permissions show as allowed and the
+**Shortcut** row shows the keys to press.
+
+{/* shot: point-and-ask-settings — Settings, This computer, Point and Ask, turned on with both permissions allowed */}
+
+## Ask a question
+
+<Steps>
+  <Step title="Point">
+    Move your pointer over what you're looking at.
+  </Step>
+  <Step title="Press the shortcut and speak">
+    Press **Control** + **Option** + **Space**. Nuphos outlines the window under
+    the pointer, takes a screenshot and listens. Say your question.
+  </Step>
+  <Step title="Stop">
+    Press the shortcut again, or press **Return**.
+  </Step>
+  <Step title="Check and send">
+    Check the text and the screenshot beside it. Your question goes to a
+    **New task**. If a Task was open in Nuphos or your team has Bots, the menu
+    next to the text also offers **Current task**, to add to that Task, and
+    each Bot, to ask it in its chat. Press **Return** to send.
+  </Step>
+</Steps>
+
+You'll know it worked when the card says **Sent to a new task**, **Added to
+the current task** or **Sent to** and the Bot's name. Choose **Open in
+Nuphos** to follow the conversation.
+
+Next time, the menu starts on the place you sent to last. If that Task is
+no longer open or that Bot is gone, it starts on **New task**.
+
+{/* shot: point-and-ask-card — the one-row question bar over another app, below the pointed spot in the outlined window: the screenshot thumbnail, the text, the menu showing a Bot, and the round Send button */}
+
+Press **Esc** at any time to cancel. Press **Shift** + **Return** to start a
+new line in your question.
+
+## Change the shortcut
+
+When macOS or another app already uses **Control** + **Option** + **Space**,
+**Settings** → **Point and Ask** says so. Choose **Change** next to
+**Shortcut** and pick **Control** + **Shift** + **Space** or **Shift** +
+**Command** + **Space**.
+
+## What Nuphos sends
+
+- **Your voice** is sent to be turned into text when you stop speaking. A
+  recording stops by itself after two minutes.
+- **The screenshot** stays on your Mac until you choose to send. It shows the
+  whole display the pointer is on, with a mark where you pointed. Nuphos's own
+  question card is never in it.
+- **When you cancel**, the screenshot is deleted and nothing is sent.
+
+## What you can't do yet
+
+- Point and Ask is not available on Windows, Linux or macOS 13 and earlier.
+- You can't select part of the screen. The screenshot always shows the whole
+  display the pointer is on.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Tasks" icon="list-check" href="/use/tasks">
+    Follow the Task your question started.
+  </Card>
+  <Card title="Desktop tour" icon="desktop" href="/use/desktop-tour">
+    Find your way around the Nuphos desktop app.
+  </Card>
+</CardGroup>

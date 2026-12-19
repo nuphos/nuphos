@@ -4,6 +4,9 @@ import { config } from '@/config'
 import * as composioClient from '@/lib/composio'
 
 import {
+  TRELLO_READ_TOOLS,
+  TRELLO_TOOLS,
+  TRELLO_WRITE_TOOLS,
   executeTrelloTool,
   trelloConnectLink,
   trelloToolArguments,
@@ -117,7 +120,7 @@ describe('Trello Composio authorization', () => {
   test('refuses arbitrary and deprecated tools before network access', async () => {
     respond(account)
     await expect(
-      executeTrelloTool('ca_fixture', 'team:member', 'TRELLO_DELETE_CARDS_BY_ID_CARD', {}),
+      executeTrelloTool('ca_fixture', 'team:member', 'TRELLO_DELETE_BOARDS_BY_ID_BOARD', {}),
     ).rejects.toThrow('Unsupported Trello tool')
     expect(calls).toHaveLength(0)
   })
@@ -139,7 +142,7 @@ describe('Trello Composio authorization', () => {
       connected_account_id: 'ca_fixture',
       user_id: 'team:member',
       arguments: { name: 'Fixture', idList: '000000000000000000000001' },
-      version: '20261104_00',
+      version: '20261211_00',
     })
   })
 })
@@ -251,5 +254,99 @@ describe('Trello argument values', () => {
         before: '2026-11-11T00:00:00Z',
       }),
     ).toMatchObject({ before: '2026-11-11T00:00:00Z', limit: '100' })
+  })
+})
+
+describe('expanded Trello curated allow-list', () => {
+  test('exposes 16 read tools and 24 write tools while excluding admin and webhook tools', () => {
+    expect(TRELLO_READ_TOOLS.size).toBe(16)
+    expect(TRELLO_WRITE_TOOLS.size).toBe(24)
+    expect(TRELLO_TOOLS.size).toBe(40)
+    for (const blocked of [
+      'TRELLO_DELETE_BOARDS_BY_ID_BOARD',
+      'TRELLO_ADD_WEBHOOKS',
+      'TRELLO_GET_TOKENS_BY_TOKEN',
+      'TRELLO_UPDATE_BOARDS_MEMBERS_BY_ID_BOARD',
+      'TRELLO_UPDATE_BOARDS_PREFS_PERMISSION_LEVEL_BY_ID_BOARD',
+    ]) {
+      expect(TRELLO_TOOLS.has(blocked)).toBe(false)
+    }
+  })
+
+  test('validates boards, labels, checklists, members, search and public HTTPS attachments', () => {
+    expect(trelloToolArguments('TRELLO_ADD_BOARDS', { name: 'Roadmap', desc: 'Q4' })).toEqual({
+      name: 'Roadmap',
+      desc: 'Q4',
+    })
+    expect(
+      trelloToolArguments('TRELLO_ADD_LABELS', { idBoard: ID, name: 'Urgent', color: 'red' }),
+    ).toEqual({ idBoard: ID, name: 'Urgent', color: 'red' })
+    expect(
+      trelloToolArguments('TRELLO_ADD_CHECKLISTS_CHECK_ITEMS_BY_ID_CHECKLIST', {
+        idChecklist: ID,
+        name: 'Verify deploy',
+        checked: true,
+      }),
+    ).toEqual({ idChecklist: ID, name: 'Verify deploy', checked: 'true' })
+    expect(
+      trelloToolArguments('TRELLO_ADD_CARDS_ATTACHMENTS_BY_ID_CARD', {
+        idCard: ID,
+        url: 'https://docs.example.com/spec.pdf',
+        name: 'Spec',
+      }),
+    ).toEqual({ idCard: ID, url: 'https://docs.example.com/spec.pdf', name: 'Spec' })
+    expect(
+      trelloToolArguments('TRELLO_UPDATE_CARDS_ID_MEMBERS_BY_ID_CARD', { idCard: ID, value: '' }),
+    ).toEqual({ idCard: ID, value: '' })
+    expect(trelloToolArguments('TRELLO_GET_SEARCH', { query: 'launch' })).toMatchObject({
+      query: 'launch',
+      modelTypes: 'boards,cards',
+      cards_limit: '25',
+    })
+  })
+
+  test('rejects unsafe attachment URLs, board permission fields and invalid member lists', () => {
+    for (const okUrl of [
+      'https://fcbarcelona.com/',
+      'https://fdroid.org/',
+      'https://docs.example.com/spec.pdf',
+    ]) {
+      expect(
+        trelloToolArguments('TRELLO_ADD_CARDS_ATTACHMENTS_BY_ID_CARD', { idCard: ID, url: okUrl }),
+      ).toEqual({ idCard: ID, url: okUrl })
+    }
+    for (const badUrl of [
+      'http://example.com/file',
+      'https://127.0.0.1/secret',
+      'https://169.254.169.254/latest/meta-data',
+      'https://10.0.0.1/internal',
+      'https://192.0.0.1/reserved',
+      'https://198.18.0.1/bench',
+      'https://[::]/',
+      'https://[::1]/',
+      'https://[::ffff:127.0.0.1]/x',
+      'https://[::ffff:a9fe:a9fe]/',
+      'https://[fd00::1]/',
+      'https://localhost/admin',
+      'https://localhost./',
+      'https://metadata.google.internal./',
+      'https://user:pass@example.com/file',
+    ]) {
+      expect(() =>
+        trelloToolArguments('TRELLO_ADD_CARDS_ATTACHMENTS_BY_ID_CARD', { idCard: ID, url: badUrl }),
+      ).toThrow('Unsupported Trello tool arguments')
+    }
+    expect(() =>
+      trelloToolArguments('TRELLO_UPDATE_BOARDS_BY_ID_BOARD', {
+        idBoard: ID,
+        prefs_permissionLevel: 'public',
+      }),
+    ).toThrow('Unsupported Trello tool arguments')
+    expect(() =>
+      trelloToolArguments('TRELLO_UPDATE_CARDS_ID_MEMBERS_BY_ID_CARD', {
+        idCard: ID,
+        value: 'not-a-hex-id',
+      }),
+    ).toThrow('Unsupported Trello tool arguments')
   })
 })

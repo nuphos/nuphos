@@ -11,6 +11,7 @@ import type { VoiceUsage } from '../../types/voice-call'
 let current: CallSnapshot | null = null
 let role = 'ADMINISTRATOR'
 let openQuestions: string[] = []
+let askedSessionId: string | null = null
 const actions: string[] = []
 
 mock.module('../../lib/live-voice/callStore', () => ({
@@ -23,9 +24,31 @@ mock.module('../../lib/live-voice/callStore', () => ({
 }))
 mock.module('../../hooks/useTeamRole', () => ({ useTeamRole: () => role }))
 mock.module('../agent/summary/useSessionInputRequests', () => ({
-  useSessionInputRequests: () => ({
-    requests: openQuestions.map((question) => ({ inputRequest: { question } })),
-  }),
+  useSessionInputRequests: (sessionId: string | null) => {
+    askedSessionId = sessionId
+
+    return {
+      requests: sessionId ? openQuestions.map((question) => ({ inputRequest: { question } })) : [],
+    }
+  },
+}))
+mock.module('../agent/AgentAvatar', () => ({
+  AgentAvatar: ({
+    agentId,
+    size,
+    animated,
+    looping,
+  }: {
+    agentId: string
+    size?: number
+    animated?: boolean
+    looping?: boolean
+  }) =>
+    createElement('span', {
+      'data-bot-avatar': agentId,
+      'data-avatar-size': String(size ?? ''),
+      'data-avatar-animated': String(Boolean(animated || looping)),
+    }),
 }))
 mock.module('../../app/workspace/openInApp', () => ({
   openInApp: (href: string) => actions.push(href),
@@ -90,6 +113,7 @@ async function render(snapshot: CallSnapshot | null, sessionId = 'chat-1') {
   const buttons = [...container.querySelectorAll('button')] as unknown as HTMLElement[]
   const result = {
     text: container.textContent ?? '',
+    html: container.innerHTML,
     labels: buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent),
     click: (label: string) =>
       act(() =>
@@ -152,6 +176,8 @@ test('lists the requests made during the call', async () => {
         status: 'question',
       },
       { id: '3', text: 'Old answer', startedAt: 0, changedAt: 0, status: 'done' },
+      { id: '4', text: 'Check logs', startedAt: now, changedAt: now, status: 'done' },
+      { id: '5', text: 'Deploy staging', startedAt: now, changedAt: now, status: 'failed' },
     ],
   })
 
@@ -161,6 +187,8 @@ test('lists the requests made during the call', async () => {
   assert.match(bar.text, /Release notes needs your answer/)
   assert.match(bar.text, /Draft the notes/)
   assert.match(bar.text, /Which week\? · answer it in the chat/)
+  assert.match(bar.text, /Check logs · full answer appears after the call/)
+  assert.match(bar.text, /Deploy staging didn't finish · details after the call/)
   assert.doesNotMatch(bar.text, /Old answer/)
   await bar.unmount()
 
@@ -245,4 +273,33 @@ test('only a server with billing says who can change the plan', async () => {
   }
   role = 'ADMINISTRATOR'
   usage = billing
+})
+
+test('a Bot call shows a static 32px avatar while open, keeps the icon when ended, and reads questions from the Bot', async () => {
+  const bot = {
+    botId: 'bot-1',
+    questionsSessionId: 'bot-1',
+    face: { id: 'bot-1', name: 'Ops helper', agent: { avatar: '03', provider: 'claude' as const } },
+  }
+  const open = await render(call({ name: 'Ops helper', bot, speaking: true }))
+
+  assert.equal(askedSessionId, 'bot-1')
+  assert.match(open.html, /data-bot-avatar="bot-1"/)
+  assert.match(open.html, /data-avatar-size="32"/)
+  assert.match(open.html, /data-avatar-animated="false"/)
+  await open.unmount()
+
+  // Colleague's public Bot has no questionsSessionId: never looks up the channel or foreign Bot.
+  const guest = await render(call({ name: 'Ops helper', bot: { botId: 'bot-1', face: bot.face } }))
+
+  assert.equal(askedSessionId, null)
+  await guest.unmount()
+
+  // Ended notices keep the status icon, not the Bot avatar.
+  const ended = await render(
+    call({ name: 'Ops helper', bot, end: { reason: 'failed', at: Date.now() } }),
+  )
+
+  assert.doesNotMatch(ended.html, /data-bot-avatar/)
+  await ended.unmount()
 })

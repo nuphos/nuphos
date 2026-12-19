@@ -23,16 +23,54 @@ function ConnectorLogo({ provider, size }: { provider: ConnectorInfoProvider; si
   return <CloudLogo provider={provider} size={size} />
 }
 
+export function ConnectorInfoHeader({
+  provider,
+  providerLabel,
+  description,
+  badge,
+}: {
+  provider: ConnectorInfoProvider
+  providerLabel: string
+  description: string
+  badge?: string
+}) {
+  return (
+    <header>
+      <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-line-control/60 bg-surface shadow-sm">
+        <ConnectorLogo provider={provider} size={31} />
+      </div>
+
+      <div className="mt-5 min-w-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-[20px] font-medium leading-tight tracking-[-0.015em] text-main">
+              {providerLabel}
+            </h1>
+            {badge && (
+              <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium leading-tight text-secondary">
+                {badge}
+              </span>
+            )}
+          </div>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-tertiary">{description}</p>
+        </div>
+      </div>
+    </header>
+  )
+}
+
 function ConnectionDetails({
   info,
   providerLabel,
   actions,
   onDisconnect,
+  disconnectLabel,
 }: {
   info: ConnectorInfo
   providerLabel: string
   actions: ConnectorInfoAction[]
   onDisconnect?: () => void
+  disconnectLabel?: string
 }) {
   const externalUrl = info.externalUrl
   const hasActions = actions.length > 0 || Boolean(externalUrl) || Boolean(onDisconnect)
@@ -78,7 +116,7 @@ function ConnectionDetails({
                 className="flex h-8 items-center gap-1.5 rounded-lg border border-status-danger/25 bg-status-danger/5 px-3 text-[12.5px] font-medium text-status-danger transition-colors hover:border-status-danger/40 hover:bg-status-danger/10"
               >
                 <Unplug className="h-3.5 w-3.5" strokeWidth={1.9} />
-                {t('Disconnect')}
+                {disconnectLabel ?? t('Disconnect')}
               </button>
             )}
           </div>
@@ -121,6 +159,9 @@ export function ConnectorInfoPage({
     inAppActions?: ConnectorInfoAction[]
     details?: ReactNode
     canDisconnect?: boolean
+    disconnectLabel?: string
+    statusLabel?: string
+    statusTone?: 'success' | 'warning' | 'neutral'
     /** Replaces "Connected" when the connection needs someone to act. */
     attention?: string
   }[]
@@ -137,20 +178,11 @@ export function ConnectorInfoPage({
 
   return (
     <div className="w-full px-8 pb-8 pt-2">
-      <header>
-        <div className="flex h-14 w-14 items-center justify-center rounded-[14px] border border-line-control/60 bg-surface shadow-sm">
-          <ConnectorLogo provider={provider} size={31} />
-        </div>
-
-        <div className="mt-5 min-w-0">
-          <div className="min-w-0">
-            <h1 className="text-[20px] font-medium leading-tight tracking-[-0.015em] text-main">
-              {providerLabel}
-            </h1>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-tertiary">{description}</p>
-          </div>
-        </div>
-      </header>
+      <ConnectorInfoHeader
+        provider={provider}
+        providerLabel={providerLabel}
+        description={description}
+      />
 
       <section className="mt-10">
         <div className="flex items-center justify-between border-b border-line-control/55 pb-2.5">
@@ -206,10 +238,14 @@ export function ConnectorInfoPage({
                   <div className="flex items-center gap-1.5 rounded-full border border-line-control/55 bg-surface px-2.5 py-1 text-[11.5px] text-secondary">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        connection.attention ? 'bg-warning' : 'bg-status-success'
+                        connection.attention || connection.statusTone === 'warning'
+                          ? 'bg-warning'
+                          : connection.statusTone === 'neutral'
+                            ? 'bg-line-control'
+                            : 'bg-status-success'
                       }`}
                     />
-                    {connection.attention ?? t('Connected')}
+                    {connection.attention ?? connection.statusLabel ?? t('Connected')}
                   </div>
                   <ChevronRight
                     className={`h-4 w-4 flex-none text-tertiary transition-transform duration-[280ms] ${
@@ -229,6 +265,7 @@ export function ConnectorInfoPage({
                       info={connection.info}
                       providerLabel={providerLabel}
                       actions={connection.inAppActions ?? []}
+                      disconnectLabel={connection.disconnectLabel}
                       onDisconnect={
                         connection.canDisconnect
                           ? () => onDisconnect(connection.id, connection.info.name)

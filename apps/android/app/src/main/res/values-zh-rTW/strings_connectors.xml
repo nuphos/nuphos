@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">讀取、草擬並寄送你的郵件。</string>
     <string name="connectors_personal_summary_google_drive">搜尋、讀取並儲存你自己的檔案。</string>
     <string name="connectors_personal_summary_google_calendar">查看你的行程並安排活動。</string>
+    <string name="connectors_personal_summary_google_sheets">讀取並編輯你的試算表。</string>
+    <string name="connectors_personal_summary_google_docs">讀取並編輯你的文件。</string>
+    <string name="connectors_personal_summary_google_slides">讀取並編輯你的簡報。</string>
     <string name="connectors_personal_summary_outlook">讀取、草擬並寄出你的 Outlook 郵件。</string>
     <string name="connectors_personal_summary_outlook_calendar">查看你的 Outlook 行程並安排活動。</string>
     <string name="connectors_personal_summary_onedrive">尋找、讀取並儲存你自己的 OneDrive 檔案。</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">再連接一個帳號</string>
     <string name="connectors_personal_disconnect_failed">無法中斷連接 %1$s</string>
     <string name="connectors_personal_google_client">需要先在團隊設定中加入 Google OAuth 用戶端。</string>
-    <string name="connectors_personal_disconnect_account">%1$s 將被中斷連接，並在服務供應商端撤銷其授權。你的其他帳號仍保持連接。使用 %1$s 的 Bot 與任務可能需要改選其他帳號。</string>
-    <string name="connectors_personal_disconnect_google">你的 Bot 與任務將無法再存取。當 Gmail 與 Google 雲端硬碟都中斷連接後，Google 會撤銷授權。</string>
+    <string name="connectors_personal_disconnect_account">%1$s 將被中斷連接，並在服務供應商端撤銷其授權。使用 %1$s 的 Bot 與任務可能需要改選其他帳號。</string>
+    <string name="connectors_personal_disconnect_google">你的 Bot 與任務將無法再存取。當你中斷此帳號在該團隊中連接的最後一項 Google 服務時，Google 才會撤銷授權。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s 將被中斷連接。使用它的 Bot 與任務將無法再存取。</string>
     <string name="connectors_category_all">全部</string>
     <string name="connectors_status_connected">已連接</string>

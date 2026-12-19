@@ -60,7 +60,7 @@ when no Admin name is shown).
     - **Size** — **Small**, **Medium**, **Large** or **Extra large**. Each
       option shows its vCPU and memory, and how many tasks it can run at once.
       Sizes your plan can't fit show **Upgrade to unlock**.
-    - **Who can use it** — **Private** (owner and managers only), **Everyone**
+    - **Who can use it** — **Private** (only you), **Everyone**
       (the whole team, including people who join later), or **Specific people**.
     - **Billed to** — shown only when your team has connected its own instabox
       accounts. Pick **Your Nuphos plan** to bill the computer to your Nuphos
@@ -112,7 +112,7 @@ Nuphos can also pause the computer for you. The card then says **Paused by the
 provider. It resumes when you use it.** You don't need to do anything: send your
 Bot a message and the computer starts again.
 
-Only the computer's owner and the people who manage it see **Pause** and
+The computer's owner and the people it is shared with see **Pause** and
 **Resume**.
 
 ## Update a computer
@@ -121,12 +121,12 @@ Only the computer's owner and the people who manage it see **Pause** and
 
 A computer runs Nuphos and the agent CLIs your runtimes use, such as Claude Code
 and Codex. Update them to get new models and fixes. The computer's owner and the
-people who manage it can update it, whatever their team role. On iPhone and iPad
+people it is shared with can update it, whatever their team role. On iPhone and iPad
 they must also be a team Admin until the app's next update.
 
 - **On Desktop**, open the computer's ⋯ menu in **Settings → Computers** and
   choose **Update to v…**. This updates Nuphos.
-- **On iPhone and iPad**, choose **Update** on the computer's card in
+- **On iPhone, iPad and Android**, choose **Update** on the computer's card in
   **Computers & runtimes**. The sheet lists the **Nuphos runtime** and each
   CLI with its version. Update one row at a time.
 
@@ -165,8 +165,9 @@ full rules.
 
 - It belongs to your **team**, and its cost goes to the team's plan (or to the
   connected instabox account you picked under **Billed to**).
-- The person who created it is its **owner**. The owner and the people who
-  manage the computer can always use it, pause it, and change who can use it.
+- The person who created it is its **owner**. The owner and the people it
+  is shared with can always use it and pause it. Only the owner can change who
+  can use it. A team Admin can also delete it.
 - To change who can use it, open the computer's menu and choose **Manage
   access…**.
 - Everyone who can use the computer can run Bots on it. When you share a

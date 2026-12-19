@@ -1,5 +1,5 @@
 import { CredentialSectionGroup } from './CredentialSectionGroup'
-import { TEAM_SCOPED_PROVIDERS } from '../../../types'
+import { OWN_ROW_PROVIDERS } from '../../../types'
 
 import { OwnCredentialRow } from './OwnCredentialRow'
 import { PersonalIdentityItem } from './PersonalIdentityItem'
@@ -276,12 +276,24 @@ export function CredentialSelectorSectionList({
         onChangeIds={(ids) => onChange({ ...value, instaboxAccountIds: ids })}
       />
       <CredentialSectionGroup
+        sections={sections.managedConnectorSections}
+        selectedIds={value.managedConnectorIds}
+        newIds={unseen?.managedConnectorIds}
+        onChangeIds={(ids) => onChange({ ...value, managedConnectorIds: ids })}
+      />
+      <CredentialSectionGroup
+        sections={sections.monidIntegrationSections}
+        selectedIds={value.monidIntegrationIds ?? []}
+        newIds={unseen?.monidIntegrationIds}
+        onChangeIds={(ids) => onChange({ ...value, monidIntegrationIds: ids })}
+      />
+      <CredentialSectionGroup
         sections={sections.mcpServerSections}
         selectedIds={value.mcpServerIds}
         newIds={unseen?.mcpServerIds}
         onChangeIds={(ids) => onChange({ ...value, mcpServerIds: ids })}
       />
-      {TEAM_SCOPED_PROVIDERS.map(ownRow)}
+      {OWN_ROW_PROVIDERS.map(ownRow)}
     </>
   )
 }

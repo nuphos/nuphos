@@ -339,8 +339,10 @@ describe('what each token kind may call', () => {
     }
   })
 
-  test('no CLI token or agent run posts in a channel; agents use channel_post', () => {
-    for (const kind of [agent, personal, { kind: 'run' as const }]) {
+  test('a personal token posts in a channel; an agent token or agent run cannot', () => {
+    expect(cliTokenDenied(personal, 'POST', '/agent/conversations/c1/channel-messages')).toBeNull()
+    expect(cliTokenDenied(personal, 'GET', '/agent/conversations/c1')).toBeNull()
+    for (const kind of [agent, run]) {
       expect(
         cliTokenDenied(kind, 'POST', '/agent/conversations/c1/channel-messages'),
       ).not.toBeNull()

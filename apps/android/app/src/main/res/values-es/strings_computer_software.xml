@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">Actualizar</string>
+    <string name="software_updating">Actualizando…</string>
+    <string name="software_entry">Software</string>
+    <string name="software_on_this_computer">Software de esta computadora</string>
+    <string name="software_runtime">Entorno de ejecución de Nuphos</string>
+    <string name="software_installing">Instalando %1$s…</string>
+    <string name="software_couldnt_update">No se pudo actualizar</string>
+    <string name="software_updated_version">%1$s · Actualizado</string>
+    <string name="software_up_to_date">Actualizado</string>
+    <string name="software_retry">Reintentar</string>
+    <string name="software_restarting_nuphos">Actualizando y reiniciando…</string>
+    <string name="software_restarting_nuphos_body">Las tareas en %1$s esperan hasta que se reconecte.</string>
+    <string name="software_restarting_cli">Reiniciando %1$s…</string>
+    <string name="software_restarting_cli_body">Las tareas de %1$s en %2$s esperan hasta que vuelva. Las demás tareas no se interrumpen.</string>
+    <string name="software_failed">No se pudo actualizar %1$s</string>
+    <string name="software_failed_body">%1$s sigue en %2$s. Las demás CLI, Nuphos y las tareas de otras CLI no se vieron afectadas. Vuelve a intentarlo.</string>
+    <string name="software_cli_updated">%1$s actualizado</string>
+    <string name="software_cli_updated_body">Envía un mensaje para continuar una tarea de %1$s que se detuvo. Las tareas nuevas usan %2$s.</string>
+    <string name="software_up_to_date_body">Nuphos y sus CLI tienen la última versión.</string>
+    <string name="software_restarts_only">Solo reinicia %1$s.</string>
+    <string name="software_restarts_only_others">Solo reinicia %1$s. %2$s y sus tareas siguen en ejecución.</string>
+    <string name="software_footnote">Actualizar una CLI solo reinicia esa CLI: solo se detienen sus tareas en ejecución. Entorno de ejecución de Nuphos reinicia Nuphos y detiene todas las tareas en ejecución en %1$s.</string>
+    <string name="software_confirm_runtime_title">¿Actualizar el entorno de ejecución de Nuphos?</string>
+    <string name="software_confirm_title">¿Actualizar %1$s?</string>
+    <string name="software_confirm_runtime">Reinicia Nuphos en %1$s ahora para instalar %2$s. Todas las tareas en ejecución en ella se detienen donde están. Envía un mensaje para continuar una tarea detenida. Las CLI no cambian.</string>
+    <string name="software_confirm_cli">Reinicia %1$s en %2$s ahora para instalar %3$s. Una tarea de %4$s en ejecución se detiene donde está; las demás tareas siguen. Envía un mensaje para continuar una tarea detenida.</string>
+    <string name="software_update_and_restart">Actualizar y reiniciar</string>
+</resources>

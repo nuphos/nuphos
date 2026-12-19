@@ -8,19 +8,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Nuphos records your voice only while you dictate a message, then sends it to OpenAI to transcribe."
+            "value" : "Nuphos uses your microphone while you dictate a message, sent to OpenAI to transcribe, or during a live voice call with a Bot, streamed to Google Gemini."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos 只会在你口述消息时录下你的声音，并发送给 OpenAI 转写成文字。"
+            "value" : "Nuphos 仅会在你口述消息（发送给 OpenAI 转写成文字）或与 Bot 进行实时语音通话（流式传输给 Google Gemini）时使用麦克风。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuphos 只會在你口述訊息時錄下你的聲音，並傳送給 OpenAI 轉寫成文字。"
+            "value" : "Nuphos 僅會在你口述訊息（傳送給 OpenAI 轉寫成文字）或與 Bot 進行即時語音通話（串流傳輸給 Google Gemini）時使用麥克風。"
           }
         }
       }

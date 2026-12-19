@@ -1,22 +1,19 @@
 // Preferences and tunnel request handling for host memory protection.
-// Enabled by default on every computer; stopping all Docker containers defaults to on only on Boxes.
+// Enabled by default on every computer; stopping all Docker containers is off unless chosen.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 export type MemoryProtectionPreferences = { enabled: boolean; stopDocker: boolean }
 
-export const defaultMemoryProtection = (ownsMachine = false): MemoryProtectionPreferences => ({
+export const defaultMemoryProtection = (): MemoryProtectionPreferences => ({
   enabled: true,
-  stopDocker: ownsMachine,
+  stopDocker: false,
 })
 
 export const memoryProtectionFile = (dir: string) => path.join(dir, 'memory-protection.json')
 
-export function parseMemoryProtection(
-  value: unknown,
-  defaultStopDocker = false,
-): MemoryProtectionPreferences {
+export function parseMemoryProtection(value: unknown): MemoryProtectionPreferences {
   const raw =
     typeof value === 'object' && value !== null
       ? (value as { enabled?: unknown; stopDocker?: unknown })
@@ -26,29 +23,19 @@ export function parseMemoryProtection(
   if (raw.stopDocker !== undefined && typeof raw.stopDocker !== 'boolean')
     throw new Error('Invalid memory protection preferences')
 
-  return { enabled: raw.enabled, stopDocker: raw.stopDocker ?? defaultStopDocker }
+  return { enabled: raw.enabled, stopDocker: raw.stopDocker ?? false }
 }
 
-export function readMemoryProtection(
-  dir: string,
-  defaultStopDocker = false,
-): MemoryProtectionPreferences {
+export function readMemoryProtection(dir: string): MemoryProtectionPreferences {
   try {
-    return parseMemoryProtection(
-      JSON.parse(readFileSync(memoryProtectionFile(dir), 'utf8')),
-      defaultStopDocker,
-    )
+    return parseMemoryProtection(JSON.parse(readFileSync(memoryProtectionFile(dir), 'utf8')))
   } catch {
-    return defaultMemoryProtection(defaultStopDocker)
+    return defaultMemoryProtection()
   }
 }
 
-export function writeMemoryProtection(
-  dir: string,
-  value: unknown,
-  defaultStopDocker = false,
-): MemoryProtectionPreferences {
-  const next = parseMemoryProtection(value, defaultStopDocker)
+export function writeMemoryProtection(dir: string, value: unknown): MemoryProtectionPreferences {
+  const next = parseMemoryProtection(value)
 
   mkdirSync(dir, { recursive: true })
   writeFileSync(memoryProtectionFile(dir), JSON.stringify(next))

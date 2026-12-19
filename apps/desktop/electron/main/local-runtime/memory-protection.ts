@@ -257,16 +257,12 @@ export function startMemoryProtection(
 export function hostMemoryProtection(
   dir: () => string,
   changed: () => void,
-  options: {
-    ownsMachine?: boolean
-    log?: (message: string, data?: Record<string, unknown>) => void
-  } = {},
+  options: { log?: (message: string, data?: Record<string, unknown>) => void } = {},
 ) {
   let stopGuard: (() => void) | undefined
-  const defaultDocker = options.ownsMachine === true
   const prefs = {
-    read: () => readMemoryProtection(dir(), defaultDocker),
-    write: (value: unknown) => writeMemoryProtection(dir(), value, defaultDocker),
+    read: () => readMemoryProtection(dir()),
+    write: (value: unknown) => writeMemoryProtection(dir(), value),
   }
 
   return {

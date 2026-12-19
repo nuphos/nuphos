@@ -9,6 +9,28 @@ final class ChannelEntityRefsUITests: XCTestCase {
     func testEntityRefsInLightAppearance() throws { try check("Light") }
     func testEntityRefsInDarkAppearance() throws { try check("Dark") }
 
+    /// A Trigger opened from a post shows its details once; Back leaves them for the list.
+    func testBackFromATriggerOpenedByAPostStaysOnTheList() throws {
+        let app = XCUIApplication()
+        let live = try fixture()
+        defer { try? FileManager.default.removeItem(at: live) }
+        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent", "-open-links",
+            "https://nuphos.ai/teams/\(team)/agent/chat-release"]
+        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
+        app.launch()
+
+        let card = app.buttons["entity.trigger.trigger-nightly"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        card.tap()
+        let instruction = app.staticTexts["trigger-instruction"].firstMatch
+        XCTAssertTrue(instruction.waitForExistence(timeout: 10))
+        keep(app.screenshot(), "trigger-details-before-back")
+        app.navigationBars.buttons["Triggers"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["trigger-row-trigger-nightly"].waitForExistence(timeout: 5))
+        XCTAssertFalse(instruction.waitForExistence(timeout: 3), "The details reopened after Back")
+        keep(app.screenshot(), "trigger-list-after-back")
+    }
+
     private func check(_ style: String) throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -71,6 +93,10 @@ final class ChannelEntityRefsUITests: XCTestCase {
         detail["body"] = body
         responses["GET /agent/conversations/chat-release"] = detail
         responses["POST /teams/\(team)/entity-refs/resolve"] = ["status": 200, "body": ["refs": entities]]
+        responses["GET /agent/triggers"] = ["status": 200, "body": [[
+            "id": "trigger-nightly", "name": "Nightly build check", "enabled": false, "triggerType": "cron",
+            "cronExpression": "0 2 * * *", "scheduleDescription": "Every day at 02:00", "canManage": true,
+            "messageTemplate": "Check last night's build and post the result here."]]]
         responses["GET /agent/conversations?pendingDecision=true"] = ["status": 200, "body": ["conversations": [[
             "sessionId": "task-signoff", "teamId": team, "title": "Prepare the 0.25 release", "firstMessage": "Prepare the release",
             "messageCount": 2, "createdAt": "2026-11-03T08:00:00Z", "lastActiveAt": "2026-11-03T09:40:00Z",

@@ -1,4 +1,5 @@
 // The OAuth code exchange shared by the GitHub, Linear and Google team-client flows.
+import { config } from '@/config'
 import { getDefaultClientCredentials, getViewer } from '@/lib/byos/linear'
 import { exchangeCodeForTokens } from '@/lib/byos/linear-oauth'
 import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
@@ -28,15 +29,36 @@ export const NAMES: Record<PersonalCredentialProvider, string> = {
   'outlook-calendar': 'Outlook Calendar',
   onedrive: 'OneDrive',
   'microsoft-teams': 'Microsoft Teams',
+  robinhood: 'Robinhood',
 }
 
-/** The callback is on the backend's public origin (NUPHOS_PUBLIC_BACKEND_URL). */
+function isLocalhostHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value)
+
+    return parsed.protocol === 'http:' && parsed.hostname === 'localhost'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The callback is on the backend's public origin (NUPHOS_PUBLIC_BACKEND_URL).
+ * Plain HTTP on localhost is allowed only off-cluster for loopback-capable
+ * OAuth 2.1 DCR providers (Robinhood).
+ */
 export function callbackUrl(provider: PersonalCredentialProvider): string | null {
   const base = publicBackendUrl()
 
-  return base?.startsWith('https://')
-    ? `${base.replace(/\/$/u, '')}/personal-credentials/${provider}/callback`
-    : null
+  if (!base) return null
+  const trimmed = base.replace(/\/$/u, '')
+  const allowLocalhost = provider === 'robinhood' && !config.otel.podNamespace
+
+  if (trimmed.startsWith('https://') || (allowLocalhost && isLocalhostHttpUrl(trimmed))) {
+    return `${trimmed}/personal-credentials/${provider}/callback`
+  }
+
+  return null
 }
 
 export function notConfigured(provider: PersonalCredentialProvider): AppError {

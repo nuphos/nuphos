@@ -77,6 +77,14 @@ export function personalCredentialDetails(c: {
   provider: PersonalCredentialProvider
   login: string
 }) {
+  if (c.provider === 'robinhood') {
+    return {
+      label: `${c.login} (your own ${NAMES[c.provider]})`,
+      usage:
+        'Connected as the robinhood MCP server in this session (no shell token script). Read skills/robinhood/SKILL.md before calling any Robinhood tool, and always request user approval before placing, modifying, or canceling an order.',
+    }
+  }
+
   return {
     label: `${c.login} (your own ${NAMES[c.provider]})`,
     credentialPath: `personal-credentials/${c.provider}/token`,

@@ -11,6 +11,8 @@ enum MarkdownImages {
         case image(URL, alt: String)
         /// A finished `nuphos-visualize` fence: the page, run in a sandboxed web view.
         case visualize(String)
+        /// A finished `mermaid` fence: rendered in an offline sandboxed web view.
+        case mermaid(String)
     }
 
     /// The transfer group an agent cites as `![caption](https://nuphos.ai/_reply-images/<groupId>)`:
@@ -37,7 +39,7 @@ enum MarkdownImages {
 
     /// `visualize` turns a finished `nuphos-visualize` fence into a page; a reply still streaming leaves it as code.
     static func segments(of text: String, visualize: Bool = false) -> [Segment] {
-        let pages = visualize && text.contains("visualize")
+        let pages = visualize && (text.contains("visualize") || text.localizedCaseInsensitiveContains("mermaid"))
         guard text.contains("![") || text.contains("<img") || pages else { return [.markdown(text)] }
         var segments: [Segment] = []
         var lines: [Substring] = []
@@ -76,6 +78,11 @@ enum MarkdownImages {
                             segments.append(.visualize(code))
                             continue
                         }
+                        if Mermaid.runs(language: collected.language, code: code) {
+                            flush()
+                            segments.append(.mermaid(code))
+                            continue
+                        }
                         lines.append(collected.open)
                         lines += collected.code
                     }
@@ -86,7 +93,7 @@ enum MarkdownImages {
             } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
                 fence = trimmed.prefix(3)
                 let language = String(trimmed.drop(while: { $0 == "`" || $0 == "~" }))
-                if pages, line.count - trimmed.count < 4, Visualize.runs(language: language, code: "x") {
+                if pages, line.count - trimmed.count < 4, Visualize.runs(language: language, code: "x") || Mermaid.runs(language: language, code: "x") {
                     page = (line, language, [])
                     continue
                 }

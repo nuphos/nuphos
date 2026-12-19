@@ -319,3 +319,68 @@ test('a saved secret under /tmp is read only when the read asks for one', async 
     await rm(other, { recursive: true, force: true })
   }
 })
+
+test('previews Antigravity brain artifacts without exposing host home, tokens, dot-entries, listings or symlinks', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'runtime-agy-brain-'))
+  const hostHome = join(root, 'host-home')
+  const userDir = join(root, 'users', 'u1')
+  const workspace = join(userDir, 'workspace')
+  const localAgy = join(userDir, 'antigravity-home', '.gemini', 'antigravity-cli')
+  const localConv = join(localAgy, 'brain', 'conv-1')
+  const hostConv = join(hostHome, '.gemini', 'antigravity-cli', 'brain', 'personal-conv')
+
+  try {
+    await mkdir(workspace, { recursive: true })
+    await mkdir(join(localConv, '.system_generated'), { recursive: true })
+    await mkdir(join(localAgy, 'conversations'), { recursive: true })
+    await mkdir(hostConv, { recursive: true })
+    const localReport = join(localConv, 'report.md')
+    const hostPersonal = join(hostConv, 'notes.md')
+    const dotLog = join(localConv, '.system_generated', 'transcript.jsonl')
+    const token = join(localAgy, 'antigravity-oauth-token')
+    const convDb = join(localAgy, 'conversations', 'conv-1.pb')
+    const outside = join(root, 'outside.txt')
+    const escapeLink = join(localConv, 'escape.md')
+
+    await writeFile(localReport, '# Local report\n')
+    await writeFile(hostPersonal, 'owner private agy notes\n')
+    await writeFile(dotLog, '{"log":true}\n')
+    await writeFile(token, 'synthetic-oauth')
+    await writeFile(convDb, 'synthetic-conv')
+    await writeFile(outside, 'outside-secret')
+    await symlink(outside, escapeLink)
+
+    const run = (path: string, patch: Record<string, unknown> = {}) =>
+      JSON.parse(
+        // eslint-disable-next-line sonarjs/no-os-command-from-path -- Uses the installed Node interpreter without a shell.
+        execFileSync('node', ['--input-type=module', '-e', RUNTIME_FILE_PROGRAM], {
+          input: JSON.stringify({ path, workspace, action: 'read', sessionId: 'sess-a', ...patch }),
+          env: { HOME: hostHome, PATH: process.env.PATH },
+          encoding: 'utf8',
+          timeout: 5000,
+        }),
+      ) as { name?: string; data?: string; error?: string }
+
+    const own = run(localReport)
+    const cross = run(localReport, { sessionId: 'sess-b' })
+
+    expect(Buffer.from(own.data ?? '', 'base64').toString()).toBe('# Local report\n')
+    expect(Buffer.from(cross.data ?? '', 'base64').toString()).toBe('# Local report\n')
+    expect(run(hostPersonal).error).toBe('forbidden_path')
+    expect(run(dotLog).error).toBe('forbidden_path')
+    expect(run(token).error).toBe('forbidden_path')
+    expect(run(convDb).error).toBe('forbidden_path')
+    expect(run(escapeLink).error).toBe('forbidden_path')
+    expect(run(join(localAgy, 'brain'), { action: 'list' }).error).toBe('forbidden_path')
+    expect(run(localConv, { action: 'list' }).error).toBe('forbidden_path')
+    expect(
+      run(join(localConv, 'new.md'), {
+        action: 'import',
+        size: 0,
+        sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      }).error,
+    ).toBe('forbidden_path')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

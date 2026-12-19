@@ -33,7 +33,7 @@ export function SidebarHistoryButtons({
   const [fullOpen, setFullOpen] = useState(false)
 
   return (
-    <div className="titlebar-no-drag flex items-center gap-1.5">
+    <div className="titlebar-no-drag flex items-center gap-0.5">
       <HistoryButton
         direction={-1}
         enabled={canGoBack}

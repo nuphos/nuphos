@@ -1,15 +1,32 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { draftOf, inputOf, updateDraftUrl } from './mcpServerEditorDraft.ts'
+import { draftOf, inputOf, parseScopes, updateDraftUrl } from './mcpServerEditorDraft.ts'
 
 import type { TeamMcpServer } from '../../types/mcp-servers.ts'
 
 const existingServer: TeamMcpServer = {
-  id: '65f000000000000000000001',
+  id: '65f0000000000000000001',
   name: 'homelab',
   url: 'https://mcp.example.com/mcp',
+  authType: 'headers',
   headers: ['Authorization', 'X-Tenant'],
+  createdAt: '2026-11-24T00:00:00.000Z',
+  updatedAt: '2026-11-24T00:00:00.000Z',
+}
+
+const existingOAuthServer: TeamMcpServer = {
+  id: '65f0000000000000000002',
+  name: 'linear-mcp',
+  url: 'https://mcp.linear.example/mcp',
+  authType: 'oauth',
+  headers: [],
+  oauthStatus: 'connected',
+  oauth: {
+    clientId: 'client-123',
+    hasClientSecret: true,
+    scopes: ['read', 'write'],
+  },
   createdAt: '2026-11-24T00:00:00.000Z',
   updatedAt: '2026-11-24T00:00:00.000Z',
 }
@@ -17,13 +34,13 @@ const existingServer: TeamMcpServer = {
 test('inputOf keeps saved headers when left blank and replaces them when a new value is entered', () => {
   const draft = draftOf(existingServer)
 
-  // Replace the second header, leave the first blank, and add a new header.
   draft.headers[1] = { ...draft.headers[1], value: 'new-tenant' }
   draft.headers.push({ name: 'X-Extra', value: 'extra-value', saved: false })
 
   assert.deepEqual(inputOf(draft, existingServer.url), {
     name: 'homelab',
     url: 'https://mcp.example.com/mcp',
+    authType: 'headers',
     headers: [
       { name: 'Authorization' },
       { name: 'X-Tenant', value: 'new-tenant' },
@@ -40,6 +57,7 @@ test('inputOf sends empty value when a saved header is renamed (saved becomes fa
   assert.deepEqual(inputOf(draft, existingServer.url), {
     name: 'homelab',
     url: 'https://mcp.example.com/mcp',
+    authType: 'headers',
     headers: [{ name: 'X-Api-Key', value: 'secret-123' }, { name: 'X-Tenant' }],
   })
 })
@@ -49,12 +67,10 @@ test('updateDraftUrl clears saved headers when URL changes while keeping unsaved
 
   draft.headers.push({ name: 'X-New', value: 'fresh', saved: false })
 
-  // No-op when URL matches the original value.
   const unchanged = updateDraftUrl(draft, existingServer.url, existingServer.url)
 
   assert.equal(unchanged.headers.length, 3)
 
-  // Changing the URL drops all saved headers, keeping only unsaved rows.
   const changed = updateDraftUrl(draft, 'https://other.example.com/mcp', existingServer.url)
 
   assert.equal(changed.url, 'https://other.example.com/mcp')
@@ -62,6 +78,7 @@ test('updateDraftUrl clears saved headers when URL changes while keeping unsaved
   assert.deepEqual(inputOf(changed, existingServer.url), {
     name: 'homelab',
     url: 'https://other.example.com/mcp',
+    authType: 'headers',
     headers: [{ name: 'X-New', value: 'fresh' }],
   })
 })
@@ -77,6 +94,49 @@ test('inputOf drops blank saved headers if URL differs from originalUrl even wit
   assert.deepEqual(inputOf(draft, existingServer.url), {
     name: 'homelab',
     url: 'https://attacker.example.com/mcp',
+    authType: 'headers',
     headers: [{ name: 'X-Tenant', value: 're-entered' }],
   })
+})
+
+test('draftOf and inputOf handle browser sign-in (OAuth) servers and secret retention', () => {
+  const draft = draftOf(existingOAuthServer)
+
+  assert.equal(draft.authType, 'oauth')
+  assert.equal(draft.clientId, 'client-123')
+  assert.equal(draft.hasClientSecret, true)
+  assert.equal(draft.scopes, 'read write')
+
+  // Blank clientSecret omits the field when hasClientSecret is true so backend keeps it.
+  assert.deepEqual(inputOf(draft, existingOAuthServer.url), {
+    name: 'linear-mcp',
+    url: 'https://mcp.linear.example/mcp',
+    authType: 'oauth',
+    headers: [],
+    oauth: {
+      clientId: 'client-123',
+      scopes: ['read', 'write'],
+    },
+  })
+
+  // Changing URL clears hasClientSecret so the stored secret is never kept for a new host.
+  const moved = updateDraftUrl(draft, 'https://mcp.other.example/mcp', existingOAuthServer.url)
+
+  assert.equal(moved.hasClientSecret, false)
+  assert.deepEqual(inputOf(moved, existingOAuthServer.url), {
+    name: 'linear-mcp',
+    url: 'https://mcp.other.example/mcp',
+    authType: 'oauth',
+    headers: [],
+    oauth: {
+      clientId: 'client-123',
+      clientSecret: null,
+      scopes: ['read', 'write'],
+    },
+  })
+})
+
+test('parseScopes splits whitespace and commas cleanly', () => {
+  assert.deepEqual(parseScopes(' read, write  admin '), ['read', 'write', 'admin'])
+  assert.deepEqual(parseScopes('   '), [])
 })

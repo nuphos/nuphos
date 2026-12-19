@@ -20,31 +20,10 @@ final class RentComputerUITests: XCTestCase {
         try? FileManager.default.removeItem(at: live)
     }
 
-    func testTheBoxOptionHasDesktopsName() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "runtimes"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
-        app.launch()
-        let add = app.buttons["Add computer"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 10), "Computers & runtimes did not open")
-        add.tap()
-        let option = app.staticTexts["Rent a computer from Nuphos"].firstMatch
-        XCTAssertTrue(option.waitForExistence(timeout: 10), "The Box option is not named as on Desktop")
-        XCTAssertTrue(app.staticTexts["Nuphos runs it for you, with Claude Code, Codex, OpenCode and more."].exists,
-                      "The Box option is not described as on Desktop")
-        shot("1-add-computer")
-        option.tap()
-        XCTAssertTrue(app.navigationBars["Rent a computer from Nuphos"].waitForExistence(timeout: 10), "The form is not titled as on Desktop")
-        // Too long for a query by label: found by its start, then compared whole.
-        let form = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A Linux computer Nuphos runs")).firstMatch
-        XCTAssertTrue(form.exists, "The form is not described as on Desktop")
-        XCTAssertEqual(form.label, "A Linux computer Nuphos runs, with Claude Code, Codex, OpenCode and more on it. Running computers count against your plan's vCPU; paused ones do not.")
-        shot("2-form")
-    }
-
-    /// #3663: runtimes join a new Box one by one and the server lists them in any order,
-    /// yet the Ready list keeps Desktop's order, so rows already shown never move.
-    func testANewBoxsRuntimesKeepTheirPlaceAsMoreJoin() throws {
+    /// The Box option and its form are named as on Desktop. #3663: runtimes join a new Box one
+    /// by one and the server lists them in any order, yet the Ready list keeps Desktop's order,
+    /// so rows already shown never move.
+    func testTheBoxOptionHasDesktopsNameAndItsRuntimesKeepTheirPlaceAsMoreJoin() throws {
         let runtimes = "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/agent-runtimes"
         func serve(_ joined: [(String, String)]) throws {
             var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: live)) as? [String: Any])
@@ -64,7 +43,18 @@ final class RentComputerUITests: XCTestCase {
         let add = app.buttons["Add computer"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 10), "Computers & runtimes did not open")
         add.tap()
-        app.staticTexts["Rent a computer from Nuphos"].firstMatch.tap()
+        let option = app.staticTexts["Rent a computer from Nuphos"].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 10), "The Box option is not named as on Desktop")
+        XCTAssertTrue(app.staticTexts["Nuphos runs it for you, with Claude Code, Codex, OpenCode and more."].exists,
+                      "The Box option is not described as on Desktop")
+        shot("1-add-computer")
+        option.tap()
+        XCTAssertTrue(app.navigationBars["Rent a computer from Nuphos"].waitForExistence(timeout: 10), "The form is not titled as on Desktop")
+        // Too long for a query by label: found by its start, then compared whole.
+        let form = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A Linux computer Nuphos runs")).firstMatch
+        XCTAssertTrue(form.exists, "The form is not described as on Desktop")
+        XCTAssertEqual(form.label, "A Linux computer Nuphos runs, with Claude Code, Codex, OpenCode and more on it. Running computers count against your plan's vCPU; paused ones do not.")
+        shot("2-form")
         app.buttons["Create computer"].firstMatch.tap()
 
         // The server lists the first two in reverse of Desktop's order.

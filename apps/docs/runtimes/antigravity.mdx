@@ -1,0 +1,277 @@
+---
+title: Antigravity
+description: Set up Google Antigravity in Nuphos with personal Google, Workspace, Gemini Enterprise, Gemini API keys, or Google Cloud.
+---
+
+Antigravity is Google's coding agent CLI (`agy`). Once you connect it as a [runtime](/concepts) in Nuphos, your team can run Antigravity in shared Tasks and Bots from any device — using a personal Google account, a Google Workspace or Gemini Team plan, **Gemini Enterprise**, a Gemini API key, or Google Cloud (Gemini Platform API, formerly Vertex AI).
+
+## Where Antigravity runs
+
+| Where | Platforms | How `agy` is installed |
+| --- | --- | --- |
+| **This computer (your laptop or desktop)** | macOS, Linux, Windows | Installed automatically by Nuphos, or manually via the installer below |
+| **Your own server** | Linux, macOS, or Docker | Installed by Nuphos, manually, or via `ghcr.io/nuphos/runtime:<tag>-antigravity` |
+| **A computer from Nuphos** | Linux (managed) | Pre-installed and updated automatically |
+
+## Requirements and installation
+
+- **Antigravity CLI:** `agy` **1.5.26 or newer** (run `agy update` to upgrade an existing install).
+- **Nuphos host version (for adding extra runtimes with `+`):** Nuphos Desktop **0.157.1 or newer**, or Nuphos CLI **0.37.3 or newer**.
+
+If you install `agy` yourself on your computer or server, run:
+
+<CodeGroup>
+
+```bash macOS and Linux
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
+
+```powershell Windows
+irm https://antigravity.google/cli/install.ps1 | iex
+```
+
+</CodeGroup>
+
+### Where Nuphos looks for `agy`
+
+Nuphos checks every folder in your `PATH`, then falls back to these folders:
+
+- **macOS and Linux:** `~/.local/bin` (default for `install.sh`), `~/.claude/local`, `~/.grok/bin`, `~/.opencode/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+- **Windows:** `%USERPROFILE%\.local\bin`, `%USERPROFILE%\.grok\bin`, `%LOCALAPPDATA%\agy\bin` (default for `install.ps1`), `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, and `%LOCALAPPDATA%\Microsoft\WindowsApps`.
+
+If `agy` is not found in any of those folders, Antigravity shows **Install this runtime to get started**. If you installed `agy` somewhere else, choose **Locate…** next to Antigravity under **Not installed** during setup and pick the `agy` binary — Nuphos remembers the path across restarts. When `agy` is installed but not signed in, it shows **Sign in to use your subscription**; if Nuphos lists `agy` under **Installed** but cannot tell whether it is signed in, choose **Check again** or **Sign in**.
+
+## Choose how to sign in
+
+Pick the sign-in method that matches how your account or organization pays for Antigravity:
+
+| Account or billing type | How to sign in in Nuphos | Best for |
+| --- | --- | --- |
+| **Personal Google account** (Free, Plus, Pro, Ultra) | **Google account** (`Open Google` + `Connect`) | Individual Google subscriptions |
+| **Google Workspace & Gemini Team** (`Team Standard`, `Team Premium`, Workspace PAYG) | **Sign in in a terminal** (local Desktop) or interactive `agy` (remote) | Workspace teams (up to 200 seats) and prepaid Workspace PAYG |
+| **Gemini Enterprise** (Standard, Plus, Pay-as-you-go) | **Sign in in a terminal** (local Desktop) or interactive `agy` (remote) | Organizations on Gemini Admin Console or Google Cloud console (incl. BYOID/WIF) |
+| **Gemini API key** (Google AI Studio or custom gateway) | **Gemini API key** in Sign in, or **Custom provider** | Gemini-only API billing or a compatible proxy gateway |
+| **Google Cloud** (Gemini Platform API, formerly Vertex AI) | **Google Cloud** in Sign in, **Custom provider**, or `AGY_ADC_AUTH` env vars | Cloud Billing, IAM controls, and Model Garden (incl. Claude) |
+
+<Note>
+  A standard Google Workspace account does **not** include Antigravity usage and cannot use consumer Google One AI credits. Use a Gemini Team plan, Workspace Pay-as-you-go, Gemini Enterprise, a Gemini API key, or Google Cloud instead.
+</Note>
+
+### Option 1: Personal Google account
+
+The **Google account** flow runs `agy acp --login`, which only allows `accounts.google.com`. Use it for **personal Google accounts only** — it does not support Workspace plan selection, Gemini Enterprise license selection, or BYOID/WIF SSO.
+
+<Steps>
+  <Step title="Open the Antigravity sign-in">
+    In the Nuphos desktop app, open **Settings** → **Computers**, find the computer card, and either click **+** → **Sign in to Antigravity** (or **Antigravity** if not added yet) or select the dimmed Antigravity tile and click **Sign in**.
+  </Step>
+  <Step title="Open Google in your browser">
+    Choose **Google account**, then click **Open Google**. Nuphos does not open the browser automatically until you click this button.
+  </Step>
+  <Step title="Approve access and connect">
+    Sign in with your personal Google account, approve access, copy the verification code Google displays, paste it into Nuphos, and click **Connect**.
+  </Step>
+</Steps>
+
+You'll know it worked when adding a new runtime shows **Antigravity runtime added** with a **Done** button, or re-authenticating shows the toast **Antigravity is now signed in.** The Antigravity icon regains color and shows **Online** in the detail pane.
+
+### Option 2: Google Workspace and Gemini Team plans
+
+Google offers two ways to use Antigravity with a Google Workspace organization without a Google Cloud project:
+
+- **Gemini Team plans (`Team Standard` and `Team Premium`):** Up to 200 seats, no Google Cloud project required. `Team Premium` provides 5× higher usage limits than `Team Standard`.
+- **Workspace Pay-as-you-go (PAYG):** Available for direct-card Google Workspace Business and Enterprise accounts. Purchase prepaid credits at `gemini.admin.google.com` (activation can take up to 15 minutes). Claude models on Workspace require PAYG prepaid credits.
+
+Before users sign in, a Workspace administrator must enable AI developer tools in `admin.google.com`.
+
+<Steps>
+  <Step title="Launch the interactive agy wizard">
+    - **On This computer (Nuphos Desktop):** Open the Antigravity sign-in dialog and choose **Sign in in a terminal**. This option exists only on local Desktop and runs `agy` inside an embedded terminal with that runtime's own sign-in storage.
+    - **On a remote server, Docker container, or computer from Nuphos:** Open a terminal on that machine and run interactive `agy` with that runtime's isolated `HOME` and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`:
+
+    ```bash
+    HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+    ```
+  </Step>
+  <Step title="Complete sign-in and select your Workspace plan">
+    Follow the interactive prompts in `agy` to sign in with your Google Workspace account and select your team or Workspace PAYG plan, then exit `agy`.
+  </Step>
+  <Step title="Confirm in Nuphos">
+    If you used **Sign in in a terminal**, click **Check sign-in** in Nuphos.
+  </Step>
+</Steps>
+
+You'll know it worked when the Antigravity icon regains color and shows **Online** in the detail pane.
+
+### Option 3: Gemini Enterprise
+
+**Gemini Enterprise** can be managed through either **Gemini Admin Console** or **Google Cloud console**. Choose the mode that matches your organization's compliance, identity, and model requirements:
+
+| Capability | Gemini Admin Console (`gemini.admin.google.com`) | Google Cloud console |
+| --- | --- | --- |
+| **Google Cloud project** | Not required | Required |
+| **Identity & SSO** | Google SSO only | Google Cloud SSO + BYOID / Workforce Identity Federation (WIF) |
+| **Regions & Data Residency (DRZ)** | `global` only | `global`, `us`, or `eu` (with DRZ) |
+| **Enterprise security & compliance** | No VPC-SC, Audit Logs/CMEK, or HIPAA | Supports VPC-SC, Audit Logs/CMEK, and HIPAA |
+| **Models** | No Gemini 4 Argon or Claude models | Supports **Gemini 4 Argon** and Claude models |
+
+**Gemini Enterprise editions:**
+
+- **Gemini Enterprise Standard** and **Gemini Enterprise Plus:** Pooled 7-day rolling quota shared across licensed seats, with optional PAYG overage.
+- **Gemini Enterprise Pay-as-you-go:** $0 per seat with purely usage-based billing.
+
+#### Google Cloud administrator prerequisites
+
+When using **Google Cloud console** mode, complete these steps in your Google Cloud project first:
+
+1. Attach a paid Cloud Billing account to the project.
+2. Enable `discoveryengine.googleapis.com` and `businessaicode.googleapis.com` **before** purchasing seats (allow ~5 minutes for propagation; also enable `aiplatform.googleapis.com` if you use PAYG or Claude models).
+3. Grant `roles/discoveryengine.agentspaceUser` to **every** user who will run Antigravity — including administrators (`roles/discoveryengine.agentspaceAdmin` alone does not grant end-user access).
+4. Turn on AI developer tools for your chosen region.
+
+#### Sign in to Gemini Enterprise
+
+<Steps>
+  <Step title="Start the interactive agy wizard">
+    - **On This computer (Nuphos Desktop):** Open the Antigravity sign-in dialog and choose **Sign in in a terminal** (available on local Desktop only).
+    - **On a remote server, Docker container, or computer from Nuphos:** Run interactive `agy` in that machine's terminal with that runtime's isolated `HOME` and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`:
+
+    ```bash
+    HOME=/path/to/antigravity-home AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+    ```
+  </Step>
+  <Step title="Choose Google Cloud SSO or BYOID / WIF">
+    - **Google Cloud SSO:** Choose **Continue with Google**, then select your plan `Gemini Enterprise <Edition> - <project-id>` (or choose **Other billing options** → **Gemini Enterprise**).
+    - **BYOID / Workforce Identity Federation (Okta, Microsoft Entra ID, Ping, etc.):** **Skip `Continue with Google`** and choose **Use Advanced SSO**, then enter your administrator's WIF URL or provider path.
+  </Step>
+  <Step title="Finish and verify">
+    Exit `agy` once sign-in succeeds, then click **Check sign-in** in Nuphos.
+  </Step>
+</Steps>
+
+You'll know it worked when adding a new runtime shows **Antigravity runtime added** with **Done** (or re-authenticating shows the toast **Antigravity is now signed in.**), and the Antigravity icon regains color and shows **Online**.
+
+### Option 4: Gemini API key (or custom gateway)
+
+Google AI Studio API keys give Antigravity access to **Gemini models only** (Claude models are not available via AI Studio API keys). Antigravity reads `GEMINI_API_KEY` — not `GOOGLE_API_KEY`.
+
+- **From any client (Desktop, iPhone, iPad, or Android) on any online computer:** Open **Sign in** (or **Sign in to Antigravity**), choose **Gemini API key**, then pick **Google Gemini API** or **A gateway that serves it** (entering your gateway's **Base URL**) and paste your key.
+- **Via Desktop Custom provider:** Select the Antigravity runtime in **Settings** → **Computers**, click **Set up** under **Custom provider** (or pick **Provider** when adding a new runtime), choose **Custom endpoint**, set **Base URL** (must use `https://`, or `http://` for `localhost` only — for Google directly, `https://generativelanguage.googleapis.com`), paste your key, and click **Test connection** → **Save**.
+
+<Note>
+  In the Nuphos desktop app, a `GEMINI_API_KEY` set in your shell is not passed to Antigravity — configure the key through **Sign in** or **Custom provider**. Signing in with a Google account later does **not** clear a Desktop **Custom provider**; click **Remove** under **Custom provider** if you want to switch back to Google sign-in.
+</Note>
+
+### Option 5: Google Cloud (Gemini Platform API, formerly Vertex AI)
+
+Use Google Cloud when you want usage-based Cloud Billing, IAM permissions, and Model Garden models (including Claude).
+
+**Prerequisites:**
+
+- Active Google Cloud Billing account on the project.
+- `aiplatform.googleapis.com` enabled.
+- Calling user or service account granted `roles/aiplatform.user` (or the `aiplatform.endpoints.predict` permission).
+- Claude models enabled in Google Cloud Model Garden if you want to use Claude.
+- **Location** must be **`global`**, **`us`**, or **`eu`** — do **not** use `us-central1`. Preview models and image generation require **`global`**.
+
+**Configure in Nuphos:**
+
+- **Via Sign in (any client, any online computer):** Choose **Google Cloud**, enter your **Google Cloud project ID** and **Location** (`global`, `us`, or `eu`), then either choose **This computer's gcloud sign-in** (Application Default Credentials) or paste a single-line **Service account key (JSON on one line)**.
+- **Via Desktop Custom provider:** Under **Custom provider**, choose **Google Cloud**, enter **Project ID** and **Location**, and click **Test connection** → **Save**. Prepare Application Default Credentials on that computer first:
+
+```bash
+gcloud auth application-default login --project <PROJECT_ID>
+```
+
+Set `GOOGLE_CLOUD_QUOTA_PROJECT=<PROJECT_ID>` if your quota project differs from your default project.
+
+- **Via environment variables on a server or container:** Set `AGY_ADC_AUTH=true`, `GOOGLE_CLOUD_PROJECT`, and `GOOGLE_CLOUD_LOCATION` (`global`, `us`, or `eu`), plus `GOOGLE_APPLICATION_CREDENTIALS` pointing to a mounted JSON key file unless ambient ADC (such as GKE Workload Identity) is already present, and optionally `GOOGLE_CLOUD_QUOTA_PROJECT`.
+  - When running `nuphos agent`, both `GEMINI_API_KEY`/`GOOGLE_GEMINI_BASE_URL` and Google Cloud ADC variables are passed through, and **`AGY_ADC_AUTH=true` takes precedence** over `GEMINI_API_KEY`.
+  - In a standalone Docker runtime container, the baked runtime config inherits the Google Cloud ADC variables and does **not** inherit `GEMINI_API_KEY` or `GOOGLE_GEMINI_BASE_URL`.
+
+## Differences across local, remote, Docker, and mobile
+
+### Terminal sign-in reuse vs. isolated storage
+
+- **macOS and Windows:** Your computer's default Antigravity runtime shares the OS keyring with `agy` in your terminal, so an existing terminal sign-in is reused automatically and signing in with another account updates both. Extra Antigravity runtimes added with **+** store their sign-in in separate files and start signed out.
+- **Linux:** Nuphos does not pass `DBUS_SESSION_BUS_ADDRESS` to the runtime, so **no** Linux computer shares terminal `agy` sign-in — every Antigravity runtime on Linux uses isolated file storage and starts signed out. However, configuring Desktop **Custom provider** on Linux **does** require an unlocked OS keyring (GNOME Keyring or KWallet) to store API keys.
+
+### Signing in from iPhone, iPad, or Android
+
+You can sign in an Antigravity runtime on any online computer from mobile (**Computers & runtimes** → tap the Antigravity runtime → tap **Sign In** on iOS or **Sign in** on Android):
+
+- **Google account** (personal Google accounts): tap **Open Sign-In Page** on iOS or **Open sign-in page** on Android, approve access in your browser, paste the code, and connect.
+- **Gemini API key** and **Google Cloud** (including single-line service account JSON keys).
+- Mobile does not include **Sign in in a terminal**; sign in to Google Workspace or Gemini Enterprise from local Nuphos Desktop or from the remote machine's terminal.
+
+See [Sign in a runtime](/use/mobile#sign-in-a-runtime).
+
+### Running Antigravity in Docker
+
+The `ghcr.io/nuphos/runtime:<tag>-antigravity` image downloads the pinned `agy` release on container start or first use, so the container needs outbound access to `antigravity.google`. Sign-in depends on how you run the container:
+
+- **Joined to a Nuphos team (`NUPHOS_JOIN_TOKEN`):** Sign in from the Nuphos desktop or mobile app. **Do not** run `docker exec -it <container> agy acp --login` — that writes credentials to `/home/node/.gemini`, which the joined runtime ignores. For Gemini Enterprise or Workspace on a joined container, run interactive `agy` with that runtime's isolated `HOME` and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`.
+- **Standalone Docker runtime container (single-device / `DEVICE_ONLY` mode):** Persist `/home/node/.gemini` across container restarts, and sign in inside the container:
+
+<CodeGroup>
+
+```bash Personal Google account
+docker exec -it <container> agy acp --login
+```
+
+```bash Gemini Enterprise, Workspace, or WIF
+docker exec -it <container> env AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy
+```
+
+</CodeGroup>
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage display in Nuphos:**
+  - **Personal Pro / Ultra:** Shows 5-hour and weekly usage in Nuphos (**Personal Free / Plus:** weekly usage only).
+  - **Google Workspace Team / PAYG:** Does not use consumer 5-hour/weekly buckets, so usage shows as unknown in Nuphos. Check usage in `gemini.admin.google.com` or by running `agy /usage`.
+  - **Gemini Enterprise Standard / Plus:** Uses a pooled 7-day rolling quota shared across licensed seats (includes **Gemini 4 Argon** in Google Cloud console mode).
+  - **Gemini Enterprise PAYG**, **Gemini API key**, and **Google Cloud (Gemini Platform API):** Usage shows as unknown in Nuphos.
+  - **Standalone Docker runtime container (`DEVICE_ONLY` mode):** Reports no usage.
+- **Fallback:** Configure a [fallback runtime](/runtimes/usage-and-fallback) if you want another runtime to take over when Antigravity reaches a limit or goes offline.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="agy is not found or is out of date">
+    Verify that `agy --version` reports **1.5.26 or newer** and run `agy update` to upgrade. `nuphos agent` picks up an upgrade automatically within about 30 seconds; on Nuphos Desktop (or if `agy` is installed outside the default folders listed above), choose **Locate…** during setup or add its folder to `PATH`, then choose **Check again**.
+  </Accordion>
+  <Accordion title="No plan found or missing Gemini Enterprise license">
+    Confirm your Google Cloud administrator enabled `discoveryengine.googleapis.com` and `businessaicode.googleapis.com` **before** purchasing seats and granted `roles/discoveryengine.agentspaceUser` to your account (`roles/discoveryengine.agentspaceAdmin` alone is not sufficient). Wait ~5 minutes after enabling APIs, or up to 15 minutes after purchasing Workspace PAYG prepaid credits.
+  </Accordion>
+  <Accordion title="BYOID or WIF sign-in fails with PERMISSION_DENIED">
+    Do **not** click **Continue with Google**. In the interactive `agy` wizard, choose **Use Advanced SSO** and enter the exact Workforce Identity Federation URL or provider path from your administrator. Confirm your Workforce Pool identity has `roles/discoveryengine.agentspaceUser` on the target Google Cloud project.
+  </Accordion>
+  <Accordion title="aiplatform.endpoints.predict permission error or unsupported region">
+    Verify `aiplatform.googleapis.com` is enabled on the project and your user or service account has `roles/aiplatform.user` (or `aiplatform.endpoints.predict`). Set **Location** to `global`, `us`, or `eu` — not `us-central1`. Use `global` for preview models and image generation.
+  </Accordion>
+  <Accordion title="Claude models are missing">
+    Claude models are not available with Google AI Studio API keys or with Gemini Enterprise managed via Gemini Admin Console. Use Gemini Enterprise via **Google Cloud console** (with `aiplatform.googleapis.com` enabled), **Workspace PAYG** with prepaid credits, or **Google Cloud (Gemini Platform API)** with Claude enabled in Model Garden.
+  </Accordion>
+  <Accordion title="Corporate proxy or custom CA certificate">
+    Set `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, or `ALL_PROXY` (using `http://` or `https://` only — `socks5://` is not supported) along with `NODE_EXTRA_CA_CERTS` and `SSL_CERT_FILE` for custom CA certificates. See [The Nuphos tools could not start](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Runtimes overview" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Use your laptop" icon="laptop" href="/runtimes/your-laptop">
+    Keep your computer awake and manage local runtimes.
+  </Card>
+  <Card title="Usage and fallback" icon="gauge" href="/runtimes/usage-and-fallback">
+    Monitor usage and configure automatic fallback runtimes.
+  </Card>
+  <Card title="Runtime is offline" icon="wrench" href="/troubleshooting/runtime-offline">
+    Diagnose offline runtimes, sign-in errors, and corporate proxies.
+  </Card>
+</CardGroup>

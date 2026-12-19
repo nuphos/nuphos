@@ -2,9 +2,10 @@ import { CONNECTOR_CATEGORIES } from '../../lib/connectorCategories.ts'
 
 import { isBotTreeFold } from './chat-sections.ts'
 
-export const MIN_SIDEBAR_WIDTH = 220
+// Fits the macOS header row across 80%–125% zoom (252px at 100%, 258px at 90%, 265.5px at 80%).
+export const MIN_SIDEBAR_WIDTH = 268
 export const MAX_SIDEBAR_WIDTH = 380
-export const DEFAULT_SIDEBAR_WIDTH = 248
+export const DEFAULT_SIDEBAR_WIDTH = 268
 export const SIDEBAR_WIDTH_KEY = 'nuphos.sidebarWidth'
 
 /** The width the person last dragged the sidebar to, within bounds. */

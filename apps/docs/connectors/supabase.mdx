@@ -1,9 +1,9 @@
 ---
 title: "Supabase"
-description: "Connect Supabase so your Bot can read table schemas, run read-only SQL and check logs and advisors."
+description: "Connect Supabase so your Bot can inspect schemas, run SQL migrations, deploy Edge Functions, and manage Storage and project settings."
 ---
 
-The Supabase **connector** lets your Bot look into your Supabase projects. A
+The Supabase **connector** lets your Bot inspect and manage your Supabase projects. A
 connector is a link between Nuphos and another service. See
 [Core concepts](/concepts) for the other terms on this page.
 
@@ -12,15 +12,21 @@ approve access. You never copy or paste a key. Nuphos never sees your Supabase p
 the OAuth token is kept by Composio, the service Nuphos uses to talk to
 Supabase.
 
-The connection is **read-only**. Your Bot can read data, but it can't change
-tables, rows or project settings.
+Connections are **read-only** unless write access is granted when connecting from the
+Desktop app, which then lets them **read and update** projects through a curated allow-list (SQL and
+migrations, Edge Functions, Storage buckets and objects, and non-secret project settings).
+Write-enabled connections execute SQL and Edge Functions with project-level privileges, so
+treat them as able to read project keys, Vault secrets, and database data.
+Connections added from a client that does not grant write access, and connections added
+before write support, remain **read-only** until an Admin reconnects Supabase from the
+Desktop app.
 
 ## Before you start
 
 - You need the **Admin** role in your Nuphos team. Editors and Viewers
   can't add this connector.
-- You need a Supabase account that can open the projects you want to read.
-- Each connection covers **one Supabase organization**. To read projects in
+- You need a Supabase account that can open the projects you want to inspect or manage.
+- Each connection covers **one Supabase organization**. To work with projects in
   another organization, add another connection.
 
 ## Connect Supabase
@@ -29,11 +35,6 @@ tables, rows or project settings.
   <Step title="Open Connectors">
     In the sidebar, choose **Connectors**. Find **Supabase** under **Databases**
     and choose **Add**.
-  </Step>
-  <Step title="Choose who can use it">
-    The **Connect Supabase** window opens. Under **Who can use it**, keep only
-    yourself, or add the Admins or Editors who need it (Viewers can't use
-    shared team connectors). New connections are private.
   </Step>
   <Step title="Authorize Supabase">
     Choose **Authorize Supabase**. Your browser opens the sign-in page. Sign in
@@ -47,36 +48,40 @@ tables, rows or project settings.
 </Steps>
 
 You have 10 minutes to finish in the browser. After that, start again. If the same Admin connects the
-same organization again, Nuphos updates the existing connection and keeps its
-member list; another Admin connecting adds a second connection.
+same organization again, Nuphos updates the existing connection, keeps it personal or shared as it was, and enables
+write access; another Admin connecting adds a second connection.
 
 ## What your Bot can do
 
 Once the connection is on, your Bot can:
 
-- List your organizations and projects, and check a project's health.
-- List tables and read their columns, indexes and relationships.
-- Run read-only SQL queries.
-- Read project logs.
-- List Edge Functions and migration history.
-- Read Supabase's security and performance advisors.
+- List organizations, projects, database branches, and check service health.
+- List tables, read schemas, generate TypeScript types, and run read-only SQL queries.
+- Apply tracked SQL migrations and run write SQL queries (on write-enabled connections).
+- Inspect, create, deploy, update, and delete Edge Functions, and set or remove Edge Function secrets (write-only).
+- List and manage Storage buckets, Storage configuration, and Storage objects.
+- Read project logs and Supabase advisors, and update non-secret project, PostgREST, and Auth settings.
 
 For example:
 
-> In the project at https://abcdefghijklmnopqrst.supabase.co, how many orders
-> were created yesterday? Check the table schema first.
+> In the project at https://abcdefghijklmnopqrst.supabase.co, inspect the `orders`
+> table schema and apply a migration adding an index on `created_at`.
 
-Tables can hold personal data. Ask for totals or counts when you don't need
-individual rows.
+Tables can hold personal data, and write-enabled connections can execute SQL or deploy Edge
+Functions with access to project data and runtime secrets. Ask for totals or counts when you
+don't need individual rows, and review destructive SQL or deletions before approving them.
 
 ## Who can use it
 
 - Only Admins can add or remove a Supabase connection.
-- A new connection is private: only the Admin who added it can use it. To share
-  it, edit **Who can use it**. Once it is shared, only Admins can manage it.
+- A new connection is a personal connector: only the Admin who added it can
+  use it. To share it, open it in **Connectors** and choose **Switch to shared
+  connector**.
+  Only the Admin who added it can switch it between personal and shared.
+  Once it is shared, any Admin can remove it.
   See [Access control](/security/access-control).
-- **Viewers can't use shared team connectors**, even if they are on the
-  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+- **Viewers can't use shared team connectors.** See
+  [Members and roles](/team/members-and-roles).
 - Each person who uses it must also select the connection in the chat where
   they want the Bot to use it. In a Bot or shared chat, both the sender and
   the chat owner must be allowed to use the connection.
@@ -84,14 +89,17 @@ individual rows.
 ## Fix common problems
 
 - **The Bot says it can't use Supabase.** Check that your team role is Admin
-  or Editor, that you (and the chat owner in a shared chat) are on the
-  **Who can use it** list, and that the connection is selected in this chat.
+  or Editor, that you (and the chat owner in a shared chat) can use the
+  connection (it is shared, or you connected it), and that it is selected in
+  this chat.
+- **The Bot says this Supabase connection is read-only (`supabase_write_not_enabled`).**
+  Connections added from another client, or created before write support, stay
+  read-only so permissions never widen automatically. Have an Admin reconnect
+  Supabase from the Desktop app to enable writes.
 - **The Bot says Supabase needs to reconnect.** Supabase no longer accepts the
   connection. An Admin connects Supabase again.
 - **A query or project lookup fails.** Check the project address and the SQL.
   The project must belong to the organization you picked when you connected.
-- **A query that changes data fails.** That is expected: the connection is
-  read-only. Make the change in Supabase yourself.
 - **You see "Could not connect Supabase".** Choose **Authorize Supabase** again.
   If you run your own Nuphos server, it must be reachable over HTTPS and have
   `NUPHOS_COMPOSIO_API_KEY` configured before OAuth connectors work.
@@ -104,11 +112,18 @@ from Nuphos. It does not revoke Composio's OAuth app in your Supabase account
 settings — look for **Composio** in your Supabase connected apps to revoke
 access there too.
 
-## What you can't do yet
+## What stays blocked as dedicated tools
 
-- **Change data or settings.** Writes, project changes, API keys and secrets are
-  blocked. Make those changes in Supabase yourself, and ask the Bot to check the
-  result afterwards.
+- **Dedicated key and secret-read tools.** Dedicated tools for reading or creating project API keys,
+  JWT signing keys, pgsodium root keys, PostgREST config, Auth provider secrets, and listing
+  project secret values are blocked.
+- **Dedicated project, billing, and role-management tools.** Dedicated tools for creating or
+  deleting projects or organizations, deleting or emptying Storage buckets, PITR restore, billing
+  addons, database password rotation, JIT/login roles, SSO/OAuth providers, network restrictions,
+  and database webhooks are blocked.
+- **Scope of these exclusions.** Blocking dedicated tools does not restrict what arbitrary SQL or
+  deployed Edge Functions can do on a write-enabled connection — treat a write-enabled connection
+  as able to read project keys, Vault secrets, and database data.
 - **Cover several organizations with one connection.** Add one connection per
   organization.
 - **Let an Editor add Supabase.** Ask an Admin to add it and share it
@@ -120,10 +135,7 @@ access there too.
   <Card title="Connectors overview" icon="plug" href="/connectors/overview">
     How connectors work and how Nuphos keeps credentials.
   </Card>
-  <Card title="MongoDB" icon="database" href="/connectors/mongodb">
-    Connect a MongoDB database.
-  </Card>
   <Card title="Access control" icon="lock" href="/security/access-control">
-    Choose who can use each connection.
+    Keep a connection personal or share it with the team.
   </Card>
 </CardGroup>

@@ -11,7 +11,7 @@ import { patchClaudeAskUserQuestion } from './ask-user-question.mjs'
 import { patchClaudeDefaultEffort } from './default-effort.mjs'
 import { patchClaudeMcpDelivery } from './mcp-delivery.mjs'
 import { patchClaudeSessionState } from './session-state.mjs'
-import { patchClaudeTurnCompletion } from './turn-completion.mjs'
+import { patchClaudeLoginResult, patchClaudeTurnCompletion } from './turn-completion.mjs'
 
 const target = process.argv[2]
 const source = readFileSync(target, 'utf8')
@@ -38,7 +38,9 @@ const mcpAnchor = '            for (const server of params.mcpServers) {'
 if (source.split(mcpAnchor).length !== 2) throw new Error('Expected one Claude MCP server handoff.')
 let patched = patchClaudeMcpDelivery(
   patchClaudeAskUserQuestion(
-    patchClaudeDefaultEffort(patchClaudeSessionState(patchClaudeTurnCompletion(source))),
+    patchClaudeDefaultEffort(
+      patchClaudeSessionState(patchClaudeLoginResult(patchClaudeTurnCompletion(source))),
+    ),
   ),
 ).replace(
   mcpAnchor,

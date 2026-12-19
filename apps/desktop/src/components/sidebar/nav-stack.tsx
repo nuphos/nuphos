@@ -245,10 +245,12 @@ export function SidebarBackControl({
  */
 export function SidebarToggleButton({
   collapsed,
+  compact = false,
   onClick,
   className,
 }: {
   collapsed: boolean
+  compact?: boolean
   onClick: () => void
   className?: string
 }) {
@@ -264,7 +266,8 @@ export function SidebarToggleButton({
         type="button"
         onClick={onClick}
         className={clsx(
-          'titlebar-no-drag w-8 h-8 rounded-md flex items-center justify-center text-tertiary transition-colors hover:text-secondary hover:bg-[var(--sidebar-overlay-hover)]',
+          'titlebar-no-drag rounded-md flex items-center justify-center text-tertiary transition-colors hover:text-secondary hover:bg-[var(--sidebar-overlay-hover)]',
+          compact ? 'size-7' : 'size-8',
           className,
         )}
         aria-label={collapsed ? t('Show sidebar') : t('Hide sidebar')}

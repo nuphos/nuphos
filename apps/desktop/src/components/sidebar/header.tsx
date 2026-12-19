@@ -52,11 +52,13 @@ export function SidebarHeaderBar({
   onSearch?: () => void
 }) {
   return (
-    <div className="titlebar-drag desk-titlebar-row flex-shrink-0 flex items-center justify-between px-3.5">
+    <div className="titlebar-drag desk-titlebar-row flex-shrink-0 flex items-center justify-between pl-3.5 pr-2">
       {/* On macOS the leading padding clears the traffic lights; elsewhere
         (Windows/Linux) there are none, so the toggle sits flush left. */}
       <div className="titlebar-no-drag flex items-center titlebar-lead-pad">
-        {onToggleCollapse && <SidebarToggleButton collapsed={false} onClick={onToggleCollapse} />}
+        {onToggleCollapse && (
+          <SidebarToggleButton collapsed={false} compact onClick={onToggleCollapse} />
+        )}
         {onSearch && <SidebarSearchButton onSearch={onSearch} />}
         {stats && <SidebarStatsButton {...stats} />}
         {stats && (
@@ -65,7 +67,7 @@ export function SidebarHeaderBar({
               type="button"
               aria-label={t('Boards')}
               aria-pressed={stats.active === 'team.boards'}
-              className="titlebar-no-drag flex size-8 items-center justify-center rounded-md text-tertiary hover:bg-[var(--sidebar-overlay-hover)] aria-pressed:bg-[var(--sidebar-overlay-active)]"
+              className="titlebar-no-drag flex size-7 items-center justify-center rounded-md text-tertiary hover:bg-[var(--sidebar-overlay-hover)] aria-pressed:bg-[var(--sidebar-overlay-active)]"
               onClick={() => stats.onSelect('team.boards')}
             >
               <LayoutDashboard className="size-[15px]" strokeWidth={1.5} />

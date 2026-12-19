@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">내 메일을 읽고, 작성하고, 보냅니다.</string>
     <string name="connectors_personal_summary_google_drive">내 파일을 찾고, 읽고, 저장합니다.</string>
     <string name="connectors_personal_summary_google_calendar">일정을 확인하고 이벤트를 만듭니다.</string>
+    <string name="connectors_personal_summary_google_sheets">내 스프레드시트를 읽고 편집합니다.</string>
+    <string name="connectors_personal_summary_google_docs">내 문서를 읽고 편집합니다.</string>
+    <string name="connectors_personal_summary_google_slides">내 프레젠테이션을 읽고 편집합니다.</string>
     <string name="connectors_personal_summary_outlook">Outlook 메일을 읽고, 초안을 작성하고, 보냅니다.</string>
     <string name="connectors_personal_summary_outlook_calendar">Outlook 일정을 확인하고 이벤트를 만듭니다.</string>
     <string name="connectors_personal_summary_onedrive">내 OneDrive 파일을 찾고, 읽고, 저장합니다.</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">다른 계정 연결</string>
     <string name="connectors_personal_disconnect_failed">%1$s 연결을 해제할 수 없습니다</string>
     <string name="connectors_personal_google_client">팀 설정에서 Google OAuth 클라이언트를 추가해야 합니다.</string>
-    <string name="connectors_personal_disconnect_account">%1$s 연결을 해제하고 제공업체에서 권한을 취소합니다. 다른 계정은 계속 연결됩니다. %1$s을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다.</string>
-    <string name="connectors_personal_disconnect_google">봇과 작업이 더 이상 액세스할 수 없습니다. Gmail과 Google 드라이브가 모두 연결 해제되면 Google에서 권한을 취소합니다.</string>
+    <string name="connectors_personal_disconnect_account">%1$s 연결을 해제하고 제공업체에서 권한을 취소합니다. %1$s을(를) 사용하던 Bot과 작업은 다른 계정을 다시 선택해야 할 수 있습니다.</string>
+    <string name="connectors_personal_disconnect_google">봇과 작업이 더 이상 액세스할 수 없습니다. 이 팀에서 이 계정에 연결된 마지막 Google 서비스의 연결을 해제하면 Google에서 권한을 취소합니다.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s 연결이 해제됩니다. 이를 사용하던 봇과 작업은 더 이상 액세스할 수 없습니다.</string>
     <string name="connectors_category_all">전체</string>
     <string name="connectors_status_connected">연결됨</string>

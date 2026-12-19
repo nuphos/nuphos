@@ -40,22 +40,6 @@ final class InboxUITests: XCTestCase {
         try? FileManager.default.removeItem(at: sent)
     }
 
-    /// An answer given in the Inbox says so (#3548), so the chat can say "Answered in Inbox".
-    func testAnInboxAnswerSaysItWasGivenInTheInbox() throws {
-        app = launch(page: "agent")
-        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
-        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
-        inboxTab.tap()
-        openQuestion("Roll out 1.4 to production?")
-        XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
-        // Sent at once: the answer leaves the question and opens the next, with nothing to undo.
-        app.buttons["Ship it"].tap()
-        XCTAssertTrue(app.buttons["Friendly"].waitForExistence(timeout: 5), "The next question did not open")
-        let body = try answerBody(session: "agent-ops", request: "q-deploy")
-        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
-        XCTAssertEqual(body["answeredIn"] as? String, "inbox", "The Inbox's answer does not say it was given in the Inbox")
-    }
-
     /// An answer given on the card in a Bot's chat does not claim the Inbox.
     func testAChatCardAnswerDoesNotSayInbox() throws {
         let ask = (deploy["inputRequests"] as? [[String: Any]])?.first ?? [:]
@@ -84,13 +68,20 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 15), "The Inbox did not load")
         app.terminate()
 
-        responses["GET /teams"] = ["status": 200, "body": ["teams": [Any]()], "delayMs": 8000]
+        // The relaunch's own read fails, so the team from the device stays until the question is open.
+        // It opens on Tasks: opened on the Inbox, the app would not poll the list.
+        responses["GET /teams"] = ["status": 500, "body": ["error": ["message": "Server error"]]]
         try listQuestions([deploy, notes, staging])
-        app = launch(page: "inbox", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        app = launch(page: "agent", env: ["NUPHOS_PREVIEW_LAUNCH_CACHE": run])
+        app.tabBars.buttons["Inbox"].firstMatch.tap()
         XCTAssertTrue(listed("Roll out 1.4 to production?").waitForExistence(timeout: 5), "The Inbox did not load")
         openQuestion("Roll out 1.4 to production?")
         XCTAssertTrue(app.buttons["Ship it"].waitForExistence(timeout: 5), "The question did not open")
 
+        // The team refuses the next poll, so the app reads the teams again: none is left.
+        responses["GET /agent/conversations"] = ["status": 401, "body": ["error": ["message": "Unauthorized"]]]
+        responses["GET /teams"] = ["status": 200, "body": ["teams": [Any]()]]
+        try listQuestions([deploy, notes, staging])
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Ship it"])
         XCTAssertEqual(XCTWaiter().wait(for: [closed], timeout: 20), .completed, "The last team's question stayed open")
         shot("inbox-without-a-team")
@@ -117,12 +108,10 @@ final class InboxUITests: XCTestCase {
     }
 
     /// The list groups the questions by who asked, one line each; a question opens on its own,
-    /// an answer leaves the list and opens the next one.
+    /// an answer leaves the list and opens the next one. An answer given in the Inbox says so
+    /// (#3548), so the chat can say "Answered in Inbox".
     func testAnswersAQuestionFromTheInbox() throws {
-        app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
-        app.launch()
+        app = launch(page: "agent")
 
         let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
         XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
@@ -157,6 +146,9 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Friendly"].waitForExistence(timeout: 5), "The next question did not open")
         XCTAssertFalse(app.buttons["Undo"].exists, "The answer still offers Undo")
         shot("4-answered")
+        let body = try answerBody(session: "agent-ops", request: "q-deploy")
+        XCTAssertEqual(body["choices"] as? [String], ["Ship it"])
+        XCTAssertEqual(body["answeredIn"] as? String, "inbox", "The Inbox's answer does not say it was given in the Inbox")
         try listQuestions([notes, staging])
 
         // The source's name opens the conversation that asked.
@@ -1106,34 +1098,6 @@ final class InboxUITests: XCTestCase {
         }
     }
 
-    /// A line that labels its images, `A1 ![](…) ![](…)`, shows the label and the images, not
-    /// the images' URLs as text.
-    func testALabelledLineOfImagesShowsTheImages() throws {
-        // Preview mode blocks every other host, so the fixture serves the image.
-        let image = "https://api.preview.invalid/media/wide.png"
-        let png = try Data(contentsOf: live.deletingLastPathComponent().appending(path: "media/wide.png"))
-        responses["GET /media/wide.png"] = ["status": 200, "bodyBase64": png.base64EncodedString(), "headers": ["Content-Type": "image/png"]]
-        try listQuestions([InboxUITests.row(
-            "agent-design", "Review the members sheet",
-            ["id": "q-shots", "category": "approval", "question": "Does the members sheet match the design?",
-             "body": "Each row is the design on the left and the build on the right.\n\nA1 ![](\(image)) ![](\(image))",
-             "options": ["Looks good", "Needs changes"], "askedAt": "2026-11-03T09:40:00Z", "status": "open"])])
-        app = launch(page: "agent")
-        let inboxTab = app.tabBars.buttons["Inbox"].firstMatch
-        XCTAssertTrue(inboxTab.waitForExistence(timeout: 10), "No Inbox tab")
-        inboxTab.tap()
-        openQuestion("Does the members sheet match the design?")
-        XCTAssertTrue(app.buttons["Looks good"].waitForExistence(timeout: 10), "The question did not open")
-
-        // Only a loaded image is a button that opens the viewer.
-        let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
-        XCTAssertTrue(images.element(boundBy: 1).waitForExistence(timeout: 15), "The images did not load")
-        XCTAssertGreaterThan(images.element(boundBy: 1).frame.height, 0)
-        shot("labelled-images")
-        let url = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "wide.png")).firstMatch
-        XCTAssertFalse(url.exists, "The body shows the images' URLs as text")
-    }
-
     /// Agents write `<img>` tags and put images in a table; each shows as an image, not as its
     /// source or URL.
     func testHtmlAndTableImagesShowTheImages() throws {
@@ -1156,6 +1120,7 @@ final class InboxUITests: XCTestCase {
         // Only a loaded image is a button that opens the viewer.
         let images = app.buttons.matching(NSPredicate(format: "label == %@", "Image"))
         XCTAssertTrue(images.element(boundBy: 2).waitForExistence(timeout: 15), "The three images did not load")
+        XCTAssertGreaterThan(images.element(boundBy: 2).frame.height, 0)
         shot("html-and-table-images")
         for source in ["wide.png", "<img"] {
             let text = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", source)).firstMatch

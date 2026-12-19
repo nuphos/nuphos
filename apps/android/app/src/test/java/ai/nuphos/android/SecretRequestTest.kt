@@ -69,6 +69,18 @@ class SecretRequestTest {
         assertEquals("localhost:5199", form("[$id]", "\"localhost:5199\"").secretRequest?.site)
     }
 
+    // Sealed for a connector only as the backend reads it: `true`, and never a form.
+    @Test fun marksAValueSealedForAConnectorAsTheBackendReadsIt() {
+        val sealed = ask("""{"category":"credential","secretName":"MCP_API_KEY","question":"Connecting the MCP server needs its API key.","forConnector":true}""")
+        assertEquals(ChatPart.Tool.SecretRequest("MCP_API_KEY", "Connecting the MCP server needs its API key.", forConnector = true), sealed.secretRequest)
+        assertEquals(false, secret.secretRequest?.forConnector)
+        assertEquals(false, ask("""{"category":"credential","secretName":"MCP_API_KEY","forConnector":"true"}""").secretRequest?.forConnector)
+        val form = ask("""{"category":"credential","secretName":"CLINIC_LOOKUP","forConnector":true,
+            "fields":[{"name":"NATIONAL_ID","label":"ID"}],"site":"www.clinic.example"}""").secretRequest
+        assertEquals(false, form?.forConnector)
+        assertEquals("www.clinic.example", form?.site)
+    }
+
     // Fields or a site the app cannot trust leave the one masked input, never a looser card.
     @Test fun fallsBackToTheOneSecretForFieldsItCannotRead() {
         val single = ChatPart.Tool.SecretRequest("CLINIC_LOOKUP", "Needed for the lookup.")

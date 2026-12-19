@@ -41,8 +41,6 @@ export type LocalRuntimeLaunch = {
   authKey: string
   /** The user's own login environment, filtered to what a coding agent needs. */
   env: NodeJS.ProcessEnv
-  /** A machine Nuphos made (a Box, a managed runtime's pod), never a person's computer. */
-  ownsMachine?: boolean
   /** A custom provider's key: in openab's environment, passed on by name, never in its config. */
   secretEnv?: Record<string, string>
 }
@@ -121,8 +119,11 @@ export function agentCliEnv(launch: AgentCliLaunch): Record<string, string> {
 }
 
 export function agentEnv(launch: LocalRuntimeLaunch): Record<string, string> {
+  const hostHome = envValue(launch.env, 'HOME')
+
   return {
     ...agentCliEnv(launch),
+    ...(hostHome ? { HOME: hostHome } : {}),
     ...codexModeEnv(launch.provider),
     MCP_TOOL_TIMEOUT: '1800000',
     MCP_TIMEOUT: '30000',
@@ -210,10 +211,10 @@ export function openabEnv(launch: LocalRuntimeLaunch): Record<string, string> {
 }
 
 /**
- * The jobs this runtime offers: everywhere the bundled attachment and session-home programs
- * (v2 takes a home generation); on a machine Nuphos made also `panel`. openab gives a job its
- * own HOME, so Electron's run-as-Node switch and the user's HOME, where session homes are,
- * ride in through `env`. The jobs go as a JSON object of argv arrays, so a path may hold a space.
+ * The jobs this runtime offers: the bundled attachment, session-home (v2 takes a home
+ * generation) and dashboard `panel` programs. openab gives a job its own HOME, so Electron's
+ * run-as-Node switch and the user's HOME, where session homes are, ride in through `env`.
+ * The jobs go as a JSON object of argv arrays, so a path may hold a space.
  */
 function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
   const program = (file: string) => path.join(launch.bundle.root, file)
@@ -227,9 +228,7 @@ function runtimeJobs(launch: LocalRuntimeLaunch): Record<string, string> {
     job('attachments', [], program('attachment-job.mjs')),
     job('session-homes', [home], program('session-home-reclaim-job.mjs')),
     job('session-homes-v2', [home], program('session-home-reclaim-job.mjs')),
-    ...(launch.ownsMachine
-      ? [job('panel', [], '--max-old-space-size=512', program('panel-job.mjs'))]
-      : []),
+    job('panel', [], '--max-old-space-size=512', program('panel-job.mjs')),
   ].filter((entry) => existsSync(entry.program))
 
   if (process.platform === 'win32' || jobs.length === 0) return {}

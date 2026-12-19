@@ -5,20 +5,23 @@ import type { AgentDevice } from '../../api/device-types.ts'
 /** What a teammate's computer lets the viewer do, as last seen: deviceId → access. */
 export type SeenAccess = Readonly<Record<string, 'use' | 'manage'>>
 
-export type AccessNotice = { device: AgentDevice; access: 'use' | 'manage' }
+export type AccessNotice = { device: AgentDevice }
 
-/** Someone else's computer the viewer was given, and how far: owners never hear of their own. */
-function grantedAccess(device: AgentDevice, viewerId: string): 'use' | 'manage' | null {
-  if (!device.ownerUserId || device.ownerUserId === viewerId) return null
+/**
+ * Whether this is someone else's computer the viewer was given: owners never hear of their own.
+ * Since #7535 there is one level, so an older backend's 'use' and 'manage' both count as given.
+ */
+function granted(device: AgentDevice, viewerId: string): boolean {
+  if (!device.ownerUserId || device.ownerUserId === viewerId) return false
 
-  return device.access === 'use' || device.access === 'manage' ? device.access : null
+  return device.access === 'use' || device.access === 'manage'
 }
 
 /**
  * The teammates' computers to announce, and what to remember for next time. With nothing
  * seen yet, the list is what the viewer already had: it is remembered, not announced.
- * Remembering only the current list means losing access and getting it back is news again,
- * and Use becoming Manage is news too.
+ * Remembering only the current list means losing access and getting it back is news again.
+ * A level remembered from before #7535 is no news either way.
  */
 export function freshAccess(
   seen: SeenAccess | null,
@@ -29,14 +32,9 @@ export function freshAccess(
   const notices: AccessNotice[] = []
 
   for (const device of devices) {
-    const access = grantedAccess(device, viewerId)
-
-    if (!access) continue
-    next[device.deviceId] = access
-    const before = seen?.[device.deviceId]
-
-    if (seen && before !== access && !(before === 'manage' && access === 'use'))
-      notices.push({ device, access })
+    if (!granted(device, viewerId)) continue
+    next[device.deviceId] = 'use'
+    if (seen && !seen[device.deviceId]) notices.push({ device })
   }
 
   return { notices, next }
@@ -91,20 +89,10 @@ export function forgetSeen(raw: string | null, deviceId: string): SeenAccess | n
   return rest
 }
 
-/**
- * What the notice says. The device list does not say who made the change (the owner or one of
- * its managers), so it names no one.
- */
+/** What the notice says. */
 export function noticeWords(notice: AccessNotice): { title: string; body: string } {
-  const computer = notice.device.label
-
-  return notice.access === 'manage'
-    ? {
-        title: t('You can now manage {computer}', { computer }),
-        body: t('You can also add runtimes to it, rename it and choose who uses it.'),
-      }
-    : {
-        title: t('{computer} is now shared with you', { computer }),
-        body: t('Your Bots and tasks can run on it now. Pick it when you start a chat.'),
-      }
+  return {
+    title: t('{computer} is now shared with you', { computer: notice.device.label }),
+    body: t('Your Bots and tasks can run on it now. Pick it when you start a chat.'),
+  }
 }

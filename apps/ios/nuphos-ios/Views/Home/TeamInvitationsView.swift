@@ -167,7 +167,7 @@ enum TeamInvitationText {
         switch role {
         case "ADMINISTRATOR": return String(localized: "Everything an Editor can do, plus members, integrations and team settings.")
         case "EDITOR": return String(localized: "Edits the team’s shared work and uses its credentials, but can’t connect integrations or manage members.")
-        case "VIEWER": return String(localized: "Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
+        case "VIEWER": return String(localized: "Sees the team’s work and chats with Bots, but can’t edit shared work or use cloud, Kubernetes or Git credentials.")
         default: return nil
         }
     }

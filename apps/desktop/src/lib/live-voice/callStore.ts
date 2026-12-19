@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react'
 
 import { appendLevel } from '../../components/agent/panel/voiceDictation.ts'
+import { refreshChannel } from '../../components/channels/useChannel.ts'
 import { queryClient } from '../query/client.ts'
 import { queryKeys } from '../query/keys.ts'
 
 import { startLiveVoice } from './startLiveVoice.ts'
 
+import type { ChannelFace } from '../../api/agent-types.ts'
 import type { CallRequest, LiveVoice } from './startLiveVoice.ts'
 import type { LiveCallEnd } from './liveCall.ts'
 
@@ -34,11 +36,22 @@ export type CallEnd = {
   chargedSeconds?: number
 }
 
+/** Set when the call is in a 1:1 Bot chat; absent for a Task call. */
+export type CallBot = {
+  botId: string
+  /** The Bot session whose open questions appear in this chat (owner's 1:1 chat only). */
+  questionsSessionId?: string
+  /** The Bot's face for the call bar. */
+  face?: ChannelFace
+}
+
 export type CallSnapshot = {
   teamId: string
   sessionId: string
   /** Whom the call is with: the conversation's name. */
   name: string
+  /** Present for a 1:1 Bot chat; absent for a Task. */
+  bot?: CallBot
   phase: 'connecting' | 'live' | 'reconnecting' | 'ended'
   /** When the call first went live; its timer counts from here. */
   liveAt?: number
@@ -50,6 +63,10 @@ export type CallSnapshot = {
   requests: CallRequest[]
   /** The team's minutes left this month as of `at`; null when unlimited. */
   remaining: { seconds: number; at: number } | null
+  /** Message ids already in the chat when the call opened; newer ones wait until it ends. */
+  baselineMessageIds?: ReadonlySet<string>
+  /** Message ids typed manually during the call; these stay visible without expanding voice text. */
+  typedMessageIds?: ReadonlySet<string>
   end?: CallEnd
 }
 
@@ -99,10 +116,12 @@ export async function startCall({
   teamId,
   sessionId,
   name,
+  bot,
 }: {
   teamId: string
   sessionId: string
   name: string
+  bot?: CallBot
 }) {
   hangUpCall()
   clearTimeout(timer)
@@ -115,6 +134,7 @@ export async function startCall({
     teamId,
     sessionId,
     name,
+    ...(bot ? { bot } : {}),
     phase: 'connecting',
     muted: false,
     speaking: false,
@@ -126,6 +146,7 @@ export async function startCall({
     call.voice = await startLiveVoice({
       teamId,
       sessionId,
+      ...(bot ? { bot, onPost: () => void refreshChannel(queryClient, teamId, sessionId) } : {}),
       onState(state, end) {
         // A replaced call's late news would clear the next call's timers.
         if (current !== call) return
@@ -193,6 +214,22 @@ export function hangUpCall() {
 export function setCallMuted(muted: boolean) {
   current?.voice?.setMuted(muted)
   if (current) update(current, { muted })
+}
+
+/** Records the message ids already shown before this open call started (once per call). */
+export function captureCallBaseline(sessionId: string, messageIds: readonly string[]) {
+  if (!current || !callIsOpen(snapshot) || snapshot.sessionId !== sessionId) return
+  if (snapshot.baselineMessageIds !== undefined) return
+  update(current, { baselineMessageIds: new Set(messageIds) })
+}
+
+/** Keeps a message typed in the chat visible while a live voice call is open. */
+export function keepCallMessageVisible(sessionId: string, messageId: string) {
+  if (!current || !callIsOpen(snapshot) || snapshot.sessionId !== sessionId) return
+  if (snapshot.typedMessageIds?.has(messageId)) return
+  update(current, {
+    typedMessageIds: new Set([...(snapshot.typedMessageIds ?? []), messageId]),
+  })
 }
 
 /** Takes an ended call off the bar. */

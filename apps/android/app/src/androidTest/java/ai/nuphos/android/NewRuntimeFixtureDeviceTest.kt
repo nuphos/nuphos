@@ -40,7 +40,8 @@ class NewRuntimeFixtureDeviceTest {
         listOfNotNull(instrumentation.targetContext.getExternalFilesDir(null), InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File))
             .forEach { dir -> File(dir, name).outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
-    @Test fun useOnlyComputerShowsOwnerInstructionInsteadOfCreate() {
+    /** Whoever a computer is shared with adds runtimes to it (#7535). */
+    @Test fun sharedComputerOffersCreate() {
         lateinit var inventory: RuntimesStore
         compose.setContent {
             val scope = rememberCoroutineScope()
@@ -50,12 +51,12 @@ class NewRuntimeFixtureDeviceTest {
             NuphosTheme { Surface(Modifier.fillMaxSize()) { RuntimeInventory(inventory, {}) } }
         }
         compose.waitUntil { inventory.loaded }
-        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.new_runtime_ask_owner)).assertIsDisplayed()
-        compose.onNodeWithTag("new-runtime-use-only").assertDoesNotExist()
-        shot("new-runtime-owner-instruction.png")
+        compose.onNodeWithTag("new-runtime-use-only").assertIsDisplayed()
+        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.new_runtime_install, "Shared Laptop")).assertDoesNotExist()
+        shot("new-runtime-shared-computer.png")
     }
-    /** A computer whose access is not given is not one the viewer manages, as RuntimeDevice.canManage reads it. */
-    @Test fun computerWithoutAccessShowsOwnerInstruction() {
+    /** An older backend names no access level: a listed computer is enough, as on Desktop and iOS. */
+    @Test fun computerWithoutAccessOffersCreate() {
         lateinit var inventory: RuntimesStore
         compose.setContent {
             val scope = rememberCoroutineScope()
@@ -65,8 +66,7 @@ class NewRuntimeFixtureDeviceTest {
             NuphosTheme { Surface(Modifier.fillMaxSize()) { RuntimeInventory(inventory, {}) } }
         }
         compose.waitUntil { inventory.loaded }
-        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.new_runtime_ask_owner)).assertIsDisplayed()
-        compose.onNodeWithTag("new-runtime-no-access").assertDoesNotExist()
+        compose.onNodeWithTag("new-runtime-no-access").assertIsDisplayed()
     }
     /** Each Antigravity has an account of its own: the list offers it where it is missing, to add another where one is signed in, and to sign in again where it is signed out. */
     @Test fun antigravityIsListedOnEveryComputer() {

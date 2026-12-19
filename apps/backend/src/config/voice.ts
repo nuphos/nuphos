@@ -33,7 +33,7 @@ export function voiceConfig(): VoiceConfig {
 function liveConfig(geminiApiKey: string): NonNullable<VoiceConfig['live']> {
   return {
     geminiApiKey,
-    model: optional('GEMINI_LIVE_MODEL')?.trim() || 'gemini-4-live',
+    model: optional('GEMINI_LIVE_MODEL')?.trim() || 'gemini-3.8-live',
     ...(optional('VOICE_CALL_MONTHLY_MINUTES')
       ? {
           defaultMonthlyMinutes: boundedInt('VOICE_CALL_MONTHLY_MINUTES', 0, {

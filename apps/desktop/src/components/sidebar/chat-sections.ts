@@ -50,9 +50,7 @@ export function withChatSections(
   const agents = sections.find((section) => section.title === 'Agents')
 
   if (!agents) return [...sections]
-  const chatted = new Set(
-    agents.items.flatMap((item) => item.channelAgentIds ?? item.botChannelOf ?? []),
-  )
+  const chatted = new Set(agents.items.flatMap((item) => item.botChannelOf ?? []))
   const sessionOf = (item: Item) => item.key.replace('agent-session:', '')
   const isChat = (item: Item) => item.channel || (item.bot && !chatted.has(sessionOf(item)))
   const byKey = new Map(agents.items.map((item) => [item.key, item]))
@@ -70,9 +68,8 @@ export function withChatSections(
   const chatByBot = new Map<string, string>()
 
   for (const item of agents.items) {
-    if (!item.channel) continue
-    for (const botId of item.channelAgentIds ?? (item.botChannelOf ? [item.botChannelOf] : []))
-      if (!chatByBot.has(botId)) chatByBot.set(botId, item.key)
+    if (item.channel && item.botChannelOf && !chatByBot.has(item.botChannelOf))
+      chatByBot.set(item.botChannelOf, item.key)
   }
   const chats = agents.items
     .filter((item) => isChat(item) || owners.get(item.key))

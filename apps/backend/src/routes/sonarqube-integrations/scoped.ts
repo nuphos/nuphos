@@ -11,6 +11,7 @@ import {
   listSonarqubeHotspots,
   listSonarqubeIssues,
   listSonarqubeProjects,
+  proxySonarqubeRequest,
 } from '@/lib/byos/sonarqube'
 import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
@@ -25,7 +26,7 @@ import { teamByosBindings } from '@/models'
 import { mapSonarqubeError, sonarqubePublicView } from '@/routes/sonarqube-integrations/shared'
 
 import type { SonarqubeIntegrationVariables } from '@/middleware/auth'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 
 const projectKey = z.string().trim().min(1).max(400)
 const scopeShape = {
@@ -228,4 +229,38 @@ export function registerSonarqubeScopedRoutes(
       }),
     )
   })
+
+  const handleProxy = async (c: Context<{ Variables: SonarqubeIntegrationVariables }>) => {
+    const pathname = new URL(c.req.url).pathname
+    const proxyMarker = '/proxy/'
+    const idx = pathname.indexOf(proxyMarker)
+
+    if (idx < 0) {
+      throw new AppError(400, 'invalid_proxy_path', 'Proxy path not found')
+    }
+    const upstreamPath = pathname.slice(idx + proxyMarker.length)
+    const search = new URL(c.req.url).search
+    const method = c.req.method.toUpperCase()
+    const body =
+      method === 'GET' || method === 'HEAD' ? undefined : new Uint8Array(await c.req.arrayBuffer())
+
+    return await proxySonarqubeRequest(credentialsFromSonarqubeBinding(c.get('sonarqubeBinding')), {
+      method,
+      upstreamPath,
+      search,
+      headers: c.req.raw.headers,
+      body,
+    }).catch((err: unknown) => {
+      if (err instanceof AppError) throw err
+      throw mapSonarqubeError(err)
+    })
+  }
+
+  scoped.get('/proxy/*', requireSonarqubeMemberAccess(), handleProxy)
+  scoped.post(
+    '/proxy/*',
+    requireTeamRole('ADMINISTRATOR', 'EDITOR'),
+    requireSonarqubeMemberAccess(),
+    handleProxy,
+  )
 }

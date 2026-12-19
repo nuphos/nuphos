@@ -44,6 +44,15 @@ export async function setBotInstructions(
   )
 }
 
+/** Which personality a Bot's instructions carry and, given `persona`, the instructions switched to it. Saves nothing. */
+export async function resolveBotPersona(
+  instructions: string,
+  persona?: string,
+  teamId?: string,
+): Promise<{ current: string | null; instructions?: string }> {
+  return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
+}
+
 /** Uploads an already-cropped photo as a Bot's face (the backend re-encodes it). */
 export async function uploadConversationAvatar(
   sessionId: string,

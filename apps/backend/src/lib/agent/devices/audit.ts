@@ -141,14 +141,29 @@ export function auditCursorFilter(cursor: AuditCursor): Filter<DeviceExecAuditEn
 export async function listDeviceExecAudit(
   ownerUserId: string,
   deviceId: string,
-  options: { limit: number; cursor?: string; includeUnfinished?: boolean },
+  options: {
+    limit: number
+    cursor?: string
+    includeUnfinished?: boolean
+    /** Someone it is shared with: only what ran in this team for them or in their conversations. */
+    sharedWith?: { userId: string; teamId: string }
+  },
 ): Promise<DeviceExecAuditPage> {
   const cursor = options.cursor ? decodeAuditCursor(options.cursor) : null
+  const viewer = options.sharedWith
   const filter: Filter<DeviceExecAuditEntry> = {
     ownerUserId,
     deviceId,
     ...(!options.includeUnfinished ? { outcome: { $ne: 'unknown' as const } } : {}),
-    ...(cursor ? auditCursorFilter(cursor) : {}),
+    $and: [
+      cursor ? auditCursorFilter(cursor) : {},
+      viewer
+        ? {
+            teamId: viewer.teamId,
+            $or: [{ actorUserId: viewer.userId }, { conversationOwnerUserId: viewer.userId }],
+          }
+        : {},
+    ],
   }
   const docs = await deviceExecAudit()
     .find(filter)

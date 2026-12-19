@@ -99,6 +99,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import ai.nuphos.android.model.BotChatFallback
 import ai.nuphos.android.model.ChatFace
 import ai.nuphos.android.model.EntityRef
 import ai.nuphos.android.model.ResolvedEntity
@@ -153,6 +154,8 @@ fun ChannelScreen(
     val teamId = store.selectedTeam?.id
     val session = remember(store, teamId, store.workspaceRevision, AiAccess.revision, sessionId) { store.channelSession(sessionId) }
     if (session == null) { LaunchedEffect(Unit) { onBack() }; return }
+    // Read aloud plays only while this chat is on screen and the app is in the foreground.
+    ai.nuphos.android.ui.chat.ReadAloudLifecycle(session.channelId)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Only while on screen and in the foreground: polled every 4 s like Desktop and iOS, and read
     // up to its newest activity. Coming back reads it at once and marks what arrived meanwhile.
@@ -221,9 +224,11 @@ fun ChannelScreen(
     val openBotTask: (() -> Unit)? = if (canOpenTask && onOpenTask != null && bot != null) {
         { openTask(bot.sessionId) }
     } else null
-    // What the Bot dispatched comes from the Tasks list, read again while its chat is on screen.
-    LaunchedEffect(store, botFace?.id, lifecycle) {
-        if (botFace == null) return@LaunchedEffect
+    // What the Bot dispatched, and the state of conversations its posts link, come from the Tasks list,
+    // read again while the chat is on screen; a group chat that links one reads it too.
+    val linksConversations = session.posts.any { PostLinks.linksAny(it.text) }
+    LaunchedEffect(store, botFace?.id, linksConversations, lifecycle) {
+        if (botFace == null && !linksConversations) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 store.reload()
@@ -259,7 +264,7 @@ fun ChannelScreen(
     }
     LaunchedEffect(memberBot) { if (memberBot?.needsLoad == true) memberBot.load() }
     var showMembers by remember(session.channelId) { mutableStateOf(false) }
-    val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) } }
+    val members = remember(session, auth.token) { auth.token?.let { ai.nuphos.android.session.ChannelMembers(ai.nuphos.android.session.ChannelMembers.Api(it, session.teamId, session), viewerId) { session.ownerId ?: if (session.isOwner) viewerId else null } } }
     val leftNotice = stringResource(R.string.chats_members_left, session.title)
     if (showMembers && members != null) ChannelMembersSheet(members, session.title, session.agents, viewerId,
         yourBots = store.addableBots,
@@ -334,7 +339,35 @@ fun ChannelScreen(
             }
         }
     } }
-    val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards)
+    val botId = botFace?.id
+    val fallbackBot = if (session.loaded && session.loadError == null && botId != null) {
+        val botRow = store.botRow(botId)
+        val descendants = BotChatFallback.descendants(botId, store.conversations)
+        val showFallback = BotChatFallback.shouldShow(
+            botId = botId,
+            channelId = session.channelId,
+            botRow = botRow,
+            botRuntime = store.agentRuntime(botId),
+            botPresenceState = botPresence,
+            descendants = descendants,
+            runtimeOf = { store.agentRuntime(it.sessionId) },
+            taskStateOf = store::taskState,
+            hasLiveTyping = typing.isNotEmpty() || inTurn.isNotEmpty(),
+            hasBottomRunningTaskCard = BotChatFallback.hasBottomRunningTaskCard(session.posts, session.entities),
+            isWaking = session.wakingPostId != null || session.wakeFailed,
+        )
+        if (showFallback) {
+            session.agents.firstOrNull { it.sessionId == botId }
+                ?: ChannelAgent(
+                    sessionId = botId,
+                    title = botRow?.displayTitle?.takeIf { it.isNotBlank() } ?: session.title,
+                    provider = botRow?.agentRuntime,
+                    avatar = botRow?.avatar ?: botFace.agent?.avatar,
+                    avatarBackground = botRow?.avatarBackground ?: botFace.agent?.avatarBackground,
+                )
+        } else null
+    } else null
+    val items = ChannelPost.items(session.posts, session.events, typing, session.questions, cards, fallback = fallbackBot)
     val switching = switchingBot
     if (switching != null && auth.token != null && auth.aiAllowed) {
         val workspaceRevision = store.workspaceRevision
@@ -861,7 +894,9 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val connect = rememberQuestionConnect(session.open, allowed)
-    val typing = (items.lastOrNull() as? ChannelItem.Typing)?.agents.orEmpty()
+    val typingItem = items.lastOrNull() as? ChannelItem.Typing
+    val typing = typingItem?.agents.orEmpty()
+    val typingFallback = typingItem?.fallback == true
     val reversed = items.filterNot { it is ChannelItem.Typing }.asReversed()
     // At the end means within 3 of it; any scroll past that is reading.
     val atEnd = with(LocalDensity.current) { AT_END_SLOP.roundToPx() }
@@ -939,9 +974,12 @@ internal fun ChannelTranscript(session: ChannelSession, items: List<ChannelItem>
         val around = AroundPost(reactions = { session.reactionDrafts.shown(it.id, it.reactions) },
             sendingFiles = { it.sending && !session.sendingAttachments[it.id].isNullOrEmpty() },
             wakeLine = { session.showsWakeLine(it.id) })
+        // While one of its posts is read aloud, a capsule above the transcript stops it, as iOS's ReadAloudBar.
+        // It takes its own room, so it never covers a post.
+        ai.nuphos.android.ui.chat.ReadAloudStatus(session.channelId)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("channel-transcript"), state = state, reverseLayout = true,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf) } }
+            item(key = "typing") { Box(Modifier.widthIn(max = READABLE_WIDTH).fillMaxWidth()) { TypingSlot(typing, gap, workOf, fallback = typingFallback) } }
             itemsIndexed(reversed, key = { _, it -> it.key }) { index, item ->
                 // New rows fade in and rise a little as the rows on screen slide up to make room.
                 // The list keeps a reader's place by key, so someone reading older posts sees nothing move.
@@ -1074,10 +1112,18 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
     val clipboard = LocalClipboardManager.current
     val canReply = !session.readOnly && !post.sending
     val selectText = stringResource(R.string.chats_select_text)
+    val readAloudLabel = stringResource(R.string.read_aloud)
+    val stopReadingLabel = stringResource(R.string.read_aloud_stop)
     // Whoever may post may react, as on Desktop; a record Nuphos left is not a post to react to.
     val canReact = canReply && viewer != null
     val reactions = session.reactionDrafts.shown(post.id, post.reactions)
     var picking by remember(post.id) { mutableStateOf(false) }
+    // A Bot's stored post can be read aloud with the device's voice (#6007).
+    val postStore = LocalAgentStore.current
+    val readAloud = if (post.isAgent && !post.sending && post.text.isNotEmpty())
+        ai.nuphos.android.ui.chat.rememberReadAloudEntry(post.id, session.channelId) {
+            ai.nuphos.android.ui.chat.SessionMention.named(post.text, postStore::title)
+        } else null
     val setReaction = ai.nuphos.android.ui.chat.rememberReactionSetter { emoji, add -> viewer != null && session.react(post, emoji, viewer, add) }
     // Swiping the post sideways replies to it too, as iOS (ChannelView.swift:448, 477); not while its words are being selected.
     SwipeToReply(enabled = canReply && !selecting, onReply = { session.reply(post) }) {
@@ -1096,7 +1142,12 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
             }
             .combinedClickable(enabled = !selecting, interactionSource = null, indication = null, onClick = {},
                 onLongClickLabel = stringResource(R.string.chats_post_actions), onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true })
-            .semantics { if (post.text.isNotEmpty()) customActions = listOf(CustomAccessibilityAction(selectText) { selecting = true; true }) },
+            .semantics {
+                customActions = listOfNotNull(
+                    if (post.text.isNotEmpty()) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
+                    readAloud?.let { entry -> CustomAccessibilityAction(if (entry.reading) stopReadingLabel else readAloudLabel) { entry.toggle(); true } },
+                )
+            },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MenuMotion(menu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1104,6 +1155,7 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                         onClick = { menu = false; session.reply(post) })
                     if (canReact) DropdownMenuItem(text = { Text(stringResource(R.string.reactions_add)) }, leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                         onClick = { menu = false; picking = true }, modifier = Modifier.testTag("post-add-reaction"))
+                    readAloud?.let { ai.nuphos.android.ui.chat.ReadAloudMenuItem(it) { menu = false } }
                     if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(selectText) }, leadingIcon = { Icon(Icons.Outlined.TextFields, null) },
                         onClick = { menu = false; selecting = true }, modifier = Modifier.testTag("post-select-text"))
                     if (post.text.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.chats_copy)) }, leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
@@ -1144,11 +1196,18 @@ private fun PostRow(session: ChannelSession, post: ChannelPost, first: Boolean, 
                     post.replyTo?.let { reply -> ReplyQuote(reply) { onQuote(reply) } }
                     if (post.text.isNotEmpty()) {
                         val store = LocalAgentStore.current
-                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(post.text, store::title)
+                        // Links to other conversations on their own closing lines show as cards under the words.
+                        val (words, links) = remember(post.text) { PostLinks.lift(post.text) }
+                        val shown = ai.nuphos.android.ui.chat.SessionMention.named(words, store::title)
                         val chips = rememberEntityChips(shown, session.entities, onLink)
+                        val body: @Composable () -> Unit = {
+                            if (shown.isNotEmpty()) MarkdownText(shown, onLink = onLink, compact = true, linkLead = ConversationLinkLead, chips = chips)
+                            links.forEach { ConversationLinkRow(it, onLink) }
+                        }
+                        // Selecting takes the cards' titles too, so a post of links alone still has words to select.
                         if (selecting) androidx.compose.foundation.text.selection.SelectionContainer(Modifier.testTag("post-selectable")) {
-                            MarkdownText(shown, onLink = onLink, compact = true, chips = chips)
-                        } else MarkdownText(shown, onLink = onLink, compact = true, chips = chips)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { body() }
+                        } else body()
                     }
                 }
             }
@@ -1277,14 +1336,25 @@ private fun Modifier.arrival(new: Boolean): Modifier {
  * height when empty: a list skips an empty first item, and that would read as being away from the end.
  */
 @Composable
-internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp, workOf: (String) -> (() -> Unit)? = { null }) {
+internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.unit.Dp = 12.dp, workOf: (String) -> (() -> Unit)? = { null }, fallback: Boolean = false) {
     var last by remember { mutableStateOf(agents) }
-    SideEffect { if (agents.isNotEmpty()) last = agents }
-    // It waits WORK_LINE_SETTLE_MS before it comes and before it goes, so a turn that flickers neither flashes nor blinks.
-    // The row sees only that settled line: through a shorter gap it keeps the last agents and stays open.
+    var lastFallback by remember { mutableStateOf(fallback) }
+    SideEffect {
+        if (agents.isNotEmpty()) {
+            last = agents
+            lastFallback = fallback
+        }
+    }
+    // Live channel turns wait WORK_LINE_SETTLE_MS before opening/closing so a brief check does not flash;
+    // a fallback reflects confirmed work and shows/clears immediately.
     val working = agents.isNotEmpty()
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(working) { if (shown != working) { delay(WORK_LINE_SETTLE_MS); shown = working } }
+    var shown by remember { mutableStateOf(working && fallback) }
+    LaunchedEffect(working, fallback) {
+        if (shown != working) {
+            if (!fallback && !(lastFallback && !working)) delay(WORK_LINE_SETTLE_MS)
+            shown = working
+        }
+    }
     val rise = with(LocalDensity.current) { WORK_LINE_RISE.roundToPx() }
     val fade = tween<Float>(WORK_LINE_MOTION_MS)
     val move = tween<androidx.compose.ui.unit.IntOffset>(WORK_LINE_MOTION_MS)
@@ -1296,7 +1366,7 @@ internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.uni
                 scaleIn(fade, initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
             exit = fadeOut(fade) + slideOutVertically(move) { rise } + shrinkVertically(grow, shrinkTowards = Alignment.Top) +
                 scaleOut(fade, targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 1f)),
-        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { last }, open = shown, workOf) } }
+        ) { Box(Modifier.padding(bottom = gap)) { TypingRow(agents.ifEmpty { last }, open = shown, workOf, fallback = if (agents.isNotEmpty()) fallback else lastFallback) } }
     }
 }
 
@@ -1306,10 +1376,10 @@ internal fun TypingSlot(agents: List<ChannelAgent>, gap: androidx.compose.ui.uni
  * Several at once are named instead: one step cannot speak for all of them.
  */
 @Composable
-private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String) -> (() -> Unit)?) {
+private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String) -> (() -> Unit)?, fallback: Boolean = false) {
     val store = LocalAgentStore.current
     val names = agents.map { agent -> agent.title.ifBlank { stringResource(R.string.chats_bot) } }
-    val crew = agents.joinToString(" ") { it.sessionId }
+    val crew = if (fallback) "" else agents.joinToString(" ") { it.sessionId }
     // The last words and whose they were, so a step that describes nothing leaves them standing.
     // A crew that changed is another speaker, and its sentence is not theirs to go on saying.
     var held by remember { mutableStateOf("" to "") }
@@ -1321,6 +1391,8 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
     val thisTurn = if (open && closed) turn + 1 else turn
     val previous = if (held.first == crew && !(open && closed)) held.second else ""
     val words = when {
+        // Guard so fallback never inherits prior live-turn step text; rendered text uses "Thinking…".
+        fallback -> ""
         names.size > 2 -> pluralStringResource(R.plurals.chats_working_others, names.size - 2, names[0], names[1], names.size - 2)
         names.size == 2 -> stringResource(R.string.chats_working_two, names[0], names[1])
         else -> RuntimeObservation.heldWords(previous,
@@ -1335,9 +1407,10 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
     val label = if (names.size == 1) stringResource(R.string.chats_is_thinking, names[0]) else words
     val faces = agents.map { ChatFace(it.sessionId, it.title, agent = ChatFace.Agent(it.avatar, it.provider, it.avatarBackground)) }
     val alone = agents.singleOrNull()
-    val elapsed = workElapsed(alone?.let { store.runStartedAt(it.sessionId) }, live = open)
+    val elapsed = if (fallback) null else workElapsed(alone?.let { store.runStartedAt(it.sessionId) }, live = open)
     // One agent's own work, which this viewer may open, makes the line a capsule that opens it.
-    val onOpen = alone?.let { workOf(it.sessionId) }?.takeIf { open }
+    // The fallback indicator stays lightweight and borderless (avatar + subtle status line).
+    val onOpen = if (fallback) null else alone?.let { workOf(it.sessionId) }?.takeIf { open }
     val shape = CircleShape
     val opens = if (onOpen == null) Modifier else Modifier.clip(shape)
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
@@ -1348,8 +1421,9 @@ private fun TypingRow(agents: List<ChannelAgent>, open: Boolean, workOf: (String
         // 28 as iOS (ChannelView.swift:848-849).
         ChatIcon(faces, names.firstOrNull().orEmpty(), 28.dp)
         // Until the agent says what it is at, the line says it is thinking.
-        ActivityText(heldAtLeast(words.ifEmpty { stringResource(R.string.convtext_phase_thinking) }, WORK_STEP_HOLD_MS, thisTurn),
-            live = true, modifier = Modifier.weight(1f), maxLines = 1, period = WORK_SHIMMER_MS)
+        val thinking = stringResource(R.string.convtext_phase_thinking)
+        val text = if (fallback) thinking else heldAtLeast(words.ifEmpty { thinking }, WORK_STEP_HOLD_MS, thisTurn)
+        ActivityText(text, live = true, modifier = Modifier.weight(1f), maxLines = 1, period = WORK_SHIMMER_MS)
         if (elapsed != null) Text(elapsed, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("channel-work-elapsed"))
         if (onOpen != null) Icon(painterResource(R.drawable.chats_lucide_chevron_right), null, Modifier.size(16.dp),

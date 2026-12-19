@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -17,13 +15,12 @@ import { pathToFileURL } from 'node:url'
 import { patchDesktopBridge } from '../../../../desktop/local-runtime/adapter-patches.mjs'
 import {
   NPM_WITHOUT_LICENSE_TEXT,
-  patchRuntime,
   stageNpm,
   stageNpmLicenses,
   stageRuntime,
   stageTools,
 } from '../bundle.mjs'
-import { patchBridgeEntry, patchBridgeEnv, patchCodexAppServer } from '../bundle-patches.mjs'
+import { patchCodexAppServer } from '../bundle-patches.mjs'
 import { runtimeAdapter } from '../phone-lib.ts'
 
 const image = path.join(import.meta.dirname, '../../../../runtime/image')
@@ -38,7 +35,7 @@ test('the MCP bridge keeps the Android library path, CA roots and TMPDIR', async
   const source = readFileSync(path.join(image, 'mcp-bridge-config.mjs'), 'utf8')
   const dir = tempDir(t)
   const file = path.join(dir, 'mcp-bridge-config.mjs')
-  writeFileSync(file, patchBridgeEnv(patchDesktopBridge(source)))
+  writeFileSync(file, patchDesktopBridge(source))
   for (const name of readFileSync(file, 'utf8').matchAll(/from '\.\/([\w-]+\.mjs)'/g))
     writeFileSync(path.join(dir, name[1]), readFileSync(path.join(image, name[1])))
   const { nuphosBridgeMcpServers } = await import(pathToFileURL(file).href)
@@ -62,26 +59,8 @@ test('the MCP bridge keeps the Android library path, CA roots and TMPDIR', async
   )
   assert.deepEqual(
     server.env.map((e: { name: string }) => e.name),
-    ['OPENAB_CREDENTIALS_DIR', 'ELECTRON_RUN_AS_NODE', 'LD_LIBRARY_PATH', 'SSL_CERT_FILE'],
+    ['OPENAB_CREDENTIALS_DIR', 'NODE_USE_ENV_PROXY', 'LD_LIBRARY_PATH', 'SSL_CERT_FILE'],
   )
-})
-
-test('the MCP bridge runs when Android starts it through another path to the same file', (t) => {
-  const dir = tempDir(t)
-  const real = path.join(dir, 'real')
-  mkdirSync(real)
-  const bridge = readFileSync(path.join(image, 'mcp-http-bridge.mjs'), 'utf8')
-  writeFileSync(
-    path.join(real, 'bridge.mjs'),
-    // Stop at the entry point: the test checks only that it is reached.
-    patchBridgeEntry(bridge).replace('if (isMain) {', 'if (isMain) {\n  process.exit(42)'),
-  )
-  symlinkSync(real, path.join(dir, 'alias'))
-  const run = () =>
-    execFileSync(process.execPath, [path.join(dir, 'alias', 'bridge.mjs'), 'http://x'], {
-      stdio: 'ignore',
-    })
-  assert.throws(run, (error: { status?: number }) => error.status === 42)
 })
 
 test('Codex app-server gets the bundled code mode host only when one is running', () => {
@@ -212,21 +191,6 @@ test('rt/ cannot be staged from a desktop runtime without Codex', (t) => {
   const src = tempDir(t)
   writeFileSync(path.join(src, 'manifest.json'), JSON.stringify({ adapters: { pi: {} } }))
   assert.throws(() => stageRuntime(src, path.join(tempDir(t), 'rt')), /no codex adapter/)
-})
-
-test('the bundle patch fails when the Codex adapter has no MCP bridge env to patch', (t) => {
-  const src = tempDir(t)
-  desktopRuntime(src)
-  const index = 'adapters/codex/node_modules/@agentclientprotocol/codex-acp/dist/index.js'
-  mkdirSync(path.dirname(path.join(src, index)), { recursive: true })
-  writeFileSync(path.join(src, index), 'codex = spawn(codexPath, ["app-server"], { env: spawnEnv });')
-  writeFileSync(
-    path.join(src, 'adapters/codex/mcp-http-bridge.mjs'),
-    readFileSync(path.join(image, 'mcp-http-bridge.mjs')),
-  )
-  const rt = path.join(tempDir(t), 'rt')
-  stageRuntime(src, rt)
-  assert.throws(() => patchRuntime(rt), /no MCP bridge env/)
 })
 
 test('tools/ carries the licence of every npm package in the Codex adapter', (t) => {

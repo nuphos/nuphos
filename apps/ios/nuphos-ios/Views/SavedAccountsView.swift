@@ -4,6 +4,8 @@ import SwiftUI
 struct SavedAccountsView: View {
     @Environment(AuthSession.self) private var session
     var allowAdding = false
+    /// Account's tighter rows, matching the other list rows there.
+    var compact = false
     var editProfile: (() -> Void)? = nil
     var onContinueWithActiveAccount: (() -> Void)? = nil
     @State private var removing: SavedAccount?
@@ -24,14 +26,13 @@ struct SavedAccountsView: View {
                     HStack(spacing: 12) {
                         LucideIcon("plus")
                             .font(.body.weight(.medium))
-                            .frame(width: 36, height: 36)
+                            .frame(width: iconSize, height: iconSize)
                             .background(Theme.canvas, in: Circle())
                         Text("Add account").font(.body)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(Theme.heading)
                     .frame(minHeight: 44)
-                    .padding(.vertical, 6)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -61,7 +62,7 @@ struct SavedAccountsView: View {
                 }
             } label: {
                 HStack(spacing: 12) {
-                    AvatarView(user: account.user, size: 36)
+                    AvatarView(user: account.user, size: iconSize)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(account.user.displayName)
                             .font(.body.weight(.medium)).foregroundStyle(Theme.heading)
@@ -87,7 +88,7 @@ struct SavedAccountsView: View {
                     }
                 }
                 .frame(minHeight: 44)
-                .padding(.vertical, 8)
+                .padding(.vertical, rowPadding)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -114,7 +115,11 @@ struct SavedAccountsView: View {
         }
     }
 
-    private var separator: some View { Divider().padding(.leading, 48) }
+    private var separator: some View { Divider().padding(.leading, iconSize + 12) }
+
+    /// The Account sheet lists these rows next to Integrations, so it uses a tighter row than sign-in.
+    private var iconSize: CGFloat { compact ? 28 : 36 }
+    private var rowPadding: CGFloat { compact ? 0 : 8 }
 
     private func serverLabel(_ origin: String) -> String? {
         guard let url = URL(string: origin), url != NuphosAPI.defaultBaseURL else { return nil }

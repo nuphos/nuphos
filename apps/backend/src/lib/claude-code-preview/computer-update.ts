@@ -13,6 +13,7 @@ import { localRuntimeId, parseLocalRuntimeId } from '@/lib/agent/devices/local-r
 import { UPDATABLE_AGENTS } from '@/lib/agent/devices/local-runtime/agent-update-schema'
 import { requestInstances, updateLocalApp } from '@/lib/agent/devices/local-runtime/instances'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import { statusAgents } from '@/lib/agent/devices/local-runtime/status-agents'
 import { AppError } from '@/lib/errors'
 
 import { resolveLocalRuntimeEndpoint } from './local-runtime-catalog'
@@ -20,9 +21,12 @@ import { OpenAbAcpClient } from './openab-acp-client'
 import { RUNTIME_RELEASES_URL, latestAgentCliVersions } from './runtime-release'
 
 import type { TeamRuntimeEndpoint } from './team-openab-runtime'
-import type { LocalAgentRef, LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
+import type { LocalRuntimeRef } from '@/lib/agent/devices/local-runtime/address'
 import type { UpdatableAgent } from '@/lib/agent/devices/local-runtime/agent-update-schema'
-import type { LocalRuntimeStatus } from '@/lib/agent/devices/local-runtime/protocol'
+import type {
+  LocalAgentProvider,
+  LocalRuntimeStatus,
+} from '@/lib/agent/devices/local-runtime/protocol'
 
 /** What one Update installs: Nuphos, or one agent CLI. `all`, which clients before `target` mean, is Nuphos. */
 export const UPDATE_TARGETS = ['all', 'runtime', ...UPDATABLE_AGENTS] as const
@@ -45,7 +49,7 @@ export type ComputerUpdateDeps = {
 }
 
 const defaultDeps: ComputerUpdateDeps = {
-  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'manage'),
+  manage: (actorId, teamId, deviceId) => requireDeviceAccess(actorId, teamId, deviceId, 'use'),
   status: async ({ userId, deviceId }) =>
     (await runtimePresenceStore().get(userId, deviceId))?.status,
   wake: ({ userId, deviceId }) => wakeOfflineComputer(userId, deviceId),
@@ -58,6 +62,24 @@ const defaultDeps: ComputerUpdateDeps = {
 const isAgent = (target: string): target is UpdatableAgent =>
   (UPDATABLE_AGENTS as readonly string[]).includes(target)
 
+// Hosts before the probe-version fix (CLI 0.41.2 / Desktop 0.175.0) omitted `version` when
+// rejecting a CLI below its minimum version, naming the version only in `cli.probeError`.
+const probeErrorVersion = (cli?: { probeError?: string }) =>
+  /\b(\d+\.\d+\.\d+)\s+is too old to run here\./u.exec(cli?.probeError ?? '')?.[1]
+
+function reportedAgentVersions(status: LocalRuntimeStatus): Map<LocalAgentProvider, string> {
+  const versions = new Map<LocalAgentProvider, string>()
+
+  for (const agent of statusAgents(status)) {
+    // The host reports "<provider> <version>".
+    const version = agent.version?.trim().split(/\s+/u).at(-1) ?? probeErrorVersion(agent.cli)
+
+    if (version && !versions.has(agent.provider)) versions.set(agent.provider, version)
+  }
+
+  return versions
+}
+
 /** The software a computer's agent card shows; undefined while the computer is away. */
 export async function computerUpdateStatus(runtimeId: string, deps = defaultDeps) {
   const ref = parseLocalRuntimeId(runtimeId)
@@ -67,20 +89,13 @@ export async function computerUpdateStatus(runtimeId: string, deps = defaultDeps
   const { app, agentUpdate } = status
   const latestAgents = await deps.latestAgentVersions()
   const release = app?.update?.ready ? app.update.version : undefined
-  const agents = Object.entries(status.agents).flatMap(([provider, agent]) =>
-    agent.version
-      ? [
-          {
-            provider,
-            // The host reports "<provider> <version>".
-            currentVersion: agent.version.split(' ').at(-1),
-            latestVersion: latestAgents[provider],
-            ...(agentUpdate?.updating === provider && { updating: true }),
-            ...(agentUpdate?.error?.provider === provider && { error: agentUpdate.error.message }),
-          },
-        ]
-      : [],
-  )
+  const agents = [...reportedAgentVersions(status)].map(([provider, currentVersion]) => ({
+    provider,
+    currentVersion,
+    latestVersion: latestAgents[provider],
+    ...(agentUpdate?.updating === provider && { updating: true }),
+    ...(agentUpdate?.error?.provider === provider && { error: agentUpdate.error.message }),
+  }))
 
   return {
     state: release ? 'available' : app ? 'current' : 'unknown',
@@ -190,19 +205,7 @@ export async function agentBusy(teamId: string, runtimeId: string, actorId: stri
 
 /** Every agent the host runs; one restart ends them all. */
 export function hostAgents({ userId, deviceId }: LocalRuntimeRef, status: LocalRuntimeStatus) {
-  const agents: LocalAgentRef[] = [
-    ...(Object.keys(status.agents) as LocalAgentRef['provider'][]).map((provider) => ({
-      userId,
-      deviceId,
-      provider,
-    })),
-    ...(status.instances ?? []).map(({ provider, instanceId }) => ({
-      userId,
-      deviceId,
-      provider,
-      instanceId,
-    })),
-  ]
-
-  return agents.map(localRuntimeId)
+  return statusAgents(status).map(({ provider, instanceId }) =>
+    localRuntimeId({ userId, deviceId, provider, ...(instanceId ? { instanceId } : {}) }),
+  )
 }

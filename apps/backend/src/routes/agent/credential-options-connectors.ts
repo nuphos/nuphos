@@ -153,6 +153,7 @@ export function connectorCredentialOptions(
       integrationId: binding.id.toHexString(),
       label: binding.label,
       handle: binding.handle,
+      writeEnabled: Boolean(binding.writeEnabled),
     }))
   const vercelIntegrations = (doc?.vercelIntegrations ?? [])
     .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))
@@ -160,6 +161,7 @@ export function connectorCredentialOptions(
       integrationId: binding.id.toHexString(),
       label: binding.label,
       handle: binding.handle,
+      writeEnabled: Boolean(binding.writeEnabled),
     }))
   const canvaIntegrations = (doc?.canvaIntegrations ?? [])
     .filter((binding) => canUseAllowList(binding.access?.memberAllowList, userId))

@@ -3,8 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 
-import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { clearAgentClusterContextCache } from '@/lib/byos/agent-kubeconfig/collect'
+import { bindingShareSchema, newBindingAccess } from '@/lib/byos/initial-access'
 import { relayConfigured } from '@/lib/byos/relay-token'
 import { encryptOnpremKubeconfig } from '@/lib/byos/secrets'
 import { AppError } from '@/lib/errors'
@@ -72,7 +73,7 @@ export function registerOnpremEnrolmentRoutes(
     )
 
     return c.json({
-      clusters: (doc?.onpremClusters ?? []).map(publicView),
+      clusters: visibleBindings(doc?.onpremClusters, c.get('userId')).map(publicView),
       relayConfigured: relayConfigured(),
     })
   })
@@ -128,7 +129,7 @@ export function registerOnpremEnrolmentRoutes(
     zv('json', kubeconfigSchema),
     async (c) => {
       const teamId = parseObjectId(c.get('teamId'), 'teamId')
-      const binding = await loadBinding(teamId, c.req.param('clusterId'))
+      const binding = await loadBinding(teamId, c.req.param('clusterId'), c.get('userId'))
 
       if (!canRequestUseBinding(c, binding.access)) {
         throw new AppError(
@@ -180,7 +181,7 @@ export function registerOnpremEnrolmentRoutes(
       requireRelay()
       const teamId = parseObjectId(c.get('teamId'), 'teamId')
       const clusterId = c.req.param('clusterId')
-      const binding = await loadBinding(teamId, clusterId)
+      const binding = await loadBinding(teamId, clusterId, c.get('userId'))
 
       if (!canRequestUseBinding(c, binding.access)) {
         throw new AppError(
@@ -210,7 +211,7 @@ export function registerOnpremEnrolmentRoutes(
   onpremClustersRoutes.delete('/:clusterId', requireTeamRole('ADMINISTRATOR'), async (c) => {
     const teamId = parseObjectId(c.get('teamId'), 'teamId')
     const clusterId = c.req.param('clusterId')
-    const binding = await loadBinding(teamId, clusterId)
+    const binding = await loadBinding(teamId, clusterId, c.get('userId'))
 
     allowDisconnect(c, binding.access)
     await disconnectBinding(c, teamId, 'onpremClusters', { id: binding.id })

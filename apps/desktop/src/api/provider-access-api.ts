@@ -1,4 +1,3 @@
-import type { BindingShare } from '../lib/bindingShare.ts'
 import type { BindingAccess } from '../types/k8s-core.ts'
 
 export const providerAccessApi = {
@@ -37,15 +36,7 @@ export const providerAccessApi = {
     label: string,
     uptimeApiToken: string | null,
     telemetryApiToken: string | null,
-    share?: BindingShare,
-  ) =>
-    window.api.atlasBindBetterStackIntegration(
-      teamId,
-      label,
-      uptimeApiToken,
-      telemetryApiToken,
-      share,
-    ),
+  ) => window.api.atlasBindBetterStackIntegration(teamId, label, uptimeApiToken, telemetryApiToken),
   atlasUpdateBetterStackIntegration: (
     teamId: string,
     integrationId: string,

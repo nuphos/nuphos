@@ -14,15 +14,15 @@ description: "新團隊最常問問題的快速解答：角色、離線的 Bot�
     每位成員都有一個團隊角色。
 
     - **管理員：** 管理成員、角色與邀請，設定或移除團隊連線、Webhook 與 MCP 伺服器，並向 Nuphos 租用電腦。只有**團隊擁有者**可以刪除團隊。
-    - **編輯者：** 變更團隊名稱與圖片，使用共用的雲端憑證與 kubeconfig，管理資料庫變更與正常運作時間監控，編輯看板，寫入團隊記憶與團隊指示，以及建立團隊技能與觸發條件。新成員預設為編輯者。
+    - **編輯者：** 變更團隊名稱與圖片，使用共用的雲端憑證與 kubeconfig，管理正常運作時間監控，編輯看板，寫入團隊記憶與團隊指示，以及建立團隊技能與觸發條件。新成員預設為編輯者。
     - **檢視者：** 檢視共用頁面並與 Bot 聊天，但無法變更連線、儀表板或設定，也無法取得雲端憑證或 kubeconfig（即使是私人連線也一樣）。檢視者仍可使用只屬於自己的其他非雲端私人連線（但不包含 GitHub 與 GitLab）以及自己的個人帳號。
 
     請參閱[成員與角色](/zh-Hant/team/members-and-roles#各角色能做什麼)。
   </Accordion>
   <Accordion title="我是管理員，為什麼不能使用隊友的電腦？">
-    團隊角色並不會給予電腦的存取權。電腦屬於連接它的人：只有擁有者能授予或撤銷**管理**權限，而擁有者或管理者可以與其他人分享**使用**權限。
+    團隊角色並不會給予電腦的存取權。電腦屬於連接它的人：只有擁有者能與其他人分享**使用**權限，或把它收回。
 
-    在 **設定** → **電腦** 中，你只會看到自己擁有或與你分享的電腦。管理員可以移除團隊向 Nuphos 租用的任何電腦，但筆電與伺服器只有擁有者能移除；除非電腦已與你分享，否則沒有任何團隊角色能讓你在別人的電腦上執行工作。請該電腦的擁有者或管理者與你分享。請參閱[分享電腦](/zh-Hant/team/share-a-computer)。
+    在 **設定** → **電腦** 中，你只會看到自己擁有或與你分享的電腦。管理員可以移除團隊向 Nuphos 租用的任何電腦，但筆電與伺服器只有擁有者能移除；除非電腦已與你分享，否則沒有任何團隊角色能讓你在別人的電腦上執行工作。請該電腦的擁有者與你分享。請參閱[分享電腦](/zh-Hant/team/share-a-computer)。
   </Accordion>
   <Accordion title="我想為不同的人建立兩個私人專案，兩個群組聊天不就夠了嗎？">
     不夠。請使用**兩個獨立的 Bot**，每個專案一個。
@@ -54,20 +54,23 @@ description: "新團隊最常問問題的快速解答：角色、離線的 Bot�
     如果工作需要全天候持續進行，請使用伺服器或 Nuphos 提供的電腦，它們在你闔上筆電後仍會持續開機。請參閱[選擇 Bot 執行的位置](/zh-Hant/get-started/choose-where-it-runs)與 [Nuphos 提供的電腦](/zh-Hant/runtimes/cloud-computer)。
   </Accordion>
   <Accordion title="我已經在終端機登入 Antigravity，為什麼 Nuphos 還要我重新登入？">
-    這是正常的。Nuphos 以獨立的設定執行 `agy`，因此無法沿用你終端機中的登入。
+    這取決於你使用的 Antigravity 執行環境與作業系統：
 
-    請在 Nuphos 內登入一次：
+    - **你自己電腦上的預設 Antigravity 執行環境（macOS、Windows，或設有 Secret Service 鑰匙圈的 Linux）：** Nuphos 會與終端機中的 `agy` 共用作業系統的鑰匙圈，因此同一個使用者帳號下既有的終端機登入會自動沿用（在 Nuphos 改用另一個 Google 帳號登入時，兩邊也會一併更新）。
+    - **另外新增的 Antigravity 執行環境、你自己的伺服器、Nuphos 提供的電腦，以及沒有作業系統鑰匙圈的 Linux：** Nuphos 會把登入資訊存在該執行環境專屬主資料夾內的獨立檔案，而不是系統鑰匙圈，因此不會沿用終端機的登入，會要求你為該執行環境登入一次。
+
+    請在 Nuphos 內登入：
 
     <Steps>
       <Step title="開啟電腦">
-        前往 **設定** → **電腦**。
+        前往 **設定** → **電腦**（在 iPhone、iPad 或 Android 上，請開啟**電腦與執行環境**）。
       </Step>
       <Step title="登入">
-        在 Antigravity 的卡片上選擇**登入**，並完成 Google 登入。
+        選取 Antigravity 執行環境並選擇**登入**，再選擇 Google 帳號、Gemini API 金鑰（可搭配自訂閘道）或 Google Cloud（使用 `gcloud` 應用程式預設憑證或貼上單行服務帳號 JSON 金鑰）。在你自己電腦的桌面版 App 中，若是瀏覽器登入未涵蓋的企業或 Google Cloud 帳號，也可以選擇**在終端機中登入**來執行 `agy` 的登入精靈，完成後再選擇**檢查登入狀態**。
       </Step>
     </Steps>
 
-    當卡片不再顯示**登入以使用你的訂閱**時，就代表已經成功。你也可以改用 Gemini API 金鑰。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
+    當該執行環境不再顯示**登入以使用你的訂閱**並顯示**線上**時，就代表已經成功。請參閱[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline)。
   </Accordion>
   <Accordion title="在我的 Mac 上，Nuphos 看得到畫面但無法點選，或是權限清單中沒有 Nuphos。">
     macOS 需要兩項權限。**螢幕錄製**讓 Nuphos 看到畫面，**輔助使用**讓它點選與輸入。
@@ -90,6 +93,8 @@ description: "新團隊最常問問題的快速解答：角色、離線的 Bot�
       </Step>
     </Steps>
 
+    在 macOS 27.3 以上版本中，開啟輔助使用後，macOS 還會跳出一個名為 **System & App Protection Override** 的視窗。請在其中每張卡片上選擇 **OK**，再選擇 **Allow System & App Protection Override**。macOS 視窗的文字會依系統語言顯示，這裡使用英文介面的名稱。請參閱 [macOS 跳出資料保護警告時](/zh-Hant/troubleshooting/macos-permissions#macos-跳出資料保護警告時)。
+
     當 Nuphos 能在你的 Mac 上點選與輸入時，就代表已經成功。請參閱 [macOS 權限](/zh-Hant/troubleshooting/macos-permissions)。
   </Accordion>
 </AccordionGroup>
@@ -104,6 +109,13 @@ description: "新團隊最常問問題的快速解答：角色、離線的 Bot�
   </Accordion>
   <Accordion title="誰可以開啟聊天中的檔案？">
     任何能閱讀該聊天的人都能開啟其中的檔案。如果你分享了某個任務，它的檔案也會一併分享。
+  </Accordion>
+  <Accordion title="要怎麼刪除任務？">
+    你無法在 App 中刪除單一任務、Bot 或它的聊天記錄，請改為封存。在側邊欄中以右鍵按一下它，並選擇**封存任務**（如果是 Bot，請選擇**封存 Bot**）。預設情況下，閒置一週的任務也會由 Nuphos 自動封存。
+
+    封存會停止任務、移除它的觸發條件，並清除它在電腦上的資料夾。它的訊息會保留下來，所以你可以在**設定** → **已封存**中選擇**取消封存任務**，把它找回來。檔案卡片會留在原處，但其中的檔案會在貼出 24 小時後過期，無論任務是否已封存。如果任務是隊友擁有的，封存只會把它從你自己的清單中隱藏。
+
+    請參閱[之後再回來](/zh-Hant/use/tasks#之後再回來)與[封存的任務會保留歷史記錄](/zh-Hant/team/history-and-files#封存的任務會保留歷史記錄)。
   </Accordion>
   <Accordion title="我可以看到團隊中誰做了什麼嗎？">
     可以。開啟 **設定** → **團隊** → **稽核記錄**。每位成員都能開啟。你無法閱讀的私人任務會顯示為**私人工作階段**，不會顯示其內容。

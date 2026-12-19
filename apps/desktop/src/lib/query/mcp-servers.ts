@@ -5,7 +5,7 @@ import { api } from '../../api.ts'
 import { queryClient } from './client.ts'
 import { queryKeys } from './keys.ts'
 
-/** A team's custom remote MCP servers. Administrators only. */
+/** A team's custom remote MCP servers (admins see all; members see browser sign-in servers). */
 export const mcpServersQuery = (teamId: string) =>
   queryOptions({
     queryKey: queryKeys.mcpServers(teamId),
@@ -24,5 +24,10 @@ export function refreshMcpServers(teamId: string) {
 
 export async function deleteMcpServer(teamId: string, id: string) {
   await api.atlasDeleteMcpServer(teamId, id)
+  refreshMcpServers(teamId)
+}
+
+export async function disconnectMcpServerOAuth(teamId: string, id: string) {
+  await api.atlasDisconnectMcpServerOAuth(teamId, id)
   refreshMcpServers(teamId)
 }

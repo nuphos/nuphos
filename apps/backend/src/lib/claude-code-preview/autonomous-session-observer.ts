@@ -14,6 +14,7 @@ import type { OpenAbPermissionOutcome, OpenAbPermissionRequest } from './openab-
 import type { PreviewAgentUpdate } from './preview-agent-update'
 import type { TeamSession } from './team-openab-runtime'
 
+import { takeAdoptedTriggerTurn } from './runtime-handoff-store'
 import { redactStreamedUpdates } from './streamed-token-redaction'
 import { closeAutonomousTranscript } from './team-openab-runtime'
 export type ClaudeCodeAutonomousContext = {
@@ -268,6 +269,8 @@ export function observeAutonomousUpdates(session: TeamSession): void {
       // A broadcast snapshot is not evidence of output ownership.
       if (update.kind !== 'status') session.autonomousTranscriptOpen = true
     } else if (!closeAutonomousTranscript(session, observedUpdate)) {
+      takeAdoptedTriggerTurn(session.conversationId) // A handed-over Trigger turn said no more.
+
       return
     }
 

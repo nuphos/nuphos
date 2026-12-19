@@ -93,14 +93,14 @@ struct ChoicePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
-                Text(card.multiple ? "複選" : "單選")
+                Text(card.multiple ? String(localized: "Select several") : String(localized: "Select one"))
                 Spacer(minLength: 0)
                 Text(verbatim: position).monospacedDigit()
-            }.font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.needsYou)
-            Text(verbatim: bot).font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.secondary)
-            Text(verbatim: card.title).font(.system(size: 16, weight: .semibold))
+            }.font(.footnote.weight(.semibold)).foregroundStyle(Ink.needsYou)
+            Text(verbatim: bot).font(.footnote.weight(.medium)).foregroundStyle(Ink.secondary)
+            Text(verbatim: card.title).font(.headline)
             if !card.body.isEmpty {
-                Text(verbatim: card.body).font(.system(size: 14)).foregroundStyle(Ink.secondary)
+                Text(verbatim: card.body).font(.callout).foregroundStyle(Ink.secondary)
             }
             ForEach(card.options.indices, id: \.self) { idx in
                 let checked = picks.contains(idx)
@@ -114,16 +114,16 @@ struct ChoicePanel: View {
                         Image(systemName: mark).foregroundStyle(checked ? Ink.needsYou : Ink.muted)
                         Text(verbatim: card.options[idx]).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                    }.font(.system(size: 15)).padding(8)
+                    }.font(.body).padding(8)
                         .frame(maxWidth: .infinity, minHeight: 39, alignment: .leading)
                         .background(checked ? Ink.needsYou.opacity(0.16) : Ink.sunken,
                                     in: RoundedRectangle(cornerRadius: 13))
                 }.disabled(!active || sending)
-                    .accessibilityIdentifier("option-\(idx)").accessibilityValue(checked ? "已勾選" : "未勾選")
+                    .accessibilityIdentifier("option-\(idx)").accessibilityValue(checked ? String(localized: "Checked") : String(localized: "Unchecked"))
                     .accessibilityAddTraits(checked ? .isSelected : [])
             }
             if sending {
-                WristProgress().frame(maxWidth: .infinity, minHeight: 36).accessibilityLabel("傳送回答")
+                WristProgress().frame(maxWidth: .infinity, minHeight: 36).accessibilityLabel("Sending answer")
             } else {
                 WristSendButton(enabled: active && !picks.isEmpty, recipient: bot, count: picks.count) {
                     guard active, !sending, card.picks(picks.sorted()) != nil else { return }
@@ -141,6 +141,8 @@ struct WristSendButton: View {
     let recipient: String
     var count: Int? = nil
     var group = false
+    /// Double Tap (Series 9 / Ultra 2 and later) runs this button. Only one per screen.
+    var doubleTap = false
     let commit: () -> Void
 
     var body: some View {
@@ -148,16 +150,28 @@ struct WristSendButton: View {
             guard enabled else { return }
             commit()
         } label: {
-            Text(group ? "傳到群組" : count.map { $0 > 0 ? "送出 · \($0)" : "送出" } ?? "送出")
-                .font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.82)
+            Text(group ? String(localized: "Send to group")
+                 : count.map { $0 > 0 ? String(localized: "Send · \($0)") : String(localized: "Send") } ?? String(localized: "Send"))
+                .font(.callout.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.82)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .foregroundStyle(Ink.canvas)
-                .background(count == nil ? Ink.text : Ink.needsYou, in: Capsule())
+                .modifier(WristPrimary(enabled: enabled, tint: count == nil ? Ink.text : Ink.needsYou))
                 .contentShape(Capsule())
-        }.disabled(!enabled).opacity(enabled ? 1 : 0.42)
+        }.disabled(!enabled)
+            .doubleTap(doubleTap && enabled)
             .accessibilityIdentifier(count == nil ? "sendMessage" : "sendPreference")
-            .accessibilityLabel(Text(verbatim: (group ? "傳到群組，" : "送出給") + recipient))
-            .accessibilityValue(count.map { "已選 \($0) 項" } ?? "文字訊息")
+            .accessibilityLabel(Text(verbatim: group ? String(localized: "Send to group, \(recipient)") : String(localized: "Send to \(recipient)")))
+            .accessibilityValue(count.map { String(localized: "\($0) selected") } ?? String(localized: "Text message"))
+    }
+}
+
+extension View {
+    /// Marks the screen's single primary action for the Double Tap gesture.
+    @ViewBuilder func doubleTap(_ on: Bool) -> some View {
+        #if os(watchOS)
+        handGestureShortcut(.primaryAction, isEnabled: on)
+        #else
+        self  // Double Tap exists only on the watch. The panel host runs on an iOS simulator.
+        #endif
     }
 }
 
@@ -166,8 +180,8 @@ struct DraftPreview: View {
     let text: String
     var body: some View {
         VStack(alignment: .trailing, spacing: 3) {
-            Text(verbatim: "給 " + recipient).font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.secondary)
-            Text(verbatim: text).font(.system(size: 15))
+            Text(verbatim: String(localized: "To \(recipient)")).font(.caption.weight(.medium)).foregroundStyle(Ink.secondary)
+            Text(verbatim: text).font(.body)
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 11))
                 .overlay { RoundedRectangle(cornerRadius: 11).stroke(Ink.secondary, style: StrokeStyle(dash: [3])) }

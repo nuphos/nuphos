@@ -65,6 +65,7 @@ export function MicPill({ muted }: { muted: boolean }) {
 /** The call bar's box: a row of the call's face, title and controls, and chips under it. */
 export function CallFrame({
   tone,
+  face,
   title,
   detail,
   titleTone,
@@ -72,6 +73,8 @@ export function CallFrame({
   chips,
 }: {
   tone?: 'error'
+  /** Static 32px Bot avatar for a Bot call; omitted for Tasks and ended notices. */
+  face?: ReactNode
   title: string
   detail: string
   titleTone?: string
@@ -88,9 +91,11 @@ export function CallFrame({
       )}
     >
       <div className="flex items-center gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-secondary">
-          <AudioLines className="h-4 w-4" />
-        </span>
+        {face ?? (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-secondary">
+            <AudioLines className="h-4 w-4" />
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={clsx('truncate text-[13px] font-medium', titleTone ?? 'text-main')}>
             {title}

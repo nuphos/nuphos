@@ -1,0 +1,113 @@
+---
+title: "Pi"
+description: "在你的電腦或伺服器上安裝、登入與執行預覽中的 Pi 執行環境，支援多家模型供應商。"
+---
+
+這一頁幫助你在 Nuphos 中安裝、登入並執行 **Pi**（`pi`）作為執行環境。Pi 目前為**預覽**狀態。
+
+**執行環境**是安裝並登入在某台**電腦**上的一個寫程式工具——這台電腦可以是你的筆電、你自己的伺服器，或是 Nuphos 提供的電腦。其他名詞請見[詞彙表](/zh-Hant/concepts)。
+
+## Pi 可以在哪裡執行
+
+| 電腦 | 是否支援 | `pi` 的安裝方式 |
+| --- | --- | --- |
+| **Nuphos 提供的電腦** | 支援 | 加入 Pi 時由 Nuphos 自動安裝 |
+| **你的筆電或桌機** | macOS、Linux、Windows | 缺少時由 Nuphos 透過 npm 安裝，或自行手動安裝 |
+| **你自己的伺服器** | Linux 或 macOS（`nuphos agent`） | 由 Nuphos 安裝或手動安裝（無獨立 Docker 映像檔） |
+
+<Note>
+  Pi 僅在電腦上執行——Nuphos 不提供獨立的 Pi Docker 執行環境映像檔。
+</Note>
+
+## 系統需求與安裝
+
+Pi 需要 **Node.js 22.19 或更新版本**。
+
+從**設定** → **電腦**新增 Pi 時，Nuphos 會透過 npm 自動安裝 `@earendil-works/pi-coding-agent`。若要手動安裝或更新：
+
+<CodeGroup>
+
+```bash npm
+npm install -g @earendil-works/pi-coding-agent
+```
+
+```bash macOS 與 Linux（安裝腳本）
+curl -fsSL https://pi.dev/install.sh | sh
+```
+
+```powershell Windows（安裝腳本）
+powershell -c "irm https://pi.dev/install.ps1 | iex"
+```
+
+</CodeGroup>
+
+若 `pi` 安裝在 `PATH` 與標準本機資料夾之外，請在首次設定的**未安裝**清單中選擇 Pi 旁的**尋找…**。
+
+## 登入
+
+Pi 支援多家供應商的 API 金鑰與 OAuth 登入——包括 Anthropic、OpenAI、Google Gemini、OpenRouter、DeepSeek、xAI、Mistral、Groq、Cerebras、Fireworks、Together AI、Moonshot AI、MiniMax 等。
+
+<Steps>
+  <Step title="開啟電腦">
+    開啟**設定** → **電腦**（**⌘⇧E**，Windows 與 Linux 為 **Ctrl+Shift+E**）並找到電腦卡片。
+  </Step>
+  <Step title="開始登入">
+    選擇 **+** → **Pi**（或**登入 Pi**），或選取呈現灰色的 Pi 圖示並選擇**登入**。
+  </Step>
+  <Step title="選擇供應商並輸入金鑰或核准">
+    從清單挑選模型供應商，在隱藏欄位貼上 API 金鑰或完成畫面顯示的瀏覽器登入流程。
+  </Step>
+</Steps>
+
+當電腦卡片上的 Pi 顯示為**線上**，就代表成功了。Nuphos 會將 Pi 的憑證保存在該電腦上獨立的主資料夾中，不與你個人終端機設定混用。
+
+### 沿用終端機的 Pi 設定
+
+在你自己的筆電或桌機上，這台電腦本身的 Pi 會直接沿用你終端機 Pi 目錄（`~/.pi/agent`，有設定 `PI_CODING_AGENT_DIR` 時則為該目錄）裡既有的設定，你可能不必再登入或重選模型：
+
+- `models.json` 裡的**自訂供應商與端點**
+- `settings.json` 裡的**預設模型**（`defaultProvider` 與 `defaultModel`）
+- `auth.json` 裡的 **API 金鑰**
+
+每個檔案只在 Pi 的 Nuphos 主資料夾還沒有該檔案時複製，所以你在 Nuphos 中的設定不會被取代，之後在終端機做的變更也不會再複製過來。**OAuth 登入不會沿用**：每個對話都會複製 Pi 的登入，這會用掉終端機的一次性 refresh token，因此 OAuth 請在 Nuphos 中登入一次。Pi packages 同樣不會沿用。在 Nuphos 中登出 Pi 後，也不會再複製回來。
+
+Nuphos 提供的電腦、你自己的伺服器，以及另外新增的 Pi 都不會複製任何設定。
+
+<Warning>
+  如果隊友也會在這台電腦上執行任務，他們使用這個 Pi 的對話會用到你的 API 金鑰與你 `models.json` 裡的端點（Pi 從環境變數或 `!command` 讀取的金鑰會照原樣複製，所以也會在這台電腦上替他們執行），費用也會計入你的供應商帳號。若不希望如此，請在 Nuphos 中登出 Pi，改用給團隊使用的金鑰登入。
+</Warning>
+
+## 模型、用量與限制
+
+- **選擇模型：** 登入後 Pi 會以你所登入供應商的預設模型啟動；你可以在任務的訊息輸入框（或 Bot 的 **Bot 詳細資料** → **執行環境**）切換模型。
+- **用量：** 在電腦上執行時，若所登入的供應商支援，Nuphos 會回報訂閱用量時段；使用 API 金鑰時用量顯示為未知。
+- **無獨立 Docker 映像檔：** 請在筆電、Nuphos 提供的電腦，或執行 `nuphos agent` 的伺服器上執行 Pi。
+- **備援：** 設定[備援執行環境](/zh-Hant/runtimes/usage-and-fallback)，在 Pi 用量耗盡或離線時自動接手。
+
+## 疑難排解
+
+<AccordionGroup>
+  <Accordion title="新增 Pi 時 Nuphos 要求安裝或更新 Node.js">
+    Pi 需要 **Node.js 22.19 或更新版本**。請從 `https://nodejs.org` 安裝或更新 Node.js 後重試。
+  </Accordion>
+  <Accordion title="Pi 沒有自動沿用我的終端機登入">
+    Nuphos 會沿用終端機的 API 金鑰、自訂供應商與預設模型，但不沿用 OAuth 登入，避免對話用掉終端機的 refresh token，因此請在 Nuphos 中登入一次。Pi 的 Nuphos 主資料夾已有的設定，或已在 Nuphos 中登出的 Pi，都不會被取代。請參閱[沿用終端機的 Pi 設定](#沿用終端機的-pi-設定)。
+  </Accordion>
+  <Accordion title="出現「The Nuphos tools could not start」">
+    請依[執行環境離線或需要登入](/zh-Hant/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start)的說明設定 `HTTPS_PROXY`、`HTTP_PROXY`、`NO_PROXY` 與 `NODE_EXTRA_CA_CERTS`。
+  </Accordion>
+</AccordionGroup>
+
+## 下一步
+
+<CardGroup cols={3}>
+  <Card title="電腦與執行環境" icon="microchip" href="/zh-Hant/runtimes/overview">
+    比較所有支援的執行環境與它們的執行位置。
+  </Card>
+  <Card title="用量上限與備援" icon="gauge-high" href="/zh-Hant/runtimes/usage-and-fallback">
+    在 Pi 用量耗盡時設定備援執行環境。
+  </Card>
+  <Card title="自訂 ACP" icon="terminal" href="/zh-Hant/agent/custom-acp">
+    在你的電腦上執行其他自訂 Agent CLI。
+  </Card>
+</CardGroup>

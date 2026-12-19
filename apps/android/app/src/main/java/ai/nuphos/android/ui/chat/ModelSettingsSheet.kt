@@ -12,6 +12,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+/** What happens to changes not applied yet, or null when there are none. The composer's Model row says the same. */
+@Composable
+internal fun pendingModelSettingsNotice(store: ModelSettingsStore): String? = when {
+    store.pending.isEmpty() -> null
+    store.error != null -> stringResource(R.string.composer_changes_not_applied)
+    store.isPreview -> stringResource(R.string.composer_updating_model)
+    else -> stringResource(R.string.composer_changes_after_reply)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSettingsSheet(store: ModelSettingsStore, onDismiss: () -> Unit) {
@@ -22,7 +31,7 @@ fun ModelSettingsSheet(store: ModelSettingsStore, onDismiss: () -> Unit) {
             Text(stringResource(R.string.composer_model), style = MaterialTheme.typography.headlineSmall)
             if (store.loading || store.saving) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (store.pending.isNotEmpty()) {
-                Text(if (store.error != null) stringResource(R.string.composer_changes_not_applied) else if (store.isPreview) stringResource(R.string.composer_updating_model) else stringResource(R.string.composer_changes_after_reply), style = MaterialTheme.typography.bodySmall)
+                Text(pendingModelSettingsNotice(store).orEmpty(), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = store::cancelPending, enabled = !store.saving) { Text(stringResource(R.string.composer_cancel_pending)) }
             }
             store.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

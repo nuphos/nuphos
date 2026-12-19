@@ -32,6 +32,7 @@ export type WorkspaceAction =
       resetHomeScroll?: boolean
     }
   | { type: 'openMainPage'; teamId: string; updater?: TabUpdater }
+  | { type: 'setBotTask'; sessionId: string | null }
   | { type: 'stepSurface'; direction: -1 | 1 }
   | { type: 'goToSurface'; index: number }
   | { type: 'forgetSession'; sessionId: string }

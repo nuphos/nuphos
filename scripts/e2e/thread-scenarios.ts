@@ -107,11 +107,12 @@ export const threadScenarios: Scenario[] = [
             `The thread's session was not created on its parent's model and fast mode: ${JSON.stringify(session)}`,
           )
         }
-        // The thread's own turns end before anything is restarted under them.
-        await until('the thread to finish its turns', async () =>
+        // The thread never reports, so after its reminder the parent is told (#7411). That turn
+        // ends before anything is restarted under it, or the pick below waits for a reply.
+        await until('the parent to hear the thread did not report', async () =>
           agentLog(stack).some(
             (entry) =>
-              entry.sessionId === turn?.sessionId &&
+              entry.sessionId === parent() &&
               entry.marker === 'E2E_DELIVERY:missing' &&
               entry.event === 'finish',
           ),

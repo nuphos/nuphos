@@ -96,6 +96,8 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         /// A web form's details asked together in that card, and the site they are entered on.
         var fields: [FormField]? = nil
         var site: String? = nil
+        /// A secret sealed for a connector: its answer is a handle, not a file.
+        var forConnector: Bool? = nil
         /// Any number of `options` may be picked.
         var multiSelect: Bool? = nil
         /// Related questions answered together; `question` is their headline.
@@ -173,8 +175,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
     var faces: [ChatFace]?
     /// A group chat's own photo, base64 WebP, which its icon shows in place of the faces.
     var groupPhoto: String?
-    /// A chat's agent members, all of them; a Bot in any chat needs no row of its own.
-    var agentSessionIds: [String]?
     /// A Bot's: whether it can reply now, as a chat's member list shows it.
     var presence: BotPresence? = nil
     /// The folder a Task works in; Tasks group under it as projects, as on Desktop.
@@ -272,7 +272,6 @@ struct AgentConversation: Codable, Identifiable, Equatable, Hashable, Sendable {
         group = try? c.decodeIfPresent(Bool.self, forKey: .group)
         faces = try? c.decodeIfPresent([ChatFace].self, forKey: .faces)
         groupPhoto = try? c.decodeIfPresent(String.self, forKey: .groupPhoto)
-        agentSessionIds = try? c.decodeIfPresent([String].self, forKey: .agentSessionIds)
         workspace = try? c.decodeIfPresent(Workspace.self, forKey: .workspace)
         avatar = try? c.decodeIfPresent(String.self, forKey: .avatar)
         avatarBackground = try? c.decodeIfPresent(String.self, forKey: .avatarBackground)
@@ -416,6 +415,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     let messagesFirstIndex: Int?
     let activeRun: ActiveRun?
     let runtimeState: JSONValue?
+    let owner: AgentConversation.Owner?
     let isOwner: Bool?
     let canManage: Bool?
     let canArchive: Bool?
@@ -481,7 +481,7 @@ struct AgentConversationDetail: Decodable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
+        case avatar, faces, groupPhoto, group, kind, messageCount, transcriptUpdatedAt, owner, isOwner, canManage, canArchive, messages, messagesFirstIndex, activeRun, runtimeState, readOnly, shareable, title, credentialAccess, credentialSource, agentRuntime, runtimeId, runtimeLabel, archivedAt, activitySeq, readSeq, watching, timelineEvents, waitingAnswers, promptSuggestion, questionsBotId
     }
 
     init(from decoder: Decoder) throws {
@@ -495,6 +495,7 @@ struct AgentConversationDetail: Decodable, Sendable {
         }
         activeRun = try? c.decodeIfPresent(ActiveRun.self, forKey: .activeRun)
         runtimeState = try c.decodeIfPresent(JSONValue.self, forKey: .runtimeState)
+        owner = try? c.decodeIfPresent(AgentConversation.Owner.self, forKey: .owner)
         isOwner = try c.decodeIfPresent(Bool.self, forKey: .isOwner)
         canManage = try c.decodeIfPresent(Bool.self, forKey: .canManage)
         canArchive = try c.decodeIfPresent(Bool.self, forKey: .canArchive)

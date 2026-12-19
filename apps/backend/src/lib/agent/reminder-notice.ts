@@ -59,6 +59,6 @@ export async function noticeFailedReminders(now: Date, notify: Notify): Promise<
       team_id: claimed.teamId,
       reason: claimed.failureReason,
     })
-    pushOwner(notify, claimed, 'Reminder not delivered', noticeText(claimed).slice(0, 240))
+    await pushOwner(notify, claimed, 'Reminder not delivered', noticeText(claimed).slice(0, 240))
   }
 }

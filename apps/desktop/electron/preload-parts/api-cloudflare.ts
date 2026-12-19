@@ -201,8 +201,6 @@ export const cloudflareApi = {
     ipcRenderer.invoke('atlas:createCloudflareD1Database', teamId, accountId, input),
   atlasGetCloudflareD1Database: (teamId: string, accountId: string, databaseId: string) =>
     ipcRenderer.invoke('atlas:getCloudflareD1Database', teamId, accountId, databaseId),
-  atlasOpenCloudflareD1InDatabases: (teamId: string, accountId: string, databaseId: string) =>
-    ipcRenderer.invoke('atlas:openCloudflareD1InDatabases', teamId, accountId, databaseId),
   atlasDeleteCloudflareD1Database: (teamId: string, accountId: string, databaseId: string) =>
     ipcRenderer.invoke('atlas:deleteCloudflareD1Database', teamId, accountId, databaseId),
   atlasListCloudflareD1Tables: (teamId: string, accountId: string, databaseId: string) =>

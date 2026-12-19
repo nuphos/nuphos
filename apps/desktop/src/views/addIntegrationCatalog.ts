@@ -16,7 +16,6 @@ import type { ConnectorCategoryId } from '../lib/connectorCategories.ts'
 // the messaging keys open the workspace settings section that owns their
 // install/pairing flows.
 export type AddIntegrationKey =
-  | 'mongodb'
   | 'aws'
   | 'gcp'
   | 'cloudflare'
@@ -45,6 +44,8 @@ export type AddIntegrationKey =
   | 'asana'
   | 'trello'
   | 'plaud'
+  | 'monid'
+  | 'google-meet'
   | 'notion'
   | 'figma'
   | 'supabase'
@@ -76,7 +77,7 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   gcp: {
     name: 'Google Cloud / Firebase',
     description: t(
-      'GKE, Compute, Cloud Run, IAM. Firebase project and app inventory through the same service account.',
+      'GKE, Compute, Cloud Run, IAM. Firebase projects, Hosting, Firestore, Auth and Remote Config through the same service account.',
     ),
   },
   cloudflare: { name: 'Cloudflare', description: t('DNS, Workers, R2, Pages, D1, KV.') },
@@ -97,7 +98,6 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   grafana: { name: 'Grafana', description: t('Dashboards, alerts & datasources.') },
   sentry: { name: 'Sentry', description: t('Error tracking.') },
   posthog: { name: 'PostHog', description: t('Product analytics & HogQL queries.') },
-  mongodb: { name: 'MongoDB', description: t('Governed queries, schemas & changes.') },
   upstash: { name: 'Upstash', description: t('Serverless Redis & Vector databases.') },
   tailscale: { name: 'Tailscale', description: t('Private WireGuard mesh network.') },
   vanta: { name: 'Vanta', description: t('Continuous compliance monitoring.') },
@@ -110,9 +110,19 @@ const ITEM_META: Record<AddIntegrationKey, { name: string; description: string }
   trello: { name: 'Trello', description: t('Boards, lists, cards and comments.') },
   asana: { name: 'Asana', description: t('Tasks & projects.') },
   plaud: { name: 'Plaud', description: t('Recordings, transcripts & summaries.') },
+  monid: {
+    name: 'Monid',
+    description: t(
+      'Web search, scraping, and data enrichment endpoints on your team’s included budget.',
+    ),
+  },
+  'google-meet': {
+    name: 'Google Meet',
+    description: t('Join live Google Meet calls with your Bots and auto-join from your calendar.'),
+  },
   notion: { name: 'Notion', description: t('Pages, databases & docs.') },
   figma: { name: 'Figma', description: t('Design files, frames & comments.') },
-  supabase: { name: 'Supabase', description: t('Projects, tables, logs & read-only SQL.') },
+  supabase: { name: 'Supabase', description: t('Projects, tables, logs, SQL & Edge Functions.') },
   vercel: { name: 'Vercel', description: t('Projects, deployments, logs & domains.') },
   canva: { name: 'Canva', description: t('Designs, folders, assets & comments.') },
   resend: { name: 'Resend', description: t('Send transactional email.') },
@@ -146,13 +156,13 @@ const ALIASES: Partial<Record<AddIntegrationKey, string>> = {
   huawei: '華為雲 华为云 hw',
   'onprem-k8s': 'on-premise self-hosted air-gapped',
   betterstack: 'logtail',
-  mongodb: 'mongo',
   tailscale: 'vpn',
   vanta: 'soc2 soc 2',
   secureframe: 'soc2 soc 2',
   sonarqube: 'sonar',
   posthog: 'hogql product analytics',
   plaud: 'meeting notes recordings transcripts notepin',
+  'google-meet': 'meet video call conference transcript calendar auto join recall',
   figma: 'design ui mockup prototype frames',
   supabase: 'postgres sql database',
   vercel: 'deploy hosting nextjs',

@@ -1,15 +1,19 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { useAgentRuntimeStates } from '../../lib/agentRuntimeStates'
+import { entityRefQuery } from '../../lib/query/entityRefs'
 import { queryKeys } from '../../lib/query/keys'
 import { runtimeTurnActive } from '../../lib/runtimeExecution'
 import { useAgentSessions } from '../sidebar/agentSessions'
 
-import { botWorkOf, workSince } from './botWork'
+import { botChatFallbackWorking, botDescendantIds, botWorkOf, workSince } from './botWork'
+import { entityRefsOf } from './entityRefParts'
 
-import type { BotWork } from './botWork'
+import type { AgentPersistedMessage, ChannelAgent } from '../../api'
+import type { ResolvedEntityRef } from '../../api/entity-ref-types'
 import type { Run } from '../sidebar/bot-activity'
+import type { BotWork } from './botWork'
 
 /**
  * What the Bot of this chat is doing, read as its sidebar row reads it: the
@@ -39,6 +43,73 @@ export function useBotWork(
   )
 
   return { work, since: workSince(work, bot) }
+}
+
+const isRunningTaskEntity = (data: ResolvedEntityRef | undefined): boolean =>
+  data?.accessible === true && data.kind === 'thread' && !data.bot && data.status === 'running'
+
+function agentForBot(
+  botId: string,
+  agents: ChannelAgent[],
+  conversation: Run['conversation'] | undefined,
+): ChannelAgent {
+  return (
+    agents.find((agent) => agent.sessionId === botId) ?? {
+      sessionId: botId,
+      title: conversation?.title ?? '',
+      ownerId: conversation?.owner?.id ?? '',
+      avatar: conversation?.avatar,
+      avatarBackground: conversation?.avatarBackground,
+      provider: conversation?.agentRuntime,
+    }
+  )
+}
+
+/**
+ * The Bot to show in the chat's compact fallback working line ("Handling it"),
+ * or undefined when the chat is not a 1:1 Bot chat, nothing is actively running,
+ * or the chat already renders a live thinking/working line or bottom running Task card.
+ */
+export function useBotChatFallback(
+  teamId: string,
+  channelId: string,
+  botId: string | undefined,
+  agents: ChannelAgent[] | null,
+  messages: AgentPersistedMessage[],
+): ChannelAgent | undefined {
+  const sessions = useAgentSessions(teamId).data
+  const states = useAgentRuntimeStates()
+  const latestMessage = messages.at(-1)
+  const latestThreadRefs =
+    botId && agents && latestMessage
+      ? entityRefsOf(latestMessage).filter((ref) => ref.kind === 'thread')
+      : []
+  const resolvedLatestThreads = useQueries({
+    queries: latestThreadRefs.map((ref) => entityRefQuery(teamId, ref)),
+  })
+
+  if (!botId || !agents) return undefined
+  const run = (conversation: Run['conversation']): Run => ({
+    conversation,
+    runtimeState: states.get(conversation.sessionId),
+  })
+  const list = sessions ?? []
+  const conversation = list.find((row) => row.sessionId === botId)
+  const kidIds = botDescendantIds(list, botId)
+  const kids = list.filter((row) => kidIds.has(row.sessionId)).map(run)
+  const botAgent = agentForBot(botId, agents, conversation)
+
+  return botChatFallbackWorking({
+    bot: conversation && run(conversation),
+    kids,
+    botPresenceState: botAgent.presence?.state,
+    channelId,
+    hasBottomRunningTaskCard: resolvedLatestThreads.some((result) =>
+      isRunningTaskEntity(result.data),
+    ),
+  })
+    ? botAgent
+    : undefined
 }
 
 /** The list polls every 4 s; while the Bot's turn runs, its end lists again at once, so the

@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
@@ -14,6 +16,10 @@ const TEAM = new ObjectId()
 const OTHER_TEAM = new ObjectId()
 const MEMBER = new ObjectId().toHexString()
 const BINDING = new ObjectId()
+const SKILL_SCRIPT = resolve(
+  import.meta.dir,
+  '../../lib/agent/builtin-skills/skills/trello/scripts/composio.sh',
+)
 let selected: string[] | undefined
 let allowList: string[] | undefined
 let calls: { url: string; body: unknown }[]
@@ -85,9 +91,7 @@ afterEach(() => {
   Object.assign(config.byos.composio, saved)
 })
 
-function execute(
-  body: unknown = { tool: 'TRELLO_GET_MEMBERS_BOARDS_BY_ID_MEMBER', arguments: { idMember: 'me' } },
-) {
+function buildApp() {
   const app = new Hono<{ Variables: AgentVars }>()
 
   app.onError(errorHandler)
@@ -97,9 +101,16 @@ function execute(
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
+  app.route('/teams/:teamId/trello-integrations/:integrationId', trelloScoped)
   app.route('/trello-integrations/:integrationId', trelloScoped)
 
-  return app.request(`/trello-integrations/${BINDING.toHexString()}/execute`, {
+  return app
+}
+
+function execute(
+  body: unknown = { tool: 'TRELLO_GET_MEMBERS_BOARDS_BY_ID_MEMBER', arguments: { idMember: 'me' } },
+) {
+  return buildApp().request(`/trello-integrations/${BINDING.toHexString()}/execute`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -127,7 +138,7 @@ describe('session-scoped Trello execution', () => {
     },
   )
   test('denies member access removed after selection', async () => {
-    allowList = []
+    allowList = ['another-member', 'someone-else']
     expect((await execute()).status).toBe(403)
     expect(calls).toHaveLength(0)
   })
@@ -152,5 +163,45 @@ describe('session-scoped Trello execution', () => {
     remoteStatus = 'EXPIRED'
     expect((await execute()).status).toBe(403)
     expect(calls).toHaveLength(1)
+  })
+  test('runs skills/trello/scripts/composio.sh end-to-end over local HTTP', async () => {
+    const app = buildApp()
+    const server = Bun.serve({ port: 0, fetch: (req) => app.fetch(req) })
+
+    try {
+      const env = {
+        ...process.env,
+        NUPHOS_BACKEND_URL: `http://127.0.0.1:${String(server.port)}`,
+        NUPHOS_SESSION_ID: 'fixture-session',
+        NUPHOS_TOKEN: 'fixture-session-token',
+      }
+      const okProc = Bun.spawn(
+        ['bash', SKILL_SCRIPT, TEAM.toHexString(), BINDING.toHexString(), 'TRELLO_ADD_BOARDS'],
+        {
+          env,
+          stdin: new Response(JSON.stringify({ name: 'Sprint Board' })),
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
+      )
+      const [okExit, okOut] = await Promise.all([okProc.exited, new Response(okProc.stdout).text()])
+
+      expect(okExit).toBe(0)
+      expect(JSON.parse(okOut)).toEqual({ successful: true, data: [{ id: 'fixture-board' }] })
+
+      const refusedProc = Bun.spawn(
+        ['bash', SKILL_SCRIPT, TEAM.toHexString(), BINDING.toHexString(), 'TRELLO_ADD_WEBHOOKS'],
+        {
+          env,
+          stdin: new Response(JSON.stringify({})),
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
+      )
+
+      expect(await refusedProc.exited).not.toBe(0)
+    } finally {
+      await server.stop(true)
+    }
   })
 })

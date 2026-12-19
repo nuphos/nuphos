@@ -74,3 +74,40 @@ test('a secret-only edit keeps the original client ID when the query refreshes',
     client.clear()
   }
 })
+
+test('the card names every Google tool members connect through the client', async () => {
+  const { GOOGLE_PROVIDERS } = await import('../../types')
+  const { nameOf } = await import('./personalCredentials')
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  const container = document.createElement('div')
+  const root = createRoot(container)
+
+  notifyManager.setScheduler(queueMicrotask)
+  try {
+    for (const [team, data] of [
+      [
+        { id: 'admin', name: 'Fixture', role: 'ADMINISTRATOR' as const },
+        { clientId: null, composio: true },
+      ],
+      [{ id: 'configured', name: 'Fixture', role: 'VIEWER' as const }, { clientId: 'saved' }],
+      [
+        { id: 'optional', name: 'Fixture', role: 'VIEWER' as const },
+        { clientId: null, composio: true },
+      ],
+    ] as const) {
+      client.setQueryData(queryKeys.teamGoogleClient(team.id), data)
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <GoogleOAuthClientCard team={team} />
+          </QueryClientProvider>,
+        )
+      })
+      for (const provider of GOOGLE_PROVIDERS)
+        assert.ok(container.textContent?.includes(nameOf(provider)), `${team.id}: ${provider}`)
+    }
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
+  }
+})

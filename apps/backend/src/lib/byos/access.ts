@@ -55,10 +55,20 @@ export function createBinderOnlyAccess(userId: string, now = new Date()): Bindin
   }
 }
 
+/**
+ * A binding as one of its two types: its owner's personal one, or shared with
+ * the team. An older list reads as what retire-binding-member-lists turns it
+ * into: shared when it names anyone besides its owner, or several members
+ * without one, and otherwise its one member's own. An emptied list with no
+ * owner is no one's, so it reads as shared, though no one can use it.
+ */
 export function accessView(access: BindingAccess | undefined): BindingAccessView {
   return {
-    memberAllowList: normalizeAllowList(access?.memberAllowList),
-    ownerUserId: access?.ownerUserId ?? null,
+    memberAllowList:
+      isPrivateAccess(access) && bindingOwner(access)
+        ? normalizeAllowList(access?.memberAllowList)
+        : ['*'],
+    ownerUserId: bindingOwner(access) ?? null,
     updatedAt: access?.updatedAt ?? null,
     updatedBy: access?.updatedBy ?? null,
   }
@@ -107,32 +117,43 @@ export function bindingOwner(access: BindingAccess | undefined): string | undefi
   return list.length === 1 && list[0] !== '*' ? list[0] : undefined
 }
 
-/** Admins and the binding's owner may see who it is shared with. */
-export function canViewAccess(
-  access: BindingAccess | undefined,
+/**
+ * Everyone in the team sees a shared binding; only its owner sees a personal
+ * one. Admins get no exception. An emptied list with no owner belongs to no
+ * one, so everyone sees it, no one can use it, and an Admin can disconnect it.
+ */
+export function canSeeBinding(access: BindingAccess | undefined, userId: string): boolean {
+  return !isPrivateAccess(access) || (bindingOwner(access) ?? userId) === userId
+}
+
+/** The bindings in `items` that `canSeeBinding` lets this member see. */
+export function visibleBindings<T extends { access?: BindingAccess }>(
+  items: readonly T[] | undefined,
   userId: string,
-  teamRole: string | undefined,
-): boolean {
-  return teamRole === 'ADMINISTRATOR' || bindingOwner(access) === userId
+): T[] {
+  return (items ?? []).filter((item) => canSeeBinding(item.access, userId))
+}
+
+/** Only the member who connected a binding may switch it between personal and shared. */
+export function canEditAccess(access: BindingAccess | undefined, userId: string): boolean {
+  return bindingOwner(access) === userId
 }
 
 /**
- * Its owner manages a private binding; after sharing, only admins manage it.
- * An admin cannot change another member's private binding.
+ * Its owner may disconnect a personal binding, and an admin a shared one or
+ * one with no owner. Otherwise an admin could disconnect a member's personal
+ * cloud binding and connect the same role again as their own.
  */
-export function canEditAccess(
+export function canDisconnectBinding(
   access: BindingAccess | undefined,
   userId: string,
   teamRole: string | undefined,
 ): boolean {
   const owner = bindingOwner(access)
 
-  if (owner === userId && isPrivateAccess(access)) return true
-  if (teamRole !== 'ADMINISTRATOR') return false
-  // A list emptied before owners were kept is nobody's to protect.
-  const unowned = !owner && normalizeAllowList(access?.memberAllowList).length === 0
+  if (isPrivateAccess(access) && owner) return owner === userId
 
-  return unowned || !isPrivateAccess(access)
+  return teamRole === 'ADMINISTRATOR'
 }
 
 /**

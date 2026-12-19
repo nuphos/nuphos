@@ -153,10 +153,6 @@ export function pageLocationForNavigation(
       return pageLocation(
         `/teams/${pathSegment(scope.teamId)}/infra/uptime-kuma/${pathSegment(scope.instanceId)}/${sectionSegment('uptime-kuma', active)}`,
       )
-    case 'database-connection':
-      return pageLocation(
-        `/teams/${pathSegment(scope.teamId)}/infra/mongodb/${pathSegment(scope.connectionId)}/${sectionSegment('mongodb', active)}`,
-      )
     case 'compliance-integration': {
       const base = `/teams/${pathSegment(scope.teamId)}/compliance/${pathSegment(scope.provider)}/${pathSegment(scope.integrationId)}/tests`
 

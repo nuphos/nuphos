@@ -125,7 +125,7 @@ class ConversationCopyMenuDeviceTest {
 
     @Test fun aMenuShowsCopyItemsOnATask() {
         render("synthetic-task", bot = false)
-        compose.onAllNodesWithText("Share").assertCountEquals(0)
+        compose.onAllNodesWithText("Add people").assertCountEquals(0)
         compose.onNodeWithText("Copy link").assertIsDisplayed()
         compose.onNodeWithText("Copy task ID").assertIsDisplayed()
         compose.onNodeWithText("Copy Bot ID").assertDoesNotExist()

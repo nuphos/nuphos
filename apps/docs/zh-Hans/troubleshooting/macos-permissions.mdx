@@ -28,6 +28,7 @@ description: "开启屏幕录制和辅助功能，这样你就能从手机或另
   </Step>
   <Step title="允许辅助功能">
     在**辅助功能**旁边选择**允许**。在系统设置中打开 **Nuphos** 旁边的开关。
+    在 macOS 27.3 及以上版本中，macOS 接着会显示一个需要逐张卡片确认的警告。请参见 [macOS 弹出数据保护警告时](#macos-弹出数据保护警告时)。
   </Step>
   <Step title="如果 macOS 提示，请重新打开 Nuphos">
     macOS 可能会要求你退出并重新打开 Nuphos。请选择**退出并重新打开**，或按 **⌘Q**，然后再次打开 Nuphos。
@@ -42,6 +43,36 @@ description: "开启屏幕录制和辅助功能，这样你就能从手机或另
 当页面显示**这台 Mac 已可以被控制**时，就说明已经生效。
 
 如果你选择了**稍后**，下次有人首次打开这台 Mac 的屏幕时，Nuphos 会再次询问。你也可以随时按照下面的步骤操作。
+
+## macOS 弹出数据保护警告时
+
+在 macOS 27.3 及以上版本中，在**辅助功能**列表中打开 Nuphos 后，macOS 可能会再弹出一个名为 **System & App Protection Override** 的窗口。Nuphos 中这项权限仍然叫做**辅助功能**，只有 macOS 的窗口使用这个新名称。
+
+<Note>
+  macOS 窗口的文字会按你的系统语言显示。本节使用英文界面的名称，中文界面中的名称可能不同。
+</Note>
+
+窗口会显示警告“Your Mac will not be able to protect your data from "Nuphos".”，下方列出这台 Mac 上的数据与 App 卡片，例如你的信息、照片与视频，以及你安装的敏感 App。
+
+<Steps>
+  <Step title="在每张卡片上选择 OK">
+    在每张卡片右侧选择 **OK**。请向下滚动，直到确认完所有卡片。
+  </Step>
+  <Step title="允许覆盖">
+    确认完所有卡片后，窗口底部的 **Allow System & App Protection Override** 才能使用。请选择它。如果 macOS 要求，请输入 Mac 的密码或使用触控 ID。
+  </Step>
+  <Step title="回到 Nuphos">
+    **辅助功能**这一行现在会显示**开启**。
+  </Step>
+</Steps>
+
+### macOS 为什么会显示这个警告
+
+为了让你从手机或另一台电脑控制这台 Mac，Nuphos 需要向其他 App 发送点击和按键。能做到这一点的 App 可以像你一样打开任何 App 并在其中操作，因此 macOS 无法再用它的数据保护机制阻挡这个 App。卡片列出的就是这台 Mac 上受影响的数据与 App。Nuphos 使用这项权限向这台 Mac 发送点击和按键。
+
+### 什么时候可以跳过
+
+如果你只使用 Nuphos 提供的电脑，或者你的 Bot 只需要在这台 Mac 上运行命令和处理文件，就不需要这项权限。请在设置页面选择**稍后**，并让开关保持关闭。下次有人首次打开这台 Mac 的屏幕时，Nuphos 会再次询问，你也可以随时在**辅助功能**列表中关闭 Nuphos。
 
 ## 列表中没有 Nuphos
 

@@ -88,8 +88,8 @@ const shareButton = (container: { querySelectorAll: (s: string) => Iterable<unkn
     (button) => button.textContent === 'Share',
   )
 
-test('someone who manages a computer shares it from its row in one click', async () => {
-  const { container, unmount } = await mount('manage')
+test('the owner shares a computer from its row in one click', async () => {
+  const { container, unmount } = await mount('owner')
   const button = shareButton(container)
 
   try {
@@ -111,12 +111,13 @@ test('someone who manages a computer shares it from its row in one click', async
   }
 })
 
-test('someone who only uses a computer gets no Share button', async () => {
-  const { container, unmount } = await mount('use')
+for (const access of ['manage', 'use'] as const)
+  test(`someone it is shared with, read as '${access}', gets no Share button`, async () => {
+    const { container, unmount } = await mount(access)
 
-  try {
-    assert.equal(shareButton(container), undefined)
-  } finally {
-    await unmount()
-  }
-})
+    try {
+      assert.equal(shareButton(container), undefined)
+    } finally {
+      await unmount()
+    }
+  })

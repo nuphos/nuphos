@@ -17,6 +17,8 @@ xcodebuild -project nuphos-ios.xcodeproj -scheme nuphos-ios -configuration Debug
 
 The UI tests (`nuphos-iosUITests`) take about three hours serially, so they do not run on every pull request.
 `.github/workflows/ios-ui.yml` runs all of them every night on `main`, and on any branch you dispatch it on.
+An approved pull request that changes iOS navigation, lists, the toolbar or the UI tests runs only the smoke
+suites and the suites whose files it adds or changes, listed in `scripts/ios-ui-pr-tests.mjs`.
 A failed test fails the job, and a failed nightly run opens or updates an issue listing the failed tests.
 When a change affects iOS screens or the UI tests themselves, run it on the pull request's branch and link the run:
 
@@ -80,7 +82,9 @@ bash tests/sync-strings.sh build
 node ../../scripts/fill-mobile-locales.mjs ios
 ```
 
-Commit `Shared/Localizable.xcstrings` with the change: CI fails when the catalog does not match the code, and `tests/run.sh` fails when a string is missing any of the languages. Mark text that must stay as written, such as a format or an example value, as not translatable in the catalog.
+The Apple Watch app has its own catalog, `WatchDevelopment/Watch/Localizable.xcstrings`, and follows the watch's system language. `tests/sync-strings.sh` syncs both from the same build. Watch text that depends on a wire id (a problem, a hint, an input error) lives in `WatchDevelopment/Watch/Texts.swift`; the few strings the phone builds for the watch (plan summary, attachment and desktop notes) use the phone catalog and follow the phone's language.
+
+Commit both catalogs with the change: CI fails when a catalog does not match the code, and `tests/run.sh` fails when a string is missing any of the languages. Mark text that must stay as written, such as a format or an example value, as not translatable in the catalog.
 
 If you cannot write all eight languages, run the fill script for what Desktop already has, add the rest in English for now, and ask for translations in the pull request; a follow-up commit on the same branch fills them before it merges.
 

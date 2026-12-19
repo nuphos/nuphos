@@ -50,6 +50,9 @@ data class Team(
     val isAdministrator: Boolean
         get() = role == "ADMINISTRATOR" || isOwner == true
 
+    /** Whether the viewer may change the team's shared content, rather than only look at it. */
+    val canEdit: Boolean get() = isAdministrator || role == "EDITOR"
+
     companion object {
         val preview = Team(id = "64b5f1c2e4b0a1d2c3e4f5a6", name = "Zeabur", isOwner = true)
     }
@@ -88,7 +91,8 @@ data class TeamMembersEnvelope(val members: List<TeamMember> = emptyList())
 enum class HomePage(val title: String, val route: String) {
     Chats("Bots", "chats"),
     Agent("Tasks", "agent"),
-    Inbox("Inbox", "inbox");
+    Inbox("Inbox", "inbox"),
+    Boards("Boards", "boards");
 
     companion object {
         fun fromRoute(raw: String?): HomePage = entries.firstOrNull { it.route == raw } ?: Agent

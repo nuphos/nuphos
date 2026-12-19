@@ -85,12 +85,6 @@ export const cloudflareAppsChannels = {
     accountId: string,
     databaseId: string,
   ) => atlas.getCloudflareD1Database(teamId, accountId, databaseId),
-  'atlas:openCloudflareD1InDatabases': (
-    _e: unknown,
-    teamId: string,
-    accountId: string,
-    databaseId: string,
-  ) => atlas.openCloudflareD1InDatabases(teamId, accountId, databaseId),
   'atlas:deleteCloudflareD1Database': (
     _e: unknown,
     teamId: string,

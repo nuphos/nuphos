@@ -49,9 +49,10 @@ If the grant is revoked in Canva, Composio keeps listing the connection as
 Nuphos answers `403 canva_reconnect_required`. Only connecting Canva again
 recovers; disconnecting the old binding also deletes its Composio connection.
 
-The binding starts with an allow-list containing only the authorizing member.
-Administrators can change the list in the connector's access editor. An allowed
-member must also select the binding in the agent's credential picker; new
+The binding starts as the authorizing member's personal connector, unless the
+connect request shares it with the team. Only that member can switch it between
+personal and shared. A member who can use it
+must also select the binding in the agent's credential picker; new
 sessions leave Canva unselected.
 
 The built-in `canva` skill calls the session-scoped execute route

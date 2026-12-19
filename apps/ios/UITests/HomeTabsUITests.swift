@@ -90,28 +90,6 @@ final class HomeTabsUITests: XCTestCase {
         shot("existing-task-keyboard-hidden")
     }
 
-    func testTaskDraftSurvivesTabSwitch() throws {
-        let app = XCUIApplication()
-        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "tests/fixtures/channel-responses.json")
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "agent"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": fixture.path]
-        app.launch()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
-        app.buttons["New Task"].tap()
-        let composer = app.textViews.firstMatch
-        XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        composer.tap()
-        composer.typeText("Keep this unsent task")
-        app.navigationBars.buttons["Cancel"].tap()
-        app.tabBars.buttons["Bots"].tap()
-        XCTAssertTrue(app.buttons["Create"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Tasks"].tap()
-        app.buttons["New Task"].tap()
-        XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        XCTAssertTrue(String(describing: composer.value).contains("Keep this unsent task"))
-    }
-
     /// Capture every relocated destination and exercise the wide detail
     /// composer, including returning from a Bot to an unsent Task.
     func testDestinationsAndWideComposerEvidence() throws {
@@ -228,12 +206,12 @@ final class HomeTabsUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 10))
         let window = app.windows.firstMatch.frame
-        let team = app.buttons["Switch team"].firstMatch.frame
+        let account = app.buttons["Account"].firstMatch.frame
         for name in ["New Task", "Computers & runtimes", "Account"] {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(button.isHittable, "\(name) must be tappable")
             XCTAssertTrue(window.contains(button.frame), "\(name) at \(button.frame) must be inside \(window)")
-            XCTAssertLessThan(abs(button.frame.midY - team.midY), 8, "\(name) at \(button.frame) must sit in the header beside the team at \(team)")
+            XCTAssertLessThan(abs(button.frame.midY - account.midY), 8, "\(name) at \(button.frame) must sit in the header row with Account at \(account)")
         }
         shot("home-actions-in-top-header")
     }

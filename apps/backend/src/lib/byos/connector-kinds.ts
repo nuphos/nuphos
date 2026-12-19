@@ -24,6 +24,7 @@ export const CONNECTOR_KIND_COLLECTIONS = {
   vanta: 'vanta-integrations',
   secureframe: 'secureframe-integrations',
   resend: 'resend-integrations',
+  monid: 'monid-integrations',
   grafana: 'grafana-instances',
   sonarqube: 'sonarqube-integrations',
   notion: 'notion-integrations',

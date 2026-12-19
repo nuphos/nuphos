@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -107,4 +108,31 @@ test("an agent instance's files are read from its own workspace, an unknown inst
     // The default agent's root holds no such file: the instance is not read from it.
     assert.equal((await send(LocalFileStream.open(state)!, 'box-check.md')).error, 'file_not_found')
     assert.equal(LocalFileStream.open(state, 'i-2'), null)
+  }))
+
+test('forwards sessionHomeEpoch so restored Tasks preview files in their generation home', () =>
+  fixture(async (root) => {
+    const sessionId = `epoch-test-${String(Date.now())}`
+    const hash = createHash('sha256').update(sessionId).digest('hex')
+    const home = join(homedir(), '.nuphos', 'session-homes', `${hash}.g-2`)
+
+    await mkdir(home, { recursive: true })
+    try {
+      const note = join(home, 'note.md')
+
+      await writeFile(note, 'epoch-2')
+      const result = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const stream = new LocalFileStream(root)
+
+        stream.addEventListener('open', () =>
+          stream.send(JSON.stringify({ path: note, sessionId, sessionHomeEpoch: 2 })),
+        )
+        stream.addEventListener('message', ({ data }) => resolve(JSON.parse(String(data))))
+        stream.addEventListener('close', () => reject(new Error('closed without a result')))
+      })
+
+      assert.equal(Buffer.from(String(result.data), 'base64').toString(), 'epoch-2')
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
   }))

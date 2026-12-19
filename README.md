@@ -281,6 +281,33 @@ lives on its own branch, so `workflow_dispatch` cannot start it:
 - Delete the workflow file once the evidence is captured, and the branch with
   it. A leftover workflow keeps firing on later pushes.
 
+### Android UI
+
+Android draws its UI by hand on Compose foundation and takes its look from
+`NuphosTheme`, with iOS as the visual reference. Material is a reference for
+interaction and structure only. Most existing screens still use Material and
+move over screen by screen (#7372). These rules apply to new UI and to UI a
+change rewrites.
+
+- Style comes only from `NuphosTheme` and `ui/theme`. Take values from
+  `NuphosTheme.colors`, `.shapes` and `.type`, `NuphosRadius`, `NuphosMotion`,
+  `IosText`, `IosColor.outline` and `.chartSeries`, and the `Local*` values
+  `NuphosTheme` provides that `NuphosTheme.colors` doesn't cover, not from
+  `MaterialTheme`. Don't rely on the default colors, shapes, type,
+  ripple, elevation or motion of a Material component.
+- Every hand-drawn element is a shared component in `ui/components`
+  (`apps/android/app/src/main/java/ai/nuphos/android/ui/components`). Screens
+  compose these components and layout containers, and don't draw their own
+  surfaces, borders or text styles. Some existing components there still
+  build on Material and migrate under #7372 too, so don't copy them as a
+  pattern.
+- When a component doesn't exist yet, build it to match iOS, including
+  menus, sheets, dialogs, fields, top bars and navigation bars. Don't start
+  from a Material component such as `DropdownMenu`, `ModalBottomSheet`,
+  `AlertDialog`, `TextField` or `TopAppBar` and restyle it.
+- Follow Material for behavior that has no visual opinion, such as
+  accessibility semantics, back handling, insets, focus and gestures.
+
 ### Backend environment variables
 
 `apps/backend/src/config.ts` and the section files under

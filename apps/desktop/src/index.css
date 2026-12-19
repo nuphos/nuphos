@@ -2626,3 +2626,17 @@ html.light .workspace-desk {
 .t-bot-start .t-stagger-line {
   transition-delay: calc(var(--stagger-stagger) * var(--line, 0));
 }
+
+/* Point and Ask's Sent notice: a bar that runs out before the notice goes (SentCard). */
+@keyframes point-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.point-countdown {
+  animation: point-countdown 6s linear forwards;
+}

@@ -5,7 +5,7 @@
     <string name="team_role_viewer">檢視者</string>
     <string name="team_role_summary_administrator">可執行編輯者的所有操作，並管理成員、整合和團隊設定。</string>
     <string name="team_role_summary_editor">可編輯團隊共用的內容並使用團隊憑證，但不能連接整合或管理成員。</string>
-    <string name="team_role_summary_viewer">可以查看團隊的內容、與 Bot 對話，並對資料庫執行唯讀查詢，但不能編輯共用內容，也不能使用雲端、Kubernetes 或 Git 憑證。</string>
+    <string name="team_role_summary_viewer">可以查看團隊的內容並與 Bot 對話，但不能編輯共用內容，也不能使用雲端、Kubernetes 或 Git 憑證。</string>
     <string name="team_role_learn_more">了解更多</string>
     <string name="team_role_change_confirm">要將 %1$s 變更為%2$s嗎？%3$s</string>
 </resources>

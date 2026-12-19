@@ -43,12 +43,88 @@ You’ll know it worked when the Bot appears under **Bots** and its chat opens.
 
 <Tip>
   The **+** menu next to **Bots** also has **Start from a template…**, to
-  start from a ready-made Bot, and **Import from Grok Bot…**, to bring your
-  Bots over. You can also turn an existing Task into a Bot at
-  any time — see [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
+  start from a ready-made Bot (see [Start from a template](#start-from-a-template)),
+  and **Import from Grok Bot…**, to bring your Bots over. You can also turn an
+  existing Task into a Bot at any time — see
+  [Turn a Task into a Bot](/use/tasks#turn-a-task-into-a-bot).
 </Tip>
 
 If you haven’t connected a **runtime** yet, **Create** asks you to **Connect a runtime** first. A runtime is the AI coding agent, such as Claude Code or Codex, that does the work on a computer. See [Runtimes](/runtimes/overview).
+
+## Start from a template
+
+A template is a ready-made Bot for a common job, with its instructions already
+written. Each template adds one Bot. It belongs to you, and you can change it
+like any Bot you created yourself.
+
+<Steps>
+  <Step title="Open the templates">
+    In the sidebar, select **+** next to **Bots**, then select **Start from a
+    template…**. If you don’t have a Bot yet, select **Start from a template**
+    instead.
+  </Step>
+  <Step title="Find a template">
+    Templates are grouped by category. Type in **Search templates** to filter
+    them by name, category, description, author or the tools they use. A check
+    badge next to a name marks an official template.
+  </Step>
+  <Step title="Review it">
+    Select a template. The **Use this template** window shows who made it, what
+    the Bot is for and **What it does**. **Integrations** lists the tools it
+    uses, each marked **Required** or **Optional**, or says **None needed**.
+  </Step>
+  <Step title="Choose where it runs">
+    Pick a runtime in **Runtime**. If the window says **No runtime yet**, add a
+    computer in **Settings** → **Computers** first.
+  </Step>
+  <Step title="Add it">
+    Select **Add Bot**.
+  </Step>
+</Steps>
+
+You’ll know it worked when the new Bot appears under **Bots** and its chat opens.
+
+## Have several Bots work together
+
+To have several Bots work on one project, give each Bot its own job and put
+them in one Group Chat.
+
+<Steps>
+  <Step title="Add each Bot">
+    Add every Bot you need, from a template or with **New Bot**. Tell each one
+    its job in its own chat, for example “You plan the work” or “You review
+    every draft.”
+  </Step>
+  <Step title="Create the Group Chat">
+    Select **+** next to **Bots**, then select **New Group Chat**. Pick the
+    Bots and any teammates who should join, then select **Create**.
+  </Step>
+  <Step title="Point messages at a Bot">
+    In the chat, type **@** and pick a Bot’s name to point a message at it, or
+    say which Bot should answer.
+  </Step>
+</Steps>
+
+You’ll know it worked when the new chat opens with every Bot you picked in it.
+
+Every Bot in a Group Chat reads every message and decides for itself whether to
+reply, and Bots can answer each other. You can add your own Bots and teammates’
+public Bots. See [Group Chats](/team/group-chats) for how Bots behave there and
+who can see the chat.
+
+## Your Bot’s personality
+
+A Bot talks in the personality you pick. Choose one in **Personality** when you create the Bot with **New Bot** in the Desktop app, and change it any time in **Edit Bot**. A Bot made this way starts on **Gentle**. A Bot made in the iOS or Android app, with the CLI, or by another Bot starts without a personality section, and **Personality** shows **No personality set** until you pick a style.
+
+- **Gentle**: warm, plain and polite. It never teases.
+- **Professional**: courteous and exact, like an executive assistant.
+- **Concise**: the shortest reply that is still complete.
+- **Coach**: encouraging, and keeps you moving on the next step.
+- **Cheeky**: playful and teasing, with the facts kept right.
+
+To change it later, open the Bot’s details, select **Edit Bot**, and pick a style in **Personality** on the **General** page. The personality section of the Bot’s instructions is rewritten at once, which you can see in **Advanced**. Select **Save** and the Bot follows it from its next turn. The rest of the instructions stay as they are.
+
+If you edit the personality section by hand in **Advanced**, **Personality** shows **Custom**. Picking a style then replaces that section from its heading to the end of the instructions, so keep your own rules above it. A Bot without a personality section gets one added at the end. You can also ask the Bot in its chat to change its tone.
 
 ## Pick a runtime and a model
 
@@ -91,11 +167,60 @@ Ask for anything you’d ask a teammate. For bigger jobs, the Bot starts a Task 
 
 When the Bot needs a decision from you, the question waits in your [Inbox](/use/inbox).
 
+### Notifications
+
+Replies to your messages and Inbox answers notify your phone as usual. Background turns that a Trigger, delegated Task report, scheduled task, or linked resource starts stay quiet when they finish normally — the Bot still notifies you on failures, approvals, plans, channel posts, or questions that haven’t already notified you in chat.
+
+Tasks a Bot delegates in the background do not send push notifications or appear in Live Activities; the Bot reports back to you in its chat when something needs your attention, and any reminder scheduled in a delegated Task notifies through the Bot’s chat instead.
+
+### Call a Bot by voice
+
+In the Desktop app, an empty message box in a direct chat with a Bot shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Bot out loud.
+
+- **During the call:** a bar above the message box shows the Bot’s avatar, who is talking, how long the call has run, **Mute**, and **End call**.
+- **Ask for work:** your spoken requests and the Bot’s full replies appear in the chat once the call ends, keeping the transcript calm while you talk. When your Bot needs a decision or approval, its card stays answerable in the chat during the call.
+- **Public and offline Bots:** you can call your own Bots and teammates’ online public Bots in direct chats. Group Chats don’t support voice calls. When a Bot is offline or its runtime cannot reply (for example, it needs to sign in), the Call button is disabled with the reason in its tooltip; if the Bot goes offline mid-call, any pending request fails cleanly with a notice in the call bar.
+- **One call per window & minutes:** live voice shares the same per-window call behavior, monthly minutes, and self-hosted `GEMINI_API_KEY` setup as [Call a Task by voice](/use/tasks#call-a-task-by-voice).
+
 ### Open a Bot’s full session and earlier messages
 
 A Bot’s direct chat shows your conversation with the Bot, while the Bot’s underlying session holds its full step-by-step work log — and, if you turned a Task into this Bot, all of that Task’s earlier messages.
 
 To open it, select the **Bot’s name at the top** of the chat (or press **⌘I** / **Ctrl+I** on desktop) to open **Bot details**, then select **Task** (tooltip **Open session**). When the Bot is working, selecting the status pill next to its name opens the same session.
+
+### Check on Tasks your Bot delegates
+
+For bigger jobs, your Bot hands the work to a Task and keeps its chat free for you. The Task works in the background. It doesn’t post in the chat, send push notifications or appear in Live Activities. You hear from the Bot again when it reports back, or when a question for you reaches your [Inbox](/use/inbox).
+
+To see how that work is going in the Desktop app:
+
+- **Status pill:** next to the Bot’s name at the top of its chat, the pill reads **Waiting on 1 Task:** followed by the Task’s name, and shows how long it has been working. It reads **Working in the background** when the Bot works without a Task, and **Needs your input** when a question waits for you. Select the pill to open the Bot’s full session, or, for a question, to go to its card in the chat or in your Inbox.
+- **Sidebar:** the Bot’s Tasks are folded under the Bot. Select the arrow on the Bot’s row (**Show sub-tasks**) to list them, then select a Task to open it.
+- **Bot details:** select the Bot’s name at the top of its chat to open **Bot details**. **Sub-tasks** lists the Tasks the Bot started. Select one to open it.
+- **Task cards:** when the Bot names a Task in a message, the message shows it as a card with the Task’s current state. Select the card to open the Task.
+
+To check the same work from your phone, see [Mobile app](/use/mobile#check-on-tasks-your-bots-delegate).
+
+A Bot is readable by its owner alone. A teammate who chats with your public Bot sees its replies, but not the Task count on its status pill or its **Sub-tasks** list. A Task card for a Task they can’t open reads **Item unavailable**.
+
+## Give your Bot a photo
+
+A Bot can wear a photo instead of a face and a background.
+
+<Steps>
+  <Step title="Open the Bot’s settings">
+    Open the Bot’s details and select **Edit Bot**.
+  </Step>
+  <Step title="Upload a photo">
+    Under **General**, next to **Avatar**, select **Upload photo**, or drop an
+    image on the avatar. Use a PNG, JPEG or WebP image.
+  </Step>
+  <Step title="Crop it">
+    Crop the photo, then select **Save photo**.
+  </Step>
+</Steps>
+
+The photo takes effect right away, without **Save**.
 
 ## Let teammates use your Bot
 
@@ -116,16 +241,16 @@ A new Bot is private: only you can talk to it. Turn on **Public** to let teammat
 You’ll know it worked when teammates can find the Bot and add it to their chats.
 
 <Frame caption="Edit Bot dialog showing the Public option and its description.">
-  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="The Edit Bot General panel scrolled to show Name, Character, Background, Runtime, and the checked Public option with its full three-line description" />
-  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="The Edit Bot General panel scrolled to show Name, Character, Background, Runtime, and the checked Public option with its full three-line description" />
+  <img className="block dark:hidden" src="/images/shots/bot-public-toggle-light.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
+  <img className="hidden dark:block" src="/images/shots/bot-public-toggle-dark.avif" alt="The Edit Bot General panel with the checked Public option and its full three-line description" />
 </Frame>
 
 <Warning>
   A public Bot works with **your** access. When a teammate asks it to do
   something in a Group Chat or direct chat, it runs on your computer as you
   and can use the connections selected for it that you are allowed to use
-  (with no Admin exception) — even if that teammate isn’t on those
-  connections’ member lists. Only make a Bot public if you’re happy for
+  (with no Admin exception) — even personal connectors that
+  only you can use. Only make a Bot public if you’re happy for
   teammates to use that access, or narrow the connections selected for it.
   See [Access control](/security/access-control).
 </Warning>
@@ -138,6 +263,13 @@ When you turn **Public** off again:
 Only the owner can edit a Bot. Saved changes apply from the Bot’s next turn.
 
 ## What you can’t do yet
+
+<Note>
+  A template adds one Bot, and it doesn’t create a Group Chat.
+
+  **Instead:** add each Bot on its own, then put them in one Group Chat — see
+  [Have several Bots work together](#have-several-bots-work-together).
+</Note>
 
 <Note>
   A Bot keeps one conversation across every chat it posts in. What it reads in

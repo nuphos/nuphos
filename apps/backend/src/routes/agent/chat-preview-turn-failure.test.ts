@@ -9,6 +9,7 @@ import {
   OpenAbConnectionLostError,
   OpenAbRpcError,
 } from '@/lib/claude-code-preview/openab-acp-errors'
+import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useChatPreviewPrepare } from '@/lib/test/doubles/chat-preview-prepare'
 import { useClaudeCodePreviewRuntime } from '@/lib/test/doubles/claude-code-preview-runtime'
@@ -189,6 +190,27 @@ test('a lost runtime connection hands the turn to the reattached session instead
   expect(run.frames.join('')).not.toContain('turn-interrupted')
   expect(run.frames.join('')).toContain('atlas-turn-complete')
   expect(run.done).toBe(true)
+})
+
+test('a Trigger-only turn whose connection dropped stays quiet in the reattached session', async () => {
+  cause = new OpenAbConnectionLostError(offline, true)
+  const quiet = createAgentRun(
+    'user-failure',
+    'session-trigger-lost',
+    'run-trigger-lost',
+    undefined,
+    {
+      triggerWoken: true,
+    },
+  )
+  const person = createAgentRun('user-failure', 'session-person-lost', 'run-person-lost')
+
+  quiet.turnStartedAt = 500
+  await runClaudeCodePreviewChatTurn(turnArgs(quiet))
+  await runClaudeCodePreviewChatTurn(turnArgs(person))
+
+  expect(takeAdoptedTriggerTurn('session-trigger-lost')).toBe(500)
+  expect(takeAdoptedTriggerTurn('session-person-lost')).toBeUndefined()
 })
 
 test('a connection lost before the turn ran any tool is a plain connection loss', async () => {
@@ -374,6 +396,21 @@ const outOfUsage = () =>
     "**Internal Error** (code: -32603)\nInternal error: You've hit your session limit · resets 8am (UTC)",
     -32603,
   )
+
+test("a person's queued message folded into a Trigger turn makes its end notify", async () => {
+  cause = 'ENOSPC: no space left on device'
+  carried = [waiting('queued-person', 'also this')]
+  const run = createAgentRun('user-failure', 'session-failure', 'run-carried-trigger', undefined, {
+    triggerWoken: true,
+  })
+
+  try {
+    await runClaudeCodePreviewChatTurn(turnArgs(run)).catch(() => {})
+  } finally {
+    carried = []
+  }
+  expect(run.triggerWoken).toBeUndefined()
+})
 
 test("a person's queued message whose agent is out of usage goes back to the queue, unrecorded", async () => {
   const { drainPendingUserMessages, enqueuePendingUserMessage } =

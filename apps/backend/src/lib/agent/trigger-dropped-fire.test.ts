@@ -33,6 +33,8 @@ const target = {
   runtimeId: 'runtime',
 } as AgentConversation
 let online = false
+// Whether the last turn started as one only Trigger fires woke.
+let triggerWoken: boolean | undefined
 let failure: Error | undefined
 // What waking the conversation's Box answers: resuming, nothing to wake, or refused by the plan.
 let wake: () => Promise<boolean> = async () => false
@@ -83,10 +85,12 @@ beforeEach(() => {
   failure = undefined
   wake = async () => false
   writes.length = 0
+  triggerWoken = undefined
   installTurnRunner({
     claimAgentRunForSession: async () => () => {},
     hasActiveAgentRunForSession: async () => false,
-    runAgentForTrigger: async () => {
+    runAgentForTrigger: async (params) => {
+      triggerWoken = params.triggerWoken
       if (failure) throw failure
       if (!online)
         throw new AppError(409, 'runtime_offline', 'The computer running this agent is offline.')
@@ -133,6 +137,31 @@ test('a fire that runs once the computer is back records the run and ends the ou
     $set: { lastRunAt: expect.any(Date) },
     $unset: { missedRunAt: '', failedRunCount: '' },
   })
+})
+
+test('a turn only Trigger fires started is Trigger-woken', async () => {
+  online = true
+  await enqueuePendingUserMessage('owner', 'target', fire())
+
+  await startQueuedTurn('owner', 'target')
+  expect(triggerWoken).toBe(true)
+})
+
+test('a turn with a person in it is not Trigger-woken', async () => {
+  online = true
+  await enqueuePendingUserMessage('owner', 'target', fire())
+  await enqueuePendingUserMessage(
+    'owner',
+    'target',
+    buildPendingUserMessage({
+      renderedText: 'and the logs',
+      source: 'app',
+      actorUserId: 'owner',
+    }),
+  )
+
+  await startQueuedTurn('owner', 'target')
+  expect(triggerWoken).toBeUndefined()
 })
 
 test('a fire whose turn fails for a lasting reason counts toward pausing its Trigger', async () => {

@@ -1,6 +1,6 @@
 ---
 name: sentry
-description: "Investigate Sentry errors (read-only): why something fails in production, stack traces, releases."
+description: "Investigate and triage Sentry issues, stack traces, releases, and alerts per granted scopes."
 ---
 
 # sentry
@@ -21,10 +21,18 @@ release/commit.
 Sentry OAuth is account-wide: a binding is the connected Sentry **account**, not
 a single organization. Pick the org at query time (step 4 below).
 
-**The grant is read-only** (`org:read project:read team:read member:read
-event:read`). You cannot resolve, assign, or delete issues — don't try. If the
-user asks you to mutate an issue, tell them the connector is read-only and they
-need to do it in Sentry's UI.
+**Scopes depend on the binding.** Every binding grants read-only scopes
+(`org:read project:read team:read member:read event:read`). Team Administrators
+may also opt in to `event:write`, `project:releases`, and `alerts:read alerts:write`
+when connecting or reconnecting Sentry (`org:admin` is never requested). Check
+`$SENTRY_SCOPES` after sourcing `~/.sentry/nuphos.env`:
+- If a write scope is absent, that resource is read-only — don't retry writes;
+  tell the user a team Administrator can reconnect Sentry with the needed
+  optional scope(s).
+- **Confirm before mutating.** The raw OAuth token calls `sentry.io/api/0`
+  directly without a server-side path filter, so before any `PUT`, `POST`, or
+  `DELETE` call, summarize the exact org/project/issue and mutation and wait for
+  explicit user confirmation first.
 
 ## Setup
 
@@ -37,7 +45,7 @@ set -o pipefail   # so a failed curl piped into python3 fails the step, not sile
 ac() { curl -sS --fail-with-body -H @<(printf 'Authorization: Bearer %s\n' "$NUPHOS_TOKEN") "${NUPHOS_BACKEND_URL:?NUPHOS_BACKEND_URL is not set}$1" "${@:2}"; }
 ac /teams/$TEAM/sentry-accounts | python3 -m json.tool
 # → { "accounts": [ { "id": "<bindingId>", "userName": "Jane Doe",
-#       "userEmail": "jane@acme.com", "userId": "<id>", ... } ] }
+#       "userEmail": "jane@acme.com", "userId": "<id>", "scope": "...", ... } ] }
 
 # 2. Pick one (most teams have exactly one). Load its access token.
 BINDING=""  # set to the "id" of an account from step 1
@@ -57,6 +65,9 @@ sentry() {
     -H "Accept: application/json" "$@"
 }
 
+# Check which scopes this binding carries before attempting any write:
+printf 'Granted scopes: %s\n' "$SENTRY_SCOPES"
+
 # 4. Pick an organization — every project/issue query is scoped to one.
 sentry "/organizations/" | python3 -m json.tool   # → [].slug, [].name
 ORG=""  # set to an organization slug from step 4
@@ -66,9 +77,9 @@ If `ac /teams/$TEAM/sentry-accounts` returns an empty list, tell the user a team
 admin needs to connect Sentry first (Cloud → Integrations → Add → Sentry). You
 cannot bind it for them.
 
-If `setup-credentials.sh` returns **403**, the user isn't on this binding's
-access allow-list — ask a team admin to grant them access, or enable a
-different account. **404** means the binding was deleted — re-list accounts. The
+If `setup-credentials.sh` returns **403**, this binding is another member's
+personal connector — ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different account. **404** means the binding was deleted — re-list accounts. The
 access token is refreshed by the backend; re-run `setup-credentials.sh` if a
 call later returns 401.
 
@@ -144,11 +155,45 @@ sentry "/organizations/$ORG/releases/<version>/commits/" | python3 -m json.tool
 Correlating `firstRelease` on an issue with the commits in that release is the
 fastest way to name the likely offending change.
 
+## Optional write operations (check `$SENTRY_SCOPES` and confirm first)
+
+Only run write calls when `$SENTRY_SCOPES` includes the required scope and the
+user has confirmed the exact change:
+
+- `event:write`: resolve, ignore, assign, comment on, or merge issues (including
+  bulk `PUT /organizations/$ORG/issues/`; deleting issues requires `event:admin`,
+  which is never requested).
+- `project:releases`: create, update, or delete releases, deploys, and uploaded
+  artifacts such as source maps.
+- `alerts:write` (paired with `alerts:read`): create, edit, or delete issue and
+  metric alert rules (including alert notification actions).
+
+```bash
+# Resolve or assign an issue (requires event:write)
+sentry "/issues/<issueId>/" -X PUT -H "Content-Type: application/json" \
+  --data '{"status":"resolved"}' | python3 -m json.tool
+
+# Comment on an issue (requires event:write)
+sentry "/issues/<issueId>/comments/" -X POST -H "Content-Type: application/json" \
+  --data '{"text":"Investigated; fix queued in next release."}' | python3 -m json.tool
+
+# Create a release (requires project:releases)
+sentry "/organizations/$ORG/releases/" -X POST -H "Content-Type: application/json" \
+  --data '{"version":"app@1.2.3","projects":["<projectSlug>"]}' | python3 -m json.tool
+
+# List alert rules (requires alerts:read)
+sentry "/projects/$ORG/<projectSlug>/rules/" | python3 -m json.tool
+```
+
 ## Safety
 
-- **Read-only.** The grant carries no `:write` scope, so every call here is
-  non-mutating and needs no confirmation. If a call returns 403 on something that
-  looks like a write, that's the scope working as intended — don't retry.
+- **Respect granted scopes & confirm writes.** Read calls need no confirmation.
+  For any `PUT`, `POST`, or `DELETE` call, check `$SENTRY_SCOPES` first and wait
+  for explicit user confirmation — the raw OAuth token reaches any Sentry
+  endpoint within its granted scopes. If a write returns `403`, don't retry;
+  tell the user an Administrator can reconnect with the needed write scope.
+  Note that reconnecting with narrower scopes does not revoke tokens already
+  handed out (revoke under Sentry → Settings → Account → Authorized Applications).
 - **Don't leak the token.** `SENTRY_ACCESS_TOKEN` is an account access token;
   never echo it, never paste it anywhere. If asked "what's the token", say it's
   held in the sandbox env and not shown.

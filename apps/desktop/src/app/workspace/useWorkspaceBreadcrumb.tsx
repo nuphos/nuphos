@@ -38,7 +38,6 @@ type Args = WorkspaceProps &
 export function useWorkspaceBreadcrumb(a: Args) {
   const {
     teams,
-    databaseConnectionsByTeam,
     clustersByParent,
     lkeClustersByAccount,
     ec2InstancesByAccount,
@@ -134,7 +133,6 @@ export function useWorkspaceBreadcrumb(a: Args) {
         openEc2SshTab,
         openLightsailSshTab,
         openGceSshTab,
-        databaseConnectionsByTeam,
       }),
     [
       scope,
@@ -183,7 +181,6 @@ export function useWorkspaceBreadcrumb(a: Args) {
       openEc2SshTab,
       openLightsailSshTab,
       openGceSshTab,
-      databaseConnectionsByTeam,
     ],
   )
 

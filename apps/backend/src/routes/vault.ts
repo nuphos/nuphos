@@ -16,6 +16,7 @@ import {
   removeVaultDevice,
 } from '@/lib/vault'
 import {
+  getTeamKeyForComputer,
   getVaultItemForComputer,
   offerComputerKey,
   vaultItemsSharedWithComputer,
@@ -32,14 +33,16 @@ import type { Context } from 'hono'
 // read below.
 export const vaultRoutes = new Hono<{ Variables: AuthVariables }>()
 
-// A computer reaches three routes with its own device credential, registered before
+// A computer reaches four routes with its own device credential, registered before
 // requireAuth, which refuses one. When it joins, it offers its own key to its
 // owner's vault; once a device linked to it is approved, it reads an item with that
 // device's key only. It also lists what is shared with it, to offer the Claude Code
-// tokens among them when a runtime is added.
+// tokens among them when a runtime is added, and reads the team key it was approved
+// for, to open and seal an encrypted team's turns.
 vaultRoutes.post('/computer/devices', (c) => offerKeyFromComputer(c))
 vaultRoutes.get('/computer/items', (c) => listComputerItems(c))
 vaultRoutes.get('/computer/items/:name', (c) => readComputerItem(c))
+vaultRoutes.get('/computer/team-key', (c) => readComputerTeamKey(c))
 
 async function computerOf(c: Context, live: typeof liveDevice) {
   const found = await live(c.req.header('Authorization'))
@@ -95,6 +98,18 @@ export async function listComputerItems(
   const { userId, deviceId } = await computerOf(c, deps.liveDevice)
 
   return c.json(await deps.shared({ userId, deviceId }))
+}
+
+export async function readComputerTeamKey(
+  c: Context,
+  deps: { liveDevice: typeof liveDevice; teamKey: typeof getTeamKeyForComputer } = {
+    liveDevice,
+    teamKey: getTeamKeyForComputer,
+  },
+) {
+  const { userId, deviceId } = await computerOf(c, deps.liveDevice)
+
+  return c.json(await deps.teamKey(c.req.query('team') ?? '', { userId, deviceId }))
 }
 
 vaultRoutes.use('*', requireAuth)

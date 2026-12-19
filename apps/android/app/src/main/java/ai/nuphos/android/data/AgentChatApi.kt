@@ -126,6 +126,7 @@ object AgentChatApi {
     }
 
     suspend fun feedback(token: String, teamId: String, sessionId: String, messageId: String, rating: String?, comment: String? = null) {
+        val validMessageId = NuphosApi.requirePathId(messageId)
         val payload = JsonValue.Obj(
             buildMap {
                 rating?.let { put("rating", JsonValue.Str(it)) } ?: put("rating", JsonValue.Null)
@@ -133,7 +134,7 @@ object AgentChatApi {
                 put("teamId", JsonValue.Str(teamId))
             },
         )
-        send("POST", "agent/conversations/$sessionId/messages/$messageId/feedback", token, listOf("teamId" to teamId), payload)
+        send("POST", "agent/conversations/$sessionId/messages/$validMessageId/feedback", token, listOf("teamId" to teamId), payload)
     }
 
     /**
@@ -141,7 +142,8 @@ object AgentChatApi {
      * `/agent/conversations/:id/messages/:messageId/reactions/:emoji`. The emoji is one path segment.
      */
     suspend fun setReaction(token: String, teamId: String, sessionId: String, messageId: String, emoji: String, add: Boolean) {
-        send(if (add) "PUT" else "DELETE", "agent/conversations/$sessionId/messages/$messageId/reactions/$emoji", token, listOf("teamId" to teamId))
+        val validMessageId = NuphosApi.requirePathId(messageId)
+        send(if (add) "PUT" else "DELETE", "agent/conversations/$sessionId/messages/$validMessageId/reactions/$emoji", token, listOf("teamId" to teamId))
     }
 
     /**
@@ -209,14 +211,16 @@ object AgentChatApi {
     }
 
     suspend fun plan(token: String, teamId: String, planId: String): Plan {
-        val data = send("GET", "agent/plans/$planId", token, listOf("teamId" to teamId))
+        val validPlanId = NuphosApi.requirePathId(planId)
+        val data = send("GET", "agent/plans/$validPlanId", token, listOf("teamId" to teamId))
         return decodePlan(data)
     }
 
     suspend fun updatePlan(token: String, teamId: String, planId: String, status: String): Plan {
+        val validPlanId = NuphosApi.requirePathId(planId)
         val data = send(
             "PATCH",
-            "agent/plans/$planId",
+            "agent/plans/$validPlanId",
             token,
             listOf("teamId" to teamId),
             JsonValue.obj("status" to JsonValue.Str(status), "teamId" to JsonValue.Str(teamId)),
@@ -273,17 +277,17 @@ object AgentChatApi {
 
     /**
      * Who signs this agent in when the viewer can't, as the backend decides: a
-     * computer's agent those who manage that computer, a team's agent an
-     * administrator. Null when the viewer can sign it in themselves. The computer is
-     * read as the Runtimes page reads it, from [devices] (null until read): one not
-     * listed yet, the viewer does not manage.
+     * computer's agent anyone the computer is listed for (its owner and everyone it is
+     * shared with), a team's agent an administrator. Null when the viewer can sign it
+     * in themselves. The computer is read as the Runtimes page reads it, from [devices]
+     * (null until read): one not listed yet, the viewer may not sign in.
      */
     fun signInAsk(runtimeId: String?, runtimes: List<AgentRuntime>?, devices: List<RuntimeDevice>?, isAdministrator: Boolean): String? {
         if (runtimeId == null) return null
         if (runtimeId.startsWith("local_")) {
             val deviceId = runtimes?.firstOrNull { it.id == runtimeId }?.local?.deviceId
-            val manages = devices?.firstOrNull { it.id == deviceId }?.canManage == true
-            return if (manages) null else Words(R.string.convtext_ask_owner)
+            val listed = devices?.any { it.id == deviceId } == true
+            return if (listed) null else Words(R.string.convtext_ask_owner)
         }
         return if (isAdministrator) null else Words(R.string.convtext_ask_admin)
     }
@@ -351,7 +355,8 @@ object AgentChatApi {
     data class QueueRecall(val text: String, val files: List<ai.nuphos.android.model.ChatPart.File> = emptyList())
 
     suspend fun unqueue(token: String, teamId: String, sessionId: String, messageId: String): QueueRecall {
-        return decodeQueueRecall(send("DELETE", "agent/conversations/$sessionId/queue/$messageId", token, listOf("teamId" to teamId)))
+        val validMessageId = NuphosApi.requirePathId(messageId)
+        return decodeQueueRecall(send("DELETE", "agent/conversations/$sessionId/queue/$validMessageId", token, listOf("teamId" to teamId)))
     }
 
     internal fun decodeQueueRecall(data: String): QueueRecall {
@@ -389,6 +394,7 @@ object AgentChatApi {
         /** Overrides the client's read timeout, for a slow call such as applying a Bot import. */
         timeoutSeconds: Long? = null,
     ): String = withContext(Dispatchers.IO) {
+        NuphosApi.requireSafeRequestPath(path)
         val url = NuphosApi.baseUrl(token).toHttpUrl().newBuilder().apply {
             if (encodedPath) addEncodedPathSegments(path) else addPathSegments(path)
             query.forEach { (k, v) -> addQueryParameter(k, v) }

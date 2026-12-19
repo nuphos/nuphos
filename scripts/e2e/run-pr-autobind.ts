@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import { sealTrailer } from '../../apps/backend/src/lib/agent/session-trailer.ts'
 
 import { client, must } from './binding-access-scenarios.ts'
+import { runGithubSetup, signConversationToken } from './pr-autobind-setup.ts'
 import { artifacts, freePorts, stopAll, until } from './processes.ts'
 import { startStack } from './stack.ts'
 
@@ -30,6 +31,13 @@ const github = Bun.serve({
   fetch: (request) => {
     const path = new URL(request.url).pathname
 
+    if (path === '/app/installations/77')
+      return Response.json({
+        id: 77,
+        repository_selection: 'all',
+        suspended_at: null,
+        permissions: { contents: 'write', pull_requests: 'write' },
+      })
     if (path.endsWith('/access_tokens'))
       return Response.json({ token: 'e2e-token', expires_at: '2099-01-01T00:00:00Z' })
     if (path.endsWith('/collaborators/pusher/permission'))
@@ -134,7 +142,6 @@ try {
 
     must(response.status === 204, `the webhook to be accepted, got ${response.status}`)
   }
-  // The trailer the backend seals for a session, repository and branch.
   const signed = (session: string, branch: string) =>
     sealTrailer(SECRET, session, 'acme/app', branch)
   const opened = (number: number, login: string, branch: string, trailer: string, fork = false) => {
@@ -172,10 +179,53 @@ try {
     (await linked()).length === 0,
   )
 
-  await opened(7, 'pusher', 'fix-ci', signed(id, 'fix-ci'))
+  const me = await as('GET', '/auth/me')
+  const meBody = me.body as { user?: { id?: string }; id?: string } | null
+  const userId = meBody?.user?.id ?? meBody?.id ?? ''
+
+  must(me.status === 200 && Boolean(userId), `current user id, got ${String(me.status)}`)
+  const conversationToken = signConversationToken(userId, id, stack.teamId, stack.apiUrl)
+  const setupOk = await runGithubSetup(stack.apiUrl, stack.teamId, conversationToken, [
+    '77',
+    '--for-commit',
+    '--repo',
+    'acme/app',
+    '--branch',
+    'fix-ci',
+  ])
+  const scriptTrailer = /^Nuphos-Link: [\w-]+$/mu.exec(setupOk.stdout)?.[0] ?? ''
+
+  check(
+    'setup-credentials.sh prints Co-authored-by and sealed Nuphos-Link from the real backend',
+    setupOk.code === 0 &&
+      setupOk.stderr === '' &&
+      setupOk.stdout.includes('Co-authored-by:') &&
+      scriptTrailer.startsWith('Nuphos-Link: ') &&
+      !setupOk.stdout.includes(conversationToken) &&
+      !setupOk.stdout.includes('e2e-token'),
+  )
+  const setupBad = await runGithubSetup(stack.apiUrl, stack.teamId, conversationToken, [
+    '77',
+    '--for-commit',
+    '--repo',
+    'badrepo',
+    '--branch',
+    'fix-ci',
+  ])
+
+  check(
+    'setup-credentials.sh surfaces HTTP 400 invalid_request without JSONDecodeError or token leak',
+    setupBad.code === 0 &&
+      setupBad.stderr.includes('HTTP 400 invalid_request') &&
+      !setupBad.stderr.includes('JSONDecodeError') &&
+      !setupBad.stderr.includes(conversationToken) &&
+      !setupBad.stderr.includes('e2e-token'),
+  )
+
+  await opened(7, 'pusher', 'fix-ci', scriptTrailer)
   await until('the PR to be linked', async () => (await linked()).length > 0)
   check(
-    'a PR whose head commit has the sealed session trailer is linked',
+    'a PR whose head commit has the sealed session trailer from setup-credentials.sh is linked',
     (await linked())[0]?.number === 7,
   )
   check('and it is the only one', (await linked()).length === 1)
@@ -194,6 +244,23 @@ try {
   check(
     'failing CI on the linked PR wakes the session',
     (await wakes())[0]?.includes('failed') ?? false,
+  )
+
+  // Personal-credential / no-installation selection still receives a sealed session trailer.
+  await db
+    .collection('agent_conversations')
+    .updateOne({ sessionId: id }, { $set: { 'credentialAccess.githubInstallationIds': [] } })
+  const noInstallRes = await fetch(
+    `${stack.apiUrl}/teams/${stack.teamId}/github-installations/session-trailer?repository=acme%2Fapp&branch=fix-personal`,
+    { headers: { authorization: `Bearer ${conversationToken}` } },
+  )
+  const noInstallBody = (await noInstallRes.json()) as { trailer?: string | null }
+
+  check(
+    'session-trailer succeeds even when credentialAccess.githubInstallationIds is empty',
+    noInstallRes.status === 200 &&
+      typeof noInstallBody.trailer === 'string' &&
+      noInstallBody.trailer.startsWith('Nuphos-Link: '),
   )
   await mongo.close()
 } catch (error) {

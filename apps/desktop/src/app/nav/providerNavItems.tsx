@@ -3,19 +3,11 @@ import {
   Gauge as GaugeIcon,
   PanelsTopLeft as PanelsTopLeftIcon,
   TriangleAlert as TriangleAlertIcon,
-  ChartLine,
-  Compass,
   Container,
   FolderTree,
-  GitPullRequest,
-  Layers,
   LayoutDashboard,
-  Scroll,
   Server,
-  Settings2,
   ShieldAlert,
-  ShieldCheck,
-  Terminal,
 } from 'lucide-react'
 
 import { UiIcon } from '../../components/ui/ui-icon'
@@ -145,59 +137,6 @@ export function uptimeKumaInstanceNavItems(): NavItemMeta[] {
       label: t('Monitors'),
       group: 'Uptime Kuma',
       icon: <UiIcon size={14} icon={GaugeIcon} className="w-3.5 h-3.5 text-tertiary" />,
-    },
-  ]
-}
-
-export function databaseConnectionNavItems(): NavItemMeta[] {
-  return [
-    {
-      key: 'database.overview',
-      label: t('Overview'),
-      group: t('Data'),
-      icon: <Compass className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.collections',
-      label: t('Collections'),
-      group: t('Data'),
-      icon: <Layers className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.query',
-      label: t('Query'),
-      group: t('Data'),
-      icon: <Terminal className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.changes',
-      label: t('Changes'),
-      group: t('Operations'),
-      icon: <GitPullRequest className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.monitoring',
-      label: t('Monitoring'),
-      group: t('Operations'),
-      icon: <ChartLine className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.access',
-      label: t('Access'),
-      group: t('Governance'),
-      icon: <ShieldCheck className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.audit',
-      label: t('Audit'),
-      group: t('Governance'),
-      icon: <Scroll className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
-    },
-    {
-      key: 'database.settings',
-      label: t('Settings'),
-      group: t('Governance'),
-      icon: <Settings2 className="w-3.5 h-3.5 text-tertiary" strokeWidth={1.8} />,
     },
   ]
 }

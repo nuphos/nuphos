@@ -1,8 +1,17 @@
+import { CLUSTER_PROVIDERS } from '@/routes/agent/credential-prompt-selection'
+
 // Claude Code lists every skill it loads on each model call. A provider's skill is
 // listed only when the conversation selected a credential for that provider, so the
 // runtime leaves the rest out of the session's plugin. The files stay on disk: a
-// credential selected later names its skill's path in its setup hint.
+// credential selected later names its skill's path in its setup hint, and the
+// Kubernetes guidance names the cluster skills'.
 const SKILL_PROVIDERS: Record<string, string[]> = {
+  argocd: CLUSTER_PROVIDERS,
+  fluxcd: CLUSTER_PROVIDERS,
+  helm: CLUSTER_PROVIDERS,
+  'k8s-monitoring': CLUSTER_PROVIDERS,
+  kubectl: CLUSTER_PROVIDERS,
+  'git-signing': ['github', 'gitlab'],
   aws: ['aws'],
   'aws-ec2-ssh': ['aws'],
   gcloud: ['gcp'],
@@ -48,6 +57,7 @@ const SKILL_PROVIDERS: Record<string, string[]> = {
     'google-slides',
   ],
   'microsoft-365': ['outlook', 'outlook-calendar', 'onedrive', 'microsoft-teams'],
+  robinhood: ['robinhood'],
 }
 
 /** The provider skills a conversation with these selected credentials does not list. */

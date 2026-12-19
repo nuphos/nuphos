@@ -3,8 +3,12 @@ import { useCallback, useEffect, useRef } from 'react'
 import { api } from '../../api'
 import { writeAccountStorage } from '../../app/accountStorage'
 import { LAST_TEAM_STORAGE_KEY } from '../../app/workspaceTabState'
+import { openChatWithBot } from '../../components/channels/botChannel'
+import { seedChannelComposer } from '../../components/channels/channelSeed'
 import { setSidebarMode } from '../../components/sidebar/sidebarModeStore'
+import { toast } from '../../components/ui/toast'
 import { useStableCallback } from '../../hooks/useStableCallback'
+import { t } from '../../i18n'
 import { ATLAS_WEB_BASE_URL } from '../../lib/webBaseUrl'
 
 import { exposeDockBrowserTabs } from './store/dockBrowserTabs'
@@ -65,21 +69,49 @@ export function useWorkspaceAgentLinks(a: Args) {
         .join('\n\n')
 
       const teamId = payload.teamId ?? selectScope(workspaceStore.getState())?.teamId
+      const open = (sessionId: string, tid: string) => {
+        if (!focusSession?.(sessionId, tid)) openConversationInNewTab(sessionId, tid)
+      }
 
+      // Point and Ask's question for a Bot: sent in the chat the viewer has with it, on Bots.
+      if (payload.send && payload.botId && teamId) {
+        openChatWithBot(teamId, payload.botId).then(
+          (chatId) => {
+            seedChannelComposer(chatId, text, { filePaths: payload.files, autoSend: true })
+            setSidebarMode(teamId, 0)
+            open(chatId, teamId)
+          },
+          (error: unknown) => toast.apiError(t('Failed to open task'), error),
+        )
+
+        return
+      }
+      // Point and Ask's question was read and sent in its own window: into its task, or a new one.
+      const into = payload.send && payload.sessionId
+
+      if (into && teamId) open(into, teamId)
       // As for any new task with a prompt: its composer is on the Tasks page.
       if (teamId) setSidebarMode(teamId, 1)
       chatPromptNonceRef.current += 1
       workspaceActions.setSessionReadOnly(false)
-      // Left in the composer for the user to read and send.
+      // Left in the composer for the user to read and send, unless it was sent already.
       enqueueChatPrompt({
         text,
         filePaths: payload.files,
-        newChat: true,
+        newChat: !into,
+        autoSend: payload.send,
         mode: 'text',
         nonce: chatPromptNonceRef.current,
       })
     },
-    [chatPromptNonceRef, enqueueChatPrompt, workspaceActions, workspaceStore],
+    [
+      chatPromptNonceRef,
+      enqueueChatPrompt,
+      focusSession,
+      openConversationInNewTab,
+      workspaceActions,
+      workspaceStore,
+    ],
   )
 
   useEffect(() => {

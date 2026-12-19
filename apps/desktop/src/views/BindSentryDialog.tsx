@@ -1,19 +1,21 @@
 import {
-  ExternalLink as ExternalLinkIcon,
+  Bell as BellIcon,
   BugOff as BugOffIcon,
+  CheckCircle2 as CheckCircle2Icon,
+  ExternalLink as ExternalLinkIcon,
   LoaderCircle as LoaderCircleIcon,
+  Search as SearchIcon,
+  Tag as TagIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 
 import { api } from '../api'
 import { Modal } from '../components/Modal'
 import { Button } from '../components/ui/button'
+import { Checkbox } from '../components/ui/checkbox'
 import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
-
-import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
 import { useOAuthAttempt } from './useOAuthAttempt'
@@ -27,15 +29,25 @@ type Props = {
 }
 
 type Phase = 'idle' | 'waiting'
+type SentryScopeKey = 'triage' | 'releases' | 'alerts'
+
+const DEFAULT_SCOPE_ACCESS: Record<SentryScopeKey, boolean> = {
+  triage: false,
+  releases: false,
+  alerts: false,
+}
 
 export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
-  const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
+  const [scopeAccess, setScopeAccess] =
+    useState<Record<SentryScopeKey, boolean>>(DEFAULT_SCOPE_ACCESS)
   const begin = useOAuthAttempt(open, teamId, api.atlasCancelSentryOAuth)
 
   useResetOnKey(open ? teamId : '', () => {
-    if (open) setShareList(null)
-    if (open) setPhase('idle')
+    if (open) {
+      setScopeAccess(DEFAULT_SCOPE_ACCESS)
+      setPhase('idle')
+    }
   })
 
   function close() {
@@ -46,8 +58,14 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
     const finish = begin()
 
     setPhase('waiting')
+    const scopes = [
+      ...(scopeAccess.triage ? ['event:write'] : []),
+      ...(scopeAccess.releases ? ['project:releases'] : []),
+      ...(scopeAccess.alerts ? ['alerts:read', 'alerts:write'] : []),
+    ]
+
     try {
-      await api.atlasStartSentryOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
+      await api.atlasStartSentryOAuth(teamId, scopes.length > 0 ? scopes : undefined)
       if (!finish()) return
       setPhase('idle')
       onBound()
@@ -65,32 +83,89 @@ export function BindSentryDialog({ open, teamId, onClose, onBound }: Props) {
       onClose={close}
       title={t('Connect {name}', { name: 'Sentry' })}
       description={t(
-        'Authorize Nuphos to read issues, events, and releases from your Sentry account so it can investigate errors. Read-only — it cannot resolve or change issues.',
+        'Authorize Nuphos to investigate issues, events, and releases from your Sentry account, with optional write access for triage, releases, or alerts.',
       )}
       width={460}
     >
-      <div className="px-5 py-5 selectable">
+      <div className="px-5 py-5 space-y-4 selectable">
         {phase === 'idle' && (
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-surface-sunken flex items-center justify-center">
-              <UiIcon size={14} icon={BugOffIcon} className="w-[22px] h-[22px] text-main" />
+          <>
+            <div className="flex flex-col items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-surface-sunken flex items-center justify-center">
+                <UiIcon size={14} icon={BugOffIcon} className="w-[22px] h-[22px] text-main" />
+              </div>
+              <div className="text-[12.5px] text-secondary leading-relaxed text-center max-w-[400px]">
+                {t(
+                  "Click below to open {name} in your browser. Approve the OAuth request and you'll be redirected back automatically.",
+                  { name: 'Sentry' },
+                )}
+              </div>
             </div>
-            <div className="text-[12.5px] text-secondary leading-relaxed text-center max-w-[400px]">
-              {t(
-                "Click below to open {name} in your browser. Approve the OAuth request and you'll be redirected back automatically.",
-                { name: 'Sentry' },
-              )}
-            </div>
-          </div>
-        )}
 
-        {phase !== 'waiting' && (
-          <BindShareField
-            teamId={teamId}
-            provider="sentry"
-            value={shareList}
-            onChange={setShareList}
-          />
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5 rounded-lg border border-line-control bg-state-selected px-3 py-2">
+                <SearchIcon className="h-3.5 w-3.5 text-tertiary" strokeWidth={1.8} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] leading-none text-main">
+                    {t('Read issues, events, and releases')}
+                  </div>
+                  <div className="mt-1 text-[10.5px] text-tertiary">
+                    {t('Inspect stack traces, issues, and release health')}
+                  </div>
+                </div>
+                <span className="rounded-md bg-surface-sunken px-2 py-1 text-[11px] font-medium text-secondary">
+                  {t('Always on')}
+                </span>
+              </div>
+
+              <label className="flex items-center gap-2.5 rounded-lg border border-line-control bg-state-selected px-3 py-2">
+                <CheckCircle2Icon className="h-3.5 w-3.5 text-tertiary" strokeWidth={1.8} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] leading-none text-main">{t('Triage issues')}</div>
+                  <div className="mt-1 text-[10.5px] text-tertiary">
+                    {t('Resolve, ignore, assign, comment on, and bulk-update issues')}
+                  </div>
+                </div>
+                <Checkbox
+                  checked={scopeAccess.triage}
+                  onCheckedChange={(checked) => setScopeAccess((s) => ({ ...s, triage: checked }))}
+                  aria-label={t('Allow Sentry issue triage access')}
+                />
+              </label>
+
+              <label className="flex items-center gap-2.5 rounded-lg border border-line-control bg-state-selected px-3 py-2">
+                <TagIcon className="h-3.5 w-3.5 text-tertiary" strokeWidth={1.8} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] leading-none text-main">{t('Manage releases')}</div>
+                  <div className="mt-1 text-[10.5px] text-tertiary">
+                    {t('Create, update, and delete releases, deploys, and artifacts')}
+                  </div>
+                </div>
+                <Checkbox
+                  checked={scopeAccess.releases}
+                  onCheckedChange={(checked) =>
+                    setScopeAccess((s) => ({ ...s, releases: checked }))
+                  }
+                  aria-label={t('Allow Sentry release management access')}
+                />
+              </label>
+
+              <label className="flex items-center gap-2.5 rounded-lg border border-line-control bg-state-selected px-3 py-2">
+                <BellIcon className="h-3.5 w-3.5 text-tertiary" strokeWidth={1.8} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] leading-none text-main">{t('Manage alerts')}</div>
+                  <div className="mt-1 text-[10.5px] text-tertiary">
+                    {t('Create, edit, and delete alert rules and notification actions')}
+                  </div>
+                </div>
+                <Checkbox
+                  checked={scopeAccess.alerts}
+                  onCheckedChange={(checked) => setScopeAccess((s) => ({ ...s, alerts: checked }))}
+                  aria-label={t('Allow Sentry alert rule management access')}
+                />
+              </label>
+            </div>
+          </>
         )}
 
         {phase === 'waiting' && (

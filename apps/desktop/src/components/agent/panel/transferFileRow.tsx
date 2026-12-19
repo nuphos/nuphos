@@ -13,11 +13,17 @@ import { useEffect, useState } from 'react'
 
 import { useStableCallback } from '../../../hooks/useStableCallback'
 import { t } from '../../../i18n'
+import { isDocxFile } from '../../../lib/docxPreview'
 import { filePreviewKind } from '../../../lib/filePreviews'
 import { isXlsxFile } from '../../../lib/xlsxPreview'
 import { Button } from '../../ui/button'
 
-import { openFilePreview, openSpreadsheetPreview, prefetchFilePreview } from './filePreview'
+import {
+  openDocxPreview,
+  openFilePreview,
+  openSpreadsheetPreview,
+  prefetchFilePreview,
+} from './filePreview'
 import { formatTransferBytes } from './transferDownloads'
 
 import type { FileTransferGroup } from '../../../types'
@@ -50,8 +56,9 @@ export function FileRow({
   const failed = f.status === 'failed'
   const ready = !expired && f.status === 'ready' && Boolean(preview)
   const spreadsheet = ready && isXlsxFile(f.fileName, f.contentType)
-  const text = ready && !spreadsheet && filePreviewKind(f.fileName) !== null
-  const canPreview = text || spreadsheet
+  const docx = ready && !spreadsheet && isDocxFile(f.fileName, f.contentType)
+  const text = ready && !spreadsheet && !docx && filePreviewKind(f.fileName) !== null
+  const canPreview = text || spreadsheet || docx
   const source = text && preview ? { ...preview, fileId: f.id } : null
   const prefetch = () => {
     if (source) prefetchFilePreview(source)
@@ -62,6 +69,11 @@ export function FileRow({
     if (!preview || previewing) return
     if (spreadsheet) {
       openSpreadsheetPreview({ ...preview, fileId: f.id, fileName: f.fileName, size: f.size })
+
+      return
+    }
+    if (docx) {
+      openDocxPreview({ ...preview, fileId: f.id, fileName: f.fileName, size: f.size })
 
       return
     }

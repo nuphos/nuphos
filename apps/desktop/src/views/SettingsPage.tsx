@@ -59,6 +59,16 @@ export function SettingsPage({
   initialFilter,
 }: Props) {
   const [section, setSection] = useState<string>(initialSection ?? TEAM_SETTINGS_DEFAULT_SECTION)
+  const [pointAndAsk, setPointAndAsk] = useState(false)
+
+  useEffect(() => {
+    window.api.pointState().then(
+      (state) => setPointAndAsk(state.supported),
+      () => {
+        // Left out.
+      },
+    )
+  }, [])
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -100,7 +110,7 @@ export function SettingsPage({
   }
   const fullHeightSection = fullHeightSections[section]
   const scope = settingsScopeOf(section)
-  const navGroups = settingsNavGroups(scope)
+  const navGroups = settingsNavGroups(scope, pointAndAsk)
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col content-canvas text-main">

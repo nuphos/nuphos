@@ -10,7 +10,7 @@ struct SessionAccess: Decodable, Equatable {
 
         var title: LocalizedStringKey {
             switch self {
-            case .onlyInvited: "Only people invited"
+            case .onlyInvited: "Only people added"
             case .view: "Team can view"
             case .reply: "Team can view and reply"
             }

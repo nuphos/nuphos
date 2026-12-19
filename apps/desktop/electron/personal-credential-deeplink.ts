@@ -3,21 +3,27 @@ import { parseAtlasError } from '../src/api/errors.ts'
 import type {
   PersonalCredential,
   PersonalCredentialDeepLinkPayload,
-  PersonalCredentialProvider,
+  PersonalCredentialDeepLinkProvider,
 } from '../src/types/team.ts'
 
+type ClaimResult = Omit<Partial<PersonalCredential>, 'provider'> & {
+  provider?: PersonalCredentialDeepLinkProvider
+  serverId?: string
+  teamId?: string
+}
+
 type Complete = (
-  provider: PersonalCredentialProvider,
+  provider: PersonalCredentialDeepLinkProvider,
   state: string,
   code: string,
-) => Promise<PersonalCredential>
+) => Promise<ClaimResult>
 
 // nuphos://personal-credential?provider=…&state=…&code=… (or &error=…). The
 // backend only stages the grant; the member who started the flow claims it
 // with the one-time code, so the code never leaves the main process.
 const PROTOCOL = 'nuphos:'
 const HOST = 'personal-credential'
-const PROVIDERS: readonly PersonalCredentialProvider[] = [
+const PROVIDERS: readonly PersonalCredentialDeepLinkProvider[] = [
   'github',
   'linear',
   'gmail',
@@ -30,6 +36,8 @@ const PROVIDERS: readonly PersonalCredentialProvider[] = [
   'outlook-calendar',
   'onedrive',
   'microsoft-teams',
+  'robinhood',
+  'custom-mcp',
 ]
 
 function parse(rawUrl: string): URL | null {
@@ -46,11 +54,13 @@ export function isPersonalCredentialUrl(rawUrl: string): boolean {
   return parse(rawUrl) !== null
 }
 
-export function personalCredentialProviderOf(rawUrl: string): PersonalCredentialProvider | null {
+export function personalCredentialProviderOf(
+  rawUrl: string,
+): PersonalCredentialDeepLinkProvider | null {
   const provider = parse(rawUrl)?.searchParams.get('provider')
 
-  return PROVIDERS.includes(provider as PersonalCredentialProvider)
-    ? (provider as PersonalCredentialProvider)
+  return PROVIDERS.includes(provider as PersonalCredentialDeepLinkProvider)
+    ? (provider as PersonalCredentialDeepLinkProvider)
     : null
 }
 
@@ -65,14 +75,26 @@ export async function completePersonalCredentialUrl(
   const error = params.get('error')
   const state = params.get('state')
   const code = params.get('code')
+  const serverId = params.get('serverId') ?? undefined
+  const serverMeta = provider === 'custom-mcp' && serverId ? { serverId } : {}
 
-  if (error) return { provider, error }
-  if (!state || !code) return { provider, error: 'missing_code' }
+  if (error) return { provider, ...serverMeta, error }
+  if (!state || !code) return { provider, ...serverMeta, error: 'missing_code' }
   try {
     const credential = await complete(provider, state, code)
 
+    if (provider === 'custom-mcp') {
+      const resolvedServerId = credential.serverId ?? serverId
+
+      return {
+        provider,
+        ...(resolvedServerId ? { serverId: resolvedServerId } : {}),
+        ...(credential.teamId ? { teamId: credential.teamId } : {}),
+      }
+    }
+
     return { provider, login: credential.login }
   } catch (e) {
-    return { provider, error: parseAtlasError(e).code ?? 'complete_failed' }
+    return { provider, ...serverMeta, error: parseAtlasError(e).code ?? 'complete_failed' }
   }
 }

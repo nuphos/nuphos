@@ -26,22 +26,47 @@ struct WristProgress: View {
     }
 }
 
-struct ConversationTitle: View {
-    let name: String?
-    var isGroup = false
+/// A screen under the system's top bar, as watchOS draws it: the clock sits in the bar, the title
+/// and the Back button come from the system, and the content scrolls under the bar instead of
+/// under the clock. Nothing here measures the clock, so every case size and text size fits.
+struct WristScreen<Content: View>: View {
+    let title: String
+    var back: (() -> Void)?
+    var backDisabled = false
+    @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 3) {
-            if isGroup {
-                Image(systemName: "person.3.fill").font(.system(size: 11)).accessibilityLabel("群組")
-            }
-            Text(verbatim: name ?? "Nuphos")
+        NavigationStack {
+            content
+                .navigationTitle(Text(verbatim: title))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if let back {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(action: back) { Image(systemName: "chevron.left") }
+                                .disabled(backDisabled).accessibilityLabel("Back")
+                                .accessibilityIdentifier("wrist-back")
+                        }
+                    }
+                }
+                #if os(watchOS)
+                .containerBackground(Ink.canvas, for: .navigation)
+                #else
+                .background(Ink.canvas)
+                #endif
         }
-            .font(.system(size: 14, weight: .semibold))
-            .lineLimit(1).minimumScaleFactor(0.74)
-            .padding(.leading, 10).padding(.trailing, 63)
-            .frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
-            .background(Ink.canvas)
+    }
+}
+
+/// The primary button's colours. A button that is off keeps readable text on a quiet fill, as
+/// Apple's guidelines ask, rather than dimming a bright fill until its label disappears.
+struct WristPrimary: ViewModifier {
+    let enabled: Bool
+    var tint: Color = Ink.text
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(enabled ? Ink.canvas : Ink.secondary)
+            .background(enabled ? tint : Ink.sunken, in: Capsule())
     }
 }
 

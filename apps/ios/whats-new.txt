@@ -1,3 +1,3 @@
-Feature: An opt-in Apple Watch companion is now embedded in the app. Team members can see what each role can and cannot do.
+Feature: Team switching now lives in the Account sheet, and your avatar sits at the top left of the home screen.
 
-Fix: Saved accounts are recovered after a failed Keychain read, and sign-in errors show on the code screen. Live desktop viewing uses flow control, and the first Bot is introduced by the name you picked.
+Fix: Two-factor sign-in shows a clear error for a wrong code and explains what to type for a recovery code.

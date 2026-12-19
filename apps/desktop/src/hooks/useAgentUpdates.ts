@@ -70,7 +70,7 @@ async function updateLocal(provider: CliLoginProvider, before?: string) {
   try {
     const state = await api.localRuntimeUpdateAgent(provider)
     const cli = state.agents[provider].cli
-    const version = cli?.installed ? cli.version : undefined
+    const version = cli?.version
 
     if (version && version === before) {
       const reason = t('It may be installed by a package manager that updates it separately.')
@@ -95,30 +95,6 @@ async function updateLocal(provider: CliLoginProvider, before?: string) {
     })
   } finally {
     setStarting(key, false)
-  }
-}
-
-async function updateTeamAgent(teamId: string, runtimeId: string) {
-  if (isStarting(runtimeId)) return
-  setResult(runtimeId, null)
-  setStarting(runtimeId, true)
-  try {
-    const { version } = await api.atlasRequestRuntimeUpdate(teamId, runtimeId)
-
-    remote.set(`${teamId}:${runtimeId}`, {
-      at: Date.now(),
-      ttl: PENDING_TTL_MS,
-      status: Promise.resolve({ state: 'waiting', targetVersion: version }),
-    })
-    toast.success(
-      t('Update queued'),
-      t('It starts once Bots and tasks on this runtime finish replying.'),
-    )
-  } catch (err) {
-    setResult(runtimeId, { state: 'failed', reason: t('The runtime did not accept the update.') })
-    toast.apiError(t('Could not update this runtime'), err)
-  } finally {
-    setStarting(runtimeId, false)
   }
 }
 
@@ -149,46 +125,31 @@ function localAgentUpdate(
   const version = localUpdateVersion(cli, latest)
 
   if (!version) return
-  const before = cli?.installed ? cli.version : undefined
+  const before = cli?.version
 
   return { state: 'available', version, start: () => void updateLocal(provider, before) }
 }
 
-/** `teamId` is set only for someone allowed to update the team's agents. */
 function teamAgentUpdate(
-  instance: RuntimeInstance,
   status: RemoteStatus | undefined,
   busy: ReadonlySet<string>,
-  teamId: string | undefined,
+  id: string,
 ): AgentUpdate | undefined {
-  const { id, kind } = instance
-
   if (busy.has(id) || status?.state === 'waiting' || status?.state === 'updating')
     return { state: 'updating', version: status?.targetVersion }
   if (status?.state !== 'available' && status?.state !== 'failed') return
-  const version = status.latestVersion
 
-  if (kind !== 'managed')
-    return {
-      state: 'available',
-      version,
-      reason: t('Update this runtime on the computer that runs it.'),
-    }
-  if (!teamId)
-    return {
-      state: 'available',
-      version,
-      reason: t('Ask a team administrator to update this runtime.'),
-    }
-
-  return { state: 'available', version, start: () => void updateTeamAgent(teamId, id) }
+  return {
+    state: 'available',
+    version: status.latestVersion,
+    reason: t('Update this runtime on the computer that runs it.'),
+  }
 }
 
 /** The agents among `instances` that run an older release, and how to update each. */
 export function useAgentUpdates(
   teamId: string | undefined,
   instances: readonly RuntimeInstance[],
-  canUpdateTeamAgents = false,
 ): ReadonlyMap<string, AgentUpdate> {
   const owner = useThisComputer()
   const local = useLocalRuntimeState()
@@ -236,17 +197,7 @@ export function useAgentUpdates(
             localAgentUpdate(provider, local?.agents[provider].cli, latest[provider]),
           )
         : tier === 'cloud'
-          ? withResult(
-              id,
-              busy,
-              ended,
-              teamAgentUpdate(
-                instance,
-                statuses.get(id),
-                busy,
-                canUpdateTeamAgents ? teamId : undefined,
-              ),
-            )
+          ? withResult(id, busy, ended, teamAgentUpdate(statuses.get(id), busy, id))
           : undefined
 
     if (update) updates.set(id, update)

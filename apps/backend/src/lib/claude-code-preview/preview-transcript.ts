@@ -6,7 +6,12 @@ import { getCompactionSummary } from '@/lib/agent/db'
 
 import { CodexTurnFailedError } from './codex-turn-failure'
 import { outdatedHint } from './host-minimum-version'
-import { OpenAbConnectionLostError, claudeNotice, turnFailureCause } from './openab-acp-errors'
+import {
+  OpenAbConnectionLostError,
+  claudeNotice,
+  sanitizeUpstreamErrorText,
+  turnFailureCause,
+} from './openab-acp-errors'
 import { plainTurnFailure, userSetupFailure } from './plain-failure'
 import { runtimeFailure } from './runtime-failure'
 import { RuntimeStateProbeError } from './turn-diagnostics'
@@ -57,7 +62,8 @@ export function classifyPreviewInterruption(
   error: unknown,
   aborted: boolean,
 ): PreviewTurnInterruption {
-  const found = interruptionOf(error, aborted)
+  const raw = interruptionOf(error, aborted)
+  const found = { ...raw, message: sanitizeUpstreamErrorText(raw.message) }
   // The line noteOutdated added to the error is the one part of it the summary keeps.
   const hint = outdatedHint(error)
   const interruption = hint ? { ...found, message: `${found.message} ${hint}` } : found
@@ -134,7 +140,7 @@ export function turnInterruptedPart(id: string, interruption: PreviewTurnInterru
     type: 'turn-interrupted' as const,
     id,
     reason: interruption.reason,
-    message: interruption.message,
+    message: sanitizeUpstreamErrorText(interruption.message),
     ...(interruption.cause ? { cause: interruption.cause } : {}),
     createdAt: new Date().toISOString(),
   }

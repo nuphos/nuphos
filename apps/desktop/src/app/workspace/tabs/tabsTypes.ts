@@ -1,4 +1,3 @@
-import type { DatabaseConnection } from '../../../types'
 import type { ReactNode } from 'react'
 import type { AccountSet, WorkspaceTabState } from '../../workspaceTabState'
 
@@ -9,7 +8,6 @@ export type WorkspaceTabsProps = {
   tabs: WorkspaceTabState[]
   activeTabId: string | null
   accounts: AccountSet | undefined
-  databaseConnectionsByTeam: Record<string, DatabaseConnection[] | undefined>
   onSelect: (id: string) => void
   onNew: () => void
   onClose: (id: string) => void

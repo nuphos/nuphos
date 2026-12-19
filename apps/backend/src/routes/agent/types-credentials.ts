@@ -1,3 +1,7 @@
+import type {
+  ManagedConnectorCredentialOption,
+  ManagedConnectorId,
+} from '@/lib/managed-connector-types'
 import type { PersonalCredentialProvider } from '@/models/personal-credentials'
 
 export type AgentCredentialSelection = {
@@ -22,6 +26,7 @@ export type AgentCredentialSelection = {
   vantaIntegrationIds?: string[]
   secureframeIntegrationIds?: string[]
   resendIntegrationIds?: string[]
+  monidIntegrationIds?: string[]
   trelloIntegrationIds?: string[]
   posthogIntegrationIds?: string[]
   figmaIntegrationIds?: string[]
@@ -37,6 +42,7 @@ export type AgentCredentialSelection = {
   upstashAccountIds?: string[]
   cloudflareAccountIds?: string[]
   instaboxAccountIds?: string[]
+  managedConnectorIds?: ManagedConnectorId[]
   deviceIds?: string[]
   /** Team remote MCP servers enabled for this conversation. Absent or empty means none. */
   mcpServerIds?: string[]
@@ -152,13 +158,29 @@ export type AgentCredentialOptions = {
   }[]
   trelloIntegrations?: { integrationId: string; label: string; username: string }[]
   figmaIntegrations?: { integrationId: string; label: string; handle: string }[]
-  supabaseIntegrations?: { integrationId: string; label: string; handle: string }[]
-  vercelIntegrations?: { integrationId: string; label: string; handle: string }[]
+  supabaseIntegrations?: {
+    integrationId: string
+    label: string
+    handle: string
+    writeEnabled?: boolean
+  }[]
+  vercelIntegrations?: {
+    integrationId: string
+    label: string
+    handle: string
+    writeEnabled?: boolean
+  }[]
   canvaIntegrations?: { integrationId: string; label: string; handle: string }[]
   resendIntegrations: {
     integrationId: string
     label: string
     permission: 'full_access' | 'sending_access'
+  }[]
+  monidIntegrations?: {
+    integrationId: string
+    label: string
+    vaultOwnerUserId: string
+    vaultItemName: string
   }[]
   posthogIntegrations: {
     integrationId: string
@@ -217,6 +239,7 @@ export type AgentCredentialOptions = {
     accountId: string
     label: string
   }[]
+  managedConnectors?: ManagedConnectorCredentialOption[]
   devices: {
     deviceId: string
     label: string
@@ -235,5 +258,7 @@ export type AgentCredentialOptions = {
     id: string
     name: string
     url?: string
+    authType?: 'headers' | 'oauth'
+    oauthStatus?: 'not_signed_in' | 'connected' | 'expired'
   }[]
 }

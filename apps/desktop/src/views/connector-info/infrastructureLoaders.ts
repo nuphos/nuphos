@@ -1,6 +1,5 @@
 import { api, parseAtlasError } from '../../api.ts'
 import { t } from '../../i18n/index.ts'
-import { databaseEngineLabel } from '../../lib/databaseEngine.ts'
 
 import type { ConnectorInfoLoaders } from './types'
 import type { GcpProject } from '../../types'
@@ -115,28 +114,6 @@ export const infrastructureLoaders: ConnectorInfoLoaders = {
       ],
       externalUrl: `https://dash.cloudflare.com/${encodeURIComponent(item.accountId)}`,
       externalLabel: t('Open {name}', { name: 'Cloudflare' }),
-    }
-  },
-  mongodb: async (teamId, connectorId) => {
-    const item = (await api.atlasListDatabaseConnections(teamId)).find(
-      (row) => row.id === connectorId,
-    )
-
-    if (!item) return null
-
-    return {
-      name: item.name,
-      fields: [
-        { label: t('Name'), value: item.name },
-        { label: t('Engine'), value: databaseEngineLabel(item.engine) },
-        { label: t('Environment'), value: item.environment.length > 0 ? item.environment : '—' },
-        { label: t('Endpoint'), value: item.endpoint, mono: true },
-        { label: t('Access for Bots and tasks'), value: item.agentPolicy.replaceAll('-', ' ') },
-        { label: t('Connected'), value: new Date(item.createdAt).toLocaleString() },
-        { label: t('Connector ID'), value: item.id, mono: true },
-      ],
-      externalUrl: null,
-      externalLabel: '',
     }
   },
   'onprem-k8s': async (teamId, connectorId) => {

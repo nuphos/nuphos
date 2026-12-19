@@ -1,26 +1,27 @@
 ---
 title: "Vercel"
-description: "Connect Vercel so your Bot can read projects, deployments, build and runtime logs, and domains."
+description: "Connect Vercel so your Bot can inspect and manage projects, deployments, logs, domains, env vars, and Blob stores."
 ---
 
-The Vercel **connector** lets your Bot look into your Vercel projects. A
-connector is a link between Nuphos and another service. See
+The Vercel **connector** lets your Bot inspect and manage your Vercel projects.
+A connector is a link between Nuphos and another service. See
 [Core concepts](/concepts) for the other terms on this page.
 
 Vercel connects with **OAuth**: you sign in to Vercel in your browser and approve
 access. You never copy or paste a key. Nuphos never sees your Vercel password or
-token; Composio holds the OAuth grant and Nuphos proxies read-only requests
-without handing tokens to the agent.
+token; Nuphos renews short-lived tokens itself and proxies allow-listed tool calls
+without handing tokens to the Bot.
 
-The connection is **read-only**. Your Bot can find out why a deployment failed,
-but it can't deploy, roll back or change settings.
+Connections added from the Desktop app support curated read and write actions within
+the scopes approved on Vercel. Connections added from another client, or when Vercel
+was read-only, stay read-only until an Admin connects Vercel again from the Desktop app.
 
 ## Before you start
 
 - You need the **Admin** role in your Nuphos team. Editors and Viewers
   can't add this connector.
 - You need a Vercel account. During setup you pick one scope: your personal
-  account or one Vercel team. The connection reads only that scope.
+  account or one Vercel team. The connection accesses only that scope.
 
 ## Connect Vercel
 
@@ -28,11 +29,6 @@ but it can't deploy, roll back or change settings.
   <Step title="Open Connectors">
     In the sidebar, choose **Connectors**. Find **Vercel** under **Cloud** and
     choose **Add**.
-  </Step>
-  <Step title="Choose who can use it">
-    The **Connect Vercel** window opens. Under **Who can use it**, keep only
-    yourself, or add the Admins or Editors who need it (Viewers can't use shared
-    team connectors). New connections are private.
   </Step>
   <Step title="Authorize Vercel">
     Choose **Authorize Vercel**. Your browser opens Vercel. Sign in, choose your
@@ -47,32 +43,49 @@ but it can't deploy, roll back or change settings.
 
 You have 10 minutes to finish in the browser. After that, start again.
 
-To read another Vercel team, connect again and pick that team. Each time you
+To access another Vercel team, connect again and pick that team. Each time you
 connect, Nuphos adds a separate connection. The date in its name tells them
 apart.
 
 ## What your Bot can do
 
-Once the connection is on, your Bot can:
+On a newly authorized connection (with matching scopes approved on Vercel), your
+Bot can run a curated set of allow-listed tools to:
 
-- List your Vercel teams and projects, and read a project's settings.
-- List recent deployments and read a deployment's details.
-- Read build output and runtime logs.
-- List domains, and the domains of a project.
+- List, inspect, create, and update Vercel project build and framework settings.
+- List deployments, inspect build output and runtime logs, trigger new
+  deployments, cancel deployments, promote to production, or roll back.
+- List, attach, verify, update, or detach project domains, inspect domain
+  configuration, and list, add, edit, or delete DNS records.
+- Add, edit, or remove project environment variables (write-only; env-var read
+  APIs stay blocked).
+- Create, inspect, and attach Vercel Blob stores to projects.
+
+Your Bot asks for confirmation before high-risk changes such as production
+deployments, promotions, rollbacks, domain or DNS changes, or environment
+variable edits.
 
 For example:
 
-> My last production deployment of the web project failed. Read the build logs
-> and tell me why.
+> My last production deployment of the web project failed. Read the build logs,
+> explain what broke, and trigger a preview deployment after I push the fix.
+
+## Existing read-only connections
+
+Connections added from another client, or created before write support, remain
+**read-only** so existing grants never widen silently. To enable writes, an Admin
+connects Vercel again from the Desktop app and removes the old connection.
 
 ## Who can use it
 
 - Only Admins can add Vercel. Removing a private connection requires being both
-  its owner and an Admin; once shared, any Admin can manage or remove it.
-- A new connection is private: only the Admin who added it can use it. To share
-  it, edit **Who can use it**. See [Access control](/security/access-control).
-- **Viewers can't use shared team connectors**, even if they are on the
-  **Who can use it** list. See [Members and roles](/team/members-and-roles).
+  its owner and an Admin; once shared, any Admin can remove it.
+- A new connection is a personal connector: only the Admin who added it can
+  use it. To share it, open it in **Connectors** and choose **Switch to shared
+  connector**.
+  See [Access control](/security/access-control).
+- **Viewers can't use shared team connectors.** See
+  [Members and roles](/team/members-and-roles).
 - New Tasks and Bots start on **All** (automatically including connections you
   can use), unless narrowed in **Credentials**. In a shared Task, both the
   sender and Task owner must be allowed to use it; in a Group Chat or
@@ -81,11 +94,24 @@ For example:
 
 ## Fix common problems
 
-- **The Bot says it can't use Vercel.** Check that you are on the connection's
-  **Who can use it** list and that the connection is selected in this chat.
+- **The Bot says it can't use Vercel.** Check that the connection is shared, or
+  that you connected it, and that it is selected in this chat.
+- **The Bot says the connection is read-only (`vercel_write_not_enabled`).**
+  That binding was created without write access. Have an Admin connect Vercel
+  again from the Desktop app and remove the old connection.
+- **Reads work, but writes fail on a new connection.** Your Vercel OAuth app may
+  only have Read scopes enabled. Enable Read & Write scopes on the Vercel
+  integration, then have an Admin reconnect Vercel from the Desktop app and remove
+  the old connection.
 - **The Bot says Vercel needs to reconnect.** Vercel no longer accepts the
-  connection. An Admin connects Vercel again, then removes the old
+  connection, or the connection was made before Nuphos renewed Vercel tokens
+  itself. An Admin connects Vercel again, then removes the old
   connection.
+- **The Bot says Vercel denied the call (`vercel_permission_denied`).** The
+  connection or your Vercel account lacks the permission or scope for that
+  action, for example listing teams or reading runtime logs. Enable the scope on
+  the Vercel integration or ask a Vercel team owner for access. Reconnecting
+  does not help unless the scope changed.
 - **Every request on a connection fails.** Someone may have removed the Nuphos
   integration in Vercel. An Admin connects Vercel again, then removes the
   old connection.
@@ -93,7 +119,8 @@ For example:
   connection doesn't cover. Connect again and pick that team.
 - **You see "Could not connect Vercel".** Choose **Authorize Vercel** again. If
   you run your own Nuphos server, it must be reachable over HTTPS with
-  `NUPHOS_COMPOSIO_API_KEY` and your deployment's own Vercel OAuth app configured.
+  your deployment's own Vercel integration configured (see
+  [Helm](/developers/helm)).
 
 ## Remove the connection
 
@@ -102,15 +129,24 @@ any Admin can remove it. Open **Connectors** and disconnect it. This deletes it
 from Nuphos. It does not uninstall the integration in Vercel — remove the Nuphos
 integration in Vercel if you want to revoke access there too.
 
-## What you can't do yet
+## Guardrails and limits
 
-- **Deploy, promote or roll back.** Do these in Vercel, then ask the Bot to read
-  the new deployment's logs.
-- **Read or change environment variables.** Their values are secrets, so they
-  are blocked. Check them in Vercel.
-- **Change domains, DNS or firewall rules.** Do these in Vercel.
-- **Let an Editor add Vercel.** Ask an Admin to add it and share it with
-  you.
+- **Curated allow-list.** Only reviewed read and write tools with strict
+  argument validation are forwarded.
+- **Environment variable read APIs are blocked.** Tools that list, pull, or
+  decrypt environment variables are refused. Note that deployment build commands
+  still run inside Vercel with project environment variables, so treat build
+  changes and build/runtime logs as sensitive.
+- **High-impact and irreversible actions stay blocked.** Auth and Edge Config
+  token tools, sandbox command execution, protection bypass generators,
+  webhooks, log drains, team/project membership changes, project transfers,
+  domain purchases/transfers, and project, domain, deployment, Blob store, user,
+  or integration deletions are refused on the server.
+- **Direct Blob file uploads use a store token.** The connector can create and
+  attach Vercel Blob stores (which injects `BLOB_READ_WRITE_TOKEN` into your
+  project). For direct script or CLI uploads to `blob.vercel-storage.com`, store
+  a dedicated store-scoped token in **Vault**.
+- **Let an Editor add Vercel.** Ask an Admin to add it and share it with you.
 
 ## Next steps
 
@@ -122,6 +158,6 @@ integration in Vercel if you want to revoke access there too.
     Let your Bot fix the code behind a failed deployment.
   </Card>
   <Card title="Access control" icon="lock" href="/security/access-control">
-    Choose who can use each connection.
+    Keep a connection personal or share it with the team.
   </Card>
 </CardGroup>

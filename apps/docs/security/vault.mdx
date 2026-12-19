@@ -139,7 +139,7 @@ Removing a recipient does not erase a value it already read. If that device
 should no longer be able to use the secret, rotate it at the service that
 issued it, then use **Replace value** to save the new value in the vault.
 
-To add another computer you manage, such as a computer from Nuphos or a
+To add another computer you own or that is shared with you, such as a computer from Nuphos or a
 server, open **Computers & runtimes** and choose **Add to Vault…** in that
 computer's **⋯** menu. The computer makes its own key, and Desktop shows its
 fingerprint. It then waits on the Vault page until you approve it. A computer
@@ -220,6 +220,9 @@ nuphos vault rm NAME                   # delete an item
 - There is no recovery. Nuphos never holds a key that can decrypt your items,
   so an item cannot be read if you lose every device it is shared with, even
   if other devices are still enrolled.
+- Nuphos refuses to delete a computer from Nuphos while it is the only device
+  an item is shared with. Share the item with another device or delete it
+  first. Deleting a team still deletes its computers.
 - The phone apps cannot change who an item is shared with. Use Desktop.
 
 ## Next steps

@@ -55,8 +55,12 @@ export const deviceApi = {
     return () => ipcRenderer.off('localRuntime:state', handler)
   },
   localRuntimeRefresh: () => ipcRenderer.invoke('localRuntime:refresh'),
+  localRuntimeAntigravityLoginTerminal: (id: string, instanceId?: string) =>
+    ipcRenderer.invoke('localRuntime:antigravityLoginTerminal', id, instanceId),
   localRuntimeAdopt: (provider: string) => ipcRenderer.invoke('localRuntime:adopt', provider),
   localRuntimeFindInstalled: () => ipcRenderer.invoke('localRuntime:findInstalled'),
+  localRuntimeLocateAgent: (provider: string) =>
+    ipcRenderer.invoke('localRuntime:locateAgent', provider),
   localRuntimeRefreshModels: (pickerOpened?: boolean) =>
     ipcRenderer.invoke('localRuntime:refreshModels', pickerOpened),
   localRuntimeUpdateAgent: (provider: string) =>
@@ -86,8 +90,6 @@ export const deviceApi = {
   boxPause: (deviceId: string, teamId: string) => ipcRenderer.invoke('box:pause', deviceId, teamId),
   boxResume: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('box:resume', deviceId, teamId),
-  boxDelete: (deviceId: string, teamId: string) =>
-    ipcRenderer.invoke('box:delete', deviceId, teamId),
   deviceRemove: (deviceId: string, teamId: string) =>
     ipcRenderer.invoke('box:removeDevice', deviceId, teamId),
   deviceAppUpdate: (deviceId: string, teamId: string) =>

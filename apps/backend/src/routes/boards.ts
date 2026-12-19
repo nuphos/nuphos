@@ -22,6 +22,8 @@ import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { boards } from '@/models/boards'
 
+import { boardRunnersRoutes } from './board-runners'
+
 import type { TeamAuthVariables } from '@/middleware/auth'
 import type { Board } from '@/models/boards'
 import type { Context } from 'hono'
@@ -51,6 +53,7 @@ type BoardContext = Context<{ Variables: TeamAuthVariables }>
 export const boardsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
 boardsRoutes.use('*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
+boardsRoutes.route('/:boardId/runners', boardRunnersRoutes)
 
 function boardFilter(c: BoardContext) {
   return {
@@ -171,7 +174,7 @@ boardsRoutes.patch('/:boardId', edit, zv('json', metadataSchema), async (c) => {
 
 boardsRoutes.delete('/:boardId', edit, async (c) => {
   const result = await boards().updateOne(boardFilter(c), {
-    $set: { title: '', html: '', items: [], botId: null, folderId: null },
+    $set: { title: '', html: '', items: [], runners: [], botId: null, folderId: null },
     $unset: { position: '', pinnedAt: '' },
     $currentDate: { deletedAt: true, updatedAt: true },
   })

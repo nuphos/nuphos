@@ -50,7 +50,13 @@ export type QuotaWindow = { key: string; limit: number; windowSeconds: number }
 // the same fixed windows live in this process instead of being skipped.
 const localWindows = new Map<string, { count: number; resetAt: number }>()
 
-function consumeLocal(windows: QuotaWindow[]): DownloadHandoffRateLimitResult {
+/**
+ * The same fixed windows, counted in this process. `consumeQuota` uses it when
+ * Redis is not configured; it is exported for a caller that cannot afford to
+ * lose its quota while Redis is configured but unreachable, so that outage
+ * leaves it with the window it would have had anyway rather than with none.
+ */
+export function consumeLocal(windows: QuotaWindow[]): DownloadHandoffRateLimitResult {
   // The local dev stack signs every account in from one loopback address and
   // writes codes to its log instead of mailing them.
   if (config.localStack) return 'allowed'

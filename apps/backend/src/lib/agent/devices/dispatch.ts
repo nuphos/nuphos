@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { tunnelBus } from './local-runtime/bus'
 import { runtimePresenceStore } from './local-runtime/presence'
 import { DeviceRuntimeSocket, UNSUPPORTED_CLOSE_CODE } from './local-runtime/socket'
-import { requireShellAccess } from './manage-access'
+import { requireDeviceUse } from './manage-access'
 
 import type { DeviceRuntimeSocketDeps } from './local-runtime/socket'
 
@@ -42,7 +42,7 @@ export async function dispatchLocalExec(
   if (!(await access.role(userId, options.teamId)))
     throw new AppError(404, 'device_not_found', 'Device is not available')
   const purpose = options.purpose ?? 'exec'
-  const device = await requireShellAccess(userId, options.teamId, deviceId, purpose, access)
+  const device = await requireDeviceUse(userId, options.teamId, deviceId, access)
 
   if (!device.allowLocalExec) throw new AppError(404, 'device_not_found', 'Device is not available')
   const socket = new DeviceRuntimeSocket(

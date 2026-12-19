@@ -19,11 +19,12 @@ import type {
   AzureAccount,
   BetterStackIntegration,
   CloudflareAccount,
-  DatabaseEngine,
   GcpProject,
   HetznerAccount,
   HuaweiAccount,
   InstaboxAccount,
+  ManagedConnectorView,
+  MonidIntegration,
   JiraSite,
   LarkInstallation,
   LinearWorkspace,
@@ -64,7 +65,6 @@ export type ConnectorCrumbEntry = {
   id: string
   label: string
   sublabel?: string
-  engine?: DatabaseEngine
 }
 
 export type AccountSet = {
@@ -80,8 +80,10 @@ export type AccountSet = {
   onprem: OnpremCluster[]
   upstash: UpstashAccount[]
   resend: ResendIntegration[]
+  monid?: MonidIntegration[]
   trello: TrelloIntegration[]
   instabox: InstaboxAccount[]
+  managedConnectors?: ManagedConnectorView[]
   tencent: TencentAccount[]
   aliyun: AliyunAccount[]
   volcengine: VolcengineAccount[]

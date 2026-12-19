@@ -12,7 +12,7 @@ import { needsTeamGoogleClient } from '../settings/googleClient'
 import { GOOGLE_CLIENT_GUIDE_URL } from '../settings/GoogleOAuthClientCard'
 import { PersonalAccountLines } from '../settings/PersonalAccountLines'
 import {
-  MULTI_ACCOUNT_PROVIDERS,
+  canConnectAnotherAccount,
   credentialsFor,
   disconnectCopy,
 } from '../settings/personalAccounts'
@@ -21,7 +21,7 @@ import { useAdminName } from '../settings/useAdminName'
 
 import { usePersonalCredentials } from './use-personal-credentials'
 
-import type { PersonalCredential, PersonalCredentialProvider } from '../../types'
+import type { PersonalCredential, PersonalCredentialProvider, TeamGoogleClient } from '../../types'
 
 /** A Google account waits for the team's OAuth client: admins can add it, everyone else asks one. */
 function GoogleClientHint({
@@ -59,18 +59,22 @@ function GoogleClientHint({
   )
 }
 
-function disconnectDescription(account: PersonalCredential | null): string | undefined {
+function disconnectDescription(
+  account: PersonalCredential | null,
+  client: TeamGoogleClient | null,
+): string | undefined {
   if (!account) return undefined
 
-  switch (disconnectCopy(account.provider)) {
+  switch (disconnectCopy(account.provider, client)) {
     case 'account':
       return t(
-        '{login} is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used {login} may need to pick another account.',
+        '{login} is disconnected and its grant is revoked at the provider. Bots and tasks that used {login} may need to pick another account.',
         { login: account.login },
       )
     case 'google':
       return t(
-        'Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.',
+        'Bots and tasks lose access to {name} through {login}. Google revokes the grant when you disconnect the last Google service for this account in this team.',
+        { login: account.login, name: nameOf(account.provider) },
       )
     case 'neutral':
       return t('{login} is disconnected. Bots and tasks that used it lose access.', {
@@ -79,10 +83,7 @@ function disconnectDescription(account: PersonalCredential | null): string | und
   }
 }
 
-/**
- * The member's own accounts for one service, shown in its detail: each account has its own
- * Disconnect, and GitHub and Linear can connect another account beside the first.
- */
+/** Manage the member's accounts for one service, each with its own Disconnect. */
 export function PersonalAccountManager({
   teamId,
   provider,
@@ -142,7 +143,7 @@ export function PersonalAccountManager({
         <PersonalAccountLines
           accounts={accounts}
           busy={busy}
-          canAddMore={MULTI_ACCOUNT_PROVIDERS.includes(provider)}
+          canAddMore={canConnectAnotherAccount(provider, googleClient)}
           onDisconnect={setDisconnecting}
           onReconnect={() => void connect()}
           onConnectAnother={() => void connect()}
@@ -151,10 +152,17 @@ export function PersonalAccountManager({
       {needsTeamClient && (
         <GoogleClientHint teamId={teamId} onOpenTeamSettings={onOpenTeamSettings} />
       )}
+      {provider === 'robinhood' && (
+        <p className="mt-2.5 text-[12px] leading-relaxed text-secondary">
+          {t(
+            "Robinhood's Trade approvals are off by default. Turn them on in the Robinhood app so every order needs your confirmation there.",
+          )}
+        </p>
+      )}
       <ConfirmDialog
         open={disconnecting !== null}
         title={t('Disconnect {name}', { name })}
-        description={disconnectDescription(disconnecting)}
+        description={disconnectDescription(disconnecting, googleClient)}
         confirmLabel={t('Disconnect')}
         destructive
         onConfirm={() => (disconnecting ? disconnect(disconnecting) : undefined)}

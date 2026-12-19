@@ -1,0 +1,91 @@
+---
+title: "Hermes Agent"
+description: "Install, sign in to, and run Nous Research's Hermes Agent as a Nuphos runtime with your preferred model provider."
+---
+
+This page helps you install, sign in to, and run **Hermes Agent** (`hermes`) as a runtime in Nuphos.
+
+A **runtime** is one coding tool installed and signed in on a **computer** — your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where Hermes Agent runs
+
+| Computer | Supported | How `hermes` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes | Installed for you |
+| **Your laptop or desktop** | macOS, Linux, Windows | Installed by Nuphos when missing, or install manually |
+| **Your own server** | Linux, macOS, or Docker | Installed by Nuphos, manually, or via `ghcr.io/nuphos/runtime:<tag>-hermes` |
+
+## Installation
+
+When you add Hermes Agent from **Settings** → **Computers**, Nuphos runs Nous Research's installer automatically, which sets up Python and `uv` for you. To install manually:
+
+<CodeGroup>
+
+```bash macOS and Linux
+curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive
+```
+
+```powershell Windows
+& ([scriptblock]::Create((irm https://hermes-agent.nousresearch.com/install.ps1))) -NonInteractive
+```
+
+</CodeGroup>
+
+If `hermes` is installed outside your `PATH` and standard local bin folders, choose **Locate…** next to Hermes Agent under **Not installed** during setup.
+
+## Sign in
+
+Hermes Agent supports multiple model providers — including Nous Portal, OpenAI, Anthropic, OpenRouter, Google Gemini, and other providers supported by Hermes — using the API key, device-code, or browser sign-in method offered for that provider.
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Windows and Linux) and find the computer's card.
+  </Step>
+  <Step title="Start the sign-in">
+    Choose **+** → **Hermes Agent** (or **Sign in to Hermes Agent**), or select the dimmed Hermes Agent tile and choose **Sign in**.
+  </Step>
+  <Step title="Choose a provider and authorize">
+    Pick your model provider from the list and follow the API key, device-code, or browser authorization step. Pick the default model when asked.
+  </Step>
+</Steps>
+
+You'll know it worked when Hermes Agent shows **Online** on the computer's card.
+
+### Reusing your terminal sign-in
+
+On your own computer, if `hermes` is already signed in in your terminal (`~/.hermes/auth.json`), Nuphos links that login file automatically so Hermes Agent starts signed in while keeping its configuration separate. Signing out in Nuphos removes only the link and never touches your terminal login; Nuphos will not link it again until you remove and re-add the runtime.
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage:** On a computer, Nuphos reports usage windows from `hermes usage` when the active provider supports them.
+- **Custom providers:** Hermes Agent does not use Desktop's **Custom provider** panel — configure providers through the Hermes Agent sign-in flow.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) so work continues if Hermes Agent runs out of usage or goes offline.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Automatic installation timed out or failed">
+    The Hermes installer downloads Python and `uv`. Run the installer command above directly in your terminal to inspect any network or proxy error, then reopen Nuphos.
+  </Accordion>
+  <Accordion title="My provider sign-in failed in Hermes Agent">
+    Confirm your account or API key is active with the chosen provider, and check whether that provider requires a specific subscription tier or API key in Hermes Agent. Choose **Sign in again** to retry or pick another provider.
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime when Hermes Agent runs out of usage.
+  </Card>
+  <Card title="Use your own server" icon="server" href="/runtimes/your-server">
+    Run Hermes Agent 24/7 on your own server or Docker host.
+  </Card>
+</CardGroup>

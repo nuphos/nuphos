@@ -218,6 +218,99 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(refused)).toBe('usage_limit')
     expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
+
+  test('OpenCode’s newer free usage wording is the agent out of usage', () => {
+    // As production logged it from the runtime.
+    const notice = 'The model provider refused the request: Free usage exceeded, subscribe to Go'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('a Codex workspace out of credits, on a > detail line, is the agent out of usage', () => {
+    // As production logged it.
+    const notice = 'Your workspace is out of credits. Add credits to continue.'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error\n> ${notice}`,
+      -32603,
+      { code: -32603, message: 'Internal error' },
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('an OpenRouter balance too low for the request is the agent out of usage', () => {
+    // Production logged the first sentence; the token counts after it are stand-ins.
+    const notice =
+      'This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1000.'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('an OpenRouter prompt-token limit refusal is out of usage without exposing its key management URL', () => {
+    const raw =
+      "Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit"
+
+    for (const notice of [raw, `The model provider refused the request: ${raw}`]) {
+      const refused = wrapped(notice)
+      const shown = runtimeUsageExhaustedMessage(refused)
+
+      expect(turnFailureCause(refused)).toBe('usage_limit')
+      expect(outOfUsageUntilReset(refused)).toBe(true)
+      expect(shown).toContain('no usage left')
+      expect(shown).toContain('switch to another agent')
+      expect(shown).not.toContain('example-workspace')
+      expect(shown).not.toContain('0123456789abcdef')
+      expect(shown).not.toContain('/workspaces/')
+      expect(shown).not.toContain("adjust the key's total limit")
+    }
+  })
+
+  test('a spent OpenRouter key notice carrying a workspace URL falls back to the plain out-of-usage sentence', () => {
+    const refused = wrapped(
+      'Key limit exceeded (total limit). Visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef to increase.',
+    )
+    const shown = runtimeUsageExhaustedMessage(refused)
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(shown).toContain('no usage left')
+    expect(shown).not.toContain('example-workspace')
+    expect(shown).not.toContain('0123456789abcdef')
+  })
+
+  test('a DeepSeek balance run out, as DeepSeek Harness fails the turn, is the agent out of usage', () => {
+    // As production logged it; the request id is a stand-in.
+    const notice =
+      'turn failed: Insufficient Balance (request_id: 00000000-0000-4000-8000-000000000000)'
+    const refused = new OpenAbRpcError(
+      `**Internal Error** (code: -32603)\nInternal error: ${notice}`,
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('usage_limit')
+    expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
+  })
+
+  test('DeepSeek Harness with no API key for its provider route needs the agent signed in again', () => {
+    // As production logged it.
+    const refused = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: turn failed: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment',
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('auth')
+    expect(isRuntimeAuthRequired(refused)).toBe(true)
+  })
 })
 
 describe('the adapter error behind the gateway', () => {

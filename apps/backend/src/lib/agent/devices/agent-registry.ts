@@ -1,3 +1,5 @@
+import { statusAgents } from './local-runtime/status-agents'
+
 import type {
   LocalAgentProvider,
   LocalRuntimeStatus,
@@ -128,21 +130,14 @@ export function withReport(
 export function reportedAgents(status: LocalRuntimeStatus | undefined): RegisteredAgent[] {
   if (!status) return []
 
-  return [
-    ...Object.entries(status.agents).flatMap(([provider, agent]) =>
-      agent?.cli.installed
-        ? [{ provider: provider as LocalAgentProvider, signedIn: agent.cli.loggedIn }]
-        : [],
-    ),
-    ...(status.instances ?? [])
-      .filter((instance) => instance.state !== 'pending' && instance.cli.installed)
-      .map(({ provider, instanceId, label, cli }) => ({
-        provider,
-        instanceId,
-        label,
-        signedIn: cli.loggedIn,
-      })),
-  ]
+  return statusAgents(status)
+    .filter((agent) => agent.state !== 'pending' && agent.cli.installed)
+    .map(({ provider, instanceId, label, cli }) => ({
+      provider,
+      ...(instanceId ? { instanceId } : {}),
+      ...(label ? { label } : {}),
+      signedIn: cli.loggedIn,
+    }))
 }
 
 /** What a status report changes that is worth writing at once: the agents it registers,
@@ -150,8 +145,11 @@ export function reportedAgents(status: LocalRuntimeStatus | undefined): Register
 export function reportedAgentsKey(status: LocalRuntimeStatus): string {
   return JSON.stringify([
     reportedAgents(status),
-    Object.entries(status.agents).map(([provider, agent]) => [provider, agent?.cli.installing]),
-    status.instances?.map((agent) => [agent.instanceId, agent.state, agent.cli.installing]),
+    statusAgents(status).map((agent) => [
+      agent.instanceId ?? agent.provider,
+      agent.state,
+      agent.cli.installing,
+    ]),
   ])
 }
 

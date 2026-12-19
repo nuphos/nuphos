@@ -37,6 +37,7 @@ export const channelsApi = {
       agentRuntime?: string
       runtimeLabel?: string
       public?: boolean
+      persona?: 'gentle' | 'professional' | 'concise' | 'coach' | 'cheeky'
     },
   ) => ipcRenderer.invoke('agent:createBot', teamId, bot),
   agentGetTeamDirectory: (teamId: string) => ipcRenderer.invoke('agent:getTeamDirectory', teamId),

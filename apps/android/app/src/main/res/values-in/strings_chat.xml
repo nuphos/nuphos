@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">Dijawab %1$s dari Kotak Masuk</string>
     <string name="chat_action_failed_retry">Tindakan gagal. Coba lagi.</string>
     <string name="chat_task_actions">Tindakan tugas</string>
-    <string name="chat_share">Bagikan</string>
     <string name="chat_menu_desktop">Desktop</string>
     <string name="chat_menu_work_tools">Alat kerja</string>
     <string name="chat_menu_unwatch">Berhenti pantau</string>
@@ -102,7 +101,7 @@
     <string name="chat_share_remove">Hapus</string>
     <string name="chat_share_owner_only">Hanya pemilik yang dapat mengubah siapa yang memiliki akses.</string>
     <string name="chat_share_added">%1$s ditambahkan</string>
-    <string name="chat_share_undo_invite">Batalkan undangan</string>
+    <string name="chat_share_undo_invite">Urungkan</string>
     <string name="chat_share_add_people">Tambahkan orang</string>
     <string name="chat_share_search_teammates">Cari rekan tim</string>
     <string name="chat_share_no_teammates">Tidak ada rekan tim untuk ditambahkan</string>
@@ -180,7 +179,7 @@
     <string name="tool_card_open">Buka</string>
     <string name="tool_card_document">Dokumen</string>
     <string name="tool_card_code">Kode</string>
-    <string name="chat_share_access_invited">Hanya orang yang diundang</string>
+    <string name="chat_share_access_invited">Hanya orang yang ditambahkan</string>
     <string name="chat_share_access_view">Tim dapat melihat</string>
     <string name="chat_share_access_reply">Tim dapat melihat dan membalas</string>
     <string name="chat_share_can_reply">Dapat membalas</string>

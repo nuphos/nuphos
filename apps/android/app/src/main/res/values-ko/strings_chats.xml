@@ -2,6 +2,7 @@
     <string name="chats_question_credentials_and">%1$s, %2$s</string>
     <string name="chats_question_use_own">내 %1$s 사용</string>
     <string name="chats_question_choose_credentials">자격 증명 선택</string>
+    <string name="chats_question_desktop_sign_in">Nuphos Desktop에서 로그인을 완료하세요.</string>
     <string name="chats_question_other">기타…</string>
     <string name="chats_question_reply">답장…</string>
     <string name="chats_question_send_failed">메시지를 보내지 못했습니다 · %1$s</string>
@@ -61,7 +62,6 @@
     <string name="chats_question_dismiss_reason">이유(선택)</string>
     <string name="chats_empty_bot_body">%1$s와 함께 일을 해내는 공간입니다. 필요한 도움을 이야기하며 함께 일하는 방식을 만들어 보세요.</string>
     <string name="chats_empty_bot_start">먼저 %1$s에게 하고 싶은 일을 알려 주세요.</string>
-    <string name="chats_bot_computer_offline">%1$s의 컴퓨터가 오프라인입니다.</string>
     <string name="chats_presence_online">온라인</string>
     <string name="chats_presence_busy">작업 중</string>
     <string name="chats_presence_offline">오프라인</string>
@@ -115,4 +115,6 @@
         <item quantity="other">새 메시지 %1$d개</item>
     </plurals>
     <string name="chats_working_open">작업 열기</string>
+    <string name="chats_link_running_for">실행 중 · %1$s</string>
+    <string name="chats_link_no_access">접근 권한 없음</string>
 </resources>

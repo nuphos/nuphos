@@ -29,15 +29,23 @@ data class RuntimeObservation(val snapshot: JsonValue, val observedAt: Double) {
             return at?.takeIf { it.toEpochMilli() > 0 }
         }
 
+        /** A user-visible turn, including a queued or running automatic continuation. */
+        fun turnActive(snapshot: JsonValue?): Boolean =
+            snapshot?.get("state")?.stringValue == "active" &&
+                snapshot["phase"]?.stringValue != "resume_disconnected"
+
+        /** True when the active turn explicitly targets one or more specific chats. */
+        fun hasChannelTargets(snapshot: JsonValue?): Boolean =
+            snapshot?.get("channelIds")?.arrayValue?.isNotEmpty() == true
+
         /**
          * Desktop's `runtimeTypingIn`: the agent's turn answers this chat, because the chat's posts
          * started it or were steered into it. A snapshot that names no chats, as from an older
          * backend, shows nothing rather than a reply that never comes.
          */
         fun typingIn(snapshot: JsonValue?, channelId: String): Boolean =
-            snapshot?.get("state")?.stringValue == "active" &&
-                snapshot["phase"]?.stringValue != "resume_disconnected" &&
-                snapshot["channelIds"]?.arrayValue?.any { it.stringValue == channelId } == true
+            turnActive(snapshot) &&
+                snapshot?.get("channelIds")?.arrayValue?.any { it.stringValue == channelId } == true
 
         /** A turn held on a question, a tool approval or any other request runs no step: its card answers it. */
         fun holdsRequest(snapshot: JsonValue?): Boolean = snapshot?.get("requests")?.arrayValue?.isNotEmpty() == true

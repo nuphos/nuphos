@@ -29,13 +29,40 @@ month (UTC). There is no overage.
 A single run is also capped. The agent sets a lower limit when a run should cost
 less.
 
-## What you can't do yet
+Monid appears under **Connectors → Docs & knowledge** with this month's usage
+and UTC reset date. You can also turn Monid off for an individual conversation
+by unticking it in the **Credentials** menu.
 
-- **Only read-only endpoints run.** Endpoints that create something that lasts or
-  bills over time, such as a phone number, an inbox or a machine, or that act
-  outside their response, such as sending a message, are refused. To use them,
-  sign up with Monid and use your own Monid account outside the included budget.
-- **Usage is not shown in the app yet.** Ask the agent how much budget is left.
+## Connect your own Monid API key (Nuphos Vault)
+
+You can also connect your own Monid API key—whether your included monthly budget
+is used up, Monid is not part of your current plan, you run a self-hosted server
+without `MONID_API_KEY`, or you want to run endpoints on your own Monid account.
+
+1. As a team administrator, open **Connectors → Docs & knowledge → Monid** and
+   click **Connect API key**.
+2. Enter a label and paste your Monid API key (or pick an existing item from your
+   [Nuphos Vault](/security/vault)) and choose which enrolled computers can read
+   it. The new connection is a personal connector: only you can select it. To let
+   teammates use it, choose **Switch to shared connector** under it. Only you can
+   switch it between personal and shared.
+3. Your API key is encrypted end-to-end in Nuphos Vault on your device—Nuphos
+   servers store only the Vault item reference, never the raw key. A team-shared
+   connection can only be used on enrolled computers that the Vault item is
+   shared with.
+
+When both managed Monid and your own Vault-backed Monid connection are available,
+both appear independently in the conversation **Credentials** menu. If an own
+Vault-backed Monid connection is selected for a conversation, it takes precedence
+over the included budget and calls Monid directly from the selected computer.
+
+## Included budget limits
+
+- **Only read-only endpoints run on the included budget.** Endpoints that create
+  something that lasts or bills over time, such as a phone number, an inbox or a
+  machine, or that act outside their response, such as sending a message, are
+  refused on the managed proxy. Connect your own Monid API key via Nuphos Vault
+  to run them on your own Monid account.
 
 ## On a self-hosted server
 

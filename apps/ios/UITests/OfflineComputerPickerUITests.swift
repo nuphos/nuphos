@@ -11,9 +11,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout: 15))
         XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         create.tap()
-        let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose runtime'")).firstMatch
-        XCTAssertTrue(choose.waitForExistence(timeout: 5))
-        choose.tap()
+        app.openComposerSetting("Runtime")
         XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 5))
 
         let team = box(app, "runtime:rt_team"), online = box(app, "device:demo-macbook"), offline = box(app, "device:studio-mac")
@@ -51,7 +49,7 @@ final class OfflineComputerPickerUITests: XCTestCase {
         let here = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: here.appending(path: "tests/fixtures/channel-responses.json"))) as? [String: Any])
         let runtimes: [[String: Any]] = [
-            ["id": "rt_team", "provider": "claude-code", "label": "Team Claude", "status": "active", "kind": "external"],
+            ["id": "rt_team", "provider": "claude-code", "label": "Team Claude", "status": "active", "kind": "development"],
             local("studio-mac", "Studio Mac", "claude-code", online: false, signedIn: true),
             local("studio-mac", "Studio Mac", "codex", online: false, signedIn: false),
             local("demo-macbook", "Demo MacBook", "claude-code", online: true, signedIn: true),

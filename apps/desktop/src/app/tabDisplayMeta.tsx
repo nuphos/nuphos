@@ -1,7 +1,6 @@
 import { Container, FolderTree, Plus, Server } from 'lucide-react'
 
 import { CloudLogo } from '../components/CloudLogo'
-import { DatabaseEngineGlyph } from '../components/DatabaseEngineIcon'
 import { t } from '../i18n'
 
 import { activeNavItemFor, k8sResourceIcon, titleFromLocation } from './navItems'
@@ -9,7 +8,6 @@ import { scopeChip } from './scopeChip'
 import { pageLocationForTab } from './workspaceTabFactory'
 
 import type { PageLocation } from '../lib/appRoutes'
-import type { DatabaseConnection } from '../types'
 import type { AccountSet, WorkspaceTabState } from './workspaceTabState'
 
 export type WorkspaceTabDisplayMeta = {
@@ -21,16 +19,15 @@ export type WorkspaceTabDisplayMeta = {
 export function workspaceTabDisplayMeta(
   tab: WorkspaceTabState,
   accounts: AccountSet | undefined,
-  databaseConnections: DatabaseConnection[] = [],
 ): WorkspaceTabDisplayMeta {
-  const base = workspaceTabDisplayMetaBase(tab, accounts, databaseConnections)
+  const base = workspaceTabDisplayMetaBase(tab, accounts)
 
   // A tab opened from a Favorites row wears that row's name for as long as it
   // stays on the page it opened to — clicking "Zeabur · Monitors" must not
   // produce a tab called "Monitors". Navigating away stops the href matching,
   // and the tab goes back to naming itself.
   if (tab.favoriteTitle?.href === base.location.href) {
-    const chip = scopeChip(tab.scope, accounts, databaseConnections, tab.clusterLabel)
+    const chip = scopeChip(tab.scope, accounts, tab.clusterLabel)
 
     return { ...base, title: tab.favoriteTitle.title, icon: chip?.icon ?? base.icon }
   }
@@ -41,7 +38,6 @@ export function workspaceTabDisplayMeta(
 function workspaceTabDisplayMetaBase(
   tab: WorkspaceTabState,
   accounts: AccountSet | undefined,
-  databaseConnections: DatabaseConnection[] = [],
 ): WorkspaceTabDisplayMeta {
   const location = pageLocationForTab(tab)
 
@@ -191,15 +187,6 @@ function workspaceTabDisplayMetaBase(
       return {
         title: instance?.label || titleFromLocation(location),
         icon: <CloudLogo provider="uptime-kuma" size={14} />,
-        location,
-      }
-    }
-    case 'database-connection': {
-      const connection = databaseConnections.find((item) => item.id === scope.connectionId)
-
-      return {
-        title: connection?.name || titleFromLocation(location),
-        icon: <DatabaseEngineGlyph engine={connection?.engine} className="h-3.5 w-3.5" />,
         location,
       }
     }

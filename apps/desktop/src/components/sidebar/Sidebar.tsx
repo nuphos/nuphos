@@ -189,7 +189,7 @@ export const Sidebar = memo(function Sidebar({
           }}
           data-focus-region={showSidebar ? 'sidebar' : undefined}
           className={clsx(
-            'sidebar-surface absolute z-40 flex flex-col',
+            'sidebar-surface absolute z-40 flex flex-col overflow-hidden',
             'transition-transform duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)]',
             showSidebar ? 'pointer-events-auto' : 'pointer-events-none',
             // Collapsed, it peeks as a card under the titlebar, which keeps its own controls.

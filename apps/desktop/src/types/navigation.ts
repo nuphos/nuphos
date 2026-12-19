@@ -11,10 +11,6 @@ export type Scope =
   | { kind: 'azure-subscription'; teamId: string; subscriptionId: string; appId?: string }
   | { kind: 'betterstack-integration'; teamId: string; integrationId: string }
   | { kind: 'uptime-kuma-instance'; teamId: string; instanceId: string }
-  // A bound database connection. Engine-agnostic: the connection record carries
-  // its own engine, so PostgreSQL later reuses this scope with a different
-  // sidebar provider key.
-  | { kind: 'database-connection'; teamId: string; connectionId: string }
   | {
       kind: 'compliance-integration'
       teamId: string

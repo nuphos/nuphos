@@ -6,6 +6,7 @@ import { artifacts, until } from './processes.ts'
 import { newTask, send } from './ui.ts'
 
 import type { Scenario } from './ui.ts'
+import type { Locator, Page } from 'playwright-core'
 
 /** A listener that records the first line of every request it gets. */
 async function listen() {
@@ -21,6 +22,69 @@ async function listen() {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
 
   return { hits, server, port: (server.address() as { port: number }).port }
+}
+
+async function readMermaidScroll(preview: Locator) {
+  return preview.evaluate((node) => {
+    let cur: HTMLElement | null = node.parentElement
+
+    while (cur) {
+      const overflowY = getComputedStyle(cur).overflowY
+
+      if (
+        (overflowY === 'auto' || overflowY === 'scroll') &&
+        cur.scrollHeight > cur.clientHeight + 40
+      ) {
+        return { top: cur.scrollTop, max: cur.scrollHeight - cur.clientHeight }
+      }
+      cur = cur.parentElement
+    }
+
+    return null
+  })
+}
+
+async function verifyMermaidTheme(
+  page: Page,
+  preview: Locator,
+  lightbox: Locator,
+  colorScheme: 'dark' | 'light',
+) {
+  await page.emulateMedia({ colorScheme })
+  await until(`html reflects ${colorScheme} theme`, () =>
+    page.evaluate(
+      (want) => document.documentElement.classList.contains('light') === (want === 'light'),
+      colorScheme,
+    ),
+  )
+  await preview.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+  await preview.locator('svg').waitFor()
+  await page.waitForTimeout(200)
+  await page.screenshot({ path: `${artifacts}/mermaid-inline-${colorScheme}.png` })
+
+  await preview.click()
+  await lightbox.getByTestId('mermaid-lightbox-canvas').locator('svg').waitFor()
+  await page.waitForTimeout(150)
+  await page.screenshot({ path: `${artifacts}/mermaid-fullscreen-${colorScheme}.png` })
+
+  if (colorScheme === 'dark') {
+    const fit = lightbox.getByRole('button', { name: 'Zoom to fit' })
+    const initial = (await fit.textContent())?.trim() ?? ''
+
+    await lightbox.getByRole('button', { name: 'Zoom in' }).click()
+    await until('zoom percentage increases', async () => {
+      const next = (await fit.textContent())?.trim() ?? ''
+
+      return next !== '' && next !== initial
+    })
+    await fit.click()
+    await until('zoom percentage resets to fit', async () => {
+      return ((await fit.textContent())?.trim() ?? '') === initial
+    })
+  }
+
+  await page.keyboard.press('Escape')
+  await lightbox.waitFor({ state: 'detached' })
 }
 
 export const visualizeScenarios: Scenario[] = [
@@ -64,6 +128,48 @@ export const visualizeScenarios: Scenario[] = [
           throw new Error('A visualization opened a window without a click')
       } finally {
         server.close()
+      }
+    },
+  },
+  {
+    name: 'a Mermaid diagram lets the chat scroll past it and opens in a zoomable fullscreen viewer',
+    run: async (page) => {
+      await newTask(page)
+      await send(page, 'Draw the request pipeline E2E_MERMAID E2E_DELIVERY:mermaid')
+      await page.getByText('ACK E2E_DELIVERY:mermaid').waitFor()
+
+      const preview = page.getByTestId('mermaid-preview-button')
+
+      await preview.locator('svg').waitFor()
+      await page.getByText('Broken -->').waitFor()
+      if (await page.getByText('Mermaid Error').count())
+        throw new Error('Broken Mermaid fence showed an error banner')
+
+      await preview.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(150)
+      const before = await readMermaidScroll(preview)
+
+      if (!before) throw new Error('Chat viewport around the Mermaid diagram is not scrollable')
+      const box = await preview.boundingBox()
+
+      if (!box) throw new Error('Mermaid preview has no bounding box')
+      const deltaY = before.max - before.top > 120 ? 240 : -240
+
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.wheel(0, deltaY)
+      await until('plain wheel over Mermaid diagram scrolls the chat', async () => {
+        const now = await readMermaidScroll(preview)
+
+        return Boolean(now) && Math.abs((now?.top ?? 0) - before.top) >= 20
+      })
+
+      const lightbox = page.getByTestId('mermaid-lightbox')
+
+      try {
+        await verifyMermaidTheme(page, preview, lightbox, 'dark')
+        await verifyMermaidTheme(page, preview, lightbox, 'light')
+      } finally {
+        await page.emulateMedia({ colorScheme: null })
       }
     },
   },

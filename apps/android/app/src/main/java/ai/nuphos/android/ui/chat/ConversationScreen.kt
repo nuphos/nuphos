@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import ai.nuphos.android.readaloud.ReadAloudSource
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.LocalMuted
 import ai.nuphos.android.ui.theme.Fold
@@ -170,6 +171,8 @@ fun ConversationScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     val reads = remember(session) { ConversationReads() }
+    // Read aloud plays only while this conversation is on screen and the app is in the foreground.
+    ReadAloudLifecycle(session.sessionId)
     val readTarget = ConversationReads.Target("${auth.generation}:${AiAccess.revision}", session.teamId, session.sessionId)
     val visible = resumed && auth.aiAllowed && store.selectedTeam?.id == session.teamId
     DisposableEffect(lifecycle, reads) {
@@ -364,6 +367,9 @@ fun ConversationScreen(
             // The transcript runs on behind what's laid over its bottom edge, down to the composer's rounded card.
             var bottomInset by remember { mutableStateOf(0.dp) }
             val density = LocalDensity.current
+            // While one of its replies is read aloud, a capsule above the transcript stops it, as iOS's ReadAloudBar.
+            // It takes its own room, so it never covers a reply.
+            ReadAloudStatus(session.sessionId)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     // iOS `ProgressView().tint(Theme.muted)` (ConversationView.swift:155).
@@ -658,11 +664,13 @@ private fun ChatRowView(
         is ChatRow.User -> if (row.reactable) MessageActions(row.messageId, session, selectable = row.text.isNotEmpty()) { selecting ->
             UserMessageContent(row.sender, row.text, selectable = selecting) { UserAttachments(row, session) }
         } else UserMessageContent(row.sender, row.text) { UserAttachments(row, session) }
-        is ChatRow.AssistantText -> if (row.reactable) MessageActions(
+        is ChatRow.AssistantText -> if (row.reactable || row.finished) MessageActions(
             messageId = row.messageId,
             session = session,
             selectable = !row.streaming && row.text.isNotBlank(),
             copyText = row.text.takeIf { !row.streaming && it.isNotBlank() },
+            canReact = row.reactable,
+            readAloud = if (row.finished) rememberReadAloudEntry(row.messageId, session.sessionId) { ReadAloudSource.reply(session.messages, row.messageId) } else null,
         ) { selecting ->
             MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = selecting)
         } else MarkdownText(row.text, streaming = row.streaming, onLink = onLink, selectable = !row.streaming && row.text.isNotBlank())
@@ -798,6 +806,10 @@ private fun MessageActions(
     session: ChatSession,
     selectable: Boolean,
     copyText: String? = null,
+    /** The viewer may react; a read-only viewer still gets Read aloud, Copy and Select Text. */
+    canReact: Boolean = true,
+    /** Read aloud for a finished agent reply (#6007), first after Add reaction as on iOS. */
+    readAloud: ReadAloudEntry? = null,
     content: @Composable (selecting: Boolean) -> Unit,
 ) {
     val viewer = LocalAuthSession.current.user?.let { ai.nuphos.android.model.Reactor("user", it.id, it.name) }
@@ -810,6 +822,8 @@ private fun MessageActions(
     val add = stringResource(R.string.reactions_add)
     val selectText = stringResource(R.string.chats_select_text)
     val copy = stringResource(R.string.chats_copy)
+    val readAloudLabel = stringResource(R.string.read_aloud)
+    val stopReading = stringResource(R.string.read_aloud_stop)
     val copyToClipboard = {
         copyText?.let { text ->
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -832,7 +846,8 @@ private fun MessageActions(
         }
         .semantics {
             customActions = listOfNotNull(
-                CustomAccessibilityAction(add) { picking = true; true },
+                if (canReact) CustomAccessibilityAction(add) { picking = true; true } else null,
+                readAloud?.let { entry -> CustomAccessibilityAction(if (entry.reading) stopReading else readAloudLabel) { entry.toggle(); true } },
                 if (copyText != null) CustomAccessibilityAction(copy) { copyToClipboard(); true } else null,
                 if (selectable) CustomAccessibilityAction(selectText) { selecting = true; true } else null,
             )
@@ -841,9 +856,10 @@ private fun MessageActions(
         content(selecting)
         MenuMotion(menu) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(add) },
+                if (canReact) DropdownMenuItem(text = { Text(add) },
                     leadingIcon = { Icon(Icons.Outlined.AddReaction, null) },
                     onClick = { menu = false; picking = true }, modifier = Modifier.testTag("message-add-reaction"))
+                readAloud?.let { ReadAloudMenuItem(it) { menu = false } }
                 if (copyText != null) DropdownMenuItem(
                     text = { Text(copy) },
                     leadingIcon = { Icon(painterResource(R.drawable.failed_turn_copy), null, Modifier.size(18.dp)) },

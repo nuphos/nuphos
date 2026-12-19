@@ -153,7 +153,7 @@ class TasksListParityFixtureDeviceTest {
                 val path = request.url.encodedPath
                 val (code, body) = when {
                     path == "/teams/${team.id}/agent-runtimes" ->
-                        200 to """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"managed"}]}"""
+                        200 to """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"external"}]}"""
                     path == "/teams/${team.id}/agent-runtimes/quota" -> 200 to """{"quotas":[]}"""
                     path == "/agent/devices" -> 200 to """{"devices":[]}"""
                     path == "/teams/${team.id}/favorites" -> 200 to """{"entries":[],"revision":0}"""

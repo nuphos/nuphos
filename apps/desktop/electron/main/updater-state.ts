@@ -15,4 +15,7 @@ export type UpdaterState =
     }
   /** installerUrl: set when the last restart came back without this version. */
   | { kind: 'ready'; version: string; installerUrl: string | null }
+  /** A Mac copy on a read-only volume (a disk image, or Downloads), which never updates.
+   * movable: the app can move itself into Applications. */
+  | { kind: 'read-only'; movable: boolean }
   | { kind: 'error' }

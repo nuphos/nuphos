@@ -111,13 +111,56 @@ signs in to the existing account with that email, so the user `nuphos-admin
 bootstrap` created can switch to SSO. Desktop and iOS show the button; Android
 does not offer OIDC yet.
 
+## Voice (optional)
+
+Both voice features are off until their key is set:
+
+```yaml
+voice:
+  geminiApiKey: <key>   # live voice calls in Desktop; Google bills the key's project
+  monthlyMinutes: 600   # optional: call minutes per team per month; empty is unlimited
+  openaiApiKey: <key>   # voice input in the mobile apps; OpenAI bills the key's account
+```
+
+With `secrets.existingSecret`, put `GEMINI_API_KEY` and `OPENAI_API_KEY` in that
+Secret instead. A call lasts at most 30 minutes and uses `gemini-3.8-live`; add
+`VOICE_CALL_MAX_MINUTES` or `GEMINI_LIVE_MODEL` to `backend.extraEnv` to change
+either.
+
+## Remote desktops over WebRTC (optional)
+
+A computer's desktop reaches its viewers over the backend's WebSocket stream.
+With STUN or TURN servers set, a viewer and a computer that both support it
+connect peer to peer instead, through a TURN relay when a firewall blocks a
+direct path. Media stays encrypted end to end (DTLS-SRTP), also through the
+relay, and a viewer that cannot connect stays on the WebSocket stream.
+
+The chart runs no relay, because one needs a public address and a range of UDP
+ports. Run [coturn](https://github.com/coturn/coturn) on a host the viewers and
+computers can reach, with
+[`deploy/compose/turnserver.conf.example`](../compose/turnserver.conf.example)
+as its configuration, and give the chart the same shared secret:
+
+```yaml
+webrtc:
+  stunUrls: [stun:turn.example.com:3478]
+  turnUrls:
+    - turn:turn.example.com:3478?transport=udp
+    - turn:turn.example.com:3478?transport=tcp
+  turnSecret: <static-auth-secret from turnserver.conf>
+```
+
+With `secrets.existingSecret`, put `WEBRTC_TURN_SECRET` in that Secret instead.
+The backend mints each stream a TURN credential that expires after
+`webrtc.turnTtlSeconds` (600), so the secret never leaves the backend.
+
 ## Secrets
 
 The chart generates the JWT secret, Mongo password and storage secret key
 on first install, keeps them on upgrade, and leaves the Secret behind on uninstall. Renderers without cluster
 access (`helm template`, Argo CD, Flux with `--dry-run`) regenerate them on every
 render. For those, set `secrets.existingSecret` to a Secret you manage with the
-keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET` and `GEMINI_API_KEY`. Keep the Mongo and Redis
+keys `NUPHOS_JWT_SECRET`, `MONGO_PASSWORD`, `STORAGE_SECRET_KEY`, `REDIS_PASSWORD` (with the bundled Valkey) and, optionally, `RUNTIME_JOIN_TOKEN`, `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GEMINI_API_KEY`, `OPENAI_API_KEY` and `WEBRTC_TURN_SECRET`. Keep the Mongo and Redis
 passwords alphanumeric: they are placed in connection URIs as is. `extraObjects` renders any manifest with the release, such
 as an `ExternalSecret` that fills that Secret from a secrets manager, including
 one reachable only inside your VPC: the backend reads plain environment

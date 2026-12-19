@@ -245,6 +245,10 @@ enum TeamKeyCommand {
         #[arg(long)]
         yes: bool,
     },
+    /// On a computer: print the team key's versions as JSON, read with its device credential
+    /// (`nuphos agent` runs it for an encrypted team's turns).
+    #[command(hide = true)]
+    Keys,
 }
 
 #[derive(Subcommand)]
@@ -343,6 +347,10 @@ async fn run(args: Args) -> Result<i32> {
         Some(Command::Vault { command: VaultCommand::Get { name, computer: true, user } }) => {
             return vault::get_on_computer(name, user.clone()).await.map(|_| 0);
         }
+        Some(Command::Vault { command: VaultCommand::Team { command: TeamKeyCommand::Keys } }) => {
+            let team = args.team.as_deref().ok_or_else(|| anyhow::anyhow!("--team is required"))?;
+            return vault::team_keys_on_computer(team).await.map(|_| 0);
+        }
         Some(Command::Token { command }) => {
             let (api, _, _) = sign_in(false).await?;
             return token(&api, command, args.json).await;
@@ -409,6 +417,7 @@ async fn run(args: Args) -> Result<i32> {
             VaultCommand::Team { command: TeamKeyCommand::Approve { recipient, yes } } => {
                 vault::team_approve(&ctx, &recipient, yes).await
             }
+            VaultCommand::Team { command: TeamKeyCommand::Keys } => unreachable!("handled before sign-in"),
         }
         .map(|_| 0),
         Some(Command::Team { name, .. }) => cli::team(&mut ctx, name).await.map(|_| 0),
@@ -840,5 +849,11 @@ mod vault_args {
         assert!(
             matches!(args.command, Some(Command::Vault { command: VaultCommand::Keygen { user } }) if user == "u1")
         );
+        let args = Args::try_parse_from(["nuphos", "vault", "team", "keys", "--team", "t1"]).unwrap();
+        assert!(matches!(
+            args.command,
+            Some(Command::Vault { command: VaultCommand::Team { command: TeamKeyCommand::Keys } })
+        ));
+        assert_eq!(args.team.as_deref(), Some("t1"));
     }
 }

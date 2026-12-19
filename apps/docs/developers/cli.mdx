@@ -227,6 +227,11 @@ machine:
 | macOS | Installs the LaunchAgent `ai.nuphos.agent`, which starts when you sign in to the Mac |
 | Linux without systemd, such as a container | Runs in the foreground until you stop it |
 
+If the computer is removed from Nuphos, `nuphos agent` stops and its service
+does not restart it: it exits with status 78, or 0 under the LaunchAgent. Run
+`nuphos agent` again to add a signed-in computer back, or join it again with a
+new token.
+
 You'll know it worked when the machine appears under **Settings → Computers**
 in the desktop app. If it does not, read the log the command prints, for
 example `journalctl --user -u nuphos-agent`.
@@ -282,6 +287,8 @@ computer.
 | `nuphos vault team join` | Ask for the team key on this machine, which must be in your Vault. It prints the fingerprint an administrator checks |
 | `nuphos vault team approve <id>` | As an administrator, give a waiting phone or computer the team key, after you check its fingerprint |
 
+In an end-to-end encrypted team, a computer that runs `nuphos agent` without the desktop app can serve the team's turns. Add the computer to your Vault from the desktop app, then have an administrator approve it for the team key. Until then, it refuses the team's turns.
+
 **Account and setup**
 
 | Command | What it does |
@@ -310,6 +317,7 @@ Add these to any command:
 | `NUPHOS_API_URL` | Your server's address, if your team [runs its own Nuphos server](/developers/self-host) |
 | `NUPHOS_JOIN_TOKEN` | One-time join token for `nuphos agent` |
 | `NUPHOS_NO_UPDATE_CHECK` | Set to `1` to skip the update check on start |
+| `NUPHOS_OPENH264` | Set to `off` so `nuphos agent` never downloads or uses OpenH264 on a Linux computer with a desktop pool, and streams the desktop over WebSocket instead. Otherwise it encodes the screen with OpenH264 Video Codec provided by Cisco Systems, Inc., which it downloads once from Cisco and checks against a fixed SHA-256 |
 
 ## Use the CLI from scripts
 

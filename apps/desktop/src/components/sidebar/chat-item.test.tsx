@@ -10,6 +10,8 @@ import { ChatIcon } from '../channels/channelParts'
 import { botChatRow } from './bot-status'
 import { BotPinFace } from './BotPinFace'
 import { chatSidebarItem } from './chat-item'
+import { withChatSections } from './chat-sections'
+import { nestItems } from './nest-items'
 
 import type { Item } from './types'
 import type { AgentConversation } from '../../api'
@@ -430,4 +432,99 @@ test('an unread Bot with no failure leaves the mark empty, so its pinned face sh
 
   assert.equal(unreadRow?.dot, 'unread')
   assert.equal(unreadRow.trailing, undefined)
+})
+
+test('a Bot without a 1:1 chat stays in Bots and keeps its Tasks when added to a group chat (#7359)', () => {
+  const mk = (conv: AgentConversation) =>
+    chatSidebarItem({
+      conversation: conv,
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: false,
+    })
+  const group: AgentConversation = {
+    ...conversation,
+    sessionId: 'group-1',
+    title: 'Project Sync',
+    avatar: undefined,
+    kind: 'channel',
+    group: true,
+    agentSessionIds: ['bot-a'],
+    faces: [
+      { id: 'bot-a', name: 'Bot', agent: { avatar: '05-rembrandt' } },
+      { id: 'user-b', name: 'Alex' },
+    ],
+  }
+  const child: AgentConversation = {
+    ...conversation,
+    sessionId: 'task-1',
+    title: 'Check metrics',
+    avatar: undefined,
+    parentSessionId: 'bot-a',
+  }
+  const [bots] = withChatSections([
+    { title: 'Agents', items: [mk(group), mk(conversation), mk(child)] },
+  ])
+
+  assert.deepEqual(
+    nestItems(bots?.items ?? []).map(({ item: entry, depth }) => [entry.key, depth]),
+    [
+      ['agent-session:group-1', 0],
+      ['agent-session:bot-a', 0],
+      ['agent-session:task-1', 1],
+    ],
+  )
+})
+
+test("a group chat newer than a Bot's 1:1 chat does not steal the Bot's delegated Tasks (#7359)", () => {
+  const mk = (conv: AgentConversation) =>
+    chatSidebarItem({
+      conversation: conv,
+      teamId: 'team-a',
+      active: false,
+      runtimeState: undefined,
+      unread: false,
+    })
+  const group: AgentConversation = {
+    ...conversation,
+    sessionId: 'group-1',
+    title: 'Project Sync',
+    avatar: undefined,
+    kind: 'channel',
+    group: true,
+    agentSessionIds: ['bot-a'],
+    faces: [
+      { id: 'bot-a', name: 'Bot', agent: { avatar: '05-rembrandt' } },
+      { id: 'user-b', name: 'Alex' },
+    ],
+  }
+  const dm: AgentConversation = {
+    ...conversation,
+    sessionId: 'dm-1',
+    title: '',
+    avatar: undefined,
+    kind: 'channel',
+    agentSessionIds: ['bot-a'],
+    faces: [{ id: 'bot-a', name: 'Bot', agent: { avatar: '05-rembrandt' } }],
+  }
+  const child: AgentConversation = {
+    ...conversation,
+    sessionId: 'task-1',
+    title: 'Check metrics',
+    avatar: undefined,
+    parentSessionId: 'bot-a',
+  }
+  const [bots] = withChatSections([
+    { title: 'Agents', items: [mk(group), mk(dm), mk(conversation), mk(child)] },
+  ])
+
+  assert.deepEqual(
+    nestItems(bots?.items ?? []).map(({ item: entry, depth }) => [entry.key, depth]),
+    [
+      ['agent-session:group-1', 0],
+      ['agent-session:dm-1', 0],
+      ['agent-session:task-1', 1],
+    ],
+  )
 })

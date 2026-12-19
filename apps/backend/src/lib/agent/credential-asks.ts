@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { logError, logEvent } from '@/lib/observability'
 
 import { credentialHeirs, getConversationBySessionId } from './db'
+import { credentialSourceOf } from './db/credential-source'
+import { agentConversations } from './db/shared'
 import { openInputRequests, resolveInputRequest } from './db/pending-decision'
 import { systemSender } from './message-metadata'
 import { CONNECTABLE_PROVIDERS, isConnectableProvider } from './tools-skilled/decision-tools'
@@ -14,7 +16,7 @@ import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { InputRequest } from './db/pending-decision'
 import type { SelectionKey } from '@/lib/claude-code-preview/credential-lister'
 
-export type AddedCredentialIds = Partial<Record<SelectionKey, string[]>>
+export type AddedCredentialIds = Partial<Record<SelectionKey | 'mcpServerIds', string[]>>
 
 /** The ids each selection field has in `after` and did not have in `before`. */
 export function addedCredentialIds(
@@ -39,14 +41,24 @@ export function selectedProviders(request: InputRequest, added: AddedCredentialI
   // An exact own credential is answered only by selecting it, never by a team binding.
   if (request.credentials?.length) {
     return request.credentials
-      .filter((ref) => added.personalCredentialIds?.includes(ref.id))
+      .filter((ref) =>
+        ref.provider === 'mcp'
+          ? Boolean(added.mcpServerIds?.some((id) => id.toLowerCase() === ref.id.toLowerCase()))
+          : Boolean(added.personalCredentialIds?.includes(ref.id)),
+      )
       .map((ref) => `${ref.provider} ${ref.id}`)
   }
 
   return (request.providers ?? []).filter((provider) => {
     const key = isConnectableProvider(provider) ? CONNECTABLE_PROVIDERS[provider] : undefined
 
-    return Boolean((key && added[key]?.length) || added.personalCredentialIds?.includes(provider))
+    const matched =
+      key === 'managedConnectorIds'
+        ? added.managedConnectorIds?.includes(provider) ||
+          (provider === 'monid' && Boolean(added.monidIntegrationIds?.length))
+        : Boolean(key && added[key]?.length)
+
+    return Boolean(matched || added.personalCredentialIds?.includes(provider))
   })
 }
 
@@ -66,6 +78,48 @@ export async function answerCredentialAsks(sessionId: string, added: AddedCreden
   const heirs = await credentialHeirs(conversation).catch(() => [sessionId])
 
   await Promise.all(heirs.map((heir) => answerAsksIn(heir, added)))
+}
+
+/**
+ * Answers open custom-MCP browser sign-in questions once the member claims a
+ * grant, for conversations where that server is already selected (or under All).
+ */
+export async function answerCustomMcpSignInAsks(
+  userId: string,
+  teamId: string,
+  serverId: string,
+): Promise<void> {
+  try {
+    const normalizedId = serverId.toLowerCase()
+    const conversations = await agentConversations()
+      .find({
+        userId,
+        teamId,
+        inputRequests: {
+          $elemMatch: {
+            status: 'open',
+            'credentials.provider': 'mcp',
+          },
+        },
+      })
+      .toArray()
+
+    for (const conversation of conversations) {
+      const source = await credentialSourceOf(conversation.sessionId).catch(() => null)
+      const access = source?.credentialAccess
+      const selected =
+        Boolean(access?.allCredentials) ||
+        (access?.mcpServerIds ?? []).some((id) => id.toLowerCase() === normalizedId)
+
+      if (!selected) continue
+      await answerAsksIn(conversation.sessionId, { mcpServerIds: [serverId] })
+    }
+  } catch (error) {
+    logError('agent.pending_decision.custom_mcp_sign_in_failed', error, {
+      team_id: teamId,
+      server_id: serverId,
+    })
+  }
 }
 
 async function answerAsksIn(sessionId: string, added: AddedCredentialIds) {

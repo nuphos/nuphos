@@ -1,9 +1,11 @@
 import crypto from 'node:crypto'
 
 import { Hono } from 'hono'
+import { z } from 'zod'
 
-import { requestedBindingShare } from '@/lib/byos/initial-access'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
+import { requestedBindingShare } from '@/lib/byos/initial-access'
 import {
   buildAuthorizeUrl,
   getAccessTokenWithExpiry,
@@ -29,12 +31,43 @@ import type { SentryAccountBinding } from '@/models'
 
 export const sentryAccountsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
-// Read-only scopes: the agent's job is to investigate errors, not mutate them.
-// `org:read` is what lets it enumerate organizations at query time (OAuth is
-// account-wide, so the binding isn't pinned to one org). Widening this to any
-// :write scope means re-authorising every existing binding.
-const DEFAULT_SCOPE = 'org:read project:read team:read member:read event:read'
+// Read-only baseline scopes requested on every binding. `org:read` lets agents
+// enumerate organizations at query time (Sentry OAuth is account-wide).
+export const SENTRY_BASELINE_SCOPES = [
+  'org:read',
+  'project:read',
+  'team:read',
+  'member:read',
+  'event:read',
+] as const
+
+// Opt-in write scopes an Administrator can explicitly enable when connecting or
+// reconnecting Sentry. Administrative scopes such as `org:admin`, `member:admin`,
+// `project:admin`, and `event:admin` are never allowed.
+export const SENTRY_OPTIONAL_WRITE_SCOPES = [
+  'event:write',
+  'project:releases',
+  'alerts:read',
+  'alerts:write',
+] as const
+
+export const SENTRY_ALLOWED_SCOPES = [
+  ...SENTRY_BASELINE_SCOPES,
+  ...SENTRY_OPTIONAL_WRITE_SCOPES,
+] as const
+
+export type SentryAllowedScope = (typeof SENTRY_ALLOWED_SCOPES)[number]
+
 const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000
+
+export function resolveSentryScopeParam(selected?: readonly SentryAllowedScope[]): string {
+  const scopes = new Set<SentryAllowedScope>(SENTRY_BASELINE_SCOPES)
+
+  for (const scope of selected ?? []) scopes.add(scope)
+  if (scopes.has('alerts:write')) scopes.add('alerts:read')
+
+  return [...scopes].join(' ')
+}
 
 export function publicView(b: SentryAccountBinding) {
   return {
@@ -56,7 +89,7 @@ sentryAccountsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    accounts: (doc?.sentryAccounts ?? []).map(publicView),
+    accounts: visibleBindings(doc?.sentryAccounts, c.get('userId')).map(publicView),
   })
 })
 
@@ -75,6 +108,20 @@ sentryAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), asyn
     throw new AppError(503, 'sentry_oauth_not_configured', 'Sentry OAuth is not fully configured')
   }
 
+  const share = await requestedBindingShare(c)
+  const rawBody: unknown = await c.req.json().catch(() => ({}))
+  const scopesParsed = z
+    .object({ scopes: z.array(z.enum(SENTRY_ALLOWED_SCOPES)).max(16).optional() })
+    .safeParse(rawBody && typeof rawBody === 'object' ? rawBody : {})
+
+  if (!scopesParsed.success) {
+    throw new AppError(
+      400,
+      'invalid_scopes',
+      'Requested Sentry scopes must be within the allowed read/write scope list',
+    )
+  }
+
   const teamId = parseObjectId(c.get('teamId'), 'teamId')
   const requesterUserId = c.get('userId')
 
@@ -82,18 +129,19 @@ sentryAccountsRoutes.post('/start-oauth', requireTeamRole('ADMINISTRATOR'), asyn
   const expiresAt = new Date(Date.now() + OAUTH_PENDING_TTL_MS)
 
   await sentryPendingOAuth().insertOne({
-    ...(await requestedBindingShare(c)),
+    ...share,
     _id: state,
     teamId,
     requesterUserId,
     expiresAt,
   })
 
+  const scope = resolveSentryScopeParam(scopesParsed.data.scopes)
   const authorizeUrl = buildAuthorizeUrl({
     clientId: credentials.clientId,
     redirectUri: setupRedirect,
     state,
-    scope: DEFAULT_SCOPE,
+    scope,
   })
 
   return c.json({

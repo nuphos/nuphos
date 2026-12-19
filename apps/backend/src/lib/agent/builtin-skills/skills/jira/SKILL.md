@@ -49,9 +49,9 @@ If `ac /teams/$TEAM/jira-sites` returns an empty list, tell the user a team
 admin needs to connect Jira first (Cloud → Integrations → Add → Jira). You
 cannot bind it for them.
 
-If `setup-credentials.sh` returns **403**, the user isn't on this binding's
-access allow-list — ask a team admin to grant them access, or enable a
-different site. **404** means the binding was deleted — re-list sites. The
+If `setup-credentials.sh` returns **403**, this binding is another member's
+personal connector — ask the member who connected it to choose **Switch to
+shared connector** (a team admin cannot), or enable a different site. **404** means the binding was deleted — re-list sites. The
 access token is short-lived; re-run `setup-credentials.sh` if a call later
 returns 401 (the backend mints a fresh one).
 

@@ -9,9 +9,9 @@ import {
   updateThread,
 } from '@/lib/agent/thread-bridge'
 import { stopAgentThread } from '@/lib/agent/thread-stop'
-
 import { MODEL_ID_HINT } from '@/lib/mcp/model-id-hint'
 import { toolError, toolResult } from '@/lib/mcp/protocol'
+import { plaintextRefused } from '@/lib/team-encryption'
 
 import { publishPreviewFrame } from '../run-frame-bridge'
 
@@ -241,8 +241,10 @@ export function threadToolModule(
         },
         send_message_to_thread: async (args) => {
           const parsed = send.safeParse(args)
+          const refused = parsed.success && (await plaintextRefused(ctx.teamId, parsed.data.prompt))
 
           if (!parsed.success) return toolError(parsed.error.message)
+          if (refused) return toolError(refused)
 
           return presentedByRuntime(publish, ctx, 'send_message_to_thread', parsed.data, () =>
             sendAgentThreadMessage(ctx, parsed.data.threadId, parsed.data.prompt),

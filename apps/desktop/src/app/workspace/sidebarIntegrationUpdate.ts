@@ -166,78 +166,69 @@ export function sidebarIntegrationTabUpdate(
                         },
                         active: 'uptime-kuma.monitors',
                       }
-                    : provider === 'mongodb'
+                    : provider === 'secureframe' || provider === 'vanta'
                       ? {
                           scope: {
-                            kind: 'database-connection' as const,
+                            kind: 'compliance-integration' as const,
                             teamId: tab.scope.teamId,
-                            connectionId: id,
+                            provider,
+                            integrationId: id,
                           },
-                          active: 'database.overview',
+                          active: 'compliance.tests',
                         }
-                      : provider === 'secureframe' || provider === 'vanta'
+                      : provider === 'tailscale'
                         ? {
                             scope: {
-                              kind: 'compliance-integration' as const,
+                              kind: 'tailscale-client' as const,
                               teamId: tab.scope.teamId,
-                              provider,
-                              integrationId: id,
+                              clientId: id,
                             },
-                            active: 'compliance.tests',
+                            active: 'tailscale.devices',
                           }
-                        : provider === 'tailscale'
+                        : provider === 'tencent'
                           ? {
                               scope: {
-                                kind: 'tailscale-client' as const,
+                                kind: 'tencent-account' as const,
                                 teamId: tab.scope.teamId,
-                                clientId: id,
+                                accountId: id,
                               },
-                              active: 'tailscale.devices',
+                              active: 'tencent.clusters',
                             }
-                          : provider === 'tencent'
+                          : provider === 'aliyun'
                             ? {
                                 scope: {
-                                  kind: 'tencent-account' as const,
+                                  kind: 'aliyun-account' as const,
                                   teamId: tab.scope.teamId,
                                   accountId: id,
                                 },
-                                active: 'tencent.clusters',
+                                active: 'aliyun.clusters',
                               }
-                            : provider === 'aliyun'
+                            : provider === 'volcengine'
                               ? {
                                   scope: {
-                                    kind: 'aliyun-account' as const,
+                                    kind: 'volcengine-account' as const,
                                     teamId: tab.scope.teamId,
                                     accountId: id,
                                   },
-                                  active: 'aliyun.clusters',
+                                  active: 'volcengine.clusters',
                                 }
-                              : provider === 'volcengine'
+                              : provider === 'azure'
                                 ? {
                                     scope: {
-                                      kind: 'volcengine-account' as const,
+                                      kind: 'azure-subscription' as const,
                                       teamId: tab.scope.teamId,
-                                      accountId: id,
+                                      subscriptionId: id,
                                     },
-                                    active: 'volcengine.clusters',
+                                    active: 'azure.apps',
                                   }
-                                : provider === 'azure'
-                                  ? {
-                                      scope: {
-                                        kind: 'azure-subscription' as const,
-                                        teamId: tab.scope.teamId,
-                                        subscriptionId: id,
-                                      },
-                                      active: 'azure.apps',
-                                    }
-                                  : {
-                                      scope: {
-                                        kind: 'zeabur-provider' as const,
-                                        teamId: tab.scope.teamId,
-                                        zeaburId: id,
-                                      },
-                                      active: 'zeabur.projects',
-                                    }
+                                : {
+                                    scope: {
+                                      kind: 'zeabur-provider' as const,
+                                      teamId: tab.scope.teamId,
+                                      zeaburId: id,
+                                    },
+                                    active: 'zeabur.projects',
+                                  }
 
   return {
     ...tab,

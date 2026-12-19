@@ -38,8 +38,9 @@ It writes `~/.posthog/nuphos.env` (mode 600) and prints the enabled projects:
 | `POSTHOG_SCOPES` | Space-separated scopes PostHog granted, e.g. `insight:read feature_flag:write`. Check it before planning a call. |
 
 `setup-credentials.sh` answers **403** when the integration is not enabled for
-this conversation or the caller is not on its access list (ask the user to enable
-it in the credential selector, or a team admin to grant access) and **404** when
+this conversation or it is another member's personal connector (ask the user to
+enable it in the credential selector, or the member who connected it to choose
+**Switch to shared connector**) and **404** when
 the binding was removed.
 
 ## Querying with HogQL

@@ -50,6 +50,13 @@ Create body:
 }
 ```
 
+A turn that only Trigger fires started sends the owner no completion push when
+it finishes normally; its final text stays in the conversation as unread
+activity. Failures, approvals and plans still notify. To reach the owner from
+a Trigger run, @mention them in a `channel_post` or open a decision card with
+`request_user_decision`. When there is nothing to report, end the turn
+without either.
+
 For a webhook trigger, `triggerType` is `webhook`. Optional fields are
 `expiresAt`, `dedupeKey`, and `minIntervalSeconds`. The create response returns
 the only copy of `webhookSecret`, the external `webhookUrl`, and

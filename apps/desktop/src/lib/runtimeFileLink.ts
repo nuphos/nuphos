@@ -1,3 +1,5 @@
+import { isDocxFile } from './docxPreview.ts'
+
 // Agents cite files they touched as plain markdown links — an absolute
 // runtime path, or one relative to the workspace, optionally with a `:line`
 // suffix. Those paths live on the conversation's runtime, so a click opens
@@ -52,10 +54,21 @@ export function isRuntimeFilePath(text: string): boolean {
 
 export type RuntimeFileContent = { name: string; size: number; data: string }
 
-export function runtimeFilePreview(
-  file: RuntimeFileContent,
-): { image: string } | { text: string } | null {
-  const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
+function encodeBase64(bytes: Uint8Array): string {
+  const chunks: string[] = []
+
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + 0x8000)))
+
+  return btoa(chunks.join(''))
+}
+
+export function runtimeFilePreviewFromBytes(
+  bytes: Uint8Array,
+  base64?: string,
+  fileName?: string,
+): { image: string } | { text: string } | { docx: Uint8Array } | null {
+  if (fileName && isDocxFile(fileName)) return { docx: bytes }
   const head = Array.from(bytes.subarray(0, 12))
   let type: string | undefined
 
@@ -67,11 +80,19 @@ export function runtimeFilePreview(
     String.fromCharCode(...head.slice(8, 12)) === 'WEBP'
   )
     type = 'image/webp'
-  if (type) return { image: `data:${type};base64,${file.data}` }
+  if (type) return { image: `data:${type};base64,${base64 ?? encodeBase64(bytes)}` }
   if (bytes.includes(0)) return null
   try {
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
   } catch {
     return null
   }
+}
+
+export function runtimeFilePreview(
+  file: RuntimeFileContent,
+): { image: string } | { text: string } | { docx: Uint8Array } | null {
+  const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0))
+
+  return runtimeFilePreviewFromBytes(bytes, file.data, file.name)
 }

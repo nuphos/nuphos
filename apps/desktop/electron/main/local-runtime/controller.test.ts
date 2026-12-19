@@ -699,3 +699,54 @@ test('a running agent reports which account it spends beside its usage, not in i
     accountKey: '359cc9796000792b',
   })
 })
+
+test('a provider that failed its version probe re-probes once while outdated and starts once upgraded', async () => {
+  let codexCli: AgentCliStatus = {
+    installed: false,
+    error:
+      'Codex 0.120.0 is too old to run here. Update Codex to 0.155.0 or newer, then try again.',
+  }
+  const probed: LocalAgentProvider[] = []
+  const { controller, events } = harness(
+    {},
+    true,
+    {},
+    { current: true },
+    {
+      probeCli: (provider) => {
+        probed.push(provider)
+
+        return Promise.resolve(
+          provider === 'codex'
+            ? codexCli
+            : { installed: true, path: `/bin/${provider}`, loggedIn: true },
+        )
+      },
+    },
+  )
+
+  await controller.setUser('alice')
+  assert.equal(controller.state().agents['codex'].online, false)
+  assert.match(controller.state().agents['codex'].error ?? '', /0\.120\.0/)
+
+  // Still outdated on a periodic check: probes once (not twice via launch) and updates the error.
+  events.length = 0
+  probed.length = 0
+  codexCli = {
+    installed: false,
+    error:
+      'Codex 0.130.0 is too old to run here. Update Codex to 0.155.0 or newer, then try again.',
+  }
+  await controller.refresh(false, ['codex'])
+  assert.deepEqual(probed, ['codex'])
+  assert.equal(events.length, 0)
+  assert.match(controller.state().agents['codex'].error ?? '', /0\.130\.0/)
+
+  // Upgraded on the host: the next refresh starts the agent and clears the stale error.
+  probed.length = 0
+  codexCli = { installed: true, path: '/bin/codex', version: '0.155.0', loggedIn: true }
+  await controller.refresh(false, ['codex'])
+  assert.deepEqual(events, [started('codex')])
+  assert.equal(controller.state().agents['codex'].error, undefined)
+  await controller.shutdown()
+})

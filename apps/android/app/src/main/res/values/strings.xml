@@ -34,4 +34,5 @@
     <string name="auto_mode">Auto Mode</string>
     <string name="bypass_permissions">Full Access</string>
     <string name="shell_desktop_trackpad">Drag to move the pointer. Tap to click, two fingers to scroll.</string>
+    <string name="nuphos_field_invalid_input">Invalid input</string>
 </resources>

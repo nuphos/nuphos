@@ -11,9 +11,6 @@ import { Button } from '../components/ui/button'
 import { toast } from '../components/ui/toast'
 import { UiIcon } from '../components/ui/ui-icon'
 import { t } from '../i18n'
-import { shareFromAllowList } from '../lib/bindingShare'
-
-import { BindShareField } from './bind-account/share-field'
 
 import { Fill } from './bind-account/shared'
 import { useOAuthAttempt } from './useOAuthAttempt'
@@ -29,12 +26,10 @@ type Props = {
 type Phase = 'idle' | 'waiting'
 
 export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
-  const [shareList, setShareList] = useState<string[] | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const begin = useOAuthAttempt(open, teamId, api.atlasCancelFigmaOAuth)
 
   useResetOnKey(open ? teamId : '', () => {
-    if (open) setShareList(null)
     if (open) setPhase('idle')
   })
 
@@ -47,7 +42,7 @@ export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
 
     setPhase('waiting')
     try {
-      await api.atlasStartFigmaOAuth(teamId, shareList ? shareFromAllowList(shareList) : undefined)
+      await api.atlasStartFigmaOAuth(teamId)
       if (!finish()) return
       setPhase('idle')
       onBound()
@@ -69,7 +64,7 @@ export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
       onClose={close}
       title={t('Connect {name}', { name: 'Figma' })}
       description={t(
-        'Connect Figma through Composio to read design files, rendered frames and comments, and to write in comment threads. It cannot change the designs themselves. Access starts with the authorizing member only.',
+        'Connect Figma through Composio to read projects, files, components, variables and rendered frames, and manage comments and Dev Resources. It cannot change the designs themselves. Access starts with the authorizing member only.',
       )}
       width={460}
     >
@@ -86,15 +81,6 @@ export function BindFigmaDialog({ open, teamId, onClose, onBound }: Props) {
               )}
             </div>
           </div>
-        )}
-
-        {phase !== 'waiting' && (
-          <BindShareField
-            teamId={teamId}
-            provider="figma"
-            value={shareList}
-            onChange={setShareList}
-          />
         )}
 
         {phase === 'waiting' && (

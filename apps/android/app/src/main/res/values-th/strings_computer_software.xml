@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">อัปเดต</string>
+    <string name="software_updating">กำลังอัปเดต…</string>
+    <string name="software_entry">ซอฟต์แวร์</string>
+    <string name="software_on_this_computer">ซอฟต์แวร์บนคอมพิวเตอร์เครื่องนี้</string>
+    <string name="software_runtime">รันไทม์ Nuphos</string>
+    <string name="software_installing">กำลังติดตั้ง %1$s…</string>
+    <string name="software_couldnt_update">อัปเดตไม่ได้</string>
+    <string name="software_updated_version">%1$s · อัปเดตแล้ว</string>
+    <string name="software_up_to_date">เป็นเวอร์ชันล่าสุด</string>
+    <string name="software_retry">ลองอีกครั้ง</string>
+    <string name="software_restarting_nuphos">กำลังอัปเดตและรีสตาร์ต…</string>
+    <string name="software_restarting_nuphos_body">งานบน %1$s จะรอจนกว่าจะเชื่อมต่อใหม่</string>
+    <string name="software_restarting_cli">กำลังรีสตาร์ต %1$s…</string>
+    <string name="software_restarting_cli_body">งาน %1$s บน %2$s จะรอจนกว่าจะกลับมา งานอื่นไม่ถูกขัดจังหวะ</string>
+    <string name="software_failed">อัปเดต %1$s ไม่ได้</string>
+    <string name="software_failed_body">%1$s ยังเป็น %2$s CLI อื่น Nuphos และงานบน CLI อื่นไม่ได้รับผลกระทบ ลองอีกครั้ง</string>
+    <string name="software_cli_updated">อัปเดต %1$s แล้ว</string>
+    <string name="software_cli_updated_body">ส่งข้อความเพื่อทำงาน %1$s ที่หยุดไปต่อ งานใหม่จะใช้ %2$s</string>
+    <string name="software_up_to_date_body">Nuphos และ CLI เป็นเวอร์ชันล่าสุดแล้ว</string>
+    <string name="software_restarts_only">รีสตาร์ตเฉพาะ %1$s</string>
+    <string name="software_restarts_only_others">รีสตาร์ตเฉพาะ %1$s %2$s และงานของพวกมันยังทำต่อ</string>
+    <string name="software_footnote">การอัปเดต CLI หนึ่งตัวจะรีสตาร์ตเฉพาะ CLI นั้น และหยุดเฉพาะงานที่ทำอยู่ของมัน รันไทม์ Nuphos จะรีสตาร์ต Nuphos และหยุดงานทั้งหมดที่ทำอยู่บน %1$s</string>
+    <string name="software_confirm_runtime_title">อัปเดตรันไทม์ Nuphos ไหม</string>
+    <string name="software_confirm_title">อัปเดต %1$s ไหม</string>
+    <string name="software_confirm_runtime">รีสตาร์ต Nuphos บน %1$s ทันทีเพื่อติดตั้ง %2$s งานทั้งหมดที่ทำอยู่บนเครื่องนี้จะหยุดอยู่ตรงนั้น ส่งข้อความเพื่อทำงานที่หยุดไปต่อ CLI ไม่มีการเปลี่ยนแปลง</string>
+    <string name="software_confirm_cli">รีสตาร์ต %1$s บน %2$s ทันทีเพื่อติดตั้ง %3$s งาน %4$s ที่ทำอยู่จะหยุดอยู่ตรงนั้น งานอื่นยังทำต่อ ส่งข้อความเพื่อทำงานที่หยุดไปต่อ</string>
+    <string name="software_update_and_restart">อัปเดตและรีสตาร์ต</string>
+</resources>

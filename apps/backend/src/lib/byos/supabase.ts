@@ -1,76 +1,31 @@
-import { z } from 'zod'
-
 import { config } from '@/config'
 import { composioAuthConfigId, composioRequest } from '@/lib/composio'
 import { AppError } from '@/lib/errors'
 import { teamByosBindings } from '@/models'
 
+import { SUPABASE_READ_TOOL_SCHEMAS } from './supabase-read-tools'
+import { SUPABASE_WRITE_TOOL_SCHEMAS, sanitizeSupabaseToolData } from './supabase-write-tools'
+
 import type { SupabaseIntegrationBinding } from '@/models'
 import type { ObjectId } from 'mongodb'
+import type { z } from 'zod'
 
 // Composio Supabase toolkit (docs.composio.dev/toolkits/supabase), pinned so a
-// new toolkit release cannot change what an allowed tool does.
-const VERSION = '20261116_00'
+// new toolkit release cannot open extra tools or change allowed tool schemas.
+const VERSION = '20261211_00'
 
-// A project ref: 20 lowercase letters.
-const ref = z.string().regex(/^[a-z]{20}$/u)
-const schemaName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_$]{0,62}$/u)
-const isoTime = z.string().datetime({ offset: true })
-
-// Read-only by construction: only these tools are forwarded. Composio's managed
-// Supabase grant has the `all` scope, so this list is what keeps a connection
-// read-only. SQL runs only through Supabase's read-only endpoint, as
-// supabase_read_only_user. Tools that return API keys, signing keys or secrets
-// are refused with every write tool.
 const TOOL_SCHEMAS: Record<string, z.ZodType<Record<string, unknown>>> = {
-  SUPABASE_LIST_ALL_ORGANIZATIONS: z.object({}).strict(),
-  SUPABASE_LIST_ALL_PROJECTS: z.object({}).strict(),
-  SUPABASE_GET_PROJECT: z.object({ ref }).strict(),
-  SUPABASE_GETS_PROJECT_S_SERVICE_HEALTH_STATUS: z
-    .object({ ref, services: z.array(z.string().max(32)).max(16).optional() })
-    .strict(),
-  SUPABASE_LIST_TABLES: z
-    .object({
-      project_ref: ref,
-      schemas: z.array(schemaName).max(32).optional(),
-      include_views: z.boolean().optional(),
-      include_metadata: z.boolean().optional(),
-      include_system_schemas: z.boolean().optional(),
-    })
-    .strict(),
-  SUPABASE_GET_TABLE_SCHEMAS: z
-    .object({
-      project_ref: ref,
-      table_names: z.array(z.string().max(128)).min(1).max(50),
-      include_indexes: z.boolean().optional(),
-      include_relationships: z.boolean().optional(),
-      exclude_null_values: z.boolean().optional(),
-    })
-    .strict(),
-  SUPABASE_RUN_READ_ONLY_QUERY: z
-    .object({
-      ref,
-      query: z.string().min(1).max(20_000),
-      parameters: z.array(z.unknown()).max(100).optional(),
-    })
-    .strict(),
-  SUPABASE_GET_PROJECT_LOGS: z
-    .object({
-      ref,
-      sql: z.string().max(10_000).optional(),
-      iso_timestamp_start: isoTime.optional(),
-      iso_timestamp_end: isoTime.optional(),
-    })
-    .strict(),
-  SUPABASE_LIST_FUNCTIONS: z.object({ ref }).strict(),
-  SUPABASE_LIST_MIGRATION_HISTORY: z.object({ ref }).strict(),
-  SUPABASE_GET_SECURITY_ADVISORS: z
-    .object({ ref, lint_type: z.string().max(64).optional() })
-    .strict(),
-  SUPABASE_GET_PERFORMANCE_ADVISORS: z.object({ ref }).strict(),
+  ...SUPABASE_READ_TOOL_SCHEMAS,
+  ...SUPABASE_WRITE_TOOL_SCHEMAS,
 }
 
+export const SUPABASE_READ_TOOLS = new Set(Object.keys(SUPABASE_READ_TOOL_SCHEMAS))
+export const SUPABASE_WRITE_TOOLS = new Set(Object.keys(SUPABASE_WRITE_TOOL_SCHEMAS))
 export const SUPABASE_TOOLS = new Set(Object.keys(TOOL_SCHEMAS))
+
+export function isSupabaseWriteTool(tool: string): boolean {
+  return SUPABASE_WRITE_TOOLS.has(tool)
+}
 
 export function supabaseToolArguments(tool: string, args: Record<string, unknown>) {
   const parsed = TOOL_SCHEMAS[tool]?.safeParse(args)
@@ -164,14 +119,26 @@ export function supabaseTokenRevoked(error: unknown): boolean {
   }
 }
 
+export type ExecuteSupabaseOptions = {
+  /** Legacy bindings omit writeEnabled and remain read-only until reconnected. */
+  writeEnabled?: boolean
+}
+
 export async function executeSupabaseTool(
   accountId: string,
   userId: string,
   tool: string,
   args: Record<string, unknown>,
+  options?: ExecuteSupabaseOptions,
 ) {
   if (!SUPABASE_TOOLS.has(tool))
     throw new AppError(400, 'supabase_tool_not_allowed', 'Unsupported Supabase tool')
+  if (isSupabaseWriteTool(tool) && !options?.writeEnabled)
+    throw new AppError(
+      403,
+      'supabase_write_not_enabled',
+      'This Supabase connection is read-only; reconnect Supabase from the Desktop app to enable write access',
+    )
   const toolArguments = supabaseToolArguments(tool, args)
 
   await verifySupabaseConnection(accountId, userId)
@@ -200,10 +167,12 @@ export async function executeSupabaseTool(
       502,
       'supabase_tool_failed',
       // The upstream error text can echo request URLs, so only Composio's log id goes out.
-      `Supabase denied or could not complete this read (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).`,
+      `Supabase denied or could not complete this call (Composio log ${typeof result.log_id === 'string' ? result.log_id : 'unavailable'}).${
+        isSupabaseWriteTool(tool) ? ' Do not automatically retry a write.' : ''
+      }`,
     )
 
-  return { successful: true, data: result.data }
+  return { successful: true, data: sanitizeSupabaseToolData(tool, result.data) }
 }
 
 export async function findSupabaseIntegration(

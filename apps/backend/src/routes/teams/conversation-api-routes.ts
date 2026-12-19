@@ -81,6 +81,10 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
   { method: 'PATCH', path: /^\/boards\/[^/]+(?:\/items\/[^/]+)?$/u },
   { method: 'DELETE', path: /^\/boards\/[^/]+(?:\/items\/[^/]+|\/pin)?$/u },
   { method: 'PUT', path: /^\/boards\/[^/]+\/(?:position|pin)$/u },
+  { method: 'GET', path: /^\/boards\/[^/]+\/runners(?:\/[^/]+)?$/u },
+  { method: 'POST', path: /^\/boards\/[^/]+\/runners(?:\/[^/]+\/run)?$/u },
+  { method: 'PATCH', path: /^\/boards\/[^/]+\/runners\/[^/]+$/u },
+  { method: 'DELETE', path: /^\/boards\/[^/]+\/runners\/[^/]+$/u },
   { method: '*', path: /^\/(?:cost-)?dashboards(?:\/|$)/u },
   { method: '*', path: /^\/architecture-diagrams(?:\/|$)/u },
   { method: '*', path: /^\/designs(?:\/|$)/u },
@@ -97,15 +101,6 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
     method: 'PUT',
     path: /^\/discord\/channels\/[^/]+\/messages\/[^/]+\/reactions\/[^/]+$/u,
   },
-  { method: 'GET', path: /^\/database-connections\/?$/u },
-  {
-    method: 'GET',
-    path: /^\/database-connections\/[^/]+(?:\/catalog(?:\/collections|\/collection)?)?$/u,
-  },
-  {
-    method: 'POST',
-    path: /^\/database-connections\/[^/]+\/query\/mongodb$/u,
-  },
 ]
 
 // Connector discovery and read/proxy surfaces stay on their canonical
@@ -114,10 +109,10 @@ const CANONICAL_ROUTES: { method: string; path: RegExp }[] = [
 // conversation's credential selection are dispatched through ROUTES first
 // below, before this broader GET capability is considered.
 function conversationConnectorApiPathAllowed(method: string, path: string): boolean {
-  // Grafana is the one connector whose native skill performs both reads and
-  // writes through Nuphos's server-side proxy. Binding management remains
-  // denied; only the already-bound instance's proxy subtree is exposed.
-  if (/^\/grafana-instances\/[^/]+\/proxy\//u.test(path)) return true
+  // Grafana and SonarQube perform both reads and role-gated writes through
+  // Nuphos's server-side proxy. Binding management remains denied; only the
+  // already-bound instance's proxy subtree is exposed.
+  if (/^\/(?:grafana-instances|sonarqube-integrations)\/[^/]+\/proxy\//u.test(path)) return true
   if (method !== 'GET') return false
   if (/^\/connectors\/?$/u.test(path)) return true
   const match = /^\/([^/]+)(?:\/(.*))?$/u.exec(path)

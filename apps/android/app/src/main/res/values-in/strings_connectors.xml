@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">Baca, buat draf, dan kirim email Anda.</string>
     <string name="connectors_personal_summary_google_drive">Cari, baca, dan simpan file Anda sendiri.</string>
     <string name="connectors_personal_summary_google_calendar">Cek jadwal Anda dan atur acara.</string>
+    <string name="connectors_personal_summary_google_sheets">Baca dan edit spreadsheet Anda.</string>
+    <string name="connectors_personal_summary_google_docs">Baca dan edit dokumen Anda.</string>
+    <string name="connectors_personal_summary_google_slides">Baca dan edit presentasi Anda.</string>
     <string name="connectors_personal_summary_outlook">Baca, buat draf, dan kirim email Outlook Anda.</string>
     <string name="connectors_personal_summary_outlook_calendar">Cek jadwal Outlook Anda dan atur acara.</string>
     <string name="connectors_personal_summary_onedrive">Cari, baca, dan simpan file OneDrive Anda sendiri.</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">Hubungkan akun lain</string>
     <string name="connectors_personal_disconnect_failed">Tidak dapat memutuskan %1$s</string>
     <string name="connectors_personal_google_client">Memerlukan klien OAuth Google di Pengaturan tim.</string>
-    <string name="connectors_personal_disconnect_account">%1$s diputus dan otorisasinya dicabut di penyedia. Akun Anda yang lain tetap terhubung. Bot dan tugas yang memakai %1$s mungkin perlu memilih akun lain.</string>
-    <string name="connectors_personal_disconnect_google">Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin setelah Gmail maupun Google Drive tidak lagi terhubung.</string>
+    <string name="connectors_personal_disconnect_account">%1$s diputus dan otorisasinya dicabut di penyedia. Bot dan tugas yang memakai %1$s mungkin perlu memilih akun lain.</string>
+    <string name="connectors_personal_disconnect_google">Bot dan tugas Anda tidak akan memiliki akses lagi. Google mencabut izin saat Anda memutuskan koneksi layanan Google terakhir untuk akun ini di tim ini.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s akan diputus. Bot dan tugas yang menggunakannya kehilangan akses.</string>
     <string name="connectors_category_all">Semua</string>
     <string name="connectors_status_connected">Terhubung</string>

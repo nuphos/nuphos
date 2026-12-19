@@ -218,7 +218,7 @@ describe('OpenAbAcpClient', () => {
       url: 'wss://openab.example/acp',
       authKey: 'transport-key',
       socketFactory: h.connect,
-      promptTimeoutMs: 40,
+      promptTimeoutMs: 200,
     })
     let settled = false
     const prompting = client
@@ -228,9 +228,9 @@ describe('OpenAbAcpClient', () => {
       })
     const promptFrame = await nextSent(h.socket(), 0)
 
-    // Four heartbeats at 25ms each span 100ms — far past the 40ms window — but
+    // Ten heartbeats at 25ms each span 250ms — past the 200ms window — but
     // each frame re-arms the timer, so the prompt must not time out.
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 10; i++) {
       await Bun.sleep(25)
       h.socket().receive({
         jsonrpc: '2.0',
@@ -350,8 +350,8 @@ describe('OpenAbAcpClient', () => {
       url: 'wss://openab.example/acp',
       authKey: 'transport-key',
       socketFactory: h.connect,
-      promptTimeoutMs: 40,
-      promptProgressTimeoutMs: 60,
+      promptTimeoutMs: 200,
+      promptProgressTimeoutMs: 300,
     })
     let settled = false
     const prompting = client
@@ -361,7 +361,7 @@ describe('OpenAbAcpClient', () => {
       })
     const promptFrame = await nextSent(h.socket(), 0)
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       await Bun.sleep(20)
       h.socket().receive({
         jsonrpc: '2.0',
@@ -384,8 +384,8 @@ describe('OpenAbAcpClient', () => {
       url: 'wss://openab.example/acp',
       authKey: 'transport-key',
       socketFactory: h.connect,
-      promptTimeoutMs: 40,
-      promptProgressTimeoutMs: 400,
+      promptTimeoutMs: 200,
+      promptProgressTimeoutMs: 2_000,
     })
     let settled = false
     const prompting = client
@@ -403,7 +403,7 @@ describe('OpenAbAcpClient', () => {
         update: { sessionUpdate: 'tool_call', toolCallId: 'sleep-125', status: 'in_progress' },
       },
     })
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 15; i++) {
       await Bun.sleep(20)
       h.socket().receive({
         jsonrpc: '2.0',

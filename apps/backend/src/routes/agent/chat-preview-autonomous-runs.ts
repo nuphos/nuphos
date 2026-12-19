@@ -7,6 +7,7 @@ import {
   setClaudeCodeAutonomousPermissionHandler,
   setClaudeCodeAutonomousUpdateHandler,
 } from '@/lib/claude-code-preview/agent-chat-runtime'
+import { takeAdoptedTriggerTurn } from '@/lib/claude-code-preview/runtime-handoff-store'
 import { logError } from '@/lib/observability'
 
 import { createClaudeCodeAutonomousUpdateHandler } from './chat-preview-autonomous'
@@ -20,6 +21,8 @@ import type { ClaudeCodeAutonomousContext } from '@/lib/claude-code-preview/agen
 export const autonomous = createClaudeCodeAutonomousUpdateHandler({
   begin: (context: ClaudeCodeAutonomousContext, messageId: string) => {
     const streamId = randomUUID()
+    // The rest of a Trigger-only turn a shutting-down replica handed over stays quiet too.
+    const since = takeAdoptedTriggerTurn(context.conversationId)
     const run = createAgentRun(
       context.conversationOwnerUserId,
       context.conversationId,
@@ -34,9 +37,10 @@ export const autonomous = createClaudeCodeAutonomousUpdateHandler({
         method: 'RUNTIME',
       },
       // Shown live, but never a claim: a turn that missed its end must not hold the session.
-      { runtimeOwned: true },
+      { runtimeOwned: true, triggerWoken: since !== undefined },
     )
 
+    if (since !== undefined) run.turnStartedAt = since
     registerAgentRun(run)
     const state = createPreviewRunState({
       run,
@@ -65,6 +69,7 @@ export const autonomous = createClaudeCodeAutonomousUpdateHandler({
         handlePreviewToolUpdate(state.emit, tools, toolUpdate)
       },
       toolSteps: tools.list,
+      personJoined: state.personJoined,
     }
   },
 })

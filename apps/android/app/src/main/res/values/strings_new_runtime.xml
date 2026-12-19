@@ -7,7 +7,6 @@
     <string name="new_runtime_name">Runtime name</string>
     <string name="new_runtime_name_taken">Another runtime on this computer already has this name.</string>
     <string name="new_runtime_name_help">How this runtime appears on the computer and when choosing a runtime for an agent.</string>
-    <string name="new_runtime_ask_owner">No runtime yet. Ask its owner to add one.</string>
     <string name="new_runtime_install">No runtime yet. Install Claude Code or Codex on %1$s and sign in.</string>
     <string name="new_runtime_request_failed">Could not confirm the runtime request. Try again.</string>
 </resources>

@@ -5,7 +5,7 @@ import { logPath } from './processes.ts'
 
 // Refused on purpose: no social sign-in, a private binding, a computer taken over or
 // unregistered, a typo, another's personal dashboard, a panel this stack cannot run, and a
-// member setting a fallback they do not manage (#3184).
+// fallback change refused (#3184).
 const EXPECTED_FAILURE =
   /"path":"\/auth\/social\/login"|Social sign-in is not configured|"error_code":"(gitlab_binding_access_denied|binding_private|sonarqube_integration_access_denied|device_held|device_not_found|invalid_email|dashboard_not_found)"|"event":"dashboard\.panel\.exec_failed".*"kind":"runtime_outdated"|"path":"\/teams\/[^"]+\/runtime-fallbacks\/[^"]+","status":403/
 
@@ -19,8 +19,13 @@ const TOO_LONG =
 const HOST_STOPPED =
   /"event":"agent\.(trigger\.request\.error|chat\.run\.error_frame_appended|channel\.turn_failed)".*Failed to connect to OpenAB ACP endpoint/
 
-// A resume that lost the race with a finished stream, which Desktop starts afresh from (#3684).
-const NOT_RESUMABLE = /code":"stream_not_resumable"/
+// Another member's personal binding, which an Admin's request finds hidden on purpose (#7212).
+const HIDDEN_BINDING = /"error_code":"(?:gitlab_binding|sonarqube_integration)_not_bound"/
+
+// A resume that lost the race with a finished stream (#3684), or that finds no conversation
+// because the first request never reached the backend (#7402), which Desktop starts afresh from.
+const NOT_RESUMABLE =
+  /code":"stream_not_resumable"|"path":"\/agent\/chat","status":404,"error_code":"not_found"|"client_phase":"fresh_start_fallback"/
 
 // A computer card's desktop stream that a card may ask for before the computer reports the
 // screen it just opened (404), or that its view leaves before the stream opens as a scenario
@@ -46,6 +51,7 @@ export function backendFailures(from: number, expected?: RegExp): string[] {
       !TOO_LONG.test(line) &&
       !HOST_STOPPED.test(line) &&
       !NOT_RESUMABLE.test(line) &&
+      !HIDDEN_BINDING.test(line) &&
       !expected?.test(line),
   )
 }

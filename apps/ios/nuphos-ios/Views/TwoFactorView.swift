@@ -174,10 +174,10 @@ struct TwoFactorView: View {
                 Text(setup.secret.chunked(4)).font(.body.monospaced()).textSelection(.enabled)
             }
             Section("2. Enter the 6-digit code it shows") {
-                MfaCodeEntry(submitLabel: "Turn on") { code in
+                MfaCodeEntry(submitLabel: "Turn on", submit: { code in
                     guard let token = session.token else { return }
                     load = .codes(try await AccountAPI.confirmMfaSetup(code: code, token: token))
-                }
+                }, allowsRecovery: false)
                 .padding(.vertical, 8)
                 Button("Cancel") { Task { await refresh() } }
             }

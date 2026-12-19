@@ -173,6 +173,7 @@ class AccountApi internal constructor(private val token: String, private val cli
         path: String, method: String, body: JsonObject? = null, authenticated: Boolean = true, allowRedirects: Boolean = true,
         upload: ByteArray? = null,
     ): T = withContext(Dispatchers.IO) {
+        NuphosApi.requireSafeRequestPath(path)
         val request = Request.Builder().url("${origin}/auth/$path")
             .header("Accept", "application/json")
             .header("x-atlas-client", Http.clientHeader())

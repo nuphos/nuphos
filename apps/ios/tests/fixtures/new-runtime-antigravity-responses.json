@@ -52,34 +52,6 @@
               "level": "full"
             }
           }
-        },
-        {
-          "id": "local_507f1f77bcf86cd799439011_studio-signed-in_antigravity",
-          "provider": "antigravity",
-          "label": "Antigravity in Studio A",
-          "status": "active",
-          "kind": "local",
-          "local": {
-            "ownerUserId": "507f1f77bcf86cd799439011",
-            "deviceId": "studio-signed-in",
-            "deviceLabel": "Studio A",
-            "online": true,
-            "signedIn": true
-          }
-        },
-        {
-          "id": "local_507f1f77bcf86cd799439011_studio-signed-out_antigravity",
-          "provider": "antigravity",
-          "label": "Antigravity in Studio B",
-          "status": "active",
-          "kind": "local",
-          "local": {
-            "ownerUserId": "507f1f77bcf86cd799439011",
-            "deviceId": "studio-signed-out",
-            "deviceLabel": "Studio B",
-            "online": true,
-            "signedIn": false
-          }
         }
       ]
     }
@@ -114,22 +86,6 @@
         {
           "deviceId": "macbook",
           "label": "MacBook Pro",
-          "access": "owner",
-          "online": true,
-          "metricsStatus": "offline",
-          "metrics": null
-        },
-        {
-          "deviceId": "studio-signed-in",
-          "label": "Studio A",
-          "access": "owner",
-          "online": true,
-          "metricsStatus": "offline",
-          "metrics": null
-        },
-        {
-          "deviceId": "studio-signed-out",
-          "label": "Studio B",
           "access": "owner",
           "online": true,
           "metricsStatus": "offline",

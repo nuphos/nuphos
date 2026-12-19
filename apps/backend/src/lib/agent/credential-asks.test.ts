@@ -118,6 +118,15 @@ describe('selectedProviders', () => {
       'personal github',
     ])
     expect(selectedProviders(personal('github'), { personalCredentialIds: ['linear'] })).toEqual([])
+    const mcpAsk: InputRequest = {
+      ...ask('q-mcp'),
+      credentials: [{ provider: 'mcp', id: '65f000000000000000000001' }],
+    }
+
+    expect(selectedProviders(mcpAsk, { mcpServerIds: ['65f000000000000000000001'] })).toEqual([
+      'mcp 65f000000000000000000001',
+    ])
+    expect(selectedProviders(mcpAsk, { mcpServerIds: ['65f000000000000000000002'] })).toEqual([])
   })
 
   test('a question for any GitHub access is still answered by a team installation', () => {

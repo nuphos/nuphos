@@ -5,6 +5,7 @@ import { errorHandler } from '@/lib/errors'
 
 import { initialBindingAccess, newBindingAccess } from './initial-access'
 
+import type { BindingShare } from './initial-access'
 import type { TeamAuthVariables } from '@/middleware/auth/types'
 
 describe('initialBindingAccess', () => {
@@ -16,18 +17,19 @@ describe('initialBindingAccess', () => {
     })
   })
 
-  test("the member's own choice decides who else may use it", () => {
-    const share = { mode: 'members' as const, memberIds: ['u2', 'u1', 'u2'] }
-
-    expect(initialBindingAccess({ userId: 'u1', share }).memberAllowList).toEqual(['u1', 'u2'])
+  test('the team choice lets every member use it', () => {
+    expect(initialBindingAccess({ userId: 'u1', share: { mode: 'team' } }).memberAllowList).toEqual(
+      ['*'],
+    )
     expect(
-      initialBindingAccess({ userId: 'u1', share: { mode: 'team', memberIds: [] } })
-        .memberAllowList,
-    ).toEqual(['*'])
-    expect(
-      initialBindingAccess({ userId: 'u1', share: { mode: 'private', memberIds: ['u2'] } })
-        .memberAllowList,
+      initialBindingAccess({ userId: 'u1', share: { mode: 'private' } }).memberAllowList,
     ).toEqual(['u1'])
+  })
+
+  test('a draft stored with the retired members choice starts private', () => {
+    const share = { mode: 'members', memberIds: ['u2'] } as unknown as BindingShare
+
+    expect(initialBindingAccess({ userId: 'u1', share }).memberAllowList).toEqual(['u1'])
   })
 })
 
@@ -48,9 +50,16 @@ describe('newBindingAccess', () => {
     })
 
   test('reads the choice from the body next to the binding fields', async () => {
+    const response = await post({ label: 'x', share: { mode: 'team' } })
+
+    expect(await response.json()).toMatchObject({ memberAllowList: ['*'] })
+  })
+
+  test('connects the members choice of an older client as private', async () => {
     const response = await post({ label: 'x', share: { mode: 'members', memberIds: ['u2'] } })
 
-    expect(await response.json()).toMatchObject({ memberAllowList: ['u1', 'u2'] })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
   })
 
   test('stays private without a choice', async () => {

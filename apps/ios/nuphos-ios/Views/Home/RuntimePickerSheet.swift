@@ -170,7 +170,7 @@ struct SelectorBoxHeader: View {
     private var metrics: AgentDevice.Metrics? { metricsUnavailable ? nil : box.device?.liveMetrics }
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            LucideIcon(systemName: box.isComputer ? "laptopcomputer" : box.id == "cloud" ? "cloud" : "shippingbox")
+            LucideIcon(systemName: box.isComputer ? "laptopcomputer" : "shippingbox")
                 .font(.system(size: 20)).frame(width: 28).foregroundStyle(Theme.body)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
@@ -321,7 +321,7 @@ struct ModelSettingsSheet: View {
                         }
                         ForEach(config.options) { option in
                             Section(option.name) {
-                                ForEach(option.options.filter { option.kind == .fast || ($0.value.lowercased() != "default" && !["default", "default model", "agent default", "runtime default"].contains($0.name.lowercased())) }) { choice in
+                                ForEach(option.choices) { choice in
                                     Button {
                                         Task { await select(option.id, choice.value) }
                                     } label: {

@@ -1,4 +1,5 @@
 import { readableConversationScope } from './access'
+import { notBotDm } from './bot-dm-filter'
 import { agentConversations, withTeamScope } from './shared'
 
 export type ConversationReadState = { activitySeq: number; readSeq: number; unread: boolean }
@@ -54,22 +55,91 @@ export const NOT_A_BOT = {
   $nor: [{ kind: { $ne: 'channel' as const }, avatar: { $type: 'string' as const } }],
 }
 
+type BotChainNode = { parentSessionId?: string; kind?: string; avatar?: string | null }
+
+const BOT_CHAIN_PROJECTION = { parentSessionId: 1, kind: 1, avatar: 1 } as const
+// Bounded like withoutBotWork's walk up the same chain.
+const MAX_BOT_ANCESTOR_DEPTH = 10
+
+/**
+ * Nearest ancestor Bot's sessionId for a Task nested below a Bot (directly or deeper).
+ * Channels and Bots themselves return null: a Bot is a tree of its own (NOT_A_BOT).
+ */
+export async function findBotAncestorId(
+  sessionId: string,
+  conversation: BotChainNode | null,
+  lookup: (sessionId: string) => Promise<BotChainNode | null>,
+): Promise<string | null> {
+  if (!conversation || conversation.kind === 'channel' || isBot(conversation)) return null
+  const seen = new Set([sessionId])
+  let parentId = conversation.parentSessionId
+
+  for (
+    let depth = 0;
+    parentId && !seen.has(parentId) && depth < MAX_BOT_ANCESTOR_DEPTH;
+    depth += 1
+  ) {
+    seen.add(parentId)
+    const parent = await lookup(parentId)
+
+    if (!parent) return null
+    if (isBot(parent)) return parentId
+    parentId = parent.parentSessionId
+  }
+
+  return null
+}
+
+/** Whether a conversation is a Task nested below a Bot (directly or deeper). */
+export async function isUnderBot(
+  sessionId: string,
+  conversation: BotChainNode | null,
+  lookup: (sessionId: string) => Promise<BotChainNode | null>,
+): Promise<boolean> {
+  return (await findBotAncestorId(sessionId, conversation, lookup)) !== null
+}
+
+/** Whether a conversation is a Bot itself or a Task nested below one. */
+export async function isBotOrUnderBot(
+  sessionId: string,
+  conversation: BotChainNode | null,
+  lookup: (sessionId: string) => Promise<BotChainNode | null>,
+): Promise<boolean> {
+  return isBot(conversation) || isUnderBot(sessionId, conversation, lookup)
+}
+
+const lookupBotChainNode = (sessionId: string) =>
+  agentConversations().findOne({ sessionId }, { projection: BOT_CHAIN_PROJECTION })
+
+/** DB-backed lookup of the nearest ancestor Bot for a Task, or null. */
+export async function botAncestorId(
+  sessionId: string,
+  conversation?: BotChainNode | null,
+): Promise<string | null> {
+  const row = conversation === undefined ? await lookupBotChainNode(sessionId) : conversation
+
+  return findBotAncestorId(sessionId, row, lookupBotChainNode)
+}
+
+/** DB-backed check for whether a conversation sits below any Bot. */
+export async function hasBotAncestor(
+  sessionId: string,
+  conversation?: BotChainNode | null,
+): Promise<boolean> {
+  return (await botAncestorId(sessionId, conversation)) !== null
+}
+
 /**
  * A Task below a Bot, through any of its parents (the Bot's work, as withoutBotWork
  * and the sidebar say); it has no unread state of its own.
  */
 async function underBot(sessionId: string, userId: string): Promise<boolean> {
-  const projection = { parentSessionId: 1, kind: 1, avatar: 1 }
-  let row = await agentConversations().findOne({ sessionId, userId }, { projection })
+  const row = await agentConversations().findOne(
+    { sessionId, userId },
+    { projection: BOT_CHAIN_PROJECTION },
+  )
 
-  if (isBot(row)) return false
-  // Bounded like withoutBotWork's walk up the same chain.
-  for (let depth = 0; row?.parentSessionId && depth < 10; depth += 1) {
-    row = await agentConversations().findOne({ sessionId: row.parentSessionId }, { projection })
-    if (isBot(row)) return true
-  }
-
-  return false
+  return isUnderBot(sessionId, row, lookupBotChainNode)
 }
 
 /** A turn boundary. In a Task under a Bot it is read as it happens, so no surface shows it unread. */
@@ -165,8 +235,10 @@ export async function markConversationRead(
 /**
  * The app badge: the owner's unread conversations they watch, archived ones
  * excluded. Read markers are the owner's alone, so a teammate's conversation
- * a user watches alerts them but never counts here. A Bot in a chat is listed
- * only as that chat, which is what gets read, so the Bot's own turns never count.
+ * a user watches alerts them but never counts here. A Bot with an active 1:1
+ * chat is listed only as that chat, which is what gets read, so the Bot's own
+ * turns never count; a Bot only in a group, guest, or external chat still has
+ * its own row and still counts.
  */
 export async function countUnreadConversations(userId: string, teamId?: string): Promise<number> {
   const unread = {
@@ -174,6 +246,7 @@ export async function countUnreadConversations(userId: string, teamId?: string):
     ...(teamId ? { teamId } : {}),
     archivedAt: { $exists: false },
     watcherIds: userId,
+    ...notBotDm,
     $expr: { $gt: [{ $ifNull: ['$activitySeq', 0] }, { $ifNull: ['$readSeq', 0] }] },
   }
   const bots = await agentConversations().distinct('sessionId', {
@@ -183,8 +256,13 @@ export async function countUnreadConversations(userId: string, teamId?: string):
   })
   const chatted = bots.length
     ? await agentConversations().distinct('agentSessionIds', {
+        userId,
+        ...(teamId ? { teamId } : {}),
         kind: 'channel',
-        agentSessionIds: { $in: bots },
+        external: { $exists: false },
+        group: { $ne: true },
+        agentSessionIds: { $in: bots, $size: 1 },
+        participantIds: { $not: { $elemMatch: { $ne: userId } } },
         archivedAt: { $exists: false },
       })
     : []

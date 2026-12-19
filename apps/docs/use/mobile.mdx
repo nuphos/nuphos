@@ -1,6 +1,6 @@
 ---
 title: "Mobile app"
-description: "Use Nuphos on iPhone or Android: sign in, follow your Bots, answer your Inbox and manage where you're signed in."
+description: "Use Nuphos on iPhone or Android: sign in, follow your Bots, browse Boards, answer your Inbox and manage where you're signed in."
 ---
 
 The Nuphos mobile app lets you keep up with your Bots when you're away from your
@@ -40,22 +40,36 @@ phone.
 You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
 [Tasks](/concepts#task) as on your computer.
 
-{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks and Inbox pages */}
+{/* manual-shot: mobile-ios-home — the iOS app home screen after sign-in, showing the Bots, Tasks, Inbox and Boards pages */}
 
 ## What you can do on your phone
 
 - **Talk to your Bots.** Open a Bot's chat and send a message, just like on
   your computer.
 - **Speak instead of typing.** Tap the microphone in a chat and your words
-  become text. Voice input comes with a Nuphos subscription. On iPhone and iPad,
-  if your team doesn't have one, the app shows the plans before it records
-  anything, and an Admin can
+  become text. Voice input comes with a Nuphos subscription. If your team doesn't
+  have one, the app tells you before it records anything. On iPhone and iPad it
+  also shows the plans, and an Admin can
   [subscribe there](/billing#subscribe-from-iphone-or-ipad).
   On a [self-hosted server](/developers/self-host#operate-and-upgrade) it works
   once the server's admin turns it on.
+- **Listen to a reply.** Touch and hold a finished reply, then tap
+  **Read aloud** to hear it in your phone's own voice. To stop, tap the stop
+  button above the chat, or touch and hold the reply and tap **Stop reading**.
+  Nothing is sent to a server, and it stops when you leave the chat or unplug
+  your headphones.
+- **Call a Bot by voice (iOS).** In a 1:1 Bot chat, tap the waveform button in
+  the empty composer to start a live voice call. Spoken requests and the Bot's
+  full replies expand in the chat transcript once the call ends, while open
+  questions stay answerable during the call. Live voice comes with a Nuphos
+  subscription and shares your team's monthly voice minutes (an Admin can
+  [subscribe from iPhone or iPad](/billing#subscribe-from-iphone-or-ipad)). On a
+  [self-hosted server](/developers/self-host#operate-and-upgrade), the call
+  button appears once the server's admin configures live voice.
 - **Start new work.** Create a new Bot, Task or
   [Group Chat](/concepts#group-chat).
 - **Follow a Task.** Watch its progress and send a correction while it works.
+- **Browse your team's Boards.** Open the **Boards** tab to view pinned Boards and folders in your team's shared order, open a Board inside a sandboxed viewer, and reload it. Editors and Administrators can pin or unpin Boards for the team. See [Boards](/use/boards#boards-in-the-mobile-app).
 - **Watch a desktop.** Watch and control the desktop of a
   [computer](/concepts#computer) from Nuphos, or your Mac's
   own screen while Nuphos is open on it. Only you can open your Mac's screen,
@@ -63,6 +77,47 @@ You'll know it worked when you see the same teams, [Bots](/concepts#bot) and
   Mac password. macOS
   asks once for Screen Recording and Accessibility access, and your Mac shows a
   notice while your phone has control.
+- **Manage your connectors.** Open **Connectors** to connect your own accounts,
+  such as GitHub, Gmail or Outlook, and to see what your team has connected.
+  Only an Admin can connect a team connector. See
+  [Connectors](/connectors/overview).
+- **Sign in a runtime.** Open **Computers & runtimes** to sign in a runtime on
+  any online computer you own (or a team runtime if you are an Admin). For
+  Antigravity, you can choose a Google account, a Gemini API key, or a Google
+  Cloud project right from your phone.
+
+## Set Nuphos as your default assistant (Android)
+
+On Android you can make Nuphos the phone's default digital assistant, so the
+system's assistant gesture (for example, touching and holding the power button)
+opens Nuphos with voice input already running.
+
+<Steps>
+  <Step title="Open the assistant setting">
+    On your phone, open **Settings**, then **Apps**, **Default apps** and
+    **Digital assistant app**. Some phones label this differently or place it
+    under a gesture or side-key setting.
+  </Step>
+  <Step title="Choose Nuphos">
+    Tap **Nuphos** in the list.
+  </Step>
+  <Step title="Call the assistant">
+    Use your phone's assistant gesture. Nuphos opens a new task and starts
+    listening. Allow the microphone the first time Android asks.
+  </Step>
+</Steps>
+
+You'll know it worked when a new task opens with the microphone recording. What
+you say becomes text in the message box. Nothing is sent until you tap **Send**,
+so you can fix any misheard words first. If you don't allow the microphone, the
+message box opens empty and you can type instead.
+
+You must be signed in to Nuphos, with a team selected and the AI notice accepted.
+If you aren't, or the screen is locked, Nuphos waits for you to sign in or
+unlock. It waits up to 30 seconds, then drops the request, so voice input never
+starts on its own later. Call the assistant again after that. Calling it again
+while a task is already opening doesn't create a second one. Nuphos doesn't read
+what is on your screen.
 
 ## Answer your Inbox
 
@@ -87,6 +142,79 @@ You can add a reason, and the Bot sees it.
 
 {/* manual-shot: mobile-android-inbox — the Android app Inbox page with one open question and its Snooze and Dismiss buttons */}
 
+## Check on Tasks your Bots delegate
+
+When your Bot hands a bigger job to a Task, that Task works in the background
+without sending push notifications. You can check on it from your phone.
+
+<Steps>
+  <Step title="Open the Bot's chat">
+    Open the chat with your Bot.
+  </Step>
+  <Step title="Open Bot details">
+    Tap the Bot's name at the top of the chat to open **Bot details**.
+  </Step>
+  <Step title="Open a Task">
+    Under **Sub-tasks**, tap a Task to open it.
+  </Step>
+</Steps>
+
+You'll know it worked when the Task's chat opens and shows its latest progress.
+
+When the Bot names a Task in a message, the message shows it as a card with the
+Task's current state. Tap the card to open the Task. A card for a Task you can't
+open reads **Item unavailable**.
+
+To learn what the Desktop app shows, and what teammates see when they chat with
+your public Bot, see
+[Check on Tasks your Bot delegates](/use/bots#check-on-tasks-your-bot-delegates).
+
+## Sign in a runtime
+
+On Android, the first-run tour for Nuphos Cloud adds a step after you claim your
+free computer: **Connect your AI subscription**. Pick a provider, such as
+Claude Code, Codex (ChatGPT), Grok, or CodeBuddy (Preview), and sign in on your
+computer. Your first Bot then uses that runtime. Other providers need the
+desktop app for now. If you have no subscription, the step explains which ones
+work, and you can go back. Self-hosted
+servers have no free computer to claim, so they don't see this step.
+
+When a runtime on an online computer asks you to sign in, you can complete the
+sign-in from iPhone, iPad, or Android.
+
+<Steps>
+  <Step title="Open Computers & runtimes">
+    Go to **Computers & runtimes**.
+  </Step>
+  <Step title="Select the runtime">
+    Tap the runtime that needs sign-in on an online computer, then tap
+    **Sign In** (on Android, **Sign in**).
+  </Step>
+  <Step title="Choose how to sign in">
+    Follow the steps shown for that runtime. For **Antigravity**, the runtime
+    asks you to choose one of three options:
+
+    - **Google account** — open Google's sign-in page in your browser and
+      approve access.
+    - **Gemini API key** — choose **Google Gemini API** or **A gateway that
+      serves it** (with your own **Base URL**), then enter your key in a hidden
+      field.
+    - **Google Cloud** — enter your **Google Cloud project ID** and
+      **Location** (such as `global` or `us-central1`), then choose that
+      computer's `gcloud` Application Default Credentials (when already set up
+      there) or paste a **Service account key (JSON on one line)** in a hidden
+      field.
+  </Step>
+</Steps>
+
+You'll know it worked when the app says the runtime is ready to use. If a key or
+project is rejected, the sign-in stops and lets you try again. The choice is
+saved privately on that computer, and signing in with a Google account later
+removes a saved key or Google Cloud choice.
+
+See [Runtime offline or needs sign-in](/troubleshooting/runtime-offline) for
+more on Antigravity sign-in options.
+
 ## Chat on Apple Watch
 
 You can read and send messages from a paired Apple Watch running watchOS 11 or
@@ -99,14 +227,11 @@ Keep your iPhone connected. It handles each request using your existing sign-in.
 2. In Nuphos on your iPhone, sign in and select your team. Tap your profile
    picture, open **Apple Watch** and tap **Enable sync**. Sync is off
    by default.
-3. Open Nuphos on your watch. Turn the Digital Crown to browse Bots and tap
-   a portrait to read the chat. Use the last page to switch to group chats
-   or back to Bots.
+3. On iPhone, use **Show on watch** to choose which pages to show (Inbox, Bots and Group chats). Swipe left or right on the watch to switch between enabled pages. Turn the Digital Crown to browse and tap a name to open a chat.
 4. Enter a message and check the recipient and text before sending. Everyone
    in a group can see what you send there. Leaving a chat clears your draft.
 
-In a Bot chat you can also answer simple questions with one or more choices.
-Use your phone for approvals, attachments and other kinds of questions.
+Keep at least one page enabled. In Inbox, review questions, answer forms, respond to approval questions, snooze a question or skip it. Use your phone for secrets, connections, attachments or details that do not fit on the watch.
 Group chats on the watch show text and sender names only.
 
 To stop sharing, open **Apple Watch** in Nuphos on your iPhone and tap
@@ -114,6 +239,13 @@ To stop sharing, open **Apple Watch** in Nuphos on your iPhone and tap
 Turn sync on again after you switch teams, sign back in or restart the phone
 app. If you host Nuphos yourself, use an HTTPS server address. After changing
 the address, sign in to that server again before you enable sync.
+
+## Switch teams
+
+On your phone, tap your profile picture to open **Account**. Under **Team**,
+choose **Switch team** and pick the team you want, or choose **Create or join
+team**. If you aren't in a team yet, **Create or join team** is the only row
+there. Tap the current team to see its details and members.
 
 ## See where you're signed in
 

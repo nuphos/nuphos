@@ -17,37 +17,3 @@ export function patchCodexAppServer(source, file = 'codex-acp') {
     file,
   )
 }
-
-// What the MCP bridge needs to run on Android: the bundled libraries, CA roots and a writable TMPDIR.
-const BRIDGE_ENV = "{ name: 'ELECTRON_RUN_AS_NODE', value: '1' }],"
-
-/** The MCP bridge process gets only the env the adapter lists; add what Node needs on Android. */
-export function patchBridgeEnv(source, file = 'adapter') {
-  return replaceOnce(
-    source,
-    BRIDGE_ENV,
-    "{ name: 'ELECTRON_RUN_AS_NODE', value: '1' }, ...['LD_LIBRARY_PATH', 'SSL_CERT_FILE', 'TMPDIR'].filter((k) => env[k]).map((k) => ({ name: k, value: env[k] }))],",
-    file,
-  )
-}
-
-export function hasBridgeEnv(source) {
-  return source.includes(BRIDGE_ENV)
-}
-
-/** Android reaches app data as both /data/user/0 and /data/data, so compare real paths. */
-export function patchBridgeEntry(source, file = 'mcp-http-bridge.mjs') {
-  const patched = replaceOnce(
-    source,
-    "import { readFileSync } from 'node:fs'",
-    "import { readFileSync, realpathSync } from 'node:fs'",
-    file,
-  )
-
-  return replaceOnce(
-    patched,
-    'if (process.argv[1] === fileURLToPath(import.meta.url)) {',
-    'const isMain = (() => {\n  try {\n    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))\n  } catch {\n    return false\n  }\n})()\nif (isMain) {',
-    file,
-  )
-}

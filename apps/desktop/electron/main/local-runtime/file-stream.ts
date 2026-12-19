@@ -50,6 +50,7 @@ export class LocalFileStream implements SocketLike {
       path?: unknown
       action?: unknown
       sessionId?: unknown
+      sessionHomeEpoch?: unknown
       url?: unknown
       size?: unknown
       sha256?: unknown
@@ -94,6 +95,7 @@ export class LocalFileStream implements SocketLike {
         path: request.path,
         action: request.action,
         sessionId: request.sessionId,
+        sessionHomeEpoch: request.sessionHomeEpoch,
         url: request.url,
         size: request.size,
         sha256: request.sha256,

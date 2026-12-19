@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">利用可能なランタイムを選択してください</string>
     <string name="agent_choose_runtime">ランタイムを選択</string>
-    <string name="agent_runtime_for_new_tasks">新しいタスクのランタイム：%1$s</string>
-    <string name="agent_runtime_for_this_task">このタスクのランタイム：%1$s</string>
     <string name="agent_close_runtime_picker">ランタイムの選択を閉じる</string>
     <string name="agent_action_failed">操作に失敗しました</string>
     <string name="agent_refresh">更新</string>
@@ -69,7 +67,6 @@
     <string name="agent_first_runtime_body">コンピュータで Nuphos を開いて、Nuphos からコンピュータを借りるか自分のコンピュータを接続してください。または、チームの管理者に接続を依頼してください。</string>
     <string name="agent_first_runtime_starting_title">%1$s を準備しています</string>
     <string name="agent_first_runtime_starting_body">オンラインになるとここに表示されます。1〜2 分かかることがあります。</string>
-    <string name="agent_cloud">クラウド</string>
     <plurals name="agent_runtime_count">
         <item quantity="other">%1$d 個のランタイム</item>
     </plurals>
@@ -136,8 +133,13 @@
     <string name="agent_unreconciled">リクエストがサーバーに届いている可能性があります。別の変更を行う前に、保存済みの状態を更新してください。</string>
     <string name="agent_refresh_runtime">ランタイムを更新</string>
     <string name="agent_remove_named">%1$s を削除しますか？</string>
-    <string name="agent_remove_managed_body">ランタイムを停止し、そのファイルとサインイン情報を完全に削除します。タスクの履歴は Nuphos に残ります。</string>
     <string name="agent_remove_body">ランタイムの接続を解除します。タスクは Nuphos に残ります。</string>
+    <string name="agent_remove_failed">ランタイムを削除できませんでした</string>
+    <string name="agent_remove_local_linked_body">%2$s から %1$s とその設定を削除します。%3$s の CLI のサインインはあなたのものなので、そのまま残ります。</string>
+    <string name="agent_remove_local_offline_body">%1$s はオフラインです。ランタイムはこのチームからすぐに削除され、%2$s が次に接続したときにランタイムとそのサインイン情報が削除されます。</string>
+    <string name="agent_remove_local_body">%1$s からランタイムとそのサインイン情報を削除します。会話履歴は Nuphos に残ります。</string>
+    <string name="agent_remove_box_codex_body">%2$s で %1$s からサインアウトし、その設定を削除します。そのランタイムのタスクは動作しなくなりますが、履歴は Nuphos に残ります。</string>
+    <string name="agent_remove_box_body">%2$s で %1$s からサインアウトし、CLI の履歴と設定を削除します。そのランタイムのタスクは動作しなくなりますが、履歴は Nuphos に残ります。</string>
     <string name="agent_runtime_details">ランタイムの詳細</string>
     <string name="agent_manage_runtimes">ランタイムを管理</string>
     <string name="agent_for_new_tasks">新しいタスク用です。既存のタスクは現在のランタイムのままです。</string>
@@ -158,6 +160,9 @@
     <string name="agent_close">閉じる</string>
     <string name="agent_signin_title">%1$s にサインイン</string>
     <string name="agent_signin_connected">接続済み</string>
+    <string name="agent_signin_signed_in">サインイン済み</string>
+    <string name="agent_sign_in_again_title">再度サインインしますか？</string>
+    <string name="agent_sign_in_again_body">%1$s はいったんサインアウトされ、サインインが完了するまで会話は待機します。</string>
     <string name="agent_signin_own_account">自分の %1$s アカウントを使用します。プランの利用上限が適用されます。</string>
     <string name="agent_signin_starting_runtime">ランタイムを起動しています…</string>
     <string name="agent_signin_new_runtime_starts">新しいランタイムの起動には少し時間がかかります。</string>

@@ -17,6 +17,7 @@ export function installedConnectorAddAction(
 ): ConnectorAddAction | null {
   if (provider === 'slack') return { label: t('Reinstall'), mode: 'reinstall' }
   if (provider === 'lark') return { label: t('Reconfigure'), mode: 'reinstall' }
+  if (provider === 'monid' || provider === 'google-meet') return null
 
   return { label: t('Add'), mode: 'install' }
 }

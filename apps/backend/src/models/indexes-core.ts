@@ -5,12 +5,6 @@ import {
   dashboardPanels,
   dashboardPanelSnapshots,
 } from '@/models/dashboards'
-import {
-  databaseChangeRequests,
-  databaseConnections,
-  databaseMetricSamples,
-  databaseQueryAudits,
-} from '@/models/database'
 import { designs } from '@/models/designs'
 import {
   architectureDiagrams,
@@ -160,55 +154,6 @@ export async function setupCoreIndexes(): Promise<void> {
       unique: true,
       partialFilterExpression: { 'huaweiAccounts.domainId': { $exists: true } },
       name: 'team_byos_huawei_account_unique',
-    },
-  )
-  await databaseConnections().createIndex(
-    { teamId: 1, name: 1 },
-    { unique: true, name: 'database_connections_team_name_unique' },
-  )
-  await databaseConnections().createIndex(
-    { teamId: 1, updatedAt: -1 },
-    { name: 'database_connections_team_updatedAt' },
-  )
-  await databaseConnections().createIndex(
-    {
-      teamId: 1,
-      'providerOrigin.provider': 1,
-      'providerOrigin.product': 1,
-      'providerOrigin.externalResourceId': 1,
-    },
-    {
-      unique: true,
-      partialFilterExpression: { 'providerOrigin.externalResourceId': { $exists: true } },
-      name: 'database_connections_team_provider_resource_unique',
-    },
-  )
-  await databaseQueryAudits().createIndex(
-    { teamId: 1, connectionId: 1, createdAt: -1 },
-    { name: 'database_query_audits_connection_createdAt' },
-  )
-  await databaseMetricSamples().createIndex(
-    { teamId: 1, connectionId: 1, sampledAt: -1 },
-    { name: 'database_metric_samples_connection_sampledAt' },
-  )
-  await databaseMetricSamples().createIndex(
-    { expiresAt: 1 },
-    { expireAfterSeconds: 0, name: 'database_metric_samples_ttl' },
-  )
-  await databaseChangeRequests().createIndex(
-    { teamId: 1, connectionId: 1, createdAt: -1 },
-    { name: 'database_change_requests_connection_createdAt' },
-  )
-  await databaseChangeRequests().createIndex(
-    { teamId: 1, connectionId: 1, status: 1, updatedAt: -1 },
-    { name: 'database_change_requests_connection_status_updatedAt' },
-  )
-  await databaseChangeRequests().createIndex(
-    { executionId: 1 },
-    {
-      unique: true,
-      partialFilterExpression: { executionId: { $type: 'string' } },
-      name: 'database_change_requests_execution_id_unique',
     },
   )
   await architectureDiagrams().createIndex({ teamId: 1 }, { background: true })

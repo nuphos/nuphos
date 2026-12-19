@@ -69,7 +69,7 @@ class SharingFixtureDeviceTest {
         // Team-wide reply is a chat's only.
         compose.onNodeWithContentDescription("Team access: Team can view").performScrollTo().performClick()
         compose.onNodeWithText("Team can view and reply").assertDoesNotExist()
-        compose.onNodeWithText("Only people invited").performClick()
+        compose.onNodeWithText("Only people added").performClick()
         compose.waitUntil { state.access!!.generalAccess == GeneralAccess.Invited }
         // A viewer cannot use the computer: letting them reply asks first.
         compose.onNodeWithContentDescription("Role for Synthetic Viewer: Can view").performScrollTo().performClick()
@@ -82,11 +82,11 @@ class SharingFixtureDeviceTest {
         compose.onNodeWithText("Synthetic Teammate").performScrollTo().performClick()
         compose.onNodeWithText("Continue").performClick()
         compose.waitUntil { state.added != null }
-        compose.onNodeWithText("Undo invite").performScrollTo().performClick()
+        compose.onNodeWithText("Undo").performScrollTo().performClick()
         compose.waitUntil { state.added == null }
         assertFalse(state.access!!.participants.any { it.id == member.id })
         compose.runOnIdle { api.reject = true }
-        compose.onNodeWithContentDescription("Team access: Only people invited").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Team access: Only people added").performScrollTo().performClick()
         compose.onNodeWithText("Team can view").performClick()
         compose.onNodeWithText("Synthetic permission denied (403)").assertExists()
         snap("synthetic-mutation-error")
@@ -106,7 +106,7 @@ class SharingFixtureDeviceTest {
         compose.onNodeWithText("Team can view").assertExists()
         compose.onNodeWithText("Can view").assertExists()
         compose.onNodeWithText("Only the owner can change who has access.").performScrollTo().assertExists()
-        compose.onNodeWithText("Add people").assertDoesNotExist()
+        compose.onAllNodesWithText("Add people").assertCountEquals(1) // the sheet title only, not the invite section
         snap("synthetic-read-only-light")
         compose.runOnIdle { dark = true }
         snap("synthetic-read-only-dark")
@@ -138,7 +138,7 @@ class SharingFixtureDeviceTest {
         assertNotNull(state.access)
         compose.onNodeWithText("Synthetic load failure").assertExists()
         compose.onNodeWithText("General access").assertDoesNotExist()
-        compose.onNodeWithText("Add people").assertDoesNotExist()
+        compose.onAllNodesWithText("Add people").assertCountEquals(1) // the sheet title only, not the invite section
         compose.onNodeWithTag("share-retry").assertExists()
     }
 }

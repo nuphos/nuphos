@@ -27,7 +27,7 @@ function desktopClaude(home: string, version: string): string {
       : path.join(home, '.config', 'Claude', 'claude-code', version, 'claude')
 
   mkdirSync(path.dirname(executable), { recursive: true })
-  writeFileSync(executable, '#!/bin/sh\necho "$1" >/dev/null\necho "2.1.0 (Claude Code)"\n', {
+  writeFileSync(executable, '#!/bin/sh\necho "$1" >/dev/null\necho "2.1.326 (Claude Code)"\n', {
     mode: 0o700,
   })
 

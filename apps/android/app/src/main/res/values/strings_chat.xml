@@ -14,7 +14,6 @@
     <string name="chat_answered_from_inbox">Answered %1$s from the Inbox</string>
     <string name="chat_action_failed_retry">Action failed. Try again.</string>
     <string name="chat_task_actions">Task actions</string>
-    <string name="chat_share">Share</string>
     <string name="chat_menu_desktop">Desktop</string>
     <string name="chat_menu_work_tools">Work tools</string>
     <string name="chat_menu_unwatch">Unwatch</string>
@@ -103,7 +102,7 @@
     <string name="chat_share_remove">Remove</string>
     <string name="chat_share_owner_only">Only the owner can change who has access.</string>
     <string name="chat_share_added">Added %1$s</string>
-    <string name="chat_share_undo_invite">Undo invite</string>
+    <string name="chat_share_undo_invite">Undo</string>
     <string name="chat_share_add_people">Add people</string>
     <string name="chat_share_search_teammates">Search teammates</string>
     <string name="chat_share_no_teammates">No teammates to add</string>
@@ -184,7 +183,7 @@
     <string name="tool_card_open">Open</string>
     <string name="tool_card_document">Document</string>
     <string name="tool_card_code">Code</string>
-    <string name="chat_share_access_invited">Only people invited</string>
+    <string name="chat_share_access_invited">Only people added</string>
     <string name="chat_share_access_view">Team can view</string>
     <string name="chat_share_access_reply">Team can view and reply</string>
     <string name="chat_share_can_reply">Can reply</string>

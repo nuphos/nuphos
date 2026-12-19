@@ -18,12 +18,13 @@ data class ChannelAgent(val sessionId: String, val title: String = "", val owner
     val presence: BotPresence? = null) {
     companion object {
         /**
-         * The strip above the composer while a chat's Bot has its computer offline, as on Desktop: the
-         * Task's words in the Bot's own chat, and the Bot's name in a group chat.
+         * The strip above the composer while a Bot's own chat has its computer offline, in the Task's words,
+         * as on Desktop. A group chat says nothing: its members show whether each Bot can reply, and only
+         * a Bot's owner can bring it back.
          */
         fun offlineStrip(agents: List<ChannelAgent>, botId: String?): String? {
-            val away = agents.firstOrNull { it.presence?.state == "offline" && it.presence.reason == "computer_offline" } ?: return null
-            return if (away.sessionId == botId) Words(R.string.convtext_runtime_offline) else Words(R.string.chats_bot_computer_offline, away.title)
+            val away = agents.any { it.sessionId == botId && it.presence?.state == "offline" && it.presence.reason == "computer_offline" }
+            return if (away) Words(R.string.convtext_runtime_offline) else null
         }
     }
 }
@@ -157,7 +158,8 @@ data class ChannelPost(
         /** Posts, the loop guard's lines and the typing bubble, in the order they happened. */
         fun items(posts: List<ChannelPost>, events: List<AgentConversationDetail.TimelineEvent>,
                   typing: List<ChannelAgent>, questions: List<BotQuestion> = emptyList(),
-                  cards: List<Pair<Instant, ToolCard>> = emptyList()): List<ChannelItem> {
+                  cards: List<Pair<Instant, ToolCard>> = emptyList(),
+                  fallback: ChannelAgent? = null): List<ChannelItem> {
             data class Timed(val at: Instant, val order: Int, val item: ChannelItem)
             val rows = mutableListOf<Timed>()
             var previous: Instant? = null
@@ -193,7 +195,11 @@ data class ChannelPost(
             }
             cards.forEach { (at, card) -> rows += Timed(at, rows.size, ChannelItem.Card(card)) }
             val sorted = rows.sortedWith(compareBy<Timed>({ it.at }, { it.order })).map { it.item }
-            return if (typing.isEmpty()) sorted else sorted + ChannelItem.Typing(typing)
+            return when {
+                typing.isNotEmpty() -> sorted + ChannelItem.Typing(typing)
+                fallback != null -> sorted + ChannelItem.Typing(listOf(fallback), fallback = true)
+                else -> sorted
+            }
         }
     }
 }
@@ -211,8 +217,8 @@ sealed class ChannelItem {
     data class AnsweredInInbox(val post: ChannelPost) : ChannelItem() { override val key get() = "answered.${post.id}" }
     /** A record Nuphos left in the chat: an answer to a question, or a new owner. */
     data class Record(override val key: String, val text: String) : ChannelItem()
-    /** Agents in a turn right now. */
-    data class Typing(val agents: List<ChannelAgent>) : ChannelItem() { override val key get() = "typing" }
+    /** Agents in a turn right now, or a 1:1 Bot working without a live typing line. */
+    data class Typing(val agents: List<ChannelAgent>, val fallback: Boolean = false) : ChannelItem() { override val key get() = "typing" }
     /** In a Bot's chat: a question the Bot or an agent under it waits on. */
     data class Question(val question: BotQuestion) : ChannelItem() { override val key get() = "question.${question.id}" }
     /** In a Bot's chat: an artifact or chart the Bot made in its own conversation, for a viewer who may open it. */

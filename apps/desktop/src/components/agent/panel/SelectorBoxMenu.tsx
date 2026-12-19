@@ -11,7 +11,6 @@ import { MenuContent, MenuItem, MenuSubmenu, MenuSubmenuTrigger } from '../../ui
 
 import { AgentFixChip } from './AgentFixChip'
 import { agentAskText, agentProblem } from './agentRowFix'
-import { adminName } from './agentSignInModel'
 import { AgentUpdateBadge } from './AgentUpdateBadge'
 import { AgentProviderIcon } from './icons'
 import {
@@ -124,8 +123,6 @@ function AgentRow({
   const problem = agentProblem(instance, quotas?.get(instance.id), fixes.viewer)
   const pickable = Boolean(onSelect) && (!problem || problem.pickable)
   const name = boxAgentName(instance)
-  const admin = instance.kind === 'managed' && adminName(fixes.viewer.members)
-  const askToUpdate = admin && t('Ask {name} to update', { name: admin })
   const provider = agentProvider(instance.provider).label
 
   return (
@@ -156,7 +153,6 @@ function AgentRow({
               name !== provider && provider,
               problem?.reason,
               problem?.fix?.kind === 'ask' && agentAskText(problem.fix),
-              !problem && update?.state === 'available' && !update.start && askToUpdate,
               instance.deletion && t('Being removed'),
               instance.starting && t('Starting…'),
             ]
@@ -202,7 +198,7 @@ export function SelectorBoxMenu({
   const metrics = metricsUnavailable ? null : selectorMetrics(group.device)
   const BoxIcon = group.device?.box || !group.agents[0]?.local ? Box : Laptop
   const sharedBy = sharedBoxOwner(group, fixes.viewer.members)
-  const diskHint = diskMeterHint(group, fixes.viewer.members)
+  const diskHint = diskMeterHint(group)
   const { listed, signIn } = signInChoices(group.agents, quotas, selectedId)
   // A model-scoped row needs a wider name column, so every runtime in the menu shares it.
   const wide = group.agents.some((agent) =>

@@ -35,7 +35,7 @@ export function roleSummary(role: TeamRole): string {
       )
     case 'VIEWER':
       return t(
-        'Sees the team’s work, chats with Bots and runs read-only database queries, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
+        'Sees the team’s work and chats with Bots, but can’t edit shared work or use cloud, Kubernetes or Git credentials.',
       )
   }
 }

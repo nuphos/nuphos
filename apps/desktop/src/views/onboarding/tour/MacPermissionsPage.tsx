@@ -107,7 +107,8 @@ function ScreenRecordingHelp() {
   )
 }
 
-function PermissionRow({
+/** A grant: On once macOS has it, Allow until then. Settings › Point and Ask shows it too. */
+export function PermissionRow({
   icon: Icon,
   title,
   detail,
@@ -115,7 +116,7 @@ function PermissionRow({
   loading,
   onAllow,
 }: {
-  icon: LucideIcon
+  icon?: LucideIcon
   title: string
   detail: string
   granted: boolean
@@ -125,7 +126,7 @@ function PermissionRow({
 }) {
   return (
     <div className="flex items-center gap-3 px-4 py-3.5">
-      <Icon className="size-5 shrink-0 text-secondary" strokeWidth={1.8} aria-hidden />
+      {Icon && <Icon className="size-5 shrink-0 text-secondary" strokeWidth={1.8} aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="text-[13.5px] font-medium text-primary">{title}</p>
         <p className="text-[12px] text-tertiary">{detail}</p>

@@ -51,7 +51,6 @@ export function sidebarBackTarget(
     case 'azure-subscription':
     case 'betterstack-integration':
     case 'uptime-kuma-instance':
-    case 'database-connection':
     case 'compliance-integration':
     case 'tailscale-client':
     case 'zeabur-provider':

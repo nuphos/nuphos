@@ -74,7 +74,7 @@ struct LiveChat: View {
     private var current: Bool { link.live?.id == target.id }
     private var visible: Bool { active && open && current }
     private var allowSend: Bool { current && loaded && writable && target.writable }
-    private var errorText: String? { draftWarning ?? problem?.rawValue }
+    private var errorText: String? { draftWarning ?? problem?.text }
 
     private var checkingQuestions: Bool {
         !target.isGroup && visible && allowSend && !sending && draft == nil && problem == nil && guide == nil &&
@@ -89,10 +89,10 @@ struct LiveChat: View {
                     conversation.opacity(covered ? 0 : 1)
                         .allowsHitTesting(!covered).accessibilityHidden(covered)
                     if let guide, let hint = guide.hint, active {
-                        let path = hint == .inbox ? "收件匣" : "Bot"
+                        let path = hint == .inbox ? String(localized: "Inbox") : String(localized: "Bot")
                         let time = guide.time?.formatted(date: .numeric, time: .shortened)
-                        PhoneGuide(title: hint.rawValue, place: WatchAppName.display + " → " + path + " → " + target.name,
-                                   detail: time.map { "請在 iPhone 查看 " + $0 + " 的內容。" } ?? "請在 iPhone 查看原文。") {
+                        PhoneGuide(title: hint.label, place: WatchAppName.display + " → " + path + " → " + target.name,
+                                   detail: time.map { String(localized: "See the content from \($0) on your iPhone.") } ?? String(localized: "See the original on your iPhone.")) {
                             self.guide = nil
                         }
                     }
@@ -134,29 +134,31 @@ struct LiveChat: View {
     }
 
     private var conversation: some View {
-        VStack(spacing: 3) {
-            ConversationTitle(name: active ? target.name : nil, isGroup: active && target.isGroup)
-                .zIndex(1)
-            if active {
-                messages.clipped().contentShape(Rectangle())
-                    .overlay {
-                        if !loaded && reading != nil {
-                            WristProgress().accessibilityLabel("讀取對話")
+        WristScreen(title: active ? target.name : "Nuphos",
+                    back: { open = false }, backDisabled: sending || questions.sending) {
+            VStack(spacing: 3) {
+                if active {
+                    messages.clipped().contentShape(Rectangle())
+                        .overlay {
+                            if !loaded && reading != nil {
+                                WristProgress().accessibilityLabel("Loading chat")
+                            }
                         }
-                    }
-            } else {
-                Color.black.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    Color.black.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if active && !barScrolls { controls.disabled(questions.sending) }
             }
-            HStack(spacing: 4) {
-                Button { open = false } label: {
-                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold))
-                        .frame(width: 33, height: 36).background(Ink.sunken, in: Circle()).contentShape(Rectangle())
-                }.accessibilityLabel("返回選單").disabled(sending || questions.sending)
-                if active { controls.disabled(questions.sending) }
-            }
+            .padding(.horizontal, 4).padding(.bottom, 3)
         }
-        .padding(.horizontal, 4).padding(.bottom, 3).ignoresSafeArea(.container, edges: .top)
     }
+
+    /// Whether the conversation shows its choice cards.
+    private var showsChoices: Bool { !target.isGroup && allowSend && draft == nil && !sending && problem == nil }
+
+    /// While a choice card waits, the bar scrolls under it instead of pinning below it, so the
+    /// options get the whole screen on a 40 mm watch.
+    private var barScrolls: Bool { active && showsChoices && questions.batch?.cards.isEmpty == false }
 
     private var messages: some View {
         ScrollViewReader { reader in
@@ -165,37 +167,38 @@ struct LiveChat: View {
                     if page.more, let before = page.items.first?.id {
                         Button { Task { await refresh(before: before) } } label: {
                             Image(systemName: "chevron.up").frame(maxWidth: .infinity, minHeight: 30)
-                        }.accessibilityLabel("更早的訊息").disabled(reading != nil || sending)
+                        }.accessibilityLabel("Earlier messages").disabled(reading != nil || sending)
                     }
                     if page.items.isEmpty && loaded && draft == nil && problem == nil && questions.batch?.first == nil {
-                        Text("尚無文字訊息").font(.footnote).foregroundStyle(Ink.secondary)
+                        Text("No text messages yet").font(.footnote).foregroundStyle(Ink.secondary)
                     }
                     ForEach(page.items) { item in
                         VStack(alignment: .leading, spacing: 3) {
                             if target.isGroup, let name = item.senderName {
-                                Text(verbatim: name).font(.system(size: 12, weight: .medium))
+                                Text(verbatim: name).font(.caption.weight(.medium))
                                     .foregroundStyle(Ink.secondary).lineLimit(2)
                             }
                             if !item.text.isEmpty { bubble(item.text, mine: item.mine) }
                             if let hint = item.hint {
                                 Button { guide = item } label: {
-                                    Label(hint.rawValue + " · iPhone", systemImage: "iphone")
-                                        .font(.system(size: 13, weight: .medium)).labelStyle(.titleAndIcon)
+                                    Label(String(localized: "\(hint.label) · iPhone"), systemImage: "iphone")
+                                        .font(.footnote.weight(.medium)).labelStyle(.titleAndIcon)
                                         .frame(maxWidth: .infinity, minHeight: 36)
                                         .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 11))
-                                }.accessibilityHint("在 iPhone 查看")
+                                }.accessibilityHint("View on iPhone")
                             }
                         }.id(item.id)
                     }
-                    if !target.isGroup && allowSend && draft == nil && !sending && problem == nil {
+                    if showsChoices {
                         if questions.batch == nil && questions.busy && page.items.contains(where: { $0.requestsChoices == true }) {
-                            WristProgress().frame(maxWidth: .infinity).accessibilityLabel("讀取選項")
+                            WristProgress().frame(maxWidth: .infinity).accessibilityLabel("Loading choices")
                         }
                         choiceRow
                     }
-                    if let draft { DraftPreview(recipient: (target.isGroup ? "群組 · " : "") + target.name, text: draft.text) }
+                    if barScrolls { controls.disabled(questions.sending) }
+                    if let draft { DraftPreview(recipient: (target.isGroup ? String(localized: "Group · \(target.name)") : target.name), text: draft.text) }
                     if awaiting != nil && problem == nil && draft == nil {
-                        Label("已送出", systemImage: "checkmark").font(.caption2).foregroundStyle(Ink.secondary)
+                        Label("Sent", systemImage: "checkmark").font(.caption2).foregroundStyle(Ink.secondary)
                     }
                     if let errorText {
                         Text(verbatim: errorText).font(.footnote).fixedSize(horizontal: false, vertical: true)
@@ -216,12 +219,12 @@ struct LiveChat: View {
                     Button { readPosition = id; jumpToQuestions = false } label: {
                         Image(systemName: "checklist").frame(width: 32, height: 32)
                             .background(Ink.needsYou, in: Circle()).foregroundStyle(Ink.canvas)
-                    }.accessibilityLabel("前往待答題")
+                    }.accessibilityLabel("Go to unanswered question")
                 } else if newReplies {
                     Button { focusEnd += 1 } label: {
                         Image(systemName: "arrow.down").frame(width: 32, height: 32)
                             .background(Ink.sunken, in: Circle())
-                    }.accessibilityLabel("前往新回覆")
+                    }.accessibilityLabel("Go to new reply")
                 }
             }
             .onChange(of: focusEnd) { _, _ in
@@ -235,17 +238,17 @@ struct LiveChat: View {
     }
 
     private func bubble(_ value: String, mine: Bool) -> some View {
-        Text(verbatim: value).font(.system(size: mine ? 14 : 15))
+        Text(verbatim: value).font(mine ? .callout : .body)
             .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, mine ? 8 : 1).padding(.vertical, mine ? 5 : 1)
             .background(mine ? Ink.sunken : .clear, in: RoundedRectangle(cornerRadius: 11))
-            .accessibilityLabel((mine ? "我" : target.name) + "，" + value)
+            .accessibilityLabel(mine ? String(localized: "Me, \(value)") : "\(target.name), \(value)")
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     }
 
     @ViewBuilder private var choiceRow: some View {
         if questions.done {
-            Label("已送達回答", systemImage: "checkmark.circle").font(.footnote).foregroundStyle(Ink.running)
+            Label("Answer delivered", systemImage: "checkmark.circle").font(.footnote).foregroundStyle(Ink.running)
         }
         if let batch = questions.batch {
             ForEach(Array(batch.cards.enumerated()), id: \.element.id) { index, card in
@@ -259,7 +262,7 @@ struct LiveChat: View {
                 }.id(card.id)
             }
             if batch.count > batch.cards.count && !questions.sending {
-                Text("還有待答題，送出後會更新。").font(.caption2).foregroundStyle(Ink.secondary)
+                Text("More questions are waiting. This updates after you send.").font(.caption2).foregroundStyle(Ink.secondary)
             }
         }
         if questions.batch?.onPhone == true || questions.error != nil {
@@ -271,8 +274,8 @@ struct LiveChat: View {
                 }
             } label: {
                 let retry = questions.error != nil && ![.usePhone, .uncertain].contains(questions.error)
-                Label(questions.error?.rawValue ?? "其他問題 · iPhone", systemImage: retry ? "arrow.clockwise" : "iphone")
-                    .font(.system(size: 13)).labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true)
+                Label(questions.error?.text ?? String(localized: "Other questions · iPhone"), systemImage: retry ? "arrow.clockwise" : "iphone")
+                    .font(.footnote).labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 36).padding(.vertical, 3)
                     .background(Ink.sunken, in: RoundedRectangle(cornerRadius: 11))
             }
@@ -280,18 +283,18 @@ struct LiveChat: View {
     }
 
     private func symbol(_ name: String, primary: Bool = false) -> some View {
-        Image(systemName: name).font(.system(size: 16, weight: .semibold))
+        Image(systemName: name).font(.headline)
             .frame(maxWidth: .infinity, minHeight: 36)
             .foregroundStyle(primary ? Ink.canvas : Ink.text)
             .background(primary ? Ink.text : Ink.sunken, in: Capsule()).contentShape(Rectangle())
     }
 
     private func compose(_ editing: Bool) -> some View {
-        TextFieldLink(prompt: Text(verbatim: (target.isGroup ? "傳到群組 · " : "給") + target.name)) {
+        TextFieldLink(prompt: Text(verbatim: target.isGroup ? String(localized: "Send to group · \(target.name)") : String(localized: "To \(target.name)"))) {
             if editing { symbol("pencil") }
             else {
-                Label("訊息", systemImage: "bubble.left").labelStyle(.titleAndIcon)
-                    .font(.system(size: 15, weight: .medium))
+                Label("Message", systemImage: "bubble.left").labelStyle(.titleAndIcon)
+                    .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .foregroundStyle(Ink.canvas).background(Ink.text, in: Capsule())
             }
@@ -301,33 +304,33 @@ struct LiveChat: View {
                 let text = try clean(value)
                 if draft?.text != text { draft = Draft(text: text); problem = nil }
                 draftWarning = nil
-            } catch let e as WristInputError { draftWarning = e == .empty ? nil : e.rawValue }
-            catch { draftWarning = "請重新輸入。" }
+            } catch let e as WristInputError { draftWarning = e == .empty ? nil : e.text }
+            catch { draftWarning = String(localized: "Please type it again.") }
             focusEnd += 1
         }
-        .accessibilityLabel(editing ? "重新輸入" : "訊息")
+        .accessibilityLabel(editing ? String(localized: "Type again") : String(localized: "Message"))
     }
 
     @ViewBuilder private var controls: some View {
         if sending {
-            WristProgress().frame(maxWidth: .infinity, minHeight: 36).accessibilityLabel("傳送中")
+            WristProgress().frame(maxWidth: .infinity, minHeight: 36).accessibilityLabel("Sending")
         } else if !loaded && reading != nil {
             Spacer(minLength: 0)
         } else if let draft, allowSend {
             Button { self.draft = nil; draftWarning = nil; problem = nil } label: { symbol("xmark") }
-                .accessibilityLabel("捨棄草稿")
+                .accessibilityLabel("Discard draft")
             compose(true)
             if problem == nil {
                 WristSendButton(enabled: visible && draftWarning == nil && !sending,
-                                recipient: target.name, group: target.isGroup) { submit(draft) }
+                                recipient: target.name, group: target.isGroup, doubleTap: true) { submit(draft) }
                     .frame(minWidth: target.isGroup ? 61 : 43)
             } else {
                 Button { Task { await refresh() } } label: { symbol("arrow.clockwise") }
-                    .accessibilityLabel("確認送達狀態").disabled(reading != nil)
+                    .accessibilityLabel("Check delivery status").disabled(reading != nil)
             }
         } else if problem != nil || !loaded || !allowSend {
             Button { Task { await refresh() } } label: {
-                Label(loaded && !writable ? "唯讀" : "更新", systemImage: "arrow.clockwise")
+                Label(loaded && !writable ? String(localized: "Read-only") : String(localized: "Update"), systemImage: "arrow.clockwise")
                     .font(.footnote).labelStyle(.titleAndIcon)
                     .frame(maxWidth: .infinity, minHeight: 36).background(Ink.sunken, in: Capsule())
             }

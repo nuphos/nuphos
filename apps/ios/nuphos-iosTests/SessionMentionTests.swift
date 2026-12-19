@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Testing
 @testable import nuphos_ios
 
@@ -12,6 +13,7 @@ enum SessionMentionTests {
         picksTheChatsOwnAgentsByName()
         sendsPickedNamesAsLinks()
         showsKnownLinksByName()
+        readsMentionsInTheLinkColor()
         print("Session mention passed")
     }
 
@@ -92,5 +94,24 @@ enum SessionMentionTests {
         #expect(SessionMention.named("see https://nuphos.ai/teams/\(team)/agent/other", title: { titles[$0] })
             == "see https://nuphos.ai/teams/\(team)/agent/other")
         #expect(SessionMention.named("[here](\(link))", title: { titles[$0] }) == "[here](\(link))")
+    }
+
+    /// A mention reads in `Theme.link`: #2F4F7F in light, #7C9CCB in dark. An ordinary link keeps its color.
+    private static func readsMentionsInTheLinkColor() {
+        let mention = URL(string: "https://nuphos.ai/teams/0123456789abcdef01234567/agent/bot-box")!
+        let other = URL(string: "https://example.com/notes")!
+        let document = NSMutableAttributedString(string: "@Helper and notes")
+        document.addAttribute(.link, value: mention, range: NSRange(location: 0, length: 7))
+        document.addAttribute(.link, value: other, range: NSRange(location: 12, length: 5))
+        let colored = AssistantMarkdown.mentionsColored(document)
+        func hex(_ style: UIUserInterfaceStyle) -> UInt32 {
+            var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+            let color = colored.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor
+            color?.resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return UInt32(r * 255 + 0.5) << 16 | UInt32(g * 255 + 0.5) << 8 | UInt32(b * 255 + 0.5)
+        }
+        #expect(hex(.light) == 0x2F4F7F)
+        #expect(hex(.dark) == 0x7C9CCB)
+        #expect(colored.attribute(.foregroundColor, at: 12, effectiveRange: nil) == nil)
     }
 }

@@ -56,6 +56,10 @@ final class ChannelSession {
     var notice: String?
     /// In a Bot's chat: the open questions of the Bot and of every agent under it.
     let questions: OpenQuestions
+    /// The conversation record owner (`detail.owner.id`, or `viewerId` when `isOwner`).
+    private var recordOwnerId: String?
+    private var ownsRecord = false
+    var ownerId: String? { recordOwnerId ?? (ownsRecord ? viewerId : nil) }
     /// The signed-in person: whose posts sit on the right.
     var viewerId: String? { didSet { updateReactionViewer() } }
     var me: ChatMessage.Sender? { didSet { updateReactionViewer() } }
@@ -131,29 +135,11 @@ final class ChannelSession {
 
     /// Follows the team's changes, waking the chat for its own, and reconnects with backoff.
     private func followChanges(_ wake: AsyncStream<Wake>.Continuation) async {
-        var failures = 0
-        while !Task.isCancelled {
-            var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: "teams/\(teamId)/agent-changes"))
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
-            request.setValue("text/event-stream", forHTTPHeaderField: "accept")
-            request.setValue("identity", forHTTPHeaderField: "accept-encoding")
-            request.setValue(AgentChatAPI.clientVersion, forHTTPHeaderField: "x-atlas-client")
-            request.timeoutInterval = 60
-            let started = ContinuousClock.now
-            do {
-                // Three missed 5 s heartbeats is a dead stream.
-                for try await event in SSEClient.events(for: request, idleTimeout: .seconds(15), onOpen: { wake.yield(.up) })
-                where !changePending && JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId {
-                    changePending = true
-                    wake.yield(.changed)
-                }
-            } catch SSEClient.Failure.badStatus(404, _) {
-                // A backend from before the push has no such route: the chat keeps polling.
-                return
-            } catch {}
-            wake.yield(.down)
-            failures = ContinuousClock.now - started > .seconds(30) ? 1 : failures + 1
-            try? await Task.sleep(for: .milliseconds(min(30_000, 500 << min(failures, 6))))
+        // Without the stream, the chat keeps polling.
+        await TeamChanges.follow(token: token, teamId: teamId, opened: { wake.yield(.up) }, dropped: { wake.yield(.down) }) { event in
+            guard !changePending, JSONValue.parse(event.data)?["sessionId"]?.stringValue == channelId else { return }
+            changePending = true
+            wake.yield(.changed)
         }
     }
 
@@ -207,6 +193,8 @@ final class ChannelSession {
         agents = listed
         // A teammate's Bot is in none of this viewer's lists: its face comes from the chat.
         for agent in listed { BotFaces.shared.learn(agent.sessionId, avatar: agent.avatar, background: agent.avatarBackground) }
+        recordOwnerId = detail.owner?.id
+        ownsRecord = detail.isOwner == true
         readOnly = detail.readOnly ?? false
         updateReactionViewer()
         if let title = detail.title, !title.isEmpty { self.title = title }
@@ -395,6 +383,12 @@ final class ChannelSession {
                 wakeFailed = true
             }
         }
+    }
+
+    /// Posts a caller-supplied message id for a live voice `ask_nuphos` request and refreshes the chat.
+    func postSpokenMessage(id: String, text: String) async throws {
+        try await deliver(id: id, text: text, reply: nil, upload: nil)
+        await refresh(force: true)
     }
 
     /// The share extension's one post (#5732): returns once the chat has it, or throws.

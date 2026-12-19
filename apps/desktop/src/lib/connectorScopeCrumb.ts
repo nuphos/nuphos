@@ -23,7 +23,6 @@ export type ConnectorParentKind =
   | 'volcengine-account'
   | 'betterstack-integration'
   | 'uptime-kuma-instance'
-  | 'database-connection'
   | 'tailscale-client'
   | 'zeabur-provider'
 
@@ -48,9 +47,8 @@ export type ConnectorParentLogo =
   | 'zeabur'
 
 export type ConnectorParentMeta = {
-  /** Vendor mark for the crumb and its picker rows. Null when the binding has
-   *  no single vendor — databases render their engine glyph instead. */
-  logo: ConnectorParentLogo | null
+  /** Vendor mark for the crumb and its picker rows. */
+  logo: ConnectorParentLogo
   /** Shown while the connector inventory is still loading, or when the binding
    *  is gone (revoked, or another team's). */
   fallbackLabel: string
@@ -88,7 +86,6 @@ export const CONNECTOR_PARENT_META: Record<ConnectorParentKind, ConnectorParentM
     fallbackLabel: 'Better Stack',
     group: 'Better Stack',
   },
-  'database-connection': { logo: null, fallbackLabel: 'Database', group: 'Databases' },
   'uptime-kuma-instance': {
     logo: 'uptime-kuma',
     fallbackLabel: 'Uptime Kuma',
@@ -135,8 +132,6 @@ export function connectorParentRef(scope: Scope): ConnectorParentRef | null {
       return { kind: 'betterstack-integration', id: scope.integrationId }
     case 'uptime-kuma-instance':
       return { kind: 'uptime-kuma-instance', id: scope.instanceId }
-    case 'database-connection':
-      return { kind: 'database-connection', id: scope.connectionId }
     case 'tailscale-client':
       return { kind: 'tailscale-client', id: scope.clientId }
     case 'zeabur-provider':
@@ -201,11 +196,6 @@ const PARENT_SCOPES: Record<ConnectorParentKind, (teamId: string, id: string) =>
     teamId,
     instanceId: id,
   }),
-  'database-connection': (teamId, id) => ({
-    kind: 'database-connection',
-    teamId,
-    connectionId: id,
-  }),
   'tailscale-client': (teamId, id) => ({ kind: 'tailscale-client', teamId, clientId: id }),
   'zeabur-provider': (teamId, id) => ({ kind: 'zeabur-provider', teamId, zeaburId: id }),
 }
@@ -243,9 +233,6 @@ export const CONNECTOR_SETTINGS_PAGES: Record<ConnectorParentKind, readonly stri
   'gcp-project': ['gcp.service-accounts', 'gcp.service-account', 'gcp.iam'],
   'azure-subscription': ['azure.apps'],
   'cloudflare-account': ['cloudflare.iam'],
-  // `database.settings` (plan policy, removal) has no counterpart among the
-  // others and keeps its ordinary page crumb.
-  'database-connection': ['database.access'],
   'linode-account': [],
   'hetzner-account': [],
   'tencent-account': [],

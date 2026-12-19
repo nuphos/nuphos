@@ -1,27 +1,10 @@
-import { boundedInt, optional, optionalList } from './env'
+import { optional, optionalList } from './env'
 
-// Direct data access plus the five clouds Nuphos reaches by web-identity
-// federation. Only AWS carries the signing key / issuer / JWKS — the others
-// reuse it and differ solely in the audience they pin.
+// The clouds Nuphos reaches by web-identity federation. Only AWS carries the
+// signing key / issuer / JWKS — the others reuse it and differ solely in the
+// audience they pin.
 export function byosCloudConfig() {
   return {
-    database: {
-      // Database credentials deliberately use their own encryption domain.
-      // Do not fall back to a connector/BYOS key: key custody and rotation for
-      // direct data access must stay independent from cloud integrations.
-      encryptionKey: optional('DATABASE_CREDENTIAL_ENCRYPTION_KEY'),
-      encryptionKeyId: process.env.DATABASE_CREDENTIAL_ENCRYPTION_KEY_ID ?? 'default',
-      // The tsnet dialer is a private loopback-only companion process. It
-      // owns tailnet node state; the backend retains database and OAuth
-      // credential custody and sends only the selected OAuth secret over the
-      // local authenticated channel when a private connection is used.
-      tailscaleDialerUrl: optional('DATABASE_TAILSCALE_DIALER_URL'),
-      tailscaleDialerToken: optional('DATABASE_TAILSCALE_DIALER_TOKEN'),
-      tailscaleDialerTimeoutMs: boundedInt('DATABASE_TAILSCALE_DIALER_TIMEOUT_MS', 30_000, {
-        min: 1_000,
-        max: 120_000,
-      }),
-    },
     aws: {
       sessionDurationSec: 3600,
       oidc: {

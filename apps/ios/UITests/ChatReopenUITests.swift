@@ -42,24 +42,11 @@ final class ChatReopenUITests: XCTestCase {
         XCTAssertTrue(transcript.waitForExistence(timeout: 10), "Chat B, opened after going back, never loaded")
     }
 
-    /// A chat opened a moment ago shows what it had while its read is still on its way (#3525).
-    func testAReopenedChatShowsItsTranscriptAtOnce() throws {
-        try launch()
-        open("Preview push-a")
-        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "Chat A did not load")
-        app.navigationBars.buttons["BackButton"].tap()
-
-        try serve(detail, delayMs: 6000) { $0["messages"] = Array(($0["messages"] as? [Any] ?? []).prefix(1)) }
-        open("Preview push-a")
-        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 2), "The reopened chat waited on its read")
-        XCTAssertEqual(cells.count, 2, "The reopened chat does not show what it had")
-        attach("reopened-before-read")
-        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: cells)], timeout: 15)
-        attach("reopened-after-read")
-    }
-
-    /// A reread that fails leaves the transcript on screen.
-    func testAFailedRereadKeepsTheTranscript() throws {
+    /// A reread that fails leaves the transcript on screen, and a chat opened a moment
+    /// ago shows what it had while its read is still on its way (#3525). The failed
+    /// reread goes first: it leaves the chat as the first read left it, while the
+    /// slow reread after it cuts the transcript to one row.
+    func testAReopenedChatShowsItsTranscriptAtOnceAndKeepsItWhenTheRereadFails() throws {
         try launch()
         open("Preview push-a")
         XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10), "Chat A did not load")
@@ -71,6 +58,15 @@ final class ChatReopenUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Couldn't load this task"].waitForExistence(timeout: 4), "A failed reread covered the transcript")
         XCTAssertEqual(cells.count, 2, "A failed reread changed the transcript")
         attach("reopened-failed-reread")
+        app.navigationBars.buttons["BackButton"].tap()
+
+        try serve(detail, status: 200, delayMs: 6000) { $0["messages"] = Array(($0["messages"] as? [Any] ?? []).prefix(1)) }
+        open("Preview push-a")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 2), "The reopened chat waited on its read")
+        XCTAssertEqual(cells.count, 2, "The reopened chat does not show what it had")
+        attach("reopened-before-read")
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: cells)], timeout: 15)
+        attach("reopened-after-read")
     }
 
     /// A chat whose first read failed is read from scratch the next time.

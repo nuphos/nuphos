@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 
+import { googleMeetScenarios } from './google-meet-scenarios.ts'
+import { managedConnectorScenarios } from './managed-connector-scenarios.ts'
 import { artifacts, until } from './processes.ts'
 
 import type { Scenario } from './ui.ts'
@@ -89,24 +91,16 @@ export const connectorScenarios: Scenario[] = [
     run: async (page, stack) => {
       await page.getByRole('button', { name: 'Connectors' }).click()
       await page.getByLabel('Add Cloudflare').click()
-      const share = page.getByRole('button', { name: 'All members', exact: true })
       const connect = page.getByRole('button', { name: 'Connect with Cloudflare' })
-      const action = await connect.elementHandle()
 
-      assert.equal(
-        await share.evaluate(
-          (field, button) =>
-            Boolean(field.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING),
-          action,
-        ),
-        true,
-        'the sharing field appears before the authorization action',
-      )
-      await share.click()
-      await page.screenshot({ path: `${artifacts}/cloudflare-connect-sharing.png` })
+      await connect.waitFor()
+      // A new connection is private to whoever connects it; the dialog asks no share choice.
+      assert.equal(await page.getByText('Who can use it').count(), 0)
+      assert.equal(await page.getByRole('button', { name: 'All members', exact: true }).count(), 0)
+      await page.screenshot({ path: `${artifacts}/cloudflare-connect.png` })
       await connect.click()
       await page.getByText('Waiting for browser authorization…').waitFor()
-      assert.deepEqual(stack.cloudflareShare(), { mode: 'team', memberIds: [] })
+      assert.equal(stack.cloudflareShare() ?? undefined, undefined)
       await page.screenshot({ path: `${artifacts}/cloudflare-waiting.png` })
       // Cloudflare's redirect, answered in place of it. No deep link reaches the app.
       const query = new URLSearchParams({
@@ -175,8 +169,14 @@ export const connectorScenarios: Scenario[] = [
         .getByRole('button', { name: 'Disconnect', exact: true })
         .click()
       await until('the MCP server to be deleted', async () => (await servers()).length === 0)
-      await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'detached' })
+      await page
+        .getByRole('alertdialog', { name: 'Disconnect e2e-tools?' })
+        .waitFor({ state: 'detached' })
+      // The dialog is named after the detail it still shows, not Connectors.
+      const open = page.getByRole('dialog').filter({ has: page.getByLabel('Close modal') })
+
+      await open.getByLabel('Close modal').click()
+      await open.waitFor({ state: 'detached' })
 
       // Team Settings no longer lists them.
       await page
@@ -190,4 +190,6 @@ export const connectorScenarios: Scenario[] = [
       await page.getByRole('button', { name: 'Back to app' }).click()
     },
   },
+  ...managedConnectorScenarios,
+  ...googleMeetScenarios,
 ]

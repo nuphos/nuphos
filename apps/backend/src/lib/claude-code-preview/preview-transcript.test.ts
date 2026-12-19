@@ -320,7 +320,7 @@ describe('interrupted preview turns', () => {
       expect(classifyPreviewInterruption(new Error(error), false)).toEqual({
         reason: 'error',
         message:
-          'The computer this Bot or Task runs on is out of disk space, so this turn could not run. Ask someone who manages that computer to free space, or switch to another runtime, then resend your message.',
+          'The computer this Bot or Task runs on is out of disk space, so this turn could not run. Ask someone who can use that computer to free space, or switch to another runtime, then resend your message.',
       })
       expect(classifyPreviewInterruption(new Error(error), true).reason).toBe('cancelled')
     }

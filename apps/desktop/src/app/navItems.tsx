@@ -26,7 +26,6 @@ import {
   awsEcsClusterNavItems,
   betterstackIntegrationNavItems,
   complianceIntegrationNavItems,
-  databaseConnectionNavItems,
   hetznerAccountNavItems,
   linodeAccountNavItems,
   tailscaleClientNavItems,
@@ -55,7 +54,6 @@ export function activeNavItemsFor(scope: Scope, active: string): NavItemMeta[] {
   if (scope.kind === 'volcengine-account') return volcengineAccountNavItems()
   if (scope.kind === 'betterstack-integration') return betterstackIntegrationNavItems()
   if (scope.kind === 'uptime-kuma-instance') return uptimeKumaInstanceNavItems()
-  if (scope.kind === 'database-connection') return databaseConnectionNavItems()
   if (scope.kind === 'compliance-integration') return complianceIntegrationNavItems(scope)
   if (scope.kind === 'tailscale-client') return tailscaleClientNavItems()
   if (scope.kind === 'zeabur-provider') return zeaburProviderNavItems()

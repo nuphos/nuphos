@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { t } from '../../i18n'
 import { CONNECTOR_INFO_LABELS } from '../../lib/appRoutes'
 
+import { mcpServerAuthType, mcpServerRowStatus } from '../connector-info/mcpServerStatus'
+
 import { applyFilter } from './shared'
 import { TeamHomeBindFlow } from './team-home-bind-flow'
 import { buildCloudConnectorRows } from './team-home-rows-cloud'
@@ -32,6 +34,7 @@ export function TeamHomeView({
   onpremClusters,
   upstashAccounts,
   resendIntegrations,
+  monidIntegrations = [],
   trelloIntegrations,
   instaboxAccounts,
   tencentAccounts,
@@ -52,6 +55,7 @@ export function TeamHomeView({
   sentryAccounts,
   posthogIntegrations,
   plaudAccounts,
+  managedConnectors = [],
   mcpServers = [],
   discordConnection,
   slackInstallation,
@@ -60,8 +64,8 @@ export function TeamHomeView({
   loading,
   filter,
   onFilterChange,
+  initialPersonalProvider,
   onCount,
-  databaseConnections,
   onOpenAgentChat,
   onOpenSettingsSection,
   onOpenConnectorInfo,
@@ -98,7 +102,6 @@ export function TeamHomeView({
       hetznerAccounts,
       onpremClusters,
       betterStackIntegrations,
-      databaseConnections,
       uptimeKumaInstances,
       tailscaleClients,
       zeaburProviders,
@@ -116,6 +119,7 @@ export function TeamHomeView({
       canvaIntegrations,
       upstashAccounts,
       resendIntegrations,
+      monidIntegrations,
       trelloIntegrations,
       instaboxAccounts,
       tencentAccounts,
@@ -147,10 +151,25 @@ export function TeamHomeView({
       provider: 'mcp' as const,
       account: server.name,
       principal: server.url,
-      status: t('MCP server'),
+      status: mcpServerRowStatus(server),
+      ...(mcpServerAuthType(server) === 'oauth' && server.oauthStatus === 'expired'
+        ? { attention: t('Sign-in expired') }
+        : {}),
       onAction: () =>
         onOpenConnectorInfo({ provider: 'mcp', connectorId: server.id, name: server.name }),
     })),
+    ...managedConnectors
+      .filter((item) => item.status === 'included' || item.status === 'exhausted')
+      .map((item) => ({
+        key: `managed:${item.id}`,
+        provider: item.id,
+        account: item.name,
+        principal: t('Included'),
+        status: item.status === 'exhausted' ? t('Monthly limit reached') : t('Included'),
+        attention: item.status === 'exhausted' ? t('Monthly limit reached') : undefined,
+        onAction: () =>
+          onOpenConnectorInfo({ provider: item.id, connectorId: item.id, name: item.name }),
+      })),
   ]
   const filtered = applyFilter(
     rows,
@@ -168,10 +187,12 @@ export function TeamHomeView({
         teamId={teamId}
         rows={rows}
         visibleRows={filtered}
+        managedConnectors={managedConnectors}
         githubInstallations={githubInstallations}
         loading={loading}
         filter={filter}
         onFilterChange={onFilterChange}
+        initialPersonalProvider={initialPersonalProvider}
         onAdd={(key) => bindFlowRef.current?.openIntegration(key)}
         onOpen={openConnector}
         onOpenSettingsSection={onOpenSettingsSection}

@@ -19,6 +19,7 @@ export function CatalogConnector({
   installed,
   connectedSummary,
   sharingSummary,
+  badge,
   onAdd,
   onOpen,
   onActivate,
@@ -28,6 +29,7 @@ export function CatalogConnector({
   installed: IntegrationPlatformRow[]
   connectedSummary: ConnectedSummary | null
   sharingSummary?: string
+  badge?: string
   onAdd: (key: AddIntegrationKey) => void
   onOpen: (rows: IntegrationPlatformRow[]) => void
 }) {
@@ -57,7 +59,14 @@ export function CatalogConnector({
           <CatalogLogo provider={item.key} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-medium text-main">{item.name}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[13.5px] font-medium text-main">{item.name}</span>
+            {badge && (
+              <span className="flex-none rounded-full bg-surface-sunken px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-secondary">
+                {badge}
+              </span>
+            )}
+          </span>
           {connectedSummary ? (
             <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-secondary">
               <Tooltip content={connectedSummary.attention ? t('Needs attention') : t('Connected')}>

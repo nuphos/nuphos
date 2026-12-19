@@ -80,6 +80,31 @@ describe('vendored prompt files', () => {
     expect(prompt).not.toContain('Coding agents are single-player')
   })
 
+  // A greeting in a new team should not be answered with code and cloud work
+  // the team has not connected (#7515).
+  it('asks for a task without listing engineering work', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('When the person has not given a task yet, briefly ask')
+    expect(prompt).toContain('the tools connected in this conversation')
+    expect(prompt).not.toContain('cloud or infrastructure accounts')
+    expect(prompt).not.toContain('Build, fix, and review code')
+  })
+
+  it('renders the memory section in place, and leaves it out on request', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('# Memory\n\nYou have two memory tools')
+    expect(prompt.indexOf('# Memory')).toBeLessThan(prompt.indexOf('# Past conversations'))
+    expect((await getSystemPrompt('en', { memory: false })).prompt).not.toContain('memory_get')
+  })
+
+  it('keeps how to save an Instruction when the memory section is left out', async () => {
+    const { prompt } = await getSystemPrompt('en', { memory: false })
+
+    expect(prompt).toContain('save it as a personal Instruction with the `instructions` skill')
+  })
+
   it('keeps base prompt positioning neutral and leaves cloud/K8s guidance to conditional injection', async () => {
     const { prompt } = await getSystemPrompt('en')
 
@@ -88,5 +113,18 @@ describe('vendored prompt files', () => {
     expect(prompt).not.toContain('Kubernetes access has its own setup')
     expect(prompt).not.toContain('git, gh, aws, gcloud, kubectl, helm')
     expect(prompt).not.toContain("team's workspace")
+  })
+
+  // A Bot that does not know it can reach a teammate's Bot pretends it did (#7312).
+  it('tells the agent it can reach a teammate or their Bot', async () => {
+    const { prompt } = await getSystemPrompt('en')
+
+    expect(prompt).toContain('`team_directory`')
+    expect(prompt).toContain('`channel_create`')
+    expect(prompt).toContain(
+      'If you already share a chat with them, post there with `channel_post`',
+    )
+    expect(prompt).toContain('when your owner asks')
+    expect(prompt).toContain('Never say a message was delivered unless a tool call sent it')
   })
 })

@@ -11,6 +11,16 @@ extension EnvironmentValues {
     /// Set where a message's text can take a reaction: its selection menu offers
     /// Add reaction, which calls this. Nil where it cannot.
     @Entry var addReaction: (() -> Void)?
+    /// Set on a finished assistant reply: its selection menu offers Read aloud
+    /// (or Stop reading while it is read), which calls this. Nil elsewhere.
+    @Entry var readAloud: ReadAloudAction?
+}
+
+/// The selection menu's Read aloud entry for one reply (#6007).
+struct ReadAloudAction {
+    /// The reply is being read now, so the entry stops it.
+    var isReading: () -> Bool
+    var toggle: () -> Void
 }
 
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
@@ -54,6 +64,7 @@ struct AssistantMarkdown: View {
                     switch segment {
                     case .markdown(let text): markdown(text, selectionRequest: index == firstText ? selectionRequest : 0)
                     case .visualize(let html): visualization(html)
+                    case .mermaid(let code): mermaid(code)
                     case .image(let url, let alt):
                         if let resolveTransfer, let groupId = MarkdownImages.replyGroupId(url) {
                             TransferCard(groupIds: [groupId], fromUser: false, resolve: resolveTransfer)
@@ -69,21 +80,30 @@ struct AssistantMarkdown: View {
     /// A finished page runs in a sandboxed web view; where it cannot, or fails, it stays the code it was.
     @ViewBuilder private func visualization(_ html: String) -> some View {
         #if canImport(UIKit)
-        VisualizeBlock(html: html) { markdown(Self.fenced(html), selectionRequest: 0) }
+        VisualizeBlock(html: html) { markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0) }
         #else
-        markdown(Self.fenced(html), selectionRequest: 0)
+        markdown(Self.fenced(html, language: "nuphos-visualize"), selectionRequest: 0)
         #endif
     }
 
-    /// `html` as a code fence that no backtick run inside it can close.
-    private static func fenced(_ html: String) -> String {
+    /// A finished Mermaid block renders in an offline sandboxed web view; on failure it stays code.
+    @ViewBuilder private func mermaid(_ code: String) -> some View {
+        #if canImport(UIKit)
+        MermaidBlock(source: code) { markdown(Self.fenced(code, language: "mermaid"), selectionRequest: 0) }
+        #else
+        markdown(Self.fenced(code, language: "mermaid"), selectionRequest: 0)
+        #endif
+    }
+
+    /// `content` as a code fence that no backtick run inside it can close.
+    private static func fenced(_ content: String, language: String) -> String {
         var longest = 0, run = 0
-        for character in html {
+        for character in content {
             run = character == "`" ? run + 1 : 0
             longest = max(longest, run)
         }
         let fence = String(repeating: "`", count: max(3, longest + 1))
-        return "\(fence)nuphos-visualize\n\(html)\n\(fence)"
+        return "\(fence)\(language)\n\(content)\n\(fence)"
     }
 
     private func markdown(_ text: String, selectionRequest: Int) -> some View {
@@ -109,6 +129,21 @@ struct AssistantMarkdown: View {
         theme.spacings.list = 12
         return theme
     }
+
+    #if canImport(UIKit)
+    /// An `@mention` of a Bot or Task is a link to its session; it reads in the design system's
+    /// link color, and every other link keeps the theme's.
+    static func mentionsColored(_ document: NSAttributedString) -> NSAttributedString {
+        let text = NSMutableAttributedString(attributedString: document)
+        document.enumerateAttribute(.link, in: NSRange(location: 0, length: document.length)) { value, range, _ in
+            let url = value as? URL ?? (value as? String).flatMap(URL.init(string:))
+            guard let url, SessionLink.target(in: url) != nil,
+                  document.attributedSubstring(from: range).string.hasPrefix("@") else { return }
+            text.addAttribute(.foregroundColor, value: UIColor(Theme.link), range: range)
+        }
+        return text
+    }
+    #endif
 
     /// A message in a bubble: a short gap between paragraphs, tight lists.
     static var bubbleTheme: MarkdownTheme {
@@ -221,6 +256,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.keepsLineBreaks = keepsLineBreaks
         if let view = view as? ReactionMenuMarkdownTextView {
             view.addReaction = context.environment.addReaction
+            view.readAloud = context.environment.readAloud
             if view.chips != chips {
                 view.chips = chips
                 view.invalidateInlineDecoration()
@@ -376,14 +412,16 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
 }
 
 /// Offers Add reaction first in the selection menu where the message can take
-/// one, as a channel post's menu offers it.
+/// one, as a channel post's menu offers it, then Read aloud on a finished reply.
 private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var addReaction: (() -> Void)?
+    var readAloud: ReadAloudAction?
     /// See `AssistantMarkdown.chips`.
     var chips: [EntityRef: ResolvedEntity]?
 
     /// Each `nuphos://` link becomes a chip that is still the link: a tap on it reports the link.
     override func applyDocument(_ document: NSAttributedString, newContextViews: [UIView], animated: Bool) {
+        let document = AssistantMarkdown.mentionsColored(document)
         textLabelView.accessibilityLabel = document.string
         guard let chips else { return super.applyDocument(document, newContextViews: newContextViews, animated: animated) }
         let text = NSMutableAttributedString(attributedString: document)
@@ -428,14 +466,25 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
 
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard addReaction != nil else {
+        var leading: [UIMenuElement] = []
+        if addReaction != nil {
+            leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
+                textLabelView?.selectionRange = nil
+                self?.addReaction?()
+            })
+        }
+        if let readAloud {
+            let reading = readAloud.isReading()
+            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+                                    image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
+                textLabelView?.selectionRange = nil
+                readAloud.toggle()
+            })
+        }
+        guard !leading.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        let add = UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
-            textLabelView?.selectionRange = nil
-            self?.addReaction?()
-        }
-        return UIMenu(children: [add] + suggestedActions)
+        return UIMenu(children: leading + suggestedActions)
     }
 }
 #else

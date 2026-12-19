@@ -128,6 +128,7 @@ afterAll(() => {
 // Composio's API: every request is recorded; the account is ACTIVE unless a test says otherwise.
 const requests: { method: string; path: string; key: string | null; body: Doc | null }[] = []
 let accountStatus = 'ACTIVE'
+let gmailEmail: string | null = 'alice@gmail.test'
 const fetchSpy = spyOn(globalThis, 'fetch')
 
 afterAll(() => fetchSpy.mockRestore())
@@ -168,6 +169,19 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
       }),
     )
   }
+  if (path === '/tools/GMAIL_SCHEMA_DOWN') {
+    return Promise.resolve(Response.json({ error: { message: 'down' } }, { status: 500 }))
+  }
+  if (method === 'GET' && path.startsWith('/tools/')) {
+    // Every other tool declares the arguments these tests send.
+    const names = ['query', 'subject', 'body', 'comment', 'message_id', 'to', 'attachment']
+
+    return Promise.resolve(
+      Response.json({
+        input_parameters: { properties: Object.fromEntries(names.map((n) => [n, {}])) },
+      }),
+    )
+  }
   if (method === 'GET') return Promise.resolve(Response.json({ status: accountStatus }))
   if (method === 'DELETE') return Promise.resolve(Response.json({ success: true }))
   if (path === '/tools/execute/GOOGLECALENDAR_GET_CURRENT_USER') {
@@ -201,7 +215,7 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
   }
   if (path === '/tools/execute/GMAIL_GET_PROFILE') {
     return Promise.resolve(
-      Response.json({ successful: true, data: { emailAddress: 'alice@gmail.test' }, error: null }),
+      Response.json({ successful: true, data: { emailAddress: gmailEmail }, error: null }),
     )
   }
 
@@ -257,7 +271,7 @@ function execute(token: string, body: Doc) {
   })
 }
 
-const connection = (userId: string, provider: string, id: string, teamId = TEAM): Doc => ({
+const connection = (userId: string, provider: string, id: string, teamId = TEAM) => ({
   _id: new ObjectId(),
   userId,
   provider,
@@ -275,6 +289,7 @@ beforeEach(() => {
   Object.assign(config.byos.composio, COMPOSIO)
   teamClient = null
   accountStatus = 'ACTIVE'
+  gmailEmail = 'alice@gmail.test'
   pending.length = 0
   saved.length = 0
   requests.length = 0
@@ -367,6 +382,30 @@ describe('connecting through Composio', () => {
 
     expect(link.searchParams.get('error')).toBe('composio_not_connected')
     expect(link.searchParams.get('code')).toBeNull()
+  })
+
+  test.each([
+    { first: 'work@gmail.test', second: 'alice@gmail.test' },
+    { first: 'Google account', second: null },
+  ])('adding a Gmail connection keeps the existing one ($first)', async ({ first, second }) => {
+    const original = { ...connection('alice', 'gmail', 'ca_old'), login: first }
+
+    gmailEmail = second
+    saved.push(original)
+    const { state } = (await (await start('gmail')).json()) as { state: string }
+    const code = (await callback('gmail', `state=${state}&status=success`)).searchParams.get('code')
+    const result = await app.request('/personal-credentials/gmail/complete', {
+      method: 'POST',
+      headers: as('alice'),
+      body: JSON.stringify({ state, code }),
+    })
+
+    expect(result.status).toBe(200)
+    expect(saved).toEqual([
+      expect.objectContaining({ _id: original._id, login: first, composioAccountId: 'ca_old' }),
+      expect.objectContaining({ login: second ?? 'Google account', composioAccountId: 'ca_new' }),
+    ])
+    expect(requests.some((r) => r.method === 'DELETE')).toBe(false)
   })
 
   test('reconnecting replaces the old Composio connection and deletes it', async () => {
@@ -514,6 +553,17 @@ describe('agents running tools through Composio', () => {
     expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
   })
 
+  test('a tool whose declared arguments cannot be fetched is not run', async () => {
+    const res = await execute(await turn('owner', true), {
+      tool: 'GMAIL_SCHEMA_DOWN',
+      arguments: { query: 'x' },
+    })
+
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ code: 'tool_schema_unavailable' })
+    expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
   test('a reply with message_body runs', async () => {
     const res = await execute(await turn('owner', true), {
       tool: 'GMAIL_REPLY_TO_THREAD',
@@ -558,13 +608,17 @@ describe('agents running tools through Composio', () => {
     expect(requests).toHaveLength(0)
   })
 
-  test('Calendar runs event tools only, as a calendar.events grant would', () => {
+  test('Calendar runs event and read-only discovery/free-busy tools while refusing ACL and calendar mutations', () => {
     for (const tool of [
       'GOOGLECALENDAR_EVENTS_LIST',
       'GOOGLECALENDAR_CREATE_EVENT',
       'GOOGLECALENDAR_PATCH_EVENT',
       'GOOGLECALENDAR_DELETE_EVENT',
       'GOOGLECALENDAR_QUICK_ADD',
+      'GOOGLECALENDAR_LIST_CALENDARS',
+      'GOOGLECALENDAR_FREE_BUSY_QUERY',
+      'GOOGLECALENDAR_FIND_FREE_SLOTS',
+      'GOOGLECALENDAR_SETTINGS_LIST',
     ]) {
       expect(composioToolProvider(tool)).toBe('google-calendar')
     }
@@ -585,7 +639,6 @@ describe('agents running tools through Composio', () => {
       'GOOGLECALENDAR_CLEAR_CALENDAR',
       'GOOGLECALENDAR_CALENDAR_LIST_INSERT',
       'GOOGLECALENDAR_CALENDAR_LIST_DELETE',
-      'GOOGLECALENDAR_SETTINGS_LIST',
       'GOOGLECALENDAR_EVENTS_WATCH',
     ]) {
       expect(composioToolProvider(tool)).toBeNull()
@@ -736,7 +789,7 @@ describe('agents running Microsoft tools through Composio', () => {
     saved.push(connection('someone', 'outlook', 'ca_someone'))
     const res = await execute(await turn('owner', true), {
       tool: 'OUTLOOK_SEND_EMAIL',
-      arguments: { subject: 'hi' },
+      arguments: { subject: 'hi', body: 'hello' },
     })
 
     expect(res.status).toBe(200)
@@ -748,11 +801,27 @@ describe('agents running Microsoft tools through Composio', () => {
         body: {
           connected_account_id: 'ca_mail',
           user_id: `${TEAM}:owner`,
-          arguments: { subject: 'hi' },
+          arguments: { subject: 'hi', body: 'hello' },
           version: 'latest',
         },
       },
     ])
+  })
+
+  test('a reply or send without body text is refused for every mail tool, Outlook included', async () => {
+    const token = await turn('owner', true)
+
+    for (const [tool, field] of [
+      ['OUTLOOK_SEND_EMAIL', 'body'],
+      ['OUTLOOK_REPLY_EMAIL', 'comment'],
+      ['OUTLOOK_REPLY_ALL', 'comment'],
+    ] as const) {
+      const res = await execute(token, { tool, arguments: { message_id: 'm1', [field]: ' ' } })
+
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ code: 'empty_mail_body' })
+    }
+    expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
   })
 
   test('a tool of a Microsoft provider the member has not connected is a 404', async () => {

@@ -45,6 +45,7 @@ struct SecretCard: View {
     private var reason: String { part.secretRequest?.reason ?? "" }
     private var fields: [ChatPart.ToolPart.SecretField]? { part.secretRequest?.fields }
     private var site: String? { part.secretRequest?.site }
+    private var forConnector: Bool { part.secretRequest?.forConnector ?? false }
     /// What the one-line states name: the site of a form's details, else the secret.
     private var subject: String { site ?? name }
     private var count: Int { fields?.count ?? 1 }
@@ -59,7 +60,7 @@ struct SecretCard: View {
         )
     }
     private var sent: Bool { if case .sent = phase { true } else { false } }
-    /// The value reached the runtime: sent from here, or the reply says so (Desktop sends the same text).
+    /// The value reached the runtime, or was sealed for the connector: sent from here, or the reply says so (Desktop sends the same text).
     private var saved: Bool { sent || reply?.hasPrefix(ChatPart.ToolPart.secretSavedReply(name)) == true }
     private var saving: Bool { if case .saving = phase { true } else { false } }
 
@@ -72,7 +73,7 @@ struct SecretCard: View {
 
     var body: some View {
         if saved {
-            line("lock.fill", "\(subject) saved on the task's runtime.")
+            line("lock.fill", forConnector ? "\(subject) sealed for the connector." : "\(subject) saved on the task's runtime.")
         } else if reply != nil {
             line("lock.slash", "\(subject) request closed. Ask here to request it again.")
         } else {
@@ -152,6 +153,9 @@ struct SecretCard: View {
         if let site {
             return String(localized: "The values are written to files on the task's runtime and entered on \(site) without passing through this task.")
         }
+        if forConnector {
+            return String(localized: "The value is sealed for the connector and never reaches the runtime or this conversation.")
+        }
         return String(localized: "The value is written to a file on the task's runtime and never appears in this task.")
     }
 
@@ -202,7 +206,9 @@ struct SecretCard: View {
                 phase = .sent
                 onSaved?()
             } catch {
-                phase = .failed(String(localized: "Could not save it on the task's runtime: \(error.localizedDescription)"))
+                phase = .failed(forConnector
+                    ? String(localized: "Could not seal it for the connector: \(error.localizedDescription)")
+                    : String(localized: "Could not save it on the task's runtime: \(error.localizedDescription)"))
             }
         }
     }

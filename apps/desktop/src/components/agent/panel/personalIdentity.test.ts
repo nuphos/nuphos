@@ -16,7 +16,7 @@ import { defaultCredentialAccess, pruneCredentialAccessToOptions } from './crede
 
 import {
   PERSONAL_CREDENTIAL_PROVIDERS,
-  TEAM_SCOPED_PROVIDERS,
+  OWN_ROW_PROVIDERS,
 } from '../../../types/personal-credentials.ts'
 
 import type { AgentCredentialOptions } from '../../../api'
@@ -242,6 +242,6 @@ describe('the composer draws every own row it counts', () => {
   test('GitHub and Linear own rows plus the team-scoped list match personalRows()', () => {
     const counted = personalRows(all, emptyCredentialAccess()).map((r) => r.provider)
 
-    assert.deepEqual([...counted].sort(), ['github', 'linear', ...TEAM_SCOPED_PROVIDERS].sort())
+    assert.deepEqual([...counted].sort(), ['github', 'linear', ...OWN_ROW_PROVIDERS].sort())
   })
 })

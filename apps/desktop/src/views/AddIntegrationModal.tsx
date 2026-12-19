@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 
 import { api } from '../api'
 import { CloudLogo } from '../components/CloudLogo'
-import { DatabaseEngineGlyph } from '../components/DatabaseEngineIcon'
 import { LinearMark } from '../components/LinearMark'
 import { Modal } from '../components/Modal'
 import { SearchBox } from '../components/Toolbar'
@@ -26,8 +25,6 @@ const CONNECTOR_CAPABILITIES_URL = 'https://docs.nuphos.ai/connectors/capabiliti
 // (deliberately monochrome) brand mark.
 function ItemLogo({ k }: { k: AddIntegrationKey }) {
   if (k === 'linear') return <LinearMark size={20} />
-  // Database engines aren't cloud providers, so they carry their own glyph.
-  if (k === 'mongodb') return <DatabaseEngineGlyph engine="mongodb" className="h-5 w-5" />
 
   return <CloudLogo provider={k} size={20} />
 }

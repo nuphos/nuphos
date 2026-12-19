@@ -217,13 +217,12 @@ final class AgentStore {
             .sorted { $0.lastActiveAt > $1.lastActiveAt }
     }
 
-    /// What Bots lists, newest first: every chat, and each Bot that is in no
-    /// listed chat, group chats included, by its face.
+    /// What Bots lists, newest first: every chat, and each Bot that has no 1:1 chat yet, by its face.
     private(set) var botsList: [AgentConversation] = []
 
     /// Rebuilt when the chats or Bots change, not on every read of a row.
     private func refreshBotsList() {
-        let chatted = Set(channels.flatMap { $0.agentSessionIds ?? $0.botId.map { [$0] } ?? [] })
+        let chatted = Set(channels.compactMap(\.botId))
         let unchatted = bots.filter { $0.isBot && !chatted.contains($0.sessionId) }
         botsList = (channels + unchatted).sorted { $0.lastActiveAt > $1.lastActiveAt }
         refreshBotRows()

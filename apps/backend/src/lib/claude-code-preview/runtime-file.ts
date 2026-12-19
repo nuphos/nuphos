@@ -261,10 +261,17 @@ export async function shareRuntimeFile(
   runtimeId: string,
   sessionId: string,
   path: string,
+  maxBytes?: number,
 ) {
   const { name, size } = parseRuntimeStat(
     await runtimeFileOperation(teamId, userId, runtimeId, sessionId, path, { action: 'stat' }),
   )
+
+  if (maxBytes !== undefined && size > maxBytes)
+    throw new AppError(413, 'file_too_large', 'File is too large to preview.', {
+      max: maxBytes,
+      size,
+    })
   const scope = { teamId: new ObjectId(teamId), userId }
   const transfer = await createTransfer(scope, 'download', [{ fileName: name, size }])
   const [file] = transfer.files

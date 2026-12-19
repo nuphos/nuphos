@@ -90,9 +90,6 @@ export const SIMPLE_PROVIDER_ROUTES: Record<
   'uptime-kuma': {
     scope: (teamId, id) => ({ kind: 'uptime-kuma-instance', teamId, instanceId: id }),
   },
-  mongodb: {
-    scope: (teamId, id) => ({ kind: 'database-connection', teamId, connectionId: id }),
-  },
   tailscale: {
     scope: (teamId, id) => ({ kind: 'tailscale-client', teamId, clientId: id }),
   },
@@ -101,15 +98,37 @@ export const SIMPLE_PROVIDER_ROUTES: Record<
   },
 }
 
+export const PLAIN_ROUTE_ID = /^[A-Za-z0-9_-]{1,128}$/
+
+const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i
+
+export function isPlainRouteId(value: string | undefined): value is string {
+  return typeof value === 'string' && PLAIN_ROUTE_ID.test(value)
+}
+
+export function hasRawDotSegment(raw: string): boolean {
+  const pathname = raw
+    .split('#', 1)[0]
+    .split('?', 1)[0]
+    .replace(/^[a-zA-Z][a-zA-Z\d+.-]*:\/\/[^/]*/, '')
+
+  return pathname.split('/').some((seg) => DOT_SEGMENT.test(seg))
+}
+
 export function splitAppPath(path: string): { segs: string[]; query: URLSearchParams } | null {
+  if (hasRawDotSegment(path)) return null
   // Bare paths resolve against the configured web origin; an absolute URL on
   // any other host (docs., api., …) is not an app page.
   const url = isAppWebUrl(path)
 
   if (!url) return null
   try {
+    const segs = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+
+    if (segs.some((seg) => seg === '.' || seg === '..')) return null
+
     return {
-      segs: url.pathname.split('/').filter(Boolean).map(decodeURIComponent),
+      segs,
       query: url.searchParams,
     }
   } catch {

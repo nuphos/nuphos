@@ -60,10 +60,14 @@ export type WindowDeviceApi = {
   localRuntimeGetState(): Promise<LocalRuntimeState>
   onLocalRuntimeState(cb: (state: LocalRuntimeState) => void): () => void
   localRuntimeRefresh(): Promise<LocalRuntimeState>
+  /** Has the next terminal under `id` run the Antigravity CLI sign-in in that runtime's home. */
+  localRuntimeAntigravityLoginTerminal(id: string, instanceId?: string): Promise<void>
   /** Lists this computer's own agent of a provider again, with the sign-in its CLI has. */
   localRuntimeAdopt(provider: LocalAgentProvider): Promise<LocalRuntimeState>
   /** Read-only: the runtimes whose tools are on this computer; never starts or registers one. */
   localRuntimeFindInstalled(): Promise<LocalAgentProvider[]>
+  /** Opens a file picker for the CLI the scan missed; true once one that runs is kept. */
+  localRuntimeLocateAgent(provider: LocalAgentProvider): Promise<boolean>
   /** Reads this computer's running agents' models again. */
   localRuntimeRefreshModels(pickerOpened?: boolean): Promise<void>
   localRuntimeUpdateAgent(provider: LocalAgentProvider): Promise<LocalRuntimeState>
@@ -85,8 +89,7 @@ export type WindowDeviceApi = {
   instaboxSizes(teamId: string, accountId: string): Promise<BoxSize[]>
   boxPause(deviceId: string, teamId: string): Promise<{ box: BoxStatus }>
   boxResume(deviceId: string, teamId: string): Promise<{ box: BoxStatus }>
-  boxDelete(deviceId: string, teamId: string): Promise<{ ok: true; machineLeft?: true }>
-  deviceRemove(deviceId: string, teamId: string): Promise<{ ok: true }>
+  deviceRemove(deviceId: string, teamId: string): Promise<{ ok: true; machineLeft?: true }>
   deviceAppUpdate(deviceId: string, teamId: string): Promise<{ version: string }>
   boxClearCaches(deviceId: string, teamId: string): Promise<{ ok: true }>
   deviceSetAutoInstall(

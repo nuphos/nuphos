@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import { executeVercelTool } from '@/lib/byos/vercel'
+import { executeVercelBindingTool } from '@/lib/byos/vercel'
 import { AppError } from '@/lib/errors'
 import { zv } from '@/lib/validate'
 import { requireVercelIntegration, requireVercelMemberAccess } from '@/middleware/auth'
@@ -12,9 +12,9 @@ import type { AgentVars } from '@/routes/agent-sessions/shared'
 
 type AgentVercelVars = AgentVars & VercelIntegrationVariables
 
-// The only way an agent reaches Vercel: a read-only tool allow-list executed
-// through Composio, after the binding ACL and the session's selection
-// (vercelIntegrationIds defaults to []). No token leaves the backend.
+// The only way an agent reaches Vercel: a curated tool allow-list executed
+// against Vercel, after the binding ACL, session selection, and per-binding
+// write consent (`writeEnabled`). No token leaves the backend.
 export const vercelScoped = new Hono<{ Variables: AgentVercelVars }>()
 
 vercelScoped.use('*', requireVercelIntegration())
@@ -48,13 +48,6 @@ vercelScoped.post(
 
     c.header('Cache-Control', 'no-store, private')
 
-    return c.json(
-      await executeVercelTool(
-        binding.composioAccountId,
-        binding.composioUserId,
-        body.tool,
-        body.arguments,
-      ),
-    )
+    return c.json(await executeVercelBindingTool(binding, body.tool, body.arguments))
   },
 )

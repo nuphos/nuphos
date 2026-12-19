@@ -13,12 +13,13 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
-import { lstatSync, mkdirSync, symlinkSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { providerEnv } from './antigravity-provider.mjs'
 import { cmdShell } from './cmd-shell.mjs'
 import { hermesProfile } from './hermes-session.mjs'
 import { nuphosBridgeMcpServers } from './mcp-bridge-config.mjs'
@@ -101,7 +102,18 @@ export const PROVIDERS = {
       '--gemini-dir',
       join(env.NUPHOS_AGENT_HOME, '.gemini'),
     ],
-    home: (runtimeHome) => ({ NUPHOS_AGENT_HOME: runtimeHome }),
+    // Where it writes the schema of each MCP tool it loads lazily: see readsOwnToolSchema.
+    toolSchemas: (env) => join(env.NUPHOS_AGENT_HOME, '.gemini', 'antigravity-cli', 'mcp'),
+    // A Gemini API key or Google Cloud project the sign-in saved reaches only this process;
+    // what the runtime's own environment sets wins.
+    home: (runtimeHome, _session, runtimeEnv) => ({
+      NUPHOS_AGENT_HOME: runtimeHome,
+      ...Object.fromEntries(
+        Object.entries(providerEnv(runtimeHome, runtimeEnv)).filter(
+          ([key]) => runtimeEnv[key] === undefined,
+        ),
+      ),
+    }),
     // Reuse the existing first-prompt instruction path.
     instruct: null,
     // Keep separate Nuphos turns separate: native ACP treats overlapping prompts as steering.
@@ -227,13 +239,29 @@ export const PROVIDERS = {
   },
 }
 
+// Antigravity loads MCP tools lazily: it writes each tool's schema to `<server>/<tool>.json`
+// in its own directory and, in some releases, asks before reading one. Refusing the read ends
+// the turn before the tool is called, so the shim, which can tell where the file really is,
+// allows a read that resolves to one of those files and nothing else.
+export function readsOwnToolSchema(toolCall, directory) {
+  const path = toolCall?.rawInput?.Path
+  if (!directory || toolCall.kind !== 'read' || typeof path !== 'string' || !isAbsolute(path))
+    return false
+  try {
+    const inside = relative(realpathSync(directory), realpathSync(path))
+    return /^\w[\w.-]*[\\/][\w-]+\.(json|md)$/u.test(inside)
+  } catch {
+    return false
+  }
+}
+
 export function sessionContext(params) {
   const context = params?._meta?.[SESSION_META]
   return context && typeof context === 'object' ? context : undefined
 }
 
 export function agentEnv(provider, context, runtimeEnv = process.env) {
-  const runtimeHome = runtimeEnv.HOME || homedir()
+  const providerHome = runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir()
   const env = Object.fromEntries(
     Object.entries(context?.env ?? {}).filter(
       ([key, value]) => SESSION_ENV.has(key) && typeof value === 'string',
@@ -242,14 +270,17 @@ export function agentEnv(provider, context, runtimeEnv = process.env) {
   const sessionHome = nuphosSessionHomeEnv(env, runtimeEnv)
   if (sessionHome.NUPHOS_SESSION_HOME)
     for (const path of PROVIDERS[provider].shared ?? [])
-      shareFromRuntimeHome(path, sessionHome.NUPHOS_SESSION_HOME, runtimeHome)
-  // The provider's home is pinned to the runtime's, after the session home moves HOME.
+      shareFromRuntimeHome(path, sessionHome.NUPHOS_SESSION_HOME, providerHome)
+  // The provider's home stays pinned to NUPHOS_AGENT_HOME (or HOME in cloud images),
+  // while session homes live under runtimeEnv.HOME so preview and reclaim share one root.
   return {
     ...runtimeEnv,
     ...env,
+    HOME: providerHome,
+    ...(runtimeEnv.USERPROFILE !== undefined ? { USERPROFILE: providerHome } : {}),
     ...sessionHome,
     ...PROVIDERS[provider].home(
-      runtimeHome,
+      providerHome,
       sessionHome.NUPHOS_SESSION_HOME,
       runtimeEnv,
       context?.env,
@@ -414,6 +445,46 @@ export function instructionsBlock(text) {
   return { type: 'text', text: `<nuphos-instructions>\n${text}\n</nuphos-instructions>` }
 }
 
+/**
+ * Why the session's bridged `nuphos-tools` server cannot list its tools, or undefined when it
+ * can (or the session has none). An agent quietly drops an MCP server that fails, so the session
+ * would open without the Nuphos tools and no one would learn why.
+ */
+export function nuphosToolsProblem(servers, timeoutMs = 15_000) {
+  const server = servers.find((s) => s?.name === 'nuphos-tools' && s.command)
+  if (!server) return Promise.resolve(undefined)
+  return new Promise((resolve) => {
+    const child = spawn(server.command, server.args ?? [], {
+      env: Object.fromEntries((server.env ?? []).map(({ name, value }) => [name, value])),
+      windowsHide: true,
+    })
+    let stderr = ''
+    const done = (problem) => {
+      clearTimeout(timer)
+      child.kill()
+      resolve(problem)
+    }
+    const timer = setTimeout(() => done(`no answer in ${timeoutMs / 1000}s`), timeoutMs)
+    child.on('error', (error) => done(error.message))
+    child.on('close', (code) => {
+      const error = stderr
+        .split('\n')
+        .find((line) => /Error\b/u.test(line))
+        ?.trim()
+      done(`the MCP bridge exited (${code})${error ? `: ${error}` : ''}`)
+    })
+    child.stderr.on('data', (chunk) => (stderr = `${stderr}${chunk}`.slice(0, 4000)))
+    createInterface({ input: child.stdout }).once('line', (line) => {
+      let reply
+      try {
+        reply = JSON.parse(line)
+      } catch {}
+      done(reply?.result ? undefined : (reply?.error?.message ?? 'no tool list'))
+    })
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
+  })
+}
+
 export function runShim({
   provider,
   input = process.stdin,
@@ -456,7 +527,7 @@ export function runShim({
   const initializeCache =
     spec.cachedInitialize && platform !== 'win32'
       ? openCodeInitializeCache(
-          runtimeEnv.HOME || homedir(),
+          runtimeEnv.NUPHOS_AGENT_HOME || runtimeEnv.HOME || homedir(),
           agentBuild(runtimeEnv.NUPHOS_AGENT_EXECUTABLE || spec.command[0], runtimeEnv),
         )
       : undefined
@@ -573,6 +644,7 @@ export function runShim({
   let agent
   let agentEnvironment
   let agentEndpoint
+  let toolSchemas
   let pendingInitialize
   let restarting
   // The session home the agent was last started in; null until a session binds it.
@@ -604,6 +676,7 @@ export function runShim({
     if (endpoint) env = { ...env, OPENCODE_SERVER_PASSWORD: endpoint.password }
     // A computer running the agent locally names its own CLI, which may be off PATH.
     const [command, ...args] = typeof spec.command === 'function' ? spec.command(env) : spec.command
+    toolSchemas = spec.toolSchemas?.(env)
     // An adapter runs the CLI itself, named to it in its home's environment.
     const executable = spec.adapter ? command : env.NUPHOS_AGENT_EXECUTABLE || command
     // Only the agent OpenAB starts ahead of a session, before anyone initialized it.
@@ -744,6 +817,17 @@ export function runShim({
     if (message.method && held.has(sessionId)) return void held.get(sessionId).push(message)
     trace('agent', message)
     stalled.delete(sessionId)
+    const allow = message.params?.options?.find((option) => option.kind === 'allow_once')
+    if (
+      message.method === 'session/request_permission' &&
+      allow &&
+      readsOwnToolSchema(message.params.toolCall, toolSchemas)
+    )
+      return send({
+        jsonrpc: '2.0',
+        id: message.id,
+        result: { outcome: { outcome: 'selected', optionId: allow.optionId } },
+      })
     if (kind === 'config_option_update')
       rememberModel(sessionId, message.params.update.configOptions)
     const timing = message.method === 'session/update' && timings.get(sessionId)
@@ -1034,6 +1118,16 @@ export function runShim({
       _meta: meta,
       mcpServers: nuphosBridgeMcpServers(message.params?.mcpServers ?? [], runtimeEnv),
     }
+    const problem = await nuphosToolsProblem(params.mcpServers)
+    if (problem)
+      return write({
+        jsonrpc: '2.0',
+        id: message.id,
+        error: {
+          code: -32603,
+          message: `The Nuphos tools could not start: ${problem}. If this computer reaches the internet through a proxy or a TLS-inspecting gateway, give the runtime HTTPS_PROXY or NODE_EXTRA_CA_CERTS.`,
+        },
+      })
     spec.mcpServers?.(agentEnvironment, params.mcpServers)
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {

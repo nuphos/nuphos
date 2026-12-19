@@ -165,7 +165,7 @@ const loaders: ConnectorInfoLoaders = {
 
 export async function loadConnectorInfo(
   teamId: string,
-  provider: ConnectorInfoProvider,
+  provider: Exclude<ConnectorInfoProvider, 'monid' | 'google-meet'>,
   connectorId: string,
 ): Promise<ConnectorInfo | null> {
   const loader = loaders[provider]
@@ -187,7 +187,7 @@ function unique(values: string[]): string[] {
  */
 async function listConnectorIds(
   teamId: string,
-  provider: ConnectorInfoProvider,
+  provider: Exclude<ConnectorInfoProvider, 'monid' | 'google-meet'>,
 ): Promise<string[]> {
   if (provider === 'trello')
     return (await api.atlasListTrelloIntegrations(teamId)).map((item) => item.id)
@@ -211,8 +211,6 @@ async function listConnectorIds(
       return unique((await api.atlasListGcpProjects(teamId)).map((item) => item.projectId))
     case 'cloudflare':
       return unique((await api.atlasListCloudflareAccounts(teamId)).map((item) => item.accountId))
-    case 'mongodb':
-      return (await api.atlasListDatabaseConnections(teamId)).map((item) => item.id)
     case 'onprem-k8s':
       return (await api.atlasListOnpremClusters(teamId)).clusters.map((item) => item.id)
     case 'notion':
@@ -276,7 +274,7 @@ async function listConnectorIds(
 
 export async function loadConnectorInfos(
   teamId: string,
-  provider: ConnectorInfoProvider,
+  provider: Exclude<ConnectorInfoProvider, 'monid' | 'google-meet'>,
 ): Promise<LoadedConnectorInfo[]> {
   if (provider === 'gcp') {
     const projects = await api.atlasListGcpProjects(teamId)

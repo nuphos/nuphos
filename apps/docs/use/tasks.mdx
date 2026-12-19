@@ -44,7 +44,7 @@ No runtime in the list? Connect one first — see [Runtimes](/runtimes/overview)
 In the message box, use the **Credentials** picker to choose the connected accounts the Task needs. A **connector** links Nuphos to another service, such as GitHub or AWS. New Tasks start on **All** (every connected account you can use, including ones added later).
 
 - A Task a Bot started uses that Bot’s accounts and computers. Change them on the Bot.
-- A team account still follows its member list: in a shared Task, both the person sending the message and the Task's owner must be allowed to use it (with no Admin exception). See [Access control](/security/access-control).
+- A team account still follows who can use it (only the member who connected it while it is a personal connector, every member except Viewers once it is shared): in a shared Task, both the person sending the message and the Task's owner must be allowed to use it (with no Admin exception). See [Access control](/security/access-control).
 - Your personal accounts stay yours. Sharing a Task doesn’t give teammates your personal accounts.
 
 When you want the agent to look at one exact account, cluster, or issue, name it in your message.
@@ -64,11 +64,19 @@ Risky actions wait for your approval — see [Approvals](/use/approvals).
 In the Desktop app, an empty message box shows **Start a voice call** where **Send** usually is. Select it, or press ⌘⇧L (Ctrl+Shift+L on Windows and Linux), to talk with the Task out loud.
 
 - **During the call:** a bar above the message box shows who is talking, how long the call has run, **Mute** and **End call**.
-- **Ask for work:** say what you need. Your request goes to the chat as your message, and the call bar shows it until it is done. When the agent needs a decision, answer it in the chat. The full answer always stays in the chat.
+- **Ask for work:** say what you need. The call bar tracks each request while the call is open, and your spoken requests and full answers appear in the chat once the call ends. When the agent needs a decision or approval, its card stays answerable in the chat during the call.
 - **One call per window:** calling another Task ends the current call. The first Task keeps working on what you already asked. The call goes on while you open other pages, and ends when you close the window.
 - **Minutes:** on Nuphos Cloud, voice calls come with a subscription, which includes voice minutes each month. The call bar warns when few are left, and Admins can change the plan in **Settings › Billing**. A single call also has a maximum length.
 - **Self-hosted:** calls work once your backend sets `GEMINI_API_KEY`. Without billing on your server, every team can call, `VOICE_CALL_MONTHLY_MINUTES` sets each team's minutes a month (no limit when unset), and there is no plan to change. See [Self-host](/developers/self-host#live-voice-calls).
 - **Microphone:** on macOS, allow Nuphos in **System Settings › Privacy & Security › Microphone**.
+
+## Listen to a reply
+
+In the Desktop app on macOS and Windows, select the speaker under a finished reply, next to **Copy**, to hear it read aloud. While it plays, the same button shows **Stop reading**. Select it to stop.
+
+- **One reply at a time:** starting another reply stops the current one. Playback also stops when you switch to another view.
+- **On your device:** the reply is read with a voice installed on your computer, so the text isn't sent anywhere and there's no cost. Code blocks and tables are announced as skipped instead of being read out.
+- **No voice for the language:** a message says so. Add a voice in **System Settings › Accessibility › Spoken Content** on macOS, or **Settings › Time & language › Speech** on Windows.
 
 ## Share a Task
 
@@ -161,8 +169,56 @@ Your earlier messages aren’t copied into the new direct chat — and they aren
 ## Come back later
 
 - Nuphos saves every Task. Use search to find earlier ones.
-- Select **Archive** to tidy up finished Tasks. Find them later under **Archived** in the sidebar, or in **Settings** → **Archived**.
 - A Task on a cloud computer keeps working after you close your laptop. A Task on your own computer needs that computer on and Nuphos running.
+
+### Archive a finished Task
+
+There’s no way in the app to delete a single Task, a Bot, or its chat history. Archive it instead to hide it from your lists. In the sidebar, right-click the Task and select **Archive Task**, or open the Task’s **⋯** (**More actions**) menu and select **Archive Task**. For a Bot, select **Archive Bot**.
+
+When you archive a Task:
+
+- **The work stops.** If the agent is still working, it stops, and Nuphos ends the agent’s access for this Task.
+- **Its Triggers are removed.** Every [Trigger](/agent/triggers) that runs this Task is removed, including ones that are turned off.
+- **Its sub-tasks are archived with it.** Questions in your [Inbox](/use/inbox) that are only about these Tasks are removed.
+- **Its folder on the computer is cleaned up.** Each Task has its own folder on its computer, where the agent keeps its settings and the files it saves there. Nuphos removes that folder soon after you archive the Task, or once the computer is back online. A folder you picked for the Task, and work you pushed to git, aren’t touched.
+- **The chat stays.** Every message stays in Nuphos, so you can read the chat again after you unarchive the Task. File cards stay in place too, but the file behind each card expires 24 hours after it was posted, whether the Task is archived or not.
+
+Archiving a Bot also archives your direct chats with it. Unarchive either one to bring both back.
+
+### Tasks left idle
+
+By default, Nuphos archives a Task on its own when nobody has used it for a week. Its Triggers and its folder on the computer are cleaned up the same way. After you unarchive a Task, the idle clock starts over.
+
+Bots aren’t archived for being idle, unless nobody ever sent them a message.
+
+If you [run your own Nuphos server](/developers/self-host), set `AGENT_AUTO_ARCHIVE_IDLE_DAYS` on the backend to change how many idle days it waits. The default is 7, 0 turns it off, and the most is 365. With Helm, add it to `backend.extraEnv`. Docker Compose and Railway don't pass it on from `.env`, so add it to the `backend` service in `docker-compose.yml` or `.railway/railway.ts`.
+
+### Unarchive a Task or Bot
+
+<Steps>
+  <Step title="Open Archived">
+    Select **Archived** in the sidebar, or open **Settings** → **Archived**.
+    It lists the Bots and Tasks you archived, and those Nuphos archived for
+    being idle.
+  </Step>
+  <Step title="Unarchive it">
+    Select **Unarchive Task** next to the Task, or **Unarchive Bot** next to
+    the Bot.
+  </Step>
+</Steps>
+
+You’ll know it worked when the Task is back in your sidebar with its whole chat.
+
+Unarchiving a Task also brings back the sub-tasks archived with it, and the Tasks above it. Some things don’t come back:
+
+- **Removed Triggers.** Set them up again if you still need them.
+- **The Task’s folder on the computer.** The agent starts with a fresh folder, so ask it to check its files before it carries on.
+
+### Archive a shared Task
+
+When you archive a shared Task that a teammate owns, it only leaves your own lists. It keeps running, stays in everyone else’s lists, and keeps its Triggers and its folder on the computer. To see it in your lists again, unarchive it from **Archived**. It also comes back on its own when you send a message in it or someone mentions you there.
+
+When the owner archives a shared Task, it’s archived for everyone, as described above.
 
 ## Other ways to start work
 

@@ -41,6 +41,7 @@ function emptyOptions(): AgentCredentialOptions {
     vantaIntegrations: [],
     secureframeIntegrations: [],
     resendIntegrations: [],
+    monidIntegrations: [],
     personalCredentials: [],
     devices: [],
     ...emptyConnectorCredentialOptions(),
@@ -80,6 +81,9 @@ function oneOfEach(): AgentCredentialOptions {
     secureframeIntegrations: [{ integrationId: ID, label, region: 'us' }],
     trelloIntegrations: [{ integrationId: ID, label, username: 'fixture' }],
     resendIntegrations: [{ integrationId: ID, label, permission: 'sending_access' }],
+    monidIntegrations: [
+      { integrationId: ID, label, vaultOwnerUserId: 'u1', vaultItemName: 'monid-key' },
+    ],
     githubInstallations: [{ installationId: ID, accountLogin: 'org', accountType: 'Organization' }],
     gitlabBindings: [{ bindingId: ID, hostUrl: 'https://g', username: 'u' }],
     grafanaInstances: [{ instanceId: ID, name: label, grafanaUrl: 'https://gr' }],
@@ -101,6 +105,17 @@ function oneOfEach(): AgentCredentialOptions {
     canvaIntegrations: [{ integrationId: ID, label, handle: 'fixture' }],
     cloudflareAccounts: [{ accountId: ID, accountName: label }],
     instaboxAccounts: [{ accountId: ID, label }],
+    managedConnectors: [
+      {
+        id: 'monid',
+        label: 'Monid',
+        status: 'included',
+        includedUsd: 5,
+        spentUsd: 0.42,
+        heldUsd: 0,
+        resetsAt: '2027-01-01T00:00:00.000Z',
+      },
+    ],
     personalCredentials: [{ id: 'c1', provider: 'github', login: label }],
     devices: [{ deviceId: ID, label, platform: 'darwin', available: true }],
   }
@@ -138,7 +153,8 @@ describe('list_credentials coverage', () => {
   test.each(selectableKeys)('a selected %s is listed with a way to use it', (key) => {
     const nothingElse = Object.fromEntries(selectableKeys.map((k) => [k, [] as string[]]))
     // A Personal Credential is selected by its provider.
-    const id = key === 'personalCredentialIds' ? 'github' : ID
+    const id =
+      key === 'personalCredentialIds' ? 'github' : key === 'managedConnectorIds' ? 'monid' : ID
     const entries = flattenSelectedCredentials({ ...nothingElse, [key]: [id] }, oneOfEach())
 
     expect(entries).toHaveLength(1)
@@ -273,6 +289,7 @@ describe('usage notes', () => {
         notionIntegrations: [],
         upstashAccounts: [],
         instaboxAccounts: [],
+        managedConnectors: [],
         personalCredentials: [],
       },
     )

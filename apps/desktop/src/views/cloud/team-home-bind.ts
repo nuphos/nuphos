@@ -34,6 +34,8 @@ export const BIND_DIALOG_KEYS = [
   'sentry',
   'posthog',
   'plaud',
+  'monid',
+  'google-meet',
   'asana',
   'trello',
   'figma',
@@ -47,7 +49,6 @@ export const BIND_DIALOG_KEYS = [
   'discord',
   'lark',
   'whatsapp',
-  'mongodb',
   'mcp',
 ] as const
 
@@ -75,12 +76,13 @@ export type IntegrationPlatformRow = {
     | 'sentry'
     | 'posthog'
     | 'plaud'
+    | 'monid'
+    | 'google-meet'
     | 'grafana'
     | 'sonarqube'
     | 'discord'
     | 'slack'
     | 'lark'
-    | 'mongodb'
     | 'onprem-k8s'
     | 'mcp'
   account: string

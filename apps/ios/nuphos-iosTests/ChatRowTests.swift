@@ -551,6 +551,14 @@ enum ChatRowTests {
         #expect(ask(["category": .string("approval"), "secretName": .string("KEY")]).secretRequest == nil)
         #expect(ask(["category": .string("credential"), "secretName": .string("KEY")]).decisionRequestId == "ask")
 
+        // Sealed for a connector only as the backend reads it: `true`, and never a form.
+        #expect(ask(["category": .string("credential"), "secretName": .string("MCP_API_KEY"), "forConnector": .bool(true)]).secretRequest?.forConnector == true)
+        #expect(secret.secretRequest?.forConnector == false)
+        #expect(ask(["category": .string("credential"), "secretName": .string("MCP_API_KEY"), "forConnector": .string("true")]).secretRequest?.forConnector == false)
+        #expect(ask(["category": .string("credential"), "secretName": .string("MCP_API_KEY"), "forConnector": .bool(true),
+                     "fields": .array([.object(["name": .string("ID"), "label": .string("ID")])]), "site": .string("www.clinic.example")])
+            .secretRequest?.forConnector == false)
+
         // A website form's details: several labeled fields and the site they are entered on.
         func field(_ name: String, _ label: String) -> JSONValue { .object(["name": .string(name), "label": .string(label)]) }
         func form(_ fields: [JSONValue], site: JSONValue? = .string("www.clinic.example")) -> ChatPart.ToolPart {

@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">Lee, redacta y envía tu correo.</string>
     <string name="connectors_personal_summary_google_drive">Busca, lee y guarda tus propios archivos.</string>
     <string name="connectors_personal_summary_google_calendar">Consulta tu agenda y programa eventos.</string>
+    <string name="connectors_personal_summary_google_sheets">Lee y edita tus hojas de cálculo.</string>
+    <string name="connectors_personal_summary_google_docs">Lee y edita tus documentos.</string>
+    <string name="connectors_personal_summary_google_slides">Lee y edita tus presentaciones.</string>
     <string name="connectors_personal_summary_outlook">Lee, redacta y envía tu correo de Outlook.</string>
     <string name="connectors_personal_summary_outlook_calendar">Consulta tu agenda de Outlook y crea eventos.</string>
     <string name="connectors_personal_summary_onedrive">Busca, lee y guarda tus propios archivos de OneDrive.</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">Conectar otra cuenta</string>
     <string name="connectors_personal_disconnect_failed">No se pudo desconectar %1$s</string>
     <string name="connectors_personal_google_client">Requiere un cliente OAuth de Google en la configuración del equipo.</string>
-    <string name="connectors_personal_disconnect_account">%1$s se desconecta y su autorización se revoca en el proveedor. Tus otras cuentas siguen conectadas. Los Bots y las tareas que usaban %1$s quizá deban elegir otra cuenta.</string>
-    <string name="connectors_personal_disconnect_google">Tus Bots y tareas ya no tendrán acceso. Google revoca el permiso cuando ni Gmail ni Google Drive están conectados.</string>
+    <string name="connectors_personal_disconnect_account">%1$s se desconecta y su autorización se revoca en el proveedor. Los Bots y las tareas que usaban %1$s quizá deban elegir otra cuenta.</string>
+    <string name="connectors_personal_disconnect_google">Tus Bots y tareas ya no tendrán acceso. Google revoca el permiso cuando desconectas el último servicio de Google de esta cuenta en este equipo.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s se desconectará. Los Bots y tareas que lo usaban perderán el acceso.</string>
     <string name="connectors_category_all">Todas</string>
     <string name="connectors_status_connected">Conectado</string>

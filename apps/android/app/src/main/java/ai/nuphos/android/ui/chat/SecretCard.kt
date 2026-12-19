@@ -99,9 +99,9 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
     val scope = rememberCoroutineScope()
     val resources = androidx.compose.ui.platform.LocalResources.current
 
-    // The value reached the runtime: sent from here, or the reply says so (Desktop and iOS send the same text).
+    // The value reached the runtime, or was sealed for the connector: sent from here, or the reply says so (Desktop and iOS send the same text).
     val saved = sent || reply?.startsWith(ChatPart.Tool.SecretRequest.savedReply(request.name)) == true
-    if (saved) return SecretLine(Icons.Outlined.Lock, stringResource(R.string.composer_secret_saved, subject))
+    if (saved) return SecretLine(Icons.Outlined.Lock, stringResource(if (request.forConnector) R.string.composer_secret_connector_saved else R.string.composer_secret_saved, subject))
     if (reply != null) return SecretLine(Icons.Outlined.LockOpen, stringResource(R.string.composer_secret_closed, subject))
 
     val blocked = when {
@@ -121,7 +121,10 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
                 sent = true
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                failure = resources.getString(R.string.composer_secret_save_failed, e.message ?: resources.getString(R.string.composer_unknown_error))
+                failure = resources.getString(
+                    if (request.forConnector) R.string.composer_secret_connector_save_failed else R.string.composer_secret_save_failed,
+                    e.message ?: resources.getString(R.string.composer_unknown_error),
+                )
             } finally {
                 saving = false
             }
@@ -253,7 +256,7 @@ internal fun SecretCard(part: ChatPart.Tool, reply: String?, session: ChatSessio
             failure?.let { Text(it, style = captionStyle, color = colors.error) }
             Text(
                 blocked ?: request.site?.let { stringResource(R.string.composer_secret_fields_footer, it) }
-                    ?: stringResource(R.string.composer_secret_footer),
+                    ?: stringResource(if (request.forConnector) R.string.composer_secret_connector_footer else R.string.composer_secret_footer),
                 style = captionStyle, color = colors.onSurfaceVariant)
         }
     }

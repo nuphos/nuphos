@@ -138,3 +138,21 @@ test("an end-to-end encrypted team's agent is not told to rename its task", asyn
   encryption.mockResolvedValueOnce(capabilities('on'))
   expect(await buildPreviewSystemPrompt(args)).not.toContain('## Naming this task')
 })
+
+test("an end-to-end encrypted team's agent is not told about memory tools it does not have", async () => {
+  const args = {
+    userId: 'user-1',
+    teamId: TEAM_ID.toHexString(),
+    sessionId: 'conv-1',
+    locale: 'en',
+  }
+  const plain = await buildPreviewSystemPrompt(args)
+
+  expect(plain).toContain('# Memory')
+  expect(plain).toContain('## Memory scope')
+  encryption.mockResolvedValueOnce(capabilities('on'))
+  const sealed = await buildPreviewSystemPrompt(args)
+
+  expect(sealed).not.toContain('save_memory')
+  expect(sealed).not.toContain('memory_get')
+})

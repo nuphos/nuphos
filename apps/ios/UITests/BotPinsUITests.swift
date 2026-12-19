@@ -96,8 +96,11 @@ final class BotPinsUITests: XCTestCase {
 
 
     /// A Bot's owner reaches its Task, runtime and model from the chat's header in one tap,
-    /// as before Bot details (#3873 left them only behind the Bot's name).
-    func testBotChatHeaderOpensTheBotsTaskWithRuntimeAndModel() throws {
+    /// as before Bot details (#3873 left them only behind the Bot's name). On a phone, a
+    /// Bot's runtime and model are in view without scrolling the composer's controls row,
+    /// and Bot details names the model (#4204). The in-view check runs on the first visit
+    /// to the Task, through Bot details, before the header's More opens it again.
+    func testBotChatHeaderAndDetailsOpenTheBotsTaskWithRuntimeAndModelInView() throws {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "tests/fixtures/bot-desktop-responses.json")
         var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
         var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-bot-plain"] as? [String: Any])
@@ -123,6 +126,23 @@ final class BotPinsUITests: XCTestCase {
         app.launch()
         let row = app.staticTexts["Release notes"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let name = app.buttons["bot-details-entry"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap()
+        let detailsModel = app.buttons.matching(NSPredicate(format: "identifier == 'bot-details-model' AND label CONTAINS 'Sonnet'")).firstMatch
+        XCTAssertTrue(detailsModel.waitForExistence(timeout: 10), "Bot details does not name the Bot's model")
+        shot("bot-details-model")
+        let taskEntry = app.buttons["bot-task-entry"]
+        XCTAssertTrue(taskEntry.waitForExistence(timeout: 10)); taskEntry.tap()
+        XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10))
+        let firstInput = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        firstInput.tap()
+        let settings = app.buttons["Composer settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(settings.frame), "The settings chip starts off-screen: \(settings.frame)")
+        XCTAssertTrue((settings.value as? String ?? "").contains("Sonnet"), "The settings chip does not name the model: \(settings.value ?? "")")
+        shot("bot-task-runtime-model-in-view")
+        app.buttons["BackButton"].firstMatch.tap()
+
         let more = app.buttons["chat.more"]
         XCTAssertTrue(more.waitForExistence(timeout: 10), "The Bot chat's header has no More button")
         more.tap()
@@ -133,9 +153,11 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10), "The header's Task button did not open the Bot's Task")
         let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         input.tap()
-        let runtime = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Switch runtime'")).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "The Bot's Task has no composer settings")
+        settings.tap()
+        let runtime = app.buttons["composer.setting.Runtime"]
         XCTAssertTrue(runtime.waitForExistence(timeout: 10), "The Bot's Task offers no runtime switch")
-        XCTAssertTrue(app.buttons["Model settings"].waitForExistence(timeout: 10), "The Bot's Task shows no model")
+        XCTAssertTrue(app.buttons["composer.setting.Model"].waitForExistence(timeout: 10), "The Bot's Task shows no model")
         shot("bot-task-runtime-model")
         runtime.tap()
         XCTAssertTrue(app.navigationBars["Choose runtime"].waitForExistence(timeout: 10), "Switch runtime opened nothing")
@@ -174,7 +196,7 @@ final class BotPinsUITests: XCTestCase {
         app.buttons["Task options"].tap()
         shot("bot-task-options")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "Work tools").firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "Share").firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "Add people").firstMatch.exists)
         // A Bot's Task cannot be shared, but its link and ID still copy, as on Desktop. The test does not
         // read the clipboard back: from the runner process that raises iOS's paste prompt.
         for item in ["Copy link", "Copy Bot ID"] {
@@ -254,54 +276,6 @@ final class BotPinsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Changes"].exists)
         XCTAssertFalse(app.staticTexts["Release notes for 0.26"].exists)
         shot("bot-details-no-changes")
-    }
-
-    /// On a phone, a Bot's runtime and model are in view without scrolling the composer's
-    /// controls row, and Bot details names the model (#4204).
-    func testBotRuntimeAndModelAreInViewOnAPhone() throws {
-        let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "tests/fixtures/bot-desktop-responses.json")
-        var responses = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
-        var detail = try XCTUnwrap(responses["GET /agent/conversations/chat-bot-plain"] as? [String: Any])
-        var body = try XCTUnwrap(detail["body"] as? [String: Any])
-        body["botId"] = "bot-plain"
-        detail["body"] = body
-        responses["GET /agent/conversations/chat-bot-plain"] = detail
-        let listing = responses["GET /agent/conversations"] as! [String: Any]
-        var task = ((listing["body"] as! [String: Any])["conversations"] as! [[String: Any]])[1]
-        task["messages"] = body["messages"]; task["messagesFirstIndex"] = 0; task["readOnly"] = false
-        responses["GET /agent/conversations/bot-plain"] = ["status": 200, "body": task]
-        responses["GET /agent/conversations/bot-plain/model-config"] = ["status": 200, "body": [
-            "status": "ready",
-            "options": [["id": "model", "name": "Model", "kind": "model", "currentValue": "sonnet",
-                         "options": [["value": "sonnet", "name": "Sonnet"], ["value": "opus", "name": "Opus"]]]],
-        ]]
-        let live = URL.temporaryDirectory.appending(path: "bot-runtime-model-\(UUID()).json")
-        try JSONSerialization.data(withJSONObject: responses).write(to: live)
-        defer { try? FileManager.default.removeItem(at: live) }
-        let app = XCUIApplication()
-        app.launchArguments = ["-preview-home", "-preview-no-push", "-page", "chats"]
-        app.launchEnvironment = ["NUPHOS_PREVIEW_RESPONSES": live.path]
-        app.launch()
-        let row = app.staticTexts["Release notes"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let name = app.buttons["bot-details-entry"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap()
-        let model = app.buttons.matching(NSPredicate(format: "identifier == 'bot-details-model' AND label CONTAINS 'Sonnet'")).firstMatch
-        XCTAssertTrue(model.waitForExistence(timeout: 10), "Bot details does not name the Bot's model")
-        shot("bot-details-model")
-        let entry = app.buttons["bot-task-entry"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 10)); entry.tap()
-        XCTAssertTrue(app.buttons["agent-summary-button"].waitForExistence(timeout: 10))
-        let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
-        input.tap()
-        let runtime = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Switch runtime'")).firstMatch
-        let modelChip = app.buttons["Model settings"]
-        XCTAssertTrue(runtime.waitForExistence(timeout: 10))
-        XCTAssertTrue(modelChip.waitForExistence(timeout: 10))
-        let screen = app.windows.firstMatch.frame
-        XCTAssertTrue(screen.contains(runtime.frame), "The runtime chip starts off-screen: \(runtime.frame)")
-        XCTAssertTrue(screen.contains(modelChip.frame), "The model chip starts off-screen: \(modelChip.frame)")
-        shot("bot-task-runtime-model-in-view")
     }
 
     /// An unread pin says its newest post in a bubble over its face, borrowing a

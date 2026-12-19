@@ -146,6 +146,7 @@
     <string name="shell_voice_transcribe_edit">Transkripsikan dan edit</string>
     <string name="shell_voice_transcribe_send">Transkripsikan dan kirim</string>
     <string name="shell_voice_subscription">Input suara sudah termasuk dalam langganan Nuphos.</string>
+    <string name="shell_voice_not_on_server">Input suara tidak tersedia di server ini.</string>
     <string name="shell_voice_prompt_save_failed">Tidak dapat menyimpan prompt.</string>
     <string name="shell_voice_prompt">Prompt transkripsi</string>
     <string name="shell_voice_reset_prompt">Setel ulang prompt</string>
@@ -166,4 +167,10 @@
     <string name="shell_use_recovery_code">Gunakan kode pemulihan</string>
     <string name="shell_use_authenticator">Gunakan aplikasi autentikator</string>
     <string name="shell_verifying">Memverifikasi…</string>
+    <string name="shell_auth_mfa_invalid">Kode itu tidak valid. Periksa lalu coba lagi.</string>
+    <string name="shell_auth_mfa_too_many">Terlalu banyak kode salah. Tunggu sebentar, lalu coba lagi.</string>
+    <string name="shell_two_factor_recovery_body">Masukkan salah satu kode pemulihan yang Anda simpan saat mengaktifkan autentikasi dua faktor.</string>
+    <string name="shell_step_up_title">Konfirmasi bahwa ini Anda</string>
+    <string name="shell_step_up_body">Masukkan kode dari aplikasi autentikator untuk melanjutkan.</string>
+    <string name="shell_step_up_continue">Lanjutkan</string>
 </resources>

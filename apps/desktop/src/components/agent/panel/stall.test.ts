@@ -19,3 +19,22 @@ test('error text still loses its diagnostic context tail', () => {
   assert.equal(normalizeAgentError('Boom\ncontext=phase=run streamId=s1'), 'Boom')
   assert.equal(normalizeAgentError(undefined), 'undefined')
 })
+
+test('error text strips OpenRouter workspace and key management URLs while keeping docs links', () => {
+  const sanitized = normalizeAgentError(
+    'Provider error. Visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef. Docs: https://openrouter.ai/docs/limits',
+  )
+
+  assert.equal(
+    sanitized,
+    'Provider error. Visit https://openrouter.ai. Docs: https://openrouter.ai/docs/limits',
+  )
+  assert.equal(
+    normalizeAgentError('See `https://openrouter.ai/keys/0123456789abcdef` for details'),
+    'See `https://openrouter.ai` for details',
+  )
+  assert.equal(
+    normalizeAgentError('Limit reached at https://chatgpt.com/settings/usage'),
+    'Limit reached at https://chatgpt.com/settings/usage',
+  )
+})

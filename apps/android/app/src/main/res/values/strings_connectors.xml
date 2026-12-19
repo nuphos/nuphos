@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">Read, draft and send your mail.</string>
     <string name="connectors_personal_summary_google_drive">Find, read and save your own files.</string>
     <string name="connectors_personal_summary_google_calendar">Check your schedule and set up events.</string>
+    <string name="connectors_personal_summary_google_sheets">Read and edit your spreadsheets.</string>
+    <string name="connectors_personal_summary_google_docs">Read and edit your documents.</string>
+    <string name="connectors_personal_summary_google_slides">Read and edit your presentations.</string>
     <string name="connectors_personal_summary_outlook">Read, draft and send your Outlook mail.</string>
     <string name="connectors_personal_summary_outlook_calendar">Check your Outlook schedule and set up events.</string>
     <string name="connectors_personal_summary_onedrive">Find, read and save your own OneDrive files.</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">Connect another account</string>
     <string name="connectors_personal_disconnect_failed">Couldn\'t disconnect %1$s</string>
     <string name="connectors_personal_google_client">Needs a Google OAuth client in Team settings.</string>
-    <string name="connectors_personal_disconnect_account">%1$s is disconnected and its grant is revoked at the provider. Your other accounts stay connected. Bots and tasks that used %1$s may need to pick another account.</string>
-    <string name="connectors_personal_disconnect_google">Your Bots and tasks will no longer have access. Google revokes the grant once neither Gmail nor Google Drive is connected.</string>
+    <string name="connectors_personal_disconnect_account">%1$s is disconnected and its grant is revoked at the provider. Bots and tasks that used %1$s may need to pick another account.</string>
+    <string name="connectors_personal_disconnect_google">Your Bots and tasks will no longer have access. Google revokes the grant when you disconnect the last Google service for this account in this team.</string>
     <string name="connectors_personal_disconnect_neutral">%1$s is disconnected. Bots and tasks that used it lose access.</string>
     <string name="connectors_category_all">All</string>
     <string name="connectors_status_connected">Connected</string>

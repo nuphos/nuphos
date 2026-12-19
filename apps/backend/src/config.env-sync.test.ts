@@ -71,14 +71,6 @@ const BYPASS_ALLOWLIST = new Set([
 // ones audited and consciously exempted; anything NEW added under scripts/ that
 // reads process.env trips this test and has to justify itself here.
 const SCRIPTS_BYPASS_ALLOWLIST = new Set([
-  // Pre-boot launcher shim. `scripts/start-with-tailscale.sh` runs this as a
-  // readiness probe BEFORE `bun run src/index.ts` starts, and the sibling shell
-  // script reads the same variable straight from the environment. Importing
-  // config.ts here would boot (and freeze) the config singleton — including
-  // every `required()` check — inside a probe whose whole job is to run before
-  // the app exists. The env var IS the interface at this layer.
-  'scripts/wait-for-tailscale-dialer.ts',
-
   // Developer-only harnesses and manual smoke tools. Never imported by src/,
   // never on a request path, and never run in production — they are inside the
   // image only because the Dockerfile copies scripts/ wholesale for the

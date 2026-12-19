@@ -7,12 +7,12 @@ import {
   agentAvatarBackground,
   agentAvatarPick,
   pickAgentAvatar,
-  receiveAgentAvatars,
 } from '../../lib/agentAvatarChoices'
 import { trustedAvatarURL } from '../../lib/avatarUrl'
 import { botAvatarBackground, botAvatarBackgroundColor } from '../../lib/botAvatarBackgrounds'
 import { botAvatarFile, botAvatarName } from '../../lib/botAvatars'
 import { closeChangeBotAvatar, useChangeBotAvatarRequest } from '../../lib/changeBotAvatar'
+import { uploadBotAvatar } from '../../lib/uploadBotAvatar'
 import { AvatarPicker } from '../../views/settings/AvatarPicker'
 import { Modal } from '../Modal'
 import { Button } from '../ui/button'
@@ -52,10 +52,7 @@ function ChangeBotAvatarDialog({
   const shown = preview ?? picked
 
   async function upload(image: Uint8Array) {
-    const requestedAt = Date.now()
-    const { avatar } = await api.agentUploadConversationAvatar(botId, image, teamId)
-
-    receiveAgentAvatars([{ sessionId: botId, avatar }], requestedAt)
+    await uploadBotAvatar(botId, image, teamId)
     closeChangeBotAvatar()
   }
 

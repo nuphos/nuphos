@@ -28,12 +28,9 @@ test('the way to update is the one this viewer has for this computer', () => {
   const hint = (over: Partial<AgentDevice>, thisComputer = false) =>
     outdatedNotice(computer(over), thisComputer)?.hint
 
-  // A Box updates from its menu, for whoever manages it.
+  // A Box updates from its menu, for anyone it is shared with (#7535).
   assert.equal(hint({ box, outdated: 'cli', access: 'manage' }), 'Update it from its ⋯ menu.')
-  assert.equal(
-    hint({ box, outdated: 'cli', access: 'use' }),
-    'Ask a team administrator to update it.',
-  )
+  assert.equal(hint({ box, outdated: 'cli', access: 'use' }), 'Update it from its ⋯ menu.')
   // The app the viewer is looking at.
   assert.equal(hint({}, true), 'Restart Nuphos from the Help menu to update it.')
   // Another of the viewer's computers: quit by hand there, since a restart can hang (#4524).

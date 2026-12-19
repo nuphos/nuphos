@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">更新</string>
+    <string name="software_updating">更新中…</string>
+    <string name="software_entry">ソフトウェア</string>
+    <string name="software_on_this_computer">このコンピュータのソフトウェア</string>
+    <string name="software_runtime">Nuphos ランタイム</string>
+    <string name="software_installing">%1$s をインストール中…</string>
+    <string name="software_couldnt_update">更新できませんでした</string>
+    <string name="software_updated_version">%1$s · 更新済み</string>
+    <string name="software_up_to_date">最新です</string>
+    <string name="software_retry">再試行</string>
+    <string name="software_restarting_nuphos">更新して再起動しています…</string>
+    <string name="software_restarting_nuphos_body">%1$s のタスクは再接続するまで待ちます。</string>
+    <string name="software_restarting_cli">%1$s を再起動中…</string>
+    <string name="software_restarting_cli_body">%2$s の %1$s のタスクは戻るまで待ちます。ほかのタスクは中断されません。</string>
+    <string name="software_failed">%1$s を更新できませんでした</string>
+    <string name="software_failed_body">%1$s は %2$s のままです。ほかの CLI、Nuphos、ほかの CLI のタスクには影響ありません。もう一度お試しください。</string>
+    <string name="software_cli_updated">%1$s を更新しました</string>
+    <string name="software_cli_updated_body">止まった %1$s のタスクを続けるにはメッセージを送ってください。新しいタスクは %2$s を使います。</string>
+    <string name="software_up_to_date_body">Nuphos とその CLI は最新バージョンです。</string>
+    <string name="software_restarts_only">再起動するのは %1$s だけです。</string>
+    <string name="software_restarts_only_others">再起動するのは %1$s だけです。%2$s とそのタスクは動き続けます。</string>
+    <string name="software_footnote">CLI を 1 つ更新すると、その CLI だけが再起動し、止まるのはその実行中のタスクだけです。Nuphos ランタイムは Nuphos を再起動し、%1$s で実行中のタスクをすべて止めます。</string>
+    <string name="software_confirm_runtime_title">Nuphos ランタイムを更新しますか？</string>
+    <string name="software_confirm_title">%1$s を更新しますか？</string>
+    <string name="software_confirm_runtime">%2$s をインストールするため、%1$s の Nuphos を今すぐ再起動します。そこで実行中のタスクはすべてその場で止まります。止まったタスクを続けるにはメッセージを送ってください。CLI は変更されません。</string>
+    <string name="software_confirm_cli">%3$s をインストールするため、%2$s の %1$s を今すぐ再起動します。実行中の %4$s のタスクはその場で止まり、ほかのタスクは動き続けます。止まったタスクを続けるにはメッセージを送ってください。</string>
+    <string name="software_update_and_restart">更新して再起動</string>
+</resources>

@@ -6,7 +6,6 @@ import { createHash } from 'node:crypto'
 import { mergeToolHandlers } from './preview-tool-context'
 import { resolvePreviewToolContext } from './preview-tool-context-resolve'
 import { previewToolModules } from './preview-tools'
-import { DISPATCH_INSTRUCTIONS } from './preview-tools/antigravity-dispatcher'
 
 import type { PreviewToolContext, PreviewToolModule } from './preview-tool-context'
 import type { McpSurface, ToolHandler } from '@/lib/mcp/protocol'
@@ -28,14 +27,10 @@ const CALLS =
   'canonical Nuphos REST API. Every call renders its own card in the Nuphos chat UI — ' +
   'do not re-describe the output in prose beyond what the user needs. Every ' +
   "tool takes a `label`: a 5-12 word summary of this call in the user's " +
-  'language, shown as the step title. For save_memory, always pass `scope` ' +
-  'explicitly: use `team` for shared infrastructure state or changes, ' +
-  'operational decisions, and reusable findings; use `personal` only for ' +
-  'user-specific preferences or context.'
+  'language, shown as the step title.'
 
 export const NUPHOS_TOOLS_INSTRUCTIONS =
-  `Nuphos's native tools for this conversation: memory (save_memory / ` +
-  `memory_get), charts, artifacts, team-skill authoring, decisions, local Desktop actions, ` +
+  `Nuphos's native tools for this conversation: charts, artifacts, team-skill authoring, decisions, local Desktop actions, ` +
   `connectors (create_connector / manage_connector), computers from Nuphos on team instabox accounts (list_computers / create_computer / update_computer), Nuphos sub-agents (create_thread / send_message_to_thread / update_task / list_agent_runtimes / set_thread_parent / archive_thread / stop_thread), Nuphos channels (channel_read / channel_post / channel_create / channel_invite / team_directory), emoji reactions on people's messages (message_react), meetings (meeting_join / meeting_chat / meeting_leave, when set up), and channel delivery. ${
     SUB_AGENTS
   }List yours with list_recent_conversations children:true. ${
@@ -43,17 +38,10 @@ export const NUPHOS_TOOLS_INSTRUCTIONS =
   }When the user asks for an artifact, a document, or to see HTML, an SVG or a full file ` +
   `rendered, show it with render_artifact; it opens beside the chat. ${CALLS}`
 
-export function nuphosToolsSurface(
-  modules: readonly PreviewToolModule[],
-  agentRuntime?: string,
-): McpSurface {
+export function nuphosToolsSurface(modules: readonly PreviewToolModule[]): McpSurface {
   return {
     serverName: 'nuphos-tools',
-    // Antigravity sees one dispatcher instead of the tools, so it is told how to reach them.
-    instructions:
-      agentRuntime === 'antigravity'
-        ? DISPATCH_INSTRUCTIONS + NUPHOS_TOOLS_INSTRUCTIONS
-        : NUPHOS_TOOLS_INSTRUCTIONS,
+    instructions: NUPHOS_TOOLS_INSTRUCTIONS,
     toolDefinitions: modules.flatMap((module) => [...module.definitions]),
   }
 }
@@ -65,7 +53,7 @@ export async function nuphosToolsMcp(
   const modules = await previewToolModules(ctx)
 
   return {
-    surface: nuphosToolsSurface(modules, ctx.agentRuntime),
+    surface: nuphosToolsSurface(modules),
     tools: mergeToolHandlers(modules, ctx),
   }
 }

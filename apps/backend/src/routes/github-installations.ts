@@ -1,9 +1,8 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 
-import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
-
 import { sessionTrailer } from '@/lib/agent/github-pull-autobind'
+import { visibleBindings } from '@/lib/byos/access'
 import { registerBindingAccessRoutes } from '@/lib/byos/access-routes'
 import { findGithubInstallation } from '@/lib/byos/account'
 import {
@@ -15,7 +14,7 @@ import {
   listInstallationRepositories,
 } from '@/lib/byos/github'
 import { githubInstallStartUrl, signInstallFlowState } from '@/lib/byos/github-install-flow'
-import { bindingShareSchema } from '@/lib/byos/initial-access'
+import { bindingShareOf, bindingShareSchema } from '@/lib/byos/initial-access'
 import { verifyPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
 import { getNuphosUserById } from '@/lib/identity'
@@ -33,6 +32,8 @@ import { teamByosBindings } from '@/models'
 import { registerGithubRepoDataRoutes } from '@/routes/github-installations/repo-data'
 import { handleGithubError, publicView } from '@/routes/github-installations/shared'
 
+import type { TeamAuthVariables, GithubInstallationVariables } from '@/middleware/auth'
+
 export { publicView } from '@/routes/github-installations/shared'
 
 export const githubInstallationsRoutes = new Hono<{ Variables: TeamAuthVariables }>()
@@ -49,7 +50,7 @@ githubInstallationsRoutes.get('/', async (c) => {
   )
 
   return c.json({
-    installations: (doc?.githubInstallations ?? []).map(publicView),
+    installations: visibleBindings(doc?.githubInstallations, c.get('userId')).map(publicView),
   })
 })
 
@@ -83,7 +84,7 @@ githubInstallationsRoutes.get('/install-url', requireTeamRole('ADMINISTRATOR'), 
       t: c.get('teamId'),
       u: c.get('userId'),
       ...(state ? { s: state } : {}),
-      ...(share?.data ? { sh: share.data } : {}),
+      ...(share?.data ? { sh: bindingShareOf(share.data, c) } : {}),
     }),
   )
 

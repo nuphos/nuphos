@@ -1,17 +1,9 @@
 import XCTest
 
 /// A conversation started with `nuphos_ask` stores no GitHub key, which the server reads as every
-/// installation (#4034). Synthetic accounts only.
+/// installation (#4034). Which stored selections leave it unset is settled in `CredentialScopeTests`;
+/// this checks the picker shows it. Synthetic accounts only.
 final class TeamWideCredentialsUITests: XCTestCase {
-    func testAnUnsetGitHubKeyShowsEveryInstallationSelected() throws {
-        try assertGitHubShownSelected(stored: ["awsRoleIds": ["preview-aws"]], name: "unset GitHub")
-    }
-
-    /// Only empty lists stored: GitHub is still unset, so still every installation.
-    func testAnUnsetGitHubKeyBesideEmptyListsShowsSelected() throws {
-        try assertGitHubShownSelected(stored: ["awsRoleIds": []], name: "unset GitHub, empty AWS")
-    }
-
     /// Nothing stored at all: the server reads every team-wide kind as unset.
     func testNoStoredSelectionShowsGitHubSelected() throws {
         try assertGitHubShownSelected(stored: nil, name: "nothing stored")
@@ -45,9 +37,7 @@ final class TeamWideCredentialsUITests: XCTestCase {
         let composer = app.textViews.firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
-        let choose = app.buttons["Choose Credentials"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 10))
-        choose.tap()
+        app.openComposerSetting("Credentials")
         XCTAssertTrue(app.staticTexts["preview-org"].waitForExistence(timeout: 5))
         let picker = XCTAttachment(screenshot: app.screenshot())
         picker.name = "Credentials · \(name) · fixture · light"

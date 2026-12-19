@@ -17,9 +17,6 @@ const SESSION_ONLY: [RegExp, RegExp][] = [
   [/./, /^\/auth\/mfa(\/|$)/],
   [/./, /^\/auth\/device\/approve\/?$/],
   [/^POST$/, /^\/agent\/devices\/join-tokens\/?$/],
-  // Agents post with channel_post, which wakes the others once at turn end; a token
-  // posting here would count as a person and wake every agent at once, itself too.
-  [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
 ]
 
 /**
@@ -61,6 +58,9 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/agent\/bot-imports\/(preview|[^/]+\/apply)\/?$/],
   // The vault's devices and items: reading an item stays open to them.
   [/^(POST|PUT|PATCH|DELETE)$/, /^\/vault\/(devices|items)(\/|$)/],
+  // Agents post with channel_post, which wakes the others once at turn end; an agent
+  // token or run posting here would count as a person and wake every agent at once, itself too.
+  [/^POST$/, /^\/agent\/conversations\/[^/]+\/channel-messages\/?$/],
 ]
 
 /**
@@ -83,7 +83,7 @@ export function cliTokenDenied(
 ): string | null {
   const hit = (rules: [RegExp, RegExp][]) => rules.some(([m, p]) => m.test(method) && p.test(path))
 
-  // Its posts wake the channel as its Bot's do, not as a person's (see SESSION_ONLY).
+  // Its posts wake the channel as its Bot's do, not as a person's (see AGENT_DENIED).
   if (cliToken.botSessionId) {
     return /^(GET|POST)$/.test(method) && BOT_ONLY.test(path)
       ? null
@@ -92,7 +92,7 @@ export function cliTokenDenied(
 
   if (hit(SESSION_ONLY)) return 'Sign in on nuphos.ai to do this; a CLI token or agent run cannot.'
   if (cliToken.kind !== 'personal' && hit(AGENT_DENIED)) {
-    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, or answer its person’s questions, tool approvals and credential choices.'
+    return 'A bot or task cannot manage the account, its tokens, computers, agents, vault, team membership or billing, post in channels as its person, or answer its person’s questions, tool approvals and credential choices.'
   }
   if (cliToken.kind === 'run' && hit(RUN_DENIED)) {
     return 'A task reacts with message_react, as itself.'

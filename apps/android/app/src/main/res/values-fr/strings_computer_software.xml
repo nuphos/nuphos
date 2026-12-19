@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">Mettre à jour</string>
+    <string name="software_updating">Mise à jour…</string>
+    <string name="software_entry">Logiciels</string>
+    <string name="software_on_this_computer">Logiciels sur cet ordinateur</string>
+    <string name="software_runtime">Runtime Nuphos</string>
+    <string name="software_installing">Installation de %1$s…</string>
+    <string name="software_couldnt_update">Mise à jour impossible</string>
+    <string name="software_updated_version">%1$s · Mis à jour</string>
+    <string name="software_up_to_date">À jour</string>
+    <string name="software_retry">Réessayer</string>
+    <string name="software_restarting_nuphos">Mise à jour et redémarrage…</string>
+    <string name="software_restarting_nuphos_body">Les Tâches sur %1$s attendent sa reconnexion.</string>
+    <string name="software_restarting_cli">Redémarrage de %1$s…</string>
+    <string name="software_restarting_cli_body">Les Tâches %1$s sur %2$s attendent son retour. Les autres Tâches ne sont pas interrompues.</string>
+    <string name="software_failed">Impossible de mettre à jour %1$s</string>
+    <string name="software_failed_body">%1$s est toujours en %2$s. Les autres CLI, Nuphos et les Tâches des autres CLI ne sont pas touchés. Réessayez.</string>
+    <string name="software_cli_updated">%1$s mis à jour</string>
+    <string name="software_cli_updated_body">Envoyez un message pour reprendre une Tâche %1$s arrêtée. Les nouvelles Tâches utilisent %2$s.</string>
+    <string name="software_up_to_date_body">Nuphos et ses CLI sont à jour.</string>
+    <string name="software_restarts_only">Redémarre uniquement %1$s.</string>
+    <string name="software_restarts_only_others">Redémarre uniquement %1$s. %2$s et leurs Tâches continuent.</string>
+    <string name="software_footnote">Mettre à jour une CLI ne redémarre que cette CLI : seules ses Tâches en cours s’arrêtent. Runtime Nuphos redémarre Nuphos et arrête chaque Tâche en cours sur %1$s.</string>
+    <string name="software_confirm_runtime_title">Mettre à jour le runtime Nuphos ?</string>
+    <string name="software_confirm_title">Mettre à jour %1$s ?</string>
+    <string name="software_confirm_runtime">Redémarre Nuphos sur %1$s maintenant pour installer %2$s. Chaque Tâche en cours dessus s’arrête là où elle en est. Envoyez un message pour reprendre une Tâche arrêtée. Les CLI ne changent pas.</string>
+    <string name="software_confirm_cli">Redémarre %1$s sur %2$s maintenant pour installer %3$s. Une Tâche %4$s en cours s’arrête là où elle en est ; les autres Tâches continuent. Envoyez un message pour reprendre une Tâche arrêtée.</string>
+    <string name="software_update_and_restart">Mettre à jour et redémarrer</string>
+</resources>

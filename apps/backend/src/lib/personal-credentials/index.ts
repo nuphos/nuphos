@@ -9,13 +9,19 @@ import { getDefaultClientCredentials } from '@/lib/byos/linear'
 import { buildAuthorizeUrl } from '@/lib/byos/linear-oauth'
 import { AppError } from '@/lib/errors'
 import { getTeamMembership } from '@/lib/identity'
-import { personalCredentialPendingOAuth, personalCredentials } from '@/models'
+import {
+  CUSTOM_MCP_PROVIDER,
+  PERSONAL_CREDENTIAL_PROVIDERS,
+  personalCredentialPendingOAuth,
+  personalCredentials,
+} from '@/models'
 
 import { stagedComposioConnection, startComposioConnection } from './composio'
 import { callbackUrl, exchangeGrant, notConfigured } from './exchange'
-import { GOOGLE_PROVIDERS, googleTeamFor, isGoogleProvider } from './google'
-import { MICROSOFT_PROVIDERS, isMicrosoftProvider, microsoftTeamFor } from './microsoft'
+import { googleTeamFor, isGoogleProvider } from './google'
+import { isMicrosoftProvider, microsoftTeamFor } from './microsoft'
 import { pkceFlow } from './pkce'
+import { exchangeRobinhoodGrant, startRobinhoodOAuth } from './robinhood'
 import { isTeamScoped } from './team-scoped'
 import { revokeQuietly } from './revoke'
 import { seal } from './seal'
@@ -29,12 +35,7 @@ import type {
 const PENDING_TTL_MS = 10 * 60 * 1000
 const LINEAR_SCOPE = 'read,write'
 
-export const PERSONAL_CREDENTIAL_PROVIDERS = [
-  'github',
-  'linear',
-  ...GOOGLE_PROVIDERS,
-  ...MICROSOFT_PROVIDERS,
-] as const
+export { PERSONAL_CREDENTIAL_PROVIDERS }
 
 export type PersonalCredentialSummary = {
   /** The connection's own id: what a tool call names when a member has several accounts. */
@@ -67,15 +68,17 @@ export async function listPersonalCredentials(
     )
     .toArray()
 
-  return docs.map((doc) => ({
-    id: doc._id.toHexString(),
-    provider: doc.provider,
-    login: doc.login,
-    workspaceName: doc.workspaceName ?? null,
-    teamId: doc.teamId ?? null,
-    connectedAt: doc.createdAt.toISOString(),
-    status: doc.reconnectRequiredAt ? 'reconnect_required' : 'connected',
-  }))
+  return docs
+    .filter((doc) => doc.provider !== CUSTOM_MCP_PROVIDER)
+    .map((doc) => ({
+      id: doc._id.toHexString(),
+      provider: doc.provider as PersonalCredentialProvider,
+      login: doc.login,
+      workspaceName: doc.workspaceName ?? null,
+      teamId: doc.teamId ?? null,
+      connectedAt: doc.createdAt.toISOString(),
+      status: doc.reconnectRequiredAt ? 'reconnect_required' : 'connected',
+    }))
 }
 
 export async function startPersonalCredentialOAuth(
@@ -83,6 +86,7 @@ export async function startPersonalCredentialOAuth(
   provider: PersonalCredentialProvider,
   requestedTeamId?: string,
 ): Promise<{ authorizeUrl: string; state: string }> {
+  if (provider === 'robinhood') return startRobinhoodOAuth(userId)
   const redirectUri = callbackUrl(provider)
   const state = randomBytes(24).toString('base64url')
   const expiresAt = new Date(Date.now() + PENDING_TTL_MS)
@@ -165,6 +169,7 @@ export async function stagePersonalCredentialOAuth(
   provider: PersonalCredentialProvider,
   state: string,
   code: string,
+  iss?: string,
 ): Promise<{ state: string; code: string }> {
   const pending = await personalCredentialPendingOAuth().findOneAndDelete({
     _id: state,
@@ -194,14 +199,16 @@ export async function stagePersonalCredentialOAuth(
     )
   }
   const staged =
-    pending.composioAccountId && teamId && membership && isTeamScoped(provider)
-      ? await stagedComposioConnection(
-          provider,
-          pending.composioAccountId,
-          { userId: pending.userId, teamId },
-          membership.team.name,
-        )
-      : await exchangeGrant(provider, pending, code, membership)
+    provider === 'robinhood'
+      ? await exchangeRobinhoodGrant(pending, code, iss)
+      : pending.composioAccountId && teamId && membership && isTeamScoped(provider)
+        ? await stagedComposioConnection(
+            provider,
+            pending.composioAccountId,
+            { userId: pending.userId, teamId },
+            membership.team.name,
+          )
+        : await exchangeGrant(provider, pending, code, membership)
   const claimCode = randomBytes(24).toString('base64url')
 
   await personalCredentialPendingOAuth().insertOne({
@@ -242,9 +249,11 @@ export async function claimPersonalCredential(
   }
   // Reconnecting replaces only the same account: its provider id, or for Composio (whose
   // connected-account id is new each time) its login. Another account of the member is kept.
-  const same = ready.staged.composioAccountId
-    ? { login: ready.staged.login, composioAccountId: { $exists: true } }
-    : { providerUserId: ready.staged.providerUserId }
+  // If Google's profile lookup failed, the shared placeholder is not an account identity.
+  const same =
+    ready.staged.composioAccountId && ready.staged.login !== 'Google account'
+      ? { login: ready.staged.login, composioAccountId: { $exists: true } }
+      : { providerUserId: ready.staged.providerUserId }
   const newId = new ObjectId()
   const previous = await personalCredentials().findOneAndUpdate(
     {
@@ -285,14 +294,5 @@ function sha256(value: string): string {
 }
 
 export { deleteAllPersonalCredentials, deletePersonalCredential } from './revoke'
-export {
-  ownPersonalCredentialOptions,
-  personalCredentialSubjectFor,
-  personalGithubToken,
-  personalOwnToken,
-  teamCredentialFor,
-  personalGoogleToken,
-  personalGoogleTokenOf,
-  personalLinearToken,
-} from './handout'
+export * from './handout'
 export type { PersonalToken } from './handout'

@@ -2,7 +2,8 @@ import Foundation
 
 /// The connector half of api.nuphos.ai: the aggregated inventory, the
 /// browser-based connect flows, and the token/credential binds. Every
-/// mutating call here is `ADMINISTRATOR`-only on the backend.
+/// mutating team call here is `ADMINISTRATOR`-only on the backend; the
+/// member's own accounts (`/personal-credentials`) are open to any member.
 enum ConnectorsAPI {
     /// `GET /teams/:id/connectors` — every bound connector in one round trip.
     static func inventory(token: String, teamId: String) async throws -> ConnectorInventory {
@@ -88,6 +89,26 @@ enum ConnectorsAPI {
         )
     }
 
+    /// `GET /personal-credentials` — every account the member connected, in any team.
+    static func personalCredentials(token: String) async throws -> [PersonalCredential] {
+        struct Response: Decodable { let credentials: [PersonalCredential] }
+        let response: Response = try await send("GET", "personal-credentials", token: token, body: Empty?.none)
+        return response.credentials
+    }
+
+    /// `DELETE /personal-credentials/:provider` — disconnects one account and revokes its grant.
+    static func deletePersonalCredential(token: String, account: PersonalCredential, teamId: String) async throws {
+        try await sendIgnoringResponse(
+            "DELETE", "personal-credentials/\(account.provider)", token: token, body: Empty?.none,
+            query: PersonalConnector.deleteQuery(account, teamId: teamId)
+        )
+    }
+
+    /// `GET /teams/:id/google-oauth-client` — whether the team can connect Google accounts yet.
+    static func teamGoogleClient(token: String, teamId: String) async throws -> TeamGoogleClient {
+        try await send("GET", "teams/\(teamId)/google-oauth-client", token: token, body: Empty?.none)
+    }
+
     // MARK: - Transport
 
     struct Empty: Encodable {}
@@ -107,23 +128,25 @@ enum ConnectorsAPI {
     /// For the binds and teardowns whose response the app never reads — several
     /// of them answer 204, which no decoder can turn into a value.
     static func sendIgnoringResponse<B: Encodable>(
-        _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval = 30
+        _ method: String, _ path: String, token: String, body: B?, query: [URLQueryItem] = [], timeout: TimeInterval = 30
     ) async throws {
-        _ = try await raw(method, path, token: token, body: body, timeout: timeout)
+        _ = try await raw(method, path, token: token, body: body, query: query, timeout: timeout)
     }
 
     private static func raw<B: Encodable>(
-        _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval
+        _ method: String, _ path: String, token: String, body: B?, query: [URLQueryItem] = [], timeout: TimeInterval
     ) async throws -> Data {
         try await StepUp.retrying(token: token) {
-            try await rawOnce(method, path, token: token, body: body, timeout: timeout)
+            try await rawOnce(method, path, token: token, body: body, query: query, timeout: timeout)
         }
     }
 
     private static func rawOnce<B: Encodable>(
-        _ method: String, _ path: String, token: String, body: B?, timeout: TimeInterval
+        _ method: String, _ path: String, token: String, body: B?, query: [URLQueryItem], timeout: TimeInterval
     ) async throws -> Data {
-        var request = URLRequest(url: NuphosAPI.baseURL(for: token).appending(path: path))
+        var url = NuphosAPI.baseURL(for: token).appending(path: path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

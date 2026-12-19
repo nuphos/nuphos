@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -57,13 +58,19 @@ test('bearer-only Nuphos MCP servers are bridged only when credential files exis
     name: 'nuphos-tools',
     command: '/node',
     args: ['/opt/nuphos-runtime/mcp-http-bridge.mjs', 'http://backend/nuphos-tools'],
-    env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: '/c' }],
+    env: [
+      { name: 'OPENAB_CREDENTIALS_DIR', value: '/c' },
+      { name: 'NODE_USE_ENV_PROXY', value: '1' },
+    ],
   })
   assert.deepEqual(bridgedNuphos, {
     name: 'nuphos',
     command: '/node',
     args: ['/opt/nuphos-runtime/mcp-http-bridge.mjs', 'http://backend/nuphos'],
-    env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: '/c' }],
+    env: [
+      { name: 'OPENAB_CREDENTIALS_DIR', value: '/c' },
+      { name: 'NODE_USE_ENV_PROXY', value: '1' },
+    ],
   })
   // Backend-proxied custom MCP servers keep HTTP/SSE directly instead of the JSON-only bridge.
   assert.equal(homelab, servers[2])
@@ -165,6 +172,45 @@ test('the MCP bridge answers a call whose keepalive stream ends without JSON', a
   ])
 })
 
+test('the MCP bridge never sends a call on a connection the backend may have dropped', async () => {
+  // Like a backend or proxy that closed an idle connection: a socket answers once, then resets.
+  const server = createNetServer((socket) => {
+    let received = ''
+    let answered = false
+    socket.on('data', (chunk) => {
+      if (answered) return socket.resetAndDestroy()
+      received += chunk
+      const [head, sent = ''] = received.split('\r\n\r\n')
+      if (sent.length < Number(/content-length: (\d+)/i.exec(head)?.[1] ?? Infinity)) return
+      answered = true
+      const body = JSON.stringify({ jsonrpc: '2.0', id: JSON.parse(sent).id, result: {} })
+      socket.write(
+        `HTTP/1.1 200 OK\r\ncontent-type: application/json\r\nconnection: keep-alive\r\ncontent-length: ${String(body.length)}\r\n\r\n${body}`,
+      )
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const url = new URL(`http://127.0.0.1:${String(server.address().port)}/mcp`)
+  const written = []
+
+  try {
+    for (const id of [1, 2]) {
+      await relay(`{"jsonrpc":"2.0","id":${String(id)},"method":"tools/call"}`, {
+        url,
+        env: {},
+        write: (m) => written.push(m),
+      })
+    }
+  } finally {
+    server.close()
+  }
+
+  assert.deepEqual(written, [
+    { jsonrpc: '2.0', id: 1, result: {} },
+    { jsonrpc: '2.0', id: 2, result: {} },
+  ])
+})
+
 test('the MCP bridge logs each call it relays by structure only', async () => {
   const logged = []
   const options = {
@@ -196,6 +242,144 @@ test('the MCP bridge logs each call it relays by structure only', async () => {
       { event: 'end', ids: [2], method: 'tools/call', status: 401, bytes: 2, outcome: 'error' },
     ],
   )
+})
+
+const bridgeFile = fileURLToPath(new URL('../image/mcp-http-bridge.mjs', import.meta.url))
+
+// A stand-in Nuphos MCP endpoint. It answers whatever URL it is asked for, so it also
+// stands in for a forward proxy in front of a backend only the proxy can reach.
+async function listen(t, handler) {
+  const server = createServer(handler)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  return `http://127.0.0.1:${server.address().port}`
+}
+
+const answerMcp = (seen) => (request, response) => {
+  let body = ''
+  request.on('data', (chunk) => (body += chunk))
+  request.on('end', () => {
+    seen.push({ url: request.url, authorization: request.headers.authorization })
+    const { id } = JSON.parse(body)
+    response.setHeader('content-type', 'application/json')
+    response.end(JSON.stringify({ jsonrpc: '2.0', id, result: { tools: [] } }))
+  })
+}
+
+/** Runs the bridge as an MCP client starts it: only the command, args and env it was given. */
+function startBridge({ command, args, env }) {
+  const child = spawn(command, args, {
+    env: Object.fromEntries(env.map(({ name, value }) => [name, value])),
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
+  const answer = new Promise((resolve) => {
+    let out = ''
+    child.stdout.on('data', (chunk) => {
+      out += chunk
+      if (out.includes('\n')) resolve(JSON.parse(out.split('\n')[0]))
+    })
+    child.on('exit', (code) => resolve({ exited: code }))
+  })
+  child.stdin.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n')
+  return { answer, stop: () => child.kill() }
+}
+
+test('the MCP bridge carries how the computer reaches the backend', () => {
+  const env = {
+    OPENAB_CREDENTIALS_DIR: '/c',
+    ELECTRON_RUN_AS_NODE: '1',
+    HTTPS_PROXY: 'http://proxy.example:8080',
+    no_proxy: 'localhost',
+    NODE_EXTRA_CA_CERTS: '/ca.pem',
+    HOME: '/home/someone',
+    NUPHOS_TOKEN: 'never-passed',
+  }
+  const [bridged] = nuphosBridgeMcpServers([http('nuphos-tools', 'Bearer spawn')], env, '/node')
+
+  assert.deepEqual(bridged.env, [
+    { name: 'OPENAB_CREDENTIALS_DIR', value: '/c' },
+    { name: 'NODE_USE_ENV_PROXY', value: '1' },
+    { name: 'ELECTRON_RUN_AS_NODE', value: '1' },
+    { name: 'NODE_EXTRA_CA_CERTS', value: '/ca.pem' },
+    { name: 'HTTPS_PROXY', value: 'http://proxy.example:8080' },
+    { name: 'no_proxy', value: 'localhost' },
+  ])
+})
+
+test('the MCP bridge leaves out a proxy Node could not start with', () => {
+  const env = {
+    OPENAB_CREDENTIALS_DIR: '/c',
+    HTTPS_PROXY: 'proxy.example:3128',
+    http_proxy: 'http://user:pass@[bad',
+    HTTP_PROXY: 'https://proxy.example:8443',
+    NO_PROXY: 'localhost',
+  }
+  const [bridged] = nuphosBridgeMcpServers([http('nuphos-tools', 'Bearer spawn')], env, '/node')
+
+  assert.deepEqual(bridged.env, [
+    { name: 'OPENAB_CREDENTIALS_DIR', value: '/c' },
+    { name: 'NODE_USE_ENV_PROXY', value: '1' },
+    { name: 'HTTP_PROXY', value: 'https://proxy.example:8443' },
+    { name: 'NO_PROXY', value: 'localhost' },
+  ])
+})
+
+test('the MCP bridge takes ALL_PROXY for a scheme with no proxy of its own', () => {
+  const bridgeEnv = (env) =>
+    nuphosBridgeMcpServers(
+      [http('nuphos-tools', 'Bearer spawn')],
+      { OPENAB_CREDENTIALS_DIR: '/c', ...env },
+      '/node',
+    )[0].env.slice(2)
+
+  assert.deepEqual(
+    bridgeEnv({ all_proxy: 'http://all.example:7890', HTTPS_PROXY: 'http://proxy.example:8080' }),
+    [
+      { name: 'HTTPS_PROXY', value: 'http://proxy.example:8080' },
+      { name: 'HTTP_PROXY', value: 'http://all.example:7890' },
+    ],
+  )
+  assert.deepEqual(bridgeEnv({ ALL_PROXY: 'http://all.example:7890', HTTPS_PROXY: 'proxy:3128' }), [
+    { name: 'HTTPS_PROXY', value: 'http://all.example:7890' },
+    { name: 'HTTP_PROXY', value: 'http://all.example:7890' },
+  ])
+  assert.deepEqual(bridgeEnv({ ALL_PROXY: 'socks5://127.0.0.1:7890' }), [])
+})
+
+test('the MCP bridge reaches the backend through the proxy it is given', async (t) => {
+  const seen = []
+  const proxy = await listen(t, answerMcp(seen))
+  const credentials = credentialsDir('turn-1')
+  // A host only the proxy can reach.
+  const [server] = nuphosBridgeMcpServers(
+    [{ ...http('nuphos-tools', 'Bearer spawn'), url: 'http://nuphos-backend.invalid/mcp' }],
+    { OPENAB_CREDENTIALS_DIR: credentials, HTTP_PROXY: proxy },
+    process.execPath,
+  )
+  const bridge = startBridge({ ...server, args: [bridgeFile, server.args[1]] })
+  t.after(bridge.stop)
+
+  assert.deepEqual(await bridge.answer, { jsonrpc: '2.0', id: 1, result: { tools: [] } })
+  assert.deepEqual(seen, [
+    { url: 'http://nuphos-backend.invalid/mcp', authorization: 'Bearer turn-1' },
+  ])
+})
+
+test('the MCP bridge starts when its path goes through a symlink', async (t) => {
+  const seen = []
+  const backend = await listen(t, answerMcp(seen))
+  const dir = mkdtempSync(join(tmpdir(), 'nuphos-bridge-link-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  symlinkSync(dirname(bridgeFile), join(dir, 'runtime'))
+  const credentials = credentialsDir('turn-1')
+  const bridge = startBridge({
+    command: process.execPath,
+    args: [join(dir, 'runtime', 'mcp-http-bridge.mjs'), `${backend}/mcp`],
+    env: [{ name: 'OPENAB_CREDENTIALS_DIR', value: credentials }],
+  })
+  t.after(bridge.stop)
+
+  assert.deepEqual(await bridge.answer, { jsonrpc: '2.0', id: 1, result: { tools: [] } })
 })
 
 test('every bash, nested ones included, reads the current conversation token', () => {

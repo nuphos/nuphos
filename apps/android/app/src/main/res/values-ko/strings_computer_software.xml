@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="software_update">업데이트</string>
+    <string name="software_updating">업데이트 중…</string>
+    <string name="software_entry">소프트웨어</string>
+    <string name="software_on_this_computer">이 컴퓨터의 소프트웨어</string>
+    <string name="software_runtime">Nuphos 런타임</string>
+    <string name="software_installing">%1$s 설치 중…</string>
+    <string name="software_couldnt_update">업데이트할 수 없음</string>
+    <string name="software_updated_version">%1$s · 업데이트됨</string>
+    <string name="software_up_to_date">최신 상태</string>
+    <string name="software_retry">다시 시도</string>
+    <string name="software_restarting_nuphos">업데이트 및 다시 시작 중…</string>
+    <string name="software_restarting_nuphos_body">%1$s의 작업은 다시 연결될 때까지 기다립니다.</string>
+    <string name="software_restarting_cli">%1$s 다시 시작 중…</string>
+    <string name="software_restarting_cli_body">%2$s의 %1$s 작업은 돌아올 때까지 기다립니다. 다른 작업은 중단되지 않습니다.</string>
+    <string name="software_failed">%1$s을(를) 업데이트할 수 없음</string>
+    <string name="software_failed_body">%1$s은(는) 여전히 %2$s입니다. 다른 CLI, Nuphos, 다른 CLI의 작업에는 영향이 없습니다. 다시 시도하세요.</string>
+    <string name="software_cli_updated">%1$s 업데이트됨</string>
+    <string name="software_cli_updated_body">멈춘 %1$s 작업을 이어가려면 메시지를 보내세요. 새 작업은 %2$s을(를) 사용합니다.</string>
+    <string name="software_up_to_date_body">Nuphos와 CLI가 최신 버전입니다.</string>
+    <string name="software_restarts_only">%1$s만 다시 시작합니다.</string>
+    <string name="software_restarts_only_others">%1$s만 다시 시작합니다. %2$s와(과) 그 작업은 계속 실행됩니다.</string>
+    <string name="software_footnote">CLI 하나를 업데이트하면 그 CLI만 다시 시작되며 그 CLI의 실행 중인 작업만 멈춥니다. Nuphos 런타임은 Nuphos를 다시 시작하고 %1$s에서 실행 중인 모든 작업을 멈춥니다.</string>
+    <string name="software_confirm_runtime_title">Nuphos 런타임을 업데이트할까요?</string>
+    <string name="software_confirm_title">%1$s을(를) 업데이트할까요?</string>
+    <string name="software_confirm_runtime">%2$s을(를) 설치하기 위해 지금 %1$s에서 Nuphos를 다시 시작합니다. 그곳에서 실행 중인 모든 작업이 그 자리에서 멈춥니다. 멈춘 작업을 이어가려면 메시지를 보내세요. CLI는 바뀌지 않습니다.</string>
+    <string name="software_confirm_cli">%3$s을(를) 설치하기 위해 지금 %2$s에서 %1$s을(를) 다시 시작합니다. 실행 중인 %4$s 작업은 그 자리에서 멈추고 다른 작업은 계속 실행됩니다. 멈춘 작업을 이어가려면 메시지를 보내세요.</string>
+    <string name="software_update_and_restart">업데이트 후 다시 시작</string>
+</resources>

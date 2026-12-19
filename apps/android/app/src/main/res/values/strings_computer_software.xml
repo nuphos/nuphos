@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A computer's software sheet, word for word as iOS's Localizable.xcstrings (#7042). -->
+<resources>
+    <string name="software_update">Update</string>
+    <string name="software_updating">Updating…</string>
+    <string name="software_entry">Software</string>
+    <string name="software_on_this_computer">Software on this computer</string>
+    <string name="software_runtime">Nuphos runtime</string>
+    <string name="software_installing">Installing %1$s…</string>
+    <string name="software_couldnt_update">Couldn\'t update</string>
+    <string name="software_updated_version">%1$s · Updated</string>
+    <string name="software_up_to_date">Up to date</string>
+    <string name="software_retry">Retry</string>
+    <string name="software_restarting_nuphos">Updating, restarting…</string>
+    <string name="software_restarting_nuphos_body">Tasks on %1$s wait until it reconnects.</string>
+    <string name="software_restarting_cli">Restarting %1$s…</string>
+    <string name="software_restarting_cli_body">%1$s Tasks on %2$s wait until it is back. Other Tasks are not interrupted.</string>
+    <string name="software_failed">Couldn\'t update %1$s</string>
+    <string name="software_failed_body">%1$s is still %2$s. Other CLIs, Nuphos and Tasks on other CLIs were not affected. Try again.</string>
+    <string name="software_cli_updated">%1$s updated</string>
+    <string name="software_cli_updated_body">Send a message to continue a %1$s Task that stopped. New Tasks use %2$s.</string>
+    <string name="software_up_to_date_body">Nuphos and its CLIs are on the latest version.</string>
+    <string name="software_restarts_only">Restarts only %1$s.</string>
+    <string name="software_restarts_only_others">Restarts only %1$s. %2$s and their Tasks keep running.</string>
+    <string name="software_footnote">Updating one CLI restarts only that CLI: only its running Tasks stop. Nuphos runtime restarts Nuphos and stops every running Task on %1$s.</string>
+    <string name="software_confirm_runtime_title">Update Nuphos runtime?</string>
+    <string name="software_confirm_title">Update %1$s?</string>
+    <string name="software_confirm_runtime">Restarts Nuphos on %1$s now to install %2$s. Every Task running on it stops where it is. Send a message to continue a stopped Task. CLIs are not changed.</string>
+    <string name="software_confirm_cli">Restarts %1$s on %2$s now to install %3$s. A %4$s Task running now stops where it is; other Tasks keep running. Send a message to continue a stopped Task.</string>
+    <string name="software_update_and_restart">Update and restart</string>
+</resources>

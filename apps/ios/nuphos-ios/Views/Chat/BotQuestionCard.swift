@@ -113,9 +113,12 @@ struct BotQuestionCard: View {
         if question.choices != nil {
             QuestionOptions(form: $form, typed: question.typed, onSubmit: onAnswer) { dismiss }
         } else {
-            let connect = QuestionConnect(questions: questions, question: question, height: wide ? 40 : 44, size: 15, fill: !wide)
             VStack(alignment: .leading, spacing: 8) {
-                connect
+                if question.signsInOnDesktop {
+                    QuestionDesktopSignIn()
+                } else {
+                    QuestionConnect(questions: questions, question: question, height: wide ? 40 : 44, size: 15, fill: !wide)
+                }
                 dismiss
             }
         }

@@ -36,6 +36,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'vantaIntegrationIds',
   'secureframeIntegrationIds',
   'resendIntegrationIds',
+  'monidIntegrationIds',
   'trelloIntegrationIds',
   'githubInstallationIds',
   'gitlabBindingIds',
@@ -45,6 +46,7 @@ const CREDENTIAL_ARRAY_KEYS = [
   'upstashAccountIds',
   'cloudflareAccountIds',
   'instaboxAccountIds',
+  'managedConnectorIds',
   'personalCredentialIds',
   'mcpServerIds',
 ] as const satisfies readonly CredentialArrayKey[]

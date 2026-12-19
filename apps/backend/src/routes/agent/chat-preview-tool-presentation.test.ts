@@ -8,7 +8,6 @@ import {
   TOOL_PRESENTATION_FRAME,
 } from '@/lib/claude-code-preview/preview-tool-presentation'
 import { toolModuleFromAiSdkTools } from '@/lib/claude-code-preview/preview-tools/ai-sdk-adapter'
-import { DISPATCH_TOOL } from '@/lib/claude-code-preview/preview-tools/antigravity-dispatcher'
 import { createPreviewAssistantPartAccumulator } from '@/lib/claude-code-preview/preview-transcript'
 
 import { createPreviewToolLog } from './chat-preview-tool-log'
@@ -25,17 +24,17 @@ const artifact = {
   content: '<html><body>Synthetic</body></html>',
 }
 
-// How a runtime that cannot name an MCP tool in its title starts a render_artifact call.
-// Antigravity declares one dispatcher instead of the tools (#5108) and wraps a call the
-// same way codex-acp does, so both have to read as the tool that ran, not as the wrapper.
+// How a runtime that does not name an MCP tool Claude Code's way starts a render_artifact
+// call. codex-acp and Antigravity each wrap the arguments in their own form, so both have
+// to read as the tool that ran, not as the wrapper.
 const wrappedCalls = {
   'codex-acp': {
     title: 'mcp.nuphos-tools.render_artifact',
     rawInput: { server: 'nuphos-tools', tool: 'render_artifact', arguments: artifact },
   },
-  'the Antigravity dispatcher': {
-    title: `mcp__nuphos-tools__${DISPATCH_TOOL}`,
-    rawInput: { tool: 'render_artifact', arguments: artifact },
+  Antigravity: {
+    title: 'MCP Tool render_artifact',
+    rawInput: { ServerName: 'nuphos-tools', ToolName: 'render_artifact', Arguments: artifact },
   },
 }
 

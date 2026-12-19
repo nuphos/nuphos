@@ -237,7 +237,7 @@ describe('GitHub installation flow', () => {
   })
 
   test('keeps the share choice from the ticket through the install redirect', async () => {
-    const sh = { mode: 'private' as const, memberIds: [] }
+    const sh = { mode: 'private' as const }
     const ticket = signInstallFlowState({ t: TEAM.toHexString(), u: ADMIN, sh })
     const install = await app.request(`/github-app/install?ticket=${ticket}`)
     const state = new URL(install.headers.get('location') ?? '').searchParams.get('state') ?? ''

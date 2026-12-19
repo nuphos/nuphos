@@ -52,6 +52,10 @@ export type TriggerRunParams = {
   channelIds?: string[]
   /** Only channel posts started this turn: its end is not pushed to the owner. */
   channelWoken?: boolean
+  /** Only Trigger fires started this turn: a plain finish is not pushed to the owner. */
+  triggerWoken?: boolean
+  /** No message in the turn came from a person or a human answer. */
+  internalWoken?: boolean
 }
 
 export type AgentRunOutcome = {
@@ -134,4 +138,32 @@ export function installTurnRunner(fake: Partial<TurnRunner>): void {
 
 export function resetTurnRunner(): void {
   overrides = undefined
+}
+
+const HUMAN_WAKE_SENDERS = new Set([
+  'nuphos:decision',
+  'nuphos:browser',
+  'nuphos:credentials',
+  'nuphos:fallback',
+])
+
+/**
+ * Whether a queued turn message came from a person (a direct user prompt, an Inbox
+ * decision answer, a browser hand-back, a credential selection, or a runtime-fallback
+ * continuation of the owner's interrupted turn) rather than an internal background wake
+ * (sub-task report, Trigger, scheduled work, resource webhook).
+ */
+export function isHumanWake(message: {
+  answers?: unknown
+  metadata?: { sender?: { type?: string; id?: string } }
+}): boolean {
+  const sender = message.metadata?.sender
+
+  return (
+    Boolean(message.answers) ||
+    sender?.type === 'user' ||
+    (sender?.type === 'system' &&
+      typeof sender.id === 'string' &&
+      HUMAN_WAKE_SENDERS.has(sender.id))
+  )
 }

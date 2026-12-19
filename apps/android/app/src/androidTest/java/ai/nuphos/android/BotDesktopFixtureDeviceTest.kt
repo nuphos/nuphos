@@ -553,7 +553,7 @@ class BotDesktopFixtureDeviceTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         capture("6-bot-own-task")
         compose.onNodeWithContentDescription(inst.targetContext.getString(R.string.chat_task_actions)).performClick()
-        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_share)).assertDoesNotExist()
+        compose.onNodeWithText(inst.targetContext.getString(R.string.chat_share_add_people)).assertDoesNotExist()
         // This deep-link fixture did not load the Bots catalog: archive stays disabled rather than using the Task endpoint.
         compose.onNodeWithText(inst.targetContext.getString(R.string.chat_menu_archive)).assertIsNotEnabled()
         androidx.test.espresso.Espresso.pressBack()

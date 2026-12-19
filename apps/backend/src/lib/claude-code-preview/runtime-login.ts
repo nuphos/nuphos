@@ -1,6 +1,6 @@
 import { parseLocalRuntimeId } from '@/lib/agent/devices/local-runtime/address'
 import { commitLocalAgentInstance } from '@/lib/agent/devices/local-runtime/instances'
-import { requireAgentSignInAccess } from '@/lib/agent/devices/manage-access'
+import { requireDeviceUse } from '@/lib/agent/devices/manage-access'
 import { settleSignInRequests } from '@/lib/agent/sign-in-settle'
 import { AppError } from '@/lib/errors'
 
@@ -21,6 +21,7 @@ import {
 
 import type { SignerDeps } from './runtime-login-signer'
 import type { RuntimeLoginFrame } from './runtime-login-step'
+import type { UpdateFilter } from 'mongodb'
 import type { RuntimeLoginDoc, RuntimeLoginStatus } from './runtime-login-store'
 
 const running = new Map<string, AbortController>()
@@ -47,7 +48,7 @@ async function requireLocalLoginAccess(teamId: string, runtimeId: string, userId
 
   if (ref) {
     if (!userId) throw new AppError(404, 'runtime_not_found', 'Agent is not available')
-    const device = await requireAgentSignInAccess(userId, teamId, ref.deviceId)
+    const device = await requireDeviceUse(userId, teamId, ref.deviceId)
 
     if (device.userId !== ref.userId)
       throw new AppError(404, 'runtime_not_found', 'Agent is not available')
@@ -145,7 +146,7 @@ export async function performRuntimeLogin<Target>(
           throw new AppError(422, 'runtime_login_failed', frame.message)
         else {
           // Each step replaces the one before it and takes a fresh answer.
-          const update =
+          const update: UpdateFilter<RuntimeLoginDoc> =
             frame.type === 'installing'
               ? { $set: { installing: true as const } }
               : frame.type === 'step'
@@ -160,6 +161,9 @@ export async function performRuntimeLogin<Target>(
                         ? { authorizationUrl: frame.url }
                         : { verificationUri: frame.verificationUri, userCode: frame.userCode }),
                     },
+                    // A page after a question (Antigravity asks how to sign in first) replaces it
+                    // and takes a fresh answer, so the question's answer no longer counts as sent.
+                    $unset: { step: '' as const, codeSubmitted: '' as const },
                   }
 
           updates = updates

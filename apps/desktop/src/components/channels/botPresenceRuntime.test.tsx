@@ -2,113 +2,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { memberPresenceNote } from '../agent/presenceReason'
-
-import { failedReplyNotice, offlineMembers, offlineNotice } from './botPresenceRuntime'
-
-import type { ChannelAgent } from '../../api/agent-types'
-
-type Offline = Extract<NonNullable<ChannelAgent['presence']>, { state: 'offline' }>
+import { failedReplyNotice } from './botPresenceRuntime'
 
 const noop = () => null
-const bot = (title: string, presence: ChannelAgent['presence'], ownerId = 'o'): ChannelAgent => ({
-  sessionId: title.toLowerCase(),
-  title,
-  ownerId,
-  ...(presence ? { presence } : {}),
-})
-const out = (
-  reason: Offline['reason'],
-  message?: string,
-  action?: Offline['action'],
-): ChannelAgent['presence'] => ({
-  state: 'offline',
-  reason,
-  ...(message ? { message } : {}),
-  ...(action ? { action } : {}),
-})
-
-test('a group chat reports a member Bot that cannot reply for any reason, not only an offline computer', () => {
-  const reasons = [
-    'owner_removed',
-    'runtime_deleted',
-    'runtime_disabled',
-    'computer_offline',
-    'sign_in_required',
-    'usage_limit',
-  ] as const
-
-  for (const reason of reasons) {
-    const notice = offlineNotice([bot('Scribe', out(reason))])
-
-    assert.ok(notice?.text.startsWith('Scribe: '), `${reason}: ${notice?.text}`)
-  }
-  assert.equal(offlineNotice([bot('Atlas', { state: 'busy' })]), undefined)
-  assert.deepEqual(
-    offlineMembers([bot('Atlas', { state: 'online' }), bot('Atlas2', undefined)]).length,
-    0,
-  )
-})
-
-test("a member Bot's notice is the backend's one sentence, with no fix when none is offered", () => {
-  const notice = offlineNotice(
-    [bot('Scribe', out('computer_offline', 'The Bot’s computer is offline.', 'none'))],
-    noop,
-  )
-
-  assert.equal(notice?.text, 'Scribe: The Bot’s computer is offline.')
-  assert.equal(notice?.kind, 'offline')
-  assert.equal(notice?.action, null)
-})
-
-test("the fix the backend offers opens the Bot's details", () => {
-  const opened: string[] = []
-  const notice = offlineNotice(
-    [bot('Scribe', out('sign_in_required', 'Signed out.', 'sign_in'), 'me')],
-    (id) => opened.push(id),
-  )
-
-  assert.equal(notice?.kind, 'signIn')
-  assert.equal(notice?.action?.label, 'Sign in again')
-  notice?.action?.run()
-  assert.deepEqual(opened, ['scribe'])
-
-  const gone = offlineNotice(
-    [bot('Scribe', out('runtime_deleted', 'Deleted.', 'switch_runtime'), 'me')],
-    noop,
-  )
-
-  assert.equal(gone?.action?.label, 'Switch runtime')
-  assert.equal(gone?.text, 'Scribe: Deleted.')
-})
-
-test('an older backend offers no fix, and its Bot still gets a sentence', () => {
-  const notice = offlineNotice([bot('Scribe', out('sign_in_required'), 'me')], noop)
-
-  assert.equal(notice?.text, 'Scribe: This Bot can’t reply right now.')
-  assert.equal(notice?.action, null)
-})
-
-test('several Bots that cannot reply are all named with their state', () => {
-  const notice = offlineNotice(
-    [
-      bot('Atlas', { state: 'online' }),
-      bot('Scribe', out('computer_offline')),
-      bot('Quill', out('usage_limit')),
-    ],
-    noop,
-  )
-
-  assert.equal(notice?.text, 'Scribe (Offline) and Quill (Out of usage) can’t reply right now.')
-  assert.equal(notice?.action, null)
-})
-
-test('the composer and the Share card say the same sentence', () => {
-  const agents = [bot('Scribe', out('computer_offline', 'The Bot’s computer is offline.'))]
-
-  assert.equal(offlineNotice(agents, noop)?.text, 'Scribe: The Bot’s computer is offline.')
-  assert.equal(memberPresenceNote(agents)({ id: 'scribe' }), 'The Bot’s computer is offline.')
-})
 
 // #7045: a Bot's own chat said nothing when its reply failed; only the sidebar's mark did.
 const failed = (message: string | undefined, extra: object = {}) => ({
@@ -135,12 +31,47 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       'The model isn’t available',
     ],
     ['spawn /usr/local/bin/claude ENOENT', 'The runtime couldn’t start'],
+    [
+      '**Agent Output**\nError: Standalone server exited before reporting readiness\n    at <anonymous> (B:/~BUN/root/chunk-6ba1690c.js:2:1020)',
+      'The runtime couldn’t start',
+    ],
     ["Internal error: You've hit your 5-hour limit · resets 3pm", 'Usage limit reached'],
+    // As production relayed them: OpenCode's free tier, Codex's workspace and an OpenRouter balance.
+    [
+      'Internal error: The model provider refused the request: Free usage exceeded, subscribe to Go',
+      'Usage limit reached',
+    ],
+    [
+      '**Internal Error** (code: -32603)\nInternal error\n> Your workspace is out of credits. Add credits to continue.',
+      'Usage limit reached',
+    ],
+    [
+      'Internal error: This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1000.',
+      'Usage limit reached',
+    ],
+    [
+      "Internal error: Prompt tokens limit exceeded: 42000 > 12000. To increase, visit https://openrouter.ai/workspaces/example-workspace/keys/0123456789abcdef and adjust the key's total limit",
+      'Usage limit reached',
+    ],
+    [
+      'Internal error: The model provider refused the request: Prompt tokens limit exceeded: 42000 > 12000.',
+      'Usage limit reached',
+    ],
+    // DeepSeek Harness failing a turn on a spent DeepSeek balance; the request id is a stand-in.
+    [
+      '**Internal Error** (code: -32603)\nInternal error: turn failed: Insufficient Balance (request_id: 00000000-0000-4000-8000-000000000000)',
+      'Usage limit reached',
+    ],
     [
       '**Internal Error** (code: -32603) Internal error > unexpected status 401 Unauthorized: Incorrect API key provided: sk-inval***-key., url: https://api.openai.com/v1/responses',
       'The API key or sign-in was rejected',
     ],
     ['Authentication required', 'The API key or sign-in was rejected'],
+    // DeepSeek Harness with no API key for the provider route it was set to use.
+    [
+      '**Internal Error** (code: -32603)\nInternal error: turn failed: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment',
+      'The API key or sign-in was rejected',
+    ],
     // Anything else is not guessed at, and its text stays out of the chat.
     ['upstream request req_123 failed at https://proxy.internal', 'Something went wrong'],
     ['model gpt-x: tool use not supported', 'Something went wrong'],

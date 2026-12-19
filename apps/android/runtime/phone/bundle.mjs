@@ -33,12 +33,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import {
-  hasBridgeEnv,
-  patchBridgeEntry,
-  patchBridgeEnv,
-  patchCodexAppServer,
-} from './bundle-patches.mjs'
+import { patchCodexAppServer } from './bundle-patches.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const runtimeDir = dirname(here)
@@ -88,16 +83,6 @@ export function patchRuntime(rt) {
     join(codex, 'node_modules/@agentclientprotocol/codex-acp/dist/index.js'),
     patchCodexAppServer,
   )
-  patchFile(join(codex, 'mcp-http-bridge.mjs'), patchBridgeEntry)
-  let bridged = 0
-  for (const file of walk(codex)) {
-    if (!/\.(m|c)?js$/.test(file)) continue
-    const source = readFileSync(file, 'utf8')
-    if (!hasBridgeEnv(source)) continue
-    writeFileSync(file, patchBridgeEnv(source, file))
-    bridged++
-  }
-  if (bridged === 0) throw new Error('Phone bundle patch: no MCP bridge env in the Codex adapter')
 }
 
 /** The Apache-2.0 terms from the repository LICENSE, without its copyright appendix. */

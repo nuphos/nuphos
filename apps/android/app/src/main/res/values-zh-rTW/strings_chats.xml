@@ -2,6 +2,7 @@
     <string name="chats_question_credentials_and">%1$s 和 %2$s</string>
     <string name="chats_question_use_own">使用你自己的 %1$s</string>
     <string name="chats_question_choose_credentials">選擇憑證</string>
+    <string name="chats_question_desktop_sign_in">請在 Nuphos Desktop 中完成登入。</string>
     <string name="chats_question_other">其他…</string>
     <string name="chats_question_reply">回覆…</string>
     <string name="chats_question_send_failed">無法傳送訊息 · %1$s</string>
@@ -61,7 +62,6 @@
     <string name="chats_question_dismiss_reason">理由（選填）</string>
     <string name="chats_empty_bot_body">你可以在這裡和 %1$s 一起完成工作。聊聊你需要什麼協助，一起建立適合你的工作方式。</string>
     <string name="chats_empty_bot_start">你也可以先告訴 %1$s，你想做些什麼。</string>
-    <string name="chats_bot_computer_offline">%1$s 的電腦離線。</string>
     <string name="chats_presence_online">線上</string>
     <string name="chats_presence_busy">忙碌中</string>
     <string name="chats_presence_offline">離線</string>
@@ -115,4 +115,6 @@
         <item quantity="other">%1$d 則新訊息</item>
     </plurals>
     <string name="chats_working_open">開啟任務</string>
+    <string name="chats_link_running_for">執行中 · %1$s</string>
+    <string name="chats_link_no_access">無法存取</string>
 </resources>

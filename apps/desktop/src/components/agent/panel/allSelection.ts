@@ -1,4 +1,6 @@
-import { allCredentialAccess } from './credentialAccess.ts'
+import { isExplicitOptInPersonal } from '../../../types/personal-credentials.ts'
+
+import { allCredentialAccess, usableMcpServerIds } from './credentialAccess.ts'
 import { usableDeviceIds } from './credentialSections.ts'
 
 import type { AgentCredentialOptions, AgentCredentialSelection } from '../../../api'
@@ -13,9 +15,20 @@ export function expandAll(
   if (!value.allCredentials && !value.allDevices) return value
   const { deviceIds: _devices, ...credentials } = allCredentialAccess(options)
 
+  const explicitPersonal = (value.personalCredentialIds ?? []).filter(isExplicitOptInPersonal)
+  const expandedCredentials = value.allCredentials
+    ? {
+        ...credentials,
+        mcpServerIds: usableMcpServerIds(options.mcpServers),
+        personalCredentialIds: [
+          ...new Set([...(credentials.personalCredentialIds ?? []), ...explicitPersonal]),
+        ],
+      }
+    : {}
+
   return {
     ...value,
-    ...(value.allCredentials ? credentials : {}),
+    ...expandedCredentials,
     ...(value.allDevices ? { deviceIds: usableDeviceIds(options.devices) } : {}),
   }
 }

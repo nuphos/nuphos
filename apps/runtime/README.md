@@ -90,8 +90,8 @@ until someone re-reviews the patch.
 
 | Path in the image                           | What it does                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.347), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
-| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.177.4), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
+| `/opt/nuphos-claude-agent-acp`              | Claude adapter (0.74.0, Agent SDK 0.3.352), patched to publish session state and to bridge HTTP MCP servers                                                                                                                                                                                                                                                    |
+| `/opt/nuphos-codex-acp`                     | Codex adapter (1.1.4, Codex CLI 0.179.0), patched for per-session instructions and environment, MCP bridging, and steering an active turn                                                                                                                                                                                                                      |
 | `/usr/local/bin/nuphos-runtime-start`       | The entrypoint: checks a password set in the environment and derives the operator key from it, points openab's console at a password file from an earlier version, lays out `/workspace` the way a provisioned pod does, then becomes openab                                                                                                                   |
 | `/etc/openab/config.toml`                   | The gateway config openab reads, so the container starts with nothing mounted; a mount at this path replaces it                                                                                                                                                                                                                                                |
 | `/opt/runtime-defaults.mjs`                 | Applies a model, reasoning effort and fast-mode default to a new session                                                                                                                                                                                                                                                                                       |
@@ -104,7 +104,7 @@ until someone re-reviews the patch.
 | `/opt/nuphos-runtime/opencode-login.mjs`    | Drives OpenCode's own server through every sign-in it offers: reports the provider, method and field choices, then an API key prompt or the provider's page, and passes back what the user picks, types or pastes                                                                                                                                              |
 | `/opt/nuphos-runtime/hermes-login.mjs`      | Drives `hermes auth add` for the provider and method the user picks: an API key on stdin, a device page and its code, or a page whose code is pasted back. Then makes that provider and its model Hermes's default                                                                                                                                             |
 | `/opt/nuphos-runtime/dsh-login.mjs`         | Signs DeepSeek Harness in with an API key or a DeepSeek account: boots the `acp` profile with a `--patch` overlay that swaps the ACP server for DSH's web server on loopback and `dsh-sign-in.mjs`, which asks DSH's own services to store the key or run the browser sign-in; the user pastes back the loopback address the browser lands on                  |
-| `/opt/nuphos-runtime/antigravity-login.mjs` | Runs the official `agy acp --login`: reports its Google authorize URL and passes the code or callback URL back over stdin; the CLI owns the credential store                                                                                                                                                                                                   |
+| `/opt/nuphos-runtime/antigravity-login.mjs` | Asks how to sign in (Google account, Gemini API key, Google Cloud); for a Google account runs the official `agy acp --login`: reports its Google authorize URL and passes the code or callback URL back over stdin; the CLI owns the credential store                                                                                                          |
 | `/opt/nuphos-runtime/claude-login.mjs`      | Drives `claude auth login`: reports the authorize URL, passes back the code the user pastes, and leaves the credential in `~/.claude`                                                                                                                                                                                                                          |
 | `/usr/local/bin/nuphos-sync-skills`         | Fetches the workspace's skill bundle and swaps it in atomically — pushed by the provisioner for a managed pod, run per session by `runtime-defaults.mjs` for a self-hosted one                                                                                                                                                                                 |
 | `/usr/local/bin/nuphos-seed-codex-auth`     | Seeds Codex credentials from a mounted secret, once per credential revision                                                                                                                                                                                                                                                                                    |
@@ -745,24 +745,28 @@ Cursor's `auth.json` (`~/.cursor` on macOS, `~/.config/cursor`
 elsewhere), CodeBuddy's `Tencent-Cloud.coding-copilot.info` under its data directory, and
 MiniMax Code's `auth-state.json` and `auth.json` under `~/.minimax/auth/prod/en/mcode-public`.
 Only a file the terminal has is linked, never copied, so a sign-in made from Nuphos stays in
-the runtime's home. Signing out from Nuphos removes the link, never the terminal's file, and
+the runtime's home. DeepSeek Harness takes its route from the `acp` profile, not the login, so a
+linked OpenCode Go or DeepSeek account login gets the profile overlay a sign-in from Nuphos
+writes (`dsh-auth.mjs`); a home's own login or an overlay Nuphos did not write is left as it is,
+and the runtime counts as signed in only when its login fits that route. Signing out from Nuphos removes the link, never the terminal's file, and
 leaves `.nuphos-no-terminal-login` in the home so the next refresh does not link it back; a
 sign-in made from Nuphos is then the runtime's own. Windows needs permission to create file
 symlinks (Developer Mode or an administrator); without it the runtime starts signed out.
 Pi is not shared: `pi-session.mjs` copies its `auth.json` into every conversation, so a token
 refresh there would spend the terminal's single-use refresh token. An added runtime
-and every runtime on a Box keep a login of their own. A login the CLI keeps in an OS keyring
+and every runtime on a computer from Nuphos keep a login of their own. A login the CLI keeps in an OS keyring
 or the macOS Keychain (Cursor's default on macOS, MiniMax Code's keyring store) is not a file
 and is not shared: sign in once from Nuphos, or set the CLI to its file store.
 
 ### Antigravity CLI
 
-The existing `antigravity` provider runs the official CLI, pinned to 1.5.4 in
-`image/tools/manifest.json`. This uses the urgent security-fix exception to the
-seven-day dependency wait: 1.5.3 fixed terminal-sandbox isolation issues, and
-1.5.4 is the minimum required for ACP turns that need a second permission
-approval and for preserving a reloaded/resumed session’s mode; older versions
-can hang those ordinary turns or silently reset their mode. It uses `agy acp --process-per-session`; the worker
+The existing `antigravity` provider runs the official CLI, pinned to 1.5.27 in
+`image/tools/manifest.json`. 1.5.4 is the minimum for ACP turns that need a
+second permission approval and for preserving a reloaded/resumed session’s mode;
+older versions can hang those ordinary turns or silently reset their mode. 1.5.26
+is the minimum for loading MCP tools lazily: `nuphos-tools` declares every tool
+under its own name, and older versions drop the tools that do not fit their
+declaration budget with no error. It uses `agy acp --process-per-session`; the worker
 flag is required for HTTP MCP servers. The explicit `--gemini-dir` flag keeps
 the runtime-owned CLI directory stable when a conversation changes HOME. The shim keeps Nuphos turns sequential,
 forwards the advertised ACP capabilities, and uses the same load/resume, cancel
@@ -791,8 +795,15 @@ Credentials, such as GKE Workload Identity. `GOOGLE_CLOUD_QUOTA_PROJECT` is
 optional. The baked config inherits exactly these variables, so a replacement
 `config.toml` needs the same `inherit_env`. No sign-in is needed then.
 
-To sign in with a Gemini Enterprise license seat (`GCP_GE_STANDARD` /
-`GCP_GE_PLUS`) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
+A runtime can also be signed in to a Gemini API key (or a gateway serving it) or a
+Google Cloud project from any client's Sign in: the first question is how to sign in.
+The answer is kept in one private file, `.nuphos/antigravity-provider.json` in the
+agent's home (a pasted service account key goes beside it in `.nuphos/antigravity-adc.json`),
+and the shim passes it to `agy` as the variables above, only to that process. A
+variable the runtime's own environment sets wins over the saved one.
+
+To sign in with a Gemini Enterprise license seat (Gemini Enterprise Standard /
+Gemini Enterprise Plus) instead of pay-as-you-go ADC, run the interactive `agy` CLI once
 in the runtime's own home directory with file-backed token storage enabled
 (`agy acp --login` and `agy login --no-browser` only support personal Google
 sign-in, and current `agy` releases no longer advertise ACP `oauth-business`).
@@ -815,7 +826,7 @@ boolean; failures report unknown, not signed out. Antigravity does not expose
 account usage through this integration. Native scheduling and autonomous wakeups
 are not guaranteed; use Nuphos triggers for durable scheduled work.
 
-Desktop hosts with Antigravity CLI 1.5.0 or newer can add it using the existing
+Desktop hosts with Antigravity CLI 1.5.26 or newer can add it using the existing
 New runtime menu. Nuphos discovers `agy` on PATH and in the standard local bin
 locations. Its native ACP adapter, login wrapper and model catalog reuse the
 existing host and device tunnel. Install and update the CLI with Google's own
@@ -826,7 +837,9 @@ instances need manual verification on each supported desktop platform. The
 account-free test suite covers the CLI protocol and lifecycle, not those provider
 services.
 
-Use CLI 1.5.4 or newer on desktop hosts to include the upstream security and ACP lifecycle fixes.
+Use CLI 1.5.26 or newer on desktop hosts to include the upstream ACP lifecycle fixes and lazy MCP tool loading.
+
+A computer's own Claude Code older than 2.1.326 cannot read MCP servers over stdin, which is how the Claude Agent SDK sends them. Desktop and `nuphos agent` still start it and offer the update; the adapter sends MCP servers on the command line (`mcpServersDelivery: 'argv'`) for that version, for a version that cannot be read or is a prerelease, and for runtime images whose operator sets `CLAUDE_CODE_EXECUTABLE`.
 
 Antigravity authentication boundary: on desktop hosts each added Antigravity runtime keeps
 its sign-in as a file in its own home, so one computer can run several independently

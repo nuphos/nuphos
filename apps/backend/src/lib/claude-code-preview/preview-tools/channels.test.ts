@@ -518,8 +518,39 @@ test('a teammate’s public Bot can be brought into a chat, a private one cannot
   })
 })
 
-async function openChat(input: Record<string, unknown>) {
-  const result = await tools('agent-a').channel_create?.({ label: 'x', name: 'Chat', ...input })
+test('asking the same teammate’s Bot again returns the one Bot DM (#7440)', async () => {
+  await seed('alice-public', { userId: 'alice', avatar: '01-ada', public: true })
+  const open = async () =>
+    (
+      content(
+        await tools('agent-a').channel_create?.({
+          label: 'x',
+          name: 'Hi',
+          agents: ['alice-public'],
+        }),
+      ) as { channelId: string }
+    ).channelId
+  const first = await open()
+
+  expect(await open()).toBe(first)
+  expect(
+    (await agentConversations().find({ kind: 'channel', botToBot: true }).toArray()).map(
+      (chat) => chat.sessionId,
+    ),
+  ).toEqual([first])
+  // A chat from before the marker, which no person spoke in, is the pair's one too.
+  await agentConversations().updateOne({ sessionId: first }, { $unset: { botToBot: '' } })
+  expect(await open()).toBe(first)
+  expect((await agentConversations().findOne({ sessionId: first }))?.botToBot).toBe(true)
+  // Two calls at once reach the same chat.
+  await agentConversations().deleteOne({ sessionId: first })
+  const both = await Promise.all([open(), open()])
+
+  expect(both[0]).toBe(both[1])
+})
+
+async function openChat(input: Record<string, unknown>, asking = 'agent-a') {
+  const result = await tools(asking).channel_create?.({ label: 'x', name: 'Chat', ...input })
 
   if ((result as { isError?: boolean }).isError) throw new Error(JSON.stringify(result))
 
@@ -542,8 +573,22 @@ test('a chat with a teammate’s Bot and a person is a group', async () => {
   })
 })
 
-test('a chat with only the owner’s own Bot stays a group', async () => {
-  expect(await openChat({ agents: ['agent-b'] })).toMatchObject({ group: true })
+test('the owner’s own two Bots have one Bot DM too, whichever asks (#7440)', async () => {
+  const open = async (asking: string, asked: string) =>
+    (await openChat({ agents: [asked] }, asking)) as { sessionId: string }
+
+  const first = await open('agent-a', 'agent-b')
+
+  expect(first).toMatchObject({ botToBot: true })
+  expect(first).not.toHaveProperty('group')
+  expect((await open('agent-b', 'agent-a')).sessionId).toBe(first.sessionId)
+  expect((await open('agent-a', 'agent-b')).sessionId).toBe(first.sessionId)
+})
+
+test('an own Bot with another Bot and a teammate stays a group', async () => {
+  await seed('agent-c', { avatar: '03-ada' })
+
+  expect(await openChat({ agents: ['agent-b', 'agent-c'] })).toMatchObject({ group: true })
 })
 
 test('channel_invite adds teammates and public Bots to a chat the agent is in', async () => {
@@ -1130,4 +1175,41 @@ test('a card whose post fails is withdrawn, not left pointing at nothing', async
   } finally {
     postAs.mockRestore()
   }
+})
+
+test('a post the Bot can no longer make fails and withdraws its card', async () => {
+  await seed(OWNER_CHAT, { kind: 'channel', agentSessionIds: ['agent-a'] })
+  // The Bot left between the membership check and the post.
+  const postAs = spyOn(channelChat, 'postAsAgent').mockResolvedValue(undefined)
+
+  try {
+    const result = await tools('agent-a').channel_post?.({
+      label: 'x',
+      channelId: OWNER_CHAT,
+      text: 'One question for you in the card below.',
+      decision: { category: 'preference', question: 'Open an issue?', body: 'For the follow-up.' },
+    })
+    const self = await agentConversations().findOne({ sessionId: 'agent-a' })
+
+    expect(result).toMatchObject({ isError: true })
+    expect(result).not.toMatchObject({ structuredContent: { posted: true } })
+    expect(self?.inputRequests ?? []).toHaveLength(0)
+  } finally {
+    postAs.mockRestore()
+  }
+})
+
+// A Bot woken in a chat replies with channel_post; looking it up first is a silent round trip.
+// A conversation in no chat keeps it deferred, out of its context.
+test('only channel_post is loaded up front in Claude Code, and only in a chat', () => {
+  const alwaysLoaded = (inChat: boolean) =>
+    channelToolModule(inChat)
+      .definitions.map(
+        (definition) => definition as { name: string; _meta?: Record<string, unknown> },
+      )
+      .filter((definition) => definition._meta?.['anthropic/alwaysLoad'] === true)
+      .map((definition) => definition.name)
+
+  expect(alwaysLoaded(true)).toEqual(['channel_post'])
+  expect(alwaysLoaded(false)).toEqual([])
 })

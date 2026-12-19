@@ -29,12 +29,11 @@ import type { RunningRuntime } from './openab-process.ts'
 import type { LocalAgentProvider } from './providers.ts'
 import type { SocketLike } from './tunnel-streams.ts'
 
-test('memory protection defaults to enabled, stopDocker defaults by machine ownership, and persists', async () => {
+test('memory protection defaults to enabled with stopDocker off on every computer, and persists', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'nuphos-mem-protect-'))
 
   try {
-    assert.deepEqual(readMemoryProtection(dir, false), { enabled: true, stopDocker: false })
-    assert.deepEqual(readMemoryProtection(dir, true), { enabled: true, stopDocker: true })
+    assert.deepEqual(readMemoryProtection(dir), { enabled: true, stopDocker: false })
     let notified = 0
     const forwarded: unknown[] = []
     const [status, instances] = withMemoryProtection(
@@ -45,8 +44,8 @@ test('memory protection defaults to enabled, stopDocker defaults by machine owne
         return { ok: true }
       },
       {
-        read: () => readMemoryProtection(dir, false),
-        write: (value) => writeMemoryProtection(dir, value, false),
+        read: () => readMemoryProtection(dir),
+        write: (value) => writeMemoryProtection(dir, value),
       },
       () => {
         notified++
@@ -69,7 +68,7 @@ test('memory protection defaults to enabled, stopDocker defaults by machine owne
     assert.deepEqual(forwarded, [{ method: 'other' }])
 
     writeFileSync(memoryProtectionFile(dir), '{broken')
-    assert.deepEqual(readMemoryProtection(dir, false), { enabled: true, stopDocker: false })
+    assert.deepEqual(readMemoryProtection(dir), { enabled: true, stopDocker: false })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

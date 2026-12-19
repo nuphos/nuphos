@@ -59,8 +59,6 @@ export const cloudflarePagesApi = {
   ) => window.api.atlasCreateCloudflareD1Database(teamId, accountId, input),
   atlasGetCloudflareD1Database: (teamId: string, accountId: string, databaseId: string) =>
     window.api.atlasGetCloudflareD1Database(teamId, accountId, databaseId),
-  atlasOpenCloudflareD1InDatabases: (teamId: string, accountId: string, databaseId: string) =>
-    window.api.atlasOpenCloudflareD1InDatabases(teamId, accountId, databaseId),
   atlasDeleteCloudflareD1Database: (teamId: string, accountId: string, databaseId: string) =>
     window.api.atlasDeleteCloudflareD1Database(teamId, accountId, databaseId),
   atlasListCloudflareD1Tables: (teamId: string, accountId: string, databaseId: string) =>

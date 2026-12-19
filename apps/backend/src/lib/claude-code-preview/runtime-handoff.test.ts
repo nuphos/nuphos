@@ -4,14 +4,16 @@ import '@/routes/agent'
 
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
 
-import { getLocalActiveAgentRun } from '@/lib/agent/run-admission'
+import { agentRuns, getLocalActiveAgentRun } from '@/lib/agent/run-admission'
 import { localRuntimeUrl } from '@/lib/agent/devices/local-runtime/address'
 import { runtimePresenceStore } from '@/lib/agent/devices/local-runtime/presence'
+import { RunHandoff } from '@/lib/lifecycle'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useDb } from '@/lib/test/doubles/db'
 import { useRedis } from '@/lib/test/doubles/redis'
 import { autonomous } from '@/routes/agent/chat-preview-autonomous-runs'
+import { createAgentRun, registerAgentRun } from '@/routes/agent/run-registry'
 
 import { registry, sessionsByConversation } from './agent-chat-registry'
 import { setClaudeCodeAutonomousUpdateHandler } from './agent-chat-runtime'
@@ -25,6 +27,7 @@ import {
   HANDOFF_SETTLE_MS,
   claimRuntimeHandoffs,
 } from './runtime-handoff-claim'
+import { noteAdoptedTriggerTurn, takeAdoptedTriggerTurn } from './runtime-handoff-store'
 
 import type { OpenAbSessionUpdate } from './openab-acp-client'
 import type { RuntimeHandoff } from './runtime-handoff'
@@ -682,4 +685,92 @@ test('an offline adoption failure logs which offline condition refused it', asyn
   } finally {
     logged.mockRestore()
   }
+})
+
+test('shutdown hands on a Trigger-only turn it let go of, with when that turn began', async () => {
+  const parked = Promise.resolve({ ...snapshot, state: 'active', phase: 'resume_disconnected' })
+
+  hold('trigger', parked)
+  hold('ended', parked)
+  hold('person', parked)
+  const letGo = createAgentRun('owner', 'trigger', 'st-trigger', undefined, { triggerWoken: true })
+  const ended = createAgentRun('owner', 'ended', 'st-ended', undefined, { triggerWoken: true })
+  const person = createAgentRun('owner', 'person', 'st-person')
+
+  letGo.turnStartedAt = 1000
+  for (const run of [letGo, ended, person]) registerAgentRun(run)
+  letGo.abortController.abort(new RunHandoff('backend shutdown'))
+  letGo.done = true
+  // A Trigger turn that finished before the drain says nothing about what runs next.
+  ended.done = true
+
+  expect(await publishRuntimeHandoffs()).toBe(3)
+  expect(JSON.parse(stored.get('team:trigger')!).triggerTurnSince).toBe(1000)
+  expect(JSON.parse(stored.get('team:ended')!).triggerTurnSince).toBeUndefined()
+  expect(JSON.parse(stored.get('team:person')!).triggerTurnSince).toBeUndefined()
+  for (const run of [letGo, ended, person]) {
+    run.releaseOwnership()
+    agentRuns.delete(run.key)
+  }
+})
+
+test('shutdown hands on a Trigger-only turn its reattached session has not carried on yet', async () => {
+  hold(
+    'reattached',
+    Promise.resolve({ ...snapshot, state: 'active', phase: 'resume_disconnected' }),
+  )
+  // The run its dropped connection closed; the rest of the turn has not spoken yet.
+  const lost = createAgentRun('owner', 'reattached', 'st-reattached', undefined, {
+    triggerWoken: true,
+  })
+
+  registerAgentRun(lost)
+  lost.done = true
+  noteAdoptedTriggerTurn({ conversationId: 'reattached', triggerTurnSince: 1000 })
+
+  expect(await publishRuntimeHandoffs()).toBe(1)
+  expect(JSON.parse(stored.get('team:reattached')!).triggerTurnSince).toBe(1000)
+  takeAdoptedTriggerTurn('reattached')
+  lost.releaseOwnership()
+  agentRuns.delete(lost.key)
+})
+
+test('the adopting replica carries a Trigger-only turn on quietly, until someone steers into it', async () => {
+  await adoptRuntimeHandoff({ ...handoff(Date.now()), triggerTurnSince: 1000 })
+  const carried = () => [...agentRuns.values()].find((run) => run.sessionId === 'conv' && !run.done)
+
+  emit({
+    kind: 'agent',
+    update: {
+      kind: 'runtime-state',
+      snapshot: { schemaVersion: 2, state: 'active', phase: 'working' },
+    },
+  })
+  emit({ kind: 'text', text: 'Checked.' })
+  await until(() => carried() !== undefined)
+
+  expect(carried()).toMatchObject({ runtimeOwned: true, triggerWoken: true, turnStartedAt: 1000 })
+
+  emit({ kind: 'agent', update: { kind: 'steering', id: 'steer-1', text: 'Check B too' } })
+  await until(() => carried()?.triggerWoken === undefined)
+
+  expect(carried()?.triggerWoken).toBeUndefined()
+
+  emit({
+    kind: 'agent',
+    update: { kind: 'runtime-state', snapshot: { schemaVersion: 2, state: 'idle', phase: 'idle' } },
+  })
+  await until(() => persisted.length > 0)
+})
+
+test('a new turn drops a handed-over Trigger turn the adopted session never carried on', () => {
+  noteAdoptedTriggerTurn({ ...handoff(Date.now()), triggerTurnSince: 1000 })
+  const run = createAgentRun('owner', 'conv', 'st-new-turn')
+
+  registerAgentRun(run)
+
+  expect(takeAdoptedTriggerTurn('conv')).toBeUndefined()
+
+  run.releaseOwnership()
+  agentRuns.delete(run.key)
 })

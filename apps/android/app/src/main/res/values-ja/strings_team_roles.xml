@@ -5,7 +5,7 @@
     <string name="team_role_viewer">閲覧者</string>
     <string name="team_role_summary_administrator">編集者ができることすべてに加え、メンバー、連携、チーム設定を管理できます。</string>
     <string name="team_role_summary_editor">チームの共有コンテンツを編集し、認証情報を使用できますが、連携の接続やメンバーの管理はできません。</string>
-    <string name="team_role_summary_viewer">チームのコンテンツを閲覧し、ボットとチャットし、データベースに読み取り専用のクエリを実行できますが、共有コンテンツの編集やクラウド、Kubernetes、Git の認証情報の使用はできません。</string>
+    <string name="team_role_summary_viewer">チームのコンテンツを閲覧し、ボットとチャットできますが、共有コンテンツの編集やクラウド、Kubernetes、Git の認証情報の使用はできません。</string>
     <string name="team_role_learn_more">詳しく見る</string>
     <string name="team_role_change_confirm">%1$s を%2$sに変更しますか？%3$s</string>
 </resources>

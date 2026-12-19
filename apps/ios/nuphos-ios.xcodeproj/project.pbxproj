@@ -15,12 +15,15 @@
 		07A0000000000000000000CD /* NuphosWatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000069 /* NuphosWatchBridge.swift */; platformFilter = ios; };
 		07A0000000000000000000CE /* WatchConversationClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006A /* WatchConversationClient.swift */; platformFilter = ios; };
 		07A0000000000000000000CF /* WatchSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006B /* WatchSettings.swift */; platformFilter = ios; };
+		07A0000000000000000000D5 /* WatchLinkStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000071 /* WatchLinkStatus.swift */; platformFilter = ios; };
+		07A0000000000000000000D3 /* WatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006F /* WatchInbox.swift */; platformFilter = ios; };
 		07A0000000000000000000D0 /* LiveWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006C /* LiveWire.swift */; platformFilter = ios; };
 		07A0000000000000000000D1 /* WatchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006D /* WatchInput.swift */; platformFilter = ios; };
 		07A0000000000000000000D2 /* WatchSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000006E /* WatchSettingsUITests.swift */; platformFilter = ios; };
 		07A000000000000000000003 /* NuphosWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000002 /* NuphosWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		07A00000000000000000001E /* BotAvatars.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000014 /* BotAvatars.xcassets */; };
 		07A00000000000000000001F /* WatchIcon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 07A000000000000000000015 /* WatchIcon.xcassets */; };
+		07A00000000000000000F0A2 /* SectionIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 07A00000000000000000F0A1 /* SectionIcons.xcassets */; };
  ABC100000000000000000002 = {isa = PBXBuildFile; productRef = 000000000000000000000201; };
  ABC100000000000000000001 = {isa = PBXBuildFile; productRef = 000000000000000000000211; };
  ABC100000000000000000000 = {isa = PBXBuildFile; productRef = 000000000000000000000221; };
@@ -244,12 +247,15 @@
 		07A000000000000000000069 /* NuphosWatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/NuphosWatchBridge.swift; sourceTree = "<group>"; };
 		07A00000000000000000006A /* WatchConversationClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchConversationClient.swift; sourceTree = "<group>"; };
 		07A00000000000000000006B /* WatchSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchSettings.swift; sourceTree = "<group>"; };
+		07A000000000000000000071 /* WatchLinkStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchLinkStatus.swift; sourceTree = "<group>"; };
+		07A00000000000000000006F /* WatchInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Phone/WatchInbox.swift; sourceTree = "<group>"; };
 		07A00000000000000000006C /* LiveWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Wire/LiveWire.swift; sourceTree = "<group>"; };
 		07A00000000000000000006D /* WatchInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/Wire/WatchInput.swift; sourceTree = "<group>"; };
 		07A00000000000000000006E /* WatchSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDevelopment/UITests/WatchSettingsUITests.swift; sourceTree = "<group>"; };
 		07A000000000000000000002 /* NuphosWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NuphosWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		07A000000000000000000014 /* BotAvatars.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BotAvatars/BotAvatars.xcassets; sourceTree = "<group>"; };
 		07A000000000000000000015 /* WatchIcon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WatchDevelopment/WatchIcon.xcassets; sourceTree = "<group>"; };
+		07A00000000000000000F0A1 /* SectionIcons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WatchDevelopment/SectionIcons.xcassets; sourceTree = "<group>"; };
 		000000000000000000000401 /* nuphos-iosUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "nuphos-iosUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000601 /* nuphos-iosTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "nuphos-iosTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000120 /* nuphos-ios.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "nuphos-ios.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -258,7 +264,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-        000000000000000000000451 = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, "nuphos-ios.entitlements", ); target = A1022A000000000400000000; };
+        000000000000000000000451 = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, "nuphos-ios.entitlements", "mermaid.min.js", ); target = A1022A000000000400000000; };
 
 		000000000000000000000011 /* Exceptions for "nuphos-ios" folder in "nuphos-ios" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -398,11 +404,14 @@
 				07A000000000000000000069 /* NuphosWatchBridge.swift */,
 				07A00000000000000000006A /* WatchConversationClient.swift */,
 				07A00000000000000000006B /* WatchSettings.swift */,
+				07A000000000000000000071 /* WatchLinkStatus.swift */,
+				07A00000000000000000006F /* WatchInbox.swift */,
 				07A00000000000000000006C /* LiveWire.swift */,
 				07A00000000000000000006D /* WatchInput.swift */,
 				07A00000000000000000006E /* WatchSettingsUITests.swift */,
 				07A000000000000000000014 /* BotAvatars.xcassets */,
 				07A000000000000000000015 /* WatchIcon.xcassets */,
+				07A00000000000000000F0A1 /* SectionIcons.xcassets */,
 				07A000000000000000000028 /* Watch */,
 				07A000000000000000000029 /* Wire */,
 			);
@@ -658,6 +667,7 @@
 			files = (
 				07A00000000000000000001E /* BotAvatars.xcassets in Resources */,
 				07A00000000000000000001F /* WatchIcon.xcassets in Resources */,
+				07A00000000000000000F0A2 /* SectionIcons.xcassets in Resources */,
 			);
 		};
 		000000000000000640000000 /* Resources */ = {
@@ -715,6 +725,8 @@
 				07A0000000000000000000CD /* NuphosWatchBridge.swift in Sources */,
 				07A0000000000000000000CE /* WatchConversationClient.swift in Sources */,
 				07A0000000000000000000CF /* WatchSettings.swift in Sources */,
+				07A0000000000000000000D5 /* WatchLinkStatus.swift in Sources */,
+				07A0000000000000000000D3 /* WatchInbox.swift in Sources */,
 				07A0000000000000000000D0 /* LiveWire.swift in Sources */,
 				07A0000000000000000000D1 /* WatchInput.swift in Sources */,
 			);
@@ -784,6 +796,7 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 11.0;
@@ -809,6 +822,7 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 11.0;

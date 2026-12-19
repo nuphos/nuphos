@@ -6,7 +6,6 @@ import { browserExtensionsApi } from './api/browser-extensions-api.ts'
 import { channelsApi } from './api/channels-api.ts'
 import { cloudflareApi } from './api/cloudflare-api.ts'
 import { cloudflarePagesApi } from './api/cloudflare-pages-api.ts'
-import { databaseApi } from './api/database-api.ts'
 import { deviceApi } from './api/device-api.ts'
 import {
   isAccountGone,
@@ -21,6 +20,7 @@ import { instructionsApi } from './api/instructions-api.ts'
 import { integrationsApi } from './api/integrations-api.ts'
 import { k8sApi } from './api/k8s-api.ts'
 import { mcpServersApi } from './api/mcp-servers-api.ts'
+import { monidApi } from './api/monid-api.ts'
 import { monitoringApi } from './api/monitoring-api.ts'
 import { figmaApi } from './api/figma-api.ts'
 import { supabaseApi } from './api/supabase-api.ts'
@@ -38,6 +38,7 @@ import { reportFrontendError } from './lib/frontendErrorReporter.ts'
 import { instrumentApi } from './lib/instrumentApi.ts'
 import { withStepUp } from './lib/stepUp.ts'
 
+import type { WindowPointHudApi } from './api/app-types.ts'
 import type { WindowAgentApi } from './api/window-agent.ts'
 import type { WindowAppApi } from './api/window-app.ts'
 import type { WindowAwsApi } from './api/window-aws.ts'
@@ -46,7 +47,6 @@ import type { WindowBrowserExtensionsApi } from './api/window-browser-extensions
 import type { WindowChannelsApi } from './api/window-channels.ts'
 import type { WindowCloudflarePagesApi } from './api/window-cloudflare-pages.ts'
 import type { WindowCloudflareApi } from './api/window-cloudflare.ts'
-import type { WindowDatabaseApi } from './api/window-database.ts'
 import type { WindowDeviceApi } from './api/window-device.ts'
 import type { WindowGcpClustersApi } from './api/window-gcp-clusters.ts'
 import type { WindowGitApi } from './api/window-git.ts'
@@ -54,6 +54,7 @@ import type { WindowInstructionsApi } from './api/window-instructions.ts'
 import type { WindowIntegrationsApi } from './api/window-integrations.ts'
 import type { WindowK8sApi } from './api/window-k8s.ts'
 import type { WindowMcpServersApi } from './api/window-mcp-servers.ts'
+import type { WindowMonidApi } from './api/window-monid.ts'
 import type { WindowMonitoringApi } from './api/window-monitoring.ts'
 import type { WindowFigmaApi } from './api/window-figma.ts'
 import type { WindowSupabaseApi } from './api/window-supabase.ts'
@@ -88,14 +89,15 @@ declare global {
   interface Window {
     api: WindowK8sApi &
       WindowAppApi &
+      WindowPointHudApi &
       WindowTeamApi &
       WindowTeamBoardsApi &
       WindowCloudflareApi &
       WindowCloudflarePagesApi &
       WindowProviderAccessApi &
-      WindowDatabaseApi &
       WindowMonitoringApi &
       WindowIntegrationsApi &
+      WindowMonidApi &
       WindowPosthogApi &
       WindowPlaudApi &
       WindowFigmaApi &
@@ -128,9 +130,9 @@ const rawApi = {
   ...cloudflareApi,
   ...cloudflarePagesApi,
   ...providerAccessApi,
-  ...databaseApi,
   ...monitoringApi,
   ...integrationsApi,
+  ...monidApi,
   ...posthogApi,
   ...plaudApi,
   ...figmaApi,

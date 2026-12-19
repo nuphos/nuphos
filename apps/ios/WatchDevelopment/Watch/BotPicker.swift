@@ -12,10 +12,10 @@ struct BotPicker: View {
     let loadMore: (UUID) -> Void
 
     var section: PickerSection = .bots
-    var switchMenu: (() -> Void)? = nil
 
     private var contentCount: Int { items.count + (more == nil ? 0 : 1) }
-    private var pageCount: Int { contentCount + (switchMenu == nil ? 0 : 1) }
+    // An empty roster still shows one page, so the message has somewhere to live.
+    private var pageCount: Int { max(contentCount, 1) }
 
     private var currentPage: Binding<Int?> {
         Binding(get: { position }, set: { value in
@@ -49,7 +49,10 @@ struct BotPicker: View {
                 .scrollDisabled(checking)
                 .disabled(checking)
                 .scrollIndicators(.hidden)
-                .scrollTargetBehavior(.paging)
+                // Align to the pages themselves. `.paging` steps by the scroll view's own height, which is the
+                // whole screen minus half of the bottom inset, so a restored page drifted up by half the
+                // page-dots strip for every page, in the pager.
+                .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
                 .scrollPosition(id: currentPage, anchor: .center)
                 // A swipe on a single portrait must still cancel the button press.
                 .scrollBounceBehavior(.always, axes: .vertical)
@@ -59,10 +62,11 @@ struct BotPicker: View {
                     if position > 0 { proxy.scrollTo(position, anchor: .top) }
                 }
             }
+            // The scroll view runs under the title row and the dots strip. Keep the neighbouring pages out of them.
+            .clipped()
             .overlay(alignment: .leading) {
                 if pageCount > 1 {
-                    BotPageDots(count: pageCount, position: position, hasMore: more != nil,
-                                canSwitch: switchMenu != nil)
+                    BotPageDots(count: pageCount, position: position, hasMore: more != nil)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: position)
                         .padding(.leading, 6)
                         .allowsHitTesting(false).accessibilityHidden(true)
@@ -74,37 +78,20 @@ struct BotPicker: View {
     @ViewBuilder private func page(at index: Int, size: CGSize) -> some View {
         if items.indices.contains(index) {
             portrait(items[index], index: index, size: size)
-        } else if let switchMenu, index == contentCount {
-            Button {
-                guard !checking, position == index else { return }
-                switchMenu()
-            } label: {
-                VStack(spacing: 10) {
-                    if contentCount == 0 {
-                        Text(section == .groups ? "目前沒有群組聊天" : "目前沒有 Bot 私聊")
-                            .font(.system(size: 13)).foregroundStyle(Ink.secondary)
-                    }
-                    Image(systemName: section.alternate.icon)
-                        .font(.system(size: 43, weight: .medium))
-                    HStack(spacing: 5) {
-                        Text(verbatim: section.alternate.title)
-                        if checking { WristProgress() } else {
-                            Image(systemName: "arrow.left.arrow.right").font(.system(size: 13))
-                        }
-                    }.font(.system(size: 17, weight: .semibold))
-                }
-                .padding(.top, 14)
-                .frame(maxWidth: .infinity, minHeight: 80)
-                .contentShape(Rectangle())
+        } else if contentCount == 0 {
+            VStack(spacing: 10) {
+                SectionIcon(section: section, size: 43)
+                Text(verbatim: section == .groups ? String(localized: "No group chats yet") : String(localized: "No Bot chats yet"))
+                    .font(.footnote).foregroundStyle(Ink.secondary)
             }
-            .padding(.horizontal, 11)
-            .accessibilityLabel(Text(verbatim: section == .bots ? "切換到群組聊天" : "切換到 Bot"))
-            .accessibilityHint(contentCount == 0 ? "目前沒有可用對話" : "")
+            .padding(.top, 14).padding(.horizontal, 11)
+            .frame(maxWidth: .infinity, minHeight: 80)
+            .accessibilityElement(children: .combine)
         } else if let cursor = more {
             Button { if !checking && index == position { loadMore(cursor) } } label: {
                 HStack(spacing: 4) {
                     if checking { WristProgress() } else { Image(systemName: "ellipsis.circle") }
-                    Text(section == .groups ? "更多群組聊天" : "更多 Bot")
+                    Text(section == .groups ? String(localized: "More group chats") : String(localized: "More Bots"))
                 }
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
@@ -113,31 +100,41 @@ struct BotPicker: View {
     }
 
     private func portrait(_ item: LiveTarget, index: Int, size: CGSize) -> some View {
-        let side = min(size.width * 0.68, size.height * 0.56, 130)
+        // The size follows the width only. The pager keeps a strip for its page dots, so the
+        // height differs by device and with or without the pager, and the portrait must not.
+        let side = min(size.width * 0.47, 130)
         let busy = checking && index == position
         return Button { if !checking && position == index { choose(item) } } label: {
             VStack(spacing: 5) {
                 if item.isGroup {
-                    Image(systemName: "person.3.fill").font(.system(size: side * 0.46))
-                        .frame(width: side, height: side).accessibilityHidden(true)
+                    RealFace(target: item, size: side)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "person.3.fill").font(.system(size: side * 0.17, weight: .semibold))
+                                .foregroundStyle(Ink.canvas).padding(side * 0.06)
+                                .background(Ink.text, in: Capsule())
+                        }
                 } else {
                     RealFace(target: item, size: side)
                 }
-                HStack(spacing: 4) {
+                // The name is always centered under the portrait, whatever its length. The chevron
+                // is fixed at the top trailing corner, so neither moves with the name.
+                ZStack(alignment: .topTrailing) {
                     Text(verbatim: item.name).lineLimit(2).minimumScaleFactor(0.74)
                         .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("portrait-name")
                     Group {
                         if busy {
                             WristProgress().scaleEffect(0.78)
                         } else {
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.muted)
+                                .font(.caption2.weight(.semibold)).foregroundStyle(Ink.muted)
                         }
                     }
-                    .frame(width: 14, height: 16)
+                    .frame(width: 14, height: 19)
                     .accessibilityHidden(true)
                 }
-                .font(.system(size: 16, weight: .semibold))
+                .font(.headline)
                 // Reserve both lines so shorter names do not shift the portrait.
                 .frame(height: 40, alignment: .top)
             }
@@ -145,16 +142,16 @@ struct BotPicker: View {
             .frame(maxWidth: .infinity).contentShape(Rectangle())
         }
         .padding(.horizontal, 16)
-        .accessibilityLabel(Text(verbatim: (item.isGroup ? "群組，" : "") + item.name))
-        .accessibilityValue(Text(verbatim: busy ? "載入中" : more == nil
-            ? (item.isGroup ? "第 \(index + 1) 組，共 \(items.count) 組" : "第 \(index + 1) 位，共 \(items.count) 位")
-            : "第 \(index + 1) \(item.isGroup ? "組" : "位")，還有更多"))
+        .accessibilityLabel(Text(verbatim: item.isGroup ? String(localized: "Group, \(item.name)") : item.name))
+        .accessibilityValue(Text(verbatim: busy ? String(localized: "Loading") : more == nil
+            ? (item.isGroup ? String(localized: "Group \(index + 1) of \(items.count)") : String(localized: "Bot \(index + 1) of \(items.count)"))
+            : (item.isGroup ? String(localized: "Group \(index + 1), more below") : String(localized: "Bot \(index + 1), more below"))))
     }
 }
 
 private struct BotPageDots: View {
     let count, position: Int
-    let hasMore, canSwitch: Bool
+    let hasMore: Bool
 
     var body: some View {
         // Keep the current page visible for larger rosters. Small end dots
@@ -168,9 +165,7 @@ private struct BotPageDots: View {
                 let edge = (slot == 0 && start > 0) || (slot == visible - 1 && page < count - 1)
                 let diameter: CGFloat = active ? 6 : (edge ? 2.5 : 4)
                 Group {
-                    if canSwitch && page == count - 1 {
-                        Image(systemName: "arrow.left.arrow.right").font(.system(size: 8, weight: .bold))
-                    } else if hasMore && page == count - (canSwitch ? 2 : 1) {
+                    if hasMore && page == count - 1 {
                         Image(systemName: "ellipsis").font(.system(size: 7, weight: .bold))
                     } else {
                         Circle().frame(width: diameter, height: diameter)
@@ -180,6 +175,16 @@ private struct BotPageDots: View {
                 .foregroundStyle(Ink.text.opacity(active ? 1 : 0.40))
             }
         }
+    }
+}
+
+/// A section's Desktop sidebar icon, drawn as a template so it takes the text colour.
+struct SectionIcon: View {
+    let section: PickerSection
+    let size: CGFloat
+    var body: some View {
+        Image(section.icon).renderingMode(.template).resizable().scaledToFit()
+            .frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -197,6 +202,57 @@ private struct RealFace: View {
                     .foregroundStyle(Ink.text)
             }
         }
-        .frame(width: size, height: size).accessibilityHidden(true)
+        .frame(width: size, height: size).accessibilityIdentifier("portrait-face")
+    }
+}
+
+/// The outer horizontal pages. Each page keeps its own vertical portraits, so
+/// a later Inbox page is one more entry in `sections`.
+struct PickerPages<Page: View>: View {
+    let sections: [PickerSection]
+    @Binding var selection: PickerSection
+    @ViewBuilder let content: (PickerSection) -> Page
+
+    var body: some View {
+        // With group chats off there is nothing to swipe to, so skip the pager.
+        if sections.count == 1, let only = sections.first {
+            titled(only)
+        } else {
+            pager
+        }
+    }
+
+    /// The Inbox draws its own screen, with the count. The other pages get the same system title,
+    /// so every page title sits at the same place beside the clock.
+    @ViewBuilder private func titled(_ section: PickerSection) -> some View {
+        if section == .inbox {
+            content(section)
+        } else {
+            WristScreen(title: section.title) { content(section) }
+        }
+    }
+
+    private var pager: some View {
+        TabView(selection: $selection) {
+            ForEach(Array(sections.enumerated()), id: \.element) { index, section in
+                titled(section)
+                    .tag(section)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text(verbatim: section.title))
+                    .accessibilityValue(Text(verbatim: String(localized: "Page \(index + 1) of \(sections.count)")))
+                    .accessibilityIdentifier("page-" + section.rawValue)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .automatic))
+        // When the offered pages change, the pager must start again from `selection`.
+        // Left alone, it moves to the neighbour of a page that went away and writes
+        // that back over the page the model chose.
+        .id(sections.map(\.rawValue))
+    }
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(.sRGB, red: Double(hex >> 16) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
     }
 }

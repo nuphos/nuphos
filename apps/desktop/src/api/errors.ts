@@ -58,7 +58,7 @@ export function parseAtlasError(e: unknown): AtlasError {
 export type ErrorToastDecision =
   { action: 'show'; description: string } | { action: 'suppress'; reason: 'unexpected_error' }
 
-// Hono's router 404 — "Route GET /teams/abc/database-connections not found".
+// Hono's router 404 — "Route GET /teams/abc/missing-resource not found".
 // The backend authored it, so it clears the whitelist, but it describes app ↔
 // backend version skew, not anything the user did. Backends before the
 // route_not_found code label it 'not_found', which real "Conversation not

@@ -3,6 +3,7 @@ import { InstructionsSection } from './InstructionsSection'
 import { LocalExecSection } from './LocalExecSection'
 import { LocalSetupSection } from './LocalSetupSection'
 import { AppearanceSection } from './personalSections'
+import { PointAndAskSection } from './PointAndAskSection'
 import { PrivacySection } from './PrivacySection'
 import { ProfileSection } from './ProfileSection'
 import { SignedInDevicesSection } from './SignedInDevicesSection'
@@ -45,6 +46,7 @@ const SECTIONS: Partial<Record<string, (props: SectionProps) => ReactNode>> = {
   'account.vault': ({ user }) => <VaultSection userId={user.id} />,
   'device.appearance': () => <AppearanceSection />,
   'device.updates': () => <UpdatesSection />,
+  'device.pointAndAsk': () => <PointAndAskSection />,
   'device.privacy': () => <PrivacySection />,
   'device.localExec': ({ team, onOpenConversation }) => (
     <LocalExecSection currentTeamId={team?.id} onOpenConversation={onOpenConversation} />

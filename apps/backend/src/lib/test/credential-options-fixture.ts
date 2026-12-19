@@ -30,6 +30,7 @@ export const options: AgentCredentialOptions = {
   vantaIntegrations: [],
   secureframeIntegrations: [],
   resendIntegrations: [{ integrationId: 'mail', label: 'Mail', permission: 'full_access' }],
+  monidIntegrations: [],
   personalCredentials: [
     { id: 'c-gh', provider: 'github', login: 'octocat' },
     { id: 'c-gm', provider: 'gmail', login: 'me@example.com' },
@@ -55,4 +56,5 @@ export const options: AgentCredentialOptions = {
   canvaIntegrations: [],
   cloudflareAccounts: [],
   instaboxAccounts: [],
+  managedConnectors: [],
 }

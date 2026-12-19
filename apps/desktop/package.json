@@ -1,7 +1,7 @@
 {
   "name": "k8s-gui",
   "private": true,
-  "version": "0.172.1",
+  "version": "0.177.0",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
@@ -14,7 +14,8 @@
     "release": "vite build && electron-builder --publish always",
     "local-runtime:prepare": "node local-runtime/prepare.mjs",
     "postinstall": "node scripts/prepare-terminal.mjs",
-    "test:ui": "node scripts/test-ui.mjs"
+    "test:ui": "node scripts/test-ui.mjs",
+    "test:sandbox-frames": "electron scripts/sandbox-frames-smoke.cjs"
   },
   "dependencies": {
     "@kubernetes/client-node": "^2.0.0",
@@ -94,7 +95,7 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
     "uqr": "^0.1.3",
-    "vite": "^8.1.6",
+    "vite": "^8.1.7",
     "vite-plugin-electron": "^0.29.0",
     "vite-plugin-electron-renderer": "^1.0.0"
   },
@@ -154,14 +155,15 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Nuphos uses automation to notify Computer Use when an agent turn ends.",
-        "NSMicrophoneUsageDescription": "Nuphos uses the microphone for voice input in the composer."
+        "NSMicrophoneUsageDescription": "Nuphos uses the microphone for voice input."
       },
       "notarize": true,
       "binaries": [
         "Contents/Resources/local-runtime/cua-driver",
         "Contents/Resources/local-runtime/cua-permission",
         "Contents/Resources/local-runtime/mac-screen-host",
-        "Contents/Resources/local-runtime/point-helper"
+        "Contents/Resources/local-runtime/point-helper",
+        "Contents/Resources/local-runtime/rtc-host"
       ]
     },
     "win": {

@@ -1,0 +1,22 @@
+{
+  "GET /personal-credentials": {
+    "status": 200,
+    "body": {
+      "credentials": [
+        { "id": "pc-github-1", "provider": "github", "login": "ada", "workspaceName": null, "connectedAt": "2026-01-05T09:00:00Z" },
+        { "id": "pc-github-2", "provider": "github", "login": "ada-work", "workspaceName": null, "connectedAt": "2026-01-06T09:00:00Z" },
+        { "id": "pc-gmail-1", "provider": "gmail", "login": "ada@example.com", "workspaceName": null, "teamId": "64b5f1c2e4b0a1d2c3e4f5a6", "connectedAt": "2026-01-07T09:00:00Z" }
+      ]
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/connectors": {
+    "status": 200,
+    "body": {
+      "grafana": [{ "id": "g1", "name": "Northwind Grafana", "grafanaUrl": "https://grafana.example.com" }]
+    }
+  },
+  "GET /teams/64b5f1c2e4b0a1d2c3e4f5a6/google-oauth-client": {
+    "status": 200,
+    "body": { "clientId": "client.apps.example" }
+  }
+}

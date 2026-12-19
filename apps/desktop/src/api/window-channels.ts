@@ -47,6 +47,7 @@ export type WindowChannelsApi = {
       agentRuntime?: string
       runtimeLabel?: string
       public?: boolean
+      persona?: 'gentle' | 'professional' | 'concise' | 'coach' | 'cheeky'
     },
   ): Promise<{ sessionId: string; title: string; avatar: string; avatarBackground?: string }>
   agentGetTeamDirectory(teamId: string): Promise<{ members: TeamDirectoryMember[] }>

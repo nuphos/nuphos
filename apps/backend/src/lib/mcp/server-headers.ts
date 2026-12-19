@@ -1,0 +1,49 @@
+import { decryptCustomMcpSecret } from '@/lib/byos/secrets'
+
+import { mcpServerAuthType } from './team-servers'
+
+import type { TeamMcpServer } from './team-servers'
+import type { CustomMcpOAuthTokenResult } from '@/lib/personal-credentials/custom-mcp-oauth-store'
+
+export type ResolveCustomMcpOAuthToken = (
+  server: TeamMcpServer,
+) => Promise<CustomMcpOAuthTokenResult>
+
+function openHeaders(server: TeamMcpServer): { name: string; value: string }[] | undefined {
+  try {
+    return server.headers.map((header) => ({
+      name: header.name,
+      value: decryptCustomMcpSecret(header.value),
+    }))
+  } catch {
+    return undefined
+  }
+}
+
+export async function resolveServerHeaders(
+  server: TeamMcpServer,
+  resolveOAuthToken?: ResolveCustomMcpOAuthToken,
+): Promise<{ headers: { name: string; value: string }[] } | { notice: string }> {
+  if (mcpServerAuthType(server) === 'oauth') {
+    const auth = resolveOAuthToken
+      ? await resolveOAuthToken(server)
+      : ({ status: 'not_signed_in' } as const)
+
+    if (auth.status === 'connected') {
+      return { headers: [{ name: 'Authorization', value: `Bearer ${auth.token}` }] }
+    }
+    const reason =
+      auth.status === 'expired'
+        ? 'your sign-in expired. Sign in again.'
+        : auth.status === 'unavailable'
+          ? 'your sign-in could not be refreshed right now. Try again shortly.'
+          : 'sign in with your own account first.'
+
+    return { notice: `${server.name} was not added: ${reason}` }
+  }
+  const headers = openHeaders(server)
+
+  return headers
+    ? { headers }
+    : { notice: `${server.name} was not added: its headers could not be decrypted. Re-enter them.` }
+}

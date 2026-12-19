@@ -307,19 +307,13 @@ test('Agents behind the ACP shim get one shim-facing shape with the instructions
 })
 
 const ME = 'me'
-const box = (id: string, local: Partial<NonNullable<RuntimeInstance['local']>> = {}) =>
+const computer = (id: string, local: Partial<NonNullable<RuntimeInstance['local']>> = {}) =>
   ({
     id,
     provider: 'claude-code',
     status: 'active',
     kind: 'local',
-    local: {
-      ownerUserId: ME,
-      online: true,
-      signedIn: true,
-      box: { provider: 'instabox' },
-      ...local,
-    },
+    local: { ownerUserId: ME, online: true, signedIn: true, ...local },
   }) as RuntimeInstance
 const registered = (id: string): RuntimeInstance =>
   ({ id, provider: 'claude-code', status: 'active', kind: 'development' }) as RuntimeInstance
@@ -329,8 +323,7 @@ const shared = (
   addedBy?: string,
   local: Partial<NonNullable<RuntimeInstance['local']>> = {},
 ) =>
-  box(id, {
-    box: undefined,
+  computer(id, {
     ownerUserId: 'teammate',
     shared: { level: 'full' },
     ...(addedBy ? { addedBy: { userId: addedBy, at: '2026-11-01T00:00:00.000Z' } } : {}),
@@ -338,26 +331,40 @@ const shared = (
   })
 
 describe('defaultConversationRuntimeId', () => {
-  test('falls back to an online Box only when no team agent is ready', () => {
-    const boxes = [box('laptop', { box: undefined }), box('asleep', { online: false }), box('box')]
+  test('takes an own online agent only when no team agent is ready', () => {
+    const own = [computer('asleep', { online: false }), computer('laptop')]
 
-    expect(defaultConversationRuntimeId(boxes, ME)).toBe('box')
-    expect(defaultConversationRuntimeId([registered('team'), ...boxes], ME)).toBeUndefined()
+    expect(defaultConversationRuntimeId(own, ME)).toBe('laptop')
+    expect(defaultConversationRuntimeId([registered('team'), ...own], ME)).toBeUndefined()
   })
 
-  test("a teammate's Box still defaults, as before", () => {
-    expect(defaultConversationRuntimeId([box('theirs', { ownerUserId: 'teammate' })], ME)).toBe(
-      'theirs',
-    )
+  test('a computer Nuphos made ranks like any other own computer', () => {
+    const made = computer('made', { box: { provider: 'instabox' } })
+
+    expect(defaultConversationRuntimeId([computer('laptop'), made], ME)).toBe('laptop')
+    expect(
+      defaultConversationRuntimeId([computer('laptop'), made], ME, { recentIds: ['made'] }),
+    ).toBe('made')
   })
 
-  test('the existing defaults win over the own agent on a shared computer', () => {
-    const mine = shared('mine', ME)
+  test("without an own agent, takes one on the team's computer, never a teammate's shared one", () => {
+    // Made for the team by a teammate: listed unshared, so every member's to run on.
+    const team = computer('team', { ownerUserId: 'teammate', box: { provider: 'instabox' } })
+    const asleep = computer('asleep', { online: false })
 
-    expect(defaultConversationRuntimeId([mine, box('box')], ME, { recentIds: ['mine'] })).toBe(
-      'box',
-    )
-    expect(defaultConversationRuntimeId([registered('team'), mine], ME)).toBeUndefined()
+    expect(defaultConversationRuntimeId([team, computer('laptop')], ME)).toBe('laptop')
+    expect(
+      defaultConversationRuntimeId([team, computer('laptop')], ME, { recentIds: ['team'] }),
+    ).toBe('laptop')
+    expect(defaultConversationRuntimeId([shared('theirs'), asleep, team], ME)).toBe('team')
+    expect(defaultConversationRuntimeId([shared('theirs'), asleep], ME)).toBeUndefined()
+    expect(defaultConversationRuntimeId([registered('t'), team], ME)).toBeUndefined()
+  })
+
+  test('a team agent wins over the own agent on a shared computer', () => {
+    expect(
+      defaultConversationRuntimeId([registered('team'), shared('mine', ME)], ME),
+    ).toBeUndefined()
   })
 
   test('with nothing else to run on, takes the own signed-in agent on a shared computer', () => {
@@ -373,7 +380,7 @@ describe('defaultConversationRuntimeId', () => {
   })
 
   test('ranks own agents by most recent use, on any computer', () => {
-    const instances = [box('laptop', { box: undefined }), shared('mine', ME)]
+    const instances = [computer('laptop'), shared('mine', ME)]
 
     expect(defaultConversationRuntimeId(instances, ME)).toBe('laptop')
     expect(defaultConversationRuntimeId(instances, ME, { recentIds: ['other', 'mine'] })).toBe(
@@ -383,7 +390,7 @@ describe('defaultConversationRuntimeId', () => {
 
   test("never picks another member's agent on a shared computer, or another provider", () => {
     const theirs = [shared('owner-default'), shared('added-by-teammate', 'teammate')]
-    const codex = { ...box('codex'), provider: 'codex' } as RuntimeInstance
+    const codex = { ...computer('codex'), provider: 'codex' } as RuntimeInstance
     const ids = theirs.map(({ id }) => id)
 
     expect(defaultConversationRuntimeId(theirs, ME, { recentIds: ids })).toBeUndefined()

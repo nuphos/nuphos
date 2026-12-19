@@ -1,6 +1,5 @@
 // What an automatic turn may run when nobody is there to approve it (#4147).
 import { nuphosToolName, parseToolUpdate, prettifyToolTitle } from './preview-agent-update'
-import { DISPATCH_TOOL } from './preview-tools/antigravity-dispatcher'
 
 import type { OpenAbPermissionRequest } from './openab-acp-session'
 
@@ -24,12 +23,6 @@ export function allowedUnattended(
   const tool = nuphosToolName(update.mcpToolId) ?? known?.mcpToolName ?? null
   const input = update.rawInput ?? known?.input
 
-  // A dispatched call reads as the tool it runs, so the rule below sees that tool. One
-  // left as the dispatcher carries no `arguments`: that is Antigravity reading a tool's
-  // schema before calling it, which runs nothing and tells it only its own name (#5108).
-  if (tool === DISPATCH_TOOL)
-    return (input as { arguments?: unknown } | undefined)?.arguments === undefined
-
   const channelId = (input as { channelId?: unknown } | undefined)?.channelId
 
   return (
@@ -40,7 +33,11 @@ export function allowedUnattended(
   )
 }
 
-export function unattendedDeniedText(title: string): string {
+/** Names an MCP call as the tool it runs: Antigravity titles every one `MCP Tool <tool>`. */
+export function unattendedDeniedText(call: { title: string; rawInput?: unknown }): string {
+  const update = parseToolUpdate('', { ...call })
+  const title = update.kind === 'tool' ? (update.mcpToolId ?? call.title) : call.title
+
   return (
     `Not run: ${prettifyToolTitle(title)} needs approval, and nobody was here to give it in this ` +
     'automatic turn. To let it run on its own, switch this Bot to Full Access, or approve it ' +

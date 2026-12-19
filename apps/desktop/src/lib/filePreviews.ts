@@ -23,7 +23,8 @@ export type SpreadsheetSource = {
   channelId?: string
   size: number | null
 }
-const spreadsheets = new Map<string, { title: string; source: SpreadsheetSource }>()
+type BinaryPreview = { kind: 'xlsx' | 'docx'; title: string; source: SpreadsheetSource }
+const binaryPreviews = new Map<string, BinaryPreview>()
 const listeners = new Set<() => void>()
 
 const HTML_FILE = /\.(html?|xhtml)$/i
@@ -95,14 +96,32 @@ export function subscribeFilePreviews(listener: () => void): () => void {
   }
 }
 
-/** Hold only the scoped source for XLSX; never workbook bytes or executable content. */
-export function putSpreadsheetPreview(id: string, title: string, source: SpreadsheetSource): void {
-  spreadsheets.delete(id)
-  spreadsheets.set(id, { title, source })
-  while (spreadsheets.size > MAX_PREVIEWS) spreadsheets.delete(spreadsheets.keys().next().value!)
+function putBinaryPreview(
+  kind: BinaryPreview['kind'],
+  id: string,
+  title: string,
+  source: SpreadsheetSource,
+): void {
+  binaryPreviews.delete(id)
+  binaryPreviews.set(id, { kind, title, source })
+  while (binaryPreviews.size > MAX_PREVIEWS)
+    binaryPreviews.delete(binaryPreviews.keys().next().value!)
   for (const listener of listeners) listener()
 }
 
-export function readSpreadsheetPreview(id: string) {
-  return spreadsheets.get(id)
+function readBinaryPreview(kind: BinaryPreview['kind'], id: string) {
+  const entry = binaryPreviews.get(id)
+
+  return entry?.kind === kind ? entry : undefined
 }
+
+/** Hold only the scoped source for XLSX/DOCX; bytes are read on demand. */
+export const putSpreadsheetPreview = (id: string, title: string, source: SpreadsheetSource) =>
+  putBinaryPreview('xlsx', id, title, source)
+
+export const readSpreadsheetPreview = (id: string) => readBinaryPreview('xlsx', id)
+
+export const putDocxPreview = (id: string, title: string, source: SpreadsheetSource) =>
+  putBinaryPreview('docx', id, title, source)
+
+export const readDocxPreview = (id: string) => readBinaryPreview('docx', id)

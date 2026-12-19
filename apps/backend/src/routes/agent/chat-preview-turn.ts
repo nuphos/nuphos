@@ -90,6 +90,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       actorUserId,
     })
   steered.push(...carriedUserMessages(prepared.carried))
+  if (prepared.carried.length > 0) state.personJoined()
   appendAgentRunPhase(run, 'thinking')
   const adopt = (decision: PreviewDecision) => {
     if (state.onResume(decision)) args.onRunHandoff?.(state.current())
@@ -168,6 +169,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
           const placed = steeringReceipt(update.id, update.text)
 
           orderedParts.appendSteering(placed)
+          state.personJoined()
           void takeSteerSender(sessionId, update.id).then((metadata) => {
             const receipt = { ...placed, ...(metadata ? { metadata } : {}) }
 
@@ -208,6 +210,14 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       emit: state.emit,
       provider: args.endpoint.provider ?? 'claude-code',
     })
+  const persistHandedOff = (toolError: string) =>
+    persistHandedOffPreviewTurn({
+      ...args,
+      run: state.current(),
+      provider: args.endpoint.provider ?? 'claude-code',
+      orderedParts: orderedParts.materialize(interruptToolSteps(toolLog.list(), toolError)),
+      steered,
+    })
   const prompt = promptOnce()
 
   try {
@@ -216,15 +226,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
       state.unbind()
       // The turn runs on here until shutdown hands it on with this replica's connection.
       prompt.catch(() => {})
-      await persistHandedOffPreviewTurn({
-        ...args,
-        provider: args.endpoint.provider ?? 'claude-code',
-        run: state.current(),
-        orderedParts: orderedParts.materialize(
-          interruptToolSteps(toolLog.list(), HANDED_OFF_TOOL_ERROR),
-        ),
-        steered,
-      })
+      await persistHandedOff(HANDED_OFF_TOOL_ERROR)
       await clearActiveTurn()
 
       return
@@ -232,15 +234,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
   } catch (err) {
     pauses.abort()
     if (lostToReattach(err, state.signal)) {
-      await persistHandedOffPreviewTurn({
-        ...args,
-        run: state.current(),
-        provider: args.endpoint.provider ?? 'claude-code',
-        orderedParts: orderedParts.materialize(
-          interruptToolSteps(toolLog.list(), CONNECTION_LOST_TOOL_ERROR),
-        ),
-        steered,
-      })
+      await persistHandedOff(CONNECTION_LOST_TOOL_ERROR)
       await clearActiveTurn()
       state.finish()
 
@@ -272,7 +266,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     }
     state.finish()
 
-    return
+    return 'cancelled'
   }
   pauses.abort()
   await prepared.openPromptSuggestion()
@@ -295,4 +289,7 @@ export async function runClaudeCodePreviewChatTurn(args: PreviewChatTurnArgs): P
     await clearActiveTurn()
   }
   state.finish()
+
+  // A Stop on the runtime settles the prompt without aborting this run.
+  return (await prompt).stopReason === 'cancelled' ? 'cancelled' : undefined
 }

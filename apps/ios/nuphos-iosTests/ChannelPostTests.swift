@@ -270,9 +270,10 @@ enum ChannelPostTests {
         #expect(agent("bot", cases[4].0).presence?.resetsAt == "2026-11-23T00:00:00Z")
 
         let away = agent("scribe", cases[2].0), online = agent("atlas", cases[0].0)
-        #expect(BotPresence.offlineStrip([online, away], botId: nil) == "Scribe’s computer is offline.")
+        #expect(BotPresence.offlineStrip([online, away], botId: nil) == nil)
+        #expect(BotPresence.offlineStrip([online, away], botId: "atlas") == nil)
         #expect(BotPresence.offlineStrip([away], botId: "scribe")?.hasPrefix("The computer running this runtime is offline") == true)
-        #expect(BotPresence.offlineStrip([online, agent("x", cases[3].0)], botId: nil) == nil)
+        #expect(BotPresence.offlineStrip([online, agent("x", cases[3].0)], botId: "x") == nil)
     }
 
     /// #7214: the backend words why; a backend older than that gets one plain sentence.

@@ -9,8 +9,7 @@ export const monitoringChannels = {
     label: string,
     uptimeApiToken: string | null,
     telemetryApiToken: string | null,
-    share?: atlas.BindingShare,
-  ) => atlas.bindBetterStackIntegration(teamId, label, uptimeApiToken, telemetryApiToken, share),
+  ) => atlas.bindBetterStackIntegration(teamId, label, uptimeApiToken, telemetryApiToken),
   'atlas:updateBetterStackIntegration': (
     _e: unknown,
     teamId: string,
@@ -37,108 +36,6 @@ export const monitoringChannels = {
     atlas.listBetterStackCollectors(teamId, integrationId),
   'atlas:listUptimeKumaInstances': (_e: unknown, teamId: string) =>
     atlas.listUptimeKumaInstances(teamId),
-  'atlas:listDatabaseConnections': (_e: unknown, teamId: string) =>
-    atlas.listDatabaseConnections(teamId),
-  'atlas:getDatabaseConnection': (_e: unknown, teamId: string, connectionId: string) =>
-    atlas.getDatabaseConnection(teamId, connectionId),
-  'atlas:getMongoDatabaseCatalog': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    refresh?: boolean,
-  ) => atlas.getMongoDatabaseCatalog(teamId, connectionId, refresh),
-  'atlas:getMongoCollectionCatalog': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    database: string,
-    refresh?: boolean,
-  ) => atlas.getMongoCollectionCatalog(teamId, connectionId, database, refresh),
-  'atlas:getMongoCollectionDetail': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    database: string,
-    collection: string,
-    refresh?: boolean,
-  ) => atlas.getMongoCollectionDetail(teamId, connectionId, database, collection, refresh),
-  'atlas:queryMongoDatabase': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    input: atlas.MongoReadQueryInput,
-  ) => atlas.queryMongoDatabase(teamId, connectionId, input),
-  'atlas:getMongoMonitoringHistory': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    rangeMinutes?: number,
-  ) => atlas.getMongoMonitoringHistory(teamId, connectionId, rangeMinutes),
-  'atlas:sampleMongoMonitoring': (_e: unknown, teamId: string, connectionId: string) =>
-    atlas.sampleMongoMonitoring(teamId, connectionId),
-  'atlas:listDatabaseQueryAudit': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    limit?: number,
-  ) => atlas.listDatabaseQueryAudit(teamId, connectionId, limit),
-  'atlas:listDatabaseChangeRequests': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    limit?: number,
-  ) => atlas.listDatabaseChangeRequests(teamId, connectionId, limit),
-  'atlas:createDatabaseChangeRequest': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    input: atlas.DatabaseChangeRequestInput,
-  ) => atlas.createDatabaseChangeRequest(teamId, connectionId, input),
-  'atlas:updateDatabaseChangeRequest': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    changeId: string,
-    patch: Partial<atlas.DatabaseChangeRequestInput>,
-  ) => atlas.updateDatabaseChangeRequest(teamId, connectionId, changeId, patch),
-  'atlas:decideDatabaseChangeRequest': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    changeId: string,
-    action: 'submit' | 'approve' | 'reject' | 'cancel',
-    comment?: string | null,
-  ) => atlas.decideDatabaseChangeRequest(teamId, connectionId, changeId, action, comment),
-  'atlas:executeDatabaseChangeRequest': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    changeId: string,
-    idempotencyKey: string,
-  ) => atlas.executeDatabaseChangeRequest(teamId, connectionId, changeId, idempotencyKey),
-  'atlas:testDatabaseConnectionInput': (
-    _e: unknown,
-    teamId: string,
-    input: Pick<
-      atlas.DatabaseConnectionInput,
-      'engine' | 'connectionUri' | 'networkMode' | 'tailscale'
-    >,
-  ) => atlas.testDatabaseConnectionInput(teamId, input),
-  'atlas:createDatabaseConnection': (
-    _e: unknown,
-    teamId: string,
-    input: atlas.DatabaseConnectionInput,
-  ) => atlas.createDatabaseConnection(teamId, input),
-  'atlas:updateDatabaseConnection': (
-    _e: unknown,
-    teamId: string,
-    connectionId: string,
-    patch: Partial<atlas.DatabaseConnectionInput>,
-  ) => atlas.updateDatabaseConnection(teamId, connectionId, patch),
-  'atlas:testStoredDatabaseConnection': (_e: unknown, teamId: string, connectionId: string) =>
-    atlas.testStoredDatabaseConnection(teamId, connectionId),
-  'atlas:deleteDatabaseConnection': (_e: unknown, teamId: string, connectionId: string) =>
-    atlas.deleteDatabaseConnection(teamId, connectionId),
   'atlas:bindUptimeKumaInstance': (
     _e: unknown,
     teamId: string,
@@ -149,8 +46,7 @@ export const monitoringChannels = {
       password?: string | null
       authToken?: string | null
     },
-    share?: atlas.BindingShare,
-  ) => atlas.bindUptimeKumaInstance(teamId, input, share),
+  ) => atlas.bindUptimeKumaInstance(teamId, input),
   'atlas:updateUptimeKumaInstance': (
     _e: unknown,
     teamId: string,

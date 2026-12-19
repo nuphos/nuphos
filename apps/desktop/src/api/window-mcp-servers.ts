@@ -9,4 +9,9 @@ export type WindowMcpServersApi = {
     input: Partial<McpServerInput>,
   ): Promise<TeamMcpServer>
   atlasDeleteMcpServer(teamId: string, serverId: string): Promise<void>
+  atlasStartMcpServerOAuth(
+    teamId: string,
+    serverId: string,
+  ): Promise<{ authorizeUrl: string; state: string }>
+  atlasDisconnectMcpServerOAuth(teamId: string, serverId: string): Promise<void>
 }

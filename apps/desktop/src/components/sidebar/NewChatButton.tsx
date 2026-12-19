@@ -8,6 +8,7 @@ import { usable } from '../../lib/agentName'
 import { botAvatarName, derivedBotAvatar } from '../../lib/botAvatars'
 import { LocalAgentSetupCards } from '../../views/onboarding/setup/LocalAgentsStep'
 import { BotIdentityFields } from '../agent/BotIdentityFields'
+import { BotPersonaField } from '../agent/BotPersonaField'
 import { PublicBotField } from '../agent/PublicBotField'
 import { createBotChannel } from '../channels/botChannel'
 import { BotImportDialog } from '../channels/BotImportDialog'
@@ -24,6 +25,7 @@ import { BotStartIntro } from './BotStartIntro'
 import { NewGroupChatDialog } from './NewGroupChatDialog'
 
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
+import type { BotPersona } from '../agent/BotPersonaField'
 
 /** "+" on Bots: a new Bot, with the face and name picked here, or a new group chat with its members. */
 export function NewChatButton({
@@ -178,6 +180,8 @@ function NewBotForm({
   const [busy, setBusy] = useState(false)
   // A new Bot is private until its maker makes it public.
   const [isPublic, setIsPublic] = useState(false)
+  // Gentle by default, so a new Bot does not tease someone who has not asked for it.
+  const [persona, setPersona] = useState<BotPersona>('gentle')
   const [createdBot, setCreatedBot] = useState<{
     sessionId: string
     title: string
@@ -214,6 +218,7 @@ function NewBotForm({
           locale,
           title,
           public: isPublic,
+          persona,
           avatar: botAvatarName(avatar),
           ...(background === 'none' ? {} : { background }),
           ...(runtime
@@ -255,6 +260,12 @@ function NewBotForm({
         disabled={loading}
         submitLabel={createdBot ? t('Retry setup') : t('Create')}
       >
+        <BotPersonaField
+          value={persona}
+          onChange={setPersona}
+          note={t('You can change this later in the Bot settings.')}
+          disabled={busy || Boolean(createdBot)}
+        />
         <PublicBotField
           checked={isPublic}
           onChange={setIsPublic}

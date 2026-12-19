@@ -46,9 +46,6 @@ pnpm-lock.yaml
 # Helm templates are Go templates, not YAML Prettier can parse.
 deploy/helm/*/templates/**
 
-# Go module (apps/tailscale-dialer) — gofmt owns this
-apps/tailscale-dialer/**
-
 # Xcode project: pbxproj, plists and asset-catalog JSON are written by Xcode.
 apps/ios/**
 # Android Studio project: Gradle, Kotlin and resource XML are not Prettier's.

@@ -553,14 +553,15 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
         arguments: { channelId: 'woke-1', text: 'hi' },
       },
     },
-    // Antigravity reaches every tool through one dispatcher, which wraps it the same way,
-    // and titles it in its own form.
+    // Antigravity names it MCP Tool <tool> and wraps its arguments in its own form.
     {
-      title: 'Run mcp_nuphos-tools_nuphos_tool',
-      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+      title: 'MCP Tool channel_read',
+      rawInput: {
+        ServerName: 'nuphos-tools',
+        ToolName: 'channel_read',
+        Arguments: { channelId: 'woke-1' },
+      },
     },
-    // Reading that tool's schema first, which runs nothing, is how it gets to call it.
-    { title: 'Run mcp_nuphos-tools_nuphos_tool', rawInput: { tool: 'channel_post' } },
     // Reacting to a post in the channel that woke it, in place of an acknowledgement.
     {
       title: 'mcp__nuphos-tools__message_react',
@@ -591,24 +592,32 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
       title: 'mcp__nuphos-tools__message_react',
       rawInput: { messageId: 'm-1', emoji: '👀', action: 'add' },
     },
-    // A dispatched call is read as the tool it runs, this one to another channel.
+    // Antigravity's call is read as the tool it runs, this one to another channel.
     {
-      title: 'Run mcp_nuphos-tools_nuphos_tool',
-      rawInput: { tool: 'channel_post', arguments: { channelId: 'other-2', text: 'hi' } },
+      title: 'MCP Tool channel_post',
+      rawInput: {
+        ServerName: 'nuphos-tools',
+        ToolName: 'channel_post',
+        Arguments: { channelId: 'other-2', text: 'hi' },
+      },
     },
-    // Another server's tool of the same name is not the dispatcher.
+    // Another server's tool of the same name is not a Nuphos tool.
     {
-      title: 'Run mcp_other-server_nuphos_tool',
-      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
+      title: 'MCP Tool channel_read',
+      rawInput: {
+        ServerName: 'other-server',
+        ToolName: 'channel_read',
+        Arguments: { channelId: 'woke-1' },
+      },
     },
-    // Nor is a prefixed title, and the dispatcher never runs itself.
+    // Nor is a call whose title names another tool than the one it wraps.
     {
-      title: 'Ask Run mcp_nuphos-tools_nuphos_tool',
-      rawInput: { tool: 'channel_read', arguments: { channelId: 'woke-1' } },
-    },
-    {
-      title: 'Run mcp_nuphos-tools_nuphos_tool',
-      rawInput: { tool: 'nuphos_tool', arguments: { tool: 'channel_read' } },
+      title: 'MCP Tool memory_get',
+      rawInput: {
+        ServerName: 'nuphos-tools',
+        ToolName: 'channel_read',
+        Arguments: { channelId: 'woke-1' },
+      },
     },
   ])('fails $title at once, saying how to let it run', async (call) => {
     const { outcome, frames, tools } = ask({ toolCallId: 'act-1', ...call })
@@ -620,6 +629,19 @@ describe('OpenAB permission bridge in an automatic turn nobody is watching', () 
 
     expect(String(failed?.contentText)).toContain('Full Access')
     expect(String(failed?.contentText)).not.toContain(PERMISSION_TIMED_OUT_TEXT)
+  })
+
+  test("names an Antigravity call by the tool it runs when it can't run", async () => {
+    const { outcome, tools } = ask({
+      toolCallId: 'act-1',
+      title: 'MCP Tool todos',
+      rawInput: { ServerName: 'nuphos-tools', ToolName: 'todos', Arguments: { action: 'add' } },
+    })
+
+    await outcome
+    expect(String(tools.find((update) => update.status === 'failed')?.contentText)).toStartWith(
+      'Not run: nuphos-tools: todos needs approval',
+    )
   })
 
   test('falls back to a cancel when the agent offers no reject option', async () => {

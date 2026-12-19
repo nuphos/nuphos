@@ -31,7 +31,7 @@ export async function ackReminder(
 
   if (!acked) return false
   logEvent('info', 'agent.reminder.delivered', { reminder_id: id.toHexString() })
-  pushOwner(notify, acked, 'Reminder', acked.text)
+  await pushOwner(notify, acked, 'Reminder', acked.text)
 
   return true
 }

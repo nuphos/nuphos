@@ -38,7 +38,7 @@ useByosGcp({
   },
 })
 useByosGcpWif({ gcpWifConfigured: () => federationAvailable })
-const { createCloudConnector } = await import('./create-connector')
+const { connectorRequest, createCloudConnector } = await import('./create-connector')
 
 // createCloudConnector imports the route lazily. Load it here, so the first test does not spend its
 // time limit on loading the route's module graph (#6187).
@@ -101,4 +101,23 @@ test('allows another connector when the team already has a connection', async ()
   expect(result.serviceAccountEmail).toBe(email)
   expect(cloudCalls).toBe(1)
   expect(writes.some((write) => '$push' in write)).toBe(true)
+})
+
+test('a rejected body names the fields the route refused, not just "Invalid input"', async () => {
+  const error = await createCloudConnector(actor, 'gcp', { serviceAccountEmail: email }).catch(
+    (caught: unknown) => caught,
+  )
+
+  expect(error).toMatchObject({ status: 400, code: 'validation_error' })
+  expect((error as Error).message).toContain('projectId')
+  expect(cloudCalls).toBe(0)
+})
+
+test('an MCP server on a private host is refused with its URL and the reason', async () => {
+  const body = { name: 'tailnet', url: 'https://localhost/mcp', authType: 'oauth', headers: [] }
+  const error = await connectorRequest(actor, 'mcp-servers', 'POST', undefined, body).catch(
+    (caught: unknown) => caught,
+  )
+
+  expect((error as Error).message).toContain('url: localhost / .local hosts are not allowed')
 })

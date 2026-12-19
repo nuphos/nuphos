@@ -1,5 +1,5 @@
 import { getConversationBySessionId } from '@/lib/agent/db'
-import { isBot } from '@/lib/agent/db/access'
+import { isBotOrUnderBot } from '@/lib/agent/db/read-state'
 import { logError, logEvent } from '@/lib/observability'
 
 import { apnsCredentials, isDeadToken, sendApns } from './apns'
@@ -183,13 +183,13 @@ export async function registerLiveActivityToken(
 /** Puts a conversation that started running on each watcher's card: the one
  *  their phone shows, or, on a phone without one, a new card started over
  *  APNs. That card's token comes back through `registerLiveActivityToken`.
- *  A Bot never joins: it runs on every message, trigger and webhook and has
- *  no Task to finish, so its turns reach the phone as chat pushes (#6539). */
+ *  A Bot or its sub-tasks never join (#6539, #7276). */
 async function join(deps: LiveActivityDeps, session: LiveActivitySession): Promise<void> {
   const credentials = deps.credentials()
   const conversation = credentials ? await deps.conversation(session.sessionId) : null
 
-  if (!credentials || !conversation || isBot(conversation)) return
+  if (!credentials || !conversation) return
+  if (await isBotOrUnderBot(session.sessionId, conversation, deps.conversation)) return
   const row = { teamId: conversation.teamId ?? '', title: await pushTitle(deps, conversation) }
   const listed = new Set(session.tokens.map((t) => t.token))
   const since = deps.now() - LIVE_ACTIVITY_LIFETIME_MS

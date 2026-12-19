@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
@@ -14,6 +16,10 @@ const TEAM = new ObjectId()
 const OTHER_TEAM = new ObjectId()
 const MEMBER = new ObjectId().toHexString()
 const BINDING = new ObjectId()
+const SKILL_SCRIPT = resolve(
+  import.meta.dir,
+  '../../lib/agent/builtin-skills/skills/figma/scripts/composio.sh',
+)
 let selected: string[] | undefined
 let allowList: string[] | undefined
 let calls: { url: string; body: unknown }[]
@@ -86,9 +92,7 @@ afterEach(() => {
   Object.assign(config.byos.composio, saved)
 })
 
-function execute(
-  body: unknown = { tool: 'FIGMA_GET_FILE_METADATA', arguments: { file_key: 'AbCdEf0123456789' } },
-) {
+function buildApp() {
   const app = new Hono<{ Variables: AgentVars }>()
 
   app.onError(errorHandler)
@@ -98,9 +102,16 @@ function execute(
     c.set('agent', { userId: MEMBER, sessionId: 'fixture-session' } as AgentVars['agent'])
     await next()
   })
+  app.route('/teams/:teamId/figma-integrations/:integrationId', figmaScoped)
   app.route('/figma-integrations/:integrationId', figmaScoped)
 
-  return app.request(`/figma-integrations/${BINDING.toHexString()}/execute`, {
+  return app
+}
+
+function execute(
+  body: unknown = { tool: 'FIGMA_GET_FILE_METADATA', arguments: { file_key: 'AbCdEf0123456789' } },
+) {
+  return buildApp().request(`/figma-integrations/${BINDING.toHexString()}/execute`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -128,7 +139,7 @@ describe('session-scoped Figma execution', () => {
     },
   )
   test('denies member access removed after selection', async () => {
-    allowList = []
+    allowList = ['another-member', 'someone-else']
     expect((await execute()).status).toBe(403)
     expect(calls).toHaveLength(0)
   })
@@ -214,5 +225,51 @@ describe('session-scoped Figma execution', () => {
 
     expect(response.status).toBe(400)
     expect(calls).toHaveLength(0)
+  })
+  test('runs skills/figma/scripts/composio.sh end-to-end over local HTTP', async () => {
+    const app = buildApp()
+    const server = Bun.serve({ port: 0, fetch: (req) => app.fetch(req) })
+
+    try {
+      const env = {
+        ...process.env,
+        NUPHOS_BACKEND_URL: `http://127.0.0.1:${String(server.port)}`,
+        NUPHOS_SESSION_ID: 'fixture-session',
+        NUPHOS_TOKEN: 'fixture-session-token',
+      }
+      const okProc = Bun.spawn(
+        [
+          'bash',
+          SKILL_SCRIPT,
+          TEAM.toHexString(),
+          BINDING.toHexString(),
+          'FIGMA_GET_VERSIONS_OF_A_FILE',
+        ],
+        {
+          env,
+          stdin: new Response(JSON.stringify({ file_key: 'AbCdEf0123456789' })),
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
+      )
+      const [okExit, okOut] = await Promise.all([okProc.exited, new Response(okProc.stdout).text()])
+
+      expect(okExit).toBe(0)
+      expect(JSON.parse(okOut)).toEqual({ successful: true, data: { name: 'Fixture file' } })
+
+      const refusedProc = Bun.spawn(
+        ['bash', SKILL_SCRIPT, TEAM.toHexString(), BINDING.toHexString(), 'FIGMA_CREATE_A_WEBHOOK'],
+        {
+          env,
+          stdin: new Response(JSON.stringify({})),
+          stdout: 'pipe',
+          stderr: 'pipe',
+        },
+      )
+
+      expect(await refusedProc.exited).not.toBe(0)
+    } finally {
+      await server.stop(true)
+    }
   })
 })

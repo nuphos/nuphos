@@ -209,7 +209,9 @@ test('the owner’s failed turn goes on by itself on the agent it moved to', asy
 
   await Bun.sleep(10)
   expect(moves.map((move) => move.to)).toEqual(['b'])
-  expect(continued).toEqual([{ actor: 'owner', sender: 'nuphos', source: 'agent.resource' }])
+  expect(continued).toEqual([
+    { actor: 'owner', sender: 'nuphos:fallback', source: 'agent.resource' },
+  ])
 })
 
 test('a teammate’s failed turn moves but waits for them to send again', async () => {
@@ -275,7 +277,7 @@ test('a model its endpoint does not serve moves the conversation on down the lis
   expect(moves).toEqual([{ to: 'b', reason: 'failure', claimed: true }])
 })
 
-test('a teammate’s turn falls back to a Box or team agent they may use, never a computer', async () => {
+test('a teammate’s turn falls back to a team agent or the team’s computer, never a person’s', async () => {
   usedPercent = { a: 95 }
   instances = [
     instance('a', { kind: 'development' }),

@@ -7,6 +7,7 @@ import { useTeamRole } from '../../hooks/useTeamRole'
 import { t } from '../../i18n'
 import { useLiveCall } from '../../lib/live-voice/callStore'
 import { resetDate, voiceBillingPath, voiceUsageQuery } from '../../lib/query/voice'
+import { AgentAvatar } from '../agent/AgentAvatar'
 import { Waveform } from '../agent/panel/DictationBar'
 import { formatElapsed } from '../agent/panel/voiceDictation'
 import { useSessionInputRequests } from '../agent/summary/useSessionInputRequests'
@@ -68,9 +69,9 @@ function chipText(request: CallRequest) {
   if (request.status === 'question')
     return t('{question} · answer it in the chat', { question: request.question ?? request.text })
   if (request.status === 'done')
-    return t('{request} · the full answer is in the chat', { request: request.text })
+    return t('{request} · full answer appears after the call', { request: request.text })
   if (request.status === 'failed')
-    return t("{request} didn't finish · see the chat", { request: request.text })
+    return t("{request} didn't finish · details after the call", { request: request.text })
 
   return request.text
 }
@@ -127,7 +128,8 @@ function LowMinutesChip({ call, now }: { call: CallSnapshot; now: number }) {
 
 function OpenCall({ call }: { call: CallSnapshot }) {
   const now = useTicking(true)
-  const { requests: open } = useSessionInputRequests(call.sessionId, call.teamId)
+  const questionTarget = call.bot ? (call.bot.questionsSessionId ?? null) : call.sessionId
+  const { requests: open } = useSessionInputRequests(questionTarget, call.teamId)
   // A question shows while it is open in the chat, a finished request for a while.
   const requests = call.requests.filter((request) =>
     request.status === 'question'
@@ -136,9 +138,23 @@ function OpenCall({ call }: { call: CallSnapshot }) {
   )
   const { title, detail, titleTone } = liveTitle(call, requests)
   const settling = call.phase === 'connecting' || call.phase === 'reconnecting'
+  const botFace = call.bot?.face?.agent
+    ? { id: call.bot.face.id, ...call.bot.face.agent }
+    : undefined
 
   return (
     <CallFrame
+      face={
+        botFace && (
+          <AgentAvatar
+            agentId={botFace.id}
+            avatar={botFace.avatar}
+            avatarBackground={botFace.avatarBackground}
+            provider={botFace.provider}
+            size={32}
+          />
+        )
+      }
       title={title}
       detail={detail}
       titleTone={titleTone}

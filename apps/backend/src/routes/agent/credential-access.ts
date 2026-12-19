@@ -1,4 +1,5 @@
 import { credentialSource } from '@/lib/agent/db'
+import { isExplicitOptInPersonalProvider } from '@/models'
 
 import { getAgentCredentialOptions } from './credential-options'
 
@@ -21,9 +22,7 @@ export function allCredentialAccessFromOptions(
     azureAccountIds: options.azureAccounts.map((account) => account.accountId),
     huaweiAccountIds: options.huaweiAccounts.map((account) => account.accountId),
     onpremClusterIds: options.onpremClusters.map((cluster) => cluster.clusterId),
-    betterStackIntegrationIds: options.betterStackIntegrations.map(
-      (integration) => integration.integrationId,
-    ),
+    betterStackIntegrationIds: options.betterStackIntegrations.map((i) => i.integrationId),
     uptimeKumaInstanceIds: options.uptimeKumaInstances.map((instance) => instance.instanceId),
     linearWorkspaceIds: options.linearWorkspaces.map((workspace) => workspace.workspaceId),
     jiraSiteIds: options.jiraSites.map((site) => site.siteId),
@@ -34,17 +33,14 @@ export function allCredentialAccessFromOptions(
     tailscaleClientIds: options.tailscaleClients.map((client) => client.clientId),
     zeaburIds: options.zeaburProviders.map((provider) => provider.zeaburId),
     vantaIntegrationIds: options.vantaIntegrations.map((integration) => integration.integrationId),
-    secureframeIntegrationIds: options.secureframeIntegrations.map(
-      (integration) => integration.integrationId,
-    ),
+    secureframeIntegrationIds: options.secureframeIntegrations.map((i) => i.integrationId),
     trelloIntegrationIds: (options.trelloIntegrations ?? []).map((entry) => entry.integrationId),
     figmaIntegrationIds: (options.figmaIntegrations ?? []).map((entry) => entry.integrationId),
-    supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map(
-      (entry) => entry.integrationId,
-    ),
+    supabaseIntegrationIds: (options.supabaseIntegrations ?? []).map((i) => i.integrationId),
     vercelIntegrationIds: (options.vercelIntegrations ?? []).map((entry) => entry.integrationId),
     canvaIntegrationIds: (options.canvaIntegrations ?? []).map((entry) => entry.integrationId),
     resendIntegrationIds: options.resendIntegrations.map((entry) => entry.integrationId),
+    monidIntegrationIds: (options.monidIntegrations ?? []).map((entry) => entry.integrationId),
     // Offline and long-gone registrations are listed too; a default takes only usable ones.
     deviceIds: options.devices
       .filter((device) => device.available)
@@ -54,16 +50,19 @@ export function allCredentialAccessFromOptions(
           githubInstallationIds: options.githubInstallations.map((entry) => entry.installationId),
           gitlabBindingIds: options.gitlabBindings.map((entry) => entry.bindingId),
           grafanaInstanceIds: options.grafanaInstances.map((entry) => entry.instanceId),
-          sonarqubeIntegrationIds: options.sonarqubeIntegrations.map(
-            (entry) => entry.integrationId,
-          ),
+          sonarqubeIntegrationIds: options.sonarqubeIntegrations.map((i) => i.integrationId),
           notionIntegrationIds: options.notionIntegrations.map((entry) => entry.integrationId),
           upstashAccountIds: options.upstashAccounts.map((entry) => entry.accountId),
           cloudflareAccountIds: options.cloudflareAccounts.map((entry) => entry.accountId),
           instaboxAccountIds: options.instaboxAccounts.map((entry) => entry.accountId),
-          personalCredentialIds: options.personalCredentials.map((entry) => entry.provider),
-          // Only team administrators are offered these (resolveMcpServerOptions).
-          mcpServerIds: (options.mcpServers ?? []).map((server) => server.id),
+          managedConnectorIds: (options.managedConnectors ?? []).map((entry) => entry.id),
+          personalCredentialIds: options.personalCredentials
+            .filter((entry) => !isExplicitOptInPersonalProvider(entry.provider))
+            .map((entry) => entry.provider),
+          // Include admin static-header servers plus OAuth servers the caller already signed in to.
+          mcpServerIds: (options.mcpServers ?? [])
+            .filter((server) => server.authType !== 'oauth' || server.oauthStatus === 'connected')
+            .map((server) => server.id),
         }
       : {}),
     updatedAt: new Date(),
@@ -88,9 +87,21 @@ export function expandAllCredentialAccess<T extends Partial<AgentCredentialAcces
     ...credentials
   } = allCredentialAccessFromOptions(options, '', true)
 
+  const explicitPersonalIds = (access.personalCredentialIds ?? []).filter((provider) =>
+    isExplicitOptInPersonalProvider(provider),
+  )
+  const expandedCredentials = access.allCredentials
+    ? {
+        ...credentials,
+        personalCredentialIds: [
+          ...new Set([...(credentials.personalCredentialIds ?? []), ...explicitPersonalIds]),
+        ],
+      }
+    : {}
+
   return {
     ...access,
-    ...(access.allCredentials ? credentials : {}),
+    ...expandedCredentials,
     ...(access.allDevices
       ? {
           // A sleeping Box counts: it is woken when used.
@@ -193,6 +204,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.vantaIntegrations.length +
       options.secureframeIntegrations.length +
       options.resendIntegrations.length +
+      (options.monidIntegrations?.length ?? 0) +
       (options.trelloIntegrations?.length ?? 0) +
       (options.figmaIntegrations?.length ?? 0) +
       (options.supabaseIntegrations?.length ?? 0) +
@@ -206,6 +218,7 @@ export function hasCredentialOptions(options: AgentCredentialOptions): boolean {
       options.upstashAccounts.length +
       options.cloudflareAccounts.length +
       options.instaboxAccounts.length +
+      (options.managedConnectors?.length ?? 0) +
       options.devices.length +
       (options.mcpServers?.length ?? 0) >
     0
@@ -240,6 +253,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.vantaIntegrationIds?.length ?? 0) +
       (access.secureframeIntegrationIds?.length ?? 0) +
       (access.resendIntegrationIds?.length ?? 0) +
+      (access.monidIntegrationIds?.length ?? 0) +
       (access.trelloIntegrationIds?.length ?? 0) +
       (access.figmaIntegrationIds?.length ?? 0) +
       (access.supabaseIntegrationIds?.length ?? 0) +
@@ -253,6 +267,7 @@ export function isEmptyCredentialAccess(access: AgentCredentialAccess | undefine
       (access.upstashAccountIds?.length ?? 0) +
       (access.cloudflareAccountIds?.length ?? 0) +
       (access.instaboxAccountIds?.length ?? 0) +
+      (access.managedConnectorIds?.length ?? 0) +
       (access.deviceIds?.length ?? 0) +
       (access.mcpServerIds?.length ?? 0) ===
     0
@@ -265,6 +280,7 @@ export function credentialAccessResponse(access: AgentCredentialAccess) {
     onpremClusterIds: access.onpremClusterIds ?? [],
     linearWorkspaceIds: access.linearWorkspaceIds ?? [],
     resendIntegrationIds: access.resendIntegrationIds ?? [],
+    monidIntegrationIds: access.monidIntegrationIds ?? [],
     trelloIntegrationIds: access.trelloIntegrationIds ?? [],
     posthogIntegrationIds: access.posthogIntegrationIds ?? [],
     figmaIntegrationIds: access.figmaIntegrationIds ?? [],

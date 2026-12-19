@@ -1,0 +1,87 @@
+---
+title: "CodeBuddy"
+description: "Install, sign in to, and run CodeBuddy Code (codebuddy) in preview as a Nuphos runtime on macOS and Linux."
+---
+
+This page helps you install, sign in to, and run **CodeBuddy** (`codebuddy`) as a runtime in Nuphos. CodeBuddy is currently in **preview**.
+
+A **runtime** is one coding tool installed and signed in on a **computer** — your laptop, your own server, or a computer from Nuphos. See the [Glossary](/concepts) for the other terms on this page.
+
+## Where CodeBuddy runs in Nuphos
+
+| Computer | Supported in Nuphos | How `codebuddy` is installed |
+| --- | --- | --- |
+| **A computer from Nuphos** | Yes (Linux) | Installed by Nuphos when you add CodeBuddy |
+| **Your laptop or desktop** | macOS and Linux only | Installed by Nuphos via npm when missing, or install manually |
+| **Your own server** | Linux or macOS (`nuphos agent`) | Installed by Nuphos or manually (no standalone Docker image) |
+
+<Note>
+  Nuphos supports running CodeBuddy as a local runtime on **macOS and Linux only** (running CodeBuddy through Nuphos on Windows is not supported yet, and Nuphos does not publish a standalone Docker image for CodeBuddy).
+</Note>
+
+## Requirements and installation
+
+When you add CodeBuddy from **Settings** → **Computers** on macOS or Linux, Nuphos installs `@tencent-ai/codebuddy-code` via npm automatically (Node.js 18.20 or newer is required for npm installation). To install or update manually:
+
+```bash
+npm install -g @tencent-ai/codebuddy-code
+```
+
+CodeBuddy also provides a standalone native installer (`curl -fsSL https://copilot.tencent.com/cli/install.sh | bash`) and Homebrew tap. If `codebuddy` is installed outside your `PATH` and standard local bin folders, choose **Locate…** next to CodeBuddy under **Not installed** during setup.
+
+## Sign in
+
+In Nuphos, CodeBuddy signs in with your **CodeBuddy account** in your browser (no code paste required).
+
+<Steps>
+  <Step title="Open Computers">
+    Open **Settings** → **Computers** (**⌘⇧E**, or **Ctrl+Shift+E** on Linux) and find the computer's card.
+  </Step>
+  <Step title="Start the sign-in">
+    Choose **+** → **CodeBuddy** (or **Sign in to CodeBuddy**), or select the dimmed CodeBuddy tile and choose **Sign in**.
+  </Step>
+  <Step title="Approve in your browser">
+    Open the CodeBuddy sign-in link shown in Nuphos and approve access in your browser. Nuphos detects the approval automatically.
+  </Step>
+</Steps>
+
+You'll know it worked when CodeBuddy shows **Online** on the computer's card.
+
+### Reusing your terminal sign-in
+
+On your own computer, if `codebuddy` is already signed in in your terminal (under `~/Library/Application Support/CodeBuddyExtension/…` on macOS or `~/.local/share/CodeBuddyExtension/…` on Linux), Nuphos links that login file automatically so CodeBuddy starts signed in while keeping its configuration separate. Signing out in Nuphos removes only the link and never touches your terminal login; Nuphos will not link it again until you remove and re-add the runtime.
+
+## Models, usage, and limits
+
+- **Model selection:** Choose the model in the Task message box (or in **Bot details** → **Runtime** for a Bot).
+- **Usage:** On a computer, Nuphos displays the credit usage percentage and plan name reported by your CodeBuddy account in **Settings** → **Computers** (reset time is not reported by CodeBuddy's resource summary).
+- **Platform limits in Nuphos:** Not available as a local Nuphos runtime on Windows, and no standalone Docker image.
+- **Fallback:** Set a [fallback runtime](/runtimes/usage-and-fallback) if you want another runtime to take over when CodeBuddy runs out of credits or goes offline.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="CodeBuddy is not offered on my Windows computer">
+    Nuphos supports CodeBuddy as a local runtime on macOS and Linux only. Use a macOS or Linux computer, or a computer from Nuphos, to run CodeBuddy.
+  </Accordion>
+  <Accordion title="Nuphos asks me to install Node.js when adding CodeBuddy">
+    Nuphos installs CodeBuddy via npm (`@tencent-ai/codebuddy-code`, requiring Node.js 18.20+). Install Node.js from `https://nodejs.org` (or install the native CodeBuddy CLI), then try again.
+  </Accordion>
+  <Accordion title="'The Nuphos tools could not start'">
+    Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Computers and runtimes" icon="microchip" href="/runtimes/overview">
+    Compare all supported runtimes and where they can run.
+  </Card>
+  <Card title="Usage limits and fallback" icon="gauge-high" href="/runtimes/usage-and-fallback">
+    Set a fallback runtime when CodeBuddy runs out of credits.
+  </Card>
+  <Card title="A computer from Nuphos" icon="cloud" href="/runtimes/cloud-computer">
+    Run CodeBuddy on a 24/7 Linux computer from Nuphos.
+  </Card>
+</CardGroup>

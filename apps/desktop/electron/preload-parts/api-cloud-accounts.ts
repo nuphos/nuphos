@@ -52,7 +52,6 @@ export const cloudAccountsApi = {
     label: string,
     uptimeApiToken: string | null,
     telemetryApiToken: string | null,
-    share?: unknown,
   ) =>
     ipcRenderer.invoke(
       'atlas:bindBetterStackIntegration',
@@ -60,7 +59,6 @@ export const cloudAccountsApi = {
       label,
       uptimeApiToken,
       telemetryApiToken,
-      share,
     ),
   atlasUpdateBetterStackIntegration: (
     teamId: string,
@@ -87,79 +85,4 @@ export const cloudAccountsApi = {
     ipcRenderer.invoke('atlas:listBetterStackCollectors', teamId, integrationId),
   atlasListUptimeKumaInstances: (teamId: string) =>
     ipcRenderer.invoke('atlas:listUptimeKumaInstances', teamId),
-  atlasListDatabaseConnections: (teamId: string) =>
-    ipcRenderer.invoke('atlas:listDatabaseConnections', teamId),
-  atlasGetDatabaseConnection: (teamId: string, connectionId: string) =>
-    ipcRenderer.invoke('atlas:getDatabaseConnection', teamId, connectionId),
-  atlasGetMongoDatabaseCatalog: (teamId: string, connectionId: string, refresh?: boolean) =>
-    ipcRenderer.invoke('atlas:getMongoDatabaseCatalog', teamId, connectionId, refresh),
-  atlasGetMongoCollectionCatalog: (
-    teamId: string,
-    connectionId: string,
-    database: string,
-    refresh?: boolean,
-  ) =>
-    ipcRenderer.invoke('atlas:getMongoCollectionCatalog', teamId, connectionId, database, refresh),
-  atlasGetMongoCollectionDetail: (
-    teamId: string,
-    connectionId: string,
-    database: string,
-    collection: string,
-    refresh?: boolean,
-  ) =>
-    ipcRenderer.invoke(
-      'atlas:getMongoCollectionDetail',
-      teamId,
-      connectionId,
-      database,
-      collection,
-      refresh,
-    ),
-  atlasQueryMongoDatabase: (teamId: string, connectionId: string, input: unknown) =>
-    ipcRenderer.invoke('atlas:queryMongoDatabase', teamId, connectionId, input),
-  atlasGetMongoMonitoringHistory: (teamId: string, connectionId: string, rangeMinutes?: number) =>
-    ipcRenderer.invoke('atlas:getMongoMonitoringHistory', teamId, connectionId, rangeMinutes),
-  atlasSampleMongoMonitoring: (teamId: string, connectionId: string) =>
-    ipcRenderer.invoke('atlas:sampleMongoMonitoring', teamId, connectionId),
-  atlasListDatabaseQueryAudit: (teamId: string, connectionId: string, limit?: number) =>
-    ipcRenderer.invoke('atlas:listDatabaseQueryAudit', teamId, connectionId, limit),
-  atlasListDatabaseChangeRequests: (teamId: string, connectionId: string, limit?: number) =>
-    ipcRenderer.invoke('atlas:listDatabaseChangeRequests', teamId, connectionId, limit),
-  atlasCreateDatabaseChangeRequest: (teamId: string, connectionId: string, input: unknown) =>
-    ipcRenderer.invoke('atlas:createDatabaseChangeRequest', teamId, connectionId, input),
-  atlasUpdateDatabaseChangeRequest: (
-    teamId: string,
-    connectionId: string,
-    changeId: string,
-    patch: unknown,
-  ) =>
-    ipcRenderer.invoke('atlas:updateDatabaseChangeRequest', teamId, connectionId, changeId, patch),
-  atlasDecideDatabaseChangeRequest: (
-    teamId: string,
-    connectionId: string,
-    changeId: string,
-    action: 'submit' | 'approve' | 'reject' | 'cancel',
-    comment?: string | null,
-  ) =>
-    ipcRenderer.invoke(
-      'atlas:decideDatabaseChangeRequest',
-      teamId,
-      connectionId,
-      changeId,
-      action,
-      comment,
-    ),
-  atlasExecuteDatabaseChangeRequest: (
-    teamId: string,
-    connectionId: string,
-    changeId: string,
-    idempotencyKey: string,
-  ) =>
-    ipcRenderer.invoke(
-      'atlas:executeDatabaseChangeRequest',
-      teamId,
-      connectionId,
-      changeId,
-      idempotencyKey,
-    ),
 }

@@ -53,7 +53,6 @@ const DOMAIN_COLLECTIONS = new Set([
   'agent-reminders',
   'knowledge',
   'instructions',
-  'database-connections',
   'discord',
 ])
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])

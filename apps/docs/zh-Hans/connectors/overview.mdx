@@ -9,7 +9,7 @@ description: "连接团队的工具和你自己的账号，让 Bot 和任务能�
 
 连接器分为两种：
 
-- **团队连接器**属于团队。由管理员连接工具，再选择还有谁可以使用。大多数工具都是这种方式，例如 AWS、Sentry、Notion 或 Slack。
+- **团队连接器**属于团队。由管理员连接工具，之后可以把它共享给团队。大多数工具都是这种方式，例如 AWS、Sentry、Notion 或 Slack。
 - **个人账号**属于你本人。你的 Bot 和任务会用它们以你的身份行事，团队中的其他人都无法使用。你可以用这种方式连接 GitHub、Linear、Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs、Google Slides、Outlook、Outlook Calendar、OneDrive 和 Microsoft Teams。
 
 <Frame caption="在连接器目录中浏览团队连接器和个人账号。">
@@ -29,12 +29,9 @@ description: "连接团队的工具和你自己的账号，让 Bot 和任务能�
   <Step title="登录或粘贴密钥">
     按照该工具自己的步骤操作。有些工具会打开登录页面，有些会要求提供 API 密钥或云角色。本节中各工具的指南有详细说明。
   </Step>
-  <Step title="选择谁可以使用">
-    在**谁可以使用**下方，可以只留给自己、共享给**团队所有成员**，或挑选指定成员。
-  </Step>
 </Steps>
 
-当工具出现在**管理连接** → **与团队共享**下方，或者你只留给自己时出现在**我的连接**下方，就说明连接成功。
+当工具出现在**管理连接** → **我的连接**下方，就说明连接成功。新连接是个人连接器：只有你可以使用。若要让团队使用，请打开它并选择**切换为共享连接器**，之后它会出现在**与团队共享**下方。
 
 ### 谁可以添加和更改团队连接器
 
@@ -42,28 +39,33 @@ description: "连接团队的工具和你自己的账号，让 Bot 和任务能�
 
 | 角色 | 你能做的事 |
 | --- | --- |
-| **管理员** | 添加团队连接器、团队 MCP server、webhook 和来自 Nuphos 的电脑，并可移除任何与团队共享的连接器或更改其共享设置（私有连接器只有所有者能更改或移除）。 |
-| **编辑者** | 无法添加或移除团队连接器。可以使用共享的云凭据、kubeconfig 以及 GitHub 或 GitLab 连接，审批数据库变更，并管理已连接工具上的可用性监控。 |
-| **查看者** | 无法添加或移除连接器，也无法获取云凭据、kubeconfig 或 GitHub、GitLab 令牌。可以对团队数据库运行只读查询、使用仅属于自己的非云私有连接（GitHub 和 GitLab 除外），以及使用自己的个人账号。 |
+| **管理员** | 添加团队连接器、团队 MCP server、webhook 和来自 Nuphos 的电脑，并可移除任何共享连接器。只有连接该连接器的成员可以在个人与共享之间切换。 |
+| **编辑者** | 无法添加或移除团队连接器。可以使用共享的云凭据、kubeconfig 以及 GitHub 或 GitLab 连接，并管理已连接工具上的可用性监控。 |
+| **查看者** | 无法添加或移除连接器，也无法获取云凭据、kubeconfig 或 GitHub、GitLab 令牌。可以使用仅属于自己的个人非云连接（GitHub 和 GitLab 除外），以及使用自己的个人账号。 |
 
 除非管理员选择其他角色，否则新成员加入时都是编辑者。
 
 管理员也可以让 Bot 或任务代为添加、更改或移除团队连接器。密钥会在安全卡片上输入，每项有风险的变更都由管理员审批。请见[让任务管理连接器](/zh-Hans/connectors/from-a-task)。
 
-### 更改谁可以使用团队连接器
+### 切换连接器类型
 
 <Steps>
   <Step title="打开连接器">
     点击**连接器** → **管理连接**，然后点击该连接器。
   </Step>
-  <Step title="编辑访问列表">
-    在**访问权限**下方选择**私有**、**团队所有成员**或**指定成员**，然后点击**保存访问权限**。
+  <Step title="切换类型">
+    在**连接器类型**下方，对你的个人连接器点击**切换为共享连接器**，或对你连接的共享连接器点击**切换为个人连接器**，然后确认。
   </Step>
 </Steps>
 
-{/* shot: connector-access — a connector's Access section with Private, Everyone in the team and Specific people */}
+{/* shot: connector-access — a connector's Connector type section, a personal connector with the Switch to shared connector button */}
 
-连接器为私有时，只有连接它的成员可以更改谁能使用。一旦共享出去，就只有管理员可以更改列表。
+每个连接器都属于以下两种类型之一：
+
+- **个人连接器**只有连接它的成员可以使用和看到（包括通过自己的 Bot 和任务），也只有该成员可以将其切换为共享连接器。其他成员（包括管理员）在**连接器**中看不到它。
+- **共享连接器**除查看者外，团队所有成员都可以使用。只有连接它的成员可以将其切换回个人连接器，管理员仍可移除它。
+
+连接器已无法限定给选定成员。之前这样设置的连接器现在会显示为**共享连接器**。
 
 ## 连接个人账号
 
@@ -92,10 +94,10 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google 
 
 ### 同一工具的多个账号
 
-**GitHub** 和 **Linear** 可以同时连接多个个人账号。打开**连接器** → **管理连接** → **我的连接**，点击已连接的工具，然后点击**再连接一个账号**。
+在桌面版中，**GitHub** 和 **Linear** 可以同时连接多个个人账号。通过 Composio 或你团队自己的 Google OAuth 客户端，**Gmail**、**Google Drive**、**Google Calendar**、**Google Sheets**、**Google Docs** 和 **Google Slides** 也可以再添加账号。打开**连接器** → **管理连接** → **我的连接**，点击已连接的工具，然后点击**再连接一个账号**，并用另一个账号登录。
 
 <Note>
-  **Gmail**、**Google Drive**、**Google Calendar**、**Outlook**、**Outlook Calendar**、**OneDrive** 和 **Microsoft Teams** 在每个 Nuphos 团队中只能连接一个账号。若要在同一个团队中改用其他账号，请在当前账号上点击**断开连接**，再连接另一个账号。如果你属于多个 Nuphos 团队，可以在每个团队中连接不同的账号。
+  Google 账号在每个团队中分别连接。**Outlook**、**Outlook Calendar**、**OneDrive** 和 **Microsoft Teams** 在桌面版中，每个团队的每个工具只支持一个账号。若要改用其他账号，请点击**断开连接**，再连接另一个账号。
 </Note>
 
 ## 选择任务可以使用的内容
@@ -112,7 +114,7 @@ Gmail、Google Drive、Google Calendar、Google Sheets、Google Docs 和 Google 
 
 - **云与基础设施：** **AWS**、**Google Cloud / Firebase**、**Microsoft Azure**、**Tencent Cloud**、**Alibaba Cloud**、**Volcengine**、**Huawei Cloud**、**Linode**、**Hetzner Cloud**、**Cloudflare**、**Zeabur**、**Kubernetes**、**Tailscale**、**instabox**。
 - **代码、跟踪与设计：** **GitHub**、**GitLab**、**Linear**、**Jira**、**Asana**、**Trello**、**Figma**、**Canva**、**Vercel**。
-- **数据、文档与邮件：** **MongoDB**、**Supabase**、**Upstash**、**Notion**、**Plaud**、**Resend**、**Gmail**、**Google Drive**、**Google Calendar**、**Google Sheets**、**Google Docs**、**Google Slides**、**Outlook**、**Outlook Calendar**、**OneDrive**、**Microsoft Teams**。
+- **数据、文档与邮件：** **Supabase**、**Upstash**、**Notion**、**Plaud**、**Resend**、**Gmail**、**Google Drive**、**Google Calendar**、**Google Sheets**、**Google Docs**、**Google Slides**、**Outlook**、**Outlook Calendar**、**OneDrive**、**Microsoft Teams**。
 - **可观测性与合规：** **Grafana**、**Better Stack**、**Uptime Kuma**、**Sentry**、**PostHog**、**SonarQube**、**Vanta**、**Secureframe**。
 - **消息与自定义工具：** **Slack**、**Discord**、**Lark (Feishu)**、**WhatsApp**，以及**[自定义 MCP server](/zh-Hans/connectors/mcp)**。
 
@@ -132,7 +134,7 @@ Nuphos 会加密保存密钥。详情请见 [IAM 信任模型](/zh-Hans/security
 
 连接之后，让任务执行一次小规模读取，例如列出项目，确认它连接到正确的账号。
 
-若要移除团队连接器，管理员需要打开**连接器** → **管理连接**，点击该连接器，再点击**断开连接**（私有连接只有所有者能移除，且所有者必须是管理员；共享后任何管理员都能移除）。任何成员都可以用同样的方式断开自己的个人账号。使用过它的 Bot 和任务会失去访问权限。移除连接器不会删除该工具本身中的任何内容。若要彻底切断访问，还需要在工具端撤销密钥或应用。
+若要移除团队连接器，管理员需要打开**连接器** → **管理连接**，点击该连接器，再点击**断开连接**（个人连接只有所有者能移除，且所有者必须是管理员；切换为共享连接器后任何管理员都能移除）。任何成员都可以用同样的方式断开自己的个人账号。使用过它的 Bot 和任务会失去访问权限。移除连接器不会删除该工具本身中的任何内容。若要彻底切断访问，还需要在工具端撤销密钥或应用。
 
 ## 后续步骤
 

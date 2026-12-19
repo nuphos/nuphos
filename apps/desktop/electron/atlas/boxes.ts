@@ -21,8 +21,8 @@ import type {
 // Boxes belong to a team: every Box route is scoped to the page's team.
 const deviceRoute = (deviceId: string, teamId: string) =>
   `/agent/devices/${encodeURIComponent(deviceId)}?teamId=${encodeURIComponent(teamId)}`
-const box = (deviceId: string, action: string, teamId: string) =>
-  `/agent/devices/${encodeURIComponent(deviceId)}/box${action}?teamId=${encodeURIComponent(teamId)}`
+const deviceAction = (deviceId: string, action: string, teamId: string) =>
+  `/agent/devices/${encodeURIComponent(deviceId)}/${action}?teamId=${encodeURIComponent(teamId)}`
 
 function listQuery(metrics: boolean, teamId: string | undefined): string {
   const query = new URLSearchParams()
@@ -45,7 +45,7 @@ export function createBox(
 ): Promise<AgentDevice> {
   return call(
     'POST',
-    '/agent/devices/boxes',
+    '/agent/devices',
     {
       ...(label ? { label } : {}),
       ...(teamId ? { teamId } : {}),
@@ -122,10 +122,10 @@ export function removeDeviceAgent(
   )
 }
 export function pauseBox(deviceId: string, teamId: string): Promise<AgentDevice> {
-  return call('POST', box(deviceId, '/pause', teamId), undefined, { retry: false })
+  return call('POST', deviceAction(deviceId, 'pause', teamId), undefined, { retry: false })
 }
 export function resumeBox(deviceId: string, teamId: string): Promise<AgentDevice> {
-  return call('POST', box(deviceId, '/resume', teamId), undefined, { retry: false })
+  return call('POST', deviceAction(deviceId, 'resume', teamId), undefined, { retry: false })
 }
 /** `agent` is an added agent's instance id, or the provider for the computer's own. An
  *  empty label gives it back its default name. */
@@ -147,7 +147,7 @@ export function setBoxAccess(
   teamId: string,
   access: { everyone: boolean; userIds: string[] },
 ): Promise<unknown> {
-  return call('PUT', box(deviceId, '/access', teamId), access, { retry: false })
+  return call('PUT', deviceAction(deviceId, 'box/access', teamId), access, { retry: false })
 }
 export function renameBox(deviceId: string, teamId: string, label: string): Promise<{ ok: true }> {
   return call('PATCH', deviceRoute(deviceId, teamId), { label }, { retry: false })
@@ -171,14 +171,6 @@ export function boxJoinToken(): Promise<{
 }> {
   return call('POST', '/agent/devices/join-tokens', { expiresInSec: 3600 }, { retry: false })
 }
-/** Deletes a Box; `machineLeft` when instabox could not stop its machine, which may still run. */
-export function deleteBox(
-  deviceId: string,
-  teamId: string,
-): Promise<{ ok: true; machineLeft?: true }> {
-  return call('DELETE', box(deviceId, '', teamId), undefined, { retry: false })
-}
-
 /** Restarts the caller's other computer into the Nuphos Desktop update it downloaded. */
 export function updateDeviceApp(deviceId: string, teamId: string): Promise<{ version: string }> {
   return call(
@@ -199,20 +191,24 @@ export function clearBoxCaches(deviceId: string, teamId: string): Promise<{ ok: 
   )
 }
 
-/** Forgets an offline computer; the backend refuses Boxes and computers that are online. */
-export function removeDevice(deviceId: string, teamId: string): Promise<{ ok: true }> {
+/** Removes a computer, online or not. A machine Nuphos made goes with it; `machineLeft` when the
+ *  provider could not stop it, so it may still run. */
+export function removeDevice(
+  deviceId: string,
+  teamId: string,
+): Promise<{ ok: true; machineLeft?: true }> {
   return call('DELETE', deviceRoute(deviceId, teamId), undefined, { retry: false })
 }
 
 export function getBoxUsage(teamId: string): Promise<BoxUsage> {
-  return call('GET', `/teams/${encodeURIComponent(teamId)}/box-usage`)
+  return call('GET', `/teams/${encodeURIComponent(teamId)}/computer-usage`)
 }
 
 export function getBoxUsageHistory(
   teamId: string,
   range: '1d' | '7d' | '30d',
 ): Promise<BoxUsageHistory> {
-  return call('GET', `/teams/${encodeURIComponent(teamId)}/box-usage/history?range=${range}`)
+  return call('GET', `/teams/${encodeURIComponent(teamId)}/computer-usage/history?range=${range}`)
 }
 
 /** What the billing service's errors (`{ error }` only) mean to the user. */

@@ -1,17 +1,17 @@
 import { Hono } from 'hono'
 
-import { executeVercelTool } from '@/lib/byos/vercel'
+import { vercelRestCall } from '@/lib/byos/vercel-rest'
+import { exchangeVercelCode } from '@/lib/byos/vercel-token'
+import { publicBackendUrl } from '@/lib/claude-code-preview/runtime-backend-url'
 import { finishConnectorOAuth } from '@/lib/connector-oauth'
 import { desktopCallbackResponse } from '@/lib/desktop-callback-page'
 import { AppError } from '@/lib/errors'
-import { logError } from '@/lib/observability'
-import { composioUserId, deleteComposioAccount } from '@/lib/personal-credentials/composio'
 import { vercelPendingOAuth } from '@/models'
 import { persistVercelBinding } from '@/routes/vercel-integrations'
 
 export const vercelAppRoutes = new Hono()
 
-/** The Vercel account that authorized the grant, from GET /v2/user through Composio. */
+/** The Vercel account that authorized the grant, from GET /v2/user. */
 export function vercelUser(data: unknown): { handle: string; email: string | null } {
   const body = (data ?? {}) as { user?: unknown }
   const me = (body.user ?? body) as { id?: unknown; username?: unknown; email?: unknown }
@@ -34,25 +34,17 @@ vercelAppRoutes.get('/setup', async (c) => {
   const pending = await vercelPendingOAuth().findOneAndDelete({ _id: state })
 
   if (!pending) return back({ error: 'expired_state' })
-  const fail = async (error: string) => {
-    await deleteComposioAccount(pending.composioAccountId).catch((cause: unknown) => {
-      logError('vercel.pending_connection_cleanup_failed', cause)
-    })
+  const code = c.req.query('code')
 
-    return back({ error })
-  }
-
-  if (pending.expiresAt.getTime() < Date.now()) return fail('expired_state')
-  if (c.req.query('status') !== 'success') return fail('access_denied')
+  if (pending.expiresAt.getTime() < Date.now()) return back({ error: 'expired_state' })
+  if (!code) return back({ error: 'access_denied' })
   try {
-    const userId = composioUserId(pending.teamId.toHexString(), pending.requesterUserId)
-    const profile = await executeVercelTool(
-      pending.composioAccountId,
-      userId,
-      'VERCEL_GET_AUTH_USER',
-      {},
+    // The redirect URI must match the one registered with the integration, so it carries no state.
+    const { installationId } = await exchangeVercelCode(
+      code,
+      new URL('/vercel-app/setup', publicBackendUrl()).href,
     )
-    const user = vercelUser(profile.data)
+    const user = vercelUser(await vercelRestCall(installationId, 'VERCEL_GET_AUTH_USER', {}))
 
     return back(
       await finishConnectorOAuth({
@@ -63,16 +55,16 @@ vercelAppRoutes.get('/setup', async (c) => {
         requesterUserId: pending.requesterUserId,
         share: pending.share,
         draft: {
+          ...(pending.writeConsent && { writeEnabled: true }),
           handle: user.handle,
           email: user.email,
           authorizedBy: pending.requesterUserId,
-          composioAccountId: pending.composioAccountId,
-          composioUserId: userId,
+          installationId,
         },
         persist: persistVercelBinding,
       }),
     )
   } catch {
-    return fail('vercel_connection_failed')
+    return back({ error: 'vercel_connection_failed' })
   }
 })

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import {
   isOpenCodeV2,
@@ -443,23 +445,61 @@ async function loginV2(answers, { attempt = {}, statuses = ['complete'] } = {}) 
   return { frames, calls }
 }
 
-test('OpenCode 2.x is told apart from 1.x by its integration list', async () => {
+test('OpenCode 2.x is told apart from 1.x by /provider and /api/integration', async () => {
   const server = { base: 'http://127.0.0.1:1', authorization: 'Basic x' }
-  const answering = (response) => async () => response
+  const html = { ok: true, json: async () => JSON.parse('<!doctype html>') }
+  const json = (body) => ({ ok: true, json: async () => body })
+  const routing = (routes) => async (url) => {
+    const { pathname } = new URL(url)
+    const answer = routes[pathname]
+    return typeof answer === 'function' ? answer() : answer
+  }
 
+  // 2.x serves HTML on /provider and JSON on /api/integration, even while its catalog is still empty (#7313).
   assert.equal(
-    await isOpenCodeV2(server, answering({ ok: true, json: async () => ({ data: INTEGRATIONS }) })),
+    await isOpenCodeV2(
+      server,
+      routing({ '/provider': html, '/api/integration': json({ data: INTEGRATIONS }) }),
+    ),
     true,
   )
-  // 1.19 answers the path too, with no integrations: its providers are on /provider (#3616).
   assert.equal(
-    await isOpenCodeV2(server, answering({ ok: true, json: async () => ({ data: [] }) })),
+    await isOpenCodeV2(
+      server,
+      routing({ '/provider': html, '/api/integration': json({ data: [] }) }),
+    ),
+    true,
+  )
+  // 1.18/1.19 also expose /api/integration (empty at startup, then populated) while serving /provider as JSON (#3616).
+  assert.equal(
+    await isOpenCodeV2(
+      server,
+      routing({ '/provider': json(PROVIDERS), '/api/integration': json({ data: [] }) }),
+    ),
     false,
   )
-  // 1.x serves its web app for any unknown path.
-  const html = { ok: true, json: async () => JSON.parse('<!doctype html>') }
-  assert.equal(await isOpenCodeV2(server, answering(html)), false)
-  assert.equal(await isOpenCodeV2(server, answering({ ok: false, status: 404 })), false)
+  assert.equal(
+    await isOpenCodeV2(
+      server,
+      routing({ '/provider': json(PROVIDERS), '/api/integration': json({ data: INTEGRATIONS }) }),
+    ),
+    false,
+  )
+  // Older 1.x serves its web app for /api/integration.
+  assert.equal(
+    await isOpenCodeV2(server, routing({ '/provider': json(PROVIDERS), '/api/integration': html })),
+    false,
+  )
+  assert.equal(
+    await isOpenCodeV2(
+      server,
+      routing({
+        '/provider': { ok: false, status: 404 },
+        '/api/integration': { ok: false, status: 404 },
+      }),
+    ),
+    false,
+  )
   assert.equal(
     await isOpenCodeV2(server, async () => {
       throw new Error('refused')
@@ -467,6 +507,120 @@ test('OpenCode 2.x is told apart from 1.x by its integration list', async () => 
     false,
   )
 })
+
+test('2.x: runOpenCodeLoginV2 polls /api/integration while the catalog is still loading', async () => {
+  const frames = []
+  let integrationCalls = 0
+  await runOpenCodeLoginV2({
+    server: { base: 'http://127.0.0.1:1', authorization: 'Basic x' },
+    lines: (async function* () {
+      yield 'free'
+    })(),
+    emit: (frame) => frames.push(frame),
+    fetchImpl: async (url) => {
+      assert.equal(new URL(url).pathname, '/api/integration')
+      integrationCalls += 1
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: integrationCalls < 3 ? [] : INTEGRATIONS }),
+      }
+    },
+    pollMs: 0,
+    catalogPollMs: 5,
+    catalogTimeoutMs: 500,
+  })
+  assert.equal(integrationCalls, 3)
+  assert.equal(frames[0]?.type, 'choose')
+  assert.ok(frames[0].options.some((option) => option.value === 'anthropic'))
+  assert.deepEqual(frames.slice(1), [{ type: 'authenticated' }])
+})
+
+test(
+  '2.x: opencode-login.mjs waits for a delayed integration catalog instead of failing on /provider HTML',
+  { skip: process.platform === 'win32' && 'uses a POSIX wrapper script' },
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'opencode-v2-race-'))
+    try {
+      const serverScript = join(dir, 'fake-opencode.mjs')
+      const executable = join(dir, 'opencode')
+      await writeFile(
+        serverScript,
+        [
+          "import http from 'node:http'",
+          'const integrations = ' + JSON.stringify(INTEGRATIONS),
+          'let hits = 0',
+          'const server = http.createServer((req, res) => {',
+          "  if (req.url === '/api/integration') {",
+          '    hits += 1',
+          "    res.writeHead(200, { 'content-type': 'application/json' })",
+          '    res.end(JSON.stringify({ data: hits < 4 ? [] : integrations }))',
+          '    return',
+          '  }',
+          "  if (req.url === '/api/integration/anthropic/connect/key' && req.method === 'POST') {",
+          '    res.writeHead(204)',
+          '    res.end()',
+          '    return',
+          '  }',
+          "  if (req.url === '/provider' || req.url === '/provider/auth') {",
+          "    res.writeHead(200, { 'content-type': 'text/html' })",
+          "    res.end('<!doctype html><html><body>OpenCode 2.x</body></html>')",
+          '    return',
+          '  }',
+          '  res.writeHead(404)',
+          '  res.end()',
+          '})',
+          "server.listen(0, '127.0.0.1', () => {",
+          '  const { port } = server.address()',
+          '  process.stdout.write(`opencode server listening on http://127.0.0.1:${port}\\n`)',
+          '})',
+        ].join('\n'),
+      )
+      await writeFile(
+        executable,
+        `#!/bin/sh\nexec "${process.execPath}" "${serverScript}" "$@"\n`,
+        { mode: 0o755 },
+      )
+
+      const script = fileURLToPath(new URL('../image/opencode-login.mjs', import.meta.url))
+      const child = spawn(process.execPath, [script], {
+        env: {
+          PATH: process.env.PATH,
+          NUPHOS_AGENT_HOME: dir,
+          NUPHOS_AGENT_EXECUTABLE: executable,
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      })
+      const frames = []
+      let buffer = ''
+      child.stdout.on('data', (chunk) => {
+        buffer += chunk.toString()
+        const lines = buffer.split('\n')
+        buffer = lines.pop()
+        for (const line of lines) {
+          if (!line) continue
+          const frame = JSON.parse(line)
+          frames.push(frame)
+          if (frame.type === 'choose') child.stdin.write('anthropic\n')
+          else if (frame.type === 'input') child.stdin.write('sk-ant\n')
+        }
+      })
+      const code = await new Promise((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', resolve)
+      })
+      assert.equal(code, 0)
+      assert.equal(frames[0]?.type, 'choose')
+      assert.ok(frames[0].options.some((option) => option.value === 'anthropic'))
+      assert.deepEqual(frames.slice(1), [
+        { type: 'input', message: 'Anthropic API key', secret: true },
+        { type: 'authenticated' },
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test('2.x: integrations with a sign-in are offered with how they sign in, the connected ones marked', async () => {
   const { frames } = await loginV2(['anthropic', 'sk-ant'])

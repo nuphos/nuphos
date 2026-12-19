@@ -67,6 +67,9 @@
     <string name="connectors_personal_summary_gmail">读取、草拟并发送你的邮件。</string>
     <string name="connectors_personal_summary_google_drive">搜索、读取并保存你自己的文件。</string>
     <string name="connectors_personal_summary_google_calendar">查看你的日程并安排活动。</string>
+    <string name="connectors_personal_summary_google_sheets">读取并编辑你的电子表格。</string>
+    <string name="connectors_personal_summary_google_docs">读取并编辑你的文档。</string>
+    <string name="connectors_personal_summary_google_slides">读取并编辑你的演示文稿。</string>
     <string name="connectors_personal_summary_outlook">读取、起草并发送你的 Outlook 邮件。</string>
     <string name="connectors_personal_summary_outlook_calendar">查看你的 Outlook 日程并安排活动。</string>
     <string name="connectors_personal_summary_onedrive">查找、读取并保存你自己的 OneDrive 文件。</string>
@@ -79,8 +82,8 @@
     <string name="connectors_personal_connect_another">再连接一个账号</string>
     <string name="connectors_personal_disconnect_failed">无法断开 %1$s</string>
     <string name="connectors_personal_google_client">需要先在团队设置中添加 Google OAuth 客户端。</string>
-    <string name="connectors_personal_disconnect_account">%1$s 将被断开连接，并在服务提供方处撤销其授权。你的其他账号仍保持连接。使用 %1$s 的 Bot 和任务可能需要改选其他账号。</string>
-    <string name="connectors_personal_disconnect_google">你的 Bot 和任务将无法再访问。当 Gmail 和 Google 云端硬盘都断开连接后，Google 会撤销授权。</string>
+    <string name="connectors_personal_disconnect_account">%1$s 将被断开连接，并在服务提供方处撤销其授权。使用 %1$s 的 Bot 和任务可能需要改选其他账号。</string>
+    <string name="connectors_personal_disconnect_google">你的 Bot 和任务将无法再访问。当你断开此账号在该团队中连接的最后一项 Google 服务时，Google 才会撤销授权。</string>
     <string name="connectors_personal_disconnect_neutral">%1$s 将被断开连接。使用它的 Bot 和任务将无法再访问。</string>
     <string name="connectors_category_all">全部</string>
     <string name="connectors_status_connected">已连接</string>

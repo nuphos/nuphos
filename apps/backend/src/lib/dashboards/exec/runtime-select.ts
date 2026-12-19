@@ -15,7 +15,7 @@ import type { TeamRuntimeEndpoint } from '@/lib/claude-code-preview/team-openab-
 
 export const PANEL_JOB = 'panel'
 
-/** `userId` is the panel's execution principal: the Boxes it may use are its candidates too. */
+/** `userId` is the panel's execution principal: the computers it may use are its candidates. */
 export type PanelRuntimeContext = { teamId: string; panelId: string; userId: string }
 
 /** Orders a team's usable runtimes by preference; the first reachable one that
@@ -53,26 +53,24 @@ export type PanelRuntimeDeps = {
   acquire: (teamId: string, endpoint: TeamRuntimeEndpoint) => Promise<PanelRuntimeClient>
 }
 
-/** The online agents on Boxes this person may use. Only a Box runs panels; a person's own
- *  computer never offers the job, so it is not dialled. */
-export async function boxEndpoints(
+/** The online agents on this person's own computers and the team's computers Nuphos made. A
+ *  teammate's computer shared with them is not dialled: panels run as their author. */
+export async function panelEndpoints(
   teamId: string,
   userId: string,
   list = listOwnLocalRuntimes,
   resolve = resolveLocalRuntimeEndpoint,
 ): Promise<TeamRuntimeEndpoint[]> {
-  const boxes = (await list(teamId, userId)).filter(
-    ({ local }) => local.box && !local.shared && local.online,
-  )
+  const agents = (await list(teamId, userId)).filter(({ local }) => !local.shared && local.online)
   const endpoints = await Promise.all(
-    boxes.map(({ id }) => resolve(teamId, id, userId, 'control').catch(() => null)),
+    agents.map(({ id }) => resolve(teamId, id, userId, 'control').catch(() => null)),
   )
 
   return endpoints.filter((endpoint) => endpoint !== null)
 }
 
 const defaultDeps: PanelRuntimeDeps = {
-  listEndpoints: boxEndpoints,
+  listEndpoints: panelEndpoints,
   acquire: async (teamId, endpoint) => {
     const client = await controlRegistry.acquire(teamId, endpoint)
 
@@ -83,15 +81,15 @@ const defaultDeps: PanelRuntimeDeps = {
   },
 }
 
-/** Agents on someone's own computer never offer the panel job, so say what does (#4168). */
+/** Say which computers can run it (#4168). */
 export const NO_RUNTIME_MESSAGE =
-  "Runtimes on your own computer can't run dashboard panels. A team runtime or a computer from Nuphos can. Ask a team admin to rent one, then refresh."
+  "No computer that can run this panel is online. Its author's own computers and the team's computers from Nuphos can. Bring one online, then refresh."
 export const UNREACHABLE_RUNTIME_MESSAGE =
   "None of this team's runtimes could be reached. Check that a runtime is online in Settings → Computers, then refresh."
 export const PARTLY_UNREACHABLE_RUNTIME_MESSAGE =
-  "Some of this team's runtimes could not be reached, and the reachable ones run an image that cannot run dashboard panels. Bring a runtime online or update one to the latest image in Settings → Computers, then refresh."
+  "Some of this team's runtimes could not be reached, and the reachable ones run a version that cannot run dashboard panels. Bring a runtime online or update one to the latest version in Settings → Computers, then refresh."
 export const OUTDATED_RUNTIME_MESSAGE =
-  "This team's runtimes run an image that cannot run dashboard panels. Update a runtime to the latest image in Settings → Computers, then refresh."
+  "This team's runtimes run a version that cannot run dashboard panels. Update a runtime to the latest version in Settings → Computers, then refresh."
 
 export async function selectPanelRuntime(
   context: PanelRuntimeContext,

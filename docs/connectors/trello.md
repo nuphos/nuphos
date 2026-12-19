@@ -31,20 +31,25 @@ hosted authorization. The consent screen determines the grant; the catalog of
 available tools is not evidence of permission to use all of them. Trello's board
 membership and token permissions still apply.
 
-The binding starts with an allow-list containing only the authorizing member.
-Administrators can explicitly change that list in the connector's access editor.
-An allowed member must also select the binding in the agent's credential picker.
+The binding starts as the authorizing member's personal connector, unless the
+connect request shares it with the team. Only that member can switch it between
+personal and shared.
+A member who can use it must also select the binding in the agent's credential picker.
 New sessions leave Trello unselected. A shared session's execution actor and any
 exchanged-token limits are checked for every operation.
 
 The built-in `trello` skill calls the session-scoped backend execute route.
 The backend resolves the saved connected account and Composio user identity;
 the caller cannot submit either identity. It checks ACTIVE status, user, toolkit
-and auth config before executing an allowlisted tool pinned to `20261104_00`.
+and auth config before executing an allowlisted tool pinned to `20261211_00`.
 
-Initial scope is board/list/card reads, list creation and updates, card creation
-and updates, moving cards between lists, and comments. It excludes attachment
-uploads, arbitrary API proxies, deletion, membership changes and token export.
+The curated allow-list covers 16 read tools (boards, lists, cards, labels,
+members, checklists, comments, attachments and search) and 24 write tools (board
+creation and updates for name/description/archive state, lists, cards including
+deletion, comments and edits, card member assignment, labels, checklists and
+check items, and public HTTPS link attachments and removal). It excludes tokens,
+webhooks, Power-Ups, board deletion, board visibility/permission changes,
+board/organization membership management, and binary file uploads.
 Card reads use pages of at most 100 items; the skill stops after 10 pages and
 reports partial results. Unknown arguments are rejected. Writes are never
 retried automatically; a timeout can mean the operation succeeded upstream.

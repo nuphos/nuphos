@@ -30,7 +30,7 @@ mock.module('./client.ts', {
       bodies.push(body)
       options.push(opts)
 
-      return path.endsWith('/box-usage') ? { billingUrl: 'http://billing.test' } : list
+      return path.endsWith('/computer-usage') ? { billingUrl: 'http://billing.test' } : list
     },
   },
 })

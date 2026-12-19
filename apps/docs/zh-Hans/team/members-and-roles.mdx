@@ -43,8 +43,8 @@ description: "邀请队友、为每个人选择角色，并清楚了解管理员
 当队友出现在列表中，且邮箱下方显示**已邀请**时，就表示成功了。
 
 <Frame caption="邀请队友并选择他们的角色。">
-  <img className="block dark:hidden" src="/zh-Hans/images/shots/members-invite-roles-light.avif" alt="邀请成员对话框，已填入 dana@example.com，加入身份下有编辑者、查看者与管理员选项，下方是权限列表" />
-  <img className="hidden dark:block" src="/zh-Hans/images/shots/members-invite-roles-dark.avif" alt="邀请成员对话框，已填入 dana@example.com，加入身份下有编辑者、查看者与管理员选项，下方是权限列表" />
+  <img className="block dark:hidden" src="/zh-Hans/images/shots/members-invite-roles-light.avif" alt="邀请成员对话框，已填入 dana@example.com，加入身份下有编辑者、查看者与管理员选项" />
+  <img className="hidden dark:block" src="/zh-Hans/images/shots/members-invite-roles-dark.avif" alt="邀请成员对话框，已填入 dana@example.com，加入身份下有编辑者、查看者与管理员选项" />
 </Frame>
 
 如果没有收到邮件，请在邀请上按右键，选择**重新发送邮件**或**复制邀请链接**。此链接只适用于被邀请的邮箱地址。
@@ -62,10 +62,9 @@ description: "邀请队友、为每个人选择角色，并清楚了解管理员
 | 变更团队名称与图片 | 可以 | 可以 | 不可以 |
 | 连接或移除团队连接、Webhook 与 MCP 服务器 | 可以 | 不可以 | 不可以 |
 | 使用云端凭据与 kubeconfig | 可以 | 可以 | 不可以 |
-| 对团队数据库运行唯读查找 | 可以 | 可以 | 可以 |
-| 管理数据库变更提案与运行监控 | 可以 | 可以 | 不可以 |
+| 管理运行监控 | 可以 | 可以 | 不可以 |
 | 向 Nuphos 租一台电脑 | 可以 | 不可以 | 不可以 |
-| 编辑看板 | 可以 | 可以 | 不可以 |
+| [编辑看板](/zh-Hans/use/boards) | 可以 | 可以 | 不可以 |
 | 创建与编辑团队技能 | 可以 | 可以 | 不可以 |
 | 删除团队技能 | 可以 | 不可以 | 不可以 |
 | 写入团队记忆与团队指令 | 可以 | 可以 | 不可以 |
@@ -76,8 +75,8 @@ description: "邀请队友、为每个人选择角色，并清楚了解管理员
 简单来说：
 
 - **管理员**可以做编辑者能做的所有事，还能添加或移除团队连接、管理成员与角色，以及变更团队设置。只有**团队所有者**可以删除团队。
-- **编辑者**负责与 Bot 和任务交互，可使用共用的云端凭据与令牌，管理已连接工具上的数据库变更与运行监控，并编辑仪表板与看板。
-- **查看者**可以查看团队的页面，并对团队数据库运行唯读查找，但不能变更连接、仪表板或设置。即使连接仅限自己使用，查看者也无法取得云端凭据、kubeconfig 或 GitHub／GitLab 令牌。不过，他们仍可使用其他仅限自己的非云端连接（例如 Linear 或 Jira），以及自己的个人账号。
+- **编辑者**负责与 Bot 和任务交互，可使用共用的云端凭据与令牌，管理已连接工具上的运行监控，并编辑仪表板与看板。
+- **查看者**可以查看团队的页面并与 Bot 对话，但不能变更连接、仪表板或设置。即使连接仅限自己使用，查看者也无法取得云端凭据、kubeconfig 或 GitHub／GitLab 令牌。不过，他们仍可使用其他仅限自己的非云端连接（例如 Linear 或 Jira），以及自己的个人账号。
 
 <Warning>
   作为管理员，并不代表你能使用其他人的电脑。电脑的访问权只来自该电脑上的共享设置。管理员可以移除团队向 Nuphos 租用的任何电脑，但除非该电脑已共享给他，否则无法在上面运行工作。请参阅[共享电脑](/zh-Hans/team/share-a-computer)。
@@ -122,7 +121,7 @@ description: "邀请队友、为每个人选择角色，并清楚了解管理员
 
 ## 目前还做不到的事
 
-- **自定义角色。** 目前只有三种角色，无法通过勾选个别权限来创建自己的角色。若要限制谁能使用某个连接，请改用该连接的成员列表。请参阅[访问控制](/zh-Hans/security/access-control)。
+- **自定义角色。** 目前只有三种角色，无法通过勾选个别权限来创建自己的角色。若要限制谁能使用某个连接，请让它保持为个人连接器。请参阅[访问控制](/zh-Hans/security/access-control)。
 - **依 Bot 设置历史记录访问权。** 你无法只让某人访问某个 Bot 的过往聊天。若要将工作分开，请为每个项目使用不同的 Bot。
 
 ## 你的团队 ID
@@ -136,7 +135,7 @@ description: "邀请队友、为每个人选择角色，并清楚了解管理员
     让队友在你的电脑上运行他们的任务。
   </Card>
   <Card title="访问控制" icon="lock" href="/zh-Hans/security/access-control">
-    选择谁可以使用每个连接。
+    让连接保持个人使用，或共享给团队。
   </Card>
   <Card title="连接器" icon="plug" href="/zh-Hans/connectors/overview">
     连接团队已在使用的工具。

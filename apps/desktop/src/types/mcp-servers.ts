@@ -1,8 +1,21 @@
+export type McpServerAuthType = 'headers' | 'oauth'
+
+export type CustomMcpOAuthStatus = 'not_signed_in' | 'connected' | 'expired'
+
+export type TeamMcpServerOAuthConfig = {
+  clientId: string | null
+  hasClientSecret: boolean
+  scopes: string[]
+}
+
 export type TeamMcpServer = {
   id: string
   name: string
   url: string
+  authType?: McpServerAuthType
   headers: string[]
+  oauthStatus?: CustomMcpOAuthStatus
+  oauth?: TeamMcpServerOAuthConfig
   createdAt: string
   updatedAt: string
 }
@@ -13,8 +26,17 @@ export type McpServerHeaderInput = {
   value?: string
 }
 
+export type McpServerOAuthInput = {
+  clientId?: string | null
+  /** Omit to keep the stored encrypted secret when editing. */
+  clientSecret?: string | null
+  scopes?: string[]
+}
+
 export type McpServerInput = {
   name: string
   url: string
-  headers: McpServerHeaderInput[]
+  authType?: McpServerAuthType
+  headers?: McpServerHeaderInput[]
+  oauth?: McpServerOAuthInput
 }

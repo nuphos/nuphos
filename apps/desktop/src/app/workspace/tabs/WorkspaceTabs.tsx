@@ -26,7 +26,6 @@ export function WorkspaceTabs({
   tabs,
   activeTabId,
   accounts,
-  databaseConnectionsByTeam,
   onSelect,
   onNew,
   onClose,
@@ -136,7 +135,6 @@ export function WorkspaceTabs({
       key={tab.id}
       tab={tab}
       accounts={accounts}
-      databaseConnections={databaseConnectionsByTeam[tab.scope.teamId] ?? []}
       selected={selected}
       showClose={showClose}
       dragging={!ghost && draggingTabId === tab.id}
