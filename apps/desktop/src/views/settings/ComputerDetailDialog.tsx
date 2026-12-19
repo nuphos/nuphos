@@ -6,8 +6,6 @@ import { Modal } from '../../components/Modal'
 import { Button } from '../../components/ui/button'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { t } from '../../i18n'
-import { unavailable } from '../../lib/agentName'
-import { useRuntimeStatusQuery } from '../../lib/query/runtime'
 import { agentProvider } from '../../types/runtime'
 
 import { agentName } from './agentPresentation'
@@ -15,18 +13,18 @@ import { DeskArt } from './BoxDesk'
 import { DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
-import { cliGroups } from './computerDetail'
+import { accountState, cliGroups } from './computerDetail'
 import { PreviewTag } from './PreviewTag'
 import { STATUS_DOT } from './runtimePresentation'
 import { RuntimeUsageRows } from './RuntimeUsageBar'
 
 import type { AgentDevice } from '../../api'
-import type { RuntimeQuota } from '../../types/runtime'
+import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 import type { MetricsStatus } from './boxMetricsPresentation'
 import type { CliGroup } from './computerDetail'
 import type { ComponentProps } from 'react'
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_96px_minmax(0,260px)_72px] items-center gap-3 px-4'
+const ROW = 'grid grid-cols-[minmax(0,1fr)_110px_minmax(0,260px)_72px] items-center gap-3 px-4'
 
 function AccountRows({
   quotas,
@@ -40,7 +38,7 @@ function AccountRows({
   onSignIn?: (runtimeId: string) => void
 }) {
   return group.accounts.map((account) => {
-    const away = unavailable(account)
+    const away = accountState(account)
 
     return (
       <li key={account.id} className={clsx(ROW, 'h-9 text-[12.5px]')}>
@@ -57,7 +55,10 @@ function AccountRows({
           />
           {away ?? t('Online')}
         </span>
-        <RuntimeUsageRows quota={quotas.get(account.id)} fluid />
+        {/* Always a cell, so Sign in keeps its column for a CLI that reports no usage. */}
+        <div className="min-w-0">
+          <RuntimeUsageRows quota={quotas.get(account.id)} fluid />
+        </div>
         {away && account.local?.signedIn === false && onSignIn ? (
           <Button size="sm" variant="secondary" onClick={() => onSignIn(account.id)}>
             {t('Sign in')}
@@ -70,19 +71,15 @@ function AccountRows({
   })
 }
 
-/** The CLI's own row, with the one version every account on it shares. */
-function CliRow({ teamId, group }: { teamId: string; group: CliGroup }) {
+/** The CLI's own row. */
+function CliRow({ group }: { group: CliGroup }) {
   const { label, preview } = agentProvider(group.provider)
-  const version = useRuntimeStatusQuery(teamId, group.accounts[0]?.id ?? '').data?.runtimeVersion
 
   return (
-    <div className={clsx(ROW, 'h-9 bg-state-selected/50 text-[12.5px]')}>
-      <span className="flex min-w-0 items-center gap-2 font-medium text-main">
-        <AgentProviderIcon provider={group.provider} className="h-4 w-4 shrink-0" />
-        <span className="truncate">{label}</span>
-        {preview && <PreviewTag />}
-      </span>
-      <span className="text-tertiary tabular-nums">{version && `v${version}`}</span>
+    <div className="flex h-9 items-center gap-2 bg-state-selected/50 px-4 text-[12.5px] font-medium text-main">
+      <AgentProviderIcon provider={group.provider} className="h-4 w-4 shrink-0" />
+      <span className="truncate">{label}</span>
+      {preview && <PreviewTag />}
     </div>
   )
 }
@@ -101,7 +98,7 @@ export function ComputerDetailDialog({
 }: {
   teamId: string
   device: AgentDevice
-  agents: Parameters<typeof cliGroups>[0]
+  agents: RuntimeInstance[]
   on: boolean
   metricsStatus?: MetricsStatus
   /** The computer's own update, when it has one to offer. */
@@ -110,11 +107,9 @@ export function ComputerDetailDialog({
   onSignIn?: (runtimeId: string) => void
   onClose: () => void
 }) {
-  const groups = cliGroups(agents)
+  const { connected, rest } = cliGroups(agents)
   const quotas = useRuntimeQuotas(teamId)
   const [confirming, setConfirming] = useState(false)
-  const connected = groups.filter((group) => group.connected)
-  const rest = groups.filter((group) => !group.connected)
   const section = (title: string, list: CliGroup[]) =>
     list.length > 0 && (
       <section aria-label={title}>
@@ -123,7 +118,7 @@ export function ComputerDetailDialog({
         </h3>
         {list.map((group) => (
           <div key={group.provider} className="border-t border-line-control/60">
-            <CliRow teamId={teamId} group={group} />
+            <CliRow group={group} />
             <ul>
               <AccountRows quotas={quotas} group={group} onSelect={onSelect} onSignIn={onSignIn} />
             </ul>
@@ -148,7 +143,7 @@ export function ComputerDetailDialog({
           />
         )}
       </div>
-      {groups.length === 0 ? (
+      {connected.length + rest.length === 0 ? (
         <p className="px-5 pb-5 text-[12.5px] text-tertiary">{t('No runtimes yet.')}</p>
       ) : (
         <div className="pb-3">

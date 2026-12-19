@@ -114,15 +114,16 @@ test('the owner shares a computer from its row in one click', async () => {
   }
 })
 
-test('clicking the card opens its details, but clicking a control on it does not', async () => {
+test('the Details button opens the computer detail', async () => {
   const { container, unmount } = await mount('owner')
-  const detail = () => container.querySelector('[data-detail]')
+  const button = [...(container.querySelectorAll('button') as Iterable<HTMLElement>)].find(
+    (item) => item.textContent === 'Details',
+  )
 
   try {
-    await act(() => shareButton(container)?.click())
-    assert.equal(detail(), null)
-    await act(() => container.querySelector('li')?.click())
-    assert.ok(detail(), 'the card opens its details')
+    assert.equal(container.querySelector('[data-detail]'), null)
+    await act(() => button?.click())
+    assert.ok(container.querySelector('[data-detail]'))
   } finally {
     await unmount()
   }

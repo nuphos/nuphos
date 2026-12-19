@@ -1,28 +1,31 @@
-import { unavailable } from '../../lib/agentName.ts'
+import { t } from '../../i18n/index.ts'
+import { unavailable, usable } from '../../lib/agentName.ts'
 
 import type { RuntimeInstance } from '../../types/runtime'
 
-/** One CLI on a computer and the accounts signed in to it. A computer has one version of each CLI. */
-export type CliGroup = {
-  provider: RuntimeInstance['provider']
-  accounts: RuntimeInstance[]
-  connected: boolean
+/** One CLI on a computer and the accounts signed in to it. */
+export type CliGroup = { provider: RuntimeInstance['provider']; accounts: RuntimeInstance[] }
+
+/** Why an account cannot take a turn now, or null when it can. */
+export function accountState(account: RuntimeInstance): string | null {
+  if (account.deletion) return t('Deleting…')
+  if (account.status !== 'active') return t('Disabled')
+
+  return unavailable(account) ?? (usable(account) ? null : t('Starting…'))
 }
 
-/** Connected CLIs first, then the ones with no account that can run; each keeps the catalog's order. */
-export function cliGroups(agents: RuntimeInstance[]): CliGroup[] {
-  const byProvider = new Map<string, RuntimeInstance[]>()
+/** The CLIs with an account that can run, and the rest; each keeps the order of `agents`. */
+export function cliGroups(agents: RuntimeInstance[]) {
+  const byProvider = new Map<RuntimeInstance['provider'], RuntimeInstance[]>()
 
   for (const agent of agents)
     byProvider.set(agent.provider, [...(byProvider.get(agent.provider) ?? []), agent])
-  const groups = [...byProvider].map(([provider, accounts]) => ({
-    provider: provider as RuntimeInstance['provider'],
-    accounts,
-    connected: accounts.some((account) => !unavailable(account)),
-  }))
+  const groups: CliGroup[] = [...byProvider].map(([provider, accounts]) => ({ provider, accounts }))
+  const connected = (group: CliGroup) =>
+    group.accounts.some((account) => accountState(account) === null)
 
-  return [
-    ...groups.filter((group) => group.connected),
-    ...groups.filter((group) => !group.connected),
-  ]
+  return {
+    connected: groups.filter(connected),
+    rest: groups.filter((group) => !connected(group)),
+  }
 }

@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- one machine's card keeps its state, menu and dialogs together. */
 import { Ellipsis, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -12,33 +11,30 @@ import { useThisComputerConnection } from '../../hooks/useThisComputer'
 import { t } from '../../i18n'
 
 import { useAddToVault } from './AddToVault'
-import { newAgentAction } from './agentPresentation'
 import { BoxAccessDialog } from './BoxAccessDialog'
-import { BoxAgentSetup } from './BoxAgentSetup'
-import { copyUid } from './boxCopyUid'
-import { deleteBox } from './boxDelete'
+import { useAgentSetup } from './useAgentSetup'
+import { useComputerDetail } from './useComputerDetail'
+import { useComputerSettings } from './useComputerSettings'
 import { DeskArt } from './BoxDesk'
 import { DeskAgents, DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
 import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton } from './BoxParts'
+import { copyUid } from './boxCopyUid'
+import { deleteBox } from './boxDelete'
 import { openBoxPaywall } from './boxPaywallStore'
 import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
 import { boxRestarts, useBoxRestart } from './boxRestartStore'
 import { openDesktop } from './computerDesktop'
-import { ComputerDetailDialog } from './ComputerDetailDialog'
 import { ComputerNotices } from './ComputerNotices'
 import { LocalAgentShareDialog } from './LocalAgentShareDialog'
 import { removal } from './removalPresentation'
-import { RuntimeLoginDialog } from './RuntimeLoginDialog'
 import { computerBadge } from './thisComputerPresentation'
 import { useComputerOwner } from './useComputerOwner'
-import { useComputerSettings } from './useComputerSettings'
 import { useComputerUpdate } from './useComputerUpdate'
 
 import type { AgentDevice } from '../../api'
-import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance } from '../../types/runtime'
 
 /** One machine in the Boxes list: its state, its agents and what can be done to it. */
@@ -58,14 +54,9 @@ export function BoxRow({
   onChanged: () => void
 }) {
   const [busy, setBusy] = useState(false)
-  // An older host's existing agent, signing in.
-  const [signingIn, setSigningIn] = useState<string | null>(null)
-  const [adding, setAdding] = useState<LocalAgentProvider | null>(null)
-  const signingInAgent = agents.find((agent) => agent.id === signingIn)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [sharing, setSharing] = useState(false)
-  const [detail, setDetail] = useState(false)
   const state = boxState(device)
   // A host restarting at the user's request is away on purpose: follow it, not offer Resume.
   const restart = boxRestartOf(useBoxRestart(device.deviceId), device)
@@ -89,6 +80,7 @@ export function BoxRow({
     window.dispatchEvent(new Event(RUNTIME_INSTANCES_CHANGED))
   }
   const computerSettings = useComputerSettings(device, teamId, changed)
+  const setup = useAgentSetup(teamId, device, agents, changed, onSelect)
   const addToVault = useAddToVault(device, teamId)
   const run = async (title: string, action: () => Promise<unknown>, fallback?: string) => {
     setBusy(true)
@@ -111,13 +103,6 @@ export function BoxRow({
       boxRestarts.start(deviceId, team, 'resume')
     })
 
-  const addAgent = (provider: LocalAgentProvider) => {
-    const action = newAgentAction(agents, provider)
-
-    if ('signIn' in action) return setSigningIn(action.signIn)
-    setAdding(provider)
-  }
-
   const dim = state === 'paused' || state === 'stopped'
   const settingUp = state === 'creating' || state === 'connecting'
   const metricsStatus = settingUp ? state : device.metricsStatus
@@ -132,21 +117,25 @@ export function BoxRow({
       await hostUpdate.request(deviceId, team)
       boxRestarts.start(deviceId, team, 'update', device.lastSeenAt)
     })
+  const hostUpdateProps = updateVersion !== undefined && {
+    confirm: hostUpdate.confirm(updateVersion, device.label),
+    version: updateVersion,
+    busy,
+    onUpdate: update,
+  }
+  const detail = useComputerDetail({
+    teamId,
+    device,
+    agents,
+    on: !away && !dim,
+    metricsStatus: restart ? 'connecting' : metricsStatus,
+    ...(hostUpdateProps && { hostUpdate: hostUpdateProps }),
+    onSelect,
+    ...(own && { onSignIn: setup.signIn }),
+  })
 
   return (
-    <li
-      className="flex w-[300px] shrink-0 cursor-pointer flex-col"
-      // A click on the card itself, not on a control or a dialog portalled out of it.
-      onClick={(event) => {
-        const target = event.target as HTMLElement
-
-        if (
-          event.currentTarget.contains(target) &&
-          !target.closest('button,input,a,[role=menuitem]')
-        )
-          setDetail(true)
-      }}
-    >
+    <li className="flex w-[300px] shrink-0 flex-col">
       <DeskArt model={deskModel(device)} on={!away && !dim}>
         <DeskReadings device={device} metricsStatus={restart ? 'connecting' : metricsStatus} />
         <DeskAgents
@@ -158,7 +147,7 @@ export function BoxRow({
           busy={busy}
           here={thisComputer}
           onSelect={onSelect}
-          onAdd={addAgent}
+          onAdd={setup.add}
           canAdd={state === 'running'}
         />
       </DeskArt>
@@ -187,6 +176,7 @@ export function BoxRow({
           </span>
         )}
         <span className="flex-1" />
+        {detail.button}
         {own && <ShareButton disabled={busy} onClick={() => setSharing(true)} />}
         <Menu>
           <MenuTrigger
@@ -210,7 +200,6 @@ export function BoxRow({
                 {hostUpdate.label}
               </MenuItem>
             )}
-            <MenuItem onClick={() => setDetail(true)}>{t('Details')}</MenuItem>
             {computerSettings.menuItem}
             {!thisComputer && addToVault.menuItem}
             {own && <MenuItem onClick={() => setRenaming(true)}>{t('Rename')}</MenuItem>}
@@ -248,66 +237,19 @@ export function BoxRow({
         </span>
         <MachineLine device={device} dim={dim} live={badge !== BOX_BADGE[state]} />
         <AccessHint device={device} />
-        {updateVersion !== undefined && (
+        {hostUpdateProps && (
           <BoxHostUpdate
-            confirm={hostUpdate.confirm(updateVersion, device.label)}
-            version={updateVersion}
-            busy={busy}
+            {...hostUpdateProps}
             confirming={confirmUpdate}
             onConfirmingChange={setConfirmUpdate}
-            onUpdate={update}
           />
         )}
       </div>
       <OwnerLine device={device} owner={owner} />
       <ComputerNotices teamId={teamId} device={device} here={thisComputer} running={running} />
       {away && <ResumeButton busy={busy} onClick={() => void resume()} />}
-      {adding && (
-        <BoxAgentSetup
-          teamId={teamId}
-          device={device}
-          provider={adding}
-          agents={agents}
-          onDone={(runtimeId) => {
-            setAdding(null)
-            changed()
-            if (runtimeId) onSelect(runtimeId)
-          }}
-        />
-      )}
-      {signingInAgent && (
-        <RuntimeLoginDialog
-          teamId={teamId}
-          instance={signingInAgent}
-          onClose={() => {
-            setSigningIn(null)
-            changed()
-          }}
-        />
-      )}
-      {detail && (
-        <ComputerDetailDialog
-          teamId={teamId}
-          device={device}
-          agents={agents}
-          on={!away && !dim}
-          metricsStatus={restart ? 'connecting' : metricsStatus}
-          {...(updateVersion !== undefined && {
-            hostUpdate: {
-              confirm: hostUpdate.confirm(updateVersion, device.label),
-              version: updateVersion,
-              busy,
-              onUpdate: update,
-            },
-          })}
-          onSelect={(runtimeId) => {
-            setDetail(false)
-            onSelect(runtimeId)
-          }}
-          {...(own && { onSignIn: setSigningIn })}
-          onClose={() => setDetail(false)}
-        />
-      )}
+      {setup.dialog}
+      {detail.dialog}
       {computerSettings.dialog}
       {addToVault.dialog}
       {sharing && (
