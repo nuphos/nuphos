@@ -128,7 +128,7 @@ export function ComputerDetailDialog({
     )
 
   return (
-    <Modal open onClose={onClose} title={device.label} width={760}>
+    <Modal open focusFirstControl={false} onClose={onClose} title={device.label} width={760}>
       <div className="flex items-center gap-4 px-5 pb-2 pt-3">
         <div className="w-[300px] shrink-0">
           <DeskArt model={deskModel(device)} on={on} facing>
