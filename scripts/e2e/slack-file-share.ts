@@ -49,11 +49,12 @@ export async function verifySlackFileShare(
   if (unshared.uploads.length > 0 || !unshared.text.includes('Slack did not share 1 attached'))
     throw new Error(`The unshared file reached the Bot as ${JSON.stringify(unshared)}`)
   await until('the Bot to answer the file-only messages', async () => botPosts() > before)
+  await verifySlackFilePost(stack, channel, message, botPosts)
 }
 
 // #7731: a Bot's channel_post with files sends them to the Slack channel as uploads in the thread
 // of its message, and the chat's record keeps the post.
-export async function verifySlackFilePost(
+async function verifySlackFilePost(
   stack: Stack,
   channel: string,
   message: (stack: Stack, user: string, text: string, extra: object) => Promise<string>,
