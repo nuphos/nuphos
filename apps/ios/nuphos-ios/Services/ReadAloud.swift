@@ -76,6 +76,15 @@ final class ReadAloud: NSObject {
         ReadAloud.log.notice("read_aloud ready in \(Date().timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public)s")
     }
 
+    /// A CarPlay screen is connected (#7673): the reading goes on with the phone locked.
+    nonisolated static var carPlayConnected: Bool {
+        #if canImport(CarPlay)
+        MainActor.assumeIsolated { CarPlaySceneDelegate.isConnected }
+        #else
+        false
+        #endif
+    }
+
     func isReading(_ messageId: String) -> Bool { state != .idle && self.messageId == messageId }
 
     /// The notice for this conversation, if a reply in it could not be read.
@@ -219,9 +228,9 @@ final class ReadAloud: NSObject {
         })
         #endif
         #if canImport(UIKit)
-        // Foreground only.
+        // Foreground only, unless a CarPlay screen is listening (#7673).
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { ReadAloud.shared.stop() }
+            MainActor.assumeIsolated { if !ReadAloud.carPlayConnected { ReadAloud.shared.stop() } }
         })
         #endif
     }

@@ -36,6 +36,9 @@ done
 
 swiftc BotAvatars/BotWidgetSnapshot.swift tests/BotWidgetSnapshotTests.swift -o "$test_dir/bot-widget-snapshot-tests"
 "$test_dir/bot-widget-snapshot-tests"
+# The CarPlay list (#7673): the Bots that want the driver first, and a short list.
+swiftc BotAvatars/BotWidgetSnapshot.swift nuphos-ios/Services/CarPlay/CarPlayBots.swift tests/CarPlayBotsTests.swift -o "$test_dir/car-play-bots-tests"
+"$test_dir/car-play-bots-tests"
 # The widget lists the Bots itself, so a force-quit app cannot leave it stale (#6057).
 swiftc BotAvatars/BotWidgetSnapshot.swift NuphosWidgets/BotWidgetFeed.swift ShareSupport/SharedShareSession.swift tests/BotWidgetFeedTests.swift -o "$test_dir/bot-widget-feed-tests"
 "$test_dir/bot-widget-feed-tests"
