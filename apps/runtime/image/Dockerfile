@@ -108,6 +108,9 @@ ENV PATH="/opt/nuphos-codex-acp/node_modules/.bin:${PATH}" \
     OPENAB_AGENT_COMMAND="codex-acp" \
     OPENAB_AGENT_AUTH_COMMAND="codex login --device-auth" \
     OPENAB_ADAPTER_VERSION="codex-acp@1.1.4"
+# The container is the boundary, as INITIAL_AGENT_MODE in config.toml says for openab. Given
+# NUPHOS_JOIN_TOKEN the container runs the `nuphos agent` host instead, which reads this.
+ENV NUPHOS_CODEX_FULL_ACCESS=1
 
 # Grok Build, Antigravity and OpenCode speak ACP themselves, so they take no adapter:
 # the shim adds the Nuphos layer in front of the agent. None is in this image (the
