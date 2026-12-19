@@ -1,7 +1,6 @@
 package ai.nuphos.android.ui.components
 
 import ai.nuphos.android.R
-import ai.nuphos.android.ui.theme.NuphosDarkColors
 import ai.nuphos.android.ui.theme.NuphosTheme
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,21 +39,24 @@ object NuphosIconButtonDefaults {
     val TouchTarget: Dp = 48.dp
     /** The icon's side: a [content][NuphosIconButton] slot of this size is laid out in the middle of the circle. */
     val IconSize: Dp = 16.dp
-    val BorderWidth: Dp = 0.5.dp
+    /** The hairline's width, the same 1 as the title capsule beside it. */
+    val BorderWidth: Dp = 1.dp
     /** The opacity of a pressed button, the dim of an iOS plain button. */
     const val PressedAlpha = 0.5f
     /** The opacity of the icon once the button is disabled. */
     const val DisabledIconAlpha = 0.4f
 
-    /** The circle's fill: a faint wash of white in the dark theme (10%) and of black in the light one (5%), as SwiftUI's `.primary`. */
+    /**
+     * The circle's fill: the opaque surface the title capsule between the buttons uses (ChannelScreen's
+     * `ChatTitleCapsule`), so a bar's circles and capsule read as one set of iOS 26 glass items and text
+     * scrolling under the bar does not show through a button. The theme's dark surface follows in dark mode.
+     */
     @Composable
-    fun containerColor(): Color =
-        if (NuphosTheme.colors === NuphosDarkColors) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.05f)
+    fun containerColor(): Color = MaterialTheme.colorScheme.surface
 
-    /** The circle's hairline: the same white or black at 8%. */
+    /** The circle's hairline: the label colour at 8%, as on the title capsule. */
     @Composable
-    fun borderColor(): Color =
-        (if (NuphosTheme.colors === NuphosDarkColors) Color.White else Color.Black).copy(alpha = 0.08f)
+    fun borderColor(): Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
 
     /** The icon's color: the primary text color, faded once the button is disabled. */
     @Composable
@@ -66,7 +69,7 @@ object NuphosIconButtonDefaults {
 
 /**
  * A toolbar button as iOS draws it: a 44 glass circle holding a 16 icon, as `LoginToolbarButton` does
- * today. [contentDescription] is what a screen reader says, so it is required. [content] gets the
+ * today, filled and outlined like the bar's title capsule. [contentDescription] is what a screen reader says, so it is required. [content] gets the
  * icon's tint, and dims with the button while it is pressed.
  *
  * The tap area is 48 across, a little more than the circle, so the button takes 2 more on each side

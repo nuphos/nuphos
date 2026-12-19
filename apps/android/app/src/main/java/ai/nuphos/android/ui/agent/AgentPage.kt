@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -242,9 +243,13 @@ fun AgentPage(
             showArchived = false
             nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
         }
+        // As iOS's `.refreshable`: the spinner shows only for a pull. The store's own refresh as the page
+        // opens (and on resume) runs quietly, so the page does not open on a refresh animation.
+        var pulled by remember(store) { mutableStateOf(false) }
+        LaunchedEffect(store.isRefreshing) { if (!store.isRefreshing) pulled = false }
         PullToRefreshBox(
-            isRefreshing = store.isRefreshing && !showInitialLoading,
-            onRefresh = store::refresh,
+            isRefreshing = pulled && store.isRefreshing && !showInitialLoading,
+            onRefresh = { store.refresh(); pulled = store.isRefreshing },
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("chat-history-refresh"),
         ) {
             when {
@@ -342,7 +347,7 @@ fun AgentPage(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("tasks-list"),
                         state = listState,
-                        contentPadding = PaddingValues(0.dp),
+                        contentPadding = LocalNuphosChromeInsets.current,
                         verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(tree.rows, key = { "history:${it.conversation.sessionId}" }) { row ->
@@ -413,7 +418,7 @@ fun AgentPage(
 /** An empty/error page still dispatches nested scroll without losing viewport centering. */
 @Composable
 private fun RefreshableHistoryState(content: @Composable () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = LocalNuphosChromeInsets.current) {
         item {
             Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { content() }
         }

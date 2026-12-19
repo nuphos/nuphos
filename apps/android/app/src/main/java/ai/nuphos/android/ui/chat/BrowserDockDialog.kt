@@ -268,9 +268,7 @@ internal fun BrowserDockDialog(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.chat_dock_browser_tabs), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.dock_lucide_x), stringResource(R.string.shell_close), Modifier.size(14.dp))
-                }
+                ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.shell_close))
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error) {

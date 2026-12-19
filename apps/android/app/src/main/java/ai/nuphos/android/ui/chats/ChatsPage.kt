@@ -22,13 +22,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -171,11 +171,8 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
     LaunchedEffect(store.notice) { store.notice?.let { notices.showSnackbar(it); store.notice = null } }
     val showInitialLoading = store.hasRuntimes != false && !store.channelsLoaded && store.botsList.isEmpty()
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = store.isRefreshing && !showInitialLoading,
-            onRefresh = store::refresh,
-            modifier = Modifier.fillMaxSize().testTag("chats-refresh"),
-        ) {
+        // No pull to refresh, as iOS's Bots list: the store reloads quietly on entry, without a spinner.
+        Box(Modifier.fillMaxSize().testTag("chats-page")) {
             when {
                 // Like iOS, no "+" either: a Bot would have nothing to run on.
                 store.hasRuntimes == false -> RefreshableChatsState { ai.nuphos.android.ui.agent.FirstRuntimePrompt() }
@@ -206,6 +203,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                         .testTag("chats-list")
                         .dismissRowActionsOnOutsidePress(swipes),
                     state = listState,
+                    contentPadding = LocalNuphosChromeInsets.current,
                 ) {
                     if (store.pins.isNotEmpty()) item(key = "pinned-bots-shelf") {
                         PinShelf(
@@ -245,7 +243,7 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
                 }
             }
         }
-        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNuphosChromeInsets.current.calculateBottomPadding()))
     }
 }
 
@@ -254,9 +252,9 @@ internal fun ChatsPage(nav: NavHostController, selectedSessionId: String? = null
 private fun RefreshableChatsState(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val minHeight = maxHeight
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = LocalNuphosChromeInsets.current) {
             item {
-                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillParentMaxWidth().heightIn(min = minHeight - LocalNuphosChromeInsets.current.calculateTopPadding() - LocalNuphosChromeInsets.current.calculateBottomPadding()), contentAlignment = Alignment.Center) {
                     content()
                 }
             }

@@ -115,6 +115,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -698,7 +699,6 @@ fun ChatComposer(
         canSteer = canSteer && canSubmit, sendsDuringTurn = sendsDuringTurn, canStop = false)
     val fieldLabel = if (prompt == ComposerPrompt.Ask) placeholder ?: stringResource(prompt.label) else stringResource(prompt.label)
     val muted = LocalMuted.current
-    val dark = LocalDarkTheme.current
     val showExpandedChrome = expanded && (!taskComposer || !voice.active)
     Column(modifier.fillMaxWidth().imePadding().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(if (taskComposer) 6.dp else 8.dp)) {
@@ -739,25 +739,25 @@ fun ChatComposer(
             }
         }
     }
-    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-162, Theme.swift:16, 42): 24pt continuous card on raised surface with hairline ring.
+    // iOS `ChatComposerBar` (ChatComposerBar.swift:158-168): one 24pt glass card floating over the transcript, in every
+    // composer. Drawn as the bar's title capsule is: the raised surface, a 1dp ring of the label colour at 8% and a soft
+    // drop shadow, with no tonal tint, so it reads as a single capsule rather than a grey band around a field.
+    val composerShape = RoundedCornerShape(24.dp)
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("chat-composer-surface")
+            .shadow(8.dp, composerShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.12f))
             // A pull down puts the keyboard away, as on iOS (ChatComposerBar.swift:244-249).
             .pullDownToDismiss(enabled = focused, keepsDragsOnField = hasText) { focusManager.clearFocus(); keyboard?.hide() },
-        shape = RoundedCornerShape(24.dp),
-        color = when {
-            !taskComposer -> colors.surfaceContainerHigh
-            dark -> colors.surfaceContainer
-            else -> colors.surfaceContainerLowest
-        },
-        border = if (taskComposer) BorderStroke(Dp.Hairline, IosColor.separator) else null,
-        tonalElevation = if (taskComposer) 0.dp else 3.dp,
-        shadowElevation = 2.dp,
+        shape = composerShape,
+        color = IosColor.raised,
+        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.08f)),
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = if (taskComposer && showExpandedChrome) 12.dp else 0.dp),
+                // iOS `.padding(.top, expanded ? 12 : 0)` in every composer (ChatComposerBar.swift:161): with the field's
+                // 4dp that puts the text 16dp below the card's top, as far as it sits from the leading edge.
+                .padding(top = if (showExpandedChrome) 12.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (showExpandedChrome || !taskComposer) 8.dp else 0.dp),
         ) {
             if (showControls) {
@@ -922,7 +922,8 @@ fun ChatComposer(
                     top = if (showExpandedChrome) 0.dp else 4.dp,
                     bottom = if (showExpandedChrome) 0.dp else 4.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(if (taskComposer) 8.dp else 0.dp),
+                // iOS `HStack(spacing: 8)` between the field, the microphone and send (ChatComposerBar.swift:118).
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (voice.active) VoiceRecordingBar(voice, taskComposer = taskComposer, canSend = canSubmit && effectiveDraftingEnabled && !savingSend && !picking, onSendReady = { voiceSendRequested = true }) else BasicTextField(

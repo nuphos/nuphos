@@ -51,7 +51,7 @@ fun ConversationMenu(session: ChatSession, store: AgentStore, onArchived: () -> 
     // Keep the popup's anchor local to the toolbar button rather than the
     // containing app bar. Logical end positioning also works in RTL.
     Box {
-    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.chat_task_actions)) }
+    ai.nuphos.android.ui.components.NuphosMoreButton(onClick = { open = true }, contentDescription = stringResource(R.string.chat_task_actions))
     // iOS `taskOptions` (ConversationView.swift): its order, icons and gating.
     NuphosMenu(expanded = open, onDismissRequest = { open = false }) {
         val link = ConversationActions.shareUrl(session.teamId, session.sessionId)

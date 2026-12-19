@@ -158,9 +158,8 @@ private suspend fun <T> orNull(read: suspend () -> T): T? = try {
 private fun MoreMenu(onSignOut: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.testTag("onboarding.more")) {
-            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.onboarding_more))
-        }
+        ai.nuphos.android.ui.components.NuphosMoreButton(onClick = { open = true }, contentDescription = stringResource(R.string.onboarding_more),
+            modifier = Modifier.testTag("onboarding.more"))
         NuphosMenu(expanded = open, onDismissRequest = { open = false }) {
             // Back to sign-in, where another account can be used: not destructive, so not red.
             NuphosMenuItem(
