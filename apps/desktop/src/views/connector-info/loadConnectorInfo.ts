@@ -165,7 +165,7 @@ const loaders: ConnectorInfoLoaders = {
 
 export async function loadConnectorInfo(
   teamId: string,
-  provider: Exclude<ConnectorInfoProvider, 'monid'>,
+  provider: Exclude<ConnectorInfoProvider, 'monid' | 'google-meet'>,
   connectorId: string,
 ): Promise<ConnectorInfo | null> {
   const loader = loaders[provider]
@@ -187,7 +187,7 @@ function unique(values: string[]): string[] {
  */
 async function listConnectorIds(
   teamId: string,
-  provider: Exclude<ConnectorInfoProvider, 'monid'>,
+  provider: Exclude<ConnectorInfoProvider, 'monid' | 'google-meet'>,
 ): Promise<string[]> {
   if (provider === 'trello')
     return (await api.atlasListTrelloIntegrations(teamId)).map((item) => item.id)
@@ -274,7 +274,7 @@ async function listConnectorIds(
 
 export async function loadConnectorInfos(
   teamId: string,
-  provider: Exclude<ConnectorInfoProvider, 'monid'>,
+  provider: Exclude<ConnectorInfoProvider, 'monid' | 'google-meet'>,
 ): Promise<LoadedConnectorInfo[]> {
   if (provider === 'gcp') {
     const projects = await api.atlasListGcpProjects(teamId)
