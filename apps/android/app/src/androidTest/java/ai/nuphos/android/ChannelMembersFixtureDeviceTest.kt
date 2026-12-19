@@ -111,6 +111,10 @@ class ChannelMembersFixtureDeviceTest {
         bitmap.recycle()
     }
 
+    /** Leave chat sits at the end of the lazy members list: scroll the list to it first, so it is composed on a short screen too. */
+    private fun leaveChat() = compose.onNodeWithTag("members-sheet").performScrollToNode(hasTestTag("members-leave"))
+        .let { compose.onNodeWithText("Leave chat").performScrollTo() }
+
     @Test fun theOwnerAddsABot() {
         val fake = Fake(listOf(jordan, riley, sam))
         show(fake, "jordan")
@@ -157,7 +161,7 @@ class ChannelMembersFixtureDeviceTest {
         compose.onNodeWithTag("bot-swipe:agent:bot-planner").assertExists()
         assertEquals(1, swipeable())
         capture("A3")
-        compose.onNodeWithText("Leave chat").performScrollTo().performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("You can come back only if someone adds you.").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         compose.waitUntil(10_000) { left == 1 }
@@ -167,7 +171,7 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun theOwnerLeavesAndTheNextPersonOwnsIt() {
         val fake = Fake(listOf(jordan, riley, sam))
         show(fake, "jordan")
-        compose.onNodeWithText("Leave chat").performScrollTo().performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("Leave “Launch review”?").assertIsDisplayed()
         compose.onNodeWithText("Riley Chen becomes the owner. You can come back only if someone adds you.").assertIsDisplayed()
         capture("A6")
@@ -180,7 +184,7 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun theLastPersonLeavesAndTheChatIsArchived() {
         val fake = Fake(listOf(jordan))
         show(fake, "jordan")
-        compose.onNodeWithText("Leave chat").performScrollTo().performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("You’re the last one here, so the chat is archived.").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         compose.waitUntil(10_000) { left == 1 }
@@ -190,7 +194,7 @@ class ChannelMembersFixtureDeviceTest {
     @Test fun aFailedLeaveSaysSoAndRetries() {
         val fake = Fake(listOf(jordan, riley, sam)).apply { failures = 1 }
         show(fake, "jordan")
-        compose.onNodeWithText("Leave chat").performScrollTo().performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("Leave").performClick()
         waitFor("Couldn’t leave the chat")
         assertEquals(0, left)
@@ -237,7 +241,7 @@ class ChannelMembersFixtureDeviceTest {
 
     @Test fun theSheetInDarkMode() {
         show(Fake(listOf(jordan, riley, sam)), "jordan", dark = true)
-        compose.onNodeWithText("Leave chat").performScrollTo().assertIsDisplayed()
+        leaveChat().assertIsDisplayed()
         capture("A2-dark")
     }
 
