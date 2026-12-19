@@ -119,7 +119,10 @@ struct ComputerPreview: View {
                 case .failed(let message):
                     VStack(spacing: 10) {
                         Text(message).font(Theme.Text.caption).multilineTextAlignment(.center)
-                        Button("Try again") { live.retry() }.font(Theme.Text.caption.weight(.semibold))
+                        Button { live.retry() } label: { Text("Try again").foregroundStyle(Theme.surface) }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.brand)
+                            .controlSize(.small)
                     }
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(16)
