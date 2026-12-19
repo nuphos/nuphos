@@ -37,12 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ColorFilter
-import ai.nuphos.android.ui.components.NuphosCloseButton
-import ai.nuphos.android.ui.components.NuphosBackButton
-import ai.nuphos.android.ui.components.NuphosIconButton
-import ai.nuphos.android.ui.components.NuphosSheetHeader
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,9 +70,9 @@ internal fun AccountSheet(onDismiss: () -> Unit, content: @Composable (close: ()
 }
 
 /**
- * A page pushed over the one below it inside [AccountSheet], as the iOS Account stack: a
- * [NuphosSheetHeader] (inline centred title, a glass circle at the start: X for the root page,
- * chevron for a pushed one) and the system back gesture. A page composed later covers the ones before it, and back pops it.
+ * A page pushed over the one below it inside [AccountSheet], as the iOS Account stack: inline
+ * centred title, a leading control (X for the root page, back arrow for a pushed one) and the
+ * system back gesture. A page composed later covers the ones before it, and back pops it.
  */
 @Composable
 internal fun PushedPage(
@@ -96,15 +90,19 @@ internal fun PushedPage(
     if (!root) BackHandler(onBack = onBack)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            NuphosSheetHeader(
-                title = title,
-                titleModifier = Modifier.testTag(titleTag),
-                leading = {
-                    if (root) NuphosCloseButton(onClick = onBack, contentDescription = closeLabel, modifier = Modifier.testTag(backTag))
-                    else NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back), modifier = Modifier.testTag(backTag))
+            // A sheet, so already below the status bar.
+            ai.nuphos.android.ui.components.NuphosTopBar(
+                background = MaterialTheme.colorScheme.background,
+                windowInsets = WindowInsets(0),
+                navigation = {
+                    if (root) ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onBack, contentDescription = closeLabel, modifier = Modifier.testTag(backTag))
+                    else ai.nuphos.android.ui.components.NuphosBackButton(onClick = onBack, contentDescription = stringResource(R.string.chats_back), modifier = Modifier.testTag(backTag))
                 },
-                actions = { actions?.invoke() },
-            )
+                actions = { if (actions != null) Box(Modifier.widthIn(max = 112.dp)) { actions() } },
+            ) {
+                Text(title, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(titleTag).semantics { heading() })
+            }
             content()
         }
     }

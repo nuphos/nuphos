@@ -1,9 +1,5 @@
 package ai.nuphos.android.ui.chat
 
-import ai.nuphos.android.ui.components.NuphosCloseButton
-import ai.nuphos.android.ui.components.NuphosIconButton
-import ai.nuphos.android.ui.components.NuphosSheetHeader
-import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.data.ConversationTrigger
 import ai.nuphos.android.data.ConversationTriggersApi
@@ -195,23 +191,22 @@ internal fun TaskSummarySheet(
             // and a close mark on a Task's summary and on a question.
             // The bar is as tall as its 48dp button and leaves 24dp over the first card, which puts the title 38dp
             // and the card 86dp under the sheet's edge, where iOS's bar puts them.
-            NuphosSheetHeader(
-                title = stringResource(when {
-                    selected != null -> R.string.chat_summary_question
-                    lead != null -> R.string.chat_bot_details_title
-                    else -> R.string.chat_summary_title
-                }),
-                titleModifier = Modifier.testTag(if (lead != null && selected == null) "bot-details-title" else "task-summary-title"),
-                modifier = Modifier.padding(bottom = 8.dp),
-                leading = if (lead != null && selected == null) null else ({
-                    NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(
-                        if (selected == null) R.string.chat_summary_close else R.string.chat_summary_close_question,
-                    ))
-                }),
-                actions = {
-                    if (lead != null && selected == null) NuphosSheetTextAction(stringResource(R.string.done), onDismiss, Modifier.testTag("bot-details-done"), emphasized = true)
-                },
-            )
+            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(when {
+                        selected != null -> R.string.chat_summary_question
+                        lead != null -> R.string.chat_bot_details_title
+                        else -> R.string.chat_summary_title
+                    }),
+                    style = IosText.headline, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag(if (lead != null && selected == null) "bot-details-title" else "task-summary-title"),
+                )
+                if (lead != null && selected == null) TextButton(onClick = onDismiss, Modifier.align(Alignment.CenterEnd).testTag("bot-details-done")) {
+                    Text(stringResource(R.string.done), style = IosText.headline)
+                } else ai.nuphos.android.ui.components.NuphosCloseButton(onClick = ::closePane, contentDescription = stringResource(
+                    if (selected == null) R.string.chat_summary_close else R.string.chat_summary_close_question,
+                ), modifier = Modifier.align(Alignment.CenterEnd))
+            }
             if (selected != null) {
                 key(selected.id) {
                     BotQuestionCard(

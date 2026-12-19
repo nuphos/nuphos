@@ -1,7 +1,5 @@
 package ai.nuphos.android.ui.profile
 
-import ai.nuphos.android.ui.components.NuphosAlertDialog
-import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.SavedAccount
 import ai.nuphos.android.session.AuthSession
@@ -23,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
 import ai.nuphos.android.ui.components.NuphosMenu
 import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -31,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,16 +74,16 @@ fun SavedAccountsList(auth: AuthSession, allowAdding: Boolean, onSwitch: () -> U
         }
     }
     removing?.let { account ->
-        NuphosAlertDialog(
+        AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(stringResource(R.string.profile_accounts_sign_out_confirm)) },
             text = { Text(account.user.email.ifEmpty { account.user.displayName }) },
             confirmButton = {
-                NuphosDialogButton(onClick = { removing = null; auth.removeAccount(account.id) }) {
+                TextButton(onClick = { removing = null; auth.removeAccount(account.id) }) {
                     Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { NuphosDialogButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

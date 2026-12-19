@@ -1,8 +1,7 @@
 package ai.nuphos.android.ui.chat
 
-import ai.nuphos.android.ui.components.NuphosAlertDialog
-import ai.nuphos.android.ui.components.NuphosDialogButton
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
@@ -24,11 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.People
 import kotlinx.coroutines.launch
 import ai.nuphos.android.R
-import ai.nuphos.android.ui.components.NuphosIconButton
-import ai.nuphos.android.ui.components.NuphosSheetHeader
-import ai.nuphos.android.ui.components.NuphosSheetTextAction
-import ai.nuphos.android.ui.theme.IosText
-import androidx.compose.foundation.shape.RoundedCornerShape
 import ai.nuphos.android.ui.LocalAgentStore
 import ai.nuphos.android.ui.LocalAuthSession
 import ai.nuphos.android.ui.agent.NewTaskComposer
@@ -60,7 +54,7 @@ fun NewTaskLauncher(nav: NavHostController) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
+internal fun NewTaskSheet(nav: NavHostController, voiceRequest: Long = 0, onDismiss: () -> Unit) {
     val auth = LocalAuthSession.current
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
@@ -98,19 +92,17 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
         ai.nuphos.android.session.BotShareShortcuts.bot(id, bots)?.let { openBot(it.sessionId) }
     }
     store.botChatError?.let { message ->
-        NuphosAlertDialog(
+        AlertDialog(
             onDismissRequest = { store.clearBotChatError() },
             text = { Text(message) },
-            dismissButton = { NuphosDialogButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
-            confirmButton = { NuphosDialogButton(onClick = {
+            dismissButton = { TextButton(onClick = { store.clearBotChatError() }) { Text(stringResource(R.string.chats_ok)) } },
+            confirmButton = { TextButton(onClick = {
                 val botId = store.botChatFailedId
                 store.clearBotChatError()
                 botId?.let(::openBot)
             }) { Text(stringResource(R.string.try_again)) } },
         )
     }
-    // HomeView.swift's New Task: a NavigationStack sheet at the large detent on Theme.chatCanvas, an inline "New Task"
-    // title between a Cancel capsule and, for a share, the Bots menu. A single detent hides the grabber.
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         // The Account sheet's container (AccountPage.kt `AccountSheet`): it always stops 8dp under the status bar, with
@@ -120,28 +112,25 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
             .imePadding().fillMaxHeight().testTag("new-task-sheet"),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp),
-        containerColor = ai.nuphos.android.ui.theme.LocalChatCanvas.current,
         dragHandle = null,
     ) {
-        NuphosSheetHeader(
-            title = stringResource(R.string.new_task_title),
-            leading = { NuphosSheetTextAction(stringResource(R.string.new_task_cancel), onDismiss, Modifier.testTag("new-task-cancel")) },
-            actions = {
-                if (share != null && bots.isNotEmpty()) Box {
-                    var menu by remember { mutableStateOf(false) }
-                    NuphosIconButton(onClick = { menu = true }, enabled = store.openingBotId == null && sendRequest == null,
-                        contentDescription = stringResource(R.string.chats_bots), modifier = Modifier.testTag("new-task-bots")) { tint ->
-                        Icon(Icons.Outlined.People, contentDescription = null, tint = tint, modifier = Modifier.fillMaxSize())
-                    }
-                    NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        bots.forEach { bot ->
-                            NuphosMenuItem(text = bot.displayTitle, onClick = { menu = false; openBot(bot.sessionId) },
-                                modifier = Modifier.testTag("new-task-bot-${bot.sessionId}"))
-                        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.new_task_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (share != null && bots.isNotEmpty()) Box {
+                var menu by remember { mutableStateOf(false) }
+                IconButton(onClick = { menu = true }, enabled = store.openingBotId == null && sendRequest == null,
+                    modifier = Modifier.testTag("new-task-bots")) {
+                    Icon(Icons.Outlined.People, contentDescription = stringResource(R.string.chats_bots))
+                }
+                NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    bots.forEach { bot ->
+                        NuphosMenuItem(text = bot.displayTitle, onClick = { menu = false; openBot(bot.sessionId) },
+                            modifier = Modifier.testTag("new-task-bot-${bot.sessionId}"))
                     }
                 }
-            },
-        )
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("new-task-cancel")) { Text(stringResource(R.string.new_task_cancel)) }
+        }
         Column(Modifier.fillMaxWidth().weight(1f).layout { measurable, constraints ->
             val greeting = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
             layout(constraints.maxWidth, constraints.maxHeight) {
@@ -149,7 +138,7 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
                     greeting.placeRelative(0, (constraints.maxHeight - greeting.height) / 2)
                 }
             }
-        }.padding(horizontal = 24.dp, vertical = 32.dp), horizontalAlignment = Alignment.Start) {
+        }.padding(24.dp)) {
             val firstName = auth.user?.name.orEmpty().trim().split(' ', '\t', '\n').firstOrNull().orEmpty()
             Canvas(Modifier.size(36.dp)) {
                 val x = size.width / 24f
@@ -169,9 +158,8 @@ internal fun NewTaskSheet(nav: NavHostController, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(20.dp))
             Text(if (firstName.isEmpty()) stringResource(R.string.new_task_welcome)
-                else stringResource(R.string.new_task_welcome_name, firstName), style = IosText.title2Bold.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                color = ai.nuphos.android.ui.theme.NuphosTheme.colors.textPrimary)
+                else stringResource(R.string.new_task_welcome_name, firstName), style = MaterialTheme.typography.headlineSmall)
         }
-        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest)
+        NewTaskComposer(nav, bottomPadding = if (WindowInsets.isImeVisible) 0.dp else 8.dp, onSubmitted = onDismiss, sendRequest = sendRequest, voiceRequest = voiceRequest)
     }
 }

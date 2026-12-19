@@ -192,6 +192,10 @@ fun HomeRoute(
     connectorsStore: ConnectorsStore,
     firstBotChat: ai.nuphos.android.data.OnboardingBotChat? = null,
 ) {
+    val assists = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).assistRequests
+    val assistRequest by assists.pending.collectAsState()
+    // The id of an assist gesture taken here, until the home screen has opened the new task with voice input.
+    var assistVoice by remember { mutableStateOf(0L) }
     val shareDrafts = (LocalContext.current.applicationContext as ai.nuphos.android.NuphosApplication).incomingShares
     val membershipAuth = LocalAuthSession.current
     val strings = androidx.compose.ui.platform.LocalResources.current
@@ -227,6 +231,17 @@ fun HomeRoute(
         var linkError by remember(token, user.id) { mutableStateOf<String?>(null) }
         // A spinner while a link or notification learns whether it names a chat or a Task, as iOS.
         var openingLink by remember(token, user.id) { mutableStateOf<ai.nuphos.android.session.PendingConversationLink.Request?>(null) }
+        // The system's assist gesture: back to Home, then a new task that starts listening. A request nobody
+        // could answer yet (signed out, consent pending, no runtime) waits and expires instead of recording later.
+        LaunchedEffect(assistRequest, user.id, membershipAuth.generation, membershipAuth.aiAllowed, agentStore.selectedTeam?.id,
+            agentStore.creationRuntimes, membershipsLoading) {
+            val request = assistRequest ?: return@LaunchedEffect
+            if (membershipsLoading || membershipAuth.user?.id != user.id || !membershipAuth.aiAllowed ||
+                agentStore.selectedTeam == null || !HomeCreation.canStart(agentStore.creationRuntimes)) return@LaunchedEffect
+            if (!assists.take(request.id)) return@LaunchedEffect
+            nav.popBackStack("home", false)
+            assistVoice = request.id
+        }
         LaunchedEffect(pendingLink, token, user.id, membershipAuth.generation, membershipAuth.aiAllowed, agentStore.workspaceRevision, membershipsLoading) {
             if (membershipsLoading) return@LaunchedEffect
             val request = pendingLink ?: return@LaunchedEffect
@@ -365,7 +380,8 @@ fun HomeRoute(
                             listVisible = wide || !showingDetail,
                             selectedSessionId = entry?.arguments?.getString("id"), newChatComposer = newChatComposer,
                             boards = boards, wide = wide, detailEmpty = !showingDetail,
-                            selectedBoardId = entry?.arguments?.getString("boardId"))
+                            selectedBoardId = entry?.arguments?.getString("boardId"),
+                            assistVoice = assistVoice, onAssistVoiceOpened = { assistVoice = 0 })
                     }
                 },
                 detailPane = {
@@ -454,6 +470,9 @@ internal fun HomeScreen(
     wide: Boolean = false,
     detailEmpty: Boolean = true,
     selectedBoardId: String? = null,
+    /** The system assist gesture to answer: open a new task and start voice input. */
+    assistVoice: Long = 0,
+    onAssistVoiceOpened: () -> Unit = {},
 ) {
     val store = LocalAgentStore.current
     val toolbarFocus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -488,6 +507,16 @@ internal fun HomeScreen(
             page = HomePage.Agent.route
             showRuntimes = false; showProfile = false; showCreateMenu = false
         }
+    }
+    var sheetVoice by remember { mutableStateOf(0L) }
+    LaunchedEffect(assistVoice) {
+        if (assistVoice == 0L) return@LaunchedEffect
+        page = HomePage.Agent.route
+        showRuntimes = false; showProfile = false; showCreateMenu = false
+        showNewBot = false; showNewGroupChat = false
+        sheetVoice = assistVoice
+        showNewTask = true
+        onAssistVoiceOpened()
     }
     val canCreate = auth.aiAllowed && store.selectedTeam != null &&
         HomeCreation.canStart(store.creationRuntimes)
@@ -787,7 +816,7 @@ internal fun HomeScreen(
         selectPage(HomePage.Chats)
         nav.navigate("channel/${android.net.Uri.encode(chat)}") { launchSingleTop = true }
     }) { showNewGroupChat = false }
-    if (showNewTask && auth.aiAllowed) NewTaskSheet(nav) { showNewTask = false }
+    if (showNewTask && auth.aiAllowed) NewTaskSheet(nav, voiceRequest = sheetVoice) { showNewTask = false; sheetVoice = 0 }
     if (showRuntimes) {
         var addingComputer by remember { mutableStateOf(false) }
         // iOS's plain `.sheet` on the canvas: no grabber, starting right under the status bar.

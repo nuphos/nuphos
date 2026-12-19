@@ -1,9 +1,5 @@
 package ai.nuphos.android.ui.chat
 
-import ai.nuphos.android.ui.components.NuphosCloseButton
-import ai.nuphos.android.ui.components.NuphosIconButton
-import ai.nuphos.android.ui.components.NuphosSheetHeader
-import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -270,10 +266,10 @@ internal fun BrowserDockDialog(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            NuphosSheetHeader(
-                title = stringResource(R.string.chat_dock_browser_tabs),
-                leading = { NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.shell_close)) },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.chat_dock_browser_tabs), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.shell_close))
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error) {
                 TextButton(enabled = !busy, onClick = { scope.launch { runAction { refresh() } } }) {
