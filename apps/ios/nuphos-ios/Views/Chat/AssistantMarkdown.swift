@@ -467,6 +467,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
         var leading: [UIMenuElement] = []
+        var trailing: [UIMenuElement] = []
         if addReaction != nil {
             leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
@@ -475,16 +476,16 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
         }
         if let readAloud {
             let reading = readAloud.isReading()
-            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+            trailing.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
                                     image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
                 readAloud.toggle()
             })
         }
-        guard !leading.isEmpty else {
+        guard !leading.isEmpty || !trailing.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        return UIMenu(children: leading + suggestedActions)
+        return UIMenu(children: leading + suggestedActions + trailing)
     }
 }
 #else
