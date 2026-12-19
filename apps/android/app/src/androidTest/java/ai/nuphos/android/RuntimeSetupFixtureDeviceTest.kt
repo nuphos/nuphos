@@ -142,7 +142,7 @@ class RuntimeSetupFixtureDeviceTest {
     }
 
     @Test fun localAgentCanBeSelectedByTouchWithoutProviderWrites() {
-        catalog = "[${runtime(runtimeId = "computer", label = "My laptop", kind = "local")},${runtime()}]"
+        catalog = "[${runtime()},${runtime(runtimeId = "computer", label = "My laptop", kind = "local")}]"
         render()
         // A computer's runtimes are folded under its name.
         compose.onAllNodesWithText("My laptop")[0].performScrollTo().performClick()
@@ -164,7 +164,7 @@ class RuntimeSetupFixtureDeviceTest {
         val card = compose.onNodeWithContentDescription("Use $name")
         card.performScrollTo().assertIsDisplayed()
         val cardBounds = card.fetchSemanticsNode().boundsInRoot
-        val nameBounds = compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val nameBounds = compose.onAllNodesWithText(name, useUnmergedTree = true).onLast().fetchSemanticsNode().boundsInRoot
         assertTrue("Name must stay inside the card", nameBounds.left >= cardBounds.left && nameBounds.right <= cardBounds.right)
         assertTrue("Name must leave room for the selection indicator", nameBounds.right < cardBounds.right)
         card.performClick()

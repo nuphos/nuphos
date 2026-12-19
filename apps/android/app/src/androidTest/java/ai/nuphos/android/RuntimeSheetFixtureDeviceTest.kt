@@ -188,10 +188,12 @@ class RuntimeSheetFixtureDeviceTest {
         shot("runtime-sheet-loaded.png")
         Assert.assertEquals("Catalog changed the sheet height", loading.height, loaded.height, 2f)
         Assert.assertEquals("Catalog changed the settled sheet anchor", loading.top, loaded.top, 2f)
+        val row = { compose.onAllNodesWithContentDescription("Use Synthetic Cloud").fetchSemanticsNodes().isNotEmpty() }
+        val shown = row()
         compose.onAllNodesWithText("Synthetic Cloud")[0].performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Synthetic Cloud", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { row() != shown }
         compose.onAllNodesWithText("Synthetic Cloud")[0].performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Synthetic Cloud", substring = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { row() == shown }
         compose.onNodeWithContentDescription("Close runtime picker").performClick()
         compose.onNodeWithTag("conversation-runtime-sheet").assertDoesNotExist()
         open()
