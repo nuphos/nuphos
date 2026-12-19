@@ -26,3 +26,7 @@
 -keep class * extends androidx.work.InputMerger {
     <init>();
 }
+# The desktop's WebRTC viewer (gomobile, apps/android/rtcview): its native half finds these classes,
+# methods and fields by name over JNI, including the Listener methods the app implements.
+-keep class go.** { *; }
+-keep class ai.nuphos.android.rtcview.** { *; }
