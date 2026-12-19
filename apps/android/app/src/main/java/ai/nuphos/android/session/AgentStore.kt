@@ -1160,10 +1160,11 @@ class AgentStore(
         }
     }
 
-    suspend fun loadTeams(onExpired: () -> Unit = {}) {
+    /** [quiet] keeps the phase as it is while reading, so a poll's retry does not swap Home for the splash. */
+    suspend fun loadTeams(quiet: Boolean = false, onExpired: () -> Unit = {}) {
         if (disposed || !hasAiAccess()) return
         val request = ++membershipRequest
-        teamsPhase = Phase.Loading
+        if (!quiet) teamsPhase = Phase.Loading
         try {
             val loaded = ai.nuphos.android.data.WorkspaceApi(token).memberships()
             if (disposed || !hasAiAccess() || request != membershipRequest) return
@@ -1302,9 +1303,9 @@ class AgentStore(
         val team = selectedTeam
         if (team == null) {
             // Without a team there is no list to read: retry the memberships that failed, as iOS does.
-            // The store owns the read, since the splash it shows leaves the page that asked.
+            // Quiet, so the poll is not cancelled by a splash and restarted at once (#7319).
             if (teamsPhase == Phase.Failed) {
-                storeScope.launch { loadTeams() }
+                storeScope.launch { loadTeams(quiet = true) }
                 return
             }
             resetHistory()
