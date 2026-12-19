@@ -51,7 +51,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -771,10 +770,8 @@ fun ChatComposer(
                     // Model with Effort and Fast, then Permissions, Credentials and Computers when not under a Bot.
                     Row(
                         Modifier
-                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 12.dp)
                             .testTag("composer-controls-row"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val hasRuntime = onChooseAgent != null || agentLabel != null
@@ -815,6 +812,9 @@ fun ChatComposer(
                                             value = modelTitle,
                                             onClick = { open { showModel = true } },
                                             modifier = Modifier.testTag("composer-setting-model"),
+                                            // An in-place change that failed or waits shows here; the sheet retries or cancels it.
+                                            detail = pendingModelSettingsNotice(modelSettings) ?: modelSettings.error,
+                                            detailColor = if (modelSettings.error != null) MaterialTheme.colorScheme.error else Color.Unspecified,
                                         )
                                         // Effort and fast: the choices the runtime reports, set in place.
                                         modelSettings.config?.options.orEmpty().filter { it.kind != "model" }.forEach { option ->
@@ -1170,7 +1170,6 @@ private fun SlashRow(command: AgentCommand, onClick: () -> Unit) {
 internal fun ComposerChip(
     title: String,
     onClick: () -> Unit,
-    isActive: Boolean = false,
     enabled: Boolean = true,
     showsChevron: Boolean = true,
     modifier: Modifier = Modifier,
@@ -1178,9 +1177,9 @@ internal fun ComposerChip(
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val fill = colors.surfaceContainerHigh.copy(alpha = if (isActive) 1f else 0.7f)
+    val fill = colors.surfaceContainerHigh
     val contentAlpha = if (enabled) 1f else 0.38f
-    val fg = (if (isActive) colors.onSurface else colors.secondary).copy(alpha = contentAlpha)
+    val fg = colors.onSurface.copy(alpha = contentAlpha)
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides fg,
     ) {

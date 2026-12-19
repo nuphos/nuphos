@@ -45,7 +45,6 @@ fun ComposerSettingsChip(
     ComposerChip(
         title = summary,
         onClick = onClick,
-        isActive = true,
         modifier = modifier
             .testTag("composer-settings")
             .semantics { contentDescription = description; stateDescription = summary },

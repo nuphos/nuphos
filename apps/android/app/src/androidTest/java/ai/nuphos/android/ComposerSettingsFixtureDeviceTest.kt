@@ -12,7 +12,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ai.nuphos.android.data.JsonValue
 import ai.nuphos.android.data.SessionConfigState
 import ai.nuphos.android.model.CredentialCatalog
-import ai.nuphos.android.model.CredentialDraft
 import ai.nuphos.android.model.CredentialSelection
 import ai.nuphos.android.model.PermissionMode
 import ai.nuphos.android.session.AgentStore
@@ -59,9 +58,7 @@ class ComposerSettingsFixtureDeviceTest {
             "devices":[{"deviceId":"demo-mac","label":"Demo MacBook","platform":"darwin"}],
             "awsRoles":[{"roleId":"aws","accountAlias":"Demo AWS"}]
         }""")!!)
-        @Suppress("UNCHECKED_CAST")
-        val cached = AgentStore::class.java.getDeclaredField("credentials\$delegate").also { it.isAccessible = true }.get(store) as MutableState<CredentialDraft>
-        compose.runOnIdle { cached.value = CredentialDraft(catalog = catalog) }
+        compose.runOnIdle { store.seedCredentialCatalog(catalog) }
         var selection by mutableStateOf(CredentialSelection(JsonValue.parse("""{"deviceIds":[],"awsRoleIds":[]}""")!!))
         var mode by mutableStateOf(PermissionMode.Auto)
         val writes = mutableListOf<Pair<String, String>>()
@@ -149,5 +146,55 @@ class ComposerSettingsFixtureDeviceTest {
         compose.onNodeWithTag("composer-setting-runtime").performClick()
         popoverClosed()
         assertEquals(1, runtimeTaps)
+    }
+
+    /** An in-place change the runtime refuses says so on the Model row, whose sheet retries or cancels it. */
+    @Test fun failedInPlaceChangeShowsOnTheModelRow() {
+        val settings = ModelSettingsStore(
+            isCurrent = { true },
+            writable = { true },
+            streaming = { false },
+            read = { config("low") },
+            write = { _, _ -> throw IllegalStateException("fixture write refused") },
+        )
+        compose.setContent {
+            LaunchedEffect(settings) { settings.refresh() }
+            NuphosTheme {
+                CompositionLocalProvider(LocalAgentStore provides store, LocalAuthSession provides (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as NuphosApplication).authSession) {
+                    Box(Modifier.widthIn(max = 320.dp)) {
+                        ChatComposer(
+                            isStreaming = false,
+                            onSend = { true },
+                            showControls = true,
+                            agentProvider = "codex",
+                            agentLabel = "Codex · Demo MacBook",
+                            onChooseAgent = { },
+                            modelSettings = settings,
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Fixture Model", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+
+        compose.openComposerSettings("composer-setting-effort")
+        compose.onNodeWithTag("composer-setting-effort").performClick()
+        compose.onNodeWithTag("popover-choice-high").performClick()
+        compose.waitUntil(5_000) { settings.error != null }
+
+        val notApplied = context.getString(R.string.composer_changes_not_applied)
+        compose.onNodeWithTag("composer-setting-model").assertIsDisplayed()
+            .assertTextContains("Fixture Model")
+            .assertTextContains(notApplied)
+
+        // The sheet behind the row is where the change is cancelled.
+        compose.onNodeWithTag("composer-setting-model").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.composer_cancel_pending)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

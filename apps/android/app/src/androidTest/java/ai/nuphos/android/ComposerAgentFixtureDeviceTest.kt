@@ -73,7 +73,7 @@ class ComposerAgentFixtureDeviceTest {
         return compose.onNodeWithTag("composer-setting-runtime")
     }
 
-    /** The chip sits in a row that scrolls sideways: its label must still get width there. */
+    /** The chip's label gets width, stops at the chip's limit for a long name, and leaves Send in place. */
     @Test fun runtimeChipShowsItsLabelAndLeavesSendInPlace() {
         val long = "A very long runtime name that must not push Send away"
         val selection = RuntimeSelections.Selection("fixture-account", "fixture-team")

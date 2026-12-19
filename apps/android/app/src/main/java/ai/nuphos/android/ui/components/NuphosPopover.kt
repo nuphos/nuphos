@@ -3,6 +3,8 @@ package ai.nuphos.android.ui.components
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.theme.IosText
 import ai.nuphos.android.ui.theme.NuphosTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,7 +120,10 @@ fun rememberAnchoredPopupPosition(inset: Dp = NuphosPopoverDefaults.EdgeInset, g
 fun anchoredPopupWidth(max: Dp): Dp =
     minOf(max, (LocalConfiguration.current.screenWidthDp.dp - NuphosPopoverDefaults.EdgeInset * 2).coerceAtLeast(1.dp))
 
-/** A row of a [NuphosPopover] that opens something else: its title, its current value and a chevron. */
+/**
+ * A row of a [NuphosPopover] that opens something else: its title, its current value and a chevron,
+ * with an optional [detail] line under them in [detailColor] (the tertiary text colour when unspecified).
+ */
 @Composable
 fun NuphosPopoverRow(
     title: String,
@@ -127,12 +132,20 @@ fun NuphosPopoverRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     contentDescription: String? = null,
+    detail: String? = null,
+    detailColor: Color = Color.Unspecified,
 ) {
     val described = if (contentDescription == null) modifier else modifier.semantics { this.contentDescription = contentDescription }
-    PopoverRowLayout(title, enabled, described.clickable(enabled = enabled, role = Role.Button, onClick = onClick)) {
-        PopoverValue(value)
-        Icon(painterResource(R.drawable.chat_lucide_chevron_right), contentDescription = null,
-            modifier = Modifier.size(12.dp), tint = NuphosTheme.colors.textTertiary)
+    Column(described.clickable(enabled = enabled, role = Role.Button, onClick = onClick)) {
+        PopoverRowLayout(title, enabled, Modifier) {
+            PopoverValue(value)
+            Icon(painterResource(R.drawable.chat_lucide_chevron_right), contentDescription = null,
+                modifier = Modifier.size(12.dp), tint = NuphosTheme.colors.textTertiary)
+        }
+        if (detail != null) {
+            Text(detail, style = IosText.caption, color = detailColor.takeOrElse { NuphosTheme.colors.textTertiary },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
+        }
     }
 }
 
