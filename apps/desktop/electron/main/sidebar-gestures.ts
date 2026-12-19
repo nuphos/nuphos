@@ -1,7 +1,9 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, screen } from 'electron'
+
+import { gestureWindow } from './sidebar-gesture-target.ts'
 
 type NativeGestures = {
   start(callback: (phase: 'begin' | 'end') => void): void
@@ -9,6 +11,13 @@ type NativeGestures = {
 }
 
 let initialized = false
+
+const targetWindow = () =>
+  gestureWindow(
+    BrowserWindow.getAllWindows(),
+    screen.getCursorScreenPoint(),
+    BrowserWindow.getFocusedWindow(),
+  )
 
 /** AppKit phases are queued into Node; only this app's local events are observed. */
 export function initSidebarGestures() {
@@ -21,14 +30,14 @@ export function initSidebarGestures() {
     const native = createRequire(import.meta.url)(file) as NativeGestures
 
     native.start((phase) => {
-      const win = BrowserWindow.getFocusedWindow()
+      const win = targetWindow()
 
-      if (win && !win.isDestroyed()) win.webContents.send('sidebar:gesture-phase', phase)
+      if (win) win.webContents.send('sidebar:gesture-phase', phase)
     })
     let lastHaptic = 0
 
     ipcMain.on('sidebar:haptic', (event) => {
-      const win = BrowserWindow.getFocusedWindow()
+      const win = targetWindow()
       const now = performance.now()
 
       if (win?.webContents !== event.sender || now - lastHaptic < 80) return
