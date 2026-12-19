@@ -27,7 +27,7 @@ final class BotRuntimeSwitchUITests: XCTestCase {
 
         let runtime = app.descendants(matching: .any)["agent-\(cloudRuntime)"].firstMatch
         if !runtime.waitForExistence(timeout: 5) {
-            app.descendants(matching: .any)["box-cloud"].firstMatch.tap()
+            app.descendants(matching: .any)["box-runtime:\(cloudRuntime)"].firstMatch.tap()
             XCTAssertTrue(runtime.waitForExistence(timeout: 5), "The picker did not list another runtime to move to")
         }
         runtime.tap()
