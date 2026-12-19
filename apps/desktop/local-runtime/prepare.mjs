@@ -283,20 +283,26 @@ function stageCuaDriverNotices(dir, out) {
 }
 
 /**
- * The Mac screen's WebRTC peer (rtc-host.ts), a static Go program with no C in it. Without Go the
- * build has none, and viewers get the screen over the tunnel as before.
+ * The screen's WebRTC peer (rtc-host.ts) for a Mac or a Linux desktop pool, a static Go program
+ * with no C in it. Without Go the build has none, and viewers get the screen over the tunnel as before.
  */
-function buildRtcHost(out, arch) {
+function buildRtcHost(out, target) {
   try {
     execFileSync('go', ['version'], { stdio: 'ignore' })
   } catch {
-    console.warn('[local-runtime] no Go toolchain: this build offers the Mac screen without WebRTC')
+    console.warn('[local-runtime] no Go toolchain: this build offers screens without WebRTC')
 
     return
   }
+  const [os, arch] = target.split('-')
   const go = {
     cwd: join(desktopDir, 'local-runtime', 'rtc-host'),
-    env: { ...process.env, GOOS: 'darwin', GOARCH: arch, CGO_ENABLED: '0' },
+    env: {
+      ...process.env,
+      GOOS: os,
+      GOARCH: arch === 'arm64' ? 'arm64' : 'amd64',
+      CGO_ENABLED: '0',
+    },
   }
 
   execFileSync('go', ['build', '-trimpath', '-ldflags=-s -w', '-o', join(out, 'rtc-host'), '.'], {
@@ -328,6 +334,9 @@ function buildRtcHost(out, arch) {
   })
   const goroot = execFileSync('go', ['env', 'GOROOT'], go).toString().trim()
   notices.push(`Go standard library\n\n${readFileSync(join(goroot, 'LICENSE'), 'utf8')}`)
+  // Not built in: the OpenH264 a Linux computer downloads from Cisco, whose terms ask for this.
+  if (os === 'linux')
+    notices.push(readFileSync(join(go.cwd, 'OPENH264-BINARY-LICENSE.txt'), 'utf8'))
 
   writeFileSync(join(out, 'rtc-host-LICENSES.txt'), notices.join(`\n${'-'.repeat(72)}\n\n`))
 }
@@ -473,9 +482,10 @@ export async function prepare({ targets, openab, skipOpenab, require }) {
         ],
         desktopDir,
       )
-      buildRtcHost(out, target.endsWith('arm64') ? 'arm64' : 'amd64')
+      buildRtcHost(out, target)
       stageCuaDriver(out, target)
     }
+    if (target.startsWith('linux')) buildRtcHost(out, target)
     if (target.startsWith('win32')) stageCuaDriver(out, target)
     const binary = skipOpenab ? null : (openab ?? buildOpenab(target, revision))
 

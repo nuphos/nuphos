@@ -74,7 +74,7 @@ func TestAViewerGetsTheScreenAndItsInputComesOut(t *testing.T) {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	done := make(chan error, 1)
-	go func() { done <- run(inR, outW, func() {}) }()
+	go func() { done <- run(inR, outW, func() {}, "") }()
 	frames := make(chan frame, 64)
 	go read(outR, frames)
 
