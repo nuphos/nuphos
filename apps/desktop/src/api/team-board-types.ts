@@ -19,6 +19,23 @@ export type TeamBoardItem = {
   data: Record<string, unknown>
 }
 
+/** The Bot a Board wakes. */
+export type TeamBoardWakeTarget = { botId: string; botName: string }
+
+/** One confirmed wake; a repeat with the same `requestId` never wakes the Bot twice. */
+export type TeamBoardWakeInput = {
+  requestId: string
+  botId: string
+  action: string
+  itemIds: string[]
+}
+
+/** `queued` until the Bot's turn for it ends, then `delivered` or `failed`. */
+export type TeamBoardWakeReceipt = {
+  requestId: string
+  status: 'queued' | 'delivered' | 'failed'
+}
+
 export type TeamBoardFolder = { id: string; name: string }
 /** A Board (`boardId`) or the team's folders that changed, pushed on the team's change stream. */
 export type TeamBoardChange = { teamId: string; boardId?: string }

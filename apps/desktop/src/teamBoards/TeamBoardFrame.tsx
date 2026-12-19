@@ -1,14 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 
 import { api } from '../api'
+import { userIsActingOn } from '../components/agent/artifacts/artifactSandbox'
 import { VISUALIZE_FRAME_NAME } from '../components/agent/visualize/visualizeFrameName'
 import { useStableCallback } from '../hooks/useStableCallback'
 
 import { createTeamBoardHost } from './teamBoardHost'
 import { readTeamBoardRequest, TEAM_BOARD_FRAME_SANDBOX, teamBoardSrcDoc } from './teamBoardSandbox'
+import { createTeamBoardWake } from './teamBoardWake'
 
 import type { TeamBoardReply } from './teamBoardHost'
 import type { TeamBoardRequest } from './teamBoardSandbox'
+import type { TeamBoardWakeAsk } from './teamBoardWake'
 import type { TeamBoardItem } from '../api'
 
 function boardMessageHandler(
@@ -33,6 +36,7 @@ export function TeamBoardFrame({
   html,
   items,
   theme,
+  onWake,
 }: {
   teamId: string
   boardId: string
@@ -40,6 +44,8 @@ export function TeamBoardFrame({
   html: string
   items: TeamBoardItem[] | undefined
   theme: 'light' | 'dark'
+  /** Asks the person about a wake the page requests; settles with their answer. */
+  onWake: (wake: TeamBoardWakeAsk) => Promise<unknown>
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const port = useRef<MessagePort | null>(null)
@@ -47,7 +53,13 @@ export function TeamBoardFrame({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nonce = useMemo(() => crypto.randomUUID(), [html])
   const srcDoc = useMemo(() => teamBoardSrcDoc(html, nonce), [html, nonce])
-  const host = useMemo(() => createTeamBoardHost({ teamId, boardId, api }), [teamId, boardId])
+  const ask = useStableCallback(onWake)
+  const isUserActing = useStableCallback(() => userIsActingOn(frame.current))
+  const host = useMemo(() => {
+    const wake = createTeamBoardWake({ ask, isUserActing })
+
+    return createTeamBoardHost({ teamId, boardId, api, wake })
+  }, [ask, isUserActing, teamId, boardId])
   const answer = useStableCallback(host)
   const currentTheme = useStableCallback(() => theme)
 

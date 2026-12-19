@@ -65,6 +65,20 @@ export async function teamBoardItemDelete(
   await call('DELETE', item(teamId, boardId, itemId), { version }, { retry: false })
 }
 
+/** The Bot this Board wakes, for the confirmation shown before waking it. */
+export function teamBoardWakeTarget(teamId: string, boardId: string) {
+  return call('GET', `${board(teamId, boardId)}/wake`)
+}
+
+/** Wakes the Board's Bot once per `requestId`, so a repeat after a lost reply is safe. */
+export function teamBoardWake(teamId: string, boardId: string, input: unknown) {
+  return call('POST', `${board(teamId, boardId)}/wake`, input, { retry: false })
+}
+
+export function teamBoardWakeStatus(teamId: string, boardId: string, requestId: string) {
+  return call('GET', `${board(teamId, boardId)}/wake/${requirePathId(requestId, 'requestId')}`)
+}
+
 const folders = (teamId: string) => `/teams/${requirePathId(teamId, 'teamId')}/board-folders`
 const folder = (teamId: string, folderId: string) =>
   `${folders(teamId)}/${requirePathId(folderId, 'folderId')}`

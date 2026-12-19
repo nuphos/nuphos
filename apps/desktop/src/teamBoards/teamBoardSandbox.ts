@@ -1,6 +1,6 @@
 // The document a team Board (#5413) runs as: the artifact sandbox (an opaque
-// origin, no network) with `window.nuphos.board` added. The page reaches its
-// board's items only through one MessagePort the host hands over after load.
+// origin, no network) with `window.nuphos.board` and `window.nuphos.wake` added.
+// Both reach the host only through one MessagePort it hands over after load.
 import {
   artifactBootstrap,
   withArtifactHead,
@@ -25,9 +25,9 @@ export const TEAM_BOARD_CSP = [
   "base-uri 'none'",
 ].join('; ')
 
-export type TeamBoardOp = 'list' | 'get' | 'create' | 'update' | 'remove'
+export type TeamBoardOp = 'list' | 'get' | 'create' | 'update' | 'remove' | 'wake'
 
-const OPS: ReadonlySet<string> = new Set(['list', 'get', 'create', 'update', 'remove'])
+const OPS: ReadonlySet<string> = new Set(['list', 'get', 'create', 'update', 'remove', 'wake'])
 
 /** A call from the page, as it arrives on the port. */
 export type TeamBoardRequest = { id: number; op: TeamBoardOp; args: unknown[] }
@@ -59,6 +59,7 @@ remove:function(id,version){return call('remove',[id,version])}};
 board.onChange=function(cb){return on('change',cb)};
 board.onTheme=function(cb){return on('theme',cb)};
 window.nuphos=window.nuphos||{};window.nuphos.board=board;
+window.nuphos.wake=function(action,itemIds){return call('wake',[action,itemIds])};
 window.addEventListener('load',function(){parent.postMessage({nuphosBoardReady:nonce},'*')});
 })();`
 }

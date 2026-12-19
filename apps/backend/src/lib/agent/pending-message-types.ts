@@ -53,6 +53,7 @@ export type PendingUserMessage = {
 // events keep one each, and the parked one keeps its acknowledged id. An app
 // message keeps its client id, so a resent copy of one already waiting is the same.
 export function wakeUpKey(message: PendingUserMessage): string {
+  if (isBoardWake(message)) return message.id
   if (message.source === 'app') return `app ${message.id}`
   const url = message.source === 'agent.resource' ? message.metadata?.resourceUrl : undefined
 
@@ -82,4 +83,11 @@ export function parkedFor(userId: string, actorUserId: string, sources?: readonl
   return (message: PendingUserMessage) =>
     (message.actorUserId === actorUserId || (!message.actorUserId && actorUserId === userId)) &&
     (!sources || sources.includes(message.source))
+}
+
+export const BOARD_WAKE_PREFIX = 'board-wake:'
+
+/** Each wake a person confirmed on a Board has its own receipt, so none stands in for another. */
+export function isBoardWake(message: Pick<PendingUserMessage, 'id' | 'source'>): boolean {
+  return message.source === 'agent.resource' && message.id.startsWith(BOARD_WAKE_PREFIX)
 }

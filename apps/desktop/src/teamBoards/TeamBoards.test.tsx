@@ -121,6 +121,7 @@ test('only the opaque board frame presenting the document nonce gets a port', as
           html="<p>Example</p>"
           items={undefined}
           theme="light"
+          onWake={async () => null}
         />,
       )
     })
