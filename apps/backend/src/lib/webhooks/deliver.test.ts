@@ -192,6 +192,24 @@ describe('deliverDueWebhooks', () => {
     expect(received[0]?.body.type).toBe('task.reported')
   })
 
+  // #7733: a start is sent while the session is still running, and only to an endpoint that asked.
+  test('session.started goes out for a running session to a subscriber alone', async () => {
+    status = 'running'
+    table('team_webhooks').push(hook(['session.started']))
+    queue('evt_1', { hint: 'session.started' })
+    table('team_webhooks').splice(0, 1, hook(['session.turn.completed']))
+    const unsubscribed = queue('evt_2', { hint: 'session.started', nextAttemptAt: now })
+
+    await deliverDueWebhooks(now)
+    expect(received).toHaveLength(0)
+    expect(unsubscribed.state).toBe('skipped')
+    table('team_webhooks').splice(0, 1, hook(['session.started']))
+    queue('evt_3', { hint: 'session.started', nextAttemptAt: now })
+    await deliverDueWebhooks(now)
+    expect(received.map((r) => r.body.type)).toEqual(['session.started'])
+    expect(received[0]?.body.data).toMatchObject({ session_id: 'session-1', status: 'running' })
+  })
+
   test('skips events the endpoint did not subscribe to, and running sessions', async () => {
     table('team_webhooks').push(hook(['session.turn.failed']))
     const done = queue('evt_1')

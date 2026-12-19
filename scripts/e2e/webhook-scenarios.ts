@@ -64,6 +64,7 @@ async function addWebhook(page: Page, as: Client, teamId: string): Promise<strin
   await page.getByPlaceholder('e.g. Ops alerts').fill('E2E endpoint')
   await page.locator('input[placeholder="https://example.com/nuphos-webhook"]').fill(webhookUrl())
   await page.getByRole('checkbox', { name: /Task reported/ }).click()
+  await page.getByRole('checkbox', { name: /Conversation started/ }).click()
   await page.getByRole('button', { name: /Add header/ }).click()
   await page.getByLabel('Header name').fill('Authorization')
   await page.getByLabel('Header value').fill(KEY)
@@ -95,6 +96,11 @@ async function addWebhook(page: Page, as: Client, teamId: string): Promise<strin
 async function delegate(ask: Ask) {
   const parent = await ask('Delegate E2E_REPORT_BACK E2E_DELIVERY:webhook-parent')
 
+  // The conversation started for the endpoint announces itself; its Task does not.
+  await received(
+    'the conversation’s start',
+    (r) => r.body.type === 'session.started' && r.body.data.session_id === parent,
+  )
   await received(
     'the conversation’s finished reply',
     (r) => r.body.type === 'session.turn.completed' && r.body.data.session_id === parent,
@@ -102,6 +108,10 @@ async function delegate(ask: Ask) {
   const reported = await received('the Task’s report', (r) => r.body.type === 'task.reported')
 
   must(reported.body.data.session_id !== parent, 'task.reported to name the Task')
+  must(
+    webhookRequests().filter((r) => r.body.type === 'session.started').length === 1,
+    'only the conversation, not its Task, to announce a start',
+  )
   must(
     JSON.stringify(reported.body.data.task_report?.data) === JSON.stringify(REPORT_DATA),
     `task.reported to carry the report's data unchanged (#4751), got ${JSON.stringify(reported.body.data)}`,
