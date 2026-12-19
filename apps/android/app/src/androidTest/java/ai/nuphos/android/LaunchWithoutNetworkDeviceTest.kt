@@ -128,7 +128,7 @@ class LaunchWithoutNetworkDeviceTest {
                 path.endsWith("/favorites") -> reply(200, """{"entries":[],"revision":0}""")
                 path.endsWith("/members") -> reply(200, """{"members":[]}""")
                 path.endsWith("/agent-runtimes/quota") -> reply(200, """{"quotas":[]}""")
-                path.endsWith("/agent-runtimes") -> reply(200, """{"runtimes":[{"id":"r1","provider":"codex","label":"Example runtime","status":"active","kind":"managed"}]}""")
+                path.endsWith("/agent-runtimes") -> reply(200, """{"runtimes":[{"id":"r1","provider":"codex","label":"Example runtime","status":"active","kind":"external"}]}""")
                 path == "/agent/plans" -> reply(200, """{"plans":[]}""")
                 path == "/agent/devices" -> reply(200, """{"devices":[]}""")
                 path == "/agent/credential-options" -> reply(200, """{"options":{}}""")

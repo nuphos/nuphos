@@ -47,7 +47,7 @@ class RuntimeSetupFixtureDeviceTest {
     private var sheetOpen by mutableStateOf(true)
     private val owner = RuntimeSelections()
     private val selection = owner.bind("synthetic-account", "507f1f77bcf86cd799439011")
-    private fun runtime(runtimeId: String = id, active: Boolean = true, label: String = "Fixture Agent", kind: String = "managed") = """{"id":"$runtimeId","provider":"$provider","label":"$label","status":"${if (active) "active" else "disabled"}","kind":"$kind"}"""
+    private fun runtime(runtimeId: String = id, active: Boolean = true, label: String = "Fixture Agent", kind: String = "external") = """{"id":"$runtimeId","provider":"$provider","label":"$label","status":"${if (active) "active" else "disabled"}","kind":"$kind"}"""
     private fun login() = """{"attemptId":"$uuid","state":"$status","expiresAt":"$expiry"${if (status == "awaiting_authorization") if (provider == "codex") ",\"verificationUri\":\"https://example.test/device\",\"userCode\":\"SYNTHETIC-CODE\"" else ",\"authorizationUrl\":\"https://example.test/claude\",\"codeSubmitted\":$codeSubmitted" else ""}}"""
     private val api = AgentRuntimeApi("synthetic-no-credentials", "507f1f77bcf86cd799439011", OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request(); requests += request
@@ -107,14 +107,14 @@ class RuntimeSetupFixtureDeviceTest {
     @Test fun pickerGroupsAgentsAndKeepsManagementSeparate() {
         catalog = "[${runtime(runtimeId = "computer", label = "My laptop", kind = "local")},${runtime()}]"
         render()
-        compose.onNodeWithText("Cloud").assertExists()
+        compose.onAllNodesWithText("Fixture Agent")[0].assertExists()
         compose.onAllNodesWithText("My laptop")[0].assertExists()
         compose.onAllNodesWithText("Create runtime").assertCountEquals(0)
         click("Manage computers and runtimes")
         compose.onNodeWithText("Create runtime").assertDoesNotExist()
         click("Back to runtimes")
         compose.onAllNodesWithText("Create runtime").assertCountEquals(0)
-        compose.onNodeWithText("Cloud").assertExists()
+        compose.onAllNodesWithText("Fixture Agent")[0].assertExists()
         assertEquals(0, posts("/agent-runtimes"))
         assertEquals(0, posts("/login"))
     }
@@ -142,7 +142,7 @@ class RuntimeSetupFixtureDeviceTest {
     }
 
     @Test fun localAgentCanBeSelectedByTouchWithoutProviderWrites() {
-        catalog = "[${runtime(runtimeId = "computer", label = "My laptop", kind = "local")},${runtime()}]"
+        catalog = "[${runtime()},${runtime(runtimeId = "computer", label = "My laptop", kind = "local")}]"
         render()
         // A computer's runtimes are folded under its name.
         compose.onAllNodesWithText("My laptop")[0].performScrollTo().performClick()
@@ -164,7 +164,7 @@ class RuntimeSetupFixtureDeviceTest {
         val card = compose.onNodeWithContentDescription("Use $name")
         card.performScrollTo().assertIsDisplayed()
         val cardBounds = card.fetchSemanticsNode().boundsInRoot
-        val nameBounds = compose.onNodeWithText(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val nameBounds = compose.onAllNodesWithText(name, useUnmergedTree = true).onLast().fetchSemanticsNode().boundsInRoot
         assertTrue("Name must stay inside the card", nameBounds.left >= cardBounds.left && nameBounds.right <= cardBounds.right)
         assertTrue("Name must leave room for the selection indicator", nameBounds.right < cardBounds.right)
         card.performClick()

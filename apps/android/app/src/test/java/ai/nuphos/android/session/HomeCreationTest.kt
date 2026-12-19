@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeCreationTest {
-    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "managed")
+    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "external")
     private val other = cloud.copy(id = "other", kind = "local")
     @Test fun unknownEmptyAndUnusableCatalogsDoNotEnableCreation() {
         assertFalse(HomeCreation.canStart(null))
@@ -20,8 +20,8 @@ class HomeCreationTest {
         assertNull(HomeCreation.botRuntime(listOf(other), cloud.id))
         assertEquals(other, HomeCreation.botRuntime(listOf(cloud, other), other.id))
     }
-    @Test fun noRememberedChoiceUsesTheCloudDefaultAndThenAnAvailableRuntime() {
-        assertEquals(cloud, HomeCreation.botRuntime(listOf(other, cloud), null))
+    @Test fun noRememberedChoiceUsesTheFirstAvailableRuntime() {
+        assertEquals(other, HomeCreation.botRuntime(listOf(other, cloud), null))
         assertEquals(other, HomeCreation.botRuntime(listOf(other), null))
     }
 }

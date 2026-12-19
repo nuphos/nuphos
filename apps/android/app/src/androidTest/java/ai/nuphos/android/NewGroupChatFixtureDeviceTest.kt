@@ -92,7 +92,7 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/teams/discoverable" -> ok(request, """{"teams":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/members" -> ok(request, """{"members":$membersJson}""")
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes" ->
-                        ok(request, """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}""")
+                        ok(request, """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}""")
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes/quota" -> ok(request, """{"quotas":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/favorites" -> ok(request, """{"entries":[],"revision":0}""")
                     request.method == "GET" && path == "/teams/${a.id}/connectors" -> ok(request, "{}")

@@ -69,7 +69,6 @@
     <string name="agent_first_runtime_body">Buka Nuphos di komputer Anda untuk menyewa komputer dari Nuphos atau menghubungkan komputer Anda sendiri, atau minta administrator tim untuk menghubungkannya.</string>
     <string name="agent_first_runtime_starting_title">%1$s sedang disiapkan</string>
     <string name="agent_first_runtime_starting_body">Akan muncul di sini segera setelah online. Ini bisa memakan waktu satu atau dua menit.</string>
-    <string name="agent_cloud">Cloud</string>
     <plurals name="agent_runtime_count">
         <item quantity="other">%1$d runtime</item>
     </plurals>
@@ -136,7 +135,6 @@
     <string name="agent_unreconciled">Permintaan mungkin sudah sampai ke server. Muat ulang status tersimpan sebelum melakukan perubahan lain.</string>
     <string name="agent_refresh_runtime">Muat ulang runtime</string>
     <string name="agent_remove_named">Hapus %1$s?</string>
-    <string name="agent_remove_managed_body">Ini menghentikan runtime dan menghapus file serta info masuknya secara permanen. Riwayat tugas Anda tetap ada di Nuphos.</string>
     <string name="agent_remove_body">Ini memutuskan sambungan runtime. Tugas Anda tetap ada di Nuphos.</string>
     <string name="agent_remove_failed">Tidak dapat menghapus runtime</string>
     <string name="agent_remove_local_linked_body">Ini menghapus %1$s beserta pengaturannya dari %2$s. Login CLI di %3$s adalah milik Anda dan tetap ada.</string>

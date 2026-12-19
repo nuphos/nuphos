@@ -13,21 +13,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThisPhoneTest {
-    private val cloud = RuntimeGroup("cloud", "Cloud", null, emptyList())
     private val laptop = RuntimeGroup("device:laptop", "Laptop", null, emptyList())
     private val phone = RuntimeGroup("device:android-1", "Pixel 8", null, emptyList())
 
     @Test
-    fun anUnregisteredPhoneGetsItsOwnGroupAfterTheCloud() {
-        val groups = withThisPhone(listOf(cloud, laptop), deviceId = null, title = "Pixel 8")
-        assertEquals(listOf("cloud", "this-phone", "device:laptop"), groups.map { it.key })
-        assertTrue(isThisPhone(groups[1], null))
+    fun anUnregisteredPhoneGetsItsOwnGroupFirst() {
+        val groups = withThisPhone(listOf(laptop), deviceId = null, title = "Pixel 8")
+        assertEquals(listOf("this-phone", "device:laptop"), groups.map { it.key })
+        assertTrue(isThisPhone(groups[0], null))
     }
 
     @Test
     fun aRegisteredPhoneUsesItsDeviceGroupInsteadOfASecondOne() {
-        val groups = withThisPhone(listOf(cloud, laptop, phone), deviceId = "android-1", title = "Pixel 8")
-        assertEquals(listOf("cloud", "device:laptop", "device:android-1"), groups.map { it.key })
+        val groups = withThisPhone(listOf(laptop, phone), deviceId = "android-1", title = "Pixel 8")
+        assertEquals(listOf("device:laptop", "device:android-1"), groups.map { it.key })
         assertTrue(isThisPhone(phone, "android-1"))
         assertFalse(isThisPhone(laptop, "android-1"))
     }

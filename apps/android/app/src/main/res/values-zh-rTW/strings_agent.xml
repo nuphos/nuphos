@@ -69,7 +69,6 @@
     <string name="agent_first_runtime_body">在電腦上開啟 Nuphos，向 Nuphos 租一台電腦或連接你自己的電腦，或請團隊管理員連接一台。</string>
     <string name="agent_first_runtime_starting_title">%1$s 正在準備中</string>
     <string name="agent_first_runtime_starting_body">上線後會立刻顯示在這裡，可能需要一兩分鐘。</string>
-    <string name="agent_cloud">雲端</string>
     <plurals name="agent_runtime_count">
         <item quantity="other">%1$d 個執行環境</item>
     </plurals>
@@ -136,7 +135,6 @@
     <string name="agent_unreconciled">請求可能已送達伺服器。進行其他變更前，請先重新整理已儲存的狀態。</string>
     <string name="agent_refresh_runtime">重新整理執行環境</string>
     <string name="agent_remove_named">要移除 %1$s 嗎？</string>
-    <string name="agent_remove_managed_body">這會停止執行環境，並永久刪除其檔案與登入資料。你的任務紀錄會保留在 Nuphos 中。</string>
     <string name="agent_remove_body">這會中斷執行環境的連線。你的任務會保留在 Nuphos 中。</string>
     <string name="agent_remove_failed">無法移除執行環境</string>
     <string name="agent_remove_local_linked_body">這會從 %2$s 移除 %1$s 及其設定。%3$s 上的 CLI 登入屬於你，會保留不變。</string>

@@ -9,7 +9,7 @@ import org.junit.Test
 
 class AgentRuntimeApiTest {
     private var status = 200
-    private val runtime = """{"id":"saved-id","provider":"codex","label":"Saved","status":"active","kind":"managed","defaults":{"secret":"must-not-be-kept"}}"""
+    private val runtime = """{"id":"saved-id","provider":"codex","label":"Saved","status":"active","kind":"external","defaults":{"secret":"must-not-be-kept"}}"""
     private val attemptId = "00000000-0000-4000-8000-000000000001"
     private var response = """{"runtimes":[$runtime]}"""
     private val requests = mutableListOf<Request>()

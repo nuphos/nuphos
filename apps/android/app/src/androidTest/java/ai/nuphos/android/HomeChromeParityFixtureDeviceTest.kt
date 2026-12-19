@@ -117,7 +117,7 @@ class HomeChromeParityFixtureDeviceTest {
                 val path = request.url.encodedPath
                 val body = when {
                     path == "/teams/${team.id}/agent-runtimes" ->
-                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"managed"}]}"""
+                        """{"runtimes":[{"id":"rt-1","provider":"claude-code","label":"Claude Code","status":"active","kind":"external"}]}"""
                     path == "/teams/${team.id}/agent-runtimes/quota" -> """{"quotas":[]}"""
                     path == "/agent/devices" -> """{"devices":[]}"""
                     path == "/teams/${team.id}/favorites" -> """{"entries":[],"revision":0}"""
