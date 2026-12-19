@@ -345,7 +345,7 @@ private fun SignInSteps(store: RuntimeSetupStore, attempt: RuntimeLogin, name: S
             }
             if (browserError) Text(stringResource(R.string.agent_browser_error), color = MaterialTheme.colorScheme.error)
             if (step.paste != null) {
-                val address = step.paste == "address"
+                val address = step.paste == "address" && ai.nuphos.android.data.runtimeAsksForAddress(step.url ?: attempt.browserUrl)
                 SignInAnswer(attempt, step, code, onCode, stringResource(if (address) R.string.agent_redirect_address else R.string.agent_authorization_code), !busy)
                 Text(stringResource(if (address) R.string.agent_signin_paste_address else R.string.agent_signin_paste_code),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
