@@ -79,3 +79,10 @@ struct Press: ButtonStyle {
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: configuration.isPressed)
     }
 }
+
+/// Where a conversation's bottom bar (Message, Update) sits.
+enum ChatBar {
+    /// With a choice card pending the bar goes at the end of the scrolling content. A bar pinned
+    /// under the card would take about a fifth of a 40 mm screen from the options.
+    static func scrolls(withChoices pending: Bool) -> Bool { pending }
+}

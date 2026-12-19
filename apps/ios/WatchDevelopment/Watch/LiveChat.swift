@@ -147,10 +147,17 @@ struct LiveChat: View {
                 } else {
                     Color.black.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                if active { controls.disabled(questions.sending) }
+                if active && !barScrolls { controls.disabled(questions.sending) }
             }
             .padding(.horizontal, 4).padding(.bottom, 3)
         }
+    }
+
+    /// While a choice card waits, the bar scrolls under it instead of pinning below it, so the
+    /// options get the whole screen on a 40 mm watch.
+    private var barScrolls: Bool {
+        active && ChatBar.scrolls(withChoices: !target.isGroup && allowSend && draft == nil && !sending && problem == nil
+                                  && questions.batch?.cards.isEmpty == false)
     }
 
     private var messages: some View {
@@ -188,6 +195,7 @@ struct LiveChat: View {
                         }
                         choiceRow
                     }
+                    if barScrolls { controls.disabled(questions.sending) }
                     if let draft { DraftPreview(recipient: (target.isGroup ? String(localized: "Group · \(target.name)") : target.name), text: draft.text) }
                     if awaiting != nil && problem == nil && draft == nil {
                         Label("Sent", systemImage: "checkmark").font(.caption2).foregroundStyle(Ink.secondary)

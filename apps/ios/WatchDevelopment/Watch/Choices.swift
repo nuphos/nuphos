@@ -83,6 +83,7 @@ final class QuestionState: ObservableObject {
 // Plain inline content, using the conversation's single scrolling surface.
 struct ChoicePanel: View {
     let card: WristChoice
+    /// Who asks. The conversation's title already shows it, so it is only spoken, not drawn.
     let bot: String
     let position: String
     let active: Bool
@@ -97,7 +98,6 @@ struct ChoicePanel: View {
                 Spacer(minLength: 0)
                 Text(verbatim: position).monospacedDigit()
             }.font(.footnote.weight(.semibold)).foregroundStyle(Ink.needsYou)
-            Text(verbatim: bot).font(.footnote.weight(.medium)).foregroundStyle(Ink.secondary)
             Text(verbatim: card.title).font(.headline)
             if !card.body.isEmpty {
                 Text(verbatim: card.body).font(.callout).foregroundStyle(Ink.secondary)

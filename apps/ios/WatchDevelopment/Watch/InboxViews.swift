@@ -196,6 +196,7 @@ struct InboxDetail: View {
     }
 
     private var detail: some View {
+        ScrollViewReader { reader in
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
@@ -224,6 +225,13 @@ struct InboxDetail: View {
             }
             .padding(.horizontal, 6).padding(.bottom, 8)
             .fixedSize(horizontal: false, vertical: true)
+        }
+        // A form opens on its question, not on the description above it. That stays a swipe up.
+        .task(id: step) {
+            guard item.kind == .form else { return }
+            try? await Task.sleep(for: .milliseconds(80))
+            reader.scrollTo("question", anchor: .top)
+        }
         }
         .foregroundStyle(Ink.text).buttonStyle(Press()).privacySensitive()
     }
@@ -292,6 +300,7 @@ struct InboxDetail: View {
     @ViewBuilder private var form: some View {
         if item.steps.indices.contains(step) {
             let current = item.steps[step]
+            Color.clear.frame(height: 0).id("question")
             if item.steps.count > 1 {
                 Text(verbatim: String(localized: "Question \(step + 1) / \(item.steps.count)")).font(.caption.weight(.medium))
                     .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-step")
