@@ -86,10 +86,12 @@ Inside that image Codex runs with full access: it runs commands without its own 
   <Accordion title="'The Nuphos tools could not start'">
     Configure `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and `NODE_EXTRA_CA_CERTS` as described in [Runtime offline or needs sign-in](/troubleshooting/runtime-offline#the-nuphos-tools-could-not-start).
   </Accordion>
-  <Accordion title="Every command fails, or MCP servers never start, in a container">
-    On Linux, Codex runs the commands it executes in a bubblewrap sandbox, which needs an unprivileged user namespace. Many containers can't create one, and neither can a host that restricts them, such as Ubuntu 24.04 and later. There every command fails, and the MCP servers Codex starts may not start either.
+  <Accordion title="Every command fails in a container">
+    On Linux, Codex runs the commands it executes in a bubblewrap sandbox, which needs an unprivileged user namespace. Many containers can't create one, and neither can a host that restricts them, such as Ubuntu 24.04 and later. There every command Codex runs fails with `bwrap: No permissions to create a new namespace`.
 
     When a container is the boundary, set `NUPHOS_CODEX_FULL_ACCESS=1` in the environment of `nuphos agent` and restart it. Codex then starts in full access: it runs commands without its sandbox, on everything the container can reach, and asks for no approval. Nuphos never turns this on by itself, so don't set it on a server whose own files Codex should not be able to change. To go back, remove the variable and restart `nuphos agent`.
+
+    The variable works on any computer, not only in a container. Nuphos Desktop on macOS, Windows or Linux reads it from your shell's environment (on Windows, from the environment the app starts with), and Codex there can then change anything your user account can.
   </Accordion>
 </AccordionGroup>
 
