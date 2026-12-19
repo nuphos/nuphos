@@ -196,7 +196,6 @@ struct InboxDetail: View {
     }
 
     private var detail: some View {
-        ScrollViewReader { reader in
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
@@ -205,13 +204,9 @@ struct InboxDetail: View {
                         .font(.caption.weight(.medium)).foregroundStyle(Ink.secondary).lineLimit(1)
                 }
                 Text(verbatim: item.title).font(.headline)
-                if !item.body.isEmpty {
-                    Text(verbatim: item.body + (item.cut ? "…" : "")).font(.callout)
-                        .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-body")
-                    if item.cut {
-                        Text("Shortened to fit here.").font(.caption).foregroundStyle(Ink.muted)
-                    }
-                }
+                // A form puts its questions first. Its description follows the options, on the
+                // first question only, so a long one does not push the questions off the screen.
+                if !item.body.isEmpty && !isForm { description }
                 if let done {
                     Label(done, systemImage: "checkmark.circle").font(.callout.weight(.medium))
                         .foregroundStyle(Ink.running).accessibilityIdentifier("inbox-done")
@@ -226,14 +221,17 @@ struct InboxDetail: View {
             .padding(.horizontal, 6).padding(.bottom, 8)
             .fixedSize(horizontal: false, vertical: true)
         }
-        // A form opens on its question, not on the description above it. That stays a swipe up.
-        .task(id: step) {
-            guard item.kind == .form else { return }
-            try? await Task.sleep(for: .milliseconds(80))
-            reader.scrollTo("question", anchor: .top)
-        }
-        }
         .foregroundStyle(Ink.text).buttonStyle(Press()).privacySensitive()
+    }
+
+    private var isForm: Bool { item.kind == .form && !item.steps.isEmpty }
+
+    @ViewBuilder private var description: some View {
+        Text(verbatim: item.body + (item.cut ? "…" : "")).font(.callout)
+            .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-body")
+        if item.cut {
+            Text("Shortened to fit here.").font(.caption).foregroundStyle(Ink.muted)
+        }
     }
 
     @ViewBuilder private var actions: some View {
@@ -268,6 +266,7 @@ struct InboxDetail: View {
             }
         case .form:
             form
+            if isForm && step == 0 && !item.body.isEmpty { description }
         }
         if !working { later }
         if working { WristProgress().frame(maxWidth: .infinity, minHeight: 30).accessibilityLabel("Sending") }
@@ -300,7 +299,6 @@ struct InboxDetail: View {
     @ViewBuilder private var form: some View {
         if item.steps.indices.contains(step) {
             let current = item.steps[step]
-            Color.clear.frame(height: 0).id("question")
             if item.steps.count > 1 {
                 Text(verbatim: String(localized: "Question \(step + 1) / \(item.steps.count)")).font(.caption.weight(.medium))
                     .foregroundStyle(Ink.secondary).accessibilityIdentifier("inbox-step")

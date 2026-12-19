@@ -153,12 +153,12 @@ struct LiveChat: View {
         }
     }
 
+    /// Whether the conversation shows its choice cards.
+    private var showsChoices: Bool { !target.isGroup && allowSend && draft == nil && !sending && problem == nil }
+
     /// While a choice card waits, the bar scrolls under it instead of pinning below it, so the
     /// options get the whole screen on a 40 mm watch.
-    private var barScrolls: Bool {
-        active && ChatBar.scrolls(withChoices: !target.isGroup && allowSend && draft == nil && !sending && problem == nil
-                                  && questions.batch?.cards.isEmpty == false)
-    }
+    private var barScrolls: Bool { active && showsChoices && questions.batch?.cards.isEmpty == false }
 
     private var messages: some View {
         ScrollViewReader { reader in
@@ -189,7 +189,7 @@ struct LiveChat: View {
                             }
                         }.id(item.id)
                     }
-                    if !target.isGroup && allowSend && draft == nil && !sending && problem == nil {
+                    if showsChoices {
                         if questions.batch == nil && questions.busy && page.items.contains(where: { $0.requestsChoices == true }) {
                             WristProgress().frame(maxWidth: .infinity).accessibilityLabel("Loading choices")
                         }

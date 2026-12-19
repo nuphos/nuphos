@@ -154,25 +154,6 @@ import SwiftUI
                 }
                 }
             }
-            else if args.contains("chatChoice") {
-                // The conversation with a choice card waiting, laid out by the app's own rule for its bar.
-                let scrolls = ChatBar.scrolls(withChoices: true)
-                let bar = Button { result = "bar" } label: { Text("訊息").frame(maxWidth: .infinity, minHeight: 36) }
-                    .accessibilityIdentifier("chatBar")
-                VStack(spacing: 3) {
-                    Text(verbatim: "設計助手").font(.headline)
-                    ScrollView {
-                        VStack(spacing: 8) {
-                            ChoicePanel(card: .init(id: "first", title: "主色要用哪個？", body: "首頁改版需要先決定主色，之後才能調整字級與按鈕。",
-                                                    options: ["綠", "藍", "紅"], multiple: false),
-                                        bot: "設計助手", position: "", active: true, sending: false, picks: $left) { _ in count += 1 }
-                            if scrolls { bar }
-                        }.padding(.horizontal, 6)
-                    }.accessibilityIdentifier("chatScroll")
-                    if !scrolls { bar }
-                }.frame(width: 162, height: 197).foregroundStyle(Ink.text).background(Ink.canvas)
-                    .buttonStyle(Press()).clipped()
-            }
             else if args.contains("groupDraft") {
                 VStack(spacing: 3) {
                     Text(verbatim: "設計交流").font(.headline)

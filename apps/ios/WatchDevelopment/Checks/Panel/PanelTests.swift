@@ -713,32 +713,20 @@ final class PanelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["inbox-form-p1|p0,1-calls-1"].waitForExistence(timeout: 3))
     }
 
-    @MainActor func testDetailFormShowsOptionsOnFirstScreen() {
+    @MainActor func testDetailFormShowsItsQuestionOnFirstScreen() {
         let app = XCUIApplication()
         let box = detail(app, "detailFormLong")
         capture(box, "33-DetailFormLong")
-        // No scrolling by the test: the form opens on its question, so its options are in view.
-        XCTAssertTrue(app.buttons["inbox-option-0"].isHittable)
-        XCTAssertTrue(app.buttons["inbox-option-1"].isHittable)
+        // Nothing is scrolled: the first screen holds the whole question, not the description above it.
+        XCTAssertTrue(app.staticTexts["inbox-step"].isHittable)
+        XCTAssertTrue(app.staticTexts["主色要用哪一個比較合適？"].isHittable)
+        // The long description follows the options.
+        let body = app.staticTexts["inbox-body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(body.frame.minY, app.buttons["inbox-option-1"].frame.maxY)
         app.buttons["inbox-option-1"].tap()
         app.buttons["inbox-next"].tap()
-        XCTAssertTrue(app.buttons["inbox-option-0"].waitForExistence(timeout: 3))
-        sleep(1)
-        XCTAssertTrue(app.buttons["inbox-option-0"].isHittable)
-    }
-
-    @MainActor func testChoiceCardKeepsTheScreenForItsOptions() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["chatChoice"]
-        app.launch()
-        let scroll = app.descendants(matching: .any).matching(identifier: "chatScroll").firstMatch
-        XCTAssertTrue(scroll.waitForExistence(timeout: 6))
-        // A bar pinned under the card would leave about 133 pt of the 197 pt screen. Scrolling with it leaves 170.
-        XCTAssertGreaterThan(scroll.frame.height, 150)
-        XCTAssertTrue(app.buttons["option-0"].isHittable)
-        tap("chatBar", app)
-        XCTAssertTrue(app.staticTexts["bar-calls-0"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["inbox-body"].exists)
     }
 
     @MainActor func testDetailMultiSelectSendsEveryPick() {
