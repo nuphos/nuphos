@@ -22,6 +22,8 @@ export const STAMP_SOURCES = [
   'mac-screen-host.swift',
   'point-helper.swift',
   'rtc-host/main.go',
+  'rtc-host/openh264.go',
+  'rtc-host/OPENH264-BINARY-LICENSE.txt',
   'rtc-host/go.mod',
   'rtc-host/go.sum',
   'desktop-session.mjs',

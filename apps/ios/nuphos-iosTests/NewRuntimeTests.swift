@@ -10,7 +10,7 @@ enum NewRuntimeTests {
     @Test static func run() {
         offersTheSameProvidersInTheSameOrder()
         listsANewBoxsRuntimesInAFixedOrder()
-        onlyManagersOfARunningComputerMayAdd()
+        anyoneItIsListedForMayAddToARunningComputer()
         signsInASignedOutRuntimeInsteadOfAddingASecond()
         namesANewRuntimePastTheOnesAlreadyThere()
         aBoxThatBringsItsRuntimeIsStarting()
@@ -30,13 +30,12 @@ enum NewRuntimeTests {
         #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax])
     }
 
-    private static func onlyManagersOfARunningComputerMayAdd() {
+    private static func anyoneItIsListedForMayAddToARunningComputer() {
         // A computer of one's own: its host being connected is the whole of "running".
         #expect(device(access: "owner", online: true).canAddRuntime)
         #expect(device(access: "manage", online: true).canAddRuntime)
-        #expect(!device(access: "use", online: true).canAddRuntime, "Use access must not add runtimes")
         #expect(!device(access: "owner", online: false).canAddRuntime, "An offline computer takes no runtime")
-        // An older backend names no access level; Desktop reads that as manageable.
+        // An older backend names no access level; a listed computer is enough, as on Desktop.
         #expect(device(access: nil, online: true).canAddRuntime)
         #expect(!device(access: nil, online: nil).canAddRuntime)
         // A Box: running and connected, and nothing else.

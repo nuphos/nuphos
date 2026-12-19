@@ -1103,7 +1103,7 @@ jobs:
         with:
           go-version-file: apps/desktop/local-runtime/rtc-host/go.mod
           cache: false
-      # The Mac screen's WebRTC peer, which prepare.mjs builds for the Mac.
+      # The screen's WebRTC peer, which prepare.mjs builds for a Mac and for Linux.
       - name: Test rtc-host
         working-directory: apps/desktop/local-runtime/rtc-host
         run: |
@@ -1439,6 +1439,11 @@ jobs:
           # Gradle's dependency and wrapper caches. Only this pull request's later pushes can
           # read what it saves: nothing runs this job on main.
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      # The desktop's WebRTC viewer is Go, bound for the app by gomobile (rtcview).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       - name: Accept SDK licenses and install platform
         run: |
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
@@ -1453,6 +1458,7 @@ jobs:
         working-directory: apps/android
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'
+          (cd rtcview && go vet ./... && go test -race ./...)
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
       # The release build is the only one R8 shrinks. It needs a Firebase config to configure, so
       # this step writes a fictional one and removes it again.
@@ -1481,6 +1487,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: ${{ !inputs.no_cache && 'gradle' || '' }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/android/rtcview/go.mod
+          cache: false
       # The emulator needs hardware acceleration, which the runner allows once its user can open /dev/kvm.
       - name: Enable KVM
         run: |

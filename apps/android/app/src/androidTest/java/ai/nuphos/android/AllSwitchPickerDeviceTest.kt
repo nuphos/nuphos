@@ -91,8 +91,9 @@ class AllSwitchPickerDeviceTest {
         val selection = CredentialSelection(JsonValue.parse("""{"awsRoleIds":["cloud"],"allCredentials":true,"allDevices":true}""")!!)
         sheet(false) { ChatComposer(isStreaming = false, onSend = { true }, showControls = true, selection = selection, onSelectionChange = {}) }
         compose.onNodeWithContentDescription("Ask Nuphos anything").performClick()
-        compose.onNodeWithText("All credentials").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("All computers").performScrollTo().assertIsDisplayed()
+        compose.openComposerSettings("composer-setting-credentials")
+        compose.onNodeWithTag("composer-setting-credentials").assert(hasText("All credentials")).assertIsDisplayed()
+        compose.onNodeWithTag("composer-setting-computers").assert(hasText("All computers")).assertIsDisplayed()
     }
 
     private fun sheet(dark: Boolean, content: @Composable () -> Unit) {

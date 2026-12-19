@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RuntimePollTest {
-    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "managed")
+    private val cloud = AgentRuntime("cloud", "codex", "Cloud", "active", "external")
     private fun box(state: String?, online: Boolean = false) =
         RuntimeDevice("box-1", "Studio Box", online, RuntimeDevice.Box(state), "unavailable", null, null, null)
     private val laptop = RuntimeDevice("laptop", "Laptop", true, null, "unavailable", null, null, null)

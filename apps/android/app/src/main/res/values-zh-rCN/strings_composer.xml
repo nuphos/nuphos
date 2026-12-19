@@ -22,8 +22,9 @@
     <string name="composer_reading_files">正在读取文件…</string>
     <string name="composer_model">模型</string>
     <string name="composer_credentials">凭据</string>
-    <string name="composer_credentials_count">凭据 · %1$d</string>
-    <string name="composer_computers_count">电脑 · %1$d</string>
+    <string name="composer_settings">消息设置</string>
+    <string name="composer_permissions">权限</string>
+    <string name="composer_none">无</string>
     <string name="composer_queue_a_message">排入一条消息</string>
     <string name="composer_send_a_message">发送消息</string>
     <string name="composer_send_a_message_hint">发送消息…</string>

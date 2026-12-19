@@ -1086,6 +1086,8 @@ class AgentStore(
     }
 
     private var credentials by mutableStateOf(CredentialDraft())
+    /** Device-test fixtures only: [catalog] as if it had loaded, without the network. */
+    internal fun seedCredentialCatalog(catalog: CredentialCatalog) { credentials = CredentialDraft(catalog = catalog) }
     val credentialCatalog: CredentialCatalog? get() = credentials.catalog
     val credentialCatalogError: String? get() = credentials.error
     val credentialsReady: Boolean get() = !disposed && hasAiAccess() && credentials.isReady
