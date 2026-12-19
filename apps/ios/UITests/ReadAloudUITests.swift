@@ -134,7 +134,7 @@ final class ReadAloudUITests: XCTestCase {
         let entry = app.descendants(matching: .any)
             .matching(NSPredicate(format: "\(kinds) AND label == %@", title)).firstMatch
         let any = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "\(kinds) AND (label == 'Read aloud' OR label == 'Stop reading')")).firstMatch
+            .matching(NSPredicate(format: "\(kinds) AND (label == 'Read aloud' OR label == 'Stop reading' OR label == 'Copy')")).firstMatch
         for _ in 1...2 {
             let point = line == .top
                 ? reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
@@ -142,7 +142,17 @@ final class ReadAloudUITests: XCTestCase {
             point.press(forDuration: 1.2)
             if any.waitForExistence(timeout: 3) { break }
         }
-        _ = entry.waitForExistence(timeout: 1)
+        // The selection menu lists Read aloud after the system's entries, so it
+        // can be on a later page of the menu; page on until it shows.
+        let next = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "elementType == %d AND label IN %@", XCUIElement.ElementType.button.rawValue,
+                                  ["Show more items", "More", "Next", "Show Next Items", "Next page", "Show more"])).firstMatch
+        for _ in 1...3 where !entry.waitForExistence(timeout: 1) && next.exists {
+            next.tap()
+        }
+        if !entry.exists {
+            print("DIAG7743 buttons=\(app.buttons.allElementsBoundByIndex.map(\.label)) menuItems=\(app.menuItems.allElementsBoundByIndex.map(\.label))")
+        }
         return entry
     }
 
