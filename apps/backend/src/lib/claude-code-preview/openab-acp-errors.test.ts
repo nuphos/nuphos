@@ -300,6 +300,17 @@ describe('turnFailureCause', () => {
     expect(turnFailureCause(refused)).toBe('usage_limit')
     expect(runtimeUsageExhaustedMessage(refused)).toBe(notice)
   })
+
+  test('DeepSeek Harness with no API key for its provider route needs the agent signed in again', () => {
+    // As production logged it.
+    const refused = new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: turn failed: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment',
+      -32603,
+    )
+
+    expect(turnFailureCause(refused)).toBe('auth')
+    expect(isRuntimeAuthRequired(refused)).toBe(true)
+  })
 })
 
 describe('the adapter error behind the gateway', () => {
