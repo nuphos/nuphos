@@ -1,5 +1,11 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.outsetHorizontally
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.data.ComputerUpdate
 import ai.nuphos.android.data.RuntimeDevice
@@ -185,8 +191,8 @@ internal fun ComputerSoftwareSheet(
         containerColor = MaterialTheme.colorScheme.background, modifier = Modifier.testTag("software-sheet")) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            NuphosSheetHeader(label, modifier = Modifier.outsetHorizontally(20.dp), actions = { NuphosSheetTextAction(stringResource(R.string.done), onDismiss, emphasized = true) })
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.software_on_this_computer), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -237,22 +243,22 @@ internal fun ComputerSoftwareSheet(
 
     confirming?.let { target ->
         val latest = rows.firstOrNull { it.id == target }?.latest ?: ""
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text(if (target == ComputerUpdate.RUNTIME) stringResource(R.string.software_confirm_runtime_title) else stringResource(R.string.software_confirm_title, name(target))) },
             text = { Text(if (target == ComputerUpdate.RUNTIME) stringResource(R.string.software_confirm_runtime, label, latest)
                 else stringResource(R.string.software_confirm_cli, name(target), label, latest, name(target))) },
-            confirmButton = { TextButton(onClick = { confirming = null; start(target) }, modifier = Modifier.testTag("software-confirm")) {
+            confirmButton = { NuphosDialogButton(onClick = { confirming = null; start(target) }, modifier = Modifier.testTag("software-confirm")) {
                 Text(stringResource(R.string.software_update_and_restart)) } },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     failure?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.software_couldnt_update)) },
             text = if (message.isNotBlank()) ({ Text(message) }) else null,
-            confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { NuphosDialogButton(onClick = { failure = null }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
 }

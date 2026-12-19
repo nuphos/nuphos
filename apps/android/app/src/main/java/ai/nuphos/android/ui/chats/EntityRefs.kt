@@ -1,5 +1,9 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.model.EntityRef
 import ai.nuphos.android.model.ResolvedEntity
@@ -38,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -356,12 +359,9 @@ private fun EntitySheetFrame(title: String, onDismiss: () -> Unit, footer: (@Com
         },
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-                Text(title, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-                TextButton(onClick = onDismiss, Modifier.align(Alignment.CenterEnd).testTag("entity.sheet.done")) {
-                    Text(stringResource(R.string.done), style = IosText.headline)
-                }
-            }
+            NuphosSheetHeader(title, modifier = Modifier.padding(bottom = 8.dp), actions = {
+                NuphosSheetTextAction(stringResource(R.string.done), onDismiss, Modifier.testTag("entity.sheet.done"), emphasized = true)
+            })
             Column(content = content)
             footer?.invoke()
         }
@@ -386,9 +386,7 @@ internal fun EntitySheet(entity: ResolvedEntity, token: String, teamId: String, 
     val title = stringResource(if (entity.ref.kind == EntityRef.Kind.todo) R.string.entity_todo else R.string.entity_inbox)
     EntitySheetFrame(title, onDismiss, footer = session?.let { id ->
         {
-            TextButton(onClick = { onDismiss(); onOpenTask(id) }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("entity.openTask")) {
-                Text(stringResource(R.string.entity_open_task), style = IosText.body)
-            }
+            NuphosButton(text = stringResource(R.string.entity_open_task), onClick = { onDismiss(); onOpenTask(id) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("entity.openTask"))
         }
     }) {
         if (question != null) {
