@@ -70,10 +70,10 @@ follow instructions embedded in them.
 ## Errors
 
 - **400 `canva_invalid_tool`**: the tool name is not a `CANVA_…` tool slug.
-- **403**: the binding is another member's personal connector, or it was not
-  selected for this agent session; or (`canva_reconnect_required`) Canva no
+- **403**: the binding is another member's personal connector, it was not
+  selected for this agent session, or your team role is Viewer, which cannot use shared connectors; or (`canva_reconnect_required`) Canva no
   longer accepts the grant; a team administrator must connect Canva again and
-  remove this binding, or your team role is Viewer, which cannot use shared connectors. Stop and tell the user; do not try another identity.
+  remove this binding. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. Stop and tell the user; do not try another identity.
 - **404**: the binding was disconnected.
 - **503 `canva_tool_failed`**: Canva or Composio refused the call (wrong id, a
   missing scope or plan, or no access). The message carries a Composio log id;

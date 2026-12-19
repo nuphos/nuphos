@@ -33,7 +33,7 @@ to have an administrator connect Plaud under Integrations.
 
 A 403 from the setup script means the binding is another member's personal
 connector, or it was not selected for this agent session, or your team role is Viewer, which cannot use shared connectors; a 404 means it was
-disconnected.
+disconnected. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor.
 
 ## API
 
