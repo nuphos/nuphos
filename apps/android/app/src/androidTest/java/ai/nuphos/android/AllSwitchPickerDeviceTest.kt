@@ -96,9 +96,7 @@ class AllSwitchPickerDeviceTest {
     }
 
     private fun sheet(dark: Boolean, content: @Composable () -> Unit) {
-        @Suppress("UNCHECKED_CAST")
-        val cache = AgentStore::class.java.getDeclaredField("credentials\$delegate").also { it.isAccessible = true }.get(store) as MutableState<ai.nuphos.android.model.CredentialDraft>
-        compose.runOnIdle { cache.value = ai.nuphos.android.model.CredentialDraft(catalog = catalog) }
+        compose.runOnIdle { store.seedCredentialCatalog(catalog) }
         compose.setContent {
             NuphosTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalAgentStore provides store, ai.nuphos.android.ui.LocalAuthSession provides (instrumentation.targetContext.applicationContext as NuphosApplication).authSession) {
