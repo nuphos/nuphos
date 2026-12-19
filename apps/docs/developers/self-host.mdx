@@ -94,7 +94,9 @@ Computers** and you can start a Task on it.
 ## Connect the apps
 
 - **Desktop and iOS:** choose **Self-hosted? Set API endpoint** on the sign-in
-  screen.
+  screen. Desktop expects backend v0.145.5 or later. With an older backend,
+  Desktop keeps asking it for changes (at most every 30 seconds) and a Bot chat
+  falls back to polling.
 - **Android:** choose **Server settings** on the welcome screen and enter your
   backend's HTTPS address. A self-hosted Android app gets no push notifications,
   only local ones.
