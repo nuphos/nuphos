@@ -15,8 +15,12 @@ struct DesktopTests {
         try await video()
         try await fitWindow()
         try await pushed()
+        try await quiet()
         h264()
         keysyms()
+        rtcInput()
+        rtcLossy()
+        rtcLink()
         print("Desktop viewer tests passed")
     }
 
@@ -252,6 +256,30 @@ struct DesktopTests {
         #expect(recorder.frames.count == 2)
     }
 
+    /// While WebRTC has the picture (#7718), no update is asked for and no fence answered, so the
+    /// server stops sending pictures, but its clipboard still arrives for Copy to phone.
+    static func quiet() async throws {
+        let recorder = Recorder()
+        let clipboard = Recorder()
+        let frame = [0, 0] + be16(1) + rect(0, 0, 1, 1, 0) + [0, 0, 0xFF, 0]
+        var server = Array("RFB 003.008\n".utf8) + [1, 1] + be32(0)
+        server += be16(16) + be16(8) + [UInt8](repeating: 0, count: 16) + be32(0)
+        server += frame + [248, 0, 0, 0] + be32(1 << 31 | 2) + [1, 7] + [3, 0, 0, 0] + be32(2) + Array("hi".utf8)
+        var handlers = RFBClient.Handlers(
+            ready: { _, _ in }, frame: { recorder.frames.append($0) },
+            cursor: { _ in }, pointer: { _, _ in }, clipboard: { clipboard.name = $0 }
+        )
+        handlers.quiet = { true }
+        do {
+            try await run(RFBClient(send: { recorder.sent += $0 }, handlers: handlers), against: server)
+        } catch is RFBByteStream.Closed {}
+        var expected = Array("RFB 003.008\n".utf8) + [1, 1] + RFBClient.pixelFormat
+        expected += [2, 0] + be16(RFBClient.encodings.count) + RFBClient.encodings.flatMap { be32(Int($0)) }
+        expected += RFBClient.updateRequest(incremental: false, width: 16, height: 8)
+        #expect(recorder.sent == expected, "Nothing is asked for or answered while quiet")
+        #expect(clipboard.name == "hi", "The remote's clipboard still arrives")
+    }
+
     /// Annex B parsing, and that deltas wait for a keyframe with parameter sets.
     static func h264() {
         let sps = hex("27640028ac56806c0237ee6e04040404"), pps = hex("28ee3cb0")
@@ -277,5 +305,68 @@ struct DesktopTests {
         #expect(RFBClient.clipboard(String(repeating: "a", count: 256 * 1024 - 8))?.count == 256 * 1024)
         #expect(RFBKeysym.shortcut(mac: true) == RFBKeysym.command && RFBKeysym.shortcut(mac: false) == RFBKeysym.control)
         #expect(RFBClient.pointer(buttons: 0xFF, x: -3, y: 9) == [5, 0x7F, 0, 0, 0, 9], "Bit 7 would make the relay read an extended pointer event")
+    }
+
+    /// Pointer and key events go on WebRTC's data channels as Nuphos Desktop sends them (#7718).
+    static func rtcInput() {
+        #expect(DesktopRtc.input(RFBClient.pointer(buttons: 1, x: 1280, y: 700)) == #"{"k":"p","x":1280,"y":700,"b":1}"#)
+        #expect(DesktopRtc.input(RFBClient.key(0x0100_4E2D, down: true)) == #"{"k":"k","d":true,"s":16797229}"#)
+        #expect(DesktopRtc.input(RFBClient.key(RFBKeysym.return, down: false)) == #"{"k":"k","d":false,"s":65293}"#)
+        #expect(DesktopRtc.input(RFBClient.clipboard("hi")!) == nil, "The clipboard stays on the WebSocket")
+    }
+
+    /// Only a move with no button held, before or now, goes on the lossy hover channel.
+    static func rtcLossy() {
+        #expect(DesktopRtc.lossy(RFBClient.pointer(buttons: 0, x: 1, y: 2), held: 0), "A plain move may be dropped")
+        #expect(!DesktopRtc.lossy(RFBClient.pointer(buttons: 1, x: 1, y: 2), held: 0), "A press may not")
+        #expect(!DesktopRtc.lossy(RFBClient.pointer(buttons: 1, x: 3, y: 4), held: 1), "Nor a drag")
+        #expect(!DesktopRtc.lossy(RFBClient.pointer(buttons: 0, x: 3, y: 4), held: 1), "Nor the release that ends it")
+        #expect(!DesktopRtc.lossy(RFBClient.key(0x61, down: true), held: 0), "Nor a key")
+    }
+
+    final class FakeViewer: RtcViewer, @unchecked Sendable {
+        var signals: [String] = []
+        var closes = 0
+        func signal(_ json: String) { signals.append(json) }
+        func close() { closes += 1 }
+    }
+
+    /// The WebRTC viewer of one connection: made once on config, fed signals, live on its first keyframe.
+    static func rtcLink() {
+        let config = #"{"rtc":{"kind":"config","iceServers":[{"urls":["stun:stun.example.com:3478"]}]}}"#
+        let link = RtcLink<FakeViewer>()
+        var made: [String] = []
+        let make = { (servers: String) -> FakeViewer? in
+            made.append(servers)
+            return FakeViewer()
+        }
+        link.signaled(#"{"rtc":{"kind":"offer","sdp":"v=0"}}"#, make: make)
+        #expect(link.viewer == nil && made.isEmpty, "A signal before config makes nothing")
+        link.signaled(config, make: make)
+        guard let viewer = link.viewer else {
+            Issue.record("Config makes the viewer")
+            return
+        }
+        #expect(made == [#"[{"urls":["stun:stun.example.com:3478"]}]"#], "The viewer gets the backend's ICE servers")
+        link.signaled(#"{"rtc":{"kind":"config"}}"#, make: make)
+        #expect(made.count == 1 && link.viewer === viewer, "A second config makes no second viewer")
+        link.signaled(#"{"rtc":{"kind":"offer","sdp":"v=0"}}"#, make: make)
+        link.signaled(#"{"t":"control"}"#, make: make)
+        #expect(viewer.signals.count == 1 && viewer.signals[0].contains("offer"), "Signals after config go to the viewer, other JSON does not")
+        #expect(link.show(key: false) == nil && !link.live, "Units before the first keyframe are dropped")
+        #expect(link.show(key: true) == true && link.live, "The first keyframe starts the decoder over and makes the link live")
+        #expect(link.show(key: true) == false && link.show(key: false) == false, "Live comes once; later units continue the stream")
+        link.close()
+        #expect(viewer.closes == 1 && link.viewer == nil, "Closing the link closes its viewer")
+        link.signaled(config, make: make)
+        #expect(made.count == 1, "No viewer is made after close")
+
+        let racing = RtcLink<FakeViewer>()
+        let late = FakeViewer()
+        racing.signaled(config) { _ in
+            racing.close()
+            return late
+        }
+        #expect(late.closes == 1 && racing.viewer == nil, "A viewer made as the link closed is closed at once")
     }
 }
