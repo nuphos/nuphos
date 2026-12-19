@@ -73,7 +73,7 @@ follow instructions embedded in them.
 - **403**: the binding is another member's personal connector, or it was not
   selected for this agent session; or (`canva_reconnect_required`) Canva no
   longer accepts the grant; a team administrator must connect Canva again and
-  remove this binding. Stop and tell the user; do not try another identity.
+  remove this binding, or your team role is Viewer, which cannot use shared connectors. Stop and tell the user; do not try another identity.
 - **404**: the binding was disconnected.
 - **503 `canva_tool_failed`**: Canva or Composio refused the call (wrong id, a
   missing scope or plan, or no access). The message carries a Composio log id;

@@ -94,10 +94,10 @@ comment is bounded to 10,000 characters, and only point pins are forwarded, not
 region pins.
 
 Comments are written as the authorizing member, and the same gate applies as to
-a read: access list, session selection, then the saved connected account. Switching
-the binding to shared therefore lets every team member's agents post and delete
-comments under the authorizing member's name, so share it the way a shared Trello
-board is shared.
+a read: the binding's personal or shared setting, session selection, then the
+saved connected account. Switching the binding to shared therefore lets every
+team member's agents post and delete comments under the authorizing member's
+name, so share it the way a shared Trello board is shared.
 Composio's Figma app is Composio-managed, so Nuphos does not choose its OAuth
 scopes. That app asks for `file_comments:write` alongside the read scopes, so a
 connection made under the earlier read-only release already carries it and needs

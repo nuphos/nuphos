@@ -114,7 +114,7 @@ with access to the file sees them. Write or delete them only when requested:
   Webhooks and variable mutations stay refused.
 - **403**: the binding is another member's personal connector, or it was not
   selected for this agent session; or (`figma_reconnect_required`) Figma no
-  longer accepts the connection. Stop and tell the user; do not retry a write.
+  longer accepts the connection, or your team role is Viewer, which cannot use shared connectors. Stop and tell the user; do not retry a write.
 - **404**: the binding was disconnected.
 - **502 `figma_tool_failed`**: Figma refused the call (wrong key, missing plan
   entitlement such as Enterprise for Variables API, or render too large). On a
