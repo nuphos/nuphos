@@ -23,6 +23,15 @@ enum NubieOnboardingImport {
         let enableSchedules = false
     }
 
+    /// The Bot is created on the runtime the person just signed in, by its id and provider.
+    static func query(teamId: String, runtime: RuntimeInstance) -> [URLQueryItem] {
+        [
+            URLQueryItem(name: "teamId", value: teamId),
+            URLQueryItem(name: "runtimeId", value: runtime.id),
+            URLQueryItem(name: "agentRuntime", value: runtime.provider.rawValue),
+        ]
+    }
+
     static func run(
         token: String, teamId: String, runtime: RuntimeInstance, title: String, avatar: String, locale: Locale,
         connectors picks: [String]
@@ -30,11 +39,7 @@ enum NubieOnboardingImport {
         let connectors = OnboardingConnectors.connectable(picks, connectKeys: CredentialCatalog.connectKeys)
         // Named before preview: apply starts the Bot's first turn, which introduces it by this name (#7009).
         let archive = try zipManifest(manifest(name: title, locale: locale, connectors: connectors))
-        let query = [
-            URLQueryItem(name: "teamId", value: teamId),
-            URLQueryItem(name: "runtimeId", value: runtime.id),
-            URLQueryItem(name: "agentRuntime", value: runtime.provider.rawValue),
-        ]
+        let query = query(teamId: teamId, runtime: runtime)
         let preview = try await AgentChatAPI.send(
             "POST", "agent/bot-imports/preview", query: query, token: token,
             body: Optional<Selection>.none, zipBody: archive

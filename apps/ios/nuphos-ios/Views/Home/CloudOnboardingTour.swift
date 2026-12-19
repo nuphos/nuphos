@@ -1227,7 +1227,11 @@ private struct ClaimFlow: View {
     @State private var created = false
     @State private var name = ""
     @State private var teamId: String?
+    @State private var team: Team?
     @State private var runtime: RuntimeInstance?
+    /// The step that connects an AI subscription, between the computer being ready and naming the Bot.
+    @State private var connectingAI = false
+    @State private var aiConnected = false
     @State private var animationDone = false
     @State private var claimError: String?
     /// The computer is still starting a minute in: Continue goes into the app while it keeps starting.
@@ -1269,7 +1273,7 @@ private struct ClaimFlow: View {
     private var detail: LocalizedStringKey {
         if created { return "Your first Bot is on your computer, ready to work." }
         if naming { return "You can change its face and name anytime." }
-        if ready { return "Next, give your first Bot a name." }
+        if ready { return session?.token != nil && !aiConnected ? "Next, connect your AI subscription." : "Next, give your first Bot a name." }
         if slow && claimError == nil { return "You can continue now. Your computer keeps starting in the background." }
         if starting { return "While it starts, pick a face for your first Bot." }
         return claimed ? "Unboxing your computer…" : "OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime."
@@ -1346,6 +1350,20 @@ private struct ClaimFlow: View {
             if startClaimed { claim() }
         }
         .onDisappear { provisionTask?.cancel() }
+        // Covers the page instead of pushing onto the tour: the tour rebuilds a page each time it
+        // reappears, which would lose the claim.
+        #if !NUPHOS_SHARE_EXTENSION
+        .fullScreenCover(isPresented: $connectingAI) {
+            if let team, let deviceId = runtime?.local?.deviceId {
+                ConnectAIStep(team: team, deviceId: deviceId, onContinue: { connected in
+                    runtime = connected
+                    aiConnected = true
+                    connectingAI = false
+                    startNaming()
+                })
+            }
+        }
+        #endif
         // A Box can stay listed as starting for good, which never fails the claim: a minute in,
         // Continue goes into the app instead of leaving the screen waiting on it.
         .task(id: starting) {
@@ -1386,14 +1404,20 @@ private struct ClaimFlow: View {
             guard claimError == nil else { return }
             // Still starting: into the app, and the computer keeps starting there.
             if slow && !ready { leave(); return }
-            picking?.cancel()
-            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
-                leaving = false
-                slapped = true
-                peel = 0
-                naming = true
-            }
+            // Required, with no skip: an account with a session connects an AI subscription first.
+            if session?.token != nil && !aiConnected { connectingAI = true; return }
+            startNaming()
         } else { claim() }
+    }
+
+    private func startNaming() {
+        picking?.cancel()
+        withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
+            leaving = false
+            slapped = true
+            peel = 0
+            naming = true
+        }
     }
 
     /// Skip never creates a workspace or a Bot.
@@ -1620,6 +1644,7 @@ private struct ClaimFlow: View {
             let team = try await resolveTeam(token: token)
             guard !Task.isCancelled else { return }
             teamId = team.id
+            self.team = team
             runtime = try await waitForOpenCode(token: token, teamId: team.id)
             guard !Task.isCancelled else { return }
             revealIfReady()

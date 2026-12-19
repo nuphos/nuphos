@@ -113,6 +113,48 @@ final class AntigravityProviderSignInUITests: XCTestCase {
         XCTAssertEqual(try codes(), ["google-cloud", "acme-fictional-project", "global", json])
     }
 
+    /// A Google account: the choice, then the Google page, which takes the pasted callback. The frames are what the
+    /// backend's `publicLogin` returns for that sequence, with the question's answer no longer marked
+    /// as waiting once the page replaces it (`codeSubmitted` is absent from the authorize frame).
+    func testGoogleAuthorizePageAfterTheChoiceTakesThePastedCode() throws {
+        let app = launchAndStart()
+        let google = choice(app, "Google account")
+        XCTAssertTrue(google.waitForExistence(timeout: 15), "The sign-in does not offer a Google account")
+
+        next(["attemptId": "attempt-1", "state": "awaiting_authorization",
+              "authorizationUrl": "https://accounts.google.com/o/oauth2/auth?state=s"])
+        google.tap()
+        let field = app.textFields["Authorization code"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "The Google page offers no field for the pasted code")
+        XCTAssertFalse(app.staticTexts["Waiting for Antigravity…"].exists, "The page waits for a code it never asked for")
+        attach(app, "8-google-page-paste-field")
+        field.tap()
+        field.typeText("4/fictional-test-code")
+
+        next(["attemptId": "attempt-1", "state": "connected"])
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Antigravity in Mac mini is ready to use."].waitForExistence(timeout: 15), "The sign-in did not end signed in")
+        attach(app, "9-google-signed-in")
+
+        XCTAssertEqual(try codes(), ["google", "4/fictional-test-code"])
+    }
+
+    /// Hermes Agent and Pi send a device page's code inside the step's instructions. The sheet shows it large,
+    /// with Copy and the page's button, as it does for a Codex device code. The step is what a phone received.
+    func testADeviceCodeInTheInstructionsShowsAsACodeWithCopy() throws {
+        let app = launchAndStart()
+        let google = choice(app, "Google account")
+        XCTAssertTrue(google.waitForExistence(timeout: 15))
+        next(step(["kind": "browser", "url": "https://auth.openai.com/codex/device", "instructions": "Enter code: 9FFK-VUL5O"]))
+        google.tap()
+        XCTAssertTrue(app.staticTexts["9FFK-VUL5O"].waitForExistence(timeout: 15), "The code is not shown as a code")
+        XCTAssertFalse(app.staticTexts["Enter code: 9FFK-VUL5O"].exists, "The code is still shown as a plain sentence")
+        XCTAssertTrue(app.buttons["Copy"].exists, "There is no Copy button")
+        XCTAssertTrue(app.buttons["Open auth.openai.com"].exists, "There is no button to open the page")
+        XCTAssertTrue(app.staticTexts["Waiting for approval…"].exists)
+        attach(app, "10-device-code-in-instructions")
+    }
+
     // MARK: - Helpers
 
     private func choose(_ message: String, _ options: [(String, String, String?)]) -> [String: Any] {

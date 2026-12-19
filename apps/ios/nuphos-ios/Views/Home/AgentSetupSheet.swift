@@ -27,6 +27,8 @@ struct AgentSetupView: View {
     private let selectOnCompletion: Bool
     private let canRemove: Bool
     private let runtime: RuntimeInstance
+    /// Called once the sign-in has finished and its Done was tapped, with the runtime as the store now lists it.
+    private let onConnected: ((RuntimeInstance) -> Void)?
     @State private var login: WorkspaceAPI.Login?
     @State private var code = ""
     @State private var search = ""
@@ -46,8 +48,10 @@ struct AgentSetupView: View {
 
     init(
         team: Team, runtime: RuntimeInstance, login: WorkspaceAPI.Login? = nil,
-        selectOnCompletion: Bool = true, canRemove: Bool = false
+        selectOnCompletion: Bool = true, canRemove: Bool = false,
+        onConnected: ((RuntimeInstance) -> Void)? = nil
     ) {
+        self.onConnected = onConnected
         self.team = team
         self.selectOnCompletion = selectOnCompletion
         self.canRemove = canRemove
@@ -202,24 +206,7 @@ struct AgentSetupView: View {
                 stepSections(step, login: login)
             } else {
                 // Device sign-in: the code comes first, since the page asks for it.
-                if let userCode = login.userCode {
-                    Section {
-                        HStack {
-                            Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
-                            Spacer()
-                            DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
-                                UIPasteboard.general.string = userCode
-                                copied = true
-                            }
-                            .labelStyle(.iconOnly)
-                            .contentTransition(.symbolEffect(.replace))
-                        }
-                    } header: {
-                        Text("Verification Code")
-                    } footer: {
-                        Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
-                    }
-                }
+                if let userCode = login.userCode { verificationCode(userCode) }
                 if let url = login.url {
                     Section {
                         Button { openSignInPage(url) } label: {
@@ -281,6 +268,27 @@ struct AgentSetupView: View {
         }
     }
 
+    /// The device code, large, with Copy: shown the same for every provider that signs in with one.
+    @ViewBuilder
+    private func verificationCode(_ userCode: String) -> some View {
+        Section {
+            HStack {
+                Text(userCode).font(.title2.monospaced().weight(.semibold)).textSelection(.enabled)
+                Spacer()
+                DesignButton(copied ? "Copied" : "Copy", image: copied ? "lucide-check" : "lucide-copy") {
+                    UIPasteboard.general.string = userCode
+                    copied = true
+                }
+                .labelStyle(.iconOnly)
+                .contentTransition(.symbolEffect(.replace))
+            }
+        } header: {
+            Text("Verification Code")
+        } footer: {
+            Text("1. Copy this code.\n2. Open the sign-in page and sign in with your \(vendor(runtime.provider)) account.\n3. Enter the code when asked. This page updates once you're signed in.")
+        }
+    }
+
     /// A step of a sign-in that asks before it authorizes, as OpenCode's does.
     @ViewBuilder
     private func stepSections(_ step: WorkspaceAPI.Login.Step, login: WorkspaceAPI.Login) -> some View {
@@ -334,7 +342,10 @@ struct AgentSetupView: View {
                 if step.secret == true { Text("Nuphos encrypts it on its way to the runtime, which keeps it; Nuphos does not keep a copy.") }
             }
         } else {
-            if let instructions = step.instructions, !instructions.isEmpty {
+            if let code = step.deviceCode {
+                // A device page whose code arrives inside the instructions, as Hermes Agent and Pi send it.
+                verificationCode(code)
+            } else if let instructions = step.instructions, !instructions.isEmpty {
                 Section { Text(instructions).textSelection(.enabled) }
             }
             if let url = login.url {
@@ -457,6 +468,7 @@ struct AgentSetupView: View {
             async let quotas: Void = store.loadQuotas()
             _ = await (runtimes, quotas)
             if selectOnCompletion { store.selectRuntime(runtime) }
+            onConnected?(currentRuntime)
             dismiss()
         }
     }
@@ -496,4 +508,18 @@ private struct SafariView: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+extension WorkspaceAPI.Login.Step {
+    /// The code of a device page whose runtime puts it in the instructions ("Enter code: 9FFK-VUL5O" from Hermes
+    /// Agent, "Enter the code ABCD-EFGH" from Pi). Only a page that asks for no pasted answer and whose instructions
+    /// are exactly that sentence counts, so any other wording keeps showing as the text it is.
+    var deviceCode: String? {
+        guard kind == "browser", paste == nil, let instructions else { return nil }
+        let pattern = #"^\s*Enter (?:the )?code:?\s+([A-Za-z0-9]{3,}(?:-[A-Za-z0-9]{2,})*)\s*$"#
+        guard let match = try? NSRegularExpression(pattern: pattern).firstMatch(
+            in: instructions, range: NSRange(instructions.startIndex..., in: instructions)),
+              let range = Range(match.range(at: 1), in: instructions) else { return nil }
+        return String(instructions[range])
+    }
 }

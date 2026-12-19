@@ -801,6 +801,58 @@
         }
       }
     },
+    "%@ is connected" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está conectado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est connecté"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ terhubung"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に接続しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 연결됨"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อ %@ แล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已連線"
+          }
+        }
+      }
+    },
     "%@ is disconnected and its grant is revoked at the provider. Bots and tasks that used %@ may need to pick another account." : {
       "localizations" : {
         "en" : {
@@ -5112,6 +5164,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新的執行環境需要一點時間啟動。"
+          }
+        }
+      }
+    },
+    "A one-time setting, about a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un ajuste que se hace una sola vez, en cerca de un minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un réglage unique, environ une minute."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengaturan satu kali, sekitar satu menit."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一度だけの設定で、1分ほどで終わります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번만 하면 되는 설정이며 약 1분 걸립니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตั้งค่าครั้งเดียว ใช้เวลาประมาณหนึ่งนาที"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只需设置一次，大约一分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只需設定一次，大約一分鐘。"
           }
         }
       }
@@ -14547,6 +14651,58 @@
         }
       }
     },
+    "Come back here. You copy a code and approve it in ChatGPT." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve aquí. Copiarás un código y lo aprobarás en ChatGPT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez ici. Vous copiez un code et l’approuvez dans ChatGPT."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kembali ke sini. Anda menyalin kode lalu menyetujuinya di ChatGPT."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここに戻ります。コードをコピーして、ChatGPT で承認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기로 돌아오세요. 코드를 복사해 ChatGPT에서 승인합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กลับมาที่นี่ แล้วคัดลอกรหัสไปอนุมัติใน ChatGPT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到这里。复制一个代码，并在 ChatGPT 中批准。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到這裡。複製一組代碼，並在 ChatGPT 中核准。"
+          }
+        }
+      }
+    },
     "Command" : {
       "localizations" : {
         "es" : {
@@ -16211,6 +16367,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連接 AI 訂閱"
+          }
+        }
+      }
+    },
+    "Connect another" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar otra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En connecter une autre"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hubungkan yang lain"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のものを接続"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 구독 연결"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อรายการอื่น"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接其他"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線其他"
           }
         }
       }
@@ -17942,6 +18150,58 @@
         }
       }
     },
+    "Copy note for your administrator" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar nota para tu administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier la note pour votre administrateur"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salin catatan untuk administrator Anda"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者向けのメモをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자에게 보낼 메모 복사"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คัดลอกข้อความถึงผู้ดูแลระบบ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制给管理员的说明"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製給管理員的說明"
+          }
+        }
+      }
+    },
     "Copy source" : {
       "localizations" : {
         "es" : {
@@ -18729,6 +18989,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入此看板。"
+          }
+        }
+      }
+    },
+    "Could not load your computer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cargar tu ordenador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger votre ordinateur."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat memuat komputer Anda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピュータを読み込めませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터를 불러오지 못했습니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โหลดคอมพิวเตอร์ของคุณไม่ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载你的电脑。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入你的電腦。"
           }
         }
       }
@@ -30346,6 +30658,58 @@
         }
       }
     },
+    "I’ve turned it on" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo activé"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je l’ai activé"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sudah saya aktifkan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにしました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켰어요"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ฉันเปิดแล้ว"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已开启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已開啟"
+          }
+        }
+      }
+    },
     "Jira is connected. Please list up to three tickets assigned to me." : {
       "comment" : "Sent as the person's message by an onboarding chat's Try button once the tool is connected.",
       "localizations" : {
@@ -35044,6 +35408,58 @@
         }
       }
     },
+    "Next, connect your AI subscription." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A continuación, conecta tu suscripción de IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite, connectez votre abonnement IA."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selanjutnya, hubungkan langganan AI Anda."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次に、AI サブスクリプションを接続します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음으로 AI 구독을 연결하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถัดไป เชื่อมต่อการสมัครใช้งาน AI ของคุณ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来，连接你的 AI 订阅。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來，連線你的 AI 訂閱。"
+          }
+        }
+      }
+    },
     "Next, get to know Nuphos and set your preferences." : {
       "localizations" : {
         "es" : {
@@ -37026,6 +37442,58 @@
         }
       }
     },
+    "Nuphos does not include AI usage. Your Bots use a subscription of your own, so connect one to continue. Sign up with the provider, then come back here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos no incluye uso de IA. Tus Bots usan una suscripción tuya, así que conecta una para continuar. Regístrate con el proveedor y luego vuelve aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos n’inclut pas d’utilisation d’IA. Vos Bots utilisent votre propre abonnement, connectez-en un pour continuer. Inscrivez-vous auprès du fournisseur, puis revenez ici."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos tidak menyertakan penggunaan AI. Bot Anda memakai langganan milik Anda sendiri, jadi hubungkan satu untuk melanjutkan. Daftar di penyedia, lalu kembali ke sini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos には AI の利用枠は含まれていません。ボットはご自身のサブスクリプションを使うため、続けるには 1 つ接続してください。プロバイダーで登録してから、ここに戻ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos에는 AI 사용량이 포함되어 있지 않습니다. 봇은 본인의 구독을 사용하므로 계속하려면 하나를 연결하세요. 제공업체에 가입한 뒤 여기로 돌아오세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos ไม่รวมการใช้งาน AI บอทของคุณใช้การสมัครใช้งานของคุณเอง จึงต้องเชื่อมต่ออย่างน้อยหนึ่งรายการเพื่อดำเนินการต่อ สมัครกับผู้ให้บริการ แล้วกลับมาที่นี่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的订阅，所以需要先连接一个才能继续。先向服务商注册，再回到这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuphos 不包含 AI 用量。你的 Bot 使用你自己的訂閱，所以需要先連線一個才能繼續。先向服務商註冊，再回到這裡。"
+          }
+        }
+      }
+    },
     "Nuphos and its CLIs are on the latest version." : {
       "localizations" : {
         "es" : {
@@ -38180,6 +38648,58 @@
         }
       }
     },
+    "Once you have one, go back and connect it. Your progress is kept." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando tengas una, vuelve y conéctala. Tu progreso se conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois que vous en avez un, revenez le connecter. Votre progression est conservée."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah punya, kembali dan hubungkan. Progres Anda tersimpan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サブスクリプションを用意したら、戻って接続してください。進行状況は保持されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구독이 생기면 돌아와서 연결하세요. 진행 상황은 유지됩니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อมีแล้ว ให้กลับมาเชื่อมต่อ ความคืบหน้าของคุณจะถูกเก็บไว้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有了之后，返回并连接即可。你的进度会保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有了之後，返回並連線即可。你的進度會保留。"
+          }
+        }
+      }
+    },
     "One-time" : {
       "localizations" : {
         "es" : {
@@ -38817,6 +39337,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟 %@"
+          }
+        }
+      }
+    },
+    "Open ChatGPT on the web, tap your profile picture, then Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre ChatGPT en la web, toca tu foto de perfil y luego Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez ChatGPT sur le web, touchez votre photo de profil, puis Paramètres."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka ChatGPT di web, ketuk foto profil Anda, lalu Pengaturan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web で ChatGPT を開き、プロフィール画像をタップして、設定を開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "웹에서 ChatGPT를 열고 프로필 사진을 탭한 다음 설정을 누르세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิด ChatGPT บนเว็บ แตะรูปโปรไฟล์ แล้วเลือกการตั้งค่า"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在网页上打开 ChatGPT，点按你的头像，然后进入设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在網頁上開啟 ChatGPT，點按你的頭像，然後進入設定。"
+          }
+        }
+      }
+    },
+    "Open ChatGPT settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los ajustes de ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les paramètres de ChatGPT"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka pengaturan ChatGPT"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT の設定を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT 설정 열기"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการตั้งค่า ChatGPT"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 ChatGPT 设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 ChatGPT 設定"
           }
         }
       }
@@ -56890,6 +57514,58 @@
         }
       }
     },
+    "Team or Enterprise account? A workspace administrator has to turn this on first. If you can’t find the option, send them this note." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuenta Team o Enterprise? Un administrador del espacio de trabajo debe activarlo primero. Si no encuentras la opción, envíale esta nota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Team ou Enterprise ? Un administrateur de l’espace de travail doit d’abord l’activer. Si vous ne trouvez pas l’option, envoyez-lui cette note."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun Team atau Enterprise? Administrator workspace harus mengaktifkannya terlebih dahulu. Jika Anda tidak menemukan opsinya, kirimkan catatan ini kepada mereka."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team または Enterprise アカウントですか？先にワークスペースの管理者がオンにする必要があります。オプションが見つからない場合は、このメモを管理者に送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team 또는 Enterprise 계정인가요? 먼저 워크스페이스 관리자가 켜야 합니다. 옵션이 보이지 않으면 이 메모를 관리자에게 보내세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี Team หรือ Enterprise ใช่ไหม ผู้ดูแลเวิร์กสเปซต้องเปิดก่อน หากหาตัวเลือกไม่เจอ ให้ส่งข้อความนี้ให้ผู้ดูแล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team 或 Enterprise 账号？需要先由工作区管理员开启。如果找不到该选项，请把这段说明发给他们。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team 或 Enterprise 帳號？需要先由工作區管理員開啟。如果找不到該選項，請把這段說明傳給他們。"
+          }
+        }
+      }
+    },
     "Tell this Bot how to work…" : {
       "localizations" : {
         "es" : {
@@ -62994,6 +63670,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
+          }
+        }
+      }
+    },
+    "Turn on device code sign-in in ChatGPT first" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero activa el inicio de sesión con código de dispositivo en ChatGPT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez d’abord la connexion par code d’appareil dans ChatGPT"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktifkan dulu masuk dengan kode perangkat di ChatGPT"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず ChatGPT でデバイスコードによるサインインをオンにします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 ChatGPT에서 기기 코드 로그인을 켜세요"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการเข้าสู่ระบบด้วยรหัสอุปกรณ์ใน ChatGPT ก่อน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在 ChatGPT 中开启设备代码登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在 ChatGPT 中開啟裝置代碼登入"
           }
         }
       }
@@ -70675,6 +71403,58 @@
         }
       }
     },
+    "You need an AI subscription" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesitas una suscripción de IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez besoin d’un abonnement IA"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda perlu langganan AI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI サブスクリプションが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 구독이 필요합니다"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณต้องมีการสมัครใช้งาน AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你需要一个 AI 订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你需要一個 AI 訂閱"
+          }
+        }
+      }
+    },
     "You sign in on %@, and it stays signed in there. The site may email you about a sign-in from a new device." : {
       "localizations" : {
         "es" : {
@@ -71195,6 +71975,58 @@
         }
       }
     },
+    "Your Bots think with your own AI subscription. Connect one to get started. You sign in on the computer you just claimed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus Bots piensan con tu propia suscripción de IA. Conecta una para empezar. Inicias sesión en el ordenador que acabas de reclamar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos Bots réfléchissent avec votre propre abonnement IA. Connectez-en un pour commencer. Vous vous connectez sur l’ordinateur que vous venez de réclamer."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bot Anda berpikir dengan langganan AI milik Anda sendiri. Hubungkan satu untuk memulai. Anda masuk di komputer yang baru saja Anda klaim."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボットはご自身の AI サブスクリプションで考えます。始めるには 1 つ接続してください。サインインは、取得したばかりのコンピュータ上で行います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "봇은 본인의 AI 구독으로 생각합니다. 시작하려면 하나를 연결하세요. 방금 받은 컴퓨터에서 로그인합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บอทของคุณคิดด้วยการสมัครใช้งาน AI ของคุณเอง เชื่อมต่อหนึ่งรายการเพื่อเริ่มต้น คุณจะลงชื่อเข้าใช้บนคอมพิวเตอร์ที่เพิ่งรับสิทธิ์"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 使用你自己的 AI 订阅来思考。连接一个即可开始。你将在刚领取的电脑上登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bot 使用你自己的 AI 訂閱來思考。連線一個即可開始。你將在剛領取的電腦上登入。"
+          }
+        }
+      }
+    },
     "Your Bots' latest posts, the ones that need you first." : {
       "localizations" : {
         "es" : {
@@ -71676,6 +72508,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的電腦正在執行。請選擇要登入的執行環境。"
+          }
+        }
+      }
+    },
+    "Your computer now has an AI brain. Your first Bot will use it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu ordenador ya tiene un cerebro de IA. Tu primer Bot lo usará."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre ordinateur a maintenant un cerveau IA. Votre premier Bot l’utilisera."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer Anda kini punya otak AI. Bot pertama Anda akan memakainya."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピュータに AI の頭脳が備わりました。最初のボットがそれを使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터에 이제 AI 두뇌가 생겼습니다. 첫 번째 봇이 이를 사용합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์ของคุณมีสมอง AI แล้ว บอทตัวแรกของคุณจะใช้งานมัน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的电脑现在有了 AI 大脑。你的第一个 Bot 会使用它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的電腦現在有了 AI 大腦。你的第一個 Bot 會使用它。"
           }
         }
       }
@@ -72386,6 +73270,58 @@
     "https://nuphos.example.com" : {
       "shouldTranslate" : false
     },
+    "I don’t have a subscription yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no tengo una suscripción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je n’ai pas encore d’abonnement"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saya belum punya langganan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだサブスクリプションがありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 구독이 없어요"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ฉันยังไม่มีการสมัครใช้งาน"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我还没有订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我還沒有訂閱"
+          }
+        }
+      }
+    },
     "judged safe" : {
       "localizations" : {
         "es" : {
@@ -73035,6 +73971,734 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "· %lld 次呼叫"
+          }
+        }
+      }
+    },
+    "Paid personal, Team or Enterprise plan" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan personal de pago, Team o Enterprise"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offre personnelle payante, Team ou Enterprise"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket pribadi berbayar, Team, atau Enterprise"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有料の個人プラン、Team、または Enterprise"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유료 개인, Team 또는 Enterprise 플랜"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แพ็กเกจส่วนบุคคลแบบชำระเงิน, Team หรือ Enterprise"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付费个人版、Team 或 Enterprise 方案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付費個人版、Team 或 Enterprise 方案"
+          }
+        }
+      }
+    },
+    "A ChatGPT plan that includes Codex" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un plan de ChatGPT que incluya Codex"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une offre ChatGPT incluant Codex"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket ChatGPT yang menyertakan Codex"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex を含む ChatGPT プラン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex가 포함된 ChatGPT 플랜"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แพ็กเกจ ChatGPT ที่รวม Codex"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含 Codex 的 ChatGPT 方案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含 Codex 的 ChatGPT 方案"
+          }
+        }
+      }
+    },
+    "xAI account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de xAI"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte xAI"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun xAI"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xAI アカウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xAI 계정"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี xAI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xAI 账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "xAI 帳號"
+          }
+        }
+      }
+    },
+    "Personal Google account, Gemini API key or Google Cloud" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta personal de Google, clave de API de Gemini o Google Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Google personnel, clé API Gemini ou Google Cloud"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun Google pribadi, kunci API Gemini, atau Google Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "個人の Google アカウント、Gemini API キー、または Google Cloud"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인 Google 계정, Gemini API 키 또는 Google Cloud"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี Google ส่วนตัว, คีย์ API ของ Gemini หรือ Google Cloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人 Google 账号、Gemini API 密钥或 Google Cloud"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "個人 Google 帳號、Gemini API 金鑰或 Google Cloud"
+          }
+        }
+      }
+    },
+    "A model provider, such as Nous Portal or OpenRouter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un proveedor de modelos, como Nous Portal u OpenRouter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fournisseur de modèles, comme Nous Portal ou OpenRouter"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penyedia model, seperti Nous Portal atau OpenRouter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous Portal や OpenRouter などのモデルプロバイダー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous Portal 또는 OpenRouter 같은 모델 제공업체"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผู้ให้บริการโมเดล เช่น Nous Portal หรือ OpenRouter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型服务商，例如 Nous Portal 或 OpenRouter"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型服務商，例如 Nous Portal 或 OpenRouter"
+          }
+        }
+      }
+    },
+    "DeepSeek account, DeepSeek API key or OpenCode Go key" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de DeepSeek, clave de API de DeepSeek o clave de OpenCode Go"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte DeepSeek, clé API DeepSeek ou clé OpenCode Go"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun DeepSeek, kunci API DeepSeek, atau kunci OpenCode Go"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek アカウント、DeepSeek API キー、または OpenCode Go キー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 계정, DeepSeek API 키 또는 OpenCode Go 키"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี DeepSeek, คีย์ API ของ DeepSeek หรือคีย์ OpenCode Go"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 账号、DeepSeek API 密钥或 OpenCode Go 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 帳號、DeepSeek API 金鑰或 OpenCode Go 金鑰"
+          }
+        }
+      }
+    },
+    "A model provider’s API key or sign-in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una clave de API o un inicio de sesión de un proveedor de modelos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé API ou une connexion d’un fournisseur de modèles"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunci API atau akun masuk penyedia model"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルプロバイダーの API キーまたはサインイン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모델 제공업체의 API 키 또는 로그인"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คีย์ API หรือการลงชื่อเข้าใช้ของผู้ให้บริการโมเดล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型服务商的 API 密钥或登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型服務商的 API 金鑰或登入"
+          }
+        }
+      }
+    },
+    "Cursor account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de Cursor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Cursor"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun Cursor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor アカウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor 계정"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี Cursor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor 账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cursor 帳號"
+          }
+        }
+      }
+    },
+    "CodeBuddy account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de CodeBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte CodeBuddy"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun CodeBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CodeBuddy アカウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CodeBuddy 계정"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี CodeBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CodeBuddy 账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CodeBuddy 帳號"
+          }
+        }
+      }
+    },
+    "MiniMax global account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta global de MiniMax"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte MiniMax international"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akun global MiniMax"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax グローバルアカウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax 글로벌 계정"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี MiniMax สากล"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax 国际版账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiniMax 國際版帳號"
+          }
+        }
+      }
+    },
+    "Your computer is not running yet. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu ordenador aún no está en marcha. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre ordinateur n’est pas encore démarré. Réessayez dans un instant."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komputer Anda belum berjalan. Coba lagi sebentar lagi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピュータはまだ起動していません。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컴퓨터가 아직 실행 중이 아닙니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คอมพิวเตอร์ของคุณยังไม่ทำงาน ลองอีกครั้งในอีกสักครู่"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的电脑尚未运行。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的電腦尚未運行。請稍後再試。"
+          }
+        }
+      }
+    },
+    "You can use this computer but not change it. Ask its owner to connect an AI subscription." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes usar este ordenador, pero no modificarlo. Pide a su propietario que conecte una suscripción de IA."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez utiliser cet ordinateur, mais pas le modifier. Demandez à son propriétaire de connecter un abonnement IA."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda dapat memakai komputer ini tetapi tidak mengubahnya. Minta pemiliknya menghubungkan langganan AI."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコンピュータは使えますが、変更はできません。所有者に AI サブスクリプションの接続を依頼してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 컴퓨터를 사용할 수는 있지만 변경할 수는 없습니다. 소유자에게 AI 구독 연결을 요청하세요."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณใช้คอมพิวเตอร์เครื่องนี้ได้แต่แก้ไขไม่ได้ ขอให้เจ้าของเชื่อมต่อการสมัครใช้งาน AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你可以使用这台电脑，但无法更改它。请让它的所有者连接 AI 订阅。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你可以使用這台電腦，但無法變更它。請讓它的擁有者連線 AI 訂閱。"
+          }
+        }
+      }
+    },
+    "In Settings, open Security and turn on the device code login switch (its name mentions Codex)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes, abre Seguridad y activa el interruptor de inicio de sesión con código de dispositivo (su nombre menciona Codex)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Paramètres, ouvrez Sécurité et activez l’option de connexion par code d’appareil (son nom mentionne Codex)."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di Pengaturan, buka Keamanan lalu aktifkan sakelar masuk dengan kode perangkat (namanya menyebut Codex)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定」の「セキュリティ」を開き、デバイスコードでのログインのスイッチをオンにします（名前に Codex が含まれます）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정에서 보안을 열고 기기 코드 로그인 스위치를 켜세요(이름에 Codex가 들어 있습니다)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ในการตั้งค่า เปิดความปลอดภัย แล้วเปิดสวิตช์เข้าสู่ระบบด้วยรหัสอุปกรณ์ (ชื่อมีคำว่า Codex)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“设置”中打开“安全”，开启设备代码登录的开关（名称里含有 Codex）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「設定」的「安全性」中，開啟「啟用 Codex、Excel、PowerPoint 和 Word 的裝置代碼登入」開關。"
+          }
+        }
+      }
+    },
+    "Please turn on device code login for Codex in our ChatGPT workspace settings (Settings, then Security), so I can connect my account to Nuphos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa el inicio de sesión con código de dispositivo para Codex en los ajustes de nuestro espacio de trabajo de ChatGPT (Ajustes y luego Seguridad), para que pueda conectar mi cuenta a Nuphos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci d’activer la connexion par code d’appareil pour Codex dans les paramètres de notre espace de travail ChatGPT (Paramètres, puis Sécurité), afin que je puisse connecter mon compte à Nuphos."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mohon aktifkan masuk dengan kode perangkat untuk Codex di pengaturan workspace ChatGPT kita (Pengaturan, lalu Keamanan), agar saya dapat menghubungkan akun saya ke Nuphos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT ワークスペースの設定（設定、セキュリティ）で、Codex のデバイスコードによるログインをオンにしてください。アカウントを Nuphos に接続するために必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT 워크스페이스 설정(설정, 보안)에서 Codex용 기기 코드 로그인을 켜 주세요. 제 계정을 Nuphos에 연결하는 데 필요합니다."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรุณาเปิดการเข้าสู่ระบบด้วยรหัสอุปกรณ์สำหรับ Codex ในการตั้งค่าเวิร์กสเปซ ChatGPT ของเรา (การตั้งค่า แล้วเลือกความปลอดภัย) เพื่อให้ฉันเชื่อมต่อบัญชีกับ Nuphos ได้"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在我们的 ChatGPT 工作区设置（设置，然后安全）中开启 Codex 的设备代码登录，这样我才能把账号连接到 Nuphos。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在我們的 ChatGPT 工作區設定（設定，然後安全性）中開啟 Codex 的裝置代碼登入，這樣我才能把帳號連線到 Nuphos。"
           }
         }
       }
