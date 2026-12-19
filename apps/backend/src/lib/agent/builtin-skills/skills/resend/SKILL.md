@@ -58,7 +58,7 @@ If setup fails with **HTTP 403**, this Resend binding is not enabled for this
 conversation (or it is another member's personal connector, or your team role is Viewer, which cannot use shared connectors). That is enforced
 server-side and there is no way around it — unlike other providers, the key is never handed out
 outside a session. Tell the user to enable the binding for this conversation
-rather than looking for another route to the key. **HTTP 404** means the binding
+rather than looking for another route to the key. If your team role is Viewer, switching the connector does not help; ask a team admin to make you an Editor. **HTTP 404** means the binding
 was deleted.
 
 Helper used throughout:
