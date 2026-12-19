@@ -468,15 +468,14 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
         var leading: [UIMenuElement] = []
         if addReaction != nil {
-            leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
+            leading.append(UIAction(title: String(localized: "Add reaction")) { [weak self, weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
                 self?.addReaction?()
             })
         }
         if let readAloud {
             let reading = readAloud.isReading()
-            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
-                                    image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
+            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud")) { [weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
                 readAloud.toggle()
             })
