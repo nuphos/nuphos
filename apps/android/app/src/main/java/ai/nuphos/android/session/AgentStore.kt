@@ -1159,7 +1159,7 @@ class AgentStore(
     }
 
     /** [quiet] keeps the phase as it is while reading, so a poll's retry does not swap Home for the splash. */
-    suspend fun loadTeams(onExpired: () -> Unit = {}, quiet: Boolean = false) {
+    suspend fun loadTeams(quiet: Boolean = false, onExpired: () -> Unit = {}) {
         if (disposed || !hasAiAccess()) return
         val request = ++membershipRequest
         if (!quiet) teamsPhase = Phase.Loading
