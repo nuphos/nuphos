@@ -843,6 +843,13 @@ jobs:
           bun install --frozen-lockfile
           (cd apps/backend && bun install --frozen-lockfile)
           (cd apps/desktop && pnpm install --frozen-lockfile)
+      # Electron's binary is fetched on first use, so a failed download would otherwise cost the
+      # first scenario its 180 s wait for a DevTools port (#7739).
+      - name: Download Electron
+        if: steps.plan.outputs.run == 'true'
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3 4 5; do pnpm exec electron --version && break; [ "$i" = 5 ] && exit 1; sleep $((i * 15)); done
       # Before the 35-minute run, since a scenario that does not typecheck fails late and
       # obscurely. Here rather than in its own job: the scenarios reach into the Desktop
       # sources, so they need the install above to resolve what those import.
@@ -870,8 +877,6 @@ jobs:
           disk="$workdir/disk.img"
           mountpoint="$workdir/mount"
           mkdir -p "$mountpoint" "$E2E_ARTIFACTS"
-          # Install Electron before HOME points at the nearly full test filesystem.
-          (cd apps/desktop && xvfb-run --auto-servernum pnpm exec electron --version)
           truncate -s 2G "$disk"
           mkfs.ext4 -q -F -m 0 "$disk"
           sudo mount -o loop "$disk" "$mountpoint"
