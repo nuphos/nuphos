@@ -55,8 +55,8 @@ That writes `~/.resend/nuphos.env` (mode 600) with `RESEND_API_KEY`,
 `RESEND_API_BASE_URL`, `RESEND_PERMISSION` and `RESEND_BINDING_ID`.
 
 If setup fails with **HTTP 403**, this Resend binding is not enabled for this
-conversation (or you are not on its allow-list). That is enforced server-side and
-there is no way around it — unlike other providers, the key is never handed out
+conversation (or it is another member's personal connector). That is enforced
+server-side and there is no way around it — unlike other providers, the key is never handed out
 outside a session. Tell the user to enable the binding for this conversation
 rather than looking for another route to the key. **HTTP 404** means the binding
 was deleted.

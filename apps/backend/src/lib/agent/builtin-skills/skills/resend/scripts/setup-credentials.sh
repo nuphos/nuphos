@@ -35,8 +35,8 @@ tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
 # Capture the HTTP status rather than -f so 403 (not enabled for this
-# conversation / not on the allow-list) vs 404 (binding deleted) stay
-# distinguishable, and the backend error body is surfaced.
+# conversation / another member's personal connector) vs 404 (binding
+# deleted) stay distinguishable, and the backend error body is surfaced.
 status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \

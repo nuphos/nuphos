@@ -180,7 +180,7 @@ asana GET "/workspaces/$WORKSPACE/typeahead?resource_type=task&query=$(python3 -
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session.
 - `404` from `setup-credentials.sh` — account binding was removed; re-list.
 - `401` from an Asana call — the access token lapsed mid-session; re-run
   `setup-credentials.sh` (the backend refreshes it) and `source` the env again.

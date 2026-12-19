@@ -292,7 +292,7 @@ notion GET /users/<userId> | python3 -m json.tool
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session.
 - `404` from `setup-credentials.sh` — binding was removed; re-list integrations.
 - Notion `401 unauthorized` — the stored token was revoked; tell the user a team
   admin needs to re-connect Notion.

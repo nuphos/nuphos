@@ -290,7 +290,7 @@ confirm first.
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session.
 - `404` from `setup-credentials.sh` — binding was removed; re-list accounts.
 - Upstash `401 Unauthorized` — the stored key was revoked (or the email doesn't
   match it); tell the user a team admin needs to re-connect Upstash.

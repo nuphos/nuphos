@@ -30,7 +30,7 @@ path="/teams/${team_enc}/posthog-integrations/${binding_enc}/credentials"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-# Not -f: SKILL.md tells a 403 (not selected / not allow-listed) from a 404.
+# Not -f: SKILL.md tells a 403 (not selected / another member's personal connector) from a 404.
 status="$(curl -sSL -o "$tmp" -w '%{http_code}' \
   --connect-timeout 10 \
   --max-time 30 \

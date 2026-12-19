@@ -137,7 +137,7 @@ jira GET "/issue/ACME-123?fields=summary,status,assignee" | python3 -m json.tool
 
 ## Errors
 
-- `403` from `setup-credentials.sh` — caller not on the binding allow-list.
+- `403` from `setup-credentials.sh` — the binding is another member's personal connector, or it was not selected for this agent session.
 - `404` from `setup-credentials.sh` — site binding was removed; re-list.
 - `401` from a Jira REST call — the access token lapsed mid-session; re-run
   `setup-credentials.sh` (the backend refreshes it) and `source` the env again.
