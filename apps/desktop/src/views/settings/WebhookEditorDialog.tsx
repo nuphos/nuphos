@@ -20,6 +20,10 @@ type HeaderRow = { name: string; value: string; saved: boolean }
 type Draft = { name: string; url: string; events: WebhookEvent[]; headers: HeaderRow[] }
 
 const EVENT_LABELS: Record<WebhookEvent, { label: string; description: string }> = {
+  'session.started': {
+    label: t('Conversation started'),
+    description: t('A conversation was started for this endpoint.'),
+  },
   'session.turn.completed': {
     label: t('Reply finished'),
     description: t('A conversation finished replying and has an answer.'),

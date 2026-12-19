@@ -11,6 +11,7 @@ import type { EncryptedSecret } from '@/lib/byos/secrets'
 import type { Collection } from 'mongodb'
 
 export const WEBHOOK_EVENTS = [
+  'session.started',
   'session.turn.completed',
   'session.turn.failed',
   'session.input_required',
