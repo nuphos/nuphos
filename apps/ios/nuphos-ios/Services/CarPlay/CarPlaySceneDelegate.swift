@@ -7,15 +7,11 @@ import UIKit
 /// widgets already have, so nothing here types, sends or answers; that stays on the phone.
 /// CarPlay starts it only once Apple grants the app a CarPlay entitlement.
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
-    /// While a CarPlay screen is connected, a reading goes on with the phone locked.
-    @MainActor static private(set) var isConnected = false
-
     private var controller: CPInterfaceController?
     private var timer: Timer?
 
     func templateApplicationScene(_ scene: CPTemplateApplicationScene, didConnect interfaceController: CPInterfaceController) {
         controller = interfaceController
-        Self.isConnected = true
         interfaceController.setRootTemplate(list(), animated: false, completion: nil)
         // Pushes patch the snapshot while the screen is up.
         timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
@@ -26,7 +22,6 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnectInterfaceController interfaceController: CPInterfaceController) {
         timer?.invalidate()
         controller = nil
-        Self.isConnected = false
         ReadAloud.shared.stop()
     }
 
