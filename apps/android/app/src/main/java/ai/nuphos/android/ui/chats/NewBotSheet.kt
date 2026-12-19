@@ -49,6 +49,12 @@ internal fun NewBotSheet(
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var face by rememberSaveable { mutableStateOf(BotAvatars.files.take(BotAvatars.DEFAULT_COUNT).random()) }
+    // The face drawn at random may be one the team can't pick, and the backend would refuse it.
+    LaunchedEffect(pickable) {
+        if (pickable != null && face.removeSuffix(".svg") !in pickable) {
+            BotAvatars.files.filter { it.removeSuffix(".svg") in pickable }.randomOrNull()?.let { face = it }
+        }
+    }
     val valid = ConversationActions.validTitle(name) != null
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { nameFocus.requestFocus() }

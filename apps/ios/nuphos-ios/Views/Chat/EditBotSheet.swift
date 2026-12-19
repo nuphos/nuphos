@@ -8,8 +8,8 @@ struct EditBotSheet: View {
     let background: String
     let instructions: String
     let save: (_ title: String?, _ face: (avatar: String, background: String)?, _ instructions: String?) async throws -> Void
+    let pickableFaces: () async -> Set<String>?
     @Environment(\.dismiss) private var dismiss
-    @Environment(AgentStore.self) private var store
     @State private var pickable: Set<String>?
     @State private var name: String
     @State private var face: String
@@ -26,11 +26,13 @@ struct EditBotSheet: View {
     private let tints = ["none"] + BotAvatars.backgrounds.keys.sorted { BotAvatars.backgroundHex($0) < BotAvatars.backgroundHex($1) }
 
     init(title: String, avatar: String, background: String?, instructions: String?,
+         pickableFaces: @escaping () async -> Set<String>?,
          save: @escaping (String?, (avatar: String, background: String)?, String?) async throws -> Void) {
         self.title = title
         self.avatar = avatar
         self.background = background ?? "none"
         self.instructions = instructions ?? ""
+        self.pickableFaces = pickableFaces
         self.save = save
         _name = State(initialValue: title)
         _face = State(initialValue: avatar)
@@ -98,7 +100,7 @@ struct EditBotSheet: View {
                 .padding(20)
             }
             .background(Theme.canvas)
-            .task { pickable = await store.pickableFaces() }
+            .task { pickable = await pickableFaces() }
             .navigationTitle("Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

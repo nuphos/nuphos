@@ -93,6 +93,7 @@ class BotsPageFixtureDeviceTest {
                     if (noRuntimes) """{"runtimes":[]}"""
                     else """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
                 }
+                request.method == "GET" && path == "/agent/bot-faces" -> """{"faces":["07-ada","08-socrates"]}"""
                 request.method == "POST" && path == "/agent/bots" -> {
                     if (failCreatingBot) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                         .code(500).message("fixture").body("""{"error":{"message":"Synthetic failure"}}""".toResponseBody(Http.jsonMedia)).build()
@@ -579,6 +580,18 @@ class BotsPageFixtureDeviceTest {
         assertEquals(listOf("Grace" to "07-ada"), created.toList())
         assertEquals(listOf("bot-new"), added.toList())
         compose.onNodeWithTag("new-bot-sheet").assertDoesNotExist()
+    }
+
+    @Test fun onlyTheFacesTheTeamCanPickAreOfferedAndTheDefaultIsOneOfThem() {
+        renderSheet()
+        openSheet()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("new-bot-face:01-vermeer-girl").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("new-bot-face:07-ada").assertExists()
+        compose.onNodeWithTag("new-bot-face:08-socrates").assertExists()
+        nameField().performTextInput("Grace")
+        create().performClick()
+        waitText("Opened chat-new")
+        assertTrue(created.single().second in setOf("07-ada", "08-socrates"))
     }
 
     @Test fun aRefusedBotKeepsTheSheetAndTryingAgainOpensTheChat() {

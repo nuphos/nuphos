@@ -6,9 +6,10 @@ import SwiftUI
 struct NewBotSheet: View {
     /// Read when needed, not from the environment: see `RuntimePickerSheet`.
     let hasRuntime: () -> Bool
+    /// The faces the team can pick, passed in like `hasRuntime`, for the same reason.
+    let pickableFaces: () async -> Set<String>?
     let create: (_ title: String, _ avatar: String) async throws -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(AgentStore.self) private var store
     @State private var pickable: Set<String>?
     @State private var name = ""
     @State private var face = BotAvatars.files[Int.random(in: 0..<BotAvatars.defaultCount)].replacingOccurrences(of: ".svg", with: "")
@@ -64,7 +65,11 @@ struct NewBotSheet: View {
                 }
             }
             .onAppear { nameFocused = true }
-            .task { pickable = await store.pickableFaces() }
+            .task {
+                pickable = await pickableFaces()
+                // The face drawn at random may be one the team can't pick, and the backend would refuse it.
+                if !faces.contains(face), let open = faces.randomElement() { face = open }
+            }
             .sheet(isPresented: $choosingRuntime, onDismiss: { if hasRuntime() { make() } }) {
                 RuntimePickerSheet()
             }
