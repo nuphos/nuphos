@@ -360,11 +360,13 @@ class RuntimeSheetFixtureDeviceTest {
         compose.onNodeWithContentDescription(app.getString(R.string.agent_close_runtime_picker)).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("conversation-runtime-sheet").fetchSemanticsNodes().isEmpty() }
 
-        // Model: the composer's chip names the Task's model and opens the model picker.
+        // Model: the composer's settings name the Task's model and open the model picker.
         reach("The Task's chat has no composer") { compose.onAllNodes(hasSetTextAction()) }
         compose.onNode(hasSetTextAction()).performClick()
-        reach("The Task's composer has no model picker naming its model") { compose.onAllNodes(hasText("Sonnet") and hasClickAction()) }
-        compose.onNode(hasText("Sonnet") and hasClickAction()).performClick()
+        reach("The Task's composer has no settings chip") { compose.onAllNodesWithTag("composer-settings") }
+        compose.openComposerSettings("composer-setting-model")
+        reach("The Task's composer has no model picker naming its model") { compose.onAllNodes(hasTestTag("composer-setting-model") and hasText("Sonnet")) }
+        compose.onNode(hasTestTag("composer-setting-model") and hasText("Sonnet")).performClick()
         reach("The model chip did not open the model picker") { compose.onAllNodesWithText("Opus") }
         Assert.assertTrue(requests.none { it.method != "GET" })
     }

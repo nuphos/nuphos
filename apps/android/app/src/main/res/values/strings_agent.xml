@@ -2,8 +2,6 @@
     <!-- Runtime chip and picker -->
     <string name="agent_choose_available_runtime">Choose an available runtime</string>
     <string name="agent_choose_runtime">Choose runtime</string>
-    <string name="agent_runtime_for_new_tasks">Runtime for new tasks: %1$s</string>
-    <string name="agent_runtime_for_this_task">Runtime for this task: %1$s</string>
     <string name="agent_close_runtime_picker">Close runtime picker</string>
 
     <!-- Task list -->

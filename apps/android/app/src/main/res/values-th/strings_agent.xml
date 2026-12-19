@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">เลือกรันไทม์ที่พร้อมใช้งาน</string>
     <string name="agent_choose_runtime">เลือกรันไทม์</string>
-    <string name="agent_runtime_for_new_tasks">รันไทม์สำหรับงานใหม่: %1$s</string>
-    <string name="agent_runtime_for_this_task">รันไทม์สำหรับงานนี้: %1$s</string>
     <string name="agent_close_runtime_picker">ปิดตัวเลือกรันไทม์</string>
     <string name="agent_action_failed">ดำเนินการไม่สำเร็จ</string>
     <string name="agent_refresh">รีเฟรช</string>

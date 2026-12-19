@@ -1,8 +1,6 @@
 <resources>
     <string name="agent_choose_available_runtime">利用可能なランタイムを選択してください</string>
     <string name="agent_choose_runtime">ランタイムを選択</string>
-    <string name="agent_runtime_for_new_tasks">新しいタスクのランタイム：%1$s</string>
-    <string name="agent_runtime_for_this_task">このタスクのランタイム：%1$s</string>
     <string name="agent_close_runtime_picker">ランタイムの選択を閉じる</string>
     <string name="agent_action_failed">操作に失敗しました</string>
     <string name="agent_refresh">更新</string>
