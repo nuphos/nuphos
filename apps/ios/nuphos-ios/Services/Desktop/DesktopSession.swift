@@ -60,10 +60,6 @@ final class DesktopSession {
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
     @ObservationIgnored private var ready = false
-    /// The desktop has shown a picture on this connection.
-    @ObservationIgnored private var shown = false
-    /// The connection was cut because it showed no picture in time.
-    @ObservationIgnored private var stalled = false
     @ObservationIgnored private var buttons: UInt8 = 0
     @ObservationIgnored private var movePending = false
     @ObservationIgnored private var wheel = CGSize.zero
@@ -127,39 +123,25 @@ final class DesktopSession {
         latched = []
     }
 
-    /// How long a connection has to show its first picture once the desktop is open. A computer that
-    /// is off, or whose host is gone, accepts the socket and then says nothing, so waiting longer only spins.
-    static let firstPicture = Duration.seconds(8)
-    /// Attempts in a row that may fail after the desktop has been live, for a network switch or a relay restart.
-    private static let reconnects = 3
-
-    struct Unreachable: LocalizedError {
-        var errorDescription: String? { String(localized: "This computer isn't responding. It may be offline. Turn it on or reconnect it, then try again.") }
-    }
-
     private func run() async {
-        var live = false
-        var misses = 0
+        var failures = 0
         while !Task.isCancelled {
             phase = .connecting
-            shown = false
-            stalled = false
-            var failure: Error = Unreachable()
+            let started = Date()
             do {
                 try await connect()
             } catch {
                 if Task.isCancelled || error is CancellationError { return }
-                failure = error
+                if Date().timeIntervalSince(started) > 10 { failures = 0 }
+                failures += 1
+                if failures > 6 || error is RFBClient.Failure || error is OpenFailure {
+                    phase = .failed(error.localizedDescription)
+                    return
+                }
             }
             ready = false
             controlling = false
-            if shown { live = true; misses = 0 } else { misses += 1 }
-            let known = !stalled && (failure is RFBClient.Failure || failure is OpenFailure)
-            if !shown && (known || !live || misses >= Self.reconnects) {
-                phase = .failed((known ? failure : Unreachable()).localizedDescription)
-                return
-            }
-            try? await Task.sleep(for: .seconds(1 << misses))
+            try? await Task.sleep(for: .seconds(min(15, 1 << max(0, failures - 1))))
         }
     }
 
@@ -195,17 +177,7 @@ final class DesktopSession {
         socket.maximumMessageSize = 16 << 20
         self.socket = socket
         socket.resume()
-        let deadline = Task {
-            try await Task.sleep(for: Self.firstPicture)
-            if !shown {
-                stalled = true
-                socket.cancel(with: .goingAway, reason: nil)
-            }
-        }
-        defer {
-            deadline.cancel()
-            socket.cancel(with: .goingAway, reason: nil)
-        }
+        defer { socket.cancel(with: .goingAway, reason: nil) }
 
         let (chunks, input) = AsyncThrowingStream<[UInt8], Error>.makeStream()
         let received = ByteCount()
@@ -302,7 +274,6 @@ final class DesktopSession {
         ready = true
         screenSize = CGSize(width: width, height: height)
         if pointer == .zero { pointer = CGPoint(x: width / 2, y: height / 2) }
-        shown = true
         phase = .live
         sendFit()
         if takesOver {
