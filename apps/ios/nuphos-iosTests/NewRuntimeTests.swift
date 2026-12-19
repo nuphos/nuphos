@@ -10,11 +10,10 @@ enum NewRuntimeTests {
     @Test static func run() {
         offersTheSameProvidersInTheSameOrder()
         listsANewBoxsRuntimesInAFixedOrder()
-        anyoneItIsSharedWithMayAddToARunningComputer()
+        onlyManagersOfARunningComputerMayAdd()
         signsInASignedOutRuntimeInsteadOfAddingASecond()
         namesANewRuntimePastTheOnesAlreadyThere()
         aBoxThatBringsItsRuntimeIsStarting()
-        aComputerSharedWithUseOrManageIsUsable()
         print("New runtime passed")
     }
 
@@ -31,15 +30,13 @@ enum NewRuntimeTests {
         #expect(NewRuntime.previews == [.dsh, .pi, .cursor, .codebuddy, .minimax])
     }
 
-    private static func anyoneItIsSharedWithMayAddToARunningComputer() {
+    private static func onlyManagersOfARunningComputerMayAdd() {
         // A computer of one's own: its host being connected is the whole of "running".
         #expect(device(access: "owner", online: true).canAddRuntime)
-        // #7535: `use` and `manage` are one level, so both add, as on Desktop.
         #expect(device(access: "manage", online: true).canAddRuntime)
-        #expect(device(access: "use", online: true).canAddRuntime, "Use access must add runtimes, as on Desktop")
+        #expect(!device(access: "use", online: true).canAddRuntime, "Use access must not add runtimes")
         #expect(!device(access: "owner", online: false).canAddRuntime, "An offline computer takes no runtime")
-        #expect(!device(access: "use", online: false).canAddRuntime, "An offline computer takes no runtime")
-        // An older backend names no access level; Desktop reads that as usable.
+        // An older backend names no access level; Desktop reads that as manageable.
         #expect(device(access: nil, online: true).canAddRuntime)
         #expect(!device(access: nil, online: nil).canAddRuntime)
         // A Box: running and connected, and nothing else.
@@ -78,17 +75,6 @@ enum NewRuntimeTests {
         #expect(box([signedIn(.codex, "j")]).defaultRuntimeName(.opencode) == "OpenCode")
         let taken = box([named(.opencode, "k", "Spare")])
         #expect(taken.nameTaken("spare") && taken.nameTaken("  Spare  ") && !taken.nameTaken("Spare 2"))
-    }
-
-    private static func aComputerSharedWithUseOrManageIsUsable() {
-        // #7625: onboarding picks a computer by `usable`. A share made after #7535 answers `use`,
-        // one from before it may still answer `manage`, and both mean the same level.
-        #expect(device(access: "owner", online: true).usable)
-        #expect(device(access: "manage", online: true).usable)
-        #expect(device(access: "use", online: true).usable, "A computer shared after #7535 must count")
-        #expect(device(access: "use", online: true, box: "running").usable)
-        // An older backend that names no access level counts as none, as onboarding read it before.
-        #expect(!device(access: nil, online: true).usable)
     }
 
     /// Home says a Box that brings its runtime by itself is getting ready, rather than asking for a

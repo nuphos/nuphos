@@ -77,13 +77,13 @@ final class NewRuntimeUITests: XCTestCase {
         XCTAssertTrue(text(app, "Cursor · Preview").exists, "Cursor is not marked a preview")
     }
 
-    func testTheComputersSharedWithYouOfferANewRuntimeNamedThenTakenToItsSignIn() {
+    func testTheComputersYouManageOfferANewRuntimeNamedThenTakenToItsSignIn() {
         let app = computers()
-        // #7625: Robin's Mac is shared with `use` access, which since #7535 is the same
-        // level as `manage`, so it offers New runtime in its menu as Desktop does.
-        XCTAssertTrue(app.buttons["actions-device:teammate-mac"].exists, "Use access offers no New runtime")
+        // Robin's Mac is shared with `use` access, and its section is on screen beside
+        // this one, so its having no menu, where New runtime is, is a real absence.
+        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "Use access offers New runtime")
         addRuntime(app, "mac-mini")
-        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "A computer shared with you has no New runtime")
+        XCTAssertTrue(app.buttons["provider-claude-code"].waitForExistence(timeout: 15), "A computer you manage has no New runtime")
         let opencode = app.buttons["provider-opencode"]
         XCTAssertTrue(opencode.waitForExistence(timeout: 15), "OpenCode is missing from the New runtime list")
         opencode.tap()

@@ -285,7 +285,7 @@ struct MobileOnboardingPreview: View {
                 )
                 try Task.checkCancellation()
                 cloudAvailable = devices.boxAvailable == true && devices.canCreateBox == true
-                cloudBox = devices.devices.first { $0.box != nil && $0.usable }
+                cloudBox = Self.cloudBox(in: devices.devices)
                 let usage: BoxUsage = try await WorkspaceAPI.request("teams/\(teamID)/computer-usage", token: token)
                 try Task.checkCancellation()
                 boxUsage = usage
@@ -305,7 +305,19 @@ struct MobileOnboardingPreview: View {
 
     private var personalDevices: [AgentDevice] {
         guard workspaceDraft == nil else { return [] }
-        return store?.agentDevices.filter { $0.box == nil && $0.usable } ?? []
+        return Self.ownComputers(in: store?.agentDevices ?? [])
+    }
+
+    /// The Box onboarding waits for. The device list holds only computers the viewer may use, their
+    /// own or shared with them, and since #7535 sharing is one level whether it reads `use` or
+    /// `manage`. So a listed Box is enough, as the Runtimes page reads it.
+    static func cloudBox(in devices: [AgentDevice]) -> AgentDevice? {
+        devices.first { $0.box != nil }
+    }
+
+    /// The computers other than Boxes that onboarding counts, by the same rule.
+    static func ownComputers(in devices: [AgentDevice]) -> [AgentDevice] {
+        devices.filter { $0.box == nil }
     }
 
     private var personalRuntimes: [RuntimeInstance] {

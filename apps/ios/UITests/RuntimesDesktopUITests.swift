@@ -21,12 +21,7 @@ final class RuntimesDesktopUITests: XCTestCase {
         app.buttons["actions-device:macbook"].tap()
         XCTAssertTrue(app.buttons["desktop-device:macbook"].waitForExistence(timeout: 5), "Your computer with a runtime has no Desktop button")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap() // A tap below puts the menu away.
-        // A teammate's computer shared with you adds runtimes (#7625), but opens no desktop:
-        // the backend names a desktop only for the viewer's own computer.
-        app.buttons["actions-device:teammate-mac"].tap()
-        XCTAssertTrue(app.buttons["new-runtime-device:teammate-mac"].waitForExistence(timeout: 5), "A computer shared with you has no New runtime")
-        XCTAssertFalse(app.buttons["desktop-device:teammate-mac"].exists, "A teammate's computer has a Desktop button")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        XCTAssertFalse(app.buttons["actions-device:teammate-mac"].exists, "A teammate's computer has actions")
 
         app.buttons["actions-device:mac-mini"].tap()
         let agentless = app.buttons["desktop-device:mac-mini"]

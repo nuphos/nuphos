@@ -45,14 +45,13 @@ struct AgentDevice: Decodable, Sendable {
     /// running whatever its host says, so its own state alone decides for it.
     var running: Bool { online == true && (box.map { $0.state == "running" } ?? true) }
 
-    /// Desktop's `canAdd={state === 'running'}`: everyone a computer is shared with uses it
-    /// fully (#7535), so `use` and `manage` add alike. A new runtime goes only on a running one.
-    var canAddRuntime: Bool { running }
+    /// Desktop's `canManage`: a member who may only use a computer sees it without the
+    /// controls the backend would refuse. A team role grants nothing here (box-access.ts).
+    var canManage: Bool { access != "use" }
 
-    /// Whether the viewer may run work on it: their own, or one shared with them. Since #7535 a
-    /// share answers `use` or `manage` (the word a released app was told before) and both mean
-    /// the same. An older backend that names no access level counts as none, as before.
-    var usable: Bool { ["owner", "manage", "use"].contains(access) }
+    /// Desktop's `canAddAgent`: a new runtime goes on a running computer the viewer
+    /// manages, since adding one configures that computer.
+    var canAddRuntime: Bool { running && canManage }
 }
 
 /// How the conversation's computer stands right now, as its chat tells it.
@@ -101,26 +100,26 @@ struct SelectorBox: Identifiable {
         return groups
     }
 
-    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by anyone the
-    /// computer list shows it to, from wherever they are; a team runtime by an administrator.
+    /// Desktop's `managesRuntime`: a computer's runtime, Box or not, is signed in by those who
+    /// manage the computer, from wherever they are; a team runtime by an administrator.
     func canSignIn(_ runtime: RuntimeInstance, administrator: Bool) -> Bool {
         Self.canSignIn(local: runtime.local != nil, device: device, administrator: administrator)
     }
 
     /// Desktop's `editsRuntime(instance, managesRuntime(...))` for computer runtimes:
-    /// anyone the computer list shows it to can remove its runtimes (online or offline).
+    /// anyone who manages a computer can remove its runtimes (online or offline).
     /// Team (cloud) runtimes stay in `AgentDetailView`.
     func canRemove(_ runtime: RuntimeInstance) -> Bool {
         Self.canRemove(runtime, device: device)
     }
 
     static func canRemove(_ runtime: RuntimeInstance, device: AgentDevice?) -> Bool {
-        runtime.local != nil && device != nil
+        runtime.local != nil && device?.canManage == true
     }
 
     /// The same rule for an agent known only by its id, as a chat knows one the catalog may not list (#6055).
     static func canSignIn(local: Bool, device: AgentDevice?, administrator: Bool) -> Bool {
-        if local { return device != nil }
+        if local { return device?.canManage == true }
         return administrator
     }
 

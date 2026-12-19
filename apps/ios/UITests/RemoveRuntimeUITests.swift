@@ -132,7 +132,7 @@ final class RemoveRuntimeUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Failed removal removed the row anyway")
     }
 
-    func testOfflineRemovalSendsForceAndASharedComputerCanRemove() throws {
+    func testOfflineRemovalSendsForceAndUseOnlyComputerCannotRemove() throws {
         let offlineAgy = runtime(id: offlineId, provider: "antigravity", label: "Antigravity in Travel Laptop",
                                  deviceId: "travel-laptop", deviceLabel: "Travel Laptop", instanceId: offlineInstanceId, online: false, signedIn: true)
         let teammate = runtime(id: teammateId, provider: "claude-code", label: "Claude Code in Robin's Mac",
@@ -144,13 +144,12 @@ final class RemoveRuntimeUITests: XCTestCase {
 
         let app = launch()
 
-        // #7625: a teammate's computer shared with `use` removes its runtimes, as on Desktop.
+        // Teammate computer with use-only access has no remove entry.
         let teammateRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Claude Code")).firstMatch
         XCTAssertTrue(teammateRow.waitForExistence(timeout: 30), "Teammate runtime did not load")
         teammateRow.tap()
-        XCTAssertTrue(app.buttons["remove-runtime-button"].firstMatch.waitForExistence(timeout: 10),
-                      "A computer shared with `use` is not offered Remove Runtime")
-        XCTAssertFalse(app.staticTexts["Ask its owner to sign in"].exists, "A computer shared with you still asks its owner")
+        XCTAssertTrue(app.staticTexts["Ask its owner to sign in"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["remove-runtime-button"].exists, "Use-only computer offered Remove Runtime")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Offline computer shows offline wording and removes with `force=true`.

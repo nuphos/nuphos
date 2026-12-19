@@ -59,7 +59,7 @@ struct ChannelView: View {
               let runtimeId = botSession?.runtimeId,
               let deviceId = store.runtimes.first(where: { $0.id == runtimeId })?.local?.deviceId else { return nil }
         return store.agentDevices.first {
-            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "")
+            $0.deviceId == deviceId && NewBox.resumable(state: $0.box?.state ?? "", access: $0.access)
         }
     }
 
