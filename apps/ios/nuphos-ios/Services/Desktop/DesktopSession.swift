@@ -163,6 +163,12 @@ final class DesktopSession {
         }
     }
 
+    /// Asks the runtime again after a failure the user can fix, such as a permission not yet allowed on the Mac.
+    func retry() {
+        stop()
+        start()
+    }
+
     private func connect() async throws {
         var components: URLComponents
         if let browserTab {
