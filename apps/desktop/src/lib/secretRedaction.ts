@@ -177,7 +177,8 @@ export function redactedException(error: unknown, depth = 0): Error {
 /**
  * The properties sent with an exception, string values redacted as stack frames
  * are: the error boundary's `componentStack` is one, and a window error's
- * `filename` is a script URL.
+ * `filename` is a script URL. Flat values only: a nested object or array is
+ * sent as it is, so put any free text in a top-level string property.
  */
 export function redactedExceptionProperties(
   properties?: Record<string, unknown>,
