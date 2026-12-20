@@ -342,10 +342,7 @@ struct AgentSetupView: View {
                 if step.secret == true { Text("Nuphos encrypts it on its way to the runtime, which keeps it; Nuphos does not keep a copy.") }
             }
         } else {
-            if let code = step.deviceCode {
-                // A device page whose code arrives inside the instructions, as Hermes Agent and Pi send it.
-                verificationCode(code)
-            } else if let instructions = step.instructions, !instructions.isEmpty {
+            if let instructions = step.instructions, !instructions.isEmpty {
                 Section { Text(instructions).textSelection(.enabled) }
             }
             if let url = login.url {
@@ -510,16 +507,3 @@ private struct SafariView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
-extension WorkspaceAPI.Login.Step {
-    /// The code of a device page whose runtime puts it in the instructions ("Enter code: 9FFK-VUL5O" from Hermes
-    /// Agent, "Enter the code ABCD-EFGH" from Pi). Only a page that asks for no pasted answer and whose instructions
-    /// are exactly that sentence counts, so any other wording keeps showing as the text it is.
-    var deviceCode: String? {
-        guard kind == "browser", paste == nil, let instructions else { return nil }
-        let pattern = #"^\s*Enter (?:the )?code:?\s+([A-Za-z0-9]{3,}(?:-[A-Za-z0-9]{2,})*)\s*$"#
-        guard let match = try? NSRegularExpression(pattern: pattern).firstMatch(
-            in: instructions, range: NSRange(instructions.startIndex..., in: instructions)),
-              let range = Range(match.range(at: 1), in: instructions) else { return nil }
-        return String(instructions[range])
-    }
-}

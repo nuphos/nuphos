@@ -1,24 +1,25 @@
 #if os(iOS) && !NUPHOS_SHARE_EXTENSION
 import SwiftUI
 
-/// The onboarding step after the cloud computer is claimed (#7651): connect an AI subscription. There is
-/// no skip, only a way back. The sign-in runs on the new Box, through the same runtime sign-in as the
-/// Runtimes page (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
+/// The onboarding step after the cloud computer is claimed (#7651): connect an AI subscription. It is a page
+/// pushed onto the tour's navigation, so Back returns to the claim page and Connect later goes on to naming the
+/// Bot. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
+/// (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
 struct ConnectAIStep: View {
     @Environment(AuthSession.self) private var auth
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     let team: Team
     /// The Box the sign-in runs on.
     let deviceId: String
     /// The person continued with this signed-in runtime, which the first Bot then uses.
     let onContinue: (RuntimeInstance) -> Void
-
-    private enum Route: Hashable { case noSubscription, chatGPTGuide }
+    /// The person puts connecting off: the first Bot is created on the computer's own runtime.
+    let onSkip: () -> Void
 
     @State private var store: AgentStore?
     @State private var loadFailed = false
-    @State private var route: Route?
+    /// The sheet of provider sign-up links.
+    @State private var showingSignUp = false
     @State private var signingIn: RuntimeInstance.Provider?
     /// The runtime signed in last, or found signed in already.
     @State private var connected: RuntimeInstance?
@@ -32,47 +33,36 @@ struct ConnectAIStep: View {
     }
 
     private var device: AgentDevice? { store?.agentDevices.first { $0.deviceId == deviceId } }
+    /// What the rows mark as connected: the computer's signed-in runtimes, and the one just signed in even when
+    /// the reloaded list still reads stale.
     private var connectedProviders: Set<RuntimeInstance.Provider> {
         OnboardingAI.connectedProviders(store?.runtimes ?? [], deviceId: deviceId)
+            .union(connected.map { [$0.provider] } ?? [])
     }
     private var existing: [RuntimeInstance] { store?.runtimes.filter { $0.local?.deviceId == deviceId } ?? [] }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let connected {
-                    connectedPage(connected)
-                } else if store?.runtimesLoaded == true, device != nil {
-                    if let reason = blockedReason { blocked(reason) } else { list }
-                } else if loadFailed {
-                    failed
-                } else {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .background(Theme.canvas)
-            .foregroundStyle(Theme.heading)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { LucideIcon("chevron-left") }
-                        .accessibilityLabel("Back")
-                        .accessibilityIdentifier("connect-ai.back")
-                }
-            }
-            .navigationDestination(item: $route) { destination in
-                switch destination {
-                case .noSubscription: NoSubscriptionPage()
-                case .chatGPTGuide: ChatGPTDeviceCodeGuide { route = nil; signingIn = .codex }
-                }
+        Group {
+            if store?.runtimesLoaded == true, device != nil {
+                if let reason = blockedReason { blocked(reason) } else { list }
+            } else if loadFailed {
+                failed
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background(Theme.canvas)
+        .foregroundStyle(Theme.heading)
+        .navigationBarTitleDisplayMode(.inline)
         .tint(Theme.heading)
         .task { await load() }
+        // Every provider signs in in this one sheet; closing it returns to the list, with nothing said. A sign-in
+        // that fails shows its reason inside the sheet, where it can be retried.
+        .sheet(isPresented: $showingSignUp) { SignUpSheet() }
         .sheet(item: $signingIn) { provider in
             if let store, let device {
-                NewRuntimeSheet(team: team, device: device, existing: existing, preselected: provider,
-                                onConnected: { runtime in Task { await accept(runtime) } })
+                SignInModal(provider: provider, team: team, device: device, existing: existing,
+                            onConnected: { runtime in Task { await accept(runtime) } })
                     .environment(store)
                     .environment(auth)
             }
@@ -84,13 +74,11 @@ struct ConnectAIStep: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(spacing: 8) {
-                    Text("Connect an AI subscription").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text("Your Bots think with your own AI subscription. Connect one to get started. You sign in on the computer you just claimed.")
-                        .font(.subheadline).foregroundStyle(Theme.body)
-                }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                // The tour's own header, with the same top room as the other onboarding pages.
+                TourHeader(title: "Connect an AI subscription",
+                           detail: "Your Bots think with your own AI subscription. Connect one to get started. You sign in on the computer you just claimed.")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
 
                 VStack(spacing: 0) {
                     ForEach(Array(OnboardingAI.providers.enumerated()), id: \.element.rawValue) { index, provider in
@@ -102,18 +90,56 @@ struct ConnectAIStep: View {
                 }
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
 
-                Button { route = .noSubscription } label: {
-                    Text("I don’t have a subscription yet")
-                        .font(.subheadline.weight(.medium))
+            }
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 24).padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
+        }
+        // One button under the list, which says what the page can do now: put connecting off, or go on with what is connected.
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 4) {
+                bottomButton
+                Button { showingSignUp = true } label: {
+                    Text("I don’t have a subscription yet").font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .accessibilityIdentifier("connect-ai.none")
             }
             .frame(maxWidth: 480)
-            .padding(24)
+            .padding(.horizontal, 24).padding(.bottom, 8)
             .frame(maxWidth: .infinity)
+            .background(Theme.canvas)
         }
+    }
+
+    @ViewBuilder private var bottomButton: some View {
+        switch OnboardingAI.bottomAction(connectedCount: connectedProviders.count) {
+        case .connectLater:
+            Button { onSkip() } label: {
+                Text("Connect later").font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.button).strokeBorder(Theme.muted.opacity(0.2)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("connect-ai.later")
+        case .continue:
+            Button { if let connected { onContinue(connected) } } label: { Text("Continue").frame(maxWidth: .infinity) }
+                .buttonStyle(DesignPrimaryButtonStyle())
+                .accessibilityIdentifier("connect-ai.continue")
+        }
+    }
+
+    /// Puts connecting off where there is no list: the first Bot runs on the computer's own runtime until an account is connected.
+    private var connectLater: some View {
+        Button { onSkip() } label: {
+            Text("Connect later")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .accessibilityIdentifier("connect-ai.later")
     }
 
     private func row(_ provider: RuntimeInstance.Provider) -> some View {
@@ -126,12 +152,17 @@ struct ConnectAIStep: View {
                 Text(Self.plans(provider)).font(.footnote).foregroundStyle(Theme.body)
             }
             Spacer(minLength: 0)
+            // As Desktop's connect rows: a clear state, and the action only for what is not connected yet.
             if connectedProviders.contains(provider) {
                 Label { Text("Connected").font(.footnote.weight(.medium)) } icon: { LucideIcon("circle-check") }
                     .foregroundStyle(.green)
                     .accessibilityIdentifier("connect-ai.\(provider.rawValue).connected")
+            } else {
+                Text("Connect").font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.heading)
+                    .padding(.horizontal, 14).frame(minHeight: 30)
+                    .background(Theme.sunken, in: Capsule())
             }
-            LucideIcon("chevron-right").foregroundStyle(Theme.muted)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .contentShape(Rectangle())
@@ -143,45 +174,9 @@ struct ConnectAIStep: View {
         case .claudeCode: "Paid personal, Team or Enterprise plan"
         case .codex: "A ChatGPT plan that includes Codex"
         case .grok: "xAI account"
-        case .antigravity: "Personal Google account, Gemini API key or Google Cloud"
-        case .dsh: "DeepSeek account, DeepSeek API key or OpenCode Go key"
-        case .pi: "A model provider’s API key or sign-in"
-        case .cursor: "Cursor account"
         case .codebuddy: "CodeBuddy account"
-        case .minimax: "MiniMax global account"
         default: "A model provider, such as Nous Portal or OpenRouter"
         }
-    }
-
-    private func connectedPage(_ runtime: RuntimeInstance) -> some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 24)
-            ProviderIcon(provider: runtime.provider, size: 72)
-                .overlay(alignment: .bottomTrailing) {
-                    LucideIcon("circle-check")
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white, .green)
-                        .background(Circle().fill(Theme.canvas).padding(-2))
-                        .offset(x: 8, y: 8)
-                }
-            Text("\(runtime.providerName) is connected").font(.title2.bold()).multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text("Your computer now has an AI brain. Your first Bot will use it.")
-                .font(.subheadline).foregroundStyle(Theme.body).multilineTextAlignment(.center)
-            Spacer()
-            VStack(spacing: 4) {
-                Button { onContinue(runtime) } label: { Text("Continue").frame(maxWidth: .infinity) }
-                    .buttonStyle(DesignPrimaryButtonStyle())
-                    .accessibilityIdentifier("connect-ai.continue")
-                Button { connected = nil } label: {
-                    Text("Connect another").font(.subheadline.weight(.medium)).foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: 480)
-        .frame(maxWidth: .infinity)
     }
 
     private func blocked(_ reason: LocalizedStringKey) -> some View {
@@ -189,6 +184,7 @@ struct ConnectAIStep: View {
             Text(reason).foregroundStyle(Theme.body).multilineTextAlignment(.center)
                 .accessibilityIdentifier("connect-ai.blocked")
             Button("Try again") { Task { await load() } }.prominentButton()
+            connectLater
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -196,11 +192,19 @@ struct ConnectAIStep: View {
 
     private var failed: some View {
         VStack(spacing: 12) {
-            Text("Could not load your computer.").foregroundStyle(Theme.body)
+            Text(loadFailure).foregroundStyle(Theme.body).multilineTextAlignment(.center)
+                .accessibilityIdentifier("connect-ai.load-failed")
             Button("Try again") { Task { await load() } }.prominentButton()
+            connectLater
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// What did not load, so a retry is not a blind one.
+    private var loadFailure: LocalizedStringKey {
+        if store?.runtimesLoaded != true { return "Could not load your AI connections. Check your connection and try again." }
+        return "Your computer is not listed yet. Try again in a moment."
     }
 
     // MARK: Actions
@@ -215,10 +219,10 @@ struct ConnectAIStep: View {
     private func choose(_ provider: RuntimeInstance.Provider) {
         // One already signed in is used, not doubled.
         if let done = existing.first(where: { $0.provider == provider && $0.local?.signedIn == true && $0.status == .active }) {
-            connected = done
+            connected = done   // The first Bot uses this one; Continue is under the list.
             return
         }
-        if OnboardingAI.needsDeviceCodeGuide(provider) { route = .chatGPTGuide } else { signingIn = provider }
+        signingIn = provider
     }
 
     private func load() async {
@@ -249,40 +253,89 @@ extension RuntimeInstance.Provider: Identifiable {
     var id: String { rawValue }
 }
 
-// MARK: - No subscription
+// MARK: - Sign up
 
-/// Which subscriptions work, for someone who has none. It only goes back: the step cannot be skipped.
-private struct NoSubscriptionPage: View {
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("You need an AI subscription").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text("Nuphos does not include AI usage. Your Bots use a subscription of your own, so connect one to continue. Sign up with the provider, then come back here.")
-                    .font(.subheadline).foregroundStyle(Theme.body)
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(OnboardingAI.providers.filter { !NewRuntime.previews.contains($0) }, id: \.rawValue) { provider in
-                        plan(RuntimeInstance.Provider.name(provider.rawValue), ConnectAIStep.plans(provider))
-                    }
-                }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
-                Text("Once you have one, go back and connect it. Your progress is kept.")
-                    .font(.footnote).foregroundStyle(Theme.muted)
-            }
-            .frame(maxWidth: 480)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+/// Where to get a subscription, for someone who has none: a sheet over the list, one row for each provider that
+/// opens its own plans page. Closing it returns to the list, where the person signs in or connects later.
+private struct SignUpSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    /// The provider's own page for signing up or choosing a plan.
+    static func signUp(_ provider: RuntimeInstance.Provider) -> URL? {
+        switch provider {
+        case .claudeCode: URL(string: "https://claude.com/pricing")
+        case .codex: URL(string: "https://chatgpt.com/pricing")
+        case .grok: URL(string: "https://grok.com/plans")
+        default: nil
         }
-        .background(Theme.canvas)
-        .foregroundStyle(Theme.heading)
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Nuphos does not include AI usage. Your Bots use a subscription of your own. Sign up with a provider, then come back here to connect it.")
+                        .font(.subheadline).foregroundStyle(Theme.body)
+                    VStack(spacing: 0) {
+                        let options = OnboardingAI.providers.filter { Self.signUp($0) != nil }
+                        ForEach(Array(options.enumerated()), id: \.element.rawValue) { index, provider in
+                            if index > 0 { Divider().padding(.leading, 62) }
+                            Button { if let url = Self.signUp(provider) { openURL(url) } } label: { plan(provider) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("connect-ai.signup.\(provider.rawValue)")
+                        }
+                    }
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+                }
+                .padding(24)
+            }
+            .background(Theme.canvas)
+            .foregroundStyle(Theme.heading)
+            .navigationTitle("Get a subscription")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close") } }
+        }
+        .presentationDetents([.medium])
         .accessibilityIdentifier("connect-ai.explainer")
     }
 
-    private func plan(_ name: String, _ plans: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: name).font(.body.weight(.medium))
-            Text(plans).font(.footnote).foregroundStyle(Theme.body)
+    private func plan(_ provider: RuntimeInstance.Provider) -> some View {
+        HStack(spacing: 12) {
+            ProviderIcon(provider: provider, size: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: RuntimeInstance.Provider.name(provider.rawValue)).font(.body.weight(.medium))
+                Text(ConnectAIStep.plans(provider)).font(.footnote).foregroundStyle(Theme.body)
+            }
+            Spacer(minLength: 0)
+            LucideIcon("arrow-up-right").foregroundStyle(Theme.muted)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Sign-in sheet
+
+/// One sheet for every provider, so they open and close alike. Codex first explains the device code setting,
+/// then goes on to the same sign-in as the others, inside the sheet.
+private struct SignInModal: View {
+    @Environment(\.dismiss) private var dismiss
+    let provider: RuntimeInstance.Provider
+    let team: Team
+    let device: AgentDevice
+    let existing: [RuntimeInstance]
+    let onConnected: (RuntimeInstance) -> Void
+    @State private var guideDone = false
+
+    var body: some View {
+        if OnboardingAI.needsDeviceCodeGuide(provider) && !guideDone {
+            NavigationStack {
+                ChatGPTDeviceCodeGuide { guideDone = true }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { LucideIcon("x") }.accessibilityLabel("Close") } }
+            }
+        } else {
+            NewRuntimeSheet(team: team, device: device, existing: existing, preselected: provider, iconClose: true, onConnected: onConnected)
         }
     }
 }

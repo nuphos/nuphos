@@ -1,20 +1,12 @@
 import Foundation
+import Observation
 
 /// The "Connect an AI subscription" step of the mobile onboarding (#7651): which providers it lists,
 /// and what counts as already connected on the new cloud computer (Box).
 enum OnboardingAI {
-    /// Every provider whose sign-in the phone can render, in the order the step lists them.
-    static let allProviders: [RuntimeInstance.Provider] = [
-        .claudeCode, .codex, .grok, .antigravity, .dsh, .hermes, .pi, .cursor, .codebuddy, .minimax,
-    ]
-
-    /// Providers kept off the list until their sign-in works end to end from the phone: Antigravity waits
-    /// on the backend fix in #7669, the others hung or signed in without a Bot that could run. Their
-    /// screens and strings stay in the app. To list one again, delete it from this set.
-    static let hiddenForNow: Set<RuntimeInstance.Provider> = [.antigravity, .dsh, .hermes, .pi, .cursor, .minimax]
-
-    /// The providers the step lists.
-    static let providers: [RuntimeInstance.Provider] = allProviders.filter { !hiddenForNow.contains($0) }
+    /// The providers whose sign-in works end to end from the phone, in the order the step lists them. The
+    /// others (Antigravity, DeepSeek Harness, Hermes, Pi, Cursor, MiniMax) sign in from the desktop app for now.
+    static let providers: [RuntimeInstance.Provider] = [.claudeCode, .codex, .grok, .codebuddy]
 
     /// A runtime on this computer that is signed in with the person's own account already. OpenCode is
     /// not listed: the Box ships with it ready on Nuphos' free quota, so it says nothing about a subscription.
@@ -40,6 +32,32 @@ enum OnboardingAI {
         return done
     }
 
+    /// The one button under the list: put connecting off while nothing is connected, go on once something is.
+    enum BottomAction: Equatable { case connectLater, `continue` }
+    static func bottomAction(connectedCount: Int) -> BottomAction { connectedCount > 0 ? .continue : .connectLater }
+
     /// ChatGPT signs Codex in with a device code, which a ChatGPT account must switch on first.
     static func needsDeviceCodeGuide(_ provider: RuntimeInstance.Provider) -> Bool { provider == .codex }
+}
+
+/// What the onboarding has done so far, kept above the tour page. A tour page is rebuilt every time it
+/// shows again (`Replay`), so going to the connect-AI page and back would otherwise lose the claim.
+@MainActor @Observable
+final class OnboardingProgress {
+    var claimed = false
+    var ready = false
+    var team: Team?
+    var teamId: String?
+    /// The runtime the first Bot uses: the Box's OpenCode, or the one the person signed in.
+    var runtime: RuntimeInstance?
+    var face = ""
+    var connectingAI = false
+    var aiConnected = false
+    var aiSkipped = false
+    var naming = false
+    /// Naming is pushed on top of the connect-AI page.
+    var namingPushed = false
+
+    /// The connect-AI step is done, connected or put off, so the next step is naming the Bot.
+    var aiHandled: Bool { aiConnected || aiSkipped }
 }

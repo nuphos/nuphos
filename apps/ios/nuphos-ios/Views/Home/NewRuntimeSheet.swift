@@ -14,6 +14,8 @@ struct NewRuntimeSheet: View {
     let existing: [RuntimeInstance]
     /// Goes straight to this provider's sign-in, with its default name, instead of listing providers (onboarding).
     var preselected: RuntimeInstance.Provider? = nil
+    /// Closes with the round X other sheets use, in place of Cancel (onboarding).
+    var iconClose = false
     /// Called when the sign-in finished, with the runtime that is now signed in.
     var onConnected: ((RuntimeInstance) -> Void)? = nil
 
@@ -83,7 +85,7 @@ struct NewRuntimeSheet: View {
         .disabled(busy)
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { cancel { dismiss() } } }
     }
 
     private func row(_ candidate: RuntimeInstance.Provider, _ action: NewRuntime.Action) -> some View {
@@ -148,7 +150,7 @@ struct NewRuntimeSheet: View {
         .navigationTitle("New runtime")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) { cancel { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
                 if busy {
                     ProgressView()
@@ -159,12 +161,22 @@ struct NewRuntimeSheet: View {
         }
     }
 
+    private func cancel(_ action: @escaping () -> Void) -> some View {
+        Group {
+            if iconClose {
+                Button(action: action) { LucideIcon("x") }.accessibilityLabel("Close")
+            } else {
+                Button("Cancel", action: action)
+            }
+        }
+    }
+
     // MARK: - Sign in
 
     private func signIn(_ runtime: RuntimeInstance, onCancel: @escaping () -> Void) -> some View {
         AgentSetupView(team: team, runtime: runtime, selectOnCompletion: false, onConnected: onConnected)
             .environment(store)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: onCancel) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { cancel(onCancel) } }
     }
 
     /// The runtime just made, as the sign-in knows one; its computer names it, as Desktop does.

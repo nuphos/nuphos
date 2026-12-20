@@ -19,12 +19,12 @@ enum OnboardingAITests {
         let names = OnboardingAI.providers.map(\.rawValue)
         check(names == ["claude-code", "codex", "grok", "codebuddy"],
               "The step lists the providers whose sign-in works from the phone, got \(names)")
-        let hidden = OnboardingAI.hiddenForNow.map(\.rawValue).sorted()
-        check(hidden == ["antigravity", "cursor", "dsh", "hermes", "minimax", "pi"], "Hidden for now: \(hidden)")
-        check(OnboardingAI.allProviders.count == OnboardingAI.providers.count + OnboardingAI.hiddenForNow.count,
-              "Every provider is either listed or hidden")
         check(OnboardingAI.connectedProviders([runtime(.hermes, on: "b", signedIn: true)], deviceId: "b").isEmpty,
-              "A hidden provider's sign-in is not marked connected")
+              "A provider the step does not list is not marked connected")
+
+        check(OnboardingAI.bottomAction(connectedCount: 0) == .connectLater, "With nothing connected the button puts connecting off")
+        check(OnboardingAI.bottomAction(connectedCount: 1) == .continue, "With one connected the button goes on")
+        check(OnboardingAI.bottomAction(connectedCount: 3) == .continue, "With several connected the button goes on")
 
         let box = "box-1"
         check(OnboardingAI.connected([], deviceId: box) == nil, "A computer with no runtime has nothing connected")
