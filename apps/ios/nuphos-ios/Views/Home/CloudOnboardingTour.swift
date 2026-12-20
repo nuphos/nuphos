@@ -1314,7 +1314,7 @@ private struct ClaimFlow: View {
     private var detail: LocalizedStringKey {
         if created { return "Your first Bot is on your computer, ready to work." }
         if naming { return "You can change its face and name anytime." }
-        if ready { return session?.token != nil && !progress.aiHandled ? "Next, connect your AI subscription." : "Next, give your first Bot a name." }
+        if ready { return session?.token != nil && !progress.aiConnected ? "Next, connect your AI subscription." : "Next, give your first Bot a name." }
         if slow && claimError == nil { return "You can continue now. Your computer keeps starting in the background." }
         if starting { return "While it starts, pick a face for your first Bot." }
         return claimed ? "Unboxing your computer…" : "OpenCode is ready on it, so your Bots can start right away. You can also connect your own computer anytime."
@@ -1404,9 +1404,6 @@ private struct ClaimFlow: View {
                     progress.runtime = connected
                     progress.aiConnected = true
                     finishConnectStep()
-                }, onSkip: {
-                    progress.aiSkipped = true
-                    finishConnectStep()
                 })
                 .modifier(TourChrome(more: { more ?? AnyView(EmptyView()) }))
                 // The computer is already claimed, so there is nothing to go back to. This also turns off swipe back.
@@ -1462,8 +1459,8 @@ private struct ClaimFlow: View {
             guard claimError == nil else { return }
             // Still starting: into the app, and the computer keeps starting there.
             if slow && !ready { leave(); return }
-            // An account with a session is offered the AI subscription step first. Connect later skips it, and the first Bot then runs on the computer's own runtime.
-            if session?.token != nil && !progress.aiHandled { progress.connectingAI = true; return }
+            // Required, with no skip: an account with a session connects an AI subscription first.
+            if session?.token != nil && !progress.aiConnected { progress.connectingAI = true; return }
             startNaming()
         } else { claim() }
     }

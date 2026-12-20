@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The onboarding step after the cloud computer is claimed (#7651): connect an AI subscription. It is a page
 /// pushed onto the tour's navigation. The computer is already claimed, so the page has no Back and no swipe back.
-/// Connect later, or Continue once an account is connected, goes on to naming the Bot. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
+/// Continue, once an account is connected, goes on to naming the Bot. There is no skip. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
 /// (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
 struct ConnectAIStep: View {
     @Environment(AuthSession.self) private var auth
@@ -13,8 +13,6 @@ struct ConnectAIStep: View {
     let deviceId: String
     /// The person continued with this signed-in runtime, which the first Bot then uses.
     let onContinue: (RuntimeInstance) -> Void
-    /// The person puts connecting off: the first Bot is created on the computer's own runtime.
-    let onSkip: () -> Void
 
     @State private var store: AgentStore?
     @State private var loadFailed = false
@@ -93,7 +91,7 @@ struct ConnectAIStep: View {
             .padding(.horizontal, 24).padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        // One button under the list, which says what the page can do now: put connecting off, or go on with what is connected.
+        // Continue waits for a connected account. The sign-up link is for someone who has no subscription yet.
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 4) {
                 bottomButton
@@ -111,33 +109,11 @@ struct ConnectAIStep: View {
         }
     }
 
-    @ViewBuilder private var bottomButton: some View {
-        switch OnboardingAI.bottomAction(connectedCount: connectedProviders.count) {
-        case .connectLater:
-            Button { onSkip() } label: {
-                Text("Connect later").font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.button).strokeBorder(Theme.muted.opacity(0.2)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("connect-ai.later")
-        case .continue:
-            Button { if let connected { onContinue(connected) } } label: { Text("Continue").frame(maxWidth: .infinity) }
-                .buttonStyle(DesignPrimaryButtonStyle())
-                .accessibilityIdentifier("connect-ai.continue")
-        }
-    }
-
-    /// Puts connecting off where there is no list: the first Bot runs on the computer's own runtime until an account is connected.
-    private var connectLater: some View {
-        Button { onSkip() } label: {
-            Text("Connect later")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Theme.muted)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .accessibilityIdentifier("connect-ai.later")
+    private var bottomButton: some View {
+        Button { if let connected { onContinue(connected) } } label: { Text("Continue").frame(maxWidth: .infinity) }
+            .buttonStyle(DesignPrimaryButtonStyle())
+            .disabled(connected == nil)
+            .accessibilityIdentifier("connect-ai.continue")
     }
 
     private func row(_ provider: RuntimeInstance.Provider) -> some View {
@@ -182,7 +158,6 @@ struct ConnectAIStep: View {
             Text(reason).foregroundStyle(Theme.body).multilineTextAlignment(.center)
                 .accessibilityIdentifier("connect-ai.blocked")
             Button("Try again") { Task { await load() } }.prominentButton()
-            connectLater
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -193,7 +168,6 @@ struct ConnectAIStep: View {
             Text(loadFailure).foregroundStyle(Theme.body).multilineTextAlignment(.center)
                 .accessibilityIdentifier("connect-ai.load-failed")
             Button("Try again") { Task { await load() } }.prominentButton()
-            connectLater
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

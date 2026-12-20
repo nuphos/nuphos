@@ -22,9 +22,6 @@ enum OnboardingAITests {
         check(OnboardingAI.connectedProviders([runtime(.hermes, on: "b", signedIn: true)], deviceId: "b").isEmpty,
               "A provider the step does not list is not marked connected")
 
-        check(OnboardingAI.bottomAction(connectedCount: 0) == .connectLater, "With nothing connected the button puts connecting off")
-        check(OnboardingAI.bottomAction(connectedCount: 1) == .continue, "With one connected the button goes on")
-        check(OnboardingAI.bottomAction(connectedCount: 3) == .continue, "With several connected the button goes on")
 
         let box = "box-1"
         check(OnboardingAI.connected([], deviceId: box) == nil, "A computer with no runtime has nothing connected")

@@ -32,10 +32,6 @@ enum OnboardingAI {
         return done
     }
 
-    /// The one button under the list: put connecting off while nothing is connected, go on once something is.
-    enum BottomAction: Equatable { case connectLater, `continue` }
-    static func bottomAction(connectedCount: Int) -> BottomAction { connectedCount > 0 ? .continue : .connectLater }
-
     /// ChatGPT signs Codex in with a device code, which a ChatGPT account must switch on first.
     static func needsDeviceCodeGuide(_ provider: RuntimeInstance.Provider) -> Bool { provider == .codex }
 }
@@ -52,11 +48,7 @@ final class OnboardingProgress {
     var face = ""
     var connectingAI = false
     var aiConnected = false
-    var aiSkipped = false
     var naming = false
     /// Naming is pushed on top of the connect-AI page.
     var namingPushed = false
-
-    /// The connect-AI step is done, connected or put off, so the next step is naming the Bot.
-    var aiHandled: Bool { aiConnected || aiSkipped }
 }
