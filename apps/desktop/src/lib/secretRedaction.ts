@@ -131,9 +131,12 @@ function describeUnknown(value: unknown): string {
 // V8 starts a stack with `name: message` (the message may span lines), then one
 // `    at ...` line per frame. The header is rebuilt from the redacted message;
 // the frames keep their file paths but still pass through secret redaction.
-function redactedStack(stack: unknown, header: string): string | undefined {
+// Frames are looked for only after the original message, so a message line
+// that starts with `    at ` is not taken for a frame.
+function redactedStack(stack: unknown, message: string, header: string): string | undefined {
   if (typeof stack !== 'string') return undefined
-  const lines = stack.split('\n')
+  const messageAt = message ? stack.indexOf(message) : -1
+  const lines = stack.slice(messageAt === -1 ? 0 : messageAt + message.length).split('\n')
   const firstFrame = lines.findIndex((line) => STACK_FRAME.test(line))
 
   if (firstFrame === -1) return header
@@ -158,7 +161,7 @@ export function redactedException(error: unknown, depth = 0): Error {
   copy.name = error.name
   const header = copy.message ? `${copy.name}: ${copy.message}` : copy.name
 
-  copy.stack = redactedStack(error.stack, header)
+  copy.stack = redactedStack(error.stack, error.message, header)
   if (error.cause != null && depth < MAX_CAUSE_DEPTH) {
     copy.cause = redactedException(error.cause, depth + 1)
   }

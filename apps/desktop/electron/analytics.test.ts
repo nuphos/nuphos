@@ -111,3 +111,22 @@ test('package paths in stack frames survive redaction', async () => {
 
   assert.equal((exceptions[0] as Error).stack, `Error: socket hang up\n${frame}`)
 })
+
+test('a message line that looks like a frame is still redacted as message text', async () => {
+  const fresh = await freshAnalytics('frame-like-message')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics()
+  exceptions.length = 0
+
+  const email = 'alice@example.com'
+  const error = new Error(`request failed\n    at ${email} said hi`)
+
+  fresh.captureMainException(error)
+
+  const sent = exceptions[0] as Error
+
+  assert.ok(!String(sent.stack).includes(email), String(sent.stack))
+  assert.match(String(sent.stack), /\n {4}at \[redacted_email\] said hi\n/)
+  assert.match(String(sent.stack), /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
+})
