@@ -67,6 +67,7 @@ beforeEach(() => {
       status: 200,
       body: { access_token: 'pat_1', refresh_token: 'prt_1', expires_in: 3600 },
     },
+    '/developer/api/open/third-party/users/current': { status: 401, body: {} },
     '/mcp': {
       status: 200,
       body: { id: 'plaud-user-1', nickname: 'Ada', email: 'ada@example.com' },

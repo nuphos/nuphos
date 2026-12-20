@@ -11,7 +11,6 @@ import type { ObjectId } from 'mongodb'
 // Use the hosted MCP grant only for its intended resource.
 const PLAUD_OAUTH_BASE = 'https://mcp.plaud.ai'
 
-export const PLAUD_API_BASE_URL = 'https://platform.plaud.ai/developer/api'
 export const PLAUD_MCP_URL = 'https://mcp.plaud.ai/mcp'
 export const PLAUD_CALLBACK_PATH = '/plaud-app/callback'
 const PLAUD_FETCH_TIMEOUT_MS = 30_000
@@ -151,21 +150,6 @@ export async function fetchPlaudUser(accessToken: string): Promise<PlaudUser> {
   if (!id) throw new PlaudApiError(502, 'Plaud did not return the authorising user')
 
   return { id, name: str(user.nickname) ?? str(user.name), email: str(user.email) }
-}
-
-// Best-effort: unbind must still succeed when Plaud is unreachable.
-export async function revokePlaudGrant(teamId: ObjectId, binding: PlaudAccountBinding) {
-  try {
-    const token = await getPlaudAccessToken(teamId, binding)
-
-    await fetch(`${PLAUD_API_BASE_URL}/open/third-party/users/current/revoke`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token.token}` },
-      signal: AbortSignal.timeout(PLAUD_FETCH_TIMEOUT_MS),
-    })
-  } catch {
-    // The local binding is already gone.
-  }
 }
 
 // ── Access-token handout with on-demand refresh ──

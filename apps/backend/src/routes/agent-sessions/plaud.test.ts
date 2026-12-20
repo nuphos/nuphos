@@ -110,7 +110,6 @@ describe('GET plaud-accounts/:id/credentials (session)', () => {
     expect(res.headers.get('cache-control')).toBe('no-store, private')
     expect(await res.json()).toMatchObject({
       accessToken: 'pat_stored',
-      apiBaseUrl: 'https://platform.plaud.ai/developer/api',
       authType: 'oauth_bearer',
     })
     expect(tokenCalls).toBe(0)

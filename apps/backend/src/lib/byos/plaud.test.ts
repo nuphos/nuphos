@@ -72,6 +72,9 @@ describe('Plaud OAuth', () => {
   function serveMcp(result: unknown, sse = false) {
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
       calls.push({ url, init })
+      if (new URL(url).pathname === '/developer/api/open/third-party/users/current') {
+        return new Response(null, { status: 401 })
+      }
       const request = JSON.parse(init?.body as string) as { method: string; id?: number }
 
       if (request.method === 'initialize')
