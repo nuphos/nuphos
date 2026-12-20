@@ -161,11 +161,11 @@ final class ReadAloudUITests: XCTestCase {
     }
 
     /// Chooses Stop reading. A simulator that loads its voices slower than the
-    /// bound has ended the read by now, so the menu offers Read aloud: skipped,
-    /// as when no voice is found. The stale-tap race is covered by ReadAloudActionTests.
+    /// bound has ended the read by now and says so in a notice: skipped, as when
+    /// no voice is found. Without the notice a missing Stop reading still fails. The stale-tap race is covered by ReadAloudActionTests.
     private func chooseStop(on reply: XCUIElement) throws {
         let item = menuItem("Stop reading", on: reply)
-        if !item.exists, app.menuItems["Read aloud"].exists {
+        if !item.exists, notice.exists {
             throw XCTSkip("The read gave up waiting for the voices before the menu opened")
         }
         XCTAssertTrue(item.exists, "the long-press menu does not offer Stop reading")
