@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.R
 import ai.nuphos.android.ui.components.PageEmptyState
 import ai.nuphos.android.ui.theme.IosText
@@ -47,6 +49,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -60,7 +63,6 @@ import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import ai.nuphos.android.ui.components.RuntimeMark
@@ -131,17 +133,17 @@ fun AgentPage(
     if (archiveTarget == null && renameTarget == null) RowActionErrorDialog(store)
     archiveTarget?.takeIf { store.canArchive(it) }?.let { target ->
         val busy = store.rowActionSessionId != null
-        AlertDialog(onDismissRequest = { if (!busy) { archiveTarget = null; store.clearRowActionError() } },
+        NuphosAlertDialog(onDismissRequest = { if (!busy) { archiveTarget = null; store.clearRowActionError() } },
             title = { Text(stringResource(if (target.isArchived) R.string.agent_restore_task_title else R.string.agent_archive_task_title)) },
             text = { Column {
                 Text(stringResource(if (target.isArchived) R.string.agent_restore_task_body else R.string.agent_archive_task_body))
                 store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } },
-            confirmButton = { TextButton(enabled = !busy, onClick = { scope.launch {
+            confirmButton = { NuphosDialogButton(enabled = !busy, onClick = { scope.launch {
                 store.archive(target, !target.isArchived)
                 if (store.rowActionError == null) archiveTarget = null
             } }) { Text(stringResource(if (busy) R.string.agent_saving else if (target.isArchived) R.string.agent_restore else R.string.agent_archive)) } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { archiveTarget = null; store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(enabled = !busy, onClick = { archiveTarget = null; store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -242,9 +244,13 @@ fun AgentPage(
             showArchived = false
             nav.navigate("conversation/${android.net.Uri.encode(row.sessionId)}") { launchSingleTop = true }
         }
+        // As iOS's `.refreshable`: the spinner shows only for a pull. The store's own refresh as the page
+        // opens (and on resume) runs quietly, so the page does not open on a refresh animation.
+        var pulled by remember(store) { mutableStateOf(false) }
+        LaunchedEffect(store.isRefreshing) { if (!store.isRefreshing) pulled = false }
         PullToRefreshBox(
-            isRefreshing = store.isRefreshing && !showInitialLoading,
-            onRefresh = store::refresh,
+            isRefreshing = pulled && store.isRefreshing && !showInitialLoading,
+            onRefresh = { store.refresh(); pulled = store.isRefreshing },
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("chat-history-refresh"),
         ) {
             when {
@@ -342,7 +348,7 @@ fun AgentPage(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("tasks-list"),
                         state = listState,
-                        contentPadding = PaddingValues(0.dp),
+                        contentPadding = LocalNuphosChromeInsets.current,
                         verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         items(tree.rows, key = { "history:${it.conversation.sessionId}" }) { row ->
@@ -413,7 +419,7 @@ fun AgentPage(
 /** An empty/error page still dispatches nested scroll without losing viewport centering. */
 @Composable
 private fun RefreshableHistoryState(content: @Composable () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = LocalNuphosChromeInsets.current) {
         item {
             Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { content() }
         }
@@ -807,19 +813,19 @@ internal fun ConversationRow(
 @Composable
 internal fun RowActionErrorDialog(store: AgentStore) {
     val scope = rememberCoroutineScope()
-    if (store.rowActionError != null) AlertDialog(
+    if (store.rowActionError != null) NuphosAlertDialog(
         onDismissRequest = { store.clearRowActionError() }, title = { Text(stringResource(R.string.agent_action_failed)) },
         text = { Text(store.rowActionError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
+        confirmButton = { NuphosDialogButton(onClick = { store.clearRowActionError(); scope.launch { store.reload() } }) { Text(stringResource(R.string.agent_refresh)) } },
     )
 }
 
 @Composable
 internal fun WatchErrorDialog(store: AgentStore) {
     val scope = rememberCoroutineScope()
-    if (store.watchError != null) AlertDialog(onDismissRequest = { store.clearWatchError() },
+    if (store.watchError != null) NuphosAlertDialog(onDismissRequest = { store.clearWatchError() },
         title = { Text(stringResource(R.string.agent_watch_failed)) }, text = { Text(store.watchError.orEmpty()) },
-        confirmButton = { TextButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
+        confirmButton = { NuphosDialogButton(onClick = { store.clearWatchError(); scope.launch { store.refreshWatchState() } }) { Text(stringResource(R.string.agent_refresh)) } })
 }
 
 /** iOS's Rename alert: one title field, saved only when it holds 1 to 120 characters. */
@@ -828,7 +834,7 @@ internal fun RenameConversationDialog(store: AgentStore, target: AgentConversati
     val scope = rememberCoroutineScope()
     var title by remember(target.sessionId) { mutableStateOf(target.displayTitle) }
     val busy = store.rowActionSessionId != null
-    AlertDialog(onDismissRequest = { if (!busy) { onClose(); store.clearRowActionError() } },
+    NuphosAlertDialog(onDismissRequest = { if (!busy) { onClose(); store.clearRowActionError() } },
         title = { Text(stringResource(if (target.isBot) R.string.agent_rename_bot else R.string.agent_rename_task)) },
         text = { Column {
             OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true,
@@ -836,23 +842,23 @@ internal fun RenameConversationDialog(store: AgentStore, target: AgentConversati
                 modifier = Modifier.testTag("rename-field"))
             store.rowActionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } },
-        confirmButton = { TextButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
+        confirmButton = { NuphosDialogButton(enabled = !busy && ai.nuphos.android.data.ConversationActions.validTitle(title) != null,
             onClick = { scope.launch { if (store.rename(target, title)) onClose() } }) { Text(stringResource(if (busy) R.string.agent_saving else R.string.agent_save)) } },
-        dismissButton = { TextButton(enabled = !busy, onClick = { onClose(); store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { NuphosDialogButton(enabled = !busy, onClick = { onClose(); store.clearRowActionError() }) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
 internal fun UnlinkConfirmation(target: AgentConversation, busy: Boolean, error: String?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    NuphosAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.agent_unlink_task_title)) },
         text = { Column {
             Text(stringResource(R.string.agent_unlink_task_body, target.displayTitle))
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
         } },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = !busy) { Text(stringResource(if (busy) R.string.agent_unlinking else R.string.agent_unlink)) } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { NuphosDialogButton(onClick = onConfirm, enabled = !busy) { Text(stringResource(if (busy) R.string.agent_unlinking else R.string.agent_unlink)) } },
+        dismissButton = { NuphosDialogButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -933,6 +939,7 @@ fun NewTaskComposer(
     bottomPadding: Dp,
     onSubmitted: () -> Unit,
     sendRequest: ai.nuphos.android.ui.chat.SendRequest? = null,
+    voiceRequest: Long = 0,
 ) {
     val store = LocalAgentStore.current
     val scope = rememberCoroutineScope()
@@ -967,6 +974,7 @@ fun NewTaskComposer(
     LaunchedEffect(modelSettings) { modelSettings?.refresh() }
     ChatComposer(
         autoFocus = true,
+        voiceRequest = voiceRequest,
         bottomPadding = bottomPadding,
         modelSettings = modelSettings,
         mentions = draftTeam?.let { team ->

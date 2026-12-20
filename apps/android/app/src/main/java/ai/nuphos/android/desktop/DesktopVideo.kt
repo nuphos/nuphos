@@ -11,6 +11,8 @@ internal class DesktopVideo {
     private var codec: MediaCodec?=null
     private var parameters: List<ByteArray> = emptyList()
     private var waiting=true
+    /** The decoded picture's size, from the decoder, which tells it after its parameter sets. */
+    var onSize: ((Int,Int) -> Unit)? = null
     @Synchronized fun surface(value: Surface?) { close(); surface=value }
     @Synchronized fun close() { runCatching { codec?.stop() }; runCatching { codec?.release() }; codec=null; parameters=emptyList(); waiting=true }
     @Synchronized fun frame(w: Int,h: Int,data: ByteArray,flags: Int) {
@@ -29,8 +31,6 @@ internal class DesktopVideo {
         val isKey=units.any { it[0].toInt() and 31 == 5 }
         if(waiting && !isKey) return
         waiting=false
-        val info=MediaCodec.BufferInfo()
-        fun drain() { while(true) { val out=decoder.dequeueOutputBuffer(info,0); if(out>=0) decoder.releaseOutputBuffer(out,true) else if(out==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue else break } }
         drain()
         val deadline = android.os.SystemClock.elapsedRealtime() + 250
         var index = decoder.dequeueInputBuffer(10_000)
@@ -44,7 +44,11 @@ internal class DesktopVideo {
     }
     @Synchronized fun drain() {
         val decoder=codec ?: return; val info=MediaCodec.BufferInfo()
-        while(true) { val index=decoder.dequeueOutputBuffer(info,0); if(index>=0)decoder.releaseOutputBuffer(index,true) else if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED)continue else break }
+        while(true) { val index=decoder.dequeueOutputBuffer(info,0); if(index>=0)decoder.releaseOutputBuffer(index,true) else if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) size(decoder.outputFormat) else break }
+    }
+    private fun size(format: MediaFormat) {
+        fun crop(key: String,whole: String)=if(format.containsKey("crop-$key")) format.getInteger("crop-$key")-format.getInteger(if(key=="right")"crop-left" else "crop-top")+1 else format.getInteger(whole)
+        onSize?.invoke(crop("right",MediaFormat.KEY_WIDTH),crop("bottom",MediaFormat.KEY_HEIGHT))
     }
     companion object {
         fun annexB(data: ByteArray): List<ByteArray> {

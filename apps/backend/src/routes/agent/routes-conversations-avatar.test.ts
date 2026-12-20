@@ -143,7 +143,10 @@ useDb({
 const app = new Hono().route('/agent', agent)
 
 app.onError((error, c) =>
-  c.json({ error: error.message }, (error as { status?: 400 | 404 }).status ?? 500),
+  c.json(
+    { error: error.message, details: (error as { details?: unknown }).details },
+    (error as { status?: 400 | 404 }).status ?? 500,
+  ),
 )
 beforeEach(() => {
   left = []
@@ -475,6 +478,8 @@ test('every voice on offer can be picked for a new Bot', async () => {
   }
 })
 
+type Read = { current: string | null; overBy: Record<string, number> }
+
 const botPersona = (body: Record<string, unknown>) =>
   app.request(`/agent/bot-persona?teamId=${teamId}`, {
     method: 'POST',
@@ -487,13 +492,17 @@ test('Bot details reads which personality the instructions carry, without changi
   const read = await botPersona({ instructions })
 
   expect(read.status).toBe(200)
-  expect(await read.json()).toEqual({ current: 'coach' })
-  expect(await (await botPersona({ instructions: 'Starter.' })).json()).toEqual({ current: null })
+  expect(((await read.json()) as Read).current).toBe('coach')
   expect(
-    await (
-      await botPersona({ instructions: `Starter.\n\n${BOT_PERSONA_HEADING}:\nBe a pirate.` })
-    ).json(),
-  ).toEqual({ current: 'custom' })
+    ((await (await botPersona({ instructions: 'Starter.' })).json()) as Read).current,
+  ).toBeNull()
+  expect(
+    (
+      (await (
+        await botPersona({ instructions: `Starter.\n\n${BOT_PERSONA_HEADING}:\nBe a pirate.` })
+      ).json()) as Read
+    ).current,
+  ).toBe('custom')
 })
 
 test('picking a personality returns the instructions with only that section switched', async () => {
@@ -512,6 +521,32 @@ test('an unknown personality, a bad body or a result that is too long is rejecte
   expect((await botPersona({ persona: 'gentle' })).status).toBe(400)
   expect((await botPersona({ instructions: 'x', extra: 1 })).status).toBe(400)
   expect((await botPersona({ instructions: 'x'.repeat(7900), persona: 'cheeky' })).status).toBe(400)
+})
+
+test('a too-long result reports the limit, the resulting length and the excess', async () => {
+  const instructions = 'x'.repeat(7900)
+  const expected = `${instructions}\n\n${botPersonaInstructions('cheeky')}`.length
+  const response = await botPersona({ instructions, persona: 'cheeky' })
+  const { error, details } = (await response.json()) as { error: string; details: unknown }
+
+  expect(response.status).toBe(400)
+  expect(details).toEqual({ limit: 8000, length: expected, overBy: expected - 8000 })
+  expect(error).toContain(`${expected} characters`)
+})
+
+test('reading the personality also says how far each one would go past the limit', async () => {
+  const instructions = 'x'.repeat(7900)
+  const { overBy } = (await (await botPersona({ instructions })).json()) as Read
+
+  for (const persona of ['gentle', 'professional', 'concise', 'coach', 'cheeky'] as const) {
+    const length = `${instructions}\n\n${botPersonaInstructions(persona)}`.length
+
+    expect(overBy[persona]).toBe(Math.max(0, length - 8000))
+  }
+  expect(overBy.cheeky).toBeGreaterThan(0)
+  expect(
+    ((await (await botPersona({ instructions: 'Starter.' })).json()) as Read).overBy.cheeky,
+  ).toBe(0)
 })
 
 test('a voice without onboarding adds nothing, and an unknown voice is rejected', async () => {

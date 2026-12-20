@@ -91,6 +91,16 @@ voice:
   monthlyMinutes: '' # VOICE_CALL_MONTHLY_MINUTES per team; empty is unlimited
   openaiApiKey: '' # OPENAI_API_KEY, or put it in secrets.existingSecret
 
+# Optional. With STUN or TURN servers set, a viewer and a computer connect peer
+# to peer over WebRTC, through the TURN relay behind a firewall; without them,
+# or when WebRTC fails, desktops stay on the WebSocket stream. The chart runs no
+# relay: see "Remote desktops over WebRTC" in the README.
+webrtc:
+  stunUrls: [] # WEBRTC_STUN_URLS, e.g. [stun:turn.example.com:3478]
+  turnUrls: [] # WEBRTC_TURN_URLS, e.g. ['turn:turn.example.com:3478?transport=udp']
+  turnSecret: '' # WEBRTC_TURN_SECRET, coturn's static-auth-secret, or put it in secrets.existingSecret
+  turnTtlSeconds: 600 # WEBRTC_TURN_TTL_SECONDS, how long one stream's TURN credential lasts
+
 # Left empty, each value is generated on first install and kept on upgrade.
 # Tools that render without cluster access (helm template, Argo CD) regenerate
 # them on every render, so set them explicitly or use existingSecret there.
@@ -194,7 +204,7 @@ runtime:
   enabled: true
   image:
     repository: ghcr.io/nuphos/runtime
-    tag: 0.1.113-claude-code
+    tag: 0.1.114-claude-code
     pullPolicy: IfNotPresent
   persistence:
     home:

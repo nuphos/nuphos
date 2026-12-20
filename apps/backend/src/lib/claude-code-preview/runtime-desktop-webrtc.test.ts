@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 
 import { runtimeDesktopEvents } from './runtime-desktop-stream'
 
@@ -12,6 +12,7 @@ import { holderChannel, streamChannel } from '@/lib/agent/devices/local-runtime/
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentDeviceStore } from '@/lib/test/doubles/agent-devices-store'
 import { useRuntimeCatalog } from '@/lib/test/doubles/runtime-catalog'
+import { metricsRegistry } from '@/otel/metrics'
 
 // Run with: cd apps/backend && bun test src/lib/claude-code-preview/runtime-desktop-webrtc.test.ts
 
@@ -147,14 +148,20 @@ test('a browser view never serves WebRTC, and signals before the hello go nowher
   expect(early.toHost).toHaveLength(before)
 })
 
-test('a teammate invited to the desktop stays on the stream, so its input keeps the stream checks', async () => {
+test('a teammate invited to the desktop gets WebRTC too, and holds control only while the card lets them', async () => {
+  const rtc = { kind: 'config', iceServers: [{ urls: webrtc.stunUrls }] }
+
   for (const invited of ['view', 'control']) {
     const { send, toHost, toViewer } = await connect({ webrtc: true }, webrtc, { invited })
-    const before = toHost.length
 
     await send(hello)
-    expect(toViewer).toEqual(['{"rtc":{"kind":"unsupported"}}'])
-    expect(toHost).toHaveLength(before)
+    expect(toViewer).toEqual([JSON.stringify({ rtc })])
+    expect(toHost.at(-1)).toBe(JSON.stringify({ t: 'rtc', rtc }))
+    // The computer takes input over the data channel only while it holds this control.
+    await send('{"owner":"human"}')
+    expect(toHost.at(-1)).toBe(
+      JSON.stringify({ t: 'control', owner: invited === 'control' ? 'human' : 'agent' }),
+    )
   }
 })
 
@@ -175,4 +182,30 @@ test('a hello that comes before the computer’s stream is open still gets its c
   await Bun.sleep(150)
   expect(toViewer).toEqual([JSON.stringify(config)])
   expect(toHost.at(-1)).toBe(JSON.stringify({ t: 'rtc', ...config }))
+})
+
+test('each stream counts what the backend answered and the signals it passed on, by sender', async () => {
+  const add = spyOn(metricsRegistry().desktopWebrtcSignals, 'add')
+  const counts = () =>
+    add.mock.calls.map(
+      ([, attributes]) => `${String(attributes?.from)}:${String(attributes?.kind)}`,
+    )
+
+  try {
+    const served = await connect({ webrtc: true })
+
+    await served.send(hello)
+    await served.fromHost('{"rtc":{"kind":"offer","sdp":"v=0"}}')
+    await served.send('{"rtc":{"kind":"answer","sdp":"v=0"}}')
+    await served.send('{"rtc":{"kind":"bye"}}')
+    expect(counts()).toEqual(['backend:config', 'computer:offer', 'viewer:answer', 'viewer:bye'])
+    add.mockClear()
+    const refused = await connect({})
+
+    await refused.send(hello)
+    await refused.send(offer)
+    expect(counts()).toEqual(['backend:unsupported'])
+  } finally {
+    add.mockRestore()
+  }
 })

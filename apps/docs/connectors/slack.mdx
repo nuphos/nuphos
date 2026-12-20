@@ -120,6 +120,12 @@ unless you explicitly ask the agent to confirm first. See
 Files and screenshots posted in the channel reach the Bot with the message,
 up to 25 MB each and 50 MB per message.
 
+A Bot can also send files to the channel. It uploads each one to Slack as a
+native attachment in the thread under its message, up to 100 MB per file. A file
+that can't be attached is named in a note in that thread. Posting files needs
+the app's **files:write** permission: an Admin clicks **Reinstall** if the
+app was connected before that permission was added.
+
 Keep sensitive data out of busy channels: everyone in the channel sees the
 Bot's answers.
 

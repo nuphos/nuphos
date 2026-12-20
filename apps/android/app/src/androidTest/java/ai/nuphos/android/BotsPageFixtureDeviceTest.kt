@@ -91,7 +91,7 @@ class BotsPageFixtureDeviceTest {
                     if (runtimesFail) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                         .code(500).message("fixture").body("""{"error":{"message":"Synthetic failure"}}""".toResponseBody(Http.jsonMedia)).build()
                     if (noRuntimes) """{"runtimes":[]}"""
-                    else """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                    else """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                 }
                 request.method == "POST" && path == "/agent/bots" -> {
                     if (failCreatingBot) return@addInterceptor Response.Builder().request(request).protocol(Protocol.HTTP_1_1)

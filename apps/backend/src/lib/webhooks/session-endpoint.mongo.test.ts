@@ -51,7 +51,9 @@ const session = async (webhookId?: string, parentSessionId?: string) => {
 const queued = async (sessionId: string, tries = 100) => {
   queueWebhookEvents(sessionId)
   for (let i = 0; i < tries; i++) {
-    const rows = await webhookDeliveries().find({ sessionId }).toArray()
+    const rows = await webhookDeliveries()
+      .find({ sessionId, hint: { $ne: 'session.started' } })
+      .toArray()
 
     if (rows.length)
       return rows.map((row) => row.webhookId.toHexString()).sort((x, y) => x.localeCompare(y))
@@ -117,6 +119,22 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('a session started for one webhoo
     expect(await queued(await session(undefined, bot), 30)).toEqual([])
     expect(await queued(botWithHook)).toEqual([a])
     expect(await queued(await session(undefined, own))).toEqual([a])
+  })
+
+  // #7733: the session started for an endpoint announces its start there, once, and no other does.
+  test('only a session created with a webhook announces its start', async () => {
+    // Queued in the background, so give it time before reading none.
+    const started = async (sessionId: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      return webhookDeliveries().find({ sessionId, hint: 'session.started' }).toArray()
+    }
+    const own = await session(a)
+    const rows = await started(own)
+
+    expect(rows.map((row) => row.webhookId.toHexString())).toEqual([a])
+    expect(await started(await session(undefined, own))).toEqual([])
+    expect(await started(await session())).toEqual([])
   })
 
   // #4928: no team-wide fan-out; a session nobody started for an endpoint reports nowhere.

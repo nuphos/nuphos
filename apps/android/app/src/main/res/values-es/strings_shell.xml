@@ -167,4 +167,10 @@
     <string name="shell_use_recovery_code">Usar un código de recuperación</string>
     <string name="shell_use_authenticator">Usar tu app de autenticación</string>
     <string name="shell_verifying">Verificando…</string>
+    <string name="shell_auth_mfa_invalid">Ese código no es válido. Revísalo e inténtalo de nuevo.</string>
+    <string name="shell_auth_mfa_too_many">Demasiados códigos incorrectos. Espera un rato e inténtalo de nuevo.</string>
+    <string name="shell_two_factor_recovery_body">Introduce uno de los códigos de recuperación que guardaste al activar la autenticación en dos pasos.</string>
+    <string name="shell_step_up_title">Confirma que eres tú</string>
+    <string name="shell_step_up_body">Introduce un código de tu app de autenticación para continuar.</string>
+    <string name="shell_step_up_continue">Continuar</string>
 </resources>

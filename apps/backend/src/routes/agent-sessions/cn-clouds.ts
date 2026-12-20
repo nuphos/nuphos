@@ -81,7 +81,7 @@ export function assertCnAgentAccess(
     throw new AppError(
       403,
       deniedCode,
-      `This ${providerLabel} account is not enabled for this agent session`,
+      `You are not allowed to use this ${providerLabel} account binding`,
     )
   }
 }

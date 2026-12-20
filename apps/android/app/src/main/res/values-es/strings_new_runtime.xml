@@ -7,7 +7,6 @@
     <string name="new_runtime_name">Nombre del entorno de ejecución</string>
     <string name="new_runtime_name_taken">Otro entorno de ejecución de esta computadora ya tiene este nombre.</string>
     <string name="new_runtime_name_help">Cómo aparece este entorno de ejecución en la computadora y al elegir un entorno de ejecución para un agente.</string>
-    <string name="new_runtime_ask_owner">Aún no hay entorno de ejecución. Pide a su propietario que añada uno.</string>
     <string name="new_runtime_install">Aún no hay entorno de ejecución. Instala Claude Code o Codex en %1$s e inicia sesión.</string>
     <string name="new_runtime_request_failed">No se pudo confirmar la solicitud del runtime. Inténtalo de nuevo.</string>
 </resources>

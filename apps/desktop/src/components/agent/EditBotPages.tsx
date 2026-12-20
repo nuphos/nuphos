@@ -69,6 +69,7 @@ export function GeneralPage({
     value: BotPersonaValue | null
     onChange: (persona: BotPersona) => void
     busy?: boolean
+    overBy?: Partial<Record<BotPersona, number>>
   }
 }) {
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
@@ -131,6 +132,7 @@ export function GeneralPage({
           value={persona.value}
           onChange={persona.onChange}
           disabled={persona.busy}
+          overBy={persona.overBy}
           note={t('Saved with the rest, as its personality section in Advanced.')}
         />
       )}

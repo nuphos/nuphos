@@ -10,5 +10,13 @@ const check = (principals: string[]) => () =>
 
 test("refuses a sender's private account in a conversation someone else owns", () => {
   expect(check(['sender'])).not.toThrow()
-  expect(check(['sender', 'owner'])).toThrow('not enabled for this agent session')
+  expect(check(['sender', 'owner'])).toThrow(
+    'You are not allowed to use this Tencent account binding',
+  )
+})
+
+test('keeps the selection message for an account the conversation did not select', () => {
+  expect(() => assertCnAgentAccess(binding, [], ['sender'], 'denied', 'Tencent')).toThrow(
+    'This Tencent account is not enabled for this agent session',
+  )
 })

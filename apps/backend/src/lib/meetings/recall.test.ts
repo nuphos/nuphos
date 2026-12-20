@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { config } from '@/config'
 
-import { createMeetingBot, leaveMeeting, meetingBotStatus } from './recall'
+import {
+  createMeetingBot,
+  leaveMeeting,
+  meetingBotStatus,
+  meetingDurationFromStatusChanges,
+} from './recall'
 
 const realFetch = globalThis.fetch
 const realMeetings = { ...config.meetings }
@@ -13,6 +18,7 @@ beforeEach(() => {
     region: 'us-west-2',
     webhookSecret: 'whsec_x',
     botsPerTeamPerDay: 20,
+    defaultMonthlyIncludedMinutes: 0,
   }
 })
 
@@ -173,6 +179,27 @@ describe('meetingBotStatus', () => {
     await expect(meetingBotStatus('bot')).resolves.toEqual({
       joined: false,
       last: { code: 'in_waiting_room', sub_code: null },
+      durationSeconds: 0,
     })
+  })
+
+  test('computes in-call duration from status_changes timestamps and ignores waiting-room time', () => {
+    const result = meetingDurationFromStatusChanges([
+      { code: 'joining_call', created_at: '2026-12-10T10:00:00.000Z' },
+      { code: 'in_waiting_room', created_at: '2026-12-10T10:00:10.000Z' },
+      { code: 'in_call_recording', created_at: '2026-12-10T10:02:00.000Z' },
+      { code: 'call_ended', created_at: '2026-12-10T10:17:30.000Z' },
+    ])
+
+    expect(result.joinedAt?.toISOString()).toBe('2026-12-10T10:02:00.000Z')
+    expect(result.durationSeconds).toBe(930)
+
+    expect(
+      meetingDurationFromStatusChanges([
+        { code: 'joining_call', created_at: '2026-12-10T10:00:00.000Z' },
+        { code: 'in_waiting_room', created_at: '2026-12-10T10:00:10.000Z' },
+        { code: 'call_ended', created_at: '2026-12-10T10:05:00.000Z' },
+      ]),
+    ).toEqual({ durationSeconds: 0 })
   })
 })

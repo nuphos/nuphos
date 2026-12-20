@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -118,9 +123,9 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
         }
     }
     state.failure?.let { reason ->
-        AlertDialog(onDismissRequest = state::dismissFailure, title = { Text(stringResource(R.string.chats_new_group_failed_title)) },
+        NuphosAlertDialog(onDismissRequest = state::dismissFailure, title = { Text(stringResource(R.string.chats_new_group_failed_title)) },
             text = { Text(stringResource(R.string.chats_new_group_failed_body, reason).trim()) },
-            confirmButton = { TextButton(onClick = state::dismissFailure) { Text(stringResource(R.string.chat_ok)) } })
+            confirmButton = { NuphosDialogButton(onClick = state::dismissFailure) { Text(stringResource(R.string.chat_ok)) } })
     }
 }
 
@@ -130,20 +135,14 @@ fun NewGroupChatSheet(onCreated: (String) -> Unit, onDismiss: () -> Unit) {
  */
 @Composable
 internal fun GroupedSheetBar(title: String, tag: String, creating: Boolean, canCreate: Boolean = true, onCancel: () -> Unit, onCreate: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(Grouped.barHeight).padding(horizontal = Grouped.margin)) {
-        GlassButton(Modifier.align(Alignment.CenterStart).height(Grouped.control).testTag("$tag-cancel"), CircleShape, onCancel, enabled = !creating) {
-            Text(stringResource(R.string.cancel), Modifier.padding(horizontal = 16.dp), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
-        }
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 96.dp), maxLines = 1,
-            overflow = TextOverflow.Ellipsis, style = IosText.headline, color = MaterialTheme.colorScheme.onSurface)
-        Box(Modifier.align(Alignment.CenterEnd).height(Grouped.control), contentAlignment = Alignment.Center) {
+    NuphosSheetHeader(
+        title = title,
+        leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onCancel, Modifier.testTag("$tag-cancel"), enabled = !creating) },
+        actions = {
             if (creating) Box(Modifier.padding(horizontal = 16.dp).testTag("$tag-creating")) { Spinner() }
-            else GlassButton(Modifier.height(Grouped.control).testTag("$tag-create"), CircleShape, onCreate, enabled = canCreate) {
-                Text(stringResource(R.string.chats_new_bot_create), Modifier.padding(horizontal = 16.dp), style = IosText.headline,
-                    color = MaterialTheme.colorScheme.onSurface)
-            }
-        }
-    }
+            else NuphosSheetTextAction(stringResource(R.string.chats_new_bot_create), onCreate, Modifier.testTag("$tag-create"), enabled = canCreate, emphasized = true)
+        },
+    )
 }
 
 /** A name's row: a plain field with its placeholder, as a TextField in a List. */

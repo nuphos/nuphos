@@ -92,8 +92,9 @@ pages above rather than guessing; an unknown one fails with `Tool … not found`
 
 The body field differs by tool: `GMAIL_REPLY_TO_THREAD` takes `message_body`, while
 `GMAIL_SEND_EMAIL` and `GMAIL_CREATE_EMAIL_DRAFT` take `body`. An argument a tool does not
-declare, or a send or reply with no body text, is refused with a 400 that lists the accepted
-names, so read the error and resend instead of assuming the mail went out.
+declare is refused with a 400 that lists the accepted names, and a send or reply with no body
+text and no attachment is refused with 400 `empty_mail_body`, so read the error and resend
+instead of assuming the mail went out.
 
 Each prints `{"successful":…,"data":…,"error":…}`. Only `GMAIL_*`,
 `GOOGLEDRIVE_*`, `GOOGLESHEETS_*`, `GOOGLEDOCS_*`, `GOOGLESLIDES_*` and Google Calendar event tools run. Permanent mail deletion is refused (trash

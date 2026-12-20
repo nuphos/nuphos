@@ -167,4 +167,10 @@
     <string name="shell_use_recovery_code">복구 코드 사용</string>
     <string name="shell_use_authenticator">인증 앱 사용</string>
     <string name="shell_verifying">확인 중…</string>
+    <string name="shell_auth_mfa_invalid">유효하지 않은 코드입니다. 확인하고 다시 시도하세요.</string>
+    <string name="shell_auth_mfa_too_many">잘못된 코드가 너무 많습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="shell_two_factor_recovery_body">2단계 인증을 켤 때 저장한 복구 코드 중 하나를 입력하세요.</string>
+    <string name="shell_step_up_title">본인 확인</string>
+    <string name="shell_step_up_body">계속하려면 인증 앱의 코드를 입력하세요.</string>
+    <string name="shell_step_up_continue">계속</string>
 </resources>

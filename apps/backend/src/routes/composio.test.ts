@@ -169,6 +169,19 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
       }),
     )
   }
+  if (path === '/tools/GMAIL_SCHEMA_DOWN') {
+    return Promise.resolve(Response.json({ error: { message: 'down' } }, { status: 500 }))
+  }
+  if (method === 'GET' && path.startsWith('/tools/')) {
+    // Every other tool declares the arguments these tests send.
+    const names = ['query', 'subject', 'body', 'comment', 'message_id', 'to', 'attachment']
+
+    return Promise.resolve(
+      Response.json({
+        input_parameters: { properties: Object.fromEntries(names.map((n) => [n, {}])) },
+      }),
+    )
+  }
   if (method === 'GET') return Promise.resolve(Response.json({ status: accountStatus }))
   if (method === 'DELETE') return Promise.resolve(Response.json({ success: true }))
   if (path === '/tools/execute/GOOGLECALENDAR_GET_CURRENT_USER') {
@@ -540,6 +553,17 @@ describe('agents running tools through Composio', () => {
     expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
   })
 
+  test('a tool whose declared arguments cannot be fetched is not run', async () => {
+    const res = await execute(await turn('owner', true), {
+      tool: 'GMAIL_SCHEMA_DOWN',
+      arguments: { query: 'x' },
+    })
+
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({ code: 'tool_schema_unavailable' })
+    expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
   test('a reply with message_body runs', async () => {
     const res = await execute(await turn('owner', true), {
       tool: 'GMAIL_REPLY_TO_THREAD',
@@ -547,6 +571,25 @@ describe('agents running tools through Composio', () => {
     })
 
     expect(res.status).toBe(200)
+  })
+
+  test('a send or reply with an attachment runs without body text', async () => {
+    const token = await turn('owner', true)
+    const attachment = { name: 'report.pdf', mimetype: 'application/pdf', s3key: 'k1' }
+    const send = await execute(token, {
+      tool: 'GMAIL_SEND_EMAIL',
+      arguments: { to: 'a@b.test', attachment },
+    })
+    const reply = await execute(token, {
+      tool: 'GMAIL_REPLY_TO_THREAD',
+      arguments: { thread_id: 't1', recipient_email: 'a@b.test', attachment },
+    })
+
+    expect(send.status).toBe(200)
+    expect(reply.status).toBe(200)
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/')).map((r) => r.path)).toEqual(
+      ['/tools/execute/GMAIL_SEND_EMAIL', '/tools/execute/GMAIL_REPLY_TO_THREAD'],
+    )
   })
 
   test('a direct OAuth account of the same member never takes part in execute', async () => {
@@ -765,7 +808,7 @@ describe('agents running Microsoft tools through Composio', () => {
     saved.push(connection('someone', 'outlook', 'ca_someone'))
     const res = await execute(await turn('owner', true), {
       tool: 'OUTLOOK_SEND_EMAIL',
-      arguments: { subject: 'hi' },
+      arguments: { subject: 'hi', body: 'hello' },
     })
 
     expect(res.status).toBe(200)
@@ -777,11 +820,45 @@ describe('agents running Microsoft tools through Composio', () => {
         body: {
           connected_account_id: 'ca_mail',
           user_id: `${TEAM}:owner`,
-          arguments: { subject: 'hi' },
+          arguments: { subject: 'hi', body: 'hello' },
           version: 'latest',
         },
       },
     ])
+  })
+
+  test('a reply or send without body text is refused for every mail tool, Outlook included', async () => {
+    const token = await turn('owner', true)
+
+    for (const [tool, field] of [
+      ['OUTLOOK_SEND_EMAIL', 'body'],
+      ['OUTLOOK_REPLY_EMAIL', 'comment'],
+      ['OUTLOOK_REPLY_ALL', 'comment'],
+    ] as const) {
+      const res = await execute(token, { tool, arguments: { message_id: 'm1', [field]: ' ' } })
+
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ code: 'empty_mail_body' })
+    }
+    expect(requests.some((r) => r.path.startsWith('/tools/execute/'))).toBe(false)
+  })
+
+  test('an Outlook send or reply with an attachment runs without body text', async () => {
+    const token = await turn('owner', true)
+    const attachment = { name: 'report.pdf', mimetype: 'application/pdf', s3key: 'k1' }
+
+    for (const tool of ['OUTLOOK_SEND_EMAIL', 'OUTLOOK_REPLY_EMAIL', 'OUTLOOK_REPLY_ALL']) {
+      const res = await execute(token, { tool, arguments: { message_id: 'm1', attachment } })
+
+      expect(res.status).toBe(200)
+    }
+    expect(requests.filter((r) => r.path.startsWith('/tools/execute/')).map((r) => r.path)).toEqual(
+      [
+        '/tools/execute/OUTLOOK_SEND_EMAIL',
+        '/tools/execute/OUTLOOK_REPLY_EMAIL',
+        '/tools/execute/OUTLOOK_REPLY_ALL',
+      ],
+    )
   })
 
   test('a tool of a Microsoft provider the member has not connected is a 404', async () => {

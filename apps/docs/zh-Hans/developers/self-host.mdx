@@ -69,13 +69,21 @@ Docker Compose 这套组合仅供开发使用。它只监听 `127.0.0.1`，并�
 
 ## 连接各个 App
 
-- **桌面版和 iOS：** 在登录界面上选择**自托管？设置 API 端点**。
+- **桌面版和 iOS：** 在登录界面上选择**自托管？设置 API 端点**。桌面版需要后端 v0.145.5 或更高版本。后端较旧时，桌面版会持续向它查询变更（最多每 30 秒一次），Bot 聊天也会退回轮询。
 - **Android：** 在欢迎界面上选择**服务器设置**，并输入你后端的 HTTPS 地址。自托管环境下的 Android App 不会收到推送通知，只有本地通知。
 - **CLI：** 把 `NUPHOS_API_URL` 设为你后端的地址。请见[CLI](/zh-Hans/developers/cli#环境变量)。
 
 ## 实时语音通话
 
 只要你的后端配置了 Gemini API 密钥，桌面版和 iOS App 就能与对话中的 Agent 进行实时语音通话。你的后端会用这个密钥签发短期有效的 Gemini Live API 令牌，通话音频从 App 直接传到 Google，并由 Google 向这个密钥所属的项目计费。你可以限制每个团队每月可通话的分钟数。这个上限以最多五分钟为一个区块来计算分钟数，详见[语音分钟数](/zh-Hans/billing#语音分钟数)。各份指南都列出了相关设置。
+
+## 通过 WebRTC 的远程桌面
+
+电脑的桌面会通过你后端的 WebSocket 流传给观看者。配置了 STUN 或 TURN 服务器之后，观看者和电脑会改用 WebRTC 点对点连接；防火墙挡住直接连接时，则通过 TURN 中继。即使经过中继，画面也全程端到端加密。WebRTC 连不上时，观看者会自动留在 WebSocket 流上。Docker Compose 指南用 `--profile turn` 运行 coturn 中继；使用 Helm 或 Railway 时，请在观看者和电脑都能访问的主机上自行运行一个。Docker Compose、Helm 和 Railway 指南都列出了相关设置。
+
+要观察发布情况时，后端会把每条流的信令计入 OpenTelemetry 计数器 `desktop.webrtc.signals`（需设置 `OTEL_ENABLED`），按 `kind` 和 `from` 区分。`backend` 的 `config` 与 `unsupported` 相比，可看出有多少流能使用 WebRTC；`viewer` 的 `answer` 则显示其中有多少真正建立了连接。画面之后是否真的通过 WebRTC 传来，或观看者退回了 WebSocket 流，只有观看者知道。
+
+在有桌面池的 Linux 电脑上，`nuphos agent` 用 OpenH264 Video Codec provided by Cisco Systems, Inc. 编码画面。它会从 Cisco 下载一次 Cisco 自己构建的 OpenH264 2.7.0，存进它的数据目录，并在每次使用前比对固定的 SHA-256。还没有相符的版本之前，桌面会留在 WebSocket 流上。在它的环境中设置 `NUPHOS_OPENH264=off`，就永远不会下载或使用它。Cisco 对这个版本的许可条款附在 `rtc-host` 程序旁的 `rtc-host-LICENSES.txt`。
 
 ## 云账号
 

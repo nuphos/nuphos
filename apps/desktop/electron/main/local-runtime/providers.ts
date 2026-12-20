@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
+import { DSH_PROFILE_PATCH, dshSignedIn } from '../../../../runtime/image/dsh-auth.mjs'
 import { minimaxSignedIn } from '../../../../runtime/image/minimax-auth.mjs'
 
 import type { LocalAgentProvider } from '../../../src/api/local-agent-providers.ts'
@@ -92,6 +93,12 @@ export async function homeLogin(
 
   // mcode writes its file while it waits for approval too: only its own state says it is a login.
   if (provider === 'minimax') return minimaxSignedIn(await readFile(full, 'utf8').catch(() => ''))
+  // DSH's login only counts for the route its profile takes, which may be another one's.
+  if (provider === 'dsh')
+    return dshSignedIn(
+      await readFile(full, 'utf8').catch(() => ''),
+      await readFile(path.join(agentHome, '.dsh', DSH_PROFILE_PATCH), 'utf8').catch(() => null),
+    )
   const found = await stat(full).catch(() => null)
 
   return Boolean(found?.isFile() && found.size > 2)

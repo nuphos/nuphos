@@ -180,3 +180,22 @@ test('a Box its plan will not start pauses the Trigger with the plan’s reason'
     "Paused after 3 runs in a row failed. Your team's free cloud computer has used its 50 hours this month. Then turn the Trigger back on.",
   )
 })
+
+// An agent CLI below the version its computer requires fails every fire until someone updates it.
+test('an agent CLI too old to run counts as a lasting failure', async () => {
+  const tooOld = new AppError(
+    409,
+    'runtime_not_installed',
+    'Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again.',
+  )
+
+  for (let run = 0; run < PAUSE_AFTER_FAILED_RUNS; run++)
+    await recordFailedFires(tooOld, fire, deps)
+  expect(row.enabled).toBe(false)
+  expect(row.executionAuthorizationError).toBe(
+    'Paused after 3 runs in a row failed. Claude Code 2.1.318 is too old to run here. Update Claude Code to 2.1.326 or newer, then try again. Then turn the Trigger back on.',
+  )
+  expect(alerts).toEqual([
+    { title: 'Trigger paused', body: `Hourly report: ${row.executionAuthorizationError}` },
+  ])
+})

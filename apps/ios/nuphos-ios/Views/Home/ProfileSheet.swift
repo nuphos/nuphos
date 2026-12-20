@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 
 /// Account and app preferences behind the home avatar. Account options own
-/// profile editing and sign-out; workspace switching stays in the toolbar.
+/// profile editing and sign-out; the Team section at the top switches teams.
 struct ProfileSheet: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +18,9 @@ struct ProfileSheet: View {
     @State private var editing = false
     @State private var showAppIcons = false
     @State private var showTwoFactor = false
+    @State private var showTeamSetup = false
+    @State private var showTeamSwitcher = false
+    @State private var showTeamDetail = false
     @State private var privacyError: String?
     @AppStorage(Whisper.promptKey) private var whisperPrompt = Whisper.defaultPrompt
 
@@ -32,8 +35,11 @@ struct ProfileSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                if let store { teamSection(store) }
+
                 Section("Signed-in accounts") {
-                    SavedAccountsView(allowAdding: true, editProfile: { editing = true })
+                    SavedAccountsView(allowAdding: true, compact: true, editProfile: { editing = true })
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                 }
                 .listRowBackground(Theme.surface)
 
@@ -175,6 +181,23 @@ struct ProfileSheet: View {
             .navigationDestination(isPresented: $showTwoFactor) { twoFactor }
             .onAppear { if openTwoFactor { showTwoFactor = true } }
             .sheet(isPresented: $editing) { EditProfileSheet(user: currentUser) }
+            .sheet(isPresented: $showTeamSetup) {
+                if let store { WorkspaceSetupSheet().environment(store) }
+            }
+            .sheet(isPresented: $showTeamSwitcher) {
+                if let store {
+                    TeamSwitchSheet(store: store, onSwitched: { dismiss() })
+                        .presentationDetents([.height(TeamSwitchSheet.fittedHeight(teamCount: store.teams.count)), .large])
+                        .presentationDragIndicator(.visible)
+                }
+            }
+            // Creating or joining a team from Account or from the switcher lands on Home too.
+            .onChange(of: store?.selectedTeam?.id) { _, _ in
+                if showTeamSwitcher || showTeamSetup { dismiss() }
+            }
+            .navigationDestination(isPresented: $showTeamDetail) {
+                if let store, let team = store.selectedTeam { TeamDetailView(store: store, team: team) }
+            }
             // Once as the page appears: the plan and account details are read here, nowhere else.
             .task { await session.refreshUser() }
             #if os(iOS)
@@ -191,6 +214,44 @@ struct ProfileSheet: View {
 
         }
         .tint(Theme.heading)
+    }
+
+    /// The team the Home screen shows, as one row that opens its detail page, and beneath it either
+    /// Switch team, whose sheet lists the teams and Create or join team. A team-less account sees
+    /// only Create or join.
+    @ViewBuilder
+    private func teamSection(_ store: AgentStore) -> some View {
+        Section("Team") {
+            if let team = store.selectedTeam {
+                Button { showTeamDetail = true } label: { teamRow(team) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("team-current")
+                Button { showTeamSwitcher = true } label: {
+                    Label { Text("Switch team") } icon: { LucideIcon("arrow-left-right") }
+                }
+                .accessibilityIdentifier("team-switch")
+            } else {
+                Button { showTeamSetup = true } label: {
+                    Label { Text("Create or join team") } icon: { LucideIcon("plus") }
+                }
+                .accessibilityIdentifier("team-setup")
+            }
+        }
+        .listRowBackground(Theme.surface)
+    }
+
+    /// Laid out like the Integrations rows (default list height and insets) so the sections match.
+    private func teamRow(_ team: Team) -> some View {
+        HStack {
+            Label {
+                Text(team.name).foregroundStyle(Theme.heading)
+            } icon: {
+                TeamAvatar(team: team, size: 24)
+            }
+            Spacer(minLength: 0)
+            LucideIcon("chevron-right", size: 16).foregroundStyle(Theme.muted)
+        }
+        .contentShape(Rectangle())
     }
 
     private var versionLabel: String {
@@ -290,5 +351,108 @@ private struct EditProfileSheet: View {
             defer { saving = false }
             do { try await session.setAvatar(image) } catch { self.error = error.localizedDescription }
         }
+    }
+}
+
+/// The bottom sheet behind the Team row: every team to switch to, and Create or join.
+private struct TeamSwitchSheet: View {
+    let store: AgentStore
+    /// Picking a team also closes Account behind this sheet.
+    var onSwitched: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @State private var showSetup = false
+
+    /// A medium detent that hugs the rows: title bar, one 44pt row per team, the Create or join
+    /// row, and the section gaps. It stays draggable to large.
+    static func fittedHeight(teamCount: Int) -> CGFloat {
+        min(CGFloat(teamCount) * 44 + 44 + 140, 560)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(store.teams) { team in
+                        let current = store.selectedTeam?.id == team.id
+                        Button {
+                            store.select(team: team)
+                            dismiss()
+                            onSwitched()
+                        } label: {
+                            HStack(spacing: 12) {
+                                TeamSelectionLabel(team: team)
+                                if current {
+                                    LucideIcon("check").accessibilityHidden(true)
+                                }
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .accessibilityIdentifier("team-option-\(team.id)")
+                        .accessibilityAddTraits(current ? .isSelected : [])
+                    }
+                }
+                .listRowBackground(Theme.surface)
+
+                Section {
+                    Button { showSetup = true } label: {
+                        Label { Text("Create or join team") } icon: { LucideIcon("plus") }
+                            .frame(minHeight: 44)
+                    }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .accessibilityIdentifier("team-setup")
+                }
+                .listRowBackground(Theme.surface)
+            }
+            .listSectionSpacing(.compact)
+            .contentMargins(.top, 4, for: .scrollContent)
+            .environment(\.defaultMinListRowHeight, 44)
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas)
+            .navigationTitle("Switch team")
+            .navigationBarTitleDisplayMode(.inline)
+            // Creating or joining a team switches to it: the switcher has nothing left to offer.
+            .onChange(of: store.selectedTeam?.id) { _, _ in dismiss() }
+            .sheet(isPresented: $showSetup) { WorkspaceSetupSheet().environment(store) }
+        }
+        .tint(Theme.heading)
+        .accessibilityIdentifier("team-switcher")
+    }
+}
+
+/// The current team's own page: its members and anything else that belongs to the team.
+private struct TeamDetailView: View {
+    let store: AgentStore
+    let team: Team
+    @State private var showMembers = false
+
+    var body: some View {
+        List {
+            Section {
+                TeamSelectionLabel(team: team)
+                    .frame(minHeight: 52)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("team-detail-header")
+            }
+            .listRowBackground(Theme.surface)
+            Section {
+                Button { showMembers = true } label: {
+                    Label { Text("Team members") } icon: { LucideIcon("users") }
+                        .frame(minHeight: 36)
+                }
+                .accessibilityIdentifier("team-members")
+            }
+            .listRowBackground(Theme.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.canvas)
+        .navigationTitle(Text(verbatim: team.name))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showMembers, onDismiss: { Task { await store.loadTeams() } }) {
+            TeamMembersSheet(store: store, team: team)
+        }
+        .accessibilityIdentifier("team-detail")
     }
 }

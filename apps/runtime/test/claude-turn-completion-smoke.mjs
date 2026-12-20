@@ -367,6 +367,75 @@ test('a prompt folded into a task-notification turn fails there on a usage limit
   assert.equal(h.settled[0].message, `Internal error: ${usageLimit.message.content[0].text}`)
 })
 
+test('an answer that quotes the sign-in prompt is not a sign-out', async (t) => {
+  const h = harness(t)
+  const text = 'The log has no 401 and no `Please run /login`.'
+
+  await h.emit({
+    type: 'assistant',
+    message: {
+      id: 'msg-quote',
+      model: 'claude-sonnet-5-5',
+      role: 'assistant',
+      usage: result().usage,
+      content: [{ type: 'text', text }],
+      stop_reason: 'end_turn',
+    },
+    parent_tool_use_id: null,
+    uuid: randomUUID(),
+    session_id: 'test-session',
+  })
+  await h.emit(result('original', { result: text }))
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].stopReason, 'end_turn')
+})
+
+test('a signed-out turn still asks the client to sign in', async (t) => {
+  const h = harness(t)
+  const text = 'Not logged in · Please run /login'
+
+  await h.emit({
+    type: 'assistant',
+    error: 'authentication_failed',
+    message: {
+      id: 'msg-login',
+      model: '<synthetic>',
+      role: 'assistant',
+      usage: result().usage,
+      content: [{ type: 'text', text }],
+      stop_reason: 'stop_sequence',
+    },
+    parent_tool_use_id: null,
+    uuid: randomUUID(),
+    session_id: 'test-session',
+  })
+  await h.emit(
+    result('original', {
+      is_error: true,
+      result: text,
+      stop_reason: 'stop_sequence',
+      terminal_reason: 'api_error',
+    }),
+  )
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].code, -32000)
+})
+
+test('an error result that asks to sign in fails the turn as a sign-out', async (t) => {
+  const h = harness(t)
+
+  await h.emit(
+    result('original', {
+      is_error: true,
+      result: 'Not logged in · Please run /login',
+      stop_reason: 'stop_sequence',
+      terminal_reason: 'api_error',
+    }),
+  )
+  await until(() => h.settled.length === 1)
+  assert.equal(h.settled[0].code, -32000)
+})
+
 test('a prompt folded into a task-notification turn completes with its result', async (t) => {
   const h = harness(t)
 

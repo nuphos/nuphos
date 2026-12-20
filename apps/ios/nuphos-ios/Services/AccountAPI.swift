@@ -45,9 +45,21 @@ enum AccountAPI {
                 }
             default: break
             }
-            throw NuphosAPI.Failure.http(response.statusCode, message: error?["message"] as? String)
+            let message = error?["message"] as? String
+            throw NuphosAPI.Failure.http(response.statusCode, message: signInErrorText(code: error?["code"] as? String) ?? message)
         }
         return try JSONDecoder().decode(T.self, from: data.isEmpty ? Data("{}".utf8) : data)
+    }
+
+    /// Sign-in refusals the app words itself, by the backend's code; any other
+    /// error shows the backend's own (English) message.
+    static func signInErrorText(code: String?) -> String? {
+        switch code {
+        case "invalid_mfa_code": String(localized: "That code is not valid. Check it and try again.")
+        case "mfa_too_many_attempts": String(localized: "Too many wrong codes. Wait a while, then try again.")
+        case "mfa_challenge_expired": String(localized: "This sign-in has expired. Sign in again.")
+        default: nil
+        }
     }
 
     /// `GET /auth/sessions`: the account's sign-ins.

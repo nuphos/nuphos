@@ -69,7 +69,7 @@ class BotPinsFixtureDeviceTest {
                     }
                     """{"entries":${entries.compact},"revision":$revision}"""
                 }
-                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Fixture","status":"active","kind":"managed"}]}"""
+                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Fixture","status":"active","kind":"external"}]}"""
                 path == "/agent/conversations" && request.url.queryParameter("kind") == "channel" && request.url.queryParameter("scope") == "mine" -> rows
                 path == "/agent/conversations" -> """{"conversations":[],"hasMore":false}"""
                 else -> "{}"

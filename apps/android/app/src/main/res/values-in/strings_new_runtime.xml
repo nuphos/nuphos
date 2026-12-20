@@ -7,7 +7,6 @@
     <string name="new_runtime_name">Nama runtime</string>
     <string name="new_runtime_name_taken">Runtime lain di komputer ini sudah memakai nama ini.</string>
     <string name="new_runtime_name_help">Cara runtime ini ditampilkan di komputer dan saat memilih runtime untuk agen.</string>
-    <string name="new_runtime_ask_owner">Belum ada runtime. Minta pemiliknya untuk menambahkan.</string>
     <string name="new_runtime_install">Belum ada runtime. Pasang Claude Code atau Codex di %1$s lalu masuk.</string>
     <string name="new_runtime_request_failed">Permintaan runtime tidak dapat dikonfirmasi. Coba lagi.</string>
 </resources>

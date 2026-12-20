@@ -16,6 +16,14 @@ import { SHIM_SOURCES } from './prepare.mjs'
 
 const ENTRY = 'node_modules/adapter/index.js'
 
+/** Each source as a file of its own name under `dir`, in its own subdirectory where it has one. */
+function sources(dir, files) {
+  for (const file of files) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true })
+    writeFileSync(join(dir, file), `// ${file}`)
+  }
+}
+
 function staged(manifest) {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-'))
 
@@ -51,7 +59,7 @@ test('no manifest, no openab or a missing adapter entry is missing', () => {
 test('the stamp follows the pins and patches in the staging sources', () => {
   const dir = mkdtempSync(join(tmpdir(), 'stamp-'))
 
-  for (const file of STAMP_SOURCES) writeFileSync(join(dir, file), `// ${file}`)
+  sources(dir, STAMP_SOURCES)
   const before = bundleStamp(dir)
 
   assert.equal(bundleStamp(dir), before)
@@ -69,7 +77,7 @@ test('the stamp follows the runtime image adapters it stages', () => {
   // Two levels deep, like apps/runtime/image: the attachment program sits in the backend.
   const runtimeDir = join(mkdtempSync(join(tmpdir(), 'runtime-')), 'runtime', 'image')
 
-  for (const file of STAMP_SOURCES) writeFileSync(join(dir, file), `// ${file}`)
+  sources(dir, STAMP_SOURCES)
   for (const file of RUNTIME_SOURCES) {
     mkdirSync(dirname(join(runtimeDir, file)), { recursive: true })
     writeFileSync(join(runtimeDir, file), `// ${file}`)
@@ -125,7 +133,7 @@ test('a staged module is staged with everything it imports', () => {
 test('desktop and login source changes invalidate a previously staged bundle', () => {
   const dir = mkdtempSync(join(tmpdir(), 'desktop-stamp-'))
   const runtimeDir = join(mkdtempSync(join(tmpdir(), 'login-stamp-')), 'runtime', 'image')
-  for (const file of STAMP_SOURCES) writeFileSync(join(dir, file), `// ${file}`)
+  sources(dir, STAMP_SOURCES)
   for (const file of RUNTIME_SOURCES) {
     mkdirSync(dirname(join(runtimeDir, file)), { recursive: true })
     writeFileSync(join(runtimeDir, file), `// ${file}`)

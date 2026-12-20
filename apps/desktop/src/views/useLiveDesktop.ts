@@ -109,6 +109,7 @@ export function useLiveDesktop(
               noRtcRef.current = true
               closed()
             },
+            { streamId: id },
           )
           releaseRef.current = listenInput(picture, rtc, () => holdingRef.current)
           channel.opened = () => rtc?.hello()

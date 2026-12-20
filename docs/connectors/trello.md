@@ -31,9 +31,10 @@ hosted authorization. The consent screen determines the grant; the catalog of
 available tools is not evidence of permission to use all of them. Trello's board
 membership and token permissions still apply.
 
-The binding starts with an allow-list containing only the authorizing member.
-Administrators can explicitly change that list in the connector's access editor.
-An allowed member must also select the binding in the agent's credential picker.
+The binding starts as the authorizing member's personal connector, unless the
+connect request shares it with the team. Only that member can switch it between
+personal and shared.
+A member who can use it must also select the binding in the agent's credential picker.
 New sessions leave Trello unselected. A shared session's execution actor and any
 exchanged-token limits are checked for every operation.
 

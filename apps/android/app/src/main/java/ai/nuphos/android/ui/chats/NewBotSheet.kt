@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -53,14 +56,16 @@ internal fun NewBotSheet(
     LaunchedEffect(Unit) { nameFocus.requestFocus() }
     val latestCreating by rememberUpdatedState(creating)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || !latestCreating })
-    ModalBottomSheet(onDismissRequest = { if (!creating) onDismiss() }, sheetState = sheet, modifier = Modifier.testTag("new-bot-sheet")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onDismiss, enabled = !creating) { Text(stringResource(R.string.cancel)) }
-            Text(stringResource(R.string.chats_new_bot), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            TextButton(onClick = { onCreate(name.trim(), face.removeSuffix(".svg")) }, enabled = valid && !creating && creationAllowed) {
-                if (creating) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.chats_new_bot_create))
-            }
-        }
+    ModalBottomSheet(onDismissRequest = { if (!creating) onDismiss() }, sheetState = sheet, dragHandle = null, modifier = Modifier.testTag("new-bot-sheet")) {
+        NuphosSheetHeader(
+            title = stringResource(R.string.chats_new_bot),
+            leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, enabled = !creating) },
+            actions = {
+                if (creating) Box(Modifier.padding(horizontal = 16.dp)) { CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) }
+                else NuphosSheetTextAction(stringResource(R.string.chats_new_bot_create), { onCreate(name.trim(), face.removeSuffix(".svg")) },
+                    enabled = valid && creationAllowed, emphasized = true)
+            },
+        )
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BotFace(face, 88.dp)
