@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
-import { botInstructions } from '@/lib/agent/bot-instructions'
+import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
 import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
-import { BOT_PERSONAS, botPersonaState, rewriteBotPersona } from '@/lib/agent/bot-persona'
+import { BOT_PERSONAS, botPersonaFit, botPersonaState } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { startConversationTurn } from '@/lib/agent/conversation-turn'
@@ -111,12 +111,24 @@ agent.post('/bot-persona', async (c) => {
   await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions, persona } = body.data
 
-  if (!persona) return c.json({ current: botPersonaState(instructions) })
+  // `overBy` is how many characters each personality would put past the limit; 0 fits.
+  if (!persona) {
+    const overBy = Object.fromEntries(
+      BOT_PERSONAS.map((next) => [next, botPersonaFit(instructions, next).overBy]),
+    )
 
-  const rewritten = rewriteBotPersona(instructions, persona)
+    return c.json({ current: botPersonaState(instructions), overBy })
+  }
 
-  if (!botInstructions.safeParse(rewritten).success)
-    throw new AppError(400, 'invalid_request', 'The instructions are too long for this personality')
+  const { rewritten, length, overBy } = botPersonaFit(instructions, persona)
+
+  if (overBy > 0)
+    throw new AppError(
+      400,
+      'invalid_request',
+      `The instructions are too long for this personality: ${length} characters, ${overBy} over the ${BOT_INSTRUCTIONS_LIMIT} limit`,
+      { limit: BOT_INSTRUCTIONS_LIMIT, length, overBy },
+    )
 
   return c.json({ current: persona, instructions: rewritten })
 })

@@ -53,12 +53,15 @@ export function BotPersonaField({
   onChange,
   disabled,
   note,
+  overBy = {},
 }: {
   value: BotPersonaValue | null
   onChange: (persona: BotPersona) => void
   disabled?: boolean
   /** Extra line under the description of the chosen style. */
   note?: string
+  /** Characters each style would put past the instructions limit; those styles cannot be picked. */
+  overBy?: Partial<Record<BotPersona, number>>
 }) {
   const labelId = useId()
   const selectId = useId()
@@ -66,7 +69,11 @@ export function BotPersonaField({
     ...PERSONAS.map((persona) => ({
       value: persona,
       label: label(persona),
-      description: description(persona),
+      description:
+        persona !== value && (overBy[persona] ?? 0) > 0
+          ? t('Too long: {count} characters over the limit.', { count: overBy[persona] ?? 0 })
+          : description(persona),
+      disabled: persona !== value && (overBy[persona] ?? 0) > 0,
     })),
     ...(value === 'custom'
       ? [{ value: 'custom', label: label('custom'), description: description('custom') }]

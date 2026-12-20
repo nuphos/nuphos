@@ -5169,6 +5169,7 @@
   "Too large to open": "大きすぎて開けません",
   "Too large to preview": "大きすぎてプレビューできません",
   "Too late to take this message back": "このメッセージはもう取り消せません",
+  "Too long: {count} characters over the limit.": "長すぎます：上限を {count} 文字超えています。",
   "Too small for the new computer": "新しいコンピュータには小さすぎます",
   "Tools": "ツール",
   "Total": "合計",

@@ -5169,6 +5169,7 @@
   "Too large to open": "檔案過大，無法開啟",
   "Too large to preview": "檔案過大，無法預覽",
   "Too late to take this message back": "已來不及收回此訊息",
+  "Too long: {count} characters over the limit.": "太長：超出上限 {count} 個字元。",
   "Too small for the new computer": "不足以容納新電腦",
   "Tools": "工具",
   "Total": "總計",
