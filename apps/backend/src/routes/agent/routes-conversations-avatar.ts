@@ -6,11 +6,7 @@ import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instruc
 import { BOT_PERSONAS, botPersonaFit, botPersonaState } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
-import {
-  getReadableConversation,
-  setConversationAvatar,
-  updateBotSelf,
-} from '@/lib/agent/db'
+import { getReadableConversation, setConversationAvatar, updateBotSelf } from '@/lib/agent/db'
 import { leaveChats, setBotPublic } from '@/lib/agent/db/bot-membership'
 import {
   validateRequestedAgentRuntime,
