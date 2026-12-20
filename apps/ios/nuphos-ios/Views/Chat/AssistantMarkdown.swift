@@ -412,7 +412,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
 }
 
 /// Offers Add reaction first in the selection menu where the message can take
-/// one, as a channel post's menu offers it, then Read aloud on a finished reply.
+/// one, as a channel post's menu offers it, and Read aloud after the system's
+/// entries on a finished reply: a third entry ahead of Copy pushes Copy off the
+/// menu's first page.
 private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var addReaction: (() -> Void)?
     var readAloud: ReadAloudAction?
@@ -467,6 +469,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
         var leading: [UIMenuElement] = []
+        var trailing: [UIMenuElement] = []
         if addReaction != nil {
             leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
@@ -475,16 +478,16 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
         }
         if let readAloud {
             let reading = readAloud.isReading()
-            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+            trailing.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
                                     image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
                 readAloud.toggle()
             })
         }
-        guard !leading.isEmpty else {
+        guard !leading.isEmpty || !trailing.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        return UIMenu(children: leading + suggestedActions)
+        return UIMenu(children: leading + suggestedActions + trailing)
     }
 }
 #else
