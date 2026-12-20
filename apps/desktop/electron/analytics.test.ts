@@ -5,6 +5,7 @@ import type * as Analytics from './analytics.ts'
 
 const calls: string[] = []
 const exceptions: unknown[] = []
+const exceptionProperties: unknown[] = []
 let analytics: typeof Analytics
 
 before(async () => {
@@ -25,8 +26,9 @@ before(async () => {
 
           return Promise.resolve()
         }
-        captureException(error: unknown) {
+        captureException(error: unknown, _distinctId: string, properties?: unknown) {
           exceptions.push(error)
+          exceptionProperties.push(properties)
         }
       },
     },
@@ -129,4 +131,70 @@ test('a message line that looks like a frame is still redacted as message text',
   assert.ok(!String(sent.stack).includes(email), String(sent.stack))
   assert.match(String(sent.stack), /\n {4}at \[redacted_email\] said hi\n/)
   assert.match(String(sent.stack), /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
+})
+
+test('an email address in a stack frame is redacted, a package version is not', async () => {
+  const fresh = await freshAnalytics('frame-email')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics()
+  exceptions.length = 0
+
+  const error = new Error('request failed')
+  const pkg = '/app/node_modules/.pnpm/@scope+pkg@1.2.3_react@18.2.0/node_modules/pkg/index.js'
+
+  error.stack = [
+    'Error: request failed',
+    '    at load (https://cdn.example.com/u/someone@example.com/app.js:1:2)',
+    `    at get (${pkg}:3:4)`,
+  ].join('\n')
+  fresh.captureMainException(error)
+
+  const stack = String((exceptions[0] as Error).stack)
+
+  assert.ok(!stack.includes('someone@example.com'), stack)
+  assert.ok(stack.includes('[redacted_email]'), stack)
+  assert.ok(stack.includes(pkg), stack)
+})
+
+test('the properties sent with an exception are redacted too', async () => {
+  const fresh = await freshAnalytics('properties')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics()
+  exceptionProperties.length = 0
+
+  fresh.captureMainException(new Error('boom'), {
+    kind: 'uncaught_exception',
+    detail: `while loading ${fakeKey}`,
+    attempt: 2,
+  })
+
+  assert.deepEqual(exceptionProperties[0], {
+    kind: 'uncaught_exception',
+    detail: 'while loading [redacted_key]',
+    attempt: 2,
+  })
+})
+
+test('when the stack no longer holds the message, frames are found from the top', async () => {
+  const fresh = await freshAnalytics('message-not-found')
+
+  fresh.setMainAnalyticsEnabled(true)
+  fresh.initMainAnalytics()
+  exceptions.length = 0
+
+  const email = 'alice@example.com'
+  const error = new Error(`lookup failed for ${email}`)
+
+  // The message is changed after the error was created, so the stack header
+  // still holds the old one and the new message is not found in the stack.
+  error.message = 'request timed out'
+  fresh.captureMainException(error)
+
+  const stack = String((exceptions[0] as Error).stack)
+
+  assert.ok(!stack.includes(email), stack)
+  assert.ok(stack.startsWith('Error: request timed out\n'), stack)
+  assert.match(stack, /\n {4}at .*analytics\.test\.ts/, 'stack frames are kept')
 })
