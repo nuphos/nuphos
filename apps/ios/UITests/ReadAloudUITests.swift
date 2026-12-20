@@ -134,13 +134,15 @@ final class ReadAloudUITests: XCTestCase {
         let entry = app.descendants(matching: .any)
             .matching(NSPredicate(format: "\(kinds) AND label == %@", title)).firstMatch
         let any = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "\(kinds) AND (label == 'Read aloud' OR label == 'Stop reading' OR label == 'Copy')")).firstMatch
+            .matching(NSPredicate(format: "\(kinds) AND (label == 'Read aloud' OR label == 'Stop reading')")).firstMatch
+        // The selection menu opens on Copy, but Read aloud may be on a later page.
+        let copy = app.menuItems["Copy"].firstMatch
         for _ in 1...2 {
             let point = line == .top
                 ? reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12))
                 : reply.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 1)).withOffset(CGVector(dx: 0, dy: -12))
             point.press(forDuration: 1.2)
-            if any.waitForExistence(timeout: 3) { break }
+            if any.waitForExistence(timeout: 3) || copy.exists { break }
         }
         // The selection menu lists Read aloud after the system's entries, so it
         // can be on a later page of the menu; page on until it shows.
