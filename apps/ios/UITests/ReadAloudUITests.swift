@@ -24,9 +24,8 @@ final class ReadAloudUITests: XCTestCase {
     /// Idle replies show nothing below them. The menu starts and stops the
     /// reply, and the capsule's stop ends it too.
     func testTheMenuStartsAndStops() throws {
-        // The long reply keeps playing while the menu is paged to Stop reading.
-        launch("read-long")
-        let reply = text("Step 1.")
+        launch("read-en")
+        let reply = text("Here is the")
         XCTAssertTrue(reply.waitForExistence(timeout: 15))
         XCTAssertFalse(controlOutsideMenu.exists, "a control shows under the idle reply")
         XCTAssertFalse(bar.exists)
@@ -94,11 +93,11 @@ final class ReadAloudUITests: XCTestCase {
         let waits = { (range: ClosedRange<Int>) in range.map { "https://example.invalid/wait\($0)" } }
         launch("read-long", then: waits(1...20) + [link("read-en")] + waits(21...25) + [link("read-long")])
         let reply = text("Step 1.")
-        XCTAssertTrue(reply.waitForExistence(timeout: 40))
+        XCTAssertTrue(reply.waitForExistence(timeout: 15))
         try start(reply)
         XCTAssertTrue(text("Here is the").waitForExistence(timeout: 30), "the other Task did not open")
         XCTAssertFalse(bar.exists, "still reading after leaving the chat")
-        XCTAssertTrue(text("Step 1.").waitForExistence(timeout: 40), "the long reply did not open again")
+        XCTAssertTrue(text("Step 1.").waitForExistence(timeout: 15), "the long reply did not open again")
         XCTAssertFalse(bar.exists, "still reading after coming back")
     }
 
@@ -149,7 +148,7 @@ final class ReadAloudUITests: XCTestCase {
         // can be on a later page of the menu; page on until it shows.
         let next = app.descendants(matching: .any)
             .matching(NSPredicate(format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Next Page")).firstMatch
-        for _ in 1...5 where !entry.waitForExistence(timeout: 2) && next.exists {
+        for _ in 1...3 where !entry.waitForExistence(timeout: 1) && next.exists {
             next.tap()
         }
         return entry
@@ -157,8 +156,7 @@ final class ReadAloudUITests: XCTestCase {
 
     private func choose(_ title: String, on reply: XCUIElement, at line: Line = .top) {
         let item = menuItem(title, on: reply, at: line)
-        let shown = app.buttons.allElementsBoundByIndex.prefix(12).map(\.label) + app.menuItems.allElementsBoundByIndex.prefix(12).map(\.label)
-        XCTAssertTrue(item.exists, "the long-press menu does not offer \(title); showing \(shown)")
+        XCTAssertTrue(item.exists, "the long-press menu does not offer \(title)")
         item.tap()
     }
 
@@ -179,7 +177,7 @@ final class ReadAloudUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", fragment, fragment)).firstMatch
     }
 
-    private func waitGone(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
+    private func waitGone(_ element: XCUIElement, timeout: TimeInterval = 3) -> Bool {
         let expectation = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }

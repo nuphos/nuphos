@@ -20,7 +20,10 @@ extension EnvironmentValues {
 struct ReadAloudAction {
     /// The reply is being read now, so the entry stops it.
     var isReading: () -> Bool
-    var toggle: () -> Void
+    /// Does what the entry says: stops the reading when it was shown as Stop
+    /// reading, else reads the reply. Not decided again at the tap, when the
+    /// reading may have ended since the menu opened.
+    var perform: (_ stopping: Bool) -> Void
 }
 
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
@@ -481,7 +484,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
             trailing.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
                                     image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
-                readAloud.toggle()
+                readAloud.perform(reading)
             })
         }
         guard !leading.isEmpty || !trailing.isEmpty else {

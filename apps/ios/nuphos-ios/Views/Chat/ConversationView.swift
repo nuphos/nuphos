@@ -587,8 +587,8 @@ struct ConversationView: View {
     private func readAloud(_ messageId: String) -> ReadAloudAction {
         let reader = ReadAloud.shared
         let sessionId = session.sessionId
-        return ReadAloudAction(isReading: { reader.isReading(messageId) }) { [session] in
-            if reader.isReading(messageId) { return reader.stop() }
+        return ReadAloudAction(isReading: { reader.isReading(messageId) }) { [session] stopping in
+            if stopping { return reader.stop() }
             guard let message = session.messages.last(where: { $0.id == messageId }) else { return }
             let text = message.parts.compactMap { part -> String? in
                 if case .text(let p) = part { return p.text }
