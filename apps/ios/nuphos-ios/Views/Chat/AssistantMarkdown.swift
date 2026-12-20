@@ -35,7 +35,7 @@ extension ReadAloudAction {
         return UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
                         image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { _ in
             beforePerform()
-            perform(reading)
+            perform(isReading())
         }
     }
 }
