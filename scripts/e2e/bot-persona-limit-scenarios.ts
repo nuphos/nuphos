@@ -71,6 +71,9 @@ export const botPersonaLimitScenarios: Scenario[] = [
         throw new Error('Cheeky should be available after shortening')
       await page.screenshot({ path: join(artifacts, 'bot-persona-limit-enabled.png') })
       await page.keyboard.press('Escape')
+      // Leave Edit Bot, so the scenarios after this one start from the Bots page.
+      await page.keyboard.press('Escape')
+      await panel.waitFor({ state: 'hidden' })
     },
   },
 ]
