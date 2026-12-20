@@ -114,9 +114,10 @@ test('the backend gets the WebRTC settings only when they are set', async () => 
     WEBRTC_TURN_SECRET: 'test-turn',
     WEBRTC_TURN_TTL_SECONDS: '600',
   })
-  const variables = await backend()
-  for (const name of names) {
-    assert.equal(variables[name].value, process.env[name])
-    delete process.env[name]
+  try {
+    const variables = await backend()
+    for (const name of names) assert.equal(variables[name].value, process.env[name])
+  } finally {
+    for (const name of names) delete process.env[name]
   }
 })
