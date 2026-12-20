@@ -97,3 +97,26 @@ test('without a Resend key the backend runs with email sign-in off', async () =>
   assert.equal(variables.RESEND_API_KEY, undefined)
   assert.equal(variables.NUPHOS_EMAIL_FROM, undefined)
 })
+
+test('the backend gets the WebRTC settings only when they are set', async () => {
+  const names = [
+    'WEBRTC_STUN_URLS',
+    'WEBRTC_TURN_URLS',
+    'WEBRTC_TURN_SECRET',
+    'WEBRTC_TURN_TTL_SECONDS',
+  ]
+  const backend = async () =>
+    (await dataTemplate(context, project)).resources.find((r) => r.name === 'backend').variables
+  for (const name of names) assert.equal((await backend())[name], undefined)
+  Object.assign(process.env, {
+    WEBRTC_STUN_URLS: 'stun:turn.example.com:3478',
+    WEBRTC_TURN_URLS: 'turn:turn.example.com:3478?transport=udp',
+    WEBRTC_TURN_SECRET: 'test-turn',
+    WEBRTC_TURN_TTL_SECONDS: '600',
+  })
+  const variables = await backend()
+  for (const name of names) {
+    assert.equal(variables[name].value, process.env[name])
+    delete process.env[name]
+  }
+})
