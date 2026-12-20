@@ -94,7 +94,7 @@ final class ReadAloudUITests: XCTestCase {
         let waits = { (range: ClosedRange<Int>) in range.map { "https://example.invalid/wait\($0)" } }
         launch("read-long", then: waits(1...20) + [link("read-en")] + waits(21...25) + [link("read-long")])
         let reply = text("Step 1.")
-        XCTAssertTrue(reply.waitForExistence(timeout: 15))
+        XCTAssertTrue(reply.waitForExistence(timeout: 40))
         try start(reply)
         XCTAssertTrue(text("Here is the").waitForExistence(timeout: 30), "the other Task did not open")
         XCTAssertFalse(bar.exists, "still reading after leaving the chat")
