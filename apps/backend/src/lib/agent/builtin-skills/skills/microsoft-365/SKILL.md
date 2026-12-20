@@ -30,6 +30,11 @@ bash skills/microsoft-365/scripts/composio.sh <teamId> ONE_DRIVE_ONEDRIVE_FIND_F
 bash skills/microsoft-365/scripts/composio.sh <teamId> MICROSOFT_TEAMS_TEAMS_LIST '{}'
 ```
 
+The body field differs by tool: `OUTLOOK_REPLY_EMAIL` and `OUTLOOK_REPLY_ALL` take `comment`, while
+`OUTLOOK_SEND_EMAIL` and `OUTLOOK_CREATE_DRAFT` take `body`. An argument a tool does not declare is
+refused with a 400 that lists the accepted names, and a send or reply with no body text is refused
+with 400 `empty_mail_body`, so read the error and resend instead of assuming the mail went out.
+
 Each prints `{"successful":…,"data":…,"error":…}`. Composio's argument names differ from Graph's REST paths, so take each tool's exact slug and arguments from the toolkit pages (https://docs.composio.dev/toolkits/outlook, https://docs.composio.dev/toolkits/one_drive, https://docs.composio.dev/toolkits/microsoft_teams) rather than guessing; an unknown one fails with `Tool … not found`.
 
 Only a fixed list of tools runs, and anything else answers 400 `tool_not_allowed`:

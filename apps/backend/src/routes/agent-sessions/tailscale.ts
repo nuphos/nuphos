@@ -131,7 +131,7 @@ function requireSelectedTailscaleAgentCredential(): MiddlewareHandler<{
       throw new AppError(
         403,
         'tailscale_client_agent_access_denied',
-        'This Tailscale OAuth client is not enabled for this agent session',
+        'You are not allowed to use this Tailscale OAuth client binding',
       )
     }
     await next()
