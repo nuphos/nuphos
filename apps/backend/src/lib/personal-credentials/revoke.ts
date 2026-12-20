@@ -7,7 +7,7 @@ import { CUSTOM_MCP_PROVIDER, personalCredentials } from '@/models'
 
 import { deleteComposioAccount } from './composio'
 import { revokeGithubToken } from './github'
-import { GOOGLE_PROVIDERS, isGoogleProvider, revokeGoogleToken } from './google'
+import { GOOGLE_PROVIDERS, GoogleRevokeError, isGoogleProvider, revokeGoogleToken } from './google'
 import { revokeOAuth21Token } from './oauth21'
 import { resolveOAuth21ClientCredentials } from './oauth21-client-resolve'
 import { open } from './seal'
@@ -30,6 +30,15 @@ async function revokeAtProvider(doc: PersonalCredential): Promise<void> {
 
     return deleteComposioAccount(doc.composioAccountId)
   }
+  if (isGoogleProvider(doc.provider)) {
+    // The refresh token holds the grant. The access token has usually expired by now, and
+    // Google answers an expired one with invalid_token without ending anything.
+    const sealed = doc.encryptedRefreshToken ?? doc.encryptedAccessToken
+
+    if (!sealed) return
+
+    return revokeGoogleToken(open(doc.provider, sealed))
+  }
   if (!doc.encryptedAccessToken) return
   const token = open(doc.provider, doc.encryptedAccessToken)
 
@@ -48,7 +57,6 @@ async function revokeAtProvider(doc: PersonalCredential): Promise<void> {
     })
   }
   if (doc.provider === 'github') return revokeGithubToken(token)
-  if (isGoogleProvider(doc.provider)) return revokeGoogleToken(token)
   await fetch(LINEAR_REVOKE_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
@@ -57,11 +65,38 @@ async function revokeAtProvider(doc: PersonalCredential): Promise<void> {
 }
 
 /** Best-effort: deletes the grant at its provider. */
-export function revokeQuietly(doc: PersonalCredential): Promise<void> {
-  return revokeAtProvider(doc).catch((error: unknown) => {
-    logError('personal_credential.revoke_failed', error, { provider: doc.provider })
-  })
+export async function revokeQuietly(doc: PersonalCredential): Promise<void> {
+  await revokeConfirmed(doc)
 }
+
+/**
+ * Deletes the grant at its provider and tells whether it is gone there. Only a Google answer
+ * that may change on a retry (network error, 429, 5xx) counts as not revoked, so the caller
+ * keeps the stored token to try again. Any other failure is logged: retrying could not end
+ * the grant either.
+ */
+export async function revokeConfirmed(doc: PersonalCredential): Promise<boolean> {
+  try {
+    await revokeAtProvider(doc)
+
+    return true
+  } catch (error) {
+    const retryable = error instanceof GoogleRevokeError && error.retryable
+
+    logError('personal_credential.revoke_failed', error, { provider: doc.provider, retryable })
+
+    return !retryable
+  }
+}
+
+export const googleRevokeFailed = () =>
+  new AppError(
+    502,
+    'google_revoke_failed',
+    'Google did not confirm that access was revoked. Try again.',
+  )
+
+const isDuplicateKeyError = (error: unknown) => (error as { code?: number } | null)?.code === 11000
 
 /**
  * Removes one of a member's connections. A member may hold several accounts of a provider, so
@@ -108,7 +143,15 @@ export async function deletePersonalCredential(
   ) {
     return
   }
-  await revokeQuietly(doc)
+  if (await revokeConfirmed(doc)) return
+  // Keep the token, so disconnecting again can still end the grant at Google. A reconnect of
+  // the same account in the meantime already stored a newer one.
+  await personalCredentials()
+    .insertOne(doc)
+    .catch((error: unknown) => {
+      if (!isDuplicateKeyError(error)) throw error
+    })
+  throw googleRevokeFailed()
 }
 
 export async function deleteAllPersonalCredentials(userId: string): Promise<void> {
@@ -116,7 +159,10 @@ export async function deleteAllPersonalCredentials(userId: string): Promise<void
     .find({ userId }, { projection: { provider: 1, teamId: 1 } })
     .toArray()
 
+  let failure: Error | undefined
+
   // In turn, so the last Google grant of each team still sees it is the last and revokes.
+  // A grant Google did not confirm stays for a retry, and the others still go.
   for (const doc of docs) {
     if (doc.provider === CUSTOM_MCP_PROVIDER) {
       const deleted = await personalCredentials().findOneAndDelete({ _id: doc._id, userId })
@@ -124,6 +170,11 @@ export async function deleteAllPersonalCredentials(userId: string): Promise<void
       if (deleted) await revokeQuietly(deleted)
       continue
     }
-    await deletePersonalCredential(userId, doc.provider, doc.teamId, doc._id.toHexString())
+    try {
+      await deletePersonalCredential(userId, doc.provider, doc.teamId, doc._id.toHexString())
+    } catch (error) {
+      failure ??= error instanceof Error ? error : new Error(String(error))
+    }
   }
+  if (failure) throw failure
 }

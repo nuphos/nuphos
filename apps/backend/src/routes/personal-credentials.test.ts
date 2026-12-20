@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb'
 import { config } from '@/config'
 import { mintPreviewMcpToken } from '@/lib/claude-code-preview/mcp-token'
 import { AppError } from '@/lib/errors'
+import { deleteAllPersonalCredentials } from '@/lib/personal-credentials'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAuthMiddleware } from '@/lib/test/doubles/auth-middleware'
 import { useByosSecrets } from '@/lib/test/doubles/byos-secrets'
@@ -152,6 +153,8 @@ afterAll(() => {
 // Each provider's token exchange and identity lookup, answered for the approver.
 const fetchSpy = spyOn(globalThis, 'fetch')
 const revoked: string[] = []
+// Google's answer to a revoke; 200 unless a test says otherwise.
+let revokeAnswer = () => new Response(null, { status: 200 })
 let googleTokenRequest: URLSearchParams | null = null
 
 afterAll(() => fetchSpy.mockRestore())
@@ -185,9 +188,12 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
   if (url.includes('googleapis.com/oauth2/v2/userinfo'))
     return Promise.resolve(Response.json(googleUser))
   if (url.includes('oauth2.googleapis.com/revoke')) {
-    revoked.push(url)
+    const answer = revokeAnswer()
 
-    return Promise.resolve(new Response(null, { status: 200 }))
+    if (answer.ok)
+      revoked.push(new URLSearchParams((init?.body as string | undefined) ?? '').get('token') ?? '')
+
+    return Promise.resolve(answer)
   }
 
   return Promise.reject(new Error(`unexpected fetch ${url}`))
@@ -249,6 +255,7 @@ beforeEach(() => {
   pending.length = 0
   saved.length = 0
   revoked.length = 0
+  revokeAnswer = () => new Response(null, { status: 200 })
   removed.clear()
   googleTokenRequest = null
   teamClient = {
@@ -471,6 +478,66 @@ describe('Google Personal Credentials', () => {
     expect(revoked).toHaveLength(0)
     expect((await disconnect('google-drive')).status).toBe(204)
     expect(revoked).toHaveLength(1)
+  })
+
+  test('disconnecting revokes the refresh token, which outlives the access token', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    expect((await disconnect('gmail')).status).toBe(204)
+    expect(revoked).toEqual(['mail-refresh'])
+    expect(saved).toHaveLength(0)
+  })
+
+  test('when Google cannot confirm, disconnecting fails and keeps the grant to retry', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      revokeAnswer = () => new Response(null, { status: 503 })
+
+      const res = await disconnect('gmail')
+
+      expect(res.status).toBe(502)
+      expect(await res.json()).toEqual({ code: 'google_revoke_failed' })
+      expect(saved).toMatchObject([{ provider: 'gmail', userId: 'alice' }])
+
+      revokeAnswer = () => new Response(null, { status: 200 })
+      expect((await disconnect('gmail')).status).toBe(204)
+      expect(revoked).toEqual(['mail-refresh'])
+      expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a token Google no longer knows counts as revoked', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    revokeAnswer = () => Response.json({ error: 'invalid_token' }, { status: 400 })
+
+    expect((await disconnect('gmail')).status).toBe(204)
+    expect(saved).toHaveLength(0)
+  })
+
+  test('account deletion removes every other grant, then reports the one Google did not end', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'), {
+        ...googleGrant('alice', 'github', 'gh'),
+        teamId: undefined,
+      })
+      revokeAnswer = () => new Response(null, { status: 503 })
+
+      await expect(deleteAllPersonalCredentials('alice')).rejects.toMatchObject({
+        code: 'google_revoke_failed',
+      })
+      expect(saved).toMatchObject([{ provider: 'gmail' }])
+
+      revokeAnswer = () => new Response(null, { status: 200 })
+      await deleteAllPersonalCredentials('alice')
+      expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
   })
 })
 

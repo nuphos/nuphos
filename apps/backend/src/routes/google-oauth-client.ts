@@ -3,14 +3,20 @@ import { z } from 'zod'
 
 import { config } from '@/config'
 import { encryptLinearSecret } from '@/lib/byos/secrets'
+import { AppError } from '@/lib/errors'
 import { parseObjectId } from '@/lib/objectid'
 import { GOOGLE_PROVIDERS } from '@/lib/personal-credentials/google'
-import { revokeQuietly } from '@/lib/personal-credentials/revoke'
+import {
+  googleRevokeFailed,
+  revokeConfirmed,
+  revokeQuietly,
+} from '@/lib/personal-credentials/revoke'
 import { zv } from '@/lib/validate'
 import { requireTeamRole } from '@/middleware/auth'
 import { personalCredentials, teamByosBindings } from '@/models'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
+import type { ObjectId } from 'mongodb'
 
 // The team's own Google OAuth client, which its members' Gmail and Google
 // Drive Personal Credentials connect and refresh through. Members can see
@@ -22,7 +28,8 @@ async function clearTeamGrants(teamId: string): Promise<void> {
   const docs = await personalCredentials()
     .find({ teamId, provider: { $in: [...GOOGLE_PROVIDERS] } })
     .toArray()
-  const revoked = new Set<string>()
+  const confirmed = new Map<string, boolean>()
+  const ended: ObjectId[] = []
 
   // One Google revoke ends that Google account's whole grant to the client,
   // covering every provider, so each of a member's Google accounts is revoked
@@ -31,18 +38,28 @@ async function clearTeamGrants(teamId: string): Promise<void> {
   for (const doc of docs) {
     if (doc.composioAccountId) {
       await revokeQuietly(doc)
+      ended.push(doc._id)
       continue
     }
     const account = `${doc.userId}:${doc.providerUserId}`
 
-    if (revoked.has(account)) continue
-    revoked.add(account)
-    await revokeQuietly(doc)
+    if (!confirmed.has(account)) confirmed.set(account, await revokeConfirmed(doc))
+    if (confirmed.get(account)) ended.push(doc._id)
   }
-  // Best-effort at Google: a failed revoke is logged but must not keep a token
-  // that can no longer be refreshed, and this is the only record it existed.
-  await personalCredentials().deleteMany({ teamId, provider: { $in: [...GOOGLE_PROVIDERS] } })
+  // Only what was ended at Google is forgotten. A grant Google did not confirm keeps its
+  // token, and the client stays as it was, so saving again retries the revoke.
+  await personalCredentials().deleteMany({ _id: { $in: ended } })
+  if (ended.length < docs.length) throw googleRevokeFailed()
 }
+
+const clientChanged = () =>
+  new AppError(
+    409,
+    'google_oauth_client_conflict',
+    'The Google OAuth client was changed by someone else. Reload and try again.',
+  )
+
+const isDuplicateKeyError = (error: unknown) => (error as { code?: number } | null)?.code === 11000
 
 export const googleOAuthClientRoutes = new Hono<{ Variables: TeamAuthVariables }>()
 
@@ -90,30 +107,43 @@ googleOAuthClientRoutes.put(
       await clearTeamGrants(teamId)
     }
 
-    await teamByosBindings().findOneAndUpdate(
-      { _id },
-      {
-        $set: {
-          googleOAuthClient: {
-            clientId,
-            encryptedClientSecret: encryptLinearSecret(clientSecret),
+    // Written only over the client that was read, so a concurrent change is
+    // never overwritten. Without one, an upsert into a binding that gained a
+    // client meanwhile collides on _id.
+    const previous = before?.googleOAuthClient?.clientId
+    const { matchedCount, upsertedCount } = await teamByosBindings()
+      .updateOne(
+        previous
+          ? { _id, 'googleOAuthClient.clientId': previous }
+          : { _id, googleOAuthClient: { $exists: false } },
+        {
+          $set: {
+            googleOAuthClient: {
+              clientId,
+              encryptedClientSecret: encryptLinearSecret(clientSecret),
+              updatedAt: now,
+              updatedBy: c.get('userId'),
+            },
             updatedAt: now,
-            updatedBy: c.get('userId'),
           },
-          updatedAt: now,
+          $setOnInsert: {
+            awsRoles: [],
+            gcpServiceAccounts: [],
+            grafanaInstances: [],
+            githubInstallations: [],
+            cloudflareAccounts: [],
+            tailscaleClients: [],
+            zeaburProviders: [],
+          },
         },
-        $setOnInsert: {
-          awsRoles: [],
-          gcpServiceAccounts: [],
-          grafanaInstances: [],
-          githubInstallations: [],
-          cloudflareAccounts: [],
-          tailscaleClients: [],
-          zeaburProviders: [],
-        },
-      },
-      { upsert: true },
-    )
+        { upsert: !previous },
+      )
+      .catch((error: unknown) => {
+        if (isDuplicateKeyError(error)) throw clientChanged()
+        throw error
+      })
+
+    if (!matchedCount && !upsertedCount) throw clientChanged()
 
     return c.json({ clientId })
   },
@@ -121,13 +151,30 @@ googleOAuthClientRoutes.put(
 
 googleOAuthClientRoutes.delete('/', requireTeamRole('ADMINISTRATOR'), async (c) => {
   const teamId = c.get('teamId')
+  const _id = parseObjectId(teamId, 'teamId')
+  const before = await teamByosBindings().findOne(
+    { _id },
+    { projection: { 'googleOAuthClient.clientId': 1 } },
+  )
 
   // Before the removal, for the same reason as a replacement.
   await clearTeamGrants(teamId)
-  await teamByosBindings().updateOne(
-    { _id: parseObjectId(teamId, 'teamId') },
+  if (!before?.googleOAuthClient) return c.body(null, 204)
+  // Only the client that was read is removed; one another admin set meanwhile stays.
+  const { matchedCount } = await teamByosBindings().updateOne(
+    { _id, 'googleOAuthClient.clientId': before.googleOAuthClient.clientId },
     { $unset: { googleOAuthClient: '' } },
   )
+
+  if (!matchedCount) {
+    const now = await teamByosBindings().findOne(
+      { _id },
+      { projection: { 'googleOAuthClient.clientId': 1 } },
+    )
+
+    // Another removal got there first, which is the outcome this one asked for.
+    if (now?.googleOAuthClient) throw clientChanged()
+  }
 
   return c.body(null, 204)
 })
