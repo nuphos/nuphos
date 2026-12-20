@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
-import { botInstructions } from '@/lib/agent/bot-instructions'
+import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
 import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
 import { BOT_PERSONAS, botPersonaState, rewriteBotPersona } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
@@ -93,6 +93,9 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
   return c.json({ instructions })
 })
 
+const overLimit = (instructions: string) =>
+  Math.max(0, instructions.trim().length - BOT_INSTRUCTIONS_LIMIT)
+
 const personaBody = z
   .object({
     instructions: botInstructions,
@@ -111,12 +114,25 @@ agent.post('/bot-persona', async (c) => {
   await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
   const { instructions, persona } = body.data
 
-  if (!persona) return c.json({ current: botPersonaState(instructions) })
+  // `overBy` is how many characters each personality would put past the limit; 0 fits.
+  if (!persona) {
+    const overBy = Object.fromEntries(
+      BOT_PERSONAS.map((next) => [next, overLimit(rewriteBotPersona(instructions, next))]),
+    )
+
+    return c.json({ current: botPersonaState(instructions), overBy })
+  }
 
   const rewritten = rewriteBotPersona(instructions, persona)
+  const overBy = overLimit(rewritten)
 
-  if (!botInstructions.safeParse(rewritten).success)
-    throw new AppError(400, 'invalid_request', 'The instructions are too long for this personality')
+  if (overBy > 0)
+    throw new AppError(
+      400,
+      'invalid_request',
+      `The instructions are too long for this personality: ${rewritten.trim().length} characters, ${overBy} over the ${BOT_INSTRUCTIONS_LIMIT} limit`,
+      { limit: BOT_INSTRUCTIONS_LIMIT, length: rewritten.trim().length, overBy },
+    )
 
   return c.json({ current: persona, instructions: rewritten })
 })

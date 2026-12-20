@@ -5169,6 +5169,7 @@
   "Too large to open": "ใหญ่เกินกว่าจะเปิดได้",
   "Too large to preview": "ใหญ่เกินกว่าจะแสดงตัวอย่างได้",
   "Too late to take this message back": "สายเกินไปที่จะดึงข้อความนี้กลับ",
+  "Too long: {count} characters over the limit.": "ยาวเกินไป: เกินขีดจำกัด {count} ตัวอักษร",
   "Too small for the new computer": "เล็กเกินไปสำหรับคอมพิวเตอร์ใหม่",
   "Tools": "เครื่องมือ",
   "Total": "รวม",
