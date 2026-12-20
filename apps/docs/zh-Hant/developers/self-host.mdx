@@ -79,7 +79,7 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 
 ## 透過 WebRTC 的遠端桌面
 
-電腦的桌面會經由你後端的 WebSocket 串流傳給觀看者。設定了 STUN 或 TURN 伺服器之後，觀看者和電腦會改用 WebRTC 點對點連線；防火牆擋住直接連線時，則經由 TURN 中繼。即使經過中繼，畫面也全程端對端加密。WebRTC 連不上時，觀看者會自動留在 WebSocket 串流上。Docker Compose 指南用 `--profile turn` 執行 coturn 中繼；使用 Helm 時，請在觀看者和電腦都連得到的主機上自行執行一個。Docker Compose 和 Helm 指南都列出了相關設定。
+電腦的桌面會經由你後端的 WebSocket 串流傳給觀看者。設定了 STUN 或 TURN 伺服器之後，觀看者和電腦會改用 WebRTC 點對點連線；防火牆擋住直接連線時，則經由 TURN 中繼。即使經過中繼，畫面也全程端對端加密。WebRTC 連不上時，觀看者會自動留在 WebSocket 串流上。Docker Compose 指南用 `--profile turn` 執行 coturn 中繼；使用 Helm 或 Railway 時，請在觀看者和電腦都連得到的主機上自行執行一個。Docker Compose、Helm 和 Railway 指南都列出了相關設定。
 
 要觀察推出狀況時，後端會把每條串流的訊號計入 OpenTelemetry 計數器 `desktop.webrtc.signals`（需設定 `OTEL_ENABLED`），依 `kind` 與 `from` 區分。`backend` 的 `config` 與 `unsupported` 相比，可看出有多少串流能使用 WebRTC；`viewer` 的 `answer` 則顯示其中有多少真的建立了連線。畫面之後是否真的經由 WebRTC 傳來，或觀看者退回了 WebSocket 串流，只有觀看者知道。
 
