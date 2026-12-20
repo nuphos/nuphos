@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
 import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
 import { startBotOnboarding } from '@/lib/agent/bot-onboarding'
-import { BOT_PERSONAS, botPersonaState, rewriteBotPersona } from '@/lib/agent/bot-persona'
+import { BOT_PERSONAS, botPersonaFit, botPersonaState } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
 import { steerMembershipNotice } from '@/lib/agent/channel-membership-notice'
 import { startConversationTurn } from '@/lib/agent/conversation-turn'
@@ -93,9 +93,6 @@ agent.patch('/conversations/:sessionId/instructions', async (c) => {
   return c.json({ instructions })
 })
 
-const overLimit = (instructions: string) =>
-  Math.max(0, instructions.trim().length - BOT_INSTRUCTIONS_LIMIT)
-
 const personaBody = z
   .object({
     instructions: botInstructions,
@@ -117,21 +114,20 @@ agent.post('/bot-persona', async (c) => {
   // `overBy` is how many characters each personality would put past the limit; 0 fits.
   if (!persona) {
     const overBy = Object.fromEntries(
-      BOT_PERSONAS.map((next) => [next, overLimit(rewriteBotPersona(instructions, next))]),
+      BOT_PERSONAS.map((next) => [next, botPersonaFit(instructions, next).overBy]),
     )
 
     return c.json({ current: botPersonaState(instructions), overBy })
   }
 
-  const rewritten = rewriteBotPersona(instructions, persona)
-  const overBy = overLimit(rewritten)
+  const { rewritten, length, overBy } = botPersonaFit(instructions, persona)
 
   if (overBy > 0)
     throw new AppError(
       400,
       'invalid_request',
-      `The instructions are too long for this personality: ${rewritten.trim().length} characters, ${overBy} over the ${BOT_INSTRUCTIONS_LIMIT} limit`,
-      { limit: BOT_INSTRUCTIONS_LIMIT, length: rewritten.trim().length, overBy },
+      `The instructions are too long for this personality: ${length} characters, ${overBy} over the ${BOT_INSTRUCTIONS_LIMIT} limit`,
+      { limit: BOT_INSTRUCTIONS_LIMIT, length, overBy },
     )
 
   return c.json({ current: persona, instructions: rewritten })
