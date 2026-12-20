@@ -24,32 +24,44 @@ import type { ObjectId } from 'mongodb'
 // Refresh tokens belong to the client that issued them, so members' grants
 // end with the client: revoked at Google first, then forgotten here, so no
 // stored token outlives the client it could never be refreshed through.
+// Members keep connecting only so fast; past this the admin is asked to try again.
+const MAX_CLEANUP_PASSES = 5
+
 async function clearTeamGrants(teamId: string): Promise<void> {
-  const docs = await personalCredentials()
-    .find({ teamId, provider: { $in: [...GOOGLE_PROVIDERS] } })
-    .toArray()
-  const confirmed = new Map<string, boolean>()
-  const ended: ObjectId[] = []
+  const kept: ObjectId[] = []
 
-  // One Google revoke ends that Google account's whole grant to the client,
-  // covering every provider, so each of a member's Google accounts is revoked
-  // once. A member can connect several accounts, and each has its own grant. A
-  // Composio connection is one account per provider: each is deleted, pausing its Triggers.
-  for (const doc of docs) {
-    if (doc.composioAccountId) {
-      await revokeQuietly(doc)
-      ended.push(doc._id)
-      continue
+  // A member can connect while Google answers. Each pass ends the grants found since the last,
+  // so none issued by this client outlives it. A grant Google did not confirm keeps its token,
+  // and the client stays as it was, so saving again retries the revoke.
+  for (let pass = 0; ; pass++) {
+    const docs = await personalCredentials()
+      .find({ teamId, provider: { $in: [...GOOGLE_PROVIDERS] }, _id: { $nin: kept } })
+      .toArray()
+
+    if (!docs.length) break
+    if (pass === MAX_CLEANUP_PASSES) throw googleRevokeFailed()
+    const confirmed = new Map<string, boolean>()
+    const ended: ObjectId[] = []
+
+    // One Google revoke ends that Google account's whole grant to the client,
+    // covering every provider, so each of a member's Google accounts is revoked
+    // once a pass. A member can connect several accounts, and each has its own grant. A
+    // Composio connection is one account per provider: each is deleted, pausing its Triggers.
+    for (const doc of docs) {
+      if (doc.composioAccountId) {
+        await revokeQuietly(doc)
+        ended.push(doc._id)
+        continue
+      }
+      const account = `${doc.userId}:${doc.providerUserId}`
+
+      if (!confirmed.has(account)) confirmed.set(account, await revokeConfirmed(doc))
+      if (confirmed.get(account)) ended.push(doc._id)
+      else kept.push(doc._id)
     }
-    const account = `${doc.userId}:${doc.providerUserId}`
-
-    if (!confirmed.has(account)) confirmed.set(account, await revokeConfirmed(doc))
-    if (confirmed.get(account)) ended.push(doc._id)
+    await personalCredentials().deleteMany({ _id: { $in: ended } })
   }
-  // Only what was ended at Google is forgotten. A grant Google did not confirm keeps its
-  // token, and the client stays as it was, so saving again retries the revoke.
-  await personalCredentials().deleteMany({ _id: { $in: ended } })
-  if (ended.length < docs.length) throw googleRevokeFailed()
+  if (kept.length) throw googleRevokeFailed()
 }
 
 const clientChanged = () =>

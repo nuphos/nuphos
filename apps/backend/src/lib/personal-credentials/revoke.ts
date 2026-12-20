@@ -14,6 +14,7 @@ import { open } from './seal'
 import { isTeamScoped } from './team-scoped'
 
 import type { PersonalCredential, PersonalCredentialProvider } from '@/models'
+import type { Filter } from 'mongodb'
 
 const LINEAR_REVOKE_URL = 'https://api.linear.app/oauth/revoke'
 
@@ -96,8 +97,6 @@ export const googleRevokeFailed = () =>
     'Google did not confirm that access was revoked. Try again.',
   )
 
-const isDuplicateKeyError = (error: unknown) => (error as { code?: number } | null)?.code === 11000
-
 /**
  * Removes one of a member's connections. A member may hold several accounts of a provider, so
  * removing one names the connection when there is more than one. Google accounts are per team.
@@ -125,32 +124,54 @@ export async function deletePersonalCredential(
       'Several accounts are connected: name the one to disconnect with connectionId',
     )
   }
+  if (isGoogleProvider(provider)) return endGoogleCredential(filter)
   const doc = await personalCredentials().findOneAndDelete(filter)
 
+  if (doc) await revokeQuietly(doc)
+}
+
+/**
+ * Ends a Google connection. It stays visible while Google is asked, marked as being revoked,
+ * so a team changing its client meanwhile still finds and ends it. It is forgotten only once
+ * Google confirmed. A grant Google could not confirm stays as it was, for a retry.
+ */
+async function endGoogleCredential(filter: Filter<PersonalCredential>): Promise<void> {
+  const doc = await personalCredentials().findOneAndUpdate(
+    filter,
+    { $set: { revokeStartedAt: new Date() } },
+    { returnDocument: 'after' },
+  )
+
   if (!doc) return
+  // A reconnect in the meantime moves updatedAt, and that newer grant is left alone.
+  const same = { _id: doc._id, updatedAt: doc.updatedAt }
+
   // One Google revoke ends both grants of that Google account from the team's client, so keep
   // it while another provider of the same account remains. Each Composio connection is its own
-  // and always goes.
+  // and always goes. A sibling being disconnected at the same time does not count, so the last
+  // two disconnected together still revoke.
   if (
     !doc.composioAccountId &&
-    isGoogleProvider(provider) &&
     (await personalCredentials().countDocuments({
-      userId,
+      _id: { $ne: doc._id },
+      userId: doc.userId,
       teamId: doc.teamId,
       providerUserId: doc.providerUserId,
       provider: { $in: [...GOOGLE_PROVIDERS] },
+      revokeStartedAt: { $exists: false },
     }))
   ) {
+    await personalCredentials().deleteOne(same)
+
     return
   }
-  if (await revokeConfirmed(doc)) return
-  // Keep the token, so disconnecting again can still end the grant at Google. A reconnect of
-  // the same account in the meantime already stored a newer one.
-  await personalCredentials()
-    .insertOne(doc)
-    .catch((error: unknown) => {
-      if (!isDuplicateKeyError(error)) throw error
-    })
+  if (await revokeConfirmed(doc)) {
+    await personalCredentials().deleteOne(same)
+
+    return
+  }
+  // Keep the token, so disconnecting again can still end the grant at Google.
+  await personalCredentials().updateOne(same, { $unset: { revokeStartedAt: '' } })
   throw googleRevokeFailed()
 }
 

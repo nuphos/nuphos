@@ -71,11 +71,18 @@ useModels({
     }) as never,
   personalCredentials: () =>
     ({
-      find: (filter: { teamId: string; provider: { $in: string[] } }) => ({
+      find: (filter: {
+        teamId: string
+        provider: { $in: string[] }
+        _id?: { $nin: ObjectId[] }
+      }) => ({
         toArray: () =>
           Promise.resolve(
             grants.filter(
-              (g) => g.teamId === filter.teamId && filter.provider.$in.includes(g.provider),
+              (g) =>
+                g.teamId === filter.teamId &&
+                filter.provider.$in.includes(g.provider) &&
+                !filter._id?.$nin.some((id) => id.equals(g._id)),
             ),
           ),
       }),
@@ -480,6 +487,21 @@ describe('team Google OAuth client', () => {
     expect(results.map((res) => res.status)).toEqual([200, 409])
     expect(await results[1].json()).toEqual({ code: 'google_oauth_client_conflict' })
     expect(clientId()).toBe('x.apps.googleusercontent.com')
+  })
+
+  test('a member who connects while Google answers is ended with the old client too', async () => {
+    await put('ADMINISTRATOR', CLIENT)
+    const replacement = put('ADMINISTRATOR', OTHER)
+    const release = await holdAtGoogle(1)
+
+    // Dave's connection is stored after the cleanup listed the team's grants.
+    grants.push(grant('dave', 'gmail'))
+    release()
+
+    expect((await replacement).ok).toBe(true)
+    expect(revoked).toContain('dave-gmail')
+    expect(remaining()).toEqual(['alice:github', 'carol:gmail'])
+    expect(clientId()).toBe(OTHER.clientId)
   })
 
   test('a removal does not remove a client another admin saved meanwhile', async () => {

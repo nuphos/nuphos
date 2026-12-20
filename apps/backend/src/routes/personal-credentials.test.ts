@@ -34,7 +34,10 @@ function matches(doc: Doc, filter: Doc): boolean {
       if ('$exists' in value) return (doc[key] !== undefined) === value.$exists
       if ('$gt' in value) return (doc[key] as Date) > (value.$gt as Date)
       if ('$in' in value) return (value.$in as unknown[]).includes(doc[key])
+      if ('$ne' in value) return String(doc[key]) !== String(value.$ne)
     }
+
+    if (value instanceof Date) return (doc[key] as Date | undefined)?.getTime() === value.getTime()
 
     if (value instanceof ObjectId) return String(doc[key]) === value.toHexString()
 
@@ -60,13 +63,31 @@ function collection(rows: Doc[]) {
 
       return Promise.resolve(index < 0 ? null : rows.splice(index, 1)[0])
     },
-    findOneAndUpdate: (filter: Doc, update: { $set: Doc; $setOnInsert: Doc }) => {
+    findOneAndUpdate: (
+      filter: Doc,
+      update: { $set: Doc; $setOnInsert?: Doc },
+      options?: { upsert?: boolean },
+    ) => {
       const doc = rows.find((row) => matches(row, filter))
 
       if (doc) Object.assign(doc, update.$set)
-      else rows.push({ ...filter, ...update.$setOnInsert, ...update.$set })
+      else if (options?.upsert) rows.push({ ...filter, ...update.$setOnInsert, ...update.$set })
 
       return Promise.resolve(doc ?? null)
+    },
+    updateOne: (filter: Doc, update: { $unset: Doc }) => {
+      const doc = rows.find((row) => matches(row, filter))
+
+      for (const key of Object.keys(update.$unset)) if (doc) delete doc[key]
+
+      return Promise.resolve({ matchedCount: doc ? 1 : 0 })
+    },
+    deleteOne: (filter: Doc) => {
+      const index = rows.findIndex((doc) => matches(doc, filter))
+
+      if (index >= 0) rows.splice(index, 1)
+
+      return Promise.resolve({ deletedCount: index < 0 ? 0 : 1 })
     },
   }
 }
@@ -154,7 +175,7 @@ afterAll(() => {
 const fetchSpy = spyOn(globalThis, 'fetch')
 const revoked: string[] = []
 // Google's answer to a revoke; 200 unless a test says otherwise.
-let revokeAnswer = () => new Response(null, { status: 200 })
+let revokeAnswer: () => Response | Promise<Response> = () => new Response(null, { status: 200 })
 let googleTokenRequest: URLSearchParams | null = null
 
 afterAll(() => fetchSpy.mockRestore())
@@ -188,12 +209,13 @@ fetchSpy.mockImplementation(((input: string | URL | Request, init?: RequestInit)
   if (url.includes('googleapis.com/oauth2/v2/userinfo'))
     return Promise.resolve(Response.json(googleUser))
   if (url.includes('oauth2.googleapis.com/revoke')) {
-    const answer = revokeAnswer()
+    const token = new URLSearchParams((init?.body as string | undefined) ?? '').get('token') ?? ''
 
-    if (answer.ok)
-      revoked.push(new URLSearchParams((init?.body as string | undefined) ?? '').get('token') ?? '')
+    return Promise.resolve(revokeAnswer()).then((answer) => {
+      if (answer.ok) revoked.push(token)
 
-    return Promise.resolve(answer)
+      return answer
+    })
   }
 
   return Promise.reject(new Error(`unexpected fetch ${url}`))
@@ -504,6 +526,42 @@ describe('Google Personal Credentials', () => {
       expect((await disconnect('gmail')).status).toBe(204)
       expect(revoked).toEqual(['mail-refresh'])
       expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a grant waiting on Google stays visible, and is not brought back after the team ended it', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      const answer = Promise.withResolvers<Response>()
+
+      revokeAnswer = () => answer.promise
+      const res = disconnect('gmail')
+
+      while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+      // The team replaces its client meanwhile, which finds this grant and ends it.
+      saved.length = 0
+      answer.resolve(new Response(null, { status: 503 }))
+
+      expect((await res).status).toBe(502)
+      expect(saved).toHaveLength(0)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a failed revoke clears its mark, so the grant counts again', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      revokeAnswer = () => new Response(null, { status: 503 })
+
+      expect((await disconnect('gmail')).status).toBe(502)
+      expect(saved[0]?.revokeStartedAt).toBeUndefined()
     } finally {
       logged.mockRestore()
     }
