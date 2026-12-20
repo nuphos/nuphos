@@ -42,10 +42,15 @@ struct NuphosApp: App {
                 NavigationStack { ConnectAIStep(team: .preview, deviceId: "box1", onContinue: { _ in }) }
                     .environment(session).task { await session.restore() }
             } else if CommandLine.arguments.contains("-cloud-tour") {
-                // With a session the tour offers the Connect AI step after the claim, which the fixture in
-                // `NUPHOS_PREVIEW_RESPONSES` answers.
-                CloudOnboardingTour(more: { EmptyView() }, session: session)
-                    .environment(session).task { await session.restore() }
+                if ProcessInfo.processInfo.environment["NUPHOS_PREVIEW_RESPONSES"] != nil {
+                    // With a fixture the tour gets a session, so the claim and the Connect AI step are
+                    // answered by `NUPHOS_PREVIEW_RESPONSES` (ConnectAIRequiredUITests).
+                    CloudOnboardingTour(more: { EmptyView() }, session: session)
+                        .environment(session).task { await session.restore() }
+                } else {
+                    // No fixture: no session, so nothing can reach a real backend or a saved account.
+                    CloudOnboardingTour(more: { EmptyView() })
+                }
             } else if CommandLine.arguments.contains("-mobile-onboarding")
                         || UserDefaults.standard.bool(forKey: "previewMobileOnboarding") {
                 MobileOnboardingPreview()

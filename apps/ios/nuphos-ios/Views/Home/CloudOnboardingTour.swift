@@ -6,8 +6,8 @@ import UserNotifications
 /// its computer is prepared: Bots, Tasks, the computer they work on, the tools
 /// they should reach, notifications, then claiming the computer.
 /// Each page plays every time it is shown, and its button appears when it finishes.
-/// `-cloud-tour` passes no session and stays offline. The signed-in mobile preview passes one,
-/// and only then does Claim talk to the backend.
+/// `-cloud-tour` passes no session and stays offline, unless `NUPHOS_PREVIEW_RESPONSES` names a fixture,
+/// which answers every call. The signed-in app passes a session, and only then does Claim talk to the backend.
 struct CloudOnboardingTour<More: View>: View {
     @ViewBuilder var more: () -> More
     var onFinish: () -> Void = {}
