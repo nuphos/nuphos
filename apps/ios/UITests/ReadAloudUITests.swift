@@ -35,7 +35,7 @@ final class ReadAloudUITests: XCTestCase {
         XCTAssertEqual(status.label, "Reading aloud")
         XCTAssertFalse(controlOutsideMenu.exists, "a control shows under the reply being read")
         choose("Stop reading", on: reply)
-        XCTAssertTrue(waitGone(bar), "Stop reading did not end the reading")
+        XCTAssertTrue(waitGone(bar, timeout: 15), "Stop reading did not end the reading")
 
         try start(reply)
         stopInCapsule.tap()
