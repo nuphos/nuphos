@@ -166,3 +166,31 @@ test('usage analytics stays off a self-hosted backend, and on Cloud sends only n
   assert.deepEqual(events, [])
   assert.deepEqual(requests, [])
 })
+
+test('a captured exception leaves the app with its message and stack redacted', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const exceptions: { properties?: Record<string, unknown> }[] = []
+  // A fake key built at runtime, so no key-shaped literal sits in the source.
+  const fakeKey = `sk-${'fake0123'.repeat(6)}`
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$exception') exceptions.push(event)
+  })
+
+  const error = new Error(`Missing environment variable: \`${fakeKey}\``)
+
+  analytics.captureRendererException(error, { kind: 'window_error' })
+  await settle()
+
+  assert.equal(exceptions.length, 1)
+  const exceptionList = JSON.stringify(exceptions[0].properties?.$exception_list)
+
+  assert.ok(exceptionList.includes('[redacted_key]'), exceptionList)
+  assert.ok(!JSON.stringify(exceptions).includes(fakeKey), exceptionList)
+  // The caller's error is left as it was.
+  assert.ok(error.message.includes(fakeKey))
+})
