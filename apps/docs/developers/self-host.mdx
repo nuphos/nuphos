@@ -163,6 +163,30 @@ deployment. See the [IAM trust model](/security/iam-trust).
   it set, OpenAI transcribes the recordings, and every team on your server can
   use voice input.
 
+### Connectors limited to chosen members
+
+Connectors used to be limited to members someone chose. They are now either
+personal or shared. After you upgrade, a connector that still names other
+members works only for the member who connected it, and one whose list has no
+owner works for no one, until you retire those lists. Nothing is widened
+until you do.
+
+Preview the change, apply it, and undo it if you need to:
+
+```bash
+# Docker Compose
+docker compose exec backend bun scripts/retire-binding-member-lists.ts
+docker compose exec backend bun scripts/retire-binding-member-lists.ts --apply
+docker compose exec backend bun scripts/retire-binding-member-lists.ts --rollback --apply
+
+# Helm
+kubectl -n nuphos exec deploy/nuphos-backend -- bun scripts/retire-binding-member-lists.ts --apply
+```
+
+Without `--apply` the script only prints what it would change. `--apply` makes
+those connectors shared with the team, Viewers excepted. `--rollback --apply`
+puts the old member lists back.
+
 ## What you can't do yet
 
 - A self-hosted server cannot rent a computer from Nuphos. Run your runtimes on

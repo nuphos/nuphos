@@ -98,6 +98,24 @@ AWS、GCP 和其他云服务提供商必须信任*你自己*后端的身份，�
 - 除非你设置了 `NUPHOS_TELEMETRY_KEY`，否则不会向 Nuphos 上报健康状态。Docker Compose 指南确切列出了会发送哪些内容。
 - 除非你设置了 `OPENAI_API_KEY`，否则移动端 App 的语音输入是关闭的。设置之后，录音会由 OpenAI 转成文字，你服务器上的每个团队都能使用语音输入。
 
+### 限定成员的连接器
+
+连接器以前可以限定给选定的成员使用，现在只分为个人与共享两种。升级后，仍列有其他成员的连接器只有连接它的成员能用；名单里没有所有者的连接器则没有人能用，直到你淘汰这些名单为止。在那之前，访问范围不会被放宽。
+
+先预览变更，再应用；需要时可以恢复：
+
+```bash
+# Docker Compose
+docker compose exec backend bun scripts/retire-binding-member-lists.ts
+docker compose exec backend bun scripts/retire-binding-member-lists.ts --apply
+docker compose exec backend bun scripts/retire-binding-member-lists.ts --rollback --apply
+
+# Helm
+kubectl -n nuphos exec deploy/nuphos-backend -- bun scripts/retire-binding-member-lists.ts --apply
+```
+
+不加 `--apply` 时，脚本只会列出它会变更的内容。`--apply` 会把这些连接器改为与团队共享（查看者除外）。`--rollback --apply` 会恢复旧的成员名单。
+
 ## 目前还做不到的事
 
 - 自托管服务器无法向 Nuphos 租用电脑。请改为在你自己的机器上运行这些运行环境。
