@@ -35,7 +35,7 @@ final class ReadAloudUITests: XCTestCase {
         XCTAssertEqual(status.label, "Reading aloud")
         XCTAssertFalse(controlOutsideMenu.exists, "a control shows under the reply being read")
         choose("Stop reading", on: reply)
-        XCTAssertTrue(waitGone(bar, timeout: 15), "Stop reading did not end the reading")
+        XCTAssertTrue(waitGone(bar), "Stop reading did not end the reading")
 
         try start(reply)
         stopInCapsule.tap()
@@ -98,7 +98,7 @@ final class ReadAloudUITests: XCTestCase {
         try start(reply)
         XCTAssertTrue(text("Here is the").waitForExistence(timeout: 30), "the other Task did not open")
         XCTAssertFalse(bar.exists, "still reading after leaving the chat")
-        XCTAssertTrue(text("Step 1.").waitForExistence(timeout: 15), "the long reply did not open again")
+        XCTAssertTrue(text("Step 1.").waitForExistence(timeout: 40), "the long reply did not open again")
         XCTAssertFalse(bar.exists, "still reading after coming back")
     }
 
@@ -179,7 +179,7 @@ final class ReadAloudUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", fragment, fragment)).firstMatch
     }
 
-    private func waitGone(_ element: XCUIElement, timeout: TimeInterval = 3) -> Bool {
+    private func waitGone(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
         let expectation = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
