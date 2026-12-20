@@ -9,6 +9,9 @@ export type BindingAccessView = {
   updatedBy: string | null
 }
 
+/** The part of a binding's access that decides who may use it. */
+type AccessState = { memberAllowList?: string[]; ownerUserId?: string }
+
 const DEFAULT_ALLOW_LIST = ['*']
 const MAX_ALLOW_LIST_ENTRIES = 500
 
@@ -90,17 +93,23 @@ export function normalizeAccessInput(
   }
 }
 
-export function canUseAllowList(list: string[] | undefined, userId: string): boolean {
-  const normalized = normalizeAllowList(list)
+/**
+ * Whether a member may use a binding, by its two states and not by role:
+ * anyone may use one shared with the team, and only its owner a private one.
+ * A private list holds at most its owner, so one emptied of them leaves the
+ * binding usable by no one.
+ */
+export function canUseAccess(access: AccessState | undefined, userId: string): boolean {
+  if (!isPrivateAccess(access)) return true
 
-  return normalized.includes('*') || normalized.includes(userId)
+  return normalizeAllowList(access?.memberAllowList)[0] === userId
 }
 
 /**
  * A binding no one but its owner may use. Without a recorded owner, a list
  * of at most one member counts as that member's own.
  */
-export function isPrivateAccess(access: BindingAccess | undefined): boolean {
+export function isPrivateAccess(access: AccessState | undefined): boolean {
   const list = normalizeAllowList(access?.memberAllowList)
 
   if (list.includes('*')) return false
@@ -110,7 +119,7 @@ export function isPrivateAccess(access: BindingAccess | undefined): boolean {
 }
 
 /** Who connected the binding: its recorded owner, or the one member of an older private list. */
-export function bindingOwner(access: BindingAccess | undefined): string | undefined {
+export function bindingOwner(access: AccessState | undefined): string | undefined {
   if (access?.ownerUserId) return access.ownerUserId
   const list = normalizeAllowList(access?.memberAllowList)
 
@@ -157,9 +166,9 @@ export function canDisconnectBinding(
 }
 
 /**
- * The one rule for every binding: members on the list may use it, and admins
- * may use any binding shared with the team or specific people, but never
- * another member's private one.
+ * The one rule for every binding: every member but a Viewer may use one
+ * shared with the team, and only its owner a private one. Admins get no
+ * exception either way.
  */
 export function canUseBinding(
   access: BindingAccess | undefined,
@@ -167,17 +176,16 @@ export function canUseBinding(
   teamRole: string | undefined,
 ): boolean {
   if (teamRole === 'VIEWER' && !isPrivateAccess(access)) return false
-  if (canUseAllowList(access?.memberAllowList, userId)) return true
 
-  return teamRole === 'ADMINISTRATOR' && !isPrivateAccess(access)
+  return canUseAccess(access, userId)
 }
 
-/** A binding is usable only when every principal a request acts for is on its list. */
-export function canPrincipalsUseAllowList(
-  list: string[] | undefined,
+/** A binding is usable only when every principal a request acts for may use it. */
+export function canPrincipalsUseAccess(
+  access: AccessState | undefined,
   principals: readonly string[],
 ): boolean {
-  return principals.length > 0 && principals.every((id) => canUseAllowList(list, id))
+  return principals.length > 0 && principals.every((id) => canUseAccess(access, id))
 }
 
 function normalizeAllowList(list: string[] | undefined): string[] {

@@ -203,7 +203,7 @@ gitlabBindingsRoutes.get('/namespaces', async (c) => {
     { _id: teamId },
     { projection: { gitlabAccounts: 1 } },
   )
-  // The same rule as each binding's own routes, admin exception included.
+  // The same rule as each binding's own routes.
   const bindings = (doc?.gitlabAccounts ?? []).filter((b) => canRequestUseBinding(c, b.access))
   const results = await Promise.all(
     bindings.map(async (b) => {

@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb'
 
-import { canPrincipalsUseAllowList } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 import { findGithubInstallation, findGitlabBinding, findLinearWorkspace } from '@/lib/byos/account'
 import { getInstallationToken } from '@/lib/byos/github'
 import { GITHUB_API, githubFetch } from '@/lib/byos/github-http'
@@ -41,10 +41,7 @@ export async function resourceCredentialAllowed(
   if (!selected?.includes(resource.integrationId)) return false
   const binding = await findResourceBinding(new ObjectId(conversation.teamId), resource)
 
-  return Boolean(
-    binding &&
-    canPrincipalsUseAllowList(binding.access?.memberAllowList, [actorId, conversation.userId]),
-  )
+  return Boolean(binding && canPrincipalsUseAccess(binding.access, [actorId, conversation.userId]))
 }
 
 export async function* linkedConversations(key: string) {

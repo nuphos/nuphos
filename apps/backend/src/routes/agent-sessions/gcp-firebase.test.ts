@@ -90,8 +90,8 @@ test('deselection revokes Firebase access on the next request', async () => {
 })
 
 test('member ACL denial and permission-admin selection fail before minting', async () => {
-  allowList = ['another-member', 'someone-else']
-  expect((await app.request('/selected-project/firebase/apps')).status).toBe(403)
+  allowList = ['someone-else']
+  expect((await app.request('/selected-project/firebase/apps')).status).toBe(404)
   allowList = ['*']
   purpose = 'permission-admin'
   expect(
