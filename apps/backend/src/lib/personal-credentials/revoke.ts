@@ -136,15 +136,17 @@ export async function deletePersonalCredential(
  * Google confirmed. A grant Google could not confirm stays as it was, for a retry.
  */
 async function endGoogleCredential(filter: Filter<PersonalCredential>): Promise<void> {
+  const mark = new Date()
   const doc = await personalCredentials().findOneAndUpdate(
     filter,
-    { $set: { revokeStartedAt: new Date() } },
+    { $set: { revokeStartedAt: mark } },
     { returnDocument: 'after' },
   )
 
   if (!doc) return
-  // A reconnect in the meantime moves updatedAt, and that newer grant is left alone.
-  const same = { _id: doc._id, updatedAt: doc.updatedAt }
+  // A reconnect in the meantime clears the mark, and that newer grant is left alone. A token
+  // refresh does not touch it, so the grant being revoked is still found and forgotten.
+  const same = { _id: doc._id, revokeStartedAt: mark }
 
   // One Google revoke ends both grants of that Google account from the team's client, so keep
   // it while another provider of the same account remains. Each Composio connection is its own

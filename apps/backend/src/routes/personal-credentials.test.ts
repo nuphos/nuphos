@@ -567,6 +567,61 @@ describe('Google Personal Credentials', () => {
     }
   })
 
+  test('a token refresh while Google answers does not keep the revoked grant', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    const answer = Promise.withResolvers<Response>()
+
+    revokeAnswer = () => answer.promise
+    const res = disconnect('gmail')
+
+    while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+    // An agent refreshes the access token meanwhile, which moves updatedAt.
+    saved[0].updatedAt = new Date(Date.now() + 1000)
+    answer.resolve(new Response(null, { status: 200 }))
+
+    expect((await res).status).toBe(204)
+    expect(saved).toHaveLength(0)
+  })
+
+  test('a failed revoke clears its mark even after a token refresh', async () => {
+    const logged = spyOn(console, 'error').mockImplementation(() => null)
+
+    try {
+      saved.push(googleGrant('alice', 'gmail', 'mail'))
+      const answer = Promise.withResolvers<Response>()
+
+      revokeAnswer = () => answer.promise
+      const res = disconnect('gmail')
+
+      while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+      saved[0].updatedAt = new Date(Date.now() + 1000)
+      answer.resolve(new Response(null, { status: 503 }))
+
+      expect((await res).status).toBe(502)
+      expect(saved).toHaveLength(1)
+      expect(saved[0].revokeStartedAt).toBeUndefined()
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test('a reconnect while Google answers keeps the new grant', async () => {
+    saved.push(googleGrant('alice', 'gmail', 'mail'))
+    const answer = Promise.withResolvers<Response>()
+
+    revokeAnswer = () => answer.promise
+    const res = disconnect('gmail')
+
+    while (!saved[0]?.revokeStartedAt) await Bun.sleep(1)
+    // Reconnecting the same account replaces the grant and clears the mark.
+    delete saved[0].revokeStartedAt
+    saved[0].updatedAt = new Date(Date.now() + 1000)
+    answer.resolve(new Response(null, { status: 200 }))
+
+    expect((await res).status).toBe(204)
+    expect(saved).toHaveLength(1)
+  })
+
   test('a token Google no longer knows counts as revoked', async () => {
     saved.push(googleGrant('alice', 'gmail', 'mail'))
     revokeAnswer = () => Response.json({ error: 'invalid_token' }, { status: 400 })
