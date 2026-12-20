@@ -2,9 +2,8 @@
 # grep exits 1 when a failure is not memory-related, which is the common path.
 set -uo pipefail
 
-# A Claude Code-native PostToolUseFailure hook. When a managed runtime
-# container reaches its memory limit, the kernel kills one process instead of
-# the whole container (kubelet singleProcessOOMKill) — normally the largest,
+# A Claude Code-native PostToolUseFailure hook. When the runtime's machine
+# runs out of memory, the system kills one process — normally the largest,
 # often the runaway tool, which then exits 137; this turns that exit into
 # something the agent can act on,
 # so the conversation continues with a smaller approach instead of the user
@@ -38,9 +37,9 @@ pattern+='|JavaScript heap out of memory'
 printf '%s' "$text" | grep -Eq "$pattern" || exit 0
 
 read -r -d '' context <<EOF || true
-That command failed with a memory-exhaustion signature. The runtime
-container's memory is shared with the other conversations in it, and when it
-runs out the kernel kills one process, normally the largest — possibly this
+That command failed with a memory-exhaustion signature. The runtime's
+memory is shared with the other conversations on the same machine, and when it
+runs out the system may kill one process, normally the largest — possibly this
 command. Exit 137 means SIGKILL, which has other causes too, and the signature
 comes from the command's own output, so treat this as a lead rather than a
 verdict.
