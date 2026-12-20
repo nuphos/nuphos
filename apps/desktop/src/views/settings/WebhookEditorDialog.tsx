@@ -19,7 +19,9 @@ export type WebhookEditorTarget = TeamWebhook | 'new' | null
 type HeaderRow = { name: string; value: string; saved: boolean }
 type Draft = { name: string; url: string; events: WebhookEvent[]; headers: HeaderRow[] }
 
-const EVENT_LABELS: Record<WebhookEvent, { label: string; description: string }> = {
+type EventLabel = { label: string; description: string }
+
+const EVENT_LABELS: Record<WebhookEvent, EventLabel> = {
   'session.started': {
     label: t('Conversation started'),
     description: t('A conversation was started for this endpoint.'),
@@ -40,6 +42,14 @@ const EVENT_LABELS: Record<WebhookEvent, { label: string; description: string }>
     label: t('Task reported'),
     description: t('A conversation reported a result or a blocker, to its parent if it has one.'),
   },
+}
+
+/**
+ * An event this build does not know (a newer backend lists it) shows only its
+ * name, so the dialog still opens.
+ */
+function eventLabel(event: string): EventLabel | undefined {
+  return (EVENT_LABELS as Partial<Record<string, EventLabel>>)[event]
 }
 
 function draftOf(target: WebhookEditorTarget): Draft {
@@ -230,20 +240,24 @@ export function WebhookEditorDialog({
         <fieldset>
           <legend className="mb-1.5 text-[12.5px] font-medium text-secondary">{t('Events')}</legend>
           <div className="space-y-2">
-            {events.map((event) => (
-              <label key={event} className="flex items-start gap-2.5">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={draft.events.includes(event)}
-                  onCheckedChange={(on) => toggleEvent(event, on)}
-                />
-                <span className="text-[12.5px]">
-                  <span className="text-main">{EVENT_LABELS[event].label}</span>{' '}
-                  <code className="text-[11.5px] text-tertiary">{event}</code>
-                  <span className="block text-tertiary">{EVENT_LABELS[event].description}</span>
-                </span>
-              </label>
-            ))}
+            {events.map((event) => {
+              const known = eventLabel(event)
+
+              return (
+                <label key={event} className="flex items-start gap-2.5">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={draft.events.includes(event)}
+                    onCheckedChange={(on) => toggleEvent(event, on)}
+                  />
+                  <span className="text-[12.5px]">
+                    {known && <span className="text-main">{known.label}</span>}{' '}
+                    <code className="text-[11.5px] text-tertiary">{event}</code>
+                    {known && <span className="block text-tertiary">{known.description}</span>}
+                  </span>
+                </label>
+              )
+            })}
           </div>
         </fieldset>
         <HeaderFields
