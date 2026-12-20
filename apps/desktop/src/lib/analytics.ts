@@ -7,7 +7,7 @@ import posthog from 'posthog-js'
 import { setFrontendErrorReporter } from './frontendErrorReporter'
 import { skipPersonProcessing } from './personlessEvents'
 import { sanitizeReportText } from './reportRedaction'
-import { redactedException } from './secretRedaction'
+import { redactedException, redactedExceptionProperties } from './secretRedaction'
 
 import type { UserInfo } from '../types'
 
@@ -283,5 +283,8 @@ export function captureRendererException(error: unknown, props?: Props): string 
 
   // A redacted copy, as in the main process: `$exception_list` is built from
   // the error itself, not from props.
-  return posthog.captureException(redactedException(error), withTeam(props))?.uuid ?? null
+  return (
+    posthog.captureException(redactedException(error), withTeam(redactedExceptionProperties(props)))
+      ?.uuid ?? null
+  )
 }

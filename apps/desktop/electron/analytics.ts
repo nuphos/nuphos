@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto'
 
 import { PostHog } from 'posthog-node'
 
-import { redactedException } from '../src/lib/secretRedaction.ts'
+import { redactedException, redactedExceptionProperties } from '../src/lib/secretRedaction.ts'
 
 import { isDev } from './main/env.ts'
 
@@ -135,7 +135,11 @@ export function captureMainException(error: unknown, properties?: Record<string,
   try {
     // A redacted copy: Error Tracking reads the message, stack and cause chain
     // straight off the error.
-    client?.captureException(redactedException(error), distinctId, withTeam(properties))
+    client?.captureException(
+      redactedException(error),
+      distinctId,
+      withTeam(redactedExceptionProperties(properties)),
+    )
   } catch {
     // ignore
   }

@@ -194,3 +194,30 @@ test('a captured exception leaves the app with its message and stack redacted', 
   // The caller's error is left as it was.
   assert.ok(error.message.includes(fakeKey))
 })
+
+test('the component stack sent with an exception is redacted', async () => {
+  const analytics = await import('./analytics')
+  const posthog = (await import('posthog-js')).default as PostHog
+  const exceptions: { properties?: Record<string, unknown> }[] = []
+  // A fake key built at runtime, so no key-shaped literal sits in the source.
+  const fakeKey = `sk-${'fake0123'.repeat(6)}`
+
+  usage = true
+  changed(true)
+  await settle()
+  posthog.on('eventCaptured', (event: { event: string; properties?: Record<string, unknown> }) => {
+    if (event.event === '$exception') exceptions.push(event)
+  })
+
+  analytics.captureRendererException(new Error('render failed'), {
+    kind: 'react_render_error',
+    componentStack: `\n    at Panel (http://localhost:5173/src/Panel.tsx?t=${fakeKey}:1:1)`,
+  })
+  await settle()
+
+  assert.equal(exceptions.length, 1)
+  const componentStack = String(exceptions[0].properties?.componentStack)
+
+  assert.ok(!componentStack.includes(fakeKey), componentStack)
+  assert.ok(componentStack.includes('at Panel ('), componentStack)
+})

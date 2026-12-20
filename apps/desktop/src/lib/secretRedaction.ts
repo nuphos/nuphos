@@ -15,6 +15,11 @@
 //   - label count: a 253-octet name built from 1-octet labels holds at most
 //     127 of them, so 1 leading label + up to 127 more covers every legal name.
 const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){1,127}/gi
+// In stack frames `name@1.2.3` is a package path (pnpm keeps a version in every
+// path), so there an address must end in an alphabetic top-level domain, as
+// every real one does.
+const EMAIL_IN_FRAME =
+  /[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,126}\.[A-Z]{2,63}\b/gi
 
 const PRIVATE_KEY = /-----BEGIN [A-Z ]{0,32}PRIVATE KEY-----[\s\S]{0,65536}/g
 const CONNECTION_CREDENTIALS = /\b([a-z][a-z0-9+.-]{1,31}:\/\/)[^/\s:@]{1,256}:[^@\s/]{1,512}@/gi
@@ -85,8 +90,8 @@ function redactSecretAssignments(value: string): string {
 }
 
 export type RedactSecretsOptions = {
-  /** Also redact email addresses. Off for stack frames, where `name@1.2.3` is a package path. */
-  emails?: boolean
+  /** Text from a stack frame, where `name@1.2.3` is a package path and not an address. */
+  stackFrame?: boolean
 }
 
 /** Text with likely secrets replaced by placeholders. Never truncates. */
@@ -109,7 +114,7 @@ export function redactSecrets(value: string, options: RedactSecretsOptions = {})
 
   const redacted = redactSecretAssignments(specificallyRedacted)
 
-  return options.emails === false ? redacted : redacted.replace(EMAIL, '[redacted_email]')
+  return redacted.replace(options.stackFrame ? EMAIL_IN_FRAME : EMAIL, '[redacted_email]')
 }
 
 const MAX_CAUSE_DEPTH = 5
@@ -141,7 +146,7 @@ function redactedStack(stack: unknown, message: string, header: string): string 
 
   if (firstFrame === -1) return header
 
-  const frames = lines.slice(firstFrame).map((line) => redactSecrets(line, { emails: false }))
+  const frames = lines.slice(firstFrame).map((line) => redactSecrets(line, { stackFrame: true }))
 
   return [header, ...frames].join('\n')
 }
@@ -167,4 +172,22 @@ export function redactedException(error: unknown, depth = 0): Error {
   }
 
   return copy
+}
+
+/**
+ * The properties sent with an exception, string values redacted as stack frames
+ * are: the error boundary's `componentStack` is one, and a window error's
+ * `filename` is a script URL.
+ */
+export function redactedExceptionProperties(
+  properties?: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!properties) return properties
+
+  return Object.fromEntries(
+    Object.entries(properties).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? redactSecrets(value, { stackFrame: true }) : value,
+    ]),
+  )
 }
