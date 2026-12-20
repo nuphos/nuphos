@@ -1462,7 +1462,7 @@ private struct ClaimFlow: View {
             guard claimError == nil else { return }
             // Still starting: into the app, and the computer keeps starting there.
             if slow && !ready { leave(); return }
-            // Required, with no skip: an account with a session connects an AI subscription first.
+            // An account with a session is offered the AI subscription step first. Connect later skips it, and the first Bot then runs on the computer's own runtime.
             if session?.token != nil && !progress.aiHandled { progress.connectingAI = true; return }
             startNaming()
         } else { claim() }
