@@ -26,6 +26,21 @@ struct ReadAloudAction {
     var perform: (_ stopping: Bool) -> Void
 }
 
+#if canImport(UIKit)
+extension ReadAloudAction {
+    /// The menu entry, titled from the reading state when the menu is built.
+    /// Its tap does what that title said; `beforePerform` runs first.
+    func menuAction(beforePerform: @escaping () -> Void = {}) -> UIAction {
+        let reading = isReading()
+        return UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+                        image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { _ in
+            beforePerform()
+            perform(reading)
+        }
+    }
+}
+#endif
+
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
 /// `MarkdownTextView` directly (its SwiftUI `MarkdownView` wires no link
@@ -480,12 +495,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
             })
         }
         if let readAloud {
-            let reading = readAloud.isReading()
-            trailing.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
-                                    image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
-                textLabelView?.selectionRange = nil
-                readAloud.perform(reading)
-            })
+            trailing.append(readAloud.menuAction { [weak textLabelView] in textLabelView?.selectionRange = nil })
         }
         guard !leading.isEmpty || !trailing.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
