@@ -24,8 +24,9 @@ final class ReadAloudUITests: XCTestCase {
     /// Idle replies show nothing below them. The menu starts and stops the
     /// reply, and the capsule's stop ends it too.
     func testTheMenuStartsAndStops() throws {
-        launch("read-en")
-        let reply = text("Here is the")
+        // The long reply keeps playing while the menu is paged to Stop reading.
+        launch("read-long")
+        let reply = text("Step 1.")
         XCTAssertTrue(reply.waitForExistence(timeout: 15))
         XCTAssertFalse(controlOutsideMenu.exists, "a control shows under the idle reply")
         XCTAssertFalse(bar.exists)
