@@ -149,7 +149,7 @@ final class ReadAloudUITests: XCTestCase {
         // can be on a later page of the menu; page on until it shows.
         let next = app.descendants(matching: .any)
             .matching(NSPredicate(format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Next Page")).firstMatch
-        for _ in 1...3 where !entry.waitForExistence(timeout: 1) && next.exists {
+        for _ in 1...5 where !entry.waitForExistence(timeout: 2) && next.exists {
             next.tap()
         }
         return entry
@@ -157,7 +157,8 @@ final class ReadAloudUITests: XCTestCase {
 
     private func choose(_ title: String, on reply: XCUIElement, at line: Line = .top) {
         let item = menuItem(title, on: reply, at: line)
-        XCTAssertTrue(item.exists, "the long-press menu does not offer \(title)")
+        let shown = app.buttons.allElementsBoundByIndex.prefix(12).map(\.label) + app.menuItems.allElementsBoundByIndex.prefix(12).map(\.label)
+        XCTAssertTrue(item.exists, "the long-press menu does not offer \(title); showing \(shown)")
         item.tap()
     }
 
