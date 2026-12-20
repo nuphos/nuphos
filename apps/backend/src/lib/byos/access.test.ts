@@ -50,17 +50,17 @@ const access = (memberAllowList: string[], ownerUserId?: string) => ({
 })
 
 describe('isPrivateAccess', () => {
-  test('a list of only the owner is private, a list shared beyond them is not', () => {
+  test('any list without the wildcard is private, an older one naming others included', () => {
     expect(isPrivateAccess(access(['u1'], 'u1'))).toBe(true)
-    expect(isPrivateAccess(access(['u1', 'u2'], 'u1'))).toBe(false)
+    expect(isPrivateAccess(access(['u1', 'u2'], 'u1'))).toBe(true)
     expect(isPrivateAccess(access(['*'], 'u1'))).toBe(false)
   })
 
-  test('without an owner, a list of at most one member is private', () => {
+  test('without an owner, every list but the wildcard is private', () => {
     expect(isPrivateAccess(undefined)).toBe(false)
     expect(isPrivateAccess(access(['u1']))).toBe(true)
     expect(isPrivateAccess(access([]))).toBe(true)
-    expect(isPrivateAccess(access(['u1', 'u2']))).toBe(false)
+    expect(isPrivateAccess(access(['u1', 'u2']))).toBe(true)
   })
 })
 
@@ -82,10 +82,18 @@ describe('canUseAccess', () => {
     expect(canUseAccess(access([]), 'u1')).toBe(false)
   })
 
-  test('an older list naming other members reads as shared with the team, like accessView', () => {
-    expect(canUseAccess(access(['u1', 'u2'], 'u1'), 'u3')).toBe(true)
-    expect(canUseAccess(access(['u2'], 'u1'), 'u3')).toBe(true)
-    expect(canUseAccess(access(['u1', 'u2']), 'u3')).toBe(true)
+  test('an older list naming other members fails closed to its owner alone', () => {
+    expect(canUseAccess(access(['u1', 'u2'], 'u1'), 'u1')).toBe(true)
+    expect(canUseAccess(access(['u1', 'u2'], 'u1'), 'u2')).toBe(false)
+    expect(canUseAccess(access(['u1', 'u2'], 'u1'), 'u3')).toBe(false)
+    expect(canUseAccess(access(['u2'], 'u1'), 'u1')).toBe(false)
+    expect(canUseAccess(access(['u2'], 'u1'), 'u2')).toBe(false)
+  })
+
+  test('an older list of several members with no owner is usable by no one', () => {
+    expect(canUseAccess(access(['u1', 'u2']), 'u1')).toBe(false)
+    expect(canUseAccess(access(['u1', 'u2']), 'u2')).toBe(false)
+    expect(canUseAccess(access(['u1', 'u2']), 'u3')).toBe(false)
   })
 })
 
@@ -116,9 +124,11 @@ describe('canUseBinding', () => {
     expect(canUseBinding(access(['u1'], 'u1'), 'u1', 'VIEWER')).toBe(true)
   })
 
-  test('an older list naming other members follows the team rule, with no list lookup', () => {
-    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u3', 'EDITOR')).toBe(true)
-    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u2', 'VIEWER')).toBe(false)
+  test("an older list naming other members is its owner's alone, whatever the role", () => {
+    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u1', 'EDITOR')).toBe(true)
+    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u1', 'VIEWER')).toBe(true)
+    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u2', 'EDITOR')).toBe(false)
+    expect(canUseBinding(access(['u1', 'u2'], 'u1'), 'u3', 'ADMINISTRATOR')).toBe(false)
   })
 })
 
@@ -134,10 +144,13 @@ describe('accessView', () => {
     })
   })
 
-  test('reads an older list the way retire-binding-member-lists converts it', () => {
-    expect(accessView(access(['u1', 'u2'], 'u1')).memberAllowList).toEqual(['*'])
+  test("shows an older list naming others as its owner's alone, the way it is used", () => {
+    expect(accessView(access(['u1', 'u2'], 'u1'))).toMatchObject({
+      memberAllowList: ['u1'],
+      ownerUserId: 'u1',
+    })
     expect(accessView(access(['u1', 'u2'])).memberAllowList).toEqual(['*'])
-    expect(accessView(access(['u2'], 'u1')).memberAllowList).toEqual(['*'])
+    expect(accessView(access(['u2'], 'u1')).memberAllowList).toEqual([])
     expect(accessView(access(['u1']))).toMatchObject({ memberAllowList: ['u1'], ownerUserId: 'u1' })
     expect(accessView(access([], 'u1'))).toMatchObject({ memberAllowList: [], ownerUserId: 'u1' })
     expect(accessView(access([]))).toMatchObject({ memberAllowList: ['*'], ownerUserId: null })
@@ -147,8 +160,13 @@ describe('accessView', () => {
 describe('canSeeBinding', () => {
   test('everyone sees a shared binding', () => {
     expect(canSeeBinding(access(['*'], 'u1'), 'u2')).toBe(true)
-    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u3')).toBe(true)
     expect(canSeeBinding(undefined, 'u2')).toBe(true)
+  })
+
+  test('only the owner sees an older list naming others', () => {
+    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u1')).toBe(true)
+    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u2')).toBe(false)
+    expect(canSeeBinding(access(['u1', 'u2'], 'u1'), 'u3')).toBe(false)
   })
 
   test('only its owner sees a personal binding, with no exception for admins', () => {

@@ -60,18 +60,19 @@ export function createBinderOnlyAccess(userId: string, now = new Date()): Bindin
 
 /**
  * A binding as one of its two types: its owner's personal one, or shared with
- * the team. An older list reads as what retire-binding-member-lists turns it
- * into: shared when it names anyone besides its owner, or several members
- * without one, and otherwise its one member's own. An emptied list with no
- * owner is no one's, so it reads as shared, though no one can use it.
+ * the team. An older list naming other members is shown as its owner's alone,
+ * as `canUseAccess` reads it. A list with no owner, emptied or naming several
+ * members, is no one's, so it reads as shared, though no one can use it.
  */
 export function accessView(access: BindingAccess | undefined): BindingAccessView {
+  const owner = bindingOwner(access)
+
   return {
     memberAllowList:
-      isPrivateAccess(access) && bindingOwner(access)
-        ? normalizeAllowList(access?.memberAllowList)
+      isPrivateAccess(access) && owner
+        ? normalizeAllowList(access?.memberAllowList).filter((id) => id === owner)
         : ['*'],
-    ownerUserId: bindingOwner(access) ?? null,
+    ownerUserId: owner ?? null,
     updatedAt: access?.updatedAt ?? null,
     updatedBy: access?.updatedBy ?? null,
   }
@@ -95,27 +96,41 @@ export function normalizeAccessInput(
 
 /**
  * Whether a member may use a binding, by its two states and not by role:
- * anyone may use one shared with the team, and only its owner a private one.
- * A private list holds at most its owner, so one emptied of them leaves the
- * binding usable by no one.
+ * anyone may use one shared with the team, and only its owner a private one,
+ * while the list still names them. A list emptied of its owner, or one naming
+ * several members with no owner recorded, leaves the binding usable by no one.
  */
 export function canUseAccess(access: AccessState | undefined, userId: string): boolean {
   if (!isPrivateAccess(access)) return true
 
-  return normalizeAllowList(access?.memberAllowList)[0] === userId
+  return (
+    bindingOwner(access) === userId && normalizeAllowList(access?.memberAllowList).includes(userId)
+  )
 }
 
 /**
- * A binding no one but its owner may use. Without a recorded owner, a list
- * of at most one member counts as that member's own.
+ * A binding no one but its owner may use: any list without `'*'`. An older
+ * list naming other members counts too, so a server that never ran
+ * retire-binding-member-lists fails closed: no one it named besides the owner
+ * gains or keeps a way in until that script shares the binding with the team.
  */
 export function isPrivateAccess(access: AccessState | undefined): boolean {
-  const list = normalizeAllowList(access?.memberAllowList)
+  return !normalizeAllowList(access?.memberAllowList).includes('*')
+}
 
-  if (list.includes('*')) return false
+/**
+ * Whether a stored list names anyone besides its owner, or several members
+ * without one: a list chosen members were given before #7212, which
+ * retire-binding-member-lists turns into a shared binding.
+ */
+export function namesOthers(access: AccessState | undefined): boolean {
+  const list = access?.memberAllowList
+
+  if (!Array.isArray(list) || list.includes('*')) return false
+  const members = new Set(list)
   const owner = access?.ownerUserId
 
-  return owner ? list.every((id) => id === owner) : list.length <= 1
+  return owner ? [...members].some((id) => id !== owner) : members.size > 1
 }
 
 /** Who connected the binding: its recorded owner, or the one member of an older private list. */

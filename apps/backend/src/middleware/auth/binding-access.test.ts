@@ -86,7 +86,8 @@ describe('Cloudflare binding member list', () => {
     }
 
     expect((await app(['u1'], caller).request('/credentials')).status).toBe(403)
-    expect((await app(['u1', 'u2'], caller).request('/credentials')).status).toBe(200)
+    expect((await app(['u1', 'u2'], caller).request('/credentials')).status).toBe(403)
+    expect((await app(['*'], caller).request('/credentials')).status).toBe(200)
   })
 
   test("hides another member's personal binding from an admin", async () => {
@@ -104,8 +105,10 @@ describe('Cloudflare binding member list', () => {
     expect(await response.json()).toMatchObject({ memberAllowList: ['*'] })
   })
 
-  test('lets any member use an older list of chosen members, as it reads as shared', async () => {
-    expect((await app(['u1', 'u2'], { userId: 'u3' }).request('/credentials')).status).toBe(200)
+  test('lets no one use an older list of several members with no owner', async () => {
+    for (const userId of ['u1', 'u2', 'u3']) {
+      expect((await app(['u1', 'u2'], { userId }).request('/credentials')).status).toBe(403)
+    }
   })
 
   test("refuses an admin another member's private binding", async () => {
