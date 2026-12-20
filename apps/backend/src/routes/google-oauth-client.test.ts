@@ -517,6 +517,22 @@ describe('team Google OAuth client', () => {
     expect(clientId()).toBe(OTHER.clientId)
   })
 
+  test('a removal that lost to another admin stops before revoking the new client’s grants', async () => {
+    await put('ADMINISTRATOR', CLIENT)
+    const removal = remove()
+    const release = await holdAtGoogle(1)
+
+    // Alice's revoke is already at Google when another admin saves a different client.
+    doc = { ...doc, googleOAuthClient: { clientId: OTHER.clientId } }
+    release()
+
+    expect((await removal).status).toBe(409)
+    // What Google ended is forgotten; Bob, who may have connected through the new client, is kept.
+    expect(revoked).toEqual(['alice-gmail'])
+    expect(remaining()).toEqual(['bob:gmail', 'alice:github', 'carol:gmail'])
+    expect(clientId()).toBe(OTHER.clientId)
+  })
+
   test('of a removal and a replacement at once, only one succeeds', async () => {
     await put('ADMINISTRATOR', CLIENT)
     const [saved, removed] = await together(
