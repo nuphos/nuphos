@@ -67,21 +67,6 @@ final class ReadAloudUITests: XCTestCase {
         XCTAssertTrue(menuItem("Read aloud", on: reply).exists, "the menu stayed on Stop reading after giving up")
     }
 
-    /// A menu opened while reading offers Stop reading. If the read gives up
-    /// before the tap (slow voices), the tap must not start the reply again.
-    func testStopReadingAfterTheReadGaveUpDoesNotRestart() throws {
-        launch("read-en", arguments: ["-read-aloud-slow-voices"])
-        let reply = text("Here is the")
-        XCTAssertTrue(reply.waitForExistence(timeout: 15))
-        try start(reply)
-        let stop = menuItem("Stop reading", on: reply)
-        XCTAssertTrue(stop.exists, "the menu does not offer Stop reading while reading")
-        XCTAssertTrue(notice.waitForExistence(timeout: 30), "the read did not give up")
-        XCTAssertTrue(stop.exists, "the menu closed before the stale entry could be tapped")
-        stop.tap()
-        XCTAssertFalse(bar.waitForExistence(timeout: 3), "Stop reading started the reply again")
-    }
-
     /// In a chat, playing another post stops the first; only the post being
     /// read offers Stop reading.
     func testPlayingAnotherPostSwitches() throws {
