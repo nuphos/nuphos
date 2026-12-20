@@ -74443,58 +74443,6 @@
         }
       }
     },
-    "You can use this computer but not change it. Ask its owner to connect an AI subscription." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes usar este ordenador, pero no modificarlo. Pide a su propietario que conecte una suscripción de IA."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous pouvez utiliser cet ordinateur, mais pas le modifier. Demandez à son propriétaire de connecter un abonnement IA."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anda dapat memakai komputer ini tetapi tidak mengubahnya. Minta pemiliknya menghubungkan langganan AI."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このコンピュータは使えますが、変更はできません。所有者に AI サブスクリプションの接続を依頼してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 컴퓨터를 사용할 수는 있지만 변경할 수는 없습니다. 소유자에게 AI 구독 연결을 요청하세요."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "คุณใช้คอมพิวเตอร์เครื่องนี้ได้แต่แก้ไขไม่ได้ ขอให้เจ้าของเชื่อมต่อการสมัครใช้งาน AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你可以使用这台电脑，但无法更改它。请让它的所有者连接 AI 订阅。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你可以使用這台電腦，但無法變更它。請讓它的擁有者連線 AI 訂閱。"
-          }
-        }
-      }
-    },
     "In Settings, open Security and turn on the device code login switch (its name mentions Codex)." : {
       "localizations" : {
         "es" : {

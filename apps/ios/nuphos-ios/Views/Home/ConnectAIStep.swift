@@ -27,9 +27,7 @@ struct ConnectAIStep: View {
     /// Why a runtime cannot be added now: it configures the computer, which must run and be the person's to manage.
     private var blockedReason: LocalizedStringKey? {
         guard let device, !device.canAddRuntime else { return nil }
-        return device.canManage
-            ? "Your computer is not running yet. Try again in a moment."
-            : "You can use this computer but not change it. Ask its owner to connect an AI subscription."
+        return "Your computer is not running yet. Try again in a moment."
     }
 
     private var device: AgentDevice? { store?.agentDevices.first { $0.deviceId == deviceId } }
