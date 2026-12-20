@@ -20,8 +20,26 @@ extension EnvironmentValues {
 struct ReadAloudAction {
     /// The reply is being read now, so the entry stops it.
     var isReading: () -> Bool
-    var toggle: () -> Void
+    /// Does what the entry says: stops the reading when it was shown as Stop
+    /// reading, else reads the reply. Not decided again at the tap, when the
+    /// reading may have ended since the menu opened.
+    var perform: (_ stopping: Bool) -> Void
 }
+
+#if canImport(UIKit)
+extension ReadAloudAction {
+    /// The menu entry, titled from the reading state when the menu is built.
+    /// Its tap does what that title said; `beforePerform` runs first.
+    func menuAction(beforePerform: @escaping () -> Void = {}) -> UIAction {
+        let reading = isReading()
+        return UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+                        image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { _ in
+            beforePerform()
+            perform(reading)
+        }
+    }
+}
+#endif
 
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
@@ -412,7 +430,9 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
 }
 
 /// Offers Add reaction first in the selection menu where the message can take
-/// one, as a channel post's menu offers it, then Read aloud on a finished reply.
+/// one, as a channel post's menu offers it, and Read aloud after the system's
+/// entries on a finished reply: a third entry ahead of Copy pushes Copy off the
+/// menu's first page.
 private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var addReaction: (() -> Void)?
     var readAloud: ReadAloudAction?
@@ -467,6 +487,7 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
         var leading: [UIMenuElement] = []
+        var trailing: [UIMenuElement] = []
         if addReaction != nil {
             leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
                 textLabelView?.selectionRange = nil
@@ -474,17 +495,12 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
             })
         }
         if let readAloud {
-            let reading = readAloud.isReading()
-            leading.append(UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
-                                    image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { [weak textLabelView] _ in
-                textLabelView?.selectionRange = nil
-                readAloud.toggle()
-            })
+            trailing.append(readAloud.menuAction { [weak textLabelView] in textLabelView?.selectionRange = nil })
         }
-        guard !leading.isEmpty else {
+        guard !leading.isEmpty || !trailing.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        return UIMenu(children: leading + suggestedActions)
+        return UIMenu(children: leading + suggestedActions + trailing)
     }
 }
 #else
