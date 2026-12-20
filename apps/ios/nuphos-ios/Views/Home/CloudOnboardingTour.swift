@@ -1650,7 +1650,6 @@ private struct ClaimFlow: View {
     private func claim() {
         guard !claimed else { return }
         claimed = true
-        progress.claimed = true
         face = ""
         displayedSticker = ""
         name = ""

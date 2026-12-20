@@ -44,7 +44,6 @@ enum OnboardingAI {
 /// shows again (`Replay`), so going to the connect-AI page and back would otherwise lose the claim.
 @MainActor @Observable
 final class OnboardingProgress {
-    var claimed = false
     var ready = false
     var team: Team?
     var teamId: String?

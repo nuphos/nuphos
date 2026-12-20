@@ -2,8 +2,8 @@
 import SwiftUI
 
 /// The onboarding step after the cloud computer is claimed (#7651): connect an AI subscription. It is a page
-/// pushed onto the tour's navigation, so Back returns to the claim page and Connect later goes on to naming the
-/// Bot. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
+/// pushed onto the tour's navigation. The computer is already claimed, so the page has no Back and no swipe back.
+/// Connect later, or Continue once an account is connected, goes on to naming the Bot. The sign-in runs on the new Box, through the same runtime sign-in as the Runtimes page
 /// (`NewRuntimeSheet`, `AgentSetupView`), so nothing here is new on the backend.
 struct ConnectAIStep: View {
     @Environment(AuthSession.self) private var auth
