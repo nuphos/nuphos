@@ -43,6 +43,14 @@ enum SingleTildeTests {
             // Autolinks and bare URLs, where a backslash would stay in the link.
             ("<https://example.com/~u> ~", "<https://example.com/~u> \\~"),
             ("see https://example.com/~u and ~v", "see https://example.com/~u and \\~v"),
+            // A scheme URL links after anything but an ASCII letter, as in CJK prose.
+            ("網址：https://example.com/~u 和 ~v", "網址：https://example.com/~u 和 \\~v"),
+            ("看https://example.com/~u", "看https://example.com/~u"),
+            ("\"https://example.com/~u\"", "\"https://example.com/~u\""),
+            ("ftp://example.com/~u ~", "ftp://example.com/~u \\~"),
+            // After an ASCII letter it is not a link, and `www.` links only after a space or `*_~(`.
+            ("xhttps://example.com/~u", "xhttps://example.com/\\~u"),
+            ("看www.example.com/~u", "看www.example.com/\\~u"),
         ] {
             #expect(SingleTilde.escaped(markdown) == expected, Comment(rawValue: markdown))
         }
@@ -65,7 +73,10 @@ enum SingleTildeTests {
 
     @Test static func rendersLoneTildesUnstruck() {
         for streaming in [false, true] {
-            for markdown in ["Keep ~/a and~/b", "about ~3 GB to~5 GB", "x~y~z"] {
+            for markdown in [
+                "Keep ~/a and~/b", "about ~3 GB to~5 GB", "x~y~z",
+                "網址：https://example.com/~u 和 ~v", "看https://example.com/~u",
+            ] {
                 let text = rendered(markdown, streaming: streaming)
                 #expect(plain(text) == markdown, "\(markdown) → \(text.string)")
                 #expect(!struck(text), Comment(rawValue: markdown))

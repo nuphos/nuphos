@@ -763,7 +763,7 @@ private struct SingleTildeEscaper {
                 end = codeSpanEnd(at: index)
             case "<":
                 end = autolinkEnd(at: index) ?? end
-            case "h", "w":
+            case "h", "w", "f":
                 end = bareURLEnd(at: index) ?? end
             case "~":
                 end = runEnd(from: index, limit: text.count)
@@ -854,15 +854,23 @@ private struct SingleTildeEscaper {
         return at < text.count ? at + 1 : nil
     }
 
-    /// The end of a bare `http://`, `https://` or `www.` URL at `index`, which
-    /// GFM links up to the next space; a backslash in it would stay in the link.
+    /// The end of a bare `http://`, `https://`, `ftp://` or `www.` URL at
+    /// `index`, which GFM links up to the next space; a backslash in it would
+    /// stay in the link. As in cmark's autolink extension, a scheme URL links
+    /// after anything but an ASCII letter, CJK text and full-width punctuation
+    /// included, and a `www.` URL only after a space, a line start or `*_~(`.
     private func bareURLEnd(at index: Int) -> Int? {
-        if index > 0 {
-            let before = text[index - 1]
-            guard Self.isSpace(before) || before == "\n" || "*_~(".unicodeScalars.contains(before) else { return nil }
-        }
+        let before = index > 0 ? text[index - 1] : nil
         let rest = String(String.UnicodeScalarView(text[index ..< min(index + 8, text.count)])).lowercased()
-        guard rest.hasPrefix("http://") || rest.hasPrefix("https://") || rest.hasPrefix("www.") else { return nil }
+        if rest.hasPrefix("http://") || rest.hasPrefix("https://") || rest.hasPrefix("ftp://") {
+            if let before, before.isASCII, before.properties.isAlphabetic { return nil }
+        } else if rest.hasPrefix("www.") {
+            if let before, !(Self.isSpace(before) || before == "\n" || "*_~(".unicodeScalars.contains(before)) {
+                return nil
+            }
+        } else {
+            return nil
+        }
         var at = index
         while at < text.count, !Self.isSpace(text[at]), text[at] != "\n", text[at] != "<" {
             at += 1
