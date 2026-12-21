@@ -144,8 +144,9 @@ final class AgentListFailureUITests: XCTestCase {
     }
 
     private func switchWorkspace() {
-        // The toolbar's Switch team opens the team switcher (#3343); picking a team closes it.
-        app.buttons["Switch team"].firstMatch.tap()
+        // The Team row at the top of Account opens the switcher; picking a team closes it.
+        app.buttons["Account"].firstMatch.tap()
+        app.buttons["team-switch"].tap()
         let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'team-option-'"))
         XCTAssertTrue(options.firstMatch.waitForExistence(timeout: 5), "No team switcher")
         let next = options.matching(NSPredicate(format: "selected == false")).firstMatch

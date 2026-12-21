@@ -1,5 +1,6 @@
 package ai.nuphos.android.ui.chat
 
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -145,7 +146,7 @@ internal fun TranscriptList(
             state = state,
             modifier = Modifier.fillMaxSize().testTag("transcript-list"),
             // iOS `additionalInsets`: 12 above the first row and 12 under the last (TranscriptList.swift:95).
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp + bottomInset),
+            contentPadding = PaddingValues(start = 16.dp, top = 12.dp + LocalNuphosChromeInsets.current.calculateTopPadding(), end = 16.dp, bottom = 12.dp + bottomInset),
         ) {
             itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
                 Column(Modifier.padding(bottom = transcriptRowSpacing(row, rows.getOrNull(index + 1)))) { content(row) }

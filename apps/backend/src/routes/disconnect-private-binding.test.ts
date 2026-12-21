@@ -60,6 +60,13 @@ test("an admin cannot reach another member's personal AWS role to disconnect it"
 test('its owner can disconnect it, and an admin can disconnect a shared one', async () => {
   memberAllowList = ['owner']
   expect((await disconnect('owner')).status).toBe(204)
-  memberAllowList = ['owner', 'u2']
+  memberAllowList = ['*']
   expect((await disconnect('admin')).status).toBe(204)
+})
+
+test("an older list naming others is its owner's to disconnect, not an admin's", async () => {
+  memberAllowList = ['owner', 'u2']
+  expect((await disconnect('admin')).status).toBe(404)
+  expect(pulled).toBe(0)
+  expect((await disconnect('owner')).status).toBe(204)
 })

@@ -2,19 +2,21 @@ import { tool } from 'ai'
 import { z } from 'zod'
 
 import { getSessionBypass } from './auto-mode/store'
+import { unavailableBotAvatar } from './bot-avatar-availability'
 import { BOT_AVATARS } from './bot-avatars'
 import { botInstructions } from './bot-instructions'
 import { createBot } from './bots'
 import {
   credentialSourceOf,
+  getConversation,
   getConversations,
   getConversationTranscriptForAgent,
   liveTurnTranscriptLine,
   updateBotSelf,
 } from './db'
 import { getLiveTurn } from './live-turn'
-import { renameConversationTool } from './tools-rename'
 import { createCoordinationTools } from './tools-coordination'
+import { renameConversationTool } from './tools-rename'
 import { conversationSummary } from './tools-session-summary'
 import { withLabel } from './tools-skilled/labeling'
 
@@ -204,6 +206,12 @@ export function createSessionTools(
         }
 
         if (Object.keys(update).length === 0) return { error: 'Pass at least one field to change.' }
+        // A Bot keeps the face it already wears, as the avatar route does.
+        if (
+          unavailableBotAvatar(teamId, avatar) &&
+          (await getConversation(conversationId, userId, teamId))?.avatar !== avatar
+        )
+          return { error: `The face ${String(avatar)} is not available to this team.` }
         if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
           return {
             error:
@@ -235,6 +243,8 @@ export function createSessionTools(
       description: CREATE_BOT_DESCRIPTION,
       inputSchema: z.object(createBotShape),
       execute: async ({ name, avatar, instructions, public: visible = false }) => {
+        if (unavailableBotAvatar(teamId, avatar))
+          return { error: `The face ${String(avatar)} is not available to this team.` }
         // Never more access than the caller has, as create_thread does.
         const [bypass, maker] = await Promise.all([
           getSessionBypass(conversationId, userId),

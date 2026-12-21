@@ -40,6 +40,7 @@ export function GeneralPage({
   onAvatarChange,
   background,
   onBackgroundChange,
+  hidden,
   photo,
   onUpload,
   isPublic,
@@ -53,6 +54,8 @@ export function GeneralPage({
   onAvatarChange: (avatar: BotAvatarFile) => void
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
+  /** Faces and backgrounds this team cannot pick. */
+  hidden?: ReadonlySet<string>
   photo?: string
   /** Uploads a photo as the Bot's face at once, not with Save. */
   onUpload: (image: Uint8Array) => Promise<void>
@@ -66,6 +69,7 @@ export function GeneralPage({
     value: BotPersonaValue | null
     onChange: (persona: BotPersona) => void
     busy?: boolean
+    overBy?: Partial<Record<BotPersona, number>>
   }
 }) {
   const [preview, setPreview] = useState<BotAvatarFile | null>(null)
@@ -110,11 +114,17 @@ export function GeneralPage({
           onPreview={setPreview}
           columns={10}
           start
+          hidden={hidden}
         />
       </Group>
       {avatar && (
         <Group label={t('Background')}>
-          <AvatarBackgroundPicker value={background} onChange={onBackgroundChange} start />
+          <AvatarBackgroundPicker
+            value={background}
+            onChange={onBackgroundChange}
+            start
+            hidden={hidden}
+          />
         </Group>
       )}
       {persona && (
@@ -122,6 +132,7 @@ export function GeneralPage({
           value={persona.value}
           onChange={persona.onChange}
           disabled={persona.busy}
+          overBy={persona.overBy}
           note={t('Saved with the rest, as its personality section in Advanced.')}
         />
       )}

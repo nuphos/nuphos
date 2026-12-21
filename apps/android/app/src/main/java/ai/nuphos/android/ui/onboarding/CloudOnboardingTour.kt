@@ -125,16 +125,14 @@ fun CloudOnboardingTour(
     BackHandler(enabled = claimed) {}
     val canvas = MaterialTheme.colorScheme.background
     Column(modifier.fillMaxSize().background(canvas).testTag("onboarding.tour")) {
-        TopAppBar(
-            title = {},
-            navigationIcon = {
-                if (current > 0 && !claimed) IconButton(onClick = { path = path.dropLast(1) }, modifier = Modifier.testTag("onboarding.back")) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.chat_back))
-                }
+        ai.nuphos.android.ui.components.NuphosTopBar(
+            background = canvas,
+            navigation = {
+                if (current > 0 && !claimed) ai.nuphos.android.ui.components.NuphosBackButton(onClick = { path = path.dropLast(1) }, contentDescription = stringResource(R.string.chat_back),
+                    modifier = Modifier.testTag("onboarding.back"))
             },
             actions = { more() },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
-        )
+        ) {}
         AnimatedContent(
             targetState = current,
             transitionSpec = {

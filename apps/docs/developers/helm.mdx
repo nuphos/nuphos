@@ -159,6 +159,7 @@ and reads these keys from yours:
 | `RUNTIME_JOIN_TOKEN` | Optional. The runtime's join token. |
 | `GEMINI_API_KEY` | Optional. Without it, live voice calls are off. |
 | `OPENAI_API_KEY` | Optional. Without it, voice input in the mobile apps is off. |
+| `WEBRTC_TURN_SECRET` | Optional. The TURN relay's shared secret (coturn's `static-auth-secret`), with `webrtc.turnUrls`. |
 | `RESEND_API_KEY`, `GOOGLE_OAUTH_CLIENT_SECRET`, `OIDC_CLIENT_SECRET` | Optional. See [Sign-in and email](#sign-in-and-email). |
 
 If a secrets manager owns these values, render an `ExternalSecret` or a similar
@@ -598,6 +599,10 @@ These are the settings you're most likely to change. Each one is documented in
 | `voice.geminiApiKey` | none | The Gemini API key for live voice calls. Without it, live voice calls are off. With `secrets.existingSecret`, put `GEMINI_API_KEY` there instead. |
 | `voice.monthlyMinutes` | none, no limit | The voice minutes each team may use per month. See [Voice minutes](/billing#voice-minutes). |
 | `voice.openaiApiKey` | none | The OpenAI API key for voice input in the mobile apps. Without it, voice input is off. With `secrets.existingSecret`, put `OPENAI_API_KEY` there instead. |
+| `webrtc.stunUrls` | `[]` | STUN servers, such as `stun:turn.example.com:3478`. With these or a TURN relay, desktops connect to their viewers peer to peer over WebRTC, and stay on the WebSocket stream when it cannot connect. |
+| `webrtc.turnUrls` | `[]` | TURN relay addresses, such as `turn:turn.example.com:3478?transport=udp`. The chart runs no relay: run coturn on a host your viewers and computers can reach. |
+| `webrtc.turnSecret` | none | The relay's shared secret (coturn's `static-auth-secret`). With `secrets.existingSecret`, put `WEBRTC_TURN_SECRET` there instead. |
+| `webrtc.turnTtlSeconds` | `600` | How long the TURN credential the backend gives each stream lasts |
 
 ### Data services
 

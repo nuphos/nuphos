@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { agentSubjectId } from '@/lib/agents/identity'
-import { canPrincipalsUseAllowList } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 import { getCloudflareOAuthAccessToken } from '@/lib/byos/cloudflare-oauth'
 import {
   decryptCloudflareApiKey,
@@ -112,13 +112,11 @@ function requireSelectedCloudflareAgentCredential(): MiddlewareHandler<{
         'This Cloudflare account is not enabled for this agent session',
       )
     }
-    const allowList = c.get('cloudflareBinding').access?.memberAllowList
-
-    if (!canPrincipalsUseAllowList(allowList, agentPrincipals(c))) {
+    if (!canPrincipalsUseAccess(c.get('cloudflareBinding').access, agentPrincipals(c))) {
       throw new AppError(
         403,
         'cloudflare_account_agent_access_denied',
-        'This Cloudflare account is not enabled for this agent session',
+        'You are not allowed to use this Cloudflare account binding',
       )
     }
     await next()
@@ -153,7 +151,7 @@ function requireSelectedLinodeAgentCredential(): MiddlewareHandler<{ Variables: 
       throw new AppError(
         403,
         'linode_account_agent_access_denied',
-        'This Linode account is not enabled for this agent session',
+        'You are not allowed to use this Linode account binding',
       )
     }
     await next()
@@ -190,7 +188,7 @@ function requireSelectedHetznerAgentCredential(): MiddlewareHandler<{
       throw new AppError(
         403,
         'hetzner_account_agent_access_denied',
-        'This Hetzner account is not enabled for this agent session',
+        'You are not allowed to use this Hetzner account binding',
       )
     }
     await next()

@@ -11,7 +11,35 @@ extension EnvironmentValues {
     /// Set where a message's text can take a reaction: its selection menu offers
     /// Add reaction, which calls this. Nil where it cannot.
     @Entry var addReaction: (() -> Void)?
+    /// Set on a finished assistant reply: its selection menu offers Read aloud
+    /// (or Stop reading while it is read), which calls this. Nil elsewhere.
+    @Entry var readAloud: ReadAloudAction?
 }
+
+/// The selection menu's Read aloud entry for one reply (#6007).
+struct ReadAloudAction {
+    /// The reply is being read now, so the entry stops it.
+    var isReading: () -> Bool
+    /// Does what the entry says: stops the reading when it was shown as Stop
+    /// reading, else reads the reply. Not decided again at the tap, when the
+    /// reading may have ended since the menu opened.
+    var perform: (_ stopping: Bool) -> Void
+}
+
+#if canImport(UIKit)
+extension ReadAloudAction {
+    /// The menu entry, titled from the reading state when the menu is built.
+    /// Its tap does what that title said; `beforePerform` runs first.
+    func menuAction(beforePerform: @escaping () -> Void = {}) -> UIAction {
+        let reading = isReading()
+        return UIAction(title: reading ? String(localized: "Stop reading") : String(localized: "Read aloud"),
+                        image: UIImage(named: reading ? "lucide-square" : "lucide-volume-2")) { _ in
+            beforePerform()
+            perform(reading)
+        }
+    }
+}
+#endif
 
 /// Text rendered as Markdown, only as wide as it needs; a transcript that
 /// wants a full-width column frames it. Wraps the package's
@@ -246,6 +274,7 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
         context.coordinator.keepsLineBreaks = keepsLineBreaks
         if let view = view as? ReactionMenuMarkdownTextView {
             view.addReaction = context.environment.addReaction
+            view.readAloud = context.environment.readAloud
             if view.chips != chips {
                 view.chips = chips
                 view.invalidateInlineDecoration()
@@ -401,9 +430,12 @@ private struct MarkdownTextRepresentable: UIViewRepresentable {
 }
 
 /// Offers Add reaction first in the selection menu where the message can take
-/// one, as a channel post's menu offers it.
+/// one, as a channel post's menu offers it, and Read aloud after the system's
+/// entries on a finished reply: a third entry ahead of Copy pushes Copy off the
+/// menu's first page.
 private final class ReactionMenuMarkdownTextView: MarkdownTextView {
     var addReaction: (() -> Void)?
+    var readAloud: ReadAloudAction?
     /// See `AssistantMarkdown.chips`.
     var chips: [EntityRef: ResolvedEntity]?
 
@@ -454,14 +486,21 @@ private final class ReactionMenuMarkdownTextView: MarkdownTextView {
 
     override func textLabelView(_ textLabelView: TextLabelView, editMenuForSelection range: NSRange,
                                 suggestedActions: [UIMenuElement]) -> UIMenu? {
-        guard addReaction != nil else {
+        var leading: [UIMenuElement] = []
+        var trailing: [UIMenuElement] = []
+        if addReaction != nil {
+            leading.append(UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
+                textLabelView?.selectionRange = nil
+                self?.addReaction?()
+            })
+        }
+        if let readAloud {
+            trailing.append(readAloud.menuAction { [weak textLabelView] in textLabelView?.selectionRange = nil })
+        }
+        guard !leading.isEmpty || !trailing.isEmpty else {
             return super.textLabelView(textLabelView, editMenuForSelection: range, suggestedActions: suggestedActions)
         }
-        let add = UIAction(title: String(localized: "Add reaction"), image: UIImage(named: "lucide-smile-plus")) { [weak self, weak textLabelView] _ in
-            textLabelView?.selectionRange = nil
-            self?.addReaction?()
-        }
-        return UIMenu(children: [add] + suggestedActions)
+        return UIMenu(children: leading + suggestedActions + trailing)
     }
 }
 #else

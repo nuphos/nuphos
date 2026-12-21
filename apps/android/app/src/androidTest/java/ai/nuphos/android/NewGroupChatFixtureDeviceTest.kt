@@ -92,7 +92,7 @@ class NewGroupChatFixtureDeviceTest {
                     request.method == "GET" && path == "/teams/discoverable" -> ok(request, """{"teams":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/members" -> ok(request, """{"members":$membersJson}""")
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes" ->
-                        ok(request, """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"managed"}]}""")
+                        ok(request, """{"runtimes":[{"id":"synthetic-cloud","provider":"codex","label":"Synthetic Cloud","status":"active","kind":"external"}]}""")
                     request.method == "GET" && path == "/teams/${a.id}/agent-runtimes/quota" -> ok(request, """{"quotas":[]}""")
                     request.method == "GET" && path == "/teams/${a.id}/favorites" -> ok(request, """{"entries":[],"revision":0}""")
                     request.method == "GET" && path == "/teams/${a.id}/connectors" -> ok(request, "{}")
@@ -296,8 +296,10 @@ class NewGroupChatFixtureDeviceTest {
         compose.onNodeWithText("Chat limit reached", substring = true).assertIsDisplayed()
         shot("failed")
         compose.onNodeWithText(text(R.string.chat_ok)).performClick()
-        compose.onNodeWithTag("new-group-name").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText,
-            androidx.compose.ui.text.AnnotatedString("Launch room")))
+        // Compare the plain text, and wait for it. A failed CI run showed "Launch room" in the field's dump while
+        // the whole-AnnotatedString match failed, so the check does not depend on the field's spans or timing.
+        val keptName = SemanticsMatcher("name is Launch room") { it.config.getOrElseNullable(SemanticsProperties.EditableText) { null }?.text == "Launch room" }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("new-group-name") and keptName).fetchSemanticsNodes().isNotEmpty() }
         inSheet("Lena Park").assertExists()
         assertEquals(listOf("POST /agent/channels"), writePaths())
 

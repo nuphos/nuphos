@@ -23,11 +23,14 @@ export const PAUSE_AFTER_FAILED_RUNS = 3
 function lastingFailure(error: unknown): string | undefined {
   const setup = userSetupFailure(error)
 
-  // The team's plan will not start its Box, until it changes or its hours come back; or the
-  // conversation's agent is gone, and only moving it to another agent helps.
+  // The team's plan will not start its Box, until it changes or its hours come back; the
+  // conversation's agent is gone, and only moving it to another agent helps; or its computer
+  // cannot run the agent's CLI, until someone installs or updates it there.
   if (
     error instanceof AppError &&
-    (error.code === 'box_vcpu_limit' || error.code === 'runtime_not_found')
+    (error.code === 'box_vcpu_limit' ||
+      error.code === 'runtime_not_found' ||
+      error.code === 'runtime_not_installed')
   )
     return error.message
 

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { agentSubjectId } from '@/lib/agents/identity'
-import { canPrincipalsUseAllowList } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 import { aliyunBootstrapRegion } from '@/lib/byos/aliyun'
 import {
   aliyunHandleFor,
@@ -77,11 +77,11 @@ export function assertCnAgentAccess(
       `This ${providerLabel} account is not enabled for this agent session`,
     )
   }
-  if (!canPrincipalsUseAllowList(binding.access?.memberAllowList, principals)) {
+  if (!canPrincipalsUseAccess(binding.access, principals)) {
     throw new AppError(
       403,
       deniedCode,
-      `This ${providerLabel} account is not enabled for this agent session`,
+      `You are not allowed to use this ${providerLabel} account binding`,
     )
   }
 }

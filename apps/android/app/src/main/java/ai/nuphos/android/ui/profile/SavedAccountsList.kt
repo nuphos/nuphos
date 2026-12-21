@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.profile
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
 import ai.nuphos.android.data.BackendOrigin
 import ai.nuphos.android.data.SavedAccount
 import ai.nuphos.android.session.AuthSession
@@ -21,16 +23,14 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import ai.nuphos.android.ui.components.NuphosMenu
+import ai.nuphos.android.ui.components.NuphosMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,16 +74,16 @@ fun SavedAccountsList(auth: AuthSession, allowAdding: Boolean, onSwitch: () -> U
         }
     }
     removing?.let { account ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(stringResource(R.string.profile_accounts_sign_out_confirm)) },
             text = { Text(account.user.email.ifEmpty { account.user.displayName }) },
             confirmButton = {
-                TextButton(onClick = { removing = null; auth.removeAccount(account.id) }) {
+                NuphosDialogButton(onClick = { removing = null; auth.removeAccount(account.id) }) {
                     Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { NuphosDialogButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -115,13 +115,13 @@ private fun AccountRow(account: SavedAccount, activeUser: ai.nuphos.android.mode
                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.profile_accounts_options, user.email),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            NuphosMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 // As iOS: Edit profile belongs to the active account's menu only.
-                if (activeUser != null && onEditProfile != null) DropdownMenuItem(text = { Text(stringResource(R.string.profile_edit_title)) },
-                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                if (activeUser != null && onEditProfile != null) NuphosMenuItem(text = stringResource(R.string.profile_edit_title),
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, tint = it) },
                     onClick = { menu = false; onEditProfile() })
-                DropdownMenuItem(text = { Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                NuphosMenuItem(text = stringResource(R.string.sign_out), destructive = true,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = it) },
                     onClick = { menu = false; onSignOut() })
             }
         }

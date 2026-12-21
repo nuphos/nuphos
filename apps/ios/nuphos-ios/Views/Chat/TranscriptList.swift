@@ -23,6 +23,8 @@ struct TranscriptList: UIViewControllerRepresentable {
     var jump: TranscriptJump? = nil
     /// What swiping a row right does, as replying in Messages; nil for a row that can't be swiped.
     var swipeAction: ((ChatRow) -> (() -> Void)?)? = nil
+    /// Room kept under the bar for something floating there, such as the read-aloud capsule.
+    var topInset: CGFloat = 0
     let rowContent: (ChatRow) -> AnyView
 
     func makeUIViewController(context: Context) -> TranscriptController {
@@ -32,6 +34,7 @@ struct TranscriptList: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: TranscriptController, context: Context) {
         controller.setComposer(composer)
         controller.setSoftTopEdge(softTopEdge)
+        controller.setTopInset(topInset)
         controller.swipeAction = swipeAction
         controller.placeholder.rootView = placeholder
         controller.update(rows: rows, submittedRowID: submittedRowID,
@@ -202,6 +205,18 @@ final class TranscriptController: UIViewController, UICollectionViewDelegate, UI
             latestButton.bottomAnchor.constraint(equalTo: composerFrame.topAnchor, constant: -12),
         ])
         latestButton.isHidden = true
+    }
+
+    /// Keeps the rows clear of something floating under the bar. A reader at the
+    /// top stays at the top, so the first row moves down instead of under it.
+    func setTopInset(_ inset: CGFloat) {
+        loadViewIfNeeded()
+        let delta = inset - collection.contentInset.top
+        guard delta != 0 else { return }
+        let atTop = collection.contentOffset.y <= -collection.adjustedContentInset.top + 1
+        collection.contentInset.top = inset
+        collection.verticalScrollIndicatorInsets.top = inset
+        if atTop { collection.contentOffset.y = -collection.adjustedContentInset.top }
     }
 
     func setSoftTopEdge(_ soft: Bool) {

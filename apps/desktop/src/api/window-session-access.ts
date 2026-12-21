@@ -69,5 +69,6 @@ export type WindowSessionAccessApi = {
     instructions: string,
     persona?: string,
     teamId?: string,
-  ): Promise<{ current: string | null; instructions?: string }>
+  ): Promise<{ current: string | null; instructions?: string; overBy?: Record<string, number> }>
+  agentGetUnavailableBotAvatars(teamId: string): Promise<{ unavailable: string[] }>
 }

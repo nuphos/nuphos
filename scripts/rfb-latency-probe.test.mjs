@@ -84,3 +84,26 @@ test('probe reports frames and input-to-frame time from a fake host', async () =
   assert.ok(result.inputToFrameMs.n >= 3)
   assert.equal(result.bytesPerFrame, 24)
 })
+
+test('probe delays both directions by half the round trip it is given', async () => {
+  const socketPath = path.join(mkdtempSync(path.join(tmpdir(), 'rfb-probe-')), 'host.sock')
+  const server = host(0)
+
+  await new Promise((resolve) => server.listen(socketPath, resolve))
+  const result = await probe({
+    socket: socketPath,
+    seconds: 1.5,
+    inputEveryMs: 300,
+    encodings: ['raw'],
+    rttMs: 100,
+  })
+
+  server.close()
+  // One request in flight: a frame each round trip, each 50 ms on its way.
+  assert.ok(result.frames >= 8 && result.frames <= 16, `frames ${String(result.frames)}`)
+  assert.ok(result.frameGapMs.p50 >= 95, `gap ${String(result.frameGapMs.p50)}`)
+  assert.ok(
+    result.frameDelayMs.p50 >= 48 && result.frameDelayMs.p50 < 80,
+    `delay ${String(result.frameDelayMs.p50)}`,
+  )
+})

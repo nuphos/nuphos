@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
 
 /**
  * #1049 against a real backend: `scripts/e2e/android-voice-stack.ts` starts one for a subscribed team,
- * whose recordings go to a stand-in Whisper that answers with the size and SHA-256 of the audio it got.
+ * whose recordings go to a stand-in OpenAI transcription server that answers with the size and SHA-256 of the audio it got.
  * Its `voice.json` gives this test its arguments (`voicePort`, `voiceToken`, `voiceTeam`); skipped without
  * them. A pre-recorded WAV stands in for the microphone, so the take, the app's upload, the backend's
  * subscription check and its forwarding are all real; only the recorder and OpenAI itself are not.
@@ -117,7 +117,7 @@ class VoiceTranscriptionLiveDeviceTest {
             compose.onAllNodesWithText("Heard", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Ask Nuphos anything")
-            .assertTextContains("Draft Heard ${wav.size} bytes ${sha.take(16)} as whisper-1")
+            .assertTextContains("Draft Heard ${wav.size} bytes ${sha.take(16)} as gpt-transcribe")
         assertEquals(0, sends)
         capture()
     }

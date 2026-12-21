@@ -12,7 +12,7 @@ import {
 } from './botAvatars.ts'
 
 test('Agent identities resolve consistently to one of the first 28 shipped vector assets', () => {
-  assert.equal(new Set(BOT_AVATARS).size, 29)
+  assert.equal(new Set(BOT_AVATARS).size, 30)
   const seen = new Set<string>()
 
   for (let i = 0; i < 1000; i++) {
@@ -33,7 +33,7 @@ test('Agent identities resolve consistently to one of the first 28 shipped vecto
 })
 
 // Swift reads this same fixture in apps/ios/tests/BotAvatarTests.swift.
-test('Desktop and iOS share the exact ID mapping and SVG bytes', () => {
+test('Desktop, iOS and Android share the exact ID mapping and SVG bytes', () => {
   const fixtures = JSON.parse(
     readFileSync(new URL('../../../ios/tests/fixtures/bot-avatars.json', import.meta.url), 'utf8'),
   ) as { id: string; file: string }[]
@@ -46,10 +46,14 @@ test('Desktop and iOS share the exact ID mapping and SVG bytes', () => {
       import.meta.url,
     )
 
-    assert.deepEqual(
-      readFileSync(ios),
-      readFileSync(new URL(`../../public/bot-avatars/${file}`, import.meta.url)),
+    const android = new URL(
+      `../../../android/app/src/main/assets/bot-avatars/${file}`,
+      import.meta.url,
     )
+    const desktop = readFileSync(new URL(`../../public/bot-avatars/${file}`, import.meta.url))
+
+    assert.deepEqual(readFileSync(ios), desktop)
+    assert.deepEqual(readFileSync(android), desktop, file)
   }
 })
 

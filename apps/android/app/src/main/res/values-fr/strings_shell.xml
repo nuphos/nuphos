@@ -167,4 +167,10 @@
     <string name="shell_use_recovery_code">Utiliser un code de récupération</string>
     <string name="shell_use_authenticator">Utiliser votre application d’authentification</string>
     <string name="shell_verifying">Vérification…</string>
+    <string name="shell_auth_mfa_invalid">Ce code n’est pas valide. Vérifiez-le et réessayez.</string>
+    <string name="shell_auth_mfa_too_many">Trop de codes incorrects. Patientez un moment, puis réessayez.</string>
+    <string name="shell_two_factor_recovery_body">Saisissez l’un des codes de récupération enregistrés lors de l’activation de l’authentification à deux facteurs.</string>
+    <string name="shell_step_up_title">Confirmez votre identité</string>
+    <string name="shell_step_up_body">Saisissez un code de votre application d’authentification pour continuer.</string>
+    <string name="shell_step_up_continue">Continuer</string>
 </resources>

@@ -167,4 +167,10 @@
     <string name="shell_use_recovery_code">ใช้รหัสกู้คืน</string>
     <string name="shell_use_authenticator">ใช้แอปยืนยันตัวตน</string>
     <string name="shell_verifying">กำลังตรวจสอบ…</string>
+    <string name="shell_auth_mfa_invalid">รหัสนี้ใช้ไม่ได้ ตรวจสอบแล้วลองอีกครั้ง</string>
+    <string name="shell_auth_mfa_too_many">ป้อนรหัสผิดหลายครั้งเกินไป รอสักครู่แล้วลองอีกครั้ง</string>
+    <string name="shell_two_factor_recovery_body">ป้อนรหัสกู้คืนรหัสใดรหัสหนึ่งที่คุณบันทึกไว้ตอนเปิดการยืนยันตัวตนแบบสองขั้นตอน</string>
+    <string name="shell_step_up_title">ยืนยันว่าเป็นคุณ</string>
+    <string name="shell_step_up_body">ป้อนรหัสจากแอปยืนยันตัวตนเพื่อดำเนินการต่อ</string>
+    <string name="shell_step_up_continue">ดำเนินการต่อ</string>
 </resources>

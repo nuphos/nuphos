@@ -230,8 +230,14 @@ private fun BoardRow(
                 if (!wide) Icon(painterResource(R.drawable.chats_lucide_chevron_right), null, Modifier.size(12.dp), tint = muted)
             }
         }
-        if (onTogglePin != null) NuphosMenu(interactions.menuId == tag, listOf(NuphosMenuItem("pin", pinLabel, pinIcon, onTogglePin)),
-            onDismiss = interactions::dismiss)
+        if (onTogglePin != null) NuphosMenu(expanded = interactions.menuId == tag, onDismissRequest = interactions::dismiss) {
+            NuphosMenuItem(
+                text = pinLabel,
+                onClick = { interactions.dismiss(); onTogglePin() },
+                modifier = Modifier.testTag("menu.pin"),
+                leadingIcon = { Icon(painterResource(pinIcon), null, Modifier.size(16.dp), tint = it) },
+            )
+        }
     }
 }
 

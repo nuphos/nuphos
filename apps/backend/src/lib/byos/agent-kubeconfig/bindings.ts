@@ -1,4 +1,4 @@
-import { canPrincipalsUseAllowList } from '@/lib/byos/access'
+import { canPrincipalsUseAccess } from '@/lib/byos/access'
 
 import type { AgentCredentialAccess } from '@/lib/agent/db'
 import type {
@@ -39,7 +39,7 @@ function permitted<T extends SelectableBinding>(
   return (list ?? []).filter(
     (binding) =>
       (!selected || selected.has(binding.id.toHexString())) &&
-      canPrincipalsUseAllowList(binding.access?.memberAllowList, principals) &&
+      canPrincipalsUseAccess(binding.access, principals) &&
       binding.purpose !== 'permission-admin',
   )
 }

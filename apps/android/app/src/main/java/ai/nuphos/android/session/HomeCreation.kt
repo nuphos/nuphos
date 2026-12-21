@@ -11,6 +11,6 @@ object HomeCreation {
     fun botRuntime(runtimes: List<AgentRuntime>?, selectedId: String?): AgentRuntime? {
         val ready = runtimes.orEmpty().filter { it.selectable }
         return if (selectedId != null) ready.firstOrNull { it.id == selectedId }
-            else ready.firstOrNull { it.kind == "managed" } ?: ready.firstOrNull()
+            else ready.firstOrNull()
     }
 }

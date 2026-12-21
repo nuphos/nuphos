@@ -75,20 +75,19 @@ class RuntimesStore(
 
 data class RuntimeGroup(val key: String, val title: String, val device: RuntimeDevice?, val runtimes: List<AgentRuntime>)
 fun runtimeGroups(runtimes: List<AgentRuntime>, devices: List<RuntimeDevice>, includeEmptyDevices: Boolean = false): List<RuntimeGroup> {
-    val groups = runtimes.groupBy { it.local?.deviceId?.let { id -> "device:$id" } ?: if (it.kind == "managed") "cloud" else "runtime:${it.id}" }
+    val groups = runtimes.groupBy { it.local?.deviceId?.let { id -> "device:$id" } ?: "runtime:${it.id}" }
         .map { (key, rows) ->
             val host = rows.first().local
             val device = host?.deviceId?.let { id -> devices.firstOrNull { it.id == id } }
-            RuntimeGroup(key, if (key == "cloud") Words(R.string.agent_cloud) else device?.label ?: host?.deviceLabel ?: rows.first().label, device, rows)
+            RuntimeGroup(key, device?.label ?: host?.deviceLabel ?: rows.first().label, device, rows)
         }
     return (groups + devices.filter { device -> includeEmptyDevices && groups.none { it.key == "device:${device.id}" } }
-        .map { RuntimeGroup("device:${it.id}", it.label, it, emptyList()) }).sortedBy { if (it.key == "cloud") 0 else 1 }
+        .map { RuntimeGroup("device:${it.id}", it.label, it, emptyList()) })
 }
 
 /** Unknown access never grants sign-in; the API also checks the current actor. */
-enum class InventoryDestination { CloudDetails, ProviderSignIn, HostInstructions, AdministratorInstructions, Unavailable }
+enum class InventoryDestination { ProviderSignIn, HostInstructions, AdministratorInstructions, Unavailable }
 fun inventoryDestination(runtime: AgentRuntime, administrator: Boolean, devices: List<RuntimeDevice>): InventoryDestination {
-    if (runtime.kind == "managed" && administrator) return InventoryDestination.CloudDetails
     if (runtime.deleting || runtime.status != "active") return InventoryDestination.Unavailable
     if (runtime.local != null) {
         // Those who manage a computer sign in its runtime from here, Box or not, as on Desktop and iOS (#5877).
