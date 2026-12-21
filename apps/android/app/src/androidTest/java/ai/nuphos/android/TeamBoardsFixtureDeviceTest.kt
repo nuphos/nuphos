@@ -5,28 +5,37 @@ import ai.nuphos.android.data.TeamBoardsApi
 import ai.nuphos.android.session.TeamBoardsStore
 import ai.nuphos.android.ui.boards.TeamBoardScreen
 import ai.nuphos.android.ui.boards.TeamBoardsPage
+import ai.nuphos.android.ui.components.LocalNuphosChromeInsets
 import ai.nuphos.android.ui.theme.NuphosTheme
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.IOException
@@ -76,15 +85,31 @@ class TeamBoardsFixtureDeviceTest {
         NuphosTheme(darkTheme = dark) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } }
     }
 
-    private fun list(canEdit: Boolean = true, wide: Boolean = false, load: Boolean = true) {
+    private fun list(canEdit: Boolean = true, wide: Boolean = false, load: Boolean = true, chrome: PaddingValues = PaddingValues(0.dp)) {
         if (load) compose.runOnUiThread { runBlocking { store.refresh() } }
-        render { TeamBoardsPage(store, canEdit, wide, selectedId = null, detailEmpty = true, onOpen = { opened += it }) }
+        render {
+            CompositionLocalProvider(LocalNuphosChromeInsets provides chrome) {
+                TeamBoardsPage(store, canEdit, wide, selectedId = null, detailEmpty = true, onOpen = { opened += it })
+            }
+        }
         compose.waitForIdle()
     }
 
     private fun has(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun waitTag(tag: String) = compose.waitUntil(8_000) { has(tag) }
     private fun top(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    // Home's bars as LocalNuphosChromeInsets reports them: the page runs under both, so its content must start
+    // below the top bar and end above the tab bar.
+    private val bars = PaddingValues(top = 96.dp, bottom = 84.dp)
+    private fun assertBetweenTheBars(what: String, rect: Rect) {
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val top = with(compose.density) { bars.calculateTopPadding().toPx() }
+        val bottom = root.bottom - with(compose.density) { bars.calculateBottomPadding().toPx() }
+        assertTrue("$what starts at ${rect.top}px, under the top bar that ends at ${top}px", rect.top >= top - 0.5f)
+        assertTrue("$what ends at ${rect.bottom}px, under the tab bar that starts at ${bottom}px", rect.bottom <= bottom + 0.5f)
+    }
     private fun actions(tag: String) =
         compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
 
@@ -145,6 +170,37 @@ class TeamBoardsFixtureDeviceTest {
         compose.onNodeWithTag("boards.pinned.row.b1").performClick()
         compose.waitForIdle()
         assertTrue("b1" in opened)
+    }
+
+    @Test fun theFirstAndLastRowsRestBetweenHomesBars() {
+        boards = { (0 until 30).joinToString(",", "{\"boards\":[", "]}") { """{"id":"m$it","title":"Board $it"}""" } }
+        folders = { """{"folders":[]}""" }
+        list(chrome = bars)
+        assertBetweenTheBars("The first row", bounds("boards.row.m0"))
+        compose.onNodeWithTag("boards.list").performScrollToIndex(29)
+        compose.waitForIdle()
+        assertBetweenTheBars("The last row", bounds("boards.row.m29"))
+    }
+
+    @Test fun theEmptyPageRestsBetweenHomesBars() {
+        boards = { """{"boards":[]}""" }
+        folders = { """{"folders":[]}""" }
+        list(chrome = bars)
+        assertBetweenTheBars("The empty page", bounds("boards.empty"))
+    }
+
+    @Test fun thePullSpinnerShowsBelowTheTopBar() {
+        list(chrome = bars)
+        val late = CompletableDeferred<Unit>()
+        val filed = folders
+        folders = { late.await(); filed() }
+        compose.onNodeWithTag("boards.list").performTouchInput { swipeDown() }
+        val spinner = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
+        compose.waitUntil(4_000) { compose.onAllNodes(spinner, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val rect = compose.onNode(spinner, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        late.complete(Unit)
+        val top = with(compose.density) { bars.calculateTopPadding().toPx() }
+        assertTrue("The pull spinner starts at ${rect.top}px, under the top bar that ends at ${top}px", rect.top >= top - 0.5f)
     }
 
     @Test fun anEmptyTeamSaysWhatBoardsAreAndCanBePulled() {
