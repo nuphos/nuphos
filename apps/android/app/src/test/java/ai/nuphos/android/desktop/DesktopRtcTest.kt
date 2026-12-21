@@ -93,6 +93,9 @@ class DesktopRtcTest {
                 assertNotNull("The WebSocket shows the desktop again", session.picture)
                 assertTrue(viewers.isEmpty())
                 assertFalse("No WebRTC after it was lost", relay.messages.any { it.startsWith("{\"rtc\"") && it.contains("hello") })
+                // The app reconnected on its own, so the person keeps the control they had (#7829).
+                assertEquals("{\"t\":\"control\",\"owner\":\"human\"}", message { it.contains("\"t\":\"control\"") })
+                withTimeout(5000) { while (!session.controlling) delay(10) }
             } finally { session.stop(); scope.cancel() }
         }
     }
