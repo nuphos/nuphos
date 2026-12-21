@@ -64,7 +64,7 @@ function GuestChatDialog({
               <Avatar name={name} size={28} className="rounded-full" />
               <div
                 className={clsx(
-                  'flex max-w-[75%] flex-col gap-0.5',
+                  'flex min-w-0 max-w-[75%] flex-col gap-0.5',
                   mine ? 'items-end' : 'items-start',
                 )}
               >
@@ -77,7 +77,7 @@ function GuestChatDialog({
                 </div>
                 <div
                   className={clsx(
-                    'break-words rounded-2xl px-3 py-1.5',
+                    'max-w-full break-words rounded-2xl px-3 py-1.5',
                     mine
                       ? 'bg-state-selected text-main'
                       : 'surface-raised bg-surface-raised text-main',
