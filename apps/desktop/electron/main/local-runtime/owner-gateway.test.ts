@@ -50,7 +50,10 @@ test('the terminal’s gateway reaches the agent as process env and is never wri
 
   assert.ok(on.installed)
   assert.equal(on.loggedIn, true)
-  assert.doesNotMatch(readFileSync(path.join(f.home, 'settings.json'), 'utf8'), /ANTHROPIC|http:\/\/gw/u)
+  assert.doesNotMatch(
+    readFileSync(path.join(f.home, 'settings.json'), 'utf8'),
+    /ANTHROPIC|http:\/\/gw/u,
+  )
 })
 
 test('a rotated or removed terminal token is followed at the next start', async (t) => {
