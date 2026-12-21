@@ -47,6 +47,8 @@ const CAUSES: [Exclude<FailedReplyCause, 'other'>, RegExp][] = [
       'u',
     ),
   ],
+  // Claude Code signed in with a Claude subscription it can no longer use.
+  ['auth', new RegExp(String.raw`${LEAD}Claude Code can['’]t use your Claude subscription\b`, 'u')],
 ]
 
 export function failedReplyCause(message: string): FailedReplyCause {
