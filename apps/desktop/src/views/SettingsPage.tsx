@@ -7,6 +7,7 @@ import { BillingSection } from './settings/BillingSection'
 import { ComputersSection } from './settings/ComputersSection'
 import { AuditSection, MembersSection } from './settings/personalSections'
 import {
+  PERSONAL_INSTRUCTIONS_SECTION,
   TEAM_SETTINGS_DEFAULT_SECTION,
   settingsNavGroups,
   settingsScopeOf,
@@ -58,7 +59,11 @@ export function SettingsPage({
   initialSection,
   initialFilter,
 }: Props) {
-  const [section, setSection] = useState<string>(initialSection ?? TEAM_SETTINGS_DEFAULT_SECTION)
+  const instructionsScope = initialSection === PERSONAL_INSTRUCTIONS_SECTION ? 'personal' : 'team'
+  const [section, setSection] = useState<string>(
+    (instructionsScope === 'personal' ? 'workspace.instructions' : initialSection) ??
+      TEAM_SETTINGS_DEFAULT_SECTION,
+  )
   const [pointAndAsk, setPointAndAsk] = useState(false)
 
   useEffect(() => {
@@ -136,6 +141,7 @@ export function SettingsPage({
                     onTeamRemoved={onTeamRemoved}
                     onSignOut={onSignOut}
                     onOpenConversation={onOpenConversation}
+                    instructionsScope={instructionsScope}
                   />
                 </div>
               </HeaderEdge>
