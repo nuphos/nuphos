@@ -196,17 +196,17 @@ Bot 可以用相片當頭像，取代臉孔與背景。
 
 ## 控制團隊可以選用的頭像
 
-頭像以資料形式存放在後端，新增頭像不需要發版。如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，管理員可以用兩個 API 控制誰能選用哪個頭像。
+頭像以資料形式存放在後端，新增頭像不需要發版。如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，管理員可以用兩個 API 控制誰能選用哪個頭像。這兩個 API 只有在 `ATLAS_ADMIN_TEAM_ID` 設為你的團隊 ID 時才能使用，並從 `nuphos_token` cookie 讀取你的登入 token。
 
 ```bash
 # 新增或更新頭像。除非列在下方團隊的清單中，否則團隊看不到它。
 curl -X PUT "$API/admin/bot-faces/31-example" \
-  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
   -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
 
 # 設定某個團隊額外可以選用的頭像。
 curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
-  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  --cookie "nuphos_token=$TOKEN" -H "content-type: application/json" \
   -d '{"availableFaces": ["31-example"]}'
 ```
 
@@ -214,7 +214,7 @@ curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
 - 否則只有 `availableFaces` 包含它的團隊才看得到、選得到。
 - 已經使用某個頭像的 Bot 會保留它，即使團隊之後不能再選用。
 - Desktop 的所有頭像都從後端載入。如果後端早於這個功能，`/bot-faces` 會回 404，所有 Bot 的頭像都會破圖；`/agent/bot-faces` 也會回 404，頭像選擇器除了 Bot 目前戴的頭像之外是空的。自行架設時，Desktop 會在發版後不久自動更新，所以新版 Desktop 一發布，請盡快升級後端。
-- iOS 與 Android 仍內建頭像，但選擇器同樣只列出團隊可選的頭像。讀不到清單時（例如離線），會列出所有內建頭像。
+- iOS 與 Android 仍內建頭像，但選擇器同樣只列出團隊可選的頭像。讀不到清單時（例如離線），會列出所有內建頭像。以資料新增的頭像不是內建的，所以選擇器不會列出它；使用它的 Bot 在 iOS、Android 與 [Google Meet](/zh-Hant/connectors/google-meet) 會議中會顯示預設頭像。
 
 ## 讓隊友使用你的 Bot
 
