@@ -643,23 +643,65 @@ test('dsh resumes a session without a failed MCP server whose name it rewrote', 
   )
 })
 
-test('dsh opens a session once more at most, and passes on the error that ends it', async () => {
+test('dsh opens the session without every MCP server that fails, one at a time', async () => {
   await withShim(
     'dsh',
     async ({ call }) => {
       await call('initialize', { protocolVersion: 1 })
       const reply = await call('session/new', {
         ...session('Be Nuphos.'),
-        mcpServers: ['Magpie', 'Heron'].map(mcpServer),
+        mcpServers: ['nuphos-tools', 'Magpie', 'Heron', 'Linear'].map(mcpServer),
+      })
+      assert.equal(reply.error, undefined)
+      assert.deepEqual(reply.result.opens, [
+        ['nuphos-tools', 'Magpie', 'Heron', 'Linear'],
+        ['nuphos-tools', 'Heron', 'Linear'],
+        ['nuphos-tools', 'Linear'],
+      ])
+      const first = await call('session/prompt', {
+        sessionId: 's1',
+        prompt: [{ type: 'text', text: 'hi' }],
+      })
+      const notice = (name) =>
+        `- ${name} was not added: it did not connect or list its tools when the session ` +
+        'opened. DeepSeek Harness opens no session while one of its MCP servers fails, so ' +
+        'the server is left out.'
+      assert.equal(
+        first.result.prompt[0].text,
+        '<nuphos-instructions>\nBe Nuphos.\n\n## Custom MCP servers\n\n' +
+          `${notice('Magpie')}\n${notice('Heron')}\n</nuphos-instructions>`,
+      )
+    },
+    FAILING_MCP_AGENT,
+  )
+})
+
+test('dsh drops no more than the custom MCP servers, and passes on the error that ends it', async () => {
+  await withShim(
+    'dsh',
+    async ({ call }) => {
+      await call('initialize', { protocolVersion: 1 })
+      const reply = await call('session/new', {
+        ...session('Be Nuphos.'),
+        mcpServers: [
+          mcpServer('Magpie'),
+          mcpServer('Heron'),
+          { ...mcpServer('nuphos-tools'), url: 'http://127.0.0.1:9/mcp' },
+        ],
       })
       assert.equal(reply.error.code, -32603)
       assert.equal(
         reply.error.data.details,
-        'mcp-client(Heron): initial connection or tool synchronization failed',
+        'mcp-client(nuphos-tools): initial connection or tool synchronization failed',
       )
-      // The agent saw the first open and one more without Magpie: no third.
+      // One open per custom server dropped, and none without nuphos-tools.
       const again = await call('session/new', { ...session(''), mcpServers: [] })
-      assert.deepEqual(again.result.opens, [['Magpie', 'Heron'], ['Heron'], []])
+      assert.deepEqual(again.result.opens, [
+        ['Magpie', 'Heron', 'nuphos-tools'],
+        ['Heron', 'nuphos-tools'],
+        ['nuphos-tools'],
+        [],
+      ])
     },
     FAILING_MCP_AGENT,
   )
