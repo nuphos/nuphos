@@ -153,6 +153,7 @@
     <string name="shell_desktop">デスクトップ</string>
     <string name="shell_desktop_decode_failed">このデスクトップをデコードできませんでした。再試行して新しい接続を開始してください。</string>
     <string name="shell_desktop_failed">デスクトップへの接続に失敗しました。</string>
+    <string name="shell_desktop_unreachable">このコンピューターが応答していません。オフラインの可能性があります。電源を入れるか再接続してから、もう一度お試しください。</string>
     <string name="shell_desktop_closed">デスクトップを閉じました。</string>
     <string name="shell_desktop_hand_back">返却</string>
     <string name="shell_desktop_take_over">引き継ぐ</string>

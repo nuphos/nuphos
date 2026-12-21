@@ -32,6 +32,8 @@ internal class DesktopSession(
     private val device: String? = null,
     /** The WebRTC viewer, null for the WebSocket only. */
     private val rtcViewer: ((String, DesktopRtc.Events) -> DesktopRtc)? = DesktopRtc::native,
+    /** What a computer that cannot be reached is told, in the app's language. */
+    private val unreachable: String,
 ) {
     enum class Phase { Connecting, Live, Failed, Closed }
     var phase by mutableStateOf(Phase.Closed); private set
@@ -54,6 +56,10 @@ internal class DesktopSession(
     @Volatile private var rtc: DesktopRtc? = null
     /** Set when WebRTC went away after it showed the desktop: the reconnection does without it. */
     private var noRtc = false
+    /** A picture was shown on this connection, or on an earlier one since the session started. */
+    @Volatile private var shown = false
+    @Volatile private var wasLive = false
+    private fun showing() { shown = true; wasLive = true; phase = Phase.Live }
     private var lastButtons = 0
     private data class Keystroke(val code: Int, val modifiers: Set<Int>)
     private val pendingText = ArrayDeque<Keystroke>()
@@ -72,10 +78,10 @@ internal class DesktopSession(
         job=scope.launch {
             var failures=0
             while(active(owner)) {
-                phase=Phase.Connecting; canFitWindow=false; showsWindow=true; controlling=false; error=null
+                phase=Phase.Connecting; canFitWindow=false; showsWindow=true; controlling=false; error=null; shown=false
                 try { connect(owner) }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { if(!active(owner)) break; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; if(failures>=timing.maxFailures) { error=if(e is DesktopStalled) "The desktop stopped responding. Retry to reconnect." else "Could not connect to this desktop. Check the computer and try again."; phase=Phase.Failed; break } }
+                catch(e: Exception) { if(!active(owner)) break; if(e is IllegalArgumentException) { error=e.message ?: "Unsupported desktop stream."; phase=Phase.Failed; break }; failures++; /* A desktop that never showed a picture fails on its first failure; one that was live keeps its retries. */ if(!wasLive || failures>=timing.maxFailures) { error=unreachable; phase=Phase.Failed; break } }
                 if(active(owner)) delay(minOf(15_000L,1000L shl minOf(failures,4)))
             }
         }
@@ -92,7 +98,7 @@ internal class DesktopSession(
         }
         generation++; cancelText(); controlling=false; resetInput(); job?.cancel(); job=null
         opening?.cancel(); opening=null; if(hadControl) socket?.close(1000,null) else socket?.cancel(); socket=null; protocol=null
-        picture=null; cursor=null; width=0; height=0; phase=Phase.Closed
+        picture=null; cursor=null; width=0; height=0; shown=false; wasLive=false; phase=Phase.Closed
     }
     fun control(human: Boolean) {
         if(phase!=Phase.Live || !current()) { stop(); return }
@@ -293,7 +299,7 @@ internal class DesktopSession(
                     if(!live.getAndSet(true)) { rtc=made; picture=null }
                     try { onVideo?.invoke(width,height,unit,if(fresh.getAndSet(false))1 else 0) }
                     catch(e: Exception) { fresh.set(true); made.keyframe(); return }
-                    phase=Phase.Live
+                    showing()
                 }
                 override fun lost() {
                     // As Nuphos Desktop does: once it showed the desktop, the next connection is the WebSocket alone.
@@ -327,6 +333,8 @@ internal class DesktopSession(
         if(browserTab==null && !noRtc && rtcViewer!=null) ws.send("{\"rtc\":{\"kind\":\"hello\"}}")
         val rfbReady=java.util.concurrent.atomic.AtomicBoolean(); val receivedPicture=java.util.concurrent.atomic.AtomicBoolean(); val idle=java.util.concurrent.atomic.AtomicBoolean()
         val handshakeDeadline=desktopNow()+timing.handshakeMillis
+        // A computer that is off, or whose host is gone, can accept the stream and then say nothing.
+        val firstPictureDeadline=desktopNow()+timing.firstPictureMillis
         val pictureDeadline=java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
         val connectionProtocol=java.util.concurrent.atomic.AtomicReference<RfbProtocol?>()
         val refresh=scope.launch {
@@ -344,7 +352,8 @@ internal class DesktopSession(
                     while(at<count) {
                         ensureCurrent(owner)
                         if(offset==buffered.size) {
-                            val deadline=if(live.get())Long.MAX_VALUE else if(!rfbReady.get())handshakeDeadline else if(!receivedPicture.get()) { if(idle.get())pictureDeadline.get() else minOf(pictureDeadline.get(),progressDeadline) } else if(idle.get())Long.MAX_VALUE else progressDeadline
+                            val byStage=if(live.get())Long.MAX_VALUE else if(!rfbReady.get())handshakeDeadline else if(!receivedPicture.get()) { if(idle.get())pictureDeadline.get() else minOf(pictureDeadline.get(),progressDeadline) } else if(idle.get())Long.MAX_VALUE else progressDeadline
+                            val deadline=if(shown)byStage else minOf(byStage,firstPictureDeadline)
                             val remaining=deadline-desktopNow()
                             if(remaining<=0)throw DesktopStalled()
                             val next=withTimeoutOrNull(minOf(remaining,1000L)) { chunks.receive() } ?: continue
@@ -356,8 +365,8 @@ internal class DesktopSession(
                 }
                 val rfb=RfbProtocol(::read,{ bytes -> if(active(owner)) ws.send(bytes.toByteString().base64()) },
                     ready={ w,h -> if(active(owner)) { pictureDeadline.set(desktopNow()+timing.frameMillis); rfbReady.set(true); if (width != w || height != h) picture=null; width=w; height=h } },
-                    frame={ w,h,pixels -> if(active(owner) && !live.get()) { receivedPicture.set(true); width=w; height=h; picture=pixels; phase=Phase.Live } },
-                    video={ w,h,bytes,flags -> if(active(owner) && !live.get()) { receivedPicture.set(true); picture=null; onVideo?.invoke(w,h,bytes,flags); phase=Phase.Live } },
+                    frame={ w,h,pixels -> if(active(owner) && !live.get()) { receivedPicture.set(true); width=w; height=h; picture=pixels; showing() } },
+                    video={ w,h,bytes,flags -> if(active(owner) && !live.get()) { receivedPicture.set(true); picture=null; onVideo?.invoke(w,h,bytes,flags); showing() } },
                     serverName={ if(active(owner)) canFitWindow = it == "Nuphos Mac" },
                     waiting={ idle.set(it) },
                     cursor={ w,h,hx,hy,pixels -> if(active(owner)) cursor=if(w>0 && h>0) Cursor(w,h,hx,hy,pixels) else null },
@@ -382,7 +391,7 @@ internal fun rtcInput(bytes: ByteArray): String {
     else "{\"k\":\"k\",\"d\":${bytes[1]!=0.toByte()},\"s\":${at.getInt(4).toLong() and 0xffffffffL}}"
 }
 
-internal data class DesktopTiming(val handshakeMillis: Long=10_000,val frameMillis: Long=20_000,val progressMillis: Long=10_000,val refreshMillis: Long=30_000,val maxFailures: Int=6)
+internal data class DesktopTiming(val handshakeMillis: Long=10_000,val frameMillis: Long=20_000,val progressMillis: Long=10_000,val refreshMillis: Long=30_000,val maxFailures: Int=6,val firstPictureMillis: Long=8_000)
 private class DesktopStalled : IOException()
 private fun desktopNow()=System.nanoTime()/1_000_000
 
