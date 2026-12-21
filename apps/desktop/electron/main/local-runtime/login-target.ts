@@ -13,14 +13,20 @@ export function loginTarget(
   userDir: string,
   env: NodeJS.ProcessEnv,
   ownerHome: string,
+  onMissing?: () => void,
 ) {
   const cliPath = findAgentCli(provider, env)
+
+  if (!cliPath) {
+    onMissing?.()
+    throw new Error('Install the runtime on this computer first.')
+  }
   const agentHome =
     provider === 'codex'
       ? (env.CODEX_HOME ?? path.join(env.HOME ?? ownerHome, '.codex'))
       : prepareAgentHome(provider, userDir, path.join(userDir, 'workspace'))
 
-  if (!cliPath || !agentHome) throw new Error('Install the runtime on this computer first.')
+  if (!agentHome) throw new Error('Install the runtime on this computer first.')
 
   mkdirSync(agentHome, { recursive: true, mode: 0o700 })
 
