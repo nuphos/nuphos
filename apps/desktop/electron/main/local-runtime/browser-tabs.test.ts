@@ -132,6 +132,11 @@ const opens: { window: Window; args: unknown[] }[] = []
 
 /** The app window's renderer: opens an agent's page in a dock tab, as `nuphosOpenAgentTab` does. */
 function ask(window: Window, fn: string, args: unknown[]) {
+  if (fn === 'nuphosShowAgentTab') {
+    focused.push(args)
+
+    return Promise.resolve(args[0] === 'background-chat' ? 'background' : 'visible')
+  }
   if (fn !== 'nuphosOpenAgentTab') return Promise.resolve(null)
   opens.push({ window, args })
   const page = new Page(browserSession, window.webContents)
@@ -317,7 +322,20 @@ test('show brings the dock tab on screen and opens no new window', async () => {
 
   await runBrowserCall({ action: 'show', team: 't1', session: 'show-1', tab: page.id })
   assert.equal(windows.length, windowCount)
-  assert.deepEqual(focused.at(-1), { action: 'focus', session: 'show-1', team: 't1', dockTab })
+  assert.deepEqual(focused.at(-1), ['show-1', dockTab])
+})
+
+test('a delayed show leaves the current conversation in front', async () => {
+  const { page, dockTab } = await opened('background-chat')
+  const result = await runBrowserCall({
+    action: 'show',
+    team: 't1',
+    session: 'background-chat',
+    tab: page.id,
+  })
+
+  assert.deepEqual(focused.at(-1), ['background-chat', dockTab])
+  assert.match(JSON.stringify(result.content), /viewing another conversation/)
 })
 
 test("a Bot answering a chat opens, shows and closes its tab in that chat's dock, and hands back to itself", async () => {
@@ -342,7 +360,7 @@ test("a Bot answering a chat opens, shows and closes its tab in that chat's dock
   assert.deepEqual(await listed('bot-1'), [page.id])
   assert.deepEqual(await listed('bot-chat-1'), [])
   await runBrowserCall({ action: 'show', team: 't1', session: 'bot-1', tab: page.id })
-  assert.deepEqual(focused.at(-1), { action: 'focus', session: 'bot-chat-1', team: 't1', dockTab })
+  assert.deepEqual(focused.at(-1), ['bot-chat-1', dockTab])
   handBacks.length = 0
   onScreen(page, true)
   onScreen(page, false)

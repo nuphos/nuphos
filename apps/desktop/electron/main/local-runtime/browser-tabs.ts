@@ -49,12 +49,7 @@ type Tab = {
   opener?: WebContents
 }
 
-/**
- * Each tab an agent's `open` created, with its conversation, so one
- * conversation never drives another's. The page is a dock tab of an app
- * window, out of sight until the user is shown it (`show`), and its sign-in
- * popups are windows of their own.
- */
+/** An agent can only drive tabs it opened in its own conversation. */
 const tabs = new Map<WebContents, Tab>()
 
 /** The agents' dock tabs the person has on screen now. */
@@ -137,11 +132,7 @@ function track(contents: WebContents, tab: Tab): void {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/**
- * Opens `url` in `dock`'s dock in the app window last focused, on the user's browser
- * session so its pages keep the user's sign-ins. With no window open (closing the last one on a
- * Mac), a hidden one holds it. Null if no window's workspace takes it in time.
- */
+/** Open in the last focused window, creating a hidden one if needed. */
 async function openTab(url: string, conversation: string, dock: string, team: string) {
   const window = focusedAppWindow() ?? createWindow(undefined, { hidden: true })
   const deadline = Date.now() + HOST_TIMEOUT_MS
@@ -174,10 +165,16 @@ async function show(contents: WebContents, tab: Tab): Promise<CuaToolResult | un
   const { conversation, dock, team, dockTab } = tab
 
   if (dockTab) {
-    const focused = await focusDockTab({ action: 'focus', session: dock, team, dockTab })
+    const visibility = await ask<'visible' | 'background'>(tab.window, 'nuphosShowAgentTab', [
+      dock,
+      dockTab,
+    ])
 
-    if (focused.isError) return focused
+    if (!visibility) return failed('The tab is no longer in this dock.')
     awaited.set(dockTab, () => handBack(team, conversation, contents.id))
+    if (visibility === 'background')
+      return text('The tab is ready in its dock. The person is viewing another conversation.')
+    raiseWindow(tab.window)
   } else raiseWindow(tab.window)
   for (const [popup, popupTab] of tabs)
     if (popupTab.opener === contents) await show(popup, popupTab)
