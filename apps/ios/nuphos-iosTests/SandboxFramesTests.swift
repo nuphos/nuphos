@@ -44,16 +44,30 @@ enum SandboxFramesTests {
         """
     }
 
-    private final class Collector: NSObject, WKScriptMessageHandler {
+    private final class Collector: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var seen: [String] = []
+        /// Loads the page again; spent by the first time the web content process dies.
+        var retry: (() -> Void)?
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             if let text = message.body as? String { seen.append(text) }
+        }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            seen.append("web_content_process_terminated")
+            retry?()
+            retry = nil
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            seen.append("navigation_failed: \(error)")
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            seen.append("navigation_failed: \(error)")
         }
     }
 
     /// What the page and its children reported. A fresh web content process can take seconds to start on a busy
     /// runner, so this waits for the page's own "ready" report (up to a deadline) instead of a fixed time, then
-    /// gives the children a moment to finish.
+    /// gives the children a moment to finish. If the web content process dies, the page loads once more and the
+    /// death is kept in what this returns, so a failure shows why the page never reported.
     private static func run(_ document: String) async -> [String] {
         let collector = Collector()
         let configuration = WKWebViewConfiguration()
@@ -65,15 +79,15 @@ enum SandboxFramesTests {
             source: "addEventListener('message',function(e){if(typeof e.data==='string')webkit.messageHandlers.probe.postMessage(e.data)})",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
-        // Nothing else uses the view after the load, so without this the compiler may release it, and
-        // the page with it, before the page has reported anything.
-        defer { withExtendedLifetime(view) {} }
+        view.navigationDelegate = collector
+        collector.retry = { view.loadHTMLString(document, baseURL: nil) }
         view.loadHTMLString(document, baseURL: nil)
         let deadline = ContinuousClock.now + .seconds(30)
         while !collector.seen.contains("ready=yes"), ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(100))
         }
         try? await Task.sleep(for: .seconds(1))
+        collector.retry = nil
         return collector.seen
     }
 
