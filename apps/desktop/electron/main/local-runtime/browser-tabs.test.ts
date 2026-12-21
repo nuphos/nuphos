@@ -2,10 +2,6 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { before, mock, test } from 'node:test'
 
-import { exposeDockBrowserTabs } from '../../../src/app/workspace/store/dockBrowserTabs.ts'
-import { createWorkspaceStore } from '../../../src/app/workspace/store/workspaceStore.ts'
-import { createWorkspaceTab } from '../../../src/app/workspaceTabFactory.ts'
-
 import type { BrowserCall } from './browser-stream.ts'
 import type {
   opensHiddenPopups as OpensHiddenPopups,
@@ -28,7 +24,16 @@ let runBrowserCall: typeof RunBrowserCall
 let opensHiddenPopups: typeof OpensHiddenPopups
 
 // Bridge the main process to a real pane for the delayed show race.
-let pane: ReturnType<typeof createWorkspaceStore> | undefined
+type TestPane = {
+  select: (id: string) => void
+  show: (id: string, tabId: string) => string | null | undefined
+  state: () => {
+    sessionId: string | null
+    buckets: Record<string, { dockOpen: boolean; activeTabId: string | null }>
+  }
+  dispose: () => void
+}
+let pane: TestPane | undefined
 let currentChat = ''
 
 let nextId = 1
@@ -146,10 +151,7 @@ const opens: { window: Window; args: unknown[] }[] = []
 function ask(window: Window, fn: string, args: unknown[]) {
   if (fn === 'nuphosShowAgentTab') {
     focused.push(args)
-    if (pane)
-      return Promise.resolve(
-        globalThis.window.nuphosShowAgentTab?.(String(args[0]), String(args[1])),
-      )
+    if (pane) return Promise.resolve(pane.show(String(args[0]), String(args[1])))
 
     return Promise.resolve(
       args[0] === 'background-chat' || args[0] === 'no-window-1' ? 'background' : 'visible',
@@ -207,7 +209,7 @@ before(async () => {
       focusDockTab: (call: { dockTab: string; session: string }) => {
         // Explicit focus navigates the renderer, as agent:focus-session does.
         currentChat = call.session
-        pane?.actions.selectSession(call.session)
+        pane?.select(call.session)
         focused.push(call)
         appWindow?.show()
 
@@ -373,37 +375,32 @@ test('a delayed show leaves the current conversation in front', async () => {
 
 for (const path of [[], ['B'], ['B', 'C']]) {
   test(`a delayed agent show stays in A after ${['A', ...path].join(' → ')}`, async () => {
-    const store = createWorkspaceStore()
-    const globals = globalThis as unknown as { window?: Window }
+    const fixture = new URL('../../../src/app/workspace/agentDock.fixture.ts', import.meta.url)
+    const { agentDockFixture } = (await import(fixture.href)) as {
+      agentDockFixture: (session: string, team: string, tab: string) => TestPane
+    }
+    const { page, dockTab } = await opened('A')
 
-    globals.window ??= {} as Window
-    const unexpose = exposeDockBrowserTabs({ userId: 'u1', ...store })
-
-    pane = store
+    pane = agentDockFixture('A', 't1', dockTab)
     try {
-      store.actions.selectSession('A', { teamId: 't1' })
-      const { page, dockTab } = await opened('A')
-      const tab = { ...createWorkspaceTab('t1'), id: dockTab, active: 'team.browser' }
-
-      store.actions.openTabInSession('A', tab, { background: true })
       const pending = Promise.resolve().then(() =>
         runBrowserCall({ action: 'show', team: 't1', session: 'A', tab: page.id }),
       )
 
-      for (const id of path) store.actions.selectSession(id)
-      const before = store.getState()
+      for (const id of path) pane.select(id)
+      const original = pane.state()
 
       await pending
-      const after = store.getState()
+      const after = pane.state()
 
       assert.equal(after.sessionId, path.at(-1) ?? 'A')
       assert.equal(after.buckets.A?.dockOpen, true)
-      assert.equal(after.buckets.A?.activeTabId, tab.id)
-      for (const id of path) assert.equal(after.buckets[id], before.buckets[id])
-      assert.equal(globalThis.window.nuphosShowAgentTab?.('B', tab.id), null)
+      assert.equal(after.buckets.A?.activeTabId, dockTab)
+      for (const id of path) assert.equal(after.buckets[id], original.buckets[id])
+      assert.equal(pane.show('B', dockTab), null)
     } finally {
+      pane.dispose()
       pane = undefined
-      unexpose()
     }
   })
 }
