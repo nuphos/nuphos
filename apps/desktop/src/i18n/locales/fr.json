@@ -4925,6 +4925,7 @@
   "The ARN of the RAM role you created in step 2.": "L’ARN du rôle RAM créé à l’étape 2.",
   "The Bot is not ready yet. Try again.": "Le Bot n’est pas encore prêt. Réessayez.",
   "The Bot’s owner can view this chat.": "Le propriétaire du Bot peut voir cette discussion.",
+  "The Claude plan has ended or has a payment past due": "Le forfait Claude a pris fin ou un paiement est en retard",
   "The Encrypt Key is required — Nuphos uses it to verify and decrypt inbound events, and fails closed without it.": "L’Encrypt Key est requise : Nuphos l’utilise pour vérifier et déchiffrer les événements entrants, et les rejette en son absence.",
   "The Gemini API, https://generativelanguage.googleapis.com, or a gateway serving it.": "L’API Gemini, https://generativelanguage.googleapis.com, ou une passerelle qui la sert.",
   "The Google Cloud project with the Vertex AI API enabled.": "Le projet Google Cloud où l’API Vertex AI est activée.",

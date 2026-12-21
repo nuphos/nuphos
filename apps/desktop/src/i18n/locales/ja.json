@@ -4925,6 +4925,7 @@
   "The ARN of the RAM role you created in step 2.": "ステップ 2 で作成した RAM ロールの ARN。",
   "The Bot is not ready yet. Try again.": "Bot の準備がまだできていません。もう一度お試しください。",
   "The Bot’s owner can view this chat.": "この Bot のオーナーはこのチャットを見られます。",
+  "The Claude plan has ended or has a payment past due": "Claude のプランが終了したか、支払いが期限を過ぎています",
   "The Encrypt Key is required — Nuphos uses it to verify and decrypt inbound events, and fails closed without it.": "Encrypt Key は必須です。Nuphos は受信イベントの検証と復号に使用し、ない場合は安全側に倒して処理を拒否します。",
   "The Gemini API, https://generativelanguage.googleapis.com, or a gateway serving it.": "Gemini API（https://generativelanguage.googleapis.com）、またはそれを提供するゲートウェイ。",
   "The Google Cloud project with the Vertex AI API enabled.": "Vertex AI API を有効にした Google Cloud プロジェクト。",
