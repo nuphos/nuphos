@@ -1,4 +1,4 @@
-import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '../agent/bot-avatars.ts'
+import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS } from '../agent/bot-avatars.ts'
 import { isOpenAbProvider } from '../claude-code-preview/runtime-provider.ts'
 
 import type { watcherCanRead } from './watchers'
@@ -45,7 +45,7 @@ export function notificationIdentity(session: {
 
   return {
     isBot: true,
-    ...(session.avatar && FACE_NAME.test(session.avatar) ? { avatar: session.avatar } : {}),
+    ...(BOT_AVATARS.some((avatar) => avatar === session.avatar) ? { avatar: session.avatar } : {}),
     ...(background ? { background } : {}),
     ...provider,
   }

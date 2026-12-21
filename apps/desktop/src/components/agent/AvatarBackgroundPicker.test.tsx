@@ -39,7 +39,7 @@ test('Background is one radio group: White first, then each tint by name', async
 
   assert.deepEqual(
     radios.map((radio) => radio.getAttribute('aria-label')),
-    ['White', 'Sand', 'Peach', 'Rose', 'Lilac', 'Sky', 'Mint', 'Sage', 'Slate', 'Winter grove'],
+    ['White', 'Sand', 'Peach', 'Rose', 'Lilac', 'Sky', 'Mint', 'Sage', 'Slate'],
   )
   assert.equal(radios[0]?.getAttribute('aria-checked'), 'true')
   // White is outlined so it shows on a light dialog; each is its token.

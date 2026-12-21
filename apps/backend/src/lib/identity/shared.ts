@@ -61,8 +61,6 @@ export type NuphosTeamDoc = {
   billing?: TeamBilling
   /** vCPUs the team's running Boxes may use; written only by the billing service. */
   boxVcpuLimit?: number
-  /** Faces beyond the open ones that this team can pick; set by an admin. */
-  availableFaces?: string[]
   /** USD of Monid usage included each month; written only by the billing service. */
   monidMonthlyIncludedUsd?: number
   /** Minutes a month the team may spend in live voice calls; written only by the billing service. */

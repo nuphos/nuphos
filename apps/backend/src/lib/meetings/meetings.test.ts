@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { DERIVED_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
+import { BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
 
 import { eventText, faceJpeg, joinWords } from './meetings'
 
@@ -61,17 +61,11 @@ describe('eventText', () => {
 
 describe('faceJpeg', () => {
   test('every bot face has a JPEG for the call', async () => {
-    for (const avatar of DERIVED_AVATARS) {
+    for (const avatar of BOT_AVATARS) {
       const jpeg = Buffer.from(await faceJpeg({ sessionId: 's', avatar }), 'base64')
 
       expect(jpeg.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]))
     }
-  })
-
-  test('a face added as data has no picture and uses the derived one', async () => {
-    expect(await faceJpeg({ sessionId: 'abc', avatar: '99-added-later' })).toBe(
-      await faceJpeg({ sessionId: 'abc' }),
-    )
   })
 
   test('a conversation without a picked face uses the one its id selects', async () => {

@@ -8,15 +8,8 @@ import { createRoot } from 'react-dom/client'
 import type { CSSProperties } from 'react'
 
 mock.module('./BotAvatarImage', () => ({
-  BotAvatarImage: ({
-    file,
-    style,
-    onPointerEnter,
-  }: {
-    file: string
-    style: CSSProperties
-    onPointerEnter?: (event: { pointerType: string }) => void
-  }) => createElement('img', { src: file, style, onPointerEnter }),
+  BotAvatarImage: ({ file, style }: { file: string; style: CSSProperties }) =>
+    createElement('img', { src: file, style }),
 }))
 const { AgentAvatar } = await import('./AgentAvatar')
 
@@ -107,84 +100,4 @@ test('a cluster face (no badge) keeps the disc within its slot and insets the ar
   assert.match(html, /data-avatar-background[^>]*width: 18px; height: 18px/)
   assert.match(html, /<img[^>]*scale: 0\.84/)
   assert.doesNotMatch(html, /data-runtime-badge/)
-})
-
-const GROVE = `<svg viewBox="0 0 256 256"><clipPath id="groveDisc"/><g clip-path="url(#groveDisc)">${'<g class="shine" opacity="0"/>'.repeat(3)}</g></svg>`
-
-test('each Winter grove face inlines its scene with its own clip, and pointing lights it once a round', async () => {
-  const blinks: { delay: number; cancelled: boolean }[] = []
-
-  Object.defineProperty(globalThis, 'fetch', {
-    configurable: true,
-    value: () => Promise.resolve(new Response(GROVE)),
-  })
-  Object.defineProperty(dom.Element.prototype, 'animate', {
-    configurable: true,
-    value: (_frames: unknown, { delay }: { delay: number }) => {
-      const blink = { delay, cancelled: false }
-
-      blinks.push(blink)
-
-      return {
-        cancel: () => {
-          blink.cancelled = true
-        },
-      }
-    },
-  })
-  const container = dom.document.createElement('div')
-  const root = createRoot(container as unknown as HTMLElement)
-  const faces = (background: string) =>
-    act(() =>
-      root.render([
-        createElement(AgentAvatar, {
-          key: 1,
-          agentId: 'a',
-          avatar: '14-napoleon',
-          avatarBackground: background,
-        }),
-        createElement(AgentAvatar, {
-          key: 2,
-          agentId: 'b',
-          avatar: '07-ada',
-          avatarBackground: 'winter-grove',
-        }),
-      ]),
-    )
-
-  await faces('winter-grove')
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-  const ids = [...container.querySelectorAll('clipPath')].map((clip) => clip.id)
-
-  assert.equal(ids.length, 2)
-  assert.notEqual(ids[0], ids[1])
-  for (const id of ids) assert.ok(container.innerHTML.includes(`url(#${id})`), id)
-  // Still under the scene: the illustration as a plain background.
-  assert.match(
-    container.innerHTML,
-    /background: url\([^)]*\/bot-avatar-backgrounds\/winter-grove\.svg/,
-  )
-
-  const point = (pointerType: string) =>
-    act(() => {
-      container
-        .querySelector('img')
-        ?.dispatchEvent(new dom.PointerEvent('pointerover', { bubbles: true, pointerType }))
-    })
-
-  await point('touch')
-  assert.equal(blinks.length, 0)
-  await point('mouse')
-  assert.deepEqual(
-    blinks.map(({ delay }) => delay),
-    [0, 500, 800],
-  )
-  // Within the round, pointing again neither restarts nor queues it.
-  await point('mouse')
-  assert.equal(blinks.length, 3)
-  // A plain background puts the lights out.
-  await faces('sky')
-  assert.ok(blinks.every(({ cancelled }) => cancelled))
-  assert.equal(container.querySelectorAll('clipPath').length, 1)
-  await act(() => root.unmount())
 })

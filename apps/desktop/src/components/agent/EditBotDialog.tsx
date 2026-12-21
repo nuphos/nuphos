@@ -28,7 +28,6 @@ import { toast } from '../ui/toast'
 import { AdvancedPage, GeneralPage } from './EditBotPages'
 import { useBotPersona } from './useBotPersona'
 import { useTeamDirectory } from './useTeamDirectory'
-import { usePickableBotFaces } from './usePickableBotFaces'
 
 import type { RuntimeControl } from './panel/RuntimeSelector'
 
@@ -122,7 +121,6 @@ export function EditBotDialog({
   )
   const [savedBackground] = useState(() => botAvatarBackground(agentAvatarBackground(sessionId)))
   const [background, setBackground] = useState(savedBackground)
-  const faces = usePickableBotFaces(teamId, [currentAvatar])
   const [draft, setDraft] = useState(title)
   const [savedInstructions] = useState(
     () => listedConversation(teamId, sessionId)?.instructions ?? '',
@@ -234,7 +232,6 @@ export function EditBotDialog({
                 onAvatarChange={setAvatar}
                 background={background}
                 onBackgroundChange={setBackground}
-                faces={faces}
                 photo={trustedAvatarURL(currentAvatar)}
                 onUpload={uploader(sessionId, teamId, () => setAvatar(undefined))}
                 isPublic={isPublic}

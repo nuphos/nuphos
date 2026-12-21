@@ -1,6 +1,6 @@
-// Renders the selectable app icons for Desktop, iOS and Android from the backend's face SVGs
-// (apps/backend/src/lib/agent/bot-faces). Nothing is drawn by hand: each icon is one avatar
-// placed by one of three layouts (the LogoFilm compositions in nuphos/studio) and frozen at a pose of the product's own
+// Renders the selectable app icons for Desktop, iOS and Android from the shipped bot-avatar
+// SVGs. Nothing is drawn by hand: each icon is one avatar placed by one of three layouts
+// (the LogoFilm compositions in nuphos/studio) and frozen at a pose of the product's own
 // idle loop. B2 is the bundled icon on every platform. Icon A, the original mark, is
 // a committed asset (with its Live Activity copy) and is not rendered here.
 //
@@ -57,10 +57,7 @@ const { withBotAvatarMotion } = await import(path.join(desktop, 'src/lib/botAvat
 
 /** One icon on a canvas that adds `bleed` px of field around it. */
 function page(file, layout, bleed, squircle) {
-  const svg = fs.readFileSync(
-    path.join(desktop, '../backend/src/lib/agent/bot-faces', file),
-    'utf8',
-  )
+  const svg = fs.readFileSync(path.join(desktop, 'public/bot-avatars', file), 'utf8')
   // The product's idle loop, paused `k` seconds in.
   const posed = withBotAvatarMotion(svg, file, false)
     .replace(/<\?xml[^>]*>/, '')

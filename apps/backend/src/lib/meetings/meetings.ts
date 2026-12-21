@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { config } from '@/config'
-import { FACE_NAME, derivedAvatar } from '@/lib/agent/bot-avatars'
+import { BOT_AVATARS, derivedAvatar } from '@/lib/agent/bot-avatars'
 import { getConversationBySessionId } from '@/lib/agent/db'
 import { speakingBot } from '@/lib/agent/db/bot-membership'
 import { agentConversations } from '@/lib/agent/db/shared'
@@ -122,13 +122,9 @@ export async function assertCanJoin(teamId: string, url: URL, limit: number, now
 
 /** The face the apps show for `agent`, as the JPEG in ./faces (rendered from their SVGs). */
 export async function faceJpeg(agent: Pick<AgentConversation, 'sessionId' | 'avatar'>) {
-  const read = (name: string) => readFile(new URL(`./faces/${name}.jpg`, import.meta.url))
-  // A face added as data has no picture here; the Bot appears in the call as its derived face.
-  const derived = derivedAvatar(agent.sessionId)
-  const face = agent.avatar && FACE_NAME.test(agent.avatar) ? agent.avatar : derived
-  const jpeg = await read(face).catch(() => read(derived))
+  const face = BOT_AVATARS.find((name) => name === agent.avatar) ?? derivedAvatar(agent.sessionId)
 
-  return jpeg.toString('base64')
+  return (await readFile(new URL(`./faces/${face}.jpg`, import.meta.url))).toString('base64')
 }
 
 /**
