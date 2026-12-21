@@ -44,7 +44,7 @@ beforeEach(() => {
     sentTo = url
     sent = init.body as FormData
 
-    return Response.json({ text: '你好', language: 'chinese' })
+    return Response.json({ text: '你好', languages: [{ code: 'zh' }] })
   }) as typeof fetch
 })
 
@@ -70,10 +70,22 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ text: '你好', language: 'chinese' })
-    expect(sent?.get('model')).toBe('whisper-1')
+    expect(sent?.get('model')).toBe('gpt-transcribe')
+    expect(sent?.get('response_format')).toBeNull()
     expect(sent?.get('prompt')).toBe('Nuphos')
     expect(sent?.get('file')).toBeInstanceOf(File)
     expect(sentTo).toBe('https://api.openai.com/v1/audio/transcriptions')
+  })
+
+  test('gives no language when the reply names another one or none', async () => {
+    for (const languages of [[{ code: 'en' }], []]) {
+      globalThis.fetch = (async () => Response.json({ text: 'hi', languages })) as typeof fetch
+
+      expect(await (await transcribe({ file: audio })).json()).toEqual({
+        text: 'hi',
+        language: null,
+      })
+    }
   })
 
   test('sends the recording to OPENAI_BASE_URL when it is set', async () => {
