@@ -13,6 +13,7 @@
 //   the patched adapters apply them.
 // - Nuphos's instructions, in whatever form the agent accepts them.
 import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 import { homedir } from 'node:os'
@@ -167,6 +168,8 @@ export const PROVIDERS = {
     // DSH resumes a session without replaying it, and has no session/load; OpenAB only
     // loads, so a load is sent as a resume.
     loadAsResume: true,
+    // DSH opens no session when one of its MCP servers fails to connect: see failedMcpServer.
+    mcpFailFast: true,
   },
   cursor: {
     name: 'Cursor',
@@ -439,6 +442,49 @@ function mergeUsage(first, second) {
       typeof value === 'number' && typeof merged[key] === 'number' ? merged[key] + value : value
   }
   return merged
+}
+
+// The servers a failed one is never dropped from: without them the session has no Nuphos tools.
+const NUPHOS_MCP_SERVERS = new Set(['nuphos-tools', 'nuphos-credentials'])
+
+// DeepSeek Harness's tool namespace for an ACP server name (normalizeServerName in dsh-acp).
+function dshServerName(name) {
+  if (/^[A-Za-z0-9_-]{1,32}$/u.test(name)) return name
+  const slug =
+    name
+      .normalize('NFKD')
+      .replace(/[^A-Za-z0-9_-]+/gu, '_')
+      .replace(/^_+|_+$/gu, '')
+      .slice(0, 20) || 'server'
+  const digest = createHash('sha256').update(name).digest('hex').slice(0, 8)
+  return `${slug}_${digest}`.slice(0, 32)
+}
+
+/**
+ * The session's custom MCP server whose failed start made DeepSeek Harness refuse to open the
+ * session, or undefined. DSH mounts every ACP MCP server with failOnStartupError, so a single
+ * unreachable server fails session/new and session/resume, where other agents drop it.
+ */
+export function failedMcpServer(error, servers) {
+  const text = `${error?.message ?? ''}\n${error?.data?.details ?? ''}`
+  const name =
+    /mcp-client\(([A-Za-z0-9_-]{1,32})\): initial connection or tool synchronization failed/u.exec(
+      text,
+    )?.[1]
+  if (!name) return undefined
+  return servers.find(
+    (server) => !NUPHOS_MCP_SERVERS.has(server?.name) && dshServerName(server.name) === name,
+  )
+}
+
+// Worded and listed as the backend's MCP server notices (appendMcpServerNotices).
+function mcpServerNotice(prompt, name) {
+  const block = [
+    '## Custom MCP servers',
+    '',
+    `- ${name} was not added: it did not connect or list its tools when the session opened. DeepSeek Harness opens no session while one of its MCP servers fails, so the server is left out.`,
+  ].join('\n')
+  return prompt ? `${prompt}\n\n${block}` : block
 }
 
 export function instructionsBlock(text) {
@@ -1052,14 +1098,18 @@ export function runShim({
     }, refusalPollMs)
     timer.unref?.()
   }
-  const request = (method, params) =>
-    new Promise((resolve, reject) => {
+  // A request of the shim's own, answered with the agent's whole reply.
+  const call = (method, params) =>
+    new Promise((resolve) => {
       const id = `nuphos-shim-${String(++nextId)}`
-      internal.set(id, (message) =>
-        message.error ? reject(new Error(message.error.message)) : resolve(message.result),
-      )
+      internal.set(id, resolve)
       send({ jsonrpc: '2.0', id, method, params })
     })
+  const request = async (method, params) => {
+    const reply = await call(method, params)
+    if (reply.error) throw new Error(reply.error.message)
+    return reply.result
+  }
 
   // Starts the agent under the runtime's env when a frame needs one and no session has started
   // it yet, as happens after `initialize` was answered from the cache.
@@ -1111,7 +1161,7 @@ export function runShim({
     await ensureAgent()
     await nuphosSyncRuntimeSkills(message.params)
     let meta = openMeta
-    const text = typeof context?.systemPrompt === 'string' ? context.systemPrompt : ''
+    let text = typeof context?.systemPrompt === 'string' ? context.systemPrompt : ''
     if (text && spec.instruct) meta = spec.instruct(meta, text)
     const params = {
       ...message.params,
@@ -1131,6 +1181,13 @@ export function runShim({
     spec.mcpServers?.(agentEnvironment, params.mcpServers)
     if (params.sessionId) opening.add(params.sessionId)
     transforms.set(message.id, async (reply) => {
+      const failed = spec.mcpFailFast && failedMcpServer(reply.error, params.mcpServers)
+      if (failed) {
+        // Opened once more without the failed server, which the instructions then name.
+        params.mcpServers = params.mcpServers.filter((server) => server !== failed)
+        text = mcpServerNotice(text, failed.name)
+        reply = { ...(await call(message.method, params)), id: message.id }
+      }
       opening.delete(params.sessionId)
       if (reply.error) return reply
       // A loaded or resumed session gets the current instructions too.
