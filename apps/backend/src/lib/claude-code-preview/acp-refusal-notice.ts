@@ -196,3 +196,35 @@ export function isUpstreamRateLimit(error: unknown): boolean {
 
   return false
 }
+
+/**
+ * The model provider itself refused the turn, told by how the runtime relays it rather than by
+ * each provider's wording: a provider-scoped `errorName` on a `> ` detail line (`provider.quota`),
+ * or the provider's own 402, 403 or 503 status, which mean the account, plan or availability.
+ * Other 4xx stay reported: a 400, 404 or 422 often means the request we built was malformed. The
+ * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
+ * transport and runtime failures; only the busy wording without a status is matched with it.
+ * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
+ * and a key's `monthly spend cap`. The user's provider account or plan decides it, not our code.
+ */
+const PROVIDER_REFUSED = [
+  /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
+  /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
+  /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
+  /\bhave reached your (?:hourly|daily|weekly|monthly) usage limit\b/u,
+  /\bmonthly spend cap on this API key\b/u,
+]
+
+export function isProviderRefusal(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    // Only the runtime's -32603 relays what the provider answered; the backend's own errors do not.
+    const adapter = cause instanceof OpenAbRpcError ? adapterError(cause) : undefined
+
+    if (!adapter) continue
+    const text = `${cause.message}\n${adapter.message}`
+
+    if (PROVIDER_REFUSED.some((pattern) => pattern.test(text))) return true
+  }
+
+  return false
+}
