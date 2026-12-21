@@ -38,6 +38,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
   [/^POST$/, /^\/teams\/discoverable\//],
   [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/?$/],
   [/^(PUT|PATCH|DELETE)$/, /^\/teams\/[^/]+\/(agent-runtime|allowed-email-domains)\/?$/],
+  // Turning Instructions off is a person's choice, not an agent's.
+  [/^PUT$/, /^\/teams\/[^/]+\/instructions\/scopes(\/|$)/],
   // Every write to the team's agents and the user's agent fallback, except a
   // runtime's files, login and sign-in requests. A new write route is denied
   // until it is listed in the exception.
