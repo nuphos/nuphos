@@ -199,16 +199,18 @@ export function isUpstreamRateLimit(error: unknown): boolean {
 
 /**
  * The model provider itself refused the turn, told by how the runtime relays it rather than by
- * each provider's wording: the gateway's `The model provider refused the request:` prefix, a
- * provider-scoped `errorName` on a `> ` detail line (`provider.quota`), or the provider's own 4xx
- * or 503 status. Two limits carry none of these: Ollama's `you (<account>) have reached your weekly
- * usage limit` and a key's `monthly spend cap`. The user's provider account or plan decides it,
- * not our code.
+ * each provider's wording: a provider-scoped `errorName` on a `> ` detail line (`provider.quota`),
+ * or the provider's own 402, 403 or 503 status, which mean the account, plan or availability.
+ * Other 4xx stay reported: a 400, 404 or 422 often means the request we built was malformed. The
+ * shim's `The model provider refused the request:` prefix alone is not enough, since it also wraps
+ * transport and runtime failures; only the busy wording without a status is matched with it.
+ * Two limits carry none of these: Ollama's `you (<account>) have reached your weekly usage limit`
+ * and a key's `monthly spend cap`. The user's provider account or plan decides it, not our code.
  */
 const PROVIDER_REFUSED = [
-  /^Internal error: The model provider refused the request: /mu,
   /^> \{[^\n]*"errorName":"provider\.[\w.-]+"/mu,
-  /\b(?:turn failed|refused the request|API error): (?:4\d\d|503)\b/iu,
+  /\b(?:turn failed|refused the request|API error): (?:402|403|503)\b/iu,
+  /^Internal error: The model provider refused the request: The service is busy right now\b/mu,
   /\bhave reached your (?:hourly|daily|weekly|monthly) usage limit\b/u,
   /\bmonthly spend cap on this API key\b/u,
 ]

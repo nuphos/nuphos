@@ -155,10 +155,6 @@ test('any other refusal the provider sent is not reported, whatever its wording'
     notice(
       'The model provider refused the request: The service is busy right now. Please try again in a moment.',
     ),
-    notice('The model provider refused the request: The model failed mid-stream.'),
-    notice(
-      'The model provider refused the request: 400: {"code":"400","message":"Unsupported model example-model-pro,example-model-flash"}',
-    ),
     notice(
       'you (example_user) have reached your weekly usage limit, upgrade for higher limits: https://ollama.com/upgrade or add usage credits: https://ollama.com/settings (ref: 00000000-0000-0000-0000-000000000000)\n> {"errorName":"APIError","service":"session"}',
     ),
@@ -190,8 +186,15 @@ test("the same words from the backend's own error, not the runtime's, are still 
     trace,
     'agent.thread',
   )
+  // A 400 usually means the request we built was malformed, and our shim's prefix alone says nothing about the cause.
+  for (const fault of [
+    'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.1: tool_use ids were found without tool_result blocks immediately after"}}',
+    'The model provider refused the request: fetch failed',
+    'The model provider refused the request: The model failed mid-stream.',
+  ])
+    recordTriggerRunFailure(notice(fault), trace, 'agent.thread')
 
-  expect(captured).toHaveLength(2)
+  expect(captured).toHaveLength(5)
 })
 
 test('a busy runtime is not reported: the message waits and runs after the turn ahead', () => {
