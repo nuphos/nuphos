@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useRef, useState } from 'react'
 
 import { t } from '../../i18n'
-import { botAvatarLabel } from '../../lib/botAvatars'
+import { BOT_AVATARS, botAvatarLabel, botAvatarName } from '../../lib/botAvatars'
 
 import { BotAvatarImage } from './BotAvatarImage'
 
@@ -16,7 +16,7 @@ export function AgentAvatarGrid({
   onPreview,
   columns = 7,
   start = false,
-  faces,
+  hidden,
 }: {
   /** Absent when no character is picked, as for a Bot wearing a photo. */
   value?: BotAvatarFile
@@ -26,11 +26,11 @@ export function AgentAvatarGrid({
   columns?: number
   /** Lines the grid up with the fields above it instead of centring it. */
   start?: boolean
-  /** The names of the faces this team can pick, in the order shown. */
-  faces: readonly string[]
+  /** Names this team cannot pick, left out of the grid. */
+  hidden?: ReadonlySet<string>
 }) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
-  const files = faces.map((name): BotAvatarFile => `${name}.svg`)
+  const files = BOT_AVATARS.filter((file) => !hidden?.has(botAvatarName(file)))
   const [focused, setFocused] = useState(value ? Math.max(files.indexOf(value), 0) : 0)
 
   function move(event: React.KeyboardEvent) {

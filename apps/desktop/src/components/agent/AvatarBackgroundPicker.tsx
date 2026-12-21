@@ -11,22 +11,26 @@ import {
 import type { BotAvatarBackground } from '../../lib/botAvatarBackgrounds'
 import type React from 'react'
 
-/** The tint a Bot's character sits on, as one radio group in the character grid's tiles. */
+/** The tint or scene a Bot's character sits on, as one radio group in the character grid's tiles. */
 export function AvatarBackgroundPicker({
   value,
   onChange,
   start = false,
+  hidden,
 }: {
   value: BotAvatarBackground
   onChange: (background: BotAvatarBackground) => void
   /** Lines the tiles up with the fields above them; the caller labels the group. */
   start?: boolean
+  /** Names this team cannot pick, left out of the group. */
+  hidden?: ReadonlySet<string>
 }) {
   const tiles = useRef<(HTMLButtonElement | null)[]>([])
-  const current = Math.max(BOT_AVATAR_BACKGROUNDS.indexOf(value), 0)
+  const names = BOT_AVATAR_BACKGROUNDS.filter((name) => !hidden?.has(name))
+  const current = Math.max(names.indexOf(value), 0)
 
   function move(event: React.KeyboardEvent) {
-    const last = BOT_AVATAR_BACKGROUNDS.length - 1
+    const last = names.length - 1
     const steps: Partial<Record<string, number>> = {
       ArrowRight: current + 1,
       ArrowDown: current + 1,
@@ -41,7 +45,7 @@ export function AvatarBackgroundPicker({
     event.preventDefault()
     const index = Math.min(Math.max(next, 0), last)
 
-    onChange(BOT_AVATAR_BACKGROUNDS[index])
+    onChange(names[index])
     tiles.current[index]?.focus()
   }
 
@@ -54,7 +58,7 @@ export function AvatarBackgroundPicker({
         onKeyDown={move}
         className={clsx('flex gap-1', !start && 'justify-center')}
       >
-        {BOT_AVATAR_BACKGROUNDS.map((name, index) => {
+        {names.map((name, index) => {
           const selected = index === current
           const color = botAvatarBackgroundColor(name)
 

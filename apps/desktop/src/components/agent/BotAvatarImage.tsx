@@ -1,7 +1,6 @@
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { botAvatarSrc } from '../../lib/botAvatars'
 import {
   BOT_AVATAR_LOOP_MS,
   loopingBotAvatarUrl,
@@ -93,7 +92,7 @@ export function BotAvatarImage({
 
   return (
     <img
-      src={moving ?? botAvatarSrc(file)}
+      src={moving ?? `/bot-avatars/${file}`}
       alt=""
       draggable={false}
       onPointerEnter={(event) => {

@@ -10,7 +10,7 @@ import { botPersonaInstructions } from './bot-persona'
 import { botStarterInstructions } from './bot-starters'
 import { logError } from '@/lib/observability'
 
-import type { BotAvatarBackground } from './bot-avatars'
+import type { BotAvatar, BotAvatarBackground } from './bot-avatars'
 import type { BotPersona } from './bot-persona'
 import type { AgentConversation, AgentCredentialAccess } from './db'
 import type { BotChangeSource } from './db/timeline-events'
@@ -24,7 +24,7 @@ export type NewBot = {
   starter?: 'coordinate'
   locale?: string
   title?: string
-  avatar?: string
+  avatar?: BotAvatar
   background?: BotAvatarBackground
   /** Any teammate may find it and bring it into a chat (#5683). Left out, it is private. */
   public?: boolean

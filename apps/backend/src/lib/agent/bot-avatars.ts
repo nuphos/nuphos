@@ -1,7 +1,6 @@
-// The faces a Bot derives its own from when it has none: the first 28 built-in faces,
-// in this order. Every client derives the same face from an id, so this order never
-// changes. All other faces are data (see bot-faces.ts).
-export const DERIVED_AVATARS = [
+// The bot-avatar catalog, by name (the file in each client without `.svg`).
+// Keep in step with apps/desktop/src/lib/botAvatars.ts: same order, append only.
+export const BOT_AVATARS = [
   '01-vermeer-girl',
   '02-leonardo',
   '03-mona-lisa',
@@ -30,10 +29,11 @@ export const DERIVED_AVATARS = [
   '26-the-swing',
   '27-the-astronomer',
   '28-the-sleeping-gypsy',
-]
+  '29-amelia-earhart',
+  '30-christmas-napoleon',
+] as const
 
-/** What a face's name looks like, such as `05-rembrandt`. */
-export const FACE_NAME = /^\d{2}-[a-z0-9-]{1,40}$/
+export type BotAvatar = (typeof BOT_AVATARS)[number]
 
 // The tints a Bot's character may sit on, by name; clients own the colors.
 // `none` (or no value) puts the character on a white disc; clients own the colors.
@@ -53,11 +53,14 @@ export const BOT_AVATAR_BACKGROUNDS = [
 
 export type BotAvatarBackground = (typeof BOT_AVATAR_BACKGROUNDS)[number]
 
+/** Only the first 28 are derived from an id, so appending a face changes no one's. */
+const DERIVED_COUNT = 28
+
 /** The face clients show for a conversation with no `avatar` (FNV-1a of the id). */
-export function derivedAvatar(sessionId: string): string {
+export function derivedAvatar(sessionId: string): BotAvatar {
   let hash = 2166136261
 
   for (const char of sessionId) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0
 
-  return DERIVED_AVATARS[hash % DERIVED_AVATARS.length] ?? '01-vermeer-girl'
+  return BOT_AVATARS[hash % DERIVED_COUNT] ?? BOT_AVATARS[0]
 }

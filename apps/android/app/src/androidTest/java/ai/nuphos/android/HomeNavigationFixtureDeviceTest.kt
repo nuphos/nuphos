@@ -149,11 +149,10 @@ class HomeNavigationFixtureDeviceTest {
                 val mfa = request.method == "GET" && path == "/auth/mfa"
                 val mfaSetup = request.method == "POST" && path == "/auth/mfa/totp/setup"
                 val endSession = request.method == "DELETE" && path == "/auth/sessions/current"
-                val botFaces = request.method == "GET" && path == "/agent/bot-faces" && request.url.queryParameter("teamId") in setOf(a.id, b.id)
                 val newBot = request.method == "POST" && path == "/agent/bots" && request.url.queryParameter("teamId") == a.id
                 val newBotChat = request.method == "POST" && request.url.queryParameter("teamId") == a.id &&
                     path in setOf("/agent/channels", "/agent/conversations/fixture-bot-chat/agents")
-                if (!botFaces && !newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
+                if (!newBot && !newBotChat && !mfa && !mfaSetup && !endSession && !subscriptions && !updateSubscription && !runtimeCatalog && !runtimeQuotas && !devices && !invitationsRead && !teamRead && !discovery && !favorites && !history && !consent && !connectors && !ownAccounts && !googleClient && !plans && !members && !teamInvitations && !leave && !policy && !credentials && !archive && !detail) unexpected += request
                 var code = 200
                 val body = when {
                     // Nothing archived: these tests read the history list.
@@ -212,8 +211,6 @@ class HomeNavigationFixtureDeviceTest {
                     mfaSetup -> if (signedInAgain) """{"secret":"JBSWY3DPEHPK3PXP","otpauthUrl":"otpauth://totp/Nuphos:fixture?secret=JBSWY3DPEHPK3PXP"}"""
                         else { code = 403; """{"error":{"code":"reauth_required","message":"Sign in again","details":{"method":"sign_in"}}}""" }
                     endSession -> "{}"
-                    // A team that lists no faces of its own: the picker keeps every bundled face.
-                    botFaces -> """{"faces":[${BotAvatars.files.joinToString(",") { "\"${it.removeSuffix(".svg")}\"" }}]}"""
                     newBot -> {
                         createdBots += okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
                         """{"sessionId":"fixture-bot"}"""

@@ -67,7 +67,8 @@ export const agentReadChannels = {
     agent.setBotInstructions(...args),
   'agent:resolveBotPersona': (_e: unknown, ...args: Parameters<typeof agent.resolveBotPersona>) =>
     agent.resolveBotPersona(...args),
-  'agent:getBotFaces': (_e: unknown, teamId: string) => agent.getBotFaces(teamId),
+  'agent:getUnavailableBotAvatars': (_e: unknown, teamId: string) =>
+    agent.getUnavailableBotAvatars(teamId),
   'agent:setGroupPhoto': (
     _e: unknown,
     sessionId: string,

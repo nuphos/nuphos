@@ -6,7 +6,6 @@ import { listDeletionRequests, updateDeletionRequest } from '@/lib/identity/acco
 import { registerAdminAgentRoutes } from '@/routes/admin/agent'
 import { requireAdmin } from '@/routes/admin/auth'
 import { registerAdminDirectoryRoutes } from '@/routes/admin/directory'
-import { registerAdminFaceRoutes } from '@/routes/admin/faces'
 import { registerAdminFinopsRoutes } from '@/routes/admin/finops'
 import { registerAdminOverviewRoutes } from '@/routes/admin/overview'
 import { registerAdminTelemetryRoutes } from '@/routes/admin/telemetry'
@@ -38,7 +37,6 @@ adminRoutes.route('/skills', adminSkillsRoutes)
 
 registerAdminAgentRoutes(adminRoutes)
 registerAdminDirectoryRoutes(adminRoutes)
-registerAdminFaceRoutes(adminRoutes)
 registerAdminFinopsRoutes(adminRoutes)
 registerAdminOverviewRoutes(adminRoutes)
 registerAdminTelemetryRoutes(adminRoutes)

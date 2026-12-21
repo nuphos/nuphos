@@ -6,7 +6,6 @@ import { useState } from 'react'
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { Button } from '../../../components/ui/button'
 import { t } from '../../../i18n'
-import { botAvatarSrc } from '../../../lib/botAvatars'
 
 import { useSequence } from './sequence'
 import { TourLayout } from './TourLayout'
@@ -108,7 +107,7 @@ type Row = {
 
 const face = (file: string) => (
   <img
-    src={botAvatarSrc(`${file}.svg`)}
+    src={`/bot-avatars/${file}.svg`}
     alt=""
     className="size-9 rounded-full bg-surface-sunken object-contain"
   />
@@ -195,7 +194,7 @@ function TeamFaces() {
       <span className={`${person} left-0 bg-avatar-sky text-[#2F4F7F]`}>A</span>
       <span className={`${person} right-0 bg-avatar-peach text-[#8A3B12]`}>M</span>
       <img
-        src={botAvatarSrc('02-leonardo.svg')}
+        src="/bot-avatars/02-leonardo.svg"
         alt=""
         className="absolute bottom-0 left-2 size-5 rounded-full bg-surface-sunken ring-2 ring-surface-raised"
       />

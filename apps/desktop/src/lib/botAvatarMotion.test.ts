@@ -3,13 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import { withBotAvatarMotion } from './botAvatarMotion.ts'
-import { DERIVED_BOT_AVATARS as BOT_AVATARS } from './botAvatars.ts'
+import { BOT_AVATARS } from './botAvatars.ts'
 
 function shipped(file: string): string {
-  return readFileSync(
-    new URL(`../../../backend/src/lib/agent/bot-faces/${file}`, import.meta.url),
-    'utf8',
-  )
+  return readFileSync(new URL(`../../public/bot-avatars/${file}`, import.meta.url), 'utf8')
 }
 
 test('every character marks one body and two eyes for the idle loop to move', () => {

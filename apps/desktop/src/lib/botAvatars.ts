@@ -1,6 +1,5 @@
-// The faces an Agent without a pick derives its own from, in this order, which never changes:
-// every client derives the same face from an ID. All other faces are data the backend serves.
-export const DERIVED_BOT_AVATARS = [
+// Keep this order stable and only append: existing Agents derive their character from their ID.
+export const BOT_AVATARS = [
   '01-vermeer-girl.svg',
   '02-leonardo.svg',
   '03-mona-lisa.svg',
@@ -29,16 +28,14 @@ export const DERIVED_BOT_AVATARS = [
   '26-the-swing.svg',
   '27-the-astronomer.svg',
   '28-the-sleeping-gypsy.svg',
+  '29-amelia-earhart.svg',
+  '30-christmas-napoleon.svg',
 ] as const
 
-export type BotAvatarFile = `${string}.svg`
+/** Only the first 28 are derived from an ID, so appending a character never changes an Agent's face. */
+export const DEFAULT_BOT_AVATAR_COUNT = 28
 
-/** What a face's name looks like, such as `05-rembrandt`. */
-const FACE_NAME = /^\d{2}-[a-z0-9-]{1,40}$/
-
-/** Whether `file` is shaped like a face's file, such as `05-rembrandt.svg`. */
-export const isBotAvatarFile = (file: string): boolean =>
-  FACE_NAME.test(file.slice(0, -4)) && file.endsWith('.svg')
+export type BotAvatarFile = (typeof BOT_AVATARS)[number]
 
 /** The name an Agent stores when someone picks a character: the file without `.svg`. */
 export function botAvatarName(file: BotAvatarFile): string {
@@ -46,7 +43,7 @@ export function botAvatarName(file: BotAvatarFile): string {
 }
 
 // Sentence case would lowercase a person's surname ("Van gogh").
-const NAME_LABELS: Partial<Record<string, string>> = {
+const NAME_LABELS: Partial<Record<BotAvatarFile, string>> = {
   '03-mona-lisa.svg': 'Mona Lisa',
   '10-van-gogh.svg': 'Van Gogh',
   '29-amelia-earhart.svg': 'Amelia Earhart',
@@ -65,21 +62,14 @@ export function derivedBotAvatar(agentId: string): BotAvatarFile {
 
   for (const char of agentId) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0
 
-  return DERIVED_BOT_AVATARS[hash % DERIVED_BOT_AVATARS.length] ?? DERIVED_BOT_AVATARS[0]
+  return BOT_AVATARS[hash % DEFAULT_BOT_AVATAR_COUNT]
 }
 
-/** The picked character when it names a face, else the one the ID selects. */
+/** The picked character when this build ships it, else the one the ID selects. */
 export function botAvatarFile(agentId: string, picked?: string | null): BotAvatarFile {
-  return picked && FACE_NAME.test(picked) ? `${picked}.svg` : derivedBotAvatar(agentId)
-}
-
-/** Where the backend serves a face's picture; faces are data, not files in this app. */
-export function botAvatarSrc(file: BotAvatarFile): string {
-  const api = (globalThis.window as Window | undefined)?.api?.apiUrlSync()
-
-  return `${api ? new URL(api).origin : ''}/bot-faces/${file}`
+  return BOT_AVATARS.find((file) => botAvatarName(file) === picked) ?? derivedBotAvatar(agentId)
 }
 
 export function botAvatarUrl(agentId: string, picked?: string | null): string {
-  return botAvatarSrc(botAvatarFile(agentId, picked))
+  return `/bot-avatars/${botAvatarFile(agentId, picked)}`
 }

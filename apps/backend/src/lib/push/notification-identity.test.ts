@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { DERIVED_AVATARS } from '../agent/bot-avatars.ts'
+import { BOT_AVATARS } from '../agent/bot-avatars.ts'
 
 import { notificationIdentity } from './notification-identity.ts'
 
@@ -64,7 +64,7 @@ void test('unknown catalog entries cannot inflate or expose arbitrary push metad
     notificationIdentity({ avatar: `future-${'x'.repeat(5000)}`, agentRuntime: 'codex' }),
     { isBot: true, provider: 'codex' },
   )
-  for (const avatar of DERIVED_AVATARS) {
+  for (const avatar of BOT_AVATARS) {
     assert.ok(
       Buffer.byteLength(
         JSON.stringify({
@@ -91,13 +91,8 @@ void test('a Task with a persisted avatar is canonically a converted Bot; cleari
   assert.deepEqual(notificationIdentity(session), { isBot: false, provider: 'codex' })
 })
 
-void test('a face added as data passes through, and a stored value that is no face name does not', () => {
+void test('custom/unknown stored avatars classify as Bots but cannot fabricate a notification face', () => {
   assert.deepEqual(notificationIdentity({ avatar: '99-custom', agentRuntime: 'grok' }), {
-    isBot: true,
-    avatar: '99-custom',
-    provider: 'grok',
-  })
-  assert.deepEqual(notificationIdentity({ avatar: 'photo', agentRuntime: 'grok' }), {
     isBot: true,
     provider: 'grok',
   })
