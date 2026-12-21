@@ -873,6 +873,12 @@ class AgentStore(
     /** A Bot by id: from the history, or from the Bots listing when its page isn't loaded yet. */
     fun botRow(botId: String) = conversations.firstOrNull { it.sessionId == botId } ?: bots.firstOrNull { it.sessionId == botId }
 
+    /** The faces this team can pick, or null when they can't be read, so the pickers then list every bundled face. */
+    suspend fun pickableFaces(): Set<String>? {
+        val team = selectedTeam?.id ?: return null
+        return try { ai.nuphos.android.data.BotActions.faces(token, team) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
+
     /** Saves what changed in Edit Bot; sends only modified fields and updates local state. */
     suspend fun saveBot(
         botId: String,
