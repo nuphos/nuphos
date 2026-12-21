@@ -23,7 +23,7 @@ import { botOfChannel, ownsBot } from './botChannel'
 import { BotDetailsPanel } from './BotDetails'
 import { ChannelEmptyState } from './ChannelEmptyState'
 import { ChannelMessages } from './ChannelMessages'
-import { ReplyingBanner } from './channelParts'
+import { ReplyingRow } from './channelParts'
 import { consumeChannelSeed, useChannelSeed } from './channelSeed'
 import { ChannelTitlebar } from './ChannelTitlebar'
 import { GroupBotDetails } from './GroupBotDetails'
@@ -243,12 +243,12 @@ export function ChannelPane({
             >
               <Composer
                 aboveStatus={
-                  replying ? (
-                    <ReplyingBanner reply={replying} onCancel={setReplying} />
-                  ) : (
-                    bot &&
-                    botOwned && <OnboardingConnectorActions {...{ teamId, channelId, bot, send }} />
-                  )
+                  !replying &&
+                  bot &&
+                  botOwned && <OnboardingConnectorActions {...{ teamId, channelId, bot, send }} />
+                }
+                aboveInput={
+                  <ReplyingRow chat={scrollRef} reply={replying} onCancel={setReplying} />
                 }
                 onSend={send}
                 onStop={() => {}}

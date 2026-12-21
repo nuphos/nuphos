@@ -3,16 +3,20 @@ import { CornerUpLeft, X } from 'lucide-react'
 import { useContext } from 'react'
 
 import { t } from '../../i18n'
+import { stripMarkdown } from '../../lib/agentStopNotification'
 import { showBotAccess } from '../../lib/botDetailsPanel'
 import { AgentAvatar } from '../agent/AgentAvatar'
+import { jumpTo } from '../agent/panel/jumpTo'
 import { Avatar } from '../Avatar'
 import { Button } from '../ui/button'
 import { IconButton } from '../ui/icon-button'
 
 import { ChatIconSize } from './chatIconSize'
 import { groupPhotoSrc } from './groupPhotoSrc'
+import { useKeepLinesAboveRow } from './useStickToBottom'
 
 import type { AgentMessageReply, ChannelFace } from '../../api'
+import type { RefObject } from 'react'
 
 /**
  * Where a group chat's member faces sit, as the design system draws them in a
@@ -181,31 +185,49 @@ export function ChannelIntro({ faces, title }: { faces?: ChannelFace[]; title: s
 }
 
 /**
- * The post the next one answers, floating just above the composer over the
- * chat's last lines, inset past the faces on both sides. Its tint sits on
- * the sheet's own color, so the chat passing under it does not show through.
- * It names the post's author, then two lines of it. While it shows, the chat
- * keeps its height as bottom room (`data-composer-overlay`), so the newest post stays whole above it.
+ * The post the next one answers, as the composer's first line: its author, then
+ * one line of what the reply quotes, all of that quote on hover. Clicking it goes to
+ * the post in the chat, as the quote in a reply's bubble does (ReplyQuote).
+ *
+ * It sits inside the composer, so the chat still ends at the composer's own
+ * edge (#3542), and keeps the lines `chat` showed above the composer
+ * (useKeepLinesAboveRow). Its margins cancel out vertically, so the composer
+ * grows by exactly its height (`offsetHeight`). Nothing without a reply.
  */
-export function ReplyingBanner({
+export function ReplyingRow({
   reply,
   onCancel,
+  chat,
 }: {
-  reply: AgentMessageReply
+  reply: AgentMessageReply | null
   onCancel: (reply: null) => void
+  chat: RefObject<HTMLDivElement | null>
 }) {
+  const keepLines = useKeepLinesAboveRow(chat)
+
+  if (!reply) return null
+  const { id } = reply
+  const text = stripMarkdown(reply.text)
+
   return (
     <div
-      data-composer-overlay=""
-      className="mx-[2.375rem] flex items-start gap-2 rounded-xl border-l-2 border-line-control py-1.5 pl-3 pr-1 text-xs leading-4 [background:linear-gradient(var(--color-state-hover),var(--color-state-hover)),rgb(var(--color-surface-sheet))]"
+      ref={keepLines}
+      className="-mx-1 -mt-1 mb-1 flex h-6 items-center rounded-lg text-xs leading-4 hover:bg-state-hover"
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1 font-medium text-secondary">
-          <CornerUpLeft className="h-3 w-3 shrink-0" strokeWidth={2.2} />
-          <span className="truncate">{t('Replying to {name}', { name: reply.authorName })}</span>
-        </div>
-        <div className="line-clamp-2 text-tertiary">{reply.text}</div>
-      </div>
+      <button
+        type="button"
+        title={text}
+        aria-label={t('Replying to {name}', { name: reply.authorName })}
+        disabled={!id}
+        onClick={() => id && jumpTo(id)}
+        className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-1.5 text-left"
+      >
+        <CornerUpLeft className="h-3 w-3 shrink-0 text-secondary" strokeWidth={2.2} />
+        <span className="max-w-[180px] shrink-0 truncate font-medium text-secondary">
+          {reply.authorName}
+        </span>
+        <span className="min-w-0 truncate text-tertiary">{text}</span>
+      </button>
       <IconButton
         size="sm"
         label={t('Cancel reply')}

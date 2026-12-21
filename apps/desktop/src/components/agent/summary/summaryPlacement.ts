@@ -65,7 +65,7 @@ function measure(frame: HTMLElement): Geometry {
   const edge = anchor
     ? floatingEdge(anchor, pane?.getBoundingClientRect(), window.innerWidth)
     : { right: window.innerWidth - box.right + EDGE }
-  // An open bar the composer holds above itself (a reply's, a status) is where the composer starts.
+  // An open bar the composer holds above itself (a status) is where the composer starts.
   const bar = [...(pane?.querySelectorAll<HTMLElement>('[data-composer-overlay]') ?? [])].find(
     (overlay) => !overlay.closest('[inert]'),
   )
