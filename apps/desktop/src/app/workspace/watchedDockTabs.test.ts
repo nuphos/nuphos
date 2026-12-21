@@ -165,35 +165,3 @@ test("an agent's tab opens unseen in its conversation's dock, painting at a desk
   unregister()
   unexpose()
 })
-
-for (const path of [[], ['B'], ['B', 'C']]) {
-  test(`a delayed agent show stays in A after ${['A', ...path].join(' → ')}`, async () => {
-    const store = createWorkspaceStore(createWorkspaceState({}))
-    const globals = globalThis as unknown as { window?: Window }
-
-    globals.window ??= {} as Window
-    const unexpose = exposeDockBrowserTabs({ userId: 'u1', ...store })
-
-    try {
-      store.actions.selectSession('A', { teamId: TEAM })
-      const tab = { ...createWorkspaceTab(TEAM), active: 'team.browser' }
-
-      store.actions.openTabInSession('A', tab, { background: true })
-      const pending = Promise.resolve().then(() => window.nuphosShowAgentTab?.('A', tab.id))
-
-      for (const id of path) store.actions.selectSession(id, { teamId: TEAM })
-      const before = store.getState()
-
-      assert.equal(await pending, path.length ? 'background' : 'visible')
-      const after = store.getState()
-
-      assert.equal(after.sessionId, path.at(-1) ?? 'A')
-      assert.equal(after.buckets.A?.dockOpen, true)
-      assert.equal(after.buckets.A?.activeTabId, tab.id)
-      for (const id of path) assert.equal(after.buckets[id], before.buckets[id])
-      assert.equal(window.nuphosShowAgentTab?.('B', tab.id), null)
-    } finally {
-      unexpose()
-    }
-  })
-}

@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { before, mock, test } from 'node:test'
 
+import { exposeDockBrowserTabs } from '../../../src/app/workspace/store/dockBrowserTabs.ts'
+import { createWorkspaceStore } from '../../../src/app/workspace/store/workspaceStore.ts'
+import { createWorkspaceTab } from '../../../src/app/workspaceTabFactory.ts'
+
 import type { BrowserCall } from './browser-stream.ts'
 import type {
   opensHiddenPopups as OpensHiddenPopups,
@@ -23,11 +27,19 @@ let appWindow: Window | null = null
 let runBrowserCall: typeof RunBrowserCall
 let opensHiddenPopups: typeof OpensHiddenPopups
 
+// Bridge the main process to a real pane for the delayed show race.
+let pane: ReturnType<typeof createWorkspaceStore> | undefined
+let currentChat = ''
+
 let nextId = 1
 
 /** A tab's page, which loads whatever it is asked to and finishes when a test says so. */
 class Page extends EventEmitter {
   readonly id = nextId++
+  readonly sent: unknown[][] = []
+  send(...args: unknown[]) {
+    this.sent.push(args)
+  }
   url = ''
   loading = false
   throttled = true
@@ -134,8 +146,14 @@ const opens: { window: Window; args: unknown[] }[] = []
 function ask(window: Window, fn: string, args: unknown[]) {
   if (fn === 'nuphosShowAgentTab') {
     focused.push(args)
+    if (pane)
+      return Promise.resolve(
+        globalThis.window.nuphosShowAgentTab?.(String(args[0]), String(args[1])),
+      )
 
-    return Promise.resolve(args[0] === 'background-chat' ? 'background' : 'visible')
+    return Promise.resolve(
+      args[0] === 'background-chat' || args[0] === 'no-window-1' ? 'background' : 'visible',
+    )
   }
   if (fn !== 'nuphosOpenAgentTab') return Promise.resolve(null)
   opens.push({ window, args })
@@ -186,7 +204,10 @@ before(async () => {
       dockTabUrls: () => Promise.resolve([]),
       dockMirrorOf: () => ({ content: [] }),
       openDockTab: () => ({ content: [] }),
-      focusDockTab: (call: { dockTab: string }) => {
+      focusDockTab: (call: { dockTab: string; session: string }) => {
+        // Explicit focus navigates the renderer, as agent:focus-session does.
+        currentChat = call.session
+        pane?.actions.selectSession(call.session)
         focused.push(call)
         appWindow?.show()
 
@@ -275,18 +296,23 @@ test('open loads the page in a dock tab of the window last focused, and opens no
   assert.equal((JSON.parse(textOf(await result)) as { tab: number }).tab, page.id)
 })
 
-test('with no app window open, open makes a hidden one to hold the dock tab', async () => {
+test('with no app window open, show raises the hidden window and replaces its restored conversation', async () => {
   const last = appWindow
 
   appWindow = null
   try {
-    await opened('no-window-1')
+    const { page, dockTab } = await opened('no-window-1')
     // The mocked createWindow sets it; TypeScript cannot see that through the await.
     const made = appWindow as Window | null
 
     assert.ok(made)
     assert.equal(opens.at(-1)?.window, made)
     assert.equal(made.visible, false)
+    await runBrowserCall({ action: 'show', team: 't1', session: 'no-window-1', tab: page.id })
+    assert.equal(made.visible, true)
+    assert.deepEqual(made.webContents.sent, [
+      ['agent:focus-session', { sessionId: 'no-window-1', teamId: 't1', dockTab }],
+    ])
   } finally {
     appWindow = last
   }
@@ -327,6 +353,11 @@ test('show brings the dock tab on screen and opens no new window', async () => {
 
 test('a delayed show leaves the current conversation in front', async () => {
   const { page, dockTab } = await opened('background-chat')
+  const popup = new Window({ show: false })
+
+  page.emit('did-create-window', popup)
+  currentChat = 'other'
+
   const result = await runBrowserCall({
     action: 'show',
     team: 't1',
@@ -334,9 +365,48 @@ test('a delayed show leaves the current conversation in front', async () => {
     tab: page.id,
   })
 
+  assert.equal(currentChat, 'other')
+  assert.equal(popup.visible, false)
   assert.deepEqual(focused.at(-1), ['background-chat', dockTab])
   assert.match(JSON.stringify(result.content), /viewing another conversation/)
 })
+
+for (const path of [[], ['B'], ['B', 'C']]) {
+  test(`a delayed agent show stays in A after ${['A', ...path].join(' → ')}`, async () => {
+    const store = createWorkspaceStore()
+    const globals = globalThis as unknown as { window?: Window }
+
+    globals.window ??= {} as Window
+    const unexpose = exposeDockBrowserTabs({ userId: 'u1', ...store })
+
+    pane = store
+    try {
+      store.actions.selectSession('A', { teamId: 't1' })
+      const { page, dockTab } = await opened('A')
+      const tab = { ...createWorkspaceTab('t1'), id: dockTab, active: 'team.browser' }
+
+      store.actions.openTabInSession('A', tab, { background: true })
+      const pending = Promise.resolve().then(() =>
+        runBrowserCall({ action: 'show', team: 't1', session: 'A', tab: page.id }),
+      )
+
+      for (const id of path) store.actions.selectSession(id)
+      const before = store.getState()
+
+      await pending
+      const after = store.getState()
+
+      assert.equal(after.sessionId, path.at(-1) ?? 'A')
+      assert.equal(after.buckets.A?.dockOpen, true)
+      assert.equal(after.buckets.A?.activeTabId, tab.id)
+      for (const id of path) assert.equal(after.buckets[id], before.buckets[id])
+      assert.equal(globalThis.window.nuphosShowAgentTab?.('B', tab.id), null)
+    } finally {
+      pane = undefined
+      unexpose()
+    }
+  })
+}
 
 test("a Bot answering a chat opens, shows and closes its tab in that chat's dock, and hands back to itself", async () => {
   const result = runBrowserCall({

@@ -132,7 +132,7 @@ function track(contents: WebContents, tab: Tab): void {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Open in the last focused window, creating a hidden one if needed. */
+/** With no window open, create a hidden host. It may restore an unrelated chat until show. */
 async function openTab(url: string, conversation: string, dock: string, team: string) {
   const window = focusedAppWindow() ?? createWindow(undefined, { hidden: true })
   const deadline = Date.now() + HOST_TIMEOUT_MS
@@ -170,12 +170,14 @@ async function show(contents: WebContents, tab: Tab): Promise<CuaToolResult | un
       dockTab,
     ])
 
-    if (!visibility) return failed('The tab is no longer in this dock.')
+    if (!visibility || tab.window.isDestroyed()) return failed('The tab is no longer in this dock.')
     awaited.set(dockTab, () => handBack(team, conversation, contents.id))
-    if (visibility === 'background')
+    if (visibility === 'background' && tab.window.isVisible())
       return text('The tab is ready in its dock. The person is viewing another conversation.')
-    raiseWindow(tab.window)
-  } else raiseWindow(tab.window)
+    if (visibility === 'background')
+      tab.window.webContents.send('agent:focus-session', { sessionId: dock, teamId: team, dockTab })
+  }
+  raiseWindow(tab.window)
   for (const [popup, popupTab] of tabs)
     if (popupTab.opener === contents) await show(popup, popupTab)
 }
