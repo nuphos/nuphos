@@ -34,7 +34,7 @@ class DesktopRtcTest {
             val video = LinkedBlockingQueue<Pair<ByteArray, Int>>()
             var failDecoding = false
             session.onVideo = { _, _, bytes, flags -> if (failDecoding) { failDecoding = false; error("decoder") }; video.put(bytes to flags) }
-            suspend fun <T> take(queue: BlockingQueue<T>): T = withContext(Dispatchers.IO) { requireNotNull(queue.poll(5, TimeUnit.SECONDS)) }
+            suspend fun <T> take(queue: BlockingQueue<T>): T = withContext(Dispatchers.IO) { requireNotNull(queue.poll(5, TimeUnit.SECONDS)) { "Nothing arrived within 5 s" } }
             suspend fun message(predicate: (String) -> Boolean): String {
                 while (true) take(relay.messages).let { if (predicate(it)) return it }
             }
@@ -93,6 +93,9 @@ class DesktopRtcTest {
                 assertNotNull("The WebSocket shows the desktop again", session.picture)
                 assertTrue(viewers.isEmpty())
                 assertFalse("No WebRTC after it was lost", relay.messages.any { it.startsWith("{\"rtc\"") && it.contains("hello") })
+                // The app reconnected on its own, so the person keeps the control they had (#7829).
+                assertEquals("{\"t\":\"control\",\"owner\":\"human\"}", message { it.contains("\"t\":\"control\"") })
+                withTimeout(5000) { while (!session.controlling) delay(10) }
             } finally { session.stop(); scope.cancel() }
         }
     }

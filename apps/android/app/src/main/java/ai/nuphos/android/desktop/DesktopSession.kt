@@ -56,10 +56,15 @@ internal class DesktopSession(
     @Volatile private var rtc: DesktopRtc? = null
     /** Set when WebRTC went away after it showed the desktop: the reconnection does without it. */
     private var noRtc = false
+    /** Set when that reconnection, the app's own doing, must take back the control the person held. */
+    @Volatile private var resumeControl = false
     /** A picture was shown on this connection, or on an earlier one since the session started. */
     @Volatile private var shown = false
     @Volatile private var wasLive = false
-    private fun showing() { shown = true; wasLive = true; phase = Phase.Live }
+    private fun showing() {
+        shown = true; wasLive = true; phase = Phase.Live
+        if (resumeControl) { resumeControl = false; control(true) }
+    }
     private var lastButtons = 0
     private data class Keystroke(val code: Int, val modifiers: Set<Int>)
     private val pendingText = ArrayDeque<Keystroke>()
@@ -96,7 +101,7 @@ internal class DesktopSession(
             socket?.send(RfbProtocol.pointer(0,pointerX,pointerY).toByteString().base64())
             socket?.send("{\"t\":\"control\",\"owner\":\"agent\"}")
         }
-        generation++; cancelText(); controlling=false; resetInput(); job?.cancel(); job=null
+        generation++; resumeControl=false; cancelText(); controlling=false; resetInput(); job?.cancel(); job=null
         opening?.cancel(); opening=null; if(hadControl) socket?.close(1000,null) else socket?.cancel(); socket=null; protocol=null
         picture=null; cursor=null; width=0; height=0; shown=false; wasLive=false; phase=Phase.Closed
     }
@@ -303,7 +308,7 @@ internal class DesktopSession(
                 }
                 override fun lost() {
                     // As Nuphos Desktop does: once it showed the desktop, the next connection is the WebSocket alone.
-                    if(active(owner) && live.get()) { noRtc=true; webSocket.cancel() }
+                    if(active(owner) && live.get()) { noRtc=true; resumeControl=controlling; webSocket.cancel() }
                 }
             }
             // Without the native library, or with servers it cannot use, the WebSocket keeps the desktop.
