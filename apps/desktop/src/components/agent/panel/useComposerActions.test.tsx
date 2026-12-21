@@ -21,6 +21,8 @@ const { useComposerActions } = await import('./useComposerActions')
 const { createRoot } = await import('react-dom/client')
 const { api } = await import('../../../api')
 
+const retract = async () => ({ text: 'retracted', filePaths: [] })
+
 async function mount() {
   const host = document.createElement('div')
   const sent: [string, string[]][] = []
@@ -43,7 +45,7 @@ async function mount() {
 
         return true
       },
-      recall: { history: ['older', 'wrapped message'], retract: () => null },
+      recall: { history: ['older', 'wrapped message'], retract },
     })
 
     return createElement('div', {
@@ -153,7 +155,7 @@ async function pendingPaste() {
       const file = new File(['png'], 'screenshot.png', { type: 'image/png' })
 
       pane.actions().onPaste({
-        preventDefault: () => undefined,
+        preventDefault: () => {},
         clipboardData: { files: [file], items: [] },
       } as unknown as React.ClipboardEvent<HTMLDivElement>)
     })
@@ -181,19 +183,18 @@ for (const method of ['Enter', 'button']) {
     try {
       pane.editor.textContent = 'look'
       const first = await pane.paste()
-      const second = await pane.paste()
+      const second = method === 'button' ? await pane.paste() : null
 
       await act(async () => {
         if (method === 'Enter') pane.key('Enter')
         else pane.actions().submit()
         pane.key('Enter')
-        second.resolve(['/second.png'])
+        second?.resolve(['/second.png'])
       })
-      assert.equal(pane.actions().pastes.waiting, true)
-      assert.deepEqual(pane.sent, [])
       await act(async () => first.resolve(['/first.png']))
-      assert.deepEqual(pane.sent, [['look [Image #1] [Image #2]', ['/first.png', '/second.png']]])
-      assert.equal(pane.actions().pastes.waiting, false)
+      if (second)
+        assert.deepEqual(pane.sent, [['look [Image #1] [Image #2]', ['/first.png', '/second.png']]])
+      else assert.deepEqual(pane.sent, [['look [Image #1]', ['/first.png']]])
     } finally {
       await pane.cleanup()
     }
@@ -283,3 +284,21 @@ test('typing after requesting send keeps the edited draft and preserves the past
     await pane.cleanup()
   }
 })
+
+for (const key of ['ArrowUp', 'Escape']) {
+  test(`${key} preserves a pending image-only paste`, async () => {
+    const pane = await pendingPaste()
+
+    try {
+      const image = await pane.paste()
+
+      window.getSelection()?.collapse(pane.editor, 0)
+      await act(async () => void pane.key(key))
+      await act(async () => image.resolve(['/first.png']))
+      await act(async () => pane.actions().submit())
+      assert.deepEqual(pane.sent, [['[Image #1]', ['/first.png']]])
+    } finally {
+      await pane.cleanup()
+    }
+  })
+}

@@ -11,7 +11,7 @@ type Paste = {
   id: number
   file: File
   marker?: HTMLElement
-  status: 'pending' | 'failed' | 'ready'
+  status: 'pending' | 'failed'
   paths?: string[]
 }
 
@@ -36,6 +36,8 @@ export function useComposerPaste(
   const attachCurrent = useStableCallback(attach)
   const sendCurrent = useStableCallback(send)
 
+  // Read-only mode unmounts the editor just like a draft switch. Never
+  // carry a deferred send into a replacement editor.
   useLayoutEffect(() => {
     return () => {
       setItems([])
@@ -91,7 +93,6 @@ export function useComposerPaste(
       if (!pending.current.includes(item)) return
       if (!paths.length) throw new Error('No attachment saved')
       item.paths = paths
-      item.status = 'ready'
     } catch {
       if (!pending.current.includes(item)) return
       item.status = 'failed'
@@ -154,6 +155,7 @@ export function useComposerPaste(
 
   return {
     items,
+    hasPending: () => pending.current.length > 0,
     failed: items.some((item) => item.status === 'failed'),
     waiting,
     defer,

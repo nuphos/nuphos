@@ -47,8 +47,6 @@ export function useComposerActions(
     recall?: ComposerRecall
   },
 ) {
-  const recalls = useComposerRecall(state, readOnly, recall)
-
   function clearDraft() {
     state.clearEditor()
     state.setFilePaths([])
@@ -94,6 +92,8 @@ export function useComposerActions(
   })
 
   const pastes = useComposerPaste(state, draftKey, readOnly, attachPaths, submit)
+
+  const recalls = useComposerRecall(state, readOnly, recall, pastes.hasPending)
 
   function submit(mode?: 'queue') {
     if (readOnly || sendBlocked) return
@@ -224,7 +224,7 @@ export function useComposerActions(
 
   // Publish an "attach these dropped files" handler so the panel-level drop zone
   // can route a drop here. A drop's DataTransfer is the same shape as
-  // a paste's, so we reuse saveClipboardAttachments — local Finder drops carry a
+  // a paste's, so we reuse saveClipboardFiles — local Finder drops carry a
   // path; anything else saves via bytes. Every attachment uploads through the
   // transfer store at send time. null while read-only so the panel no-ops.
   useEffect(() => {

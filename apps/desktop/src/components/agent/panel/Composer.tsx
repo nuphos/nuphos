@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 
+import { t } from '../../../i18n'
 import { runtimeAllows } from '../../../lib/runtimeExecution'
 import { CallBar } from '../../live-voice/CallBar'
 
@@ -281,7 +282,9 @@ export function Composer({
               hasQueueablePayload={!empty}
               preparing={pastes.waiting}
               sendDisabled={sendDisabled}
-              sendBlockedReason={agentSendBlock ?? runtimeSendBlock}
+              sendBlockedReason={
+                pastes.failed ? t('Could not attach files') : (agentSendBlock ?? runtimeSendBlock)
+              }
               onConnectAgent={runtimeControl?.onConnectAgent}
               onSubmit={() => actions.submit()}
               onQueue={() => actions.submit('queue')}

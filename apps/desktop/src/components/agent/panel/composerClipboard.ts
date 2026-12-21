@@ -10,11 +10,7 @@ import { attachmentDragPaths } from './attachmentDrag'
 export function dropAttachmentPaths(dt: DataTransfer): Promise<string[]> {
   const dragged = attachmentDragPaths(dt)
 
-  return dragged.length > 0 ? Promise.resolve(dragged) : saveClipboardAttachments(dt)
-}
-
-export function saveClipboardAttachments(data: DataTransfer): Promise<string[]> {
-  return saveClipboardFiles(clipboardFiles(data))
+  return dragged.length > 0 ? Promise.resolve(dragged) : saveClipboardFiles(clipboardFiles(dt))
 }
 
 export function clipboardFiles(data: DataTransfer): File[] {
