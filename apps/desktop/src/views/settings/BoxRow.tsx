@@ -12,16 +12,13 @@ import { t } from '../../i18n'
 
 import { useAddToVault } from './AddToVault'
 import { BoxAccessDialog } from './BoxAccessDialog'
-import { useAgentSetup } from './useAgentSetup'
-import { useComputerDetail } from './useComputerDetail'
-import { useComputerSettings } from './useComputerSettings'
+import { copyUid } from './boxCopyUid'
+import { deleteBox } from './boxDelete'
 import { DeskArt } from './BoxDesk'
 import { DeskAgents, DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
 import { AccessHint, LiveDot, MachineLine, OwnerLine, ResumeButton, ShareButton } from './BoxParts'
-import { copyUid } from './boxCopyUid'
-import { deleteBox } from './boxDelete'
 import { openBoxPaywall } from './boxPaywallStore'
 import { BOX_BADGE, boxActions, boxState, isOwner } from './boxPresentation'
 import { boxRestartLabel, boxRestartOf } from './boxRestartPresentation'
@@ -31,7 +28,10 @@ import { ComputerNotices } from './ComputerNotices'
 import { LocalAgentShareDialog } from './LocalAgentShareDialog'
 import { removal } from './removalPresentation'
 import { computerBadge } from './thisComputerPresentation'
+import { useAgentSetup } from './useAgentSetup'
+import { useComputerDetail } from './useComputerDetail'
 import { useComputerOwner } from './useComputerOwner'
+import { useComputerSettings } from './useComputerSettings'
 import { useComputerUpdate } from './useComputerUpdate'
 
 import type { AgentDevice } from '../../api'
@@ -123,6 +123,16 @@ export function BoxRow({
     busy,
     onUpdate: update,
   }
+  const stateLine = (
+    <>
+      {restart ? (
+        <Loader2 aria-hidden className="h-3 w-3 animate-spin" />
+      ) : (
+        badge.tone === 'online' && <LiveDot />
+      )}
+      {restart ? boxRestartLabel(restart.kind) : badge.label}
+    </>
+  )
   const detail = useComputerDetail({
     teamId,
     device,
@@ -130,6 +140,12 @@ export function BoxRow({
     on: !away && !dim,
     metricsStatus: restart ? 'connecting' : metricsStatus,
     ...(hostUpdateProps && { hostUpdate: hostUpdateProps }),
+    status: (
+      <span className="mr-4 flex items-center gap-1.5 text-[12px] text-secondary">{stateLine}</span>
+    ),
+    busy,
+    here: thisComputer,
+    onAdd: setup.add,
     onSelect,
     ...(own && { onSignIn: setup.signIn }),
   })
@@ -228,12 +244,7 @@ export function BoxRow({
       </div>
       <div className="mt-0.5 flex min-w-0 shrink-0 items-center gap-1.5 text-[11.5px] leading-4 text-tertiary">
         <span role="status" className="flex items-center gap-1.5">
-          {restart ? (
-            <Loader2 aria-hidden className="h-3 w-3 animate-spin" />
-          ) : (
-            badge.tone === 'online' && <LiveDot />
-          )}
-          {restart ? boxRestartLabel(restart.kind) : badge.label}
+          {stateLine}
         </span>
         <MachineLine device={device} dim={dim} live={badge !== BOX_BADGE[state]} />
         <AccessHint device={device} />

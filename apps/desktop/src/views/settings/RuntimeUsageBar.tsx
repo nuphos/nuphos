@@ -149,14 +149,38 @@ export function RuntimeUsageRows({
   quota,
   wide,
   fluid,
+  inline,
 }: {
   quota?: RuntimeQuota
   wide?: boolean
   fluid?: boolean
+  /** The windows side by side, each a name, a gauge and the share left; the tooltip has the rest. */
+  inline?: boolean
 }) {
   const rows = quotaRows(quota)
 
-  if (rows.length === 0) return null
+  if (rows.length === 0) return inline ? <span className="text-tertiary">—</span> : null
+  if (inline)
+    return (
+      <UsageTooltip quota={quota}>
+        <span className="flex items-center gap-4 text-xs tabular-nums">
+          {rows.map(({ name, window }) => (
+            <span key={window.id} className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-tertiary">{name}</span>
+              <QuotaBar
+                window={window}
+                label={t('Usage remaining')}
+                valueText={quotaWindowLine(window, new Date())}
+                className="h-1.5 w-12 shrink-0"
+              />
+              <span className={QUOTA_LABEL_CLASS[quotaWindowTone(window)]}>
+                {String(quotaLeftPercent(window))}%
+              </span>
+            </span>
+          ))}
+        </span>
+      </UsageTooltip>
+    )
 
   return (
     // Fluid, the tooltip's wrapper and the grid fill the box, or the gauge stays at its floor.

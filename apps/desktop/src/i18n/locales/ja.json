@@ -6009,6 +6009,7 @@
   "{card} added": "{card} を追加しました",
   "{card} removed": "{card} を削除しました",
   "{character}, {layout}": "{character}、{layout}",
+  "{clis} CLIs · {accounts} accounts": "CLI {clis} 個 · アカウント {accounts} 個",
   "{computer} is not in your vault.": "{computer} はあなたの Vault に入っていません。",
   "{computer} is now shared with you": "{computer} があなたと共有されました",
   "{condition} for {periods}×{seconds}s": "{condition}（{periods}×{seconds} 秒間）",

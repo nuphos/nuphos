@@ -3,83 +3,138 @@ import { useState } from 'react'
 
 import { AgentProviderIcon } from '../../components/agent/panel/icons'
 import { Modal } from '../../components/Modal'
-import { Button } from '../../components/ui/button'
 import { useRuntimeQuotas } from '../../hooks/useRuntimeQuotas'
 import { t } from '../../i18n'
 import { agentProvider } from '../../types/runtime'
 
 import { agentName } from './agentPresentation'
 import { DeskArt } from './BoxDesk'
-import { DeskReadings } from './BoxDeskInfo'
 import { deskModel } from './boxDeskModel'
 import { BoxHostUpdate } from './BoxHostUpdate'
+import { deskReadings } from './boxMetricsPresentation'
+import { NewAgentMenu } from './BoxParts'
+import { machineLine } from './boxPresentation'
 import { accountState, cliGroups } from './computerDetail'
 import { PreviewTag } from './PreviewTag'
 import { STATUS_DOT } from './runtimePresentation'
 import { RuntimeUsageRows } from './RuntimeUsageBar'
 
 import type { AgentDevice } from '../../api'
+import type { LocalAgentProvider } from '../../api/device-types'
 import type { RuntimeInstance, RuntimeQuota } from '../../types/runtime'
 import type { MetricsStatus } from './boxMetricsPresentation'
-import type { CliGroup } from './computerDetail'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
-const ROW = 'grid grid-cols-[minmax(0,1fr)_110px_minmax(0,260px)_72px] items-center gap-3 px-4'
+type HostUpdate = Omit<
+  ComponentProps<typeof BoxHostUpdate>,
+  'button' | 'confirming' | 'onConfirmingChange'
+>
 
-function AccountRows({
-  quotas,
-  group,
+/** Runtime, account, status, plan left, action: one grid for the header and every row. */
+const ROW = 'grid grid-cols-[minmax(0,1fr)_196px_118px_198px_88px] items-center gap-x-2 px-6'
+
+function Account({
+  account,
+  quota,
+  runtime,
   onSelect,
   onSignIn,
 }: {
-  quotas: ReadonlyMap<string, RuntimeQuota>
-  group: CliGroup
+  account: RuntimeInstance
+  quota?: RuntimeQuota
+  runtime: ReactNode
   onSelect: (runtimeId: string) => void
   onSignIn?: (runtimeId: string) => void
 }) {
-  return group.accounts.map((account) => {
-    const away = accountState(account)
-
-    return (
-      <li key={account.id} className={clsx(ROW, 'h-9 text-[12.5px]')}>
-        <button
-          type="button"
-          onClick={() => onSelect(account.id)}
-          className="truncate pl-6 text-left text-main hover:underline"
-        >
-          {agentName(account)}
-        </button>
-        <span className="flex items-center gap-1.5 text-secondary">
-          <span
-            className={clsx('h-1.5 w-1.5 rounded-full', away ? STATUS_DOT.off : STATUS_DOT.online)}
-          />
-          {away ?? t('Online')}
-        </span>
-        {/* Always a cell, so Sign in keeps its column for a CLI that reports no usage. */}
-        <div className="min-w-0">
-          <RuntimeUsageRows quota={quotas.get(account.id)} fluid />
-        </div>
-        {away === t('Signed out') && onSignIn ? (
-          <Button size="sm" variant="secondary" onClick={() => onSignIn(account.id)}>
-            {t('Sign in')}
-          </Button>
-        ) : (
-          <span />
-        )}
-      </li>
-    )
-  })
-}
-
-/** The CLI's own row. */
-function CliRow({ group }: { group: CliGroup }) {
-  const { label, preview } = agentProvider(group.provider)
+  const away = accountState(account)
+  const signedOut = away === t('Signed out')
 
   return (
-    <div className="flex h-9 items-center gap-2 bg-state-selected/50 px-4 text-[12.5px] font-medium text-main">
-      <AgentProviderIcon provider={group.provider} className="h-4 w-4 shrink-0" />
-      <span className="truncate">{label}</span>
-      {preview && <PreviewTag />}
+    <li className={clsx(ROW, 'h-[34px] text-[12.5px]')}>
+      <div className="flex min-w-0 items-center gap-2 font-medium text-main">{runtime}</div>
+      <button
+        type="button"
+        onClick={() => onSelect(account.id)}
+        className="truncate text-left text-main hover:underline"
+      >
+        {agentName(account)}
+      </button>
+      <span className="flex items-center gap-1.5 text-secondary">
+        <span
+          className={clsx('h-1.5 w-1.5 rounded-full', away ? STATUS_DOT.off : STATUS_DOT.online)}
+        />
+        {signedOut ? t('Not connected') : (away ?? t('Connected'))}
+      </span>
+      <div className="min-w-0">
+        {quota ? (
+          <RuntimeUsageRows quota={quota} inline />
+        ) : (
+          <span className="text-tertiary">—</span>
+        )}
+      </div>
+      {signedOut && onSignIn ? (
+        <button
+          type="button"
+          onClick={() => onSignIn(account.id)}
+          className="justify-self-end text-[12.5px] text-link hover:underline"
+        >
+          {t('Sign in')}
+        </button>
+      ) : (
+        <span />
+      )}
+    </li>
+  )
+}
+
+/** The readings and the update of one computer, in a row: its picture, three thin bars, the update. */
+function Machine({
+  device,
+  on,
+  metricsStatus,
+  hostUpdate,
+}: {
+  device: AgentDevice
+  on: boolean
+  metricsStatus?: MetricsStatus
+  hostUpdate?: HostUpdate
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const { gauges } = deskReadings(device.metrics, metricsStatus)
+
+  return (
+    <div className="flex items-center gap-6 border-b border-line-control/60 px-6 py-[18px]">
+      <div className="relative h-[89px] w-[112px] shrink-0 overflow-hidden" aria-hidden>
+        <div className="absolute -left-[18px] -top-[81px] w-[300px] origin-top-left scale-[0.7]">
+          <DeskArt model={deskModel(device)} on={on} facing />
+        </div>
+      </div>
+      {gauges.map((gauge) => (
+        <div key={gauge.label} className="flex w-[184px] shrink-0 flex-col gap-1.5">
+          <div className="flex items-baseline justify-between text-[12px]">
+            <span className="text-secondary">{gauge.label}</span>
+            <span className="font-medium tabular-nums text-main">{gauge.value}</span>
+          </div>
+          <span className="desk-meter">
+            <i
+              className={clsx(gauge.percent !== null && gauge.percent >= 85 && 'is-high')}
+              style={{ transform: `scaleX(${String((gauge.percent ?? 0) / 100)})` }}
+            />
+          </span>
+          <span className="min-h-[17px] text-[11.5px] text-tertiary">{gauge.detail}</span>
+        </div>
+      ))}
+      {hostUpdate && (
+        <div className="flex w-[184px] shrink-0 flex-col items-start gap-1.5 text-[12px]">
+          <span className="text-secondary">{t('Update available')}</span>
+          <BoxHostUpdate
+            {...hostUpdate}
+            button
+            confirming={confirming}
+            onConfirmingChange={setConfirming}
+          />
+        </div>
+      )}
     </div>
   )
 }
@@ -92,6 +147,10 @@ export function ComputerDetailDialog({
   on,
   metricsStatus,
   hostUpdate,
+  status,
+  busy,
+  here,
+  onAdd,
   onSelect,
   onSignIn,
   onClose,
@@ -102,53 +161,95 @@ export function ComputerDetailDialog({
   on: boolean
   metricsStatus?: MetricsStatus
   /** The computer's own update, when it has one to offer. */
-  hostUpdate?: Omit<ComponentProps<typeof BoxHostUpdate>, 'confirming' | 'onConfirmingChange'>
+  hostUpdate?: HostUpdate
+  /** Whether it is reachable, beside the close button. */
+  status?: ReactNode
+  busy: boolean
+  /** This is the computer the app runs on. */
+  here: boolean
+  onAdd: (provider: LocalAgentProvider) => void
   onSelect: (runtimeId: string) => void
   onSignIn?: (runtimeId: string) => void
   onClose: () => void
 }) {
-  const { connected, rest } = cliGroups(agents)
+  const groups = cliGroups(agents)
   const quotas = useRuntimeQuotas(teamId)
-  const [confirming, setConfirming] = useState(false)
-  const section = (title: string, list: CliGroup[]) =>
-    list.length > 0 && (
-      <section aria-label={title}>
-        <h3 className="px-4 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-tertiary">
-          {title}
-        </h3>
-        {list.map((group) => (
-          <div key={group.provider} className="border-t border-line-control/60">
-            <CliRow group={group} />
-            <ul>
-              <AccountRows quotas={quotas} group={group} onSelect={onSelect} onSignIn={onSignIn} />
-            </ul>
-          </div>
-        ))}
-      </section>
-    )
 
   return (
-    <Modal open focusFirstControl={false} onClose={onClose} title={device.label} width={760}>
-      <div className="flex items-center gap-4 px-5 pb-2 pt-3">
-        <div className="w-[300px] shrink-0">
-          <DeskArt model={deskModel(device)} on={on} facing>
-            <DeskReadings device={device} metricsStatus={metricsStatus} />
-          </DeskArt>
-        </div>
-        {hostUpdate && (
-          <BoxHostUpdate
-            {...hostUpdate}
-            confirming={confirming}
-            onConfirmingChange={setConfirming}
+    <Modal
+      open
+      focusFirstControl={false}
+      onClose={onClose}
+      title={device.label}
+      description={machineLine(device)}
+      headerActions={status}
+      headerInset="wide"
+      width={1000}
+    >
+      <Machine device={device} on={on} metricsStatus={metricsStatus} hostUpdate={hostUpdate} />
+      <div className="flex items-baseline justify-between px-6 pb-1.5 pt-4">
+        <h3 className="text-[13px] font-medium text-main">{t('Runtimes')}</h3>
+        <div className="flex items-baseline gap-4 text-[12px] text-tertiary">
+          {agents.length > 0 &&
+            t('{clis} CLIs · {accounts} accounts', {
+              clis: String(groups.length),
+              accounts: String(agents.length),
+            })}
+          <NewAgentMenu
+            text
+            device={device}
+            agents={agents}
+            busy={busy}
+            here={here}
+            onAdd={onAdd}
           />
-        )}
+        </div>
       </div>
-      {connected.length + rest.length === 0 ? (
-        <p className="px-5 pb-5 text-[12.5px] text-tertiary">{t('No runtimes yet.')}</p>
+      {agents.length === 0 ? (
+        <p className="px-6 pb-5 text-[12.5px] text-tertiary">{t('No runtimes yet.')}</p>
       ) : (
-        <div className="pb-3">
-          {section(t('Connected'), connected)}
-          {section(t('Not connected'), rest)}
+        <div className="pb-2.5">
+          <div
+            className={clsx(
+              ROW,
+              'h-7 text-[10.5px] font-medium uppercase tracking-[0.28px] text-tertiary',
+            )}
+          >
+            <span>{t('Runtime')}</span>
+            <span>{t('Account')}</span>
+            <span>{t('Status')}</span>
+            <span>{t('Plan left')}</span>
+            <span />
+          </div>
+          {groups.map((group) => {
+            const { label, preview } = agentProvider(group.provider)
+
+            return (
+              <ul key={group.provider} className="border-t border-line-control/60 py-1">
+                {group.accounts.map((account, index) => (
+                  <Account
+                    key={account.id}
+                    account={account}
+                    quota={quotas.get(account.id)}
+                    runtime={
+                      index === 0 && (
+                        <>
+                          <AgentProviderIcon
+                            provider={group.provider}
+                            className="h-4 w-4 shrink-0"
+                          />
+                          <span className="truncate">{label}</span>
+                          {preview && <PreviewTag />}
+                        </>
+                      )
+                    }
+                    onSelect={onSelect}
+                    onSignIn={onSignIn}
+                  />
+                ))}
+              </ul>
+            )
+          })}
         </div>
       )}
     </Modal>

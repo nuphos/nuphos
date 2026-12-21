@@ -6009,6 +6009,7 @@
   "{card} added": "{card} ajoutée",
   "{card} removed": "{card} retirée",
   "{character}, {layout}": "{character}, {layout}",
+  "{clis} CLIs · {accounts} accounts": "{clis} CLI · {accounts} comptes",
   "{computer} is not in your vault.": "{computer} n’est pas dans votre coffre.",
   "{computer} is now shared with you": "{computer} est désormais partagé avec vous",
   "{condition} for {periods}×{seconds}s": "{condition} pendant {periods}×{seconds} s",

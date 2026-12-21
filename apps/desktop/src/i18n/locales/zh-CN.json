@@ -6009,6 +6009,7 @@
   "{card} added": "已添加{card}",
   "{card} removed": "已移除{card}",
   "{character}, {layout}": "{character}，{layout}",
+  "{clis} CLIs · {accounts} accounts": "{clis} 个 CLI · {accounts} 个账号",
   "{computer} is not in your vault.": "{computer} 不在你的 Vault 中。",
   "{computer} is now shared with you": "{computer} 已与你共享",
   "{condition} for {periods}×{seconds}s": "{condition}，持续 {periods}×{seconds} 秒",

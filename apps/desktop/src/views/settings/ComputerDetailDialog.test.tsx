@@ -18,7 +18,6 @@ mock.module('../../hooks/useRuntimeQuotas', () => ({ useRuntimeQuotas: () => new
 mock.module('./BoxDesk', () => ({
   DeskArt: (props: { children: ReactNode }) => createElement('div', null, props.children),
 }))
-mock.module('./BoxDeskInfo', () => ({ DeskReadings: () => null }))
 
 const { ComputerDetailDialog } = await import('./ComputerDetailDialog')
 
@@ -75,7 +74,7 @@ async function mount(agents: RuntimeInstance[], calls: string[]) {
 
 const text = (node: { textContent: string | null } | null) => node?.textContent ?? ''
 
-test('connected CLIs are listed before the rest, each account with why it cannot run', async () => {
+test('connected CLIs are listed first, each account with why it cannot run', async () => {
   const calls: string[] = []
   const { container, unmount } = await mount(
     [
@@ -87,16 +86,13 @@ test('connected CLIs are listed before the rest, each account with why it cannot
   )
 
   try {
-    const sections = [...container.querySelectorAll('section')]
+    const rows = [...container.querySelectorAll('li')].map((row) => text(row))
 
-    assert.deepEqual(
-      sections.map((section) => section.getAttribute('aria-label')),
-      ['Connected', 'Not connected'],
-    )
-    assert.match(text(sections[0] ?? null), /Online/)
-    assert.match(text(sections[1] ?? null), /Signed out/)
-    assert.match(text(sections[1] ?? null), /Disabled/)
-    assert.doesNotMatch(text(sections[1] ?? null), /Online/)
+    assert.equal(rows.length, 3)
+    assert.match(rows[0] ?? '', /Connected/)
+    assert.match(rows[1] ?? '', /Not connected/)
+    assert.match(rows[2] ?? '', /Disabled/)
+    assert.match(text(container), /3 CLIs · 3 accounts/)
 
     const signIn = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Sign in',

@@ -6009,6 +6009,7 @@
   "{card} added": "{card} ditambahkan",
   "{card} removed": "{card} dihapus",
   "{character}, {layout}": "{character}, {layout}",
+  "{clis} CLIs · {accounts} accounts": "{clis} CLI · {accounts} akun",
   "{computer} is not in your vault.": "{computer} tidak ada di vault Anda.",
   "{computer} is now shared with you": "{computer} kini dibagikan dengan Anda",
   "{condition} for {periods}×{seconds}s": "{condition} selama {periods}×{seconds} dtk",

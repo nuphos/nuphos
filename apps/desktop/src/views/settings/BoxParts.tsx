@@ -149,6 +149,7 @@ export function NewAgentMenu({
   busy,
   here,
   onAdd,
+  text = false,
 }: {
   device: AgentDevice
   agents: RuntimeInstance[]
@@ -156,6 +157,8 @@ export function NewAgentMenu({
   /** This is the computer the app runs on. */
   here: boolean
   onAdd: (provider: LocalAgentProvider) => void
+  /** A "+ New runtime" link instead of the plus button. */
+  text?: boolean
 }) {
   const [customOpen, setCustomOpen] = useState(false)
 
@@ -166,9 +169,15 @@ export function NewAgentMenu({
         <MenuTrigger
           aria-label={t('New runtime on {device}', { device: device.label })}
           title={t('New runtime')}
-          render={<Button size="sm" variant="secondary" className="w-8 px-0" />}
+          render={
+            text ? (
+              <button type="button" className="text-[12px] font-medium text-link" />
+            ) : (
+              <Button size="sm" variant="secondary" className="w-8 px-0" />
+            )
+          }
         >
-          <Plus className="h-3.5 w-3.5" />
+          {text ? `+ ${t('New runtime')}` : <Plus className="h-3.5 w-3.5" />}
         </MenuTrigger>
         <MenuContent align="start">
           {LOCAL_AGENT_PROVIDERS.filter((provider) => provider !== 'custom').map((provider) => {

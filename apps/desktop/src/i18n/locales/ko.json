@@ -6009,6 +6009,7 @@
   "{card} added": "{card} 추가됨",
   "{card} removed": "{card} 제거됨",
   "{character}, {layout}": "{character}, {layout}",
+  "{clis} CLIs · {accounts} accounts": "CLI {clis}개 · 계정 {accounts}개",
   "{computer} is not in your vault.": "{computer}은(는) 내 Vault에 없습니다.",
   "{computer} is now shared with you": "{computer}이(가) 회원님과 공유되었습니다",
   "{condition} for {periods}×{seconds}s": "{condition}, {periods}×{seconds}초 동안",

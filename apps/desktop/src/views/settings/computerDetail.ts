@@ -14,8 +14,8 @@ export function accountState(account: RuntimeInstance): string | null {
   return unavailable(account) ?? (usable(account) ? null : t('Starting…'))
 }
 
-/** The CLIs with an account that can run, and the rest; each keeps the order of `agents`. */
-export function cliGroups(agents: RuntimeInstance[]) {
+/** The CLIs, those with an account that can run first; each keeps the order of `agents`. */
+export function cliGroups(agents: RuntimeInstance[]): CliGroup[] {
   const byProvider = new Map<RuntimeInstance['provider'], RuntimeInstance[]>()
 
   for (const agent of agents)
@@ -24,8 +24,5 @@ export function cliGroups(agents: RuntimeInstance[]) {
   const connected = (group: CliGroup) =>
     group.accounts.some((account) => accountState(account) === null)
 
-  return {
-    connected: groups.filter(connected),
-    rest: groups.filter((group) => !connected(group)),
-  }
+  return [...groups.filter(connected), ...groups.filter((group) => !connected(group))]
 }

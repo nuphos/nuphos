@@ -6009,6 +6009,7 @@
   "{card} added": "เพิ่ม {card} แล้ว",
   "{card} removed": "นำ {card} ออกแล้ว",
   "{character}, {layout}": "{character}, {layout}",
+  "{clis} CLIs · {accounts} accounts": "{clis} CLI · {accounts} บัญชี",
   "{computer} is not in your vault.": "{computer} ไม่ได้อยู่ใน Vault ของคุณ",
   "{computer} is now shared with you": "{computer} แชร์กับคุณแล้ว",
   "{condition} for {periods}×{seconds}s": "{condition} เป็นเวลา {periods}×{seconds} วินาที",
