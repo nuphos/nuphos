@@ -15,6 +15,8 @@ import { registerAgentMemoryRoute } from './agent-memory'
 
 import type { TeamAuthVariables } from '@/middleware/auth'
 
+type TeamBody = { capabilities: { memory: boolean } }
+
 const TEAM = new ObjectId()
 const ADMIN = new ObjectId()
 const EDITOR = new ObjectId()
@@ -71,7 +73,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('agent memory switch', () => {
     const off = await put(ADMIN, false)
 
     expect(off.status).toBe(200)
-    expect((await off.json()).capabilities.memory).toBe(false)
+    expect(((await off.json()) as TeamBody).capabilities.memory).toBe(false)
     expect(await turn()).toEqual({ kind: 'disabled', providerId: 'native', reason: 'team_off' })
   })
 
@@ -79,7 +81,7 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('agent memory switch', () => {
     const on = await put(ADMIN, true)
 
     expect(on.status).toBe(200)
-    expect((await on.json()).capabilities.memory).toBe(true)
+    expect(((await on.json()) as TeamBody).capabilities.memory).toBe(true)
     expect((await turn()).kind).not.toBe('disabled')
     expect((await teams().findOne({ _id: TEAM }))?.memoryOff).toBeUndefined()
   })
