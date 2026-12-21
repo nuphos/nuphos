@@ -11,7 +11,7 @@ import { AdminOnlyHint } from './shared'
 
 import type { AtlasTeam } from '../../types'
 
-// Agent memory is on unless an administrator turns it off (nuphos/nuphos#7802). An end-to-end
+// Memory is on unless an administrator turns it off (nuphos/nuphos#7802). An end-to-end
 // encrypted team has none either way, so its switch is off and locked.
 export function AgentMemoryCard({
   team,
@@ -31,7 +31,7 @@ export function AgentMemoryCard({
     try {
       onTeamUpdated(await api.atlasSetTeamAgentMemory(team.id, next))
     } catch (err) {
-      toast.apiError(t('Could not update agent memory'), err)
+      toast.apiError(t('Could not update memory'), err)
     } finally {
       setSaving(false)
     }
@@ -40,10 +40,10 @@ export function AgentMemoryCard({
   return (
     <div className="mt-10">
       <div className="mb-4">
-        <h2 className="text-[15px] font-semibold text-main">{t('Agent memory')}</h2>
+        <h2 className="text-[15px] font-semibold text-main">{t('Memory')}</h2>
         <p className="mt-1 text-[13px] text-tertiary">
           {t(
-            'Let agents save what they learn and recall it in later conversations. Turning it off hides what was saved from agents; nothing is deleted.',
+            'Let Bots save what they learn and recall it in later conversations. Turning it off hides what was saved from Bots; nothing is deleted.',
           )}
         </p>
       </div>
@@ -54,13 +54,13 @@ export function AgentMemoryCard({
           {encrypted
             ? t('Always off in an end-to-end encrypted team.')
             : enabled
-              ? t('Agents remember across conversations.')
-              : t('Agents have no memory in this team.')}
+              ? t('Bots remember across conversations.')
+              : t('Bots have no memory in this team.')}
         </div>
         <Switch
           checked={enabled}
           disabled={!isAdmin || saving || encrypted}
-          label={enabled ? t('Turn off agent memory') : t('Turn on agent memory')}
+          label={enabled ? t('Turn off memory') : t('Turn on memory')}
           onChange={(next) => void toggle(next)}
         />
       </div>
