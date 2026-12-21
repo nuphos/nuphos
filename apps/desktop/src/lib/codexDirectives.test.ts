@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { cjk } from '@streamdown/cjk'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Streamdown, defaultRemarkPlugins } from 'streamdown'
 
-import { remarkCodexDirectives } from './codexDirectives.ts'
+import { messageCjkPlugin, messageRemarkPlugins } from './messageRemarkPlugins.ts'
 
 const defaults = Object.values(defaultRemarkPlugins)
 
 // The same Streamdown setup as MessageResponse, minus its React components.
-const render = (markdown: string, remarkPlugins = [...defaults, remarkCodexDirectives]) =>
+const render = (markdown: string, remarkPlugins = messageRemarkPlugins) =>
   renderToStaticMarkup(
     createElement(Streamdown, {
       mode: 'static',
-      plugins: { cjk },
+      plugins: { cjk: messageCjkPlugin },
       remarkPlugins,
       components: { a: ({ href, children }) => createElement('a', { href }, children) },
       children: markdown,
