@@ -31,7 +31,7 @@ export function AgentMemoryCard({
     try {
       onTeamUpdated(await api.atlasSetTeamAgentMemory(team.id, next))
     } catch (err) {
-      toast.apiError(t('Could not update memory'), err)
+      toast.apiError(t('Could not update Bot memory'), err)
     } finally {
       setSaving(false)
     }
@@ -40,7 +40,7 @@ export function AgentMemoryCard({
   return (
     <div className="mt-10">
       <div className="mb-4">
-        <h2 className="text-[15px] font-semibold text-main">{t('Memory')}</h2>
+        <h2 className="text-[15px] font-semibold text-main">{t('Bot memory')}</h2>
         <p className="mt-1 text-[13px] text-tertiary">
           {t(
             'Let Bots save what they learn and recall it in later conversations. Turning it off hides what was saved from Bots; nothing is deleted.',
@@ -60,7 +60,7 @@ export function AgentMemoryCard({
         <Switch
           checked={enabled}
           disabled={!isAdmin || saving || encrypted}
-          label={enabled ? t('Turn off memory') : t('Turn on memory')}
+          label={enabled ? t('Turn off Bot memory') : t('Turn on Bot memory')}
           onChange={(next) => void toggle(next)}
         />
       </div>

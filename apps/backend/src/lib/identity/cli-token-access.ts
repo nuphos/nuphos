@@ -41,6 +41,8 @@ const AGENT_DENIED: [RegExp, RegExp][] = [
     /^(PUT|PATCH|DELETE)$/,
     /^\/teams\/[^/]+\/(agent-runtime|agent-memory|allowed-email-domains)\/?$/,
   ],
+  // Agents reach memory through save_memory and memory_get, which a team can switch off.
+  [/./, /^\/agent\/memories(\/|$)/],
   // Every write to the team's agents and the user's agent fallback, except a
   // runtime's files, login and sign-in requests. A new write route is denied
   // until it is listed in the exception.
