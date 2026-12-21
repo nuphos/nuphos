@@ -7,8 +7,6 @@ import { MermaidBlock } from './mermaid/MermaidBlock'
 import { VisualizeBlock } from './visualize/VisualizeBlock'
 import { VISUALIZE_LANGUAGES } from './visualize/visualizeSandbox'
 
-export { messageRemarkPlugins } from '../../lib/messageRemarkPlugins'
-
 const codePlugin = createCodePlugin({ themes: ['github-light', 'night-owl'] })
 const mermaidRenderer = { language: 'mermaid', component: MermaidBlock }
 
