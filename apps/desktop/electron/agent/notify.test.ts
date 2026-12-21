@@ -128,7 +128,10 @@ test('only the focused window can suppress alerts for its visible sessions', asy
 
   notifyMention(mention)
   notifyMention(mention)
-  assert.deepEqual(FakeNotification.shown.map((n) => n.options.title), ['c', 'mention'])
+  assert.deepEqual(
+    FakeNotification.shown.map((n) => n.options.title),
+    ['c', 'mention'],
+  )
   front.webContents.emit('did-navigate')
   stop('a')
   windows.shift()
