@@ -34,7 +34,7 @@ class DesktopRtcTest {
             val video = LinkedBlockingQueue<Pair<ByteArray, Int>>()
             var failDecoding = false
             session.onVideo = { _, _, bytes, flags -> if (failDecoding) { failDecoding = false; error("decoder") }; video.put(bytes to flags) }
-            suspend fun <T> take(queue: BlockingQueue<T>): T = withContext(Dispatchers.IO) { requireNotNull(queue.poll(5, TimeUnit.SECONDS)) }
+            suspend fun <T> take(queue: BlockingQueue<T>): T = withContext(Dispatchers.IO) { requireNotNull(queue.poll(5, TimeUnit.SECONDS)) { "Nothing arrived within 5 s" } }
             suspend fun message(predicate: (String) -> Boolean): String {
                 while (true) take(relay.messages).let { if (predicate(it)) return it }
             }
