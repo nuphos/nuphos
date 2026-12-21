@@ -33,18 +33,20 @@ const realVoice = config.voice
 const realBillingUrl = config.box.billingUrl
 let sent: FormData | null = null
 let sentTo = ''
+let languages: { code: string }[] = [{ code: 'zh' }]
 
 beforeEach(() => {
   subscribed = true
   sent = null
   sentTo = ''
+  languages = [{ code: 'zh' }]
   config.voice = { openaiApiKey: 'sk-test', openaiBaseUrl: 'https://api.openai.com/v1' }
   config.box.billingUrl = 'https://billing.example.com'
   globalThis.fetch = (async (url: string, init: RequestInit) => {
     sentTo = url
     sent = init.body as FormData
 
-    return Response.json({ text: '你好', languages: [{ code: 'zh' }] })
+    return Response.json({ text: '你好', languages })
   }) as typeof fetch
 })
 
@@ -78,11 +80,11 @@ describe('POST /teams/:teamId/voice-transcriptions', () => {
   })
 
   test('gives no language when the reply names another one or none', async () => {
-    for (const languages of [[{ code: 'en' }], []]) {
-      globalThis.fetch = (async () => Response.json({ text: 'hi', languages })) as typeof fetch
+    for (const reply of [[{ code: 'en' }], []]) {
+      languages = reply
 
       expect(await (await transcribe({ file: audio })).json()).toEqual({
-        text: 'hi',
+        text: '你好',
         language: null,
       })
     }
