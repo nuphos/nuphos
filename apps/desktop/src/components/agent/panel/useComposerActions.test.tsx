@@ -26,7 +26,7 @@ async function mount() {
   const sent: [string, string[]][] = []
   let actions!: ReturnType<typeof useComposerActions>
 
-  function Editor() {
+  function Editor({ draftKey = 'A' }: { draftKey?: string }) {
     const state = useComposerState({
       hero: false,
       readOnly: false,
@@ -35,6 +35,7 @@ async function mount() {
     })
 
     actions = useComposerActions(state, {
+      draftKey,
       readOnly: false,
       streaming: false,
       onSend: (text, files) => {
@@ -62,7 +63,14 @@ async function mount() {
       new KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }),
     )
 
-  return { editor, key, sent, actions: () => actions, unmount: () => act(() => root.unmount()) }
+  return {
+    editor,
+    key,
+    sent,
+    switchDraft: () => act(async () => root.render(createElement(Editor, { draftKey: 'B' }))),
+    actions: () => actions,
+    unmount: () => act(() => root.unmount()),
+  }
 }
 
 for (const method of ['Enter', 'button']) {
@@ -129,5 +137,149 @@ test('Up recalls from an empty editor but keeps a wrapped recalled message', asy
     }
   } finally {
     await pane.unmount()
+  }
+})
+
+async function pendingPaste() {
+  const pane = await mount()
+  const local = spyOn(api, 'getPathForFile').mockReturnValue('')
+  const dirs = spyOn(api, 'attachmentDirectoryPaths').mockResolvedValue([])
+  const save = spyOn(api, 'savePastedAttachments')
+  const paste = async () => {
+    const result = Promise.withResolvers<string[]>()
+
+    save.mockReturnValueOnce(result.promise)
+    await act(async () => {
+      const file = new File(['png'], 'screenshot.png', { type: 'image/png' })
+
+      pane.actions().onPaste({
+        preventDefault: () => undefined,
+        clipboardData: { files: [file], items: [] },
+      } as unknown as React.ClipboardEvent<HTMLDivElement>)
+    })
+
+    return result
+  }
+
+  return {
+    ...pane,
+    save,
+    paste,
+    cleanup: async () => {
+      local.mockRestore()
+      dirs.mockRestore()
+      save.mockRestore()
+      await pane.unmount()
+    },
+  }
+}
+
+for (const method of ['Enter', 'button']) {
+  test(`${method} waits for local paste preparation and submits exactly once`, async () => {
+    const pane = await pendingPaste()
+
+    try {
+      pane.editor.textContent = 'look'
+      const first = await pane.paste()
+      const second = await pane.paste()
+
+      await act(async () => {
+        if (method === 'Enter') pane.key('Enter')
+        else pane.actions().submit()
+        pane.key('Enter')
+        second.resolve(['/second.png'])
+      })
+      assert.equal(pane.actions().pastes.waiting, true)
+      assert.deepEqual(pane.sent, [])
+      await act(async () => first.resolve(['/first.png']))
+      assert.deepEqual(pane.sent, [['look [Image #1] [Image #2]', ['/first.png', '/second.png']]])
+      assert.equal(pane.actions().pastes.waiting, false)
+    } finally {
+      await pane.cleanup()
+    }
+  })
+}
+
+test('failed paste keeps the draft and retry needs a fresh submit', async () => {
+  const pane = await pendingPaste()
+
+  try {
+    pane.editor.textContent = 'draft'
+    const image = await pane.paste()
+
+    await act(async () => {
+      pane.key('Enter')
+      image.reject(new Error('disk full'))
+    })
+    assert.equal(pane.actions().pastes.items[0]?.status, 'failed')
+    pane.save.mockResolvedValueOnce(['/retry.png'])
+    await act(async () => pane.actions().pastes.retry(0))
+    assert.deepEqual(pane.sent, [])
+    await act(async () => pane.actions().submit())
+    assert.deepEqual(pane.sent, [['draft [Image #1]', ['/retry.png']]])
+  } finally {
+    await pane.cleanup()
+  }
+})
+
+test('removing a paste cancels the waiting send and ignores late completion', async () => {
+  const pane = await pendingPaste()
+
+  try {
+    pane.editor.textContent = 'draft'
+    const image = await pane.paste()
+
+    await act(async () => {
+      pane.key('Enter')
+      pane.actions().pastes.remove(0)
+      image.resolve(['/ignored.png'])
+    })
+    assert.deepEqual(pane.sent, [])
+    assert.equal(pane.actions().pastes.items.length, 0)
+    await act(async () => pane.actions().submit())
+    assert.deepEqual(pane.sent, [['draft', []]])
+  } finally {
+    await pane.cleanup()
+  }
+})
+
+test('changing conversations cancels a deferred send and ignores the old clipboard result', async () => {
+  const pane = await pendingPaste()
+
+  try {
+    const img = await pane.paste()
+
+    await act(async () => pane.actions().submit())
+    assert.equal(pane.actions().pastes.waiting, true)
+    await pane.switchDraft()
+    pane.editor.replaceChildren('other draft')
+    await act(async () => img.resolve(['/late.png']))
+    assert.deepEqual(pane.sent, [])
+    assert.equal(pane.editor.textContent, 'other draft')
+    assert.equal(pane.actions().pastes.items.length, 0)
+    assert.equal(pane.actions().pastes.waiting, false)
+  } finally {
+    await pane.cleanup()
+  }
+})
+
+test('typing after requesting send keeps the edited draft and preserves the paste position', async () => {
+  const pane = await pendingPaste()
+
+  try {
+    pane.editor.textContent = 'before'
+    const img = await pane.paste()
+
+    await act(async () => {
+      pane.actions().submit()
+      pane.editor.append('after')
+      pane.actions().pastes.edited()
+      img.resolve(['/late.png'])
+    })
+    assert.deepEqual(pane.sent, [])
+    await act(async () => pane.actions().submit())
+    assert.deepEqual(pane.sent, [['before [Image #1] after', ['/late.png']]])
+  } finally {
+    await pane.cleanup()
   }
 })
