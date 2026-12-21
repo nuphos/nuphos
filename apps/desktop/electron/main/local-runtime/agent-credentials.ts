@@ -9,7 +9,7 @@ import {
   openCodeLogout,
 } from './agent-cli-opencode.ts'
 import { agentCliEnv } from './config.ts'
-import { CLAUDE_ENDPOINT_ENV, OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
+import { OWNER_LOGIN_OFF, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
 import { LOGIN_FILE } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -95,7 +95,7 @@ export function deleteAgentCredentials(provider: LocalAgentProvider, home: strin
   )
     writeFileSync(path.join(home, OWNER_LOGIN_OFF), '')
   if (provider === 'claude-code')
-    dropJsonKeys(path.join(home, 'settings.json'), ['env'], CLAUDE_ENDPOINT_ENV)
+    dropJsonKeys(path.join(home, 'settings.json'), ['env'], ['ANTHROPIC_API_KEY'])
   if (provider === 'opencode') {
     const config = path.join(home, '.config', 'opencode', 'opencode.json')
 

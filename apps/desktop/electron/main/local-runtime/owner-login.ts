@@ -162,7 +162,7 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
 }
 
 /** What Claude Code's settings `env` sets to send its requests to a gateway, and the model it asks for. */
-export const CLAUDE_ENDPOINT_ENV = [
+const CLAUDE_ENDPOINT_ENV = [
   'ANTHROPIC_BASE_URL',
   'ANTHROPIC_AUTH_TOKEN',
   'ANTHROPIC_API_KEY',
@@ -183,7 +183,7 @@ export function claudeEndpointEnv(file: string): Record<string, string> {
   )
 }
 
-const hasClaudeCredential = (env: Record<string, string>): boolean =>
+export const hasClaudeCredential = (env: Record<string, string>): boolean =>
   Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN)
 
 /**
