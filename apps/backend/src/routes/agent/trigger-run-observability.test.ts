@@ -143,6 +143,57 @@ test('a provider subscription that has ended is not reported', () => {
   expect(captured).toHaveLength(0)
 })
 
+test('any other refusal the provider sent is not reported, whatever its wording', () => {
+  // Each form as a runtime relayed it in production, with the provider's own text anonymised.
+  const refusals = [
+    notice(
+      'The model provider refused the request: 403: {"message":"You have used your one-time free allowance. To keep using the API, buy a pass: https://example.com/dashboard#billing","type":"permission_error","code":"free_allowance_exhausted","billing_url":"https://example.com/dashboard#billing"}',
+    ),
+    notice(
+      'The model provider refused the request: 503: {"message":"The service is busy right now. Please try again in a moment.","type":"server_error","code":"upstream_busy","retry_after_s":20}',
+    ),
+    notice(
+      'The model provider refused the request: The service is busy right now. Please try again in a moment.',
+    ),
+    notice('The model provider refused the request: The model failed mid-stream.'),
+    notice(
+      'The model provider refused the request: 400: {"code":"400","message":"Unsupported model example-model-pro,example-model-flash"}',
+    ),
+    notice(
+      'you (example_user) have reached your weekly usage limit, upgrade for higher limits: https://ollama.com/upgrade or add usage credits: https://ollama.com/settings (ref: 00000000-0000-0000-0000-000000000000)\n> {"errorName":"APIError","service":"session"}',
+    ),
+    notice(
+      'The monthly spend cap on this API key has 0.03 USD left, which does not cover this request\'s prompt (0.85 USD) and one output token. Shorten the prompt, or raise the cap.\n> {"errorName":"provider.quota","service":"session"}',
+    ),
+    new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error\n> API error: 403 OpenCode Go: This model is not available in your country (HTTP 403, RegionError) · model not changed',
+      -32603,
+    ),
+  ]
+
+  for (const refusal of refusals) recordTriggerRunFailure(refusal, trace, 'agent.resource')
+
+  expect(captured).toHaveLength(0)
+})
+
+test("the same words from the backend's own error, not the runtime's, are still reported", () => {
+  recordTriggerRunFailure(
+    new Error('The model provider refused the request: 403: forbidden'),
+    trace,
+    'agent.resource',
+  )
+  recordTriggerRunFailure(
+    new OpenAbRpcError(
+      '**Internal Error** (code: -32603)\nInternal error: Resource not found',
+      -32603,
+    ),
+    trace,
+    'agent.thread',
+  )
+
+  expect(captured).toHaveLength(2)
+})
+
 test('a busy runtime is not reported: the message waits and runs after the turn ahead', () => {
   // The runtime names what it is busy with; the refusal carries that label.
   for (const label of ['Running tools…', 'Responding…', 'Reading or updating session settings…'])
