@@ -134,20 +134,16 @@ function readCliJson(
  *  do that. `agy usage` only fails when signed out, so it is asked first and gates the read. */
 async function readAntigravityUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
   const command = env.NUPHOS_AGENT_EXECUTABLE || 'agy'
+  const options = { env, timeout: ANTIGRAVITY_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS }
   const signedIn = await new Promise<boolean>((resolve) => {
-    const child = execFile(
-      command,
-      ['usage', '--json'],
-      { env, timeout: ANTIGRAVITY_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS, windowsHide: true },
-      (error) => resolve(!error),
-    )
-
-    child.stdin?.end()
+    execFile(command, ['usage', '--json'], { ...options, windowsHide: true }, (error) =>
+      resolve(!error),
+    ).stdin?.end()
   })
 
-  return signedIn
-    ? readCliJson(command, ['-p', '/usage', '--output-format', 'json'], env, ANTIGRAVITY_TIMEOUT_MS)
-    : undefined
+  if (!signedIn) return
+
+  return readCliJson(command, ['-p', '/usage', '--output-format', 'json'], env, options.timeout)
 }
 
 /** DeepSeek Harness has a quota only on an OpenCode Go key, whose usage endpoint reports
