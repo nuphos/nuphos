@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -97,7 +104,10 @@ test('tags the release bump and dispatches the release workflow', () => {
 
   assert.equal(res.status, 0, res.out)
   assert.match(res.calls, new RegExp(`ref=refs/tags/android-v1\\.1\\.0 -f sha=${r.shas[1]}`, 'u'))
-  assert.match(res.calls, /workflow run android-release\.yml -R nuphos\/nuphos --ref main -f tag=android-v1\.1\.0/u)
+  assert.match(
+    res.calls,
+    /workflow run android-release\.yml -R nuphos\/nuphos --ref main -f tag=android-v1\.1\.0/u,
+  )
 })
 
 test('does nothing when the tag already exists', () => {
