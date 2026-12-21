@@ -6,6 +6,7 @@ import { emptyNavigation, navigationFromAppPath } from '../../lib/appRoutes.ts'
 
 import {
   filterSettingsNavGroups,
+  settingsLanding,
   settingsLinkTarget,
   settingsNavGroups,
   settingsSectionForPage,
@@ -108,4 +109,16 @@ test('Instructions has one Settings entry; the Personal link is not a section of
   assert.ok(keys.includes('workspace.instructions'))
   assert.ok(!keys.includes(PERSONAL_INSTRUCTIONS_SECTION))
   assert.equal(MY_PREFERENCES_DEFAULT_SECTION, PERSONAL_INSTRUCTIONS_SECTION)
+})
+
+test('the Personal link opens Instructions on Personal; every other section opens as itself', () => {
+  assert.deepEqual(settingsLanding(PERSONAL_INSTRUCTIONS_SECTION), {
+    section: 'workspace.instructions',
+    instructionsScope: 'personal',
+  })
+  assert.deepEqual(settingsLanding('workspace.instructions'), {
+    section: 'workspace.instructions',
+    instructionsScope: 'team',
+  })
+  assert.equal(settingsLanding(undefined).section, 'workspace.general')
 })

@@ -44,6 +44,17 @@ export const USER_SETTINGS_DEFAULT_SECTION = 'account.profile'
 export const TEAM_SETTINGS_DEFAULT_SECTION = 'workspace.general'
 /** Opens Instructions on its Personal tab; not a Settings section of its own. */
 export const PERSONAL_INSTRUCTIONS_SECTION = 'preferences.instructions'
+/** The section a link lands on, and the Instructions tab it opens first. */
+export function settingsLanding(section: string | undefined): {
+  section: string
+  instructionsScope: 'team' | 'personal'
+} {
+  if (section === PERSONAL_INSTRUCTIONS_SECTION)
+    return { section: 'workspace.instructions', instructionsScope: 'personal' }
+
+  return { section: section ?? TEAM_SETTINGS_DEFAULT_SECTION, instructionsScope: 'team' }
+}
+
 export const MY_PREFERENCES_DEFAULT_SECTION = PERSONAL_INSTRUCTIONS_SECTION
 
 /** Team pages that live in Settings, by the workspace page key their links resolve to. */
