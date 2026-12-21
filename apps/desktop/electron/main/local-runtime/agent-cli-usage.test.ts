@@ -240,8 +240,8 @@ test('a Grok that is signed out or missing reports nothing', async () => {
   }
 })
 
-/** An agy whose `/usage` prints `answer`, from the arguments it was asked with. Signed out, its
- *  `usage` fails and `-p /usage` opens the browser, which it records in `opened`. */
+/** An agy whose `/usage` prints `answer`, from the arguments it was asked with. Its `-p /usage`
+ *  opens the browser, which it records in `opened`; signed out, `usage` fails. */
 function fakeAgy(answer: string, signedIn = true): { dir: string; bin: string; opened: string } {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'usage-agy-'))
   const bin = path.join(dir, 'agy')
@@ -251,9 +251,12 @@ function fakeAgy(answer: string, signedIn = true): { dir: string; bin: string; o
     bin,
     `#!${process.execPath}
 const args = process.argv.slice(2).join(' ')
-if (args === 'usage --json') process.exit(${signedIn ? 0 : 1})
-if (args !== '-p /usage --output-format json') process.exit(2)
-if (!${signedIn}) require('node:fs').writeFileSync(${JSON.stringify(opened)}, 'browser')
+if (args === '-p /usage --output-format json') {
+  require('node:fs').writeFileSync(${JSON.stringify(opened)}, 'browser')
+  process.exit(${signedIn ? 0 : 1})
+}
+if (args !== 'usage --json') process.exit(2)
+if (!${signedIn}) process.exit(1)
 process.stdout.write(${JSON.stringify(answer)})
 `,
     { mode: 0o755 },

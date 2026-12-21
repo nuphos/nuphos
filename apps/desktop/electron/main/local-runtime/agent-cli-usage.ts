@@ -130,22 +130,6 @@ function readCliJson(
   })
 }
 
-/** Signed out, `agy -p /usage` opens the Google sign-in page in a browser, and a poll must never
- *  do that. `agy usage` only fails when signed out, so it is asked first and gates the read. */
-async function readAntigravityUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
-  const command = env.NUPHOS_AGENT_EXECUTABLE || 'agy'
-  const options = { env, timeout: ANTIGRAVITY_TIMEOUT_MS, maxBuffer: MAX_USAGE_CHARS }
-  const signedIn = await new Promise<boolean>((resolve) => {
-    execFile(command, ['usage', '--json'], { ...options, windowsHide: true }, (error) =>
-      resolve(!error),
-    ).stdin?.end()
-  })
-
-  if (!signedIn) return
-
-  return readCliJson(command, ['-p', '/usage', '--output-format', 'json'], env, options.timeout)
-}
-
 /** DeepSeek Harness has a quota only on an OpenCode Go key, whose usage endpoint reports
  *  rolling, weekly and monthly percent used. A DeepSeek key or account is a money balance. */
 async function readDshUsage(env: NodeJS.ProcessEnv): Promise<unknown> {
@@ -256,7 +240,13 @@ export async function readAgentUsage(
   env: NodeJS.ProcessEnv,
 ): Promise<unknown> {
   if (provider === 'grok') return readGrokUsage(env)
-  if (provider === 'antigravity') return readAntigravityUsage(env)
+  if (provider === 'antigravity')
+    return readCliJson(
+      env.NUPHOS_AGENT_EXECUTABLE || 'agy',
+      ['usage', '--json'],
+      env,
+      ANTIGRAVITY_TIMEOUT_MS,
+    )
   if (provider === 'hermes')
     return readCliJson(
       env.NUPHOS_AGENT_EXECUTABLE || 'hermes',
