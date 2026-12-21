@@ -39,8 +39,9 @@ It then creates the tag with `GITHUB_TOKEN` and dispatches
 not start a workflow when made with `GITHUB_TOKEN`, and
 `release-provenance.yml` forbids one anyway, so the dispatch is explicit. If the
 tag was created but the dispatch failed, the run fails and its message gives
-the command to dispatch by hand. Failed runs also post to the release failure
-alert. The `android-release` Environment is untouched: the signing job still
+the command to dispatch by hand. Rerunning that job does not dispatch again: it
+finds the tag and exits successfully, so recover with the manual command. Failed
+runs also post to the release failure alert. The `android-release` Environment is untouched: the signing job still
 waits on it, so every protection described below still applies.
 
 To try it without changing anything, run **Actions → Android auto release → Run
