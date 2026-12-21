@@ -5,28 +5,29 @@ import { useStableCallback } from '../../../hooks/useStableCallback'
 import { t } from '../../../i18n/index.ts'
 import { toast } from '../../ui/toast'
 
+import { dropAttachmentPaths } from './composerClipboard'
 import {
   handleComposerPasteText,
   insertImageRefs,
   insertMentionIntoEditor,
   insertTextIntoEditor,
-  dropAttachmentPaths,
-  saveClipboardAttachments,
 } from './composerSerialize'
+import { useComposerPaste } from './useComposerPaste'
 import { useComposerRecall } from './useComposerRecall'
 import { useComposerSeed } from './useComposerSeed'
 
+import type { LocalAgentSessionInfo, LocalSessionSource } from '../../../api'
 import type { ComposerSend } from './composerMentionChips'
 import type { ComposerRecall } from './composerRecall'
 import type { AgentPromptSeed } from './model'
 import type { ComposerState } from './useComposerState'
-import type { LocalAgentSessionInfo, LocalSessionSource } from '../../../api'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 export function useComposerActions(
   state: ComposerState,
   {
     readOnly,
+    draftKey,
     sendBlocked = false,
     streaming,
     onSend,
@@ -36,6 +37,7 @@ export function useComposerActions(
     recall,
   }: {
     readOnly: boolean
+    draftKey?: string
     sendBlocked?: boolean
     streaming: boolean
     onSend: ComposerSend
@@ -45,8 +47,6 @@ export function useComposerActions(
     recall?: ComposerRecall
   },
 ) {
-  const recalls = useComposerRecall(state, readOnly, recall)
-
   function clearDraft() {
     state.clearEditor()
     state.setFilePaths([])
@@ -63,12 +63,12 @@ export function useComposerActions(
 
   // Stable, so the drop handler registered once still numbers new images
   // against the latest attachment list.
-  const addFiles = useStableCallback((paths: string[]) => {
+  const addFiles = useStableCallback((paths: string[], marker?: HTMLElement) => {
     const el = state.ref.current
     const attached = state.readFilePaths()
 
     state.setFilePaths((prev) => Array.from(new Set([...prev, ...paths])))
-    if (el && insertImageRefs(el, attached, paths)) state.syncEmpty()
+    if (el && insertImageRefs(el, attached, paths, marker)) state.syncEmpty()
   })
 
   function insertText(text: string, opts?: { appendToEnd?: boolean }) {
@@ -91,9 +91,14 @@ export function useComposerActions(
     insertMention,
   })
 
+  const pastes = useComposerPaste(state, draftKey, readOnly, attachPaths, submit)
+
+  const recalls = useComposerRecall(state, readOnly, recall, pastes.hasPending)
+
   function submit(mode?: 'queue') {
     if (readOnly || sendBlocked) return
     if (state.composingRef.current) return
+    if (pastes.defer(mode)) return
     const v = state.readText().trim()
     const paths = state.readFilePaths()
 
@@ -204,9 +209,9 @@ export function useComposerActions(
   // shows a folder icon + "FOLDER" type instead of "FILE". Pickers set
   // folderPaths directly; pasted/dropped paths don't know their kind, so we ask
   // the main process to stat them.
-  function attachPaths(paths: string[]) {
+  function attachPaths(paths: string[], marker?: HTMLElement) {
     if (paths.length === 0) return
-    addFiles(paths)
+    addFiles(paths, marker)
     void api
       .attachmentDirectoryPaths(paths)
       .then((dirs) => {
@@ -219,7 +224,7 @@ export function useComposerActions(
 
   // Publish an "attach these dropped files" handler so the panel-level drop zone
   // can route a drop here. A drop's DataTransfer is the same shape as
-  // a paste's, so we reuse saveClipboardAttachments — local Finder drops carry a
+  // a paste's, so we reuse saveClipboardFiles — local Finder drops carry a
   // path; anything else saves via bytes. Every attachment uploads through the
   // transfer store at send time. null while read-only so the panel no-ops.
   useEffect(() => {
@@ -253,11 +258,7 @@ export function useComposerActions(
       Array.from(e.clipboardData.items).some((item) => item.kind === 'file')
     ) {
       e.preventDefault()
-      void saveClipboardAttachments(e.clipboardData)
-        .then(attachPaths)
-        .catch((err: unknown) => {
-          toast.apiError(t('Could not attach files'), err)
-        })
+      pastes.paste(e.clipboardData)
 
       return
     }
@@ -271,6 +272,7 @@ export function useComposerActions(
   }
 
   return {
+    pastes,
     submit,
     selectAttachment,
     selectFolderAttachment,

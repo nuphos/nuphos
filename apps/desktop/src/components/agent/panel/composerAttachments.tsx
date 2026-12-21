@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { File as FileIcon, Folder as FolderIcon, X } from 'lucide-react'
-import { useState } from 'react'
+import { File as FileIcon, Folder as FolderIcon, LoaderCircle, RotateCw, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 import { t } from '../../../i18n'
 import { UiIcon } from '../../ui/ui-icon'
@@ -11,18 +11,63 @@ import { ImageLightbox } from './ImageLightbox'
 import { ImageAttachmentThumb } from './messageInline'
 import { fileNameFromPath } from './textUtils'
 
-export function AttachmentChips({
-  filePaths,
-  folderPaths,
-  imageThumbs,
-  onRemove,
-}: {
-  filePaths: string[]
-  folderPaths: Set<string>
-  imageThumbs: Record<string, string>
-  onRemove: (filePath: string) => void
-}) {
+import type { useComposerPaste } from './useComposerPaste'
+import type { ComposerState } from './useComposerState'
+
+type Pastes = ReturnType<typeof useComposerPaste>
+
+function PasteChip({ item, pastes }: { item: Pastes['items'][number]; pastes: Pastes }) {
+  const [slow, setSlow] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 150)
+
+    return () => window.clearTimeout(timer)
+  }, [])
+  const failed = item.status === 'failed'
+
+  return (
+    <div className="relative h-12 w-12 shrink-0 rounded-lg border border-line-control bg-surface-sheet">
+      {failed ? (
+        <button
+          type="button"
+          title={t('Could not attach files')}
+          aria-label={t('Retry')}
+          className="flex h-full w-full items-center justify-center text-danger"
+          onClick={() => pastes.retry(item.id)}
+        >
+          <RotateCw size={16} />
+        </button>
+      ) : (
+        <div
+          role="status"
+          aria-label={item.name}
+          className="flex h-full w-full items-center justify-center text-secondary"
+        >
+          {slow && <LoaderCircle size={16} className="animate-spin" />}
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label={t('Remove file {name}', { name: item.name })}
+        className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-main bg-elevated text-secondary shadow-sm hover:text-main"
+        onClick={() => pastes.remove(item.id)}
+      >
+        <X size={10} />
+      </button>
+    </div>
+  )
+}
+export function AttachmentChips({ state, pastes }: { state: ComposerState; pastes: Pastes }) {
+  const { filePaths, folderPaths, imageThumbs } = state
+
+  function onRemove(path: string) {
+    pastes.cancelSend()
+    state.removeAttachment(path)
+  }
   const [preview, setPreview] = useState<number | null>(null)
+
+  if (!filePaths.length && !pastes.items.length) return null
   const previewable = filePaths.filter((p) => isImageAttachmentPath(p) && imageThumbs[p])
   const images = filePaths.filter(isImageAttachmentPath)
 
@@ -104,6 +149,9 @@ export function AttachmentChips({
           </div>
         )
       })}
+      {pastes.items.map((item) => (
+        <PasteChip key={item.id} item={item} pastes={pastes} />
+      ))}
       <ImageLightbox
         images={previewable.map((p) => ({ url: imageThumbs[p], fileName: fileNameFromPath(p) }))}
         index={preview}
