@@ -566,7 +566,7 @@ test('Pi’s own entries in its Nuphos home are kept, and the terminal’s missi
       openai: { type: 'api_key', key: 'sk-own' },
     },
     'models.json': { providers: { local: { baseUrl: 'http://own:1/v1' }, other: {} } },
-    'settings.json': { defaultProvider: 'deepseek', theme: 'dark' },
+    'settings.json': { defaultProvider: 'deepseek', defaultModel: 'deepseek-chat', theme: 'dark' },
   }
 
   mkdirSync(agent, { recursive: true })
@@ -576,10 +576,33 @@ test('Pi’s own entries in its Nuphos home are kept, and the terminal’s missi
 
   assert.deepEqual(piFile(home, 'auth.json'), nuphos['auth.json'])
   assert.deepEqual(piFile(home, 'models.json'), nuphos['models.json'])
-  assert.deepEqual(piFile(home, 'settings.json'), {
-    defaultProvider: 'deepseek',
-    defaultModel: 'qwen3',
-    theme: 'dark',
+  assert.deepEqual(piFile(home, 'settings.json'), nuphos['settings.json'])
+})
+
+test('the terminal’s default provider and model are taken together, never one beside the home’s other', (t) => {
+  const f = ownerPi(t)
+  const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
+
+  mkdirSync(agent, { recursive: true })
+  writeFileSync(path.join(agent, 'settings.json'), JSON.stringify({ defaultProvider: 'deepseek' }))
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.deepEqual(piFile(home, 'settings.json'), { defaultProvider: 'deepseek' })
+})
+
+test('a Pi file in the Nuphos home that is not a JSON object is left as it is', (t) => {
+  const f = ownerPi(t)
+  const agent = path.join(f.own, 'pi-home', '.pi', 'agent')
+
+  mkdirSync(agent, { recursive: true })
+  writeFileSync(path.join(agent, 'auth.json'), '{ broken')
+  writeFileSync(path.join(agent, 'settings.json'), '[]')
+  const home = prepareAgentHome('pi', f.own, f.dir, f.env)
+
+  assert.equal(readFileSync(path.join(home ?? '', '.pi', 'agent', 'auth.json'), 'utf8'), '{ broken')
+  assert.equal(readFileSync(path.join(home ?? '', '.pi', 'agent', 'settings.json'), 'utf8'), '[]')
+  assert.deepEqual(piFile(home, 'models.json'), {
+    providers: { local: { baseUrl: 'http://localhost:11434/v1' } },
   })
 })
 

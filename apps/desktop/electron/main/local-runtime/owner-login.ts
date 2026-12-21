@@ -121,12 +121,26 @@ const readJson = (file: string): Record<string, unknown> => {
   }
 }
 
+/** The JSON object a file holds, {} when it is missing, undefined when it is anything else. */
+function ownJson(file: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
+
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? {} : undefined
+  }
+}
+
 /**
  * Starts the computer's own Pi with what the user set up in their terminal's Pi: its custom
  * providers (models.json), its default model, and its API keys. Pi's OAuth logins stay out:
  * each conversation copies this home's auth.json, which would spend their refresh token. An entry
  * this home already has is kept and the rest is added, so nothing set up in Nuphos is replaced, and a
- * home signed out from Nuphos takes nothing back.
+ * home signed out from Nuphos takes nothing back. This runs on every start, so an entry removed from
+ * this home comes back from the terminal until the home is signed out from Nuphos.
  */
 export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
   const from = env.PI_CODING_AGENT_DIR ?? path.join(env.HOME ?? os.homedir(), '.pi', 'agent')
@@ -152,16 +166,23 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
   for (const [name, value] of Object.entries(files)) {
     if (!Object.keys(value).length) continue
     const file = path.join(to, name)
-    const own = readJson(file)
+    const own = ownJson(file)
+
+    // A file in this home that is not a plain JSON object is left as it is.
+    if (!own) continue
+    // The default provider and model are one choice: take the terminal's pair only when this
+    // home has neither, or it could end up on one provider with the other's model.
+    const taken =
+      name === 'settings.json' && ('defaultProvider' in own || 'defaultModel' in own) ? {} : value
     // Every file is a map of providers or settings: an entry this home has stays, the rest is added.
     const merged =
       name === 'models.json'
         ? {
-            ...value,
+            ...taken,
             ...own,
-            providers: { ...asRecord(value.providers), ...asRecord(own.providers) },
+            providers: { ...asRecord(taken.providers), ...asRecord(own.providers) },
           }
-        : { ...value, ...own }
+        : { ...taken, ...own }
 
     try {
       mkdirSync(to, { recursive: true, mode: 0o700 })
