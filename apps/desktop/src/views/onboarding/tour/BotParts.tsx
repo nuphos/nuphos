@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'motion/react'
 
 import { AgentProviderIcon } from '../../../components/agent/panel/icons'
 import { t } from '../../../i18n'
-import { botAvatarSrc } from '../../../lib/botAvatars'
 
 import type { AgentProvider } from '../../../types/runtime'
 import type { KeyboardEvent } from 'react'
@@ -108,7 +107,7 @@ export function Face({
   return (
     <span className="relative size-8 shrink-0">
       <img
-        src={botAvatarSrc('09-frida.svg')}
+        src="/bot-avatars/09-frida.svg"
         alt=""
         className="size-8 rounded-full bg-surface-sunken object-contain"
       />

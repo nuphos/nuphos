@@ -194,27 +194,6 @@ Bot 可以用相片當頭像，取代臉孔與背景。
 
 新相片會立即生效，不需選取 **儲存**。
 
-## 控制團隊可以選用的頭像
-
-頭像以資料形式存放在後端，新增頭像不需要發版。如果你[架設自己的 Nuphos 伺服器](/zh-Hant/developers/self-host)，管理員可以用兩個 API 控制誰能選用哪個頭像。
-
-```bash
-# 新增或更新頭像。除非列在下方團隊的清單中，否則團隊看不到它。
-curl -X PUT "$API/admin/bot-faces/31-example" \
-  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
-  -d '{"svg": "<svg viewBox=\"0 0 256 256\">...</svg>", "defaultAvailableToAllTeams": false}'
-
-# 設定某個團隊額外可以選用的頭像。
-curl -X PUT "$API/admin/teams/$TEAM_ID/faces" \
-  -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" \
-  -d '{"availableFaces": ["31-example"]}'
-```
-
-- `defaultAvailableToAllTeams` 為 `true` 的頭像，所有團隊都能選用。
-- 否則只有 `availableFaces` 包含它的團隊才看得到、選得到。
-- 已經使用某個頭像的 Bot 會保留它，即使團隊之後不能再選用。
-- Desktop 的所有頭像都從後端載入。如果後端早於這個功能，`/bot-faces` 會回 404，所有 Bot 的頭像都會破圖；`/agent/bot-faces` 也會回 404，頭像選擇器除了 Bot 目前戴的頭像之外是空的。自行架設時，Desktop 會在發版後不久自動更新，所以新版 Desktop 一發布，請盡快升級後端。
-
 ## 讓隊友使用你的 Bot
 
 新的 Bot 預設是私人的：只有你能和它對話。開啟 **公開** 後，隊友就能找到它，並把它加進他們的群組聊天。**群組聊天**是多位隊友與 Bot 一起交談的聊天。

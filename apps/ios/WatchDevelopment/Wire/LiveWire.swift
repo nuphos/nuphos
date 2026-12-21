@@ -123,7 +123,6 @@ struct LiveTarget: Codable, Equatable, Identifiable {
         "27-the-astronomer",
         "28-the-sleeping-gypsy",
         "29-amelia-earhart",
-        "30-christmas-napoleon",
     ]
 }
 

@@ -1,4 +1,4 @@
-import { DERIVED_BOT_AVATARS, botAvatarSrc } from './botAvatars.ts'
+import { BOT_AVATARS } from './botAvatars.ts'
 
 import type { BotAvatarFile } from './botAvatars.ts'
 
@@ -25,17 +25,15 @@ const KEYFRAMES = `@keyframes bot-body{
 43%,66%{transform:scale(1.2,.5);animation-timing-function:ease-in-out}
 }`
 
-/** A character's place for staggering: its slot among the derived faces; others start at the first. */
-const slot = (file: BotAvatarFile) =>
-  Math.max(0, (DERIVED_BOT_AVATARS as readonly string[]).indexOf(file))
-
 /**
  * The avatar SVG with its idle loop. `loop` repeats it, each character starting at its own
  * point so a sidebar of running agents never moves in lockstep. Otherwise it plays once
  * from the start.
  */
 export function withBotAvatarMotion(svg: string, file: BotAvatarFile, loop = true): string {
-  const delay = loop ? -Math.round(((slot(file) * 0.618034) % 1) * PERIOD_S * 100) / 100 : 0
+  const delay = loop
+    ? -Math.round(((BOT_AVATARS.indexOf(file) * 0.618034) % 1) * PERIOD_S * 100) / 100
+    : 0
   const repeat = loop ? 'infinite' : '1'
   const style =
     `<style>.bot-body,.bot-eye{transform-box:fill-box}` +
@@ -56,7 +54,7 @@ const looping = new Map<BotAvatarFile, string>()
 export function loadBotAvatarSvg(file: BotAvatarFile): Promise<string | false> {
   const pending =
     sources.get(file) ??
-    fetch(botAvatarSrc(file))
+    fetch(`/bot-avatars/${file}`)
       .then((response) => {
         if (!response.ok) throw new Error(`${file}: HTTP ${String(response.status)}`)
 
