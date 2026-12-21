@@ -152,6 +152,11 @@ export function subscriptionRenewUrl(error: unknown): string | undefined {
     : undefined
 }
 
+/** The notice for the owner of an agent whose Claude plan has lapsed, naming where to renew (#7807). */
+export function subscriptionRenewNotice(renewUrl: string): string {
+  return `This agent’s Claude plan has ended or has a payment past due. Renew it at ${renewUrl}, sign it in with another account, or switch to another runtime.`
+}
+
 export function isRuntimeAuthRequired(error: unknown): boolean {
   if (!(error instanceof OpenAbRpcError)) return false
   if (isAuthNotice(claudeNotice(error) ?? '') || subscriptionInactive(error)) return true
