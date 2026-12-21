@@ -32,7 +32,7 @@ internal fun NuphosPullToRefresh(refresh: suspend () -> Unit, modifier: Modifier
         state = state,
         indicator = {
             val shown = refreshing || state.distanceFraction > 0f
-            if (shown) Box(Modifier.align(Alignment.TopCenter).graphicsLayer {
+            if (shown) Box(Modifier.align(Alignment.TopCenter).padding(top = LocalNuphosChromeInsets.current.calculateTopPadding()).graphicsLayer {
                 val pulled = state.distanceFraction.coerceIn(0f, 1f)
                 alpha = pulled
                 translationY = (pulled - 1f) * 20.dp.toPx()
