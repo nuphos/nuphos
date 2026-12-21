@@ -160,8 +160,9 @@ deployment. See the [IAM trust model](/security/iam-trust).
 - Health reports to Nuphos are off unless you set `NUPHOS_TELEMETRY_KEY`. The
   Docker Compose guide lists exactly what is sent.
 - Voice input in the mobile apps is off unless you set `OPENAI_API_KEY`. With
-  it set, OpenAI transcribes the recordings, and every team on your server can
-  use voice input.
+  it set, OpenAI transcribes the recordings with `gpt-transcribe`, and every
+  team on your server can use voice input. If you point `OPENAI_BASE_URL` at
+  another server, it must accept the `gpt-transcribe` model.
 
 ### Connectors limited to chosen members
 
