@@ -76,6 +76,7 @@ import {
 } from '@/routes/teams/conversation-auth'
 import { registerTeamEncryptionRoutes } from '@/routes/teams/encryption'
 import { registerTeamInvitationRoutes } from '@/routes/teams/invitations'
+import { registerAgentMemoryRoute } from '@/routes/teams/agent-memory'
 import { registerTeamManagementRoutes } from '@/routes/teams/management'
 import { registerTeamMigrationRoutes } from '@/routes/teams/migration'
 import { registerTeamImportRoutes } from '@/routes/teams/migration-import'
@@ -142,6 +143,7 @@ teamScoped.use('*', requireTeamMember())
 teamScoped.use('*', dispatchConversationTeamApi)
 
 registerTeamManagementRoutes(teamScoped)
+registerAgentMemoryRoute(teamScoped)
 registerTeamMigrationRoutes(teamScoped)
 registerTeamInvitationRoutes(teamScoped)
 registerTeamComputerRoutes(teamScoped)

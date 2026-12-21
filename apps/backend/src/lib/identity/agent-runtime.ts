@@ -26,6 +26,25 @@ export async function setTeamAgentRuntime(
   return mapTeam(result)
 }
 
+/** An administrator's choice to give the team's agents no memory tools (#7802). */
+export async function setTeamAgentMemory(
+  teamId: string,
+  enabled: boolean,
+): Promise<NuphosTeam | null> {
+  if (!MongoObjectId.isValid(teamId)) return null
+  const result = await teams().findOneAndUpdate(
+    { _id: new MongoObjectId(teamId), deletedAt: { $exists: false } },
+    enabled
+      ? { $unset: { memoryOff: '' }, $set: { updatedAt: new Date() } }
+      : { $set: { memoryOff: true, updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  )
+
+  if (!result) return null
+
+  return mapTeam(result)
+}
+
 export async function getTeamAgentRuntime(teamId: string): Promise<TeamAgentRuntime> {
   if (!MongoObjectId.isValid(teamId)) return DEFAULT_TEAM_AGENT_RUNTIME
   const team = await teams().findOne(

@@ -9,6 +9,7 @@ import { teams } from '@/lib/identity/shared'
 import { resolveTurnProvider } from './runtime'
 
 const TEAM = new ObjectId()
+const MEMORY_OFF_TEAM = new ObjectId()
 
 describe.skipIf(!process.env.TEST_MONGODB_URI)('memory in an encrypted team', () => {
   beforeAll(async () => {
@@ -24,9 +25,18 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('memory in an encrypted team', ()
       updatedAt: now,
       encryption: { state: 'enabling', since: now },
     } as never)
+    await teams().insertOne({
+      _id: MEMORY_OFF_TEAM,
+      name: 'Acme memory-off team',
+      ownerID: new ObjectId(),
+      members: [],
+      createdAt: now,
+      updatedAt: now,
+      memoryOff: true,
+    } as never)
   })
   afterAll(async () => {
-    await teams().deleteOne({ _id: TEAM })
+    await teams().deleteMany({ _id: { $in: [TEAM, MEMORY_OFF_TEAM] } })
     await closeDb()
   })
 
@@ -34,5 +44,14 @@ describe.skipIf(!process.env.TEST_MONGODB_URI)('memory in an encrypted team', ()
     expect(
       await resolveTurnProvider({ memoryProvider: 'native' }, { teamId: TEAM.toHexString() }),
     ).toEqual({ kind: 'disabled', providerId: 'native', reason: 'encrypted' })
+  })
+
+  test('a team whose administrator turned memory off resolves memory-off too', async () => {
+    expect(
+      await resolveTurnProvider(
+        { memoryProvider: 'native' },
+        { teamId: MEMORY_OFF_TEAM.toHexString() },
+      ),
+    ).toEqual({ kind: 'disabled', providerId: 'native', reason: 'team_off' })
   })
 })
