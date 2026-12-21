@@ -1,3 +1,5 @@
-Feature: Team switching now lives in the Account sheet, and your avatar sits at the top left of the home screen.
+Feature: Remote Control of your computer now uses a faster live connection (WebRTC) and falls back automatically when it is not available.
 
-Fix: Two-factor sign-in shows a clear error for a wrong code and explains what to type for a recovery code.
+Feature: Nuphos can read replies aloud with the system voice.
+
+Fix: Shared computers can be operated by everyone they are shared with, and the Copy action stays on the first page of the text selection menu.
