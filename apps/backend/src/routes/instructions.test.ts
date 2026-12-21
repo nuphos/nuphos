@@ -7,7 +7,10 @@ import { errorHandler } from '@/lib/errors'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useAgentRunStore } from '@/lib/test/doubles/agent-run-store'
 import { useModels } from '@/lib/test/doubles/models'
-import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
+import {
+  createFakeInstructionsCollection,
+  createFakeInstructionSwitches,
+} from '@/lib/test/fake-instructions-collection'
 
 import type { NuphosTeamRole } from '@/lib/identity'
 import type { TeamAuthVariables } from '@/middleware/auth'
@@ -16,6 +19,7 @@ import type { ConversationTeamAuthVariables } from '@/routes/teams/conversation-
 
 const TEAM_ID = new ObjectId().toHexString()
 const collection = createFakeInstructionsCollection()
+const switches = createFakeInstructionSwitches()
 let currentUserId = 'admin-user'
 let currentRole: NuphosTeamRole = 'ADMINISTRATOR'
 
@@ -23,7 +27,7 @@ let currentRole: NuphosTeamRole = 'ADMINISTRATOR'
 type ConversationTurn = { run?: 'here' | 'elsewhere' } | null
 let conversationTurn: ConversationTurn = null
 
-useModels({ agentInstructions: () => collection })
+useModels({ agentInstructions: () => collection, agentInstructionSwitches: () => switches })
 useAgentDb({
   getConversationBySessionId: async (sessionId) => ({ sessionId, userId: 'owner' }),
 })
@@ -82,6 +86,7 @@ async function list(): Promise<Listing> {
 
 beforeEach(() => {
   collection.reset()
+  switches.reset()
   conversationTurn = null
   as('admin-user', 'ADMINISTRATOR')
 })
@@ -217,5 +222,42 @@ describe('instructions API', () => {
       agentRuns.delete('adopted')
       agentRuns.delete('other')
     }
+  })
+})
+
+describe('turning a scope off', () => {
+  async function put(scope: string, enabled: boolean) {
+    return app.request(`/scopes/${scope}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    })
+  }
+
+  test('administrators switch the team scope, and the listing reports it', async () => {
+    const off = await put('team', false)
+
+    expect(off.status).toBe(200)
+    expect(((await off.json()) as { off: unknown }).off).toEqual({ team: true, personal: false })
+
+    await put('team', true)
+
+    expect((await (await app.request('/')).json()) as { off: unknown }).toMatchObject({
+      off: { team: false, personal: false },
+    })
+  })
+
+  test('editors cannot switch the team scope but switch their own personal one', async () => {
+    as('editor-user', 'EDITOR')
+
+    expect((await put('team', false)).status).toBe(403)
+    expect((await put('personal', false)).status).toBe(200)
+    expect([...switches.ids].some((id) => id.endsWith(':editor-user'))).toBe(true)
+  })
+
+  test('a runtime conversation cannot turn instructions off', async () => {
+    conversationTurn = { run: 'elsewhere' }
+
+    expect((await put('personal', false)).status).toBe(403)
   })
 })

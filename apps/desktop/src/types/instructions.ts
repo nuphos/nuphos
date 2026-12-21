@@ -23,6 +23,7 @@ export type InstructionListing = {
   team: Instruction[]
   personal: Instruction[]
   canManageTeam: boolean
+  off: Record<InstructionScope, boolean>
   limits: InstructionLimits
 }
 

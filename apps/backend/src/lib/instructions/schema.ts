@@ -34,6 +34,8 @@ export const updateInstructionSchema = z
     message: 'At least one of title, content, or enabled is required',
   })
 
+export const scopeSwitchSchema = z.object({ enabled: z.boolean() }).strict()
+
 export type CreateInstructionInput = z.infer<typeof createInstructionSchema>
 export type UpdateInstructionInput = z.infer<typeof updateInstructionSchema>
 

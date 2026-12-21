@@ -3382,6 +3382,7 @@
   "Off": "Désactivé",
   "Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.": "Désactivé tant que vous ne l’activez pas. Nous aide à détecter et corriger les problèmes. Les rapports de plantage incluent la version de l’app, des informations système et un instantané de la mémoire de l’app au moment du plantage, qui peut contenir ses variables d’environnement et des fragments du contenu affiché. Les données d’utilisation portent sur l’usage des fonctionnalités. Les rapports de plantage sont supprimés 7 jours après leur réception. Si vous désactivez cette option, les deux envois s’arrêtent immédiatement ; si vous l’activez, les rapports de plantage sont envoyés après le redémarrage de Nuphos. Enregistré uniquement sur cet ordinateur.",
   "Off until you turn them on": "Désactivées jusqu’à ce que vous les activiez",
+  "Off: saved instructions stay, but no Bot or task receives them.": "Désactivées : les instructions enregistrées sont conservées, mais aucun Bot ni aucune tâche ne les reçoit.",
   "Official template by {author}": "Modèle officiel de {author}",
   "Offline": "Hors ligne",
   "On": "Activé",

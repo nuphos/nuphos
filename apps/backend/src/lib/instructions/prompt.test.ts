@@ -3,15 +3,20 @@ import { ObjectId } from 'mongodb'
 
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useModels } from '@/lib/test/doubles/models'
-import { createFakeInstructionsCollection } from '@/lib/test/fake-instructions-collection'
+import {
+  createFakeInstructionsCollection,
+  createFakeInstructionSwitches,
+} from '@/lib/test/fake-instructions-collection'
 
 import type { AgentInstruction } from '@/models'
 
 const TEAM_ID = new ObjectId()
 const collection = createFakeInstructionsCollection()
+const switches = createFakeInstructionSwitches()
 let failReads = false
 
 useModels({
+  agentInstructionSwitches: () => switches,
   agentInstructions: () => {
     if (failReads) throw new Error('mongo down')
 
@@ -81,6 +86,7 @@ function seed(overrides: Partial<AgentInstruction>): void {
 
 beforeEach(() => {
   collection.reset()
+  switches.reset()
   failReads = false
 })
 
@@ -129,6 +135,26 @@ describe('loadInstructionsBlock', () => {
     expect(block).not.toContain('Someone else')
     expect(block).not.toContain('Other team')
     expect(block?.indexOf('First team rule')).toBeLessThan(block?.indexOf('Second team rule') ?? -1)
+  })
+
+  test('loads nothing from a scope that was turned off, and keeps what is saved', async () => {
+    seed({ title: 'Team rule' })
+    seed({ scope: 'personal', userId: 'user-a', title: 'Mine' })
+    switches.ids.add(`${TEAM_ID.toHexString()}:team`)
+
+    const teamOff = await loadInstructionsBlock(TEAM_ID.toHexString(), 'user-a')
+
+    expect(teamOff).not.toContain('Team rule')
+    expect(teamOff).toContain('### Mine')
+
+    switches.ids.add(`${TEAM_ID.toHexString()}:user-a`)
+
+    expect(await loadInstructionsBlock(TEAM_ID.toHexString(), 'user-a')).toBeNull()
+    expect(collection.docs).toHaveLength(2)
+
+    switches.reset()
+
+    expect(await loadInstructionsBlock(TEAM_ID.toHexString(), 'user-a')).toContain('Team rule')
   })
 
   test('skips personal snippets when there is no acting user', async () => {

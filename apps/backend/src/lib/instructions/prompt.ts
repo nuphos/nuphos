@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { ObjectId } from 'mongodb'
 
 import { getConversationBySessionId, setConversationInstructionsDigest } from '@/lib/agent/db'
-import { findScopeInstructions } from '@/lib/instructions/service'
+import { findScopeInstructions, isScopeOff } from '@/lib/instructions/service'
 import { logEvent } from '@/lib/observability'
 
 import type { AgentInstruction } from '@/models'
@@ -85,9 +85,11 @@ async function renderFor(
   userId: string | null | undefined,
   pending: Promise<Conversation>,
 ): Promise<string | null> {
+  const scoped = async (scope: 'team' | 'personal', owner: string) =>
+    (await isScopeOff(teamOid, scope, owner)) ? [] : findScopeInstructions(teamOid, scope, owner)
   const [team, personal, conversation] = await Promise.all([
-    findScopeInstructions(teamOid, 'team', ''),
-    userId ? findScopeInstructions(teamOid, 'personal', userId) : Promise.resolve([]),
+    scoped('team', ''),
+    userId ? scoped('personal', userId) : Promise.resolve([]),
     pending,
   ])
 

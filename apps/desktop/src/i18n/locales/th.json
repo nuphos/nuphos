@@ -3382,6 +3382,7 @@
   "Off": "ปิด",
   "Off unless you turn it on. Helps us find and fix problems. Crash reports include the app version, system details and a memory snapshot of the app when it crashed, which can contain its environment variables and fragments of on-screen content. Usage data covers how features are used. Crash reports are deleted 7 days after they are received. Turning this off stops both right away; after you turn it on, crash reports start once Nuphos restarts. Saved on this computer only.": "ปิดอยู่จนกว่าคุณจะเปิด ช่วยให้เราค้นหาและแก้ไขปัญหา รายงานข้อขัดข้องประกอบด้วยเวอร์ชันแอป รายละเอียดระบบ และภาพรวมหน่วยความจำของแอปขณะขัดข้อง ซึ่งอาจมีตัวแปรสภาพแวดล้อมของแอปและบางส่วนของเนื้อหาบนหน้าจอ ข้อมูลการใช้งานครอบคลุมวิธีใช้ฟีเจอร์ต่างๆ รายงานข้อขัดข้องจะถูกลบ 7 วันหลังได้รับ การปิดตัวเลือกนี้จะหยุดส่งทั้งสองอย่างทันที และเมื่อเปิด รายงานข้อขัดข้องจะเริ่มส่งหลังรีสตาร์ท Nuphos บันทึกไว้บนคอมพิวเตอร์นี้เท่านั้น",
   "Off until you turn them on": "ปิดอยู่จนกว่าคุณจะเปิด",
+  "Off: saved instructions stay, but no Bot or task receives them.": "ปิดอยู่: คำสั่งที่บันทึกไว้ยังอยู่ แต่ไม่มี Bot หรืองานใดได้รับ",
   "Official template by {author}": "เทมเพลตอย่างเป็นทางการจาก {author}",
   "Offline": "ออฟไลน์",
   "On": "เปิด",
