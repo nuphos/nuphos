@@ -72,6 +72,11 @@ test("a Bot's own chat names why its last reply failed, never in the provider's 
       '**Internal Error** (code: -32603)\nInternal error: turn failed: llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service (the web Models page writes it), or export DEEPSEEK_API_KEY in the launching environment',
       'The API key or sign-in was rejected',
     ],
+    // Claude Code signed in with a Claude subscription it can no longer use.
+    [
+      '**Internal Error** (code: -32603)\nInternal error: Claude Code can\'t use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)\n> {"errorKind":"oauth_org_not_allowed"}',
+      'The API key or sign-in was rejected',
+    ],
     // Anything else is not guessed at, and its text stays out of the chat.
     ['upstream request req_123 failed at https://proxy.internal', 'Something went wrong'],
     ['model gpt-x: tool use not supported', 'Something went wrong'],
