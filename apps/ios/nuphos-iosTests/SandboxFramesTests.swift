@@ -65,6 +65,9 @@ enum SandboxFramesTests {
             source: "addEventListener('message',function(e){if(typeof e.data==='string')webkit.messageHandlers.probe.postMessage(e.data)})",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 480), configuration: configuration)
+        // Nothing else uses the view after the load, so without this the compiler may release it, and
+        // the page with it, before the page has reported anything.
+        defer { withExtendedLifetime(view) {} }
         view.loadHTMLString(document, baseURL: nil)
         let deadline = ContinuousClock.now + .seconds(30)
         while !collector.seen.contains("ready=yes"), ContinuousClock.now < deadline {
