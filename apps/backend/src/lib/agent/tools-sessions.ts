@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { getSessionBypass } from './auto-mode/store'
 import { FACE_NAME } from './bot-avatars'
-import { faceUnavailable } from './bot-faces'
+import { faceUnavailable, pickableFaces } from './bot-faces'
 import { botInstructions } from './bot-instructions'
 import { createBot } from './bots'
 import {
@@ -46,6 +46,12 @@ const CREATE_BOT_DESCRIPTION =
   'Use it only when the person you work for explicitly asks for a new Bot; to delegate or background work, use create_thread instead. ' +
   'The Bot belongs to that person and is their 1:1 chat with it; it starts idle on their default agent, in your own permission mode. ' +
   'Pass instructions in the second person, drafted from what they asked for. Returns its session_id.'
+
+const FACE_REFUSED = ' A face this team cannot pick is refused with the list it can.'
+const faceRefusal = async (teamId: string | null | undefined, avatar?: string) => ({
+  error: `The face ${String(avatar)} is not available to this team. Pick one from available_faces.`,
+  available_faces: await pickableFaces(teamId),
+})
 
 export function createSessionTools(
   userId: string,
@@ -184,7 +190,11 @@ export function createSessionTools(
         'Finish initial setup only after the person confirms your ongoing responsibilities. Include complete standing instructions. Answer or withdraw remaining setup questions first.',
       ),
     name: z.string().trim().min(1).max(120).optional().describe('Your new name, 1–120 characters.'),
-    avatar: z.string().regex(FACE_NAME).optional().describe('Your new face, by name.'),
+    avatar: z
+      .string()
+      .regex(FACE_NAME)
+      .optional()
+      .describe(`Your new face, by name, such as 07-ada.${FACE_REFUSED}`),
     instructions: botInstructions
       .optional()
       .describe('Your complete standing instructions, replacing the old ones. Empty clears them.'),
@@ -211,7 +221,7 @@ export function createSessionTools(
           (await faceUnavailable(teamId, avatar)) &&
           (await getConversation(conversationId, userId, teamId))?.avatar !== avatar
         )
-          return { error: `The face ${String(avatar)} is not available to this team.` }
+          return faceRefusal(teamId, avatar)
         if (!(await updateBotSelf(conversationId, userId, teamId, update))) {
           return {
             error:
@@ -231,7 +241,7 @@ export function createSessionTools(
       .string()
       .regex(FACE_NAME)
       .optional()
-      .describe('Its face, by name; one is picked otherwise.'),
+      .describe(`Its face, by name, such as 07-ada; one is picked otherwise.${FACE_REFUSED}`),
     instructions: botInstructions
       .optional()
       .describe('Its standing instructions, in the second person.'),
@@ -247,8 +257,7 @@ export function createSessionTools(
       description: CREATE_BOT_DESCRIPTION,
       inputSchema: z.object(createBotShape),
       execute: async ({ name, avatar, instructions, public: visible = false }) => {
-        if (await faceUnavailable(teamId, avatar))
-          return { error: `The face ${String(avatar)} is not available to this team.` }
+        if (await faceUnavailable(teamId, avatar)) return faceRefusal(teamId, avatar)
         // Never more access than the caller has, as create_thread does.
         const [bypass, maker] = await Promise.all([
           getSessionBypass(conversationId, userId),
