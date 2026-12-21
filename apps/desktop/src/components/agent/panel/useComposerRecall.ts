@@ -20,28 +20,44 @@ function replaceDraft(state: ComposerState, text: string, filePaths: string[] = 
 }
 
 /** The editor's text on each side of the caret, or null with no caret in it. */
-function textAroundCaret(el: HTMLDivElement | null): [string, string] | null {
+function textAroundCaret(el: HTMLDivElement | null, checkWrap: boolean): [string, string] | null {
   const selection = window.getSelection()
 
-  if (!el || !selection?.rangeCount) return null
+  if (!el || !selection?.rangeCount || !selection.isCollapsed) return null
   const caret = selection.getRangeAt(0)
 
   if (!el.contains(caret.startContainer) || !el.contains(caret.endContainer)) return null
-  const side = (setEdge: (range: Range) => void) => {
-    const range = document.createRange()
-    const holder = document.createElement('span')
+  const before = document.createRange()
+  const after = document.createRange()
 
-    range.selectNodeContents(el)
-    setEdge(range)
-    holder.append(range.cloneContents())
+  before.selectNodeContents(el)
+  before.setEnd(caret.startContainer, caret.startOffset)
+  after.selectNodeContents(el)
+  after.setStart(caret.endContainer, caret.endOffset)
 
-    return serializeNode(holder)
+  // A recalled single paragraph can span several rows without a newline.
+  if (checkWrap) {
+    const rows = before.getClientRects()
+    const first = rows.item(0)
+    const last = caret.getClientRects().item(0) ?? rows.item(rows.length - 1)
+
+    if (first && last && first.height > 0 && last.top >= first.bottom) return null
   }
 
-  return [
-    side((range) => range.setEnd(caret.startContainer, caret.startOffset)).replace(/^\n+/, ''),
-    side((range) => range.setStart(caret.endContainer, caret.endOffset)),
-  ]
+  return [rangeText(before, true), rangeText(after, false)]
+}
+
+function rangeText(range: Range, before: boolean) {
+  const holder = document.createElement('span')
+
+  holder.append(range.cloneContents())
+  // Only the first block wrapper adds a synthetic break. Real leading
+  // breaks place the caret below the first row even with no text above it.
+  const text = serializeNode(holder)
+
+  return before && (holder.firstChild?.nodeName === 'DIV' || holder.firstChild?.nodeName === 'P')
+    ? text.slice(1)
+    : text
 }
 
 /** Esc takes back a just-sent message; Up/Down walk your sent messages. */
@@ -96,9 +112,10 @@ export function useComposerRecall(
 
       return true
     }
-    const around = textAroundCaret(state.ref.current)
+    const browsing = cursor.current.index !== null
+    const around = textAroundCaret(state.ref.current, key === 'up' && browsing)
     const step =
-      around && caretAtEdge(around[0], around[1], key, cursor.current.index !== null)
+      around && caretAtEdge(around[0], around[1], key, browsing)
         ? historyStep(cursor.current, key, recall.history, state.readText())
         : null
 

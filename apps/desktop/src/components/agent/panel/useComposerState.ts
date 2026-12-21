@@ -8,6 +8,7 @@ import { cssDurationMs } from '../../../lib/motion'
 import { isImageAttachmentPath } from './attachments'
 import { focusAtEndSoon, readEditorText, renumberImageRefs } from './composerSerialize'
 import { AGENT_COMPACT_PLACEHOLDER, AGENT_PLACEHOLDER_PROMPTS } from './constants'
+import { useComposerFiles } from './useComposerFiles'
 
 import type { LocalAgentSessionInfo, LocalSessionSource } from '../../../api'
 
@@ -48,7 +49,7 @@ export function useComposerState({
   const idlePlaceholder = offersSuggestion
     ? suggestedPrompt
     : (placeholder ?? AGENT_COMPACT_PLACEHOLDER)
-  const [filePaths, setFilePaths] = useState<string[]>([])
+  const { filePaths, readFilePaths, setFilePaths } = useComposerFiles()
   // Paths picked as directories (vs single files). Tracked alongside `filePaths`
   // purely so the attachment chip can show a folder icon — the underlying send
   // payload stays a flat `string[]`.
@@ -264,6 +265,7 @@ export function useComposerState({
   return {
     suggestedPrompt,
     filePaths,
+    readFilePaths,
     setFilePaths,
     folderPaths,
     setFolderPaths,
