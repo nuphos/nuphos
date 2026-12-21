@@ -78,7 +78,7 @@ struct AgentPage: View {
             .sheet(isPresented: $showWorkspaceSetup, onDismiss: reloadInvitations) { WorkspaceSetupSheet() }
             .sheet(isPresented: $showInvitations, onDismiss: reloadInvitations) { TeamInvitationsSheet(invitations: $invitations).environment(store) }
             .sheet(isPresented: $showNewBot) {
-                NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }) { title, avatar in
+                NewBotSheet(hasRuntime: { store.newConversationRuntime != nil }, pickableFaces: { await store.pickableFaces() }) { title, avatar in
                     guard let bot = try await store.createBot(title: title, avatar: avatar) else { return }
                     await openBotChat(bot)
                 }

@@ -15,6 +15,20 @@ import org.junit.Test
 class BotDetailsParityTest {
 
     @Test
+    fun facesReadsTheTeamsPickableNames() = runBlocking {
+        var path: String? = null
+        var query: List<Pair<String, String>>? = null
+        val faces = BotActions.faces("tok", "team-1") { _, p, _, q, _ ->
+            path = p
+            query = q
+            """{"faces":["01-vermeer-girl","31-aurora"]}"""
+        }
+        assertEquals("agent/bot-faces", path)
+        assertEquals(listOf("teamId" to "team-1"), query)
+        assertEquals(setOf("01-vermeer-girl", "31-aurora"), faces)
+    }
+
+    @Test
     fun setAvatarSendsAvatarAndBackground() = runBlocking {
         var method: String? = null
         var path: String? = null
