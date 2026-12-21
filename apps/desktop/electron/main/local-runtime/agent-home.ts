@@ -14,7 +14,14 @@ import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
 import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
-import { importOwnerPi, linkOwnerLogin, OWNER_LOGIN_PROVIDERS } from './owner-login.ts'
+import {
+  claudeEndpointEnv,
+  hasClaudeCredential,
+  importOwnerPi,
+  linkOwnerLogin,
+  OWNER_LOGIN_PROVIDERS,
+  ownerClaudeEnv,
+} from './owner-login.ts'
 import { prepareShimHome } from './providers.ts'
 
 import type { LocalAgentProvider } from './agent-cli.ts'
@@ -136,32 +143,27 @@ export function claudeHomeSettings(workspace: string): Record<string, unknown> {
   }
 }
 
-/** The API key this agent was signed in with (claude-login.mjs), which a rewrite keeps. */
-function apiKeyEnv(file: string): { env?: { ANTHROPIC_API_KEY: string } } {
-  try {
-    const key = (
-      JSON.parse(readFileSync(file, 'utf8')) as { env?: { ANTHROPIC_API_KEY?: unknown } }
-    ).env?.ANTHROPIC_API_KEY
-
-    return typeof key === 'string' && key ? { env: { ANTHROPIC_API_KEY: key } } : {}
-  } catch {
-    return {}
-  }
-}
-
 /**
  * A CLAUDE_CONFIG_DIR of Nuphos's own, so Claude Code serving Nuphos never
  * loads the owner's settings, hooks, plugins, skills, MCP servers or
  * CLAUDE.md. On macOS the login uses the terminal Keychain independently of
  * this directory; other platforms keep their existing file-backed login.
  */
-export function prepareClaudeHome(userDir: string, workspace: string): string | undefined {
+export function prepareClaudeHome(
+  userDir: string,
+  workspace: string,
+  /** The terminal's Claude Code directory, whose gateway settings the computer's own one reuses. */
+  ownerDir?: string,
+): string | undefined {
   const home = path.join(userDir, 'claude-home')
 
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
     const file = path.join(home, 'settings.json')
-    const own = claudeProviderSettings(userDir) ?? apiKeyEnv(file)
+    // The key a rewrite keeps is the one Nuphos was signed in with, else the terminal's gateway.
+    const kept = claudeEndpointEnv(file)
+    const env = hasClaudeCredential(kept) || !ownerDir ? kept : ownerClaudeEnv(home, ownerDir)
+    const own = claudeProviderSettings(userDir) ?? (Object.keys(env).length ? { env } : {})
 
     writeFileSync(
       file,
@@ -203,7 +205,14 @@ export function prepareAgentHome(
   shareLogin = true,
 ): string | undefined {
   if (provider === 'codex') return prepareCodexHome(userDir, env)
-  if (provider === 'claude-code') return prepareClaudeHome(userDir, workspace)
+  if (provider === 'claude-code')
+    return prepareClaudeHome(
+      userDir,
+      workspace,
+      shareLogin
+        ? (env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME ?? os.homedir(), '.claude'))
+        : undefined,
+    )
   const home = prepareOwnHome(provider, userDir)
 
   if (home && provider === 'opencode') dropEmptyOpenRouterGift(home)

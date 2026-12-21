@@ -160,3 +160,41 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
     }
   }
 }
+
+/** What Claude Code's settings `env` sets to send its requests to a gateway, and the model it asks for. */
+export const CLAUDE_ENDPOINT_ENV = [
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_DEFAULT_OPUS_MODEL',
+  'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL',
+] as const
+
+/** The gateway variables a Claude Code settings file sets; only strings, the rest is not ours. */
+export function claudeEndpointEnv(file: string): Record<string, string> {
+  const env = (readJson(file).env ?? {}) as Record<string, unknown>
+
+  return Object.fromEntries(
+    CLAUDE_ENDPOINT_ENV.flatMap((key) =>
+      typeof env[key] === 'string' && env[key] ? [[key, env[key]]] : [],
+    ),
+  )
+}
+
+export const hasClaudeCredential = (env: Record<string, string>): boolean =>
+  Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN)
+
+/**
+ * The gateway the user's terminal Claude Code already uses, for the computer's own Claude Code
+ * to start with: its settings.json `env`, but only with a key or token in it (an address alone
+ * would send the account login to the gateway). A home that already has a key keeps its own, and
+ * a home signed out from Nuphos takes nothing. The terminal's account login is never read.
+ */
+export function ownerClaudeEnv(home: string, ownerDir: string): Record<string, string> {
+  if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return {}
+  const owner = claudeEndpointEnv(path.join(ownerDir, 'settings.json'))
+
+  return hasClaudeCredential(owner) ? owner : {}
+}

@@ -196,6 +196,76 @@ test('rewriting the prepared home keeps the API key the agent signed in with, an
   })
 })
 
+function ownerClaude(t: { after: (fn: () => void) => void }, env: Record<string, string>) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'claude-owner-'))
+  const terminal = path.join(dir, '.claude')
+
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+  mkdirSync(terminal)
+  writeFileSync(path.join(terminal, 'settings.json'), JSON.stringify({ hooks: {}, env }))
+
+  return { dir, userDir: path.join(dir, 'user'), workspace: path.join(dir, 'ws'), terminal }
+}
+
+const claudeEnv = (home: string | undefined) =>
+  JSON.parse(readFileSync(path.join(home ?? '', 'settings.json'), 'utf8')).env
+
+test('the computer’s own Claude Code starts with the terminal’s gateway, token and model, and nothing else', (t) => {
+  const f = ownerClaude(t, {
+    ANTHROPIC_BASE_URL: 'http://127.0.0.1:9999',
+    ANTHROPIC_AUTH_TOKEN: 'gw-token',
+    ANTHROPIC_MODEL: 'gw-model',
+    DISABLE_TELEMETRY: '1',
+  })
+  const home = prepareAgentHome('claude-code', f.userDir, f.workspace, { HOME: f.dir })
+
+  assert.deepEqual(claudeEnv(home), {
+    ANTHROPIC_BASE_URL: 'http://127.0.0.1:9999',
+    ANTHROPIC_AUTH_TOKEN: 'gw-token',
+    ANTHROPIC_MODEL: 'gw-model',
+  })
+  // A Box and an added agent sign in apart from the machine's own users.
+  const box = prepareAgentHome(
+    'claude-code',
+    path.join(f.dir, 'box'),
+    f.workspace,
+    { HOME: f.dir },
+    false,
+  )
+
+  assert.equal(claudeEnv(box), undefined)
+})
+
+test('a gateway address without a key is not taken, and a key Nuphos was signed in with is kept over the terminal’s', (t) => {
+  const none = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9999' })
+
+  assert.equal(
+    claudeEnv(prepareAgentHome('claude-code', none.userDir, none.workspace, { HOME: none.dir })),
+    undefined,
+  )
+  const f = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://gw', ANTHROPIC_AUTH_TOKEN: 'gw-token' })
+  const home = prepareClaudeHome(f.userDir, f.workspace)
+
+  writeFileSync(
+    path.join(home ?? '', 'settings.json'),
+    JSON.stringify({ env: { ANTHROPIC_API_KEY: 'sk-ant-typed' } }),
+  )
+  prepareAgentHome('claude-code', f.userDir, f.workspace, { HOME: f.dir })
+  assert.deepEqual(claudeEnv(home), { ANTHROPIC_API_KEY: 'sk-ant-typed' })
+})
+
+test('a Claude Code signed out from Nuphos does not take the terminal’s gateway back', (t) => {
+  const f = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://gw', ANTHROPIC_AUTH_TOKEN: 'gw-token' })
+  const home = prepareAgentHome('claude-code', f.userDir, f.workspace, { HOME: f.dir })
+
+  assert.ok(home)
+  deleteAgentCredentials('claude-code', home)
+  prepareAgentHome('claude-code', f.userDir, f.workspace, { HOME: f.dir })
+  assert.equal(claudeEnv(home), undefined)
+})
+
 test('the runtime links the same custom CODEX_HOME used by local login', (t) => {
   const f = codexFixture(t)
   const home = prepareAgentHome('codex', f.dir, path.join(f.dir, 'workspace'), f.env)
