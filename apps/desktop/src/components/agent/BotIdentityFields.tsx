@@ -24,7 +24,7 @@ export function BotIdentityFields({
   onAvatarChange,
   background,
   onBackgroundChange,
-  hidden,
+  faces,
   busy,
   disabled = false,
   submitLabel,
@@ -39,7 +39,7 @@ export function BotIdentityFields({
   background: BotAvatarBackground
   onBackgroundChange: (background: BotAvatarBackground) => void
   /** Faces and backgrounds this team cannot pick. */
-  hidden?: ReadonlySet<string>
+  faces: readonly string[]
   busy: boolean
   disabled?: boolean
   submitLabel: string
@@ -122,13 +122,9 @@ export function BotIdentityFields({
               value={avatar}
               onChange={onAvatarChange}
               onPreview={setPreview}
-              hidden={hidden}
+              faces={faces}
             />
-            <AvatarBackgroundPicker
-              value={background}
-              onChange={onBackgroundChange}
-              hidden={hidden}
-            />
+            <AvatarBackgroundPicker value={background} onChange={onBackgroundChange} />
             <div className="flex justify-end">
               <Button type="button" variant="neutral" size="sm" onClick={() => setPicking(false)}>
                 {t('Done')}

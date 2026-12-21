@@ -1,7 +1,3 @@
-import { z } from 'zod'
-
-import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS } from '../lib/agent/bot-avatars'
-
 import { boundedInt, optional } from './env'
 import { localStackTimers } from './local-stack-timers'
 
@@ -48,8 +44,6 @@ export function agentConfig() {
     },
     // Conversations idle this many days are archived by an hourly sweep; 0 = off.
     autoArchiveIdleDays: boundedInt('AGENT_AUTO_ARCHIVE_IDLE_DAYS', 7, { min: 0, max: 365 }),
-    // Where a built-in Bot face or background may be picked; unset, everywhere.
-    botAvatarAvailability: botAvatarAvailability(optional('NUPHOS_BOT_AVATAR_AVAILABILITY')),
     // How long a turn waits for its agent host to come back, and the back-off that reattaches
     // the host's sessions. A local stack shortens them (see local-stack-timers.ts).
     turnOfflineGraceMs: fast?.turnOfflineGraceMs ?? TURN_OFFLINE_GRACE_MS,
@@ -62,38 +56,4 @@ export function agentConfig() {
     tavilyApiKey: optional('TAVILY_API_KEY'),
     firecrawlApiKey: optional('FIRECRAWL_API_KEY'),
   }
-}
-
-const availabilityRules = z.record(
-  z.enum([...BOT_AVATARS, ...BOT_AVATAR_BACKGROUNDS]),
-  z
-    .object({
-      teams: z.array(z.string().min(1)).min(1).optional(),
-      from: z.string().datetime({ offset: true }).optional(),
-      until: z.string().datetime({ offset: true }).optional(),
-    })
-    .strict()
-    .refine(({ from, until }) => !from || !until || Date.parse(from) < Date.parse(until), {
-      message: '`from` must be before `until`',
-    }),
-)
-
-export type BotAvatarAvailability = z.infer<typeof availabilityRules>
-
-/** A face or background left out can be picked by every team at any time. */
-export function botAvatarAvailability(raw: string | undefined): BotAvatarAvailability {
-  if (!raw) return {}
-  let value: unknown
-
-  try {
-    value = JSON.parse(raw)
-  } catch {
-    // Reported below with the variable's name.
-  }
-  const rules = availabilityRules.safeParse(value)
-
-  if (!rules.success)
-    throw new TypeError(`NUPHOS_BOT_AVATAR_AVAILABILITY is invalid: ${rules.error.message}`)
-
-  return rules.data
 }

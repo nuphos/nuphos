@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { Hono } from 'hono'
 import { ObjectId } from 'mongodb'
 
-import { config } from '@/config'
 import {
   BOT_PERSONA_HEADING,
   BOT_PERSONA_VOICES,
@@ -12,6 +11,7 @@ import {
 } from '@/lib/agent/bot-persona'
 import { hostedAvatarOwner } from '@/lib/identity/avatar-url'
 import { options } from '@/lib/test/credential-options-fixture'
+import { useBotFaces } from '@/lib/test/doubles/bot-faces'
 import { useAgentDb } from '@/lib/test/doubles/agent-db'
 import { useConversationChatRoute } from '@/lib/test/doubles/conversation-chat-route'
 import { useConversationTurn } from '@/lib/test/doubles/conversation-turn'
@@ -165,9 +165,14 @@ beforeEach(() => {
   signedInAs = {}
   turns.length = 0
 })
-afterEach(() => {
-  config.agent.botAvatarAvailability = {}
+// Faces the team has not been given.
+const closed = new Set<string>()
+
+useBotFaces({
+  faceUnavailable: async (_team, name) => !!name && closed.has(name),
+  pickableFaces: async () => ['05-rembrandt', '07-ada'],
 })
+afterEach(() => closed.clear())
 const pick = (avatar: unknown, team = teamId, background?: unknown) =>
   app.request(`/agent/conversations/s1/avatar?teamId=${team}`, {
     method: 'PATCH',
@@ -560,44 +565,26 @@ test('unknown starters and invalid onboarding values are rejected', async () => 
   expect((await createBot({ onboarding: 'yes' })).status).toBe(400)
 })
 
-// A deployment that offers a face only for a while, and a background only to one team.
-const limit = () => {
-  config.agent.botAvatarAvailability = {
-    '30-christmas-napoleon': { until: '2000-01-01T00:00:00Z' },
-    'winter-grove': { teams: ['bbbbbbbbbbbbbbbbbbbbbbbb'] },
-  }
-}
-
-test('with no rules, every face and background is available', async () => {
-  const response = await app.request(`/agent/bot-avatars?teamId=${teamId}`, {
-    headers: { authorization: 'Bearer test-token' },
-  })
-
-  expect(await response.json()).toEqual({ unavailable: [] })
-  currentAvatar = '07-ada'
-  expect((await pick('30-christmas-napoleon', teamId, 'winter-grove')).status).toBe(200)
-})
-
-test('lists what the team cannot pick, and refuses a new pick of it', async () => {
-  limit()
-  const response = await app.request(`/agent/bot-avatars?teamId=${teamId}`, {
-    headers: { authorization: 'Bearer test-token' },
-  })
-
-  expect(await response.json()).toEqual({
-    unavailable: ['30-christmas-napoleon', 'winter-grove'],
-  })
+test('a face the team has not been given is refused on every path that picks one', async () => {
+  closed.add('30-christmas-napoleon')
   currentAvatar = '07-ada'
   expect((await pick('30-christmas-napoleon')).status).toBe(400)
-  expect((await pick('05-rembrandt', teamId, 'winter-grove')).status).toBe(400)
   expect((await createBot({ avatar: '30-christmas-napoleon' })).status).toBe(400)
-  expect((await createBot({ background: 'winter-grove' })).status).toBe(400)
   expect(saved).toEqual([])
   expect(shells).toEqual([])
+  expect((await pick('05-rembrandt')).status).toBe(200)
+})
+
+test('the faces a team can pick are listed for the pickers', async () => {
+  const response = await app.request(`/agent/bot-faces?teamId=${teamId}`, {
+    headers: { authorization: 'Bearer test-token' },
+  })
+
+  expect(await response.json()).toEqual({ faces: ['05-rembrandt', '07-ada'] })
 })
 
 test('a Bot keeps a face that is no longer available until its owner picks another', async () => {
-  limit()
+  closed.add('30-christmas-napoleon')
   currentAvatar = '30-christmas-napoleon'
   expect((await pick('30-christmas-napoleon', teamId, 'sky')).status).toBe(200)
   expect(saved).toEqual(['30-christmas-napoleon'])

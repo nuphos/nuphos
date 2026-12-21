@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { unavailableBotAvatar } from '@/lib/agent/bot-avatar-availability'
-import { BOT_AVATAR_BACKGROUNDS, BOT_AVATARS } from '@/lib/agent/bot-avatars'
+import { BOT_AVATAR_BACKGROUNDS, FACE_NAME } from '@/lib/agent/bot-avatars'
+import { faceUnavailable } from '@/lib/agent/bot-faces'
 import { BOT_INSTRUCTIONS_LIMIT, botInstructions } from '@/lib/agent/bot-instructions'
 import { BOT_PERSONAS, botPersonaFit, botPersonaState } from '@/lib/agent/bot-persona'
 import { createBot } from '@/lib/agent/bots'
@@ -22,10 +22,7 @@ import { readTeamIdCandidate, resolveVerifiedTeamId } from './team-scope'
 const avatarBody = z
   .object({
     // A bot-avatar file name without `.svg`, e.g. `05-rembrandt`; null resets it.
-    avatar: z
-      .string()
-      .regex(/^\d{2}-[a-z0-9-]{1,40}$/)
-      .nullable(),
+    avatar: z.string().regex(FACE_NAME).nullable(),
     // The tint the face sits on; left out, the Bot keeps the one it has.
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     teamId: z.string().optional(),
@@ -47,11 +44,8 @@ agent.patch('/conversations/:sessionId/avatar', async (c) => {
     throw new AppError(404, 'not_found', 'Conversation not found')
   const { avatar, background } = body.data
 
-  // What the Bot already wears stays: only a new pick must be available.
-  const wearing = new Set([conversation.avatar, conversation.avatarBackground])
-  const picks = [avatar, background].filter((name) => !wearing.has(name ?? undefined))
-
-  if (unavailableBotAvatar(teamId, ...picks))
+  // A Bot keeps the face it already wears; only a new pick must be one the team can pick.
+  if (avatar && avatar !== conversation.avatar && (await faceUnavailable(teamId, avatar)))
     throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
   if (!(await setConversationAvatar(sessionId, avatar, userId, background))) {
@@ -180,7 +174,7 @@ const createBotBody = z
     starter: z.literal('coordinate').optional(),
     locale: z.string().min(2).max(35).optional(),
     title: z.string().trim().min(1).max(120).optional(),
-    avatar: z.enum(BOT_AVATARS).optional(),
+    avatar: z.string().regex(FACE_NAME).optional(),
     background: z.enum(BOT_AVATAR_BACKGROUNDS).optional(),
     runtimeId: z.unknown().optional(),
     agentRuntime: z.unknown().optional(),
@@ -200,7 +194,7 @@ agent.post('/bots', async (c) => {
   const teamId = await resolveVerifiedTeamId(c, readTeamIdCandidate(c, body.data.teamId))
 
   if (!teamId) throw new AppError(403, 'forbidden', 'Workspace membership is required')
-  if (unavailableBotAvatar(teamId, body.data.avatar, body.data.background))
+  if (await faceUnavailable(teamId, body.data.avatar))
     throw new AppError(400, 'invalid_request', 'That avatar is not available')
 
   // A Bot works on its own, so it starts in full access, as a new chat would set it.
