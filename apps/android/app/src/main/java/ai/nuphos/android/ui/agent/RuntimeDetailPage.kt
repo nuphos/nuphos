@@ -1,5 +1,8 @@
 package ai.nuphos.android.ui.agent
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosSwitch
 import ai.nuphos.android.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
@@ -46,7 +49,7 @@ fun RuntimeDetailPage(store: RuntimeDetailStore, quota: RuntimeQuota?, onBack: (
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     val enabledLabel = stringResource(R.string.agent_enabled)
                     Text(enabledLabel)
-                    Switch(modifier = Modifier.semantics { contentDescription = enabledLabel }, checked = runtime.status == "active", onCheckedChange = store::setEnabled, enabled = store.editable)
+                    NuphosSwitch(modifier = Modifier.semantics { contentDescription = enabledLabel }, checked = runtime.status == "active", onCheckedChange = store::setEnabled, enabled = store.editable)
                 }
                 if (runtime.status != "active") Text(stringResource(R.string.agent_enable_before_sign_in))
                 TextButton(onClick = { confirmRemoval = true }, enabled = store.editable,
@@ -61,13 +64,12 @@ fun RuntimeDetailPage(store: RuntimeDetailStore, quota: RuntimeQuota?, onBack: (
         if (!store.reconciled) Text(stringResource(R.string.agent_unreconciled))
         OutlinedButton(onClick = store::refresh, enabled = !store.busy) { Text(stringResource(R.string.agent_refresh_runtime)) }
     }
-    if (confirmRemoval && runtime != null && store.editable) AlertDialog(
+    if (confirmRemoval && runtime != null && store.editable) NuphosAlertDialog(
         onDismissRequest = { confirmRemoval = false },
         title = { Text(stringResource(R.string.agent_remove_named, runtime.label)) },
-        text = { Text(stringResource(if (runtime.kind == "managed") R.string.agent_remove_managed_body
-            else R.string.agent_remove_body)) },
-        confirmButton = { TextButton(onClick = { confirmRemoval = false; store.remove() },
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.agent_remove_runtime)) } },
-        dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text(stringResource(R.string.cancel)) } },
+        text = { Text(stringResource(R.string.agent_remove_body)) },
+        confirmButton = { NuphosDialogButton(onClick = { confirmRemoval = false; store.remove() },
+            destructive = true) { Text(stringResource(R.string.agent_remove_runtime)) } },
+        dismissButton = { NuphosDialogButton(onClick = { confirmRemoval = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }

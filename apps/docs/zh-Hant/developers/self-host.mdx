@@ -69,13 +69,21 @@ Docker Compose 這套組合是供開發使用的。它只監聽 `127.0.0.1`，�
 
 ## 連接各個 App
 
-- **桌面版與 iOS：** 在登入畫面上選擇**自架？設定 API 端點**。
+- **桌面版與 iOS：** 在登入畫面上選擇**自架？設定 API 端點**。桌面版需要後端 v0.145.5 以上。後端較舊時，桌面版會持續向它查詢變更（最多每 30 秒一次），Bot 聊天也會改回輪詢。
 - **Android：** 在歡迎畫面上選擇**伺服器設定**，並輸入你後端的 HTTPS 位址。自架環境下的 Android App 不會收到推播通知，只有本機通知。
 - **CLI：** 把 `NUPHOS_API_URL` 設為你後端的位址。請見[CLI](/zh-Hant/developers/cli#環境變數)。
 
 ## 即時語音通話
 
 只要你的後端設定了 Gemini API 金鑰，桌面版和 iOS App 就能和對話中的 Agent 進行即時語音通話。你的後端會用這把金鑰簽發短效的 Gemini Live API 權杖，通話音訊從 App 直接傳到 Google，並由 Google 向這把金鑰所屬的專案計費。你可以限制每個團隊每月可通話的分鐘數。這個上限以最多五分鐘為一個區塊來計算分鐘數，詳見[語音分鐘數](/zh-Hant/billing#語音分鐘數)。各份指南都列出了相關設定。
+
+## 透過 WebRTC 的遠端桌面
+
+電腦的桌面會經由你後端的 WebSocket 串流傳給觀看者。設定了 STUN 或 TURN 伺服器之後，觀看者和電腦會改用 WebRTC 點對點連線；防火牆擋住直接連線時，則經由 TURN 中繼。即使經過中繼，畫面也全程端對端加密。WebRTC 連不上時，觀看者會自動留在 WebSocket 串流上。Docker Compose 指南用 `--profile turn` 執行 coturn 中繼；使用 Helm 或 Railway 時，請在觀看者和電腦都連得到的主機上自行執行一個。Docker Compose、Helm 和 Railway 指南都列出了相關設定。
+
+要觀察推出狀況時，後端會把每條串流的訊號計入 OpenTelemetry 計數器 `desktop.webrtc.signals`（需設定 `OTEL_ENABLED`），依 `kind` 與 `from` 區分。`backend` 的 `config` 與 `unsupported` 相比，可看出有多少串流能使用 WebRTC；`viewer` 的 `answer` 則顯示其中有多少真的建立了連線。畫面之後是否真的經由 WebRTC 傳來，或觀看者退回了 WebSocket 串流，只有觀看者知道。
+
+在有桌面池的 Linux 電腦上，`nuphos agent` 用 OpenH264 Video Codec provided by Cisco Systems, Inc. 編碼畫面。它會從 Cisco 下載一次 Cisco 自己建置的 OpenH264 2.7.0，存進它的資料目錄，並在每次使用前比對固定的 SHA-256。還沒有相符的版本之前，桌面會留在 WebSocket 串流上。在它的環境中設定 `NUPHOS_OPENH264=off`，就永遠不會下載或使用它。Cisco 對這個版本的授權條款附在 `rtc-host` 程式旁的 `rtc-host-LICENSES.txt`。
 
 ## 雲端帳號
 
@@ -89,6 +97,24 @@ AWS、GCP 與其他雲端供應商必須信任*你自己*後端的身分，而�
 - 升級後，從一個用戶端登入並執行一個簡短的任務來確認一切正常。
 - 除非你設定了 `NUPHOS_TELEMETRY_KEY`，否則不會向 Nuphos 回報健康狀態。Docker Compose 指南確切列出了會傳送哪些內容。
 - 除非你設定了 `OPENAI_API_KEY`，否則行動版 App 的語音輸入是關閉的。設定之後，錄音會由 OpenAI 轉成文字，你伺服器上的每個團隊都能使用語音輸入。
+
+### 限定成員的連接器
+
+連接器以前可以限定給選定的成員使用，現在只分為個人與共用兩種。升級後，仍列有其他成員的連接器只有連接它的成員能用；名單裡沒有擁有者的連接器則沒有人能用，直到你淘汰這些名單為止。在那之前，存取範圍不會被放寬。
+
+先預覽變更，再套用；需要時可以復原：
+
+```bash
+# Docker Compose
+docker compose exec backend bun scripts/retire-binding-member-lists.ts
+docker compose exec backend bun scripts/retire-binding-member-lists.ts --apply
+docker compose exec backend bun scripts/retire-binding-member-lists.ts --rollback --apply
+
+# Helm
+kubectl -n nuphos exec deploy/nuphos-backend -- bun scripts/retire-binding-member-lists.ts --apply
+```
+
+不加 `--apply` 時，腳本只會列出它會變更的內容。`--apply` 會把這些連接器改為與團隊共用（檢視者除外）。`--rollback --apply` 會還原舊的成員名單。
 
 ## 目前還做不到的事
 

@@ -1,5 +1,9 @@
 export type WebhookEvent =
-  'session.turn.completed' | 'session.turn.failed' | 'session.input_required' | 'task.reported'
+  | 'session.started'
+  | 'session.turn.completed'
+  | 'session.turn.failed'
+  | 'session.input_required'
+  | 'task.reported'
 
 export type WebhookAttempt = {
   at: string

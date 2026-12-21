@@ -16,6 +16,8 @@ class ChannelWakeTest {
     @Test fun theOwnersPausedBoxIsWoken() {
         assertEquals("box-1", ChannelWake.pausedBox("offline", true, "local_rt", runtimes, listOf(box("paused")))?.id)
         assertEquals("box-1", ChannelWake.pausedBox(null, true, "local_rt", runtimes, listOf(box("paused", "manage")))?.id)
+        // The Bot's owner resumes a Box it is shared with too (#7535).
+        assertEquals("box-1", ChannelWake.pausedBox("offline", true, "local_rt", runtimes, listOf(box("paused", "use")))?.id)
     }
 
     @Test fun anythingElseIsNot() {
@@ -23,10 +25,9 @@ class ChannelWakeTest {
         assertNull(ChannelWake.pausedBox("online", true, "local_rt", runtimes, listOf(box("paused"))))
         assertNull(ChannelWake.pausedBox("busy", true, "local_rt", runtimes, listOf(box("paused"))))
         assertNull(ChannelWake.pausedBox("offline", false, "local_rt", runtimes, listOf(box("paused"))))
-        // A Box that is running, a computer that isn't a Box, or one the viewer can only use.
+        // A Box that is running, or a computer that isn't a Box.
         assertNull(ChannelWake.pausedBox("offline", true, "local_rt", runtimes, listOf(box("running"))))
         assertNull(ChannelWake.pausedBox("offline", true, "local_rt", runtimes, listOf(box(null).copy(box = null))))
-        assertNull(ChannelWake.pausedBox("offline", true, "local_rt", runtimes, listOf(box("paused", "use"))))
         // Not read yet, or the Bot's runtime isn't on a device.
         assertNull(ChannelWake.pausedBox("offline", true, "local_rt", null, listOf(box("paused"))))
         assertNull(ChannelWake.pausedBox("offline", true, "local_rt", runtimes, null))

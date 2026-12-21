@@ -64,6 +64,7 @@ export function TeamHomeView({
   loading,
   filter,
   onFilterChange,
+  initialPersonalProvider,
   onCount,
   onOpenAgentChat,
   onOpenSettingsSection,
@@ -191,6 +192,7 @@ export function TeamHomeView({
         loading={loading}
         filter={filter}
         onFilterChange={onFilterChange}
+        initialPersonalProvider={initialPersonalProvider}
         onAdd={(key) => bindFlowRef.current?.openIntegration(key)}
         onOpen={openConnector}
         onOpenSettingsSection={onOpenSettingsSection}

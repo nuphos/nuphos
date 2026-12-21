@@ -1,5 +1,7 @@
 package ai.nuphos.android.ui.chat
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.webkit.RenderProcessGoneDetail
@@ -167,22 +169,23 @@ private fun ToolCardPanel(card: ToolCard, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("tool-card-panel"), color = canvas) {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            if (card is ToolCard.Artifact) card.title else (card as ToolCard.Chart).title,
-                            style = IosText.headline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                // The Column already sits below the status bar.
+                ai.nuphos.android.ui.components.NuphosTopBar(
+                    background = canvas,
+                    windowInsets = WindowInsets(0),
+                    navigation = {
+                        ai.nuphos.android.ui.components.NuphosCloseButton(onClick = onClose, contentDescription = stringResource(R.string.shell_close),
+                            modifier = Modifier.testTag("tool-card-close"))
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onClose, modifier = Modifier.testTag("tool-card-close")) {
-                            Icon(Icons.Outlined.Close, stringResource(R.string.shell_close))
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = canvas),
-                )
+                ) {
+                    Text(
+                        if (card is ToolCard.Artifact) card.title else (card as ToolCard.Chart).title,
+                        style = IosText.headline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (card) {
                         is ToolCard.Artifact -> when (card.kind) {

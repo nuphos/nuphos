@@ -12,6 +12,8 @@ export type MeetingsConfig = {
     transcriptProvider?: object
     /** Bots one team may send into calls in any 24 hours. */
     botsPerTeamPerDay: number
+    /** Monthly included meeting minutes per team when a team has no override; 0 means uncapped. */
+    defaultMonthlyIncludedMinutes: number
   }
 }
 
@@ -30,6 +32,10 @@ export function meetingsConfig(): MeetingsConfig {
       botsPerTeamPerDay: boundedInt('RECALL_MAX_BOTS_PER_TEAM_PER_DAY', 20, {
         min: 1,
         max: 10_000,
+      }),
+      defaultMonthlyIncludedMinutes: boundedInt('MEETINGS_DEFAULT_MONTHLY_INCLUDED_MINUTES', 0, {
+        min: 0,
+        max: 1_000_000,
       }),
     },
   }

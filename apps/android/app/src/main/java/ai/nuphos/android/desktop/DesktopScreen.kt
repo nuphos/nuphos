@@ -161,7 +161,8 @@ private fun DesktopScreen(
         }
         lifecycle.addObserver(observer)
         desktop.onVideo={ w,h,bytes,flags -> decoder.frame(w,h,bytes,flags); video=true }
-        onDispose { lifecycle.removeObserver(observer); desktop.onVideo=null; desktop.stop(); decoder.surface(null) }
+        decoder.onSize=desktop::resized
+        onDispose { lifecycle.removeObserver(observer); desktop.onVideo=null; decoder.onSize=null; desktop.stop(); decoder.surface(null) }
     }
     LaunchedEffect(desktop,valid) { if(valid)desktop.start() else { desktop.stop(); if (!preview) onClose() } }
     LaunchedEffect(decoder) { withContext(Dispatchers.IO) { while(isActive) { if(recovery.tick()) withContext(Dispatchers.Main) { video=false; desktop.fail(decodeFailed) }; delay(16) } } }
@@ -374,6 +375,8 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
     val ratio=if(session.width>0 && session.height>0)session.width.toFloat()/session.height else 1.6f
     fun move(px: Float,py: Float,mask: Int) { if(size.width>0 && size.height>0) { val point=viewport.remote(androidx.compose.ui.geometry.Offset(px,py),size.width.toFloat(),size.height.toFloat(),session.width,session.height); x=point.x; y=point.y; session.pointer(x,y,mask) } }
     val image=remember(session.picture) { session.picture?.let { Bitmap.createBitmap(it,session.width,session.height,Bitmap.Config.ARGB_8888).asImageBitmap() } }
+    // Video clears the picture, so a picture is newer than it: as when WebRTC fell back to the WebSocket.
+    val showsVideo=video && image==null
     Box(Modifier.fillMaxWidth().then(pane ?: Modifier.aspectRatio(ratio)).background(Color.Black).onSizeChanged { size=it }
         .clipToBounds()
         .semantics { contentDescription=pictureLabel; stateDescription="${(viewport.scale*100).toInt()}%" }
@@ -396,7 +399,7 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
         .pointerInput(session,session.controlling) { detectTapGestures(onTap={ if(session.controlling) { move(it.x,it.y,1); move(it.x,it.y,0) } },onLongPress={ if(session.controlling) { move(it.x,it.y,4); move(it.x,it.y,0) } }) }
         .pointerInput(session,session.controlling) { detectDragGestures(onDragStart={ move(it.x,it.y,1) },onDragEnd={ session.pointer(x,y,0) },onDragCancel={ session.pointer(x,y,0) }) { change,_ -> change.consume(); move(change.position.x,change.position.y,1) } }) {
         Box(Modifier.fillMaxSize().graphicsLayer { transformOrigin=TransformOrigin(0f,0f); scaleX=viewport.scale; scaleY=viewport.scale; translationX=viewport.translation.x; translationY=viewport.translation.y }) {
-        if(image!=null && !video) Image(image,stringResource(R.string.shell_desktop_frame),Modifier.fillMaxSize())
+        if(image!=null) Image(image,stringResource(R.string.shell_desktop_frame),Modifier.fillMaxSize())
         AndroidView(factory={ context -> TextureView(context).apply {
             surfaceTextureListener=object: TextureView.SurfaceTextureListener {
                 private var output: Surface?=null
@@ -405,7 +408,7 @@ internal fun DesktopCanvas(session: DesktopSession,decoder: DesktopVideo,video: 
                 override fun onSurfaceTextureUpdated(texture: SurfaceTexture)=Unit
                 override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean { decoder.surface(null); output?.release(); output=null; return true }
             }
-        } },update={ it.alpha=if(video)1f else 0f },modifier=Modifier.fillMaxSize())
+        } },update={ it.alpha=if(showsVideo)1f else 0f },modifier=Modifier.fillMaxSize())
         session.cursor?.let { cursor ->
             val bitmap=remember(cursor) { Bitmap.createBitmap(cursor.pixels,cursor.width,cursor.height,Bitmap.Config.ARGB_8888).asImageBitmap() }
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {

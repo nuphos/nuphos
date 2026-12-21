@@ -1,5 +1,10 @@
 package ai.nuphos.android.ui.chats
 
+import ai.nuphos.android.ui.components.NuphosAlertDialog
+import ai.nuphos.android.ui.components.NuphosDialogButton
+import ai.nuphos.android.ui.components.NuphosIconButton
+import ai.nuphos.android.ui.components.NuphosSheetHeader
+import ai.nuphos.android.ui.components.NuphosSheetTextAction
 import ai.nuphos.android.R
 import ai.nuphos.android.model.BotAvatars
 import ai.nuphos.android.ui.components.BotFace
@@ -33,13 +38,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -128,43 +131,16 @@ internal fun EditBotSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.statusBarsPadding().padding(top = 8.dp).testTag("edit-bot-sheet"),
         containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = {
-            Box(Modifier.height(14.dp).wrapContentHeight(unbounded = true)) {
-                BottomSheetDefaults.DragHandle(width = 36.dp, height = 5.dp)
-            }
-        },
+        dragHandle = null,
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight().imePadding()) {
-            // Inline bar matching iOS EditBotSheet navigation bar: Cancel | Edit Bot | Save.
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                TextButton(
-                    onClick = onDismiss,
-                    enabled = !saving,
-                    modifier = Modifier.align(Alignment.CenterStart).testTag("edit-bot-cancel"),
-                ) {
-                    Text(stringResource(R.string.cancel), style = IosText.body, color = MaterialTheme.colorScheme.onSurface)
-                }
-                Text(
-                    stringResource(R.string.chat_bot_edit),
-                    style = IosText.headline,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.testTag("edit-bot-title"),
-                )
-                TextButton(
-                    onClick = ::commit,
-                    enabled = canSave,
-                    modifier = Modifier.align(Alignment.CenterEnd).testTag("edit-bot-save"),
-                ) {
-                    Text(
-                        stringResource(R.string.chat_save),
-                        style = IosText.headline,
-                        color = if (canSave) MaterialTheme.colorScheme.onSurface else LocalMuted.current,
-                    )
-                }
-            }
+            // iOS EditBotSheet's inline navigation bar: Cancel | Edit Bot | Save.
+            NuphosSheetHeader(
+                title = stringResource(R.string.chat_bot_edit),
+                titleModifier = Modifier.testTag("edit-bot-title"),
+                leading = { NuphosSheetTextAction(stringResource(R.string.cancel), onDismiss, Modifier.testTag("edit-bot-cancel"), enabled = !saving) },
+                actions = { NuphosSheetTextAction(stringResource(R.string.chat_save), ::commit, Modifier.testTag("edit-bot-save"), enabled = canSave, emphasized = true) },
+            )
 
             Column(
                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -292,12 +268,12 @@ internal fun EditBotSheet(
     }
 
     failure?.let { message ->
-        AlertDialog(
+        NuphosAlertDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.chat_bot_edit_save_failed)) },
             text = { Text(message, modifier = Modifier.testTag("edit-bot-error")) },
             confirmButton = {
-                TextButton(onClick = { failure = null }) {
+                NuphosDialogButton(onClick = { failure = null }) {
                     Text(stringResource(R.string.chat_ok))
                 }
             },

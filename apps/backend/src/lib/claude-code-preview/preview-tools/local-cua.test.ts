@@ -292,6 +292,18 @@ describe('local_cua', () => {
   })
 })
 
+describe('local_cua description', () => {
+  test('sends a sign-in, QR code or human check to a computer card with this device, not a blocked report', () => {
+    const description = String(
+      (localCuaToolModule.definitions[0] as { description?: string }).description,
+    )
+
+    expect(description).toContain(
+      "request_user_decision with category computer and this call's device, not report_task",
+    )
+  })
+})
+
 describe('approval on a runtime that does not ask', () => {
   const automatic = { ...ctx, turnOrigin: 'trigger' as const }
 

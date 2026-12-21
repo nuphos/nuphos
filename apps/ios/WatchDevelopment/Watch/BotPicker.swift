@@ -82,7 +82,7 @@ struct BotPicker: View {
             VStack(spacing: 10) {
                 SectionIcon(section: section, size: 43)
                 Text(verbatim: section == .groups ? String(localized: "No group chats yet") : String(localized: "No Bot chats yet"))
-                    .font(.system(size: 13)).foregroundStyle(Ink.secondary)
+                    .font(.footnote).foregroundStyle(Ink.secondary)
             }
             .padding(.top, 14).padding(.horizontal, 11)
             .frame(maxWidth: .infinity, minHeight: 80)
@@ -128,13 +128,13 @@ struct BotPicker: View {
                             WristProgress().scaleEffect(0.78)
                         } else {
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.muted)
+                                .font(.caption2.weight(.semibold)).foregroundStyle(Ink.muted)
                         }
                     }
                     .frame(width: 14, height: 19)
                     .accessibilityHidden(true)
                 }
-                .font(.system(size: 16, weight: .semibold))
+                .font(.headline)
                 // Reserve both lines so shorter names do not shift the portrait.
                 .frame(height: 40, alignment: .top)
             }
@@ -208,34 +208,6 @@ private struct RealFace: View {
 
 /// The outer horizontal pages. Each page keeps its own vertical portraits, so
 /// a later Inbox page is one more entry in `sections`.
-/// The title row of a page: left of the clock, 35 pt high like the Inbox header. Like it, the row
-/// drops the icon and then the type size before a long title would reach the clock.
-struct PageTitle: View {
-    let section: PickerSection
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(icon: true, size: 14)
-            row(icon: false, size: 14)
-            row(icon: false, size: 12)
-            row(icon: false, size: 12, shrinks: true)
-        }
-        .padding(.leading, 10).padding(.trailing, 63)
-        .frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
-        .background(Ink.canvas)
-    }
-
-    private func row(icon: Bool, size: CGFloat, shrinks: Bool = false) -> some View {
-        HStack(spacing: 5) {
-            if icon { SectionIcon(section: section, size: 16) }
-            Text(verbatim: section.title).font(.system(size: size, weight: .semibold))
-                .lineLimit(1).minimumScaleFactor(shrinks ? 0.6 : 1).fixedSize(horizontal: !shrinks, vertical: false)
-                .accessibilityIdentifier("page-title-" + section.rawValue)
-            Spacer(minLength: 0)
-        }
-    }
-}
-
 struct PickerPages<Page: View>: View {
     let sections: [PickerSection]
     @Binding var selection: PickerSection
@@ -250,16 +222,13 @@ struct PickerPages<Page: View>: View {
         }
     }
 
-    /// The Inbox draws its own header, with the count. The other pages get the same 35 pt title
-    /// row above the portraits, so every page title sits at the same place under the clock.
+    /// The Inbox draws its own screen, with the count. The other pages get the same system title,
+    /// so every page title sits at the same place beside the clock.
     @ViewBuilder private func titled(_ section: PickerSection) -> some View {
         if section == .inbox {
             content(section)
         } else {
-            VStack(spacing: 0) {
-                PageTitle(section: section)
-                content(section)
-            }
+            WristScreen(title: section.title) { content(section) }
         }
     }
 
@@ -267,10 +236,6 @@ struct PickerPages<Page: View>: View {
         TabView(selection: $selection) {
             ForEach(Array(sections.enumerated()), id: \.element) { index, section in
                 titled(section)
-                    // The pager keeps its pages out of the top safe area and 2 pt in from the
-                    // sides, which pushed a page title 40 pt below the clock. Pages reach the
-                    // screen edge here, as they do without the pager.
-                    .ignoresSafeArea(.container, edges: [.top, .horizontal])
                     .tag(section)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text(verbatim: section.title))

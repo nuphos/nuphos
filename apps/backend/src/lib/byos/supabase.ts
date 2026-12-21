@@ -137,7 +137,7 @@ export async function executeSupabaseTool(
     throw new AppError(
       403,
       'supabase_write_not_enabled',
-      'This Supabase connection is read-only; reconnect Supabase to enable write access',
+      'This Supabase connection is read-only; reconnect Supabase from the Desktop app to enable write access',
     )
   const toolArguments = supabaseToolArguments(tool, args)
 

@@ -92,10 +92,8 @@ export type RuntimeInstance = {
   id: string
   provider: AgentProvider
   label: string
-  /** The image a managed runtime runs. */
-  image?: string
   status: 'active' | 'disabled'
-  kind: 'managed' | 'external' | 'development' | 'local'
+  kind: 'external' | 'development' | 'local'
   /** Self-hosted only: `paired` holds this team's own key; `password` shares the agent's password. */
   connection?: 'paired' | 'password'
   /** Set for `local`: one of the signed-in user's own computers. */

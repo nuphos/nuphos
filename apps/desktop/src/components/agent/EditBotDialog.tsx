@@ -243,6 +243,7 @@ export function EditBotDialog({
                 persona={{
                   value: personality.persona,
                   onChange: (next) => void personality.choose(next),
+                  overBy: personality.overBy,
                   busy: personality.busy,
                 }}
               />

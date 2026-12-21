@@ -49,7 +49,7 @@ export async function resolveBotPersona(
   instructions: string,
   persona?: string,
   teamId?: string,
-): Promise<{ current: string | null; instructions?: string }> {
+): Promise<{ current: string | null; instructions?: string; overBy?: Record<string, number> }> {
   return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
 }
 

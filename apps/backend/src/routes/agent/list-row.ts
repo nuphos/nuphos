@@ -7,6 +7,8 @@
  */
 export function listRow(row: Record<string, unknown>): Record<string, unknown> {
   const {
+    // Keep in step with UNLISTED_FIELDS (lib/agent/db/conversations-unlisted.ts): the database
+    // no longer reads the ones it names, and this drop stays as the guarantee for any other caller.
     claudeCodePreview: _claudeCodePreview,
     claudeCodePreviewContext: _claudeCodePreviewContext,
     claudeCodePreviewWorkLost: _claudeCodePreviewWorkLost,

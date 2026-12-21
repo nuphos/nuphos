@@ -14,7 +14,7 @@ class FakeNotification extends EventEmitter {
     FakeNotification.shown.push(this)
   }
 }
-const win = (focused: boolean) => ({ isFocused: () => focused, webContents: {} })
+const win = (focused: boolean) => ({ isFocused: () => focused, webContents: new EventEmitter() })
 const windows: ReturnType<typeof win>[] = []
 let account = 'jeun'
 const opened: string[] = []
@@ -24,7 +24,10 @@ let notifyComputerShared: typeof import('./notify.ts').notifyComputerShared
 before(async () => {
   mock.module('electron', {
     namedExports: {
-      BrowserWindow: { getAllWindows: () => windows },
+      BrowserWindow: {
+        getAllWindows: () => windows,
+        getFocusedWindow: () => windows.find((w) => w.isFocused()),
+      },
       Notification: FakeNotification,
     },
   })
@@ -107,4 +110,31 @@ test('only the latest 500 notices are remembered', () => {
   assert.equal(share('jeun:team-b:pc-499:use', here), 'duplicate')
   // The oldest one was let go, so it would be announced again.
   assert.equal(share('jeun:team-b:first:use', here), 'in-app')
+})
+
+test('only the focused window can suppress alerts for its visible sessions', async () => {
+  const { notifyAgentStopped, notifyMention, setVisibleSessions } = await import('./notify.ts')
+  const front = win(true)
+  const back = win(false)
+  const stop = (sessionId: string) => notifyAgentStopped({ title: sessionId, body: '', sessionId })
+
+  windows.push(front, back)
+  setVisibleSessions(front.webContents as never, ['a', 'b'])
+  setVisibleSessions(back.webContents as never, ['c'])
+  stop('a')
+  stop('b')
+  stop('c')
+  const mention = { title: 'mention', body: '', sessionId: 'c', messageId: 'm' }
+
+  notifyMention(mention)
+  notifyMention(mention)
+  assert.deepEqual(
+    FakeNotification.shown.map((n) => n.options.title),
+    ['c', 'mention'],
+  )
+  front.webContents.emit('did-navigate')
+  stop('a')
+  windows.shift()
+  stop('c')
+  assert.equal(FakeNotification.shown.length, 4)
 })

@@ -100,7 +100,7 @@ class ChannelMembersFlowFixtureDeviceTest {
                     """{"agents":[{"sessionId":"bot-planner","title":"Launch planner","ownerId":"jordan","avatar":"01-vermeer-girl","presence":{"state":"online"}},""" +
                         """{"sessionId":"bot-critic","title":"Design Critic","ownerId":"riley","avatar":"07-ada","presence":{"state":"online"}}]}"""
                 path.endsWith("/agent/conversations/chat-launch") -> detail
-                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"managed"}]}"""
+                path.endsWith("/agent-runtimes") -> """{"runtimes":[{"id":"r1","provider":"codex","label":"Synthetic runtime","status":"active","kind":"external"}]}"""
                 path.endsWith("/ai-consent") -> """{"version":"${ai.nuphos.android.data.AccountApi.AI_CONSENT_VERSION}","accepted":true}"""
                 path.endsWith("/auth/me") -> """{"id":"jordan","email":"jordan@acme.example","name":"Jordan Lee"}"""
                 path.endsWith("/agent/conversations") && request.url.queryParameter("kind") == "channel" ->
@@ -170,6 +170,10 @@ class ChannelMembersFlowFixtureDeviceTest {
         bitmap.recycle()
     }
 
+    /** Leave chat sits at the end of the lazy members list: scroll the list to it first, so it is composed on a short screen too. */
+    private fun leaveChat() = compose.onNodeWithTag("members-sheet").performScrollToNode(hasTestTag("members-leave"))
+        .let { compose.onNodeWithText("Leave chat").performScrollTo() }
+
     @Test fun theTitleOpensMembersAndLeavingGoesBackToTheBotsList() {
         compose.setContent {
             NuphosTheme(darkTheme = false) {
@@ -192,7 +196,7 @@ class ChannelMembersFlowFixtureDeviceTest {
         compose.onNodeWithTag("chat-title").performClick()
         compose.waitUntil(10_000) { has("Jordan Lee (you)") }
         compose.onNodeWithText("Members").assertIsDisplayed()
-        compose.onNodeWithText("Leave chat").performClick()
+        leaveChat().performClick()
         compose.onNodeWithText("Riley Chen becomes the owner. You can come back only if someone adds you.").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
         // Back on the Bots list, which says so; the chat is gone from it.

@@ -27,7 +27,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class RuntimeDetailFixtureDeviceTest {
     @get:Rule val compose = createComposeRule()
-    private val initial = AgentRuntime("synthetic-agent", "codex", "Design workspace", "active", "managed")
+    private val initial = AgentRuntime("synthetic-agent", "codex", "Design workspace", "active", "external")
     private var saved = listOf(initial)
     private var updates = 0
     private var removals = 0

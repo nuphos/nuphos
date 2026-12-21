@@ -19,7 +19,7 @@ const sharedRole = {
   id: new ObjectId(),
   roleArn: 'arn:aws:iam::123456789012:role/shared',
   access: {
-    memberAllowList: ['owner', 'u2'],
+    memberAllowList: ['*'],
     ownerUserId: 'owner',
     updatedAt: new Date(),
     updatedBy: 'owner',
@@ -32,8 +32,12 @@ const doc = {
 const rolesFor = (userId: string, teamRole: string) =>
   usableClusterBindings({ var: { userId, teamRole } } as never, doc)?.awsRoles.map((b) => b.roleArn)
 
-test("a member off a private binding's list does not see its clusters", () => {
-  expect(rolesFor('u3', 'EDITOR')).toEqual([])
+test("another member sees shared bindings but not someone's private one", () => {
+  expect(rolesFor('u3', 'EDITOR')).toEqual([sharedRole.roleArn])
+})
+
+test('a Viewer sees no shared binding', () => {
+  expect(rolesFor('u3', 'VIEWER')).toEqual([])
 })
 
 test('the owner sees their private binding', () => {

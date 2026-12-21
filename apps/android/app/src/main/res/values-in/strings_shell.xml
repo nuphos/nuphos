@@ -167,4 +167,10 @@
     <string name="shell_use_recovery_code">Gunakan kode pemulihan</string>
     <string name="shell_use_authenticator">Gunakan aplikasi autentikator</string>
     <string name="shell_verifying">Memverifikasi…</string>
+    <string name="shell_auth_mfa_invalid">Kode itu tidak valid. Periksa lalu coba lagi.</string>
+    <string name="shell_auth_mfa_too_many">Terlalu banyak kode salah. Tunggu sebentar, lalu coba lagi.</string>
+    <string name="shell_two_factor_recovery_body">Masukkan salah satu kode pemulihan yang Anda simpan saat mengaktifkan autentikasi dua faktor.</string>
+    <string name="shell_step_up_title">Konfirmasi bahwa ini Anda</string>
+    <string name="shell_step_up_body">Masukkan kode dari aplikasi autentikator untuk melanjutkan.</string>
+    <string name="shell_step_up_continue">Lanjutkan</string>
 </resources>
