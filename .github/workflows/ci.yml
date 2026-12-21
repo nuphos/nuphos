@@ -1345,6 +1345,8 @@ jobs:
         run: node --test scripts/rfb-latency-probe.test.mjs
       - name: Test that every release runs the provenance gate
         run: node --test scripts/release-workflows.test.mjs
+      - name: Test the Android auto release
+        run: node --test scripts/android-auto-release.test.mjs
       - name: Test the e2e job's concurrency lanes
         run: node --test scripts/ci-e2e-lanes.test.mjs
       - name: Test that the release workflows use no cache

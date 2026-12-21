@@ -1,15 +1,51 @@
 # Android release artifacts
 
 Android ships like the other apps. The version lives in
-`apps/android/package.json` and is bumped in the release PR; after merge the
-release tag `android-vX.Y.Z` is pushed on the merge commit, and the
-**Android release artifacts** workflow is dispatched from `main` with that tag.
-It verifies the tag's commit with `release-provenance.yml`, builds and signs an
+`apps/android/package.json` and is bumped in the release PR. Once that PR lands
+on `main`, the **Android auto release** workflow tags the commit `android-vX.Y.Z`
+and dispatches the **Android release artifacts** workflow from `main` with that
+tag. Nobody tags or dispatches by hand, though both steps can still be done by
+hand (see [Automatic tag and dispatch](#automatic-tag-and-dispatch)).
+Android release artifacts verifies the tag's commit with `release-provenance.yml`, builds and signs an
 Android App Bundle (AAB) from it, then uploads it with its R8 mapping file and
 releases it to the Play **production** track at full rollout. It touches no
 testing track and changes no other platform's version. Once Play accepts the
 bundle, it publishes a GitHub Release for the tag, not marked as latest. The
 signed AAB also stays downloadable as an artifact.
+
+## Automatic tag and dispatch
+
+`android-auto-release.yml` runs on every push to `main` (it can also be
+dispatched by hand, and then defaults to a dry run). Its logic is in
+`scripts/android-auto-release.sh`, with tests in
+`scripts/android-auto-release.test.mjs`. It acts only when all of these hold:
+
+- `apps/android/package.json` holds a version `X.Y.Z` (Y and Z below 100) whose
+  tag `android-vX.Y.Z` does not exist yet. A push that leaves the version on an
+  existing tag does nothing, so reruns and later pushes are safe.
+- The commit that last changed the file really changed the version and is titled
+  `chore(release): ... android X.Y.Z ...`, with the same `X.Y.Z` as the file. A
+  version bump without such a title is ignored with a notice; a title that
+  disagrees with the file fails the run, and the tag is then made by hand.
+- A commit from that bump onward passes the same checks as
+  `release-provenance.yml`: on `main`, signed by GitHub, and the head of a
+  successful `merge_group` run. The bump's own commit comes first. When the merge
+  queue merged it behind a later group it can lack its own run, so the next
+  commits are tried in order. If none qualifies yet the run only warns, and the
+  next push to `main` tries again.
+
+It then creates the tag with `GITHUB_TOKEN` and dispatches
+`android-release.yml` on `main` with `-f tag=android-vX.Y.Z`. A tag push would
+not start a workflow when made with `GITHUB_TOKEN`, and
+`release-provenance.yml` forbids one anyway, so the dispatch is explicit. If the
+tag was created but the dispatch failed, the run fails and its message gives
+the command to dispatch by hand. Failed runs also post to the release failure
+alert. The `android-release` Environment is untouched: the signing job still
+waits on it, so every protection described below still applies.
+
+To try it without changing anything, run **Actions → Android auto release → Run
+workflow** on `main` and keep **dry_run** on. It reports which commit it would
+tag, or why it would not.
 
 ## Administrator setup
 
@@ -68,13 +104,15 @@ and background notification delivery/navigation.
 
 1. Merge reviewed Android changes to official `main` after the required checks
    pass. Forks, PR refs, tags and other branches cannot run these jobs.
-2. Bump `version` in `apps/android/package.json` in the release PR, push the
-   tag `android-vX.Y.Z` on its merge commit, then run **Actions → Android
-   release artifacts → Run workflow** on `main` with that tag. The tag must
-   match the file. The version code is derived from the version as
-   `X * 10000 + Y * 100 + Z` (1.17.0 is 11700), so Y and Z stay below 100 and
-   every release has a higher code than the last; it is above every code Play
-   received before this scheme (the last was 31).
+2. Bump `version` in `apps/android/package.json` in the release PR. After it
+   merges, the tag `android-vX.Y.Z` and the dispatch happen automatically (see
+   above). To do it by hand instead, push the tag on the merge commit (or the
+   first later commit with its own successful merge queue run), then run
+   **Actions → Android release artifacts → Run workflow** on `main` with that
+   tag. The tag must match the file. The version code is derived from the
+   version as `X * 10000 + Y * 100 + Z` (1.17.0 is 11700), so Y and Z stay below
+   100 and every release has a higher code than the last; it is above every code
+   Play received before this scheme (the last was 31).
 3. The build job runs Python and JVM tests, release lint and `bundleRelease`.
    Pinned bundletool validates the bundle and checks its actual package
    `ai.nuphos.android`, requested versions, minSdk 33 and targetSdk 36. The
