@@ -67,7 +67,12 @@ export const composerScenario: Scenario = {
       bubble
         .locator('..')
         .locator('img')
-        .evaluateAll((images) => images.length === 1 && images[0].naturalWidth > 0),
+        .evaluateAll(
+          (images) =>
+            images.length === 1 &&
+            images[0] instanceof HTMLImageElement &&
+            images[0].naturalWidth > 0,
+        ),
     )
     assert.equal(await editor.innerText(), '')
   },
