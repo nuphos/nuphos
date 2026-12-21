@@ -108,13 +108,14 @@ function routeOwnerDsh(home: string): void {
   }
 }
 
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+
 const readJson = (file: string): Record<string, unknown> => {
   try {
-    const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
-
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {}
+    return asRecord(JSON.parse(readFileSync(file, 'utf8')))
   } catch {
     return {}
   }
@@ -123,8 +124,8 @@ const readJson = (file: string): Record<string, unknown> => {
 /**
  * Starts the computer's own Pi with what the user set up in their terminal's Pi: its custom
  * providers (models.json), its default model, and its API keys. Pi's OAuth logins stay out:
- * each conversation copies this home's auth.json, which would spend their refresh token. Each
- * file is written only when this home has none, so nothing set up in Nuphos is replaced, and a
+ * each conversation copies this home's auth.json, which would spend their refresh token. An entry
+ * this home already has is kept and the rest is added, so nothing set up in Nuphos is replaced, and a
  * home signed out from Nuphos takes nothing back.
  */
 export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
@@ -149,14 +150,24 @@ export function importOwnerPi(home: string, env: NodeJS.ProcessEnv): void {
   }
 
   for (const [name, value] of Object.entries(files)) {
-    const file = path.join(to, name)
-
     if (!Object.keys(value).length) continue
+    const file = path.join(to, name)
+    const own = readJson(file)
+    // Every file is a map of providers or settings: an entry this home has stays, the rest is added.
+    const merged =
+      name === 'models.json'
+        ? {
+            ...value,
+            ...own,
+            providers: { ...asRecord(value.providers), ...asRecord(own.providers) },
+          }
+        : { ...value, ...own }
+
     try {
       mkdirSync(to, { recursive: true, mode: 0o700 })
-      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+      writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`, { mode: 0o600 })
     } catch {
-      // Already in this home (wx), or not writable: Pi still runs, asking for a sign-in.
+      // Not writable: Pi still runs, asking for a sign-in.
     }
   }
 }
