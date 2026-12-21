@@ -69,7 +69,7 @@ On your own laptop or desktop, the computer's own Pi starts with the setup you a
 - **Default model** (`defaultProvider` and `defaultModel`) from `settings.json`
 - **API keys** from `auth.json`
 
-Each provider, setting and API key is added only while Pi's Nuphos home does not have that entry yet, so anything you set up in Nuphos is never replaced, and an entry you change in your terminal later is not copied over. **OAuth sign-ins are not reused**: each conversation copies Pi's login, which would spend your terminal's one-time refresh token, so sign in with OAuth once through Nuphos. Pi packages are not reused either. After you sign Pi out in Nuphos, nothing is copied back.
+Each provider, setting and API key is added only while Pi's Nuphos home does not have that entry yet, so anything you set up in Nuphos is never replaced, and an entry you change in your terminal later is not copied over. **OAuth sign-ins are not reused**: each conversation copies Pi's login, which would spend your terminal's one-time refresh token, so sign in with OAuth once through Nuphos. Pi packages are not reused either. After you sign Pi out in Nuphos, nothing is copied back. An entry you remove from Pi's Nuphos home is added back from your terminal at the next start, until you sign Pi out in Nuphos.
 
 Nothing is copied on a computer from Nuphos, on your own server, or for an added Pi.
 
