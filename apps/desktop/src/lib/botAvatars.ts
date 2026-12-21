@@ -29,6 +29,7 @@ export const BOT_AVATARS = [
   '27-the-astronomer.svg',
   '28-the-sleeping-gypsy.svg',
   '29-amelia-earhart.svg',
+  '30-christmas-napoleon.svg',
 ] as const
 
 /** Only the first 28 are derived from an ID, so appending a character never changes an Agent's face. */
@@ -46,6 +47,7 @@ const NAME_LABELS: Partial<Record<BotAvatarFile, string>> = {
   '03-mona-lisa.svg': 'Mona Lisa',
   '10-van-gogh.svg': 'Van Gogh',
   '29-amelia-earhart.svg': 'Amelia Earhart',
+  '30-christmas-napoleon.svg': 'Christmas Napoleon',
 }
 
 /** "22-lady-with-an-ermine.svg" → "Lady with an ermine"; people keep their capitals. */

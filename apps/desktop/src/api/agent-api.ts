@@ -139,6 +139,8 @@ export const agentApi = {
     window.api.agentSetBotInstructions(sessionId, instructions, teamId),
   agentResolveBotPersona: (instructions: string, persona?: string, teamId?: string) =>
     window.api.agentResolveBotPersona(instructions, persona, teamId),
+  agentGetUnavailableBotAvatars: (teamId: string) =>
+    window.api.agentGetUnavailableBotAvatars(teamId),
   agentSetConversationArchived: (sessionId: string, archived: boolean, teamId?: string) =>
     window.api.agentSetConversationArchived(sessionId, archived, teamId),
   agentSetConversationWatched: (sessionId: string, watching: boolean, teamId?: string) =>

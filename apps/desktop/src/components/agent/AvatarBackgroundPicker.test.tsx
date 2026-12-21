@@ -39,7 +39,7 @@ test('Background is one radio group: White first, then each tint by name', async
 
   assert.deepEqual(
     radios.map((radio) => radio.getAttribute('aria-label')),
-    ['White', 'Sand', 'Peach', 'Rose', 'Lilac', 'Sky', 'Mint', 'Sage', 'Slate'],
+    ['White', 'Sand', 'Peach', 'Rose', 'Lilac', 'Sky', 'Mint', 'Sage', 'Slate', 'Winter grove'],
   )
   assert.equal(radios[0]?.getAttribute('aria-checked'), 'true')
   // White is outlined so it shows on a light dialog; each is its token.
@@ -57,5 +57,23 @@ test('Background is one radio group: White first, then each tint by name', async
       ?.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
   })
   assert.deepEqual(picked, ['sky', 'mint'])
+  // A background this team cannot pick is left out, and the keys skip it.
+  await act(() =>
+    root.render(
+      createElement(AvatarBackgroundPicker, {
+        value: 'sky',
+        onChange: (name) => picked.push(name),
+        hidden: new Set(['mint', 'winter-grove']),
+      }),
+    ),
+  )
+  assert.equal(container.querySelectorAll('[role="radio"]').length, 8)
+  assert.equal(container.querySelector('[aria-label="Mint"]'), null)
+  await act(() => {
+    container
+      .querySelector('[aria-checked="true"]')
+      ?.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+  })
+  assert.deepEqual(picked, ['sky', 'mint', 'sage'])
   await act(() => root.unmount())
 })

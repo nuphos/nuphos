@@ -30,6 +30,7 @@ export const BOT_AVATARS = [
   '27-the-astronomer',
   '28-the-sleeping-gypsy',
   '29-amelia-earhart',
+  '30-christmas-napoleon',
 ] as const
 
 export type BotAvatar = (typeof BOT_AVATARS)[number]
@@ -46,6 +47,8 @@ export const BOT_AVATAR_BACKGROUNDS = [
   'mint',
   'sage',
   'slate',
+  // An illustrated scene rather than a tint.
+  'winter-grove',
 ] as const
 
 export type BotAvatarBackground = (typeof BOT_AVATAR_BACKGROUNDS)[number]

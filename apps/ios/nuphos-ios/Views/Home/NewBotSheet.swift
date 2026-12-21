@@ -9,7 +9,7 @@ struct NewBotSheet: View {
     let create: (_ title: String, _ avatar: String) async throws -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var face = BotAvatars.files.randomElement()!.replacingOccurrences(of: ".svg", with: "")
+    @State private var face = BotAvatars.files[Int.random(in: 0..<BotAvatars.defaultCount)].replacingOccurrences(of: ".svg", with: "")
     @State private var creating = false
     @State private var failure: String?
     @State private var choosingRuntime = false

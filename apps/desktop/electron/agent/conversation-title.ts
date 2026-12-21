@@ -53,6 +53,11 @@ export async function resolveBotPersona(
   return callJson('POST', `/agent/bot-persona`, { instructions, persona, teamId })
 }
 
+/** The built-in faces and backgrounds this team cannot pick right now. */
+export async function getUnavailableBotAvatars(teamId: string): Promise<{ unavailable: string[] }> {
+  return callJson('GET', `/agent/bot-avatars${teamQuery(teamId)}`)
+}
+
 /** Uploads an already-cropped photo as a Bot's face (the backend re-encodes it). */
 export async function uploadConversationAvatar(
   sessionId: string,
