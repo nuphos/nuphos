@@ -153,6 +153,7 @@
     <string name="shell_desktop">桌面</string>
     <string name="shell_desktop_decode_failed">无法解码此桌面。请重试以建立新的连接。</string>
     <string name="shell_desktop_failed">桌面连接失败。</string>
+    <string name="shell_desktop_unreachable">这台电脑没有响应，可能已离线。请开机或重新连接后再试。</string>
     <string name="shell_desktop_closed">桌面已关闭。</string>
     <string name="shell_desktop_hand_back">交还</string>
     <string name="shell_desktop_take_over">接管</string>

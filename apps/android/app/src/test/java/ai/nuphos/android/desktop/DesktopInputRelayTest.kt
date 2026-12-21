@@ -15,7 +15,7 @@ class DesktopInputRelayTest {
     @Test fun watchingTakeoverAndHandbackUseTheRealWebSocketTransport() = runBlocking {
         InputRelay().use { relay ->
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val session = DesktopSession("synthetic", "team", "chat", scope, { true }, OkHttpClient(), relay.url)
+            val session = DesktopSession("synthetic", "team", "chat", scope, { true }, OkHttpClient(), relay.url,unreachable="offline")
             val seen = mutableListOf<String>()
             suspend fun received(predicate: (String) -> Boolean): String = withTimeout(3000) {
                 while (true) {
@@ -52,11 +52,13 @@ class DesktopInputRelayTest {
 }
 
 /** Loopback HTTP/WebSocket fixture, including an RFB handshake and a raw frame. */
-private class InputRelay : AutoCloseable {
+/** With [dropsAfterPicture], each connection closes once its picture has been shown: a computer that was live and goes away. */
+internal class InputRelay(private val dropsAfterPicture: Boolean = false) : AutoCloseable {
     private val server = ServerSocket(0, 4, InetAddress.getLoopbackAddress())
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     private val pool = Executors.newFixedThreadPool(2) { r -> Thread(r, "desktop-input-fixture").apply { isDaemon = true } }
     val messages = LinkedBlockingQueue<String>()
+    val upgrades = java.util.concurrent.atomic.AtomicInteger()
     val url = "http://127.0.0.1:${server.localPort}"
     init { pool.execute { while (!server.isClosed) {
         val socket = try { server.accept() } catch (_: Exception) { break }
@@ -87,6 +89,7 @@ private class InputRelay : AutoCloseable {
                     byteArrayOf(0, 0, (-1).toByte(), 0, 0, (-1).toByte(), 0, 0)
                 val text = Base64.getEncoder().encode(data)
                 output.write(byteArrayOf(0x81.toByte(), text.size.toByte()) + text); output.flush()
+                upgrades.incrementAndGet()
                 fun byte(): Int = input.read().also { if (it < 0) throw java.io.EOFException() }
                 while (true) {
                     val opcode = byte() and 15; val header = byte(); var length = header and 127
@@ -95,7 +98,11 @@ private class InputRelay : AutoCloseable {
                     val mask = if (header and 128 != 0) ByteArray(4) { byte().toByte() } else ByteArray(0)
                     val body = ByteArray(length) { index -> (byte() xor if (mask.isEmpty()) 0 else mask[index % 4].toInt()).toByte() }
                     if (opcode == 8) break
-                    if (opcode == 1) messages.put(body.toString(Charsets.UTF_8))
+                    if (opcode == 1) {
+                        messages.put(body.toString(Charsets.UTF_8))
+                        // The client asks for the next update only after it has shown this one.
+                        if (dropsAfterPicture && runCatching { Base64.getDecoder().decode(body).let { it[0].toInt() == 3 && it[1].toInt() == 1 } }.getOrDefault(false)) return@use
+                    }
                 }
             }
         } } catch (_: Exception) { } finally { sockets -= socket }
