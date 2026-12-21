@@ -46,7 +46,10 @@ test('the terminal’s gateway reaches the agent as process env and is never wri
 
   await f.start()
   assert.deepEqual(f.started[0], gw)
-  assert.equal((await f.probe()).loggedIn, true)
+  const on = await f.probe()
+
+  assert.ok(on.installed)
+  assert.equal(on.loggedIn, true)
   assert.doesNotMatch(readFileSync(path.join(f.home, 'settings.json'), 'utf8'), /gw|old/u)
 })
 
@@ -59,7 +62,10 @@ test('a rotated or removed terminal token is followed at the next start', async 
   writeFileSync(f.settings, JSON.stringify({ env: {} }))
   await f.start()
   assert.equal(f.started[1], undefined)
-  assert.equal((await f.probe()).loggedIn, false)
+  const off = await f.probe()
+
+  assert.ok(off.installed)
+  assert.equal(off.loggedIn, false)
 })
 
 test('an address without a key, another agent, an operator’s variables and a sign-out take nothing', async (t) => {

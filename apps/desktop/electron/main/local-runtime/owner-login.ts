@@ -189,8 +189,8 @@ export const hasClaudeCredential = (env: Record<string, string>): boolean =>
 /**
  * The gateway the user's terminal Claude Code already uses, for the computer's own Claude Code
  * to start with: its settings.json `env`, but only with a key or token in it (an address alone
- * would send the account login to the gateway). A home that already has a key keeps its own, and
- * a home signed out from Nuphos takes nothing. The terminal's account login is never read.
+ * would send the account login to the gateway). A home signed out from
+ * Nuphos takes nothing. The terminal's account login is never read.
  */
 export function ownerClaudeEnv(home: string, ownerDir: string): Record<string, string> {
   if (lstatSync(path.join(home, OWNER_LOGIN_OFF), { throwIfNoEntry: false })) return {}
