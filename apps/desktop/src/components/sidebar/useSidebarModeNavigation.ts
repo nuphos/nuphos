@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useLayoutEffect } from 'react'
 
 import {
   modeItems,
@@ -10,7 +10,7 @@ import {
 import type { SidebarSectionList } from './sections-list'
 import type { SidebarPage } from './swipe-gesture'
 import type { Section } from './types'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, RefObject } from 'react'
 
 type ListProps = Omit<ComponentProps<typeof SidebarSectionList>, 'sections'>
 
@@ -18,12 +18,36 @@ export function useSidebarModeNavigation(
   onPage: (page: SidebarPage) => void,
   sections: Section[],
   list: ListProps,
+  pages: RefObject<HTMLDivElement | null>,
 ) {
   const teamId = list.scope.teamId
   const bots = modeItems(sections, 1)
   const tasks = modeItems(sections, 2)
   const selectedBot = bots.find((item) => item.active || item.key === list.active)
   const selectedTask = tasks.find((item) => item.active || item.key === list.active)
+
+  // A notification can select a conversation without a sidebar click. Follow
+  // its actual listing (including a Bot's nested Tasks) once it arrives. Using
+  // the gesture handler here would reopen the last conversation on that page.
+  const selected = selectedBot?.active ? selectedBot : selectedTask
+  const page = selectedBot?.active ? 0 : 1
+  const loading = sections.some(
+    (section) => section.title === (page === 0 ? 'Channels' : 'Tasks') && section.loading,
+  )
+  const key = selected?.active && !loading ? selected.key : null
+
+  useLayoutEffect(() => {
+    if (!key) return
+    onPage(page)
+    const rows = pages.current?.querySelectorAll<HTMLElement>(
+      '[data-task-reflow-key], [data-pin-slot]',
+    )
+    const row =
+      rows &&
+      [...rows].find((node) => node.dataset.taskReflowKey === key || node.dataset.pinSlot === key)
+
+    row?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [key, page, onPage, pages])
 
   useEffect(() => {
     if (selectedBot) rememberModeSelection(teamId, 1, selectedBot)
