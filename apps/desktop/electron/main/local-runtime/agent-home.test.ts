@@ -238,22 +238,44 @@ test('the computer’s own Claude Code starts with the terminal’s gateway, tok
   assert.equal(claudeEnv(box), undefined)
 })
 
-test('a gateway address without a key is not taken, and a key Nuphos was signed in with is kept over the terminal’s', (t) => {
+test('a gateway address without a key is not taken', (t) => {
   const none = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9999' })
 
   assert.equal(
     claudeEnv(prepareAgentHome('claude-code', none.userDir, none.workspace, { HOME: none.dir })),
     undefined,
   )
-  const f = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://gw', ANTHROPIC_AUTH_TOKEN: 'gw-token' })
-  const home = prepareClaudeHome(f.userDir, f.workspace)
+})
 
+test('a rotated or removed terminal token is followed at the next start', (t) => {
+  const f = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://gw', ANTHROPIC_AUTH_TOKEN: 'old' })
+  const start = () => prepareAgentHome('claude-code', f.userDir, f.workspace, { HOME: f.dir })
+  const settings = path.join(f.terminal, 'settings.json')
+
+  assert.deepEqual(claudeEnv(start()), {
+    ANTHROPIC_BASE_URL: 'http://gw',
+    ANTHROPIC_AUTH_TOKEN: 'old',
+  })
   writeFileSync(
-    path.join(home ?? '', 'settings.json'),
-    JSON.stringify({ env: { ANTHROPIC_API_KEY: 'sk-ant-typed' } }),
+    settings,
+    JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'http://gw', ANTHROPIC_AUTH_TOKEN: 'new' } }),
   )
-  prepareAgentHome('claude-code', f.userDir, f.workspace, { HOME: f.dir })
-  assert.deepEqual(claudeEnv(home), { ANTHROPIC_API_KEY: 'sk-ant-typed' })
+  assert.deepEqual(claudeEnv(start()), {
+    ANTHROPIC_BASE_URL: 'http://gw',
+    ANTHROPIC_AUTH_TOKEN: 'new',
+  })
+  writeFileSync(settings, JSON.stringify({ env: {} }))
+  assert.equal(claudeEnv(start()), undefined)
+})
+
+test('an operator’s provider variables keep the terminal’s gateway out', (t) => {
+  const f = ownerClaude(t, { ANTHROPIC_BASE_URL: 'http://gw', ANTHROPIC_AUTH_TOKEN: 'gw-token' })
+  const home = prepareAgentHome('claude-code', f.userDir, f.workspace, {
+    HOME: f.dir,
+    ANTHROPIC_API_KEY: 'operator-key',
+  })
+
+  assert.equal(claudeEnv(home), undefined)
 })
 
 test('a Claude Code signed out from Nuphos does not take the terminal’s gateway back', (t) => {

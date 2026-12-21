@@ -183,7 +183,7 @@ export function claudeEndpointEnv(file: string): Record<string, string> {
   )
 }
 
-export const hasClaudeCredential = (env: Record<string, string>): boolean =>
+const hasClaudeCredential = (env: Record<string, string>): boolean =>
   Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN)
 
 /**

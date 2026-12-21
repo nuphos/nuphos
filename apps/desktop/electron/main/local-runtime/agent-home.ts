@@ -13,10 +13,10 @@ import { applyAntigravityProvider } from './custom-provider-antigravity.ts'
 import { applyCodexProvider } from './custom-provider-codex.ts'
 import { applyOpenCodeProvider } from './custom-provider-opencode.ts'
 import { claudeProviderSettings, readCustomProviders } from './custom-provider.ts'
+import { hostProviderName } from './host-provider.ts'
 import { linkFrom, linkOwnerFile } from './owner-file-link.ts'
 import {
   claudeEndpointEnv,
-  hasClaudeCredential,
   importOwnerPi,
   linkOwnerLogin,
   OWNER_LOGIN_PROVIDERS,
@@ -160,9 +160,9 @@ export function prepareClaudeHome(
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 })
     const file = path.join(home, 'settings.json')
-    // The key a rewrite keeps is the one Nuphos was signed in with, else the terminal's gateway.
-    const kept = claudeEndpointEnv(file)
-    const env = hasClaudeCredential(kept) || !ownerDir ? kept : ownerClaudeEnv(home, ownerDir)
+    // On the computer's own Claude Code the terminal's gateway is read at every start, never kept:
+    // a rotated or removed token follows. A Box keeps the key its home was signed in with.
+    const env = ownerDir ? ownerClaudeEnv(home, ownerDir) : claudeEndpointEnv(file)
     const own = claudeProviderSettings(userDir) ?? (Object.keys(env).length ? { env } : {})
 
     writeFileSync(
@@ -209,7 +209,8 @@ export function prepareAgentHome(
     return prepareClaudeHome(
       userDir,
       workspace,
-      shareLogin
+      // An operator's provider variables (host-provider.ts) already set the gateway.
+      shareLogin && !hostProviderName('claude-code', env)
         ? (env.CLAUDE_CONFIG_DIR ?? path.join(env.HOME ?? os.homedir(), '.claude'))
         : undefined,
     )
