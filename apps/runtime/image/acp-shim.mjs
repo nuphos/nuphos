@@ -1098,14 +1098,18 @@ export function runShim({
     }, refusalPollMs)
     timer.unref?.()
   }
-  const request = (method, params) =>
-    new Promise((resolve, reject) => {
+  // A request of the shim's own, answered with the agent's whole reply.
+  const call = (method, params) =>
+    new Promise((resolve) => {
       const id = `nuphos-shim-${String(++nextId)}`
-      internal.set(id, (message) =>
-        message.error ? reject(new Error(message.error.message)) : resolve(message.result),
-      )
+      internal.set(id, resolve)
       send({ jsonrpc: '2.0', id, method, params })
     })
+  const request = async (method, params) => {
+    const reply = await call(method, params)
+    if (reply.error) throw new Error(reply.error.message)
+    return reply.result
+  }
 
   // Starts the agent under the runtime's env when a frame needs one and no session has started
   // it yet, as happens after `initialize` was answered from the cache.
@@ -1182,12 +1186,7 @@ export function runShim({
         // Opened once more without the failed server, which the instructions then name.
         params.mcpServers = params.mcpServers.filter((server) => server !== failed)
         text = mcpServerNotice(text, failed.name)
-        reply = await new Promise((resolve) => {
-          const id = `nuphos-shim-${String(++nextId)}`
-          internal.set(id, resolve)
-          send({ ...message, id, params })
-        })
-        reply = { ...reply, id: message.id }
+        reply = { ...(await call(message.method, params)), id: message.id }
       }
       opening.delete(params.sessionId)
       if (reply.error) return reply
